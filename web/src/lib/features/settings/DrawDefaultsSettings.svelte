@@ -19,7 +19,7 @@
 	let draft = $state<DrawDefaults>(untrack(() => copyDrawDefaults(defaults)));
 	let saving = $state(false);
 	let pendingTab: DrawTab | null = null;
-	let message = $state<{ tab: DrawTab; failed: boolean } | null>(null);
+	let message = $state<{ tab: DrawTab; kind: 'save' | 'model' } | null>(null);
 	let pickerTab = $state<DrawTab | null>(null);
 	let pickerProvider = $state<Provider>('');
 	let pickerModel = $state('');
@@ -37,18 +37,18 @@
 			while (pendingTab !== null) {
 				const savingTab = pendingTab;
 				pendingTab = null;
-				let failed = false;
 				try { await onSave(copyDrawDefaults(draft)); }
-				catch { failed = true; }
-				if (pendingTab === null && message === null) message = { tab: savingTab, failed };
+				catch {
+					if (pendingTab === null) message = { tab: savingTab, kind: 'save' };
+				}
 			}
 		} finally { saving = false; }
 	}
 	async function chooseModel(tab: DrawTab) {
 		const ref = (isImageTab(tab) ? draft[tab].models.vision : draft[tab].models.stage1) ?? '';
-		if (message?.failed) message = null;
+		if (message?.kind === 'model') message = null;
 		try { await loadModelReferences([{ action: 'split_ref', ref }]); }
-		catch { message = { tab, failed: true }; return; }
+		catch { message = { tab, kind: 'model' }; return; }
 		const parsed = splitModelReference(ref);
 		pickerProvider = parsed.provider ?? '';
 		pickerModel = parsed.model;
@@ -59,7 +59,7 @@
 		if (!tab) return;
 		try { await loadModelReferences([{ action: 'qualify_ref', provider: pickerProvider, ref: pickerModel }]); }
 		catch {
-			if (pickerTab === tab) message = { tab, failed: true };
+			if (pickerTab === tab) message = { tab, kind: 'model' };
 			return;
 		}
 		if (pickerTab !== tab) return;
@@ -75,6 +75,8 @@
 		if (selected !== 'auto') draft[tab].catalog.id = selected;
 	}
 </script>
+
+<div class="db-test-result">{t().drawDefaultsAutoSaveHint}</div>
 
 {#each tabs as tab (tab)}
 	{@const image = isImageTab(tab)}
@@ -100,11 +102,12 @@
 			</div>
 		</div>
 		{#if message?.tab === tab}
-			{#if message.failed}
+			<div class="settings-inline-actions">
 				<div class="inline-message error-text" role="alert">{t().drawDefaultsSaveFailed}</div>
-			{:else}
-				<div class="inline-message">{t().drawDefaultsSaved}</div>
-			{/if}
+				{#if message.kind === 'save'}
+					<button type="button" class="ghost-btn" onclick={() => void save(tab)}>{t().drawDefaultsSaveRetry}</button>
+				{/if}
+			</div>
 		{/if}
 	</div>
 {/each}

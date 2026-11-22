@@ -168,6 +168,8 @@ public struct DisplayPreferences: Codable, Sendable, Equatable {
 public final class DisplaySettings {
     public var preferences = DisplayPreferences() { didSet { persist() } }
     public private(set) var saveError: String?
+    private(set) var drawDefaultsSaveFailed = false
+    @ObservationIgnored private var drawDefaultsPending = false
     @ObservationIgnored private var fileURL: URL?
     @ObservationIgnored private var previewingTextSize = false
     @ObservationIgnored private var rememberedSettingsTab: String?
@@ -260,6 +262,20 @@ public final class DisplaySettings {
     public func saveTextSize() { persist() }
     public func resetTextSize() { preferences.textSizeStep = 1 }
     public func retrySave() { persist() }
+    func saveDrawDefaults(_ defaults: [String: DrawOptions]) {
+        drawDefaultsPending = true
+        preferences.drawDefaults = defaults
+        if fileURL == nil { drawDefaultsSaveFailed = true }
+    }
+
+    private func finishSave(error: String?) {
+        saveError = error
+        if drawDefaultsPending {
+            drawDefaultsSaveFailed = error != nil
+            drawDefaultsPending = error != nil
+        }
+    }
+
     private func persist() {
         guard !previewingTextSize, let fileURL else { return }
         do {
@@ -274,9 +290,9 @@ public final class DisplaySettings {
             let revision = saveRevision
             Task {
                 let error = await fileWriter.write(data, to: fileURL, revision: revision)
-                if saveRevision == revision { saveError = error }
+                if saveRevision == revision { finishSave(error: error) }
             }
-        } catch { saveError = "表示設定を保存できませんでした: \(error.localizedDescription)" }
+        } catch { finishSave(error: "表示設定を保存できませんでした: \(error.localizedDescription)") }
     }
 }
 

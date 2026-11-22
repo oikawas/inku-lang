@@ -3018,7 +3018,7 @@ public final class AppModel {
         let updated = try DrawOptionsCore.update(defaults, settings: settings, preferences: display.preferences,
                                                  colorIDs: catalogs.map(\.id))
         drawDefaults = updated
-        display.preferences.drawDefaults = updated
+        display.saveDrawDefaults(updated)
     }
 
     public func resetDrawOptions(tab: String) {

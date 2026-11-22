@@ -72,11 +72,14 @@ test('settings expose a separate page and use the existing model picker', () => 
 	assert.match(settings, /<option value="auto">\{t\(\)\.colorCatalogAuto\}<\/option>/);
 });
 
-test('drawing defaults show the latest save result below its tab fields only', () => {
+test('drawing defaults explain autosave and offer retry only for a failed save', () => {
+	assert.equal(settings.match(/drawDefaultsAutoSaveHint\b/g)?.length, 1);
+	assert.match(settings, /class="db-test-result">\{t\(\)\.drawDefaultsAutoSaveHint\}<\/div>\s*\{#each tabs/);
 	assert.match(settings, /pendingTab = tab;\s*message = null;/);
-	assert.match(settings, /const savingTab = pendingTab;[^]*if \(pendingTab === null && message === null\) message = \{ tab: savingTab, failed \};/);
-	assert.match(settings, /data-draw-tab=\{tab\}[^]*class="db-backup-grid" onchange=\{\(\) => void save\(tab\)\}[^]*\n\t\t<\/div>\s*\{#if message\?\.tab === tab\}[^]*role="alert"[^]*drawDefaultsSaveFailed[^]*drawDefaultsSaved[^]*\n\t<\/div>\s*\{\/each\}/);
-	assert.equal(settings.match(/drawDefaultsSaved\b/g)?.length, 1);
+	assert.match(settings, /try \{ await onSave\(copyDrawDefaults\(draft\)\); \}\s*catch \{\s*if \(pendingTab === null\) message = \{ tab: savingTab, kind: 'save' \};/);
+	assert.equal(settings.match(/kind: 'model' \}/g)?.length, 2);
+	assert.match(settings, /class="db-backup-grid"[^]*\n\t\t<\/div>\s*\{#if message\?\.tab === tab\}[^]*role="alert"[^]*drawDefaultsSaveFailed[^]*\{#if message.kind === 'save'\}\s*<button[^>]*onclick=\{\(\) => void save\(tab\)\}[^>]*>\{t\(\)\.drawDefaultsSaveRetry\}/);
 	assert.equal(settings.match(/drawDefaultsSaveFailed\b/g)?.length, 1);
-	assert.doesNotMatch(settings, /settings-inline-actions/);
+	assert.equal(settings.match(/drawDefaultsSaveRetry\b/g)?.length, 1);
+	assert.doesNotMatch(settings, /drawDefaultsSaved\b/);
 });

@@ -1007,8 +1007,9 @@ export interface LangPack {
 	drawDefaultsVision: string;
 	drawDefaultsModel: string;
 	drawDefaultsSave: string;
-	drawDefaultsSaved: string;
+	drawDefaultsAutoSaveHint: string;
 	drawDefaultsSaveFailed: string;
+	drawDefaultsSaveRetry: string;
 	drawDefaultsHint: string;
 	drawDefaultsHintDescribe: string;
 	drawDefaultsHintImage: string;

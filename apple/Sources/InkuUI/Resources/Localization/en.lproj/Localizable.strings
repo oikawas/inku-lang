@@ -1228,6 +1228,7 @@
 "奥書を追記" = "Append a colophon";
 "リセット" = "Reset";
 "もう一度保存" = "Save again";
+"値を変えるとすぐに保存します。記述と記述のバッチは次に「新規作成」を押すと反映されます。" = "Changes are saved right away. The description and description batch use them when you next press New.";
 "描画モデルを選択" = "Choose a drawing model";
 "元の作品から継承" = "Inherited from the source work";
 "指示書の新規作成" = "New instructions";

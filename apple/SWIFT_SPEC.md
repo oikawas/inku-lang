@@ -138,7 +138,7 @@ The author's instruction (2026-11-13): the iPhone library shows every work in on
 
 ## 2026-11-13 Saving Drawing defaults on iPhone
 
-Drawing defaults show the save result below the last changed section. On startup, the app restores the defaults before opening the works database.
+Drawing defaults save as soon as they change. The top of the page explains automatic saving and that Description and Description batch use the new defaults the next time New is pressed. A failed save shows a red error and a Save again button below the changed section. On startup, the app restores the defaults before opening the works database.
 
 The author's report (2026-11-13): on iPhone, the model chosen in Drawing defaults was not saved. Reproduced on the simulator: before the page was scrolled to the bottom, a model row opened no sheet, which appeared late once the bottom was reached; values changed above (such as "Composition, laws and colors") also went back to the saved ones at the first scroll to the bottom.
 

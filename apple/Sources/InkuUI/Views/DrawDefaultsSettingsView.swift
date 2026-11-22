@@ -5,8 +5,8 @@ import InkuHost
     @Bindable var model: AppModel
     @State private var draft: [String: DrawOptions] = [:]
     @State private var pickerTab: String?
-    @State private var savedTab: String?
-    @State private var failed = false
+    @State private var lastEditedTab: String?
+    @State private var validationFailed = false
     @State private var providers: [ProviderSettings] = []
     @State private var loaded = false
     @Environment(\.inkuPhoneLayout) private var phone
@@ -53,6 +53,7 @@ import InkuHost
         // over the edits made above (author 2026-11-13). Each section now carries the read and the sheet of its own
         // tab, which only its own row opens.
         if phone {
+            Section { saveExplanation }
             phoneSections
         } else {
             presenters(wideBody)
@@ -141,20 +142,25 @@ import InkuHost
         }
     }
 
+    private var saveExplanation: some View {
+        Text(model.display.localized("値を変えるとすぐに保存します。記述と記述のバッチは次に「新規作成」を押すと反映されます。"))
+            .foregroundStyle(.secondary)
+    }
+
     @ViewBuilder private func saveMessage(_ tab: String) -> some View {
-        if savedTab == tab {
-            if failed {
+        if lastEditedTab == tab, validationFailed || model.display.drawDefaultsSaveFailed {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(copy("drawDefaultsSaveFailed", "デフォルトを保存できませんでした。")).foregroundStyle(.red)
-            } else {
-                Text(copy("drawDefaultsSaved", "保存しました。記述と記述のバッチは次に「新規作成」を押すと反映されます。"))
+                Button(model.display.localized("もう一度保存")) { commit(tab) }
+                    .buttonStyle(.borderless)
             }
         }
     }
 
     private func commit(_ tab: String) {
-        savedTab = tab
-        do { try model.saveDrawDefaults(draft); failed = false }
-        catch { failed = true }
+        lastEditedTab = tab
+        do { try model.saveDrawDefaults(draft); validationFailed = false }
+        catch { validationFailed = true }
     }
 
     private func switchBinding(_ tab: String, _ path: WritableKeyPath<DrawOptions, String>) -> Binding<Bool> {
@@ -186,6 +192,7 @@ import InkuHost
 
     private var wideBody: some View {
         Section {
+            saveExplanation
             ForEach(tabs, id: \.self) { tab in
                 VStack(alignment: .leading, spacing: 8) {
                     Text(tabTitle(tab)).inkuFont(14, weight: .semibold)

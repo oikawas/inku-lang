@@ -8,7 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Swift drawing defaults show the save result below the section that changed and are restored before the works database opens. Saijiki on iPhone and iPad describes tap gestures.
+- Swift drawing defaults explain automatic saving at the top of the page and offer a retry below the changed section only if saving fails. The defaults are restored before the works database opens. Saijiki on iPhone and iPad describes tap gestures.
 - Swift bundles retry settings for the sketch, composition, laws and colors readers.
 
 - CLI: Set `ca_file` in the connection config to verify an HTTPS server with a custom CA.

@@ -9,6 +9,35 @@ import XCTest
 @testable import InkuUI
 
 @MainActor final class DrawOptionsTests: XCTestCase {
+    func testDrawingDefaultsFileFailureAndRetry() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let display = DisplaySettings()
+        display.connect(directory: directory)
+        let file = directory.appendingPathComponent("interface.json")
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        try Data().write(to: file.appendingPathComponent("blocker"))
+
+        var defaults = DrawOptionsCore.release
+        defaults["describe"]?.sketch = "off"
+        display.saveDrawDefaults(defaults)
+        for _ in 0..<200 where !display.drawDefaultsSaveFailed {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertTrue(display.drawDefaultsSaveFailed)
+        XCTAssertEqual(display.preferences.drawDefaults, defaults)
+
+        try FileManager.default.removeItem(at: file)
+        display.saveDrawDefaults(defaults)
+        for _ in 0..<200 where display.drawDefaultsSaveFailed {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertFalse(display.drawDefaultsSaveFailed)
+        let persisted = try DisplayPreferences.decodeInterfaceFile(Data(contentsOf: file))
+        XCTAssertEqual(persisted.drawDefaults, defaults)
+    }
+
     func testUpperPanelUsesContentHeightAndReservesTheWorkRecord() {
         let roomy = CreationPanelSizing.heights(content: 320, available: 900, action: 60, footer: 20)
         XCTAssertEqual(roomy.upper, 320)

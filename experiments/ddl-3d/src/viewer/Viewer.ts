@@ -14,10 +14,9 @@ import { OrbitMotion } from './orbitMotion';
 import { DoubleTap } from './doubleTap';
 import { adaptResolution, frontWeight, FULL_RESOLUTION, solidsFold, turnBetween, type Resolution } from './motion';
 import { foldedShare, smallestLayerGap } from '../scene/fold';
-import { glowOf, paperTone, shadeSolid, solidUniforms, type SolidUniforms } from './solidShading';
+import { paperTone, shadeSolid, solidUniforms, type SolidUniforms } from './solidShading';
 
 type Projection = ViewState['projection'];
-type Flight = { position: THREE.Vector3; target: THREE.Vector3; zoom: number; top: number };
 export type SolidsSettings = NonNullable<ViewState['solids']>;
 /** Turning keeps going until touched, the light comes from the upper left,
  * and layers open as the view turns away from the front. */
@@ -39,7 +38,6 @@ export class Viewer {
   readonly axes = new THREE.AxesHelper(0.3);
   readonly support: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>;
   camera: THREE.PerspectiveCamera | THREE.OrthographicCamera;
-  selected: THREE.Object3D | null = null;
   projection: Projection = 'orthographic';
   depth = 1;
   layerSpacing = 1;
@@ -50,7 +48,6 @@ export class Viewer {
   private presence: Awaited<ReturnType<typeof preparePresence>> | null = null;
   private meshPackets = new Map<THREE.Mesh, MeshPacket>();
   private objectDepths = new Map<THREE.Mesh, ReturnType<typeof objectDepth>>();
-  private selection = new THREE.BoxHelper(new THREE.Object3D(), 0x338bff);
   private resize: ResizeObserver;
   private events = new AbortController();
   private frame = 0;
@@ -61,10 +58,9 @@ export class Viewer {
   private disposed = false;
   private lastTime = 0;
   private startPointer: [number, number] | null = null;
-  /** Set by the page inside the iPhone and iPad apps: a double tap returns to 2D. */
+  /** Set by the page when embedded: a double press returns to 2D. */
   returnTo2D: (() => void) | null = null;
   private doubleTap = new DoubleTap();
-  private lastPointerType = 'mouse';
   private flat = false;
   private wire = false;
   private sceneExtent = 1;
@@ -86,7 +82,6 @@ export class Viewer {
 
   constructor(private host: HTMLElement, readonly packet: ScenePacket,
     private changed: (state: ViewState) => void,
-    private selectedChanged: (data: Record<string, unknown> | null) => void,
     private failed: (reason: string) => void, private initialView?: InitialView) {
     try { this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false }); }
     catch { throw new Error('webgl_unavailable'); }
@@ -167,25 +162,21 @@ export class Viewer {
     this.paper = new THREE.Mesh(new THREE.PlaneGeometry(...packet.canvas), new THREE.MeshBasicMaterial({ color: packet.background, side: THREE.FrontSide }));
     this.paperShadow = new THREE.Mesh(this.paper.geometry, new THREE.ShadowMaterial({ color: new THREE.Color(packet.background).multiplyScalar(0.35), side: THREE.FrontSide }));
     this.paper.name = 'Paper'; this.paperShadow.receiveShadow = true;
-    this.scene.add(this.grid, this.axes, this.support, this.paper, this.paperShadow, this.selection);
-    this.selection.visible = false;
+    this.scene.add(this.grid, this.axes, this.support, this.paper, this.paperShadow);
     this.placeSupport();
     this.resize = new ResizeObserver(() => this.resizeView());
     this.resize.observe(host);
     canvas.addEventListener('pointerdown', e => {
-      this.startPointer = [e.clientX, e.clientY]; canvas.focus({ preventScroll: true }); this.lastPointerType = e.pointerType;
-      this.flight = null;
+      this.startPointer = [e.clientX, e.clientY]; canvas.focus({ preventScroll: true });
       if (this.motion.touch()) this.rememberNow();
     }, { signal: this.events.signal });
     canvas.addEventListener('pointerup', e => {
       const tapped = this.startPointer && e.button === 0
         && Math.hypot(e.clientX - this.startPointer[0], e.clientY - this.startPointer[1]) < (e.pointerType === 'touch' ? 10 : 4);
       this.startPointer = null;
-      // On iPhone and iPad, a double tap returns to 2D.
+      // Touch double taps are handled here; mouse double clicks use dblclick.
       if (tapped && e.pointerType === 'touch' && this.returnTo2D && this.doubleTap.tap(e.timeStamp, e.clientX, e.clientY)) { this.returnTo2D(); return; }
       if (!tapped || e.pointerType !== 'touch') this.doubleTap.clear();
-      // A tap that stopped the turning does not also select.
-      if (tapped && !this.motion.haltedByTouch) this.pick(e);
     }, { signal: this.events.signal });
     canvas.addEventListener('pointermove', e => {
       this.pointerKind = e.pointerType;
@@ -195,8 +186,7 @@ export class Viewer {
       this.requestDraw();
     }, { signal: this.events.signal });
     canvas.addEventListener('pointerleave', () => { this.lightTarget = [0, 0]; this.requestDraw(); }, { signal: this.events.signal });
-    // A mouse's double click focuses, also on an iPad; a touch double tap is handled on pointerup.
-    canvas.addEventListener('dblclick', () => { if (this.lastPointerType !== 'touch') this.focus(); }, { signal: this.events.signal });
+    canvas.addEventListener('dblclick', e => { if (e instanceof PointerEvent && e.pointerType === 'touch') return; this.returnTo2D?.(); }, { signal: this.events.signal });
     canvas.addEventListener('keydown', this.keyboard, { signal: this.events.signal });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { cancelAnimationFrame(this.frame); this.frame = 0; }
@@ -233,7 +223,7 @@ export class Viewer {
     if (!force && Math.abs(next.inflate - this.fold.inflate) < 1e-4 && Math.abs(next.open - this.fold.open) < 1e-4) return false;
     this.fold = next; this.model.scale.z = next.open;
     for (const mesh of this.meshPackets.keys()) this.foldMesh(mesh);
-    this.placeSupport(); if (this.selected) this.selection.setFromObject(this.selected);
+    this.placeSupport();
     this.shadowDirty = true;
     return true;
   }
@@ -346,7 +336,6 @@ export class Viewer {
     } catch (error) { painted.dispose(); throw error; }
     finally {
       const update = objectDepth(mesh, packet); this.objectDepths.set(mesh, update); update(this.depth, this.layerSpacing); this.foldMesh(mesh); this.shadowDirty = true;
-      if (this.selected === mesh) this.selection.setFromObject(mesh);
       this.paintedDraw();
     }
   }
@@ -379,16 +368,6 @@ export class Viewer {
     if (this.disposed) return;
     const dt = Math.min(0.05, (time - this.lastTime) / 1000 || 0); this.lastTime = time;
     let animating = this.motion.step(dt);
-    if (this.flight) {
-      const k = Math.min(1, (performance.now() - this.flight.start) / 400);
-      this.applyFlight(k); animating = true;
-      if (k >= 1) { this.flight = null; this.rememberNow(); }
-    }
-    if (this.pulse) {
-      const k = (performance.now() - this.pulse.start) / 600;
-      glowOf(this.pulse.mesh.material as THREE.Material).value = Math.max(0, 0.5 * (1 - k));
-      if (k >= 1) this.pulse = null; else animating = true;
-    }
     this.updateFold(); if (this.updateLight(dt)) animating = true; this.updateBoards();
     this.adaptResolution(time);
     this.renderShadows();
@@ -435,8 +414,8 @@ export class Viewer {
     this.camera.updateProjectionMatrix(); this.controls.update(); this.requestDraw();
   }
 
-  fit(object: THREE.Object3D = this.model) {
-    const box = new THREE.Box3().setFromObject(object);
+  fit() {
+    const box = new THREE.Box3().setFromObject(this.model);
     if (box.isEmpty()) box.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(...this.packet.canvas, 0.01));
     const sphere = box.getBoundingSphere(new THREE.Sphere());
     const radius = Math.max(0.005, sphere.radius) * 1.12;
@@ -464,7 +443,7 @@ export class Viewer {
   }
 
   match2D() {
-    this.motion.stop(); this.flight = null;
+    this.motion.stop();
     this.setProjection('orthographic');
     const view = frontView(this.packet.canvas, this.host.clientWidth, this.host.clientHeight, this.initialView);
     this.referenceHeight = view.referenceHeight;
@@ -528,13 +507,13 @@ export class Viewer {
   setDepth(depth: number) {
     this.depth = Math.max(0.1, Math.min(3, depth));
     this.updateObjectDepths();
-    this.placeSupport(); if (this.selected) this.selection.setFromObject(this.selected); this.controlChanged();
+    this.placeSupport(); this.controlChanged();
   }
   setLayerSpacing(spacing: number) {
     this.layerSpacing = Math.max(0, Math.min(3, spacing));
     this.model.userData.layerSpacing = this.layerSpacing;
     this.updateObjectDepths();
-    this.placeSupport(); if (this.selected) this.selection.setFromObject(this.selected); this.controlChanged();
+    this.placeSupport(); this.controlChanged();
   }
   private updateObjectDepths() {
     for (const update of this.objectDepths.values()) update(this.depth, this.layerSpacing);
@@ -573,40 +552,6 @@ export class Viewer {
     this.requestDraw();
   }
 
-  private pick(event: PointerEvent) {
-    const rect = this.renderer.domElement.getBoundingClientRect();
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(new THREE.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1), this.camera);
-    this.model.updateMatrixWorld(true);
-    this.selected = ray.intersectObject(this.model, true)[0]?.object ?? null;
-    // The picked solid glows for 0.6 seconds, as a glass layer does; no box is drawn.
-    this.selection.visible = false;
-    if (this.pulse) glowOf(this.pulse.mesh.material as THREE.Material).value = 0;
-    this.pulse = this.selected instanceof THREE.Mesh ? { mesh: this.selected, start: performance.now() } : null;
-    this.selectedChanged(this.selected?.userData ?? null); this.requestDraw();
-  }
-  /** Move to the selection over 0.4 seconds rather than jumping there. */
-  focus() {
-    if (!this.selected) return;
-    const capture = () => ({ position: this.camera.position.clone(), target: this.controls.target.clone(), zoom: this.camera.zoom,
-      top: this.camera instanceof THREE.OrthographicCamera ? this.camera.top : 0 });
-    const from = capture(); this.fit(this.selected); const to = capture();
-    this.motion.stop(); this.flight = { from, to, start: performance.now() };
-    this.applyFlight(0); this.requestDraw();
-  }
-  private flight: { from: Flight; to: Flight; start: number } | null = null;
-  private applyFlight(k: number) {
-    const { from, to } = this.flight!, e = k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k);
-    this.camera.position.lerpVectors(from.position, to.position, e); this.controls.target.lerpVectors(from.target, to.target, e);
-    this.camera.zoom = from.zoom + (to.zoom - from.zoom) * e;
-    if (this.camera instanceof THREE.OrthographicCamera) {
-      const top = from.top + (to.top - from.top) * e, aspect = (this.camera.right - this.camera.left) / Math.max(1e-9, this.camera.top - this.camera.bottom);
-      this.camera.top = top; this.camera.bottom = -top; this.camera.left = -top * aspect; this.camera.right = top * aspect;
-    }
-    this.camera.updateProjectionMatrix(); this.controls.update();
-  }
-  private pulse: { mesh: THREE.Mesh; start: number } | null = null;
-
   private keyboard = (event: KeyboardEvent) => {
     const key = event.key.toLowerCase();
     if (key === 'f') this.fit();
@@ -626,7 +571,7 @@ export class Viewer {
     return new Promise((resolve, reject) => this.renderer.domElement.toBlob(blob => blob ? resolve(blob) : reject(new Error('empty_png')), 'image/png'));
   }
   async glb(): Promise<Blob> {
-    // Geometry, current depth, source IDs and color/opacity; guides and selection stay in the viewer.
+    // Geometry, current depth, source IDs and color/opacity; guides stay in the viewer.
     await this.painting;
     if (this.disposed) throw new Error('disposed');
     // The file holds the solids fully stood up and not opened, whatever the view.

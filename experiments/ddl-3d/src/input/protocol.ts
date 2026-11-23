@@ -8,7 +8,7 @@ export interface ViewState {
   background?: 'none' | 'support' | 'sky' | 'stars' | 'paint' | 'white' | 'black';
   referenceHeight?: number;
   displayZoom?: number;
-  /** Which way the work was shown; absent means glass, the first view. */
+  /** Which way the work was shown; absent means the host choice or the default. */
   viewMode?: 'glass' | 'solids';
   glass?: {
     angle: number; leaf: number; light: number;
@@ -35,6 +35,11 @@ export interface LoadMessage {
   protocol: typeof PROTOCOL; type: 'load-work'; requestId: number; mountId: string;
   inputJson: string; locale: 'ja' | 'en'; theme: 'light' | 'dark'; viewState?: ViewState;
   initialView?: InitialView;
+  viewMode?: ViewMode;
+}
+export type ViewMode = 'glass' | 'solids';
+export function resolveViewMode(load: Pick<LoadMessage, 'viewMode' | 'viewState'>): ViewMode {
+  return load.viewMode ?? load.viewState?.viewMode ?? 'solids';
 }
 export function validState(value: unknown): value is ViewState {
   if (!value || typeof value !== 'object') return false;
@@ -58,6 +63,7 @@ export function validLoad(value: unknown): value is LoadMessage {
     && typeof v.mountId === 'string' && v.mountId.length <= 128 && typeof v.inputJson === 'string'
     && new TextEncoder().encode(v.inputJson).byteLength <= MAX_INPUT_BYTES
     && (v.locale === 'ja' || v.locale === 'en') && (v.theme === 'light' || v.theme === 'dark')
+    && (v.viewMode === undefined || v.viewMode === 'glass' || v.viewMode === 'solids')
     && (v.viewState === undefined || validState(v.viewState))
     && (v.initialView === undefined || validInitialView(v.initialView));
 }

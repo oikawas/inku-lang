@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Web 3D opens in Solids and remembers the last presentation across works and page reloads. The shared viewer removes object and layer selection. Double-click or double-tap the artwork to return to 2D.
+
 - Swift drawing defaults explain automatic saving at the top of the page and offer a retry below the changed section only if saving fails. The defaults are restored before the works database opens. Saijiki on iPhone and iPad describes tap gestures.
 - Swift bundles retry settings for the sketch, composition, laws and colors readers.
 

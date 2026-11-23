@@ -2,8 +2,7 @@ import './style.css';
 import { Viewer, SOLIDS_DEFAULTS, type SolidsSettings, type Unpainted } from './viewer/Viewer';
 import { GlassViewer, GLASS_DEFAULTS, type GlassColor, type GlassSettings } from './viewer/GlassViewer';
 import { labels, type Labels } from './viewer/labels';
-import { appleTouch } from './viewer/doubleTap';
-import { PROTOCOL, MAX_INPUT_BYTES, validLoad, type LoadMessage } from './input/protocol';
+import { PROTOCOL, MAX_INPUT_BYTES, validLoad, resolveViewMode, type LoadMessage } from './input/protocol';
 import type { ScenePacket } from './scene/types';
 import type { ViewState } from './input/protocol';
 import type { Background } from './viewer/background';
@@ -18,7 +17,7 @@ let glassSettings: GlassSettings = { ...GLASS_DEFAULTS };
 let solidsSettings: SolidsSettings = { ...SOLIDS_DEFAULTS };
 let generation = 0, timeout = 0, locale: 'ja' | 'en' = 'ja';
 let words = labels(locale);
-let stage: HTMLElement, status: HTMLElement, details: HTMLElement, selection: HTMLElement, overlay: HTMLElement, recoveryNotice: HTMLElement, paintNotice: HTMLElement;
+let stage: HTMLElement, status: HTMLElement, details: HTMLElement, overlay: HTMLElement, recoveryNotice: HTMLElement, paintNotice: HTMLElement;
 let cancel: HTMLButtonElement, retry: HTMLButtonElement;
 const sceneControls: (HTMLButtonElement | HTMLInputElement | HTMLSelectElement)[] = [];
 const urls = new Set<string>();
@@ -123,7 +122,6 @@ function ui() {
     sceneControls.push(input);
   }
   if (mode === 'glass') glassControls(options); else solidsControls(options);
-  button(options, words.focus, () => viewer?.focus());
   for (const format of ['png', 'glb'] as const) button(options, words[format], () => { void save(format); });
   const help = element('details', toolbar); element('summary', help, words.help); element('p', help, words.helpText); element('p', help, words.layerHelp);
   recoveryNotice = element('details', toolbar); recoveryNotice.className = 'recovery-notice'; recoveryNotice.hidden = true;
@@ -134,7 +132,6 @@ function ui() {
   retry = button(overlay, words.retry, () => { if (current) load({ ...current }); }, false);
   if (embedded) button(overlay, words.back, () => { stop(); post('return-2d'); }, false);
   const footer = element('footer', toolbar); status = element('span', footer); status.setAttribute('role', 'status');
-  selection = element('span', footer, `${words.selected}: ${words.none}`);
   const info = element('details', footer); element('summary', info, words.details); details = element('div', info); details.className = 'diagnostics';
   message(words.ready);
 }
@@ -165,8 +162,7 @@ function updateDepthControls(depth: number, layerSpacing: number) {
 
 function load(value: LoadMessage) {
   stop(); current = value; locale = value.locale; words = labels(locale); document.documentElement.lang = locale;
-  // A return from 2D reopens the way the work was last shown, with its glass settings.
-  if (value.viewState?.viewMode) mode = value.viewState.viewMode;
+  mode = resolveViewMode(value);
   if (value.viewState?.glass) glassSettings = { ...glassSettings, ...value.viewState.glass };
   if (value.viewState?.solids) solidsSettings = { ...solidsSettings, ...value.viewState.solids };
   document.documentElement.dataset.theme = value.theme; ui(); message(words.preparing, true);
@@ -207,19 +203,10 @@ function present(packet: ScenePacket, value: LoadMessage, started: number, local
       }
       post('view-state', { viewState });
     };
-    const selected = (data: Record<string, unknown> | null) => {
-      if (data && 'glassLayer' in data) {
-        selection.textContent = `${words.selected}: ${words.glassLayer} ${Number(data.glassLayer) + 1}${data.name ? ` 「${data.name}」` : ''} · #${(data.instructions as number[]).join(', #')}`;
-        return;
-      }
-      // The chunk of the instructions a solid came from, when the saved DDL names it.
-      selection.textContent = data ? `${words.selected}: ${data.chunk ? `「${data.chunk}」 · ` : ''}${data.primitive} · #${Number(data.sourceIndex) + 1} (${Number(data.performedIndex) + 1}) · ${words.layer} ${Number(data.layerIndex) + 1}` : `${words.selected}: ${words.none}`;
-    };
-    viewer = mode === 'glass' ? new GlassViewer(stage, packet, changed, selected, fail, value.initialView)
-      : new Viewer(stage, packet, changed, selected, fail, value.initialView);
+    viewer = mode === 'glass' ? new GlassViewer(stage, packet, changed, fail, value.initialView)
+      : new Viewer(stage, packet, changed, fail, value.initialView);
     if (viewer instanceof GlassViewer) { viewer.settings = { ...glassSettings, sway: false }; viewer.set({}); }    else viewer.settings = { ...solidsSettings };
-    // Inside the iPhone and iPad apps, a double tap on the view returns to 2D.
-    if (embedded && appleTouch()) viewer.returnTo2D = () => { stop(); post('return-2d'); };
+    if (embedded) viewer.returnTo2D = () => { stop(); post('return-2d'); };
     const preparedViewer = viewer;
     // The plain solids come first; paint follows once they can be moved.
     viewer.prepareShape();

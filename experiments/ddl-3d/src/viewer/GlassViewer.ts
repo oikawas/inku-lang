@@ -64,7 +64,7 @@ function absorption(color: THREE.Vector3, floor: number, length: number): THREE.
 }
 
 interface Layer { name: string | null; instructions: number[]; marks: MeshPacket[]; rect: [number, number, number, number];
-  pixels: Uint8Array | null; average: THREE.Vector3; shown: number; pulse: number }
+  pixels: Uint8Array | null; average: THREE.Vector3; shown: number }
 
 export class GlassViewer {
   readonly scene = new THREE.Scene();
@@ -103,14 +103,12 @@ export class GlassViewer {
   private resolution = 1;
   private resolutionState: Resolution = FULL_RESOLUTION;
   private startPointer: [number, number] | null = null;
-  /** Set by the page inside the iPhone and iPad apps: a double tap returns to 2D. */
+  /** Set by the page when embedded: a double press returns to 2D. */
   returnTo2D: (() => void) | null = null;
   private doubleTap = new DoubleTap();
-  private lastPointerType = 'mouse';
 
   constructor(private host: HTMLElement, readonly packet: ScenePacket,
     private changed: (state: ViewState) => void,
-    private selectedChanged: (data: Record<string, unknown> | null) => void,
     private failed: (reason: string) => void, private initialView?: InitialView) {
     try { this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false }); }
     catch { throw new Error('webgl_unavailable'); }
@@ -137,7 +135,7 @@ export class GlassViewer {
     const painted = packet.meshes.filter(mesh => mesh.appearance);
     this.plan = glassLayerPlan(painted.map(mesh => mesh.sourceIndex), packet.chunks);
     this.layers = this.plan.names.map(name => ({ name, instructions: [], marks: [], rect: [0, 0, 1, 1], pixels: null,
-      average: new THREE.Vector3(1, 1, 1), shown: 0, pulse: 0 }));
+      average: new THREE.Vector3(1, 1, 1), shown: 0 }));
     const order = painted.map((mesh, i) => ({ mesh, i })).sort((a, b) => a.mesh.sourceIndex - b.mesh.sourceIndex || a.i - b.i);
     for (const { mesh } of order) {
       const layer = this.layers[this.plan.layerOf.get(mesh.sourceIndex)!];
@@ -200,16 +198,14 @@ export class GlassViewer {
 
     this.resize = new ResizeObserver(() => this.resizeView());
     this.resize.observe(host);
-    canvas.addEventListener('pointerdown', e => { this.startPointer = [e.clientX, e.clientY]; canvas.focus({ preventScroll: true }); this.lastPointerType = e.pointerType; this.motion.touch(); }, { signal: this.events.signal });
+    canvas.addEventListener('pointerdown', e => { this.startPointer = [e.clientX, e.clientY]; canvas.focus({ preventScroll: true }); this.motion.touch(); }, { signal: this.events.signal });
     canvas.addEventListener('pointerup', e => {
       const tapped = this.startPointer && e.button === 0
         && Math.hypot(e.clientX - this.startPointer[0], e.clientY - this.startPointer[1]) < (e.pointerType === 'touch' ? 10 : 4);
       this.startPointer = null;
-      // On iPhone and iPad, a double tap returns to 2D.
+      // Touch double taps are handled here; mouse double clicks use dblclick.
       if (tapped && e.pointerType === 'touch' && this.returnTo2D && this.doubleTap.tap(e.timeStamp, e.clientX, e.clientY)) { this.returnTo2D(); return; }
       if (!tapped || e.pointerType !== 'touch') this.doubleTap.clear();
-      // A tap that stopped the turning does not also select.
-      if (tapped && !this.motion.haltedByTouch) this.pick(e);
     }, { signal: this.events.signal });
     canvas.addEventListener('pointermove', e => {
       if (this.motion.dragging || e.pointerType === 'touch') return;
@@ -218,8 +214,7 @@ export class GlassViewer {
       this.requestDraw();
     }, { signal: this.events.signal });
     canvas.addEventListener('pointerleave', () => { this.lightTarget = [0, 0]; this.requestDraw(); }, { signal: this.events.signal });
-    // A mouse's double click focuses, also on an iPad; a touch double tap is handled on pointerup.
-    canvas.addEventListener('dblclick', () => { if (this.lastPointerType !== 'touch') this.focus(); }, { signal: this.events.signal });
+    canvas.addEventListener('dblclick', e => { if (e instanceof PointerEvent && e.pointerType === 'touch') return; this.returnTo2D?.(); }, { signal: this.events.signal });
     canvas.addEventListener('keydown', this.keyboard, { signal: this.events.signal });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { cancelAnimationFrame(this.frame); this.frame = 0; } else this.requestDraw();
@@ -428,11 +423,10 @@ export class GlassViewer {
     for (const k of [0, 1]) this.lightNow[k] += (this.lightTarget[k] - this.lightNow[k]) * follow;
     if (Math.abs(this.lightTarget[0] - this.lightNow[0]) + Math.abs(this.lightTarget[1] - this.lightNow[1]) > 1e-3) animating = true;
     this.placeLights();
-    // Layers appear from the back over 0.25 seconds; a picked layer glows for 0.6.
+    // Layers appear from the back over 0.25 seconds.
     const now = performance.now();
     for (const r of this.reveals) { const k = Math.min(1, (now - r.start) / 250); this.layers[r.layer].shown = k; if (k < 1) animating = true; }
     this.reveals = this.reveals.filter(r => this.layers[r.layer].shown < 1);
-    for (const layer of this.layers) if (layer.pulse > 0) { layer.pulse = Math.max(0, layer.pulse - dt / 0.6 * 0.5); animating = true; }
     this.adaptResolution(time);
     this.render();
     if (animating || now - this.lastMoved() < 200) this.requestDraw();
@@ -457,8 +451,8 @@ export class GlassViewer {
   private render() {
     const u = this.box.material.uniforms, s = this.settings;
     let slot = this.presenceSlot ? 1 : 0;
-    const planes = u.uPlane.value as THREE.Vector4[], pulse = u.uPulse.value as number[];
-    for (const layer of this.layers) { planes[slot].w = layer.shown; pulse[slot] = layer.pulse; slot++; }
+    const planes = u.uPlane.value as THREE.Vector4[];
+    for (const layer of this.layers) { planes[slot].w = layer.shown; slot++; }
     const forward = new THREE.Vector3(); this.camera.getWorldDirection(forward);
     u.uOrtho.value = this.camera instanceof THREE.OrthographicCamera;
     u.uViewDir.value.copy(forward);
@@ -581,58 +575,6 @@ export class GlassViewer {
   setLayerSpacing(spacing: number) { this.set({ spacing }); }
   setOption(option: string, checked: boolean) { if (option === 'spin') { this.set({ sway: checked }); this.swayTime = 0; } this.requestDraw(); }
 
-  // Picking: the first layer the light path meets through the front face.
-  private selectedLayer = -1;
-  private hitLayer(event: PointerEvent): number {
-    const rect = this.renderer.domElement.getBoundingClientRect();
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(new THREE.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1), this.camera);
-    const hit = ray.intersectObject(this.box)[0];
-    if (!hit || !hit.face) return -1;
-    const normal = hit.face.normal.clone().transformDirection(this.box.matrixWorld);
-    const d = refract(ray.ray.direction.clone(), normal, 1 / 1.5);
-    if (!d) return -1;
-    const [W, H] = this.packet.canvas, S = this.size;
-    const hits = this.layers.map((_, i) => {
-      const plane = this.geometry.planes[i], n = new THREE.Vector3(-plane.gx, -plane.gy, 1);
-      const t = (plane.c - n.dot(hit.point)) / n.dot(d);
-      return { i, t };
-    }).filter(h => h.t > 0).sort((a, b) => a.t - b.t || b.i - a.i);
-    for (const { i, t } of hits) {
-      const p = hit.point.clone().addScaledVector(d, t), layer = this.layers[i];
-      if (!layer.pixels || Math.abs(p.x) > W / 2 || Math.abs(p.y) > H / 2) continue;
-      const [x0, y0, x1, y1] = layer.rect, cx = p.x + W / 2, cy = H / 2 - p.y;
-      const u = (cx - x0) / (x1 - x0), v = (cy - y0) / (y1 - y0);
-      if (u < 0 || u > 1 || v < 0 || v > 1) continue;
-      const px = Math.min(S - 1, Math.floor(u * S)), py = Math.min(S - 1, Math.floor(v * S));
-      if (layer.pixels[(py * S + px) * 4 + 3] > 25) return i;
-    }
-    return -1;
-  }
-  private pick(event: PointerEvent) {
-    const i = this.hitLayer(event);
-    this.selectedLayer = i;
-    if (i >= 0) {
-      const layer = this.layers[i]; layer.pulse = 0.5;
-      this.selectedChanged({ glassLayer: i, name: layer.name, instructions: layer.instructions.map(n => n + 1) });
-    } else this.selectedChanged(null);
-    this.requestDraw();
-  }
-  /** Turn to the nearest view, in azimuth and elevation, where light A, B or D
-   * shows on the selected layer's centroid, if there is one. */
-  focus() {
-    if (this.selectedLayer < 0) { this.fit(); return; }
-    const facts = this.layout.facts[this.selectedLayer], plane = this.geometry.planes[this.selectedLayer];
-    const [x, y] = facts.centroid;
-    const views = glintViews(glassLights(this.packet.canvas, this.settings.light), [x, y, planeZ(plane, x, y)], plane, 60, 1);
-    if (!views.length) { this.fit(); return; }
-    const now = this.camera.position.clone().sub(this.controls.target).normalize();
-    const toVector = (v: { az: number; el: number }) => new THREE.Vector3(Math.sin(v.az * DEG) * Math.cos(v.el * DEG), Math.sin(v.el * DEG), Math.cos(v.az * DEG) * Math.cos(v.el * DEG));
-    let best = views[0], angle = Infinity;
-    for (const view of views) { const a = toVector(view).angleTo(now); if (a < angle - 1e-12) { angle = a; best = view; } }
-    this.motion.turnTo(toVector(best), 500);
-  }
-
   private keyboard = (event: KeyboardEvent) => {
     const key = event.key.toLowerCase();
     if (key === 'f') this.fit();
@@ -698,14 +640,4 @@ export class GlassViewer {
     this.box.geometry.dispose(); this.box.material.dispose(); this.texture.dispose(); this.backgroundTexture?.dispose();
     this.renderer.renderLists.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss(); this.renderer.domElement.remove();
   }
-}
-
-/** Snell's refraction of a unit direction through a surface with the given
- * outward normal; null on total internal reflection. */
-function refract(d: THREE.Vector3, normal: THREE.Vector3, eta: number): THREE.Vector3 | null {
-  const n = normal.clone(); let cos = -n.dot(d);
-  if (cos < 0) { n.negate(); cos = -cos; }
-  const k = 1 - eta * eta * (1 - cos * cos);
-  if (k < 0) return null;
-  return d.clone().multiplyScalar(eta).add(n.multiplyScalar(eta * cos - Math.sqrt(k))).normalize();
 }

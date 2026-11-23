@@ -3,7 +3,7 @@
 	import { t } from '$lib/i18n/index.svelte';
 	import type { PaintResult } from '$lib/features/run/current-work';
 	import { snapshot } from './input';
-	import { PROTOCOL, recall, remember, validViewState, type InitialView, type ViewerCommand, type ViewState } from './protocol';
+	import { PROTOCOL, VIEW_MODE_KEY, recall, remember, validViewState, type InitialView, type LoadWork, type ViewerCommand, type ViewMode, type ViewState } from './protocol';
 	let { result, viewerUrl, isJapanese, onReturn, initialView, command, onViewState }: {
 		result: PaintResult; viewerUrl: string; isJapanese: boolean; onReturn: () => void;
 		initialView?: InitialView; command?: ViewerCommand; onViewState?: (state: ViewState) => void;
@@ -14,6 +14,12 @@
 	let requestId = 0, timer: ReturnType<typeof setTimeout>, activeInput = '';
 	const input = $derived.by(() => { try { return { json: snapshot(result), error: '' }; } catch (e) { return { json: '', error: e instanceof Error ? e.message : 'invalid_input' }; } });
 	const src = $derived(`${viewerUrl}#mount=${encodeURIComponent(mountId)}-${attempt}`);
+	function readViewMode(): ViewMode | undefined {
+		try {
+			const mode = window.localStorage.getItem(VIEW_MODE_KEY);
+			if (mode === 'glass' || mode === 'solids') return mode;
+		} catch { /* Storage is optional. */ }
+	}
 	function send(type: string, payload: Record<string, unknown> = {}) {
 		frame?.contentWindow?.postMessage({ protocol: PROTOCOL, type, mountId: `${mountId}-${attempt}`, requestId, ...payload }, window.location.origin);
 	}
@@ -40,6 +46,10 @@
 				failure = data.reason.slice(0, 500); preparing = false; clearTimeout(timer);
 			} else if (data.type === 'view-state' && validViewState(data.viewState)) {
 				remember(activeInput, data.viewState);
+				if (data.viewState.viewMode) {
+					try { window.localStorage.setItem(VIEW_MODE_KEY, data.viewState.viewMode); }
+					catch { /* Storage is optional. */ }
+				}
 				onViewState?.(data.viewState);
 			} else if (data.type === 'return-2d') onReturn();
 		};
@@ -51,8 +61,11 @@
 		if (input.error) { failure = input.error; preparing = false; return; }
 		if (!ready) return;
 		activeInput = input.json; requestId += 1; failure = ''; preparing = true; waitForViewer();
-		send('load-work', { inputJson: activeInput, locale: isJapanese ? 'ja' : 'en',
-			theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light', viewState: recall(activeInput), initialView: untrack(() => initialView) });
+		const viewMode = readViewMode();
+		const payload: LoadWork = { inputJson: activeInput, locale: isJapanese ? 'ja' : 'en',
+			theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light', viewState: recall(activeInput), initialView: untrack(() => initialView) };
+		if (viewMode !== undefined) payload.viewMode = viewMode;
+		send('load-work', payload);
 	});
 	$effect(() => { if (ready && command) send('viewer-command', { action: command.action, value: command.value }); });
 </script>

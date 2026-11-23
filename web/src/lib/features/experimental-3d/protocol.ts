@@ -2,6 +2,12 @@
 export const PROTOCOL = 'inku.ddl3d.v1';
 export type InitialView = { pixelWidth: number; pixelHeight: number; panX: number; panY: number; zoom: number };
 export type ViewerCommand = { id: number; action: 'zoom' | 'reset'; value?: number };
+export type ViewMode = 'glass' | 'solids';
+export type LoadWork = {
+	inputJson: string; locale: 'ja' | 'en'; theme: 'light' | 'dark';
+	viewState?: ViewState; initialView?: InitialView; viewMode?: ViewMode;
+};
+export const VIEW_MODE_KEY = 'inku.ddl3d.viewMode';
 export type ViewState = {
 	position: [number, number, number]; target: [number, number, number]; zoom: number;
 	projection: 'perspective' | 'orthographic'; depth: number; orthoHeight: number;
@@ -9,7 +15,7 @@ export type ViewState = {
 	background?: 'none' | 'support' | 'sky' | 'stars' | 'paint' | 'white' | 'black';
 	referenceHeight?: number;
 	displayZoom?: number;
-	viewMode?: 'glass' | 'solids';
+	viewMode?: ViewMode;
 	glass?: { angle: number; leaf: number; light: number; glassColor: 'none' | 'background' | 'layers'; frictionless: boolean };
 	solids?: { frictionless: boolean; light: number; open: boolean };
 };

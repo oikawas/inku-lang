@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Web 3D opens in Solids and remembers the last presentation across works and page reloads. The shared viewer removes object and layer selection. Double-click or double-tap the artwork to return to 2D.
-
 - Swift drawing defaults explain automatic saving at the top of the page and offer a retry below the changed section only if saving fails. The defaults are restored before the works database opens. Saijiki on iPhone and iPad describes tap gestures.
 - Swift bundles retry settings for the sketch, composition, laws and colors readers.
 
@@ -806,6 +804,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.389 (2026-11-24 / Build 1465)
+
+- Web 3D opens in Solids and remembers the last presentation across works and page reloads. The shared viewer removes object and layer selection. Double-click or double-tap the artwork to return to 2D.
 
 ## v2.15.388 (2026-11-22 / Build 1464)
 

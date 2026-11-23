@@ -1,5 +1,9 @@
 # inku Swift Implementation Specification
 
+## 2026-11-24 Caption typography and placement
+
+Vertical captions show each character of a leading batch number such as `#50` upright. Bracketed comments and refinement-direction lines use a muted color in both writing directions. In the workspace and the iPhone viewer, a horizontal caption plate uses its natural width and aligns to the chosen edge when it fits within 75% of the available width. Longer captions wrap across the available width. With a caption visible, fit centers the work in the space outside the plate. Subsequent zooming and panning can overlap the plate.
+
 ## 2026-11-17 Saijiki v4 and DB v10
 
 On iPhone and iPad, Saijiki explains how to tap a word to see its example. If an instruction draft is open, the same tap inserts a word that can be inserted.

@@ -1,5 +1,9 @@
 # inku Swift Implementation Specification
 
+## 2026-11-24 3D display mode
+
+The 3D viewer on macOS, iPhone, and iPad opens in Solids on first use. It saves the chosen mode, Solids or Glass, under `ddl3d.viewMode` and uses it for other works and after restarting the app. Shape selection and Fit Selection have been removed, superseding the selection behavior recorded in the 2026-10-18 section.
+
 ## 2026-11-17 Saijiki v4 and DB v10
 
 On iPhone and iPad, Saijiki explains how to tap a word to see its example. If an instruction draft is open, the same tap inserts a word that can be inserted.

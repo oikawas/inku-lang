@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The Swift 3D viewer defaults to Solids, remembers the chosen mode across works and restarts, and removes shape selection.
+
 - Swift drawing defaults explain automatic saving at the top of the page and offer a retry below the changed section only if saving fails. The defaults are restored before the works database opens. Saijiki on iPhone and iPad describes tap gestures.
 - Swift bundles retry settings for the sketch, composition, laws and colors readers.
 

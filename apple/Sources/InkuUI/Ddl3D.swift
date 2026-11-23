@@ -224,6 +224,7 @@ public struct Ddl3DRendered: Equatable, Sendable {
 public final class Ddl3DController {
     public static let protocolName = "inku.ddl3d.v1"
     public static let deadline: Duration = .seconds(15)
+    static let viewModeKey = "ddl3d.viewMode"
 
     public private(set) var preparing = false
     public private(set) var failure: String?
@@ -246,8 +247,16 @@ public final class Ddl3DController {
     private var locale = "ja"
     private var activeInput = ""
     private var timer: Task<Void, Never>?
+    private let defaults: UserDefaults
 
-    public init() {}
+    public convenience init() { self.init(defaults: .standard) }
+
+    init(defaults: UserDefaults) { self.defaults = defaults }
+
+    private func validViewMode(_ value: Any?) -> String? {
+        guard let mode = value as? String, mode == "glass" || mode == "solids" else { return nil }
+        return mode
+    }
 
     /// A new 3D view (Web onMount): a fresh identity, then the viewer's ready state within the deadline.
     public func mount(page: Ddl3DPage) {
@@ -330,6 +339,9 @@ public final class Ddl3DController {
             guard let state = body["viewState"] as? String else { return }
             Ddl3DViewMemory.remember(activeInput, state: state)
             if let object = try? JSONSerialization.jsonObject(with: Data(state.utf8)) as? [String: Any] {
+                if let mode = validViewMode(object["viewMode"]) {
+                    defaults.set(mode, forKey: Self.viewModeKey)
+                }
                 displayZoom = (object["displayZoom"] as? Double).flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 1
             }
         case "return-2d":
@@ -355,6 +367,9 @@ public final class Ddl3DController {
             waitForViewer()
             var message: [String: Any] = ["inputJson": json, "locale": locale == "en" ? "en" : "ja",
                                           "theme": theme == "dark" ? "dark" : "light"]
+            if let mode = validViewMode(defaults.object(forKey: Self.viewModeKey)) {
+                message["viewMode"] = mode
+            }
             if let state = Ddl3DViewMemory.recall(json),
                let object = try? JSONSerialization.jsonObject(with: Data(state.utf8)) as? [String: Any] {
                 message["viewState"] = object

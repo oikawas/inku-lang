@@ -1,5 +1,9 @@
 # inku Swift Implementation Specification
 
+## 2026-11-24 Caption typography and placement
+
+Vertical captions show each character of a leading batch number such as `#50` upright. Bracketed comments and refinement-direction lines use a muted color in both writing directions. In the workspace and the iPhone viewer, a horizontal caption plate uses its natural width and aligns to the chosen edge when it fits within 75% of the available width. Longer captions wrap across the available width. With a caption visible, fit centers the work in the space outside the plate. Subsequent zooming and panning can overlap the plate.
+
 ## 2026-11-24 3D display mode
 
 The 3D viewer on macOS, iPhone, and iPad opens in Solids on first use. It saves the chosen mode, Solids or Glass, under `ddl3d.viewMode` and uses it for other works and after restarting the app. Shape selection and Fit Selection have been removed, superseding the selection behavior recorded in the 2026-10-18 section.

@@ -51,6 +51,8 @@ struct ArtworkCanvas: View {
     @Environment(\.displayScale) private var displayScale
     @Environment(\.inkuTooltipsCovered) private var covered
     @Environment(\.inkuPhoneLayout) private var phone
+    @Environment(\.inkuTextScale) private var textScale
+    @Environment(\.inkuMinimumFontSize) private var minimumFontSize
     @State private var localPicture = CanvasPicture()
     private var picture: CanvasPicture { handoffPicture ?? localPicture }
     @State private var localViewport = CanvasViewport()
@@ -60,6 +62,11 @@ struct ArtworkCanvas: View {
     @State private var fitZoom: CGFloat = 1
     @State private var svgKey = 0
     @State private var verticalCaption = false
+    @State private var captionSize = CGSize.zero
+
+    private var captionShown: Bool { display.preferences.captionVisible && !caption.isEmpty }
+    private var captionOnRight: Bool { display.preferences.captionPosition == "right" }
+    private var captionIsVertical: Bool { display.preferences.captionVertical && verticalCaption }
 
     private var scale: CGFloat {
         get { viewport?.wrappedValue.scale ?? localViewport.scale }
@@ -77,13 +84,16 @@ struct ArtworkCanvas: View {
         case .viewer: viewerBody
         } }
         .onChange(of: caption, initial: true) { _, value in verticalCaption = CanvasInteraction.supportsVerticalCaption(value) }
+        .onChange(of: captionShown) { if replacement == nil { reset() } }
+        .onChange(of: display.preferences.captionVertical) { if captionShown, replacement == nil { reset() } }
+        .onChange(of: display.preferences.captionPosition) { if captionShown, replacement == nil { reset() } }
     }
 
     /// Full-screen iPhone viewing: fit to the whole available area, with the existing pinch and pan behavior.
     private var viewerBody: some View {
         GeometryReader { geometry in
             let ratio = CGFloat(aspectRatio ?? Double(imageAspect))
-            let box = CanvasInteraction.viewerPaper(in: geometry.size, aspect: ratio).size
+            let box = CanvasInteraction.viewerPaper(in: pictureArea(geometry.size).size, aspect: ratio).size
             interactiveCanvas(size: geometry.size, box: box)
                 .task(id: covered ? nil : requestKey(box: box)) { if !covered { await render(box: box) } }
                 .onChange(of: ratio, initial: true) { _, ratio in onViewerAspect?(ratio) }
@@ -131,7 +141,21 @@ struct ArtworkCanvas: View {
     /// The Web fit for this canvas: the saved proportion, or the picture's own until a saved one is known.
     private func webFit(in size: CGSize) -> (box: CGSize, zoom: CGFloat) {
         let saved = aspectRatio.map { CGFloat($0) }.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+        let area = pictureArea(size)
+        if area.size != size {
+            let ratio = saved ?? imageAspect
+            let box = CanvasInteraction.fittedPicture(aspect: ratio, in: area).size
+            return (box, max(box.width, box.height) / 400)
+        }
         return CanvasInteraction.webFit(area: size, ratio: saved ?? imageAspect)
+    }
+
+    private func pictureArea(_ size: CGSize) -> CGRect {
+        let area = CGRect(origin: .zero, size: size)
+        guard replacement == nil, captionShown, captionSize != .zero else { return area }
+        let inset: CGFloat = style == .embedded || (style == .viewer && phone) ? 24 : 12
+        return CaptionLayout.pictureArea(size, plate: captionSize, vertical: captionIsVertical, right: captionOnRight,
+                                         edge: captionIsVertical ? inset : (style == .embedded ? 24 : 58), gap: inset)
     }
 
     /// Web `.zoom-controls`: one capsule with −, the percentage, ＋ and a fit button, 14pt above the bottom.
@@ -229,7 +253,8 @@ struct ArtworkCanvas: View {
               return ZStack {
                 if box == nil { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.quaternary.opacity(0.3)) }
                 if let image = picture.image {
-                    fitted(image, box: box)
+                    fitted(image, box: box ?? (pictureArea(size).size == size ? nil : pictureArea(size).size))
+                        .offset(x: pictureArea(size).midX - size.width / 2, y: pictureArea(size).midY - size.height / 2)
                         .scaleEffect(scale).offset(offset)
                         .gesture(MagnificationGesture()
                             .onChanged { value in
@@ -313,8 +338,9 @@ struct ArtworkCanvas: View {
     /// The fitted picture at 100% in the canvas area: centered in the Web box, or inside the embedded frame's margin.
     private func fittedRect(in size: CGSize, box: CGSize?) -> CGRect? {
         guard let image = picture.image, image.width > 0, image.height > 0 else { return nil }
-        let container = box.map { CGRect(x: (size.width - $0.width) / 2, y: (size.height - $0.height) / 2, width: $0.width, height: $0.height) }
-            ?? CGRect(origin: .zero, size: size).insetBy(dx: 18, dy: 18)
+        let area = pictureArea(size)
+        let container = box.map { CGRect(x: area.midX - $0.width / 2, y: area.midY - $0.height / 2, width: $0.width, height: $0.height) }
+            ?? (area.size == size ? area.insetBy(dx: 18, dy: 18) : area)
         return CanvasInteraction.fittedPicture(aspect: CGFloat(image.width) / CGFloat(image.height), in: container)
     }
 
@@ -388,8 +414,40 @@ struct ArtworkCanvas: View {
     }
     private var markedCaption: AttributedString {
         var value = AttributedString(caption)
+        for span in CaptionLayout.commentRanges(caption) {
+            if let range = Range(span, in: caption), let attributed = Range(range, in: value) {
+                value[attributed].foregroundColor = (style == .embedded ? Color.primary : Color(white: 0.99)).opacity(0.62)
+            }
+        }
         if let quote = activeQuote, let range = value.range(of: quote) { value[range].backgroundColor = .accentColor.opacity(0.4) }
         return value
+    }
+
+    private func measurePlate<Plate: View>(_ plate: Plate) -> some View {
+        plate.onGeometryChange(for: CGSize.self) { $0.size } action: { captionSize = $0 }
+    }
+
+    private func horizontalCaption(size: CGSize, margin: CGFloat, fontSize: CGFloat, lines: Int) -> some View {
+        let font = CTFontCreateUIFontForLanguage(.system, fontSize, nil) ?? CTFontCreateWithName("Helvetica" as CFString, fontSize, nil)
+        let longest = caption.split(whereSeparator: \.isNewline).map { line -> CGFloat in
+            let attributed = NSAttributedString(string: String(line), attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
+            return CGFloat(CTLineGetTypographicBounds(CTLineCreateWithAttributedString(attributed), nil, nil, nil))
+        }.max() ?? 0
+        let width = CaptionLayout.plateWidth(available: max(1, size.width - 2 * margin), natural: ceil(longest) + 28)
+        let alignment: Alignment = captionOnRight ? .trailing : .leading
+        return measurePlate(
+            Text(markedCaption).font(.system(size: fontSize)).lineSpacing(14 * 0.55).lineLimit(lines)
+                .multilineTextAlignment(captionOnRight ? .trailing : .leading)
+                .foregroundStyle(Color(white: 0.99))
+                .frame(width: max(1, width - 28), alignment: alignment)
+                .padding(.vertical, 9).padding(.horizontal, 14)
+                .background(Color(white: 0.07, opacity: 0.78), in: RoundedRectangle(cornerRadius: 8))
+        )
+        .shadow(color: .black.opacity(0.22), radius: 9, y: 4)
+        .frame(maxWidth: .infinity, alignment: alignment)
+        .padding(.horizontal, margin)
+        .frame(maxHeight: .infinity, alignment: .bottom)
+        .padding(.bottom, 58)
     }
     /// The phone viewer enlarges the caption while keeping the workspace's horizontal plate.
     private func phoneViewerCaption(size: CGSize) -> some View {
@@ -401,27 +459,18 @@ struct ArtworkCanvas: View {
             if display.preferences.captionVertical && verticalCaption {
                 HStack(alignment: .bottom) {
                     if right { Spacer(minLength: 0) }
-                    VerticalCaption(text: caption, color: Color(white: 0.99), highlight: activeQuote, fontSize: fontSize)
+                    measurePlate(VerticalCaption(text: caption, color: Color(white: 0.99), highlight: activeQuote, fontSize: fontSize)
                         // The viewer used the workspace's already wider and taller frame. Never shrink that frame;
                         // grow it for larger text where the phone's width allows it.
                         .frame(width: max(1, min(max(170 * factor, 13 * 14 * 1.55), size.width * 0.4, availableWidth - 24)),
                                height: max(80, size.height - 116))
                         .foregroundStyle(Color(white: 0.99)).padding(12)
-                        .background(Color(white: 0.07, opacity: 0.78), in: RoundedRectangle(cornerRadius: 8))
+                        .background(Color(white: 0.07, opacity: 0.78), in: RoundedRectangle(cornerRadius: 8)))
                     if !right { Spacer(minLength: 0) }
                 }
                 .padding(.horizontal, 24).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 58)
             } else {
-                Text(markedCaption).font(.system(size: fontSize)).lineSpacing(14 * 0.55).lineLimit(4)
-                    .multilineTextAlignment(right ? .trailing : .leading)
-                    .foregroundStyle(Color(white: 0.99))
-                    .frame(maxWidth: .infinity, alignment: right ? .trailing : .leading)
-                    .padding(.vertical, 9).padding(.horizontal, 14)
-                    .background(Color(white: 0.07, opacity: 0.78), in: RoundedRectangle(cornerRadius: 8))
-                    .shadow(color: .black.opacity(0.22), radius: 9, y: 4)
-                    .padding(.horizontal, size.width * 0.1)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .padding(.bottom, 58)
+                horizontalCaption(size: size, margin: 24, fontSize: fontSize, lines: 4)
             }
         }
         .textSelection(.enabled).allowsHitTesting(true)
@@ -430,7 +479,7 @@ struct ArtworkCanvas: View {
     private func captionOverlay(size: CGSize) -> some View {
         HStack(alignment: .bottom) {
             if display.preferences.captionPosition == "right" { Spacer(minLength: 0) }
-            Group {
+            measurePlate(Group {
                 if display.preferences.captionVertical && verticalCaption {
                     VerticalCaption(text: caption, highlight: activeQuote)
                         .frame(width: min(170, size.width * 0.28), height: min(320, size.height * 0.8))
@@ -440,34 +489,26 @@ struct ArtworkCanvas: View {
                 }
             }
             .foregroundStyle(.primary).padding(12)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6)))
             if display.preferences.captionPosition != "right" { Spacer(minLength: 0) }
         }.padding(24).frame(maxHeight: .infinity, alignment: .bottom)
     }
 
-    /// Web `.instruction-caption`: a dark plate 10% in from each side, 58pt above the bottom, three lines at most.
+    /// The workspace plate is 58pt above the bottom. Horizontal captions have up to three lines.
     /// The vertical form runs from 58pt to 58pt at the chosen side.
     private func workspaceCaption(size: CGSize) -> some View {
         let right = display.preferences.captionPosition == "right"
         return Group {
             if display.preferences.captionVertical && verticalCaption {
-                VerticalCaption(text: caption, color: Color(white: 0.99), highlight: activeQuote)
+                measurePlate(VerticalCaption(text: caption, color: Color(white: 0.99), highlight: activeQuote)
                     .frame(width: min(size.width * 0.4, 13 * 14 * 1.55), height: max(80, size.height - 116))
                     .padding(.vertical, 9).padding(.horizontal, 14)
-                    .background(Color(white: 0.07, opacity: 0.78), in: RoundedRectangle(cornerRadius: 8))
+                    .background(Color(white: 0.07, opacity: 0.78), in: RoundedRectangle(cornerRadius: 8)))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: right ? .trailing : .leading)
                     .padding(.horizontal, 12).padding(.vertical, 58)
             } else {
-                Text(markedCaption).inkuFont(14).lineSpacing(14 * 0.55).lineLimit(3)
-                    .multilineTextAlignment(right ? .trailing : .leading)
-                    .foregroundStyle(Color(white: 0.99))
-                    .frame(maxWidth: .infinity, alignment: right ? .trailing : .leading)
-                    .padding(.vertical, 9).padding(.horizontal, 14)
-                    .background(Color(white: 0.07, opacity: 0.78), in: RoundedRectangle(cornerRadius: 8))
-                    .shadow(color: .black.opacity(0.22), radius: 9, y: 4)
-                    .padding(.horizontal, size.width * 0.1)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .padding(.bottom, 58)
+                horizontalCaption(size: size, margin: 18,
+                                  fontSize: InkuTypography.size(14, scale: textScale, minimum: minimumFontSize), lines: 3)
             }
         }
         .textSelection(.enabled)
@@ -575,6 +616,49 @@ public final class CanvasPicture {
 }
 
 
+enum CaptionLayout {
+    private static let batchNumber = try! NSRegularExpression(pattern: #"^#[0-9]+"#)
+    private static let refinement = try! NSRegularExpression(pattern: #"^[ \t　]*(?:推敲方針|Refinement direction)[ \t　]*[:：]"#)
+    private static let comment = try! NSRegularExpression(pattern: #"\[[^\[\]\n]*\]|［[^［］\n]*］"#)
+
+    static func batchNumberRange(_ text: String) -> NSRange? {
+        batchNumber.firstMatch(in: text, range: NSRange(location: 0, length: text.utf16.count))?.range
+    }
+
+    static func commentRanges(_ text: String) -> [NSRange] {
+        let lines = text.components(separatedBy: "\n")
+        var offset = 0
+        var ranges: [NSRange] = []
+        for (index, line) in lines.enumerated() {
+            let length = line.utf16.count
+            let lineEnd = index < lines.count - 1 && line.hasSuffix("\r") ? length - 1 : length
+            let content = NSRange(location: 0, length: lineEnd)
+            if refinement.firstMatch(in: line, range: content) != nil {
+                ranges.append(NSRange(location: offset, length: lineEnd))
+            } else {
+                ranges += comment.matches(in: line, range: content).map {
+                    NSRange(location: offset + $0.range.location, length: $0.range.length)
+                }
+            }
+            offset += length + 1
+        }
+        return ranges
+    }
+
+    static func plateWidth(available: CGFloat, natural: CGFloat) -> CGFloat {
+        natural <= available * 0.75 ? natural : available
+    }
+
+    static func pictureArea(_ size: CGSize, plate: CGSize, vertical: Bool, right: Bool, edge: CGFloat, gap: CGFloat) -> CGRect {
+        if vertical {
+            let width = min(size.width, max(120, size.width - plate.width - edge - gap))
+            return CGRect(x: right ? 0 : size.width - width, y: 0, width: width, height: size.height)
+        }
+        let height = min(size.height, max(120, size.height - plate.height - edge - gap))
+        return CGRect(x: 0, y: 0, width: size.width, height: height)
+    }
+}
+
 private struct VerticalCaption: View {
     let text: String
     var color: Color? = nil
@@ -584,29 +668,66 @@ private struct VerticalCaption: View {
         Canvas { context, size in
             context.withCGContext { cg in
                 let font = CTFontCreateWithName("HiraginoMincho-W3" as CFString, fontSize, nil)
+                let ink = (color ?? .primary).resolve(in: context.environment).cgColor
                 let attributes: [NSAttributedString.Key: Any] = [
                     NSAttributedString.Key(kCTFontAttributeName as String): font,
                     NSAttributedString.Key(kCTVerticalFormsAttributeName as String): true,
-                    NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true,
+                    NSAttributedString.Key(kCTForegroundColorAttributeName as String): ink,
                 ]
                 let string = NSMutableAttributedString(string: text, attributes: attributes)
-                if let highlight, !highlight.isEmpty {
-                    let range = (text as NSString).range(of: highlight)
-                    if range.location != NSNotFound {
-                        string.addAttribute(NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String), value: false, range: range)
-                        string.addAttribute(NSAttributedString.Key(kCTForegroundColorAttributeName as String), value: Color.yellow.resolve(in: context.environment).cgColor, range: range)
-                    }
+                let lit = Color.yellow.resolve(in: context.environment).cgColor
+                let highlighted = highlight.flatMap { quote -> NSRange? in
+                    guard !quote.isEmpty else { return nil }
+                    let range = (text as NSString).range(of: quote)
+                    return range.location == NSNotFound ? nil : range
                 }
+                func paint(_ range: NSRange, _ color: CGColor) {
+                    string.addAttribute(NSAttributedString.Key(kCTForegroundColorAttributeName as String), value: color, range: range)
+                }
+                for range in CaptionLayout.commentRanges(text) {
+                    if let faint = ink.copy(alpha: ink.alpha * 0.62) { paint(range, faint) }
+                }
+                if let highlighted { paint(highlighted, lit) }
+                let number = CaptionLayout.batchNumberRange(text)
+                if let number { paint(number, CGColor(gray: 0, alpha: 0)) }
                 let setter = CTFramesetterCreateWithAttributedString(string)
                 let frame = CTFramesetterCreateFrame(setter, CFRange(location: 0, length: 0),
                     CGPath(rect: CGRect(origin: .zero, size: size), transform: nil),
                     [kCTFrameProgressionAttributeName: CTFrameProgression.rightToLeft.rawValue] as CFDictionary)
                 cg.saveGState()
-                cg.setFillColor((color ?? .primary).resolve(in: context.environment).cgColor)
                 cg.translateBy(x: 0, y: size.height); cg.scaleBy(x: 1, y: -1)
-                CTFrameDraw(frame, cg); cg.restoreGState()
+                CTFrameDraw(frame, cg)
+                // Use the original character slots of the vertical layout, then draw the ASCII glyphs upright.
+                if let number {
+                    drawUprightNumber(number, in: frame, font: font, ink: ink, lit: lit, highlighted: highlighted, context: cg)
+                }
+                cg.restoreGState()
             }
         }.accessibilityLabel(text)
+    }
+
+    private func drawUprightNumber(_ number: NSRange, in frame: CTFrame, font: CTFont, ink: CGColor, lit: CGColor,
+                                   highlighted: NSRange?, context: CGContext) {
+        let lines = CTFrameGetLines(frame) as! [CTLine]
+        var origins = [CGPoint](repeating: .zero, count: lines.count)
+        CTFrameGetLineOrigins(frame, CFRange(), &origins)
+        context.textMatrix = .identity
+        for (line, origin) in zip(lines, origins) {
+            let range = CTLineGetStringRange(line)
+            let slots = NSIntersectionRange(number, NSRange(location: range.location, length: range.length))
+            for index in slots.location..<NSMaxRange(slots) {
+                let color = highlighted.map { NSLocationInRange(index, $0) } == true ? lit : ink
+                let glyph = CTLineCreateWithAttributedString(NSAttributedString(
+                    string: (text as NSString).substring(with: NSRange(location: index, length: 1)),
+                    attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font,
+                                 NSAttributedString.Key(kCTForegroundColorAttributeName as String): color]))
+                let bounds = CTLineGetBoundsWithOptions(glyph, .useGlyphPathBounds)
+                let start = CTLineGetOffsetForStringIndex(line, index, nil)
+                let end = CTLineGetOffsetForStringIndex(line, index + 1, nil)
+                context.textPosition = CGPoint(x: origin.x - bounds.midX, y: origin.y - (start + end) / 2 - bounds.midY)
+                CTLineDraw(glyph, context)
+            }
+        }
     }
 }
 

@@ -72,7 +72,11 @@
 
 <div class="presentation-overlay" role="dialog" aria-modal="true" aria-label={t().canvasPresentationTitle}>
 	<div class="presentation-stage" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
-		<div class="presentation-art" style:left={showCaption ? `${artworkArea.x}px` : undefined}
+		<div class="presentation-art"
+			style:justify-content={showCaption && instructionCaptionVertical
+				? (instructionCaptionPosition === 'right' ? 'flex-end' : 'flex-start')
+				: undefined}
+			style:left={showCaption ? `${artworkArea.x}px` : undefined}
 			style:top={showCaption ? `${artworkArea.y}px` : undefined}
 			style:width={showCaption ? `${artworkArea.width}px` : undefined}
 			style:height={showCaption ? `${artworkArea.height}px` : undefined}>

@@ -31,9 +31,13 @@ export function captionArtworkFit(stage: Size, art: Size, caption: Caption | nul
 	const zoom = caption
 		? Math.min(10, scale)
 		: Math.max(0.25, Math.min(10, +scale.toFixed(2)));
+	const horizontalSlack = area.width - art.width * zoom;
+	const x = caption?.vertical
+		? area.x + (caption.right ? horizontalSlack : 0) + (art.width * zoom - stage.width) / 2
+		: area.x + (area.width - stage.width) / 2;
 	return {
 		zoom,
-		x: area.x + (area.width - stage.width) / 2,
+		x,
 		y: area.y + (area.height - stage.height) / 2
 	};
 }

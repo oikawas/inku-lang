@@ -49,7 +49,7 @@ test('a short caption fits within three quarters of the available width', () => 
 	assert.equal(captionWidth(800, 1100), 800);
 });
 
-test('fit leaves equal margins of at least 24px away from a visible caption', () => {
+test('fit centers artwork above a horizontal caption and places it 24px from a vertical caption', () => {
 	const stage = { width: 900, height: 600 };
 	const art = { width: 400, height: 400 };
 	const caption = { x: 68, y: 58, width: 400, height: 80 };
@@ -64,17 +64,23 @@ test('fit leaves equal margins of at least 24px away from a visible caption', ()
 		assert.equal(center - half, y - (center + half));
 		assert.ok(center - half >= 24);
 	}
+	const wideStage = { ...stage, width: 1500 };
 	for (const right of [false, true]) {
-		const vertical = { ...caption, x: right ? 432 : 68, vertical: true, right };
+		const vertical = { ...caption, x: right ? 1032 : 68, vertical: true, right };
 		const start = right ? 0 : vertical.x + vertical.width;
-		const end = right ? vertical.x : stage.width;
-		assert.deepEqual(captionArtworkArea(stage, vertical), { x: start + 24, y: 0, width: 384, height: 600 });
-		const fit = captionArtworkFit(stage, art, vertical);
-		const center = stage.width / 2 + fit.x;
-		const half = art.width * fit.zoom / 2;
-		assert.equal(center - half - start, end - (center + half));
-		assert.ok(center - half - start >= 24);
-		assert.equal(fit.y, 0);
+		const end = right ? vertical.x : wideStage.width;
+		assert.deepEqual(captionArtworkArea(wideStage, vertical), { x: start + 24, y: 0, width: 984, height: 600 });
+		for (const work of [art, { width: 400, height: 100 }]) {
+			const fit = captionArtworkFit(wideStage, work, vertical);
+			assert.equal(fit.zoom, Math.min(984 / work.width, 504 / work.height));
+			const center = wideStage.width / 2 + fit.x;
+			const half = work.width * fit.zoom / 2;
+			const left = center - half - start;
+			const rightGap = end - (center + half);
+			assert.equal(right ? rightGap : left, 24);
+			assert.ok((right ? left : rightGap) >= 24);
+			assert.equal(fit.y, 0);
+		}
 	}
 });
 

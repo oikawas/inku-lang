@@ -808,6 +808,8 @@ export const en: LangPack = {
 	tooltipCanvasDownloadPng: 'Download as PNG (select resolution)',
 	tooltipCanvasDownloadCard: 'Exports the work on the canvas as a share card. The page shape and seal follow the settings.',
 	tooltipCanvasTabCanvas: 'Shows the canvas of the work',
+	tooltipCanvasTabLineage: 'Shows how this work was derived.',
+	tooltipCanvasTabLineageGenerations: (maximum, current) => `Shows how this work was derived. ${maximum}-${current} means the deepest generation in this lineage is ${maximum} and the displayed work is generation ${current} (the origin is 1).`,
 	tooltipCanvasTabRefine: 'Make and choose candidates that vary exactly one of performance, composition, reading, or catalog from the current work',
 	tooltipCanvasTabCompare: 'Compare the target work with drawings made through different inference models',
 	tooltipCanvasTabPrompts: "Show the prompts used in each drawing step",

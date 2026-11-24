@@ -806,6 +806,8 @@ export const ja: LangPack = {
 	tooltipCanvasDownloadPng: 'PNG形式でダウンロード (各解像度)',
 	tooltipCanvasDownloadCard: '表示中の作品を共有カードとして書き出します。版面と刻印は設定に従います。',
 	tooltipCanvasTabCanvas: '描画された作品のキャンバスを表示します',
+	tooltipCanvasTabLineage: '作品の派生関係を表示します。',
+	tooltipCanvasTabLineageGenerations: (maximum, current) => `作品の派生関係を表示します。${maximum}-${current} は、この系譜のいちばん深い世代が ${maximum}、表示中の作品が ${current} 世代目であることを表します（起点が 1）。`,
 	tooltipCanvasTabRefine: '現在の作品から、タッチ・配置・読み取り・色のうち1種類だけを変えた候補を作って選びます',
 	tooltipCanvasTabCompare: '対象作品と、異なる推論モデルで描画した結果を比較します',
 	tooltipCanvasTabPrompts: "描画に用いられた各工程のプロンプトを表示します",

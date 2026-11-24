@@ -698,6 +698,8 @@ export interface LangPack {
 	tooltipCanvasDownloadPng: string;
 	tooltipCanvasDownloadCard: string;
 	tooltipCanvasTabCanvas: string;
+	tooltipCanvasTabLineage: string;
+	tooltipCanvasTabLineageGenerations: (maximum: number, current: number) => string;
 	tooltipCanvasTabRefine: string;
 	tooltipCanvasTabCompare: string;
 	tooltipCanvasTabPrompts: string;

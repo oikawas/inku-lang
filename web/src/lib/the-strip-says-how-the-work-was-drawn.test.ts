@@ -13,7 +13,7 @@ import { workRouteLabel } from './draw-route.ts';
 import { drawOptionRows, INPUT_PANEL_ORDER } from './features/draw-options.ts';
 import { ja } from './i18n/ja.ts';
 import { en } from './i18n/en.ts';
-import { lineageTabLabel } from './features/canvas/lineage-tab-label.ts';
+import { lineageTabText } from './features/canvas/lineage-tab-label.ts';
 import { sketchStateShort } from './sketch.ts';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
@@ -107,17 +107,37 @@ test('while a drawing runs, the strip keeps naming the work whose picture is on 
 	assert.match(PAGE, /liveStatusHistoryItem\s*\?\? \(heldStatus && work\.result && heldStatus\.result === work\.result \? heldStatus\.item : null\)/);
 	// A just-saved result whose generation is not read yet is not called standalone.
 	assert.match(PANEL, /statusGenerationPending = \$derived\(!lineageHistoryItem && !!result\?\.history_id\)/);
-	assert.match(PANEL, /lineageTabLabel\(t\(\), !!result, statusGenerationPending/);
+	assert.match(PANEL, /lineageTabText\(t\(\), !!result, statusGenerationPending/);
 	// The creation time reads the same work, not only the selected one.
 	assert.match(PAGE, /const at = statusHistoryItem\?\.at \?\? work\.result\?\.history_at \?\? null;/);
 });
 
 test('the lineage tab names the maximum and current generations, and the strip starts with conditions', () => {
-	assert.equal(lineageTabLabel(ja, true, false, 3, 2), '系譜 3-2');
-	assert.equal(lineageTabLabel(en, true, false, 3, 2), 'Lineage 3-2');
-	assert.equal(lineageTabLabel(ja, true, false, null, null), '系譜 1-1');
-	assert.equal(lineageTabLabel(ja, true, true, null, null), '系譜');
-	assert.equal(lineageTabLabel(ja, false, false, null, null), '系譜');
+	assert.deepEqual(lineageTabText(ja, true, false, 3, 2), {
+		label: '系譜 3-2',
+		tooltip: '作品の派生関係を表示します。3-2 は、この系譜のいちばん深い世代が 3、表示中の作品が 2 世代目であることを表します（起点が 1）。'
+	});
+	assert.deepEqual(lineageTabText(en, true, false, 3, 2), {
+		label: 'Lineage 3-2',
+		tooltip: 'Shows how this work was derived. 3-2 means the deepest generation in this lineage is 3 and the displayed work is generation 2 (the origin is 1).'
+	});
+	assert.deepEqual(lineageTabText(ja, true, false, null, null), {
+		label: '系譜 1-1',
+		tooltip: '作品の派生関係を表示します。1-1 は、この系譜のいちばん深い世代が 1、表示中の作品が 1 世代目であることを表します（起点が 1）。'
+	});
+	assert.deepEqual(lineageTabText(en, true, false, null, null), {
+		label: 'Lineage 1-1',
+		tooltip: 'Shows how this work was derived. 1-1 means the deepest generation in this lineage is 1 and the displayed work is generation 1 (the origin is 1).'
+	});
+	for (const [hasWork, pending] of [[true, true], [false, false]]) {
+		assert.deepEqual(lineageTabText(ja, hasWork, pending, null, null), {
+			label: '系譜', tooltip: '作品の派生関係を表示します。'
+		});
+		assert.deepEqual(lineageTabText(en, hasWork, pending, null, null), {
+			label: 'Lineage', tooltip: 'Shows how this work was derived.'
+		});
+	}
+	assert.match(PANEL, /<Tooltip placement="bottom" text=\{lineageTab\.tooltip\}>\s*<button class="rtab lineage-tab"[^\n]*>\{lineageTab\.label\}/);
 	assert.match(PANEL, /class="render-meta-strip"[^>]*aria-label=\{t\(\)\.displayedWorkConditions\}>\s*<div class="render-meta-fields">/);
 	assert.doesNotMatch(PANEL, /render-meta-(heading|generation)|statusGenerationValue/);
 });

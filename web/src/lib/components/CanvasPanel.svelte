@@ -39,7 +39,7 @@
 	import { quoteSpan, type ThingFrame } from '$lib/features/composition-record/things';
 	import type { makeSavedWorkExportActions } from '$lib/features/export/saved-work-actions';
 	import type { CanvasStatusHistoryItem as HistoryItem } from '$lib/features/canvas/view-types';
-	import { lineageTabLabel } from '$lib/features/canvas/lineage-tab-label';
+	import { lineageTabText } from '$lib/features/canvas/lineage-tab-label';
 	import type { ProviderAttemptCount } from '$lib/paintStream';
 	import type {
 		RefinementSession,
@@ -460,7 +460,7 @@
 		: result?.lineage_node_id && statusHistoryItem?.lineage_node_id === result.lineage_node_id)
 		? statusHistoryItem : null);
 	const statusGenerationPending = $derived(!lineageHistoryItem && !!result?.history_id);
-	const lineageLabel = $derived(lineageTabLabel(t(), !!result, statusGenerationPending,
+	const lineageTab = $derived(lineageTabText(t(), !!result, statusGenerationPending,
 		lineageHistoryItem?.lineage_max_generation, lineageHistoryItem?.lineage_generation ?? null));
 	const statusWork = $derived(statusHistoryItem ?? result);
 	const statusComposition = $derived(compositionSummary(compositionOf(statusWork)));
@@ -755,8 +755,8 @@
 			<Tooltip placement="bottom-right" text={t().tooltipCanvasTabCanvas}>
 				<button class="rtab" role="tab" aria-selected={outputTab === 'canvas'} data-generation-info-tab class:active={outputTab === 'canvas'} onclick={() => (outputTab = 'canvas')}>{t().tabCanvas}</button>
 			</Tooltip>
-			<Tooltip placement="bottom" text={isJapanese ? '作品の派生関係を表示' : 'Show how this work was derived'}>
-				<button class="rtab lineage-tab" role="tab" aria-selected={outputTab === 'lineage'} data-generation-info-tab class:active={outputTab === 'lineage'} onclick={() => (outputTab = 'lineage')} disabled={!result}>{lineageLabel}</button>
+			<Tooltip placement="bottom" text={lineageTab.tooltip}>
+				<button class="rtab lineage-tab" role="tab" aria-selected={outputTab === 'lineage'} data-generation-info-tab class:active={outputTab === 'lineage'} onclick={() => (outputTab = 'lineage')} disabled={!result}>{lineageTab.label}</button>
 			</Tooltip>
 		</div>
 		{#if result}

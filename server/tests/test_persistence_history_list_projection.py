@@ -102,6 +102,9 @@ def _in_filter_values(filters: tuple[object, ...], column_name: str) -> set[str]
 
 
 def test_history_list_projector_is_the_frozen_sole_owner_and_db_is_a_facade(monkeypatch):
+    from inku_server.persistence import ancestry
+
+    monkeypatch.setattr(ancestry, "max_generations_by_root", lambda *args: {"node": 2})
     assert is_dataclass(history.HistoryListProjector)
     projector = history.HistoryListProjector(lambda row: {"id": row.id}, lambda edge: {"metadata": {}})
     with pytest.raises(FrozenInstanceError):
@@ -178,7 +181,10 @@ def test_projector_keeps_order_shared_markers_and_no_node_fast_path():
     assert session.description_lock_ids == ["mine", "shared"]
 
 
-def test_projector_preserves_queries_generation_owner_gates_and_provenance():
+def test_projector_preserves_queries_generation_owner_gates_and_provenance(monkeypatch):
+    from inku_server.persistence import ancestry
+
+    monkeypatch.setattr(ancestry, "max_generations_by_root", lambda *args: {"root": 5})
     rows = [
         _row("child-work", "owner", "child"),
         _row("root-work", "owner", "root"),
@@ -213,6 +219,7 @@ def test_projector_preserves_queries_generation_owner_gates_and_provenance():
         "id": "child-work",
         "lineage_root_node_id": "root",
         "lineage_generation": 3,
+        "lineage_max_generation": 5,
         "lineage_state": "active",
         "lineage_parent_node_id": "parent",
         "derivation_kind": "description_edit",
@@ -224,6 +231,7 @@ def test_projector_preserves_queries_generation_owner_gates_and_provenance():
         "id": "root-work",
         "lineage_root_node_id": "root",
         "lineage_generation": 1,
+        "lineage_max_generation": 5,
         "lineage_state": "lineage_only",
         "has_acl_shares": False,
         "description_locked": True,
@@ -236,7 +244,10 @@ def test_projector_preserves_queries_generation_owner_gates_and_provenance():
     assert _in_filter_values(session.calls[0][1], "child_node_id") == {"child", "root", "mismatch"}
 
 
-def test_projector_stops_on_missing_parents_and_cycles_without_attaching_missing_data():
+def test_projector_stops_on_missing_parents_and_cycles_without_attaching_missing_data(monkeypatch):
+    from inku_server.persistence import ancestry
+
+    monkeypatch.setattr(ancestry, "max_generations_by_root", lambda *args: {"cycle": 2})
     missing = _row("missing-work", "owner", "missing")
     cycle = _row("cycle-work", "owner", "cycle")
     cycle_edge = _edge("cycle", "cycle-parent", "owner")
@@ -260,6 +271,7 @@ def test_projector_stops_on_missing_parents_and_cycles_without_attaching_missing
         "id": "cycle-work",
         "lineage_root_node_id": "cycle",
         "lineage_generation": 2,
+        "lineage_max_generation": 2,
         "lineage_state": "active",
         "lineage_parent_node_id": "cycle-parent",
         "derivation_kind": "touch_change",

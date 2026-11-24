@@ -124,6 +124,20 @@ def _node(graph: dict, node_id: str) -> dict:
 
 # --- T-17: a readable work may be a parent -----------------------------------
 
+def test_max_generation_excludes_unreadable_descendants(world) -> None:
+    world.share_with(world.bob)
+    child = world.derive(world.bob, 2000, "private child")
+    grandchild = db.add_item(_item(
+        world.bob["id"], 2001, "private grandchild",
+        lineage_parent_node_id=child["lineage_node_id"], derivation_kind="description_edit",
+    ))
+    assert grandchild["lineage_node_id"]
+    for user, expected in ((world.alice, 1), (world.bob, 3)):
+        root = db.get_items(user["id"], [world.parent["id"]])[0]
+        graph = db.get_lineage(user["id"], world.parent_node, node_limit=1)
+        assert root["lineage_max_generation"] == expected
+        assert graph["nodes"][0]["history"]["lineage_max_generation"] == expected
+
 
 def test_t17_a_shared_work_can_be_derived_from(world) -> None:
     world.share_with(world.bob)

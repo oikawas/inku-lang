@@ -43,6 +43,7 @@ export type HistoryItem = {
 	lineage_node_id?: string | null;
 	lineage_root_node_id?: string | null;
 	lineage_generation?: number | null;
+	lineage_max_generation?: number | null;
 	lineage_state?: 'active' | 'tombstone' | null;
 	lineage_parent_node_id?: string | null;
 	derivation_kind?: string | null;

@@ -114,6 +114,7 @@ def _node(node_id: str, at: int, **overrides: object) -> SimpleNamespace:
         "description_hash": f"description:{node_id}",
         "render_hash": f"render:{node_id}",
         "history_id": f"history:{node_id}",
+        "root_node_id": None,
     }
     values.update(overrides)
     return SimpleNamespace(**values)
@@ -156,6 +157,7 @@ def test_persistence_lineage_owns_exact_imports_and_db_keeps_eight_facades() -> 
         ("from", 0, "sqlalchemy", (("LargeBinary", None), ("func", None), ("or_", None), ("text", None))),
         ("from", 0, "sqlalchemy.orm", (("defer", None),)),
         ("from", 1, "", (("access", None),)),
+        ("from", 1, "ancestry", (("max_generations_by_root", None),)),
         (
             "from",
             1,
@@ -276,7 +278,7 @@ def test_edge_metadata_and_node_redaction_payloads_are_exact() -> None:
     assert store._lineage_edge_to_dict(edge)["metadata"] == {}
 
     tombstone = _node("gone", 1, state="tombstone", deleted_at=20)
-    assert store._lineage_node_payload(tombstone, False, {"gone": 4}, {}, {}) == {
+    assert store._lineage_node_payload(tombstone, False, {"gone": 4}, {}, {}, max_by_root={}) == {
         "id": "gone",
         "state": "tombstone",
         "at": 1,
@@ -285,7 +287,7 @@ def test_edge_metadata_and_node_redaction_payloads_are_exact() -> None:
         "child_count": 4,
     }
     withheld = _node("hidden", 2)
-    assert store._lineage_node_payload(withheld, False, {"hidden": 9}, {}, {}) == {
+    assert store._lineage_node_payload(withheld, False, {"hidden": 9}, {}, {}, max_by_root={}) == {
         "id": "hidden",
         "state": "active",
         "at": 2,
@@ -300,6 +302,7 @@ def test_edge_metadata_and_node_redaction_payloads_are_exact() -> None:
         {"shown": 2},
         {"history:shown": history},
         {"shown": 7},
+        max_by_root={"shown": 8},
     ) == {
         "id": "shown",
         "state": "active",
@@ -309,7 +312,7 @@ def test_edge_metadata_and_node_redaction_payloads_are_exact() -> None:
         "child_count": 2,
         "description_hash": "description:shown",
         "render_hash": "render:shown",
-        "history": {"projected": "history:shown", "lineage_generation": 7},
+        "history": {"projected": "history:shown", "lineage_generation": 7, "lineage_max_generation": 8},
     }
 
 
@@ -381,6 +384,7 @@ def test_generation_follows_primary_edges_and_stops_cycles(
 def test_graph_clamps_budget_deduplicates_and_sorts(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(lineage, "max_generations_by_root", lambda *args: {})
     actor = {"id": "user"}
     focus = _node("focus", 2)
     parent = _node("parent", 1)
@@ -441,6 +445,7 @@ def test_graph_clamps_budget_deduplicates_and_sorts(
 def test_branch_keeps_unreadable_ancestor_topology_and_withholds_child_count(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(lineage, "max_generations_by_root", lambda *args: {"target": 4})
     parent = _node("parent", 1)
     target = _node("target", 2)
     edge = _edge("edge", "parent", "target", 1)
@@ -469,4 +474,5 @@ def test_branch_keeps_unreadable_ancestor_topology_and_withholds_child_count(
         "redacted": "not_permitted",
     }
     assert result["nodes"][1]["history"]["lineage_generation"] == 2
+    assert result["nodes"][1]["history"]["lineage_max_generation"] == 4
     assert [item["id"] for item in result["edges"]] == ["edge"]

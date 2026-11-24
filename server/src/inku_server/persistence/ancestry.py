@@ -1,6 +1,6 @@
 """Shared ancestor traversal for history and lineage projections."""
 
-from sqlalchemy import literal, select
+from sqlalchemy import and_, literal, or_, select
 
 from . import access
 from .schema import LineageEdgeRow, LineageNodeRow
@@ -38,3 +38,30 @@ def generations(node_ids, edges, readable):
         for offset, node in enumerate(reversed(chain), 1):
             memo[node] = base + offset
     return memo
+
+
+def max_generations_by_root(session, nodes, actor=None):
+    """Read each requested tree once, in one query for the whole projection."""
+    roots = {node.root_node_id or node.id for node in nodes}
+    if not roots:
+        return {}
+    query = (
+        session.query(LineageNodeRow.id, LineageNodeRow.root_node_id, LineageEdgeRow)
+        .outerjoin(LineageEdgeRow, LineageEdgeRow.child_node_id == LineageNodeRow.id)
+        .filter(or_(
+            LineageNodeRow.root_node_id.in_(roots),
+            and_(LineageNodeRow.root_node_id.is_(None), LineageNodeRow.id.in_(roots)),
+        ))
+    )
+    if actor is not None:
+        query = query.filter(access._readable_node(actor))
+    rows = query.all()
+    # The table enforces exactly one primary parent per child. Edges of
+    # unreadable children are absent, as in the ordinary generation count.
+    edges = {node_id: edge for node_id, _, edge in rows if edge is not None}
+    depth = generations((node_id for node_id, _, _ in rows), edges, {edge.id for edge in edges.values()})
+    maxima = {}
+    for node_id, root_id, _ in rows:
+        root = root_id or node_id
+        maxima[root] = max(maxima.get(root, 1), depth[node_id])
+    return maxima

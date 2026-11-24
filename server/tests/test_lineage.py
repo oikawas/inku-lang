@@ -1,6 +1,11 @@
 from __future__ import annotations
 
 import uuid
+from collections import Counter
+
+import pytest
+from sqlalchemy import event
+from sqlalchemy.exc import IntegrityError
 
 from inku_server import db
 from inku_server.identity import description_hash
@@ -100,6 +105,7 @@ def test_history_lineage_metadata_reports_full_generation_depth():
     user = _user()
     try:
         root = db.add_item(_item(user["id"], "根", 1500))
+        assert db.get_items(user["id"], [root["id"]])[0]["lineage_max_generation"] == 1
         child = db.add_item(_item(
             user["id"],
             "枝",
@@ -115,13 +121,41 @@ def test_history_lineage_metadata_reports_full_generation_depth():
             derivation_kind="description_edit",
         ))
 
-        items, total = db.list_items(user["id"])
-        assert total == 3
+        sibling = db.add_item(_item(
+            user["id"], "別の枝", 1503, lineage_parent_node_id=root["lineage_node_id"],
+            derivation_kind="description_edit",
+        ))
+        other_root = db.add_item(_item(user["id"], "別の木", 1504))
+        queries = Counter()
+
+        def count_tree_reads(conn, cursor, statement, parameters, context, executemany):
+            if statement.startswith("SELECT lineage_nodes.id AS") and "lineage_nodes.root_node_id IN" in statement:
+                queries["tree_reads"] += 1
+
+        event.listen(db.engine, "before_cursor_execute", count_tree_reads)
+        try:
+            items, total = db.list_items(user["id"])
+        finally:
+            event.remove(db.engine, "before_cursor_execute", count_tree_reads)
+        assert total == 5
+        assert queries["tree_reads"] == 1
         by_id = {item["id"]: item for item in items}
         assert by_id[root["id"]]["lineage_generation"] == 1
         assert by_id[child["id"]]["lineage_generation"] == 2
         assert by_id[grandchild["id"]]["lineage_generation"] == 3
+        assert by_id[sibling["id"]]["lineage_generation"] == 2
+        assert [by_id[work["id"]]["lineage_max_generation"] for work in (root, child, grandchild, sibling, other_root)] == [3, 3, 3, 3, 1]
+        assert db.get_items(user["id"], [root["id"]])[0]["lineage_max_generation"] == 3
         assert {item["lineage_state"] for item in items} == {"active"}
+
+        # The derivation table rejects secondary parents; they cannot grow a tree.
+        with db.SessionLocal() as session:
+            session.add(db.LineageEdgeRow(
+                id=str(uuid.uuid4()), user_id=user["id"], parent_node_id=sibling["lineage_node_id"],
+                child_node_id=grandchild["lineage_node_id"], derivation_kind="description_edit", at=1505,
+            ))
+            with pytest.raises(IntegrityError, match="lineage_edges.child_node_id"):
+                session.flush()
     finally:
         db._history.HistoryOwnedDataPurgeWriter(db.SessionLocal, db._owner_actor, db._delete_acl_for_histories).delete_all(user["id"])
         assert db.delete_user(user["id"])
@@ -167,6 +201,10 @@ def test_lineage_nodes_carry_lineage_generation():
             if "history" in node
         ]
         assert branch_gens == [1, 2, 3]
+        limited = db.get_lineage(user["id"], root["lineage_node_id"], node_limit=1)
+        assert len(limited["nodes"]) == 1
+        assert limited["nodes"][0]["history"]["lineage_max_generation"] == 3
+        assert [node["history"]["lineage_max_generation"] for node in branch["nodes"]] == [3, 3, 3]
     finally:
         db._history.HistoryOwnedDataPurgeWriter(db.SessionLocal, db._owner_actor, db._delete_acl_for_histories).delete_all(user["id"])
         assert db.delete_user(user["id"])

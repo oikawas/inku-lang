@@ -10,6 +10,7 @@ from sqlalchemy import LargeBinary, func, or_, text
 from sqlalchemy.orm import defer
 
 from . import access
+from .ancestry import max_generations_by_root
 from .schema import HistoryRow, LineageEdgeRow, LineageNodeRow
 
 
@@ -200,6 +201,8 @@ class LineageStore:
         history_by_id: dict,
         generations: dict,
         svg_bytes_by_id: dict | None = None,
+        *,
+        max_by_root: dict | None = None,
     ) -> dict:
         """One node as the lineage answer carries it.
 
@@ -239,6 +242,8 @@ class LineageStore:
                     history, include_svg=False, svg_bytes=svg_bytes_by_id.get(history.id, 0)
                 )
             payload["history"]["lineage_generation"] = generations.get(node.id)
+            if max_by_root is not None:
+                payload["history"]["lineage_max_generation"] = max_by_root.get(node.root_node_id or node.id)
         return payload
 
     def _lineage_generations(self, session, actor: dict, node_ids: list[str]) -> dict[str, int]:
@@ -336,9 +341,11 @@ class LineageStore:
                 .all()
             )
             generations = self._lineage_generations(session, actor, sorted(readable_ids))
+            max_by_root = max_generations_by_root(session, (node for node in nodes if node.id in readable_ids), actor)
             node_payloads = [
                 self._lineage_node_payload(
-                    node, node.id in readable_ids, child_counts, history_by_id, generations, svg_bytes_by_id
+                    node, node.id in readable_ids, child_counts, history_by_id, generations, svg_bytes_by_id,
+                    max_by_root=max_by_root,
                 )
                 for node in nodes
             ]
@@ -409,8 +416,11 @@ class LineageStore:
                 .all()
             )
             generations = self._lineage_generations(session, actor, sorted(readable_ids))
+            max_by_root = max_generations_by_root(session, (node for node in nodes if node.id in readable_ids), actor)
             payload_nodes = [
-                self._lineage_node_payload(node, node.id in readable_ids, child_counts, histories, generations)
+                self._lineage_node_payload(
+                    node, node.id in readable_ids, child_counts, histories, generations, max_by_root=max_by_root
+                )
                 for node in nodes
             ]
             return {

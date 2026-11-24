@@ -687,6 +687,8 @@ export const en: LangPack = {
 	renderLimitNotesTitle: 'Limits that took effect',
 
 	tabCanvas: 'Work',
+	canvasTabLineage: 'Lineage',
+	canvasTabLineageGenerations: (maximum, current) => `Lineage ${maximum}-${current}`,
 	ddl3dMode: '2D / 3D view',
 	ddl3dTitle: '3D view (experiment)',
 	ddl3dPreparing: 'Preparing 3D…',

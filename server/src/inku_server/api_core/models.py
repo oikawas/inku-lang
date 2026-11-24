@@ -601,6 +601,14 @@ class HistoryItem(HistoryPostBody):
         ge=1,
         description="The generation of the work in its lineage, counted from the root as 1. Null when there is no lineage. Not included in a save response.",
     )
+    lineage_max_generation: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "The highest generation among the lineage's nodes readable by the caller, including branches "
+            "outside the returned graph. The root counts as 1. Null when there is no lineage."
+        ),
+    )
     lineage_state: Literal["active", "tombstone"] | None = Field(
         default=None,
         description=(

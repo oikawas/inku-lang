@@ -1195,7 +1195,7 @@ class HistoryListProjector:
                          for row in rows]
         finally:
             _projection_options_cache.reset(token)
-        from .ancestry import ancestors, generations
+        from .ancestry import ancestors, generations, max_generations_by_root
         node_ids = [row.lineage_node_id for row in rows if row.lineage_node_id]
         ancestry = ancestors(session, node_ids, actor)
         ancestor_nodes, _, _ = ancestry
@@ -1269,12 +1269,16 @@ class HistoryListProjector:
         ).all()
         edge_by_child = {edge.child_node_id: edge for edge in edges}
         generation_by_node = generations(node_ids, ancestor_edges, readable_edges)
+        max_generation_by_root = max_generations_by_root(
+            session, (node_by_id[node_id] for node_id in node_ids if node_id in node_by_id), actor
+        )
 
         for row, item in zip(rows, items, strict=True):
             node = node_by_id.get(row.lineage_node_id)
             if node is not None and node.user_id == row.user_id:
                 item["lineage_root_node_id"] = node.root_node_id or node.id
                 item["lineage_generation"] = generation_by_node[node.id]
+                item["lineage_max_generation"] = max_generation_by_root.get(item["lineage_root_node_id"])
                 item["lineage_state"] = node.state
             edge = edge_by_child.get(row.lineage_node_id)
             if edge is None or edge.user_id != row.user_id:

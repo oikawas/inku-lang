@@ -540,6 +540,8 @@ export interface LangPack {
 
 	// Output tabs
 	tabCanvas: string;
+	canvasTabLineage: string;
+	canvasTabLineageGenerations: (maximum: number, current: number) => string;
 	ddl3dMode: string;
 	ddl3dTitle: string;
 	ddl3dPreparing: string;

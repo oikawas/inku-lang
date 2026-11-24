@@ -1558,7 +1558,14 @@
 			refreshCountedUser: async () => { await session.refreshCurrentUserSettings(); },
 			activeHistoryId: () => work.displayedHistoryItem?.id ?? work.result?.history_id ?? historyItems[historyCursor]?.id ?? null,
 			currentOffset: () => historyOffset,
-			fetchOffset: (offset, fetchOptions) => history.fetchOffset(offset, fetchOptions),
+			fetchOffset: async (offset, fetchOptions) => {
+				const refreshed = await history.fetchOffset(offset, fetchOptions);
+				if (refreshed === 'found' || refreshed === 'missing') {
+					const id = work.displayedHistoryItem?.id;
+					if (id) refreshDisplayedLineageMaximum(history.items.find((item) => item.id === id));
+				}
+				return refreshed;
+			},
 			clearSelection: () => history.clearSelection()
 		});
 	}
@@ -2002,9 +2009,19 @@ function closeDdlDialog(): void {
 
 // Refresh the lineage tree when the comparison dialog closes so adopted
 // results (saved as children) appear without reopening the tab.
-function refreshLineageAfterRefine(): void {
-	const focusId = lineageState.graph?.focus_node_id ?? work.displayedHistoryItem?.lineage_node_id ?? work.result?.lineage_node_id ?? null;
-	if (focusId) void lineageState.load(focusId, true);
+async function refreshLineageAfterRefine(): Promise<void> {
+	const focusId = work.displayedHistoryItem?.lineage_node_id ?? work.result?.lineage_node_id ?? lineageState.graph?.focus_node_id;
+	if (!focusId) return;
+	await lineageState.load(focusId, true);
+	refreshDisplayedLineageMaximum(lineageState.graph?.nodes.find((node) => node.id === focusId)?.history);
+}
+
+function refreshDisplayedLineageMaximum(fresh: Iteration | null | undefined): void {
+	const displayed = work.displayedHistoryItem;
+	if (displayed?.id && displayed.id === fresh?.id && fresh.lineage_max_generation != null
+		&& fresh.lineage_max_generation !== displayed.lineage_max_generation) {
+		work.displayedHistoryItem = { ...displayed, lineage_max_generation: fresh.lineage_max_generation };
+	}
 }
 
 async function handleDdlDialogDraw(nextDdl: string, signal?: AbortSignal, importedPlugins?: ImportedPlugin[]): Promise<void> {
@@ -2619,7 +2636,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			: null
 	);
 	const effectiveRefineWild = $derived(refineWildOverride ?? recordedWild(statusHistoryItem));
-	const statusGeneration = $derived(((statusHistoryItem as { lineage_generation?: number | null } | null)?.lineage_generation) ?? null);
+	const statusGeneration = $derived(statusHistoryItem?.lineage_generation ?? null);
 
 	function formatHistoryDate(at: number): string {
 		return new Date(at).toLocaleString(getLang() === 'ja' ? 'ja-JP' : 'en-US');

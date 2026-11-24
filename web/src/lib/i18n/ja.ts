@@ -685,6 +685,8 @@ export const ja: LangPack = {
 	renderLimitNotesTitle: '効いた上限',
 
 	tabCanvas: '作品',
+	canvasTabLineage: '系譜',
+	canvasTabLineageGenerations: (maximum, current) => `系譜 ${maximum}-${current}`,
 	ddl3dMode: '2D / 3D表示',
 	ddl3dTitle: '3D表示（実験）',
 	ddl3dPreparing: '3Dを準備中…',

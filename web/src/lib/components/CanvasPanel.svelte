@@ -39,6 +39,7 @@
 	import { quoteSpan, type ThingFrame } from '$lib/features/composition-record/things';
 	import type { makeSavedWorkExportActions } from '$lib/features/export/saved-work-actions';
 	import type { CanvasStatusHistoryItem as HistoryItem } from '$lib/features/canvas/view-types';
+	import { lineageTabLabel } from '$lib/features/canvas/lineage-tab-label';
 	import type { ProviderAttemptCount } from '$lib/paintStream';
 	import type {
 		RefinementSession,
@@ -454,13 +455,13 @@
 	let directEditMode = $state<'description' | 'sketch-grain' | null>(null);
 	// A result just saved is not in the history list yet, so its generation is
 	// not known for a moment; it is not called standalone meanwhile.
-	const statusGenerationPending = $derived(!statusHistoryItem && !!result?.history_id);
-	const statusGenerationValue = $derived(
-		statusGeneration
-			? (isJapanese ? `第${statusGeneration}世代` : `Gen. ${statusGeneration}`)
-			: statusGenerationPending ? '…'
-				: (isJapanese ? '独立作品' : 'Standalone')
-	);
+	const lineageHistoryItem = $derived((result?.history_id
+		? statusHistoryItem?.id === result.history_id
+		: result?.lineage_node_id && statusHistoryItem?.lineage_node_id === result.lineage_node_id)
+		? statusHistoryItem : null);
+	const statusGenerationPending = $derived(!lineageHistoryItem && !!result?.history_id);
+	const lineageLabel = $derived(lineageTabLabel(t(), !!result, statusGenerationPending,
+		lineageHistoryItem?.lineage_max_generation, lineageHistoryItem?.lineage_generation ?? null));
 	const statusWork = $derived(statusHistoryItem ?? result);
 	const statusComposition = $derived(compositionSummary(compositionOf(statusWork)));
 	// One source for the strip: the saved work on screen, else the result on
@@ -755,18 +756,11 @@
 				<button class="rtab" role="tab" aria-selected={outputTab === 'canvas'} data-generation-info-tab class:active={outputTab === 'canvas'} onclick={() => (outputTab = 'canvas')}>{t().tabCanvas}</button>
 			</Tooltip>
 			<Tooltip placement="bottom" text={isJapanese ? '作品の派生関係を表示' : 'Show how this work was derived'}>
-				<button class="rtab" role="tab" aria-selected={outputTab === 'lineage'} data-generation-info-tab class:active={outputTab === 'lineage'} onclick={() => (outputTab = 'lineage')} disabled={!result}>{isJapanese ? '系譜' : 'Lineage'}</button>
+				<button class="rtab lineage-tab" role="tab" aria-selected={outputTab === 'lineage'} data-generation-info-tab class:active={outputTab === 'lineage'} onclick={() => (outputTab = 'lineage')} disabled={!result}>{lineageLabel}</button>
 			</Tooltip>
 		</div>
 		{#if result}
 			<div class="render-meta-strip" role="group" aria-label={t().displayedWorkConditions}>
-				<div class="render-meta-context">
-					<span class="render-meta-heading">{t().displayedWorkConditions}</span>
-					<span class="render-meta-generation">
-						{#if statusGeneration || statusGenerationPending}<span class="render-meta-label">{isJapanese ? '系譜' : 'Lineage'}</span>{/if}
-						<strong>{statusGenerationValue}</strong>
-					</span>
-				</div>
 				<div class="render-meta-fields">
 					{#each drawOptionRows(stripOptions, t(), { image: stripIsImage, order: INPUT_PANEL_ORDER }) as option (option.key)}
 						<span class="render-meta-item" data-draw-option={option.key}>
@@ -1149,6 +1143,7 @@
 		white-space: nowrap;
 	}
 	.rtab.active { border-bottom-color: var(--accent); color: var(--fg); font-weight: 500; }
+	.lineage-tab { font-variant-numeric: tabular-nums; }
 	.rtab:hover:not(.active):not(:disabled) { color: var(--fg); background: var(--bg2); }
 	.rtab:disabled { opacity: 0.35; cursor: not-allowed; }
 	/* Read only: bare text past a rule, with no frame, fill, underline or
@@ -1167,25 +1162,6 @@
 		color: var(--fg3);
 		cursor: default;
 	}
-	.render-meta-context {
-		display: flex;
-		flex-direction: column;
-		gap: 1px;
-		flex: 0 0 auto;
-	}
-	.render-meta-heading {
-		color: var(--fg3);
-		font-size: var(--ui-font-size-11);
-		line-height: 1.5;
-		white-space: nowrap;
-	}
-	.render-meta-generation {
-		display: flex;
-		align-items: baseline;
-		gap: 5px;
-		white-space: nowrap;
-	}
-	.render-meta-generation strong { color: var(--fg2); font-size: var(--ui-font-size-12); font-weight: 450; line-height: 1.5; }
 	.render-meta-fields {
 		display: flex;
 		flex-wrap: wrap;
@@ -1258,11 +1234,6 @@
 			border-left: none;
 			border-top: 1px solid var(--border);
 		}
-	}
-	/* Narrower still: the heading and the lineage take a line above the items. */
-	@container canvas-panel (max-width: 32em) {
-		.render-meta-strip { flex-direction: column; align-items: stretch; gap: 2px; }
-		.render-meta-context { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 10px; }
 	}
 	.canvas-area {
 		flex: 1;

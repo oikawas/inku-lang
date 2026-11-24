@@ -1,6 +1,7 @@
 export type CaptionRect = { x: number; y: number; width: number; height: number };
 type Size = { width: number; height: number };
 type Caption = CaptionRect & { vertical: boolean; right: boolean };
+const captionGap = 24;
 
 export function captionWidth(available: number, natural: number): number {
 	return natural <= available * 0.75 ? natural : available;
@@ -9,36 +10,40 @@ export function captionWidth(available: number, natural: number): number {
 export function captionArtworkArea(stage: Size, caption: Caption | null): CaptionRect {
 	const { width, height } = stage;
 	if (!caption) return { x: 0, y: 0, width, height };
-	const gap = 24;
 	if (!caption.vertical) {
 		const bandHeight = Math.max(0, caption.y);
-		return { x: 0, y: Math.min(gap, bandHeight / 2), width, height: Math.max(0, bandHeight - 2 * gap) };
+		return {
+			x: 0, y: Math.min(captionGap, bandHeight / 2),
+			width, height: Math.max(0, bandHeight - 2 * captionGap)
+		};
 	}
-	const bandStart = caption.right ? 0 : Math.min(width, caption.x + caption.width);
-	const bandEnd = caption.right ? Math.max(0, caption.x) : width;
-	const bandWidth = bandEnd - bandStart;
-	return {
-		x: bandStart + Math.min(gap, bandWidth / 2), y: 0,
-		width: Math.max(0, bandWidth - 2 * gap), height
-	};
+	const inset = Math.min(width / 2, verticalCaptionInset(width, caption) + captionGap);
+	return { x: inset, y: 0, width: width - 2 * inset, height };
+}
+
+function verticalCaptionInset(stageWidth: number, caption: Caption): number {
+	return caption.right ? stageWidth - caption.x : caption.x + caption.width;
+}
+
+export function verticalCaptionShift(stageWidth: number, caption: Caption, artWidth: number): number {
+	const slack = Math.max(0, (stageWidth - artWidth) / 2 - verticalCaptionInset(stageWidth, caption) - captionGap);
+	return caption.right ? -slack : slack;
 }
 
 export function captionArtworkFit(stage: Size, art: Size, caption: Caption | null) {
 	const area = captionArtworkArea(stage, caption);
 	const width = caption?.vertical ? area.width : Math.max(120, area.width - 120);
-	const height = caption && !caption.vertical ? area.height : Math.max(120, area.height - 96);
+	const height = caption?.vertical ? Math.max(0, area.height - 96)
+		: caption ? area.height : Math.max(120, area.height - 96);
 	const scale = Math.min(width / art.width, height / art.height);
 	const zoom = caption
 		? Math.min(10, scale)
 		: Math.max(0.25, Math.min(10, +scale.toFixed(2)));
-	const horizontalSlack = area.width - art.width * zoom;
-	const x = caption?.vertical
-		? area.x + (caption.right ? horizontalSlack : 0) + (art.width * zoom - stage.width) / 2
-		: area.x + (area.width - stage.width) / 2;
 	return {
 		zoom,
-		x,
-		y: area.y + (area.height - stage.height) / 2
+		x: 0,
+		y: area.y + (area.height - stage.height) / 2,
+		captionShift: caption?.vertical ? verticalCaptionShift(stage.width, caption, art.width * zoom) : 0
 	};
 }
 
@@ -76,7 +81,13 @@ export function measureCaption(node: HTMLElement, initial: MeasureOptions) {
 		if (node.style.width !== width) node.style.width = width;
 		const bounds = node.getBoundingClientRect();
 		const container = stage.getBoundingClientRect();
-		const rect = { x: bounds.left - container.left, y: bounds.top - container.top, width: bounds.width, height: bounds.height };
+		let x = bounds.left - container.left;
+		if (options.vertical) {
+			// Use the CSS inset before translation so moving the caption cannot affect fit.
+			const style = getComputedStyle(node);
+			x = options.right ? stage.clientWidth - parseFloat(style.right) - bounds.width : parseFloat(style.left);
+		}
+		const rect = { x, y: bounds.top - container.top, width: bounds.width, height: bounds.height };
 		if (!previous || rect.x !== previous.x || rect.y !== previous.y
 			|| rect.width !== previous.width || rect.height !== previous.height) {
 			previous = rect;

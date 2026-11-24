@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The Web canvas and fullscreen views keep the artwork centered horizontally and place vertical headnotes 24 pixels from its edge.
+
 - The Android 3D viewer defaults to Solids and remembers the selected mode across works and app restarts. Object selection was removed.
 
 - Swift captions show leading batch numbers upright in vertical writing and dim comments. Horizontal plates size to the text, and fit places the artwork outside the caption plate.

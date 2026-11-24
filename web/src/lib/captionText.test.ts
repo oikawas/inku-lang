@@ -49,12 +49,12 @@ test('a short caption fits within three quarters of the available width', () => 
 	assert.equal(captionWidth(800, 1100), 800);
 });
 
-test('fit centers artwork above a horizontal caption and places it 24px from a vertical caption', () => {
+test('fit centers artwork and puts the vertical caption 24px from its edge', () => {
 	const stage = { width: 900, height: 600 };
 	const art = { width: 400, height: 400 };
 	const caption = { x: 68, y: 58, width: 400, height: 80 };
 	assert.deepEqual(captionArtworkArea(stage, null), { x: 0, y: 0, ...stage });
-	assert.deepEqual(captionArtworkFit(stage, art, null), { zoom: 1.26, x: 0, y: 0 });
+	assert.deepEqual(captionArtworkFit(stage, art, null), { zoom: 1.26, x: 0, y: 0, captionShift: 0 });
 	for (const y of [440, 100]) {
 		const horizontal = { ...caption, y, vertical: false, right: false };
 		assert.deepEqual(captionArtworkArea(stage, horizontal), { x: 0, y: 24, width: 900, height: y - 48 });
@@ -64,21 +64,22 @@ test('fit centers artwork above a horizontal caption and places it 24px from a v
 		assert.equal(center - half, y - (center + half));
 		assert.ok(center - half >= 24);
 	}
-	const wideStage = { ...stage, width: 1500 };
-	for (const right of [false, true]) {
-		const vertical = { ...caption, x: right ? 1032 : 68, vertical: true, right };
-		const start = right ? 0 : vertical.x + vertical.width;
-		const end = right ? vertical.x : wideStage.width;
-		assert.deepEqual(captionArtworkArea(wideStage, vertical), { x: start + 24, y: 0, width: 984, height: 600 });
-		for (const work of [art, { width: 400, height: 100 }]) {
-			const fit = captionArtworkFit(wideStage, work, vertical);
-			assert.equal(fit.zoom, Math.min(984 / work.width, 504 / work.height));
-			const center = wideStage.width / 2 + fit.x;
+	for (const { width, work } of [{ width: 1500, work: art }, { width: 390, work: { width: 200, height: 400 } }]) {
+		const canvas = { ...stage, width };
+		const edge = 68;
+		const plateWidth = 40;
+		for (const right of [false, true]) {
+			const vertical = { ...caption, width: plateWidth, x: right ? width - edge - plateWidth : edge, vertical: true, right };
+			const area = captionArtworkArea(canvas, vertical);
+			assert.deepEqual(area, { x: 132, y: 0, width: width - 264, height: 600 });
+			const fit = captionArtworkFit(canvas, work, vertical);
+			assert.equal(fit.zoom, Math.min(area.width / work.width, 504 / work.height));
+			const center = width / 2 + fit.x;
 			const half = work.width * fit.zoom / 2;
-			const left = center - half - start;
-			const rightGap = end - (center + half);
-			assert.equal(right ? rightGap : left, 24);
-			assert.ok((right ? left : rightGap) >= 24);
+			const plateLeft = vertical.x + fit.captionShift;
+			assert.equal(center, width / 2);
+			assert.equal(right ? plateLeft - (center + half) : center - half - (plateLeft + plateWidth), 24);
+			assert.ok(plateLeft >= edge && plateLeft + plateWidth <= width - edge);
 			assert.equal(fit.y, 0);
 		}
 	}

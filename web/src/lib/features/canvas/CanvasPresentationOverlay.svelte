@@ -4,7 +4,7 @@
 	import { t } from '$lib/i18n/index.svelte';
 	import { groupDigits } from '$lib/formatNumber';
 	import type { CaptionPosition, CaptionWritingMode } from '$lib/captionWritingMode';
-	import { captionArtworkArea, measureCaption, type CaptionRect } from '$lib/captionLayout';
+	import { captionArtworkArea, measureCaption, verticalCaptionShift, type CaptionRect } from '$lib/captionLayout';
 
 	export type PresentationWorkMark = {
 		id?: string | null;
@@ -64,29 +64,37 @@
 	let stageHeight = $state(0);
 	let captionRect = $state<CaptionRect | null>(null);
 	const showCaption = $derived(instructionCaptionVisible && canShowInstructionCaption);
-	const artworkArea = $derived(captionArtworkArea({ width: stageWidth, height: stageHeight },
+	let artworkImage = $state<{ url: string; width: number; height: number }>();
+	const fittedCaption = $derived(
 		showCaption && captionRect
 			? { ...captionRect, vertical: instructionCaptionVertical, right: instructionCaptionPosition === 'right' }
-			: null));
+			: null);
+	const artworkArea = $derived(captionArtworkArea({ width: stageWidth, height: stageHeight }, fittedCaption));
+	const fittedArtworkWidth = $derived(artworkImage && artworkImage.url === artworkUrl
+		? Math.min(artworkImage.width, artworkArea.width, artworkArea.height * artworkImage.width / artworkImage.height)
+		: null);
+	const captionShift = $derived(fittedCaption?.vertical && fittedArtworkWidth !== null
+		? verticalCaptionShift(stageWidth, fittedCaption, fittedArtworkWidth) : 0);
 </script>
 
 <div class="presentation-overlay" role="dialog" aria-modal="true" aria-label={t().canvasPresentationTitle}>
 	<div class="presentation-stage" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
 		<div class="presentation-art"
-			style:justify-content={showCaption && instructionCaptionVertical
-				? (instructionCaptionPosition === 'right' ? 'flex-end' : 'flex-start')
-				: undefined}
 			style:left={showCaption ? `${artworkArea.x}px` : undefined}
 			style:top={showCaption ? `${artworkArea.y}px` : undefined}
 			style:width={showCaption ? `${artworkArea.width}px` : undefined}
 			style:height={showCaption ? `${artworkArea.height}px` : undefined}>
 			<!-- The same work as the canvas, shown larger, so the same reason applies. -->
 			{#if artworkUrl}
-				<img class="canvas-art" src={artworkUrl} alt="" />
+				<img class="canvas-art" src={artworkUrl} alt="" onload={(event) => {
+					const { naturalWidth, naturalHeight } = event.currentTarget as HTMLImageElement;
+					if (naturalHeight && artworkUrl) artworkImage = { url: artworkUrl, width: naturalWidth, height: naturalHeight };
+				}} />
 			{/if}
 		</div>
 		{#if showCaption}
 			<div class="presentation-caption" class:vertical={instructionCaptionVertical} class:caption-right={instructionCaptionVertical && instructionCaptionPosition === 'right'}
+				style:translate={instructionCaptionVertical ? `${captionShift}px` : undefined}
 				use:measureCaption={{ vertical: instructionCaptionVertical, right: instructionCaptionPosition === 'right', onMeasure: (rect) => { captionRect = rect; } }}><CaptionText text={displayInstructionText} vertical={instructionCaptionVertical} /></div>
 		{/if}
 	</div>
@@ -189,12 +197,13 @@
 		.presentation-caption:not(.vertical) { inset-inline: clamp(14px, 3vw, 32px); margin-inline: auto; }
 	}
 	.presentation-caption.vertical {
+		--caption-edge: clamp(14px, 3vw, 32px);
 		top: clamp(14px, 3vh, 32px);
 		right: auto;
 		bottom: clamp(14px, 3vh, 32px);
-		left: clamp(14px, 3vw, 32px);
+		left: var(--caption-edge);
 		width: fit-content;
-		max-width: min(40%, 13em);
+		max-width: min(40%, 13em, calc(50% - var(--caption-edge) - 24px));
 		max-height: none;
 		overflow: auto;
 		white-space: pre-wrap;
@@ -202,7 +211,7 @@
 		text-orientation: mixed;
 		text-align: start;
 	}
-	.presentation-caption.vertical.caption-right { right: clamp(14px, 3vw, 32px); left: auto; }
+	.presentation-caption.vertical.caption-right { right: var(--caption-edge); left: auto; }
 	.presentation-controls {
 		min-height: 46px;
 		margin: 14px auto 0;
@@ -245,8 +254,7 @@
 	@media (max-width: 720px) {
 		.presentation-overlay { padding: 12px; }
 		.presentation-controls { width: 100%; box-sizing: border-box; border-radius: 12px; flex-wrap: wrap; }
-		.presentation-caption.vertical { top: 12px; right: auto; bottom: 12px; left: 12px; max-width: min(46%, 12em); }
-		.presentation-caption.vertical.caption-right { right: 12px; left: auto; }
+		.presentation-caption.vertical { --caption-edge: 12px; top: 12px; bottom: 12px; max-width: min(46%, 12em, calc(50% - var(--caption-edge) - 24px)); }
 		.caption-writing-mode span { display: none; }
 	}
 </style>

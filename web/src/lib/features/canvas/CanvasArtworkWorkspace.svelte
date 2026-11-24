@@ -29,7 +29,7 @@
 		/** The caption's words the pointed thing quotes. */
 		captionHighlight?: { start: number; end: number } | null;
 		onCaptionMeasure: (rect: CaptionRect | null) => void;
-		fitOffset: { x: number; y: number };
+		fitOffset: { x: number; y: number; captionShift: number };
 		artworkUrl: string | null;
 		canvasContentEl: HTMLDivElement | null;
 		canvasAspectWidth: number;
@@ -475,6 +475,7 @@
 				</div>
 				{#if instructionCaptionVisible && canShowInstructionCaption}
 					<div class="instruction-caption" class:vertical={instructionCaptionVertical} class:caption-right={instructionCaptionVertical && instructionCaptionPosition === 'right'} style:--caption-bottom="{captionBottom}px" aria-live="polite"
+						style:translate={instructionCaptionVertical ? `${fitOffset.captionShift}px` : undefined}
 						use:measureCaption={{ vertical: instructionCaptionVertical, right: instructionCaptionPosition === 'right', onMeasure: onCaptionMeasure, bottom: captionBottom }}><CaptionText text={displayInstructionText} vertical={instructionCaptionVertical} highlight={captionHighlight} /></div>
 				{/if}
 </div>
@@ -657,7 +658,7 @@
 		bottom: var(--caption-bottom, 58px);
 		left: var(--caption-nav-space);
 		width: fit-content;
-		max-width: min(40%, 13em, calc(100% - 2 * var(--caption-nav-space)));
+		max-width: min(40%, 13em, calc(50% - var(--caption-nav-space) - 24px));
 		max-height: none;
 		overflow: auto;
 		white-space: pre-wrap;
@@ -729,7 +730,7 @@
 			bottom: 58px;
 			font-size: var(--ui-font-size-13);
 		}
-		.instruction-caption.vertical { top: 50px; right: auto; bottom: 56px; left: var(--caption-nav-space); max-width: min(46%, 12em, calc(100% - 2 * var(--caption-nav-space))); }
+		.instruction-caption.vertical { top: 50px; right: auto; bottom: 56px; left: var(--caption-nav-space); max-width: min(46%, 12em, calc(50% - var(--caption-nav-space) - 24px)); }
 		.instruction-caption.vertical.caption-right { right: var(--caption-nav-space); left: auto; }
 		.caption-writing-mode span { display: none; }
 	}

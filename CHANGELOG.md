@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The Web lineage tab shows the maximum and current generations as “Lineage 3-2”. The conditions strip starts with its items. The Server returns the maximum generation across the readable lineage in history and lineage work records.
-
 - On iPad and Mac, canvas panels narrower than 720 pt collapse work conditions to one line, use a round caption direction button, and group work actions in an ellipsis menu. Caption plates stay clear of floating controls, and fit leaves room for the history controls when a horizontal caption is visible.
 
 - The Android 3D viewer defaults to Solids and remembers the selected mode across works and app restarts. Object selection was removed.
@@ -814,6 +812,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.395 (2026-11-24 / Build 1471)
+
+- The Web lineage tab shows the maximum and current generations as “Lineage 3-2”. The conditions strip starts with its items. The Server returns the maximum generation across the readable lineage in history and lineage work records.
 
 ## v2.15.394 (2026-11-24 / Build 1470)
 

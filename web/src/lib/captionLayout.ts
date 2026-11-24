@@ -9,19 +9,28 @@ export function captionWidth(available: number, natural: number): number {
 export function captionArtworkArea(stage: Size, caption: Caption | null): CaptionRect {
 	const { width, height } = stage;
 	if (!caption) return { x: 0, y: 0, width, height };
-	const gap = 18;
-	if (!caption.vertical) return { x: 0, y: 0, width, height: Math.max(0, caption.y - gap) };
-	if (caption.right) return { x: 0, y: 0, width: Math.max(0, caption.x - gap), height };
-	const x = Math.min(width, caption.x + caption.width + gap);
-	return { x, y: 0, width: width - x, height };
+	const gap = 24;
+	if (!caption.vertical) {
+		const bandHeight = Math.max(0, caption.y);
+		return { x: 0, y: Math.min(gap, bandHeight / 2), width, height: Math.max(0, bandHeight - 2 * gap) };
+	}
+	const bandStart = caption.right ? 0 : Math.min(width, caption.x + caption.width);
+	const bandEnd = caption.right ? Math.max(0, caption.x) : width;
+	const bandWidth = bandEnd - bandStart;
+	return {
+		x: bandStart + Math.min(gap, bandWidth / 2), y: 0,
+		width: Math.max(0, bandWidth - 2 * gap), height
+	};
 }
 
 export function captionArtworkFit(stage: Size, art: Size, caption: Caption | null) {
 	const area = captionArtworkArea(stage, caption);
-	const width = Math.max(120, area.width - (caption?.vertical ? 0 : 120));
-	const height = Math.max(120, area.height - (caption && !caption.vertical ? 0 : 96));
+	const width = caption?.vertical ? area.width : Math.max(120, area.width - 120);
+	const height = caption && !caption.vertical ? area.height : Math.max(120, area.height - 96);
 	const scale = Math.min(width / art.width, height / art.height);
-	const zoom = Math.max(0.25, Math.min(10, caption ? Math.floor(scale * 100) / 100 : +scale.toFixed(2)));
+	const zoom = caption
+		? Math.min(10, scale)
+		: Math.max(0.25, Math.min(10, +scale.toFixed(2)));
 	return {
 		zoom,
 		x: area.x + (area.width - stage.width) / 2,

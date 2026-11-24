@@ -641,10 +641,11 @@
 		void onInstructionCaptionWritingModeChange(mode);
 	}
 
-	const captionFit = $derived(captionArtworkFit(canvasSize, { width: canvasBaseWidth, height: canvasBaseHeight },
-		instructionCaptionVisible && canShowInstructionCaption && captionRect
+	const fittedCaption = $derived(instructionCaptionVisible && canShowInstructionCaption && captionRect
 			? { ...captionRect, vertical: instructionCaptionVertical, right: instructionCaptionPosition === 'right' }
-			: null));
+			: null);
+	const captionFit = $derived(captionArtworkFit(canvasSize,
+		{ width: canvasBaseWidth, height: canvasBaseHeight }, fittedCaption));
 
 	let previousCaptionSettings: string | undefined;
 	$effect(() => {
@@ -679,7 +680,7 @@
 	});
 
 	$effect(() => {
-		if (canvasContentEl && viewMode !== '3d') viewport.updateFitZoom(captionFit.zoom);
+		if (canvasContentEl && viewMode !== '3d') viewport.updateFitZoom(captionFit.zoom, fittedCaption !== null);
 	});
 
 	function closePresentationMode() {

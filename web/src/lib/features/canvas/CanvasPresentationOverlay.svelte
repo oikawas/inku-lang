@@ -74,8 +74,8 @@
 	<div class="presentation-stage" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
 		<div class="presentation-art" style:left={showCaption ? `${artworkArea.x}px` : undefined}
 			style:top={showCaption ? `${artworkArea.y}px` : undefined}
-			style:width={showCaption ? `${Math.max(120, artworkArea.width)}px` : undefined}
-			style:height={showCaption ? `${Math.max(120, artworkArea.height)}px` : undefined}>
+			style:width={showCaption ? `${artworkArea.width}px` : undefined}
+			style:height={showCaption ? `${artworkArea.height}px` : undefined}>
 			<!-- The same work as the canvas, shown larger, so the same reason applies. -->
 			{#if artworkUrl}
 				<img class="canvas-art" src={artworkUrl} alt="" />

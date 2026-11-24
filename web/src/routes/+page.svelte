@@ -600,13 +600,18 @@
 	bindWildRenderState(() => work.drawOptions.wild === 'on');
 	bindColorCatalogRenderState(() => work.tabCatalogSelection());
 	const currentCatalog = $derived(catalogById(colorCatalogs, resolveCatalogId(work.tabCatalogSelection())) ?? colorCatalogs[0] ?? FALLBACK_CATALOG);
+	function clearPersonalModelCatalogs(): void {
+		clearChatGPTReferences();
+		availableModelCatalog = availableModelCatalog.filter((group) => group.id !== 'chatgpt');
+		availableVisionModelCatalog = availableVisionModelCatalog.filter((group) => group.id !== 'chatgpt');
+		demoPromptModelCatalog = demoPromptModelCatalog.filter((group) => group.id !== 'chatgpt');
+	}
+
 	const settings = createSettingsController({
 		chatgptAvailable: () => chatgptPlanAvailable && modelCatalogOwner === session.currentUser?.id,
 		invalidateChatGPTModels: () => {
 			modelCatalogRequest++;
-			clearChatGPTReferences();
-			availableModelCatalog = availableModelCatalog.filter((group) => group.id !== 'chatgpt');
-			availableVisionModelCatalog = availableVisionModelCatalog.filter((group) => group.id !== 'chatgpt');
+			clearPersonalModelCatalogs();
 		},
 		apiFetch,
 		currentUser: () => session.currentUser,
@@ -633,9 +638,7 @@
 			untrack(() => {
 				settings.chatgpt.reset();
 				if (modelCatalogOwner !== actor || !chatgptPlanAvailable) {
-					clearChatGPTReferences();
-					availableModelCatalog = availableModelCatalog.filter((group) => group.id !== 'chatgpt');
-					availableVisionModelCatalog = availableVisionModelCatalog.filter((group) => group.id !== 'chatgpt');
+					clearPersonalModelCatalogs();
 				}
 			});
 		}
@@ -1223,7 +1226,7 @@
 			setModelLabelTable(data.model_labels);
 			modelCatalogOwner = userId;
 			availableModelCatalog = data.drawing_catalog ?? data.llm_catalog ?? data.catalog;
-			demoPromptModelCatalog = demoInstructionModelGroups(data.llm_catalog ?? data.catalog);
+			demoPromptModelCatalog = demoInstructionModelGroups(availableModelCatalog);
 			availableVisionModelCatalog = (data.vision_catalog ?? data.catalog)
 				.map((group) => ({ ...group, models: group.models.filter((model) => model.purposes?.includes('vision') && !model.unsupported_purposes?.includes('vision')) }))
 				.filter((group) => group.models.length > 0);

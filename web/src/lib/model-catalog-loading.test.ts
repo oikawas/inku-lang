@@ -7,6 +7,7 @@ const page = readFileSync(new URL('../routes/+page.svelte', import.meta.url), 'u
 const selection = readFileSync(new URL('./features/settings/ModelSelectionSettings.svelte', import.meta.url), 'utf8');
 const source = page.slice(page.indexOf('\tasync function loadAvailableModels()'), page.indexOf('\n\tlet compositionRanges'));
 const restoreSource = page.slice(page.indexOf('\tfunction restoreModelSelection()'), page.indexOf('\n\tfunction openCatalogModal()'));
+const clearPersonalSource = page.slice(page.indexOf('\tfunction clearPersonalModelCatalogs()'), page.indexOf('\n\tconst settings = createSettingsController('));
 assert.ok(source.startsWith('\tasync function loadAvailableModels()'));
 const moduleSource = `export function create(fetcher) {
   let modelCatalogRequest = 0, modelCatalogStatus = 'ready', availableModelsLoaded = true;
@@ -21,6 +22,7 @@ const moduleSource = `export function create(fetcher) {
   const session = {currentUser:{id:'actor'}}, apiFetch = fetcher;
   const console = {warn() {}};
   const clearModelReferences = () => {}, configureModelReferences = () => {}, loadModelReferences = async () => {}, refreshModelReferences = async () => {}, setModelLabelTable = () => {};
+  const clearChatGPTReferences = () => {};
   const getLang = () => 'en';
   const qualifiedModelRef = (provider, model) => provider + ':' + model, demoInstructionModelGroups = groups => groups;
   const splitModelReference = ref => { const index = ref.indexOf(':'); return index < 0 ? {provider:null, model:ref} : {provider:ref.slice(0,index),model:ref.slice(index+1)}; };
@@ -28,6 +30,7 @@ const moduleSource = `export function create(fetcher) {
   const demo = {reconcilePromptModel() {}};
   ${source}
   ${restoreSource}
+  ${clearPersonalSource}
   return {load:loadAvailableModels, state:() => ({status:modelCatalogStatus, loaded:availableModelsLoaded, groups:availableModelCatalog}),
     chooseRefinement: () => { refinementModelSelection = true; stage1Model = stage2Model = 'chosen'; },
     openDrawing: ref => { settings.opened = true; settings.mode = 'model'; modelSelectionReference = ref; },
@@ -35,6 +38,8 @@ const moduleSource = `export function create(fetcher) {
     pending: () => pendingModelSettings,
     close: () => { restoreModelSelection(); settings.opened = false; },
     switchUser: () => { session.currentUser = {id:'other'}; },
+    clearPersonal: clearPersonalModelCatalogs,
+    demoGroups: () => demoPromptModelCatalog,
     models: () => [stage1Model, stage2Model]};
 }`;
 const compiled = ts.transpileModule(moduleSource, {compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext}}).outputText;
@@ -55,6 +60,21 @@ test('a refresh keeps the previous list ready, including after a failure', async
   assert.equal(harness.state().status, 'ready');
   assert.equal(harness.state().loaded, true);
   assert.deepEqual(harness.state().groups.map((group: {id:string}) => group.id), ['openai']);
+});
+
+test('the demo reads the drawing catalog and clears personal models on disconnect', async () => {
+  const apiKeyGroup = {id:'openai', label:'OpenAI', models:[{id:'x', label:'X'}]};
+  const personalGroup = {id:'chatgpt', label:'ChatGPT', models:[{id:'gpt-6.2-sol', label:'Sol 6.2', purposes:['llm']}]};
+  const harness = create(async () => Response.json({
+    catalog:[apiKeyGroup], llm_catalog:[apiKeyGroup], drawing_catalog:[personalGroup, apiKeyGroup],
+    chatgpt_plan_available:true, settings:{}
+  }));
+  await harness.load();
+  assert.deepEqual(harness.demoGroups().map((group: {id:string}) => group.id), ['chatgpt', 'openai']);
+  assert.match(page, /invalidateChatGPTModels: \(\) => \{\s*modelCatalogRequest\+\+;\s*clearPersonalModelCatalogs\(\);/);
+  assert.match(page, /if \(modelCatalogOwner !== actor \|\| !chatgptPlanAvailable\) \{\s*clearPersonalModelCatalogs\(\);/);
+  harness.clearPersonal();
+  assert.deepEqual(harness.demoGroups().map((group: {id:string}) => group.id), ['openai']);
 });
 
 test('an open selection is not replaced by saved settings or fallback', async () => {
@@ -142,6 +162,7 @@ test('refreshing the catalog does not replace a refinement model in progress', a
   harness.switchUser();
   const pending = harness.load();
   assert.deepEqual(harness.state().groups, []);
+  assert.deepEqual(harness.demoGroups(), []);
   assert.equal(harness.state().status, 'loading');
   finish(Response.json({catalog:[], settings:{}}));
   await pending;

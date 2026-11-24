@@ -7,7 +7,7 @@ export type CanvasViewport = {
 	readonly dragging: boolean;
 	setZoom(nextZoom: number): void;
 	fit(): void;
-	updateFitZoom(nextZoom: number): void;
+	updateFitZoom(nextZoom: number, captionConstrained?: boolean): void;
 	startDrag(event: PointerEvent, canvasActive: boolean): void;
 	moveDrag(event: PointerEvent): void;
 	endDrag(event: PointerEvent): void;
@@ -60,8 +60,9 @@ export class CanvasViewportState implements CanvasViewport {
 		this.dragging = false;
 	}
 
-	updateFitZoom(nextZoom: number): void {
-		this.fitZoom = clampZoom(nextZoom);
+	updateFitZoom(nextZoom: number, captionConstrained = false): void {
+		// The caption fit already bounds the scale. Rounding up can eat into its gap.
+		this.fitZoom = captionConstrained ? nextZoom : clampZoom(nextZoom);
 	}
 
 	startDrag(event: PointerEvent, canvasActive: boolean): void {

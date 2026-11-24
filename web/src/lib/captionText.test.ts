@@ -5,7 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import { captionParts, withHighlight } from './captionText.ts';
-import { captionArtworkFit, captionWidth } from './captionLayout.ts';
+import { captionArtworkArea, captionArtworkFit, captionWidth } from './captionLayout.ts';
 
 const notes = (text: string) => captionParts(text).filter((part) => part.kind === 'note').map((part) => part.text);
 const here = path.dirname(new URL(import.meta.url).pathname);
@@ -49,19 +49,33 @@ test('a short caption fits within three quarters of the available width', () => 
 	assert.equal(captionWidth(800, 1100), 800);
 });
 
-test('fit moves the artwork away from a visible horizontal or vertical caption', () => {
+test('fit leaves equal margins of at least 24px away from a visible caption', () => {
 	const stage = { width: 900, height: 600 };
 	const art = { width: 400, height: 400 };
 	const caption = { x: 68, y: 58, width: 400, height: 80 };
+	assert.deepEqual(captionArtworkArea(stage, null), { x: 0, y: 0, ...stage });
 	assert.deepEqual(captionArtworkFit(stage, art, null), { zoom: 1.26, x: 0, y: 0 });
-	for (const right of [false, true]) {
-		assert.deepEqual(captionArtworkFit(stage, art, { ...caption, y: 440, vertical: false, right }),
-			{ zoom: 1.05, x: 0, y: -89 });
+	for (const y of [440, 100]) {
+		const horizontal = { ...caption, y, vertical: false, right: false };
+		assert.deepEqual(captionArtworkArea(stage, horizontal), { x: 0, y: 24, width: 900, height: y - 48 });
+		const fit = captionArtworkFit(stage, art, horizontal);
+		const center = stage.height / 2 + fit.y;
+		const half = art.height * fit.zoom / 2;
+		assert.equal(center - half, y - (center + half));
+		assert.ok(center - half >= 24);
 	}
-	assert.deepEqual(captionArtworkFit(stage, art, { ...caption, vertical: true, right: false }),
-		{ zoom: 1.03, x: 243, y: 0 });
-	assert.deepEqual(captionArtworkFit(stage, art, { ...caption, x: 432, vertical: true, right: true }),
-		{ zoom: 1.03, x: -243, y: 0 });
+	for (const right of [false, true]) {
+		const vertical = { ...caption, x: right ? 432 : 68, vertical: true, right };
+		const start = right ? 0 : vertical.x + vertical.width;
+		const end = right ? vertical.x : stage.width;
+		assert.deepEqual(captionArtworkArea(stage, vertical), { x: start + 24, y: 0, width: 384, height: 600 });
+		const fit = captionArtworkFit(stage, art, vertical);
+		const center = stage.width / 2 + fit.x;
+		const half = art.width * fit.zoom / 2;
+		assert.equal(center - half - start, end - (center + half));
+		assert.ok(center - half - start >= 24);
+		assert.equal(fit.y, 0);
+	}
 });
 
 test('the normal canvas and presentation render headnotes through the same formatter', () => {

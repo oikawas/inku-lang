@@ -848,7 +848,7 @@ export const ja: LangPack = {
 	canvasCaptionHorizontal: '横書き',
 	canvasCaptionVertical: '縦書き',
 	settingsCaptionPosition: '詞書の表示位置',
-	settingsCaptionPositionDescription: '通常表示と全画面表示で、縦書きの配置と横書きの文字揃えを選びます。',
+	settingsCaptionPositionDescription: '通常表示と全画面表示で、縦書きの詞書を置く側を選びます。横書きは中央に表示します。',
 	settingsCaptionPositionLeft: '左（既定）',
 	settingsCaptionPositionRight: '右',
 	settingsTextSizeLabel: '文字サイズ',

@@ -54,7 +54,7 @@ export function measureCaption(node: HTMLElement, initial: MeasureOptions) {
 		let width = '';
 		if (wide.matches && !options.vertical && probe) {
 			const style = getComputedStyle(node);
-			const inset = parseFloat(options.right ? style.right : style.left);
+			const inset = parseFloat(style.left);
 			const available = Math.max(0, stage.clientWidth - 2 * inset);
 			const natural = Math.ceil(probe.getBoundingClientRect().width
 				+ parseFloat(style.paddingLeft) + parseFloat(style.paddingRight));

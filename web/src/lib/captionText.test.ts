@@ -54,8 +54,10 @@ test('fit moves the artwork away from a visible horizontal or vertical caption',
 	const art = { width: 400, height: 400 };
 	const caption = { x: 68, y: 58, width: 400, height: 80 };
 	assert.deepEqual(captionArtworkFit(stage, art, null), { zoom: 1.26, x: 0, y: 0 });
-	assert.deepEqual(captionArtworkFit(stage, art, { ...caption, y: 440, vertical: false, right: false }),
-		{ zoom: 1.05, x: 0, y: -89 });
+	for (const right of [false, true]) {
+		assert.deepEqual(captionArtworkFit(stage, art, { ...caption, y: 440, vertical: false, right }),
+			{ zoom: 1.05, x: 0, y: -89 });
+	}
 	assert.deepEqual(captionArtworkFit(stage, art, { ...caption, vertical: true, right: false }),
 		{ zoom: 1.03, x: 243, y: 0 });
 	assert.deepEqual(captionArtworkFit(stage, art, { ...caption, x: 432, vertical: true, right: true }),
@@ -68,6 +70,9 @@ test('the normal canvas and presentation render headnotes through the same forma
 		const component = read(`./features/canvas/${scene}.svelte`);
 		assert.match(component, /<CaptionText text=\{displayInstructionText\} vertical=\{instructionCaptionVertical\}/);
 		assert.match(component, /use:measureCaption/);
+		assert.match(component, /class:caption-right=\{instructionCaptionVertical && instructionCaptionPosition === 'right'\}/);
+		assert.match(component, /-caption:not\(\.vertical\) \{ inset-inline: [^;]+; margin-inline: auto; \}/);
+		assert.doesNotMatch(component, /text-align: right/);
 		assert.match(component, /\}\}><CaptionText[^\n]*\/><\/div>/);
 	}
 	const formatter = read('./components/CaptionText.svelte');

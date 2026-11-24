@@ -648,7 +648,7 @@
 
 	let previousCaptionSettings: string | undefined;
 	$effect(() => {
-		const settings = `${instructionCaptionVisible}:${instructionCaptionWritingMode}:${instructionCaptionPosition}`;
+		const settings = `${instructionCaptionVisible}:${instructionCaptionWritingMode}:${instructionCaptionVertical ? instructionCaptionPosition : ''}`;
 		if (previousCaptionSettings !== undefined && previousCaptionSettings !== settings) viewport.fit();
 		previousCaptionSettings = settings;
 	});

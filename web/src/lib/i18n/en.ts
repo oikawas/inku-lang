@@ -850,7 +850,7 @@ export const en: LangPack = {
 	canvasCaptionHorizontal: 'Horizontal',
 	canvasCaptionVertical: 'Vertical',
 	settingsCaptionPosition: 'Headnote position',
-	settingsCaptionPositionDescription: 'Choose the side for vertical headnotes and text alignment for horizontal headnotes in the canvas and fullscreen views.',
+	settingsCaptionPositionDescription: 'Choose the side for vertical headnotes in the canvas and fullscreen views. Horizontal headnotes are centered.',
 	settingsCaptionPositionLeft: 'Left (default)',
 	settingsCaptionPositionRight: 'Right',
 	settingsTextSizeLabel: 'Text size',

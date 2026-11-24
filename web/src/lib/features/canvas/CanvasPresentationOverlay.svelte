@@ -82,7 +82,7 @@
 			{/if}
 		</div>
 		{#if showCaption}
-			<div class="presentation-caption" class:vertical={instructionCaptionVertical} class:caption-right={instructionCaptionPosition === 'right'}
+			<div class="presentation-caption" class:vertical={instructionCaptionVertical} class:caption-right={instructionCaptionVertical && instructionCaptionPosition === 'right'}
 				use:measureCaption={{ vertical: instructionCaptionVertical, right: instructionCaptionPosition === 'right', onMeasure: (rect) => { captionRect = rect; } }}><CaptionText text={displayInstructionText} vertical={instructionCaptionVertical} /></div>
 		{/if}
 	</div>
@@ -182,8 +182,7 @@
 		white-space: pre-wrap;
 	}
 	@media (min-width: 721px) {
-		.presentation-caption:not(.vertical) { left: clamp(14px, 3vw, 32px); right: auto; }
-		.presentation-caption.caption-right:not(.vertical) { left: auto; right: clamp(14px, 3vw, 32px); }
+		.presentation-caption:not(.vertical) { inset-inline: clamp(14px, 3vw, 32px); margin-inline: auto; }
 	}
 	.presentation-caption.vertical {
 		top: clamp(14px, 3vh, 32px);
@@ -199,7 +198,6 @@
 		text-orientation: mixed;
 		text-align: start;
 	}
-	.presentation-caption.caption-right:not(.vertical) { text-align: right; }
 	.presentation-caption.vertical.caption-right { right: clamp(14px, 3vw, 32px); left: auto; }
 	.presentation-controls {
 		min-height: 46px;

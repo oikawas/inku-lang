@@ -474,7 +474,7 @@
 					</Tooltip>
 				</div>
 				{#if instructionCaptionVisible && canShowInstructionCaption}
-					<div class="instruction-caption" class:vertical={instructionCaptionVertical} class:caption-right={instructionCaptionPosition === 'right'} style:--caption-bottom="{captionBottom}px" aria-live="polite"
+					<div class="instruction-caption" class:vertical={instructionCaptionVertical} class:caption-right={instructionCaptionVertical && instructionCaptionPosition === 'right'} style:--caption-bottom="{captionBottom}px" aria-live="polite"
 						use:measureCaption={{ vertical: instructionCaptionVertical, right: instructionCaptionPosition === 'right', onMeasure: onCaptionMeasure, bottom: captionBottom }}><CaptionText text={displayInstructionText} vertical={instructionCaptionVertical} highlight={captionHighlight} /></div>
 				{/if}
 </div>
@@ -647,8 +647,7 @@
 		white-space: pre-wrap;
 	}
 	@media (min-width: 721px) {
-		.instruction-caption:not(.vertical) { left: 18px; right: auto; }
-		.instruction-caption.caption-right:not(.vertical) { left: auto; right: 18px; }
+		.instruction-caption:not(.vertical) { inset-inline: 18px; margin-inline: auto; }
 	}
 	.instruction-caption.vertical {
 		/* Reserve CanvasPanel's side-navigation space at every text scale. */
@@ -666,7 +665,6 @@
 		text-orientation: mixed;
 		text-align: start;
 	}
-	.instruction-caption.caption-right:not(.vertical) { text-align: right; }
 	.instruction-caption.vertical.caption-right { right: var(--caption-nav-space); left: auto; }
 	.caption-writing-mode { display: inline-flex; align-items: center; gap: 4px; color: var(--fg2); font-size: var(--btn-sm-font-size); white-space: nowrap; }
 	.caption-writing-mode select { max-width: 88px; border: 1px solid var(--border2); border-radius: var(--btn-sm-radius); padding: var(--btn-sm-padding); background: var(--panel); color: var(--fg); font: inherit; }

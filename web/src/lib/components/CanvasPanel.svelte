@@ -1190,7 +1190,7 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		color: var(--fg2);
-		font-size: var(--ui-font-size-12);
+		font-size: var(--ui-font-size-11);
 		font-weight: 450;
 		line-height: 1.5;
 		white-space: nowrap;

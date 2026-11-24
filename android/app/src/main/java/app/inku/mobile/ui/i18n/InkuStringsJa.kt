@@ -648,6 +648,10 @@ object InkuStringsJa : InkuStrings {
     override val producedInterpretation = "生成された指示書"
     override val working = "生成中…"
     override val lineage = "系譜"
+    override fun lineageGenerations(maximum: Int, current: Int) = "系譜 $maximum-$current"
+    override val tooltipLineage = "作品の派生関係を表示します。"
+    override fun tooltipLineageGenerations(maximum: Int, current: Int) =
+        "作品の派生関係を表示します。$maximum-$current は、この系譜のいちばん深い世代が $maximum、表示中の作品が $current 世代目であることを表します（起点が 1）。"
     override val lineageLoading = "系譜を読み込み中…"
     override val materials = "素材"
     override val materialsClose = "素材を閉じる"

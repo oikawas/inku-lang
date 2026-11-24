@@ -29,6 +29,7 @@ import app.inku.mobile.data.model.CameraInputOrigin
 import app.inku.mobile.data.lineage.LineageDeclaration
 import app.inku.mobile.data.lineage.LineageGraphNode
 import app.inku.mobile.data.lineage.LineageGraphResult
+import app.inku.mobile.data.lineage.WorkLineageGenerations
 import app.inku.mobile.data.lineage.SubmitDerivationKind
 import app.inku.mobile.data.refinement.ComparisonPlanner
 import app.inku.mobile.data.refinement.MODEL_COMPARISON_MODE
@@ -2612,6 +2613,9 @@ class InkuViewModel @JvmOverloads constructor(
             localState.value = current.copy(lineageGraph = graph, lineageLoading = false)
         }
     }
+
+    internal suspend fun loadWorkLineageGenerations(historyId: String): WorkLineageGenerations =
+        withContext(Dispatchers.IO) { repository.loadWorkLineageGenerations(historyId) }
 
     /**
      * 系譜の node を選ぶ -- web's `openLineageNode` (+page.svelte:4225).

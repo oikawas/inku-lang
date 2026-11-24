@@ -17,6 +17,18 @@ interface LineageDao {
     @Query("SELECT * FROM lineage_nodes WHERE id = :id")
     suspend fun getNodeById(id: String): LineageNodeEntity?
 
+    @Query("SELECT * FROM lineage_nodes WHERE history_id = :historyId")
+    suspend fun getNodeByHistoryId(historyId: String): LineageNodeEntity?
+
+    @Query("SELECT id FROM lineage_nodes WHERE root_node_id = :rootId OR id = :rootId ORDER BY id")
+    suspend fun getNodeIdsByRootId(rootId: String): List<String>
+
+    @Query(
+        "SELECT edge.* FROM lineage_edges AS edge JOIN lineage_nodes AS node ON node.id = edge.child_node_id " +
+            "WHERE node.root_node_id = :rootId OR node.id = :rootId",
+    )
+    suspend fun getEdgesByRootId(rootId: String): List<LineageEdgeEntity>
+
     @Query("SELECT * FROM lineage_edges WHERE child_node_id = :childId")
     suspend fun getEdgeByChildId(childId: String): LineageEdgeEntity?
 

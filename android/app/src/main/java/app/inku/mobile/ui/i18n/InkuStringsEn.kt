@@ -674,6 +674,10 @@ object InkuStringsEn : InkuStrings {
     override val producedInterpretation = "Instructions for this run"
     override val working = "Working…"
     override val lineage = "Lineage"
+    override fun lineageGenerations(maximum: Int, current: Int) = "Lineage $maximum-$current"
+    override val tooltipLineage = "Shows how this work was derived."
+    override fun tooltipLineageGenerations(maximum: Int, current: Int) =
+        "Shows how this work was derived. $maximum-$current means the deepest generation in this lineage is $maximum and the displayed work is generation $current (the origin is 1)."
     override val lineageLoading = "Loading the lineage…"
     override val materials = "Materials"
     override val materialsClose = "Close materials"

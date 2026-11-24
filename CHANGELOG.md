@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Android counts lineage generations in the shared core and shows “Lineage maximum-current” on Works cards and in the full-screen viewer menu. Long-press the label to see what the numbers mean.
+
 - Swift counts lineage generations in the shared core and shows the maximum and current generations on the workspace lineage tab.
 
 - On iPad and Mac, canvas panels narrower than 720 pt collapse work conditions to one line, use a round caption direction button, and group work actions in an ellipsis menu. Caption plates stay clear of floating controls, and fit leaves room for the history controls when a horizontal caption is visible.

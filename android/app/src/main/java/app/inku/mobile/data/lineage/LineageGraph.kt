@@ -177,7 +177,7 @@ object LineageGraph {
         val childCounts = edges.groupingBy { it.parentNodeId }.eachCount()
         // db.py:1128 -- likewise the generation, which climbs to the root even
         // when the node limit stopped the graph two steps below it.
-        val generations = lineageGenerations(selectedNodes.map { it.id }, edgeByChild)
+        val generations = LineageGenerations.count(selectedNodes.map { it.id }, edges).generations
 
         val payloads = selectedNodes.map { node ->
             val childCount = childCounts[node.id] ?: 0
@@ -278,41 +278,6 @@ object LineageGraph {
             .sortedWith(compareBy({ it.first }, { it.second.id }))
             .map { it.second.id }
             .take(limit)
-    }
-
-    /**
-     * `_lineage_generations` (`db.py:1033`): the root is 1 and every primary
-     * parent edge adds one.
-     *
-     * The depth is measured from the root, not from the focus, so the same work
-     * reports the same generation whichever node the graph is centred on. The
-     * memo and the cycle guard are the server's; a repeated node is treated as a
-     * root rather than climbed forever.
-     */
-    private fun lineageGenerations(
-        nodeIds: List<String>,
-        edgeByChild: Map<String, LineageEdgeEntity>,
-    ): Map<String, Int> {
-        val memo = mutableMapOf<String, Int>()
-
-        fun resolve(nodeId: String): Int {
-            memo[nodeId]?.let { return it }
-            val chain = mutableListOf<String>()
-            val seen = mutableSetOf<String>()
-            var current = nodeId
-            while (!memo.containsKey(current)) {
-                if (!seen.add(current)) break
-                chain.add(current)
-                val edge = edgeByChild[current] ?: break
-                current = edge.parentNodeId
-            }
-            val base = memo[current] ?: 0
-            chain.asReversed().forEachIndexed { offset, id -> memo[id] = base + offset + 1 }
-            return memo.getValue(nodeId)
-        }
-
-        nodeIds.forEach { resolve(it) }
-        return memo
     }
 
     /**

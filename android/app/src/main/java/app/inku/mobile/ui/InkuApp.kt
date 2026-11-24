@@ -128,6 +128,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -216,6 +217,7 @@ import app.inku.mobile.data.strings
 import app.inku.mobile.data.db.HistoryListItem
 import app.inku.mobile.data.lineage.LineageGraphNode
 import app.inku.mobile.data.lineage.LineageGraphResult
+import app.inku.mobile.data.lineage.WorkLineageGenerations
 import app.inku.mobile.data.refinement.ComparisonPlanner
 import app.inku.mobile.data.refinement.RefinementElement
 import app.inku.mobile.data.refinement.RefinementPlanner
@@ -262,6 +264,7 @@ import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -3144,6 +3147,8 @@ private fun CanvasHeroCard(
                             onEdit = viewModel::editPresentedHistory,
                             canEdit = item != null && item.trashed != true && !state.isRunning,
                             canOpenLineage = item != null && !state.isRunning,
+                            lineageHistoryId = item?.id,
+                            viewModel = viewModel,
                             onOpenLineage = { item?.let(viewModel::openWorkLineage) },
                             onToggleCaption = {
                                 if (canShowInstructionCaption) {
@@ -3838,8 +3843,13 @@ private fun HistoryScreen(
         ) {
             item(key = "header", span = { GridItemSpan(maxLineSpan) }) { header() }
             gridItems(filteredHistory, key = { it.id }) { item ->
+                val visible by remember(gridState, item.id) {
+                    derivedStateOf { gridState.layoutInfo.visibleItemsInfo.any { it.key == item.id } }
+                }
                 HistoryGridTile(
                     item = item,
+                    lineageHistoryId = item.id.takeIf { visible },
+                    viewModel = viewModel,
                     selected = state.selectedHistory?.id == item.id,
                     onSelect = { viewModel.openHistoryPresentation(item, filteredHistory.map { it.id }) },
                     onToggleStar = { viewModel.toggleStar(item) },
@@ -7227,6 +7237,8 @@ private fun filterHistoryItems(history: List<HistoryListItem>, state: InkuUiStat
 @Composable
 private fun HistoryGridTile(
     item: HistoryListItem,
+    lineageHistoryId: String?,
+    viewModel: InkuViewModel,
     selected: Boolean,
     onSelect: () -> Unit,
     onToggleStar: () -> Unit,
@@ -7264,7 +7276,12 @@ private fun HistoryGridTile(
             Row(modifier = Modifier.padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceM), verticalAlignment = Alignment.CenterVertically) {
                 Text(historyTitle(item), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
             }
-            TextButton(onClick = onOpenLineage, modifier = Modifier.fillMaxWidth().testTag(WORK_LINEAGE_ENTRY_TAG)) { Text(S.lineage) }
+            val entry = rememberLineageEntryText(lineageHistoryId, viewModel)
+            LineageEntryTooltip(entry.tooltip) {
+                TextButton(onClick = onOpenLineage, modifier = Modifier.fillMaxWidth().testTag(WORK_LINEAGE_ENTRY_TAG)) {
+                    Text(entry.label)
+                }
+            }
         }
     }
 }
@@ -7776,6 +7793,8 @@ private fun PresentationControls(
     canEdit: Boolean,
     onEdit: () -> Unit,
     canOpenLineage: Boolean,
+    lineageHistoryId: String?,
+    viewModel: InkuViewModel,
     onOpenLineage: () -> Unit,
     onToggleCaption: () -> Unit,
     onClose: () -> Unit,
@@ -7828,7 +7847,16 @@ private fun PresentationControls(
             Box {
                 PresentationControlButton("⋯", onClick = { menuOpen = true })
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    if (canOpenLineage) DropdownMenuItem(text = { Text(S.workLineage) }, modifier = Modifier.testTag(WORK_LINEAGE_ENTRY_TAG), onClick = { menuOpen = false; onOpenLineage() })
+                    if (canOpenLineage) {
+                        val entry = rememberLineageEntryText(lineageHistoryId.takeIf { menuOpen }, viewModel)
+                        LineageEntryTooltip(entry.tooltip) {
+                            DropdownMenuItem(
+                                text = { Text(entry.label) },
+                                modifier = Modifier.testTag(WORK_LINEAGE_ENTRY_TAG),
+                                onClick = { menuOpen = false; onOpenLineage() },
+                            )
+                        }
+                    }
                     if (canEdit) DropdownMenuItem(text = { Text(S.reviseWork) }, onClick = { menuOpen = false; onEdit() })
                     onExport?.let { open -> DropdownMenuItem(text = { Text(S.exportButton) }, onClick = { menuOpen = false; open() }) }
                     onGenerationInfo?.let { open -> DropdownMenuItem(text = { Text(S.generationInfoTitle) }, onClick = { menuOpen = false; open() }) }
@@ -8598,6 +8626,33 @@ private fun DdlHeading(lang: String) {
     ) {
         CompactLabel(S.ddlLabelIn(lang))
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LineageEntryTooltip(text: String, content: @Composable () -> Unit) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(text) } },
+        state = rememberTooltipState(),
+        content = content,
+    )
+}
+
+@Composable
+private fun rememberLineageEntryText(historyId: String?, viewModel: InkuViewModel): LineageEntryText {
+    var generations by remember(historyId, viewModel) { mutableStateOf<WorkLineageGenerations?>(null) }
+    LaunchedEffect(historyId, viewModel) {
+        if (historyId == null) return@LaunchedEffect
+        try {
+            generations = viewModel.loadWorkLineageGenerations(historyId)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            android.util.Log.w("InkuLineage", "Unable to read work lineage generations", error)
+        }
+    }
+    return lineageEntryText(S, historyId != null, generations == null, generations?.maximum, generations?.current)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

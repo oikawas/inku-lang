@@ -115,44 +115,52 @@ test('T-902: settings preserve legacy normalization, persistence, and catalog fa
 	assert.equal(requests.length, signedOutRequests);
 });
 
-test('demo instructions exclude ChatGPT from the catalog and reconcile a saved ChatGPT choice', async () => {
+test('demo instructions keep published ChatGPT LLM models and report a disconnected choice', async () => {
 	const requests: unknown[] = [];
 	const state = new DemoState({
-		apiFetch: async (_path, init) => {
+		apiFetch: async (path, init) => {
 			const body = JSON.parse(String(init?.body));
+			if (path === '/api/demo/instruction') {
+				requests.push(body.model);
+				return jsonResponse({ detail: { code: 'chatgpt_not_connected' } }, 403);
+			}
 			requests.push(body);
 			return jsonResponse(body);
 		},
 		signedIn: () => true, instructionLang: () => 'auto', uiLang: () => 'ja',
-		describeApiError: (_detail, status) => `HTTP ${status}`,
+		describeApiError: (detail) => (detail as { code: string }).code,
 	});
 	const groups = [
-		{ id: 'chatgpt', label: 'Personal ChatGPT', models: [{ id: 'drawing', label: 'Drawing', purposes: ['llm'] as ['llm'] }] },
+		{ id: 'chatgpt', label: 'Personal ChatGPT', models: [
+			{ id: 'gpt-6.2-sol', label: 'Sol 6.2', purposes: ['llm'] as ['llm'] },
+			{ id: 'vision', label: 'Vision only', purposes: ['vision'] as ['vision'] },
+		] },
 		{ id: 'openai', label: 'OpenAI API', models: [
 			{ id: 'vision-only', label: 'Vision only', purposes: ['vision'] as ['vision'] },
 			{ id: 'prompt', label: 'Prompt', purposes: ['llm'] as ['llm'] },
 		] },
 	];
 	assert.deepEqual(demoInstructionModelGroups(groups).map((group) => [group.id, group.models.map((model) => model.id)]), [
+		['chatgpt', ['gpt-6.2-sol']],
 		['openai', ['prompt']],
 	]);
-	assert.equal(groups[0].models[0].id, 'drawing');
+	assert.equal(groups[0].models.length, 2);
 	state.settingsLoaded = true;
 	state.settings = { ...state.settings, prompt_provider: 'chatgpt', prompt_model: 'drawing' };
 	state.reconcilePromptModel(groups, true);
-	assert.equal(state.settings.prompt_provider, 'openai');
-	assert.equal(state.settings.prompt_model, 'prompt');
-	await Promise.resolve();
-	await Promise.resolve();
-	assert.equal(requests.length, 1);
-
-	state.settings = { ...state.settings, prompt_provider: 'chatgpt', prompt_model: 'drawing' };
-	state.reconcilePromptModel([groups[0]], true);
+	state.reconcilePromptModel(groups.slice(1), true);
+	assert.equal(state.settings.prompt_provider, 'chatgpt');
+	assert.equal(state.settings.prompt_model, 'drawing');
+	assert.equal(requests.length, 0);
 	let finished = 0;
-	await state.start(runOptions({ onRunFinished: () => { finished += 1; } }));
+	await state.start(runOptions({
+		paintInstruction: async () => assert.fail('a rejected instruction must not start painting'),
+		onRunFinished: () => { finished += 1; },
+	}));
 	assert.equal(state.running, false);
 	assert.equal(finished, 1);
-	assert.equal(requests.length, 1);
+	assert.equal(state.error, 'chatgpt_not_connected');
+	assert.deepEqual(requests.filter((item) => typeof item === 'string'), ['chatgpt:drawing']);
 });
 
 test('T-903: one run repeats in order with paint semantics, totals, refresh, and interval waits', async () => {

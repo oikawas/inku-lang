@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
+import time
 import urllib.parse
 
 import httpx
@@ -10,6 +13,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
+from ...chatgpt_store import ChatGPTError
 from ...color_catalogs import RENAMED_COLOR_CATALOG_IDS, color_catalogs
 from ...layer_versions import DDL_ENGINE_VERSION, DDL_VERSION
 from ...plugins import PLUGIN_PACKAGE_MANAGER
@@ -26,6 +30,7 @@ from ... import db as _db
 from ..common import MODEL_NOT_OFFERED_DETAIL, _APP_VERSION, _RELEASE_VERSION, _build_number, _env_flag, _model_offered_to, _normalize_instruction_lang, _normalize_ui_lang, _resolve_instruction_lang, _unexpected_http_error
 from ..deps import _current_user
 from ..models import ModelSettingsResponse
+from ..vision import chatgpt_vision_error
 
 
 router = APIRouter()
@@ -396,23 +401,57 @@ def _demo_instruction_system(lang: str) -> str:
 
 
 def _generate_demo_instruction(seed_phrase: str, *, model: str | None, lang: str,
-                               transport: httpx.BaseTransport | None = None) -> str:
+                               owner_id: str | None = None, settings: dict | None = None,
+                               transport: httpx.MockTransport | None = None) -> str:
     # No env fallback and no literal: both named ovms models, so an unconfigured
     # demo asked a withdrawn provider for its instruction. provider_for_model
     # reads the Stage 1 default when the model is None, which is the same answer
     # every other caller gets.
-    settings = _db.get_model_settings()
+    if settings is None:
+        settings = _db.get_model_settings()
     provider, model_id = provider_for_model(model or None, stage="stage1", settings=settings)
     # One deadline for every provider: a request worker is not held for minutes
     # over a one-line demo prompt when a provider stops answering.
     timeout = request_timeout_seconds()
+    system = _demo_instruction_system(lang)
+    if provider == "chatgpt":
+        from ...chatgpt_provider import pin, request, transport_error
+
+        if owner_id is None:
+            raise ChatGPTError("chatgpt_not_connected")
+        # Reuse the core's short text LLM action and its single-result schema.
+        action = {"tag": "generate_sketch", "payload": {"prompt": {
+            "system": system,
+            "message": seed_phrase,
+            "response_schema": {
+                "type": "object", "properties": {"instruction": {"type": "string"}},
+                "required": ["instruction"],
+            },
+        }}}
+        deadline = time.monotonic() + timeout
+        try:
+            profile_id, generation = pin(owner_id)
+            answer = asyncio.run(request(
+                owner_id, profile_id, generation, model_id, action, deadline, 512 * 1024,
+                purpose="llm", transport=transport, images=[],
+            ))
+            text = json.loads(answer)["instruction"].strip().strip("\"'“”‘’")
+        except (TimeoutError, httpx.TimeoutException):
+            raise transport_error("timeout") from None
+        except httpx.HTTPError:
+            raise transport_error("unavailable") from None
+        except (ValueError, KeyError, TypeError, AttributeError):
+            raise ChatGPTError("chatgpt_response_invalid") from None
+        if not text:
+            raise ChatGPTError("chatgpt_response_invalid")
+        return text
     connection = connection_for(provider, settings)
     if connection.get("requires_api_key") and not connection.get("api_key"):
         raise RuntimeError(f"{provider} API key is not configured")
     # Asked as the colophon is (provider_wire): no temperature for Claude, which
     # claude-sonnet-5 refuses with a 400, nor for Gemini, which is tuned for its
     # default; room for the thinking Claude 5 does unasked and Gemini counts.
-    _, response, read = send_text(connection, model_id, system=_demo_instruction_system(lang), text=seed_phrase,
+    _, response, read = send_text(connection, model_id, system=system, text=seed_phrase,
                                   images=[], temperature=0.9, max_tokens=180, timeout=timeout, transport=transport)
     response.raise_for_status()
     if read["outcome"] != "answer":
@@ -433,7 +472,13 @@ def api_demo_instruction(req: DemoInstructionBody, actor: dict = Depends(_curren
     caller, 422 when instruction_lang is not supported, and 502 when the model
     call fails or its answer is malformed.
     """
-    if not _model_offered_to(actor, req.model, stage="stage1", purpose="llm", settings=_db.get_model_settings()):
+    settings = _db.get_model_settings()
+    resolved = provider_for_model(req.model or None, stage="stage1", settings=settings)
+    # The personal connection checks the pinned registration and publication
+    # inside request(), returning its typed refusal instead of a generic 403.
+    if resolved[0] != "chatgpt" and not _model_offered_to(
+        actor, req.model, stage="stage1", purpose="llm", settings=settings, resolved=resolved,
+    ):
         raise HTTPException(status_code=403, detail=MODEL_NOT_OFFERED_DETAIL)
     instruction_lang = _resolve_instruction_lang(
         req.seed_phrase,
@@ -441,7 +486,11 @@ def api_demo_instruction(req: DemoInstructionBody, actor: dict = Depends(_curren
         ui_lang=_normalize_ui_lang(req.ui_lang),
     )
     try:
-        instruction = _generate_demo_instruction(req.seed_phrase, model=req.model, lang=instruction_lang)
+        instruction = _generate_demo_instruction(
+            req.seed_phrase, model=req.model, lang=instruction_lang, owner_id=actor["id"], settings=settings,
+        )
+    except ChatGPTError as error:
+        raise chatgpt_vision_error(error) from None
     except Exception as e:  # noqa: BLE001
         raise _unexpected_http_error("demo instruction", 502) from e
     return DemoInstructionResponse(instruction=instruction)

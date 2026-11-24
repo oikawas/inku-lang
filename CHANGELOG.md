@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- In the Web demo, you can choose a model you published through Sign in with ChatGPT to write the instruction.
+
 - On iPad and Mac, canvas panels narrower than 720 pt collapse work conditions to one line, use a round caption direction button, and group work actions in an ellipsis menu. Caption plates stay clear of floating controls, and fit leaves room for the history controls when a horizontal caption is visible.
 
 - The Android 3D viewer defaults to Solids and remembers the selected mode across works and app restarts. Object selection was removed.

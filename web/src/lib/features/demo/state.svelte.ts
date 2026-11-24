@@ -10,6 +10,8 @@ import type {
 	PaintOptions,
 } from '../run/current-work.ts';
 
+class DemoInstructionAdmissionError extends Error {}
+
 type DemoSavedWork = {
 	id: string;
 	at: number;
@@ -164,6 +166,9 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 
 	reconcilePromptModel(groups: ProviderGroup[], catalogLoaded: boolean): void {
 		if (!catalogLoaded || !this.settingsLoaded) return;
+		// The personal catalog disappears after sign-out. Keep the saved choice
+		// so the next run can report that its connection is unavailable.
+		if (this.settings.prompt_provider === 'chatgpt') return;
 		const promptGroups = demoInstructionModelGroups(groups);
 		const configured = promptGroups.some((group) =>
 			group.id === this.settings.prompt_provider
@@ -200,10 +205,6 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 	}
 
 	async start(options: DemoRunOptions<TResult>): Promise<void> {
-		if (this.normalizeSettings(this.settings).prompt_provider === 'chatgpt') {
-			options.onRunFinished();
-			return;
-		}
 		const runId = ++this.runIdentity;
 		this.activeRefreshAfterRun = options.refreshAfterRun;
 		this.resetRunProjection();
@@ -222,7 +223,11 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 				const settings = this.normalizeSettings(this.settings);
 				await this.saveSettings(settings);
 				if (!this.isCurrent(runId)) break;
-				const prompt = await this.generateInstruction(settings);
+				await loadModelReferences([{action: 'qualify_ref', provider: settings.prompt_provider, ref: settings.prompt_model}]);
+				if (!this.isCurrent(runId)) break;
+				const model = qualifiedModelRef(settings.prompt_provider, settings.prompt_model);
+				if (!model) throw new Error('Unable to resolve the demo instruction model');
+				const prompt = await this.generateInstruction(settings, model);
 				if (!this.isCurrent(runId)) break;
 				this.generatedPrompt = prompt;
 
@@ -258,6 +263,7 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 				if (!this.isCurrent(runId)) break;
 				this.currentStartedAt = null;
 				this.error = cause instanceof Error ? cause.message : String(cause);
+				if (cause instanceof DemoInstructionAdmissionError) break;
 				const retryDelayMs = Math.min(1000, Math.max(0, timeoutAt - this.now()));
 				if (retryDelayMs > 0) await this.sleep(retryDelayMs);
 			}
@@ -386,20 +392,24 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 		this.latestResult = result;
 	}
 
-	private async generateInstruction(settings: DemoSettings): Promise<string> {
+	private async generateInstruction(settings: DemoSettings, model: string): Promise<string> {
 		const response = await this.deps.apiFetch('/api/demo/instruction', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({
 				seed_phrase: settings.seed_phrase,
-				model: qualifiedModelRef(settings.prompt_provider, settings.prompt_model),
+				model,
 				instruction_lang: this.deps.instructionLang(),
 				ui_lang: this.deps.uiLang(),
 			}),
 		});
 		if (!response.ok) {
 			const data = await response.json().catch(() => ({})) as { detail?: unknown };
-			throw new Error(this.deps.describeApiError(data.detail, response.status));
+			const message = this.deps.describeApiError(data.detail, response.status);
+			if (settings.prompt_provider === 'chatgpt' && response.status === 403) {
+				throw new DemoInstructionAdmissionError(message);
+			}
+			throw new Error(message);
 		}
 		const data = await response.json() as { instruction: string };
 		return data.instruction;

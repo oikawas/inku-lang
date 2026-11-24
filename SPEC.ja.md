@@ -1126,7 +1126,7 @@ Responses/SSEは補助のassistant message・reasoningと、必要な一つの`i
 
 完了イベントのoutputが空・NULL・省略の場合は、先行する`response.output_item.done`で確定した一つの関数を使う。deltaだけでは採用せず、`response.completed`の成功状態と引数の一致・サイズ上限を要求する。形式診断にはstream中と確定済みの関数件数も含める。新しい描画の開始時は前の失敗表示を外し、現在の選択モデルで実行する。共有pipelineの親作品とauthorityは保持する。
 
-予約provider `chatgpt`（ChatGPT でサインイン）は本人OAuth・scope・本人catalogによる接続である。明示有効化、`developer_mode || single_user_mode || (INKU_CHATGPT_SELF_HOSTED=1 && verified_self_hosted_startup)`、検証済みlocal/self-hosted起動を要求し、管理者にも迂回を許さない。`chatgpt:<slug>`を共有APIキー接続やbare名の所有へ混ぜず、利用不可でも保存指定を保持する。両段共通の描画、写生文、カタログ選択、構図の読み、法則の段、配色の段、可視hole補完をResponses/SSEへ接続し、Rustのprompt/schema/retry・Score/SVGは変えない。構図の読みと法則の段と配色の段は観測を型を埋める工程から分けてそれぞれ`composition`・`laws`・`colors`に記録し、使えないときの既定fallbackは共有Rustへ委ねる。実行のowner/profile/generationを固定し、quota・cancel・sign-out・モード変更で追加通信と遅い結果を停止する。Server/WebのVision推敲・奥書も開始時のowner/profile/generationを固定し、Responsesへuserの`input_text`と画像data URLの`input_image`を送る。tools・temperature・出力token上限は送らず、完了した応答の`output_text`を連結して読む。送信前に本人の一覧・公開・Vision用途を検証し、違反は`chatgpt_model_not_offered`。奥書cacheは登録・世代を分離し、cache hitでも資格を確認する。デモ指示生成・モデル検査へは提供しない。[接続・移送・復旧](docs/guide/chatgpt-plan.ja.md)を参照。
+予約provider `chatgpt`（ChatGPT でサインイン）は本人OAuth・scope・本人catalogによる接続である。明示有効化、`developer_mode || single_user_mode || (INKU_CHATGPT_SELF_HOSTED=1 && verified_self_hosted_startup)`、検証済みlocal/self-hosted起動を要求し、管理者にも迂回を許さない。`chatgpt:<slug>`を共有APIキー接続やbare名の所有へ混ぜず、利用不可でも保存指定を保持する。両段共通の描画、写生文、カタログ選択、構図の読み、法則の段、配色の段、可視hole補完をResponses/SSEへ接続し、Rustのprompt/schema/retry・Score/SVGは変えない。構図の読みと法則の段と配色の段は観測を型を埋める工程から分けてそれぞれ`composition`・`laws`・`colors`に記録し、使えないときの既定fallbackは共有Rustへ委ねる。実行のowner/profile/generationを固定し、quota・cancel・sign-out・モード変更で追加通信と遅い結果を停止する。Server/WebのVision推敲・奥書も開始時のowner/profile/generationを固定し、Responsesへuserの`input_text`と画像data URLの`input_image`を送る。tools・temperature・出力token上限は送らず、完了した応答の`output_text`を連結して読む。送信前に本人の一覧・公開・Vision用途を検証し、違反は`chatgpt_model_not_offered`。奥書cacheは登録・世代を分離し、cache hitでも資格を確認する。デモ指示生成も本人の owner・登録・世代を固定して、用途 `llm` の公開モデルへ Responses/SSE で種の文を送る。モデル検査へは提供しない。[接続・移送・復旧](docs/guide/chatgpt-plan.ja.md)を参照。
 
 通常ログインのリリース版コンテナは`INKU_CHATGPT_PLAN_ENABLED=1`と`INKU_CHATGPT_SELF_HOSTED=1`を明示すると、`inku-server`から自己ホストの検証入口へ進み、1 worker・reloadなしで起動する。developer modeやログイン省略を要求しない。直uvicorn起動は有効にならず、recipient/import CLIもAPI起動の証明にはしない。認証はUID 10001の`/data/chatgpt`（0700 directory・0600 file）に独立保存し、volume上のhost IDと専用鍵を再作成後も保つ。Macで新規認証して一登録だけを保護移送し、コンテナだけがrefreshを所有する。固定設定の`helper_target=container`だけを起動URIの`target=container`へ反映し、ソース版の既定はtargetを省略する。
 
@@ -2651,6 +2651,8 @@ Web は記述・画像・記述バッチ・画像フォルダそれぞれに現�
 ダイアログの外を押すと保存／確定の操作とまったく同じく現在の選択が確定する。取り消しボタンは従来どおり、開いた時点の選択のスナップショットへ戻す。
 
 ### デモ描画
+
+Web のデモの記述生成モデルには、ChatGPT でサインインして本人が公開した `llm` 用のモデルを選べる。
 
 デモモードは種となる語句から指示を繰り返し生成し、描画する。間隔は指示生成の開始から次の開始までとし、生成・描画・保存の経過時間を設定間隔から引いた残りだけ待つ。経過時間が間隔以上なら待たず、停止期限に達したら次を始めない。デモの設定はユーザーごとに保存する。**デモの結果は既定では保存しない** — 記述者は現在の描画を明示的に履歴へ保存できる。デモは入力タブではなく設定モーダルの`制作`に置く。実行中の状態と停止は設定の外にも残り、そこから設定を開き直せる。開始しても記述とバッチの入力本文を置き換えない。
 

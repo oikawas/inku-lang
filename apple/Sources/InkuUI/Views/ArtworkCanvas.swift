@@ -157,7 +157,7 @@ struct ArtworkCanvas: View {
     private func pictureArea(_ size: CGSize) -> CGRect {
         let area = CGRect(origin: .zero, size: size)
         guard replacement == nil, captionShown, captionSize != .zero else { return area }
-        let inset: CGFloat = style == .embedded || (style == .viewer && phone) ? 24 : workspaceCaptionInset(size, minimum: 12)
+        let inset: CGFloat = style == .embedded || (style == .viewer && phone) ? 24 : workspaceCaptionInset(size, minimum: 12, vertical: true)
         let bottom = style == .embedded ? 24 : workspaceCaptionBottom
         return CaptionLayout.pictureArea(size, plate: captionSize, vertical: captionIsVertical,
                                          edge: captionIsVertical ? inset : bottom)
@@ -466,8 +466,9 @@ struct ArtworkCanvas: View {
                                                 picture: fittedPicture, right: captionOnRight)
     }
 
-    private func workspaceCaptionInset(_ size: CGSize, minimum: CGFloat) -> CGFloat {
-        WorkspaceCanvasLayout.captionInset(width: size.width, cornerWidth: workspaceCornerWidth, minimum: minimum)
+    private func workspaceCaptionInset(_ size: CGSize, minimum: CGFloat, vertical: Bool = false) -> CGFloat {
+        WorkspaceCanvasLayout.captionInset(width: size.width, cornerWidth: workspaceCornerWidth,
+                                           minimum: minimum, vertical: vertical)
     }
 
     private var workspaceCaptionBottom: CGFloat {
@@ -525,7 +526,7 @@ struct ArtworkCanvas: View {
 
     /// Keep the workspace plate inside the control rows, or above them on very narrow canvases.
     private func workspaceCaption(size: CGSize, fittedPicture: CGRect? = nil) -> some View {
-        let inset = workspaceCaptionInset(size, minimum: 12)
+        let inset = workspaceCaptionInset(size, minimum: 12, vertical: true)
         let bottom = workspaceCaptionBottom
         return Group {
             if captionIsVertical {
@@ -652,11 +653,12 @@ public final class CanvasPicture {
 enum WorkspaceCanvasLayout {
     static func isCompact(width: CGFloat) -> Bool { width < 720 }
 
-    static func captionInset(width: CGFloat, cornerWidth: CGFloat, minimum: CGFloat) -> CGFloat {
+    static func captionInset(width: CGFloat, cornerWidth: CGFloat, minimum: CGFloat, vertical: Bool = false) -> CGFloat {
         guard cornerWidth > 0 else { return minimum }
         let inset = max(minimum, 18 + cornerWidth + 6)
-        // When the rows leave too little space for the picture and vertical text, keep the plate above the rows.
-        return width - 2 * inset >= width / 4 + 144 ? inset : minimum
+        // Leave room for usable vertical text on the selected side, its padding and the gap to the work.
+        let requiredWidth = vertical ? width / 4 + 2 * (64 + 28 + 24) : 100
+        return width - 2 * inset >= requiredWidth ? inset : minimum
     }
 
     static func captionBottom(controlsHeight: CGFloat) -> CGFloat {

@@ -53,6 +53,8 @@ final class CaptionLayoutTests: XCTestCase {
         XCTAssertEqual(WorkspaceCanvasLayout.captionInset(width: 1000, cornerWidth: 260, minimum: 18), 284)
         XCTAssertEqual(WorkspaceCanvasLayout.captionInset(width: 690, cornerWidth: 154, minimum: 18), 178)
         XCTAssertEqual(WorkspaceCanvasLayout.captionInset(width: 400, cornerWidth: 154, minimum: 18), 18)
+        XCTAssertEqual(WorkspaceCanvasLayout.captionInset(width: 680, cornerWidth: 154, minimum: 12, vertical: true), 12)
+        XCTAssertEqual(WorkspaceCanvasLayout.captionInset(width: 800, cornerWidth: 154, minimum: 12, vertical: true), 178)
         XCTAssertEqual(WorkspaceCanvasLayout.captionBottom(controlsHeight: 34), 58)
         XCTAssertEqual(WorkspaceCanvasLayout.captionBottom(controlsHeight: 76), 100)
     }

@@ -175,6 +175,38 @@ class Ddl3DTest {
     }
 
     @Test
+    fun theSelectedModeIsStoredAndUsedAcrossWorks() {
+        val store = object : Ddl3DModeStore {
+            var stored: String? = "unknown"
+            val writes = mutableListOf<String>()
+
+            override fun read(): String? = stored
+
+            override fun write(mode: String) {
+                writes.add(mode)
+                stored = mode
+            }
+        }
+        val page = Page()
+        val controller = Ddl3DController(Clock(), modeStore = store)
+        controller.mount(page)
+        controller.update(Result.success("""{"score":{"modeTest":1}}"""), "ja")
+        controller.receive(message(controller, "ready", "requestId" to 0))
+        assertFalse(page.sent.single().has("viewMode"))
+
+        controller.receive(message(controller, "view-state", "requestId" to 1, "viewState" to """{"viewMode":"glass"}"""))
+        assertEquals("glass", store.stored)
+        controller.update(Result.success("""{"score":{"modeTest":2}}"""), "ja")
+        assertEquals("load-work", page.sent.last().getString("type"))
+        assertEquals("glass", page.sent.last().getString("viewMode"))
+
+        controller.receive(message(controller, "view-state", "requestId" to 2, "viewState" to """{"viewMode":"unknown"}"""))
+        assertEquals(listOf("glass"), store.writes)
+        controller.update(Result.success("""{"score":{"modeTest":3}}"""), "ja")
+        assertEquals("glass", page.sent.last().getString("viewMode"))
+    }
+
+    @Test
     fun aSnapshotThatCannotBeTakenFailsAtOnce() {
         val controller = Ddl3DController(Clock())
         val page = Page()

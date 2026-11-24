@@ -174,6 +174,11 @@ fun interface Ddl3DTimer {
     fun schedule(delayMs: Long, action: () -> Unit): () -> Unit
 }
 
+interface Ddl3DModeStore {
+    fun read(): String?
+    fun write(mode: String)
+}
+
 /** What the viewer reported for the request on screen (`rendered`). */
 data class Ddl3DRendered(val requestId: Int, val inputDigest: String, val objectCount: Int, val triangles: Int, val bytes: Int, val preparationMs: Int)
 
@@ -183,11 +188,21 @@ data class Ddl3DRendered(val requestId: Int, val inputDigest: String, val object
  * and 15-second deadline. Messages from another mount or an earlier request
  * change nothing.
  */
-class Ddl3DController(private val timer: Ddl3DTimer, private val random: () -> Long = { kotlin.random.Random.nextLong() }) {
+class Ddl3DController(
+    private val timer: Ddl3DTimer,
+    private val modeStore: Ddl3DModeStore = NoModeStore,
+    private val random: () -> Long = { kotlin.random.Random.nextLong() },
+) {
+    private object NoModeStore : Ddl3DModeStore {
+        override fun read(): String? = null
+        override fun write(mode: String) = Unit
+    }
+
     companion object {
         const val PROTOCOL = "inku.ddl3d.v1"
         const val DEADLINE_MS = 15_000L
         private val HEX64 = Regex("^[0-9a-f]{64}$")
+        private val VIEW_MODES = setOf("glass", "solids")
     }
 
     var preparing by mutableStateOf(false)
@@ -295,7 +310,9 @@ class Ddl3DController(private val timer: Ddl3DTimer, private val random: () -> L
             "view-state" -> {
                 val state = body.optString("viewState").takeIf { it.isNotEmpty() } ?: return
                 Ddl3DViewMemory.remember(activeInput, state)
-                displayZoom = runCatching { JSONObject(state).optDouble("displayZoom") }.getOrNull()
+                val viewState = runCatching { JSONObject(state) }.getOrNull()
+                viewState?.optString("viewMode")?.takeIf { it in VIEW_MODES }?.let(modeStore::write)
+                displayZoom = viewState?.optDouble("displayZoom")
                     ?.takeIf { it.isFinite() && it > 0 } ?: 1.0
             }
             "return-2d" -> onReturn?.invoke()
@@ -316,6 +333,7 @@ class Ddl3DController(private val timer: Ddl3DTimer, private val random: () -> L
         activeInput = json; requestId += 1; failure = null; preparing = true
         waitForViewer()
         val message = JSONObject().put("inputJson", json).put("locale", if (locale == "en") "en" else "ja").put("theme", "light")
+        modeStore.read()?.takeIf { it in VIEW_MODES }?.let { message.put("viewMode", it) }
         Ddl3DViewMemory.recall(json)?.let { state -> runCatching { JSONObject(state) }.getOrNull()?.let { message.put("viewState", it) } }
         initialView?.message()?.let { message.put("initialView", it) }
         send("load-work", message)

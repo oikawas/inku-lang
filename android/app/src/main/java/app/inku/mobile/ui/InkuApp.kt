@@ -298,6 +298,7 @@ internal fun drawActionLabel(strings: InkuStrings): String = strings.paint
  */
 private const val PRESENTATION_FALLBACK_ZOOM = 2.0f
 private const val PRESENTATION_PREFS_NAME = "presentation_preferences"
+private const val DDL3D_VIEW_MODE_KEY = "ddl3d.viewMode"
 private const val PRESENTATION_CAPTION_VISIBLE_KEY = "caption_visible"
 private val SvgViewBoxRegex = Regex("""\bviewBox\s*=\s*["']\s*[-+]?[0-9.]+\s+[-+]?[0-9.]+\s+([-+]?[0-9.]+)\s+([-+]?[0-9.]+)\s*["']""")
 private val SvgWidthRegex = Regex("""\bwidth\s*=\s*["']\s*([-+]?[0-9.]+)""")
@@ -2842,7 +2843,18 @@ private fun CanvasHeroCard(
     // The experimental 3D view (Web's `viewMode`): offered only for a work, and
     // only when the build carries a registered viewer.
     val ddl3dRegistered = remember(context) { ddl3dRegistration(context) }
-    val ddl3dController = remember { app.inku.mobile.ui.ddl3d.Ddl3DController(app.inku.mobile.ui.ddl3d.MainThreadDdl3DTimer) }
+    val ddl3dController = remember(presentationPreferences) {
+        app.inku.mobile.ui.ddl3d.Ddl3DController(
+            app.inku.mobile.ui.ddl3d.MainThreadDdl3DTimer,
+            modeStore = object : app.inku.mobile.ui.ddl3d.Ddl3DModeStore {
+                override fun read(): String? = presentationPreferences.getString(DDL3D_VIEW_MODE_KEY, null)
+
+                override fun write(mode: String) {
+                    presentationPreferences.edit().putString(DDL3D_VIEW_MODE_KEY, mode).apply()
+                }
+            },
+        )
+    }
     val ddl3dOffered = ddl3dRegistered != null && item != null && showControls
     val show3d = ddl3dOffered && state.canvas3d
     var sentPrompts by remember(item?.id) { mutableStateOf<SentPrompts?>(null) }

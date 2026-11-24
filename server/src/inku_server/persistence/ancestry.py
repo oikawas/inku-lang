@@ -1,5 +1,7 @@
 """Shared ancestor traversal for history and lineage projections."""
 
+import json
+
 from sqlalchemy import and_, literal, or_, select
 
 from . import access
@@ -21,23 +23,25 @@ def ancestors(session, node_ids, actor=None):
     return nodes, edges, readable
 
 
+def _count_generations(node_ids, edges, *, trees=None):
+    from inku_render import pipeline_lineage_generations
+
+    payload = {
+        "action": "generations",
+        "nodes": list(node_ids),
+        "edges": [{"child": child, "parent": edge.parent_node_id} for child, edge in edges],
+    }
+    if trees is not None:
+        payload["trees"] = [{"root": root, "nodes": members} for root, members in trees.items()]
+    reply = json.loads(pipeline_lineage_generations(json.dumps(payload).encode("utf-8")))
+    if reply["outcome"] != "ok":
+        raise RuntimeError(f"Core refused lineage generations: {reply['code']} ({reply['reason']})")
+    return reply
+
+
 def generations(node_ids, edges, readable):
-    memo = {}
-    for node_id in node_ids:
-        chain, seen, current = [], set(), node_id
-        while current not in memo:
-            if current in seen:
-                break
-            seen.add(current)
-            chain.append(current)
-            edge = edges.get(current)
-            if edge is None or edge.id not in readable:
-                break
-            current = edge.parent_node_id
-        base = memo.get(current, 0)
-        for offset, node in enumerate(reversed(chain), 1):
-            memo[node] = base + offset
-    return memo
+    readable_edges = ((child, edge) for child, edge in edges.items() if edge.id in readable)
+    return _count_generations(node_ids, readable_edges)["generations"]
 
 
 def max_generations_by_root(session, nodes, actor=None):
@@ -58,10 +62,8 @@ def max_generations_by_root(session, nodes, actor=None):
     rows = query.all()
     # The table enforces exactly one primary parent per child. Edges of
     # unreadable children are absent, as in the ordinary generation count.
-    edges = {node_id: edge for node_id, _, edge in rows if edge is not None}
-    depth = generations((node_id for node_id, _, _ in rows), edges, {edge.id for edge in edges.values()})
-    maxima = {}
+    edges = ((node_id, edge) for node_id, _, edge in rows if edge is not None)
+    trees = {}
     for node_id, root_id, _ in rows:
-        root = root_id or node_id
-        maxima[root] = max(maxima.get(root, 1), depth[node_id])
-    return maxima
+        trees.setdefault(root_id or node_id, []).append(node_id)
+    return _count_generations((node_id for node_id, _, _ in rows), edges, trees=trees)["max_generations"]

@@ -2,7 +2,7 @@
 
 ## 2026-11-24 Controls that adapt to the canvas width
 
-On iPad and Mac, a canvas panel narrower than 720 pt collapses the displayed work conditions to one line. The disclosure stays open or closed when the work changes, and expanded conditions scroll within 96 pt. A round H/V button switches the caption direction. The work actions keep 3D and fullscreen visible and move copy, replay comparison, generation info, Saijiki, and export to the ellipsis menu. The caption plate sits inside the floating control rows, or above them when horizontal space is tight. Wide canvas panels retain the regular control rows. The iPhone workspace retains its existing layout.
+On iPad and Mac, a canvas panel narrower than 720 pt collapses the displayed work conditions to one line. The disclosure stays open or closed when the work changes, and expanded conditions scroll within 96 pt. A round H/V button switches the caption direction. The work actions keep 3D and fullscreen visible and move copy, replay comparison, generation info, Saijiki, and export to the ellipsis menu. The caption plate sits inside the floating control rows, or above them when horizontal space is tight. Fit with a horizontal caption reserves 120 pt total across the two sides for the history controls. Wide canvas panels retain the regular control rows. The iPhone workspace retains its existing layout.
 
 ## 2026-11-24 Caption typography and placement
 

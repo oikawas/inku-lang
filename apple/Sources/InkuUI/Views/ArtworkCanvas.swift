@@ -160,7 +160,8 @@ struct ArtworkCanvas: View {
         let inset: CGFloat = style == .embedded || (style == .viewer && phone) ? 24 : workspaceCaptionInset(size, minimum: 12, vertical: true)
         let bottom = style == .embedded ? 24 : workspaceCaptionBottom
         return CaptionLayout.pictureArea(size, plate: captionSize, vertical: captionIsVertical,
-                                         edge: captionIsVertical ? inset : bottom)
+                                         edge: captionIsVertical ? inset : bottom,
+                                         reserveHistorySpace: style == .workspace && !phone)
     }
 
     /// Web `.zoom-controls`: one capsule with −, the percentage, ＋ and a fit button, 14pt above the bottom.
@@ -714,14 +715,16 @@ enum CaptionLayout {
         return right ? -shift : shift
     }
 
-    static func pictureArea(_ size: CGSize, plate: CGSize, vertical: Bool, edge: CGFloat) -> CGRect {
+    static func pictureArea(_ size: CGSize, plate: CGSize, vertical: Bool, edge: CGFloat,
+                            reserveHistorySpace: Bool = false) -> CGRect {
         if vertical {
             let width = max(1, size.width - 2 * (edge + plate.width + pictureGap))
             return CGRect(x: (size.width - width) / 2, y: 0, width: width, height: size.height)
         }
         let height = max(0, size.height - plate.height - edge)
         let margin = min(pictureGap, max(0, (height - 1) / 2))
-        return CGRect(x: 0, y: margin, width: size.width, height: max(1, height - 2 * margin))
+        let width = reserveHistorySpace ? min(size.width, CanvasInteraction.webFitWidth(size.width)) : size.width
+        return CGRect(x: (size.width - width) / 2, y: margin, width: width, height: max(1, height - 2 * margin))
     }
 }
 

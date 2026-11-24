@@ -20,6 +20,10 @@ final class CaptionLayoutTests: XCTestCase {
         let plate = CGSize(width: 150, height: 80)
         XCTAssertEqual(CaptionLayout.pictureArea(size, plate: plate, vertical: false, edge: 58),
                        CGRect(x: 0, y: 24, width: 500, height: 214))
+        XCTAssertEqual(CaptionLayout.pictureArea(size, plate: plate, vertical: false, edge: 58, reserveHistorySpace: true),
+                       CGRect(x: 60, y: 24, width: 380, height: 214))
+        XCTAssertEqual(CaptionLayout.pictureArea(size, plate: plate, vertical: true, edge: 12, reserveHistorySpace: true),
+                       CaptionLayout.pictureArea(size, plate: plate, vertical: true, edge: 12))
         XCTAssertEqual(CaptionLayout.pictureArea(size, plate: CGSize(width: 150, height: 320),
                                                 vertical: false, edge: 58),
                        CGRect(x: 0, y: 10.5, width: 500, height: 1))

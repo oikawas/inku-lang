@@ -7,6 +7,7 @@
 	import type { AnimationExportSettings } from '$lib/animationExport';
 	import { modelShortName, type Provider, type ProviderGroup } from '$lib/models';
 	import CanvasArtworkWorkspace from '$lib/features/canvas/CanvasArtworkWorkspace.svelte';
+	import { captionArtworkFit, type CaptionRect } from '$lib/captionLayout';
 	import Ddl3DHost from '$lib/features/experimental-3d/Ddl3DHost.svelte';
 	import Ddl3DModeSwitch from '$lib/features/experimental-3d/Ddl3DModeSwitch.svelte';
 	import { configuredViewer } from '$lib/features/experimental-3d/input';
@@ -329,6 +330,8 @@
 	}: Props = $props();
 
 	let canvasContentEl = $state<HTMLDivElement | null>(null);
+	let canvasSize = $state({ width: 0, height: 0 });
+	let captionRect = $state<CaptionRect | null>(null);
 
 	// The drawing goes on the canvas as an image, not as markup.
 	//
@@ -638,20 +641,27 @@
 		void onInstructionCaptionWritingModeChange(mode);
 	}
 
-	function updateFitZoom() {
-		if (!canvasContentEl || viewMode === '3d') return;
-		const rect = canvasContentEl.getBoundingClientRect();
-		const availableWidth = Math.max(120, rect.width - 120);
-		const availableHeight = Math.max(120, rect.height - 96);
-		const nextZoom = Math.max(0.25, Math.min(10, Math.min(availableWidth / canvasBaseWidth, availableHeight / canvasBaseHeight)));
-		viewport.updateFitZoom(+nextZoom.toFixed(2));
-	}
+	const captionFit = $derived(captionArtworkFit(canvasSize, { width: canvasBaseWidth, height: canvasBaseHeight },
+		instructionCaptionVisible && canShowInstructionCaption && captionRect
+			? { ...captionRect, vertical: instructionCaptionVertical, right: instructionCaptionPosition === 'right' }
+			: null));
+
+	let previousCaptionSettings: string | undefined;
+	$effect(() => {
+		const settings = `${instructionCaptionVisible}:${instructionCaptionWritingMode}:${instructionCaptionPosition}`;
+		if (previousCaptionSettings !== undefined && previousCaptionSettings !== settings) viewport.fit();
+		previousCaptionSettings = settings;
+	});
 
 	$effect(() => {
 		const wheelTarget = canvasContentEl;
 		if (!wheelTarget || viewMode === '3d') return;
-		updateFitZoom();
-		const observer = new ResizeObserver(updateFitZoom);
+		const measure = () => {
+			const { width, height } = wheelTarget.getBoundingClientRect();
+			canvasSize = { width, height };
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
 		observer.observe(wheelTarget);
 		const onWheel = (event: WheelEvent) => {
 			if (outputTab !== 'canvas' || viewMode === '3d' || !result) return;
@@ -669,9 +679,7 @@
 	});
 
 	$effect(() => {
-		canvasAspectWidth;
-		canvasAspectHeight;
-		updateFitZoom();
+		if (canvasContentEl && viewMode !== '3d') viewport.updateFitZoom(captionFit.zoom);
 	});
 
 	function closePresentationMode() {
@@ -870,6 +878,8 @@
 				{thingFrame}
 				{onPointCanvas}
 				{captionHighlight}
+				onCaptionMeasure={(rect) => { captionRect = rect; }}
+				fitOffset={captionFit}
 				{artworkUrl}
 				bind:canvasContentEl
 				{canvasAspectWidth}

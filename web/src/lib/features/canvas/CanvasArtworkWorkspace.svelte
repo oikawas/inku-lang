@@ -12,6 +12,7 @@
 	import CaptionText from '$lib/components/CaptionText.svelte';
 	import SavedWorkExportMenu, { type SavedWorkExportMenuProps } from '$lib/components/SavedWorkExportMenu.svelte';
 	import type { CaptionPosition, CaptionWritingMode } from '$lib/captionWritingMode';
+	import { measureCaption, type CaptionRect } from '$lib/captionLayout';
 
 	type Props = {
 		leadingCornerControls?: Snippet;
@@ -27,6 +28,8 @@
 		onPointCanvas?: ((point: { x: number; y: number } | null) => void) | null;
 		/** The caption's words the pointed thing quotes. */
 		captionHighlight?: { start: number; end: number } | null;
+		onCaptionMeasure: (rect: CaptionRect | null) => void;
+		fitOffset: { x: number; y: number };
 		artworkUrl: string | null;
 		canvasContentEl: HTMLDivElement | null;
 		canvasAspectWidth: number;
@@ -83,6 +86,8 @@
 		thingFrame = null,
 		onPointCanvas = null,
 		captionHighlight = null,
+		onCaptionMeasure,
+		fitOffset,
 		artworkUrl,
 		canvasContentEl = $bindable(null),
 		canvasAspectWidth,
@@ -135,6 +140,7 @@
 	const placeholderTransform = $derived(placeholderMotifTransform(placeholderWidth, placeholderHeight));
 	const shareTarget = $derived(shareTargetOf(statusHistoryItem));
 	const activeZoom = $derived(zoomControls ?? viewport);
+	const fittingCaption = $derived(instructionCaptionVisible && canShowInstructionCaption && viewport.zoom === 1);
 	let leftControlsHeight = $state(0);
 	let rightControlsHeight = $state(0);
 	// Both rows sit 14px from the bottom; retain the existing 10px gap above
@@ -182,7 +188,7 @@
 				{#if artworkContent}
 					{@render artworkContent()}
 				{:else}
-				<div class="canvas-pan" style="transform: translate3d({viewport.panX}px, {viewport.panY}px, 0) scale({viewport.actualZoom}); transform-origin: center center; transition: transform {viewport.dragging ? '0s' : '0.15s'};">
+				<div class="canvas-pan" style="transform: translate3d({viewport.panX + fitOffset.x}px, {viewport.panY + fitOffset.y}px, 0) scale({viewport.actualZoom}); transform-origin: center center; transition: transform {viewport.dragging || fittingCaption ? '0s' : '0.15s'};">
 					<div
 						class="canvas-box"
 						style="width: {canvasBaseWidth}px; height: {canvasBaseHeight}px;"
@@ -468,7 +474,8 @@
 					</Tooltip>
 				</div>
 				{#if instructionCaptionVisible && canShowInstructionCaption}
-					<div class="instruction-caption" class:vertical={instructionCaptionVertical} class:caption-right={instructionCaptionPosition === 'right'} style:--caption-bottom="{captionBottom}px" aria-live="polite"><CaptionText text={displayInstructionText} highlight={captionHighlight} /></div>
+					<div class="instruction-caption" class:vertical={instructionCaptionVertical} class:caption-right={instructionCaptionPosition === 'right'} style:--caption-bottom="{captionBottom}px" aria-live="polite"
+						use:measureCaption={{ vertical: instructionCaptionVertical, right: instructionCaptionPosition === 'right', onMeasure: onCaptionMeasure, bottom: captionBottom }}><CaptionText text={displayInstructionText} vertical={instructionCaptionVertical} highlight={captionHighlight} /></div>
 				{/if}
 </div>
 			<div class="zoom-controls">
@@ -637,6 +644,11 @@
 		box-shadow: 0 4px 18px rgba(0,0,0,0.22);
 		max-height: 5.1em;
 		overflow: hidden;
+		white-space: pre-wrap;
+	}
+	@media (min-width: 721px) {
+		.instruction-caption:not(.vertical) { left: 18px; right: auto; }
+		.instruction-caption.caption-right:not(.vertical) { left: auto; right: 18px; }
 	}
 	.instruction-caption.vertical {
 		/* Reserve CanvasPanel's side-navigation space at every text scale. */

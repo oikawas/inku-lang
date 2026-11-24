@@ -2,7 +2,7 @@ import { labelSegments } from './description-labels';
 
 export type CaptionPart = {
 	text: string;
-	italic: boolean;
+	kind: 'text' | 'note' | 'batch';
 	/** The words of the thing pointed at (step 1c). */
 	lit?: boolean;
 };
@@ -27,34 +27,30 @@ export function withHighlight(parts: CaptionPart[], span: { start: number; end: 
 
 const REFINEMENT_DIRECTION = /^[ \t　]*(?:推敲方針|Refinement direction)[ \t　]*[:：]/;
 
-function pushPart(parts: CaptionPart[], text: string, italic: boolean): void {
+function pushPart(parts: CaptionPart[], text: string, kind: CaptionPart['kind']): void {
 	if (!text) return;
 	const last = parts[parts.length - 1];
-	if (last?.italic === italic) last.text += text;
-	else parts.push({ text, italic });
+	if (last?.kind === kind) last.text += text;
+	else parts.push({ text, kind });
 }
 
-/** Split a displayed headnote into safely renderable text and emphasis.
- *
- * Comment boundaries come from the same UI parser that shades them in the
- * editor. The complete bracketed comment is italic. A refinement direction (a
- * line the AI refinement appended to works it kept, before it was removed on
- * 2026-11-13) is its own line, so the whole labelled line is italic in either
- * UI language.
- */
+/** Preserve the displayed text and the editor's comment boundaries. */
 export function captionParts(text: string): CaptionPart[] {
 	const parts: CaptionPart[] = [];
-	for (const line of String(text ?? '').split(/(\r?\n)/)) {
+	const source = String(text ?? '');
+	const prefix = source.match(/^#\d+/)?.[0] ?? '';
+	pushPart(parts, prefix, 'batch');
+	for (const line of source.slice(prefix.length).split(/(\r?\n)/)) {
 		if (line === '\n' || line === '\r\n') {
-			pushPart(parts, line, false);
+			pushPart(parts, line, 'text');
 			continue;
 		}
 		if (REFINEMENT_DIRECTION.test(line)) {
-			pushPart(parts, line, true);
+			pushPart(parts, line, 'note');
 			continue;
 		}
 		for (const segment of labelSegments(line)) {
-			pushPart(parts, segment.text, segment.kind === 'comment');
+			pushPart(parts, segment.text, segment.kind === 'comment' ? 'note' : 'text');
 		}
 	}
 	return parts;

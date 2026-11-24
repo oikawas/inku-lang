@@ -462,7 +462,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     private var captionPositionSettings: some View {
         @Bindable var display = model.display
         return Section(model.display.webCopy("settingsCaptionPosition", "詞書きの表示位置")) {
-            Text(model.display.webCopy("settingsCaptionPositionDescription", "通常表示と全画面表示で、縦書きの配置と横書きの文字揃えを選びます。"))
+            Text(display.label("通常表示と全画面表示で、縦書きの詞書を置く側を選びます。横書きは中央に表示します。",
+                               "Choose the side for vertical headnotes in the canvas and fullscreen views. Horizontal headnotes are centered."))
                 .inkuFont(13).foregroundStyle(.secondary)
             Picker(model.display.webCopy("settingsCaptionPosition", "詞書きの表示位置"), selection: $display.preferences.captionPosition) {
                 Text(model.display.webCopy("settingsCaptionPositionLeft", "左（既定）")).tag("left")

@@ -86,7 +86,9 @@ struct ArtworkCanvas: View {
         .onChange(of: caption, initial: true) { _, value in verticalCaption = CanvasInteraction.supportsVerticalCaption(value) }
         .onChange(of: captionShown) { if replacement == nil { reset() } }
         .onChange(of: display.preferences.captionVertical) { if captionShown, replacement == nil { reset() } }
-        .onChange(of: display.preferences.captionPosition) { if captionShown, replacement == nil { reset() } }
+        .onChange(of: display.preferences.captionPosition) {
+            if captionShown, replacement == nil, captionIsVertical || style == .embedded { reset() }
+        }
     }
 
     /// Full-screen iPhone viewing: fit to the whole available area, with the existing pinch and pan behavior.
@@ -155,7 +157,7 @@ struct ArtworkCanvas: View {
         guard replacement == nil, captionShown, captionSize != .zero else { return area }
         let inset: CGFloat = style == .embedded || (style == .viewer && phone) ? 24 : 12
         return CaptionLayout.pictureArea(size, plate: captionSize, vertical: captionIsVertical, right: captionOnRight,
-                                         edge: captionIsVertical ? inset : (style == .embedded ? 24 : 58), gap: inset)
+                                         edge: captionIsVertical ? inset : (style == .embedded ? 24 : 58))
     }
 
     /// Web `.zoom-controls`: one capsule with −, the percentage, ＋ and a fit button, 14pt above the bottom.
@@ -246,7 +248,8 @@ struct ArtworkCanvas: View {
     }
 
     private func canvasContent(size: CGSize, box: CGSize?) -> some View {
-              let plan = fittedRect(in: size, box: box).flatMap {
+              let pictureRect = fittedRect(in: size, box: box)
+              let plan = pictureRect.flatMap {
                   CanvasInteraction.detailPlan(picture: $0, area: size, scale: scale, offset: offset, pixelScale: displayScale,
                                                limits: InkuCore.displayLayout)
               }
@@ -254,7 +257,8 @@ struct ArtworkCanvas: View {
                 if box == nil { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.quaternary.opacity(0.3)) }
                 if let image = picture.image {
                     fitted(image, box: box ?? (pictureArea(size).size == size ? nil : pictureArea(size).size))
-                        .offset(x: pictureArea(size).midX - size.width / 2, y: pictureArea(size).midY - size.height / 2)
+                        .offset(x: (pictureRect?.midX ?? size.width / 2) - size.width / 2,
+                                y: (pictureRect?.midY ?? size.height / 2) - size.height / 2)
                         .scaleEffect(scale).offset(offset)
                         .gesture(MagnificationGesture()
                             .onChanged { value in
@@ -335,13 +339,15 @@ struct ArtworkCanvas: View {
         }
     }
 
-    /// The fitted picture at 100% in the canvas area: centered in the Web box, or inside the embedded frame's margin.
+    /// The fitted picture at 100% in the canvas area.
     private func fittedRect(in size: CGSize, box: CGSize?) -> CGRect? {
         guard let image = picture.image, image.width > 0, image.height > 0 else { return nil }
         let area = pictureArea(size)
         let container = box.map { CGRect(x: area.midX - $0.width / 2, y: area.midY - $0.height / 2, width: $0.width, height: $0.height) }
             ?? (area.size == size ? area.insetBy(dx: 18, dy: 18) : area)
-        return CanvasInteraction.fittedPicture(aspect: CGFloat(image.width) / CGFloat(image.height), in: container)
+        let fitted = CanvasInteraction.fittedPicture(aspect: CGFloat(image.width) / CGFloat(image.height), in: container)
+        guard area.size != size, captionIsVertical else { return fitted }
+        return CaptionLayout.alignPicture(fitted, against: area, captionOnRight: captionOnRight)
     }
 
     /// The range's frame at its place in the picture, following zoom and pan; an invalid edit keeps the last frame dashed.
@@ -434,17 +440,16 @@ struct ArtworkCanvas: View {
             return CGFloat(CTLineGetTypographicBounds(CTLineCreateWithAttributedString(attributed), nil, nil, nil))
         }.max() ?? 0
         let width = CaptionLayout.plateWidth(available: max(1, size.width - 2 * margin), natural: ceil(longest) + 28)
-        let alignment: Alignment = captionOnRight ? .trailing : .leading
         return measurePlate(
             Text(markedCaption).font(.system(size: fontSize)).lineSpacing(14 * 0.55).lineLimit(lines)
-                .multilineTextAlignment(captionOnRight ? .trailing : .leading)
+                .multilineTextAlignment(.leading)
                 .foregroundStyle(Color(white: 0.99))
-                .frame(width: max(1, width - 28), alignment: alignment)
+                .frame(width: max(1, width - 28), alignment: .leading)
                 .padding(.vertical, 9).padding(.horizontal, 14)
                 .background(Color(white: 0.07, opacity: 0.78), in: RoundedRectangle(cornerRadius: 8))
         )
         .shadow(color: .black.opacity(0.22), radius: 9, y: 4)
-        .frame(maxWidth: .infinity, alignment: alignment)
+        .frame(maxWidth: .infinity, alignment: .center)
         .padding(.horizontal, margin)
         .frame(maxHeight: .infinity, alignment: .bottom)
         .padding(.bottom, 58)
@@ -649,13 +654,23 @@ enum CaptionLayout {
         natural <= available * 0.75 ? natural : available
     }
 
-    static func pictureArea(_ size: CGSize, plate: CGSize, vertical: Bool, right: Bool, edge: CGFloat, gap: CGFloat) -> CGRect {
+    static func alignPicture(_ picture: CGRect, against area: CGRect, captionOnRight: Bool) -> CGRect {
+        let x = captionOnRight ? area.maxX - picture.width : area.minX
+        return CGRect(x: x, y: picture.minY, width: picture.width, height: picture.height)
+    }
+
+    static func pictureArea(_ size: CGSize, plate: CGSize, vertical: Bool, right: Bool, edge: CGFloat) -> CGRect {
+        // Reserve margins on both sides of the band. Shrink them only in tiny viewports.
+        let minimumMargin: CGFloat = 24
         if vertical {
-            let width = min(size.width, max(120, size.width - plate.width - edge - gap))
-            return CGRect(x: right ? 0 : size.width - width, y: 0, width: width, height: size.height)
+            let width = max(0, size.width - plate.width - edge)
+            let margin = min(minimumMargin, max(0, (width - 1) / 2))
+            return CGRect(x: (right ? 0 : size.width - width) + margin, y: 0,
+                          width: max(1, width - 2 * margin), height: size.height)
         }
-        let height = min(size.height, max(120, size.height - plate.height - edge - gap))
-        return CGRect(x: 0, y: 0, width: size.width, height: height)
+        let height = max(0, size.height - plate.height - edge)
+        let margin = min(minimumMargin, max(0, (height - 1) / 2))
+        return CGRect(x: 0, y: margin, width: size.width, height: max(1, height - 2 * margin))
     }
 }
 

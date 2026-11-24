@@ -755,7 +755,7 @@
 			<Tooltip placement="bottom-right" text={t().tooltipCanvasTabCanvas}>
 				<button class="rtab" role="tab" aria-selected={outputTab === 'canvas'} data-generation-info-tab class:active={outputTab === 'canvas'} onclick={() => (outputTab = 'canvas')}>{t().tabCanvas}</button>
 			</Tooltip>
-			<Tooltip placement="bottom" text={lineageTab.tooltip}>
+			<Tooltip placement="bottom-right" text={lineageTab.tooltip}>
 				<button class="rtab lineage-tab" role="tab" aria-selected={outputTab === 'lineage'} data-generation-info-tab class:active={outputTab === 'lineage'} onclick={() => (outputTab = 'lineage')} disabled={!result}>{lineageTab.label}</button>
 			</Tooltip>
 		</div>

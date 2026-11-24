@@ -137,7 +137,7 @@ test('the lineage tab names the maximum and current generations, and the strip s
 			label: 'Lineage', tooltip: 'Shows how this work was derived.'
 		});
 	}
-	assert.match(PANEL, /<Tooltip placement="bottom" text=\{lineageTab\.tooltip\}>\s*<button class="rtab lineage-tab"[^\n]*>\{lineageTab\.label\}/);
+	assert.match(PANEL, /<Tooltip placement="bottom-right" text=\{lineageTab\.tooltip\}>\s*<button class="rtab lineage-tab"[^\n]*>\{lineageTab\.label\}/);
 	assert.match(PANEL, /class="render-meta-strip"[^>]*aria-label=\{t\(\)\.displayedWorkConditions\}>\s*<div class="render-meta-fields">/);
 	assert.doesNotMatch(PANEL, /render-meta-(heading|generation)|statusGenerationValue/);
 });

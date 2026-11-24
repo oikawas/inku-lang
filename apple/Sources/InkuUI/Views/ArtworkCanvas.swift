@@ -86,7 +86,9 @@ struct ArtworkCanvas: View {
         .onChange(of: caption, initial: true) { _, value in verticalCaption = CanvasInteraction.supportsVerticalCaption(value) }
         .onChange(of: captionShown) { if replacement == nil { reset() } }
         .onChange(of: display.preferences.captionVertical) { if captionShown, replacement == nil { reset() } }
-        .onChange(of: display.preferences.captionPosition) { if captionShown, replacement == nil { reset() } }
+        .onChange(of: display.preferences.captionPosition) {
+            if captionShown, replacement == nil, captionIsVertical || style == .embedded { reset() }
+        }
     }
 
     /// Full-screen iPhone viewing: fit to the whole available area, with the existing pinch and pan behavior.
@@ -434,17 +436,16 @@ struct ArtworkCanvas: View {
             return CGFloat(CTLineGetTypographicBounds(CTLineCreateWithAttributedString(attributed), nil, nil, nil))
         }.max() ?? 0
         let width = CaptionLayout.plateWidth(available: max(1, size.width - 2 * margin), natural: ceil(longest) + 28)
-        let alignment: Alignment = captionOnRight ? .trailing : .leading
         return measurePlate(
             Text(markedCaption).font(.system(size: fontSize)).lineSpacing(14 * 0.55).lineLimit(lines)
-                .multilineTextAlignment(captionOnRight ? .trailing : .leading)
+                .multilineTextAlignment(.leading)
                 .foregroundStyle(Color(white: 0.99))
-                .frame(width: max(1, width - 28), alignment: alignment)
+                .frame(width: max(1, width - 28), alignment: .leading)
                 .padding(.vertical, 9).padding(.horizontal, 14)
                 .background(Color(white: 0.07, opacity: 0.78), in: RoundedRectangle(cornerRadius: 8))
         )
         .shadow(color: .black.opacity(0.22), radius: 9, y: 4)
-        .frame(maxWidth: .infinity, alignment: alignment)
+        .frame(maxWidth: .infinity, alignment: .center)
         .padding(.horizontal, margin)
         .frame(maxHeight: .infinity, alignment: .bottom)
         .padding(.bottom, 58)

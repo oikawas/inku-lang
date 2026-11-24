@@ -18,13 +18,14 @@ final class CaptionLayoutTests: XCTestCase {
         XCTAssertEqual(CaptionLayout.plateWidth(available: 400, natural: 301), 400)
         let size = CGSize(width: 500, height: 400)
         let plate = CGSize(width: 150, height: 80)
-        XCTAssertEqual(CaptionLayout.pictureArea(size, plate: plate, vertical: false, right: false, edge: 58, gap: 18),
-                       CGRect(x: 0, y: 0, width: 500, height: 244))
-        XCTAssertEqual(CaptionLayout.pictureArea(size, plate: plate, vertical: true, right: false, edge: 12, gap: 12),
-                       CGRect(x: 174, y: 0, width: 326, height: 400))
-        XCTAssertEqual(CaptionLayout.pictureArea(size, plate: plate, vertical: true, right: true, edge: 12, gap: 12),
-                       CGRect(x: 0, y: 0, width: 326, height: 400))
-        XCTAssertEqual(CaptionLayout.pictureArea(size, plate: CGSize(width: 150, height: 380),
-                                                vertical: false, right: true, edge: 58, gap: 18).height, 120)
+        XCTAssertEqual(CaptionLayout.pictureArea(size, plate: plate, vertical: false, right: false, edge: 58),
+                       CGRect(x: 0, y: 24, width: 500, height: 214))
+        XCTAssertEqual(CaptionLayout.pictureArea(size, plate: plate, vertical: true, right: false, edge: 12),
+                       CGRect(x: 186, y: 0, width: 290, height: 400))
+        XCTAssertEqual(CaptionLayout.pictureArea(size, plate: plate, vertical: true, right: true, edge: 12),
+                       CGRect(x: 24, y: 0, width: 290, height: 400))
+        XCTAssertEqual(CaptionLayout.pictureArea(size, plate: CGSize(width: 150, height: 320),
+                                                vertical: false, right: true, edge: 58),
+                       CGRect(x: 0, y: 10.5, width: 500, height: 1))
     }
 }

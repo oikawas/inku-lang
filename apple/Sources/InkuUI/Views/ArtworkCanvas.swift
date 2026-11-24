@@ -157,7 +157,7 @@ struct ArtworkCanvas: View {
         guard replacement == nil, captionShown, captionSize != .zero else { return area }
         let inset: CGFloat = style == .embedded || (style == .viewer && phone) ? 24 : 12
         return CaptionLayout.pictureArea(size, plate: captionSize, vertical: captionIsVertical, right: captionOnRight,
-                                         edge: captionIsVertical ? inset : (style == .embedded ? 24 : 58), gap: inset)
+                                         edge: captionIsVertical ? inset : (style == .embedded ? 24 : 58))
     }
 
     /// Web `.zoom-controls`: one capsule with −, the percentage, ＋ and a fit button, 14pt above the bottom.
@@ -650,13 +650,18 @@ enum CaptionLayout {
         natural <= available * 0.75 ? natural : available
     }
 
-    static func pictureArea(_ size: CGSize, plate: CGSize, vertical: Bool, right: Bool, edge: CGFloat, gap: CGFloat) -> CGRect {
+    static func pictureArea(_ size: CGSize, plate: CGSize, vertical: Bool, right: Bool, edge: CGFloat) -> CGRect {
+        // Center on the full band up to the plate. Reserve equal margins, shrinking them only in tiny viewports.
+        let minimumMargin: CGFloat = 24
         if vertical {
-            let width = min(size.width, max(120, size.width - plate.width - edge - gap))
-            return CGRect(x: right ? 0 : size.width - width, y: 0, width: width, height: size.height)
+            let width = max(0, size.width - plate.width - edge)
+            let margin = min(minimumMargin, max(0, (width - 1) / 2))
+            return CGRect(x: (right ? 0 : size.width - width) + margin, y: 0,
+                          width: max(1, width - 2 * margin), height: size.height)
         }
-        let height = min(size.height, max(120, size.height - plate.height - edge - gap))
-        return CGRect(x: 0, y: 0, width: size.width, height: height)
+        let height = max(0, size.height - plate.height - edge)
+        let margin = min(minimumMargin, max(0, (height - 1) / 2))
+        return CGRect(x: 0, y: margin, width: size.width, height: max(1, height - 2 * margin))
     }
 }
 

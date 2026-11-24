@@ -475,9 +475,7 @@
 				</div>
 				{#if instructionCaptionVisible && canShowInstructionCaption}
 					<div class="instruction-caption" class:vertical={instructionCaptionVertical} class:caption-right={instructionCaptionPosition === 'right'} style:--caption-bottom="{captionBottom}px" aria-live="polite"
-						use:measureCaption={{ vertical: instructionCaptionVertical, right: instructionCaptionPosition === 'right', onMeasure: onCaptionMeasure, bottom: captionBottom }}>
-						<CaptionText text={displayInstructionText} vertical={instructionCaptionVertical} highlight={captionHighlight} />
-					</div>
+						use:measureCaption={{ vertical: instructionCaptionVertical, right: instructionCaptionPosition === 'right', onMeasure: onCaptionMeasure, bottom: captionBottom }}><CaptionText text={displayInstructionText} vertical={instructionCaptionVertical} highlight={captionHighlight} /></div>
 				{/if}
 </div>
 			<div class="zoom-controls">

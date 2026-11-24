@@ -68,8 +68,10 @@ test('the normal canvas and presentation render headnotes through the same forma
 		const component = read(`./features/canvas/${scene}.svelte`);
 		assert.match(component, /<CaptionText text=\{displayInstructionText\} vertical=\{instructionCaptionVertical\}/);
 		assert.match(component, /use:measureCaption/);
+		assert.match(component, /\}\}><CaptionText[^\n]*\/><\/div>/);
 	}
 	const formatter = read('./components/CaptionText.svelte');
+	assert.match(formatter, /data-caption-measure aria-hidden="true">\{@render formattedText\(\)\}<\/span>\{\/if\}<span data-caption-text>\{@render formattedText\(\)\}<\/span>/);
 	assert.match(formatter, /class:upright=\{vertical && part.kind === 'batch'\}/);
 	assert.match(formatter, /text-orientation: upright/);
 	assert.match(formatter, /\.note \{ color: rgba\(255,253,248,0\.62\); \}/);

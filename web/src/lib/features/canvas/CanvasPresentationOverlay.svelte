@@ -83,9 +83,7 @@
 		</div>
 		{#if showCaption}
 			<div class="presentation-caption" class:vertical={instructionCaptionVertical} class:caption-right={instructionCaptionPosition === 'right'}
-				use:measureCaption={{ vertical: instructionCaptionVertical, right: instructionCaptionPosition === 'right', onMeasure: (rect) => { captionRect = rect; } }}>
-				<CaptionText text={displayInstructionText} vertical={instructionCaptionVertical} />
-			</div>
+				use:measureCaption={{ vertical: instructionCaptionVertical, right: instructionCaptionPosition === 'right', onMeasure: (rect) => { captionRect = rect; } }}><CaptionText text={displayInstructionText} vertical={instructionCaptionVertical} /></div>
 		{/if}
 	</div>
 	<div class="presentation-controls" aria-label={t().canvasPresentationControls}>

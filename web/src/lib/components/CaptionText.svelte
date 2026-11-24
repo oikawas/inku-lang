@@ -7,8 +7,9 @@
 	const parts = $derived(withHighlight(captionParts(text), highlight));
 </script>
 
-{#if !vertical}<span class="caption-measure" data-caption-measure aria-hidden="true">{text}</span>{/if}
-{#each parts as part, index (index)}{#if part.kind !== 'text' || part.lit}<span class:note={part.kind === 'note'} class:upright={vertical && part.kind === 'batch'} class:lit={part.lit}>{part.text}</span>{:else}{part.text}{/if}{/each}
+{#snippet formattedText()}{#each parts as part, index (index)}{#if part.kind !== 'text' || part.lit}<span class:note={part.kind === 'note'} class:upright={vertical && part.kind === 'batch'} class:lit={part.lit}>{part.text}</span>{:else}{part.text}{/if}{/each}{/snippet}
+
+{#if !vertical}<span class="caption-measure" data-caption-measure aria-hidden="true">{@render formattedText()}</span>{/if}<span data-caption-text>{@render formattedText()}</span>
 
 <style>
 	.caption-measure { position: absolute; visibility: hidden; pointer-events: none; width: max-content; white-space: pre; }

@@ -20,6 +20,10 @@ struct LineageGenerationTests {
             let code: String?
             let generations: [String: Int]?
             let maxGenerations: [String: Int]?
+            enum CodingKeys: String, CodingKey {
+                case outcome, code, generations
+                case maxGenerations = "max_generations"
+            }
         }
     }
 

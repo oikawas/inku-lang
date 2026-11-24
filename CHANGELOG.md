@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The Web canvas and fullscreen views keep the artwork centered horizontally and place vertical headnotes 24 pixels from its edge.
-
 - The Android 3D viewer defaults to Solids and remembers the selected mode across works and app restarts. Object selection was removed.
 
 - Swift captions show leading batch numbers upright in vertical writing and dim comments. Horizontal plates size to the text, and fit places the artwork outside the caption plate.
@@ -812,6 +810,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.394 (2026-11-24 / Build 1470)
+
+- The Web canvas and fullscreen views keep the artwork centered horizontally and place vertical headnotes 24 pixels from its edge.
 
 ## v2.15.393 (2026-11-24 / Build 1469)
 

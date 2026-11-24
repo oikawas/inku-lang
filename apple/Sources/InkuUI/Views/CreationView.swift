@@ -308,7 +308,7 @@ struct CreationView: View {
     @State private var refinementMenuButtonHeight: CGFloat = 0
     @State private var savedProviders: [InkuHost.ProviderSettings] = []
     @State private var visionSettings: HostSettings?
-    @State private var workspaceGeneration: (nodeID: String, value: Int)?
+    @State private var workspaceGeneration: (nodeID: String, depth: LineageDepth)?
     /// iPhone: a refinement chosen in the 作品編集 sheet, opened once the sheet has gone (one sheet at a time).
     @State private var pendingPhoneAction: (SavedWork, String)?
     @State private var phoneConditionsOpen = false
@@ -415,13 +415,13 @@ struct CreationView: View {
             savedProviders = settings.providers
             visionSettings = settings
         }
-        .task(id: workspaceWork?.lineageNodeID) {
+        .task(id: lineageDepthRequest) {
+            let request = lineageDepthRequest
             workspaceGeneration = nil
-            guard let nodeID = workspaceWork?.lineageNodeID else { return }
-            let generations = try? await model.auxiliaryDatabase().lineageGenerations(nodeIDs: [nodeID])
-            guard !Task.isCancelled, workspaceWork?.lineageNodeID == nodeID,
-                  let generation = generations?[nodeID] else { return }
-            workspaceGeneration = (nodeID, generation)
+            guard let nodeID = request.nodeID,
+                  let depth = try? await model.auxiliaryDatabase().lineageDepth(nodeID: nodeID),
+                  !Task.isCancelled, lineageDepthRequest == request else { return }
+            workspaceGeneration = (nodeID, depth)
         }
         .task(id: workspaceWork?.id) {
             guard let work = workspaceWork else { return }
@@ -581,11 +581,12 @@ struct CreationView: View {
             Picker(display.localized("表示"), selection: Binding(get: { ui.workspaceTab == "lineage" ? "lineage" : "artwork" },
                                                                set: { ui.workspaceTab = $0 })) {
                 Text(display.webCopy("tabCanvas", "作品")).tag("artwork")
-                Text(display.localized("系譜")).tag("lineage")
+                Text(lineageTab.label).accessibilityHint(lineageTab.tooltip).tag("lineage")
             }
             .pickerStyle(.segmented)
             .fixedSize()
             .disabled(workspaceWork == nil || browsingDisabled)
+            .inkuTooltip(display.tooltip(lineageTab.tooltip))
         }
         ToolbarItem(placement: .primaryAction) {
             Menu {
@@ -1289,6 +1290,25 @@ struct CreationView: View {
         }
     }
 
+    private struct LineageDepthRequest: Equatable {
+        let nodeID: String?
+        let historyCount: Int
+        let mutationRevision: Int
+    }
+
+    private var lineageDepthRequest: LineageDepthRequest {
+        LineageDepthRequest(nodeID: hasSavedWorkspaceWork ? workspaceWork?.lineageNodeID : nil,
+                            historyCount: history.library.total,
+                            mutationRevision: model.library.mutationRevision(for: workspaceWork?.id))
+    }
+
+    private var lineageTab: LineageTabText {
+        let nodeID = lineageDepthRequest.nodeID
+        let depth = workspaceGeneration?.nodeID == nodeID ? workspaceGeneration?.depth : nil
+        return LineageTabText(japanese: display.preferences.language != "en", hasWork: workspaceWork != nil,
+                              pending: nodeID != nil && depth == nil, maximum: depth?.maximum, current: depth?.current)
+    }
+
     /// The conditions share the tabs' row above 45em, and wrap below it on narrow panels.
     private var tabsRow: some View {
         let scale = display.preferences.textScale
@@ -1301,11 +1321,11 @@ struct CreationView: View {
                     ui.workspaceTab = "artwork"
                 }
                 .inkuTooltip(display.tooltip("描画された作品のキャンバスを表示します", serverKey: "tooltipCanvasTabCanvas"), placement: .bottom)
-                CanvasHeaderTab(title: display.localized("系譜"), selected: ui.workspaceTab == "lineage", compact: compact) {
+                CanvasHeaderTab(title: lineageTab.label, selected: ui.workspaceTab == "lineage", compact: compact) {
                     ui.workspaceTab = "lineage"
                 }
                 .disabled(workspaceWork == nil || browsingDisabled)
-                .inkuTooltip(display.tooltip("作品の派生関係を表示"), placement: .bottom)
+                .inkuTooltip(display.tooltip(lineageTab.tooltip), placement: .bottom)
                 if wide && showsMeta, let work = workspaceWork {
                     Rectangle().fill(InkuColor.border).frame(width: 1).padding(.vertical, 5).padding(.leading, 16)
                     metaStrip(work).frame(maxWidth: .infinity, alignment: .leading)
@@ -1344,7 +1364,7 @@ struct CreationView: View {
         let unavailable = display.webCopy("drawOptionsUnavailable", "N/A")
         let size = ByteCountFormatter.string(fromByteCount: Int64(work.svg.utf8.count), countStyle: .file)
         let created = Date(timeIntervalSince1970: Double(work.at) / 1000).formatted(.dateTime.year().month(.twoDigits).day(.twoDigits).hour().minute())
-        let generation = workspaceGeneration?.nodeID == work.lineageNodeID ? workspaceGeneration?.value : nil
+        let generation = workspaceGeneration?.nodeID == work.lineageNodeID ? workspaceGeneration?.depth.current : nil
         func label(_ key: String) -> String {
             switch key {
             case "models": return isImage ? display.webCopy("drawDefaultsVision", "画像を読むモデル") : display.webCopy("drawDefaultsModel", "描画モデル")

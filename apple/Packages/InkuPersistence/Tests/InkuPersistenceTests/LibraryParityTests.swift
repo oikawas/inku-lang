@@ -157,6 +157,9 @@ struct LibraryParityTests {
             childNodeID: grandchildNode.id, derivationKind: "ddl_edit", at: grandchild.at))
         #expect(try await db.lineageGenerations(nodeIDs: [siblingNode.id, grandchildNode.id, childNode.id])
                 == [siblingNode.id: 2, grandchildNode.id: 3, childNode.id: 2])
+        let depth = try #require(await db.lineageDepth(nodeID: childNode.id))
+        #expect(depth.current == 2 && depth.maximum == 3)
+        #expect(try await db.lineageDepth(nodeID: "missing-node") == nil)
         for (focus, depth, limit, pathOnly) in [
             (rootNode.id, 2, 200, false), (childNode.id, 1, 200, false),
             (grandchildNode.id, 0, 1, false), (grandchildNode.id, 0, 200, true)

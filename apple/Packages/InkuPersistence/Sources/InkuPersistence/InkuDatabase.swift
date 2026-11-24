@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import InkuCore
 import CryptoKit
 
 public enum PersistenceError: Error, Sendable, Equatable {
@@ -409,34 +410,53 @@ public actor InkuDatabase {
     /// Missing nodes are omitted, matching the Server history-list projection.
     public func lineageGenerations(nodeIDs: [String]) throws -> [String: Int] {
         try queue.read { db in
-            var result: [String: Int] = [:]
-            // A page often contains siblings. Reuse shared ancestors within this
-            // read snapshot, without caching across lineage mutations.
-            var memo: [String: Int] = [:]
-            for id in Set(nodeIDs) where try LineageNode.fetchOne(db, key: id) != nil {
-                var seen: Set<String> = []
-                var path: [String] = []
-                var current = id
-                var base = 0
-                var cyclic = false
-                while true {
-                    if let known = memo[current] { base = known; break }
-                    guard seen.insert(current).inserted else { cyclic = true; break }
-                    path.append(current)
-                    guard let parent = try String.fetchOne(db, sql: "SELECT parent_node_id FROM lineage_edges WHERE child_node_id = ?",
-                                                           arguments: [current]) else { break }
-                    current = parent
-                }
-                if cyclic {
-                    // Preserve the existing per-start cycle behavior.
-                    result[id] = try Self.generation(id: id, in: db)
-                } else {
-                    for node in path.reversed() { base += 1; memo[node] = base }
-                    result[id] = memo[id]
-                }
-            }
-            return result
+            let projection = try Self.projectLineageGenerations(nodeIDs: nodeIDs, in: db)
+            let requested = Set(nodeIDs)
+            return projection.generations.filter { requested.contains($0.key) }
         }
+    }
+
+    /// The complete local tree includes the same retained nodes (including tombstones) as the lineage graph.
+    public func lineageDepth(nodeID: String) throws -> LineageDepth? {
+        try queue.read { db in
+            guard let node = try LineageNode.fetchOne(db, key: nodeID) else { return nil }
+            let root = node.rootNodeID ?? node.id
+            let members = try String.fetchAll(db, sql: """
+                SELECT id FROM lineage_nodes
+                WHERE root_node_id = ? OR (root_node_id IS NULL AND id = ?)
+                ORDER BY at, id
+                """, arguments: [root, root])
+            let tree = LineageGenerationRequest.Tree(root: root, nodes: members)
+            let result = try Self.projectLineageGenerations(nodeIDs: [nodeID] + members, trees: [tree], in: db)
+            guard let current = result.generations[nodeID], let maximum = result.maxGenerations?[root] else {
+                throw PersistenceError.corruptDatabase
+            }
+            return LineageDepth(current: current, maximum: maximum)
+        }
+    }
+
+    static func projectLineageGenerations(nodeIDs: [String], trees: [LineageGenerationRequest.Tree]? = nil,
+                                           in db: Database) throws -> LineageGenerationResult {
+        var seen: Set<String> = []
+        let ordered = nodeIDs.filter { seen.insert($0).inserted }
+        let ids = String(decoding: try JSONEncoder().encode(ordered), as: UTF8.self)
+        // UNION visits each ancestor once and terminates even when a primary-parent path cycles.
+        let rows = try Row.fetchAll(db, sql: """
+            WITH RECURSIVE ancestors(id) AS (
+                SELECT n.id FROM json_each(?) AS requested
+                JOIN lineage_nodes n ON n.id = requested.value
+                UNION
+                SELECT e.parent_node_id FROM ancestors a JOIN lineage_edges e ON e.child_node_id = a.id
+            )
+            SELECT a.id, e.parent_node_id
+            FROM ancestors a LEFT JOIN lineage_edges e ON e.child_node_id = a.id
+            """, arguments: [ids])
+        let existing = Set(rows.map { $0["id"] as String })
+        let edges = rows.compactMap { row -> LineageGenerationRequest.Edge? in
+            guard let parent: String = row["parent_node_id"] else { return nil }
+            return .init(child: row["id"], parent: parent)
+        }
+        return try LineageGenerationRequest(nodes: ordered.filter { existing.contains($0) }, edges: edges, trees: trees).count()
     }
 
     /// Count and select the same database predicate in one consistent read.
@@ -846,17 +866,13 @@ public actor InkuDatabase {
             var current = focusNodeID
             var ancestorIDs = [focusNodeID]
             var truncated = false
-            var cyclic = false
             while let edge = try LineageEdge.fetchOne(db, sql: "SELECT * FROM lineage_edges WHERE child_node_id = ?",
                                                      arguments: [current]) {
-                guard !selectedIDs.contains(edge.parentNodeID) else { cyclic = true; break }
+                guard !selectedIDs.contains(edge.parentNodeID) else { break }
                 guard pathOnly || selectedIDs.count < limit else { truncated = true; break }
                 selectedEdges.append(edge); selectedIDs.insert(edge.parentNodeID)
                 ancestorIDs.append(edge.parentNodeID); current = edge.parentNodeID
             }
-            let focusGeneration = try Self.generation(id: focusNodeID, in: db)
-            var generations: [String: Int] = [:]
-            for (distance, id) in ancestorIDs.enumerated() { generations[id] = focusGeneration - distance }
             if !pathOnly {
                 var frontier = [focusNodeID]
                 for level in 0..<depth {
@@ -868,7 +884,6 @@ public actor InkuDatabase {
                     for edge in edges where !selectedIDs.contains(edge.childNodeID) {
                         guard selectedIDs.count < limit else { truncated = true; break }
                         selectedEdges.append(edge); selectedIDs.insert(edge.childNodeID); next.append(edge.childNodeID)
-                        generations[edge.childNodeID] = focusGeneration + level + 1
                     }
                     frontier = next
                     if frontier.isEmpty { break }
@@ -879,14 +894,17 @@ public actor InkuDatabase {
                 }
             }
             let orderedIDs = pathOnly ? ancestorIDs.reversed().map { $0 } : selectedIDs.sorted()
+            let generations = try Self.projectLineageGenerations(nodeIDs: [focusNodeID] + orderedIDs, in: db).generations
             let items = try orderedIDs.map { id -> LineageItem in
-                guard let node = try LineageNode.fetchOne(db, key: id) else { throw PersistenceError.corruptDatabase }
+                guard let node = try LineageNode.fetchOne(db, key: id), let generation = generations[id] else {
+                    throw PersistenceError.corruptDatabase
+                }
                 let work = try node.historyID.flatMap { try SavedWork.fetchOne(db, key: $0) }
                 let annotation = try node.historyID.map { try Self.annotation(id: $0, in: db) } ?? LibraryAnnotation()
                 let childCount = try Int.fetchOne(db, sql: "SELECT count(*) FROM lineage_edges WHERE parent_node_id = ?",
                                                  arguments: [id]) ?? 0
                 return LineageItem(node: node, work: work, annotation: annotation,
-                                   generation: cyclic ? try Self.generation(id: id, in: db) : generations[id]!, childCount: childCount)
+                                   generation: generation, childCount: childCount)
             }
             return LineageGraph(focusNodeID: focusNodeID,
                                 nodes: pathOnly ? items : items.sorted { ($0.node.at, $0.id) < ($1.node.at, $1.id) },
@@ -971,17 +989,6 @@ public actor InkuDatabase {
             return LibraryAnnotation()
         }
         return LibraryAnnotation(note: row["note"], forRevision: row["for_revision"])
-    }
-
-    private static func generation(id: String, in db: Database) throws -> Int {
-        var seen: Set<String> = [id]
-        var current = id
-        var generation = 1
-        while let parent = try String.fetchOne(db, sql: "SELECT parent_node_id FROM lineage_edges WHERE child_node_id = ?",
-                                               arguments: [current]), seen.insert(parent).inserted {
-            generation += 1; current = parent
-        }
-        return generation
     }
 
     public func loadExecution(id: String) throws -> ExecutionSnapshot? {

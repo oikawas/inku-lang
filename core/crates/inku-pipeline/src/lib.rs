@@ -27,6 +27,7 @@ pub mod identity;
 pub mod image_ddl;
 pub mod laws;
 pub mod laws_record;
+pub mod lineage_generations;
 pub mod machine;
 pub mod model_catalog;
 pub mod plugin_offer;

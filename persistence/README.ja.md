@@ -8,6 +8,8 @@
 
 `fixtures/history-minimal.json`は現行v2、`fixtures/history-legacy-v1.json`は旧二本文JSONの入力例であり、新形式の出力ではない。
 
+系譜の世代は core の `lineage_generations` で数える。host は数える節を順に並べ、読める主親の辺を渡す。同じ鎖で再訪する節に達したらそこで止まり、鎖を逆にたどって世代を割り振るため、輪の値は数え始める順で決まる。各 host が照合に使う共通例は [lineage-generations.json](fixtures/lineage-generations.json)。
+
 ## 論理保存と物理保存
 
 Server registry v5の`image_provenance`と`image_ddl`はServerのhost拡張として列を分類する。共通historyの必須項目へは加えず、他hostへ同名の物理列を要求しない。来歴と画像参照・DDL経過を保存し、画像bytesは保存しないという既存の画像入力仕様に従う。

@@ -536,6 +536,18 @@ fn pipeline_description_groups<'py>(
 }
 
 #[pyfunction]
+fn pipeline_lineage_generations<'py>(
+    py: Python<'py>,
+    input_bytes: &Bound<'py, PyBytes>,
+) -> PyResult<Bound<'py, PyBytes>> {
+    catch_python_panic(|| {
+        let input = input_bytes.as_bytes().to_vec();
+        let output = py.detach(|| inku_pipeline_uniffi::lineage_generations(input));
+        Ok(PyBytes::new(py, &output))
+    })
+}
+
+#[pyfunction]
 fn pipeline_workpack_read_line<'py>(
     py: Python<'py>,
     line: &Bound<'py, PyBytes>,
@@ -1047,6 +1059,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(pipeline_composition_names, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_composition_rules, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_description_groups, module)?)?;
+    module.add_function(wrap_pyfunction!(pipeline_lineage_generations, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_workpack_read_line, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_workpack_plan, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_workpack_encode_line, module)?)?;

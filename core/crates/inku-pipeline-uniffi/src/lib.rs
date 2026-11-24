@@ -246,6 +246,17 @@ pub fn description_groups(input_bytes: Vec<u8>) -> Vec<u8> {
     .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
 }
 
+/// Count ordered lineage generations and optional tree maxima.
+#[uniffi::export]
+pub fn lineage_generations(input_bytes: Vec<u8>) -> Vec<u8> {
+    catch_unwind(AssertUnwindSafe(|| {
+        inku_pipeline::lineage_generations::lineage_generations(&input_bytes)
+    }))
+    .unwrap_or_else(|_| {
+        br#"{"outcome":"refused","code":"invalid","reason":"internal_invariant"}"#.to_vec()
+    })
+}
+
 #[uniffi::export]
 pub fn workpack_read_line(line: Vec<u8>, line_number: u64) -> Vec<u8> {
     workpack_read_line_bytes(&line, line_number)

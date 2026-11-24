@@ -16,6 +16,8 @@ The v1 reference SQL remains the historical definition for old input.
 `fixtures/history-minimal.json` is current v2;
 `fixtures/history-legacy-v1.json` is old two-text JSON input, not current output.
 
+Core’s `lineage_generations` counts lineage generations. The host supplies nodes in traversal order and the readable primary parent edges. If the current chain revisits a node, traversal stops there and assigns generations back along the chain, so the starting order determines the values in a cycle. Hosts share the [lineage generation fixtures](fixtures/lineage-generations.json).
+
 ## Logical and physical storage
 
 Swift's current physical schema is [v11](reference/swift-schema-v11.json). Version 11 adds the last execution write time, filling existing rows with the migration time. Version 10 creates a verified backup before migrating Saijiki v3 works to v4, retaining both effect digests and historical execution records. Older migration descriptions below are historical.

@@ -1,0 +1,82 @@
+[
+  {
+    "name": "root",
+    "input": {"action": "generations", "nodes": ["a"], "edges": []},
+    "expected": {"outcome": "ok", "generations": {"a": 1}}
+  },
+  {
+    "name": "chain_child_first",
+    "input": {"action": "generations", "nodes": ["c", "b", "a"], "edges": [{"child": "c", "parent": "b"},{"child": "b", "parent": "a"}]},
+    "expected": {"outcome": "ok", "generations": {"a": 1, "b": 2, "c": 3}}
+  },
+  {
+    "name": "chain_root_first",
+    "input": {"action": "generations", "nodes": ["a", "b", "c"], "edges": [{"child": "c", "parent": "b"},{"child": "b", "parent": "a"}]},
+    "expected": {"outcome": "ok", "generations": {"a": 1, "b": 2, "c": 3}}
+  },
+  {
+    "name": "branch",
+    "input": {"action": "generations", "nodes": ["d", "c", "b", "a"], "edges": [{"child": "d", "parent": "b"},{"child": "c", "parent": "a"},{"child": "b", "parent": "a"}]},
+    "expected": {"outcome": "ok", "generations": {"a": 1, "b": 2, "c": 2, "d": 3}}
+  },
+  {
+    "name": "siblings_share_ancestor",
+    "input": {"action": "generations", "nodes": ["b", "c"], "edges": [{"child": "b", "parent": "a"},{"child": "c", "parent": "a"},{"child": "a", "parent": "r"}]},
+    "expected": {"outcome": "ok", "generations": {"a": 2, "b": 3, "c": 3, "r": 1}}
+  },
+  {
+    "name": "two_node_cycle_a_first",
+    "input": {"action": "generations", "nodes": ["a", "b"], "edges": [{"child": "a", "parent": "b"},{"child": "b", "parent": "a"}]},
+    "expected": {"outcome": "ok", "generations": {"a": 2, "b": 1}}
+  },
+  {
+    "name": "two_node_cycle_b_first",
+    "input": {"action": "generations", "nodes": ["b", "a"], "edges": [{"child": "a", "parent": "b"},{"child": "b", "parent": "a"}]},
+    "expected": {"outcome": "ok", "generations": {"a": 1, "b": 2}}
+  },
+  {
+    "name": "three_node_cycle",
+    "input": {"action": "generations", "nodes": ["a", "b", "c"], "edges": [{"child": "a", "parent": "b"},{"child": "b", "parent": "c"},{"child": "c", "parent": "a"}]},
+    "expected": {"outcome": "ok", "generations": {"a": 3, "b": 2, "c": 1}}
+  },
+  {
+    "name": "self_parent",
+    "input": {"action": "generations", "nodes": ["a"], "edges": [{"child": "a", "parent": "a"}]},
+    "expected": {"outcome": "ok", "generations": {"a": 1}}
+  },
+  {
+    "name": "unreadable_edge_omitted",
+    "input": {"action": "generations", "nodes": ["c", "b", "a"], "edges": [{"child": "c", "parent": "b"}]},
+    "expected": {"outcome": "ok", "generations": {"a": 1, "b": 1, "c": 2}}
+  },
+  {
+    "name": "unlisted_ancestors",
+    "input": {"action": "generations", "nodes": ["c"], "edges": [{"child": "c", "parent": "b"},{"child": "b", "parent": "a"}]},
+    "expected": {"outcome": "ok", "generations": {"a": 1, "b": 2, "c": 3}}
+  },
+  {
+    "name": "multiple_tree_maxima",
+    "input": {"action": "generations", "nodes": ["c", "b", "a", "y", "x", "z"], "edges": [{"child": "c", "parent": "b"},{"child": "b", "parent": "a"},{"child": "y", "parent": "x"}], "trees": [{"root": "a", "nodes": ["a", "b", "c"]},{"root": "x", "nodes": ["x", "y"]},{"root": "z", "nodes": ["z"]}]},
+    "expected": {"outcome": "ok", "generations": {"a": 1, "b": 2, "c": 3, "x": 1, "y": 2, "z": 1}, "max_generations": {"a": 3, "x": 2, "z": 1}}
+  },
+  {
+    "name": "repeated_nodes",
+    "input": {"action": "generations", "nodes": ["b", "b", "a", "b"], "edges": [{"child": "b", "parent": "a"}]},
+    "expected": {"outcome": "ok", "generations": {"a": 1, "b": 2}}
+  },
+  {
+    "name": "duplicate_child",
+    "input": {"action": "generations", "nodes": ["b"], "edges": [{"child": "b", "parent": "a"},{"child": "b", "parent": "a"}]},
+    "expected": {"outcome": "refused", "code": "duplicate_child", "reason": "duplicate_child"}
+  },
+  {
+    "name": "unknown_tree_node",
+    "input": {"action": "generations", "nodes": ["a"], "edges": [], "trees": [{"root": "a", "nodes": ["missing"]}]},
+    "expected": {"outcome": "refused", "code": "unknown_tree_node", "reason": "unknown_tree_node"}
+  },
+  {
+    "name": "empty_id",
+    "input": {"action": "generations", "nodes": [""], "edges": []},
+    "expected": {"outcome": "refused", "code": "invalid", "reason": "empty_id"}
+  }
+]

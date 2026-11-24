@@ -254,6 +254,18 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_modelC
     unary_bytes(env, input, inku_pipeline_uniffi::model_catalog)
 }
 
+const LINEAGE_GENERATIONS: fn(Vec<u8>) -> Vec<u8> = inku_pipeline_uniffi::lineage_generations;
+
+#[unsafe(no_mangle)]
+#[allow(non_snake_case)]
+pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_lineageGenerations(
+    env: JNIEnv<'_>,
+    _receiver: JObject<'_>,
+    input: JByteArray<'_>,
+) -> jbyteArray {
+    unary_bytes(env, input, LINEAGE_GENERATIONS)
+}
+
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
 pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_providerAdmission(
@@ -566,4 +578,24 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_render
             ),
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn lineage_jni_payload_matches_fixture() {
+        let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+            "../../../../persistence/fixtures/lineage-generations.json"
+        ))
+        .unwrap();
+        let case = cases
+            .iter()
+            .find(|case| case["name"] == "multiple_tree_maxima")
+            .unwrap();
+        let output = super::LINEAGE_GENERATIONS(serde_json::to_vec(&case["input"]).unwrap());
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&output).unwrap(),
+            case["expected"]
+        );
+    }
 }

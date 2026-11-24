@@ -9,6 +9,35 @@ The ordinary Server/Web and Android runtimes use this crate through
 
 ## Byte boundary
 
+### Lineage generations
+
+`lineage_generations::lineage_generations` accepts and returns UTF-8 JSON
+bytes. The UniFFI, Python and JNI exports are `lineage_generations`,
+`pipeline_lineage_generations` and `lineageGenerations`, respectively.
+
+```json
+{"action":"generations","nodes":["b","a"],"edges":[{"child":"b","parent":"a"}],"trees":[{"root":"a","nodes":["a","b"]}]}
+```
+
+```json
+{"outcome":"ok","generations":{"a":1,"b":2},"max_generations":{"a":2}}
+```
+
+Starting from each node in input order, the core follows primary parent edges
+until it reaches a counted node, runs out of edges, or revisits a node in the
+current chain. It assigns generations in reverse order from the stop, starting
+from the counted value there or zero. The result includes visited ancestors.
+Hosts supply readable edges and can call separately for distinct edge sets.
+
+`trees` is optional. Each root's maximum is at least one, and its member IDs
+must be in the generation map. Omitting `trees` omits `max_generations`.
+Refusals carry `outcome: "refused"`, a `code` and a `reason`. Empty IDs,
+duplicate roots and malformed requests use `invalid`. Multiple edges for one
+child use `duplicate_child`, and an uncounted tree member uses
+`unknown_tree_node`. See the [shared fixture](../../../persistence/fixtures/lineage-generations.json).
+
+### Authoring execution
+
 `inku-pipeline-uniffi` exports `step(snapshot_bytes, input_envelope_bytes)` and
 `version_report()`. Both arguments to `step` and its result are owned byte buffers
 containing UTF-8 JSON. An empty snapshot starts an execution. Every successful

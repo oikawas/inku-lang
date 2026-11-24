@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- On iPad and Mac, canvas panels narrower than 720 pt collapse work conditions to one line, use a round caption direction button, and group work actions in an ellipsis menu. Caption plates stay clear of floating controls.
+
 - The Android 3D viewer defaults to Solids and remembers the selected mode across works and app restarts. Object selection was removed.
 
 - Swift captions show leading batch numbers upright in vertical writing and dim comments. In the workspace and iPhone viewer, horizontal plates size to the text and are centered, with left-aligned text. Fit gives the work equal top and bottom margins with horizontal captions. It centers the work horizontally with vertical captions, placing the plate 24 pt beside the fitted work.

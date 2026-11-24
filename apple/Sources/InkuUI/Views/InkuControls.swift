@@ -245,13 +245,25 @@ struct InkuFloatingCircleButtonStyle: ButtonStyle {
     var diameter: CGFloat = 34
     var active = false
     var tint: Color? = nil
-    @Environment(\.isEnabled) private var isEnabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        configuration.label.modifier(InkuFloatingCircleSurface(
+            diameter: diameter, active: active, pressed: configuration.isPressed, tint: tint))
+    }
+}
+
+struct InkuFloatingCircleSurface: ViewModifier {
+    let diameter: CGFloat
+    var active = false
+    var pressed = false
+    var tint: Color? = nil
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content
             .inkuFont(diameter > 34 ? 20 : 15)
             .foregroundStyle(isEnabled ? (tint ?? Color.primary) : Color.secondary.opacity(0.7))
             .frame(width: diameter, height: diameter)
-            .background(Circle().fill(configuration.isPressed || active ? InkuColor.panel : InkuColor.floating))
+            .background(Circle().fill(pressed || active ? InkuColor.panel : InkuColor.floating))
             .overlay(Circle().stroke(active ? Color.accentColor.opacity(0.45) : InkuColor.border2))
             .shadow(color: .black.opacity(0.1), radius: 3, y: 1)
             .opacity(isEnabled ? 1 : 0.8)

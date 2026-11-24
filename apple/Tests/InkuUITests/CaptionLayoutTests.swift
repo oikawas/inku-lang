@@ -46,4 +46,14 @@ final class CaptionLayoutTests: XCTestCase {
                                              plate: CGSize(width: content + 24, height: 480), vertical: true, edge: 24)
         XCTAssertEqual(area, CGRect(x: 150, y: 0, width: 100, height: 600))
     }
+
+    func testCompactWorkspaceAndCaptionClearance() {
+        XCTAssertTrue(WorkspaceCanvasLayout.isCompact(width: 719))
+        XCTAssertFalse(WorkspaceCanvasLayout.isCompact(width: 720))
+        XCTAssertEqual(WorkspaceCanvasLayout.captionInset(width: 1000, cornerWidth: 260, minimum: 18), 284)
+        XCTAssertEqual(WorkspaceCanvasLayout.captionInset(width: 690, cornerWidth: 154, minimum: 18), 178)
+        XCTAssertEqual(WorkspaceCanvasLayout.captionInset(width: 400, cornerWidth: 154, minimum: 18), 18)
+        XCTAssertEqual(WorkspaceCanvasLayout.captionBottom(controlsHeight: 34), 58)
+        XCTAssertEqual(WorkspaceCanvasLayout.captionBottom(controlsHeight: 76), 100)
+    }
 }

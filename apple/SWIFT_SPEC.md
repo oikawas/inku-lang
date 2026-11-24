@@ -1,5 +1,9 @@
 # inku Swift Implementation Specification
 
+## 2026-11-24 Controls that adapt to the canvas width
+
+On iPad and Mac, a canvas panel narrower than 720 pt collapses the displayed work conditions to one line. The disclosure stays open or closed when the work changes, and expanded conditions scroll within 96 pt. A round H/V button switches the caption direction. The work actions keep 3D and fullscreen visible and move copy, replay comparison, generation info, Saijiki, and export to the ellipsis menu. The caption plate sits inside the floating control rows, or above them when horizontal space is tight. Wide canvas panels retain the regular control rows. The iPhone workspace retains its existing layout.
+
 ## 2026-11-24 Caption typography and placement
 
 Vertical captions show each character of a leading batch number such as `#50` upright. Bracketed comments and refinement-direction lines use a muted color in both writing directions. In the workspace and the iPhone viewer, the horizontal caption plate is centered and its text is left-aligned. It uses its natural width if it fits within 75% of the available width. Longer captions wrap across the available width. In these views, the position setting applies only to vertical captions. With a caption visible, fit places the work outside the plate. Horizontal captions leave equal top and bottom margins around the work, each at least 24 pt when space permits. For vertical captions, fit centers the work on both axes and limits its width so the plate fits inside the margin on the selected side. Narrow canvases also limit the plate width to leave room for the work. The plate sits 24 pt from the fitted work and retains that position during zoom and pan.

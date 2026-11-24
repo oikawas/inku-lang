@@ -15,6 +15,7 @@ struct CreationCanvasControls: View {
     let work: SavedWork?
     let saved: Bool
     let disabled: Bool
+    var compactCanvas = false
     var browsingDisabled = false
     var canInsertSaijikiWord = false
     var generationInfoOpen = false
@@ -57,16 +58,7 @@ struct CreationCanvasControls: View {
             .disabled(browsingDisabled || caption.isEmpty)
             .inkuTooltip(model.display.tooltip("詞書（入力テキスト）の表示/非表示", serverKey: "tooltipCanvasCaption"))
             if verticalCaptionAvailable {
-                // Web `.caption-writing-mode`: a 12px select beside the caption button.
-                Picker(model.display.localized("詞書きの書字方向"), selection: Binding(
-                    get: { model.display.preferences.captionVertical },
-                    set: { model.display.preferences.captionVertical = $0 })) {
-                    Text(model.display.localized("横書き")).tag(false)
-                    Text(model.display.localized("縦書き")).tag(true)
-                }.pickerStyle(.menu).labelsHidden().fixedSize()
-                    .inkuFont(12)
-                    .padding(.horizontal, 4).padding(.vertical, 2)
-                    .background(Capsule().fill(InkuColor.floating))
+                directionControl
                     .accessibilityLabel(model.display.localized("詞書きの書字方向"))
                     .disabled(browsingDisabled || !model.display.preferences.captionVisible || caption.isEmpty)
                     .inkuTooltip(model.display.tooltip("詞書きの書字方向"))
@@ -87,62 +79,63 @@ struct CreationCanvasControls: View {
         }.fixedSize()
     }
 
+    @ViewBuilder private var directionControl: some View {
+        let vertical = model.display.preferences.captionVertical
+        let label = model.display.localized(vertical ? "縦書き" : "横書き")
+        if compactCanvas {
+            Button { model.display.preferences.captionVertical.toggle() } label: {
+                Text(vertical ? model.display.label("縦", "V") : model.display.label("横", "H"))
+            }
+            .accessibilityValue(label)
+        } else {
+#if os(iOS)
+            if phoneDirectionUsesPicker {
+                directionPicker
+            } else {
+                Menu {
+                    Button(model.display.localized("横書き")) { model.display.preferences.captionVertical = false }
+                    Button(model.display.localized("縦書き")) { model.display.preferences.captionVertical = true }
+                } label: {
+                    Text(label).inkuFont(12).foregroundStyle(Color.primary)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(Capsule().fill(InkuColor.floating))
+                }
+                .inkuBorderlessMenu(includingIOS: true).fixedSize()
+            }
+#else
+            directionPicker
+#endif
+        }
+    }
+
+    @Environment(\.inkuPhoneLayout) private var phoneDirectionUsesPicker
+
+    private var directionPicker: some View {
+        Picker(model.display.localized("詞書きの書字方向"), selection: Binding(
+            get: { model.display.preferences.captionVertical },
+            set: { model.display.preferences.captionVertical = $0 })) {
+            Text(model.display.localized("横書き")).tag(false)
+            Text(model.display.localized("縦書き")).tag(true)
+        }.pickerStyle(.menu).labelsHidden().fixedSize()
+            .inkuFont(12)
+            .padding(.horizontal, 4).padding(.vertical, 2)
+            .background(Capsule().fill(InkuColor.floating))
+    }
+
     private var outputControls: some View {
         HStack(spacing: 6) {
-            // CanvasArtworkWorkspace `leadingCornerControls`: before the hash, in every interface mode.
             if let threeDimensional { Ddl3DModeButton(display: model.display, threeDimensional: threeDimensional) }
-            if saved, model.display.visible("detail_status"), let id = work?.id, !id.isEmpty {
-                // CanvasArtworkWorkspace.svelte:278: the bubble says the copy happened, for 1.2 s.
-                Button { perform("copy-hash") } label: { Text("#").fontWeight(.semibold) }
-                    .buttonStyle(InkuFloatingCircleButtonStyle(active: model.library.copiedHash == id))
-                    .accessibilityLabel(model.display.webCopy("historyIdCopyTitle", "クリックで作品のUUIDをコピーします"))
-                    .disabled(browsingDisabled)
-                    .inkuTooltip(model.display.tooltip("", serverKey: model.library.copiedHash == id ? "historyHashCopied" : "historyIdCopyTitle"))
-            }
-            if model.display.visible("work_tools") {
-                Button { if let work { onReplayWork(work) } } label: { Image(systemName: "arrow.clockwise") }
-                    .accessibilityLabel(model.display.localized("再現を比較"))
-                    .disabled(!saved || disabled)
-                    .inkuTooltip(model.display.tooltip("保存時のSVGと、同じ保存条件を現行エンジンで描いた結果を比較します。作品・履歴・系譜は変わりません。",
-                                                       serverKey: "historyReplayTitle"))
-            }
-            if model.display.visible("detail_status") {
-                Button { perform("info") } label: { Image(systemName: "info.circle") }
-                    .buttonStyle(InkuFloatingCircleButtonStyle(active: generationInfoOpen))
-                    .accessibilityLabel(model.display.localized("生成情報"))
-                    .disabled(work == nil || browsingDisabled)
-                    .inkuTooltip(model.display.tooltip("選択中作品の生成情報を表示"))
-            }
-            if model.display.visible("work_tools") {
-                Button(action: onShowSaijiki) { Image(systemName: "book") }
-                    .disabled(browsingDisabled)
-                    .accessibilityLabel(model.display.localized("歳時記を開く"))
-                    .inkuTooltip(canInsertSaijikiWord
-                        ? model.display.tooltip("歳時記で語の作例と説明を確認します。語をクリックすると、編集中の指示書に挿入します。")
-                        : model.display.tooltip("歳時記の語と説明を参照します。", serverKey: "tooltipSaijikiToggle"))
-            }
-            if model.display.visible("work_tools") {
-                SavedWorkExportMenu(model: model, count: saved ? 1 : 0, symbolOnly: true, onAction: perform)
-                    .disabled(!saved || disabled)
-                    .inkuTooltip(exportTooltip)
+            if compactCanvas {
+                Menu {
+                    Group { workActions(inMenu: true) }.buttonStyle(.automatic)
+                } label: {
+                    Image(systemName: "ellipsis").modifier(InkuFloatingCircleSurface(diameter: 34))
+                }
+                .inkuBorderlessMenu(includingIOS: true).fixedSize()
+                .accessibilityLabel(model.display.label("作品のその他の操作", "More work actions"))
             } else {
-                Button { perform("export-card") } label: { Image(systemName: "square.and.arrow.down") }
-                    .accessibilityLabel(model.display.localized("共有カード"))
-                    .disabled(!saved || disabled)
-            // CanvasArtworkWorkspace.svelte:340,359 and SavedWorkExportMenu.svelte:173: the share card in a simple UI,
-            // the export menu for a saved work, and why an unsaved one cannot leave yet.
-            .inkuTooltip(exportTooltip)
+                workActions(inMenu: false)
             }
-            Button {
-                guard let work, !disabled else { return }
-                Task { await model.copyImage(work: work) }
-            } label: { Image(systemName: "doc.on.clipboard") }
-            .accessibilityLabel(model.display.localized("クリップボードにコピー"))
-            // CanvasArtworkWorkspace.svelte:368: after a copy the bubble names the result.
-            .disabled(work?.svg.isEmpty != false || disabled)
-            .inkuTooltip(model.clipboardMessageKey.map { model.display.tooltip($0 == "canvasCopiedToClipboard" ? "クリップボードにコピーしました" : "クリップボードにコピーできませんでした", serverKey: $0) }
-                         ?? model.display.tooltip("クリップボードにコピー", serverKey: "canvasCopyToClipboard"),
-                         wide: model.clipboardMessageKey != nil)
             if model.display.visible("work_tools") {
                 Button { perform("presentation") } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
                     .accessibilityLabel(model.display.localized("プレゼンテーションモードを開く"))
@@ -150,6 +143,69 @@ struct CreationCanvasControls: View {
                     .inkuTooltip(model.display.tooltip("プレゼンテーションモード (全画面表示)", serverKey: "tooltipCanvasPresentation"))
             }
         }.fixedSize()
+    }
+
+    @ViewBuilder private func workActions(inMenu: Bool) -> some View {
+        if saved, model.display.visible("detail_status"), let id = work?.id, !id.isEmpty {
+            // CanvasArtworkWorkspace.svelte:278: the bubble says the copy happened, for 1.2 s.
+            Button { perform("copy-hash") } label: {
+                if inMenu { Label(model.display.label("作品のUUIDをコピー", "Copy work UUID"), systemImage: "number") }
+                else { Text("#").fontWeight(.semibold) }
+            }
+                .modifier(CanvasActionStyle(inMenu: inMenu, active: model.library.copiedHash == id))
+                .accessibilityLabel(model.display.webCopy("historyIdCopyTitle", "クリックで作品のUUIDをコピーします"))
+                .disabled(browsingDisabled)
+                .inkuTooltip(model.display.tooltip("", serverKey: model.library.copiedHash == id ? "historyHashCopied" : "historyIdCopyTitle"))
+        }
+        if model.display.visible("work_tools") {
+            Button { if let work { onReplayWork(work) } } label: { actionLabel("再現を比較", icon: "arrow.clockwise", inMenu: inMenu) }
+                .accessibilityLabel(model.display.localized("再現を比較"))
+                .disabled(!saved || disabled)
+                .inkuTooltip(model.display.tooltip("保存時のSVGと、同じ保存条件を現行エンジンで描いた結果を比較します。作品・履歴・系譜は変わりません。",
+                                                   serverKey: "historyReplayTitle"))
+        }
+        if model.display.visible("detail_status") {
+            Button { perform("info") } label: { actionLabel("生成情報", icon: "info.circle", inMenu: inMenu) }
+                .modifier(CanvasActionStyle(inMenu: inMenu, active: generationInfoOpen))
+                .accessibilityLabel(model.display.localized("生成情報"))
+                .disabled(work == nil || browsingDisabled)
+                .inkuTooltip(model.display.tooltip("選択中作品の生成情報を表示"))
+        }
+        if model.display.visible("work_tools") {
+            Button(action: onShowSaijiki) { actionLabel("歳時記を開く", icon: "book", inMenu: inMenu) }
+                .disabled(browsingDisabled)
+                .accessibilityLabel(model.display.localized("歳時記を開く"))
+                .inkuTooltip(canInsertSaijikiWord
+                    ? model.display.tooltip("歳時記で語の作例と説明を確認します。語をクリックすると、編集中の指示書に挿入します。")
+                    : model.display.tooltip("歳時記の語と説明を参照します。", serverKey: "tooltipSaijikiToggle"))
+        }
+        if model.display.visible("work_tools") {
+            SavedWorkExportMenu(model: model, count: saved ? 1 : 0, symbolOnly: !inMenu, onAction: perform)
+                .disabled(!saved || disabled)
+                .inkuTooltip(exportTooltip)
+        } else {
+            Button { perform("export-card") } label: { actionLabel("共有カード", icon: "square.and.arrow.down", inMenu: inMenu) }
+                .accessibilityLabel(model.display.localized("共有カード"))
+                .disabled(!saved || disabled)
+        // CanvasArtworkWorkspace.svelte:340,359 and SavedWorkExportMenu.svelte:173: the share card in a simple UI,
+        // the export menu for a saved work, and why an unsaved one cannot leave yet.
+        .inkuTooltip(exportTooltip)
+        }
+        Button {
+            guard let work, !disabled else { return }
+            Task { await model.copyImage(work: work) }
+        } label: { actionLabel("クリップボードにコピー", icon: "doc.on.clipboard", inMenu: inMenu) }
+        .accessibilityLabel(model.display.localized("クリップボードにコピー"))
+        // CanvasArtworkWorkspace.svelte:368: after a copy the bubble names the result.
+        .disabled(work?.svg.isEmpty != false || disabled)
+        .inkuTooltip(model.clipboardMessageKey.map { model.display.tooltip($0 == "canvasCopiedToClipboard" ? "クリップボードにコピーしました" : "クリップボードにコピーできませんでした", serverKey: $0) }
+                     ?? model.display.tooltip("クリップボードにコピー", serverKey: "canvasCopyToClipboard"),
+                     wide: model.clipboardMessageKey != nil)
+    }
+
+    @ViewBuilder private func actionLabel(_ title: String, icon: String, inMenu: Bool) -> some View {
+        if inMenu { Label(model.display.localized(title), systemImage: icon) }
+        else { Image(systemName: icon) }
     }
 
     private var exportTooltip: String {
@@ -183,6 +239,15 @@ struct CreationCanvasControls: View {
                 model.errorText = error.localizedDescription
             }
         }
+    }
+}
+
+private struct CanvasActionStyle: ViewModifier {
+    let inMenu: Bool
+    let active: Bool
+
+    func body(content: Content) -> some View {
+        if inMenu { content } else { content.buttonStyle(InkuFloatingCircleButtonStyle(active: active)) }
     }
 }
 

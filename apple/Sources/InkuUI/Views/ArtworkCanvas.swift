@@ -27,6 +27,8 @@ struct ArtworkCanvas: View {
     let renderer: DisplayRenderer
     var caption = ""
     var style = Style.embedded
+    var workspaceCornerWidth: CGFloat = 0
+    var workspaceControlsHeight: CGFloat = 0
     /// An owner can renew an otherwise identical request when a retained screen becomes visible again.
     var appearanceRevision = 0
     var showsZoomControls = true
@@ -155,9 +157,10 @@ struct ArtworkCanvas: View {
     private func pictureArea(_ size: CGSize) -> CGRect {
         let area = CGRect(origin: .zero, size: size)
         guard replacement == nil, captionShown, captionSize != .zero else { return area }
-        let inset: CGFloat = style == .embedded || (style == .viewer && phone) ? 24 : 12
+        let inset: CGFloat = style == .embedded || (style == .viewer && phone) ? 24 : workspaceCaptionInset(size, minimum: 12)
+        let bottom = style == .embedded ? 24 : workspaceCaptionBottom
         return CaptionLayout.pictureArea(size, plate: captionSize, vertical: captionIsVertical,
-                                         edge: captionIsVertical ? inset : (style == .embedded ? 24 : 58))
+                                         edge: captionIsVertical ? inset : bottom)
     }
 
     /// Web `.zoom-controls`: one capsule with −, the percentage, ＋ and a fit button, 14pt above the bottom.
@@ -431,7 +434,7 @@ struct ArtworkCanvas: View {
         plate.onGeometryChange(for: CGSize.self) { $0.size } action: { captionSize = $0 }
     }
 
-    private func horizontalCaption(size: CGSize, margin: CGFloat, fontSize: CGFloat, lines: Int) -> some View {
+    private func horizontalCaption(size: CGSize, margin: CGFloat, fontSize: CGFloat, lines: Int, bottom: CGFloat = 58) -> some View {
         let font = CTFontCreateUIFontForLanguage(.system, fontSize, nil) ?? CTFontCreateWithName("Helvetica" as CFString, fontSize, nil)
         let longest = caption.split(whereSeparator: \.isNewline).map { line -> CGFloat in
             let attributed = NSAttributedString(string: String(line), attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
@@ -450,7 +453,7 @@ struct ArtworkCanvas: View {
         .frame(maxWidth: .infinity, alignment: .center)
         .padding(.horizontal, margin)
         .frame(maxHeight: .infinity, alignment: .bottom)
-        .padding(.bottom, 58)
+        .padding(.bottom, bottom)
     }
     private func verticalCaptionContentWidth(_ preferred: CGFloat, size: CGSize, edge: CGFloat, padding: CGFloat) -> CGFloat {
         guard replacement == nil else { return preferred }
@@ -461,6 +464,14 @@ struct ArtworkCanvas: View {
         guard captionIsVertical, let fittedPicture, captionSize.width > 0 else { return 0 }
         return CaptionLayout.verticalPlateShift(canvasWidth: size.width, plateWidth: captionSize.width, edge: edge,
                                                 picture: fittedPicture, right: captionOnRight)
+    }
+
+    private func workspaceCaptionInset(_ size: CGSize, minimum: CGFloat) -> CGFloat {
+        WorkspaceCanvasLayout.captionInset(width: size.width, cornerWidth: workspaceCornerWidth, minimum: minimum)
+    }
+
+    private var workspaceCaptionBottom: CGFloat {
+        WorkspaceCanvasLayout.captionBottom(controlsHeight: workspaceControlsHeight)
     }
 
     /// The phone viewer enlarges the caption while keeping the workspace's horizontal plate.
@@ -512,24 +523,25 @@ struct ArtworkCanvas: View {
             .offset(x: verticalCaptionShift(fittedPicture, size: size, edge: 24))
     }
 
-    /// The workspace plate is 58pt above the bottom. Horizontal captions have up to three lines.
-    /// The vertical form runs from 58pt to 58pt at the chosen side.
+    /// Keep the workspace plate inside the control rows, or above them on very narrow canvases.
     private func workspaceCaption(size: CGSize, fittedPicture: CGRect? = nil) -> some View {
-        let right = display.preferences.captionPosition == "right"
+        let inset = workspaceCaptionInset(size, minimum: 12)
+        let bottom = workspaceCaptionBottom
         return Group {
-            if display.preferences.captionVertical && verticalCaption {
+            if captionIsVertical {
                 measurePlate(VerticalCaption(text: caption, color: Color(white: 0.99), highlight: activeQuote)
                     .frame(width: verticalCaptionContentWidth(min(size.width * 0.4, 13 * 14 * 1.55),
-                                                              size: size, edge: 12, padding: 28),
-                           height: max(80, size.height - 116))
+                                                              size: size, edge: inset, padding: 28),
+                           height: workspaceControlsHeight > 0 ? max(1, size.height - 58 - bottom) : max(80, size.height - 116))
                     .padding(.vertical, 9).padding(.horizontal, 14)
                     .background(Color(white: 0.07, opacity: 0.78), in: RoundedRectangle(cornerRadius: 8)))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: right ? .trailing : .leading)
-                    .padding(.horizontal, 12).padding(.vertical, 58)
-                    .offset(x: verticalCaptionShift(fittedPicture, size: size, edge: 12))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: captionOnRight ? .trailing : .leading)
+                    .padding(.horizontal, inset).padding(.top, 58).padding(.bottom, bottom)
+                    .offset(x: verticalCaptionShift(fittedPicture, size: size, edge: inset))
             } else {
-                horizontalCaption(size: size, margin: 18,
-                                  fontSize: InkuTypography.size(14, scale: textScale, minimum: minimumFontSize), lines: 3)
+                horizontalCaption(size: size, margin: workspaceCaptionInset(size, minimum: 18),
+                                  fontSize: InkuTypography.size(14, scale: textScale, minimum: minimumFontSize),
+                                  lines: 3, bottom: bottom)
             }
         }
         .textSelection(.enabled)
@@ -636,6 +648,21 @@ public final class CanvasPicture {
     }
 }
 
+
+enum WorkspaceCanvasLayout {
+    static func isCompact(width: CGFloat) -> Bool { width < 720 }
+
+    static func captionInset(width: CGFloat, cornerWidth: CGFloat, minimum: CGFloat) -> CGFloat {
+        guard cornerWidth > 0 else { return minimum }
+        let inset = max(minimum, 18 + cornerWidth + 6)
+        // When the rows leave too little space for the picture and vertical text, keep the plate above the rows.
+        return width - 2 * inset >= width / 4 + 144 ? inset : minimum
+    }
+
+    static func captionBottom(controlsHeight: CGFloat) -> CGFloat {
+        max(58, 14 + controlsHeight + 10)
+    }
+}
 
 enum CaptionLayout {
     private static let batchNumber = try! NSRegularExpression(pattern: #"^#[0-9]+"#)

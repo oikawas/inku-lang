@@ -212,9 +212,28 @@ private struct CreationArtworkLayer: View {
     let preview: AnyView
     let showPreview: Bool
     let phoneLayout: Bool
+    @Binding var controlsSize: CGSize
+    @Binding var cornerWidth: CGFloat
     let buttonHeight: CGFloat
     let display: DisplaySettings
     let work: SavedWork?
+
+    @State private var leftWidth: CGFloat = 0
+    @State private var rightWidth: CGFloat = 0
+
+    private var measuredLeftControls: some View {
+        leftControls.onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+            leftWidth = $0
+            cornerWidth = max(leftWidth, rightWidth)
+        }
+    }
+
+    private var measuredRightControls: some View {
+        rightControls.onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+            rightWidth = $0
+            cornerWidth = max(leftWidth, rightWidth)
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -222,15 +241,16 @@ private struct CreationArtworkLayer: View {
             if !phoneLayout {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .bottom, spacing: 0) {
-                        leftControls
+                        measuredLeftControls
                         Spacer(minLength: 12)
-                        rightControls
+                        measuredRightControls
                     }
                     VStack(alignment: .trailing, spacing: 8) {
-                        rightControls
-                        leftControls.frame(maxWidth: .infinity, alignment: .leading)
+                        measuredRightControls
+                        measuredLeftControls.frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { controlsSize = $0 }
                 .padding(.horizontal, 18).padding(.bottom, 14)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
@@ -279,6 +299,11 @@ struct CreationView: View {
     @State private var showPaperPicker = false
     @State private var showNewDDL = false
     @State private var rightPanelWidth: CGFloat = 0
+    @State private var compactConditionsOpen = false
+    @State private var canvasControlsSize = CGSize.zero
+    @State private var canvasCornerWidth: CGFloat = 0
+
+    private var compactCanvas: Bool { !phoneLayout && WorkspaceCanvasLayout.isCompact(width: rightPanelWidth) }
     @State private var rightPanelHeight: CGFloat = 0
     @State private var refinementMenuButtonHeight: CGFloat = 0
     @State private var savedProviders: [InkuHost.ProviderSettings] = []
@@ -1267,7 +1292,7 @@ struct CreationView: View {
     /// The conditions share the tabs' row above 45em, and wrap below it on narrow panels.
     private var tabsRow: some View {
         let scale = display.preferences.textScale
-        let wide = rightPanelWidth > 45 * 13 * scale
+        let wide = !compactCanvas && rightPanelWidth > 45 * 13 * scale
         let compact = !wide
         let showsMeta = workspaceWork != nil
         return VStack(spacing: 0) {
@@ -1287,8 +1312,22 @@ struct CreationView: View {
                 } else { Spacer(minLength: 0) }
             }.fixedSize(horizontal: false, vertical: true)
             if !wide && showsMeta, let work = workspaceWork {
-                metaStrip(work).frame(maxWidth: .infinity, alignment: .leading)
-                    .overlay(alignment: .top) { Rectangle().fill(InkuColor.border).frame(height: 1) }
+                Group {
+                    if compactCanvas {
+                        DisclosureGroup(isExpanded: $compactConditionsOpen) {
+                            ScrollView { metaStrip(work, includesHeading: false) }
+                                .frame(height: 96)
+                        } label: {
+                            Text(display.webCopy("displayedWorkConditions", "表示中作品の条件"))
+                                .inkuFont(11).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        .padding(.vertical, 5)
+                    } else {
+                        metaStrip(work)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .top) { Rectangle().fill(InkuColor.border).frame(height: 1) }
             }
             if let work = workspaceWork { CompositionThesisLine(model: model, work: work) }
         }
@@ -1297,7 +1336,7 @@ struct CreationView: View {
         .overlay(alignment: .bottom) { Rectangle().fill(InkuColor.border).frame(height: 1) }
     }
 
-    private func metaStrip(_ work: SavedWork) -> some View {
+    private func metaStrip(_ work: SavedWork, includesHeading: Bool = true) -> some View {
         let recordedState = model.workActionState(for: work)
         let isImage = recordedState == .image || (!usesBatchWork && model.selectedWorkID == work.id && model.savedImageDDL != nil)
         let options = model.cachedRecordedOptions(workID: work.id, isImage: isImage) ?? [:]
@@ -1350,8 +1389,10 @@ struct CreationView: View {
         let contextLayout = compact ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 1))
         return outer {
             contextLayout {
-                Text(display.webCopy("displayedWorkConditions", "表示中作品の条件"))
-                    .inkuFont(11).foregroundStyle(.tertiary)
+                if includesHeading {
+                    Text(display.webCopy("displayedWorkConditions", "表示中作品の条件"))
+                        .inkuFont(11).foregroundStyle(.tertiary)
+                }
                 HStack(spacing: 5) {
                     if generation != nil || work.lineageNodeID != nil {
                         Text(display.label("系譜", "Lineage")).inkuFont(11).foregroundStyle(.tertiary)
@@ -1378,7 +1419,7 @@ struct CreationView: View {
                 metaField(display.label("作成", "Created"), created)
             }
         }
-        .padding(.leading, rightPanelWidth > 45 * 13 * display.preferences.textScale ? 16 : 0)
+        .padding(.leading, !compactCanvas && rightPanelWidth > 45 * 13 * display.preferences.textScale ? 16 : 0)
         .padding(.vertical, 5)
         .accessibilityElement(children: .combine)
         .task(id: AppModel.RecordedOptionsKey(workID: work.id, isImage: isImage)) {
@@ -1483,7 +1524,7 @@ struct CreationView: View {
 
     private func canvasControls(_ corner: CreationCanvasControls.Corner) -> some View {
         CreationCanvasControls(model: model, corner: corner, work: workspaceWork, saved: hasSavedWorkspaceWork,
-                               disabled: controlsDisabled, browsingDisabled: browsingDisabled,
+                               disabled: controlsDisabled, compactCanvas: compactCanvas, browsingDisabled: browsingDisabled,
                                canInsertSaijikiWord: corner == .right && canInsertIntoBox,
                                generationInfoOpen: ui.generationInfoOpen,
                                threeDimensional: corner == .right && workspaceWork != nil && Ddl3DInstallation.available
@@ -1494,6 +1535,8 @@ struct CreationView: View {
     private var artwork: some View {
         CreationArtworkLayer(canvas: AnyView(ArtworkCanvas(svg: workspaceWork?.svg ?? model.currentSVG, renderer: model.displayRenderer,
                           caption: workspaceWork?.effectiveSourceText ?? "", style: .workspace,
+                          workspaceCornerWidth: phoneLayout ? 0 : canvasCornerWidth,
+                          workspaceControlsHeight: phoneLayout ? 0 : canvasControlsSize.height,
                           appearanceRevision: phoneLayout ? phoneCanvasAppearance : 0,
                           showsZoomControls: display.visible("work_tools"),
                           // Below about 740pt the capsule would sit on the right corner row (seven 34pt buttons).
@@ -1505,6 +1548,7 @@ struct CreationView: View {
                           replacement: threeDimensionalReplacement)),
             leftControls: AnyView(canvasControls(.left)), rightControls: AnyView(canvasControls(.right)),
             preview: AnyView(previewBadge), showPreview: workspaceIsPreview, phoneLayout: phoneLayout,
+            controlsSize: $canvasControlsSize, cornerWidth: $canvasCornerWidth,
             buttonHeight: refinementMenuButtonHeight, display: display, work: workspaceWork)
     }
 

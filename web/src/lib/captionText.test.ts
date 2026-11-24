@@ -4,32 +4,74 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { captionParts } from './captionText.ts';
+import { captionParts, withHighlight } from './captionText.ts';
+import { captionArtworkFit, captionWidth } from './captionLayout.ts';
 
-const emphasized = (text: string) => captionParts(text).filter((part) => part.italic).map((part) => part.text);
+const notes = (text: string) => captionParts(text).filter((part) => part.kind === 'note').map((part) => part.text);
 const here = path.dirname(new URL(import.meta.url).pathname);
 const read = (relative: string) => fs.readFileSync(path.join(here, relative), 'utf8');
 
-test('square-bracket comments are italic including their brackets', () => {
+test('square-bracket comments are notes including their brackets', () => {
 	const text = '霧[季節の補足]と［作者のメモ］';
 	const parts = captionParts(text);
 	assert.equal(parts.map((part) => part.text).join(''), text);
-	assert.deepEqual(emphasized(text), ['[季節の補足]', '［作者のメモ］']);
+	assert.deepEqual(notes(text), ['[季節の補足]', '［作者のメモ］']);
 });
 
 test('an unclosed bracket remains ordinary text', () => {
-	assert.deepEqual(captionParts('霧[未完'), [{ text: '霧[未完', italic: false }]);
+	assert.deepEqual(captionParts('霧[未完'), [{ text: '霧[未完', kind: 'text' }]);
 });
 
-test('the complete refinement-direction line is italic in both languages', () => {
+test('the complete refinement-direction line is a note in both languages', () => {
 	const text = '霧[補足]\n推敲方針: 青を強く\nRefinement direction: quieter';
 	const parts = captionParts(text);
 	assert.equal(parts.map((part) => part.text).join(''), text);
-	assert.deepEqual(emphasized(text), ['[補足]', '推敲方針: 青を強く', 'Refinement direction: quieter']);
+	assert.deepEqual(notes(text), ['[補足]', '推敲方針: 青を強く', 'Refinement direction: quieter']);
+});
+
+test('only an initial batch number is separated, without changing highlight offsets', () => {
+	const text = '#50 霧の[補足]と#5';
+	const parts = captionParts(text);
+	assert.deepEqual(parts, [
+		{ kind: 'batch', text: '#50' }, { kind: 'text', text: ' 霧の' },
+		{ kind: 'note', text: '[補足]' }, { kind: 'text', text: 'と#5' }
+	]);
+	assert.deepEqual(captionParts('霧と#5'), [{ kind: 'text', text: '霧と#5' }]);
+	const highlighted = withHighlight(parts, { start: 4, end: 8 });
+	assert.equal(highlighted.map(({ text }) => text).join(''), text);
+	assert.equal(highlighted.filter(({ lit }) => lit).map(({ text }) => text).join(''), '霧の[補');
+});
+
+test('a short caption fits within three quarters of the available width', () => {
+	assert.equal(captionWidth(800, 300), 300);
+	assert.equal(captionWidth(800, 600), 600);
+	assert.equal(captionWidth(800, 601), 800);
+	assert.equal(captionWidth(800, 1100), 800);
+});
+
+test('fit moves the artwork away from a visible horizontal or vertical caption', () => {
+	const stage = { width: 900, height: 600 };
+	const art = { width: 400, height: 400 };
+	const caption = { x: 68, y: 58, width: 400, height: 80 };
+	assert.deepEqual(captionArtworkFit(stage, art, null), { zoom: 1.26, x: 0, y: 0 });
+	assert.deepEqual(captionArtworkFit(stage, art, { ...caption, y: 440, vertical: false, right: false }),
+		{ zoom: 1.05, x: 0, y: -89 });
+	assert.deepEqual(captionArtworkFit(stage, art, { ...caption, vertical: true, right: false }),
+		{ zoom: 1.03, x: 243, y: 0 });
+	assert.deepEqual(captionArtworkFit(stage, art, { ...caption, x: 432, vertical: true, right: true }),
+		{ zoom: 1.03, x: -243, y: 0 });
 });
 
 test('the normal canvas and presentation render headnotes through the same formatter', () => {
 	// The canvas also lights the words of the thing pointed at (step 1c); the presentation does not.
-	assert.match(read('./features/canvas/CanvasArtworkWorkspace.svelte'), /<CaptionText text=\{displayInstructionText\} highlight=\{captionHighlight\} \/>/);
-	assert.match(read('./features/canvas/CanvasPresentationOverlay.svelte'), /<CaptionText text=\{displayInstructionText\} \/>/);
+	for (const scene of ['CanvasArtworkWorkspace', 'CanvasPresentationOverlay']) {
+		const component = read(`./features/canvas/${scene}.svelte`);
+		assert.match(component, /<CaptionText text=\{displayInstructionText\} vertical=\{instructionCaptionVertical\}/);
+		assert.match(component, /use:measureCaption/);
+	}
+	const formatter = read('./components/CaptionText.svelte');
+	assert.match(formatter, /class:upright=\{vertical && part.kind === 'batch'\}/);
+	assert.match(formatter, /text-orientation: upright/);
+	assert.match(formatter, /\.note \{ color: rgba\(255,253,248,0\.62\); \}/);
+	assert.doesNotMatch(formatter, /font-style:\s*italic/);
 });

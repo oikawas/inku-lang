@@ -4,6 +4,7 @@
 	import { t } from '$lib/i18n/index.svelte';
 	import { groupDigits } from '$lib/formatNumber';
 	import type { CaptionPosition, CaptionWritingMode } from '$lib/captionWritingMode';
+	import { captionArtworkArea, measureCaption, type CaptionRect } from '$lib/captionLayout';
 
 	export type PresentationWorkMark = {
 		id?: string | null;
@@ -59,18 +60,32 @@
 		onInstructionCaptionWritingModeChange,
 		onClose
 	}: Props = $props();
+	let stageWidth = $state(0);
+	let stageHeight = $state(0);
+	let captionRect = $state<CaptionRect | null>(null);
+	const showCaption = $derived(instructionCaptionVisible && canShowInstructionCaption);
+	const artworkArea = $derived(captionArtworkArea({ width: stageWidth, height: stageHeight },
+		showCaption && captionRect
+			? { ...captionRect, vertical: instructionCaptionVertical, right: instructionCaptionPosition === 'right' }
+			: null));
 </script>
 
 <div class="presentation-overlay" role="dialog" aria-modal="true" aria-label={t().canvasPresentationTitle}>
-	<div class="presentation-stage">
-		<div class="presentation-art">
+	<div class="presentation-stage" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
+		<div class="presentation-art" style:left={showCaption ? `${artworkArea.x}px` : undefined}
+			style:top={showCaption ? `${artworkArea.y}px` : undefined}
+			style:width={showCaption ? `${Math.max(120, artworkArea.width)}px` : undefined}
+			style:height={showCaption ? `${Math.max(120, artworkArea.height)}px` : undefined}>
 			<!-- The same work as the canvas, shown larger, so the same reason applies. -->
 			{#if artworkUrl}
 				<img class="canvas-art" src={artworkUrl} alt="" />
 			{/if}
 		</div>
-		{#if instructionCaptionVisible && canShowInstructionCaption}
-			<div class="presentation-caption" class:vertical={instructionCaptionVertical} class:caption-right={instructionCaptionPosition === 'right'}><CaptionText text={displayInstructionText} /></div>
+		{#if showCaption}
+			<div class="presentation-caption" class:vertical={instructionCaptionVertical} class:caption-right={instructionCaptionPosition === 'right'}
+				use:measureCaption={{ vertical: instructionCaptionVertical, right: instructionCaptionPosition === 'right', onMeasure: (rect) => { captionRect = rect; } }}>
+				<CaptionText text={displayInstructionText} vertical={instructionCaptionVertical} />
+			</div>
 		{/if}
 	</div>
 	<div class="presentation-controls" aria-label={t().canvasPresentationControls}>
@@ -147,7 +162,7 @@
 		box-sizing: border-box;
 	}
 	.presentation-stage { position: relative; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-	.presentation-art { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+	.presentation-art { position: absolute; inset: 0 auto auto 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
 	.presentation-art :global(svg),
 	.presentation-art .canvas-art { max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; box-shadow: 0 10px 42px rgba(0,0,0,0.42); }
 	.presentation-caption {
@@ -166,6 +181,11 @@
 		box-shadow: 0 8px 30px rgba(0,0,0,0.34);
 		max-height: 5.2em;
 		overflow: hidden;
+		white-space: pre-wrap;
+	}
+	@media (min-width: 721px) {
+		.presentation-caption:not(.vertical) { left: clamp(14px, 3vw, 32px); right: auto; }
+		.presentation-caption.caption-right:not(.vertical) { left: auto; right: clamp(14px, 3vw, 32px); }
 	}
 	.presentation-caption.vertical {
 		top: clamp(14px, 3vh, 32px);

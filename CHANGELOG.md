@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Web: Vertical captions set batch numbers upright one character at a time, and notes use a lighter color. Horizontal caption plates adapt to the text, and fit keeps the artwork clear of the caption.
+
 - The Swift 3D viewer defaults to Solids, remembers the chosen mode across works and restarts, and removes shape selection.
 
 - Swift drawing defaults explain automatic saving at the top of the page and offer a retry below the changed section only if saving fails. The defaults are restored before the works database opens. Saijiki on iPhone and iPad describes tap gestures.

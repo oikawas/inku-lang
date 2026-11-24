@@ -49,7 +49,7 @@ test('a quote lights its words in the caption, spaces aside', () => {
 	assert.deepEqual(quoteSpan(caption, '大海の 磯'), { start: 0, end: 5 });
 	assert.equal(quoteSpan(caption, '白い破片'), null);
 	const parts = withHighlight(captionParts('霧の[補足]朝'), { start: 0, end: 2 });
-	assert.deepEqual(parts.map((part) => [part.text, !!part.lit, part.italic]), [['霧の', true, false], ['[補足]', false, true], ['朝', false, false]]);
+	assert.deepEqual(parts.map((part) => [part.text, !!part.lit, part.kind]), [['霧の', true, 'text'], ['[補足]', false, 'note'], ['朝', false, 'text']]);
 });
 
 test('only the latest request may set the units', () => {

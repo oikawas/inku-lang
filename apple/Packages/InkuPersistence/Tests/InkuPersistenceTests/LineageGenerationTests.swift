@@ -44,7 +44,7 @@ struct LineageGenerationTests {
             let url = directory.appendingPathComponent("test.sqlite")
             let database = try InkuDatabase(url: url)
             let raw = try DatabaseQueue(path: url.path)
-            try raw.write { db in
+            try await raw.write { db in
                 if fixture.name == "self_parent" { try db.execute(sql: "PRAGMA ignore_check_constraints = ON") }
                 let ids = Set(input.nodes + input.edges.flatMap { [$0.child, $0.parent] })
                 for id in ids {
@@ -57,7 +57,7 @@ struct LineageGenerationTests {
                         """, arguments: [String(index), edge.child, edge.parent])
                 }
             }
-            let projected = try raw.read { db in
+            let projected = try await raw.read { db in
                 try InkuDatabase.projectLineageGenerations(nodeIDs: input.nodes, trees: input.trees, in: db)
             }
             let expected = try #require(fixture.expected.generations)

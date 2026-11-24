@@ -129,9 +129,11 @@ struct CreationCanvasControls: View {
                 Menu {
                     Group { workActions(inMenu: true) }.buttonStyle(.automatic)
                 } label: {
-                    Image(systemName: "ellipsis").modifier(InkuFloatingCircleSurface(diameter: 34))
+                    Image(systemName: "ellipsis")
                 }
-                .inkuBorderlessMenu(includingIOS: true).fixedSize()
+                .inkuBorderlessMenu(hideIndicator: true, includingIOS: true)
+                .fixedSize()
+                .modifier(InkuFloatingCircleSurface(diameter: 34))
                 .accessibilityLabel(model.display.label("作品のその他の操作", "More work actions"))
             } else {
                 workActions(inMenu: false)

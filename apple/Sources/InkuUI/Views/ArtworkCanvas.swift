@@ -156,7 +156,7 @@ struct ArtworkCanvas: View {
         let area = CGRect(origin: .zero, size: size)
         guard replacement == nil, captionShown, captionSize != .zero else { return area }
         let inset: CGFloat = style == .embedded || (style == .viewer && phone) ? 24 : 12
-        return CaptionLayout.pictureArea(size, plate: captionSize, vertical: captionIsVertical, right: captionOnRight,
+        return CaptionLayout.pictureArea(size, plate: captionSize, vertical: captionIsVertical,
                                          edge: captionIsVertical ? inset : (style == .embedded ? 24 : 58))
     }
 
@@ -291,8 +291,8 @@ struct ArtworkCanvas: View {
                 }
                 if picture.image != nil, display.preferences.captionVisible, !caption.isEmpty {
                     if case .viewer = style, phone {
-                        phoneViewerCaption(size: size)
-                    } else if box == nil { captionOverlay(size: size) } else { workspaceCaption(size: size) }
+                        phoneViewerCaption(size: size, fittedPicture: pictureRect)
+                    } else if box == nil { captionOverlay(size: size, fittedPicture: pictureRect) } else { workspaceCaption(size: size, fittedPicture: pictureRect) }
                 }
                 if (picture.loading || picture.windowLoading) && picture.image != nil { ProgressView().controlSize(.small).padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing) }
               }
@@ -345,9 +345,7 @@ struct ArtworkCanvas: View {
         let area = pictureArea(size)
         let container = box.map { CGRect(x: area.midX - $0.width / 2, y: area.midY - $0.height / 2, width: $0.width, height: $0.height) }
             ?? (area.size == size ? area.insetBy(dx: 18, dy: 18) : area)
-        let fitted = CanvasInteraction.fittedPicture(aspect: CGFloat(image.width) / CGFloat(image.height), in: container)
-        guard area.size != size, captionIsVertical else { return fitted }
-        return CaptionLayout.alignPicture(fitted, against: area, captionOnRight: captionOnRight)
+        return CanvasInteraction.fittedPicture(aspect: CGFloat(image.width) / CGFloat(image.height), in: container)
     }
 
     /// The range's frame at its place in the picture, following zoom and pan; an invalid edit keeps the last frame dashed.
@@ -454,8 +452,19 @@ struct ArtworkCanvas: View {
         .frame(maxHeight: .infinity, alignment: .bottom)
         .padding(.bottom, 58)
     }
+    private func verticalCaptionContentWidth(_ preferred: CGFloat, size: CGSize, edge: CGFloat, padding: CGFloat) -> CGFloat {
+        guard replacement == nil else { return preferred }
+        return CaptionLayout.verticalPlateContentWidth(preferred, canvasWidth: size.width, edge: edge, padding: padding)
+    }
+
+    private func verticalCaptionShift(_ fittedPicture: CGRect?, size: CGSize, edge: CGFloat) -> CGFloat {
+        guard captionIsVertical, let fittedPicture, captionSize.width > 0 else { return 0 }
+        return CaptionLayout.verticalPlateShift(canvasWidth: size.width, plateWidth: captionSize.width, edge: edge,
+                                                picture: fittedPicture, right: captionOnRight)
+    }
+
     /// The phone viewer enlarges the caption while keeping the workspace's horizontal plate.
-    private func phoneViewerCaption(size: CGSize) -> some View {
+    private func phoneViewerCaption(size: CGSize, fittedPicture: CGRect?) -> some View {
         let right = display.preferences.captionPosition == "right"
         let fontSize = CGFloat(20 * display.preferences.textScale)
         let factor = fontSize / 15
@@ -465,15 +474,16 @@ struct ArtworkCanvas: View {
                 HStack(alignment: .bottom) {
                     if right { Spacer(minLength: 0) }
                     measurePlate(VerticalCaption(text: caption, color: Color(white: 0.99), highlight: activeQuote, fontSize: fontSize)
-                        // The viewer used the workspace's already wider and taller frame. Never shrink that frame;
-                        // grow it for larger text where the phone's width allows it.
-                        .frame(width: max(1, min(max(170 * factor, 13 * 14 * 1.55), size.width * 0.4, availableWidth - 24)),
+                        .frame(width: verticalCaptionContentWidth(
+                            min(max(170 * factor, 13 * 14 * 1.55), size.width * 0.4, availableWidth - 24),
+                            size: size, edge: 24, padding: 24),
                                height: max(80, size.height - 116))
                         .foregroundStyle(Color(white: 0.99)).padding(12)
                         .background(Color(white: 0.07, opacity: 0.78), in: RoundedRectangle(cornerRadius: 8)))
                     if !right { Spacer(minLength: 0) }
                 }
                 .padding(.horizontal, 24).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 58)
+                .offset(x: verticalCaptionShift(fittedPicture, size: size, edge: 24))
             } else {
                 horizontalCaption(size: size, margin: 24, fontSize: fontSize, lines: 4)
             }
@@ -481,13 +491,15 @@ struct ArtworkCanvas: View {
         .textSelection(.enabled).allowsHitTesting(true)
     }
 
-    private func captionOverlay(size: CGSize) -> some View {
+    private func captionOverlay(size: CGSize, fittedPicture: CGRect?) -> some View {
         HStack(alignment: .bottom) {
             if display.preferences.captionPosition == "right" { Spacer(minLength: 0) }
             measurePlate(Group {
                 if display.preferences.captionVertical && verticalCaption {
                     VerticalCaption(text: caption, highlight: activeQuote)
-                        .frame(width: min(170, size.width * 0.28), height: min(320, size.height * 0.8))
+                        .frame(width: verticalCaptionContentWidth(min(170, size.width * 0.28),
+                                                                 size: size, edge: 24, padding: 24),
+                               height: min(320, size.height * 0.8))
                 } else {
                     Text(markedCaption).font(.system(.callout, design: .serif)).lineLimit(7)
                         .textSelection(.enabled).frame(maxWidth: min(360, size.width * 0.5), alignment: .leading)
@@ -497,20 +509,24 @@ struct ArtworkCanvas: View {
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6)))
             if display.preferences.captionPosition != "right" { Spacer(minLength: 0) }
         }.padding(24).frame(maxHeight: .infinity, alignment: .bottom)
+            .offset(x: verticalCaptionShift(fittedPicture, size: size, edge: 24))
     }
 
     /// The workspace plate is 58pt above the bottom. Horizontal captions have up to three lines.
     /// The vertical form runs from 58pt to 58pt at the chosen side.
-    private func workspaceCaption(size: CGSize) -> some View {
+    private func workspaceCaption(size: CGSize, fittedPicture: CGRect? = nil) -> some View {
         let right = display.preferences.captionPosition == "right"
         return Group {
             if display.preferences.captionVertical && verticalCaption {
                 measurePlate(VerticalCaption(text: caption, color: Color(white: 0.99), highlight: activeQuote)
-                    .frame(width: min(size.width * 0.4, 13 * 14 * 1.55), height: max(80, size.height - 116))
+                    .frame(width: verticalCaptionContentWidth(min(size.width * 0.4, 13 * 14 * 1.55),
+                                                              size: size, edge: 12, padding: 28),
+                           height: max(80, size.height - 116))
                     .padding(.vertical, 9).padding(.horizontal, 14)
                     .background(Color(white: 0.07, opacity: 0.78), in: RoundedRectangle(cornerRadius: 8)))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: right ? .trailing : .leading)
                     .padding(.horizontal, 12).padding(.vertical, 58)
+                    .offset(x: verticalCaptionShift(fittedPicture, size: size, edge: 12))
             } else {
                 horizontalCaption(size: size, margin: 18,
                                   fontSize: InkuTypography.size(14, scale: textScale, minimum: minimumFontSize), lines: 3)
@@ -654,22 +670,28 @@ enum CaptionLayout {
         natural <= available * 0.75 ? natural : available
     }
 
-    static func alignPicture(_ picture: CGRect, against area: CGRect, captionOnRight: Bool) -> CGRect {
-        let x = captionOnRight ? area.maxX - picture.width : area.minX
-        return CGRect(x: x, y: picture.minY, width: picture.width, height: picture.height)
+    private static let pictureGap: CGFloat = 24
+
+    static func verticalPlateContentWidth(_ preferred: CGFloat, canvasWidth: CGFloat, edge: CGFloat, padding: CGFloat) -> CGFloat {
+        // Keep a quarter of the canvas available to the picture when the preferred plate is too wide.
+        let maxContent = canvasWidth * 0.375 - edge - pictureGap - padding
+        return max(1, min(preferred, maxContent))
     }
 
-    static func pictureArea(_ size: CGSize, plate: CGSize, vertical: Bool, right: Bool, edge: CGFloat) -> CGRect {
-        // Reserve margins on both sides of the band. Shrink them only in tiny viewports.
-        let minimumMargin: CGFloat = 24
+    static func verticalPlateShift(canvasWidth: CGFloat, plateWidth: CGFloat, edge: CGFloat,
+                                   picture: CGRect, right: Bool) -> CGFloat {
+        let space = right ? canvasWidth - picture.maxX : picture.minX
+        let shift = max(0, space - edge - plateWidth - pictureGap)
+        return right ? -shift : shift
+    }
+
+    static func pictureArea(_ size: CGSize, plate: CGSize, vertical: Bool, edge: CGFloat) -> CGRect {
         if vertical {
-            let width = max(0, size.width - plate.width - edge)
-            let margin = min(minimumMargin, max(0, (width - 1) / 2))
-            return CGRect(x: (right ? 0 : size.width - width) + margin, y: 0,
-                          width: max(1, width - 2 * margin), height: size.height)
+            let width = max(1, size.width - 2 * (edge + plate.width + pictureGap))
+            return CGRect(x: (size.width - width) / 2, y: 0, width: width, height: size.height)
         }
         let height = max(0, size.height - plate.height - edge)
-        let margin = min(minimumMargin, max(0, (height - 1) / 2))
+        let margin = min(pictureGap, max(0, (height - 1) / 2))
         return CGRect(x: 0, y: margin, width: size.width, height: max(1, height - 2 * margin))
     }
 }

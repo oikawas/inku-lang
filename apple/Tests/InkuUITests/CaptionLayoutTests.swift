@@ -18,29 +18,32 @@ final class CaptionLayoutTests: XCTestCase {
         XCTAssertEqual(CaptionLayout.plateWidth(available: 400, natural: 301), 400)
         let size = CGSize(width: 500, height: 400)
         let plate = CGSize(width: 150, height: 80)
-        XCTAssertEqual(CaptionLayout.pictureArea(size, plate: plate, vertical: false, right: false, edge: 58),
+        XCTAssertEqual(CaptionLayout.pictureArea(size, plate: plate, vertical: false, edge: 58),
                        CGRect(x: 0, y: 24, width: 500, height: 214))
-        XCTAssertEqual(CaptionLayout.pictureArea(size, plate: plate, vertical: true, right: false, edge: 12),
-                       CGRect(x: 186, y: 0, width: 290, height: 400))
-        XCTAssertEqual(CaptionLayout.pictureArea(size, plate: plate, vertical: true, right: true, edge: 12),
-                       CGRect(x: 24, y: 0, width: 290, height: 400))
         XCTAssertEqual(CaptionLayout.pictureArea(size, plate: CGSize(width: 150, height: 320),
-                                                vertical: false, right: true, edge: 58),
+                                                vertical: false, edge: 58),
                        CGRect(x: 0, y: 10.5, width: 500, height: 1))
     }
 
-    func testVerticalPictureAlignsToCaptionEdge() {
-        let size = CGSize(width: 500, height: 200)
+    func testVerticalCaptionFollowsTheCenteredFittedPicture() {
+        let size = CGSize(width: 700, height: 200)
         let plate = CGSize(width: 150, height: 200)
+        let area = CaptionLayout.pictureArea(size, plate: plate, vertical: true, edge: 12)
+        XCTAssertEqual(area, CGRect(x: 186, y: 0, width: 328, height: 200))
+        let picture = CanvasInteraction.fittedPicture(aspect: 1, in: area)
+        XCTAssertEqual(picture, CGRect(x: 250, y: 0, width: 200, height: 200))
+        XCTAssertEqual(CaptionLayout.verticalPlateShift(canvasWidth: size.width, plateWidth: plate.width,
+                                                        edge: 12, picture: picture, right: false), 64)
+        XCTAssertEqual(CaptionLayout.verticalPlateShift(canvasWidth: size.width, plateWidth: plate.width,
+                                                        edge: 12, picture: picture, right: true), -64)
+    }
 
-        let left = CaptionLayout.pictureArea(size, plate: plate, vertical: true, right: false, edge: 12)
-        let leftFit = CanvasInteraction.fittedPicture(aspect: 1, in: left)
-        XCTAssertEqual(CaptionLayout.alignPicture(leftFit, against: left, captionOnRight: false),
-                       CGRect(x: 186, y: 0, width: 200, height: 200))
-
-        let right = CaptionLayout.pictureArea(size, plate: plate, vertical: true, right: true, edge: 12)
-        let rightFit = CanvasInteraction.fittedPicture(aspect: 1, in: right)
-        XCTAssertEqual(CaptionLayout.alignPicture(rightFit, against: right, captionOnRight: true),
-                       CGRect(x: 114, y: 0, width: 200, height: 200))
+    func testNarrowVerticalCaptionLeavesRoomForArtwork() {
+        let width: CGFloat = 400
+        let content = CaptionLayout.verticalPlateContentWidth(160, canvasWidth: width, edge: 24, padding: 24)
+        XCTAssertEqual(content, 78)
+        let area = CaptionLayout.pictureArea(CGSize(width: width, height: 600),
+                                             plate: CGSize(width: content + 24, height: 480), vertical: true, edge: 24)
+        XCTAssertEqual(area, CGRect(x: 150, y: 0, width: 100, height: 600))
     }
 }

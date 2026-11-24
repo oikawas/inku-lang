@@ -10,7 +10,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - The Android 3D viewer defaults to Solids and remembers the selected mode across works and app restarts. Object selection was removed.
 
-- Swift captions show leading batch numbers upright in vertical writing and dim comments. In the workspace and iPhone viewer, horizontal plates size to the text and are centered, with left-aligned text. Fit gives the artwork equal top and bottom margins with horizontal captions and a 24 pt gap to the plate with vertical captions.
+- Swift captions show leading batch numbers upright in vertical writing and dim comments. In the workspace and iPhone viewer, horizontal plates size to the text and are centered, with left-aligned text. Fit gives the work equal top and bottom margins with horizontal captions. It centers the work horizontally with vertical captions, placing the plate 24 pt beside the fitted work.
 
 - The Swift 3D viewer defaults to Solids, remembers the chosen mode across works and restarts, and removes shape selection.
 

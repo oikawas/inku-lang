@@ -161,6 +161,8 @@ extension CoreFailure {
 
 /// A synchronous owned-byte facade. Hosts schedule heavy calls off MainActor.
 public enum InkuCore {
+    public static func lineageGenerations(_ input: Data) -> Data { InkuCoreBindings.lineageGenerations(inputBytes: input) }
+
     public static func imageInputPolicy() -> String { InkuCoreBindings.imageInputPolicy() }
     public static func imageCanvas(_ input: Data) -> Data { InkuCoreBindings.imageCanvas(inputBytes: input) }
     public static func imageReviewSvg(snapshot: Data, request: Data) -> Data {

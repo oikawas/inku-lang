@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Swift counts lineage generations in the shared core and shows the maximum and current generations on the workspace lineage tab.
+
 - Adds a shared core API for lineage generations and tree maxima, with the same cycle ordering as Server and Android.
 
 - On iPad and Mac, canvas panels narrower than 720 pt collapse work conditions to one line, use a round caption direction button, and group work actions in an ellipsis menu. Caption plates stay clear of floating controls, and fit leaves room for the history controls when a horizontal caption is visible.

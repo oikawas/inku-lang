@@ -248,7 +248,8 @@ struct ArtworkCanvas: View {
     }
 
     private func canvasContent(size: CGSize, box: CGSize?) -> some View {
-              let plan = fittedRect(in: size, box: box).flatMap {
+              let pictureRect = fittedRect(in: size, box: box)
+              let plan = pictureRect.flatMap {
                   CanvasInteraction.detailPlan(picture: $0, area: size, scale: scale, offset: offset, pixelScale: displayScale,
                                                limits: InkuCore.displayLayout)
               }
@@ -256,7 +257,8 @@ struct ArtworkCanvas: View {
                 if box == nil { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.quaternary.opacity(0.3)) }
                 if let image = picture.image {
                     fitted(image, box: box ?? (pictureArea(size).size == size ? nil : pictureArea(size).size))
-                        .offset(x: pictureArea(size).midX - size.width / 2, y: pictureArea(size).midY - size.height / 2)
+                        .offset(x: (pictureRect?.midX ?? size.width / 2) - size.width / 2,
+                                y: (pictureRect?.midY ?? size.height / 2) - size.height / 2)
                         .scaleEffect(scale).offset(offset)
                         .gesture(MagnificationGesture()
                             .onChanged { value in
@@ -337,13 +339,15 @@ struct ArtworkCanvas: View {
         }
     }
 
-    /// The fitted picture at 100% in the canvas area: centered in the Web box, or inside the embedded frame's margin.
+    /// The fitted picture at 100% in the canvas area.
     private func fittedRect(in size: CGSize, box: CGSize?) -> CGRect? {
         guard let image = picture.image, image.width > 0, image.height > 0 else { return nil }
         let area = pictureArea(size)
         let container = box.map { CGRect(x: area.midX - $0.width / 2, y: area.midY - $0.height / 2, width: $0.width, height: $0.height) }
             ?? (area.size == size ? area.insetBy(dx: 18, dy: 18) : area)
-        return CanvasInteraction.fittedPicture(aspect: CGFloat(image.width) / CGFloat(image.height), in: container)
+        let fitted = CanvasInteraction.fittedPicture(aspect: CGFloat(image.width) / CGFloat(image.height), in: container)
+        guard area.size != size, captionIsVertical else { return fitted }
+        return CaptionLayout.alignPicture(fitted, against: area, captionOnRight: captionOnRight)
     }
 
     /// The range's frame at its place in the picture, following zoom and pan; an invalid edit keeps the last frame dashed.
@@ -650,8 +654,13 @@ enum CaptionLayout {
         natural <= available * 0.75 ? natural : available
     }
 
+    static func alignPicture(_ picture: CGRect, against area: CGRect, captionOnRight: Bool) -> CGRect {
+        let x = captionOnRight ? area.maxX - picture.width : area.minX
+        return CGRect(x: x, y: picture.minY, width: picture.width, height: picture.height)
+    }
+
     static func pictureArea(_ size: CGSize, plate: CGSize, vertical: Bool, right: Bool, edge: CGFloat) -> CGRect {
-        // Center on the full band up to the plate. Reserve equal margins, shrinking them only in tiny viewports.
+        // Reserve margins on both sides of the band. Shrink them only in tiny viewports.
         let minimumMargin: CGFloat = 24
         if vertical {
             let width = max(0, size.width - plate.width - edge)

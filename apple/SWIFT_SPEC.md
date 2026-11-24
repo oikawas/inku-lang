@@ -2,7 +2,7 @@
 
 ## 2026-11-24 Caption typography and placement
 
-Vertical captions show each character of a leading batch number such as `#50` upright. Bracketed comments and refinement-direction lines use a muted color in both writing directions. In the workspace and the iPhone viewer, the horizontal caption plate is centered and its text is left-aligned. It uses its natural width if it fits within 75% of the available width. Longer captions wrap across the available width. In these views, the position setting applies only to vertical captions. With a caption visible, fit centers the work in the space outside the plate, with equal top and bottom margins for horizontal captions or equal side margins for vertical captions. Each of those margins is at least 24 pt when space permits. Subsequent zooming and panning can overlap the plate.
+Vertical captions show each character of a leading batch number such as `#50` upright. Bracketed comments and refinement-direction lines use a muted color in both writing directions. In the workspace and the iPhone viewer, the horizontal caption plate is centered and its text is left-aligned. It uses its natural width if it fits within 75% of the available width. Longer captions wrap across the available width. In these views, the position setting applies only to vertical captions. With a caption visible, fit places the work outside the plate. Horizontal captions leave equal top and bottom margins around the work, each at least 24 pt when space permits. For vertical captions, fit centers the work vertically, leaves a 24 pt gap to the plate, and puts any extra horizontal space on the opposite side. Subsequent zooming and panning can overlap the plate.
 
 ## 2026-11-24 3D display mode
 

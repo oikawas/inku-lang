@@ -8,7 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Swift captions show leading batch numbers upright in vertical writing and dim comments. In the workspace and iPhone viewer, horizontal plates size to the text and are centered, with left-aligned text. Fit centers the artwork in the space outside the plate with equal margins along the caption axis.
+- Swift captions show leading batch numbers upright in vertical writing and dim comments. In the workspace and iPhone viewer, horizontal plates size to the text and are centered, with left-aligned text. Fit gives the artwork equal top and bottom margins with horizontal captions and a 24 pt gap to the plate with vertical captions.
 
 - The Swift 3D viewer defaults to Solids, remembers the chosen mode across works and restarts, and removes shape selection.
 

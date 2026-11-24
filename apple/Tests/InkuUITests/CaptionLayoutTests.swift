@@ -28,4 +28,19 @@ final class CaptionLayoutTests: XCTestCase {
                                                 vertical: false, right: true, edge: 58),
                        CGRect(x: 0, y: 10.5, width: 500, height: 1))
     }
+
+    func testVerticalPictureAlignsToCaptionEdge() {
+        let size = CGSize(width: 500, height: 200)
+        let plate = CGSize(width: 150, height: 200)
+
+        let left = CaptionLayout.pictureArea(size, plate: plate, vertical: true, right: false, edge: 12)
+        let leftFit = CanvasInteraction.fittedPicture(aspect: 1, in: left)
+        XCTAssertEqual(CaptionLayout.alignPicture(leftFit, against: left, captionOnRight: false),
+                       CGRect(x: 186, y: 0, width: 200, height: 200))
+
+        let right = CaptionLayout.pictureArea(size, plate: plate, vertical: true, right: true, edge: 12)
+        let rightFit = CanvasInteraction.fittedPicture(aspect: 1, in: right)
+        XCTAssertEqual(CaptionLayout.alignPicture(rightFit, against: right, captionOnRight: true),
+                       CGRect(x: 114, y: 0, width: 200, height: 200))
+    }
 }

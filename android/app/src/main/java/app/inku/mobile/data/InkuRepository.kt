@@ -27,6 +27,8 @@ import app.inku.mobile.data.lineage.DescriptionLock
 import app.inku.mobile.data.lineage.LineageDeclaration
 import app.inku.mobile.data.lineage.LineageGraph
 import app.inku.mobile.data.lineage.LineageGraphResult
+import app.inku.mobile.data.lineage.LineageGenerations
+import app.inku.mobile.data.lineage.WorkLineageGenerations
 import app.inku.mobile.data.lineage.LineagePlanner
 import app.inku.mobile.data.model.CatalogSelection
 import app.inku.mobile.data.model.ColorCatalogs
@@ -540,6 +542,30 @@ class InkuRepository(
         return saved
     }
 
+    suspend fun loadWorkLineageGenerations(historyId: String): WorkLineageGenerations = database.withTransaction {
+        val dao = database.lineageDao()
+        val node = dao.getNodeByHistoryId(historyId) ?: return@withTransaction WorkLineageGenerations(1, 1)
+        val root = node.rootNodeId ?: node.id
+        val current = LineageGenerations.count(listOf(node.id), lineageAncestorEdges(node.id).values)
+            .generations.getValue(node.id)
+        val maximum = LineageGenerations.count(dao.getNodeIdsByRootId(root), dao.getEdgesByRootId(root), treeRoot = root)
+            .maxima.getValue(root)
+        WorkLineageGenerations(maxOf(maximum, current), current)
+    }
+
+    private suspend fun lineageAncestorEdges(focusNodeId: String): LinkedHashMap<String, LineageEdgeEntity> {
+        val dao = database.lineageDao()
+        val edges = LinkedHashMap<String, LineageEdgeEntity>()
+        // The primary parent is unique per child. A repeated edge ends a cycle.
+        var cursor: String? = focusNodeId
+        while (cursor != null) {
+            val edge = dao.getEdgeByChildId(cursor) ?: break
+            if (edges.put(edge.id, edge) != null) break
+            cursor = edge.parentNodeId
+        }
+        return edges
+    }
+
     /**
      * Gathers the rows around [focusNodeId] and hands them to [LineageGraph].
      *
@@ -562,16 +588,7 @@ class InkuRepository(
         nodeLimit: Int = LineageGraph.DEFAULT_NODE_LIMIT,
     ): LineageGraphResult? {
         val dao = database.lineageDao()
-        val edges = LinkedHashMap<String, LineageEdgeEntity>()
-
-        // Up to the root. `uq_lineage_primary_parent` gives a child one parent,
-        // so this is a walk; the set of seen edges stops a cycle.
-        var cursor: String? = focusNodeId
-        while (cursor != null) {
-            val edge = dao.getEdgeByChildId(cursor)
-            if (edge == null || edges.put(edge.id, edge) != null) break
-            cursor = edge.parentNodeId
-        }
+        val edges = lineageAncestorEdges(focusNodeId)
 
         // Down as far as the clamped depth reaches, one generation per query.
         var frontier = listOf(focusNodeId)

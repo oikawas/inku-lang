@@ -529,6 +529,9 @@ interface InkuStrings {
     val producedInterpretation: String
     val working: String
     val lineage: String
+    fun lineageGenerations(maximum: Int, current: Int): String
+    val tooltipLineage: String
+    fun tooltipLineageGenerations(maximum: Int, current: Int): String
     val lineageLoading: String
     val materials: String
     val materialsClose: String

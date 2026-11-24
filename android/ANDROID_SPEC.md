@@ -774,7 +774,7 @@ Description editing starts with the input field and names its target work. The a
 
 When packaging, Gradle's optional `inkuAndroidBuildFloor` supplies a minimum build number. Packaging advances the larger of that floor and the source value by one and writes it through the ordinary automatic `BUILD_NUMBER` mechanism. Compilation alone does not allocate a build.
 
-Each Works card and the full-screen viewer menu directly opens the work's lineage. Following the server's presentation, the graph uses generation headings, work cards, parent-to-child arrows, a Displayed marker, and vertical or horizontal orientation. Paths leading to starred works are highlighted and edges adjoining deleted nodes are dashed. Card menus reach existing refinement and trash actions. Studio also returns from lineage to the authoring draft without reopening refinement.
+Each Works card and the full-screen viewer menu shows “Lineage maximum-current” and opens the work's lineage. The shared core counts the deepest generation and the work's generation, with the origin at 1. A work without a lineage shows “Lineage 1-1”. With no work or while the count is pending, the label reads “Lineage”. A long press explains the label. In Works, counts are loaded only for visible cards. Following the server's presentation, the graph uses generation headings, work cards, parent-to-child arrows, a Displayed marker, and vertical or horizontal orientation. Paths leading to starred works are highlighted and edges adjoining deleted nodes are dashed. Card menus reach existing refinement and trash actions. Studio also returns from lineage to the authoring draft without reopening refinement.
 
 ## 2026-09-27 SVG rasterization and display cache
 

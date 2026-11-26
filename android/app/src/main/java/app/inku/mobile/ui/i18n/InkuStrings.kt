@@ -173,6 +173,22 @@ interface InkuStrings {
     val viewerCaptionPosition: String
     val viewerCaptionLeft: String
     val viewerCaptionRight: String
+    val quickDrawDetails: String
+    val quickDrawSubmit: String
+    fun quickDrawMeter(characters: Int, lines: Int): String
+    val quickDrawNeedsReviewGuide: String
+    val quickDrawHasCandidatesGuide: String
+    val quickDrawFailedGuide: String
+    val quickDrawCompletedBanner: String
+    val quickDrawOpenWork: String
+    val quickDrawOpenReview: String
+    val quickDrawRetry: String
+    val waitStepDescription: String
+    val waitStepInstructions: String
+    val waitStepScore: String
+    val waitStepPicture: String
+    val quickDrawNotificationTitle: String
+    val quickDrawNotificationBody: String
     val textSizeStandard: String
     val textSizeLarge: String
     val textSizeLargest: String

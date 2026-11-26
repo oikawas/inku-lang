@@ -243,6 +243,9 @@ internal fun LibraryHomeScreen(
                 )
             }
         }
+        if (state.quickDrawCompletionId != null) {
+            DrawingCompletionBar(onOpen = viewModel::openCompletedQuickDrawWork)
+        }
         LibraryBottomFooter(
             state = state,
             visibleIds = activeItems.map { it.id },
@@ -908,11 +911,20 @@ private fun LibraryBottomFooter(
             state.isRunning -> {
                 CompactRunStatusBar(
                     state = state,
-                    onOpen = viewModel::openStudio,
+                    onOpen = {
+                        if (state.quickDrawActive) viewModel.showQuickDrawWait() else viewModel.openStudio()
+                    },
                     onStop = viewModel::stopDrawing,
                 )
             }
             !state.historyTrashView -> {
+                val modelValidationError = remember(state.selectedModelId, state.selectedStage2ModelId, state.providerSettings) {
+                    viewModel.quickDrawModelValidationError()
+                }
+                val barState = remember(state, modelValidationError) {
+                    resolveQuickDrawBarState(state, modelValidationError)
+                }
+                val guideText = quickDrawStatusGuide(barState, state.quickDrawText, S)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -925,19 +937,45 @@ private fun LibraryBottomFooter(
                             .weight(1f)
                             .heightIn(min = Dimens.touchTarget)
                             .testTag(HOME_DRAW_BAR_TAG)
-                            .clickable(onClick = viewModel::openStudio),
+                            .clickable {
+                                when (barState) {
+                                    QuickDrawBarState.Ready,
+                                    is QuickDrawBarState.Failed,
+                                    -> viewModel.openQuickDrawSheet()
+                                    QuickDrawBarState.Running -> {
+                                        if (state.quickDrawActive) viewModel.showQuickDrawWait() else viewModel.openStudio()
+                                    }
+                                    QuickDrawBarState.NeedsReview -> viewModel.openStudio()
+                                    QuickDrawBarState.HasCandidates -> viewModel.setTab(AppTab.Lineage)
+                                    is QuickDrawBarState.ModelUnavailable -> {
+                                        viewModel.setTab(AppTab.Settings)
+                                        viewModel.setSettingsPane(barState.destination)
+                                    }
+                                }
+                            },
                         shape = RoundedCornerShape(Dimens.radiusCard),
                         color = LocalInkuColors.current.inputWellSurface,
-                        border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline),
+                        border = BorderStroke(
+                            Dimens.hairline,
+                            if (barState is QuickDrawBarState.Failed || barState is QuickDrawBarState.ModelUnavailable) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                LocalInkuColors.current.cardHairline
+                            },
+                        ),
                     ) {
                         Box(
                             modifier = Modifier.padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             Text(
-                                state.prompt.ifBlank { S.homeDrawPlaceholder },
+                                guideText,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = if (state.prompt.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                color = when {
+                                    barState is QuickDrawBarState.Failed || barState is QuickDrawBarState.ModelUnavailable -> MaterialTheme.colorScheme.error
+                                    barState == QuickDrawBarState.Ready && state.quickDrawText.isBlank() -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )

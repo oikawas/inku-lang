@@ -1,5 +1,14 @@
 # inku Android Implementation Notes
 
+## 2026-11-26 Quick draw sheet, full-screen drawing wait, and completion notices (Step 4)
+
+As Step 4 of the iPhone UI port, Android adds the home quick draw sheet, full-screen waiting view, and completion banner/haptics/notifications.
+
+- Bottom draw bar state (`QuickDrawState.kt`): resolves running, review-needed, unsaved candidates, model/connection unavailability, and prior failure into targeted guidance and navigation destinations.
+- Quick draw sheet (`QuickDrawSheet`): multiline input with character/line meter, "Draw in detail" (transfers text to Studio), and "Draw" (starts a rootless work). Clears the input on save only when it still matches the submitted text.
+- Full-screen waiting screen (`DrawingWaitScreen`): fixed black ground with back (continues in background), stop, 4-step principle bar (`Words → DDL → Score → Picture`), step log, mascot (respecting `draw_motion_enabled`), elapsed timer, review open, and retry on failure. Saving while on the wait screen triggers haptics and transitions straight into `WorkViewerScreen`.
+- Completion notices: when finished off the wait screen, shows a "Finished drawing / View" banner on Home, Viewer, and Settings, and posts a local Android notification when backgrounded (`POST_NOTIFICATIONS` permission checked).
+
 ## 2026-11-26 Full-screen work viewer redesign (Step 3)
 
 As Step 3 of the iPhone UI port, the full-screen viewer is extracted from `CanvasHeroCard` into `WorkViewerScreen` (`ui/viewer/WorkViewer.kt`) matching the iPhone viewing experience.

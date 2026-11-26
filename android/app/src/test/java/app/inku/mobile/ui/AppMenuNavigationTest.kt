@@ -31,7 +31,7 @@ class AppMenuNavigationTest {
 
         assertEquals("default startup tab is History (Library)", AppTab.History, InkuUiState().tab)
         assertFalse("persistent bottom bar is removed from Scaffold", app.contains("BottomNavigationBar(state.tab"))
-        assertTrue("library home opens studio from bottom draw bar", home.contains("viewModel::openStudio"))
+        assertTrue("library home opens quick draw sheet from bottom draw bar", home.contains("viewModel.openQuickDrawSheet()"))
         assertTrue("library home launches camera directly", home.contains("viewModel::requestCameraCaptureDirect"))
         assertTrue("library home opens settings from header", home.contains("AppTab.Settings"))
         assertTrue("library home uses 3-column photo grid", home.contains("GridCells.Fixed(3)"))

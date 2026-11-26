@@ -97,6 +97,7 @@ import app.inku.mobile.ui.ddl3d.MainThreadDdl3DTimer
 import app.inku.mobile.ui.ddl3dRegistration
 import app.inku.mobile.ui.historySwipeNavigation
 import app.inku.mobile.ui.home.CompactRunStatusBar
+import app.inku.mobile.ui.home.DrawingCompletionBar
 import app.inku.mobile.ui.i18n.InkuStrings
 import app.inku.mobile.ui.i18n.LocalStrings
 import app.inku.mobile.ui.i18n.messageFor
@@ -610,6 +611,9 @@ internal fun WorkViewerScreen(
                             }
                         }
                     }
+                    if (state.quickDrawCompletionId != null) {
+                        DrawingCompletionBar(onOpen = viewModel::openCompletedQuickDrawWork)
+                    }
                     if (state.isRunning) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
@@ -619,7 +623,7 @@ internal fun WorkViewerScreen(
                                 state = state,
                                 onOpen = {
                                     viewModel.exitCanvasPresentationMode()
-                                    viewModel.openStudio()
+                                    if (state.quickDrawActive) viewModel.showQuickDrawWait() else viewModel.openStudio()
                                 },
                                 onStop = viewModel::stopDrawing,
                             )

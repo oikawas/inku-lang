@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The Web refinement dialog stays open if closed while options are being drawn and asks the user to stop before closing.
-
 - The CLI can export work packs, preview imports, and import them.
 
 - Android can import work packs from Works and export the open work. Room 17 preserves absent work hashes, color catalogs, and canvas aspects.
@@ -830,6 +828,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.405 (2026-11-26 / Build 1481)
+
+- The Web refinement dialog stays open if closed while options are being drawn and asks the user to stop before closing.
 
 ## v2.15.404 (2026-11-26 / Build 1480)
 

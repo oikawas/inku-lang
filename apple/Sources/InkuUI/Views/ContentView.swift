@@ -931,11 +931,22 @@ public struct ContentView: View {
 
     private func exportWorkPack(_ ids: [String]) {
         guard !ids.isEmpty, !model.isBusy, !automation.isOccupied else { return }
-        let title = model.display.label("作品パックに書き出す", "Export work pack")
-        let type = UTType(exportedAs: "app.inku.workpack", conformingTo: .data)
-        guard let url = NativeFilePanels.exportFile(title: title, type: type, name: "works.inkupack") else { return }
         Task {
             do {
+                let database = try model.auxiliaryDatabase()
+                let work: SavedWork?
+                if ids.count == 1 {
+                    guard let found = try await database.work(id: ids[0]), !found.trashed else {
+                        throw PersistenceError.invalidRecord("work no longer exists")
+                    }
+                    work = found
+                } else {
+                    work = nil
+                }
+                guard !model.isBusy, !automation.isOccupied else { return }
+                let title = model.display.label("作品パックに書き出す", "Export work pack")
+                let type = UTType(exportedAs: "app.inku.workpack", conformingTo: .data)
+                guard let url = NativeFilePanels.exportFile(title: title, type: type, name: workPackFilename(work: work)) else { return }
                 let info = Bundle.main.infoDictionary ?? [:]
                 let version = info["CFBundleShortVersionString"] as? String ?? "unknown"
                 let build = Int(info["CFBundleVersion"] as? String ?? "") ?? 0
@@ -944,7 +955,7 @@ public struct ContentView: View {
                 #else
                 let host = "apple-ios"
                 #endif
-                try await model.auxiliaryDatabase().exportWorkPack(ids: ids, to: url, host: host, appVersion: version, build: build)
+                try await database.exportWorkPack(ids: ids, to: url, host: host, appVersion: version, build: build)
                 _ = await NativeFilePanels.handOff([url], dialogs: fileDialogs, share: true)
             } catch { model.errorText = model.failureMessage(error) }
         }

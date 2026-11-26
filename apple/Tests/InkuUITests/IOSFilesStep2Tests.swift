@@ -2,11 +2,22 @@ import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
 import XCTest
+import InkuPersistence
 @testable import InkuUI
 
 /// iOS plan step 2: a photo's bytes give the same provenance as its file, and the backup default stays the Web's 4
 /// where these tests run (macOS); iOS keeps 1 (author, 2026-11-08).
 final class IOSFilesStep2Tests: XCTestCase {
+    func testWorkPackFilenamesUseLocalDates() {
+        let zone = TimeZone(secondsFromGMT: 9 * 3600)!
+        let work = SavedWork(id: "b1123432-64b0-4000-8000-123456789abc", at: 1_794_700_500_000,
+                             input: "", score: "{}", svg: "")
+        let exportTime = Date(timeIntervalSince1970: 1_794_704_460)
+        XCTAssertEqual(workPackFilename(work: work, now: exportTime, timeZone: zone),
+                       "inku-b1123432-64b-20261115-0855.inkupack")
+        XCTAssertEqual(workPackFilename(work: nil, now: exportTime, timeZone: zone),
+                       "inku-works-20261115-1001.inkupack")
+    }
     func testProvenanceFromBytesMatchesTheFile() throws {
         let data = try Self.jpegWithExif()
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("inku-provenance-\(UUID().uuidString).jpg")

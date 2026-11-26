@@ -1,4 +1,16 @@
 import SwiftUI
+import InkuPersistence
+
+func workPackFilename(work: SavedWork?, now: Date = Date(), timeZone: TimeZone = .current) -> String {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.calendar = Calendar(identifier: .gregorian)
+    formatter.timeZone = timeZone
+    formatter.dateFormat = "yyyyMMdd-HHmm"
+    let date = work.map { Date(timeIntervalSince1970: Double($0.at) / 1000) } ?? now
+    let identity = work.map { String($0.id.prefix(12)) } ?? "works"
+    return "inku-\(identity)-\(formatter.string(from: date)).inkupack"
+}
 
 /// Common saved-work formats. Native multi-work PNG remains in the supplemental export sheet.
 @MainActor

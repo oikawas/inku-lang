@@ -116,6 +116,9 @@ const val SETTING_KEY_MASCOT_KIND = "mascot_kind"
 const val SETTING_KEY_UI_LANGUAGE = "ui_lang"
 const val SETTING_KEY_UI_TEXT_SCALE = "ui_text_scale"
 const val SETTING_KEY_UI_THEME = "ui_theme"
+const val SETTING_KEY_CAPTION_VISIBLE = "caption_visible"
+const val SETTING_KEY_CAPTION_VERTICAL = "caption_vertical"
+const val SETTING_KEY_CAPTION_POSITION = "caption_position"
 val UI_TEXT_SCALE_CHOICES: List<Float> = listOf(0.9f, 1f, 1.1f, 1.2f, 1.3f)
 
 private fun normalizeUiTextScale(scale: Float): Float =
@@ -312,6 +315,9 @@ data class InkuUiState(
     val uiLanguage: UiLanguage = UiLanguage.DEFAULT,
     val uiTextScale: Float = 1f,
     val uiTheme: ThemePreference = ThemePreference.System,
+    val captionVisible: Boolean = true,
+    val captionVertical: Boolean = false,
+    val captionPosition: CaptionPosition = CaptionPosition.Left,
     val mascotKind: String = "incu",
     val canvasZoom: Float = 1.0f,
     val canvasPanX: Float = 0f,
@@ -501,6 +507,17 @@ enum class HistoryDisplayMode {
 enum class HistorySortOrder {
     NewestFirst,
     OldestFirst,
+}
+
+enum class CaptionPosition(val storageValue: String) {
+    Left("left"),
+    Right("right"),
+    ;
+
+    companion object {
+        fun fromStorage(raw: String?): CaptionPosition =
+            entries.firstOrNull { it.storageValue == raw?.trim()?.lowercase() } ?: Left
+    }
 }
 
 enum class SettingsPane {
@@ -2382,6 +2399,21 @@ class InkuViewModel @JvmOverloads constructor(
         persistSetting(SETTING_KEY_UI_THEME, JSONObject().put("value", theme.storageValue).toString())
     }
 
+    fun setCaptionVisible(visible: Boolean) {
+        localState.value = localState.value.copy(captionVisible = visible)
+        persistSetting(SETTING_KEY_CAPTION_VISIBLE, JSONObject().put("enabled", visible).toString())
+    }
+
+    fun setCaptionVertical(vertical: Boolean) {
+        localState.value = localState.value.copy(captionVertical = vertical)
+        persistSetting(SETTING_KEY_CAPTION_VERTICAL, JSONObject().put("enabled", vertical).toString())
+    }
+
+    fun setCaptionPosition(position: CaptionPosition) {
+        localState.value = localState.value.copy(captionPosition = position)
+        persistSetting(SETTING_KEY_CAPTION_POSITION, JSONObject().put("value", position.storageValue).toString())
+    }
+
     fun setMascotKind(kind: String) {
         val normalized = if (kind == "yuragi") "yuragi" else "incu"
         localState.value = localState.value.copy(mascotKind = normalized, message = null)
@@ -2693,6 +2725,32 @@ class InkuViewModel @JvmOverloads constructor(
             val latest = historyItems.value.firstOrNull() ?: history.first().firstOrNull() ?: return@launch
             selectHistory(latest)
         }
+    }
+
+    fun selectOldestHistory() {
+        val viewer = localState.value
+        if (viewer.canvasPresentationMode && viewer.presentationHistory != null) {
+            viewer.presentationSequence.lastOrNull()?.let(::showPresentationHistory)
+            return
+        }
+        if (viewer.isRunning) return
+        guardedScope.launch {
+            val oldest = historyItems.value.lastOrNull() ?: history.first().lastOrNull() ?: return@launch
+            selectHistory(oldest)
+        }
+    }
+
+    fun openWorkInStudio(item: HistoryItemEntity) {
+        if (localState.value.isRunning) return
+        presentationNavigationSerial++
+        applyHistorySelection(item, AppTab.Compose)
+        localState.value = localState.value.copy(
+            canvasPresentationMode = false,
+            presentationHistory = null,
+            presentationSequence = emptyList(),
+            canvas3d = false,
+            composeMode = ComposeMode.Write,
+        )
     }
 
     private fun selectAdjacentHistory(offset: Int) {
@@ -4645,6 +4703,15 @@ class InkuViewModel @JvmOverloads constructor(
         val uiTheme = settings[SETTING_KEY_UI_THEME]
             ?.let { ThemePreference.fromStorage(JSONObject(it).optString("value")) }
             ?: current.uiTheme
+        val captionVisible = settings[SETTING_KEY_CAPTION_VISIBLE]
+            ?.let { JSONObject(it).optBoolean("enabled", current.captionVisible) }
+            ?: current.captionVisible
+        val captionVertical = settings[SETTING_KEY_CAPTION_VERTICAL]
+            ?.let { JSONObject(it).optBoolean("enabled", current.captionVertical) }
+            ?: current.captionVertical
+        val captionPosition = settings[SETTING_KEY_CAPTION_POSITION]
+            ?.let { CaptionPosition.fromStorage(JSONObject(it).optString("value")) }
+            ?: current.captionPosition
         val mascotKind = settings[SETTING_KEY_MASCOT_KIND]?.let { JSONObject(it).optString("value", current.mascotKind) } ?: current.mascotKind
         val demoSeed = settings["demo_seed_phrase"]?.let { JSONObject(it).optString("value", current.demoSeed) } ?: current.demoSeed
         val demoInterval = settings["demo_interval_seconds"]?.let { JSONObject(it).optInt("value", current.demoIntervalSeconds) } ?: current.demoIntervalSeconds
@@ -4681,6 +4748,9 @@ class InkuViewModel @JvmOverloads constructor(
             uiLanguage = uiLanguage,
             uiTextScale = uiTextScale,
             uiTheme = uiTheme,
+            captionVisible = captionVisible,
+            captionVertical = captionVertical,
+            captionPosition = captionPosition,
             mascotKind = mascotKind,
             demoSeed = demoSeed,
             demoIntervalSeconds = demoInterval.coerceIn(1, 999),

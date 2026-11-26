@@ -537,11 +537,8 @@ private fun LibraryPhotoGrid(
                 onTap = {
                     if (state.historySelectionMode) {
                         viewModel.toggleHistorySelection(item.id)
-                    } else if (!state.historyTrashView) {
-                        viewModel.openHistoryPresentation(item, items.map { it.id })
                     } else {
-                        viewModel.setHistorySelectionMode(true)
-                        viewModel.toggleHistorySelection(item.id)
+                        viewModel.openHistoryPresentation(item, items.map { it.id })
                     }
                 },
                 onToggleStar = { viewModel.toggleStar(item) },
@@ -663,11 +660,8 @@ private fun LibraryListBody(
                 onTap = {
                     if (state.historySelectionMode) {
                         viewModel.toggleHistorySelection(item.id)
-                    } else if (!state.historyTrashView) {
-                        viewModel.openHistoryPresentation(item, items.map { it.id })
                     } else {
-                        viewModel.setHistorySelectionMode(true)
-                        viewModel.toggleHistorySelection(item.id)
+                        viewModel.openHistoryPresentation(item, items.map { it.id })
                     }
                 },
                 onToggleStar = { viewModel.toggleStar(item) },

@@ -1,5 +1,14 @@
 # inku Android Implementation Notes
 
+## 2026-11-26 Full-screen work viewer redesign (Step 3)
+
+As Step 3 of the iPhone UI port, the full-screen viewer is extracted from `CanvasHeroCard` into `WorkViewerScreen` (`ui/viewer/WorkViewer.kt`) matching the iPhone viewing experience.
+
+- Ground & bars: fixed black ground (`PresentationDarkBackground`), top bar with close (`‹`), "Return to 2D" only while in 3D, and `⋯` overflow menu (with `CompactRunStatusBar` directly below while running), plus bottom action bar with Star / Refine / Share (or Restore / Delete permanently for trashed works).
+- Gestures: single tap toggles chrome, double tap enters 3D when available, pinch zooms and pans, left/right swipe navigates works (preserving device-rotation coordinates), downward swipe closes (guarded while zoomed), and long press opens the overflow menu.
+- Caption: supports show/hide, horizontal/vertical orientation, and left/right placement for vertical captions (persisted under `caption_visible`, `caption_vertical`, `caption_position`) with fit clearance.
+- Menu & trash: includes Generation Info, Lineage (preserving `Lineage max-current`), Open in Studio, Export (including work pack export), Copy to clipboard, Copy work ID, hash copy (only when `renderHash != null`), Latest / Oldest, and Move to trash. Trashed works can also be opened in full screen from Trash.
+
 ## 2026-11-26 Library-centered shell and home list redesign (Step 2)
 
 As Step 2 of the iPhone UI port, the library (`AppTab.History`) is now the root screen and the persistent four-button bottom bar is removed.

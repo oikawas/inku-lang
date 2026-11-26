@@ -13,6 +13,7 @@ import app.inku.mobile.llm.SupportedModels
 import app.inku.mobile.llm.isLocalVisionModel
 import app.inku.mobile.ui.home.CompactRunStatusBar
 import app.inku.mobile.ui.home.LibraryHomeScreen
+import app.inku.mobile.ui.viewer.WorkViewerScreen
 import app.inku.mobile.ui.mascot.MascotArt
 import app.inku.mobile.ui.theme.*
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -307,14 +308,14 @@ internal fun drawActionLabel(strings: InkuStrings): String = strings.paint
  * size, so that 1:1 would be a zoom *out* and the gesture would look broken.
  */
 private const val PRESENTATION_FALLBACK_ZOOM = 2.0f
-private const val PRESENTATION_PREFS_NAME = "presentation_preferences"
-private const val DDL3D_VIEW_MODE_KEY = "ddl3d.viewMode"
+internal const val PRESENTATION_PREFS_NAME = "presentation_preferences"
+internal const val DDL3D_VIEW_MODE_KEY = "ddl3d.viewMode"
 private const val PRESENTATION_CAPTION_VISIBLE_KEY = "caption_visible"
 private val SvgViewBoxRegex = Regex("""\bviewBox\s*=\s*["']\s*[-+]?[0-9.]+\s+[-+]?[0-9.]+\s+([-+]?[0-9.]+)\s+([-+]?[0-9.]+)\s*["']""")
 private val SvgWidthRegex = Regex("""\bwidth\s*=\s*["']\s*([-+]?[0-9.]+)""")
 private val SvgHeightRegex = Regex("""\bheight\s*=\s*["']\s*([-+]?[0-9.]+)""")
 
-private enum class DeviceRotation {
+internal enum class DeviceRotation {
     Portrait,
     LandscapeLeft,
     ReversePortrait,
@@ -629,7 +630,7 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
                 // A full screen over a run that is waiting for an answer gives
                 // way to the studio, which keeps the answer beside the work.
                 if (state.canvasPresentationMode && (state.presentationHistory != null || composeScreenLayout(state).presentationOnly)) {
-                    CanvasHeroCard(state, viewModel, modifier = Modifier.fillMaxSize(), deviceRotation = deviceRotation)
+                    WorkViewerScreen(state, viewModel, deviceRotation = deviceRotation, modifier = Modifier.fillMaxSize())
                 } else {
                     screenStates.SaveableStateProvider("${state.tab}:${state.workContextId.orEmpty()}") {
                         when (state.tab) {
@@ -3339,7 +3340,7 @@ private fun CanvasHeroCard(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ExportSheet(
+internal fun ExportSheet(
     item: HistoryItemEntity,
     templates: List<ExportTemplateEntity>,
     onExportWorkPack: () -> Unit,
@@ -6900,7 +6901,7 @@ internal fun generationInfoSections(item: HistoryItemEntity, savedContext: JSONO
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GenerationInfoSheet(item: HistoryItemEntity, viewModel: InkuViewModel, onDismiss: () -> Unit) {
+internal fun GenerationInfoSheet(item: HistoryItemEntity, viewModel: InkuViewModel, onDismiss: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     val parityText = savedWorkParityStrings(LocalUiLanguage.current)
     val english = LocalUiLanguage.current.isEnglish
@@ -7239,7 +7240,7 @@ internal data class SharePayload(
 )
 
 /** `inku-<id>-<time>.inku-ddl.json`, the web's name for a DDL export. */
-private suspend fun shareHistoryDdl(context: Context, item: HistoryItemEntity, json: String) {
+internal suspend fun shareHistoryDdl(context: Context, item: HistoryItemEntity, json: String) {
     val payload = withContext(Dispatchers.IO) {
         val exportDir = exportCacheDir(context)
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date())
@@ -7251,12 +7252,12 @@ private suspend fun shareHistoryDdl(context: Context, item: HistoryItemEntity, j
     launchShareIntent(context, payload)
 }
 
-private suspend fun shareHistorySvg(context: Context, item: HistoryItemEntity, profile: String, svg: String) {
+internal suspend fun shareHistorySvg(context: Context, item: HistoryItemEntity, profile: String, svg: String) {
     val payload = withContext(Dispatchers.IO) { buildHistorySvgPayload(context, item, profile, svg) }
     launchShareIntent(context, payload)
 }
 
-private suspend fun shareHistoryPng(context: Context, item: HistoryItemEntity, targetHeight: Int) {
+internal suspend fun shareHistoryPng(context: Context, item: HistoryItemEntity, targetHeight: Int) {
     val payload = withContext(Dispatchers.IO) { buildHistoryPngPayload(context, item, targetHeight) }
     launchShareIntent(context, payload)
 }
@@ -7271,7 +7272,7 @@ private fun buildHistorySvgPayload(context: Context, item: HistoryItemEntity, pr
     return SharePayload(uri, "image/svg+xml", "inku ${item.renderHashShort}", file.name, "Export inku SVG")
 }
 
-private fun buildHistoryPngPayload(context: Context, item: HistoryItemEntity, targetHeight: Int): SharePayload {
+internal fun buildHistoryPngPayload(context: Context, item: HistoryItemEntity, targetHeight: Int): SharePayload {
     // Refused before drawing: a height out of range, or a paper too wide for
     // the raster crate, says so instead of coming out at another size.
     val size = PngExportSize.of(targetHeight, CanvasAspects.ratioFor(item.canvasAspect))
@@ -8311,12 +8312,13 @@ private fun SecondarySmallButton(text: String, onClick: () -> Unit, enabled: Boo
  * swipe fires, the rest of that gesture is consumed. Movement is read in the
  * device's rotation.
  */
-private fun Modifier.historySwipeNavigation(
+internal fun Modifier.historySwipeNavigation(
     enabled: Boolean,
     gestureKey: Any?,
     deviceRotation: DeviceRotation,
     onSwipeRight: () -> Unit,
     onSwipeLeft: () -> Unit,
+    onSwipeDown: (() -> Unit)? = null,
 ): Modifier {
     if (!enabled) return this
     // The rotation is a key: in presentation the screen stays portrait and only
@@ -8362,6 +8364,11 @@ private fun Modifier.historySwipeNavigation(
                         abs(total.y) > abs(total.x)
 
                     if (vertical) {
+                        if (onSwipeDown != null && total.y > 0f && abs(total.y) >= abs(total.x) * HISTORY_SWIPE_AXIS_LOCK) {
+                            onSwipeDown()
+                            change.consume()
+                            triggered = true
+                        }
                         break
                     }
                     if (horizontal) {
@@ -8395,7 +8402,7 @@ private fun Offset.asDeviceRelativeOffset(rotation: DeviceRotation): Offset {
     }
 }
 
-private fun presentationArtworkRotationDegrees(aspectRatio: Float, deviceRotation: DeviceRotation, presentation: Boolean): Int {
+internal fun presentationArtworkRotationDegrees(aspectRatio: Float, deviceRotation: DeviceRotation, presentation: Boolean): Int {
     if (!presentation) return 0
     val screenIsPortrait = true
     val artworkIsLandscape = aspectRatio > 1f
@@ -8532,7 +8539,7 @@ internal data class ArtworkPreviewStatus(val loading: Boolean = false, val whole
     val detailFailed: Boolean = false)
 
 @Composable
-private fun ArtworkDisplayStatus(status: ArtworkPreviewStatus, modifier: Modifier = Modifier) {
+internal fun ArtworkDisplayStatus(status: ArtworkPreviewStatus, modifier: Modifier = Modifier) {
     if (status.loading) {
         val label = S.artworkDisplaying
         CircularProgressIndicator(modifier = modifier.semantics { contentDescription = label })
@@ -8738,7 +8745,7 @@ private fun DdlHeading(lang: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LineageEntryTooltip(text: String, content: @Composable () -> Unit) {
+internal fun LineageEntryTooltip(text: String, content: @Composable () -> Unit) {
     TooltipBox(
         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
         tooltip = { PlainTooltip { Text(text) } },
@@ -8748,7 +8755,7 @@ private fun LineageEntryTooltip(text: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun rememberLineageEntryText(historyId: String?, viewModel: InkuViewModel): LineageEntryText {
+internal fun rememberLineageEntryText(historyId: String?, viewModel: InkuViewModel): LineageEntryText {
     var generations by remember(historyId, viewModel) { mutableStateOf<WorkLineageGenerations?>(null) }
     LaunchedEffect(historyId, viewModel) {
         if (historyId == null) return@LaunchedEffect

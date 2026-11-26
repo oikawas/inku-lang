@@ -1,5 +1,15 @@
 # inku Android 実装メモ
 
+## 2026-11-27 作品情報・生成情報 3 タブ・推敲シート刷新・DDL エディタ改善（Step 6）
+
+iPhone UI 移植の Step 6 として、作品情報と生成情報の整理、推敲メニューと推敲シートの刷新、DDL エディタの機能拡充を実装した。
+
+- 作品情報シートと生成情報 3 タブ（`ui/info/WorkInfoSheets.kt`, `GenerationInfoSheet`）：作品のサムネイル・ハッシュ・作成日時・キャンバス・色カタログ・記述コピー・技術メトリクス（SVG サイズ、Score version、Build 番号、トークン数、由来）をまとめた「作品情報」シートを新設し、ビューアおよび制作画面から開けるようにした。「生成情報」シートは `詳細 / プロンプト / Score JSON` の 3 タブ構成へ刷新した。
+- 推敲メニューの 3 グループボトムシート化（`ui/refinement/RefinementSheets.kt`）：`WorkActionsDialog` を `ModalBottomSheet`（`絵を練り直す / 記述・モデルから描き直す / 作品管理`）へ刷新し、LLM を使う項目へ `LLM` バッジを付け、記述のない作品や指示書主導作品ではロック理由を表示する。
+- 写生シートの独立刷新（`WorkSketchBottomSheet`）：対象作品カード、モデル選択、筆致制限を外す（Wild）トグルをボトムシート内に備えた。
+- 推敲候補 UI と画材変更シートの統一（`RefinementPanel`, `ToolChangeDialog.kt`）：対象作品カード（`RefinementTargetWorkCard`）、候補タップによる拡大比較ダイアログ（`RefinementCandidateCompareDialog`）、複数候補でのチェック一括保存を双方に統一した。
+- DDL エディタ改善（`DdlEditorDialog`）：保存時 DDL へ戻す「編集を破棄」ボタンと、選択中作品の常時縮小プレビュー＋範囲ヒントを追加した（既存の歳時記語彙バーは維持）。
+
 ## 2026-11-26 制作画面 3 タブ化・画像タブ・描くときのデフォルト設定・カメラ統一（Step 5）
 
 iPhone UI 移植の Step 5 として、制作画面の 3 タブ構成（記述／画像／バッチ）、画像タブ、描くときのデフォルト設定、およびカメラ導線の iPhone 統一を実装した。

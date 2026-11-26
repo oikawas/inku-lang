@@ -16,6 +16,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -23,6 +27,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.inku.mobile.data.refinement.ToolChangeMode
 import app.inku.mobile.ui.i18n.InkuStrings
+import app.inku.mobile.ui.i18n.LocalUiLanguage
+import app.inku.mobile.ui.i18n.savedWorkParityStrings
+import app.inku.mobile.ui.refinement.RefinementCandidateCompareDialog
+import app.inku.mobile.ui.refinement.RefinementTargetWorkCard
 import app.inku.mobile.ui.theme.Dimens
 
 internal const val TOOL_CHANGE_ENTRY_TAG = "tool-change-entry"
@@ -34,6 +42,8 @@ internal const val TOOL_CHANGE_DISCARD_ALL_TAG = "tool-change-discard-all"
 internal fun ToolChangeDialog(state: InkuUiState, viewModel: InkuViewModel, strings: InkuStrings) {
     val saving = state.refinementCandidates.any { it.saveState == RefinementSaveState.Saving }
     val busy = state.refinementBusy || saving
+    var compareCandidate by remember { mutableStateOf<RefinementCandidate?>(null) }
+    val parityStrings = savedWorkParityStrings(LocalUiLanguage.current)
     Dialog(onDismissRequest = { viewModel.closeToolChange() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxWidth().fillMaxHeight(.94f).testTag(TOOL_CHANGE_DIALOG_TAG)) {
             Column(
@@ -41,7 +51,7 @@ internal fun ToolChangeDialog(state: InkuUiState, viewModel: InkuViewModel, stri
                 verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
             ) {
                 Text(strings.workActionTool, style = MaterialTheme.typography.titleLarge)
-                state.refinementParent?.let { Text(strings.editingWorkLabel(it.renderHashShort)) }
+                state.refinementParent?.let { RefinementTargetWorkCard(item = it) }
                 Text(strings.toolChangeHint, style = MaterialTheme.typography.bodySmall)
                 ToolChangeMode.entries.forEach { mode ->
                     val label = if (mode == ToolChangeMode.Uniform) strings.toolChangeUniform else strings.toolChangePerSentence
@@ -62,6 +72,13 @@ internal fun ToolChangeDialog(state: InkuUiState, viewModel: InkuViewModel, stri
                 ) { Text(if (state.refinementBusy) strings.working else strings.toolChangeMakeFour) }
                 if (state.refinementBusy) Text(strings.working)
                 state.refinementStatus?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                val selectedUnsaved = state.refinementCandidates.any { it.selected && it.saveState == RefinementSaveState.Unsaved }
+                if (selectedUnsaved) {
+                    Button(
+                        onClick = viewModel::saveSelectedRefinementCandidates,
+                        enabled = !busy,
+                    ) { Text(parityStrings.saveSelected) }
+                }
                 if (state.refinementCandidates.isEmpty() && !state.refinementBusy) Text(strings.toolChangePlaceholder)
                 state.refinementCandidates.chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
@@ -69,9 +86,11 @@ internal fun ToolChangeDialog(state: InkuUiState, viewModel: InkuViewModel, stri
                             RefinementCandidateCard(
                                 candidate, state.refinementPreviewId == candidate.id,
                                 onSave = { if (!busy) viewModel.saveRefinementCandidate(candidate.id) },
-                                onPreview = { if (!busy) viewModel.previewRefinementCandidate(candidate.id) },
+                                onPreview = { if (!busy) compareCandidate = candidate },
                                 modifier = Modifier.weight(1f),
                                 onDiscard = { if (!busy) viewModel.discardToolChangeCandidate(candidate.id) },
+                                onToggleSelected = { viewModel.toggleRefinementCandidateSelection(candidate.id) },
+                                enabled = !busy,
                             )
                         }
                     }
@@ -83,5 +102,13 @@ internal fun ToolChangeDialog(state: InkuUiState, viewModel: InkuViewModel, stri
                 TextButton(onClick = { viewModel.closeToolChange() }, enabled = !busy) { Text(strings.close) }
             }
         }
+    }
+    compareCandidate?.let { cand ->
+        RefinementCandidateCompareDialog(
+            parent = state.refinementParent,
+            candidate = cand,
+            onSave = { if (!busy) viewModel.saveRefinementCandidate(cand.id) },
+            onDismiss = { compareCandidate = null },
+        )
     }
 }

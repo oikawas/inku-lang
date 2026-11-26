@@ -5,15 +5,6 @@ import app.inku.mobile.ui.i18n.InkuStrings
 
 enum class DrawRoute { ReadAndDraw, Stages }
 
-internal fun drawRouteOf(metadata: JSONObject): DrawRoute = when (metadata.optString("route")) {
-    "read_and_draw" -> DrawRoute.ReadAndDraw
-    "stages" -> DrawRoute.Stages
-    else -> if (metadata.optJSONObject("description_ddl") != null) DrawRoute.ReadAndDraw else DrawRoute.Stages
-}
-
-internal fun compositionModeOf(metadata: JSONObject): Boolean =
-    metadata.optJSONObject("description_ddl")?.optJSONObject("composition") != null
-
 internal enum class DrawFlowKind { End, Switch, Fixed }
 internal data class DrawFlowStep(val label: String, val kind: DrawFlowKind)
 

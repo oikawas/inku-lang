@@ -6,6 +6,7 @@ import app.inku.mobile.data.db.InkuDatabase
 import app.inku.mobile.data.db.RoomV10ResetCoordinator
 import app.inku.mobile.data.db.SaijikiMigration
 import app.inku.mobile.data.db.PluginNamesV2Migration
+import app.inku.mobile.data.db.SavedWorkContextMigration
 import app.inku.mobile.data.model.CanvasAspects
 import app.inku.mobile.pipeline.NativePipelineBridge
 import kotlinx.coroutines.CoroutineScope
@@ -112,10 +113,21 @@ class InkuApplication : Application() {
             .getOrElse { error ->
                 Log.e(MIGRATION_LOG_TAG, "Plugin names v2 migration failed; nothing was written", error)
                 return
-            } ?: return
-        runCatching { filesDir.resolve("plugin-names-v2-migration.json").writeText(pluginReport.toString(1)) }
-        Log.i(MIGRATION_LOG_TAG, "Plugin names v2 migration: ${pluginReport.optInt("history_changed")} histories, " +
-            "${pluginReport.optInt("variation_changed")} variations, ${pluginReport.optJSONArray("refused_records")?.length() ?: 0} refused or partial")
+            }
+        if (pluginReport != null) {
+            runCatching { filesDir.resolve("plugin-names-v2-migration.json").writeText(pluginReport.toString(1)) }
+            Log.i(MIGRATION_LOG_TAG, "Plugin names v2 migration: ${pluginReport.optInt("history_changed")} histories, " +
+                "${pluginReport.optInt("variation_changed")} variations, ${pluginReport.optJSONArray("refused_records")?.length() ?: 0} refused or partial")
+        }
+        val savedReport = runCatching { SavedWorkContextMigration().runOnce(db) }.getOrElse { error ->
+            Log.e(MIGRATION_LOG_TAG, "Saved work context migration failed; nothing was written", error)
+            return
+        }
+        if (savedReport != null) {
+            runCatching { filesDir.resolve("saved-work-context-v1-migration.json").writeText(savedReport.toString(1)) }
+            Log.i(MIGRATION_LOG_TAG, "Saved work context migration: ${savedReport.optInt("updated")} updated, " +
+                "${savedReport.optInt("orphan_links")} orphan links, ${savedReport.optJSONArray("refused_records")?.length() ?: 0} refused")
+        }
     }
 
     override fun onTerminate() {

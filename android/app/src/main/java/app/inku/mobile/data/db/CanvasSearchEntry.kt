@@ -2,6 +2,21 @@ package app.inku.mobile.data.db
 
 import androidx.room.ColumnInfo
 import org.json.JSONObject
+import app.inku.mobile.pipeline.SavedWorkCore
+
+data class HistoryIdSearch(val exact: Boolean, val prefix: Boolean, val suffix: Boolean) {
+    fun matches(id: String, query: String): Boolean =
+        (exact && id.equals(query, ignoreCase = true)) ||
+            (prefix && id.startsWith(query, ignoreCase = true)) ||
+            (suffix && id.endsWith(query, ignoreCase = true))
+
+    companion object {
+        fun forQuery(query: String): HistoryIdSearch {
+            val answer = SavedWorkCore.call(JSONObject().put("action", "history_id_search").put("query", query))
+            return HistoryIdSearch(answer.getBoolean("exact"), answer.getBoolean("prefix"), answer.getBoolean("suffix"))
+        }
+    }
+}
 
 /** Search only the small columns; artwork and Scores never enter the search cursor. */
 data class CanvasSearchEntry(
@@ -17,10 +32,10 @@ data class CanvasSearchEntry(
 
     fun matches(raw: String): Boolean = matches(raw, descriptionHash())
 
-    fun matches(raw: String, descriptionHash: String): Boolean {
+    fun matches(raw: String, descriptionHash: String, idSearch: HistoryIdSearch? = null): Boolean {
         val query = raw.trim().lowercase()
         if (query.isEmpty()) return true
-        if (UUID.matches(query)) return id.equals(query, ignoreCase = true)
+        if ((idSearch ?: HistoryIdSearch.forQuery(query)).matches(id, query)) return true
         if ((sourceText ?: originalInput).contains(query, ignoreCase = true)) return true
         return listOf(renderHash, descriptionHash).any { stored ->
             val hash = stored.lowercase()
@@ -29,7 +44,4 @@ data class CanvasSearchEntry(
         }
     }
 
-    private companion object {
-        val UUID = Regex("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
-    }
 }

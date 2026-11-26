@@ -7,6 +7,8 @@ import app.inku.mobile.data.lineage.LineagePlanner
 import app.inku.mobile.pipeline.AuthoringContext
 import app.inku.mobile.pipeline.PipelineCommitStore
 import app.inku.mobile.pipeline.PipelineExecutionStore
+import app.inku.mobile.pipeline.SavedWorkCore
+import app.inku.mobile.pipeline.SavedWorkException
 import java.math.BigInteger
 import java.security.MessageDigest
 import org.json.JSONArray
@@ -257,17 +259,9 @@ class RoomSharedPipelineStore(
             "history source does not match its committed revision"
         }
         requireCommittedVariation(database.openHelper.writableDatabase, input.ownerId, input.variationId, input.revision, input.ddlDigest)
-        val bytes = encodeForkContext(input)
-        return PipelineHistoryLinkEntity(
-            ownerId = input.ownerId,
-            historyId = history.id,
-            variationId = input.variationId,
-            revision = input.revision,
-            ddlDigest = input.ddlDigest,
-            forkContextBytes = bytes,
-            forkContextDigest = sha256(bytes),
-        )
+        return buildSavedHistoryLink(history, input)
     }
+
 
     suspend fun saveManagedHistory(
         history: HistoryItemEntity,
@@ -302,7 +296,7 @@ class RoomSharedPipelineStore(
             val sourceLink = dao.getHistoryLink(input.ownerId, input.sourceHistoryId)
                 ?: throw SharedPipelinePersistenceException("replay source is not managed history")
             if (dao.getAuthority(input.ownerId, sourceLink.variationId) == null) throw VariationNotFoundException()
-            val sourceContext = decodeForkContextObject(sourceHistory, sourceLink)
+            val sourceContext = readSavedContext(sourceHistory, sourceLink)
             require(history.normalizedDdl == sourceHistory.normalizedDdl) {
                 "replay source DDL changed"
             }
@@ -318,33 +312,24 @@ class RoomSharedPipelineStore(
             ) { "replay Score changed" }
 
             val hostOptions = JSONObject(input.hostOptionsJson)
-            val catalogId = hostOptions.stringField("catalog_id")
-            val colorMap = JSONObject(input.resolvedColorMapJson)
-            val colorMaps = JSONObject(sourceContext.objectField("color_maps").toString())
-                .put(catalogId, colorMap)
-            val diagnostics = JSONObject(input.pipelineDiagnosticsJson)
-            validateDiagnostics(diagnostics)
-            val payload = linkedMapOf<String, Any?>(
-                "protocol_version" to HISTORY_CONTEXT_PROTOCOL,
-                "variation_id" to sourceLink.variationId,
-                "revision" to sourceLink.revision,
-                "ddl_digest" to sourceLink.ddlDigest,
-                "authority" to sourceContext.objectField("authority"),
-                "config" to sourceContext.objectField("config"),
-                "host_options" to hostOptions,
-                "color_maps" to colorMaps,
-                "macro_catalog" to sourceContext.objectField("macro_catalog"),
-                "pipeline_diagnostics" to diagnostics,
-            )
-            val bytes = LineagePlanner.canonicalJson(payload).toByteArray(Charsets.UTF_8)
+            val sourceHost = sourceContext.objectField("host")
+            val colorMaps = JSONObject(sourceHost.objectField("color_maps").toString())
+                .put(hostOptions.stringField("catalog_id"), JSONObject(input.resolvedColorMapJson))
+            val host = JSONObject(sourceHost.toString()).put("host_options", hostOptions).put("color_maps", colorMaps)
+            val changes = JSONObject().put("host", host).put("render", savedRender(history))
+                .put("diagnostics", JSONObject(input.pipelineDiagnosticsJson))
+            if (canvasFit) changes.put("canvas_format_id", history.canvasAspect).put("canvas_fit", "contain")
+            val answer = SavedWorkCore.call(JSONObject().put("action", "derive")
+                .put("parent", sourceLink.forkContextBytes.toString(Charsets.UTF_8)).put("changes", changes))
+            val bytes = answer.getString("bytes").toByteArray(Charsets.UTF_8)
             val link = PipelineHistoryLinkEntity(
                 ownerId = input.ownerId,
                 historyId = history.id,
-                variationId = sourceLink.variationId,
-                revision = sourceLink.revision,
-                ddlDigest = sourceLink.ddlDigest,
+                variationId = answer.getString("variation_id"),
+                revision = answer.getString("revision"),
+                ddlDigest = answer.getString("ddl_digest"),
                 forkContextBytes = bytes,
-                forkContextDigest = sha256(bytes),
+                forkContextDigest = answer.getString("digest"),
             )
             database.historyDao().insert(history)
             database.lineageDao().insertNode(lineage.node)
@@ -397,7 +382,7 @@ class RoomSharedPipelineStore(
                 ?: throw SharedPipelinePersistenceException("tool parent was not found")
             val parentLink = dao.getHistoryLink(replay.ownerId, parent.id)
                 ?: throw SharedPipelinePersistenceException("tool parent is not managed")
-            val context = decodeForkContextObject(parent, parentLink)
+            val context = readSavedContext(parent, parentLink)
             require(parent.normalizedDdl == input.parentSource && history.normalizedDdl == input.verifiedSource)
             val verified = app.inku.mobile.data.refinement.ToolChangePlanner.render(
                 app.inku.mobile.data.refinement.ToolChangePlanner.source(
@@ -424,7 +409,7 @@ class RoomSharedPipelineStore(
                 ?: throw VariationNotFoundException()
             val document = JSONObject(parentAuthority.documentJson).put("source", source)
                 .put("language", context.objectField("config").stringField("language"))
-                .put("macro_locks", context.objectField("macro_catalog").getJSONArray("definition_locks"))
+                .put("macro_locks", context.objectField("document").getJSONArray("macro_locks"))
             // No core commit action is invented: the native retouch result is this
             // operation's source authority. Ordinary pipeline acknowledgments stay unchanged.
             dao.insertAuthority(VariationAuthorityEntity(
@@ -436,19 +421,23 @@ class RoomSharedPipelineStore(
                 parentLegacyHistoryId = null, parentVariationId = parentLink.variationId, updatedAt = now(),
             ))
             val options = JSONObject(replay.hostOptionsJson)
-            val maps = JSONObject(context.objectField("color_maps").toString())
+            val parentHost = context.objectField("host")
+            val maps = JSONObject(parentHost.objectField("color_maps").toString())
                 .put(options.stringField("catalog_id"), JSONObject(replay.resolvedColorMapJson))
             val diagnostics = JSONObject(replay.pipelineDiagnosticsJson)
             validateDiagnostics(diagnostics)
-            context.put("variation_id", variationId).put("revision", revision).put("ddl_digest", digest)
-                .put("authority", frozen).put("host_options", options).put("color_maps", maps)
-                .put("pipeline_diagnostics", diagnostics)
-            val bytes = LineagePlanner.canonicalJson(context).toByteArray(Charsets.UTF_8)
+            val host = JSONObject(parentHost.toString()).put("host_options", options).put("color_maps", maps)
+            val changes = JSONObject().put("variation_id", variationId).put("source", source).put("authority", frozen)
+                .put("host", host).put("render", savedRender(history)).put("diagnostics", diagnostics)
+            val answer = SavedWorkCore.call(JSONObject().put("action", "derive")
+                .put("parent", parentLink.forkContextBytes.toString(Charsets.UTF_8)).put("changes", changes))
+            val bytes = answer.getString("bytes").toByteArray(Charsets.UTF_8)
             database.historyDao().insert(history)
             database.lineageDao().insertNode(lineage.node)
             dao.insertHistoryLink(PipelineHistoryLinkEntity(
-                ownerId = replay.ownerId, historyId = history.id, variationId = variationId, revision = revision,
-                ddlDigest = digest, forkContextBytes = bytes, forkContextDigest = sha256(bytes),
+                ownerId = replay.ownerId, historyId = history.id, variationId = answer.getString("variation_id"),
+                revision = answer.getString("revision"), ddlDigest = answer.getString("ddl_digest"),
+                forkContextBytes = bytes, forkContextDigest = answer.getString("digest"),
             ))
             database.lineageDao().insertEdge(edge)
         }
@@ -465,7 +454,7 @@ class RoomSharedPipelineStore(
                 ?: throw SharedPipelinePersistenceException("ground parent was not found")
             val parentLink = dao.getHistoryLink(replay.ownerId, parent.id)
                 ?: throw SharedPipelinePersistenceException("ground parent is not managed")
-            val context = decodeForkContextObject(parent, parentLink)
+            val context = readSavedContext(parent, parentLink)
             val verified = app.inku.mobile.data.refinement.GroundVariants.render(
                 parent.scoreJson, parent.normalizedDdl.orEmpty(), input.material, parent.instructionLangResolved,
             )
@@ -479,7 +468,7 @@ class RoomSharedPipelineStore(
                 "ground derivation does not match the core result"
             }
             val parentColors = JSONObject(parent.renderMetadataJson).optJSONObject("render_color_map")
-                ?: context.objectField("color_maps").optJSONObject(parent.colorCatalogId)
+                ?: context.objectField("host").objectField("color_maps").optJSONObject(parent.colorCatalogId)
             require(parentColors != null && LineagePlanner.canonicalJson(parentColors) ==
                 LineagePlanner.canonicalJson(JSONObject(replay.resolvedColorMapJson))) { "ground colors changed" }
             val variationId = java.util.UUID.randomUUID().toString()
@@ -491,7 +480,7 @@ class RoomSharedPipelineStore(
                 ?: throw VariationNotFoundException()
             val document = JSONObject(parentAuthority.documentJson).put("source", expectedDdl)
                 .put("language", context.objectField("config").stringField("language"))
-                .put("macro_locks", context.objectField("macro_catalog").getJSONArray("definition_locks"))
+                .put("macro_locks", context.objectField("document").getJSONArray("macro_locks"))
             dao.insertAuthority(VariationAuthorityEntity(
                 ownerId = replay.ownerId, variationId = variationId, protocolVersion = AUTHORITY_PROTOCOL,
                 revision = revision, origin = "user_authored_ddl", authority = "ddl_authoritative",
@@ -508,19 +497,23 @@ class RoomSharedPipelineStore(
                 else options.optString("composition_seed") == parent.compositionSeed)) {
                 "ground canvas or seeds changed"
             }
-            val maps = JSONObject(context.objectField("color_maps").toString())
+            val parentHost = context.objectField("host")
+            val maps = JSONObject(parentHost.objectField("color_maps").toString())
                 .put(options.stringField("catalog_id"), JSONObject(replay.resolvedColorMapJson))
             val diagnostics = JSONObject(replay.pipelineDiagnosticsJson)
             validateDiagnostics(diagnostics)
-            context.put("variation_id", variationId).put("revision", revision).put("ddl_digest", digest)
-                .put("authority", frozen).put("host_options", options).put("color_maps", maps)
-                .put("pipeline_diagnostics", diagnostics)
-            val bytes = LineagePlanner.canonicalJson(context).toByteArray(Charsets.UTF_8)
+            val host = JSONObject(parentHost.toString()).put("host_options", options).put("color_maps", maps)
+            val changes = JSONObject().put("variation_id", variationId).put("source", expectedDdl).put("authority", frozen)
+                .put("host", host).put("render", savedRender(history)).put("diagnostics", diagnostics)
+            val answer = SavedWorkCore.call(JSONObject().put("action", "derive")
+                .put("parent", parentLink.forkContextBytes.toString(Charsets.UTF_8)).put("changes", changes))
+            val bytes = answer.getString("bytes").toByteArray(Charsets.UTF_8)
             database.historyDao().insert(history)
             database.lineageDao().insertNode(lineage.node)
             dao.insertHistoryLink(PipelineHistoryLinkEntity(
-                ownerId = replay.ownerId, historyId = history.id, variationId = variationId, revision = revision,
-                ddlDigest = digest, forkContextBytes = bytes, forkContextDigest = sha256(bytes),
+                ownerId = replay.ownerId, historyId = history.id, variationId = answer.getString("variation_id"),
+                revision = answer.getString("revision"), ddlDigest = answer.getString("ddl_digest"),
+                forkContextBytes = bytes, forkContextDigest = answer.getString("digest"),
             ))
             database.lineageDao().insertEdge(edge)
         }
@@ -539,7 +532,7 @@ class RoomSharedPipelineStore(
             return ManagedHistoryRead(history = history, authority = "legacy_unknown")
         }
         return try {
-            val context = decodeForkContextObject(history, link)
+            val context = readSavedContext(history, link)
             ManagedHistoryRead(
                 history = history,
                 authority = context.objectField("authority").stringField("authority"),
@@ -635,83 +628,18 @@ class RoomSharedPipelineStore(
         return committedResult(commit)
     }
 
-    private fun encodeForkContext(input: ManagedHistoryLinkInput): ByteArray {
-        canonicalU64(input.revision, "history revision")
-        val snapshot = JSONObject(input.snapshotJson)
-        val context = JSONObject(input.contextJson)
-        val diagnostics = JSONObject(input.pipelineDiagnosticsJson)
-        val authority = snapshot.objectField("authority")
-        val document = snapshot.objectField("document")
-        val delivery = snapshot.objectField("delivery")
-        val config = snapshot.objectField("config")
-        val source = document.stringField("source")
-        require(
-            snapshot.stringField("variation_id") == input.variationId &&
-                frozenAuthorityMatches(authority, input.revision) &&
-                delivery.stringField("source_digest") == input.ddlDigest &&
-                source.sha256() == input.ddlDigest,
-        ) { "history fork context does not match the committed revision" }
-        val hostOptions = context.objectField("host_options")
-        val colorMaps = context.objectField("color_maps")
-        val macroCatalog = context.objectField("macro_catalog")
-        validateDiagnostics(diagnostics)
-        val payload = linkedMapOf<String, Any?>(
-            "protocol_version" to HISTORY_CONTEXT_PROTOCOL,
-            "variation_id" to input.variationId,
-            "revision" to input.revision,
-            "ddl_digest" to input.ddlDigest,
-            "authority" to authority,
-            "config" to config,
-            "host_options" to hostOptions,
-            "color_maps" to colorMaps,
-            "macro_catalog" to macroCatalog,
-            "pipeline_diagnostics" to diagnostics,
-        )
-        return LineagePlanner.canonicalJson(payload).toByteArray(Charsets.UTF_8)
+
+    private fun readSavedContext(history: HistoryItemEntity, link: PipelineHistoryLinkEntity): JSONObject {
+        val expected = JSONObject().put("digest", link.forkContextDigest).put("variation_id", link.variationId)
+            .put("revision", link.revision).put("ddl_digest", link.ddlDigest).put("ddl", history.normalizedDdl)
+        return try {
+            SavedWorkCore.call(JSONObject().put("action", "read")
+                .put("bytes", link.forkContextBytes.toString(Charsets.UTF_8)).put("expected", expected))
+                .getJSONObject("context")
+        } catch (error: SavedWorkException) {
+            throw SharedPipelinePersistenceException(error.code)
+        }
     }
-
-    private fun decodeForkContextObject(
-        history: HistoryItemEntity,
-        link: PipelineHistoryLinkEntity,
-    ): JSONObject {
-        if (sha256(link.forkContextBytes) != link.forkContextDigest) {
-            throw SharedPipelinePersistenceException("stored history fork context failed integrity validation")
-        }
-        if (history.normalizedDdl.orEmpty().sha256() != link.ddlDigest) {
-            throw SharedPipelinePersistenceException("history source does not match its committed revision")
-        }
-        val text = link.forkContextBytes.toString(Charsets.UTF_8)
-        val payload = runCatching { JSONObject(text) }.getOrElse {
-            throw SharedPipelinePersistenceException("stored history fork context is not UTF-8 JSON")
-        }
-        if (
-            payload.stringField("protocol_version") != HISTORY_CONTEXT_PROTOCOL ||
-            payload.stringField("variation_id") != link.variationId ||
-            payload.stringField("revision") != link.revision ||
-            payload.stringField("ddl_digest") != link.ddlDigest ||
-            payload.keys().asSequence().toSet() != HISTORY_CONTEXT_KEYS
-        ) {
-            throw SharedPipelinePersistenceException("stored history fork context does not match its history link")
-        }
-        val authority = payload.objectField("authority")
-        if (!frozenAuthorityMatches(authority, link.revision)) {
-            throw SharedPipelinePersistenceException("stored history authority does not match its history link")
-        }
-        payload.objectField("config")
-        payload.objectField("host_options")
-        payload.objectField("color_maps")
-        payload.objectField("macro_catalog")
-        validateDiagnostics(payload.objectField("pipeline_diagnostics"))
-        return payload
-    }
-
-    private fun frozenAuthorityMatches(authority: JSONObject, revision: String): Boolean =
-        authority.keySet() == setOf("protocol_version", "revision", "origin", "authority") &&
-            authority.stringField("protocol_version") == AUTHORITY_PROTOCOL &&
-            authority.stringField("revision") == revision &&
-            authority.stringField("origin") in ORIGINS &&
-            authority.stringField("authority") in AUTHORITIES
-
     private fun validateDiagnostics(value: JSONObject) {
         // The required channels exactly, plus optional ones such as
         // `plugin_diagnostics` (draw-system04) and `render_warnings`. Works
@@ -786,8 +714,42 @@ class RoomSharedPipelineStore(
     }
 
     companion object {
+        internal fun buildSavedHistoryLink(
+            history: HistoryItemEntity,
+            input: ManagedHistoryLinkInput,
+        ): PipelineHistoryLinkEntity {
+            val snapshot = JSONObject(input.snapshotJson)
+            val sourceContext = JSONObject(input.contextJson)
+            val macro = JSONObject(sourceContext.objectField("macro_catalog").toString()).apply { remove("definition_locks") }
+            val host = JSONObject().put("host_options", sourceContext.objectField("host_options"))
+                .put("color_maps", sourceContext.objectField("color_maps")).put("macro_catalog", macro)
+            val answer = SavedWorkCore.call(JSONObject().put("action", "build").put("snapshot", snapshot)
+                .put("render", savedRender(history)).put("host", host)
+                .put("diagnostics", JSONObject(input.pipelineDiagnosticsJson)))
+            require(answer.getString("variation_id") == input.variationId && answer.getString("revision") == input.revision &&
+                answer.getString("ddl_digest") == input.ddlDigest) { "saved context does not match its committed revision" }
+            val bytes = answer.getString("bytes").toByteArray(Charsets.UTF_8)
+            return PipelineHistoryLinkEntity(
+                ownerId = input.ownerId,
+                historyId = history.id,
+                variationId = input.variationId,
+                revision = input.revision,
+                ddlDigest = input.ddlDigest,
+                forkContextBytes = bytes,
+                forkContextDigest = answer.getString("digest"),
+            )
+        }
+
+        private fun savedRender(history: HistoryItemEntity): JSONObject {
+            val metadata = JSONObject(history.renderMetadataJson)
+            val ratio = metadata.getDouble("render_canvas_aspect_ratio")
+            return JSONObject().put("canvas", JSONObject().put("width", Math.rint(1000.0 * ratio)).put("height", 1000))
+                .put("clip", JSONObject().put("tolerance_pixels", 0.1).put("max_nodes", "50000")
+                    .put("max_path_elements", "200000").put("max_flattened_points", "200000")
+                    .put("max_work", "10000000").put("max_output_vertices", "200000"))
+        }
+
         const val AUTHORITY_PROTOCOL = "inku.variation-authority.v1"
-        const val HISTORY_CONTEXT_PROTOCOL = "inku.pipeline-history-fork-context.v2"
         private val U64_MAX = BigInteger("18446744073709551615")
         private val ORIGINS = setOf("stage1_generated", "user_authored_ddl")
         private val AUTHORITIES = setOf("description_authoritative", "ddl_authoritative", "legacy_unknown")
@@ -812,18 +774,6 @@ class RoomSharedPipelineStore(
             "resource_execution",
         )
         private val OPTIONAL_DIAGNOSTIC_KEYS = setOf("plugin_diagnostics", "render_warnings")
-        private val HISTORY_CONTEXT_KEYS = setOf(
-            "protocol_version",
-            "variation_id",
-            "revision",
-            "ddl_digest",
-            "authority",
-            "config",
-            "host_options",
-            "color_maps",
-            "macro_catalog",
-            "pipeline_diagnostics",
-        )
 
         private fun parseCommit(ownerId: String, actionJson: String): Commit {
             require(ownerId.isNotEmpty()) { "owner_id must not be empty" }

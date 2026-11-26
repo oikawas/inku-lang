@@ -59,7 +59,7 @@ class SharedAuthoringPipeline(
                 ),
                 models = request.models,
                 context = request.context,
-                hostContextJson = durableHostContext(request),
+                hostContextJson = durableHostContext(request, isDescription = true),
             ),
         )
 
@@ -192,7 +192,7 @@ class SharedAuthoringPipeline(
      * (`RoomSharedPipelineStore`). Seeds are unsigned decimal strings, the
      * way the core reads 64-bit values.
      */
-    private fun durableHostContext(request: SharedPipelineRunRequest): String =
+    private fun durableHostContext(request: SharedPipelineRunRequest, isDescription: Boolean = false): String =
         org.json.JSONObject()
             .put("schema", "inku.android-pipeline-host-context.v1")
             .put(
@@ -223,6 +223,13 @@ class SharedAuthoringPipeline(
                     .put("ui_lang", request.uiLang)
                     .put("render_limits_source", request.renderLimitsSource)
                     .put("save_history", request.saveHistory)
+                    .also { options ->
+                        if (isDescription) {
+                            options.put("draw_route", request.route ?: "stages")
+                            options.put("sketch_requested", request.sketch != PipelineSketchRequest.Off)
+                            options.put("composition_requested", request.route != "read_and_draw" || request.compositionJson != null)
+                        }
+                    }
                     .put("parent_history_id", request.parentHistoryId)
                     .put("input_provenance", request.inputProvenanceJson?.let { org.json.JSONObject(it) }),
             )

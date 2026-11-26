@@ -2832,6 +2832,10 @@ private fun CanvasHeroCard(
         ?: item?.canvasAspect ?: state.selectedCanvasAspect
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val savedWorkContext by produceState<JSONObject?>(null, item?.id) {
+        value = null
+        value = item?.id?.let { viewModel.savedWorkContext(it) }
+    }
     val scope = rememberCoroutineScope()
     // Read here: the messages below are written from click handlers and
     // coroutines, which cannot read the composition local themselves.
@@ -2957,9 +2961,8 @@ private fun CanvasHeroCard(
                                     canvasMessage = strings.hashCopied
                                 },
                             )
-                            val routeMetadata = remember(it.id, it.renderMetadataJson) { runCatching { JSONObject(it.renderMetadataJson) }.getOrElse { JSONObject() } }
-                            val routeLabel = if (routeMetadata.optJSONObject("image_ddl") != null) S.drawRouteImage
-                            else if (drawRouteOf(routeMetadata) == DrawRoute.ReadAndDraw) S.drawRouteWords else S.drawRoutePlan
+                            val routeLabel = if (savedWorkContext?.optJSONObject("image_ddl") != null) S.drawRouteImage
+                            else if (it.drawRoute == "read_and_draw") S.drawRouteWords else S.drawRoutePlan
                             Text(routeLabel, style = MaterialTheme.typography.labelSmall)
                             // Next to the hash, as on web; it names where it goes.
                             if (ddl3dOffered) {
@@ -3270,9 +3273,9 @@ private fun CanvasHeroCard(
         // every recomposition of the default Artwork tab.
         when (state.renderTab) {
             RenderTab.Artwork -> null
-            RenderTab.Prompt -> remember(sentPrompts, it.id, it.renderMetadataJson, state.uiLanguage) {
+            RenderTab.Prompt -> remember(sentPrompts, it.id, savedWorkContext, state.uiLanguage) {
                 sentPrompts?.let { prompts ->
-                    renderSentPrompts(prompts, savedWorkParityStrings(state.uiLanguage), catalogReadingPromptsExpected(it))
+                    renderSentPrompts(prompts, savedWorkParityStrings(state.uiLanguage), catalogReadingPromptsExpected(it, savedWorkContext))
                 } ?: savedWorkParityStrings(state.uiLanguage).sentPromptLoading
             }
             RenderTab.Json -> remember(it.id, it.renderMetadataJson, it.scoreJson) { renderJsonText(it) }
@@ -6502,6 +6505,10 @@ private fun String.compactLabel(maxChars: Int): String {
 @Composable
 private fun CanvasPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
     val item = state.selectedHistory
+    val savedContext by produceState<JSONObject?>(null, item?.id) {
+        value = null
+        value = item?.id?.let { viewModel.savedWorkContext(it) }
+    }
     var generationInfoOpen by remember { mutableStateOf(false) }
     var sentPrompts by remember(item?.id) { mutableStateOf<SentPrompts?>(null) }
     LaunchedEffect(item?.id, state.renderTab) {
@@ -6561,7 +6568,7 @@ private fun CanvasPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: 
                         renderTabCopyText(
                             state.renderTab,
                             promptText = sentPrompts?.let {
-                                renderSentPrompts(it, savedWorkParityStrings(state.uiLanguage), catalogReadingPromptsExpected(item))
+                                renderSentPrompts(it, savedWorkParityStrings(state.uiLanguage), catalogReadingPromptsExpected(item, savedContext))
                             }
                                 ?: savedWorkParityStrings(state.uiLanguage).sentPromptLoading,
                             jsonText = renderJsonText(item),
@@ -6684,7 +6691,7 @@ internal fun generationInfoColorCatalogValue(
     }
 }
 
-internal fun generationInfoSections(item: HistoryItemEntity): List<GenerationInfoSection> {
+internal fun generationInfoSections(item: HistoryItemEntity, savedContext: JSONObject? = null): List<GenerationInfoSection> {
     val metadata = runCatching { JSONObject(item.renderMetadataJson) }.getOrElse { JSONObject() }
     fun value(value: Any?): String = value?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: "—"
     fun metadataValue(key: String): String = if (metadata.has(key) && !metadata.isNull(key)) {
@@ -6770,7 +6777,7 @@ internal fun generationInfoSections(item: HistoryItemEntity): List<GenerationInf
                         columnOrMetadata(item.colorCatalogId, "render_color_catalog_id"),
                     ),
                 ),
-                *catalogReadingRows(metadata).toTypedArray(),
+                *catalogReadingRows(savedContext ?: JSONObject()).toTypedArray(),
                 GenerationInfoRow(GenerationInfoField.CanvasAspect, columnOrMetadata(item.canvasAspect, "render_canvas_aspect")),
                 GenerationInfoRow(GenerationInfoField.CanvasRatio, metadataValue("render_canvas_aspect_ratio")),
             ),
@@ -6803,6 +6810,10 @@ private fun GenerationInfoSheet(item: HistoryItemEntity, viewModel: InkuViewMode
     val english = LocalUiLanguage.current.isEnglish
     val strings = S
     val offerConfig by produceState<JSONObject?>(null, item.id) { value = viewModel.pluginOfferConfig(item.id) }
+    val savedContext by produceState<JSONObject?>(null, item.id) {
+        value = null
+        value = viewModel.savedWorkContext(item.id)
+    }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -6842,9 +6853,7 @@ private fun GenerationInfoSheet(item: HistoryItemEntity, viewModel: InkuViewMode
                     }
                 }
             }
-            val descriptionRecord = remember(item.id, item.renderMetadataJson) {
-                runCatching { JSONObject(item.renderMetadataJson).optJSONObject("description_ddl") }.getOrNull()
-            }
+            val descriptionRecord = savedContext?.optJSONObject("description_ddl")
             descriptionRecord?.let { record ->
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
                     CompactLabel(S.drawRouteWords)
@@ -6857,7 +6866,7 @@ private fun GenerationInfoSheet(item: HistoryItemEntity, viewModel: InkuViewMode
                 }
             }
             // Four parses of the metadata; built once per work, not per recomposition.
-            val sections = remember(item.id, item.renderMetadataJson) { generationInfoSections(item) }
+            val sections = remember(item.id, item.renderMetadataJson, savedContext) { generationInfoSections(item, savedContext) }
             sections.forEach { section ->
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
                     CompactLabel(generationInfoSectionLabel(section.id))
@@ -7062,8 +7071,8 @@ private fun RenderTextView(text: String, modifier: Modifier = Modifier, ddl: Str
     }
 }
 
-internal fun catalogReadingPromptsExpected(item: HistoryItemEntity): Boolean =
-    item.catalogMode == "auto" && runCatching { JSONObject(item.renderMetadataJson).optJSONObject("image_ddl") == null }.getOrDefault(false)
+internal fun catalogReadingPromptsExpected(item: HistoryItemEntity, savedContext: JSONObject? = null): Boolean =
+    item.catalogMode == "auto" && savedContext?.optJSONObject("image_ddl") == null
 
 internal fun renderSentPrompts(prompts: SentPrompts, strings: app.inku.mobile.ui.i18n.SavedWorkParityStrings, autoDescription: Boolean): String = when (prompts) {
     SentPrompts.NotRecorded -> strings.sentPromptNotRecorded
@@ -7228,9 +7237,10 @@ internal fun launchShareIntent(context: Context, payload: SharePayload) {
 
 private fun filterHistoryItems(history: List<HistoryListItem>, state: InkuUiState): List<HistoryListItem> {
     val query = state.historySearchQuery.trim().lowercase()
+    val idSearch = if (query.isNotBlank()) app.inku.mobile.data.db.HistoryIdSearch.forQuery(query) else null
     return history.filter { item ->
         (!state.historyStarredOnly || item.starred) &&
-            (query.isBlank() || item.searchText.contains(query))
+            (query.isBlank() || item.searchText.contains(query) || idSearch?.matches(item.id, query) == true)
     }
 }
 

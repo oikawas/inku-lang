@@ -503,7 +503,7 @@ class InkuRepository(
                 .put("build_number", BuildConfig.BUILD_NUMBER)
                 .put("render_engine_version", engineVersion ?: JSONObject.NULL),
             ddlSourceOrigin = item.ddlSourceOrigin,
-            locks = context?.optJSONObject("macro_catalog")?.optJSONArray("definition_locks"),
+            locks = context?.optJSONObject("document")?.optJSONArray("macro_locks"),
         ).toString(2)
     }
 
@@ -1535,6 +1535,9 @@ class InkuRepository(
             sketchText = result.sketchText,
             sketchGrain = result.sketchGrain,
             sketchState = result.sketchState,
+            drawRoute = result.drawRoute,
+            sketchRequested = result.sketchRequested,
+            compositionRequested = result.compositionRequested,
         )
         // One transaction, and the edge after the node: the edge points at a
         // child that has to exist first. A failing edge takes the node and the

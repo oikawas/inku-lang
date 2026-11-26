@@ -37,12 +37,19 @@ abstract class InkuDatabase : RoomDatabase() {
     abstract fun sharedPipelineDao(): SharedPipelineDao
 
     companion object {
-        const val SCHEMA_VERSION = 15
+        const val SCHEMA_VERSION = 16
         private const val DB_NAME = "inku.sqlite"
 
         val MIGRATION_12_13: Migration = HistoryDdlNullableMigration
         val MIGRATION_13_14: Migration = HistoryDdlUnifiedMigration
         val MIGRATION_14_15: Migration = HistoryPayloadsMigration
+        val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `history_items` ADD COLUMN `draw_route` TEXT")
+                db.execSQL("ALTER TABLE `history_items` ADD COLUMN `sketch_requested` INTEGER")
+                db.execSQL("ALTER TABLE `history_items` ADD COLUMN `composition_requested` INTEGER")
+            }
+        }
 
         val MIGRATION_11_12 = object : Migration(11, 12) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -175,7 +182,7 @@ abstract class InkuDatabase : RoomDatabase() {
                 InkuDatabase::class.java,
                 databaseName,
             ).openHelperFactory(LargeRowOpenHelperFactory())
-                .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+                .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
                 .addCallback(FRESH_SCHEMA_CALLBACK).build()
         }
     }

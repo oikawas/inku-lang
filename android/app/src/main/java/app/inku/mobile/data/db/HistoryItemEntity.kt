@@ -114,6 +114,9 @@ data class HistoryItemEntity(
     /** A retired-text transfer marker, never an authoring authority. */
     @ColumnInfo(name = "ddl_source_origin")
     val ddlSourceOrigin: String? = null,
+    @ColumnInfo(name = "draw_route") val drawRoute: String? = null,
+    @ColumnInfo(name = "sketch_requested") val sketchRequested: Boolean? = null,
+    @ColumnInfo(name = "composition_requested") val compositionRequested: Boolean? = null,
 ) {
     /** The small columns, as `history_items` stores them. */
     fun row(): HistoryRowEntity = HistoryRowEntity(
@@ -128,6 +131,7 @@ data class HistoryItemEntity(
         variationSeed = variationSeed, seedText = seedText, instructionLangRequested = instructionLangRequested,
         instructionLangResolved = instructionLangResolved, sourceText = sourceText, sketchText = sketchText,
         sketchGrain = sketchGrain, sketchState = sketchState, ddlSourceOrigin = ddlSourceOrigin,
+        drawRoute = drawRoute, sketchRequested = sketchRequested, compositionRequested = compositionRequested,
     )
 
     /** The large columns, as `history_payloads` stores them. */
@@ -182,6 +186,9 @@ data class HistoryRowEntity(
     @ColumnInfo(name = "sketch_grain") val sketchGrain: String?,
     @ColumnInfo(name = "sketch_state") val sketchState: String?,
     @ColumnInfo(name = "ddl_source_origin") val ddlSourceOrigin: String?,
+    @ColumnInfo(name = "draw_route") val drawRoute: String?,
+    @ColumnInfo(name = "sketch_requested") val sketchRequested: Boolean?,
+    @ColumnInfo(name = "composition_requested") val compositionRequested: Boolean?,
 )
 
 /** The large columns of a saved work, one row per `history_items` row with the same id. */

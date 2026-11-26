@@ -1742,7 +1742,9 @@ class InkuViewModel @JvmOverloads constructor(
                 withContext(Dispatchers.IO) {
                     val index = canvasSearchIndex ?: repository.canvasSearchEntries()
                         .map { it to it.descriptionHash() }.also { canvasSearchIndex = it }
-                    index.filter { (entry, hash) -> entry.matches(query, hash) }.map { (entry, _) -> entry.id }
+                    val trimmed = query.trim().lowercase()
+                    val idSearch = if (trimmed.isNotEmpty()) app.inku.mobile.data.db.HistoryIdSearch.forQuery(trimmed) else null
+                    index.filter { (entry, hash) -> entry.matches(query, hash, idSearch) }.map { (entry, _) -> entry.id }
                 }
             }.onSuccess { ids ->
                 if (serial == canvasSearchSerial && localState.value.canvasSearchOpen) {
@@ -1814,6 +1816,10 @@ class InkuViewModel @JvmOverloads constructor(
     }
 
     suspend fun sentPrompts(historyId: String) = withContext(Dispatchers.IO) { repository.sentPrompts(historyId) }
+
+    internal suspend fun savedWorkContext(historyId: String): JSONObject? = withContext(Dispatchers.IO) {
+        repository.readManagedHistory(AndroidWorkPipeline.OWNER_ID, historyId)?.forkContextJson?.let(::JSONObject)
+    }
 
     /** Establish the immutable target before any edit changes the shared pipeline input. */
     private fun enterWorkContext(item: HistoryItemEntity) {
@@ -2462,9 +2468,10 @@ class InkuViewModel @JvmOverloads constructor(
                 // (`presentPipelineView`).
                 selectedCatalogId = if (item.catalogMode == "auto") CatalogSelection.AUTO_ID else item.colorCatalogId,
                 selectedCanvasAspect = item.canvasAspect,
-                drawRoute = drawRouteOf(runCatching { JSONObject(item.renderMetadataJson) }.getOrElse { JSONObject() }),
-                descriptionComposition = compositionModeOf(runCatching { JSONObject(item.renderMetadataJson) }.getOrElse { JSONObject() }),
-                sketchMode = Sketches.modeOfWork(item.sketchState, item.sketchGrain),
+                drawRoute = if (item.drawRoute == "read_and_draw") DrawRoute.ReadAndDraw else DrawRoute.Stages,
+                descriptionComposition = item.compositionRequested == true,
+                sketchMode = item.sketchRequested?.let { if (it) SketchMode.On else SketchMode.Off }
+                    ?: Sketches.modeOfWork(item.sketchState, item.sketchGrain),
                 tab = tab,
                 composeMode = ComposeMode.Write,
             )

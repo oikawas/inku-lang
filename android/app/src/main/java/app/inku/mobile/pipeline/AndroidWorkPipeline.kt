@@ -111,7 +111,7 @@ class AndroidWorkPipeline(
         }
         val history = historyId?.let { readHistory(it) } ?: return emptyList()
         val config = history.forkContextJson?.let(::JSONObject)?.optJSONObject("config") ?: return emptyList()
-        val record = JSONObject(history.history.renderMetadataJson).optJSONObject("completion_ranges")?.toString()
+        val record = history.forkContextJson?.let(::JSONObject)?.optJSONObject("completion_ranges")?.toString()
         return completionRangeStates(binding, config.toString(), source, record)
     }
 
@@ -132,7 +132,8 @@ class AndroidWorkPipeline(
             for (i in 0 until entries.length()) result.put(entries.getJSONObject(i).optString("summary"))
         }
         val locks = app.inku.mobile.data.db.SaijikiMigration.documentLocks(
-            context?.optJSONObject("macro_catalog")?.optJSONArray("definition_locks") ?: catalog?.optJSONArray("locks"))
+            context?.optJSONObject("document")?.optJSONArray("macro_locks")
+                ?: context?.optJSONObject("macro_catalog")?.optJSONArray("definition_locks") ?: catalog?.optJSONArray("locks"))
         val work = configBuilder.wordsForDefinitions(definitions, language)
         val ids = work.map { it.qualifiedName }.toSet()
         val names = pluginNameEntries(work, true) + pluginNameEntries(bundled.filterNot { it.qualifiedName in ids }, enabled)
@@ -424,7 +425,7 @@ class AndroidWorkPipeline(
         val seeds = app.inku.mobile.data.refinement.PaintSeeds.of(source)
         val saved = parent.forkContextJson?.let(::JSONObject)
         val sourceMetadata = JSONObject(source.renderMetadataJson)
-        val renderSeed = seeds.renderSeed ?: saved?.optJSONObject("host_options")?.optionalUnsignedLong("render_seed")
+        val renderSeed = seeds.renderSeed ?: saved?.optJSONObject("host")?.optJSONObject("host_options")?.optionalUnsignedLong("render_seed")
             ?: sourceMetadata.optionalUnsignedLong("render_seed")
             ?: throw PipelineHostException("saved_render_seed_missing")
         val compositionSeed = seeds.compositionSeed ?: saved?.optJSONObject("config")?.optJSONObject("compiler")
@@ -456,7 +457,7 @@ class AndroidWorkPipeline(
         val source = option.source
         val parent = replaySource(request.parentHistoryId, source.scoreJson)
         require(parent?.history?.normalizedDdl == source.source) { "tool source changed" }
-        val savedOptions = parent?.forkContextJson?.let(::JSONObject)?.optJSONObject("host_options")
+        val savedOptions = parent?.forkContextJson?.let(::JSONObject)?.optJSONObject("host")?.optJSONObject("host_options")
         val metadata = parent?.history?.renderMetadataJson?.let(::JSONObject)
         val parentSeed = request.renderSeed
             ?: parent?.history?.renderSeed?.let { java.lang.Long.parseUnsignedLong(it) }
@@ -632,11 +633,29 @@ class AndroidWorkPipeline(
             .put("composition_seed", request.compositionSeed?.let { BigInteger(java.lang.Long.toUnsignedString(it)) })
             .put("wild", request.renderWild == true)
             .put("error_policy", compiler.requiredString("error_policy"))
-        val input = JSONObject()
-            .put("request", JSONObject().put("score", score).put("options", options))
-            .put("hard_policy", hardPolicy)
-            .put("operational_budget", operationalBudget)
-            .put("clip", clipPolicy())
+        val source = request.parentHistoryId?.let { readHistory(it) }
+        val input = if (source?.forkContextJson != null) {
+            val item = source.history
+            val metadata = JSONObject(item.renderMetadataJson)
+            val history = JSONObject().put("score", score).put("render_seed", item.renderSeed)
+                .put("composition_seed", item.compositionSeed).put("render_wild", item.renderWild)
+                .put("catalog_id", item.colorCatalogId).put("render_canvas_aspect", item.canvasAspect)
+                .put("render_color_catalog_id", metadata.opt("render_color_catalog_id"))
+                .put("render_canvas_aspect_id", metadata.opt("render_canvas_aspect_id"))
+                .put("render_color_map", metadata.optJSONObject("render_color_map"))
+            val overrides = JSONObject().put("svg_profile", svgProfile)
+                .put("render_seed", java.lang.Long.toUnsignedString(renderSeed))
+                .put("wild", request.renderWild == true)
+                .put("catalog_id", catalogId).put("color_map", JSONObject(colors))
+                .put("canvas_aspect_id", request.canvasAspect).put("canvas_height", canvas.height)
+            request.compositionSeed?.let { overrides.put("composition_seed", java.lang.Long.toUnsignedString(it)) }
+            app.inku.mobile.pipeline.SavedWorkCore.call(JSONObject().put("action", "render_request")
+                .put("bytes", source.forkContextJson).put("history", history).put("overrides", overrides))
+                .getJSONObject("request")
+        } else {
+            JSONObject().put("request", JSONObject().put("score", score).put("options", options))
+                .put("hard_policy", hardPolicy).put("operational_budget", operationalBudget).put("clip", clipPolicy())
+        }
         val maxSvgBytes = if (generatedWork) readSvgLimitBytes() else SvgOutputLimit.CONSUMER_BYTES
         val native = binding.renderSavedSvgLimited(input.toString().encodeToByteArray(), maxSvgBytes)
         val output = JSONObject(native.jsonBytes.toString(Charsets.UTF_8))
@@ -706,6 +725,8 @@ class AndroidWorkPipeline(
         val rendered = JSONObject(view.renderedJson)
         val svg = rendered.requiredString("svg")
         val metadata = rendered.requiredObject("metadata")
+        listOf("completion_ranges", "catalog_reading", "laws_layers", "laws_basis", "image_ddl", "description_ddl", "route")
+            .forEach(metadata::remove)
         val canvas = canvas(canvasId)
         val catalog = ColorCatalogs.find(catalogId)
         metadata
@@ -759,19 +780,11 @@ class AndroidWorkPipeline(
         // Kept with the work only when there are any, as the server keeps them.
         loggedRenderWarnings(metadata, "pipeline performance")?.let { diagnostics.put("render_warnings", it) }
         metadata.put("pipeline_diagnostics", diagnostics)
-        snapshot.optJSONObject("completion_ranges")?.let { metadata.put("completion_ranges", it) }
-        snapshot.optJSONObject("catalog_reading")?.let { metadata.put("catalog_reading", it) }
-        // The work keeps the layers its laws placed and their basis, as the
-        // server keeps them in the work's fork context.
-        putLawsRecords(metadata, lawsRecordsOf(snapshot))
-        // A work written from an image keeps the run's record with it, as the
-        // server keeps `image_ddl`: references and rounds, no image or SVG.
-        snapshot.optJSONObject("image_ddl")?.let { record ->
-            metadata.put("image_ddl", record).put("elapsed_image_ms", execution.metrics["image"] ?: 0L)
+        snapshot.optJSONObject("image_ddl")?.let {
+            metadata.put("elapsed_image_ms", execution.metrics["image"] ?: 0L)
         }
-        descriptionRecord?.let { record ->
-            metadata.put("description_ddl", record).put("route", "read_and_draw")
-                .put("elapsed_read_and_draw_ms", execution.metrics["read_and_draw"] ?: 0L)
+        descriptionRecord?.let {
+            metadata.put("elapsed_read_and_draw_ms", execution.metrics["read_and_draw"] ?: 0L)
         }
         val renderHash = renderHash(delivery.requiredObject("score"), metadata, catalogId)
         metadata.put("render_hash", renderHash).put("render_hash_short", renderHash.takeLast(4).uppercase())
@@ -792,6 +805,9 @@ class AndroidWorkPipeline(
             sketchText = sketch.text,
             sketchGrain = null,
             sketchState = sketch.state,
+            drawRoute = resultOptions.optionalString("draw_route"),
+            sketchRequested = if (resultOptions.has("sketch_requested")) resultOptions.getBoolean("sketch_requested") else null,
+            compositionRequested = if (resultOptions.has("composition_requested")) resultOptions.getBoolean("composition_requested") else null,
             managedHistoryLink = ManagedHistoryLinkInput(
                 ownerId = OWNER_ID,
                 variationId = view.variationId,
@@ -816,11 +832,6 @@ class AndroidWorkPipeline(
         source: ManagedHistoryRead?,
         managedReplay: ManagedHistoryReplayInput? = null,
     ): PaintResult {
-        source?.history?.renderMetadataJson?.let { JSONObject(it).optJSONObject("completion_ranges") }
-            ?.let { metadata.put("completion_ranges", it) }
-        // Drawn without a run, the child keeps its parent's laws records, as the
-        // server keeps them on its edge.
-        putLawsRecords(metadata, source?.history?.renderMetadataJson?.let { lawsRecordsOf(JSONObject(it)) })
         val hash = renderHash(JSONObject(scoreJson), metadata, metadata.optString("catalog_id", "default"))
         metadata.put("render_hash", hash).put("render_hash_short", hash.takeLast(4).uppercase())
         return PaintResult(
@@ -839,6 +850,9 @@ class AndroidWorkPipeline(
             sketchText = request.sketch.text,
             sketchGrain = request.sketch.grain,
             sketchState = request.sketch.claimedState,
+            drawRoute = source?.history?.drawRoute,
+            sketchRequested = source?.history?.sketchRequested,
+            compositionRequested = source?.history?.compositionRequested,
             managedHistoryReplay = managedReplay,
         )
     }
@@ -868,7 +882,7 @@ class AndroidWorkPipeline(
         metadata: JSONObject,
     ): ManagedHistoryReplayInput? {
         val saved = source?.forkContextJson?.let(::JSONObject) ?: return null
-        val savedHostOptions = saved.requiredObject("host_options")
+        val savedHostOptions = saved.requiredObject("host").requiredObject("host_options")
         val hostOptions = JSONObject(savedHostOptions.toString())
             .put("render_seed", request.renderSeed?.let(java.lang.Long::toUnsignedString) ?: JSONObject.NULL)
             .put("composition_seed", request.compositionSeed?.let(java.lang.Long::toUnsignedString) ?: JSONObject.NULL)
@@ -876,7 +890,7 @@ class AndroidWorkPipeline(
             .put("canvas_aspect", request.canvasAspect)
             .put("catalog_id", catalogId)
             .put("catalog_mode", "fixed")
-        val priorDiagnostics = saved.requiredObject("pipeline_diagnostics")
+        val priorDiagnostics = saved.requiredObject("diagnostics")
         val diagnostics = JSONObject()
             .put("upstream_diagnostics", priorDiagnostics.requiredArray("upstream_diagnostics"))
             .put("downstream_diagnostics", priorDiagnostics.requiredArray("downstream_diagnostics"))
@@ -937,7 +951,7 @@ class AndroidWorkPipeline(
         val parentMetadata = history?.history?.renderMetadataJson
             ?.let { runCatching { JSONObject(it) }.getOrNull() }
         val inheritedRenderSeed = inherited?.renderSeed
-            ?: saved?.requiredObject("host_options")?.optionalUnsignedLong("render_seed")
+            ?: saved?.requiredObject("host")?.requiredObject("host_options")?.optionalUnsignedLong("render_seed")
         val renderSeed = request.renderSeed ?: inheritedRenderSeed ?: newRenderSeed()
         val requestedLang = InstructionLanguages.normalize(
             request.instructionLang
@@ -966,11 +980,12 @@ class AndroidWorkPipeline(
                 ),
             )
             else -> {
-                val macroCatalog = saved.requiredObject("macro_catalog")
+                val savedHost = saved.requiredObject("host")
+                val macroCatalog = savedHost.requiredObject("macro_catalog")
                 val parentConfig = configBuilder.fromSavedConfig(
                     configJson = saved.requiredObject("config").toString(),
-                    renderColorMaps = saved.requiredObject("color_maps").stringMaps(),
-                    macroLocksJson = macroCatalog.requiredArray("definition_locks").toString(),
+                    renderColorMaps = savedHost.requiredObject("color_maps").stringMaps(),
+                    macroLocksJson = saved.requiredObject("document").requiredArray("macro_locks").toString(),
                     macroDiagnosticsJson = macroCatalog.requiredArray("diagnostics").toString(),
                 )
                 if (preserveSavedConfig) parentConfig else {
@@ -1028,12 +1043,12 @@ class AndroidWorkPipeline(
                 completionRangesJson = when {
                     descriptionFlow -> null
                     inherited != null -> inherited.completionRangesJson
-                    else -> parentMetadata?.optJSONObject("completion_ranges")?.toString()?.takeIf { saved != null }
+                    else -> saved?.optJSONObject("completion_ranges")?.toString()
                 },
                 lawsRecordsJson = when {
                     descriptionFlow -> null
                     inherited != null -> inherited.lawsRecordsJson
-                    else -> lawsRecordsOf(parentMetadata)?.takeIf { saved != null }
+                    else -> lawsRecordsOf(saved)
                 },
                 declareCanvas = request.parentHistoryId == null && inherited == null && parentVariationId == null,
             ),

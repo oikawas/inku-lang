@@ -282,7 +282,7 @@ def _validate_history_column_coverage(
     mapped_columns = {
         mapping["column"]
         for mapping in mappings
-        if "column" in mapping and "related_record" not in mapping
+        if "column" in mapping and "related_record" not in mapping and "related_table" not in mapping
     }
     unclassified = physical_columns - mapped_columns - extension_set
     if unclassified:
@@ -366,6 +366,14 @@ def _validate_android(
                 if physical_mapping["constant"] is None and not logical_records[record_name][field_name]["nullable"]:
                     raise ContractError(f"null constant for non-null Android field {field_name}")
                 continue
+            if "related_table" in physical_mapping:
+                related_table = tables[physical_mapping["related_table"]]
+                _check_physical_field("android", record_name, field_name,
+                                      logical_records[record_name][field_name], physical_mapping, related_table)
+                left, separator, right = physical_mapping.get("join", "").partition("=")
+                if not separator or left not in table["columns"] or right not in related_table["columns"]:
+                    raise ContractError(f"invalid related-table join for Android {field_name}")
+                continue
             if "related_record" in physical_mapping:
                 related = physical_mapping["related_record"]
                 if related not in host["records"]:
@@ -398,8 +406,9 @@ def _validate_android(
     render_hash_indices = [
         index for index in history["indices"] if index.get("columnNames") == ["render_hash"]
     ]
-    if not render_hash_indices or any(index.get("unique") for index in render_hash_indices):
-        raise ContractError("Android render_hash index must exist and remain non-unique")
+    # Room 15 removed the unused render_hash index; hashes remain non-unique.
+    if any(index.get("unique") for index in render_hash_indices):
+        raise ContractError("Android render_hash index must remain non-unique")
     if not _has_unique_index(history, ["lineage_node_id"]):
         raise ContractError("Android history lineage_node_id must be unique")
     nodes = tables[host["records"]["lineage_nodes"]["table"]]

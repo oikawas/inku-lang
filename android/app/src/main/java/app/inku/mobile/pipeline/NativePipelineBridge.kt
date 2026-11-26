@@ -48,6 +48,7 @@ object NativePipelineBridge : SharedPipelineBinding {
      */
     external fun ddl3dSnapshot(inputBytes: ByteArray): ByteArray
     external fun lineageGenerations(inputBytes: ByteArray): ByteArray
+    external fun savedWork(inputBytes: ByteArray): ByteArray
     external fun modelCatalog(inputBytes: ByteArray): ByteArray
     external fun providerAdmission(inputBytes: ByteArray): ByteArray
 

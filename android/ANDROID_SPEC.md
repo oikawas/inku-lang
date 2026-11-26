@@ -1,5 +1,9 @@
 # inku Android Implementation Notes
 
+## Saved work context and search
+
+The shared core creates and validates `inku.saved-work-context.v1`, derives child contexts, and builds saved-render requests. Room 16 stores the chosen drawing route, sketch, and composition. At startup the host upgrades old Android contexts together and reports any refusal without writing changes. Links without works are counted and retained. Works and canvas searches match complete, prefix, and suffix work IDs.
+
 ## 2026-11-15 "Sign in with ChatGPT": the general action names, and the host's copies gone
 
 Step 6 (the shared core's tidying). Nothing the author sees changes.

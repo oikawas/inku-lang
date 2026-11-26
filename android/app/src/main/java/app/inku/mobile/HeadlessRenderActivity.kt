@@ -355,7 +355,8 @@ class HeadlessRenderActivity : Activity() {
             canvasFit = CameraImageDdl.CANVAS_FIT,
         )
         val drawMs = System.currentTimeMillis() - drawStarted
-        val record = JSONObject(item.renderMetadataJson).optJSONObject("image_ddl")
+        val record = repository.readManagedHistory(app.inku.mobile.pipeline.AndroidWorkPipeline.OWNER_ID, item.id)
+            ?.forkContextJson?.let(::JSONObject)?.optJSONObject("image_ddl")
         withContext(Dispatchers.IO) {
             File(outputDir, "timings.json").writeText(
                 JSONObject()

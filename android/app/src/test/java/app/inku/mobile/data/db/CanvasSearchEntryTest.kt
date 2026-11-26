@@ -26,4 +26,11 @@ class CanvasSearchEntryTest {
         assertTrue(entry.matches("feedbabe"))
         assertFalse(entry.matches("another river"))
     }
+
+    @Test fun workIdPrefixAndSuffixFindTheWork() {
+        assertTrue(entry.matches(workId.take(8)))
+        assertTrue(entry.matches(workId.takeLast(12).uppercase()))
+        assertFalse(entry.matches("deadbeef0000"))
+        assertTrue(entry.matches("river"))
+    }
 }

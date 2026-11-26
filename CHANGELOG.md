@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The shared work pack API supports `refinement` rows for refining imported works.
-
 - Android counts lineage generations in the shared core and shows “Lineage maximum-current” on Works cards and in the full-screen viewer menu. Long-press the label to see what the numbers mean.
 
 - Swift counts lineage generations in the shared core and shows the maximum and current generations on the workspace lineage tab.
@@ -822,6 +820,7 @@ Saved works also offer random or Vision autonomous refinement. The author sets t
 ## v2.15.402 (2026-11-26 / Build 1478)
 
 - Server work packs carry refinement records. The Web Library lets you review and import a work pack.
+- The shared work pack API supports `refinement` rows for refining imported works.
 
 ## v2.15.401 (2026-11-24 / Build 1477)
 

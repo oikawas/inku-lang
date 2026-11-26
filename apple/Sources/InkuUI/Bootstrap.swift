@@ -523,6 +523,13 @@ struct Bootstrap: @unchecked Sendable {
         return maximum
     }
 
+    func workPackColorMaps() throws -> [String: Data] {
+        try Dictionary(uniqueKeysWithValues: catalogRecords.map { record in
+            guard let id = record["id"] as? String else { throw HostError("color_catalogs_invalid") }
+            return (id, try Self.bytes(Self.renderColorMap(for: record)))
+        })
+    }
+
     func replayOptions(catalogID: String, canvasID: String) throws -> ReplayOptions {
         guard let record = catalogRecords.first(where: { $0["id"] as? String == catalogID }),
               let canvas = canvases.first(where: { $0.id == canvasID }) else {

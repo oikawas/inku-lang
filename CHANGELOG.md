@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Swift work packs export refinement records. Imported works can be refined when their saved settings can be restored.
+
 - Android counts lineage generations in the shared core and shows “Lineage maximum-current” on Works cards and in the full-screen viewer menu. Long-press the label to see what the numbers mean.
 
 - Swift counts lineage generations in the shared core and shows the maximum and current generations on the workspace lineage tab.

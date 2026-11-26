@@ -294,11 +294,17 @@ public actor PipelineHost {
               context["clip"].object != nil, context["authority"].object != nil else {
             throw HostError("saved_authoring_context_unavailable")
         }
+        var authority = context["authority"]
+        let revision = authority["revision"].string ?? "0"
+        if authority["revision"].string == nil {
+            authority["revision"] = .string(revision)
+            authority["protocol_version"] = .string("inku.variation-authority.v1")
+        }
         return SavedAuthoringContext(configuration: context["configuration"].data,
             renderOptions: context["options"].data, clipPolicy: context["clip"].data,
             document: context["document"].object == nil ? nil : context["document"].data,
             authority: try context["authority"].requiredString("authority"),
-            origin: try context["authority"].requiredString("origin"), revision: try context["authority"].requiredString("revision"), authorityJSON: context["authority"].data,
+            origin: try authority.requiredString("origin"), revision: revision, authorityJSON: authority.data,
             completionRanges: context["completion_ranges"].object == nil ? nil : context["completion_ranges"].data,
             lawsRecords: LawsRecords.of(context)?.data,
             imageDDL: context["image_ddl"].object == nil ? nil : context["image_ddl"].data,
@@ -327,18 +333,18 @@ public actor PipelineHost {
     }
 
     public func savedAuthoringSummaries(workIDs: [String]) async throws -> [String: SavedAuthoringSummary] {
-        let locations = Set(workIDs).compactMap { id -> (workID: String, executionID: String, effectID: String)? in
-            guard let location = try? WorkIdentity.location(id) else { return nil }
-            return (id, location.executionID, location.effectID)
+        let locations = Set(workIDs).map { id in
+            let location = try? WorkIdentity.location(id)
+            return (workID: id, executionID: location?.executionID ?? "", effectID: location?.effectID ?? "")
         }
         return try await database.savedAuthoringSummaries(locations: locations)
     }
 
     /// Read only persisted display provenance, without decoding each complete performance.
     public func savedDisplayLabels(workIDs: [String]) async throws -> [String: String] {
-        let locations = Set(workIDs).compactMap { id -> (workID: String, executionID: String, effectID: String)? in
-            guard let location = try? WorkIdentity.location(id) else { return nil }
-            return (id, location.executionID, location.effectID)
+        let locations = Set(workIDs).map { id in
+            let location = try? WorkIdentity.location(id)
+            return (workID: id, executionID: location?.executionID ?? "", effectID: location?.effectID ?? "")
         }
         return try await database.savedDisplayLabels(locations: locations)
     }
@@ -360,14 +366,19 @@ public actor PipelineHost {
         return try rendered.requiredString("svg")
     }
 
-    private func savedPerformanceContext(workID: String) async throws -> ExactJSON {
-        let location = try WorkIdentity.location(workID)
-        guard let bytes = try await database.acknowledgement(executionID: location.executionID, effectID: location.effectID) else {
+    public func savedPerformanceContext(workID: String) async throws -> ExactJSON {
+        guard let bytes = try await database.performanceContext(workID: workID) else {
             throw HostError("saved_performance_context_unavailable")
         }
-        let ack = try ExactJSON(data: bytes)
-        guard ack["work_id"].string == workID else { throw HostError("saved_performance_context_invalid") }
-        return try ack.requiredObject("performance")
+        return try ExactJSON(data: bytes)
+    }
+
+    public static func validateImportedPerformance(work: SavedWork, bytes: Data) -> Data? {
+        guard var context = try? ExactJSON(data: bytes),
+              let score = try? ExactJSON(data: Data(work.score.utf8)) else { return nil }
+        context["score_sha256"] = .string(WorkIdentity.sha256(score.data))
+        guard (try? SavedPerformance.renderRequest(work: work, context: context, renderSeed: nil, wild: nil)) != nil else { return nil }
+        return context.data
     }
 
     /// Ordinary replay compares SVGs without creating an execution, history row or lineage child.
@@ -422,12 +433,9 @@ public actor PipelineHost {
         }
         guard derivationKind != "touch_change" else { throw HostError("touch_refinement_retired") }
         let source = try await restoreSavedWork(workID: workID)
-        let location = try WorkIdentity.location(workID)
-        guard let acknowledgement = try await database.acknowledgement(executionID: location.executionID, effectID: location.effectID) else { throw HostError("saved_performance_context_unavailable") }
-        let ack = try ExactJSON(data: acknowledgement)
-        guard ack["work_id"].string == workID, let parentNodeID = source.lineageNodeID,
+        let context = try await savedPerformanceContext(workID: workID)
+        guard let parentNodeID = source.lineageNodeID,
               let parentNode = try await database.node(id: parentNodeID) else { throw HostError("saved_performance_context_invalid") }
-        let context = try ack.requiredObject("performance")
         let request = try SavedPerformance.renderRequest(work: source, context: context, renderSeed: renderSeed, wild: wild,
                                                         replayOptions: replayOptions, compositionSeed: compositionSeed)
         _ = try metadataText(derivationMetadata)

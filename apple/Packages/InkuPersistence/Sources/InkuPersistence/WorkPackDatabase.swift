@@ -93,9 +93,10 @@ extension InkuDatabase {
     }
 
     /// All accepted records are inserted in one transaction; any failed constraint rolls it back.
-    public func importWorkPack(_ reader: WorkPackReader) throws -> WorkPackDecision {
+    public func importWorkPack(_ reader: WorkPackReader, colorMaps: [String: Data] = [:],
+                               validateContext: @Sendable (SavedWork, Data) -> Data? = { _, data in data }) throws -> WorkPackDecision {
         try queue.write { db in
-            let plan = try packDecision(reader, db: db)
+            var plan = try packDecision(reader, db: db)
             func insert(_ object: [String: Any], columns: [String], table: String,
                         overrides: [String: DatabaseValue] = [:]) throws {
                 let present = columns.filter { object[$0] != nil || overrides[$0] != nil }
@@ -147,6 +148,28 @@ extension InkuDatabase {
                 let signature = row["signature"] as? String ?? (language == "en" ? "Reader: \(model) / \(date)" : "読み手: \(model) / \(date)")
                 try db.execute(sql: "INSERT INTO auxiliary_colophons (id,target_node_id,branch_snapshot,model,at,language,generated_body,adopted_body,signature,warnings_json,fact_sheet_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)", arguments: [row["id"] as! String, target, row["branch_snapshot"] as! String, model, at, language, row["generated_body"] as? String ?? row["body"] as! String, row["adopted_body"] as? String, signature, row["warnings_json"] as! String, row["fact_sheet_json"] as! String])
             }
+            let acceptedRefinements = Set(plan.refinementIDs)
+            let editions = Dictionary(uniqueKeysWithValues: reader.records.compactMap { record -> (String, String)? in
+                guard record.kind == "refinement", acceptedRefinements.contains(record.key),
+                      let edition = record.identity["saijiki"] ?? nil else { return nil }
+                return (record.key, edition)
+            })
+            try reader.forEach(kind: "refinement", keys: plan.refinementIDs) { row in
+                guard let id = row["history_id"] as? String, let edition = editions[id],
+                      let work = try SavedWork.fetchOne(db, key: id),
+                      let context = try WorkPackRefinement.importedContext(row: row, work: work, edition: edition, colorMaps: colorMaps),
+                      let validated = validateContext(work, context) else {
+                    plan.refinementContextsSkipped += 1
+                    return
+                }
+                let options = row["options"] as? [String: Any]
+                try db.execute(sql: """
+                    UPDATE history SET ddl = json_extract(CAST(? AS TEXT), '$.document.source'),
+                        catalog_mode = ?, draw_route = ? WHERE id = ?
+                    """, arguments: [validated, options?["catalog_mode"] as? String, options?["route"] as? String, id])
+                try db.execute(sql: "INSERT INTO imported_performance_contexts (work_id, context) VALUES (?, ?)",
+                               arguments: [id, validated])
+            }
             return plan
         }
     }
@@ -177,7 +200,9 @@ extension InkuDatabase {
             }
             // Count only rows that core will emit; retain their IDs, not their encoded bodies.
             for id in works where try annotationLine(id) != nil { annotations.append(id) }
-            let counts = ["history": works.count, "lineage_node": nodes.count, "lineage_edge": edges.count, "annotation": annotations.count, "colophon": colophons.count]
+            let refinements = try works.filter { try WorkPackRefinement.exportLine(workID: $0, db: db) != nil }
+            var counts = ["history": works.count, "lineage_node": nodes.count, "lineage_edge": edges.count, "annotation": annotations.count, "colophon": colophons.count]
+            if !refinements.isEmpty { counts["refinement"] = refinements.count }
             let header: [String: Any] = ["kind": "header", "exported_at": Int64(Date().timeIntervalSince1970 * 1000), "producer": ["host": host, "app_version": appVersion, "build": build, "schema_version": Self.currentSchemaVersion], "counts": counts]
             guard FileManager.default.createFile(atPath: destination.path, contents: nil) else { throw WorkPackError.invalid("cannot create file") }
             let output = try FileHandle(forWritingTo: destination)
@@ -227,6 +252,10 @@ extension InkuDatabase {
                     let generated: String = row["generated_body"], adopted: String? = row["adopted_body"]
                     let object: [String: Any] = ["id": id, "target_node_id": row["target_node_id"] as String, "branch_snapshot": row["branch_snapshot"] as String, "model": row["model"] as String, "at": row["at"] as Int64, "language": row["language"] as String, "body": adopted ?? generated, "generated_body": generated, "adopted_body": adopted as Any? ?? NSNull(), "signature": row["signature"] as String, "warnings_json": row["warnings_json"] as String, "fact_sheet_json": row["fact_sheet_json"] as String]
                     try writeRecord("colophon", object)
+                }
+                for id in refinements {
+                    guard let line = try WorkPackRefinement.exportLine(workID: id, db: db) else { throw WorkPackError.invalid("missing refinement") }
+                    try write(line)
                 }
             } catch { try? FileManager.default.removeItem(at: destination); throw error }
         }

@@ -1,5 +1,13 @@
 # inku Android Implementation Notes
 
+## 2026-11-26 Theme foundation (light / dark / system), typography, and 3D theme sync
+
+As Step 1 of the iPhone UI port, Android now supports light, dark, and system-following themes alongside typography and 3D theme synchronization.
+
+- Theme preference (`ThemePreference`: `system` / `light` / `dark`, default `system`) is persisted under `ui_theme` and drives `inkuColorScheme(darkTheme)`, `LocalInkuColors` (`inkuExtendedColors(darkTheme)`), and system bar icon appearance.
+- Text scaling uses the same 5 steps as iPhone (`90% / 100% / 110% / 120% / 130%`), with `inkuTypography` enforcing a `12sp` minimum floor (legacy stored values normalize to the nearest step).
+- The 3D viewer (`Ddl3DController` / `Ddl3DCanvas`) forwards the active theme (`"dark"` or `"light"`) in `load-work`.
+
 Room 17 allows null `render_hash`, `color_catalog_id` and `canvas_aspect` on saved works. Redrawing uses default colors and canvas when absent, and does not calculate and store a hash for the original work.
 
 ## Saved work context and search

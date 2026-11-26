@@ -37,7 +37,7 @@ import app.inku.mobile.data.ModelCatalog
 import app.inku.mobile.data.catalogRequest
 import app.inku.mobile.data.strings
 import app.inku.mobile.ui.i18n.InkuStrings
-import app.inku.mobile.ui.theme.ActiveRowTint
+import app.inku.mobile.ui.theme.LocalInkuColors
 import app.inku.mobile.ui.theme.Dimens
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -229,7 +229,7 @@ private fun ModelCatalogEntry(
     val scheme = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(Dimens.radiusCard),
-        color = if (checked) ActiveRowTint else scheme.surface,
+        color = if (checked) LocalInkuColors.current.activeRowTint else scheme.surface,
         border = BorderStroke(Dimens.hairline, if (checked) scheme.primary else scheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {

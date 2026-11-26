@@ -8,15 +8,21 @@ import androidx.compose.ui.unit.sp
 
 val LocalUiTextScale = compositionLocalOf { 1f }
 
+const val MIN_SCALED_FONT_SIZE_SP: Float = 12f
+
 /** App text magnification. sp continues to honor the device font scale. */
 fun inkuTypography(scale: Float): Typography {
-    val factor = if (scale.isFinite()) scale.coerceIn(1f, 1.5f) else 1f
+    val factor = if (scale.isFinite()) scale.coerceIn(0.9f, 1.5f) else 1f
     val base = Typography()
-    fun TextStyle.magnified(): TextStyle = copy(
-        fontSize = fontSize * factor,
-        lineHeight = lineHeight * factor,
-        letterSpacing = letterSpacing * factor,
-    )
+    fun TextStyle.magnified(): TextStyle {
+        val scaledSize = (fontSize.value * factor).coerceAtLeast(MIN_SCALED_FONT_SIZE_SP)
+        val scaledLineHeight = (lineHeight.value * factor).coerceAtLeast(scaledSize)
+        return copy(
+            fontSize = scaledSize.sp,
+            lineHeight = scaledLineHeight.sp,
+            letterSpacing = letterSpacing * factor,
+        )
+    }
     return Typography(
         displayLarge = base.displayLarge.magnified(),
         displayMedium = base.displayMedium.magnified(),

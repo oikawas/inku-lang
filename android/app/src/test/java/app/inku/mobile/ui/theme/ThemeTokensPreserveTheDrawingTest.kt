@@ -76,6 +76,42 @@ class ThemeTokensPreserveTheDrawingTest {
         }
     }
 
+    @Test
+    fun themePreferenceAndPalettesResolveLightAndDarkCleanly() {
+        assertEquals(ThemePreference.System, ThemePreference.fromStorage(null))
+        assertEquals(ThemePreference.System, ThemePreference.fromStorage("unknown"))
+        assertEquals(ThemePreference.Light, ThemePreference.fromStorage("light"))
+        assertEquals(ThemePreference.Dark, ThemePreference.fromStorage("DARK"))
+
+        assertEquals(true, resolveDarkTheme(ThemePreference.System, systemDark = true))
+        assertEquals(false, resolveDarkTheme(ThemePreference.System, systemDark = false))
+        assertEquals(false, resolveDarkTheme(ThemePreference.Light, systemDark = true))
+        assertEquals(true, resolveDarkTheme(ThemePreference.Dark, systemDark = false))
+
+        assertEquals(InkuDarkColors, inkuColorScheme(darkTheme = true))
+        assertEquals(InkuLightColors, inkuColorScheme(darkTheme = false))
+        assertTrue(inkuExtendedColors(darkTheme = true).isDark)
+        assertTrue(!inkuExtendedColors(darkTheme = false).isDark)
+        assertTrue(InkuDarkColors.background != InkuLightColors.background)
+    }
+
+    @Test
+    fun inkuTypographyFloorsEveryStyleAtMinimumSpEvenAtNinetyPercent() {
+        val compact = inkuTypography(0.9f)
+        listOf(
+            compact.displayLarge, compact.displayMedium, compact.displaySmall,
+            compact.headlineLarge, compact.headlineMedium, compact.headlineSmall,
+            compact.titleLarge, compact.titleMedium, compact.titleSmall,
+            compact.bodyLarge, compact.bodyMedium, compact.bodySmall,
+            compact.labelLarge, compact.labelMedium, compact.labelSmall,
+        ).forEach { style ->
+            assertTrue("scaled fontSize ${style.fontSize} fell below ${MIN_SCALED_FONT_SIZE_SP}sp",
+                style.fontSize.value >= MIN_SCALED_FONT_SIZE_SP)
+            assertTrue("scaled lineHeight ${style.lineHeight} fell below fontSize ${style.fontSize}",
+                style.lineHeight.value >= style.fontSize.value)
+        }
+    }
+
     // --- reading the tokens -------------------------------------------------
 
     /**

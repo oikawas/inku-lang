@@ -1,5 +1,13 @@
 # inku Android 実装メモ
 
+## 2026-11-26 テーマ基盤（ライト／ダーク／システム追従）と文字サイズ・3D テーマ同期
+
+iPhone UI 移植の Step 1 として、ライト／ダーク／システム追従のテーマ基盤と文字サイズ・3D テーマ同期を整備した。
+
+- テーマ設定（`ThemePreference`：`system` / `light` / `dark`、既定 `system`）を `ui_theme` に保存し、`inkuColorScheme(darkTheme)` と `LocalInkuColors`（`inkuExtendedColors(darkTheme)`）で全画面の配色・枠線・ステータス色・システムバーの明暗を切り替える。
+- 文字サイズは iPhone と同じ 5 段階（`90% / 100% / 110% / 120% / 130%`）とし、`inkuTypography` は最小 `12sp` の下限を保つ（旧設定値は最も近い段階に正規化）。
+- 3D ビューア（`Ddl3DController` / `Ddl3DCanvas`）は現在のテーマに応じて `load-work` に `"dark"` または `"light"` を送る。
+
 Room 17では保存作品の `render_hash`・`color_catalog_id`・`canvas_aspect` がNULLを許す。値が無い作品の再描画は既定の色と画面を使い、hashを計算して保存しない。
 
 ## 保存作品の文脈と検索

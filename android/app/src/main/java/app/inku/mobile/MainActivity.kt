@@ -3,6 +3,7 @@ package app.inku.mobile
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,7 +25,7 @@ import androidx.compose.ui.res.stringResource
 import app.inku.mobile.data.db.RoomV10ResetCoordinator
 import app.inku.mobile.ui.InkuApp
 import app.inku.mobile.ui.theme.Dimens
-import app.inku.mobile.ui.theme.InkuColors
+import app.inku.mobile.ui.theme.inkuColorScheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -74,8 +75,9 @@ internal fun DatabaseStartupGate(
     LaunchedEffect(attempt) {
         if (result == null) result = withContext(Dispatchers.IO) { prepare() }
     }
+    val startupColors = inkuColorScheme(isSystemInDarkTheme())
     when (result) {
-        null -> MaterialTheme(colorScheme = InkuColors) {
+        null -> MaterialTheme(colorScheme = startupColors) {
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
         }
         is RoomV10ResetCoordinator.Result.Ready -> content()
@@ -90,7 +92,7 @@ internal fun DatabaseStartupGate(
 
 @Composable
 internal fun DatabaseStartupRefusedScreen(onRetry: () -> Unit) {
-    MaterialTheme(colorScheme = InkuColors) {
+    MaterialTheme(colorScheme = inkuColorScheme(isSystemInDarkTheme())) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background,

@@ -256,5 +256,21 @@ class Ddl3DTest {
         assertTrue(init.contains("webView.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)"))
     }
 
+    @Test
+    fun themeChangeReloadsWithMatchingTheme() {
+        val clock = Clock()
+        val page = Page()
+        val controller = Ddl3DController(clock) { 11 }
+        controller.mount(page)
+        controller.update(Result.success("{}"), "ja", "light")
+        controller.receive(message(controller, "ready", "requestId" to 0))
+        assertEquals("light", page.sent.last().getString("theme"))
+        controller.update(Result.success("{}"), "ja", "dark")
+        assertEquals(2, page.sent.size)
+        assertEquals("dark", page.sent.last().getString("theme"))
+        controller.update(Result.success("{}"), "ja", "dark")
+        assertEquals(2, page.sent.size)
+    }
+
     private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 }

@@ -159,6 +159,20 @@ interface InkuStrings {
     val homeDrawPlaceholder: String
     val libraryMenuDescription: String
     val libraryOpenWorkActions: String
+    val viewerReturnTo2d: String
+    val viewerShare: String
+    val viewerOpenInStudio: String
+    val viewerCopyImage: String
+    val viewerImageCopied: String
+    val viewerCopyWorkId: String
+    val viewerOldest: String
+    val viewerCaptionShow: String
+    val viewerCaptionDirection: String
+    val viewerCaptionHorizontal: String
+    val viewerCaptionVertical: String
+    val viewerCaptionPosition: String
+    val viewerCaptionLeft: String
+    val viewerCaptionRight: String
     val textSizeStandard: String
     val textSizeLarge: String
     val textSizeLargest: String

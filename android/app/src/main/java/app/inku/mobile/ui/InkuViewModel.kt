@@ -1,7 +1,17 @@
 package app.inku.mobile.ui
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.SystemClock
+import app.inku.mobile.ui.settings.DrawDefaultEntry
+import app.inku.mobile.ui.settings.DrawDefaultPurpose
+import app.inku.mobile.ui.settings.DrawDefaultsState
+import app.inku.mobile.ui.settings.IMAGE_CANVAS_MATCH_ID
+import app.inku.mobile.ui.settings.SETTING_KEY_DRAW_DEFAULTS
+import app.inku.mobile.ui.settings.SETTING_KEY_IMAGE_UPLOAD_NOTICE_ACK
+import app.inku.mobile.ui.settings.resolveImageCanvasAspect
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.inku.mobile.InkuApplication
@@ -385,6 +395,15 @@ data class InkuUiState(
     val replayComparison: app.inku.mobile.data.refinement.ReplayComparison? = null,
     /** [SETTING_KEY_MODEL_PURPOSES]: which published models serve LLM and which Vision. */
     val modelPurposes: Map<String, Map<String, List<String>>> = emptyMap(),
+    val drawDefaults: DrawDefaultsState = DrawDefaultsState(),
+    val imageUploadNoticeAcknowledged: Boolean = false,
+    val pendingImageUploadConfirm: PendingImageUploadAction? = null,
+    val imageTabSelection: ImageTabSelection? = null,
+    val imageTabProvenance: String = "",
+    val imageTabCanvasAspect: String = IMAGE_CANVAS_MATCH_ID,
+    val imageTabCatalogId: String = "default",
+    val imageTabModelId: String = "",
+    val imageTabLoading: Boolean = false,
 ) {
     /**
      * Whether any operation is running.
@@ -531,8 +550,24 @@ enum class CaptionPosition(val storageValue: String) {
     }
 }
 
+enum class PendingImageUploadAction {
+    Camera,
+    ImageTab,
+}
+
+data class ImageTabSelection(
+    val id: Long,
+    val originalWidth: Int,
+    val originalHeight: Int,
+    val sentWidth: Int,
+    val sentHeight: Int,
+    val nearestFormatId: String,
+    val origin: CameraInputOrigin,
+)
+
 enum class SettingsPane {
     Home,
+    DrawDefaults,
     Models,
     ChatGpt,
     Demo,
@@ -544,6 +579,7 @@ enum class SettingsPane {
 
 enum class ComposeMode {
     Write,
+    Image,
     Batch,
 }
 
@@ -616,6 +652,11 @@ class InkuViewModel @JvmOverloads constructor(
     private var cameraRunSerial: Long = 0L
     private var cameraComposeSnapshot: InkuUiState? = null
     private var cameraRetryInput: CameraDrawRunInput? = null
+    private var imageTabPrepared: PreparedImageDdlInput? = null
+    private var imageTabPreview: Bitmap? = null
+    private var imageTabSelectionSerial: Long = 0L
+
+    fun imageTabPreviewBitmap(): Bitmap? = imageTabPreview
     // The run a camera capture stopped in for an answer. Its photo goes with
     // that run's approval or resume and with no other run's.
     private var cameraPipelineExecutionId: String? = null
@@ -898,77 +939,331 @@ class InkuViewModel @JvmOverloads constructor(
         }
     }
 
-    fun requestCameraCaptureDirect() {
-        if (!canRequestCameraInput()) return
-        beginCameraInput()
+    fun updateDrawDefault(purpose: DrawDefaultPurpose, entry: DrawDefaultEntry) {
+        val updated = localState.value.drawDefaults.withPurpose(purpose, entry)
+        localState.value = localState.value.copy(drawDefaults = updated)
+        persistSetting(SETTING_KEY_DRAW_DEFAULTS, updated.toJson())
     }
 
-    private fun canRequestCameraInput(): Boolean {
+    fun resetDrawDefault(purpose: DrawDefaultPurpose) {
+        updateDrawDefault(purpose, DrawDefaultsState.defaultFor(purpose))
+    }
+
+    fun setImageTabProvenance(value: String) {
+        localState.value = localState.value.copy(imageTabProvenance = value)
+    }
+
+    fun setImageTabCanvasAspect(aspectId: String) {
+        localState.value = localState.value.copy(imageTabCanvasAspect = aspectId)
+    }
+
+    fun setImageTabCatalogId(catalogId: String) {
+        localState.value = localState.value.copy(imageTabCatalogId = CatalogSelection.normalizedSelectionId(catalogId))
+    }
+
+    fun setImageTabModelId(modelId: String) {
+        localState.value = localState.value.copy(imageTabModelId = modelId.trim())
+    }
+
+    fun clearImageTabSelection() {
+        imageTabPrepared = null
+        imageTabPreview = null
+        localState.value = localState.value.copy(
+            imageTabSelection = null,
+            imageTabProvenance = "",
+            imageTabLoading = false,
+        )
+    }
+
+    fun selectImageFromUri(uri: Uri) {
+        if (localState.value.isRunning) return
+        val app = getApplication<Application>()
+        val imageDefaults = localState.value.drawDefaults.image
+        localState.value = localState.value.copy(imageTabLoading = true, message = null)
+        guardedScope.launch {
+            var tempFile: java.io.File? = null
+            try {
+                tempFile = withContext(Dispatchers.IO) {
+                    val file = cameraFiles.createPendingCapture()
+                    app.contentResolver.openInputStream(uri)?.use { input ->
+                        file.outputStream().use { output -> input.copyTo(output) }
+                    } ?: error("Cannot open image stream")
+                    file
+                }
+                loadPreparedImageIntoTab(
+                    file = tempFile,
+                    origin = CameraInputOrigin.PhotoPicker,
+                    applyImageDefaults = localState.value.imageTabSelection == null,
+                    imageDefaults = imageDefaults,
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                localState.value = localState.value.copy(
+                    imageTabLoading = false,
+                    message = strings().cameraDecodeFailed,
+                )
+            } finally {
+                cameraFiles.delete(tempFile)
+            }
+        }
+    }
+
+    private suspend fun loadPreparedImageIntoTab(
+        file: java.io.File,
+        origin: CameraInputOrigin,
+        applyImageDefaults: Boolean,
+        imageDefaults: DrawDefaultEntry,
+    ): PreparedImageDdlInput {
+        val prepared = withContext(Dispatchers.IO) { ImageDdlInputs.prepare(file) }
+        val preview = withContext(Dispatchers.IO) {
+            BitmapFactory.decodeByteArray(prepared.jpeg, 0, prepared.jpeg.size)
+        }
+        imageTabSelectionSerial += 1
+        val serial = imageTabSelectionSerial
+        imageTabPrepared = prepared
+        imageTabPreview = preview
         val current = localState.value
-        return !current.isRunning && current.cameraCaptureState != CameraCaptureState.Capturing
-    }
-
-    private fun beginCameraInput() {
-        cameraRunSerial += 1
-        cameraJob?.cancel()
-        cameraFiles.delete(pendingCameraFile)
-        discardStagedCameraPhoto()
-        pendingCameraFile = null
-        cameraComposeSnapshot = localState.value.copy(
-            cameraCaptureState = CameraCaptureState.Idle,
-            isDrawing = false,
+        val selection = ImageTabSelection(
+            id = serial,
+            originalWidth = prepared.originalWidth,
+            originalHeight = prepared.originalHeight,
+            sentWidth = prepared.reference.width,
+            sentHeight = prepared.reference.height,
+            nearestFormatId = prepared.nearestFormatId,
+            origin = origin,
+        )
+        localState.value = current.copy(
+            imageTabSelection = selection,
+            imageTabCanvasAspect = if (applyImageDefaults) imageDefaults.canvasAspect else current.imageTabCanvasAspect,
+            imageTabCatalogId = if (applyImageDefaults) imageDefaults.catalogId else current.imageTabCatalogId,
+            imageTabModelId = if (applyImageDefaults) imageDefaults.modelId else current.imageTabModelId,
+            imageTabLoading = false,
             message = null,
         )
-        cameraRetryInput = null
-        startCameraCapture()
+        return prepared
     }
 
-    private fun startCameraCapture() {
+    fun confirmImageUploadNotice() {
+        val action = localState.value.pendingImageUploadConfirm ?: return
+        localState.value = localState.value.copy(
+            imageUploadNoticeAcknowledged = true,
+            pendingImageUploadConfirm = null,
+        )
+        persistSetting(SETTING_KEY_IMAGE_UPLOAD_NOTICE_ACK, JSONObject().put("acknowledged", true).toString())
+        when (action) {
+            PendingImageUploadAction.Camera -> launchSystemCameraCapture()
+            PendingImageUploadAction.ImageTab -> executeDrawFromImageTab()
+        }
+    }
+
+    fun cancelImageUploadNotice() {
+        localState.value = localState.value.copy(pendingImageUploadConfirm = null)
+    }
+
+    fun requestDrawFromImage() {
+        val current = localState.value
+        if (current.isRunning || current.imageTabLoading) return
+        if (current.imageTabSelection == null || imageTabPrepared == null) return
+        val visionModelId = current.imageTabModelId.ifBlank { current.selectedModelId }
+        if (!isLocalVisionModel(visionModelId) && !current.imageUploadNoticeAcknowledged) {
+            localState.value = current.copy(pendingImageUploadConfirm = PendingImageUploadAction.ImageTab)
+            return
+        }
+        executeDrawFromImageTab()
+    }
+
+    private fun executeDrawFromImageTab() {
+        val current = localState.value
+        val selection = current.imageTabSelection ?: return
+        val prepared = imageTabPrepared ?: return
+        if (current.isRunning) return
+        val visionModelId = current.imageTabModelId.ifBlank { current.selectedModelId }
+        val resolvedAspect = resolveImageCanvasAspect(current.imageTabCanvasAspect, prepared.nearestFormatId)
+        val catalogId = CatalogSelection.normalizedSelectionId(current.imageTabCatalogId)
+        val provenanceNote = current.imageTabProvenance.trim()
+        val uiLanguageCode = current.uiLanguage.code
+        val renderWild = current.drawDefaults.image.renderWild
+
+        val runId = beginDrawingRun(keepDescriptionParent = false)
+        drawingJob = guardedScope.launch {
+            try {
+                val providers = providerSettings.first()
+                val assets = modelAssets.first()
+                modelReadinessIssue(visionModelId, providers, assets)?.let { issue ->
+                    if (isCurrentDrawingRun(runId)) {
+                        localState.value = localState.value.copy(
+                            isDrawing = false,
+                            message = readinessMessage(issue, visionModelId, providers),
+                        )
+                    }
+                    return@launch
+                }
+                val item = if (CameraImageDdl.usesImageDdl(visionModelId)) {
+                    val provenance = CameraImageDdl.provenance(selection.origin, visionModelId, prepared)
+                    val request = app.inku.mobile.pipeline.PaintRequest(
+                        description = provenanceNote,
+                        stage1Model = visionModelId,
+                        stage2Model = visionModelId,
+                        colorCatalogId = catalogId,
+                        canvasAspect = resolvedAspect,
+                        autoRepair = true,
+                        instructionLang = InstructionLanguages.AUTO,
+                        uiLang = uiLanguageCode,
+                        sketch = SketchInput(),
+                        inputProvenance = provenance,
+                        renderWild = renderWild,
+                        canvasFit = CameraImageDdl.CANVAS_FIT,
+                    )
+                    val interpreted = withContext(Dispatchers.IO) {
+                        repository.interpretImage(prepared, request)
+                    }
+                    if (!isCurrentDrawingRun(runId)) return@launch
+                    withContext(Dispatchers.IO) {
+                        repository.composeFromDdl(
+                            description = provenanceNote,
+                            ddl = interpreted.normalizedDdl,
+                            catalogId = catalogId,
+                            canvasAspect = resolvedAspect,
+                            stage1ModelId = visionModelId,
+                            stage2ModelId = visionModelId,
+                            autoRepair = true,
+                            litertStage1PromptOptimization = false,
+                            lineage = LineageDeclaration(),
+                            instructionLang = InstructionLanguages.AUTO,
+                            uiLang = uiLanguageCode,
+                            sketch = SketchInput(),
+                            inputProvenance = provenance,
+                            executionId = interpreted.executionId,
+                            originalPhoto = null,
+                            renderWild = renderWild,
+                            canvasFit = CameraImageDdl.CANVAS_FIT,
+                            beforeSave = {
+                                if (!isCurrentDrawingRun(runId)) throw CancellationException("Image draw was cancelled before save.")
+                            },
+                        )
+                    }
+                } else {
+                    withContext(Dispatchers.IO) { repository.warmupLocalModelIfReady(visionModelId) }
+                    val request = VisionAnalysisRequest(
+                        normalizedJpeg = prepared.jpeg,
+                        width = prepared.reference.width,
+                        height = prepared.reference.height,
+                        languageCode = uiLanguageCode,
+                        modelId = visionModelId,
+                    )
+                    val analysis = repository.analyzeVision(request)
+                    if (analysis.text.isBlank()) throw IllegalStateException(strings().cameraEmptyResult)
+                    val described = repository.writeCameraDescription(
+                        CameraDescriptionRequest(
+                            observation = analysis.text.trim(),
+                            modelId = visionModelId,
+                            languageCode = uiLanguageCode,
+                        ),
+                    )
+                    val provenance = CameraInputProvenance.fromAnalysis(request, analysis, selection.origin).copy(
+                        descriptionModelId = described.modelId,
+                        descriptionPromptVersion = CameraDescriptionPrompts.VERSION,
+                    )
+                    val interpreted = withContext(Dispatchers.IO) {
+                        repository.interpret(
+                            description = described.text,
+                            catalogId = catalogId,
+                            canvasAspect = resolvedAspect,
+                            stage1ModelId = visionModelId,
+                            stage2ModelId = visionModelId,
+                            autoRepair = true,
+                            litertStage1PromptOptimization = false,
+                            instructionLang = InstructionLanguages.AUTO,
+                            uiLang = uiLanguageCode,
+                            sketch = SketchInput(),
+                            inputProvenance = provenance,
+                            renderWild = renderWild,
+                        )
+                    }
+                    if (!isCurrentDrawingRun(runId)) return@launch
+                    withContext(Dispatchers.IO) {
+                        repository.composeFromDdl(
+                            description = described.text,
+                            ddl = interpreted.normalizedDdl,
+                            catalogId = catalogId,
+                            canvasAspect = resolvedAspect,
+                            stage1ModelId = visionModelId,
+                            stage2ModelId = visionModelId,
+                            autoRepair = true,
+                            litertStage1PromptOptimization = false,
+                            lineage = LineageDeclaration(),
+                            instructionLang = InstructionLanguages.AUTO,
+                            uiLang = uiLanguageCode,
+                            sketch = SketchInput(),
+                            inputProvenance = provenance,
+                            executionId = interpreted.executionId,
+                            originalPhoto = null,
+                            renderWild = renderWild,
+                            beforeSave = {
+                                if (!isCurrentDrawingRun(runId)) throw CancellationException("Image draw was cancelled before save.")
+                            },
+                        )
+                    }
+                }
+                if (!isCurrentDrawingRun(runId)) return@launch
+                adoptSavedHistory(item, activeExecution = true, isCurrent = { isCurrentDrawingRun(runId) }) { s ->
+                    s.copy(
+                        prompt = item.originalInput,
+                        ddl = item.normalizedDdl.orEmpty(),
+                        ddlEditedAfterGeneration = false,
+                        confirmDdlOverwrite = false,
+                        lineageDetached = false,
+                        isDrawing = false,
+                        quickDrawCompletionId = if (s.tab != AppTab.Compose) item.id else s.quickDrawCompletionId,
+                        quickDrawHapticSerial = s.quickDrawHapticSerial + 1,
+                        message = strings().statusRendered(item.renderHashShort),
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: PipelineInteractionRequired) {
+                if (isCurrentDrawingRun(runId)) presentPipelineInteraction(error)
+            } catch (error: Throwable) {
+                if (isCurrentDrawingRun(runId)) {
+                    localState.value = localState.value.copy(
+                        isDrawing = false,
+                        message = messageFor(error, strings(), strings().cameraAnalysisFailed),
+                    )
+                }
+            }
+        }
+    }
+
+    fun requestCameraCaptureDirect() {
+        if (!canRequestCameraInput()) return
+        val current = localState.value
+        val visionModelId = current.drawDefaults.image.modelId.ifBlank { current.selectedModelId }
+        guardedScope.launch {
+            val providers = providerSettings.first()
+            val assets = modelAssets.first()
+            modelReadinessIssue(visionModelId, providers, assets)?.let { issue ->
+                localState.value = localState.value.copy(
+                    message = readinessMessage(issue, visionModelId, providers),
+                )
+                return@launch
+            }
+            if (!isLocalVisionModel(visionModelId) && !localState.value.imageUploadNoticeAcknowledged) {
+                localState.value = localState.value.copy(pendingImageUploadConfirm = PendingImageUploadAction.Camera)
+                return@launch
+            }
+            launchSystemCameraCapture()
+        }
+    }
+
+    private fun launchSystemCameraCapture() {
         cameraRunSerial += 1
         val serial = cameraRunSerial
         cameraJob?.cancel()
         cameraFiles.delete(pendingCameraFile)
         pendingCameraFile = null
-        localState.value = localState.value.copy(
-            pipelineView = null,
-            cameraSourcePhotoPath = null,
-            historyAuthority = null,
-            historyDescriptionLocked = null,
-            historyAuthorityLoading = false,
-        )
         cameraJob = guardedScope.launch {
             try {
-                val snapshot = cameraComposeSnapshot ?: localState.value
-                val cameraProviders = providerSettings.first()
-                val cameraAssets = modelAssets.first()
-                val visionModelId = snapshot.selectedModelId
-                // A ChatGPT plan model reads the photo through the shared core's
-                // image run (2026-10-24); it is ready while the plan can be used.
-                modelReadinessIssue(visionModelId, cameraProviders, cameraAssets)?.let { issue ->
-                    if (serial == cameraRunSerial) {
-                        localState.value = localState.value.copy(
-                            cameraCaptureState = CameraCaptureState.Failed(CameraFailure.ModelNotReady),
-                            message = readinessMessage(issue, visionModelId, cameraProviders),
-                        )
-                    }
-                    return@launch
-                }
-                cameraDrawReadiness(snapshot, cameraProviders, cameraAssets)?.let { message ->
-                    if (serial == cameraRunSerial) {
-                        localState.value = localState.value.copy(
-                            cameraCaptureState = CameraCaptureState.Failed(CameraFailure.DrawModelNotReady),
-                            message = message,
-                        )
-                    }
-                    return@launch
-                }
-                // Load a local Vision model while the author is still framing the shot.
-                if (isLocalVisionModel(visionModelId)) {
-                    litertWarmupJob?.cancel()
-                    litertWarmupJob = guardedScope.launch(Dispatchers.IO) {
-                        runCatching { repository.warmupLocalModelIfReady(visionModelId) }
-                    }
-                }
                 val file = withContext(Dispatchers.IO) { cameraFiles.createPendingCapture() }
                 if (serial != cameraRunSerial) {
                     cameraFiles.delete(file)
@@ -987,58 +1282,61 @@ class InkuViewModel @JvmOverloads constructor(
                 pendingCameraFile = null
                 if (serial == cameraRunSerial) {
                     localState.value = localState.value.copy(
-                        cameraCaptureState = CameraCaptureState.Failed(CameraFailure.CaptureUnavailable),
+                        cameraCaptureState = CameraCaptureState.Idle,
+                        message = strings().cameraCaptureUnavailable,
                     )
                 }
             }
         }
     }
 
+    private fun canRequestCameraInput(): Boolean {
+        val current = localState.value
+        return !current.isRunning && current.cameraCaptureState != CameraCaptureState.Capturing
+    }
+
     fun onCameraCaptureResult(success: Boolean) {
         val file = pendingCameraFile
         pendingCameraFile = null
+        localState.value = localState.value.copy(cameraCaptureState = CameraCaptureState.Idle)
         if (!success) {
             cameraFiles.delete(file)
-            restoreCameraComposeSnapshot()
             return
         }
         if (file == null || !file.isFile || file.length() == 0L) {
             cameraFiles.delete(file)
-            localState.value = localState.value.copy(
-                tab = AppTab.Compose,
-                composeMode = ComposeMode.Write,
-                cameraCaptureState = CameraCaptureState.Failed(CameraFailure.EmptyImage),
-            )
+            localState.value = localState.value.copy(message = strings().cameraEmptyImage)
             return
         }
-
-        cameraRunSerial += 1
-        val serial = cameraRunSerial
-        cameraJob?.cancel()
-        cameraJob = guardedScope.launch {
-            // A description model chosen over the preview was not there for the
-            // check before the capture; the drawing model is checked again
-            // before drawing (`cameraRouteReadiness`).
-            val snapshot = cameraComposeSnapshot ?: localState.value
-            val providers = providerSettings.first()
-            modelReadinessIssue(snapshot.selectedModelId, providers, modelAssets.first())?.let { issue ->
+        val imageDefaults = localState.value.drawDefaults.image
+        localState.value = localState.value.copy(
+            tab = AppTab.Compose,
+            composeMode = ComposeMode.Image,
+            canvasPresentationMode = false,
+            imageTabLoading = true,
+            imageTabProvenance = "",
+            message = null,
+        )
+        guardedScope.launch {
+            try {
+                loadPreparedImageIntoTab(
+                    file = file,
+                    origin = CameraInputOrigin.Camera,
+                    applyImageDefaults = true,
+                    imageDefaults = imageDefaults,
+                )
+                executeDrawFromImageTab()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                localState.value = localState.value.copy(
+                    imageTabLoading = false,
+                    message = strings().cameraDecodeFailed,
+                )
+            } finally {
+                // Original photo is never retained for new captures.
                 cameraFiles.delete(file)
-                if (serial == cameraRunSerial) {
-                    localState.value = localState.value.copy(
-                        tab = AppTab.Compose,
-                        composeMode = ComposeMode.Write,
-                        cameraCaptureState = CameraCaptureState.Failed(CameraFailure.ModelNotReady),
-                        message = readinessMessage(issue, snapshot.selectedModelId, providers),
-                    )
-                }
-                return@launch
             }
-            runCameraInstantPrint(
-                serial = serial,
-                file = file,
-                origin = CameraInputOrigin.Camera,
-                cleanup = { cameraFiles.delete(it) },
-            )
         }
     }
 
@@ -1550,6 +1848,9 @@ class InkuViewModel @JvmOverloads constructor(
         discardStagedCameraPhoto()
         cameraRetryInput = null
         promptEditedByUser = true
+        val describeDefaults = localState.value.drawDefaults.describe
+        val nextModelId = describeDefaults.modelId.ifBlank { localState.value.selectedModelId }
+        val nextRoute = if (app.inku.mobile.llm.isLocalVisionModel(nextModelId)) DrawRoute.Stages else describeDefaults.drawRoute
         localState.value = localState.value.copy(
             prompt = "",
             ddl = "",
@@ -1566,12 +1867,18 @@ class InkuViewModel @JvmOverloads constructor(
             canvasPresentationMode = false,
             presentationHistory = null,
             presentationSequence = emptyList(),
-            sketchMode = if (localState.value.drawRoute == DrawRoute.ReadAndDraw && !app.inku.mobile.llm.isLocalVisionModel(localState.value.selectedModelId)) SketchMode.On else Sketches.DEFAULT_MODE,
+            drawRoute = nextRoute,
+            sketchMode = describeDefaults.sketchMode,
+            descriptionComposition = describeDefaults.descriptionComposition,
+            renderWild = describeDefaults.renderWild,
+            selectedCatalogId = CatalogSelection.normalizedSelectionId(describeDefaults.catalogId),
+            selectedModelId = nextModelId,
+            selectedStage2ModelId = nextModelId,
             cameraSourcePhotoPath = null,
             lineageDetached = true,
             ddlEditedAfterGeneration = false,
             cameraCaptureState = localState.value.cameraCaptureState.clearCameraOrigin(),
-            selectedCanvasAspect = CanvasAspects.newSelectionOrDefault(localState.value.selectedCanvasAspect),
+            selectedCanvasAspect = CanvasAspects.newSelectionOrDefault(describeDefaults.canvasAspect),
             message = null,
         )
         discardDraftsLater(listOfNotNull(abandoned), oldJob, cancel = true)
@@ -2466,8 +2773,19 @@ class InkuViewModel @JvmOverloads constructor(
             localState.value = localState.value.copy(quickDrawFailure = error)
             return
         }
+        val describeDefaults = current.drawDefaults.describe
+        val nextModelId = describeDefaults.modelId.ifBlank { current.selectedModelId }
+        val nextRoute = if (app.inku.mobile.llm.isLocalVisionModel(nextModelId)) DrawRoute.Stages else describeDefaults.drawRoute
         val prepared = localState.value.copy(
             prompt = text,
+            drawRoute = nextRoute,
+            sketchMode = describeDefaults.sketchMode,
+            descriptionComposition = describeDefaults.descriptionComposition,
+            renderWild = describeDefaults.renderWild,
+            selectedCatalogId = CatalogSelection.normalizedSelectionId(describeDefaults.catalogId),
+            selectedCanvasAspect = CanvasAspects.newSelectionOrDefault(describeDefaults.canvasAspect),
+            selectedModelId = nextModelId,
+            selectedStage2ModelId = nextModelId,
             lineageDetached = true,
             pendingDescriptionParent = null,
             ddlEditedAfterGeneration = false,
@@ -4873,6 +5191,10 @@ class InkuViewModel @JvmOverloads constructor(
         val drawMotionEnabled = settings[SETTING_KEY_DRAW_MOTION_ENABLED]
             ?.let { JSONObject(it).optBoolean("enabled", current.drawMotionEnabled) }
             ?: current.drawMotionEnabled
+        val drawDefaults = DrawDefaultsState.fromJson(settings[SETTING_KEY_DRAW_DEFAULTS])
+        val imageUploadNoticeAcknowledged = settings[SETTING_KEY_IMAGE_UPLOAD_NOTICE_ACK]
+            ?.let { runCatching { JSONObject(it).optBoolean("acknowledged", false) }.getOrDefault(false) }
+            ?: current.imageUploadNoticeAcknowledged
         val mascotKind = settings[SETTING_KEY_MASCOT_KIND]?.let { JSONObject(it).optString("value", current.mascotKind) } ?: current.mascotKind
         val demoSeed = settings["demo_seed_phrase"]?.let { JSONObject(it).optString("value", current.demoSeed) } ?: current.demoSeed
         val demoInterval = settings["demo_interval_seconds"]?.let { JSONObject(it).optInt("value", current.demoIntervalSeconds) } ?: current.demoIntervalSeconds
@@ -4913,6 +5235,11 @@ class InkuViewModel @JvmOverloads constructor(
             captionVertical = captionVertical,
             captionPosition = captionPosition,
             drawMotionEnabled = drawMotionEnabled,
+            drawDefaults = drawDefaults,
+            imageUploadNoticeAcknowledged = imageUploadNoticeAcknowledged,
+            imageTabCanvasAspect = drawDefaults.image.canvasAspect,
+            imageTabCatalogId = drawDefaults.image.catalogId,
+            imageTabModelId = drawDefaults.image.modelId,
             mascotKind = mascotKind,
             demoSeed = demoSeed,
             demoIntervalSeconds = demoInterval.coerceIn(1, 999),

@@ -1,5 +1,14 @@
 # inku Android Implementation Notes
 
+## 2026-11-26 Studio 3 tabs, Image tab, Drawing defaults, and camera alignment (Step 5)
+
+As Step 5 of the iPhone UI port, Android aligns Studio inputs to 3 tabs (Description / Image / Batch), adds the Image tab and Drawing defaults settings, and aligns camera capture with the iPhone flow.
+
+- Studio 3-tab input switcher (`StudioInputTabs`): switches between `Description`, `Image`, and `Batch` inside Studio, with a Series shortcut pill in `StudioHeader` when a work is selected and an Image entry in Production tools. Existing DDL editing, completion approval, overwrite confirmation, IME-pinned action bars, and batch history/retry remain intact.
+- Image tab (`ui/studio/ImageDrawPanel.kt`): imports images via Android Photo Picker (`PickVisualMedia`) or file picker (`OpenDocument("image/*")`), displays a preview with original/sent dimensions and nearest canvas format, allows editing an optional provenance note, and lets the user choose Vision model, color catalog, and canvas ("Match image" plus all formats). Includes a first-time remote upload consent dialog persisted under `image_upload_notice_ack`.
+- Drawing defaults (`ui/settings/DrawDefaults.kt`, `DrawDefaultsPanel.kt`): adds a Settings pane for the four purposes (Description, Image, Text batch, Image folder) persisted immediately under `draw_defaults` (draw route, sketch, composition, Wild, color catalog, canvas, and model). Applied on new work (`clearPrompt`), quick draw (`startQuickDraw`), and image/camera runs.
+- Camera alignment to iPhone: retires in-app CameraX (`InAppCameraCapture`), preview model overlay, development card overlay (`CameraDevelopmentSurface`), and original photo storage for new captures. Camera launches the system camera (`ActivityResultContracts.TakePicture`) directly, deletes the temporary capture file after loading into the Studio Image tab, and draws immediately under the `Image` defaults with standard progress reporting (existing on-disk historical original photos are left untouched).
+
 ## 2026-11-26 Quick draw sheet, full-screen drawing wait, and completion notices (Step 4)
 
 As Step 4 of the iPhone UI port, Android adds the home quick draw sheet, full-screen waiting view, and completion banner/haptics/notifications.

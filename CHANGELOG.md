@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The CLI can export work packs, preview imports, and import them.
+
 - Android can import work packs from Works and export the open work. Room 17 preserves absent work hashes, color catalogs, and canvas aspects.
 
 - Android saves shared-core work contexts for refinement and redraw, migrates old contexts at startup, and searches work IDs by prefix and suffix.

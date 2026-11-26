@@ -125,6 +125,23 @@ def test_a_prefix_resolves_against_the_listing_without_pictures(server):
     assert anchored["anchor_id"] == WORK_C
 
 
+def test_swift_full_id_and_prefix_resolve(server, monkeypatch):
+    native = "d592c3d5" + "a" * 24 + "_8"
+    monkeypatch.setattr(__import__(__name__, fromlist=["ITEMS"]), "ITEMS", [
+        {"id": native + "0", "at": 100, "input": "other", "score": {}},
+        {"id": native, "at": 200, "input": "work", "score": {}},
+    ])
+    assert _run(["history", "show", native]) == 0
+    assert server[-1]["id"] == native
+    with pytest.raises(cli.CliError, match="ambiguous"):
+        _run(["history", "show", "d592c3d5"])
+    monkeypatch.setattr(__import__(__name__, fromlist=["ITEMS"]), "ITEMS", [
+        {"id": native, "at": 200, "input": "work", "score": {}},
+    ])
+    assert _run(["history", "show", "d592c3d5"]) == 0
+    assert server[-1]["id"] == native
+
+
 def test_an_ambiguous_prefix_is_refused_with_candidates(server):
     with pytest.raises(cli.CliError, match="ambiguous.*Use more characters") as error:
         _run(["history", "show", "76640192"])

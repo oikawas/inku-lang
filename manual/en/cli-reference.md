@@ -228,7 +228,7 @@ permission to hand it on.** A recipient is named by ID, and `history peers` is w
 A work shared with you appears in your own history list, carrying a mark that says it is
 somebody else's.
 
-### Exporting a work (ddl-export, export-card)
+### Exporting a work (ddl-export, export-card, workpack)
 
 | Flag | Contents |
 |---|---|
@@ -236,12 +236,20 @@ somebody else's.
 | `export-card HASH --out` / `-o` | The destination PNG path. A path ending in `/`, or an existing directory, receives the file as `inku-card-<the work's short hash>-<layout>.png`. Any other path is written as the PNG file itself. Required |
 | `export-card --layout {square,portrait}` | `square` is a 1080×1080 sheet; `portrait` is 1080×1350 |
 | `export-card --no-seal` | Leave off the small `inku` mark printed on the sheet. By default it is printed |
+| `workpack export WORK_ID [WORK_ID ...] -o PATH` | Export works selected by ID or unique ID prefix to a file or directory |
+| `workpack plan FILE` | Preview import counts and titles without saving works |
+| `workpack import FILE` | Import works from a pack without an interactive confirmation |
 
 `HASH` is the last four or more characters of the work's history hash.
 
     uv run inku-cli ddl-export WORK_ID -o work.ddl.json
     uv run inku-cli paint --input-mode ddl --file work.ddl.json
     uv run inku-cli export-card HASH -o ./cards/ --layout portrait
+    uv run inku-cli workpack export WORK_ID -o ./packs/
+    uv run inku-cli workpack plan work.inkupack
+    uv run inku-cli workpack import work.inkupack
+
+Use `workpack plan` to inspect a pack before importing it. Packs are limited to 256 MiB. When exporting to a directory, one work is named `inku-<first 12 ID characters>-<saved time>.inkupack`; multiple works use `inku-works-<current time>.inkupack`.
 
 ## Plugins and reference
 

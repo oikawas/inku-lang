@@ -227,7 +227,7 @@ uv run inku-cli replay WORK_ID --save-child
 `write` を渡すとその作品の星付け・ごみ箱への移動・削除もできるようになります。
 共有された作品は自分の履歴一覧に現れ、他人のものだと分かる印が付きます。
 
-### 作品の書き出し（ddl-export・export-card）
+### 作品の書き出し（ddl-export・export-card・workpack）
 
 | 旗 | 内容 |
 |---|---|
@@ -235,12 +235,20 @@ uv run inku-cli replay WORK_ID --save-child
 | `export-card HASH --out` / `-o` | 保存先のPNGパス。末尾が `/` のパス、または既存のディレクトリを指定すると、その中に `inku-card-<作品の短いhash>-<layout>.png` の名前で書きます。それ以外のパスは、そのままPNGファイルとして書きます。必須です |
 | `export-card --layout {square,portrait}` | `square` は1080×1080、`portrait` は1080×1350の紙です |
 | `export-card --no-seal` | 紙に小さく入る `inku` の印を入れません。省略時は入ります |
+| `workpack export WORK_ID [WORK_ID ...] -o PATH` | ID または一意な ID の頭で選んだ作品を、指定したファイルまたはディレクトリへ作品パックとして書き出す |
+| `workpack plan FILE` | パックの取り込み件数や題を表示する。作品は保存しない |
+| `workpack import FILE` | パックの作品を取り込む。確認画面は出さない |
 
 `HASH` は履歴のhashの下位4文字以上です。
 
     uv run inku-cli ddl-export WORK_ID -o work.ddl.json
     uv run inku-cli paint --input-mode ddl --file work.ddl.json
     uv run inku-cli export-card HASH -o ./cards/ --layout portrait
+    uv run inku-cli workpack export WORK_ID -o ./packs/
+    uv run inku-cli workpack plan work.inkupack
+    uv run inku-cli workpack import work.inkupack
+
+`workpack import` の前に `workpack plan` で内容を確認できます。パックの上限は 256 MiB です。書き出し先がディレクトリなら、1 作品は `inku-<IDの先頭12文字>-<保存日時>.inkupack`、複数作品は `inku-works-<現在日時>.inkupack` の名になります。
 
 ## プラグインと参照
 

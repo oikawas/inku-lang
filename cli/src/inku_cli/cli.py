@@ -24,6 +24,7 @@ import zipfile
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from importlib.metadata import PackageNotFoundError, version
 from http.cookies import SimpleCookie
 from pathlib import Path
@@ -1279,6 +1280,9 @@ def _fetch_history_item_by_id(client: ApiClient, ref: str, *, include_svg: bool 
             item for item in _fetch_all_history(client, include_svg=False)
             if str(item.get("id") or "").lower().startswith(needle)
         ]
+        exact = [item for item in matches if str(item.get("id") or "").lower() == needle]
+        if exact:
+            matches = exact
         if not matches:
             raise CliError(f"work id not found: {ref}")
         if len(matches) > 1:
@@ -3731,6 +3735,57 @@ def command_export_card(args: argparse.Namespace) -> int:
     return 0
 
 
+_MAX_WORKPACK_BYTES = 256 * 1024 * 1024
+
+
+def _workpack_multipart(path: Path) -> tuple[bytes, dict[str, str]]:
+    """Read a bounded pack and form a single multipart file part."""
+    try:
+        with path.open("rb") as source:
+            content = source.read(_MAX_WORKPACK_BYTES + 1)
+    except OSError as exc:
+        raise CliError(f"cannot read work pack {path}: {exc}") from exc
+    if len(content) > _MAX_WORKPACK_BYTES:
+        raise CliError("Work pack exceeds 256 MiB")
+    boundary = f"inku-{uuid.uuid4().hex}"
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; "
+            f"filename=\"work.inkupack\"\r\nContent-Type: application/x-ndjson\r\n\r\n").encode()
+    body += content + f"\r\n--{boundary}--\r\n".encode()
+    return body, {"Content-Type": f"multipart/form-data; boundary={boundary}"}
+
+
+def command_workpack_export(args: argparse.Namespace) -> int:
+    client = _configured_client(args, load_config())
+    items = [_fetch_history_item_by_id(client, ref, include_svg=False) for ref in args.work_ids]
+    ids = [item["id"] for item in items]
+    raw, _ = client.request_raw("POST", "/api/history/export-workpack", data={"ids": ids},
+                                headers={"Accept": "application/x-ndjson"})
+    out = Path(args.out)
+    if args.out.endswith(("/", os.sep)) or out.is_dir():
+        if len(items) == 1:
+            stamp = datetime.fromtimestamp(items[0]["at"] / 1000).strftime("%Y%m%d-%H%M")
+            name = f"inku-{items[0]['id'][:12]}-{stamp}.inkupack"
+        else:
+            name = f"inku-works-{datetime.now().strftime('%Y%m%d-%H%M')}.inkupack"
+        out = out / name
+    try:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(raw)
+    except OSError as exc:
+        raise CliError(f"cannot write work pack {out}: {exc}") from exc
+    _print_json({"ids": ids, "path": str(out), "bytes": len(raw)})
+    return 0
+
+
+def command_workpack_upload(args: argparse.Namespace) -> int:
+    body, headers = _workpack_multipart(Path(args.file))
+    client = _configured_client(args, load_config())
+    endpoint = "/api/history/import-workpack" + ("/plan" if args.workpack_action == "plan" else "")
+    answer, _ = client.request("POST", endpoint, content=body, headers=headers)
+    _print_json(answer)
+    return 0
+
+
 _SVG_VIEWBOX_RE = re.compile(r"<svg\b[^>]*?\bviewBox\s*=\s*[\"']\s*[-\d.eE+]+[\s,]+[-\d.eE+]+[\s,]+([\d.eE+]+)[\s,]+([\d.eE+]+)")
 
 def _svg_long_edge_size(svg: str, long_edge: int) -> dict[str, int]:
@@ -5276,6 +5331,18 @@ def build_parser() -> argparse.ArgumentParser:
     version_cmd = subparsers.add_parser("version", help="show CLI and server version/build information")
     _add_common_server_args(version_cmd)
     version_cmd.set_defaults(func=command_version)
+
+    workpack = subparsers.add_parser("workpack", help="export, preview or import a work pack")
+    _add_common_server_args(workpack)
+    workpack_sub = workpack.add_subparsers(dest="workpack_action", required=True)
+    workpack_export = workpack_sub.add_parser("export", help="export works to a work pack")
+    workpack_export.add_argument("work_ids", nargs="+", metavar="WORK_ID", help="work IDs or unique prefixes")
+    workpack_export.add_argument("--out", "-o", required=True, help="destination file or directory")
+    workpack_export.set_defaults(func=command_workpack_export)
+    for action in ("plan", "import"):
+        upload = workpack_sub.add_parser(action, help="preview an import" if action == "plan" else "import a work pack")
+        upload.add_argument("file", metavar="FILE", help="work pack to upload")
+        upload.set_defaults(func=command_workpack_upload)
 
     # lineage
     lineage = subparsers.add_parser("lineage", help="show or control the lineage of a work")

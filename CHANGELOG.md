@@ -10,8 +10,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Android saves shared-core work contexts for refinement and redraw, migrates old contexts at startup, and searches work IDs by prefix and suffix.
 
-- The Server uses the shared core for saved work context and work pack refinement records, and can save redraws of imported works as children. A refinement child does not inherit per-request inputs or flags such as supplied sketch text, artifact saving, or whether to count a generation; its request or defaults decide those values.
-
 - Android's native bridge gains the work pack functions `workpackReadLine`, `workpackPlan` and `workpackEncodeLine`. The saved work context rewrite keeps a saved document whose locks differ from the rebuilt ones only in order or aliases, and `derive` can replace the config and individual records.
 
 - The shared core now owns the saved work context `inku.saved-work-context.v1`: building, deriving, reading and rewriting it from each host's old shape, the redraw request, the work pack refinement conversions and the work ID search rule (`saved_work`). Work pack history lines can carry the route, sketch, composition and catalog choices of a work, so an imported work keeps them instead of showing N/A. Hosts switch to it in the next step.
@@ -826,6 +824,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.404 (2026-11-26 / Build 1480)
+
+- The Server uses the shared core for saved work context and work pack refinement records, and can save redraws of imported works as children. A refinement child does not inherit per-request inputs or flags such as supplied sketch text, artifact saving, or whether to count a generation; its request or defaults decide those values.
 
 ## v2.15.403 (2026-11-26 / Build 1479)
 

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The Web refinement dialog stays open if closed while options are being drawn and asks the user to stop before closing.
+
 - The CLI can export work packs, preview imports, and import them.
 
 - Android can import work packs from Works and export the open work. Room 17 preserves absent work hashes, color catalogs, and canvas aspects.

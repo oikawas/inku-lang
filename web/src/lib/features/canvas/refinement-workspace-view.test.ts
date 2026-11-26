@@ -102,10 +102,18 @@ test('I-528: language comparison has no Canvas or Lineage entry point', () => {
 	assert.doesNotMatch(lineage, /'language'/);
 });
 
-test('unsaved options hide × while discard-and-close and save-and-close are the only ways out', () => {
+test('drawing or unsaved options hide × and all close routes share the guard', () => {
 	const shell = read('./CanvasRefinementWorkspace.svelte');
 	const header = shell.slice(shell.indexOf('<div class="refine-modal-header">'), shell.indexOf('</div>', shell.indexOf('<div class="refine-modal-header">')));
-	assert.match(header, /\{#if !refinementSession\.hasUnsaved\}\s*<button[^>]*onclick=\{onClose\}>×<\/button>\s*\{\/if\}/);
+	assert.match(header, /\{#if !refinementSession\.closeBlocked\}\s*<button[^>]*onclick=\{onClose\}>×<\/button>\s*\{\/if\}/);
+	assert.match(shell, /class="refine-modal-backdrop"[^>]*onclick=\{onClose\}/);
+	const panel = read('../../components/CanvasPanel.svelte');
+	assert.match(panel, /onClose=\{requestCloseRefineModal\}/);
+	assert.match(panel, /if \(refineModalOpen\) requestCloseRefineModal\(\)/);
+	assert.match(panel, /requestRefinementClose\(refinementSession,[\s\S]*?refineCloseWhileDrawing[\s\S]*?refineCloseNeedsDecision/);
+	assert.match(panel, /onbeforeunload=\{[\s\S]*?if \(refinementSession\.closeBlocked\) event\.preventDefault\(\)/);
+	assert.match(read('../../i18n/ja.ts'), /描いている間は閉じられません。停止してから閉じてください。/);
+	assert.match(read('../../i18n/en.ts'), /The options are still being drawn\. Stop them before closing\./);
 	const grid = read('./RefinementCandidateGrid.svelte');
 	assert.match(grid, /onclick=\{onDiscardAndClose\}/);
 	assert.match(grid, /onclick=\{onSaveAndClose\}/);

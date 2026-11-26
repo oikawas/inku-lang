@@ -618,6 +618,7 @@ export interface LangPack {
 	refineDiscardAndClose: string;
 	tooltipRefineDiscardAndClose: string;
 	refineCloseNeedsDecision: string;
+	refineCloseWhileDrawing: string;
 	refinePreviewBack: string;
 	refineSingleButton: string;
 	tooltipRefineSingle: string;

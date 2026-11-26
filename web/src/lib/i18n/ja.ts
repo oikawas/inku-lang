@@ -723,6 +723,7 @@ export const ja: LangPack = {
 	refineDiscardAndClose: 'すべて破棄して閉じる',
 	tooltipRefineDiscardAndClose: '未保存の候補をすべて捨てて閉じます。保存済みの候補は履歴に残ります。',
 	refineCloseNeedsDecision: '候補を保存するか、すべて破棄してから閉じてください。',
+	refineCloseWhileDrawing: '描いている間は閉じられません。停止してから閉じてください。',
 	refinePreviewBack: '一覧へ戻る',
 	refineSingleButton: '1案を作る',
 	tooltipRefineSingle: 'チェックした未保存の候補を先に保存してから、選択した1種類の要素だけを変えて1案を作ります。',

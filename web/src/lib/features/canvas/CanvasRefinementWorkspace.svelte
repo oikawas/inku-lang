@@ -126,8 +126,8 @@
 	{#if modalOpen}
 		<div class="refine-modal-header">
 			<h2 id="lineage-refine-dialog-title">{dialogTitle}</h2>
-			<!-- Unsaved options can leave only by saving or discarding them, so × is not offered then. -->
-			{#if !refinementSession.hasUnsaved}
+			<!-- Running work and unsaved options keep the dialog open. -->
+			{#if !refinementSession.closeBlocked}
 				<button type="button" aria-label={isJapanese ? '閉じる' : 'Close'} onclick={onClose}>×</button>
 			{/if}
 		</div>

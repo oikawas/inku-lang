@@ -41,6 +41,7 @@
 	import type { CanvasStatusHistoryItem as HistoryItem } from '$lib/features/canvas/view-types';
 	import { lineageTabText } from '$lib/features/canvas/lineage-tab-label';
 	import type { ProviderAttemptCount } from '$lib/paintStream';
+	import { requestRefinementClose } from '$lib/features/canvas/refinement-session.svelte';
 	import type {
 		RefinementSession,
 		RefinementView,
@@ -560,14 +561,11 @@
 		}
 	}
 
-	// Unsaved options pin the dialog open: it is left only by saving the
-	// chosen ones or discarding them all, so no unsaved work stays behind
-	// while another screen is shown.
+	// Keep the active work and unsaved options visible until they are resolved.
 	function requestCloseRefineModal(): void {
-		if (refinementSession.hasUnsaved) {
-			refinementSession.setStatus(t().refineCloseNeedsDecision);
-			return;
-		}
+		if (!requestRefinementClose(refinementSession, {
+			drawing: t().refineCloseWhileDrawing, unsaved: t().refineCloseNeedsDecision
+		})) return;
 		void closeRefineModal();
 	}
 
@@ -718,7 +716,7 @@
 <svelte:window
 	onbeforeunload={(event) => {
 		// Reloading or closing the tab would lose them just the same.
-		if (refinementSession.hasUnsaved) event.preventDefault();
+		if (refinementSession.closeBlocked) event.preventDefault();
 	}}
 	onkeydown={(event) => {
 		if (event.key !== 'Escape') return;

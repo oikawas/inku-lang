@@ -725,6 +725,7 @@ export const en: LangPack = {
 	refineDiscardAndClose: 'Discard all and close',
 	tooltipRefineDiscardAndClose: 'Drops every unsaved option and closes. Options already saved stay in the history.',
 	refineCloseNeedsDecision: 'Save the chosen options, or discard them all, before closing.',
+	refineCloseWhileDrawing: 'The options are still being drawn. Stop them before closing.',
 	refinePreviewBack: 'Back to all options',
 	refineSingleButton: 'Make one option',
 	tooltipRefineSingle: 'Saves the checked unsaved options first, then makes one alternative by varying only the one chosen element.',

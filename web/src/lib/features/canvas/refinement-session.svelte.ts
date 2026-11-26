@@ -50,6 +50,8 @@ export type RefinementSession = {
 	readonly previewId: string | null;
 	/** Options not yet saved: the dialog does not close over them. */
 	readonly hasUnsaved: boolean;
+	/** A running operation or unsaved option keeps the dialog open. */
+	readonly closeBlocked: boolean;
 	readonly colorArrangementExhausted?: boolean;
 	/** The name of the ground the work being changed is on, shown in its dialog. */
 	readonly groundCurrent?: string | null;
@@ -61,6 +63,13 @@ export type RefinementSession = {
 	discardCandidates(): void;
 	setStatus(message: string | null): void;
 };
+
+/** Decide every ordinary close attempt using the session's current state. */
+export function requestRefinementClose(session: RefinementSession, messages: { drawing: string; unsaved: string }): boolean {
+	if (!session.closeBlocked) return true;
+	session.setStatus(session.busy || session.gridBusy ? messages.drawing : messages.unsaved);
+	return false;
+}
 
 type GridStart = {
 	includesReading: boolean;
@@ -284,6 +293,10 @@ export class RefinementSessionState implements RefinementSession {
 
 	get hasUnsaved(): boolean {
 		return this.candidates.some((candidate) => !candidate.saved);
+	}
+
+	get closeBlocked(): boolean {
+		return this.busy || this.gridBusy || this.hasUnsaved;
 	}
 
 	preview(id: string | null): void {

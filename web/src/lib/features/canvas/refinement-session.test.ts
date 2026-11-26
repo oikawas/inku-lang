@@ -5,7 +5,7 @@ const identity = <T>(value: T): T => value;
 const runeHost = globalThis as unknown as Record<string, unknown>;
 runeHost.$state = identity;
 
-const { RefinementSessionState } = await import('./refinement-session.svelte.ts');
+const { RefinementSessionState, requestRefinementClose } = await import('./refinement-session.svelte.ts');
 
 type FakeCandidate = {
 	id: string;
@@ -167,4 +167,48 @@ test('unsaved options hold the dialog until they are saved or discarded', () => 
 	assert.equal(session.hasUnsaved, true);
 	session.discardCandidates();
 	assert.deepEqual([session.candidates.length, session.previewId, session.hasUnsaved], [0, null, false]);
+});
+
+test('closing is blocked during either operation and until unsaved options are resolved', () => {
+	const session = new RefinementSessionState(fakeElapsed());
+	assert.equal(session.closeBlocked, false);
+	session.beginSingle();
+	assert.equal(session.closeBlocked, true);
+	session.finishSingle();
+	assert.equal(session.closeBlocked, false);
+	const run = session.beginGrid({ includesReading: true, taskLabel: 'composition', count: 1 });
+	assert.equal(session.closeBlocked, true);
+	session.abort();
+	assert.equal(session.closeBlocked, true, 'stay open until the aborted run settles');
+	session.finishGrid(run);
+	assert.equal(session.closeBlocked, false);
+	const next = session.beginGrid({ includesReading: false, taskLabel: 'layout', count: 1 });
+	session.commitCandidates(next, [candidate('a')] as never[]);
+	session.finishGrid(next);
+	assert.equal(session.closeBlocked, true);
+	session.discardCandidates();
+	assert.equal(session.closeBlocked, false);
+});
+
+test('backdrop, Escape and close button attempts give the drawing message until work settles', () => {
+	const session = new RefinementSessionState(fakeElapsed());
+	const messages = { drawing: 'drawing', unsaved: 'unsaved' };
+	for (const state of ['single', 'grid'] as const) {
+		const run = state === 'grid' ? session.beginGrid({ includesReading: true, taskLabel: 'composition', count: 1 }) : null;
+		if (state === 'single') session.beginSingle();
+		for (const route of ['backdrop', 'escape', 'button']) {
+			assert.equal(requestRefinementClose(session, messages), false, `${state}: ${route}`);
+			assert.equal(session.status, messages.drawing);
+		}
+		if (run) { session.abort(); session.finishGrid(run); }
+		else session.finishSingle();
+		assert.equal(requestRefinementClose(session, messages), true);
+	}
+	const run = session.beginGrid({ includesReading: false, taskLabel: 'layout', count: 1 });
+	session.commitCandidates(run, [candidate('a')] as never[]);
+	assert.equal(requestRefinementClose(session, messages), false);
+	assert.equal(session.status, messages.drawing, 'running takes precedence over unsaved');
+	session.finishGrid(run);
+	assert.equal(requestRefinementClose(session, messages), false);
+	assert.equal(session.status, messages.unsaved);
 });

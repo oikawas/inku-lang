@@ -2,6 +2,8 @@ package app.inku.mobile.data.refinement
 
 import app.inku.mobile.data.DdlSource
 import app.inku.mobile.data.db.HistoryItemEntity
+import app.inku.mobile.data.db.renderingCanvasAspect
+import app.inku.mobile.data.db.renderingCatalogId
 import app.inku.mobile.data.db.drawnWild
 import app.inku.mobile.data.model.WorkColorSnapshot
 import app.inku.mobile.data.model.workColorSnapshot
@@ -85,8 +87,8 @@ data class RefinementParent(
             description = description,
             ddl = item.normalizedDdl.orEmpty(),
             scoreJson = item.scoreJson,
-            catalogId = item.colorCatalogId,
-            canvasAspect = item.canvasAspect,
+            catalogId = item.renderingCatalogId,
+            canvasAspect = item.renderingCanvasAspect,
             stage1Model = item.stage1Model ?: "",
             stage2Model = item.stage2Model ?: "",
             seeds = PaintSeeds.of(item),

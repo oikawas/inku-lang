@@ -1,0 +1,90 @@
+package app.inku.mobile.data.workpack
+
+import java.io.File
+import app.inku.mobile.data.db.*
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class WorkPackTest {
+    @Test fun bothFixturesAreValidatedAndPlanned() {
+        val directory = File(requireNotNull(System.getProperty("inku.workPackFixtures")))
+        for (name in listOf("workpack-minimal.inkupack", "workpack-refinement.inkupack")) {
+            val cache = java.nio.file.Files.createTempDirectory("inku-workpack-test").toFile()
+            try {
+                directory.resolve(name).inputStream().use { input ->
+                    WorkPackReader.read(input, cache).use { pack ->
+                        val result = pack.plan(JSONArray(), JSONObject(), JSONObject())
+                        assertEquals(3, result.getJSONArray("works").length())
+                        assertEquals(2, result.getJSONArray("edges").length())
+                    }
+                }
+            } finally { cache.delete() }
+        }
+    }
+
+    @Test fun fixtureImportsUseTheProductionMapping() = runBlocking {
+        val directory = File(requireNotNull(System.getProperty("inku.workPackFixtures")))
+        for (name in listOf("workpack-minimal.inkupack", "workpack-refinement.inkupack")) {
+            val cache = java.nio.file.Files.createTempDirectory("inku-workpack-import").toFile()
+            val works = mutableListOf<HistoryItemEntity>()
+            val nodes = mutableListOf<LineageNodeEntity>()
+            val edges = mutableListOf<LineageEdgeEntity>()
+            val authorities = mutableListOf<VariationAuthorityEntity>()
+            val links = mutableListOf<PipelineHistoryLinkEntity>()
+            val sink = object : WorkPackSink {
+                override suspend fun history(item: HistoryItemEntity) { works.add(item) }
+                override suspend fun node(item: LineageNodeEntity) { nodes.add(item) }
+                override suspend fun edge(item: LineageEdgeEntity) { edges.add(item) }
+                override suspend fun authority(item: VariationAuthorityEntity) { authorities.add(item) }
+                override suspend fun link(item: PipelineHistoryLinkEntity) { links.add(item) }
+            }
+            try {
+                directory.resolve(name).inputStream().use { input -> WorkPackReader.read(input, cache).use { pack ->
+                    val plan = pack.plan(JSONArray(), JSONObject(), JSONObject())
+                    assertEquals(3, applyWorkPack(pack, plan, sink).size)
+                    assertEquals(3, works.size); assertEquals(3, nodes.size); assertEquals(2, edges.size)
+                    assertNull(works.first().renderHash); assertNull(works.first().colorCatalogId)
+                    assertNull(works.first().canvasAspect)
+                    val history = workPackHistory(works.first(), nodes.single { it.id == works.first().lineageNodeId })
+                    val line = requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "history").put("record", history)))
+                    val checked = JSONObject(app.inku.mobile.pipeline.NativePipelineBridge.workpackReadLine(line, 2).decodeToString())
+                    assertEquals("record", checked.getString("outcome"))
+                    val exported = JSONObject(line.decodeToString())
+                    assertTrue(exported.isNull("render_hash")); assertTrue(exported.isNull("catalog_id"))
+                    assertTrue(exported.isNull("render_canvas_aspect"))
+                    assertEquals(authorities.size, links.size)
+                    if (name.contains("refinement")) {
+                        assertTrue(links.isNotEmpty())
+                        assertEquals("en", JSONObject(works.single { it.id == "work-1" }.renderMetadataJson).getString("ui_lang"))
+                    }
+                    val repeated = pack.plan(JSONArray(works.map { it.id }), JSONObject(), JSONObject())
+                    assertEquals(0, repeated.getJSONArray("works").length())
+                } }
+            } finally { cache.delete() }
+        }
+    }
+
+    @Test fun encodedFixtureRecordsAreReadableByTheCore() {
+        val file = File(requireNotNull(System.getProperty("inku.workPackFixtures")), "workpack-minimal.inkupack")
+        val history = JSONObject(file.readLines()[1]).also { it.remove("kind") }
+        val encoded = requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "history").put("record", history)))
+        val checked = JSONObject(app.inku.mobile.pipeline.NativePipelineBridge.workpackReadLine(encoded, 2).decodeToString())
+        assertEquals("record", checked.getString("outcome"))
+        val exported = JSONObject(encoded.decodeToString())
+        assertTrue(exported.isNull("render_hash")); assertTrue(exported.isNull("catalog_id"))
+        assertTrue(exported.isNull("render_canvas_aspect"))
+    }
+
+    @Test fun encodedHeaderIsReadableByTheCore() {
+        val counts = JSONObject().put("history", 0).put("lineage_node", 0).put("lineage_edge", 0)
+            .put("annotation", 0).put("colophon", 0)
+        val producer = JSONObject().put("host", "android").put("app_version", "1").put("build", 1).put("schema_version", 17)
+        val header = JSONObject().put("kind", "header").put("exported_at", 1).put("producer", producer).put("counts", counts)
+        val line = requireNotNull(WorkPackEncoder.encode(header))
+        val result = JSONObject(app.inku.mobile.pipeline.NativePipelineBridge.workpackReadLine(line, 1).decodeToString())
+        assertEquals("header", result.getString("outcome"))
+    }
+}

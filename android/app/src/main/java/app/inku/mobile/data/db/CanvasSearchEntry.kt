@@ -23,7 +23,7 @@ data class CanvasSearchEntry(
     val id: String,
     @ColumnInfo(name = "original_input") val originalInput: String,
     @ColumnInfo(name = "source_text") val sourceText: String?,
-    @ColumnInfo(name = "render_hash") val renderHash: String,
+    @ColumnInfo(name = "render_hash") val renderHash: String?,
     @ColumnInfo(name = "render_metadata_json") val renderMetadataJson: String,
 ) {
     /** The description's hash in the render metadata; parse it once per entry, not per query. */
@@ -37,7 +37,7 @@ data class CanvasSearchEntry(
         if (query.isEmpty()) return true
         if ((idSearch ?: HistoryIdSearch.forQuery(query)).matches(id, query)) return true
         if ((sourceText ?: originalInput).contains(query, ignoreCase = true)) return true
-        return listOf(renderHash, descriptionHash).any { stored ->
+        return listOfNotNull(renderHash, descriptionHash).any { stored ->
             val hash = stored.lowercase()
             hash.startsWith(query) || hash.endsWith(query) ||
                 (':' !in query && hash.substringAfter(':').startsWith(query))

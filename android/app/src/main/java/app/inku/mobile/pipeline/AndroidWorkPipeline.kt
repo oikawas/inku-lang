@@ -882,7 +882,7 @@ class AndroidWorkPipeline(
         metadata: JSONObject,
     ): ManagedHistoryReplayInput? {
         val saved = source?.forkContextJson?.let(::JSONObject) ?: return null
-        val savedHostOptions = saved.requiredObject("host").requiredObject("host_options")
+        val savedHostOptions = saved.requiredObject("host").optJSONObject("host_options") ?: JSONObject()
         val hostOptions = JSONObject(savedHostOptions.toString())
             .put("render_seed", request.renderSeed?.let(java.lang.Long::toUnsignedString) ?: JSONObject.NULL)
             .put("composition_seed", request.compositionSeed?.let(java.lang.Long::toUnsignedString) ?: JSONObject.NULL)
@@ -890,12 +890,12 @@ class AndroidWorkPipeline(
             .put("canvas_aspect", request.canvasAspect)
             .put("catalog_id", catalogId)
             .put("catalog_mode", "fixed")
-        val priorDiagnostics = saved.requiredObject("diagnostics")
+        val priorDiagnostics = saved.optJSONObject("diagnostics")
         val diagnostics = JSONObject()
-            .put("upstream_diagnostics", priorDiagnostics.requiredArray("upstream_diagnostics"))
-            .put("downstream_diagnostics", priorDiagnostics.requiredArray("downstream_diagnostics"))
-            .put("resource_omissions", priorDiagnostics.requiredArray("resource_omissions"))
-            .put("relation_omissions", priorDiagnostics.requiredArray("relation_omissions"))
+            .put("upstream_diagnostics", priorDiagnostics?.optJSONArray("upstream_diagnostics") ?: JSONArray())
+            .put("downstream_diagnostics", priorDiagnostics?.optJSONArray("downstream_diagnostics") ?: JSONArray())
+            .put("resource_omissions", priorDiagnostics?.optJSONArray("resource_omissions") ?: JSONArray())
+            .put("relation_omissions", priorDiagnostics?.optJSONArray("relation_omissions") ?: JSONArray())
             .put("render_diagnostics", metadata.optJSONObject("execution") ?: JSONObject.NULL)
             .put("resource_execution", metadata.optJSONObject("resource_execution") ?: JSONObject.NULL)
         // Logged by renderSaved already.
@@ -951,7 +951,8 @@ class AndroidWorkPipeline(
         val parentMetadata = history?.history?.renderMetadataJson
             ?.let { runCatching { JSONObject(it) }.getOrNull() }
         val inheritedRenderSeed = inherited?.renderSeed
-            ?: saved?.requiredObject("host")?.requiredObject("host_options")?.optionalUnsignedLong("render_seed")
+            ?: saved?.requiredObject("host")?.optJSONObject("host_options")?.optionalUnsignedLong("render_seed")
+            ?: history?.history?.renderSeed?.let { runCatching { java.lang.Long.parseUnsignedLong(it) }.getOrNull() }
         val renderSeed = request.renderSeed ?: inheritedRenderSeed ?: newRenderSeed()
         val requestedLang = InstructionLanguages.normalize(
             request.instructionLang
@@ -981,12 +982,18 @@ class AndroidWorkPipeline(
             )
             else -> {
                 val savedHost = saved.requiredObject("host")
-                val macroCatalog = savedHost.requiredObject("macro_catalog")
+                val macroCatalog = savedHost.optJSONObject("macro_catalog") ?: JSONObject()
+                val savedConfig = saved.requiredObject("config")
+                val configuredCatalog = savedConfig.requiredObject("compiler").requiredObject("host").requiredString("resolved_catalog_id")
+                val colors = savedHost.optJSONObject("color_maps")?.stringMaps()?.toMutableMap() ?: mutableMapOf()
+                if (colors[configuredCatalog].isNullOrEmpty()) {
+                    colors[configuredCatalog] = request.workColorSnapshot?.colorMap ?: ColorCatalogs.get(configuredCatalog).renderMap
+                }
                 val parentConfig = configBuilder.fromSavedConfig(
-                    configJson = saved.requiredObject("config").toString(),
-                    renderColorMaps = savedHost.requiredObject("color_maps").stringMaps(),
+                    configJson = savedConfig.toString(),
+                    renderColorMaps = colors,
                     macroLocksJson = saved.requiredObject("document").requiredArray("macro_locks").toString(),
-                    macroDiagnosticsJson = macroCatalog.requiredArray("diagnostics").toString(),
+                    macroDiagnosticsJson = (macroCatalog.optJSONArray("diagnostics") ?: JSONArray()).toString(),
                 )
                 if (preserveSavedConfig) parentConfig else {
                     val derived = deriveSavedConfig(parentConfig, request, renderSeed, language, imageReview)

@@ -13,6 +13,8 @@ import app.inku.mobile.ui.i18n.messageFor
 import app.inku.mobile.ui.i18n.stringsFor
 import app.inku.mobile.data.InkuRepository
 import app.inku.mobile.data.db.HistoryItemEntity
+import app.inku.mobile.data.db.renderingCanvasAspect
+import app.inku.mobile.data.db.renderingCatalogId
 import app.inku.mobile.data.db.drawnWild
 import app.inku.mobile.data.db.HistoryListItem
 import app.inku.mobile.data.db.ExportTemplateEntity
@@ -1817,6 +1819,15 @@ class InkuViewModel @JvmOverloads constructor(
 
     suspend fun sentPrompts(historyId: String) = withContext(Dispatchers.IO) { repository.sentPrompts(historyId) }
 
+    internal suspend fun previewWorkPack(pack: app.inku.mobile.data.workpack.WorkPack): JSONObject =
+        withContext(Dispatchers.IO) { repository.previewWorkPack(pack) }
+
+    internal suspend fun importWorkPack(pack: app.inku.mobile.data.workpack.WorkPack): Int =
+        withContext(Dispatchers.IO) { repository.importWorkPack(pack) }
+
+    internal suspend fun exportWorkPack(id: String): ByteArray =
+        withContext(Dispatchers.IO) { repository.exportWorkPack(id) }
+
     internal suspend fun savedWorkContext(historyId: String): JSONObject? = withContext(Dispatchers.IO) {
         repository.readManagedHistory(AndroidWorkPipeline.OWNER_ID, historyId)?.forkContextJson?.let(::JSONObject)
     }
@@ -2419,8 +2430,8 @@ class InkuViewModel @JvmOverloads constructor(
         val current = localState.value.copy(
             prompt = description,
             sketchMode = mode,
-            selectedCatalogId = item.colorCatalogId,
-            selectedCanvasAspect = item.canvasAspect,
+            selectedCatalogId = item.renderingCatalogId,
+            selectedCanvasAspect = item.renderingCanvasAspect,
             descriptionForkRequested = true,
             refinementOpen = false,
             refinementPreviewId = null,
@@ -2466,8 +2477,8 @@ class InkuViewModel @JvmOverloads constructor(
                 // resolved to: a work drawn with 自動 keeps 自動 for the next
                 // drawing, as a restored pipeline already does
                 // (`presentPipelineView`).
-                selectedCatalogId = if (item.catalogMode == "auto") CatalogSelection.AUTO_ID else item.colorCatalogId,
-                selectedCanvasAspect = item.canvasAspect,
+                selectedCatalogId = if (item.catalogMode == "auto") CatalogSelection.AUTO_ID else item.renderingCatalogId,
+                selectedCanvasAspect = item.renderingCanvasAspect,
                 drawRoute = if (item.drawRoute == "read_and_draw") DrawRoute.ReadAndDraw else DrawRoute.Stages,
                 descriptionComposition = item.compositionRequested == true,
                 sketchMode = item.sketchRequested?.let { if (it) SketchMode.On else SketchMode.Off }

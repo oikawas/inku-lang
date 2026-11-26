@@ -1,6 +1,7 @@
 package app.inku.mobile.data.refinement
 
 import app.inku.mobile.data.db.HistoryItemEntity
+import app.inku.mobile.data.db.renderingCanvasAspect
 import app.inku.mobile.pipeline.NativePipelineBridge
 import app.inku.mobile.pipeline.SharedPipelineBinding
 import org.json.JSONObject
@@ -10,7 +11,14 @@ fun recordedCanvasAspect(item: HistoryItemEntity): String? {
     val metadata = JSONObject(item.renderMetadataJson)
     return listOf("render_canvas_aspect_id", "render_canvas_aspect").firstNotNullOfOrNull { key ->
         metadata.optString(key).takeUnless { metadata.isNull(key) || it.isBlank() }
-    } ?: item.canvasAspect.takeIf { it.isNotBlank() }
+    } ?: item.canvasAspect?.takeIf { it.isNotBlank() }
+        ?: runCatching {
+            when (val canvas = JSONObject(item.scoreJson).opt("canvas")) {
+                is JSONObject -> canvas.optString("aspect").takeIf(String::isNotBlank)
+                is String -> canvas.takeIf(String::isNotBlank)
+                else -> null
+            }
+        }.getOrNull()
 }
 
 /** Fitting changes the saved Score's canvas only. It never reads the DDL again. */
@@ -28,7 +36,7 @@ object CanvasFit {
 
     /** Used again at the transaction boundary, before accepting a fitted child. */
     fun verify(parent: HistoryItemEntity, child: HistoryItemEntity, metadataJson: String) {
-        val expected = render(parent.scoreJson, recordedCanvasAspect(parent), child.canvasAspect)
+        val expected = render(parent.scoreJson, recordedCanvasAspect(parent), child.renderingCanvasAspect)
         require(child.normalizedDdl == parent.normalizedDdl && child.ddlSourceOrigin == parent.ddlSourceOrigin) {
             "canvas fit changed the saved DDL"
         }

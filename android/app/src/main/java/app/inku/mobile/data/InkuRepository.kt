@@ -15,6 +15,8 @@ import app.inku.mobile.data.db.ExportTemplateEntity
 import app.inku.mobile.data.db.HistoryItemEntity
 import app.inku.mobile.data.db.HistoryListItem
 import app.inku.mobile.data.db.drawnWild
+import app.inku.mobile.data.db.renderingCanvasAspect
+import app.inku.mobile.data.db.renderingCatalogId
 import app.inku.mobile.data.db.InkuDatabase
 import app.inku.mobile.data.db.LineageEdgeEntity
 import app.inku.mobile.data.db.ManagedHistoryLinkInput
@@ -298,6 +300,18 @@ class InkuRepository(
         database.historyDao().canvasSearchEntries()
 
     fun pipelineCommitStore(): PipelineCommitStore = sharedPipelineStore
+
+    internal suspend fun previewWorkPack(pack: app.inku.mobile.data.workpack.WorkPack): JSONObject =
+        app.inku.mobile.data.workpack.WorkPackImport(database).preview(pack)
+
+    internal suspend fun importWorkPack(pack: app.inku.mobile.data.workpack.WorkPack): Int {
+        val works = app.inku.mobile.data.workpack.WorkPackImport(database).apply(pack)
+        works.forEach { scheduleThumbnailGeneration(it.id, it.displaySvg, it.renderHash) }
+        return works.size
+    }
+
+    internal suspend fun exportWorkPack(id: String): ByteArray =
+        app.inku.mobile.data.workpack.WorkPackExport(database).one(id)
 
     fun pipelineExecutionStore(): PipelineExecutionStore = sharedPipelineStore
 
@@ -1081,8 +1095,8 @@ class InkuRepository(
                 originalText = description,
                 stage1Model = item.stage1Model.orEmpty(),
                 stage2Model = item.stage2Model.orEmpty(),
-                colorCatalogId = item.colorCatalogId,
-                canvasAspect = item.canvasAspect,
+                colorCatalogId = item.renderingCatalogId,
+                canvasAspect = item.renderingCanvasAspect,
                 autoRepair = false,
                 renderSeed = seeds.renderSeed,
                 compositionSeed = seeds.compositionSeed,
@@ -1186,12 +1200,12 @@ class InkuRepository(
         val (result, metadata) = pipeline.renderCanvasFit(parent.scoreJson, PaintRequest(
             description = parent.sourceText ?: parent.originalInput, originalText = parent.originalInput,
             stage1Model = parent.stage1Model.orEmpty(), stage2Model = parent.stage2Model.orEmpty(),
-            colorCatalogId = parent.colorCatalogId, canvasAspect = paper, autoRepair = false,
+            colorCatalogId = parent.renderingCatalogId, canvasAspect = paper, autoRepair = false,
             parentHistoryId = parent.id, renderSeed = seeds.renderSeed, compositionSeed = seeds.compositionSeed,
             workColorSnapshot = savedColorSnapshot(parent), renderWild = parent.drawnWild,
             sketch = SketchInput(text = parent.sketchText, grain = parent.sketchGrain),
         ))
-        return saveResult(result, parent.colorCatalogId, paper, parent.stage1Model.orEmpty(), parent.stage2Model.orEmpty(),
+        return saveResult(result, parent.renderingCatalogId, paper, parent.stage1Model.orEmpty(), parent.stage2Model.orEmpty(),
             System.currentTimeMillis() - started, sourceText = parent.sourceText,
             lineage = LineageDeclaration(parentNodeId = requireNotNull(parent.lineageNodeId),
                 derivationKind = "canvas_fit", derivationMetadata = metadata))
@@ -1199,7 +1213,7 @@ class InkuRepository(
 
     private fun savedColorSnapshot(item: HistoryItemEntity): WorkColorSnapshot {
         workColorSnapshot(item.renderMetadataJson)?.let { return it }
-        val catalog = ColorCatalogs.find(item.colorCatalogId)
+        val catalog = ColorCatalogs.find(item.colorCatalogId ?: "default")
             ?: error("saved color catalog is unknown and has no snapshot")
         return WorkColorSnapshot(catalog.id, catalog.renderMap, catalog.name, catalog.sub)
     }
@@ -1216,8 +1230,8 @@ class InkuRepository(
             originalText = description,
             stage1Model = item.stage1Model.orEmpty(),
             stage2Model = item.stage2Model.orEmpty(),
-            colorCatalogId = item.colorCatalogId,
-            canvasAspect = item.canvasAspect,
+            colorCatalogId = item.renderingCatalogId,
+            canvasAspect = item.renderingCanvasAspect,
             autoRepair = false,
             parentHistoryId = item.id,
             renderSeed = seeds.renderSeed ?: 0L,
@@ -1243,8 +1257,8 @@ class InkuRepository(
             svgSha256 = sha256(result.displaySvg),
             elapsedMs = System.currentTimeMillis() - started,
             result = result,
-            catalogId = replayMetadata.optString("catalog_id").ifBlank { item.colorCatalogId },
-            canvasAspect = replayMetadata.optString("canvas_aspect_id").ifBlank { item.canvasAspect },
+            catalogId = replayMetadata.optString("catalog_id").ifBlank { item.renderingCatalogId },
+            canvasAspect = replayMetadata.optString("canvas_aspect_id").ifBlank { item.renderingCanvasAspect },
             stage1ModelId = item.stage1Model.orEmpty(),
             stage2ModelId = item.stage2Model.orEmpty(),
             sourceText = description,
@@ -1576,15 +1590,15 @@ class InkuRepository(
         val items = database.historyDao().listMissingThumbnails("%$thumbnailVersionSuffix", limit, offset)
         var refreshed = 0
         items.forEach { item ->
-            val thumbnail = createHistoryThumbnail(item.displaySvg, item.renderHash) ?: return@forEach
+            val thumbnail = createHistoryThumbnail(item.displaySvg, item.renderHash ?: "work-${sha256(item.id)}") ?: return@forEach
             if (attachThumbnail(item.id, thumbnail)) refreshed++
         }
         return ThumbnailBackfillBatch(items.size, refreshed)
     }
 
-    private fun scheduleThumbnailGeneration(id: String, svgText: String, renderHash: String) {
+    private fun scheduleThumbnailGeneration(id: String, svgText: String, renderHash: String?) {
         thumbnailScope.launch {
-            val thumbnail = createHistoryThumbnail(svgText, renderHash) ?: return@launch
+            val thumbnail = createHistoryThumbnail(svgText, renderHash ?: "work-${sha256(id)}") ?: return@launch
             attachThumbnail(id, thumbnail)
         }
     }

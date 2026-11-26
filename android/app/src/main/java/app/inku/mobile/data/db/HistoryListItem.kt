@@ -18,13 +18,13 @@ data class HistoryListItem(
     @ColumnInfo(name = "stage2_model")
     val stage2Model: String?,
     @ColumnInfo(name = "render_hash")
-    val renderHash: String,
+    val renderHash: String?,
     @ColumnInfo(name = "render_hash_short")
     val renderHashShort: String,
     @ColumnInfo(name = "color_catalog_id")
-    val colorCatalogId: String,
+    val colorCatalogId: String?,
     @ColumnInfo(name = "canvas_aspect")
-    val canvasAspect: String,
+    val canvasAspect: String?,
     val starred: Boolean,
     val trashed: Boolean,
     @ColumnInfo(name = "thumbnail_path")
@@ -41,11 +41,11 @@ data class HistoryListItem(
         id,
         originalInput,
         normalizedDdl.orEmpty(),
-        renderHash,
+        renderHash.orEmpty(),
         renderHashShort,
         stage1Model.orEmpty(),
         stage2Model.orEmpty(),
-        colorCatalogId,
-        canvasAspect,
+        colorCatalogId.orEmpty(),
+        canvasAspect.orEmpty(),
     ).joinToString("\n").lowercase()
 }

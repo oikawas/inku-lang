@@ -19,6 +19,15 @@ object SavedWorkContextRehearsal {
                 host.db.endTransaction()
             }
             val report = requireNotNull(SavedWorkContextMigration().runOnce(host.db))
+            check(report.getJSONArray("refused_records").length() == 0) { "Saved-work context migration refused records" }
+            host.db.beginTransaction()
+            try {
+                InkuDatabase.MIGRATION_16_17.migrate(host.db)
+                host.db.execSQL("PRAGMA user_version = 17")
+                host.db.setTransactionSuccessful()
+            } finally {
+                host.db.endTransaction()
+            }
             reportFile.writeText(report.toString(2))
             reportFile.setReadable(false, false)
             reportFile.setReadable(true, true)

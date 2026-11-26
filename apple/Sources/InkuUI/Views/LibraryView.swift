@@ -1521,6 +1521,8 @@ struct LibraryView: View {
     @ViewBuilder private func workMenu(_ work: SavedWork) -> some View {
         if phoneLayout {
             if !work.trashed {
+                Button(display.localized("制作で開く"), systemImage: "pencil") { openInWorkTab(work) }
+                    .disabled(model.isBrowsingLocked || writingDisabled)
                 Button(display.label("共有", "Share"), systemImage: "square.and.arrow.up") { sharePhoneWork(work) }
                     .disabled(phoneShareInProgress)
                 Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), systemImage: "star") {
@@ -1532,8 +1534,6 @@ struct LibraryView: View {
                     Button(display.localized("系譜"), systemImage: "point.3.connected.trianglepath.dotted") { openLineage(work) }
                         .disabled(model.isBrowsingLocked || writingDisabled)
                 }
-                Button(display.localized("制作で開く"), systemImage: "pencil") { openInWorkTab(work) }
-                    .disabled(model.isBrowsingLocked || writingDisabled)
                 Button(display.webCopy("historyPreviewDetails", "作品情報"), systemImage: "info.circle") {
                     Task { if let full = try? await library.fullWork(id: work.id) { phoneInformationWork = full } }
                 }.disabled(model.isBrowsingLocked)

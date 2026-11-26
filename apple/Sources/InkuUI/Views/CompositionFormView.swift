@@ -16,6 +16,7 @@ public struct CompositionFormView: View {
     @State private var showModelPicker = false
     @State private var choiceContentHeight: CGFloat = 322
     @State private var namingProviders: [ProviderSettings] = []
+    @State private var revealOptions = 0
     @FocusState private var thesisFocused: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkuWindowSize) private var windowSize
@@ -33,7 +34,7 @@ public struct CompositionFormView: View {
                 RefinementDialog(model: model, title: model.display.webCopy("workActionComposition", "構図と法則を変える"), work: work,
                     closeDisabled: form.running || form.hasUnsaved || model.isBusy, onClose: { dismiss() },
                     targetTitle: model.display.webCopy("refineTargetTitle", "推敲対象"), columnWidth: 388,
-                    bottomControls: AnyView(controlsFooter)) {
+                    bottomControls: AnyView(controlsFooter), revealOptions: revealOptions) {
                     controls
                 } options: {
                     RefinementOptionsGrid(model: model, options: form.candidates.map {
@@ -178,11 +179,11 @@ public struct CompositionFormView: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 Button {
-                    Task { await form.generate(app: model, count: 1) }
+                    generate(count: 1)
                 } label: { Label(model.display.webCopy("refineSingleButton", "1案を作る"), systemImage: "play.fill").frame(maxWidth: .infinity) }
                     .buttonStyle(CompositionPaintButtonStyle()).disabled(unavailable || !oneAllowed)
                 Button {
-                    Task { await form.generate(app: model, count: 4) }
+                    generate(count: 4)
                 } label: { Label(model.display.webCopy("variationGridDefault", "4案を作る"), systemImage: "play.fill").frame(maxWidth: .infinity) }
                     .buttonStyle(CompositionPaintButtonStyle()).disabled(unavailable || !fourAllowed)
             }
@@ -196,6 +197,17 @@ public struct CompositionFormView: View {
                         switch $0 { case .waiting: .waiting; case .running: .running; case .done: .done }
                     }, labels: form.laneLabels, named: false)
                 }
+            }
+        }
+    }
+
+    private func generate(count: Int) {
+        revealOptions += 1
+        Task {
+            let previousID = form.candidates.first?.id
+            await form.generate(app: model, count: count)
+            if let firstID = form.candidates.first?.id, firstID != previousID {
+                revealOptions += 1
             }
         }
     }

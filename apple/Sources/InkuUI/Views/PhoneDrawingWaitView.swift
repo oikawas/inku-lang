@@ -34,6 +34,7 @@ struct PhoneDrawingWaitView: View {
     private var catalog: ColorCatalogOption? {
         model.catalogs.first { $0.id == wait.material["catalog"].string }
     }
+    private var showsPicture: Bool { frame != nil || finished != nil || revealing }
     private var principleIndex: Int {
         if wait.completion != nil { return 3 }
         if wait.commandCount != nil { return 2 }
@@ -46,10 +47,12 @@ struct PhoneDrawingWaitView: View {
             let side = min(geometry.size.width, landscape ? geometry.size.height - 44 : geometry.size.height * 0.55)
             let pixels = UInt32(max(1, min(CGFloat(PhoneDrawingAssembly.previewPixels), side * scale)))
             VStack(spacing: 0) {
-                if controls { header }
+                if controls || !showsPicture { header }
                 let layout = landscape ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 0))
                 layout {
-                    picture.frame(width: max(1, side * min(1, wait.aspect)), height: max(1, side / max(1, wait.aspect)))
+                    if showsPicture {
+                        picture.frame(width: max(1, side * min(1, wait.aspect)), height: max(1, side / max(1, wait.aspect)))
+                    }
                     VStack(spacing: 0) { principle; scroll }
                 }
             }
@@ -107,29 +110,9 @@ struct PhoneDrawingWaitView: View {
                 }
                 if let frame {
                     Image(decorative: frame.image, scale: 1).resizable().scaledToFit()
-                } else if !showFullPicture {
-                    Rectangle().fill(Color(red: 0.96, green: 0.94, blue: 0.90))
-                    VStack(spacing: 16) {
-                        Text(wait.description).inkuFont(17).foregroundStyle(.black)
-                            .multilineTextAlignment(.center).lineLimit(8)
-                        swatches
-                    }.padding(20)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
         }.buttonStyle(.plain)
-    }
-
-    private var swatches: some View {
-        HStack(spacing: 3) {
-            ForEach(Array((catalog?.palette ?? []).prefix(12).enumerated()), id: \.offset) { _, swatch in
-                if let rgb = UInt32(swatch.code.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) {
-                    Rectangle().fill(Color(red: Double((rgb >> 16) & 255) / 255,
-                                           green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255))
-                        .frame(width: 14, height: 14)
-                        .accessibilityLabel(display.preferences.language == "en" ? swatch.name : swatch.japaneseName ?? swatch.name)
-                }
-            }
-        }
     }
 
     private var principle: some View {

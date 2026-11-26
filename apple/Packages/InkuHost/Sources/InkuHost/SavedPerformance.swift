@@ -25,63 +25,56 @@ public enum WorkIdentity {
 }
 
 enum SavedPerformance {
-    static func context(score: ExactJSON, options: ExactJSON, compiler: ExactJSON, clip: ExactJSON) -> ExactJSON {
-        .object(["schema": .string("inku.swift-saved-performance.v1"), "score_sha256": .string(WorkIdentity.sha256(score.data)),
-                 "options": options, "hard_policy": compiler["hard_resource_policy"],
-                 "operational_budget": compiler["operational_resource_budget"], "clip": clip])
+    static func core(_ request: ExactJSON) throws -> ExactJSON {
+        let answer = try ExactJSON(data: InkuCore.savedWork(request.data))
+        guard answer["outcome"].string == "ok" else {
+            throw HostError(answer["code"].string ?? "saved_work_refused")
+        }
+        return answer
     }
+
+    static func coreContext(_ request: ExactJSON) throws -> ExactJSON {
+        let answer = try core(request)
+        guard let bytes = answer["bytes"].string else { throw HostError("saved_work_invalid_response") }
+        return try ExactJSON(data: Data(bytes.utf8))
+    }
+
+    static func candidateContext(_ candidate: StoredCandidate, executionID: String) throws -> ExactJSON {
+        let old = try ExactJSON(data: candidate.context)
+        if old["schema"].string == "inku.saved-work-context.v1" {
+            return try core(.object(["action": .string("read"), "bytes": .string(old.text),
+                "expected": .object(["ddl": .optional(candidate.work.ddl)])])).requiredObject("context")
+        }
+        let history = try ExactJSON(data: JSONEncoder().encode(candidate.work))
+        return try coreContext(.object(["action": .string("upgrade"), "from": .string("swift_performance_v1"),
+            "context": old, "facts": .object(["variation_id": .string(executionID), "history": history])]))
+    }
+
     static func acknowledgement(workID: String, context: ExactJSON) -> Data {
         ExactJSON.object(["tag": .string("saved_work_committed"), "work_id": .string(workID), "performance": context]).data
     }
     static func replayComparisonRequest(work: SavedWork, context: ExactJSON) throws -> (request: ExactJSON, provisionalSeed: String?) {
         let seed = work.renderSeed ?? "0"
         let provisionalSeed = work.renderSeed == nil ? "0" : nil
-        var context = context
-        // Preserve the recorded absence. The renderer owns fallback to the performance seed.
-        context["options"]["composition_seed"] = .optional(work.compositionSeed)
-        var request = try renderRequest(work: work, context: context, renderSeed: seed, wild: nil)
-        request["request"]["options"]["svg_profile"] = .string("display")
+        let request = try coreRenderRequest(work: work, context: context, renderSeed: seed, wild: nil)
         return (request, provisionalSeed)
     }
-    static func renderRequest(work: SavedWork, context: ExactJSON, renderSeed: String?, wild: Bool?, replayOptions: ReplayOptions? = nil,
+    static func coreRenderRequest(work: SavedWork, context: ExactJSON, renderSeed: String?, wild: Bool?, replayOptions: ReplayOptions? = nil,
                               compositionSeed: String? = nil) throws -> ExactJSON {
-        let score = try ExactJSON(data: Data(work.score.utf8))
-        guard context["schema"].string == "inku.swift-saved-performance.v1",
-              context["score_sha256"].string == WorkIdentity.sha256(score.data),
-              context["hard_policy"].object != nil, context["operational_budget"].object != nil, context["clip"].object != nil else { throw HostError("saved_performance_context_invalid") }
-        var options = try context.requiredObject("options")
-        if let renderSeed {
-            guard let number = UInt64(renderSeed), String(number) == renderSeed else { throw HostError("invalid_render_seed") }
-            options["render_seed"] = .string(renderSeed)
-        }
-        if let wild { options["wild"] = .bool(wild) }
-        if let compositionSeed {
-            guard let number = UInt64(compositionSeed), String(number) == compositionSeed else { throw HostError("invalid_composition_seed") }
-            options["composition_seed"] = .string(compositionSeed)
-        }
+        let encoder = JSONEncoder()
+        let history = try ExactJSON(data: encoder.encode(work))
+        var overrides: ExactJSON = .object([:])
+        if let renderSeed { overrides["render_seed"] = .string(renderSeed) }
+        if let compositionSeed { overrides["composition_seed"] = .string(compositionSeed) }
+        if let wild { overrides["wild"] = .bool(wild) }
         if let replayOptions {
-            let registry = try ExactJSON(data: InkuCore.canvasRegistry)
-            guard let format = registry["registry"]["formats"].array?.first(where: { $0["id"].string == replayOptions.canvasID }),
-                  format["width_units"].number.flatMap(UInt32.init) == replayOptions.widthRatio,
-                  format["height_units"].number.flatMap(UInt32.init) == replayOptions.heightRatio,
-                  replayOptions.canvasWidth > 0, replayOptions.canvasHeight > 0,
-                  !replayOptions.catalogID.isEmpty else { throw HostError("replay_options_invalid") }
-            let colorMap = try ExactJSON(data: replayOptions.colorMap)
-            guard colorMap.object != nil else { throw HostError("replay_options_invalid") }
-            options["resolved_color_map"] = colorMap
-            options["catalog_id"] = .string(replayOptions.catalogID)
-            options["canvas_aspect_id"] = .string(replayOptions.canvasID)
-            options["canvas"] = .object(["width": .number(String(Int(replayOptions.canvasWidth))),
-                                         "height": .number(String(Int(replayOptions.canvasHeight)))])
+            overrides["catalog_id"] = .string(replayOptions.catalogID)
+            overrides["color_map"] = try ExactJSON(data: replayOptions.colorMap)
+            overrides["canvas_aspect_id"] = .string(replayOptions.canvasID)
+            overrides["canvas_height"] = .number(String(replayOptions.canvasHeight))
         }
-        for key in ["render_seed", "composition_seed"] {
-            if let text = options[key].string {
-                guard let number = UInt64(text), String(number) == text else { throw HostError("saved_performance_context_invalid") }
-                // render_saved uses the older numeric i128 wire. Retain the integer lexeme exactly.
-                options[key] = .number(text)
-            }
-        }
-        return .object(["request": .object(["score": score, "options": options]), "hard_policy": context["hard_policy"],
-                        "operational_budget": context["operational_budget"], "clip": context["clip"]])
+        let answer = try core(.object(["action": .string("render_request"), "bytes": .string(context.text),
+                                      "history": history, "overrides": overrides]))
+        return try answer.requiredObject("request")
     }
 }

@@ -48,7 +48,7 @@ struct SaijikiV3MigrationTests {
             try db.execute(sql: "INSERT INTO effect_acknowledgements (execution_id, effect_id, revision, snapshot, acknowledgement, save_payload) VALUES ('unknown', 'save', 0, ?, ?, ?)", arguments: [Data("history".utf8), unknownAck, payload])
         }
         try old.close()
-        let migrated = try InkuDatabase(url: file)
+        let migrated = try InkuDatabase(url: file, migrationLimit: 12)
         #expect(try await migrated.work(id: "historical")?.ddl == source)
         #expect(try await migrated.work(id: "unknown")?.ddl == source)
         let reader = try DatabaseQueue(path: file.path)
@@ -107,7 +107,7 @@ struct SaijikiV3MigrationTests {
             }
         }
         try old.close()
-        let migrated = try InkuDatabase(url: file)
+        let migrated = try InkuDatabase(url: file, migrationLimit: 12)
         #expect(try await migrated.work(id: "good")?.ddl?.contains("ガッシュ") == true)
         #expect(try await migrated.work(id: "already")?.ddl == source)
         #expect(try await migrated.work(id: "mismatch")?.ddl == source)
@@ -119,7 +119,7 @@ struct SaijikiV3MigrationTests {
              try Data.fetchOne(db, sql: "SELECT snapshot_sha256 FROM effect_acknowledgements WHERE execution_id='good'"),
              try String.fetchOne(db, sql: "SELECT json_extract(CAST(acknowledgement AS TEXT), '$.performance.document.saijiki') FROM effect_acknowledgements WHERE execution_id='good'"))
         }
-        #expect(fields.0 == InkuDatabase.currentSchemaVersion)
+        #expect(fields.0 == 12)
         #expect(fields.1 == Data("historical".utf8))
         #expect(fields.2 == Data(SHA256.hash(data: Data("historical".utf8))))
         #expect(fields.3 == "inku.saijiki.v4")

@@ -17,7 +17,7 @@ public struct SavedWorkPresentation: Sendable {
     public static func promptStage(for record: ExactJSON) -> String? { SavedPresentation.promptStage(for: record) }
 
     init(context: ExactJSON) throws {
-        let record = context["presentation"]
+        let record = context["host"]["presentation"]
         guard record != .null else {
             promptJSON = nil; promptStages = []; deliveryJSON = nil; renderedJSON = nil
             diagnosticsJSON = nil; eventsJSON = nil
@@ -61,7 +61,7 @@ enum SavedPresentation {
 
     static func replay(context: ExactJSON, rendered: ExactJSON) throws -> ExactJSON {
         _ = try SavedWorkPresentation(context: context)
-        var record = context["presentation"]
+        var record = context["host"]["presentation"]
         if record == .null {
             // No compiler or prompt facts can be recovered from an older Score.
             record = .object(["schema": .string("inku.swift-saved-presentation.v1"),

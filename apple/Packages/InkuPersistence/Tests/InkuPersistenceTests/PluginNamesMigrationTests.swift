@@ -52,7 +52,7 @@ struct PluginNamesMigrationTests {
             }
         }
         try old.close()
-        let database = try InkuDatabase(url: file)
+        let database = try InkuDatabase(url: file, migrationLimit: 12)
         let goodWork = try await database.work(id: "good_1"), badWork = try await database.work(id: "bad_1")
         #expect(goodWork?.ddl == "｛若葉｝。")
         #expect(goodWork?.score == "{\"exact\":1}" && goodWork?.svg == "<svg/>")
@@ -81,7 +81,7 @@ struct PluginNamesMigrationTests {
         #expect(!(afterScore["instructions"] as? [Any] ?? []).isEmpty)
         let reader = try DatabaseQueue(path: file.path)
         try await reader.read { db in
-            #expect(try Int.fetchOne(db, sql: "PRAGMA user_version") == InkuDatabase.currentSchemaVersion)
+            #expect(try Int.fetchOne(db, sql: "PRAGMA user_version") == 12)
             let ack = try #require(try Data.fetchOne(db, sql: "SELECT acknowledgement FROM effect_acknowledgements WHERE execution_id = 'good'"))
             let payloadDigest = try #require(try Data.fetchOne(db, sql: "SELECT save_payload_sha256 FROM effect_acknowledgements WHERE execution_id = 'good'"))
             let payload = try #require(try Data.fetchOne(db, sql: "SELECT CAST(json_set(CAST(? AS TEXT), '$.work.ddl', ?) AS BLOB)", arguments: [good.2, "｛若葉｝。"]))
@@ -108,7 +108,7 @@ struct PluginNamesMigrationTests {
         let report = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: reportURL)) as? [String: Any])
         #expect(report["changed"] as? Int == 1)
         #expect((report["refused"] as? [[String: Any]])?.contains { $0["id"] as? String == "bad_1" } == true)
-        let reopened = try InkuDatabase(url: file)
+        let reopened = try InkuDatabase(url: file, migrationLimit: 12)
         #expect(try await reopened.work(id: "good_1")?.ddl == "｛若葉｝。")
         let again = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
         #expect(again.filter { $0.lastPathComponent.hasPrefix(".inku-before-v9-") }.count == 1)

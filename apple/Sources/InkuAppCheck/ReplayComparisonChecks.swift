@@ -154,12 +154,12 @@ private func saveReplayComparisonFixture(_ source: SavedWork, parentNodeID: Stri
 }
 
 private func expectedReplayComparisonSVG(work: SavedWork, context: ExactJSON, seed: String) throws -> String {
-    var options = context["options"]
-    options["render_seed"] = .number(seed); options["composition_seed"] = .null
-    options["svg_profile"] = .string("display")
-    let request = ExactJSON.object(["request": .object(["score": try ExactJSON(data: Data(work.score.utf8)), "options": options]),
-        "hard_policy": context["hard_policy"], "operational_budget": context["operational_budget"], "clip": context["clip"]])
-    let rendered = try ExactJSON(data: InkuCore.renderSaved(request.data))
+    let history = try ExactJSON(data: JSONEncoder().encode(work))
+    let input: ExactJSON = .object(["action": .string("render_request"), "bytes": .string(context.text),
+        "history": history, "overrides": .object(["render_seed": .string(seed)])])
+    let answer = try ExactJSON(data: InkuCore.savedWork(input.data))
+    guard answer["outcome"].string == "ok" else { throw CheckFailure.message("Replay request refused: \(answer["reason"].string ?? "")") }
+    let rendered = try ExactJSON(data: InkuCore.renderSaved(answer["request"].data))
     if let error = rendered["error"].string { throw CheckFailure.message("Replay fixture render failed: \(error)") }
     return try rendered.requiredString("svg")
 }

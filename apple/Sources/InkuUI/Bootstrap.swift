@@ -523,11 +523,14 @@ struct Bootstrap: @unchecked Sendable {
         return maximum
     }
 
-    func workPackColorMaps() throws -> [String: Data] {
-        try Dictionary(uniqueKeysWithValues: catalogRecords.map { record in
-            guard let id = record["id"] as? String else { throw HostError("color_catalogs_invalid") }
-            return (id, try Self.bytes(Self.renderColorMap(for: record)))
-        })
+    func workPackRenderDefaults() throws -> Data {
+        guard let render = manifest["render"] as? [String: Any],
+              let options = render["options"] as? [String: Any],
+              let canvas = options["canvas"] as? [String: Any],
+              let height = canvas["height"], let clip = render["clip"] else {
+            throw HostError("installation_defaults_invalid")
+        }
+        return try Self.bytes(["canvas_height": height, "clip": clip])
     }
 
     func replayOptions(catalogID: String, canvasID: String) throws -> ReplayOptions {

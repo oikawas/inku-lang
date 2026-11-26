@@ -204,12 +204,12 @@
       }
     },
     "swift": {
-      "source": "persistence/reference/swift-schema-v12.json",
+      "source": "persistence/reference/swift-schema-v13.json",
       "schema_sql": "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql",
-      "schema_migration_sql": ["apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v2.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v3.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v4.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v5.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v6.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v7.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v8.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v9-prepare.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v9.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v10.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v11.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v12.sql"],
+      "schema_migration_sql": ["apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v2.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v3.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v4.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v5.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v6.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v7.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v8.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v9-prepare.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v9.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v10.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v11.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v12.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v13.sql"],
       "adapter_source": "apple/Packages/InkuPersistence/Sources/InkuPersistence/InkuDatabase.swift",
       "records_source": "apple/Packages/InkuPersistence/Sources/InkuPersistence/Records.swift",
-      "schema_version": 12,
+      "schema_version": 13,
       "records": {
         "history": {
           "model": "SavedWork",

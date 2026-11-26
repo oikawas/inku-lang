@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import InkuCore
 import XCTest
 @testable import InkuPersistence
 
@@ -9,6 +10,11 @@ final class WorkPackTests: XCTestCase {
         for _ in 0..<6 { root.deleteLastPathComponent() }
         return root.appendingPathComponent("persistence/fixtures/\(name).inkupack")
     }
+    private func renderDefaults() throws -> Data {
+        let directory = fixture().deletingLastPathComponent().appendingPathComponent("saved-context")
+        let request = try JSONSerialization.jsonObject(with: Data(contentsOf: directory.appendingPathComponent("import-mac-b409.request.json"))) as? [String: Any]
+        return try JSONSerialization.data(withJSONObject: XCTUnwrap(request?["render_defaults"]))
+    }
 
     func testRefinementFixtureAndDuplicate() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("workpack-refinement-\(UUID())")
@@ -16,7 +22,7 @@ final class WorkPackTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let db = try InkuDatabase(url: directory.appendingPathComponent("works.sqlite"))
         let reader = try WorkPackReader(url: fixture("workpack-refinement"))
-        let imported = try await db.importWorkPack(reader)
+        let imported = try await db.importWorkPack(reader, renderDefaults: renderDefaults())
         XCTAssertEqual(imported.workIDs, ["work-0", "work-1", "work-2"])
         XCTAssertEqual(imported.nodeRoots.count, 3)
         XCTAssertEqual(imported.annotationIDs, ["work-1"])
@@ -28,8 +34,32 @@ final class WorkPackTests: XCTestCase {
         XCTAssertNil(first)
         XCTAssertNotNil(current)
         XCTAssertNil(unknown)
+        let lines = try Data(contentsOf: fixture("workpack-refinement")).split(separator: 10)
+        let rows = try lines.compactMap { try JSONSerialization.jsonObject(with: Data($0)) as? [String: Any] }
+        let source = try XCTUnwrap(rows.first { $0["kind"] as? String == "history" && $0["id"] as? String == "work-1" })
+        let refinement = try XCTUnwrap(rows.first { $0["kind"] as? String == "refinement" && $0["history_id"] as? String == "work-1" })
+        let defaults = try JSONSerialization.jsonObject(with: renderDefaults())
+        let request = try JSONSerialization.data(withJSONObject: ["action": "import_work", "history": source,
+            "refinement": refinement, "render_defaults": defaults, "variation_id": "fixture"])
+        let answer = try XCTUnwrap(JSONSerialization.jsonObject(with: InkuCore.savedWork(request)) as? [String: Any])
+        let expected = try XCTUnwrap(answer["history"] as? [String: Any])
+        let loaded = try await db.work(id: "work-1")
+        let saved = try XCTUnwrap(loaded)
+        XCTAssertEqual(saved.drawRoute, expected["draw_route"] as? String)
+        XCTAssertEqual(saved.catalogMode, expected["catalog_mode"] as? String)
+        XCTAssertEqual(saved.sketchRequested, expected["sketch_requested"] as? String ?? (expected["sketch_requested"] as? NSNumber)?.stringValue)
+        XCTAssertEqual(saved.compositionRequested, expected["composition_requested"] as? String ?? (expected["composition_requested"] as? NSNumber)?.stringValue)
+        let pack = directory.appendingPathComponent("roundtrip.inkupack")
+        try await db.exportWorkPack(ids: ["work-1"], to: pack, host: "test", appVersion: "1", build: 1)
+        let roundtrip = try WorkPackReader(url: pack)
+        XCTAssertEqual(roundtrip.counts["refinement"], 1)
+        let other = try InkuDatabase(url: directory.appendingPathComponent("roundtrip.sqlite"))
+        _ = try await other.importWorkPack(roundtrip, renderDefaults: renderDefaults())
+        let copied = try await other.work(id: "work-1")
+        XCTAssertEqual(copied?.sketchRequested, saved.sketchRequested)
+        XCTAssertEqual(copied?.compositionRequested, saved.compositionRequested)
 
-        let duplicate = try await db.importWorkPack(reader)
+        let duplicate = try await db.importWorkPack(reader, renderDefaults: renderDefaults())
         XCTAssertEqual(duplicate.skipped, 3)
         XCTAssertEqual(duplicate.refinementContextsSkipped, 0)
         let unchanged = try await db.performanceContext(workID: "work-1")
@@ -37,7 +67,7 @@ final class WorkPackTests: XCTestCase {
 
         let existingDB = try InkuDatabase(url: directory.appendingPathComponent("existing.sqlite"))
         _ = try await existingDB.importWorkPack(WorkPackReader(url: fixture()))
-        let skipped = try await existingDB.importWorkPack(reader)
+        let skipped = try await existingDB.importWorkPack(reader, renderDefaults: renderDefaults())
         let absent = try await existingDB.performanceContext(workID: "work-1")
         XCTAssertEqual(skipped.skipped, 3)
         XCTAssertNil(absent)
@@ -58,7 +88,7 @@ final class WorkPackTests: XCTestCase {
             XCTAssertNotEqual(old, original)
             try old.write(to: file, atomically: true, encoding: .utf8)
             let db = try InkuDatabase(url: directory.appendingPathComponent("\(edition).sqlite"))
-            let result = try await db.importWorkPack(WorkPackReader(url: file))
+            let result = try await db.importWorkPack(WorkPackReader(url: file), renderDefaults: renderDefaults())
             XCTAssertEqual(result.refinementContextsSkipped, 1, edition)
             let bytes = try await db.performanceContext(workID: "work-1")
             let context = try XCTUnwrap(bytes, edition)
@@ -82,6 +112,7 @@ final class WorkPackTests: XCTestCase {
             try db.execute(sql: """
                 DROP TABLE imported_performance_contexts;
                 DELETE FROM schema_migrations WHERE identifier = 'swift-v12-imported-performance-contexts';
+                DELETE FROM schema_migrations WHERE identifier = 'swift-v13-saved-work-context';
                 PRAGMA user_version = 11;
                 """)
         }
@@ -170,7 +201,7 @@ final class WorkPackTests: XCTestCase {
                 object["for_revision"] = 0
             }
             if object["id"] as? String == "work-0" {
-                object["draw_route"] = "must stay local"
+                object["draw_route"] = "stages"
             }
             legacy.append(try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .fragmentsAllowed]))
             legacy.append(10)
@@ -185,14 +216,14 @@ final class WorkPackTests: XCTestCase {
         let imported = try await db.importWorkPack(reader)
         XCTAssertEqual(imported.workIDs, ["work-0", "work-1", "work-2"])
         let importedWork = try await db.work(id: "work-0")
-        XCTAssertNil(importedWork?.drawRoute)
+        XCTAssertEqual(importedWork?.drawRoute, "stages")
 
         let output = directory.appendingPathComponent("out.inkupack")
         try await db.exportWorkPack(ids: imported.workIDs, to: output, host: "test", appVersion: "1", build: 1)
         let exported = try String(contentsOf: output, encoding: .utf8)
         XCTAssertFalse(exported.contains(#"\/"#))
         XCTAssertFalse(exported.contains(#""kind":"annotation""#))
-        XCTAssertFalse(exported.contains(#""draw_route""#))
+        XCTAssertTrue(exported.contains(#""draw_route":"stages""#))
         XCTAssertEqual(try WorkPackReader(url: output).counts["annotation", default: 0], 0)
     }
 

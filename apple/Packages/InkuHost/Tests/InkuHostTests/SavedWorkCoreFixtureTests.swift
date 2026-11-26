@@ -1,0 +1,51 @@
+import Foundation
+import InkuCore
+import InkuPersistence
+import XCTest
+@testable import InkuHost
+
+final class SavedWorkCoreFixtureTests: XCTestCase {
+    func testSharedSavedWorkFixtures() throws {
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<6 { root.deleteLastPathComponent() }
+        let directory = root.appendingPathComponent("persistence/fixtures/saved-context")
+        let requests = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasSuffix(".request.json") }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        XCTAssertGreaterThanOrEqual(requests.count, 26)
+        for request in requests {
+            let name = request.lastPathComponent.replacingOccurrences(of: ".request.json", with: "")
+            let expected = try Data(contentsOf: directory.appendingPathComponent(name + ".answer.json"))
+            let actual = InkuCore.savedWork(try Data(contentsOf: request))
+            XCTAssertEqual(actual, expected.trimmingTrailingNewline(), name)
+        }
+    }
+
+    func testUnsavedLegacyCandidateUpgradesOnRead() throws {
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<6 { root.deleteLastPathComponent() }
+        let directory = root.appendingPathComponent("persistence/fixtures/saved-context")
+        let fixture = try ExactJSON(data: Data(contentsOf: directory.appendingPathComponent("upgrade-swift-performance-v1.request.json")))
+        let history = fixture["facts"]["history"]
+        let work = SavedWork(id: "run_0", at: 1, input: "", score: "{}", svg: "<svg/>",
+            ddl: history["ddl"].string, catalogID: history["catalog_id"].string,
+            renderColorCatalogID: history["render_color_catalog_id"].string,
+            renderColorMap: history["render_color_map"].string,
+            renderCanvasAspectID: history["render_canvas_aspect_id"].string,
+            renderSeed: history["render_seed"].string, renderWild: history["render_wild"].number == "1",
+            compositionSeed: history["composition_seed"].string)
+        let old = fixture["context"].data
+        let candidate = StoredCandidate(work: work, node: LineageNode(id: "n", historyID: work.id, at: 1), edge: nil, context: old)
+        let upgraded = try SavedPerformance.candidateContext(candidate, executionID: "run")
+        XCTAssertEqual(upgraded["schema"].string, "inku.saved-work-context.v1")
+        XCTAssertEqual(candidate.context, old)
+    }
+}
+
+private extension Data {
+    func trimmingTrailingNewline() -> Data {
+        var result = self
+        if result.last == 10 { result.removeLast() }
+        return result
+    }
+}

@@ -14,6 +14,15 @@ func captureParityPrompt(_ action: ExactJSON) {
 struct AppCheck {
     @MainActor
     static func main() async throws {
+        if let index = CommandLine.arguments.firstIndex(of: "--saved-context-upgrade-dry-run") {
+            guard CommandLine.arguments.indices.contains(index + 1) else {
+                throw CheckFailure.message("Expected database path")
+            }
+            let url = URL(fileURLWithPath: CommandLine.arguments[index + 1])
+            let report = try InkuDatabase.savedContextUpgradeDryRun(at: url)
+            print(String(decoding: report, as: UTF8.self))
+            return
+        }
         if CommandLine.arguments.contains("--plugin-name-migration-only") {
             try await runPluginNameMigrationChecks(); return
         }

@@ -1,5 +1,14 @@
 # inku Android Implementation Notes
 
+## 2026-11-26 Library-centered shell and home list redesign (Step 2)
+
+As Step 2 of the iPhone UI port, the library (`AppTab.History`) is now the root screen and the persistent four-button bottom bar is removed.
+
+- Root shell: launches on `AppTab.History`. Back navigation unwinds selection mode, trash view, settings, lineage/refinement, and studio back to the library root. Studio exposes a top-left back button to return home.
+- Fixed top header: `All | Starred` segment, overflow `⋯` menu (count, Select, sort order newest/oldest, display mode Grid/List, Trash, Import work pack, Refresh), and top-right Settings gear. Pulling down at the top reveals the search bar (preserving `HistoryIdSearch`).
+- List presentation: 3-column square thumbnail grid (no titles, bottom-left star badge, top-right selection check, long-press context menu) and 1-work-per-row list mode, plus multi-select bulk trash, restore, permanent delete, and empty trash.
+- Bottom bar: persistent Draw input bar (opens studio) and right-side Camera button; replaced by a compact running status & stop bar while drawing (also shown at the bottom of Settings).
+
 ## 2026-11-26 Theme foundation (light / dark / system), typography, and 3D theme sync
 
 As Step 1 of the iPhone UI port, Android now supports light, dark, and system-following themes alongside typography and 3D theme synchronization.

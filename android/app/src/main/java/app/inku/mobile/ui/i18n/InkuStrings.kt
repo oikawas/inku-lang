@@ -139,6 +139,26 @@ interface InkuStrings {
     val settingsThemeSystem: String
     val settingsThemeLight: String
     val settingsThemeDark: String
+    val libraryAll: String
+    val libraryStarred: String
+    val librarySelect: String
+    val libraryDone: String
+    val libraryOrderNewest: String
+    val libraryOrderOldest: String
+    val libraryLayoutGrid: String
+    val libraryLayoutList: String
+    val libraryRefresh: String
+    fun librarySelectedCount(count: Int): String
+    val librarySelectAll: String
+    val libraryClearSelection: String
+    val libraryEmptyTrash: String
+    fun libraryConfirmEmptyTrash(count: Int): String
+    fun libraryConfirmBulkTrash(count: Int): String
+    fun libraryConfirmBulkRestore(count: Int): String
+    fun libraryConfirmBulkDelete(count: Int): String
+    val homeDrawPlaceholder: String
+    val libraryMenuDescription: String
+    val libraryOpenWorkActions: String
     val textSizeStandard: String
     val textSizeLarge: String
     val textSizeLargest: String

@@ -299,9 +299,13 @@ data class InkuUiState(
     val bundledPluginWordsEn: List<String> = emptyList(),
     val isDrawing: Boolean = false,
     val message: String? = null,
-    val tab: AppTab = AppTab.Compose,
+    val tab: AppTab = AppTab.History,
     val settingsPane: SettingsPane = SettingsPane.Home,
-    val settingsReturnTab: AppTab = AppTab.Compose,
+    val settingsReturnTab: AppTab = AppTab.History,
+    val historyDisplayMode: HistoryDisplayMode = HistoryDisplayMode.Grid,
+    val historySortOrder: HistorySortOrder = HistorySortOrder.NewestFirst,
+    val historySelectionMode: Boolean = false,
+    val historySelectedIds: Set<String> = emptySet(),
     val composeMode: ComposeMode = ComposeMode.Write,
     val renderTab: RenderTab = RenderTab.Artwork,
     val uiMode: String = "full",
@@ -487,6 +491,16 @@ enum class AppTab {
     // for the places one goes back to; the demo is run once in a while, so it
     // lives under `SettingsPane.Demo` beside its own settings (ruling 2026-08-08).
     Settings,
+}
+
+enum class HistoryDisplayMode {
+    Grid,
+    List,
+}
+
+enum class HistorySortOrder {
+    NewestFirst,
+    OldestFirst,
 }
 
 enum class SettingsPane {
@@ -4366,8 +4380,141 @@ class InkuViewModel @JvmOverloads constructor(
         localState.value = localState.value.copy(canvas3d = on)
     }
 
+    fun openHome() {
+        repository.chatGptPlan.cancelAuthorization()
+        val current = localState.value
+        if (current.tab != AppTab.History) presentationNavigationSerial++
+        localState.value = current.copy(
+            tab = AppTab.History,
+            canvasPresentationMode = false,
+            presentationHistory = null,
+            presentationSequence = emptyList(),
+            historyTrashView = false,
+            historySelectionMode = false,
+            historySelectedIds = emptySet(),
+            workContextId = null,
+            settingsPane = SettingsPane.Home,
+        )
+    }
+
+    fun setHistoryStarredOnly(starredOnly: Boolean) {
+        localState.value = localState.value.copy(historyStarredOnly = starredOnly)
+    }
+
+    fun setHistoryDisplayMode(mode: HistoryDisplayMode) {
+        localState.value = localState.value.copy(historyDisplayMode = mode)
+    }
+
+    fun setHistorySortOrder(order: HistorySortOrder) {
+        localState.value = localState.value.copy(historySortOrder = order)
+    }
+
+    fun setHistorySelectionMode(enabled: Boolean) {
+        localState.value = localState.value.copy(
+            historySelectionMode = enabled,
+            historySelectedIds = if (enabled) localState.value.historySelectedIds else emptySet(),
+        )
+    }
+
+    fun toggleHistorySelection(id: String) {
+        val current = localState.value.historySelectedIds
+        val updated = if (id in current) current - id else current + id
+        localState.value = localState.value.copy(historySelectedIds = updated)
+    }
+
+    fun selectAllHistory(ids: List<String>) {
+        localState.value = localState.value.copy(historySelectedIds = ids.toSet())
+    }
+
+    fun clearHistorySelection() {
+        localState.value = localState.value.copy(historySelectedIds = emptySet())
+    }
+
+    fun trashHistoryItems(ids: Set<String>) {
+        if (ids.isEmpty() || state.value.isRunning) return
+        guardedScope.launch {
+            ids.forEach { id ->
+                repository.trash(id)
+                afterTrashFlagChanged(id, trashed = true, notice = strings().workTrashed)
+            }
+            localState.value = localState.value.copy(
+                historySelectionMode = false,
+                historySelectedIds = emptySet(),
+            )
+        }
+    }
+
+    fun restoreHistoryItems(ids: Set<String>) {
+        if (ids.isEmpty() || state.value.isRunning) return
+        guardedScope.launch {
+            ids.forEach { id ->
+                repository.restore(id)
+                afterTrashFlagChanged(id, trashed = false, notice = strings().workRestored)
+            }
+            localState.value = localState.value.copy(
+                historySelectionMode = false,
+                historySelectedIds = emptySet(),
+            )
+        }
+    }
+
+    fun deleteHistoryItemsPermanently(ids: Set<String>) {
+        if (ids.isEmpty() || state.value.isRunning) return
+        guardedScope.launch {
+            ids.forEach { id ->
+                val row = repository.getHistoryById(id) ?: return@forEach
+                if (!row.trashed) return@forEach
+                repository.deleteHistoryPermanently(id)
+                val current = localState.value
+                if (current.selectedHistory?.id == id || current.pendingDescriptionParent?.id == id) {
+                    localState.value = current.copy(
+                        selectedHistory = null,
+                        pendingDescriptionParent = null,
+                        lineageDetached = true,
+                        lineageGraph = null,
+                        pipelineView = null,
+                        historyAuthority = null,
+                        historyDescriptionLocked = null,
+                        workNotice = strings().workDeleted,
+                    )
+                } else {
+                    localState.value = current.copy(workNotice = strings().workDeleted)
+                }
+            }
+            localState.value = localState.value.copy(
+                historySelectionMode = false,
+                historySelectedIds = emptySet(),
+            )
+        }
+    }
+
+    fun emptyTrash() {
+        val ids = trashedItems.value.map { it.id }.toSet()
+        deleteHistoryItemsPermanently(ids)
+    }
+
+    fun refreshHistory() {
+        guardedScope.launch {
+            repository.backfillMissingThumbnails()
+        }
+    }
+
+    fun openWorkActionsById(id: String) {
+        if (state.value.isRunning) return
+        guardedScope.launch {
+            val entity = repository.getHistoryById(id) ?: return@launch
+            if (!entity.trashed) {
+                localState.value = localState.value.copy(workActionsTarget = entity)
+            }
+        }
+    }
+
     fun setHistoryTrashView(on: Boolean) {
-        localState.value = localState.value.copy(historyTrashView = on)
+        localState.value = localState.value.copy(
+            historyTrashView = on,
+            historySelectionMode = false,
+            historySelectedIds = emptySet(),
+        )
     }
 
     fun clearWorkNotice() {

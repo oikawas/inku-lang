@@ -11,6 +11,8 @@ import app.inku.mobile.data.model.workColorSnapshot
 import app.inku.mobile.data.model.cameraInputProvenance
 import app.inku.mobile.llm.SupportedModels
 import app.inku.mobile.llm.isLocalVisionModel
+import app.inku.mobile.ui.home.CompactRunStatusBar
+import app.inku.mobile.ui.home.LibraryHomeScreen
 import app.inku.mobile.ui.mascot.MascotArt
 import app.inku.mobile.ui.theme.*
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -570,12 +572,13 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
         state.tab == AppTab.Settings -> viewModel::closeSettings
         // Up one level from 推敲 is the lineage it was opened on, not 制作.
         state.tab == AppTab.Lineage && state.refinementOpen -> viewModel::requestCloseRefinement
+        state.tab == AppTab.History && state.historySelectionMode -> ({ viewModel.setHistorySelectionMode(false) })
         // The trash is a view of Works; back returns to the works themselves
         // before leaving the tab, and the tab is not found in the trash next time.
         state.tab == AppTab.History && state.historyTrashView -> ({ viewModel.setHistoryTrashView(false) })
         state.workContextId != null && state.tab != AppTab.History -> viewModel::closeWorkContext
-        state.tab != AppTab.Compose -> viewModel::openStudio
-        // The compose screen is the root. Back leaves the app from here.
+        state.tab != AppTab.History -> viewModel::openHome
+        // The library screen is the root. Back leaves the app from here.
         else -> null
     }
     BackHandler(enabled = backTarget != null) { backTarget?.invoke() }
@@ -608,19 +611,6 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
     val typography = remember(state.uiTextScale) { inkuTypography(state.uiTextScale) }
     MaterialTheme(colorScheme = colorScheme, typography = typography) {
         Scaffold(
-            bottomBar = {
-                // While the description is being written the destinations
-                // step aside: keeping them would hold a bar's worth of height
-                // between the keyboard and 「描画する」, and going somewhere else
-                // is not what one is about to do mid-sentence.
-                // A failed development covers the content with its own 再試行
-                // and 取消; the bar under it changed tabs out of sight, and its
-                // カメラ took the failed capture as the state to come back to.
-                if (!state.canvasPresentationMode && !state.descriptionFocused && !state.cameraCaptureState.locksCameraInteraction &&
-                    state.cameraCaptureState !is CameraCaptureState.Failed) {
-                    BottomNavigationBar(state.tab, viewModel)
-                }
-            },
             containerColor = MaterialTheme.colorScheme.background,
         ) { padding ->
             val contentPadding = if (state.canvasPresentationMode) PaddingValues(0.dp) else padding
@@ -1977,7 +1967,7 @@ private fun ComposeScreen(state: InkuUiState, viewModel: InkuViewModel) {
                     if (editingWork) S.descriptionEditAction else S.studioTitle,
                     viewModel,
                     showTools = true,
-                    onBack = if (state.workContextId != null) viewModel::closeWorkContext else null,
+                    onBack = if (state.workContextId != null) viewModel::closeWorkContext else viewModel::openHome,
                 )
                 ChatGptDrawingStatus(state, viewModel)
                 RunStatusRow(state, viewModel)
@@ -3903,21 +3893,7 @@ private fun HistoryScreen(
         val staged = pendingPack
         onDispose { staged?.close() }
     }
-    val filteredHistory = remember(history, state.historySearchQuery, state.historyStarredOnly) {
-        filterHistoryItems(history, state)
-    }
     val trashed by viewModel.trashedItems.collectAsState()
-    val header: @Composable () -> Unit = {
-        HistoryHeader(
-            state = state,
-            sourceCount = history.size,
-            filteredCount = filteredHistory.size,
-            trashedCount = trashed.size,
-            viewModel = viewModel,
-            onImportWorkPack = { packPicker.launch(arrayOf("*/*")) },
-            workPackBusy = packBusy,
-        )
-    }
     val currentPlan = packPlan
     val currentPack = pendingPack
     if (currentPlan != null && currentPack != null) {
@@ -3950,50 +3926,15 @@ private fun HistoryScreen(
         AlertDialog(onDismissRequest = { packError = null }, title = { Text(S.historyWorkPackImport) },
             text = { Text(error) }, confirmButton = { TextButton(onClick = { packError = null }) { Text(S.close) } })
     }
-    if (state.historyTrashView) {
-        TrashGrid(trashed, gridState, header, viewModel)
-        return
-    }
-    Box(Modifier.fillMaxSize()) {
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(Dimens.historyGridMinCellWidth),
-            state = gridState,
-            modifier = Modifier.fillMaxSize(),
-            // Keep the two columns clear of the 48dp scroll handle on narrow phones.
-            contentPadding = PaddingValues(start = Dimens.spaceL, end = Dimens.historyGridHandleClearance, top = Dimens.spaceM, bottom = Dimens.spaceM),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
-            verticalArrangement = Arrangement.spacedBy(Dimens.historyGridRowGap),
-        ) {
-            item(key = "header", span = { GridItemSpan(maxLineSpan) }) { header() }
-            gridItems(filteredHistory, key = { it.id }) { item ->
-                val visible by remember(gridState, item.id) {
-                    derivedStateOf { gridState.layoutInfo.visibleItemsInfo.any { it.key == item.id } }
-                }
-                HistoryGridTile(
-                    item = item,
-                    lineageHistoryId = item.id.takeIf { visible },
-                    viewModel = viewModel,
-                    selected = state.selectedHistory?.id == item.id,
-                    onSelect = { viewModel.openHistoryPresentation(item, filteredHistory.map { it.id }) },
-                    onToggleStar = { viewModel.toggleStar(item) },
-                    onOpenLineage = { viewModel.openWorkLineage(item) },
-                )
-            }
-            // A search or the star filter that matches nothing left an empty
-            // grid under the count; it says so instead.
-            if (filteredHistory.isEmpty() && history.isNotEmpty()) {
-                item(key = "no_match", span = { GridItemSpan(maxLineSpan) }) {
-                    Text(
-                        S.noMatchingWorks,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = Dimens.spaceL),
-                    )
-                }
-            }
-        }
-        HistoryGridScrollbar(gridState, Modifier.align(Alignment.CenterEnd))
-    }
+    LibraryHomeScreen(
+        state = state,
+        history = history,
+        trashed = trashed,
+        viewModel = viewModel,
+        gridState = gridState,
+        onImportWorkPack = { packPicker.launch(arrayOf("*/*")) },
+        workPackBusy = packBusy,
+    )
 }
 
 @Composable
@@ -4900,15 +4841,32 @@ private fun LineageNodeCard(
 
 @Composable
 private fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
-    when (state.settingsPane) {
-        SettingsPane.Home -> SettingsHomePanel(state, viewModel, modifier)
-        SettingsPane.Models -> ModelSettingsPanel(state, viewModel, modifier)
-        SettingsPane.ChatGpt -> ChatGptSettingsPanel(state, viewModel, modifier)
-        SettingsPane.Demo -> DemoSettingsPanel(state, viewModel, modifier)
-        SettingsPane.Export -> ExportSettingsPanel(state, viewModel, modifier)
-        SettingsPane.Limits -> LimitsSettingsPanel(state, viewModel, modifier)
-        SettingsPane.Misc -> MiscSettingsPanel(state, viewModel, modifier)
-        SettingsPane.Version -> VersionInfoPanel(viewModel, modifier)
+    Column(modifier = modifier.fillMaxSize().statusBarsPadding()) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            when (state.settingsPane) {
+                SettingsPane.Home -> SettingsHomePanel(state, viewModel, Modifier.fillMaxSize())
+                SettingsPane.Models -> ModelSettingsPanel(state, viewModel, Modifier.fillMaxSize())
+                SettingsPane.ChatGpt -> ChatGptSettingsPanel(state, viewModel, Modifier.fillMaxSize())
+                SettingsPane.Demo -> DemoSettingsPanel(state, viewModel, Modifier.fillMaxSize())
+                SettingsPane.Export -> ExportSettingsPanel(state, viewModel, Modifier.fillMaxSize())
+                SettingsPane.Limits -> LimitsSettingsPanel(state, viewModel, Modifier.fillMaxSize())
+                SettingsPane.Misc -> MiscSettingsPanel(state, viewModel, Modifier.fillMaxSize())
+                SettingsPane.Version -> VersionInfoPanel(viewModel, Modifier.fillMaxSize())
+            }
+        }
+        if (state.isRunning) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(Dimens.hairline, LocalInkuColors.current.bottomNavDivider),
+            ) {
+                CompactRunStatusBar(
+                    state = state,
+                    onOpen = viewModel::openStudio,
+                    onStop = viewModel::stopDrawing,
+                )
+            }
+        }
     }
 }
 
@@ -7457,7 +7415,7 @@ private fun HistoryBadge(text: String, selected: Boolean = false, onClick: (() -
 }
 
 @Composable
-private fun historyTitle(item: HistoryListItem): String {
+internal fun historyTitle(item: HistoryListItem): String {
     val original = item.originalInput.trim()
     if (original.isNotBlank() && !original.startsWith("{") && !original.startsWith("[")) {
         return original
@@ -7811,7 +7769,7 @@ private fun WrapRow(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ImeAwareOutlinedTextField(
+internal fun ImeAwareOutlinedTextField(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -8097,7 +8055,7 @@ private fun DangerChipButton(text: String, modifier: Modifier = Modifier, onClic
 
 /** web's confirm dialog: the question, キャンセル and 実行. */
 @Composable
-private fun ConfirmDialog(message: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun ConfirmDialog(message: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         text = { Text(message, style = MaterialTheme.typography.bodyMedium) },
@@ -8108,7 +8066,7 @@ private fun ConfirmDialog(message: String, onConfirm: () -> Unit, onDismiss: () 
 
 /** What a trash action just did, where it was done; it clears itself. */
 @Composable
-private fun WorkNotice(notice: String?, viewModel: InkuViewModel) {
+internal fun WorkNotice(notice: String?, viewModel: InkuViewModel) {
     if (notice == null) return
     LaunchedEffect(notice) {
         delay(CANVAS_MESSAGE_MS)
@@ -8667,7 +8625,7 @@ private fun CanvasPlaceholderPreview(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun HistoryArtworkPreview(item: HistoryListItem, modifier: Modifier = Modifier) {
+internal fun HistoryArtworkPreview(item: HistoryListItem, modifier: Modifier = Modifier) {
     ArtworkThumbnail(item.id, item.renderHash, item.thumbnailPath, modifier)
 }
 

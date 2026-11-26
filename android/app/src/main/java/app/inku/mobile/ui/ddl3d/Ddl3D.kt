@@ -230,6 +230,7 @@ class Ddl3DController(
     private var attempt = 0
     private var input: Result<String>? = null
     private var locale = "ja"
+    private var theme = "light"
     private var activeInput = ""
     private var cancelTimer: (() -> Unit)? = null
 
@@ -264,10 +265,11 @@ class Ddl3DController(
         page.mount(mountId)
     }
 
-    /** The work and language to show. A changed snapshot or language is a new request (Web `$effect`). */
-    fun update(input: Result<String>, locale: String) {
-        if (sameInput(this.input, input) && this.locale == locale) return
-        this.input = input; this.locale = locale
+    /** The work, language, and theme to show. A changed snapshot, language, or theme is a new request (Web `$effect`). */
+    fun update(input: Result<String>, locale: String, theme: String = "light") {
+        val normalizedTheme = if (theme == "dark") "dark" else "light"
+        if (sameInput(this.input, input) && this.locale == locale && this.theme == normalizedTheme) return
+        this.input = input; this.locale = locale; this.theme = normalizedTheme
         load()
     }
 
@@ -332,7 +334,8 @@ class Ddl3DController(
         if (!ready) return
         activeInput = json; requestId += 1; failure = null; preparing = true
         waitForViewer()
-        val message = JSONObject().put("inputJson", json).put("locale", if (locale == "en") "en" else "ja").put("theme", "light")
+        val message = JSONObject().put("inputJson", json).put("locale", if (locale == "en") "en" else "ja")
+            .put("theme", if (theme == "dark") "dark" else "light")
         modeStore.read()?.takeIf { it in VIEW_MODES }?.let { message.put("viewMode", it) }
         Ddl3DViewMemory.recall(json)?.let { state -> runCatching { JSONObject(state) }.getOrNull()?.let { message.put("viewState", it) } }
         initialView?.message()?.let { message.put("initialView", it) }

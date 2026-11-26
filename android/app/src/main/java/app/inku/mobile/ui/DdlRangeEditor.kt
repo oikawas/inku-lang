@@ -39,7 +39,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import app.inku.mobile.ui.theme.Dimens
-import app.inku.mobile.ui.theme.InputWellSurface
+import app.inku.mobile.ui.theme.LocalInkuColors
 import app.inku.mobile.ui.theme.LocalUiTextScale
 import app.inku.mobile.ui.theme.PillInkOnDark
 import app.inku.mobile.ui.theme.PillInkOnLight
@@ -159,7 +159,7 @@ internal fun DdlRangeEditor(
     }
     Box(modifier
         .bringIntoViewRequester(bringIntoView)
-        .background(InputWellSurface, RoundedCornerShape(Dimens.radiusCard))
+        .background(LocalInkuColors.current.inputWellSurface, RoundedCornerShape(Dimens.radiusCard))
         .border(Dimens.hairline, MaterialTheme.colorScheme.outline, RoundedCornerShape(Dimens.radiusCard))
         .padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs)) {
         BasicTextField(

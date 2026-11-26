@@ -8,6 +8,7 @@ import app.inku.mobile.InkuApplication
 import app.inku.mobile.ui.i18n.InkuFailure
 import app.inku.mobile.ui.i18n.InkuStrings
 import app.inku.mobile.ui.i18n.UiLanguage
+import app.inku.mobile.ui.theme.ThemePreference
 import app.inku.mobile.ui.i18n.inkuError
 import app.inku.mobile.ui.i18n.messageFor
 import app.inku.mobile.ui.i18n.stringsFor
@@ -114,7 +115,8 @@ internal fun sourceTextOf(item: HistoryItemEntity): String =
 const val SETTING_KEY_MASCOT_KIND = "mascot_kind"
 const val SETTING_KEY_UI_LANGUAGE = "ui_lang"
 const val SETTING_KEY_UI_TEXT_SCALE = "ui_text_scale"
-val UI_TEXT_SCALE_CHOICES: List<Float> = listOf(1f, 1.15f, 1.3f, 1.5f)
+const val SETTING_KEY_UI_THEME = "ui_theme"
+val UI_TEXT_SCALE_CHOICES: List<Float> = listOf(0.9f, 1f, 1.1f, 1.2f, 1.3f)
 
 private fun normalizeUiTextScale(scale: Float): Float =
     if (scale.isFinite()) UI_TEXT_SCALE_CHOICES.minBy { abs(it - scale) } else 1f
@@ -305,6 +307,7 @@ data class InkuUiState(
     val uiMode: String = "full",
     val uiLanguage: UiLanguage = UiLanguage.DEFAULT,
     val uiTextScale: Float = 1f,
+    val uiTheme: ThemePreference = ThemePreference.System,
     val mascotKind: String = "incu",
     val canvasZoom: Float = 1.0f,
     val canvasPanX: Float = 0f,
@@ -2358,6 +2361,11 @@ class InkuViewModel @JvmOverloads constructor(
         val normalized = normalizeUiTextScale(scale)
         localState.value = localState.value.copy(uiTextScale = normalized)
         persistSetting(SETTING_KEY_UI_TEXT_SCALE, JSONObject().put("value", normalized).toString())
+    }
+
+    fun setUiTheme(theme: ThemePreference) {
+        localState.value = localState.value.copy(uiTheme = theme, message = null)
+        persistSetting(SETTING_KEY_UI_THEME, JSONObject().put("value", theme.storageValue).toString())
     }
 
     fun setMascotKind(kind: String) {
@@ -4487,6 +4495,9 @@ class InkuViewModel @JvmOverloads constructor(
         val uiTextScale = settings[SETTING_KEY_UI_TEXT_SCALE]
             ?.let { normalizeUiTextScale(JSONObject(it).optDouble("value", 1.0).toFloat()) }
             ?: current.uiTextScale
+        val uiTheme = settings[SETTING_KEY_UI_THEME]
+            ?.let { ThemePreference.fromStorage(JSONObject(it).optString("value")) }
+            ?: current.uiTheme
         val mascotKind = settings[SETTING_KEY_MASCOT_KIND]?.let { JSONObject(it).optString("value", current.mascotKind) } ?: current.mascotKind
         val demoSeed = settings["demo_seed_phrase"]?.let { JSONObject(it).optString("value", current.demoSeed) } ?: current.demoSeed
         val demoInterval = settings["demo_interval_seconds"]?.let { JSONObject(it).optInt("value", current.demoIntervalSeconds) } ?: current.demoIntervalSeconds
@@ -4522,6 +4533,7 @@ class InkuViewModel @JvmOverloads constructor(
             uiMode = uiMode,
             uiLanguage = uiLanguage,
             uiTextScale = uiTextScale,
+            uiTheme = uiTheme,
             mascotKind = mascotKind,
             demoSeed = demoSeed,
             demoIntervalSeconds = demoInterval.coerceIn(1, 999),

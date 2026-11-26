@@ -134,6 +134,11 @@ interface InkuStrings {
     val settingsTextSizeTitle: String
     val settingsTextSizeSubtitle: String
     val settingsTextSizeSample: String
+    val settingsThemeTitle: String
+    val settingsThemeSubtitle: String
+    val settingsThemeSystem: String
+    val settingsThemeLight: String
+    val settingsThemeDark: String
     val textSizeStandard: String
     val textSizeLarge: String
     val textSizeLargest: String

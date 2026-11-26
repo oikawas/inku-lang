@@ -41,6 +41,7 @@ import app.inku.mobile.ui.ddl3d.Ddl3DInput
 import app.inku.mobile.ui.ddl3d.Ddl3DInstallation
 import app.inku.mobile.ui.ddl3d.Ddl3DWebHost
 import app.inku.mobile.ui.theme.Dimens
+import app.inku.mobile.ui.theme.LocalInkuColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -80,6 +81,7 @@ internal fun Ddl3DCanvas(
     panX: Float = 0f,
     panY: Float = 0f,
     clearTopInset: Boolean = false,
+    darkTheme: Boolean = LocalInkuColors.current.isDark,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current.density
@@ -99,9 +101,9 @@ internal fun Ddl3DCanvas(
         controller.mount(host)
         onDispose { host.close() }
     }
-    LaunchedEffect(host, item.id, item.scoreJson, item.renderMetadataJson, english) {
+    LaunchedEffect(host, item.id, item.scoreJson, item.renderMetadataJson, english, darkTheme) {
         val input = withContext(Dispatchers.Default) { Ddl3DInput.snapshot(item) }
-        controller.update(input, if (english) "en" else "ja")
+        controller.update(input, if (english) "en" else "ja", if (darkTheme) "dark" else "light")
     }
     Box(modifier.onSizeChanged {
         // The first front view is the picture as the 2D canvas showed it, so the

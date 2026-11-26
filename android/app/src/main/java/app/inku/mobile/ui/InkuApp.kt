@@ -1,8 +1,10 @@
 package app.inku.mobile.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import app.inku.mobile.ui.camera.CameraCaptureRequest
 import app.inku.mobile.ui.camera.InAppCameraCapture
 import app.inku.mobile.data.model.workColorSnapshot
@@ -42,6 +44,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.imePadding
@@ -122,6 +125,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -576,6 +580,20 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
     }
     BackHandler(enabled = backTarget != null) { backTarget?.invoke() }
 
+    val darkTheme = resolveDarkTheme(state.uiTheme, isSystemInDarkTheme())
+    val colorScheme = remember(darkTheme) { inkuColorScheme(darkTheme) }
+    val extendedColors = remember(darkTheme) { inkuExtendedColors(darkTheme) }
+    val hostView = androidx.compose.ui.platform.LocalView.current
+    if (!hostView.isInEditMode) {
+        SideEffect {
+            val window = (hostView.context as? Activity)?.window ?: return@SideEffect
+            val lightBars = !darkTheme && !state.canvasPresentationMode
+            val insetsController = WindowCompat.getInsetsController(window, hostView)
+            insetsController.isAppearanceLightStatusBars = lightBars
+            insetsController.isAppearanceLightNavigationBars = lightBars
+        }
+    }
+
     // Every reader of `LocalUiLanguage` sits under this, so the setting reaches
     // the wording and the saijiki through one provision rather than a parameter
     // threaded through the screens.
@@ -583,11 +601,12 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
         LocalUiLanguage provides state.uiLanguage,
         LocalStrings provides stringsFor(state.uiLanguage),
         LocalUiTextScale provides state.uiTextScale,
+        LocalInkuColors provides extendedColors,
         LocalCompositionRangeTable provides compositionRanges,
         LocalDdlRangePreview provides viewModel::previewDdlRange,
     ) {
     val typography = remember(state.uiTextScale) { inkuTypography(state.uiTextScale) }
-    MaterialTheme(colorScheme = InkuColors, typography = typography) {
+    MaterialTheme(colorScheme = colorScheme, typography = typography) {
         Scaffold(
             bottomBar = {
                 // While the description is being written the destinations
@@ -1450,7 +1469,7 @@ private fun ColorCatalogSelectionDialog(state: InkuUiState, viewModel: InkuViewM
                 Surface(
                     modifier = Modifier.fillMaxWidth().clickable { viewModel.setCatalog(CatalogSelection.AUTO_ID) },
                     shape = RoundedCornerShape(Dimens.radiusCard),
-                    color = if (autoSelected) ActiveRowTint else MaterialTheme.colorScheme.surface,
+                    color = if (autoSelected) LocalInkuColors.current.activeRowTint else MaterialTheme.colorScheme.surface,
                 ) {
                     Row(
                         modifier = Modifier.padding(Dimens.spaceM),
@@ -1469,7 +1488,7 @@ private fun ColorCatalogSelectionDialog(state: InkuUiState, viewModel: InkuViewM
                     Surface(
                         modifier = Modifier.fillMaxWidth().clickable { viewModel.setCatalog(catalog.id) },
                         shape = RoundedCornerShape(Dimens.radiusCard),
-                        color = if (active) ActiveRowTint else MaterialTheme.colorScheme.surface,
+                        color = if (active) LocalInkuColors.current.activeRowTint else MaterialTheme.colorScheme.surface,
                     ) {
                         Row(
                             modifier = Modifier.padding(Dimens.spaceM),
@@ -1532,7 +1551,7 @@ private fun CanvasAspectSelectionDialog(state: InkuUiState, viewModel: InkuViewM
                             viewModel.closeTransientPanel()
                         },
                         shape = RoundedCornerShape(Dimens.radiusCard),
-                        color = if (active) ActiveRowTint else MaterialTheme.colorScheme.surface,
+                        color = if (active) LocalInkuColors.current.activeRowTint else MaterialTheme.colorScheme.surface,
                     ) {
                         Row(
                             modifier = Modifier.padding(Dimens.spaceM),
@@ -1631,7 +1650,7 @@ private fun WebStyleModelStageEditor(
                         modifier = Modifier.fillMaxWidth().clickable { onSelectModel(option.qualifiedId) }
                             .testTag("DrawingModelOption:${option.qualifiedId}:${if (option.notRecommended) "not-recommended" else "recommended"}"),
                         shape = RoundedCornerShape(Dimens.radiusCard),
-                        color = if (option.qualifiedId == selectedModelId) ActiveRowTint else MaterialTheme.colorScheme.surface,
+                        color = if (option.qualifiedId == selectedModelId) LocalInkuColors.current.activeRowTint else MaterialTheme.colorScheme.surface,
                         border = if (option.notRecommended) BorderStroke(Dimens.notRecommendedFrame, MaterialTheme.colorScheme.error) else null,
                     ) {
                         Row(
@@ -1739,7 +1758,7 @@ private fun BottomNavigationBar(
     Surface(
         modifier = Modifier
             .navigationBarsPadding()
-            .border(Dimens.hairline, BottomNavDivider),
+            .border(Dimens.hairline, LocalInkuColors.current.bottomNavDivider),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.62f),
     ) {
         Row(
@@ -2935,8 +2954,9 @@ private fun CanvasHeroCard(
             presentationCanvasHeight = maxHeight
             presentationCanvasWidth = maxHeight * presentationRatio
         }
-        val presentationBackground = remember(item?.id, svgKey, presentation) {
-            if (presentation && item != null) presentationBackgroundForSvg(item.displaySvg) else ServerCanvasAreaColor
+        val canvasAreaColor = LocalInkuColors.current.serverCanvasArea
+        val presentationBackground = remember(item?.id, svgKey, presentation, canvasAreaColor) {
+            if (presentation && item != null) presentationBackgroundForSvg(item.displaySvg) else canvasAreaColor
         }
         // Where the double tap goes: the work at its own size. The fitted canvas
         // is `presentationCanvasWidth` across, and the work's own width is in its
@@ -3004,8 +3024,8 @@ private fun CanvasHeroCard(
             }
             Surface(
                 modifier = (if (presentation) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(previewHeight))
-                    .border(Dimens.hairline, HeroCardHairline),
-                color = if (presentation) presentationBackground else ServerCanvasAreaColor,
+                    .border(Dimens.hairline, LocalInkuColors.current.heroCardHairline),
+                color = if (presentation) presentationBackground else LocalInkuColors.current.serverCanvasArea,
                 shape = RoundedCornerShape(0.dp),
                 tonalElevation = Dimens.hairline,
             ) {
@@ -3670,7 +3690,7 @@ private fun NumberedBatchTextField(
             .height(Dimens.batchEditorHeight)
             .bringIntoViewRequester(bringIntoViewRequester),
         shape = RoundedCornerShape(Dimens.radiusCard),
-        color = InputWellSurface,
+        color = LocalInkuColors.current.inputWellSurface,
         border = BorderStroke(Dimens.hairline, MaterialTheme.colorScheme.outline),
     ) {
         Column(
@@ -3767,7 +3787,7 @@ private fun BatchProgressPanel(state: InkuUiState) {
 
 @Composable
 private fun BatchFailureSummary(state: InkuUiState) {
-    Surface(color = FailureSummaryWash, shape = RoundedCornerShape(Dimens.radiusCard), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = LocalInkuColors.current.failureSummaryWash, shape = RoundedCornerShape(Dimens.radiusCard), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(Dimens.spaceL), verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
             Text(S.batchTally(state.batchSuccess, state.batchFailures.size, state.batchTotal), style = MaterialTheme.typography.titleSmall)
             Text(S.failedLines, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -4866,7 +4886,7 @@ private fun LineageNodeCard(
                 if (item != null) {
                     ArtworkThumbnail(item.id, item.renderHash, item.thumbnailPath, Modifier.fillMaxWidth().height(Dimens.lineageThumbSize))
                 } else {
-                    Box(Modifier.fillMaxWidth().height(Dimens.lineageThumbSize).background(LineagePlaceholderSurface), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().height(Dimens.lineageThumbSize).background(LocalInkuColors.current.lineagePlaceholderSurface), contentAlignment = Alignment.Center) {
                         Text(S.lineageDeleted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
@@ -5027,6 +5047,18 @@ private fun MiscSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modi
         verticalArrangement = Arrangement.spacedBy(Dimens.spaceL),
     ) {
         SettingsHeader(state.settingsPane, viewModel)
+        val themeLabel = when (state.uiTheme) {
+            ThemePreference.System -> S.settingsThemeSystem
+            ThemePreference.Light -> S.settingsThemeLight
+            ThemePreference.Dark -> S.settingsThemeDark
+        }
+        SettingsCard(S.settingsThemeTitle, S.settingsThemeSubtitle, themeLabel) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+                ChipButton(S.settingsThemeSystem, selected = state.uiTheme == ThemePreference.System, onClick = { viewModel.setUiTheme(ThemePreference.System) })
+                ChipButton(S.settingsThemeLight, selected = state.uiTheme == ThemePreference.Light, onClick = { viewModel.setUiTheme(ThemePreference.Light) })
+                ChipButton(S.settingsThemeDark, selected = state.uiTheme == ThemePreference.Dark, onClick = { viewModel.setUiTheme(ThemePreference.Dark) })
+            }
+        }
         SettingsCard(S.settingsTextSizeTitle, S.settingsTextSizeSubtitle, "${(state.uiTextScale * 100).toInt()}%") {
             WrapRow {
                 UI_TEXT_SCALE_CHOICES.forEach { scale ->
@@ -5345,7 +5377,7 @@ private fun ChatGptModelCard(state: InkuUiState, viewModel: InkuViewModel) {
         else WrapRow(horizontal = Dimens.spaceM, vertical = Dimens.spaceM) {
             plan.publishedModels.forEach { id -> PublishedModelChip(plan.models?.firstOrNull { it.id == id }?.label ?: id) }
         }
-        HorizontalDivider(color = CardHairline)
+        HorizontalDivider(color = LocalInkuColors.current.cardHairline)
         TextButton(onClick = { viewModel.setSettingsPane(SettingsPane.ChatGpt) }, contentPadding = PaddingValues(0.dp)) {
             Text("${S.chatGptPlan} ▸", style = MaterialTheme.typography.labelMedium)
         }
@@ -5518,7 +5550,7 @@ private fun ProviderConnectionCard(
             }
             // The on-device service has no URL or key to set, and cannot be deleted.
             if (!provider.isDefaultLocal) {
-                HorizontalDivider(color = CardHairline)
+                HorizontalDivider(color = LocalInkuColors.current.cardHairline)
                 TextButton(onClick = { connectionOpen = !connectionOpen }, contentPadding = PaddingValues(0.dp),
                     modifier = Modifier.testTag("ProviderConnection:${provider.providerId}")) {
                     Text("${S.connectionSettings} ${if (connectionOpen) "▾" else "▸"}", style = MaterialTheme.typography.labelMedium)
@@ -5688,9 +5720,9 @@ private fun ModelSettingValueRow(label: String, value: String, action: String, o
 @Composable
 private fun PublishedModelChip(label: String) {
     Surface(
-        color = ChipSurface,
+        color = LocalInkuColors.current.chipSurface,
         shape = RoundedCornerShape(100),
-        border = BorderStroke(Dimens.hairline, CardHairline),
+        border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline),
         modifier = Modifier.widthIn(max = Dimens.publishedChipMaxWidth),
     ) {
         Text(
@@ -6028,8 +6060,8 @@ private fun LocalModelAssetRow(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(Dimens.radiusCard),
-        color = InkSurface,
-        border = BorderStroke(Dimens.hairline, CardHairline),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline),
     ) {
         Column(
             modifier = Modifier.padding(Dimens.spaceM),
@@ -6052,7 +6084,7 @@ private fun LocalModelAssetRow(
                     progress = { it },
                     modifier = Modifier.fillMaxWidth().height(Dimens.spaceXs),
                     color = if (isReady) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
-                    trackColor = ProgressTrack,
+                    trackColor = LocalInkuColors.current.progressTrack,
                 )
             }
             Text(
@@ -6185,7 +6217,7 @@ private fun SettingsListItem(mark: String, title: String, sub: String, onClick: 
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(Dimens.radiusCard),
-        color = if (active) ActiveSettingsRowTint else Color.Transparent,
+        color = if (active) LocalInkuColors.current.activeSettingsRowTint else Color.Transparent,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceL),
@@ -6483,12 +6515,12 @@ internal fun formatDuration(ms: Long): String {
 private fun SettingsCard(title: String, sub: String, status: String, titleAction: (@Composable () -> Unit)? = null, actions: @Composable () -> Unit) {
     Card(
         shape = RoundedCornerShape(Dimens.radiusCard),
-        colors = CardDefaults.cardColors(containerColor = SettingsCardSurface),
+        colors = CardDefaults.cardColors(containerColor = LocalInkuColors.current.settingsCardSurface),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier
-                .border(Dimens.hairline, CardHairline, RoundedCornerShape(Dimens.radiusCard))
+                .border(Dimens.hairline, LocalInkuColors.current.cardHairline, RoundedCornerShape(Dimens.radiusCard))
                 .padding(Dimens.spaceL),
             verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
         ) {
@@ -6556,8 +6588,8 @@ private fun modelStatusLabel(state: String?): String = when {
 private fun modelStatusColor(state: String?): Color = when {
     state == "ready" -> MaterialTheme.colorScheme.secondary
     state in setOf("queued", "connecting", "downloading", "verifying") -> MaterialTheme.colorScheme.primary
-    state in setOf("failed", "cancelled", "interrupted") || state?.startsWith("failed_") == true -> StatusFailed
-    state == "ready_to_download" -> StatusReady
+    state in setOf("failed", "cancelled", "interrupted") || state?.startsWith("failed_") == true -> LocalInkuColors.current.statusFailed
+    state == "ready_to_download" -> LocalInkuColors.current.statusReady
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
@@ -6620,8 +6652,8 @@ private fun CanvasPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: 
         }
     }
     Surface(
-        modifier = modifier.border(Dimens.hairline, CanvasPanelHairline, RoundedCornerShape(Dimens.radiusCard)),
-        color = CanvasPanelSurface,
+        modifier = modifier.border(Dimens.hairline, LocalInkuColors.current.canvasPanelHairline, RoundedCornerShape(Dimens.radiusCard)),
+        color = LocalInkuColors.current.canvasPanelSurface,
         shape = RoundedCornerShape(Dimens.radiusCard),
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
@@ -6660,7 +6692,7 @@ private fun CanvasPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: 
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .background(ChipSurface, RoundedCornerShape(Dimens.radiusCard))
+                    .background(LocalInkuColors.current.chipSurface, RoundedCornerShape(Dimens.radiusCard))
                     .padding(Dimens.spaceM),
                 contentAlignment = Alignment.Center,
             ) {
@@ -7367,7 +7399,7 @@ private fun HistoryGridTile(
             // press used to toggle it too, unseen, while scrolling (2026-10-18,
             // the author).
             .clickable(onClick = onSelect)
-            .border(Dimens.hairline, if (selected) MaterialTheme.colorScheme.primary else CardHairline, RoundedCornerShape(0.dp)),
+            .border(Dimens.hairline, if (selected) MaterialTheme.colorScheme.primary else LocalInkuColors.current.cardHairline, RoundedCornerShape(0.dp)),
         shape = RoundedCornerShape(0.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
@@ -7408,7 +7440,7 @@ private fun HistoryBadge(text: String, selected: Boolean = false, onClick: (() -
         .size(Dimens.badgeSize)
         .minimumInteractiveComponentSize()
         .background(
-            if (selected) MaterialTheme.colorScheme.secondary else HistoryBadgeSurface,
+            if (selected) MaterialTheme.colorScheme.secondary else LocalInkuColors.current.historyBadgeSurface,
             RoundedCornerShape(100),
         )
     Box(
@@ -7418,7 +7450,7 @@ private fun HistoryBadge(text: String, selected: Boolean = false, onClick: (() -
         Text(
             text,
             style = MaterialTheme.typography.labelSmall,
-            color = if (selected) InkOnPrimary else MaterialTheme.colorScheme.onSurface,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
         )
     }
@@ -7607,7 +7639,7 @@ private fun HoleCompletionReasons(results: List<HoleCompletionResult>) {
 private fun DdlPreviewBox(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .background(InputWellSurface, RoundedCornerShape(Dimens.radiusCard))
+            .background(LocalInkuColors.current.inputWellSurface, RoundedCornerShape(Dimens.radiusCard))
             .border(Dimens.hairline, MaterialTheme.colorScheme.outline, RoundedCornerShape(Dimens.radiusCard))
             .padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceM),
     ) {
@@ -7662,7 +7694,7 @@ private fun DenseMultilineInput(
                     scope.launchImeBringIntoViewGuard(bringIntoViewRequester)
                 }
             }
-            .background(InputWellSurface, RoundedCornerShape(Dimens.radiusCard))
+            .background(LocalInkuColors.current.inputWellSurface, RoundedCornerShape(Dimens.radiusCard))
             .border(Dimens.hairline, MaterialTheme.colorScheme.outline, RoundedCornerShape(Dimens.radiusCard))
             .padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceM),
         textStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -7743,7 +7775,7 @@ private fun DenseSingleLineInput(
                     scope.launchImeBringIntoViewGuard(bringIntoViewRequester)
                 }
             }
-            .background(InputWellSurface, RoundedCornerShape(Dimens.radiusCard))
+            .background(LocalInkuColors.current.inputWellSurface, RoundedCornerShape(Dimens.radiusCard))
             .border(Dimens.hairline, MaterialTheme.colorScheme.outline, RoundedCornerShape(Dimens.radiusCard))
             .padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceM),
         textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
@@ -7851,14 +7883,14 @@ private fun MiniPill(text: String, selected: Boolean = false, onClick: (() -> Un
     val base = modifier
         .then(if (onClick != null) Modifier.minimumInteractiveComponentSize() else Modifier)
         .background(
-            if (selected) MaterialTheme.colorScheme.primary else MiniPillSurface,
+            if (selected) MaterialTheme.colorScheme.primary else LocalInkuColors.current.miniPillSurface,
             RoundedCornerShape(100),
         )
     Text(
         text,
         modifier = (onClick?.let { base.clickable(onClick = it) } ?: base).padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs),
         style = MaterialTheme.typography.labelSmall,
-        color = if (selected) InkOnPrimary else MaterialTheme.colorScheme.onSurface,
+        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
@@ -8038,7 +8070,7 @@ private fun ChipButton(text: String, selected: Boolean = false, modifier: Modifi
             enabled = enabled,
             modifier = modifier,
             shape = RoundedCornerShape(100),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary, contentColor = InkOnSecondary),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary, contentColor = MaterialTheme.colorScheme.onSecondary),
         ) { Text(text, maxLines = 1) }
     } else {
         OutlinedButton(
@@ -8127,7 +8159,7 @@ private fun TrashGrid(
             Card(
                 shape = RoundedCornerShape(0.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.border(Dimens.hairline, CardHairline, RoundedCornerShape(0.dp)),
+                modifier = Modifier.border(Dimens.hairline, LocalInkuColors.current.cardHairline, RoundedCornerShape(0.dp)),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
                     HistoryArtworkPreview(item, modifier = Modifier.fillMaxWidth().aspectRatio(1f))
@@ -8279,7 +8311,7 @@ private fun DrawingActionButton(
             modifier = modifier.fillMaxWidth().heightIn(min = Dimens.buttonHeightLarge),
             enabled = enabled,
             shape = RoundedCornerShape(Dimens.radiusCard),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary, contentColor = InkOnSecondary),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary, contentColor = MaterialTheme.colorScheme.onSecondary),
         ) { Text(idleText, maxLines = 1) }
     }
 }
@@ -8301,7 +8333,7 @@ private fun PrimarySmallButton(text: String, onClick: () -> Unit, enabled: Boole
         enabled = enabled,
         modifier = modifier.heightIn(min = Dimens.buttonHeightSmall),
         shape = RoundedCornerShape(Dimens.radiusCard),
-        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = InkOnPrimary),
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
     ) { Text(text, maxLines = 1) }
 }
 
@@ -8500,14 +8532,15 @@ internal fun ArtworkPreview(
     LaunchedEffect(status, source) { onStatus?.invoke(status) }
     val wholeFrame = currentWhole?.frame
     val bitmap = remember(wholeFrame) { wholeFrame?.bitmap?.asImageBitmap() }
-    Surface(color = ServerCanvasBoxColor, shape = RoundedCornerShape(0.dp), modifier = modifier) {
+    val canvasBoxColor = LocalInkuColors.current.serverCanvasBox
+    Surface(color = canvasBoxColor, shape = RoundedCornerShape(0.dp), modifier = modifier) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .onSizeChanged { pixelSize = it },
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                drawRect(if (presentationMode) presentationBackground else ServerCanvasBoxColor)
+                drawRect(if (presentationMode) presentationBackground else canvasBoxColor)
             }
             bitmap?.let { image ->
                 Image(
@@ -8575,7 +8608,8 @@ private fun RangeFrameOverlay(bounds: DdlRangeBounds?, image: ImageBitmap, rotat
 
 @Composable
 private fun CanvasPlaceholderPreview(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.background(ServerCanvasBoxColor)) {
+    val palette = LocalInkuColors.current
+    Canvas(modifier = modifier.background(palette.serverCanvasBox)) {
         drawRect(ServerCanvasPaperColor)
         val w = size.width
         val h = size.height
@@ -8587,7 +8621,7 @@ private fun CanvasPlaceholderPreview(modifier: Modifier = Modifier) {
         }
         drawPath(
             path = lineA,
-            color = CanvasSketchInkLight.copy(alpha = 0.72f),
+            color = palette.canvasSketchInkLight.copy(alpha = 0.72f),
             style = Stroke(width = unit * 0.007f, cap = StrokeCap.Round),
         )
         val lineB = Path().apply {
@@ -8598,7 +8632,7 @@ private fun CanvasPlaceholderPreview(modifier: Modifier = Modifier) {
         }
         drawPath(
             path = lineB,
-            color = CanvasSketchInkMid.copy(alpha = 0.72f),
+            color = palette.canvasSketchInkMid.copy(alpha = 0.72f),
             style = Stroke(
                 width = unit * 0.004f,
                 cap = StrokeCap.Round,
@@ -8607,13 +8641,13 @@ private fun CanvasPlaceholderPreview(modifier: Modifier = Modifier) {
         )
         val shapeStroke = Stroke(width = unit * 0.006f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         drawCircle(
-            color = CanvasSketchInkStrong.copy(alpha = 0.72f),
+            color = palette.canvasSketchInkStrong.copy(alpha = 0.72f),
             radius = unit * 0.055f,
             center = Offset(w * 0.33f, h * 0.53f),
             style = shapeStroke,
         )
         drawRect(
-            color = CanvasSketchInkStrong.copy(alpha = 0.72f),
+            color = palette.canvasSketchInkStrong.copy(alpha = 0.72f),
             topLeft = Offset(w * 0.63f, h * 0.48f),
             size = Size(w * 0.09f, h * 0.11f),
             style = shapeStroke,
@@ -8626,7 +8660,7 @@ private fun CanvasPlaceholderPreview(modifier: Modifier = Modifier) {
         }
         drawPath(
             path = triangle,
-            color = CanvasSketchInkStrong.copy(alpha = 0.72f),
+            color = palette.canvasSketchInkStrong.copy(alpha = 0.72f),
             style = shapeStroke,
         )
     }

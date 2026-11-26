@@ -1552,7 +1552,7 @@ class InkuRepository(
             drawRoute = result.drawRoute,
             sketchRequested = result.sketchRequested,
             compositionRequested = result.compositionRequested,
-        )
+        ).withRenderedWild(result)
         // One transaction, and the edge after the node: the edge points at a
         // child that has to exist first. A failing edge takes the node and the
         // history row down with it, the way the server's rollback does.
@@ -1783,3 +1783,6 @@ private const val STALE_THUMBNAIL_AGE_MS = 10 * 60_000L
 
 /** Ended runs whose stored execution can go; `needs_user_edit` can still be continued. */
 private val SETTLED_EXECUTION_PHASES = setOf("completed", "failed", "cancelled")
+
+internal fun HistoryItemEntity.withRenderedWild(result: PaintResult): HistoryItemEntity =
+    copy(renderWild = JSONObject(result.renderMetadataJson).opt("render_wild") as? Boolean)

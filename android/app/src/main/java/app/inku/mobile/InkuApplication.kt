@@ -7,6 +7,7 @@ import app.inku.mobile.data.db.RoomV10ResetCoordinator
 import app.inku.mobile.data.db.SaijikiMigration
 import app.inku.mobile.data.db.PluginNamesV2Migration
 import app.inku.mobile.data.db.SavedWorkContextMigration
+import app.inku.mobile.data.db.RenderWildBackfill
 import app.inku.mobile.data.model.CanvasAspects
 import app.inku.mobile.pipeline.NativePipelineBridge
 import kotlinx.coroutines.CoroutineScope
@@ -79,6 +80,13 @@ class InkuApplication : Application() {
                 try {
                     database = InkuDatabase.openPrepared(this)
                     migrateSavedRecords(database.openHelper.writableDatabase)
+                    val wildReport = runCatching { RenderWildBackfill().runOnce(database.openHelper.writableDatabase) }
+                        .onFailure { Log.e(MIGRATION_LOG_TAG, "Render wild backfill failed; nothing was written", it) }
+                        .getOrNull()
+                    if (wildReport != null) {
+                        runCatching { filesDir.resolve("render-wild-column-backfill-v1.json").writeText(wildReport.toString(1)) }
+                        Log.i(MIGRATION_LOG_TAG, "Render wild backfill: ${wildReport.getInt("updated")} updated")
+                    }
                     databaseInstance = database
                     result
                 } catch (_: RuntimeException) {

@@ -28,12 +28,15 @@ object SavedWorkContextRehearsal {
             } finally {
                 host.db.endTransaction()
             }
+            val wildReport = requireNotNull(RenderWildBackfill().runOnce(host.db))
+            report.put("render_wild_backfill", wildReport)
             reportFile.writeText(report.toString(2))
             reportFile.setReadable(false, false)
             reportFile.setReadable(true, true)
             reportFile.setWritable(false, false)
             reportFile.setWritable(true, true)
             println("updated=${report.getInt("updated")} orphan_links=${report.getInt("orphan_links")} refused=${report.getJSONArray("refused_records").length()}")
+            println("render_wild_updated=${wildReport.getInt("updated")}")
         }
     }
 }

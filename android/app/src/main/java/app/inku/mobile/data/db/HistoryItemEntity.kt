@@ -203,9 +203,8 @@ data class HistoryPayloadEntity(
 )
 
 /**
- * Whether the work was drawn with Wild. Works saved through the shared core
- * record it only in their render metadata (`render_wild`); the column is
- * filled by older paths alone.
+ * Whether the work was drawn with Wild. The column is authoritative; the
+ * metadata fallback also reads old works before their one-time backfill.
  */
 val HistoryItemEntity.drawnWild: Boolean
     get() = renderWild ?: runCatching { JSONObject(renderMetadataJson).optBoolean("render_wild", false) }.getOrDefault(false)

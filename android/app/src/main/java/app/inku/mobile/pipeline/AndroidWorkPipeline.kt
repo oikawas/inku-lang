@@ -6,6 +6,7 @@ import app.inku.mobile.data.db.ManagedHistoryLinkInput
 import app.inku.mobile.data.db.ManagedHistoryRead
 import app.inku.mobile.data.db.ManagedHistoryReplayInput
 import app.inku.mobile.data.db.ManagedGroundVariantInput
+import app.inku.mobile.data.db.drawnWild
 import app.inku.mobile.data.lineage.LineagePlanner
 import app.inku.mobile.data.model.ColorCatalogs
 import app.inku.mobile.data.model.CanvasAspects
@@ -26,6 +27,9 @@ import org.json.JSONObject
 
 class PipelineInteractionRequired(val view: PipelineView) :
     IllegalStateException("pipeline interaction required: ${view.phaseTag}")
+
+internal fun replayWild(chosen: Boolean?, parent: app.inku.mobile.data.db.HistoryItemEntity?): Boolean =
+    chosen ?: parent?.drawnWild ?: false
 
 /** App-facing coordinator. Rust owns all authoring and compilation decisions. */
 class AndroidWorkPipeline(
@@ -483,9 +487,10 @@ class AndroidWorkPipeline(
 
     private suspend fun renderScoreWithSource(
         scoreJson: String,
-        request: PaintRequest,
+        requested: PaintRequest,
         replaySource: ManagedHistoryRead?,
     ): PaintResult {
+        val request = requested.copy(renderWild = replayWild(requested.renderWild, replaySource?.history))
         if (request.canvasAspect == PIXEL9_HOST_ONLY_FORMAT) {
             val rendered = legacyRenderer.render(
                 RenderRequest(
@@ -503,6 +508,7 @@ class AndroidWorkPipeline(
             val metadata = JSONObject(rendered.metadataJson)
                 .put("catalog_id", request.workColorSnapshot?.catalogId ?: request.colorCatalogId)
                 .put("canvas_aspect_id", request.canvasAspect)
+                .put("render_wild", request.renderWild == true)
             loggedRenderWarnings(metadata, "legacy replay")
             return replayResult(scoreJson, request, rendered.svg, metadata, replaySource)
         }

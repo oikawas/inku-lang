@@ -1,5 +1,15 @@
 # inku Android Implementation Notes
 
+## 2026-11-27 Categorized settings, Display & Controls, Color Catalog sheet, About inku, and Drawing log (Step 7)
+
+As Step 7 of the iPhone UI port, Android reorganizes Settings into categorized groups and expands Display & Controls, Color Catalog selection, About inku, and Drawing log.
+
+- Categorized Settings home (`SettingsHomePanel`): adds top quick switches (Theme, Language, UI Mode including Custom), grouped sections (Display & Controls, Studio & Drawing, Connections & Models, Export & Limits, About & Diagnostics), and a bottom Drawing log entry with Build number.
+- Expanded Display & Controls (`MiscSettingsPanel`): adds a 5-step text scale slider, Custom UI mode toggles, work caption settings (visibility, horizontal/vertical, left/right placement), and drawing motion toggle (`draw_motion_enabled`).
+- Color Catalog sheet (`ColorCatalogSelectionDialog`): upgrades the dialog to a `ModalBottomSheet` showing full swatches and Japanese palette names (`paletteNamesJa`) while preserving the `CatalogSelection.AUTO_ID` sentinel contract.
+- Expanded About inku (`VersionInfoPanel`, `ui/settings/AboutInkuExtensions.kt`): adds concept, glossary, author/project overview, and a full Third-party notices dialog (`ThirdPartyNoticesDialog`).
+- Drawing log (`ui/settings/DrawingLogPanel.kt`): lists up to the latest 100 runs and opens a detail sheet with elapsed time, models, catalog, canvas, SVG size, Score version, tokens, and copyable Work ID.
+
 ## 2026-11-27 Work info, 3-tab provenance, refinement sheets, and DDL editor updates (Step 6)
 
 As Step 6 of the iPhone UI port, Android separates Work info from 3-tab Provenance, upgrades refinement menus and sheets, and adds discard/always-on preview to the DDL editor.

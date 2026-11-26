@@ -568,6 +568,7 @@ data class ImageTabSelection(
 enum class SettingsPane {
     Home,
     DrawDefaults,
+    DrawingLog,
     Models,
     ChatGpt,
     Demo,
@@ -2168,6 +2169,9 @@ class InkuViewModel @JvmOverloads constructor(
             }
         }
     }
+
+    suspend fun loadHistoryEntity(historyId: String): HistoryItemEntity? =
+        withContext(Dispatchers.IO) { repository.getHistoryById(historyId) }
 
     suspend fun sentPrompts(historyId: String) = withContext(Dispatchers.IO) { repository.sentPrompts(historyId) }
 

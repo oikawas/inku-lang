@@ -79,7 +79,7 @@ struct SaijikiV4MigrationTests {
             try db.execute(sql: "INSERT INTO schema_migrations(identifier) VALUES ('swift-v9-vacuum-complete')")
         }
         try old.close()
-        let migrated = try InkuDatabase(url: url)
+        let migrated = try InkuDatabase(url: url, migrationLimit: 12)
         #expect(try await migrated.work(id: "good")?.ddl?.contains("小さな") == true)
         let reader = try DatabaseQueue(path: url.path)
         let values = try await reader.read { db in

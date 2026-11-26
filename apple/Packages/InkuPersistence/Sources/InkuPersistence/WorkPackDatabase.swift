@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import InkuCore
 
 public struct WorkPackPreview: Sendable {
     public let id: String
@@ -39,13 +40,8 @@ extension WorkPackReader {
     }
 }
 
-// Swift's schema uses the portable names as its column names. The extra history
-// columns belong only to this database; core owns validation of the portable fields.
 private func workPackColumns(_ table: String, in db: Database) throws -> [String] {
-    let columns = try db.columns(in: table).map(\.name)
-    guard table == "history" else { return columns }
-    let local = ["draw_route", "sketch_requested", "composition_requested", "catalog_mode"]
-    return columns.filter { !local.contains($0) }
+    try db.columns(in: table).map(\.name)
 }
 
 extension InkuDatabase {
@@ -93,8 +89,7 @@ extension InkuDatabase {
     }
 
     /// All accepted records are inserted in one transaction; any failed constraint rolls it back.
-    public func importWorkPack(_ reader: WorkPackReader, colorMaps: [String: Data] = [:],
-                               validateContext: @Sendable (SavedWork, Data) -> Data? = { _, data in data }) throws -> WorkPackDecision {
+    public func importWorkPack(_ reader: WorkPackReader, renderDefaults: Data? = nil) throws -> WorkPackDecision {
         try queue.write { db in
             var plan = try packDecision(reader, db: db)
             func insert(_ object: [String: Any], columns: [String], table: String,
@@ -148,27 +143,43 @@ extension InkuDatabase {
                 let signature = row["signature"] as? String ?? (language == "en" ? "Reader: \(model) / \(date)" : "読み手: \(model) / \(date)")
                 try db.execute(sql: "INSERT INTO auxiliary_colophons (id,target_node_id,branch_snapshot,model,at,language,generated_body,adopted_body,signature,warnings_json,fact_sheet_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)", arguments: [row["id"] as! String, target, row["branch_snapshot"] as! String, model, at, language, row["generated_body"] as? String ?? row["body"] as! String, row["adopted_body"] as? String, signature, row["warnings_json"] as! String, row["fact_sheet_json"] as! String])
             }
-            let acceptedRefinements = Set(plan.refinementIDs)
-            let editions = Dictionary(uniqueKeysWithValues: reader.records.compactMap { record -> (String, String)? in
-                guard record.kind == "refinement", acceptedRefinements.contains(record.key),
-                      let edition = record.identity["saijiki"] ?? nil else { return nil }
-                return (record.key, edition)
-            })
+            var refinements: [String: [String: Any]] = [:]
             try reader.forEach(kind: "refinement", keys: plan.refinementIDs) { row in
-                guard let id = row["history_id"] as? String, let edition = editions[id],
-                      let work = try SavedWork.fetchOne(db, key: id),
-                      let context = try WorkPackRefinement.importedContext(row: row, work: work, edition: edition, colorMaps: colorMaps),
-                      let validated = validateContext(work, context) else {
-                    plan.refinementContextsSkipped += 1
-                    return
+                if let id = row["history_id"] as? String { refinements[id] = row }
+            }
+            try reader.forEach(kind: "history", keys: plan.workIDs) { history in
+                guard let id = history["id"] as? String else { throw WorkPackError.invalid("history id") }
+                var request: [String: Any] = ["action": "import_work", "history": history,
+                    "variation_id": UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()]
+                if let refinement = refinements[id] {
+                    guard let renderDefaults else { throw WorkPackError.invalid("render defaults unavailable") }
+                    request["refinement"] = refinement
+                    request["render_defaults"] = try JSONSerialization.jsonObject(with: renderDefaults)
                 }
-                let options = row["options"] as? [String: Any]
-                try db.execute(sql: """
-                    UPDATE history SET ddl = json_extract(CAST(? AS TEXT), '$.document.source'),
-                        catalog_mode = ?, draw_route = ? WHERE id = ?
-                    """, arguments: [validated, options?["catalog_mode"] as? String, options?["route"] as? String, id])
-                try db.execute(sql: "INSERT INTO imported_performance_contexts (work_id, context) VALUES (?, ?)",
-                               arguments: [id, validated])
+                let input = try JSONSerialization.data(withJSONObject: request)
+                guard let result = try JSONSerialization.jsonObject(with: InkuCore.savedWork(input)) as? [String: Any],
+                      result["outcome"] as? String == "ok", let fields = result["history"] as? [String: Any] else {
+                    throw WorkPackError.invalid("import_work")
+                }
+                for column in ["ddl", "draw_route", "sketch_requested", "composition_requested", "catalog_mode"] {
+                    guard let value = fields[column], !(value is NSNull) else { continue }
+                    let json = try JSONSerialization.data(withJSONObject: [value])
+                    try db.execute(sql: "UPDATE history SET \"\(column)\" = json_extract(?, '$[0]') WHERE id = ?",
+                                   arguments: [String(decoding: json, as: UTF8.self), id])
+                }
+                if let context = result["context"] as? [String: Any], let bytes = context["bytes"] as? String {
+                    if let definitions = result["definitions"] {
+                        let saved = try JSONSerialization.jsonObject(with: Data(bytes.utf8)) as? [String: Any]
+                        let config = saved?["config"] as? [String: Any]
+                        guard let configured = config?["definitions"],
+                              NSDictionary(dictionary: ["definitions": definitions]).isEqual(to: ["definitions": configured]) else {
+                            throw WorkPackError.invalid("migrated definitions")
+                        }
+                    }
+                    try db.execute(sql: "INSERT INTO imported_performance_contexts (work_id, context) VALUES (?, ?)", arguments: [id, Data(bytes.utf8)])
+                } else if refinements[id] != nil {
+                    plan.refinementContextsSkipped += 1
+                }
             }
             return plan
         }
@@ -200,7 +211,23 @@ extension InkuDatabase {
             }
             // Count only rows that core will emit; retain their IDs, not their encoded bodies.
             for id in works where try annotationLine(id) != nil { annotations.append(id) }
-            let refinements = try works.filter { try WorkPackRefinement.exportLine(workID: $0, db: db) != nil }
+            func refinementLine(_ id: String) throws -> Data? {
+                guard let context = try Self.performanceContext(workID: id, in: db),
+                      let row = try Row.fetchOne(db, sql: "SELECT id,catalog_mode,draw_route FROM history WHERE id = ?", arguments: [id]) else { return nil }
+                let history: [String: Any] = ["id": id, "catalog_mode": (row["catalog_mode"] as String?) as Any? ?? NSNull(),
+                    "draw_route": (row["draw_route"] as String?) as Any? ?? NSNull()]
+                let request = try JSONSerialization.data(withJSONObject: ["action": "export_refinement",
+                    "bytes": String(decoding: context, as: UTF8.self), "history": history])
+                guard let answer = try JSONSerialization.jsonObject(with: InkuCore.savedWork(request)) as? [String: Any] else {
+                    throw WorkPackError.invalid("export_refinement")
+                }
+                if answer["outcome"] as? String == "omit" { return nil }
+                guard answer["outcome"] as? String == "ok", let record = answer["record"] as? [String: Any] else {
+                    throw WorkPackError.invalid("export_refinement")
+                }
+                return try WorkPackWire.encode(["kind": "refinement", "record": record])
+            }
+            let refinements = try works.filter { try refinementLine($0) != nil }
             var counts = ["history": works.count, "lineage_node": nodes.count, "lineage_edge": edges.count, "annotation": annotations.count, "colophon": colophons.count]
             if !refinements.isEmpty { counts["refinement"] = refinements.count }
             let header: [String: Any] = ["kind": "header", "exported_at": Int64(Date().timeIntervalSince1970 * 1000), "producer": ["host": host, "app_version": appVersion, "build": build, "schema_version": Self.currentSchemaVersion], "counts": counts]
@@ -254,7 +281,7 @@ extension InkuDatabase {
                     try writeRecord("colophon", object)
                 }
                 for id in refinements {
-                    guard let line = try WorkPackRefinement.exportLine(workID: id, db: db) else { throw WorkPackError.invalid("missing refinement") }
+                    guard let line = try refinementLine(id) else { throw WorkPackError.invalid("missing refinement") }
                     try write(line)
                 }
             } catch { try? FileManager.default.removeItem(at: destination); throw error }

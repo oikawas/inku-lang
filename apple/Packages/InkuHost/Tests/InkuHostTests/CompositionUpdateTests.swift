@@ -20,15 +20,45 @@ final class CompositionUpdateTests: XCTestCase, @unchecked Sendable {
         return try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
     }
 
+    private func validContext(_ work: inout SavedWork, composition: ExactJSON?, config: ExactJSON = .object([:]),
+                              authority: String = "description_authoritative") throws -> ExactJSON {
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<6 { root.deleteLastPathComponent() }
+        let dir = root.appendingPathComponent("persistence/fixtures/saved-context")
+        let input = try ExactJSON(data: Data(contentsOf: dir.appendingPathComponent("upgrade-swift-performance-v1.request.json")))
+        let answer = try ExactJSON(data: Data(contentsOf: dir.appendingPathComponent("upgrade-swift-performance-v1.answer.json")))
+        let history = input["facts"]["history"]
+        work.catalogID = history["catalog_id"].string
+        work.renderColorCatalogID = history["render_color_catalog_id"].string
+        work.renderColorMap = history["render_color_map"].string
+        work.renderCanvasAspectID = history["render_canvas_aspect_id"].string
+        work.renderSeed = history["render_seed"].string
+        work.renderWild = history["render_wild"].number == "1"
+        var original = try ExactJSON(data: Data(try answer.requiredString("bytes").utf8))
+        if let composition {
+            var answer = composition["answer"]
+            if answer["thesis"].string == nil { answer["thesis"] = .string("") }
+            if answer["form"].string == nil { answer["form"] = .string("grid") }
+            if answer["main_law"].string == nil { answer["main_law"] = .string("B1") }
+            answer["things"] = .array([])
+            answer["laws"] = .object([:])
+            answer["reason"] = .string("")
+            original["description_ddl"]["composition"] = .object(["state": .string("used"), "answer": answer])
+        }
+        var changes: ExactJSON = .object(["variation_id": .string(work.id), "source": .string(work.ddl ?? ""),
+            "authority": .object(["protocol_version": .string("inku.variation-authority.v1"), "revision": .string("0"),
+                                  "origin": .string("stage1_generated"), "authority": .string(authority)])])
+        if config["compiler"].object != nil { changes["config"] = config }
+        return try SavedPerformance.coreContext(.object(["action": .string("derive"), "parent": .string(original.text), "changes": changes]))
+    }
+
     private func saved(_ db: InkuDatabase, id: String, nodeID: String, parent: String? = nil,
                        kind: String? = nil, composition: ExactJSON, config: ExactJSON = .object([:]), ddl: String = "x",
                        authority: String = "description_authoritative") async throws -> SavedWork {
-        let work = SavedWork(id: id + "_0", at: 1, input: "雪", score: "{}", svg: "<svg/>", ddl: ddl, lineageNodeID: nodeID)
+        var work = SavedWork(id: id + "_0", at: 1, input: "雪", score: "{}", svg: "<svg/>", ddl: ddl, lineageNodeID: nodeID)
+        let context = try validContext(&work, composition: composition, config: config, authority: authority)
         let node = LineageNode(id: nodeID, historyID: work.id, at: 1)
         let edge = parent.map { LineageEdge(id: "edge-" + id, parentNodeID: $0, childNodeID: nodeID, derivationKind: kind!, at: 1) }
-        let context: ExactJSON = .object(["configuration": config, "options": .object([:]), "clip": .object([:]),
-            "authority": .object(["authority": .string(authority), "origin": .string("stage1_generated"), "revision": .string("0")]),
-            "description_ddl": .object(["composition": composition])])
         let snapshot = Data("{}".utf8)
         let initial = try await db.compareAndSwapExecution(id: id, expectedRevision: nil, snapshot: snapshot)
         _ = try await db.commitEffect(id: id, expectedRevision: initial.revision, effectID: "save-render:0", snapshot: snapshot,
@@ -42,10 +72,11 @@ final class CompositionUpdateTests: XCTestCase, @unchecked Sendable {
         for (index, authority) in ["legacy_unknown", "ddl_authoritative"].enumerated() {
             let parent = "legacy\(index)", nodeID = "parent\(index)"
             _ = try await saved(db, id: parent, nodeID: nodeID, composition: composition, authority: authority)
-            let id = "child\(index)", work = SavedWork(id: id + "_0", at: 2, input: "雪", score: "{}", svg: "<svg/>", ddl: "x", lineageNodeID: id)
+            let id = "child\(index)"
+            var work = SavedWork(id: id + "_0", at: 2, input: "雪", score: "{}", svg: "<svg/>", ddl: "x", lineageNodeID: id)
             let edge = LineageEdge(id: "edge-" + id, parentNodeID: nodeID, childNodeID: id, derivationKind: "composition_form_change", at: 2)
             let settings: ExactJSON = .object(["lineage_parent_node_id": .string(nodeID), "composition_form": .string("bands")])
-            let context: ExactJSON = .object(["configuration": .object([:]), "options": .object([:]), "clip": .object([:]), "authority": .object(["authority": .string("description_authoritative"), "origin": .string("stage1_generated"), "revision": .string("0")])])
+            let context = try validContext(&work, composition: nil)
             let stored = StandaloneCandidate(candidate: StoredCandidate(work: work, node: LineageNode(id: id, historyID: work.id, at: 2), edge: edge, context: context.data, compositionRuleSettings: settings.data))
             _ = try await db.compareAndSwapExecution(id: id, expectedRevision: nil, snapshot: JSONEncoder().encode(stored))
             if authority == "legacy_unknown" { _ = try await host.saveCandidate(executionID: id) }
@@ -81,10 +112,11 @@ final class CompositionUpdateTests: XCTestCase, @unchecked Sendable {
         let rows = try XCTUnwrap(cases()["metadata"].array)
         for index in [0, 2, 3, 5] {
             let input = rows[index]["input"], expected = rows[index]["expected"]["metadata"]
-            let id = "candidate\(index)", work = SavedWork(id: id + "_0", at: 2, input: "雪", score: "{}", svg: "<svg/>", ddl: "x", lineageNodeID: id)
+            let id = "candidate\(index)"
+            var work = SavedWork(id: id + "_0", at: 2, input: "雪", score: "{}", svg: "<svg/>", ddl: "x", lineageNodeID: id)
             let node = LineageNode(id: id, historyID: work.id, at: 2)
             let edge = LineageEdge(id: "edge-" + id, parentNodeID: "node", childNodeID: id, derivationKind: input["derivation_kind"].string!, at: 2)
-            let context: ExactJSON = .object(["configuration": .object([:]), "options": .object([:]), "clip": .object([:]), "authority": .object(["authority": .string("description_authoritative"), "origin": .string("stage1_generated"), "revision": .string("0")])])
+            let context = try validContext(&work, composition: nil)
             let stored = StandaloneCandidate(candidate: StoredCandidate(work: work, node: node, edge: edge, context: context.data, compositionRuleSettings: input["settings"].data))
             _ = try await db.compareAndSwapExecution(id: id, expectedRevision: nil, snapshot: JSONEncoder().encode(stored))
             _ = try await host.saveCandidate(executionID: id)

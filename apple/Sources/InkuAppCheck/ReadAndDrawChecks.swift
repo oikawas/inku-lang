@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import InkuCore
 import InkuHost
 import InkuPersistence
 import InkuUI
@@ -46,7 +47,50 @@ import InkuUI
               let ack = try await database.acknowledgement(executionID: String(work.id[..<separator]), effectID: "save-render:" + String(work.id[work.id.index(after: separator)...])) else { throw CheckFailure.message("missing saved performance") }
         let performance = try ExactJSON(data: ack)["performance"]
         let expectedElapsed = composed ? "4" : vision ? "3" : "2"
-        guard performance["elapsed_read_and_draw_ms"].number == expectedElapsed else { throw CheckFailure.message("read and draw elapsed not saved") }
+        guard performance["host"]["elapsed_read_and_draw_ms"].number == expectedElapsed else { throw CheckFailure.message("read and draw elapsed not saved") }
+        if !composed && !vision {
+            let host = PipelineHost(database: database, transport: provider)
+            let axis: ExactJSON = .object(["value": .string("none"), "quote": .string("")])
+            let reading: ExactJSON = .object(["reading": .object(["note": .string(""), "brightness": axis,
+                "vividness": axis, "warmth": axis, "colors": .array([])]), "dropped_axes": .integer(0),
+                "dropped_colors": .integer(0), "reading_text": .string("")])
+            let parentExecution = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+            let parentID = parentExecution + "_0"
+            let derivedRequest: ExactJSON = .object(["action": .string("derive"), "parent": .string(performance.text),
+                "changes": .object(["variation_id": .string(parentExecution),
+                    "records": .object(["catalog_reading": reading])])])
+            let derived = try ExactJSON(data: InkuCore.savedWork(derivedRequest.data))
+            guard derived["outcome"].string == "ok", let bytes = derived["bytes"].string else {
+                throw CheckFailure.message("catalog reading fixture refused: \(derived["reason"].string ?? "")")
+            }
+            var source = work
+            source.id = parentID
+            source.lineageNodeID = UUID().uuidString
+            let parentNode = LineageNode(id: source.lineageNodeID!, historyID: parentID, at: source.at)
+            let snapshot = Data("{}".utf8)
+            let initial = try await database.compareAndSwapExecution(id: parentExecution, expectedRevision: nil, snapshot: snapshot)
+            let acknowledgement = ExactJSON.object(["tag": .string("saved_work_committed"), "work_id": .string(parentID),
+                "performance": try ExactJSON(data: Data(bytes.utf8))]).data
+            _ = try await database.commitEffect(id: parentExecution, expectedRevision: initial.revision, effectID: "save-render:0",
+                snapshot: snapshot, acknowledgement: acknowledgement, work: source, node: parentNode)
+            let parentContext = try await host.savedAuthoringContext(workID: parentID)
+            var retained = request
+            retained.authoring = .directDDL(work.ddl ?? "")
+            retained.parentWorkID = parentID
+            retained.derivationKind = "layout_change"
+            retained.retainedDocument = parentContext.document
+            retained.retainedAuthority = parentContext.authorityJSON
+            retained.configuration = parentContext.configuration
+            retained.renderOptions = parentContext.renderOptions
+            retained.clipPolicy = parentContext.clipPolicy
+            let result = try await host.generate(retained)
+            guard let childID = result.savedWorkID else { throw CheckFailure.message("retained child not saved") }
+            let child = try await host.savedAuthoringContext(workID: childID)
+            guard child.descriptionDDL != nil, child.drawRoute == "read_and_draw",
+                  child.catalogReading == parentContext.catalogReading, child.catalogReading != nil else {
+                throw CheckFailure.message("retained child lost the reading or catalog record")
+            }
+        }
         await app.selectWork(work)
         guard app.drawRoute == "read_and_draw", app.descriptionComposition == composed,
               try await database.work(id: work.id) == before else { throw CheckFailure.message("opening changed saved work or route") }

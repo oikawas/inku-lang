@@ -24,7 +24,7 @@ final class SavedPromptStagesTests: XCTestCase {
         ])
         let record = try SavedPresentation.capture(delivery: .object([:]), rendered: .object(["metadata": .object([:])]),
             prompts: journal.data, events: Data("[]".utf8), configuration: .object([:]), document: .object(["source": .string("")]))
-        let saved = try SavedWorkPresentation(context: .object(["presentation": record]))
+        let saved = try SavedWorkPresentation(context: .object(["host": .object(["presentation": record])]))
         let prompts = try XCTUnwrap(saved.promptJSON.map { try ExactJSON(data: $0).array })
         XCTAssertEqual(prompts?.map { $0["action"].string ?? "" },
                        ["select_description_catalog", "generate_sketch", "generate_normalized_ddl", "read_composition", "choose_laws", "choose_colors",
@@ -41,14 +41,14 @@ final class SavedPromptStagesTests: XCTestCase {
         var record = try SavedPresentation.capture(delivery: .object([:]), rendered: .object(["metadata": .object([:])]),
             prompts: nil, events: Data("[]".utf8), configuration: .object([:]), document: .object(["source": .string("")]))
         record["prompt_stages"] = .null
-        XCTAssertEqual(try SavedWorkPresentation(context: .object(["presentation": record])).promptStages, ["stage1", "stage2"])
+        XCTAssertEqual(try SavedWorkPresentation(context: .object(["host": .object(["presentation": record])])).promptStages, ["stage1", "stage2"])
     }
 
     func testCatalogStageIsOnlyKeptWhenDescriptionCatalogWasActuallyChosen() throws {
         func capture(_ entries: [ExactJSON]) throws -> SavedWorkPresentation {
             let record = try SavedPresentation.capture(delivery: .object([:]), rendered: .object(["metadata": .object([:])]),
                 prompts: ExactJSON.array(entries).data, events: Data("[]".utf8), configuration: .object([:]), document: .object([:]))
-            return try SavedWorkPresentation(context: .object(["presentation": record]))
+            return try SavedWorkPresentation(context: .object(["host": .object(["presentation": record])]))
         }
         XCTAssertFalse(try capture([Self.entry("generate_normalized_ddl", "system")]).promptStages.contains("catalog"))
         XCTAssertTrue(try capture([Self.entry("select_description_catalog", "system")]).promptStages.contains("catalog"))
@@ -61,7 +61,7 @@ final class SavedPromptStagesTests: XCTestCase {
         func capture(_ entries: [ExactJSON]) throws -> SavedWorkPresentation {
             let record = try SavedPresentation.capture(delivery: .object([:]), rendered: .object([:]), prompts: ExactJSON.array(entries).data,
                 events: Data("[]".utf8), configuration: .object([:]), document: .object([:]))
-            return try SavedWorkPresentation(context: .object(["presentation": record]))
+            return try SavedWorkPresentation(context: .object(["host": .object(["presentation": record])]))
         }
         let reading = "inku.description-color-reading-prompt.v1"
         let choice = "inku.description-catalog-choice-prompt.v1"

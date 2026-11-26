@@ -85,7 +85,9 @@ import InkuPersistence
         let saved = try ExactJSON(data: PhoneDrawingAssembly.animationRequest(work: work, context: context))
         XCTAssertEqual(early["saved_svg"].string, "")
         early["saved_svg"] = saved["saved_svg"]
-        XCTAssertEqual(early, saved)
+        let earlyObject = try XCTUnwrap(JSONSerialization.jsonObject(with: early.data) as? NSDictionary)
+        let savedObject = try XCTUnwrap(JSONSerialization.jsonObject(with: saved.data) as? NSDictionary)
+        XCTAssertEqual(earlyObject, savedObject)
         let frames = try PhoneDrawingAssembly.frames(work: work, context: context, pixels: 120)
         XCTAssertGreaterThan(frames.count, 2)
         XCTAssertEqual(frames.first?.image.width, 120)

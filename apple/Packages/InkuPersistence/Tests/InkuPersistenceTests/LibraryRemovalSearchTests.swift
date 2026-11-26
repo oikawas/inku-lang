@@ -67,6 +67,8 @@ struct LibraryRemovalSearchTests {
         for query in [legacyNative, String(legacyNative.prefix(60))] {
             #expect(try await db.libraryPage(query: LibraryQuery(text: query)).items.map(\.id) == [legacyNative])
         }
+        #expect(try await db.libraryPage(query: LibraryQuery(text: "444455556666")).items.map(\.id) == [uuid])
+        #expect(try await db.libraryPage(query: LibraryQuery(text: "222222_6")).items.map(\.id) == [legacyNative])
         #expect(try await db.libraryPage(query: LibraryQuery(text: "zz-not-present")).total == 0)
         #expect(try await db.list().count == 3)
     }

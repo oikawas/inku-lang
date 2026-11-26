@@ -317,6 +317,10 @@ public enum InkuCore {
         InkuCoreBindings.workpackPlan(request: request)
     }
 
+    public static func savedWork(_ request: Data) -> Data {
+        InkuCoreBindings.savedWork(inputBytes: request)
+    }
+
     public static func workpackEncodeLine(_ request: Data) -> (line: Data?, error: Data?) {
         let result = InkuCoreBindings.workpackEncodeLine(request: request)
         return (result.line, result.error)

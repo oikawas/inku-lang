@@ -2559,9 +2559,8 @@ public final class AppModel {
         guard !isBusy else { throw PersistenceError.invalidRecord("drawing in progress") }
         isBusy = true
         defer { isBusy = false }
-        let colorMaps = (try? bootstrap?.workPackColorMaps()) ?? [:]
-        let result = try await auxiliaryDatabase().importWorkPack(reader, colorMaps: colorMaps,
-            validateContext: PipelineHost.validateImportedPerformance)
+        guard let bootstrap else { throw HostError("installation_unavailable") }
+        let result = try await auxiliaryDatabase().importWorkPack(reader, renderDefaults: bootstrap.workPackRenderDefaults())
         await library.resetAfterRestore()
         await thumbnails.synchronize()
         try await reloadWorks()

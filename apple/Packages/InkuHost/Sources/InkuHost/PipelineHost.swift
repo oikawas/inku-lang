@@ -149,7 +149,7 @@ public actor PipelineHost {
         if let record = try await database.loadExecution(id: executionID),
            let stored = try? JSONDecoder().decode(StandaloneCandidate.self, from: record.snapshot), stored.schema == "inku.swift-candidate.v1" {
             // Pure replay/compilation has already completed; it has no live provider effect to cancel.
-            let context = try ExactJSON(data: stored.candidate.context)
+            let context = try SavedPerformance.candidateContext(stored.candidate, executionID: executionID)
             let authority = try context.requiredObject("authority")
             return PipelineView(executionID: executionID, variationID: executionID, sequence: "0",
                 revision: try authority.requiredString("revision"), phase: "completed",
@@ -157,7 +157,7 @@ public actor PipelineHost {
                 visibleDDL: stored.candidate.work.ddl, scoreJSON: Data(stored.candidate.work.score.utf8), renderedJSON: nil,
                 svg: stored.candidate.work.svg, savedWorkID: stored.saved ? stored.candidate.work.id : nil,
                 patchProposalJSON: nil, eventsJSON: Data("[]".utf8), busy: false, interruptedProvider: false,
-                description: stored.candidate.work.effectiveSourceText, configurationJSON: context["configuration"].data,
+                description: stored.candidate.work.effectiveSourceText, configurationJSON: context["config"].data,
                 documentJSON: context["document"].data, deliveryJSON: nil, promptJSON: nil, holeIDs: [], candidateWork: stored.candidate.work,
                 providerMetrics: try metrics(in: context), phaseReason: nil)
         }
@@ -248,7 +248,7 @@ public actor PipelineHost {
         guard !discardingExecutions.contains(executionID) else { throw HostError("busy") }
         guard let record = try await database.loadExecution(id: executionID) else { throw HostError("execution_not_found") }
         if let stored = try? JSONDecoder().decode(StandaloneCandidate.self, from: record.snapshot) {
-            return try metrics(in: ExactJSON(data: stored.candidate.context))
+            return try metrics(in: SavedPerformance.candidateContext(stored.candidate, executionID: executionID))
         }
         return try JSONDecoder().decode(StoredMetricRead.self, from: record.snapshot).providerObservations?.map(\.metric) ?? []
     }
@@ -266,7 +266,7 @@ public actor PipelineHost {
         guard ProviderObservationPolicy.developerModeEnabled else { throw HostError("developer_provider_observations_not_available") }
         guard let record = try await database.loadExecution(id: executionID) else { throw HostError("execution_not_found") }
         if let stored = try? JSONDecoder().decode(StandaloneCandidate.self, from: record.snapshot) {
-            return try await observations(in: ExactJSON(data: stored.candidate.context))
+            return try await observations(in: SavedPerformance.candidateContext(stored.candidate, executionID: executionID))
         }
         return try JSONDecoder().decode(StoredExecution.self, from: record.snapshot).providerObservations?.filter { $0.raw != nil } ?? []
     }
@@ -277,12 +277,12 @@ public actor PipelineHost {
     }
 
     private func metrics(in context: ExactJSON) throws -> [ProviderAttemptMetric] {
-        guard context["provider_metrics"].array != nil else { return [] }
-        return try JSONDecoder().decode([ProviderAttemptMetric].self, from: context["provider_metrics"].data)
+        guard context["host"]["provider_metrics"].array != nil else { return [] }
+        return try JSONDecoder().decode([ProviderAttemptMetric].self, from: context["host"]["provider_metrics"].data)
     }
 
     private func observations(in context: ExactJSON) async throws -> [ProviderAttemptObservation] {
-        guard let executionID = context["provider_observation_execution_id"].string else { return [] }
+        guard let executionID = context["host"]["provider_observation_execution_id"].string else { return [] }
         let fixed = try metrics(in: context)
         let records = try await providerObservations(executionID: executionID)
         return records.filter { observation in fixed.contains { $0.identity == observation.metric.identity } }
@@ -290,9 +290,14 @@ public actor PipelineHost {
 
     public func savedAuthoringContext(workID: String) async throws -> SavedAuthoringContext {
         let context = try await savedPerformanceContext(workID: workID)
-        guard context["configuration"].object != nil, context["options"].object != nil,
-              context["clip"].object != nil, context["authority"].object != nil else {
+        guard context["config"].object != nil, context["render"].object != nil, context["authority"].object != nil,
+              let work = try await database.work(id: workID) else {
             throw HostError("saved_authoring_context_unavailable")
+        }
+        let render = try SavedPerformance.coreRenderRequest(work: work, context: context, renderSeed: nil, wild: nil)
+        var renderOptions = render["request"]["options"]
+        for key in ["render_seed", "composition_seed"] {
+            if let value = renderOptions[key].number { renderOptions[key] = .string(value) }
         }
         var authority = context["authority"]
         let revision = authority["revision"].string ?? "0"
@@ -300,8 +305,8 @@ public actor PipelineHost {
             authority["revision"] = .string(revision)
             authority["protocol_version"] = .string("inku.variation-authority.v1")
         }
-        return SavedAuthoringContext(configuration: context["configuration"].data,
-            renderOptions: context["options"].data, clipPolicy: context["clip"].data,
+        return SavedAuthoringContext(configuration: context["config"].data,
+            renderOptions: renderOptions.data, clipPolicy: context["render"]["clip"].data,
             document: context["document"].object == nil ? nil : context["document"].data,
             authority: try context["authority"].requiredString("authority"),
             origin: try authority.requiredString("origin"), revision: revision, authorityJSON: authority.data,
@@ -309,7 +314,7 @@ public actor PipelineHost {
             lawsRecords: LawsRecords.of(context)?.data,
             imageDDL: context["image_ddl"].object == nil ? nil : context["image_ddl"].data,
             imageProvenance: context["image_provenance"].string,
-            drawRoute: context["route"].string ?? (context["description_ddl"].object == nil ? "stages" : "read_and_draw"),
+            drawRoute: work.drawRoute ?? (context["description_ddl"].object == nil ? "stages" : "read_and_draw"),
             descriptionDDL: context["description_ddl"].object == nil ? nil : context["description_ddl"].data,
             catalogReading: context["catalog_reading"].object == nil ? nil : context["catalog_reading"].data)
     }
@@ -353,7 +358,7 @@ public actor PipelineHost {
         guard ["display", "editable", "compat", "live"].contains(profile) else { throw HostError("invalid_svg_profile") }
         let work = try await restoreSavedWork(workID: workID)
         let context = try await savedPerformanceContext(workID: workID)
-        var request = try SavedPerformance.renderRequest(work: work, context: context, renderSeed: nil, wild: nil)
+        var request = try SavedPerformance.coreRenderRequest(work: work, context: context, renderSeed: nil, wild: nil)
         request["request"]["options"]["svg_profile"] = .string(profile)
         try Task.checkCancellation()
         let output = InkuCore.renderSavedSvgLimited(request.data, maxSvgBytes: InkuCore.svgConsumerMaximumBytes)
@@ -370,15 +375,10 @@ public actor PipelineHost {
         guard let bytes = try await database.performanceContext(workID: workID) else {
             throw HostError("saved_performance_context_unavailable")
         }
-        return try ExactJSON(data: bytes)
-    }
-
-    public static func validateImportedPerformance(work: SavedWork, bytes: Data) -> Data? {
-        guard var context = try? ExactJSON(data: bytes),
-              let score = try? ExactJSON(data: Data(work.score.utf8)) else { return nil }
-        context["score_sha256"] = .string(WorkIdentity.sha256(score.data))
-        guard (try? SavedPerformance.renderRequest(work: work, context: context, renderSeed: nil, wild: nil)) != nil else { return nil }
-        return context.data
+        let work = try await restoreSavedWork(workID: workID)
+        let request: ExactJSON = .object(["action": .string("read"), "bytes": .string(String(decoding: bytes, as: UTF8.self)),
+            "expected": .object(["ddl": .optional(work.ddl)])])
+        return try SavedPerformance.core(request).requiredObject("context")
     }
 
     /// Ordinary replay compares SVGs without creating an execution, history row or lineage child.
@@ -436,7 +436,7 @@ public actor PipelineHost {
         let context = try await savedPerformanceContext(workID: workID)
         guard let parentNodeID = source.lineageNodeID,
               let parentNode = try await database.node(id: parentNodeID) else { throw HostError("saved_performance_context_invalid") }
-        let request = try SavedPerformance.renderRequest(work: source, context: context, renderSeed: renderSeed, wild: wild,
+        let request = try SavedPerformance.coreRenderRequest(work: source, context: context, renderSeed: renderSeed, wild: wild,
                                                         replayOptions: replayOptions, compositionSeed: compositionSeed)
         _ = try metadataText(derivationMetadata)
         try Task.checkCancellation()
@@ -449,7 +449,7 @@ public actor PipelineHost {
         let base = try await makeSavedScoreReplayPlan(workID: workID, derivationKind: "tool_change")
         guard base.work.renderSeed != nil, let source = base.work.ddl else { throw HostError("saved_refinement_options_unavailable") }
         let context = try ExactJSON(data: base.context)
-        let configuration = try context.requiredObject("configuration")
+        let configuration = try context.requiredObject("config")
         let score = try ExactJSON(data: Data(base.work.score.utf8))
         let arguments: [String: ExactJSON] = ["config": configuration, "source": .string(source),
             "score": score, "mode": .string(mode.rawValue)]
@@ -470,10 +470,9 @@ public actor PipelineHost {
             let ddl = try written.requiredString("ddl")
             var request = try ExactJSON(data: base.renderRequest)
             request["request"]["score"] = try written.requiredObject("score")
-            var child = context.object ?? [:]
-            child.removeValue(forKey: "laws_layers")
-            if written["laws_layers"].object != nil { child["laws_layers"] = written["laws_layers"] }
-            var replay = SavedScoreReplayPlan(work: base.work, parentNode: base.parentNode, context: ExactJSON.object(child).data,
+            let child = try SavedPerformance.coreContext(.object(["action": .string("derive"), "parent": .string(context.text),
+                "changes": .object(["records": .object(["laws_layers": written["laws_layers"]])])]))
+            var replay = SavedScoreReplayPlan(work: base.work, parentNode: base.parentNode, context: child.data,
                 renderRequest: request.data, derivationKind: "tool_change", derivationMetadata: metadata.data)
             replay.retouchedSource = ddl
             plans.append(ToolVariantPlan(mode: mode, tools: tools, changes: changes, source: ddl, labels: labels, replay: replay))
@@ -534,25 +533,18 @@ public actor PipelineHost {
                                renderHash: work.renderHash, rootNodeID: plan.parentNode.rootNodeID ?? plan.parentNode.id)
         let edge = LineageEdge(id: UUID().uuidString, parentNodeID: plan.parentNode.id, childNodeID: nodeID,
                                derivationKind: plan.derivationKind, metadataJSON: try metadataText(plan.derivationMetadata), at: now)
-        var nextContext = context
-        if let ddl = plan.retouchedSource {
-            guard nextContext["document"].object != nil else { throw HostError("saved_document_unavailable") }
-            nextContext["document"]["source"] = .string(ddl)
-            nextContext["score_sha256"] = .string(WorkIdentity.sha256(request["request"]["score"].data))
-        }
+        var changes: ExactJSON = .object(["variation_id": .string(executionID),
+            "render": .object(["canvas": options["canvas"], "clip": context["render"]["clip"]])])
+        if let ddl = plan.retouchedSource { changes["source"] = .string(ddl) }
         if plan.derivationKind == "canvas_fit" {
-            nextContext["score_sha256"] = .string(WorkIdentity.sha256(request["request"]["score"].data))
-            nextContext["configuration"]["compiler"]["host"]["canvas_format_id"] = options["canvas_aspect_id"]
-            nextContext["configuration"]["compiler"]["host"]["canvas_fit"] = .string("contain")
+            changes["canvas_format_id"] = options["canvas_aspect_id"]
+            changes["canvas_fit"] = .string("contain")
         }
-        var stringOptions = options
-        for key in ["render_seed", "composition_seed"] { if let number = options[key].number { stringOptions[key] = .string(number) } }
-        nextContext["options"] = stringOptions
-        if var compiler = nextContext["configuration"]["compiler"].object {
-            compiler.removeValue(forKey: "stage15_variation")
-            nextContext["configuration"]["compiler"] = .object(compiler)
-        }
-        nextContext["presentation"] = try SavedPresentation.replay(context: context, rendered: rendered)
+        var host = context["host"]
+        host["presentation"] = try SavedPresentation.replay(context: context, rendered: rendered)
+        changes["host"] = host
+        let nextContext = try SavedPerformance.coreContext(.object(["action": .string("derive"),
+            "parent": .string(context.text), "changes": changes]))
         let candidate = StoredCandidate(work: work, node: node, edge: edge, context: nextContext.data)
         return try await prepareCandidate(executionID: executionID, candidate: candidate)
     }
@@ -584,11 +576,12 @@ public actor PipelineHost {
             if stored.saved, let work = try await database.work(id: stored.candidate.work.id) { return work }
             try Task.checkCancellation()
             stored.candidate = try await compositionMetadataForSaving(stored.candidate, database: database)
+            let savedContext = try SavedPerformance.candidateContext(stored.candidate, executionID: executionID)
             stored.saved = true
             let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
             _ = try await database.commitEffect(id: executionID, expectedRevision: record.revision, effectID: "save-render:0",
                 snapshot: encoder.encode(stored), acknowledgement: SavedPerformance.acknowledgement(workID: stored.candidate.work.id,
-                    context: try ExactJSON(data: stored.candidate.context)), work: stored.candidate.work,
+                    context: savedContext), work: stored.candidate.work,
                 node: stored.candidate.node, edge: stored.candidate.edge)
             return stored.candidate.work
         }
@@ -604,7 +597,7 @@ public actor PipelineHost {
         let candidate = (try? decoder.decode(StandaloneCandidate.self, from: record.snapshot))?.candidate
             ?? (try? decoder.decode(StoredExecution.self, from: record.snapshot))?.candidate
         guard let candidate else { return nil }
-        let context = try ExactJSON(data: candidate.context)
+        let context = try SavedPerformance.candidateContext(candidate, executionID: executionID)
         return try CompositionRecords.ownRecord(descriptionDDL: context["description_ddl"].object == nil ? nil : context["description_ddl"].data,
                                                 derivationKind: candidate.edge?.derivationKind)
     }
@@ -618,7 +611,7 @@ public actor PipelineHost {
         let ack: ExactJSON = .object(["tag": .string("rendered_candidate_prepared"), "candidate_id": .string(executionID)])
         _ = try await database.commitEffect(id: executionID, expectedRevision: execution.revision, effectID: "prepare-candidate:0",
             snapshot: bytes, acknowledgement: ack.data)
-        let context = try ExactJSON(data: candidate.context)
+        let context = try SavedPerformance.candidateContext(candidate, executionID: executionID)
         return PreparedCandidate(executionID: executionID, work: candidate.work, authority: context["authority"]["authority"].string ?? "legacy_unknown",
             providerMetrics: try metrics(in: context), composition: try CompositionRecords.ownRecord(
                 descriptionDDL: context["description_ddl"].object == nil ? nil : context["description_ddl"].data,
@@ -683,17 +676,21 @@ public actor PipelineHost {
             at: now, descriptionHash: work.descriptionHash, renderHash: work.renderHash, rootNodeID: parentNode.rootNodeID ?? parentNode.id)
         let edge = LineageEdge(id: UUID().uuidString, parentNodeID: parentNodeID, childNodeID: nodeID,
             derivationKind: request.derivationKind, metadataJSON: try metadataText(request.derivationMetadata), at: now)
-        var context = SavedPerformance.context(score: score, options: options, compiler: compiler, clip: clip)
-        context["configuration"] = config; context["document"] = document; context["authority"] = authority
-        if let imageDDL = saved.imageDDL { context["image_ddl"] = try ExactJSON(data: imageDDL) }
-        if let imageProvenance = saved.imageProvenance { context["image_provenance"] = .string(imageProvenance) }
-        // Server fork: a changed performance of a saved work keeps the parent's completion range record.
-        if let record = request.completionRanges { context["completion_ranges"] = try ExactJSON(data: record) }
-        // Server: the child drawn from its parent without a run keeps the parent's laws records.
-        try LawsRecords.write(request.lawsRecords, into: &context)
-        context["presentation"] = try SavedPresentation.capture(delivery: delivery, rendered: rendered,
+        let parentContext = try await savedPerformanceContext(workID: parentID)
+        var records: ExactJSON = .object([:])
+        if let record = request.completionRanges { records["completion_ranges"] = try ExactJSON(data: record) }
+        else { records["completion_ranges"] = .null }
+        var laws: ExactJSON = .object([:])
+        try LawsRecords.write(request.lawsRecords, into: &laws)
+        for key in ["laws_layers", "laws_basis"] { records[key] = laws[key] }
+        var host = parentContext["host"]
+        host["presentation"] = try SavedPresentation.capture(delivery: delivery, rendered: rendered,
             prompts: nil, events: Data("[]".utf8), configuration: config, document: document,
             disabledPluginNames: request.disabledPluginNames ?? [], provenance: request.provenance)
+        let context = try SavedPerformance.coreContext(.object(["action": .string("derive"),
+            "parent": .string(parentContext.text), "changes": .object(["variation_id": .string(executionID),
+                "config": config, "render": .object(["canvas": options["canvas"], "clip": clip]),
+                "records": records, "host": host])]))
         let candidate = try await prepareCandidate(executionID: executionID,
             candidate: StoredCandidate(work: work, node: node, edge: edge, context: context.data,
                                        compositionRuleSettings: request.compositionRuleSettings))
@@ -1527,32 +1524,28 @@ private actor ExecutionDriver {
             at: now, descriptionHash: descriptionHash, renderHash: renderHash, rootNodeID: rootNodeID)
         var savedState = state; savedState.savedWorkID = id
         let effectID = "save-render:" + (try snapshot.requiredString("sequence"))
-        var performance = SavedPerformance.context(score: score, options: options, compiler: compiler, clip: try ExactJSON(data: state.clipPolicy))
-        performance["configuration"] = snapshot["config"]
-        performance["document"] = snapshot["document"]
-        performance["authority"] = snapshot["authority"]
-        if snapshot["catalog_reading"].object != nil { performance["catalog_reading"] = snapshot["catalog_reading"] }
-        if snapshot["description_ddl"].object != nil {
-            performance["description_ddl"] = snapshot["description_ddl"]
-            performance["route"] = .string("read_and_draw")
-            performance["elapsed_read_and_draw_ms"] = .number(String(state.readAndDrawElapsedMS ?? 0))
+        var buildSnapshot = snapshot
+        if snapshot["image_ddl"].object == nil, let inherited = state.inheritedImageDDL {
+            buildSnapshot["image_ddl"] = try ExactJSON(data: inherited)
         }
-        if snapshot["image_ddl"].object != nil { performance["image_ddl"] = snapshot["image_ddl"] }
-        else if let inherited = state.inheritedImageDDL { performance["image_ddl"] = try ExactJSON(data: inherited) }
-        if let provenance = state.imageProvenance { performance["image_provenance"] = .string(provenance) }
-        if snapshot["completion_ranges"].object != nil { performance["completion_ranges"] = snapshot["completion_ranges"] }
-        // Core README: a run that applies its laws keeps their basis in its snapshot, which a host saves with the work.
-        try LawsRecords.write(LawsRecords.of(snapshot)?.data, into: &performance)
-        performance["presentation"] = try SavedPresentation.capture(delivery: delivery, rendered: rendered,
+        var host: ExactJSON = .object([:])
+        if snapshot["description_ddl"].object != nil {
+            host["elapsed_read_and_draw_ms"] = .number(String(state.readAndDrawElapsedMS ?? 0))
+        }
+        host["presentation"] = try SavedPresentation.capture(delivery: delivery, rendered: rendered,
             prompts: state.prompts, events: state.events, configuration: snapshot["config"], document: snapshot["document"],
             disabledPluginNames: state.disabledPluginNames ?? [], provenance: state.provenance)
         // Freeze only public metrics at this save identity. Raw stays in the private execution snapshot.
-        performance["provider_metrics"] = try ExactJSON(data: JSONEncoder().encode(state.providerObservations?.map(\.metric) ?? []))
-        performance["provider_observation_execution_id"] = .string(try executionID())
+        host["provider_metrics"] = try ExactJSON(data: JSONEncoder().encode(state.providerObservations?.map(\.metric) ?? []))
+        host["provider_observation_execution_id"] = .string(try executionID())
         if let session = state.chatGPTSession {
-            performance["personal_provider_context"] = .object(["provider": .string("chatgpt"),
+            host["personal_provider_context"] = .object(["provider": .string("chatgpt"),
                 "profile_id": .string(session.profileID), "generation": .string(String(session.generation))])
         }
+        var build: ExactJSON = .object(["action": .string("build"), "snapshot": buildSnapshot,
+            "render": .object(["canvas": options["canvas"], "clip": try ExactJSON(data: state.clipPolicy)]), "host": host])
+        if let provenance = state.imageProvenance { build["image_provenance"] = .string(provenance) }
+        let performance = try SavedPerformance.coreContext(build)
         savedState.candidate = StoredCandidate(work: work, node: node, edge: edge, context: performance.data,
                                                compositionRuleSettings: state.compositionRuleSettings)
         try Task.checkCancellation()
@@ -1603,7 +1596,7 @@ private actor ExecutionDriver {
         var savedState = state; savedState.savedWorkID = candidate.work.id; savedState.candidate = candidate
         // Explicit promotion makes later editor commands ordinary committed child mutations.
         savedState.saveHistory = true
-        let context = try ExactJSON(data: candidate.context)
+        let context = try SavedPerformance.candidateContext(candidate, executionID: executionID())
         let committed = try await database.commitEffect(id: executionID(), expectedRevision: revision,
             effectID: "save-render:" + (try snapshot.requiredString("sequence")), snapshot: encoded(savedState),
             acknowledgement: SavedPerformance.acknowledgement(workID: candidate.work.id, context: context),

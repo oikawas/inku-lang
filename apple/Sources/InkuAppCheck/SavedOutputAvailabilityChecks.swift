@@ -35,8 +35,10 @@ func runSavedOutputAvailabilityChecks() async throws {
     let pack = folder.appendingPathComponent("refinement.inkupack")
     try await database.exportWorkPack(ids: [parent.id], to: pack, host: "test", appVersion: "1", build: 1)
     let importedDB = try InkuDatabase(url: folder.appendingPathComponent("imported.sqlite"))
-    let imported = try await importedDB.importWorkPack(WorkPackReader(url: pack),
-        validateContext: PipelineHost.validateImportedPerformance)
+    let sourceOptions = try ExactJSON(data: parentContext.renderOptions)
+    let defaults = ExactJSON.object(["canvas_height": sourceOptions["canvas"]["height"],
+                                     "clip": try ExactJSON(data: parentContext.clipPolicy)])
+    let imported = try await importedDB.importWorkPack(WorkPackReader(url: pack), renderDefaults: defaults.data)
     let importedHost = PipelineHost(database: importedDB, transport: provider)
     let importedContext = try await importedHost.savedPerformanceContext(workID: parent.id)
     let importedSummaries = try await importedHost.savedAuthoringSummaries(workIDs: [parent.id])
@@ -58,7 +60,7 @@ func runSavedOutputAvailabilityChecks() async throws {
     guard let acknowledgement, let originalExecution = try await database.loadExecution(id: executionID),
           let root = parent.lineageNodeID else { throw CheckFailure.message("Saved-output parent context missing") }
     var legacyContext = try ExactJSON(data: acknowledgement)["performance"]
-    legacyContext["presentation"] = .null
+    legacyContext["host"]["presentation"] = .null
     var legacy = parent
     legacy.id = executionID + "_999999"; legacy.lineageNodeID = UUID().uuidString; legacy.at -= 1
     let node = LineageNode(id: legacy.lineageNodeID!, historyID: legacy.id, at: legacy.at,

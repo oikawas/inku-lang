@@ -20,9 +20,10 @@ public enum LibraryAnnotationMark: Sendable {
 
 /// One actor owns one SQLite writer. No database handle escapes this boundary.
 public actor InkuDatabase {
-    public static let currentSchemaVersion = 12
+    public static let currentSchemaVersion = 13
     private static let vacuumMarker = "swift-v9-vacuum-complete"
     public nonisolated let url: URL
+    private let migrationLimit: Int
     public nonisolated let vacuumDeferred: Bool
     let queue: DatabaseQueue
     private var activeExecutionUsers: [String: Int] = [:]
@@ -34,7 +35,12 @@ public actor InkuDatabase {
     }
 
     public init(url: URL) throws {
+        try self.init(url: url, migrationLimit: Self.currentSchemaVersion)
+    }
+
+    init(url: URL, migrationLimit: Int) throws {
         guard url.isFileURL else { throw PersistenceError.invalidFileURL }
+        self.migrationLimit = migrationLimit
         self.url = url.standardizedFileURL
         let exists = FileManager.default.fileExists(atPath: self.url.path)
         if exists {
@@ -142,15 +148,16 @@ public actor InkuDatabase {
         self.queue = try DatabaseQueue(path: self.url.path, configuration: configuration)
         if !exists {
             try queue.write { db in
-                try db.execute(sql: Self.schemaSQL())
+                try db.execute(sql: Self.schemaSQL(version: migrationLimit))
                 try db.execute(sql: "INSERT INTO schema_migrations(identifier) VALUES (?)", arguments: [Self.vacuumMarker])
             }
         } else {
             let reportURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-plugin-names-v6-\(UUID().uuidString).json")
             let v7ReportURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-saijiki-v3-v7-\(UUID().uuidString).json")
             let v10ReportURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-saijiki-v4-v10-\(UUID().uuidString).json")
+            let v13ReportURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-saved-context-v13-\(UUID().uuidString).json")
             do { try queue.write { db in
-                try Self.migrate(db, reportURL: reportURL, v7ReportURL: v7ReportURL, v10ReportURL: v10ReportURL)
+                try Self.migrate(db, reportURL: reportURL, v7ReportURL: v7ReportURL, v10ReportURL: v10ReportURL, v13ReportURL: v13ReportURL, migrationLimit: migrationLimit)
             } } catch {
                 try? FileManager.default.removeItem(at: reportURL)
                 try? FileManager.default.removeItem(at: v7ReportURL)
@@ -165,7 +172,7 @@ public actor InkuDatabase {
         }
     }
 
-    private static func migrate(_ db: Database, reportURL: URL, v7ReportURL: URL, v10ReportURL: URL) throws {
+    private static func migrate(_ db: Database, reportURL: URL, v7ReportURL: URL, v10ReportURL: URL, v13ReportURL: URL, migrationLimit: Int = currentSchemaVersion) throws {
         if try Int.fetchOne(db, sql: "PRAGMA user_version") == 1 {
             try Self.validateSchema(db)
             try db.execute(sql: Self.resourceSQL("migration-v2"))
@@ -231,6 +238,16 @@ public actor InkuDatabase {
         if try Int.fetchOne(db, sql: "PRAGMA user_version") == 11 {
             try Self.validateSchema(db)
             try db.execute(sql: Self.resourceSQL("migration-v12"))
+        }
+        if migrationLimit >= 13, try Int.fetchOne(db, sql: "PRAGMA user_version") == 12 {
+            try Self.validateSchema(db)
+            let report = try SavedContextUpgrade.inspect(db, apply: true)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            try encoder.encode(report).write(to: v13ReportURL, options: .atomic)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: v13ReportURL.path)
+            guard report.refusals.isEmpty else { throw PersistenceError.invalidRecord("saved_context_upgrade_refused") }
+            try db.execute(sql: Self.resourceSQL("migration-v13"))
         }
     }
 
@@ -366,25 +383,20 @@ public actor InkuDatabase {
             var result: [String: CompositionStoredNode] = [:]
             var missing = Set<String>()
             func descriptionDDL(_ workID: String) throws -> Data? {
-                guard let split = workID.lastIndex(of: "_") else { return nil }
-                let execution = String(workID[..<split]), sequence = String(workID[workID.index(after: split)...])
-                guard !execution.isEmpty, !sequence.isEmpty, sequence.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
+                guard let context = try Self.performanceContext(workID: workID, in: db) else { return nil }
                 let json = try String.fetchOne(db, sql: """
                     WITH record AS (
-                        SELECT CASE WHEN json_valid(CAST(acknowledgement AS TEXT))
-                            THEN CAST(acknowledgement AS TEXT) ELSE '{}' END AS document
-                        FROM effect_acknowledgements WHERE execution_id = ? AND effect_id = ?
+                        SELECT json_object('performance', json(CAST(? AS TEXT))) AS document
                     )
                     SELECT json_extract(document, '$.performance.description_ddl') FROM record
-                    WHERE json_extract(document, '$.work_id') = ?
-                      AND json_type(document, '$.performance.description_ddl') = 'object'
-                      AND json_type(document, '$.performance.configuration') = 'object'
-                      AND json_type(document, '$.performance.options') = 'object'
-                      AND json_type(document, '$.performance.clip') = 'object'
+                    WHERE json_type(document, '$.performance.description_ddl') = 'object'
+                      AND json_extract(document, '$.performance.schema') = 'inku.saved-work-context.v1'
+                      AND json_type(document, '$.performance.config') = 'object'
+                      AND json_type(document, '$.performance.render') = 'object'
                       AND json_type(document, '$.performance.authority.authority') = 'text'
                       AND json_type(document, '$.performance.authority.origin') = 'text'
                       AND json_type(document, '$.performance.authority.revision') = 'text'
-                    """, arguments: [execution, "save-render:" + sequence, workID])
+                    """, arguments: [context])
                 return json.map { Data($0.utf8) }
             }
             for start in Set(starts) {
@@ -932,10 +944,10 @@ public actor InkuDatabase {
         if query.starred { clauses.append("h.starred = 1") }
         if query.forRevision { clauses.append("coalesce(a.for_revision, 0) = 1") }
         let search = query.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let request = try? JSONSerialization.data(withJSONObject: ["action": "history_id_search", "query": search])
+        let response = request.flatMap { try? JSONSerialization.jsonObject(with: InkuCore.savedWork($0)) as? [String: Any] }
         if !search.isEmpty && query.canvasSearch {
-            let uuid = search.range(of: "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$", options: [.regularExpression, .caseInsensitive]) != nil
-            let nativeID = search.range(of: "^(?:[0-9a-f]{32}|[0-9a-f]{64})_[0-9]+$", options: [.regularExpression, .caseInsensitive]) != nil
-            if uuid || nativeID {
+            if response?["exact"] as? Bool == true {
                 clauses.append("lower(h.id) = lower(?)"); arguments += [search]
             } else {
                 let literal = search.replacingOccurrences(of: "/", with: "//")
@@ -964,12 +976,14 @@ public actor InkuDatabase {
                 searchClauses.append("h.render_hash LIKE ?"); arguments += ["\(search)%"]
                 if !search.contains(":") { searchClauses.append("h.render_hash LIKE ?"); arguments += ["%:\(search)%"] }
             }
-            let uuidPrefix = (1...36).contains(search.count) && search.enumerated().allSatisfy { index, character in
-                [8, 13, 18, 23].contains(index) ? character == "-" : character.isASCII && character.isHexDigit
+            let literalID = search.replacingOccurrences(of: "/", with: "//")
+                .replacingOccurrences(of: "%", with: "/%").replacingOccurrences(of: "_", with: "/_")
+            if response?["prefix"] as? Bool == true {
+                searchClauses.append("h.id LIKE ? ESCAPE '/'"); arguments += ["\(literalID)%"]
             }
-            // Saved native IDs use 32 or 64 hex digits with an optional candidate suffix.
-            let nativeID = search.range(of: "^[0-9a-f]{1,64}(?:_[0-9]*)?$", options: [.regularExpression, .caseInsensitive]) != nil
-            if uuidPrefix || nativeID { searchClauses.append("h.id LIKE ?"); arguments += ["\(search)%"] }
+            if response?["suffix"] as? Bool == true {
+                searchClauses.append("h.id LIKE ? ESCAPE '/'"); arguments += ["%\(literalID)"]
+            }
             clauses.append("(" + searchClauses.joined(separator: " OR ") + ")")
         }
         return (clauses.joined(separator: " AND "), arguments)
@@ -1187,13 +1201,13 @@ public actor InkuDatabase {
                            json_extract(document, '$.performance.image_provenance') AS image_provenance
                     FROM records
                     WHERE json_extract(document, '$.work_id') = work_id
-                    AND json_type(document, '$.performance.configuration') = 'object'
-                    AND json_type(document, '$.performance.options') = 'object'
-                    AND json_type(document, '$.performance.clip') = 'object'
+                    AND json_extract(document, '$.performance.schema') = 'inku.saved-work-context.v1'
+                    AND json_type(document, '$.performance.config') = 'object'
+                    AND json_type(document, '$.performance.render') = 'object'
                     AND json_type(document, '$.performance.authority') = 'object'
                     AND json_type(document, '$.performance.authority.authority') = 'text'
                     AND json_type(document, '$.performance.authority.origin') = 'text'
-                    AND (imported OR json_type(document, '$.performance.authority.revision') = 'text')
+                    AND json_type(document, '$.performance.authority.revision') = 'text'
                     """, arguments: StatementArguments(arguments))
                 for row in rows {
                     result[row["work_id"]] = SavedAuthoringSummary(authority: row["authority"], origin: row["origin"],
@@ -1227,12 +1241,13 @@ public actor InkuDatabase {
                         LEFT JOIN imported_performance_contexts imported ON imported.work_id = wanted.work_id
                     )
                     SELECT work_id,
-                        json_extract(document, '$.performance.presentation.provenance.displayLabel') AS label,
-                        json_type(document, '$.performance.presentation.provenance.displayLabel') AS label_type,
-                        json_extract(document, '$.performance.presentation.provenance.batchLineNumber') AS line,
-                        json_type(document, '$.performance.presentation.provenance.batchLineNumber') AS line_type,
+                        json_extract(document, '$.performance.host.presentation.provenance.displayLabel') AS label,
+                        json_type(document, '$.performance.host.presentation.provenance.displayLabel') AS label_type,
+                        json_extract(document, '$.performance.host.presentation.provenance.batchLineNumber') AS line,
+                        json_type(document, '$.performance.host.presentation.provenance.batchLineNumber') AS line_type,
                         json_extract(document, '$.performance.authority.origin') AS origin
-                    FROM records WHERE json_extract(document, '$.work_id') = work_id
+                    FROM records WHERE json_extract(document, '$.performance.schema') = 'inku.saved-work-context.v1'
+                    AND json_extract(document, '$.work_id') = work_id
                     """, arguments: StatementArguments(arguments))
                 for row in rows {
                     let id: String = row["work_id"]
@@ -1300,10 +1315,11 @@ public actor InkuDatabase {
         let reportURL = url.deletingLastPathComponent().appendingPathComponent(".inku-plugin-names-v6-restore-\(UUID().uuidString).json")
         let v7ReportURL = url.deletingLastPathComponent().appendingPathComponent(".inku-saijiki-v3-v7-restore-\(UUID().uuidString).json")
         let v10ReportURL = url.deletingLastPathComponent().appendingPathComponent(".inku-saijiki-v4-v10-restore-\(UUID().uuidString).json")
+        let v13ReportURL = url.deletingLastPathComponent().appendingPathComponent(".inku-saved-context-v13-restore-\(UUID().uuidString).json")
         var restored = false
         defer { if !restored { try? FileManager.default.removeItem(at: reportURL); try? FileManager.default.removeItem(at: v7ReportURL); try? FileManager.default.removeItem(at: v10ReportURL) } }
         try isolated.write { db in
-            try Self.migrate(db, reportURL: reportURL, v7ReportURL: v7ReportURL, v10ReportURL: v10ReportURL)
+            try Self.migrate(db, reportURL: reportURL, v7ReportURL: v7ReportURL, v10ReportURL: v10ReportURL, v13ReportURL: v13ReportURL, migrationLimit: migrationLimit)
         }
         try isolated.read { try Self.validateRestore($0) }
         _ = try Self.compactV9(isolated, at: temporary)
@@ -1419,7 +1435,9 @@ public actor InkuDatabase {
         if version == 10 { return tenth }
         let eleventh = tenth + "\n" + (try resourceSQL("migration-v11"))
         if version == 11 { return eleventh }
-        return eleventh + "\n" + (try resourceSQL("migration-v12"))
+        let twelfth = eleventh + "\n" + (try resourceSQL("migration-v12"))
+        if version == 12 { return twelfth }
+        return twelfth + "\n" + (try resourceSQL("migration-v13"))
     }
 
     private struct SchemaObject: Equatable {
@@ -1459,6 +1477,7 @@ public actor InkuDatabase {
         if version >= 10 { identifiers.append("swift-v10-saijiki-v4") }
         if version >= 11 { identifiers.append("swift-v11-execution-updated-at") }
         if version >= 12 { identifiers.append("swift-v12-imported-performance-contexts") }
+        if version >= 13 { identifiers.append("swift-v13-saved-work-context") }
         guard try schemaObjects(in: db) == expectedObjects else { throw PersistenceError.unknownSchema }
         let actualIdentifiers = try String.fetchAll(db, sql: "SELECT identifier FROM schema_migrations ORDER BY identifier")
         let completedIdentifiers = version >= 9 ? (identifiers + [vacuumMarker]).sorted() : identifiers

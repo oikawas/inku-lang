@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Work pack refinement records can carry the Saijiki edition used by the original DDL.
-
 - Android counts lineage generations in the shared core and shows “Lineage maximum-current” on Works cards and in the full-screen viewer menu. Long-press the label to see what the numbers mean.
 
 - Swift counts lineage generations in the shared core and shows the maximum and current generations on the workspace lineage tab.
@@ -818,6 +816,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.403 (2026-11-26 / Build 1479)
+
+- Work pack refinement records can carry the Saijiki edition used by the original DDL.
 
 ## v2.15.402 (2026-11-26 / Build 1478)
 

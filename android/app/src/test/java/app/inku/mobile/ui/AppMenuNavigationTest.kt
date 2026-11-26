@@ -1,6 +1,9 @@
 package app.inku.mobile.ui
 
+import app.inku.mobile.data.db.HistoryListItem
+import app.inku.mobile.ui.home.filterAndSortLibraryItems
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,21 +17,42 @@ class AppMenuNavigationTest {
         return file.readText()
     }
 
-    @Test
-    fun bottomNavigationIsWriteCameraHistoryAndSettings() {
-        val source = appSource()
-        val start = source.indexOf("private fun BottomNavigationBar(")
-        // Bound the global bar separately from the studio header below it.
-        val end = source.indexOf("\n@Composable", start)
-        assertTrue("bottom navigation must exist", start >= 0 && end > start)
-        val bottomNavigation = source.substring(start, end)
+    private fun libraryHomeSource(): String {
+        var file = File("src/main/java/app/inku/mobile/ui/home/LibraryHome.kt")
+        if (!file.isFile) file = File("app/src/main/java/app/inku/mobile/ui/home/LibraryHome.kt")
+        assertTrue("LibraryHome.kt must exist", file.isFile)
+        return file.readText()
+    }
 
-        assertTrue("bottom navigation must declare its four fixed destinations", bottomNavigation.contains("BottomNavigationDestination.Write"))
-        assertTrue("bottom navigation must launch camera", bottomNavigation.contains("BottomNavigationDestination.Camera"))
-        assertTrue("bottom navigation must retain History", bottomNavigation.contains("AppTab.History"))
-        assertTrue("camera must start capture directly", bottomNavigation.contains("viewModel.requestCameraCaptureDirect()"))
-        assertTrue("bottom navigation must retain Settings", bottomNavigation.contains("AppTab.Settings"))
-        assertFalse("lineage opens from a work, not global navigation", bottomNavigation.contains("AppTab.Lineage"))
+    @Test
+    fun libraryIsTheRootShellWithoutPersistentBottomNav() {
+        val app = appSource()
+        val home = libraryHomeSource()
+
+        assertEquals("default startup tab is History (Library)", AppTab.History, InkuUiState().tab)
+        assertFalse("persistent bottom bar is removed from Scaffold", app.contains("BottomNavigationBar(state.tab"))
+        assertTrue("library home opens studio from bottom draw bar", home.contains("viewModel::openStudio"))
+        assertTrue("library home launches camera directly", home.contains("viewModel::requestCameraCaptureDirect"))
+        assertTrue("library home opens settings from header", home.contains("AppTab.Settings"))
+        assertTrue("library home uses 3-column photo grid", home.contains("GridCells.Fixed(3)"))
+        assertTrue("library home keeps workpack import entry", home.contains("historyWorkPackImport"))
+    }
+
+    @Test
+    fun libraryFilterAndSortPreservesOrderAndStarredFilter() {
+        val older = HistoryListItem(
+            id = "a1", createdAt = 100L, updatedAt = 100L, originalInput = "alpha",
+            normalizedDdl = null, stage1Model = null, stage2Model = null,
+            renderHash = null, renderHashShort = "", colorCatalogId = null, canvasAspect = null,
+            starred = true, trashed = false, thumbnailPath = null, thumbnailWidth = null, thumbnailHeight = null,
+        )
+        val newer = older.copy(id = "b2", createdAt = 200L, updatedAt = 200L, originalInput = "beta", starred = false)
+        val source = listOf(newer, older)
+
+        assertEquals(listOf("b2", "a1"), filterAndSortLibraryItems(source, "", false, HistorySortOrder.NewestFirst).map { it.id })
+        assertEquals(listOf("a1", "b2"), filterAndSortLibraryItems(source, "", false, HistorySortOrder.OldestFirst).map { it.id })
+        assertEquals(listOf("a1"), filterAndSortLibraryItems(source, "", true, HistorySortOrder.NewestFirst).map { it.id })
+        assertEquals(listOf("b2"), filterAndSortLibraryItems(source, "beta", false, HistorySortOrder.NewestFirst).map { it.id })
     }
 
     @Test

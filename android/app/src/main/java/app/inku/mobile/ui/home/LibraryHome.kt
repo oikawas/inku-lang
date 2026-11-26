@@ -1,0 +1,1017 @@
+package app.inku.mobile.ui.home
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.items as listItems
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.inku.mobile.data.db.HistoryIdSearch
+import app.inku.mobile.data.db.HistoryListItem
+import app.inku.mobile.ui.AppTab
+import app.inku.mobile.ui.ConfirmDialog
+import app.inku.mobile.ui.HistoryArtworkPreview
+import app.inku.mobile.ui.HistoryDisplayMode
+import app.inku.mobile.ui.HistorySortOrder
+import app.inku.mobile.ui.ImeAwareOutlinedTextField
+import app.inku.mobile.ui.InkuUiState
+import app.inku.mobile.ui.InkuViewModel
+import app.inku.mobile.ui.MascotWidget
+import app.inku.mobile.ui.TRASH_DELETE_TAG
+import app.inku.mobile.ui.TRASH_RESTORE_TAG
+import app.inku.mobile.ui.TRASH_VIEW_TAG
+import app.inku.mobile.ui.WorkNotice
+import app.inku.mobile.ui.historyTitle
+import app.inku.mobile.ui.i18n.InkuStrings
+import app.inku.mobile.ui.i18n.LocalStrings
+import app.inku.mobile.ui.theme.Dimens
+import app.inku.mobile.ui.theme.LocalInkuColors
+import app.inku.mobile.ui.theme.PresentationCaptionInk
+import app.inku.mobile.ui.theme.PresentationCaptionScrim
+import app.inku.mobile.ui.theme.PresentationStarInk
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+internal const val HOME_DRAW_BAR_TAG = "home_draw_bar"
+internal const val HOME_CAMERA_BUTTON_TAG = "home_camera_button"
+internal const val HOME_SETTINGS_BUTTON_TAG = "home_settings_button"
+internal const val HOME_MENU_BUTTON_TAG = "home_menu_button"
+
+private val S: InkuStrings
+    @Composable @ReadOnlyComposable get() = LocalStrings.current
+
+internal fun filterAndSortLibraryItems(
+    history: List<HistoryListItem>,
+    searchQuery: String,
+    starredOnly: Boolean,
+    sortOrder: HistorySortOrder,
+): List<HistoryListItem> {
+    val query = searchQuery.trim().lowercase()
+    val idSearch = if (query.isNotBlank()) HistoryIdSearch.forQuery(query) else null
+    val filtered = history.filter { item ->
+        (!starredOnly || item.starred) &&
+            (query.isBlank() || item.searchText.contains(query) || idSearch?.matches(item.id, query) == true)
+    }
+    return when (sortOrder) {
+        HistorySortOrder.NewestFirst -> filtered
+        HistorySortOrder.OldestFirst -> filtered.reversed()
+    }
+}
+
+@Composable
+internal fun LibraryHomeScreen(
+    state: InkuUiState,
+    history: List<HistoryListItem>,
+    trashed: List<HistoryListItem>,
+    viewModel: InkuViewModel,
+    gridState: LazyGridState,
+    onImportWorkPack: () -> Unit,
+    workPackBusy: Boolean,
+) {
+    val activeItems = remember(history, trashed, state.historyTrashView, state.historySearchQuery, state.historyStarredOnly, state.historySortOrder) {
+        if (state.historyTrashView) {
+            when (state.historySortOrder) {
+                HistorySortOrder.NewestFirst -> trashed
+                HistorySortOrder.OldestFirst -> trashed.reversed()
+            }
+        } else {
+            filterAndSortLibraryItems(history, state.historySearchQuery, state.historyStarredOnly, state.historySortOrder)
+        }
+    }
+    val listState = rememberLazyListState()
+    var searchRevealed by remember { mutableStateOf(state.historySearchQuery.isNotBlank()) }
+    var focusSearch by remember { mutableStateOf(false) }
+    val searchFocus = remember { FocusRequester() }
+    var pendingBulkAction by remember { mutableStateOf<BulkConfirmAction?>(null) }
+
+    LaunchedEffect(state.historyTrashView) {
+        if (state.historyTrashView) searchRevealed = false
+    }
+
+    val pullToSearch = remember(gridState, listState, state.historyDisplayMode, state.historyTrashView, state.historySearchQuery) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (state.historyTrashView) return Offset.Zero
+                val atTop = when (state.historyDisplayMode) {
+                    HistoryDisplayMode.Grid -> gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
+                    HistoryDisplayMode.List -> listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+                }
+                if (atTop && available.y > 24f && !searchRevealed) {
+                    searchRevealed = true
+                    focusSearch = true
+                } else if (searchRevealed && state.historySearchQuery.isBlank() && consumed.y < -24f) {
+                    searchRevealed = false
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
+    pendingBulkAction?.let { action ->
+        val message = when (action) {
+            is BulkConfirmAction.Trash -> S.libraryConfirmBulkTrash(action.ids.size)
+            is BulkConfirmAction.Restore -> S.libraryConfirmBulkRestore(action.ids.size)
+            is BulkConfirmAction.Delete -> S.libraryConfirmBulkDelete(action.ids.size)
+            is BulkConfirmAction.EmptyTrash -> S.libraryConfirmEmptyTrash(action.count)
+        }
+        ConfirmDialog(
+            message = message,
+            onConfirm = {
+                when (action) {
+                    is BulkConfirmAction.Trash -> viewModel.trashHistoryItems(action.ids)
+                    is BulkConfirmAction.Restore -> viewModel.restoreHistoryItems(action.ids)
+                    is BulkConfirmAction.Delete -> viewModel.deleteHistoryItemsPermanently(action.ids)
+                    is BulkConfirmAction.EmptyTrash -> viewModel.emptyTrash()
+                }
+                pendingBulkAction = null
+            },
+            onDismiss = { pendingBulkAction = null },
+        )
+    }
+
+    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+        LibraryTopHeader(
+            state = state,
+            sourceCount = history.size,
+            filteredCount = activeItems.size,
+            trashedCount = trashed.size,
+            viewModel = viewModel,
+            onImportWorkPack = onImportWorkPack,
+            workPackBusy = workPackBusy,
+        )
+        WorkNotice(state.workNotice, viewModel)
+        if (!state.historyTrashView && (searchRevealed || state.historySearchQuery.isNotBlank())) {
+            LibrarySearchBar(
+                query = state.historySearchQuery,
+                focusRequester = searchFocus,
+                onQueryChange = viewModel::setHistorySearchQuery,
+                onClearOrClose = {
+                    if (state.historySearchQuery.isNotBlank()) {
+                        viewModel.setHistorySearchQuery("")
+                    } else {
+                        searchRevealed = false
+                    }
+                },
+            )
+            LaunchedEffect(focusSearch) {
+                if (focusSearch) {
+                    searchFocus.requestFocus()
+                    focusSearch = false
+                }
+            }
+        }
+        HorizontalDivider(color = LocalInkuColors.current.cardHairline)
+        Box(modifier = Modifier.weight(1f).fillMaxWidth().nestedScroll(pullToSearch)) {
+            when (state.historyDisplayMode) {
+                HistoryDisplayMode.Grid -> LibraryPhotoGrid(
+                    items = activeItems,
+                    isEmptySource = if (state.historyTrashView) trashed.isEmpty() else history.isEmpty(),
+                    state = state,
+                    viewModel = viewModel,
+                    gridState = gridState,
+                    onRequestSingleTrash = { id -> pendingBulkAction = BulkConfirmAction.Trash(setOf(id)) },
+                    onRequestSingleRestore = { id -> pendingBulkAction = BulkConfirmAction.Restore(setOf(id)) },
+                    onRequestSingleDelete = { id -> pendingBulkAction = BulkConfirmAction.Delete(setOf(id)) },
+                )
+                HistoryDisplayMode.List -> LibraryListBody(
+                    items = activeItems,
+                    isEmptySource = if (state.historyTrashView) trashed.isEmpty() else history.isEmpty(),
+                    state = state,
+                    viewModel = viewModel,
+                    listState = listState,
+                    onRequestSingleTrash = { id -> pendingBulkAction = BulkConfirmAction.Trash(setOf(id)) },
+                    onRequestSingleRestore = { id -> pendingBulkAction = BulkConfirmAction.Restore(setOf(id)) },
+                    onRequestSingleDelete = { id -> pendingBulkAction = BulkConfirmAction.Delete(setOf(id)) },
+                )
+            }
+        }
+        LibraryBottomFooter(
+            state = state,
+            visibleIds = activeItems.map { it.id },
+            trashedCount = trashed.size,
+            viewModel = viewModel,
+            onRequestBulkTrash = { ids -> pendingBulkAction = BulkConfirmAction.Trash(ids) },
+            onRequestBulkRestore = { ids -> pendingBulkAction = BulkConfirmAction.Restore(ids) },
+            onRequestBulkDelete = { ids -> pendingBulkAction = BulkConfirmAction.Delete(ids) },
+            onRequestEmptyTrash = { count -> pendingBulkAction = BulkConfirmAction.EmptyTrash(count) },
+        )
+    }
+}
+
+private sealed interface BulkConfirmAction {
+    data class Trash(val ids: Set<String>) : BulkConfirmAction
+    data class Restore(val ids: Set<String>) : BulkConfirmAction
+    data class Delete(val ids: Set<String>) : BulkConfirmAction
+    data class EmptyTrash(val count: Int) : BulkConfirmAction
+}
+
+@Composable
+private fun LibraryTopHeader(
+    state: InkuUiState,
+    sourceCount: Int,
+    filteredCount: Int,
+    trashedCount: Int,
+    viewModel: InkuViewModel,
+    onImportWorkPack: () -> Unit,
+    workPackBusy: Boolean,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val strings = S
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Dimens.studioHeaderMinHeight)
+            .padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+    ) {
+        if (state.historySelectionMode) {
+            Text(
+                strings.librarySelectedCount(state.historySelectedIds.size),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { viewModel.setHistorySelectionMode(false) }) {
+                Text(strings.libraryDone)
+            }
+        } else if (state.historyTrashView) {
+            TextButton(onClick = { viewModel.setHistoryTrashView(false) }) {
+                Text("‹ ${strings.back}")
+            }
+            Text(
+                strings.trashView(trashedCount),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { viewModel.setHistorySelectionMode(true) }) {
+                Text(strings.librarySelect)
+            }
+        } else {
+            LibraryAllStarSegment(
+                starredOnly = state.historyStarredOnly,
+                onSelect = viewModel::setHistoryStarredOnly,
+                modifier = Modifier.weight(1f),
+            )
+            Box {
+                TextButton(
+                    onClick = { menuOpen = true },
+                    modifier = Modifier
+                        .size(Dimens.touchTarget)
+                        .testTag(HOME_MENU_BUTTON_TAG)
+                        .semantics { contentDescription = strings.libraryMenuDescription },
+                    contentPadding = PaddingValues(0.dp),
+                ) {
+                    Text("⋯", style = MaterialTheme.typography.titleLarge)
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                strings.filteredOfTotal(filteredCount, sourceCount),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        enabled = false,
+                        onClick = {},
+                    )
+                    HorizontalDivider(color = LocalInkuColors.current.cardHairline)
+                    DropdownMenuItem(
+                        text = { Text(strings.librarySelect) },
+                        onClick = {
+                            menuOpen = false
+                            viewModel.setHistorySelectionMode(true)
+                        },
+                    )
+                    HorizontalDivider(color = LocalInkuColors.current.cardHairline)
+                    DropdownMenuItem(
+                        text = { Text("${if (state.historySortOrder == HistorySortOrder.NewestFirst) "✓ " else "   "}${strings.libraryOrderNewest}") },
+                        onClick = {
+                            menuOpen = false
+                            viewModel.setHistorySortOrder(HistorySortOrder.NewestFirst)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("${if (state.historySortOrder == HistorySortOrder.OldestFirst) "✓ " else "   "}${strings.libraryOrderOldest}") },
+                        onClick = {
+                            menuOpen = false
+                            viewModel.setHistorySortOrder(HistorySortOrder.OldestFirst)
+                        },
+                    )
+                    HorizontalDivider(color = LocalInkuColors.current.cardHairline)
+                    DropdownMenuItem(
+                        text = { Text("${if (state.historyDisplayMode == HistoryDisplayMode.Grid) "✓ " else "   "}${strings.libraryLayoutGrid}") },
+                        onClick = {
+                            menuOpen = false
+                            viewModel.setHistoryDisplayMode(HistoryDisplayMode.Grid)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("${if (state.historyDisplayMode == HistoryDisplayMode.List) "✓ " else "   "}${strings.libraryLayoutList}") },
+                        onClick = {
+                            menuOpen = false
+                            viewModel.setHistoryDisplayMode(HistoryDisplayMode.List)
+                        },
+                    )
+                    HorizontalDivider(color = LocalInkuColors.current.cardHairline)
+                    DropdownMenuItem(
+                        text = { Text(strings.trashView(trashedCount)) },
+                        modifier = Modifier.testTag(TRASH_VIEW_TAG),
+                        onClick = {
+                            menuOpen = false
+                            viewModel.setHistoryTrashView(true)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(strings.historyWorkPackImport) },
+                        enabled = !workPackBusy && !state.isRunning,
+                        onClick = {
+                            menuOpen = false
+                            onImportWorkPack()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(strings.libraryRefresh) },
+                        onClick = {
+                            menuOpen = false
+                            viewModel.refreshHistory()
+                        },
+                    )
+                }
+            }
+            TextButton(
+                onClick = { viewModel.setTab(AppTab.Settings) },
+                modifier = Modifier
+                    .size(Dimens.touchTarget)
+                    .testTag(HOME_SETTINGS_BUTTON_TAG)
+                    .semantics { contentDescription = strings.settings },
+                contentPadding = PaddingValues(0.dp),
+            ) {
+                Text("⚙", style = MaterialTheme.typography.titleLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryAllStarSegment(
+    starredOnly: Boolean,
+    onSelect: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(100),
+        color = LocalInkuColors.current.chipSurface,
+        border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline),
+    ) {
+        Row(
+            modifier = Modifier.padding(Dimens.spaceXs),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+        ) {
+            SegmentChoice(
+                label = S.libraryAll,
+                selected = !starredOnly,
+                onClick = { onSelect(false) },
+                modifier = Modifier.weight(1f),
+            )
+            SegmentChoice(
+                label = S.libraryStarred,
+                selected = starredOnly,
+                onClick = { onSelect(true) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SegmentChoice(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier
+            .heightIn(min = Dimens.controlSizeSmall)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(100),
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface.copy(alpha = 0f),
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = Dimens.spaceM)) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LibrarySearchBar(
+    query: String,
+    focusRequester: FocusRequester,
+    onQueryChange: (String) -> Unit,
+    onClearOrClose: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+    ) {
+        ImeAwareOutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            label = S.searchPlaceholderLong,
+            modifier = Modifier.weight(1f).focusRequester(focusRequester),
+            singleLine = true,
+        )
+        TextButton(
+            onClick = onClearOrClose,
+            modifier = Modifier.size(Dimens.touchTarget),
+            contentPadding = PaddingValues(0.dp),
+        ) {
+            Text("×", style = MaterialTheme.typography.titleLarge)
+        }
+    }
+}
+
+@Composable
+private fun LibraryPhotoGrid(
+    items: List<HistoryListItem>,
+    isEmptySource: Boolean,
+    state: InkuUiState,
+    viewModel: InkuViewModel,
+    gridState: LazyGridState,
+    onRequestSingleTrash: (String) -> Unit,
+    onRequestSingleRestore: (String) -> Unit,
+    onRequestSingleDelete: (String) -> Unit,
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        state = gridState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(Dimens.spaceXs),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+        verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+    ) {
+        if (items.isEmpty()) {
+            item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                LibraryEmptyMessage(isTrash = state.historyTrashView, isEmptySource = isEmptySource)
+            }
+        }
+        gridItems(items, key = { it.id }) { item ->
+            LibraryPhotoTile(
+                item = item,
+                selectionMode = state.historySelectionMode,
+                checked = item.id in state.historySelectedIds,
+                isTrash = state.historyTrashView,
+                isRunning = state.isRunning,
+                onTap = {
+                    if (state.historySelectionMode) {
+                        viewModel.toggleHistorySelection(item.id)
+                    } else if (!state.historyTrashView) {
+                        viewModel.openHistoryPresentation(item, items.map { it.id })
+                    } else {
+                        viewModel.setHistorySelectionMode(true)
+                        viewModel.toggleHistorySelection(item.id)
+                    }
+                },
+                onToggleStar = { viewModel.toggleStar(item) },
+                onOpenLineage = { viewModel.openWorkLineage(item) },
+                onOpenActions = { viewModel.openWorkActionsById(item.id) },
+                onTrash = { onRequestSingleTrash(item.id) },
+                onRestore = { onRequestSingleRestore(item.id) },
+                onDelete = { onRequestSingleDelete(item.id) },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun LibraryPhotoTile(
+    item: HistoryListItem,
+    selectionMode: Boolean,
+    checked: Boolean,
+    isTrash: Boolean,
+    isRunning: Boolean,
+    onTap: () -> Unit,
+    onToggleStar: () -> Unit,
+    onOpenLineage: () -> Unit,
+    onOpenActions: () -> Unit,
+    onTrash: () -> Unit,
+    onRestore: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var contextOpen by remember { mutableStateOf(false) }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .combinedClickable(
+                onClick = onTap,
+                onLongClick = { if (!selectionMode) contextOpen = true },
+            )
+            .border(
+                if (checked) Dimens.selectionRingWidth else Dimens.hairline,
+                if (checked) MaterialTheme.colorScheme.primary else LocalInkuColors.current.cardHairline,
+                RoundedCornerShape(0.dp),
+            ),
+    ) {
+        HistoryArtworkPreview(item, modifier = Modifier.fillMaxSize())
+        if (item.starred) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(Dimens.spaceXs)
+                    .background(PresentationCaptionScrim, RoundedCornerShape(100))
+                    .padding(horizontal = Dimens.spaceXs),
+            ) {
+                Text("★", style = MaterialTheme.typography.labelSmall, color = PresentationStarInk)
+            }
+        }
+        if (selectionMode) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(Dimens.spaceXs)
+                    .size(Dimens.badgeSize)
+                    .background(
+                        if (checked) MaterialTheme.colorScheme.primary else PresentationCaptionScrim,
+                        RoundedCornerShape(100),
+                    )
+                    .border(Dimens.hairline, PresentationCaptionInk, RoundedCornerShape(100)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (checked) {
+                    Text("✓", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary)
+                }
+            }
+        }
+        LibraryItemContextMenu(
+            expanded = contextOpen,
+            isTrash = isTrash,
+            starred = item.starred,
+            isRunning = isRunning,
+            onDismiss = { contextOpen = false },
+            onToggleStar = onToggleStar,
+            onOpenLineage = onOpenLineage,
+            onOpenActions = onOpenActions,
+            onTrash = onTrash,
+            onRestore = onRestore,
+            onDelete = onDelete,
+        )
+    }
+}
+
+@Composable
+private fun LibraryListBody(
+    items: List<HistoryListItem>,
+    isEmptySource: Boolean,
+    state: InkuUiState,
+    viewModel: InkuViewModel,
+    listState: LazyListState,
+    onRequestSingleTrash: (String) -> Unit,
+    onRequestSingleRestore: (String) -> Unit,
+    onRequestSingleDelete: (String) -> Unit,
+) {
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(vertical = Dimens.spaceXs),
+    ) {
+        if (items.isEmpty()) {
+            item(key = "empty") {
+                LibraryEmptyMessage(isTrash = state.historyTrashView, isEmptySource = isEmptySource)
+            }
+        }
+        listItems(items, key = { it.id }) { item ->
+            LibraryListRow(
+                item = item,
+                selectionMode = state.historySelectionMode,
+                checked = item.id in state.historySelectedIds,
+                isTrash = state.historyTrashView,
+                isRunning = state.isRunning,
+                onTap = {
+                    if (state.historySelectionMode) {
+                        viewModel.toggleHistorySelection(item.id)
+                    } else if (!state.historyTrashView) {
+                        viewModel.openHistoryPresentation(item, items.map { it.id })
+                    } else {
+                        viewModel.setHistorySelectionMode(true)
+                        viewModel.toggleHistorySelection(item.id)
+                    }
+                },
+                onToggleStar = { viewModel.toggleStar(item) },
+                onOpenLineage = { viewModel.openWorkLineage(item) },
+                onOpenActions = { viewModel.openWorkActionsById(item.id) },
+                onTrash = { onRequestSingleTrash(item.id) },
+                onRestore = { onRequestSingleRestore(item.id) },
+                onDelete = { onRequestSingleDelete(item.id) },
+            )
+            HorizontalDivider(color = LocalInkuColors.current.cardHairline)
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun LibraryListRow(
+    item: HistoryListItem,
+    selectionMode: Boolean,
+    checked: Boolean,
+    isTrash: Boolean,
+    isRunning: Boolean,
+    onTap: () -> Unit,
+    onToggleStar: () -> Unit,
+    onOpenLineage: () -> Unit,
+    onOpenActions: () -> Unit,
+    onTrash: () -> Unit,
+    onRestore: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var contextOpen by remember { mutableStateOf(false) }
+    val dateText = remember(item.createdAt) { formatLibraryTimestamp(item.createdAt) }
+    val modelText = item.stage1Model ?: item.stage2Model ?: ""
+    Box {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(if (checked) LocalInkuColors.current.activeRowTint else MaterialTheme.colorScheme.background)
+                .combinedClickable(
+                    onClick = onTap,
+                    onLongClick = { if (!selectionMode) contextOpen = true },
+                )
+                .padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+        ) {
+            if (selectionMode) {
+                Box(
+                    modifier = Modifier
+                        .size(Dimens.badgeSize)
+                        .background(
+                            if (checked) MaterialTheme.colorScheme.primary else LocalInkuColors.current.chipSurface,
+                            RoundedCornerShape(100),
+                        )
+                        .border(Dimens.hairline, MaterialTheme.colorScheme.outline, RoundedCornerShape(100)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (checked) {
+                        Text("✓", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary)
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(Dimens.buttonHeightLarge)
+                    .border(Dimens.hairline, LocalInkuColors.current.cardHairline, RoundedCornerShape(0.dp)),
+            ) {
+                HistoryArtworkPreview(item, modifier = Modifier.fillMaxSize())
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+            ) {
+                Text(
+                    historyTitle(item),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+                ) {
+                    Text(dateText, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (item.starred) {
+                        Text("★", style = MaterialTheme.typography.labelSmall, color = PresentationStarInk)
+                    }
+                    if (modelText.isNotBlank()) {
+                        Text(
+                            modelText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+        LibraryItemContextMenu(
+            expanded = contextOpen,
+            isTrash = isTrash,
+            starred = item.starred,
+            isRunning = isRunning,
+            onDismiss = { contextOpen = false },
+            onToggleStar = onToggleStar,
+            onOpenLineage = onOpenLineage,
+            onOpenActions = onOpenActions,
+            onTrash = onTrash,
+            onRestore = onRestore,
+            onDelete = onDelete,
+        )
+    }
+}
+
+@Composable
+private fun LibraryItemContextMenu(
+    expanded: Boolean,
+    isTrash: Boolean,
+    starred: Boolean,
+    isRunning: Boolean,
+    onDismiss: () -> Unit,
+    onToggleStar: () -> Unit,
+    onOpenLineage: () -> Unit,
+    onOpenActions: () -> Unit,
+    onTrash: () -> Unit,
+    onRestore: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        if (isTrash) {
+            DropdownMenuItem(
+                text = { Text(S.restoreWork) },
+                enabled = !isRunning,
+                modifier = Modifier.testTag(TRASH_RESTORE_TAG),
+                onClick = { onDismiss(); onRestore() },
+            )
+            DropdownMenuItem(
+                text = { Text(S.deleteForGood, color = MaterialTheme.colorScheme.error) },
+                enabled = !isRunning,
+                modifier = Modifier.testTag(TRASH_DELETE_TAG),
+                onClick = { onDismiss(); onDelete() },
+            )
+        } else {
+            DropdownMenuItem(
+                text = { Text(if (starred) "★ ${S.libraryStarred}" else "☆ ${S.libraryStarred}") },
+                onClick = { onDismiss(); onToggleStar() },
+            )
+            DropdownMenuItem(
+                text = { Text(S.workLineage) },
+                onClick = { onDismiss(); onOpenLineage() },
+            )
+            DropdownMenuItem(
+                text = { Text(S.libraryOpenWorkActions) },
+                enabled = !isRunning,
+                onClick = { onDismiss(); onOpenActions() },
+            )
+            DropdownMenuItem(
+                text = { Text(S.moveToTrash, color = MaterialTheme.colorScheme.error) },
+                enabled = !isRunning,
+                onClick = { onDismiss(); onTrash() },
+            )
+        }
+    }
+}
+
+@Composable
+private fun LibraryEmptyMessage(isTrash: Boolean, isEmptySource: Boolean) {
+    val text = when {
+        isTrash -> S.trashEmpty
+        !isEmptySource -> S.noMatchingWorks
+        else -> S.homeDrawPlaceholder
+    }
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXl),
+    )
+}
+
+@Composable
+private fun LibraryBottomFooter(
+    state: InkuUiState,
+    visibleIds: List<String>,
+    trashedCount: Int,
+    viewModel: InkuViewModel,
+    onRequestBulkTrash: (Set<String>) -> Unit,
+    onRequestBulkRestore: (Set<String>) -> Unit,
+    onRequestBulkDelete: (Set<String>) -> Unit,
+    onRequestEmptyTrash: (Int) -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding(),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(Dimens.hairline, LocalInkuColors.current.bottomNavDivider),
+    ) {
+        when {
+            state.historySelectionMode -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceM),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        enabled = visibleIds.isNotEmpty(),
+                        onClick = { viewModel.selectAllHistory(visibleIds) },
+                    ) { Text(S.librarySelectAll) }
+                    TextButton(
+                        enabled = state.historySelectedIds.isNotEmpty(),
+                        onClick = viewModel::clearHistorySelection,
+                    ) { Text(S.libraryClearSelection) }
+                    if (state.historyTrashView) {
+                        TextButton(
+                            enabled = state.historySelectedIds.isNotEmpty() && !state.isRunning,
+                            modifier = Modifier.testTag(TRASH_RESTORE_TAG),
+                            onClick = { onRequestBulkRestore(state.historySelectedIds) },
+                        ) { Text("${S.restoreWork} (${state.historySelectedIds.size})") }
+                        TextButton(
+                            enabled = state.historySelectedIds.isNotEmpty() && !state.isRunning,
+                            modifier = Modifier.testTag(TRASH_DELETE_TAG),
+                            onClick = { onRequestBulkDelete(state.historySelectedIds) },
+                        ) { Text("${S.deleteForGood} (${state.historySelectedIds.size})", color = MaterialTheme.colorScheme.error) }
+                        if (trashedCount > 0) {
+                            TextButton(
+                                enabled = !state.isRunning,
+                                onClick = { onRequestEmptyTrash(trashedCount) },
+                            ) { Text(S.libraryEmptyTrash, color = MaterialTheme.colorScheme.error) }
+                        }
+                    } else {
+                        TextButton(
+                            enabled = state.historySelectedIds.isNotEmpty() && !state.isRunning,
+                            onClick = { onRequestBulkTrash(state.historySelectedIds) },
+                        ) { Text("${S.moveToTrash} (${state.historySelectedIds.size})", color = MaterialTheme.colorScheme.error) }
+                    }
+                }
+            }
+            state.isRunning -> {
+                CompactRunStatusBar(
+                    state = state,
+                    onOpen = viewModel::openStudio,
+                    onStop = viewModel::stopDrawing,
+                )
+            }
+            !state.historyTrashView -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceM),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = Dimens.touchTarget)
+                            .testTag(HOME_DRAW_BAR_TAG)
+                            .clickable(onClick = viewModel::openStudio),
+                        shape = RoundedCornerShape(Dimens.radiusCard),
+                        color = LocalInkuColors.current.inputWellSurface,
+                        border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline),
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                state.prompt.ifBlank { S.homeDrawPlaceholder },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (state.prompt.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    val cameraLabel = S.camera
+                    Surface(
+                        modifier = Modifier
+                            .size(Dimens.touchTarget)
+                            .testTag(HOME_CAMERA_BUTTON_TAG)
+                            .clickable(onClick = viewModel::requestCameraCaptureDirect)
+                            .semantics { contentDescription = cameraLabel },
+                        shape = RoundedCornerShape(100),
+                        color = MaterialTheme.colorScheme.secondary,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("◎", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CompactRunStatusBar(
+    state: InkuUiState,
+    onOpen: () -> Unit,
+    onStop: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = Dimens.touchTarget)
+                .clickable(onClick = onOpen),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+        ) {
+            MascotWidget(mascotKind = state.mascotKind, modifier = Modifier.size(Dimens.controlSizeSmall))
+            Text(
+                S.drawing,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        OutlinedButton(
+            onClick = onStop,
+            shape = RoundedCornerShape(100),
+            border = BorderStroke(Dimens.hairline, MaterialTheme.colorScheme.error),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        ) {
+            Text(S.stop, maxLines = 1)
+        }
+    }
+}
+
+private fun formatLibraryTimestamp(epochMillis: Long): String {
+    if (epochMillis <= 0L) return ""
+    return SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault()).format(Date(epochMillis))
+}

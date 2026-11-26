@@ -50,15 +50,22 @@ annotation は `history_id`、`note`（null または前後の空白を除く 24
 | `instruction_lang`・`instruction_lang_resolved` | history の `instruction_lang_requested`・`instruction_lang_resolved` |
 | `canvas_aspect` | history の `render_canvas_aspect`・`render_canvas_aspect_id` |
 | `wild` | history の `render_wild` |
-| `sketch` | history の `sketch_text`・`sketch_grain`・`sketch_state` |
+| `sketch` | history の `sketch_requested`。写生の文は `sketch_text`・`sketch_grain`・`sketch_state` |
+| `composition` | history の `composition_requested`（構図の on・off。形・主の法則・主題の選びは子に引き継がないので運ばない） |
+| `route`・`catalog_mode` | history の `draw_route`・`catalog_mode`。古い読み手のため `refinement.options` の同名の鍵にも書く |
 | `canvas_fit` | `config.compiler.host.canvas_fit` |
-| `composition` | 引き継がない選びなので省く |
-| `catalog_mode`・`route`・`ui_lang` | `refinement.options` の同名の鍵 |
+| `ui_lang` | `refinement.options.ui_lang` |
 
 診断、provider の使用量・計測値・個人の接続文脈・ChatGPT の固定、batch・保存・数え・developer の鍵、`catalog_reading`、`chunk_plugin_offers`、`presentation`、`clip` は運ばない。ホスト側の `variation_id`・`revision`・`ddl_digest`・`score_sha256`・`protocol_version` は取り込み先で作り直す。
 
 書き出すホストは document の `saijiki` をそのまま書く。保存した document に欄がなければ、`inku.saijiki.v1` を明示する。取り込み時に refinement の版が無ければ、推敲の文脈を作らず、作品・節・注・奥書は従来どおり取り込む。版を推測しない。`workpack_plan` は版なしの行も返すので、ホストは `workpack_read_line` の identity の `saijiki` が null かどうかで判断する。
 
 document を作り直すとき、`source` は history の `ddl`、`language` は history の `instruction_lang_resolved`（無ければ `config.language`）、`macro_locks` は `definition_locks`、`saijiki` は refinement の版を使う。`inku.saijiki.v1` は保存済み document の形に合わせて `saijiki` を書かず、従来と同じ手順で移し替える。
+
+## 描いた時の選び（history の欄）
+
+`draw_route`（`stages`・`read_and_draw`）、`sketch_requested`・`composition_requested`（0/1）、`catalog_mode`（`fixed`・`auto`・`random`）は history の `optional_common` の欄で、作品を描いた時の記録をそのまま運ぶ。Server と Swift の文字の 0/1 は整数に直す。`workpack_read_line` は列挙の外の値を断る。
+
+取り込むホストは、history の欄を先に読む。欄の無い古いパック（Build 1478・1479、Mac Build 409 など）では、core の `saved_work` の `import_work` が refinement と記録から決める（[保存した作品の文脈](saved-work-context.ja.md) の §4）。
 
 共通 fixture は [従来の最小パック](fixtures/workpack-minimal.inkupack) と [推敲の記録を含むパック](fixtures/workpack-refinement.inkupack)。

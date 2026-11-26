@@ -43,6 +43,10 @@ CREATE TABLE history (
     starred INTEGER NOT NULL DEFAULT 0 CHECK (starred IN (0, 1)),
     trashed INTEGER NOT NULL DEFAULT 0 CHECK (trashed IN (0, 1)),
     history_visibility TEXT NOT NULL DEFAULT 'normal',
+    draw_route TEXT,
+    sketch_requested INTEGER,
+    composition_requested INTEGER,
+    catalog_mode TEXT,
     lineage_node_id TEXT UNIQUE
 );
 CREATE INDEX index_history_render_hash ON history (render_hash);

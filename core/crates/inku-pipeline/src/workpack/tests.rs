@@ -380,3 +380,32 @@ fn oversized_line_is_refused_before_decoding() {
         })
     );
 }
+
+#[test]
+fn history_rows_carry_the_drawing_facts_as_optional_common_fields() {
+    let mut row = as_json(FIXTURE.lines().nth(1).unwrap().as_bytes());
+    let object = row.as_object_mut().unwrap();
+    object.remove("kind");
+    object.insert("draw_route".into(), json!("read_and_draw"));
+    object.insert("sketch_requested".into(), json!("1"));
+    object.insert("composition_requested".into(), json!("0"));
+    object.insert("catalog_mode".into(), json!("auto"));
+    let (line, error) = encode(json!({"kind":"history","record":row.clone()}));
+    let line = as_json(&line.unwrap_or_else(|| panic!("{:?}", error.map(|e| as_json(&e)))));
+    // Server's text 0/1 is written as an integer, as for render_wild.
+    assert_eq!(
+        (
+            line["sketch_requested"].clone(),
+            line["composition_requested"].clone()
+        ),
+        (json!(1), json!(0))
+    );
+    let read = as_json(&read_line(&serde_json::to_vec(&line).unwrap(), 2));
+    assert_eq!(read["outcome"], "record");
+    for (name, value) in [("draw_route", "with_plan"), ("catalog_mode", "default")] {
+        let mut bad = line.clone();
+        bad[name] = json!(value);
+        let answer = as_json(&read_line(&serde_json::to_vec(&bad).unwrap(), 2));
+        assert_eq!(answer["reason"], format!("value {name}"), "{name}");
+    }
+}

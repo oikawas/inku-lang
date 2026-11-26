@@ -116,6 +116,22 @@ payloads separately from record identities. Import writes run in one host
 database transaction, where database constraints still apply. See the
 [work pack format](../../../persistence/workpack.md).
 
+History lines may carry the drawing choices `draw_route`, `sketch_requested`,
+`composition_requested` and `catalog_mode` (`optional_common`); the reader
+refuses values outside their lists.
+
+## Saved work context
+
+`inku_pipeline_uniffi::saved_work` (UniFFI `saved_work`, Python
+`pipeline_saved_work`, JNI `savedWork`) takes JSON bytes with an `action`:
+`build`, `derive`, `read`, `upgrade`, `render_request`, `export_refinement`,
+`import_work` or `history_id_search`. It owns the saved work context
+`inku.saved-work-context.v1`, its rewrite from the Server v1–v3, Android v2 and
+Swift performance v1 shapes, the redraw request, the work pack refinement
+conversions and the work ID search rule. See the
+[saved work context](../../../persistence/saved-work-context.md) and its shared
+fixture `persistence/fixtures/saved-context/`.
+
 ## Effects and commit authority
 
 The eight effect tags are `select_description_catalog`, `generate_sketch`,

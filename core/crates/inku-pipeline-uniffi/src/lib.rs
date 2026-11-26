@@ -18,8 +18,11 @@ mod plugin_package;
 mod plugin_picture;
 mod raster;
 mod saijiki_migration;
+mod saved_work;
 mod standalone;
 mod zip_reader;
+
+pub use saved_work::{SAVED_WORK_CONTEXT_SCHEMA, saved_work, saved_work_bytes};
 
 pub use description_labels::pipeline_description;
 #[cfg(not(target_os = "android"))]

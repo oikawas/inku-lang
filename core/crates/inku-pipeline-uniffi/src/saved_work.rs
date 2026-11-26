@@ -1,0 +1,1498 @@
+//! The saved work context `inku.saved-work-context.v1` and the work pack conversions.
+//!
+//! One host entry, [`saved_work`], takes `{"action": ..., ...}` and answers JSON:
+//! `{"outcome":"ok",...}` or `{"outcome":"refused","code":...,"reason":...}`.
+//!
+//! | action | what it does |
+//! | --- | --- |
+//! | `build` | a context from the pipeline snapshot of a saved work |
+//! | `derive` | a child context from its parent's, with a closed list of changes |
+//! | `read` | checks a stored context and returns its contents |
+//! | `upgrade` | rewrites a Server v1–v3, Android v2 or Swift performance v1 context |
+//! | `render_request` | the request `render_saved` redraws a saved work with |
+//! | `export_refinement` | the work pack `refinement` record of a saved work |
+//! | `import_work` | the history columns, context and variation of an imported work |
+//! | `history_id_search` | whether a search term is matched against work IDs |
+//!
+//! Everything a refinement, redraw or export reads is a common field. A host keeps
+//! only its own records in `host`, which the core does not read. The bytes are the
+//! canonical JSON Server hashes (`identity::canonical_json`), returned as the text
+//! `bytes`; `digest` is the SHA-256 of those bytes.
+
+use std::collections::BTreeSet;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+use inku_ddl::{
+    CompletionRangeRecord, SAIJIKI_ASSET_ID, SAIJIKI_V1_ASSET_ID, SAIJIKI_V2_ASSET_ID,
+    SAIJIKI_V3_ASSET_ID,
+};
+use inku_pipeline::authority::VariationAuthorityState;
+use inku_pipeline::catalog_reading::CatalogReadingRecord;
+use inku_pipeline::core_boundary::ClipPolicy;
+use inku_pipeline::identity::canonical_json;
+use inku_pipeline::laws_record::{LawsBasis, LawsLayerRecord};
+use inku_pipeline::machine::{
+    DescriptionDdlRecord, ImageDdlRecord, LockedDefinition, PipelineConfig, PipelineRenderCanvas,
+    VisibleDocument,
+};
+use inku_pipeline::protocol::value_digest;
+use serde::de::DeserializeOwned;
+use serde_json::{Map, Value, json};
+use sha2::{Digest, Sha256};
+
+pub const SAVED_WORK_CONTEXT_SCHEMA: &str = "inku.saved-work-context.v1";
+const AUTHORITY_PROTOCOL: &str = "inku.variation-authority.v1";
+const MAXIMUM_INPUT_BYTES: usize = 256 * 1024 * 1024;
+
+/// The core records a context may keep, each only when the work has it.
+const RECORDS: [&str; 6] = [
+    "completion_ranges",
+    "laws_layers",
+    "laws_basis",
+    "description_ddl",
+    "image_ddl",
+    "catalog_reading",
+];
+/// The records a work pack carries (the Server's `RECORDS`, with the image records).
+const PACK_RECORDS: [&str; 5] = [
+    "completion_ranges",
+    "laws_layers",
+    "laws_basis",
+    "description_ddl",
+    "image_ddl",
+];
+const DROPPABLE: [&str; 8] = [
+    "completion_ranges",
+    "laws_layers",
+    "laws_basis",
+    "description_ddl",
+    "image_ddl",
+    "catalog_reading",
+    "image_provenance",
+    "diagnostics",
+];
+const CONTEXT_KEYS: [&str; 17] = [
+    "schema",
+    "variation_id",
+    "revision",
+    "ddl_digest",
+    "authority",
+    "document",
+    "config",
+    "render",
+    "completion_ranges",
+    "laws_layers",
+    "laws_basis",
+    "description_ddl",
+    "image_ddl",
+    "catalog_reading",
+    "image_provenance",
+    "diagnostics",
+    "host",
+];
+const DIAGNOSTIC_KEYS: [&str; 6] = [
+    "upstream_diagnostics",
+    "downstream_diagnostics",
+    "resource_omissions",
+    "relation_omissions",
+    "render_diagnostics",
+    "resource_execution",
+];
+const DIAGNOSTIC_LISTS: [&str; 4] = [
+    "upstream_diagnostics",
+    "downstream_diagnostics",
+    "resource_omissions",
+    "relation_omissions",
+];
+const OPTIONAL_DIAGNOSTIC_LISTS: [&str; 2] = ["plugin_diagnostics", "render_warnings"];
+const LEGACY_SCHEMAS: [(&str, &str); 4] = [
+    ("inku.pipeline-history-fork-context.v1", "server_v1"),
+    (
+        "inku.pipeline-history-fork-context.v2",
+        "server_v2_or_android_v2",
+    ),
+    ("inku.pipeline-history-fork-context.v3", "server_v3"),
+    ("inku.swift-saved-performance.v1", "swift_performance_v1"),
+];
+
+struct Refusal {
+    code: &'static str,
+    reason: String,
+}
+
+type Check<T> = Result<T, Refusal>;
+
+fn refuse(code: &'static str, reason: impl Into<String>) -> Refusal {
+    Refusal {
+        code,
+        reason: reason.into(),
+    }
+}
+
+fn invalid(reason: impl Into<String>) -> Refusal {
+    refuse("invalid", reason)
+}
+
+/// The host entry: one JSON request in, one JSON answer out.
+#[uniffi::export]
+pub fn saved_work(input_bytes: Vec<u8>) -> Vec<u8> {
+    saved_work_bytes(&input_bytes)
+}
+
+pub fn saved_work_bytes(input_bytes: &[u8]) -> Vec<u8> {
+    let answer = catch_unwind(AssertUnwindSafe(|| dispatch(input_bytes)))
+        .unwrap_or_else(|_| Err(refuse("internal", "panic")));
+    let value = answer.unwrap_or_else(
+        |failure| json!({"outcome":"refused","code":failure.code,"reason":failure.reason}),
+    );
+    serde_json::to_vec(&value).expect("saved work answers serialize")
+}
+
+fn dispatch(input: &[u8]) -> Check<Value> {
+    if input.len() > MAXIMUM_INPUT_BYTES {
+        return Err(refuse("too_large", "input"));
+    }
+    let request: Map<String, Value> =
+        serde_json::from_slice(input).map_err(|_| invalid("request JSON object"))?;
+    let action = request
+        .get("action")
+        .and_then(Value::as_str)
+        .ok_or_else(|| invalid("action"))?;
+    match action {
+        "build" => build(&request),
+        "derive" => derive(&request),
+        "read" => read(&request),
+        "upgrade" => upgrade(&request),
+        "render_request" => render_request(&request),
+        "export_refinement" => export_refinement(&request),
+        "import_work" => import_work(&request),
+        "history_id_search" => history_id_search(&request),
+        _ => Err(invalid("action")),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Small readers
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+fn object<'a>(value: &'a Value, name: &str) -> Check<&'a Map<String, Value>> {
+    value
+        .as_object()
+        .ok_or_else(|| invalid(format!("{name} must be an object")))
+}
+
+fn field<'a>(map: &'a Map<String, Value>, name: &str) -> Check<&'a Value> {
+    map.get(name)
+        .ok_or_else(|| invalid(format!("missing {name}")))
+}
+
+fn text<'a>(map: &'a Map<String, Value>, name: &str) -> Option<&'a str> {
+    map.get(name).and_then(Value::as_str)
+}
+
+fn present<'a>(map: &'a Map<String, Value>, name: &str) -> Option<&'a Value> {
+    map.get(name).filter(|value| !value.is_null())
+}
+
+fn typed<T: DeserializeOwned>(value: &Value, name: &str) -> Check<T> {
+    serde_json::from_value(value.clone())
+        .map_err(|error| refuse("record_unreadable", format!("{name}: {error}")))
+}
+
+fn is_hex64(text: &str) -> bool {
+    text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+fn is_decimal(text: &str) -> bool {
+    !text.is_empty()
+        && text.bytes().all(|b| b.is_ascii_digit())
+        && (text == "0" || !text.starts_with('0'))
+        && text.parse::<u64>().is_ok()
+}
+
+/// A JSON object stored as text (Server's `image_ddl`, Android's metadata) or as an object.
+fn stored_object(value: Option<&Value>, name: &str) -> Check<Option<Value>> {
+    match value {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(text)) => serde_json::from_str::<Value>(text)
+            .ok()
+            .filter(Value::is_object)
+            .map(Some)
+            .ok_or_else(|| invalid(format!("{name} must hold a JSON object"))),
+        Some(value @ Value::Object(_)) => Ok(Some(value.clone())),
+        Some(_) => Err(invalid(format!("{name} must be an object"))),
+    }
+}
+
+fn encode(value: &Value) -> Check<(String, String)> {
+    let text = serde_json::to_string(value).map_err(|_| invalid("context serializes"))?;
+    let canonical = canonical_json(&text).map_err(|_| invalid("context canonical JSON"))?;
+    let digest = sha256_hex(canonical.as_bytes());
+    Ok((canonical, digest))
+}
+
+// ---------------------------------------------------------------------------
+// The context
+
+/// Check a context in the new form; return it with the link identity it holds.
+fn check_context(value: &Value) -> Check<()> {
+    let map = object(value, "context")?;
+    if let Some(schema) = text(map, "protocol_version").or_else(|| text(map, "schema"))
+        && let Some((_, from)) = LEGACY_SCHEMAS.iter().find(|(name, _)| *name == schema)
+    {
+        return Err(refuse("legacy_saved_context", *from));
+    }
+    if text(map, "schema") != Some(SAVED_WORK_CONTEXT_SCHEMA) {
+        return Err(invalid("schema"));
+    }
+    if let Some(key) = map.keys().find(|key| !CONTEXT_KEYS.contains(&key.as_str())) {
+        return Err(invalid(format!("unknown field {key}")));
+    }
+    if !text(map, "variation_id").is_some_and(|id| !id.is_empty()) {
+        return Err(invalid("variation_id"));
+    }
+    let revision = text(map, "revision")
+        .filter(|revision| is_decimal(revision))
+        .ok_or_else(|| invalid("revision"))?;
+    let ddl_digest = text(map, "ddl_digest")
+        .filter(|digest| is_hex64(digest))
+        .ok_or_else(|| invalid("ddl_digest"))?;
+    let authority: VariationAuthorityState = typed(field(map, "authority")?, "authority")?;
+    if authority.revision().to_string() != revision {
+        return Err(invalid("authority revision"));
+    }
+    let document: VisibleDocument = typed(field(map, "document")?, "document")?;
+    if sha256_hex(document.source.as_bytes()) != ddl_digest {
+        return Err(refuse(
+            "ddl_mismatch",
+            "ddl_digest does not identify document.source",
+        ));
+    }
+    typed::<PipelineConfig>(field(map, "config")?, "config")?;
+    check_render(field(map, "render")?)?;
+    for name in RECORDS {
+        if let Some(record) = present(map, name) {
+            check_record(name, record)?;
+        } else if map.contains_key(name) {
+            return Err(invalid(format!("{name} must be omitted when absent")));
+        }
+    }
+    if map
+        .get("image_provenance")
+        .is_some_and(|value| !value.is_string())
+    {
+        return Err(invalid("image_provenance"));
+    }
+    if let Some(diagnostics) = map.get("diagnostics") {
+        check_diagnostics(diagnostics)?;
+    }
+    object(field(map, "host")?, "host")?;
+    Ok(())
+}
+
+fn check_render(value: &Value) -> Check<()> {
+    let map = object(value, "render")?;
+    if map.len() != 2 {
+        return Err(invalid("render holds canvas and clip"));
+    }
+    let canvas: PipelineRenderCanvas = typed(field(map, "canvas")?, "render.canvas")?;
+    if !(canvas.width.is_finite() && canvas.height.is_finite())
+        || canvas.width <= 0.0
+        || canvas.height <= 0.0
+    {
+        return Err(invalid("render.canvas"));
+    }
+    typed::<ClipPolicy>(field(map, "clip")?, "render.clip")?;
+    Ok(())
+}
+
+fn check_record(name: &str, record: &Value) -> Check<()> {
+    match name {
+        "completion_ranges" => typed::<CompletionRangeRecord>(record, name).map(drop),
+        "laws_layers" => typed::<LawsLayerRecord>(record, name).map(drop),
+        "laws_basis" => typed::<LawsBasis>(record, name).map(drop),
+        "description_ddl" => typed::<DescriptionDdlRecord>(record, name).map(drop),
+        "image_ddl" => typed::<ImageDdlRecord>(record, name).map(drop),
+        "catalog_reading" => typed::<CatalogReadingRecord>(record, name).map(drop),
+        _ => Err(invalid(name.to_owned())),
+    }
+}
+
+/// The Server's `_validate_pipeline_diagnostics`.
+fn check_diagnostics(value: &Value) -> Check<()> {
+    let map = object(value, "diagnostics")?;
+    let allowed =
+        |key: &str| DIAGNOSTIC_KEYS.contains(&key) || OPTIONAL_DIAGNOSTIC_LISTS.contains(&key);
+    if DIAGNOSTIC_KEYS.iter().any(|key| !map.contains_key(*key))
+        || map.keys().any(|key| !allowed(key))
+        || DIAGNOSTIC_LISTS
+            .iter()
+            .chain(OPTIONAL_DIAGNOSTIC_LISTS.iter())
+            .any(|key| map.get(*key).is_some_and(|value| !value.is_array()))
+        || ["render_diagnostics", "resource_execution"]
+            .iter()
+            .any(|key| !matches!(map.get(*key), Some(Value::Null | Value::Object(_))))
+    {
+        return Err(invalid("diagnostics"));
+    }
+    Ok(())
+}
+
+/// Encode a checked context and answer with the link identity a host stores.
+fn answer_context(context: Value) -> Check<Value> {
+    check_context(&context)?;
+    let (bytes, digest) = encode(&context)?;
+    Ok(json!({
+        "outcome": "ok",
+        "bytes": bytes,
+        "digest": digest,
+        "variation_id": context["variation_id"],
+        "revision": context["revision"],
+        "ddl_digest": context["ddl_digest"],
+    }))
+}
+
+fn context_skeleton(
+    variation_id: &str,
+    authority: Value,
+    document: Value,
+    config: Value,
+    render: Value,
+    host: Value,
+) -> Check<Map<String, Value>> {
+    let revision = object(&authority, "authority")?
+        .get("revision")
+        .cloned()
+        .ok_or_else(|| invalid("authority revision"))?;
+    let source = document
+        .get("source")
+        .and_then(Value::as_str)
+        .ok_or_else(|| invalid("document.source"))?;
+    // One number form for every host: the canvas as the core's type writes it.
+    let mut render = render;
+    if let Some(canvas) = render.get("canvas") {
+        let canvas: PipelineRenderCanvas = typed(canvas, "render.canvas")?;
+        render["canvas"] = serde_json::to_value(canvas).expect("canvas serializes");
+    }
+    let mut map = Map::new();
+    map.insert("schema".into(), json!(SAVED_WORK_CONTEXT_SCHEMA));
+    map.insert("variation_id".into(), json!(variation_id));
+    map.insert("revision".into(), revision);
+    map.insert("ddl_digest".into(), json!(sha256_hex(source.as_bytes())));
+    map.insert("authority".into(), authority);
+    map.insert("document".into(), document);
+    map.insert("config".into(), config);
+    map.insert("render".into(), render);
+    map.insert("host".into(), host);
+    Ok(map)
+}
+
+fn put_records(context: &mut Map<String, Value>, source: &Map<String, Value>) {
+    for name in RECORDS {
+        if let Some(record) = present(source, name) {
+            context.insert(name.into(), record.clone());
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// build, derive, read
+
+fn build(request: &Map<String, Value>) -> Check<Value> {
+    let snapshot = object(field(request, "snapshot")?, "snapshot")?;
+    let document = present(snapshot, "document").ok_or_else(|| invalid("snapshot.document"))?;
+    let delivery = object(
+        present(snapshot, "delivery").ok_or_else(|| invalid("snapshot.delivery"))?,
+        "snapshot.delivery",
+    )?;
+    let source = document
+        .get("source")
+        .and_then(Value::as_str)
+        .ok_or_else(|| invalid("document.source"))?;
+    if text(delivery, "source_digest") != Some(sha256_hex(source.as_bytes()).as_str()) {
+        return Err(refuse(
+            "ddl_mismatch",
+            "delivery.source_digest does not identify document.source",
+        ));
+    }
+    let variation_id = text(snapshot, "variation_id").ok_or_else(|| invalid("variation_id"))?;
+    let mut context = context_skeleton(
+        variation_id,
+        field(snapshot, "authority")?.clone(),
+        document.clone(),
+        field(snapshot, "config")?.clone(),
+        field(request, "render")?.clone(),
+        request.get("host").cloned().unwrap_or_else(|| json!({})),
+    )?;
+    put_records(&mut context, snapshot);
+    for name in ["image_provenance", "diagnostics"] {
+        if let Some(value) = present(request, name) {
+            context.insert(name.into(), value.clone());
+        }
+    }
+    answer_context(Value::Object(context))
+}
+
+fn derive(request: &Map<String, Value>) -> Check<Value> {
+    let parent = read_bytes(request, "parent")?;
+    let mut context = parent.as_object().cloned().expect("checked context object");
+    let changes = object(request.get("changes").unwrap_or(&Value::Null), "changes")
+        .cloned()
+        .unwrap_or_default();
+    const CHANGES: [&str; 9] = [
+        "variation_id",
+        "authority",
+        "source",
+        "canvas_format_id",
+        "canvas_fit",
+        "render",
+        "diagnostics",
+        "host",
+        "drop",
+    ];
+    if let Some(key) = changes.keys().find(|key| !CHANGES.contains(&key.as_str())) {
+        return Err(invalid(format!("unknown change {key}")));
+    }
+    if let Some(dropped) = changes.get("drop") {
+        let names: Vec<String> =
+            serde_json::from_value(dropped.clone()).map_err(|_| invalid("drop must list names"))?;
+        for name in names {
+            if !DROPPABLE.contains(&name.as_str()) {
+                return Err(invalid(format!("drop {name}")));
+            }
+            context.remove(&name);
+        }
+    }
+    for name in ["variation_id", "render", "diagnostics", "host"] {
+        if let Some(value) = changes.get(name) {
+            context.insert(name.into(), value.clone());
+        }
+    }
+    if let Some(authority) = changes.get("authority") {
+        let revision = authority
+            .get("revision")
+            .cloned()
+            .ok_or_else(|| invalid("authority revision"))?;
+        context.insert("authority".into(), authority.clone());
+        context.insert("revision".into(), revision);
+    }
+    if let Some(source) = changes.get("source") {
+        let source = source.as_str().ok_or_else(|| invalid("source"))?;
+        context["document"]["source"] = json!(source);
+        context.insert("ddl_digest".into(), json!(sha256_hex(source.as_bytes())));
+    }
+    for name in ["canvas_format_id", "canvas_fit"] {
+        if let Some(value) = changes.get(name) {
+            let host = context
+                .get_mut("config")
+                .and_then(|config| config.get_mut("compiler"))
+                .and_then(|compiler| compiler.get_mut("host"))
+                .and_then(Value::as_object_mut)
+                .ok_or_else(|| invalid("config.compiler.host"))?;
+            host.insert(name.into(), value.clone());
+        }
+    }
+    answer_context(Value::Object(context))
+}
+
+/// Read `bytes` (the stored context text) and check it against the host's expectations.
+fn read_bytes(request: &Map<String, Value>, name: &str) -> Check<Value> {
+    let bytes =
+        text(request, name).ok_or_else(|| invalid(format!("{name} must be the context text")))?;
+    let context: Value =
+        serde_json::from_str(bytes).map_err(|_| invalid(format!("{name} is not JSON")))?;
+    check_context(&context)?;
+    if let Some(expected) = request.get("expected") {
+        let expected = object(expected, "expected")?;
+        if let Some(digest) = text(expected, "digest")
+            && sha256_hex(bytes.as_bytes()) != digest
+        {
+            return Err(refuse("digest_mismatch", "digest"));
+        }
+        for key in ["variation_id", "revision", "ddl_digest"] {
+            if let Some(value) = text(expected, key)
+                && context[key].as_str() != Some(value)
+            {
+                return Err(refuse("link_mismatch", key));
+            }
+        }
+        if let Some(ddl) = expected.get("ddl")
+            && sha256_hex(ddl.as_str().unwrap_or("").as_bytes()) != context["ddl_digest"]
+        {
+            return Err(refuse("ddl_mismatch", "ddl"));
+        }
+    }
+    Ok(context)
+}
+
+fn read(request: &Map<String, Value>) -> Check<Value> {
+    let context = read_bytes(request, "bytes")?;
+    Ok(json!({"outcome":"ok","context":context}))
+}
+
+// ---------------------------------------------------------------------------
+// The document, locks and canvas of a saved work
+
+/// The locks the core gives a document made from `definitions` (`new_document`).
+fn locks_of(config: &PipelineConfig) -> Check<Vec<LockedDefinition>> {
+    config
+        .definitions
+        .iter()
+        .map(|definition| {
+            let identity = definition
+                .identity()
+                .map_err(|_| refuse("record_unreadable", "config.definitions"))?;
+            Ok(LockedDefinition {
+                qualified_name: identity.qualified_name().to_owned(),
+                version: identity.version().to_owned(),
+                digest: format!("sha256:{}", identity.full_digest_hex()),
+                aliases: definition.alias_qualified_names(),
+            })
+        })
+        .collect()
+}
+
+/// Locks compared by name, version and digest; `sha256:` and aliases do not count.
+fn lock_set(locks: &Value) -> Check<BTreeSet<(String, String, String)>> {
+    let locks = locks
+        .as_array()
+        .ok_or_else(|| invalid("definition_locks"))?;
+    locks
+        .iter()
+        .map(|lock| {
+            let get = |key| lock.get(key).and_then(Value::as_str);
+            match (get("qualified_name"), get("version"), get("digest")) {
+                (Some(name), Some(version), Some(digest)) => Ok((
+                    name.to_owned(),
+                    version.to_owned(),
+                    digest.strip_prefix("sha256:").unwrap_or(digest).to_owned(),
+                )),
+                _ => Err(invalid("definition_locks")),
+            }
+        })
+        .collect()
+}
+
+fn document_value(source: &str, language: &Value, locks: Value, edition: &str) -> Value {
+    let mut document = json!({"source": source, "language": language, "macro_locks": locks});
+    if edition != SAIJIKI_V1_ASSET_ID {
+        document["saijiki"] = json!(edition);
+    }
+    document
+}
+
+/// The edition a stored document was written with: its field, or v1 without one.
+fn edition_of(document: Option<&Value>) -> String {
+    document
+        .and_then(|document| document.get("saijiki"))
+        .and_then(Value::as_str)
+        .unwrap_or(SAIJIKI_V1_ASSET_ID)
+        .to_owned()
+}
+
+fn canvas_ratio(history: &Map<String, Value>) -> Option<f64> {
+    if let Some(ratio) = history
+        .get("render_canvas_aspect_ratio")
+        .and_then(Value::as_f64)
+        .filter(|ratio| ratio.is_finite() && *ratio > 0.0)
+    {
+        return Some(ratio);
+    }
+    let id = text(history, "render_canvas_aspect_id")
+        .or_else(|| text(history, "render_canvas_aspect"))?;
+    inku_score::CANVAS_FORMAT_REGISTRY
+        .iter()
+        .find(|format| format.id == id)
+        .map(|format| f64::from(format.width_units) / f64::from(format.height_units))
+}
+
+/// The host's canvas height and the work's ratio, the width rounded half to even.
+fn render_from_defaults(defaults: &Value, history: &Map<String, Value>) -> Check<Value> {
+    let defaults = object(defaults, "render_defaults")?;
+    let height = defaults
+        .get("canvas_height")
+        .and_then(Value::as_f64)
+        .filter(|height| height.is_finite() && *height > 0.0)
+        .ok_or_else(|| invalid("render_defaults.canvas_height"))?;
+    let ratio = canvas_ratio(history).ok_or_else(|| refuse("canvas_unknown", "canvas ratio"))?;
+    let width = (height * ratio).round_ties_even();
+    if !(1.0..=f64::from(u32::MAX)).contains(&width) {
+        return Err(refuse("canvas_unknown", "canvas width"));
+    }
+    Ok(json!({"canvas":{"width":width,"height":height},"clip":field(defaults, "clip")?}))
+}
+
+// ---------------------------------------------------------------------------
+// Draw facts (contract optional_common history fields)
+
+fn toggle(value: bool) -> Value {
+    json!(if value { "1" } else { "0" })
+}
+
+/// §4-3 of the plan: what a refinement and the work's records say about the drawing,
+/// used only when the history field is absent.
+fn derived_draw_facts(
+    history: &Map<String, Value>,
+    route: Option<&str>,
+    catalog_mode: Option<&str>,
+    description_ddl: Option<&Value>,
+    image_ddl: bool,
+) -> Map<String, Value> {
+    let mut facts = Map::new();
+    let route = route.filter(|route| ["stages", "read_and_draw"].contains(route));
+    facts.insert("draw_route".into(), route.map_or(Value::Null, |r| json!(r)));
+    facts.insert(
+        "catalog_mode".into(),
+        catalog_mode
+            .filter(|mode| ["fixed", "auto", "random"].contains(mode))
+            .map_or(Value::Null, |m| json!(m)),
+    );
+    let sketch = match (route, text(history, "sketch_state")) {
+        (Some(_), Some("off")) => toggle(false),
+        (Some(_), Some(_)) => toggle(true),
+        _ => Value::Null,
+    };
+    facts.insert("sketch_requested".into(), sketch);
+    let composition = match route {
+        _ if image_ddl => Value::Null,
+        Some("stages") => toggle(true),
+        Some(_) => toggle(
+            description_ddl
+                .and_then(|record| record.get("composition"))
+                .is_some_and(Value::is_object),
+        ),
+        None => Value::Null,
+    };
+    facts.insert("composition_requested".into(), composition);
+    facts
+}
+
+const DRAW_FACTS: [&str; 4] = [
+    "draw_route",
+    "sketch_requested",
+    "composition_requested",
+    "catalog_mode",
+];
+
+/// A recorded history value wins; a derived value fills only an absent or null one.
+fn merge_draw_facts(
+    history: &Map<String, Value>,
+    derived: &Map<String, Value>,
+) -> Map<String, Value> {
+    DRAW_FACTS
+        .iter()
+        .map(|name| {
+            let recorded = present(history, name).map(|value| match value {
+                Value::Number(n) if *name != "draw_route" && *name != "catalog_mode" => {
+                    toggle(n.as_i64() == Some(1))
+                }
+                other => other.clone(),
+            });
+            (
+                (*name).to_owned(),
+                recorded.unwrap_or_else(|| derived[*name].clone()),
+            )
+        })
+        .collect()
+}
+
+// ---------------------------------------------------------------------------
+// upgrade
+
+fn upgrade(request: &Map<String, Value>) -> Check<Value> {
+    let from = text(request, "from").ok_or_else(|| invalid("from"))?;
+    let old = object(field(request, "context")?, "context")?;
+    let facts = object(field(request, "facts")?, "facts")?;
+    let history = object(field(facts, "history")?, "facts.history")?;
+    let (context, fill_source) = match from {
+        "server_v1" | "server_v2" | "server_v3" => upgrade_server(from, old, facts, history)?,
+        "android_v2" => upgrade_android(old, facts, history)?,
+        "swift_performance_v1" => upgrade_swift(old, facts, history)?,
+        _ => return Err(invalid("from")),
+    };
+    let mut answer = answer_context(Value::Object(context.clone()))?;
+    if facts.get("fill").and_then(Value::as_bool) == Some(true) {
+        let FillSource {
+            route,
+            catalog_mode,
+        } = fill_source;
+        let derived = derived_draw_facts(
+            history,
+            route.as_deref(),
+            catalog_mode.as_deref(),
+            context.get("description_ddl"),
+            context.contains_key("image_ddl"),
+        );
+        let fill: Map<String, Value> = DRAW_FACTS
+            .iter()
+            .filter(|name| present(history, name).is_none())
+            .filter(|name| !derived[**name].is_null())
+            .map(|name| ((*name).to_owned(), derived[*name].clone()))
+            .collect();
+        answer["history_fill"] = Value::Object(fill);
+    }
+    Ok(answer)
+}
+
+#[derive(Default)]
+struct FillSource {
+    route: Option<String>,
+    catalog_mode: Option<String>,
+}
+
+fn link_of(facts: &Map<String, Value>) -> Check<(String, String, String)> {
+    let link = object(field(facts, "link")?, "facts.link")?;
+    let get = |key| {
+        text(link, key)
+            .map(str::to_owned)
+            .ok_or_else(|| invalid(format!("facts.link.{key}")))
+    };
+    Ok((get("variation_id")?, get("revision")?, get("ddl_digest")?))
+}
+
+/// The document of a Server or Android work, which the old context did not keep:
+/// rebuilt from the work's DDL and the saved definitions, and checked against the
+/// variation's document when the variation is still at the work's revision.
+fn rebuilt_document(
+    config_value: &Value,
+    ddl: &str,
+    variation: &Map<String, Value>,
+    revision: &str,
+    catalog_locks: Option<&Value>,
+) -> Check<Value> {
+    let config: PipelineConfig = typed(config_value, "config")?;
+    let locks = locks_of(&config)?;
+    let stored = stored_object(variation.get("document_json"), "variation.document_json")?;
+    let locks_value = serde_json::to_value(&locks).expect("locks serialize");
+    if let Some(catalog) = catalog_locks
+        && lock_set(catalog)? != lock_set(&locks_value)?
+    {
+        return Err(refuse(
+            "definition_locks_mismatch",
+            "macro_catalog.definition_locks and config.definitions differ",
+        ));
+    }
+    let language = config_value
+        .get("language")
+        .cloned()
+        .ok_or_else(|| invalid("config.language"))?;
+    let document = document_value(ddl, &language, locks_value, &edition_of(stored.as_ref()));
+    if text(variation, "revision") == Some(revision)
+        && let Some(stored) = stored
+    {
+        let rebuilt: VisibleDocument = typed(&document, "document")?;
+        let saved: VisibleDocument = typed(&stored, "variation.document_json")?;
+        if rebuilt != saved {
+            return Err(refuse(
+                "document_mismatch",
+                "the variation's document differs from the rebuilt one",
+            ));
+        }
+    }
+    Ok(document)
+}
+
+fn upgrade_server(
+    from: &str,
+    old: &Map<String, Value>,
+    facts: &Map<String, Value>,
+    history: &Map<String, Value>,
+) -> Check<(Map<String, Value>, FillSource)> {
+    let protocol = match from {
+        "server_v1" => "inku.pipeline-history-fork-context.v1",
+        "server_v2" => "inku.pipeline-history-fork-context.v2",
+        _ => "inku.pipeline-history-fork-context.v3",
+    };
+    if text(old, "protocol_version") != Some(protocol) {
+        return Err(invalid("protocol_version"));
+    }
+    let (variation_id, revision, ddl_digest) = link_of(facts)?;
+    for (key, expected) in [
+        ("variation_id", &variation_id),
+        ("revision", &revision),
+        ("ddl_digest", &ddl_digest),
+    ] {
+        if text(old, key) != Some(expected.as_str()) {
+            return Err(refuse("link_mismatch", key));
+        }
+    }
+    let ddl = text(history, "ddl").unwrap_or("");
+    if sha256_hex(ddl.as_bytes()) != ddl_digest {
+        return Err(refuse("ddl_mismatch", "history.ddl"));
+    }
+    let variation = object(field(facts, "variation")?, "facts.variation")?;
+    let authority = json!({
+        "protocol_version": AUTHORITY_PROTOCOL,
+        "revision": revision,
+        "origin": field(variation, "origin")?,
+        "authority": field(variation, "authority")?,
+    });
+    let config = field(old, "config")?.clone();
+    let macro_catalog = object(field(old, "macro_catalog")?, "macro_catalog")?;
+    let document = rebuilt_document(
+        &config,
+        ddl,
+        variation,
+        &revision,
+        macro_catalog.get("definition_locks"),
+    )?;
+    let mut host = Map::new();
+    host.insert("host_options".into(), field(old, "host_options")?.clone());
+    let mut kept_catalog = macro_catalog.clone();
+    kept_catalog.remove("definition_locks");
+    host.insert("macro_catalog".into(), Value::Object(kept_catalog));
+    for name in ["provider_usage", "chunk_plugin_offers"] {
+        if let Some(value) = present(old, name) {
+            host.insert(name.into(), value.clone());
+        }
+    }
+    let render = render_from_defaults(field(facts, "render_defaults")?, history)?;
+    let mut context = context_skeleton(
+        &variation_id,
+        authority,
+        document,
+        config,
+        render,
+        Value::Object(host),
+    )?;
+    put_records(&mut context, old);
+    context.remove("image_ddl");
+    if let Some(image) = stored_object(history.get("image_ddl"), "history.image_ddl")? {
+        context.insert("image_ddl".into(), image);
+    }
+    if let Some(provenance) = present(history, "image_provenance") {
+        context.insert("image_provenance".into(), provenance.clone());
+    }
+    if let Some(diagnostics) = present(old, "pipeline_diagnostics") {
+        context.insert("diagnostics".into(), diagnostics.clone());
+    }
+    let fill = FillSource {
+        route: text(history, "draw_route")
+            .or_else(|| old["host_options"].get("route").and_then(Value::as_str))
+            .map(str::to_owned),
+        catalog_mode: text(history, "catalog_mode")
+            .or_else(|| {
+                old["host_options"]
+                    .get("catalog_mode")
+                    .and_then(Value::as_str)
+            })
+            .map(str::to_owned),
+    };
+    Ok((context, fill))
+}
+
+fn upgrade_android(
+    old: &Map<String, Value>,
+    facts: &Map<String, Value>,
+    history: &Map<String, Value>,
+) -> Check<(Map<String, Value>, FillSource)> {
+    if text(old, "protocol_version") != Some("inku.pipeline-history-fork-context.v2")
+        || !old.contains_key("authority")
+        || !old.contains_key("color_maps")
+    {
+        return Err(invalid("protocol_version"));
+    }
+    let (variation_id, revision, ddl_digest) = link_of(facts)?;
+    for (key, expected) in [
+        ("variation_id", &variation_id),
+        ("revision", &revision),
+        ("ddl_digest", &ddl_digest),
+    ] {
+        if text(old, key) != Some(expected.as_str()) {
+            return Err(refuse("link_mismatch", key));
+        }
+    }
+    let ddl = text(history, "ddl").unwrap_or("");
+    if sha256_hex(ddl.as_bytes()) != ddl_digest {
+        return Err(refuse("ddl_mismatch", "history.ddl"));
+    }
+    let metadata = stored_object(history.get("render_metadata"), "history.render_metadata")?
+        .unwrap_or_else(|| json!({}));
+    let metadata = object(&metadata, "history.render_metadata")?.clone();
+    let variation = object(field(facts, "variation")?, "facts.variation")?;
+    let config = field(old, "config")?.clone();
+    let macro_catalog = object(field(old, "macro_catalog")?, "macro_catalog")?;
+    let document = rebuilt_document(
+        &config,
+        ddl,
+        variation,
+        &revision,
+        macro_catalog.get("definition_locks"),
+    )?;
+    let mut kept_catalog = macro_catalog.clone();
+    kept_catalog.remove("definition_locks");
+    let host = json!({
+        "host_options": field(old, "host_options")?,
+        "color_maps": field(old, "color_maps")?,
+        "macro_catalog": kept_catalog,
+    });
+    let mut ratio_source = history.clone();
+    for key in ["render_canvas_aspect_ratio", "render_canvas_aspect_id"] {
+        if let Some(value) = present(&metadata, key) {
+            ratio_source.entry(key).or_insert_with(|| value.clone());
+        }
+    }
+    let render = render_from_defaults(field(facts, "render_defaults")?, &ratio_source)?;
+    let mut context = context_skeleton(
+        &variation_id,
+        field(old, "authority")?.clone(),
+        document,
+        config,
+        render,
+        host,
+    )?;
+    put_records(&mut context, &metadata);
+    if let Some(diagnostics) = present(old, "pipeline_diagnostics") {
+        context.insert("diagnostics".into(), diagnostics.clone());
+    }
+    let route = text(&metadata, "route")
+        .map(str::to_owned)
+        .or_else(|| present(&metadata, "description_ddl").map(|_| "read_and_draw".to_owned()));
+    let fill = FillSource {
+        route,
+        catalog_mode: text(history, "catalog_mode")
+            .or_else(|| {
+                old["host_options"]
+                    .get("catalog_mode")
+                    .and_then(Value::as_str)
+            })
+            .map(str::to_owned),
+    };
+    Ok((context, fill))
+}
+
+fn upgrade_swift(
+    old: &Map<String, Value>,
+    facts: &Map<String, Value>,
+    history: &Map<String, Value>,
+) -> Check<(Map<String, Value>, FillSource)> {
+    if text(old, "schema") != Some("inku.swift-saved-performance.v1") {
+        return Err(invalid("schema"));
+    }
+    let variation_id = text(facts, "variation_id")
+        .filter(|id| !id.is_empty())
+        .ok_or_else(|| invalid("facts.variation_id"))?;
+    let document = present(old, "document")
+        .cloned()
+        .ok_or_else(|| refuse("document_missing", "document"))?;
+    let ddl = text(history, "ddl").unwrap_or("");
+    if document.get("source").and_then(Value::as_str) != Some(ddl) {
+        return Err(refuse("ddl_mismatch", "history.ddl"));
+    }
+    let mut authority = object(field(old, "authority")?, "authority")?.clone();
+    authority
+        .entry("protocol_version")
+        .or_insert_with(|| json!(AUTHORITY_PROTOCOL));
+    authority.entry("revision").or_insert_with(|| json!("1"));
+    let options = object(field(old, "options")?, "options")?;
+    let render = json!({"canvas": field(options, "canvas")?, "clip": field(old, "clip")?});
+    let mut host = Map::new();
+    for name in [
+        "presentation",
+        "provider_metrics",
+        "provider_observation_execution_id",
+        "personal_provider_context",
+        "elapsed_read_and_draw_ms",
+    ] {
+        if let Some(value) = present(old, name) {
+            host.insert(name.into(), value.clone());
+        }
+    }
+    let mut context = context_skeleton(
+        variation_id,
+        Value::Object(authority),
+        document,
+        field(old, "configuration")?.clone(),
+        render,
+        Value::Object(host),
+    )?;
+    put_records(&mut context, old);
+    if let Some(provenance) = present(old, "image_provenance") {
+        context.insert("image_provenance".into(), provenance.clone());
+    }
+    // The redraw made from the new context must be the one the old context made.
+    check_context(&Value::Object(context.clone()))?;
+    let rebuilt = render_options(&Value::Object(context.clone()), history, &Map::new())?;
+    let mismatched: Vec<&str> = [
+        "catalog_id",
+        "canvas_aspect_id",
+        "canvas",
+        "render_seed",
+        "composition_seed",
+        "wild",
+        "error_policy",
+        "resolved_color_map",
+    ]
+    .into_iter()
+    .filter(|key| !same_option(options.get(*key), rebuilt.get(*key)))
+    .collect();
+    if !mismatched.is_empty() {
+        return Err(refuse("render_options_mismatch", mismatched.join(",")));
+    }
+    let fill = FillSource {
+        route: text(history, "draw_route")
+            .or_else(|| text(old, "route"))
+            .map(str::to_owned),
+        catalog_mode: text(history, "catalog_mode").map(str::to_owned),
+    };
+    Ok((context, fill))
+}
+
+/// Seeds are compared as decimal text, numbers by value.
+fn same_option(stored: Option<&Value>, rebuilt: Option<&Value>) -> bool {
+    let normal = |value: Option<&Value>| match value {
+        None | Some(Value::Null) => Value::Null,
+        // 1000 and 1000.0 are one canvas size; seeds stay exact as decimal text.
+        Some(Value::Number(n)) => match (n.as_u64(), n.as_f64()) {
+            (Some(integer), _) => json!(integer.to_string()),
+            (None, Some(float)) if float.fract() == 0.0 && (0.0..9.0e15).contains(&float) => {
+                json!((float as u64).to_string())
+            }
+            _ => json!(n.as_f64()),
+        },
+        Some(other) => other.clone(),
+    };
+    let (stored, rebuilt) = (normal(stored), normal(rebuilt));
+    match (&stored, &rebuilt) {
+        (Value::Object(a), Value::Object(b)) => {
+            a.len() == b.len()
+                && a.iter()
+                    .all(|(key, value)| same_option(Some(value), b.get(key)))
+        }
+        _ => stored == rebuilt,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// render_request
+
+fn seed(value: Option<&Value>, name: &str) -> Check<Value> {
+    match value {
+        None | Some(Value::Null) => Ok(Value::Null),
+        Some(Value::String(text)) if is_decimal(text) => Ok(json!(text)),
+        Some(Value::Number(n)) if n.as_u64().is_some() => Ok(json!(n.to_string())),
+        _ => Err(invalid(name.to_owned())),
+    }
+}
+
+/// The `PipelineRenderOptions` of a saved work, seeds as decimal text.
+fn render_options(
+    context: &Value,
+    history: &Map<String, Value>,
+    overrides: &Map<String, Value>,
+) -> Check<Map<String, Value>> {
+    let pick = |name: &str| overrides.get(name).or_else(|| history.get(name));
+    let catalog = overrides
+        .get("catalog_id")
+        .and_then(Value::as_str)
+        .or_else(|| text(history, "render_color_catalog_id"))
+        .or_else(|| text(history, "catalog_id"))
+        .or_else(|| context["config"]["compiler"]["host"]["resolved_catalog_id"].as_str())
+        .ok_or_else(|| invalid("catalog_id"))?;
+    let canvas_id = overrides
+        .get("canvas_aspect_id")
+        .and_then(Value::as_str)
+        .or_else(|| text(history, "render_canvas_aspect_id"))
+        .or_else(|| text(history, "render_canvas_aspect"))
+        .or_else(|| context["config"]["compiler"]["host"]["canvas_format_id"].as_str())
+        .ok_or_else(|| invalid("canvas_aspect_id"))?;
+    let color_map = match overrides.get("color_map") {
+        Some(map) => Some(map.clone()),
+        None => stored_object(history.get("render_color_map"), "render_color_map")?,
+    }
+    .ok_or_else(|| invalid("render_color_map"))?;
+    let canvas = match overrides.get("canvas_height") {
+        Some(height) => {
+            let height = height
+                .as_f64()
+                .filter(|height| height.is_finite() && *height > 0.0)
+                .ok_or_else(|| invalid("canvas_height"))?;
+            let format = inku_score::CANVAS_FORMAT_REGISTRY
+                .iter()
+                .find(|format| format.id == canvas_id)
+                .ok_or_else(|| refuse("canvas_unknown", canvas_id.to_owned()))?;
+            let width = (height * f64::from(format.width_units) / f64::from(format.height_units))
+                .round_ties_even();
+            json!({"width":width,"height":height})
+        }
+        None => context["render"]["canvas"].clone(),
+    };
+    // History stores the switch as 0/1 (text on Server, integer in a pack, boolean on Swift).
+    let wild = match overrides.get("wild").or_else(|| history.get("render_wild")) {
+        Some(Value::Bool(b)) => *b,
+        Some(Value::Number(n)) => n.as_i64() == Some(1),
+        Some(Value::String(s)) => s == "1",
+        _ => false,
+    };
+    let mut options = Map::new();
+    options.insert("resolved_color_map".into(), color_map);
+    options.insert("catalog_id".into(), json!(catalog));
+    options.insert("canvas".into(), canvas);
+    options.insert("canvas_aspect_id".into(), json!(canvas_id));
+    options.insert(
+        "svg_profile".into(),
+        overrides
+            .get("svg_profile")
+            .cloned()
+            .unwrap_or_else(|| json!("display")),
+    );
+    options.insert(
+        "render_seed".into(),
+        seed(pick("render_seed"), "render_seed")?,
+    );
+    options.insert(
+        "composition_seed".into(),
+        seed(pick("composition_seed"), "composition_seed")?,
+    );
+    options.insert("wild".into(), json!(wild));
+    options.insert(
+        "error_policy".into(),
+        context["config"]["compiler"]
+            .get("error_policy")
+            .cloned()
+            .unwrap_or_else(|| json!("omit_and_continue")),
+    );
+    Ok(options)
+}
+
+fn render_request(request: &Map<String, Value>) -> Check<Value> {
+    let context = read_bytes(request, "bytes")?;
+    let history = object(field(request, "history")?, "history")?;
+    let overrides = request
+        .get("overrides")
+        .map(|value| object(value, "overrides").cloned())
+        .transpose()?
+        .unwrap_or_default();
+    const OVERRIDES: [&str; 8] = [
+        "render_seed",
+        "composition_seed",
+        "wild",
+        "catalog_id",
+        "color_map",
+        "canvas_aspect_id",
+        "canvas_height",
+        "svg_profile",
+    ];
+    if let Some(key) = overrides
+        .keys()
+        .find(|key| !OVERRIDES.contains(&key.as_str()))
+    {
+        return Err(invalid(format!("unknown override {key}")));
+    }
+    if overrides.contains_key("catalog_id") != overrides.contains_key("color_map")
+        || overrides.contains_key("canvas_aspect_id") != overrides.contains_key("canvas_height")
+    {
+        return Err(invalid("catalog and canvas overrides come in pairs"));
+    }
+    let mut options = render_options(&context, history, &overrides)?;
+    // render_saved reads seeds as numbers on its older wire.
+    for key in ["render_seed", "composition_seed"] {
+        if let Some(Value::String(text)) = options.get(key) {
+            let number: u64 = text.parse().map_err(|_| invalid(key))?;
+            options.insert(key.into(), json!(number));
+        }
+    }
+    let score = stored_object(history.get("score"), "history.score")?
+        .ok_or_else(|| invalid("history.score"))?;
+    let compiler = &context["config"]["compiler"];
+    Ok(json!({
+        "outcome": "ok",
+        "request": {"request": {"score": score, "options": options},
+            "hard_policy": compiler["hard_resource_policy"],
+            "operational_budget": compiler["operational_resource_budget"],
+            "clip": context["render"]["clip"]},
+    }))
+}
+
+// ---------------------------------------------------------------------------
+// Work packs
+
+fn export_refinement(request: &Map<String, Value>) -> Check<Value> {
+    let context = match read_bytes(request, "bytes") {
+        Ok(context) => context,
+        Err(failure) => {
+            return Ok(json!({"outcome":"omit","code":failure.code,"reason":failure.reason}));
+        }
+    };
+    let history = object(field(request, "history")?, "history")?;
+    let history_id = text(history, "id")
+        .filter(|id| !id.is_empty())
+        .ok_or_else(|| invalid("history.id"))?;
+    let document = &context["document"];
+    let mut options = Map::new();
+    if let Some(mode) = text(history, "catalog_mode") {
+        options.insert("catalog_mode".into(), json!(mode));
+    }
+    if let Some(route) = text(history, "draw_route") {
+        options.insert("route".into(), json!(route));
+    }
+    if let Some(lang) = text(history, "ui_lang").filter(|lang| ["ja", "en"].contains(lang)) {
+        options.insert("ui_lang".into(), json!(lang));
+    }
+    let mut record = json!({
+        "history_id": history_id,
+        "config": context["config"],
+        "saijiki": edition_of(Some(document)),
+        "options": options,
+        "authority": {"authority": context["authority"]["authority"],
+            "origin": context["authority"]["origin"]},
+    });
+    if document["macro_locks"]
+        .as_array()
+        .is_some_and(|locks| !locks.is_empty())
+    {
+        record["definition_locks"] = document["macro_locks"].clone();
+    }
+    for name in PACK_RECORDS {
+        if let Some(value) = context.get(name) {
+            record[name] = value.clone();
+        }
+    }
+    if let Some(provenance) = context.get("image_provenance") {
+        record["image_provenance"] = provenance.clone();
+    }
+    Ok(json!({"outcome":"ok","record":record}))
+}
+
+/// Migrate a retired-edition document and its definitions to the current edition with
+/// the core's Saijiki migrations, checked as the Swift host checked them.
+fn migrate_edition(document: &Value, definitions: &Value, edition: &str) -> Check<(Value, Value)> {
+    let migrate: fn(Vec<u8>) -> Vec<u8> = match edition {
+        SAIJIKI_V1_ASSET_ID => crate::saijiki_migration::migrate_saijiki_v1,
+        SAIJIKI_V2_ASSET_ID => crate::saijiki_migration::migrate_saijiki_v2,
+        SAIJIKI_V3_ASSET_ID => crate::saijiki_migration::migrate_saijiki_v3,
+        _ => return Err(refuse("edition_unknown", edition.to_owned())),
+    };
+    let input = json!({"document": document, "definitions": definitions});
+    let output: Value = serde_json::from_slice(&migrate(
+        serde_json::to_vec(&input).expect("migration input serializes"),
+    ))
+    .map_err(|_| refuse("edition_not_migrated", "migration output"))?;
+    let refused = || refuse("edition_not_migrated", edition.to_owned());
+    if output.get("error").is_some() || output["document"].get("error").is_some() {
+        return Err(refused());
+    }
+    let migrated = output["document"]["document"].clone();
+    let entries = output["definitions"].as_array().ok_or_else(refused)?;
+    let recovered = output["document"]["recovered_definitions"]
+        .as_array()
+        .ok_or_else(refused)?;
+    if migrated["saijiki"] != SAIJIKI_ASSET_ID
+        || entries.len() != definitions.as_array().map_or(0, Vec::len)
+    {
+        return Err(refused());
+    }
+    let all: Vec<&Value> = entries.iter().chain(recovered).collect();
+    let digests: BTreeSet<&str> = all.iter().filter_map(|e| e["digest"].as_str()).collect();
+    let bodies: Vec<Value> = all
+        .iter()
+        .filter_map(|e| e.get("definition").cloned())
+        .collect();
+    if bodies.len() != all.len()
+        || all.iter().any(|e| e.get("error").is_some())
+        || !migrated["macro_locks"].as_array().is_some_and(|locks| {
+            locks
+                .iter()
+                .all(|lock| lock["digest"].as_str().is_some_and(|d| digests.contains(d)))
+        })
+    {
+        return Err(refused());
+    }
+    Ok((migrated, Value::Array(bodies)))
+}
+
+fn import_context(
+    history: &Map<String, Value>,
+    refinement: &Map<String, Value>,
+    variation_id: &str,
+    defaults: &Value,
+) -> Check<Value> {
+    let edition = text(refinement, "saijiki").ok_or_else(|| refuse("no_edition", "saijiki"))?;
+    let source = text(history, "ddl")
+        .filter(|ddl| !ddl.trim().is_empty())
+        .ok_or_else(|| refuse("no_ddl", "ddl"))?;
+    let mut config = field(refinement, "config")?.clone();
+    let language = text(history, "instruction_lang_resolved")
+        .filter(|lang| ["ja", "en"].contains(lang))
+        .map(|lang| json!(lang))
+        .or_else(|| config.get("language").cloned())
+        .ok_or_else(|| invalid("language"))?;
+    let locks = refinement
+        .get("definition_locks")
+        .cloned()
+        .unwrap_or_else(|| json!([]));
+    let mut document = document_value(source, &language, locks, edition);
+    let mut migrated_definitions = None;
+    if edition != SAIJIKI_ASSET_ID {
+        let definitions = config
+            .get("definitions")
+            .cloned()
+            .unwrap_or_else(|| json!([]));
+        let (migrated, bodies) = migrate_edition(&document, &definitions, edition)?;
+        document = migrated;
+        config["definitions"] = bodies.clone();
+        migrated_definitions = Some(bodies);
+    }
+    let authority_wire = object(field(refinement, "authority")?, "refinement.authority")?;
+    let authority = json!({
+        "protocol_version": AUTHORITY_PROTOCOL,
+        "revision": "1",
+        "origin": field(authority_wire, "origin")?,
+        "authority": field(authority_wire, "authority")?,
+    });
+    let render = render_from_defaults(defaults, history)?;
+    let mut context = context_skeleton(
+        variation_id,
+        authority.clone(),
+        document.clone(),
+        config,
+        render,
+        json!({}),
+    )?;
+    for name in PACK_RECORDS {
+        if let Some(record) = present(refinement, name) {
+            context.insert(name.into(), record.clone());
+        }
+    }
+    if let Some(provenance) = present(refinement, "image_provenance") {
+        context.insert("image_provenance".into(), provenance.clone());
+    }
+    let mut answer = answer_context(Value::Object(context))?;
+    let state: VariationAuthorityState = typed(&authority, "authority")?;
+    let document_text =
+        serde_json::to_string(&document).map_err(|_| invalid("document serializes"))?;
+    let new_source = document["source"].as_str().unwrap_or(source).to_owned();
+    answer["variation"] = json!({
+        "variation_id": variation_id,
+        "protocol_version": AUTHORITY_PROTOCOL,
+        "revision": "1",
+        "origin": authority["origin"],
+        "authority": authority["authority"],
+        "source": new_source,
+        "document_json": canonical_json(&document_text).map_err(|_| invalid("document"))?,
+        "ddl_digest": sha256_hex(new_source.as_bytes()),
+        "authority_digest": value_digest(AUTHORITY_PROTOCOL, &state).map_err(|_| invalid("authority"))?,
+    });
+    answer["ddl"] = json!(new_source);
+    if let Some(definitions) = migrated_definitions {
+        answer["definitions"] = definitions;
+    }
+    Ok(answer)
+}
+
+fn import_work(request: &Map<String, Value>) -> Check<Value> {
+    let history = object(field(request, "history")?, "history")?;
+    let refinement = request
+        .get("refinement")
+        .filter(|value| !value.is_null())
+        .map(|value| object(value, "refinement"))
+        .transpose()?;
+    let options = refinement
+        .and_then(|row| row.get("options"))
+        .and_then(Value::as_object);
+    let derived = derived_draw_facts(
+        history,
+        options.and_then(|o| text(o, "route")),
+        options.and_then(|o| text(o, "catalog_mode")),
+        refinement.and_then(|row| present(row, "description_ddl")),
+        refinement.is_some_and(|row| present(row, "image_ddl").is_some()),
+    );
+    let mut columns = merge_draw_facts(history, &derived);
+    if let Some(lang) = options
+        .and_then(|o| text(o, "ui_lang"))
+        .filter(|lang| ["ja", "en"].contains(lang))
+    {
+        columns.insert("ui_lang".into(), json!(lang));
+    }
+    if let Some(row) = refinement {
+        if let Some(image) = present(row, "image_ddl") {
+            columns.insert("image_ddl".into(), image.clone());
+        }
+        if let Some(provenance) = present(row, "image_provenance") {
+            columns.insert("image_provenance".into(), provenance.clone());
+        }
+    }
+    let mut answer = json!({"outcome":"ok","context":null,"variation":null});
+    match refinement {
+        None => answer["context_skipped"] = json!("no_refinement"),
+        Some(row) => {
+            let variation_id = text(request, "variation_id")
+                .filter(|id| !id.is_empty())
+                .ok_or_else(|| invalid("variation_id"))?;
+            match import_context(
+                history,
+                row,
+                variation_id,
+                field(request, "render_defaults")?,
+            ) {
+                Ok(mut built) => {
+                    if let Some(ddl) = built.get("ddl").cloned()
+                        && ddl.as_str() != text(history, "ddl")
+                    {
+                        columns.insert("ddl".into(), ddl);
+                    }
+                    answer["variation"] = built["variation"].take();
+                    if let Some(definitions) = built.get_mut("definitions") {
+                        answer["definitions"] = definitions.take();
+                    }
+                    let built = built.as_object_mut().expect("answer object");
+                    built.remove("ddl");
+                    built.remove("outcome");
+                    built.remove("variation");
+                    built.remove("definitions");
+                    answer["context"] = Value::Object(built.clone());
+                }
+                Err(failure) => {
+                    answer["context_skipped"] = json!(failure.code);
+                    answer["context_skipped_reason"] = json!(failure.reason);
+                }
+            }
+        }
+    }
+    answer["history"] = Value::Object(columns);
+    Ok(answer)
+}
+
+// ---------------------------------------------------------------------------
+// history_id_search
+
+fn uuid_fragment(term: &str, start: usize) -> bool {
+    term.chars().enumerate().all(|(offset, character)| {
+        if [8, 13, 18, 23].contains(&(offset + start)) {
+            character == '-'
+        } else {
+            character.is_ascii_hexdigit()
+        }
+    })
+}
+
+fn history_id_search(request: &Map<String, Value>) -> Check<Value> {
+    let term = text(request, "query").ok_or_else(|| invalid("query"))?;
+    let lower = term.to_ascii_lowercase();
+    let length = term.chars().count();
+    let uuid_prefix = (1..=36).contains(&length) && uuid_fragment(&lower, 0);
+    let uuid_suffix = (1..=36).contains(&length) && uuid_fragment(&lower, 36 - length.min(36));
+    let native = |pattern: &str| {
+        regex::Regex::new(pattern)
+            .expect("static pattern")
+            .is_match(&lower)
+    };
+    let native_exact = native("^(?:[0-9a-f]{32}|[0-9a-f]{64})_[0-9]+$");
+    let native_prefix = native("^[0-9a-f]{1,64}(?:_[0-9]*)?$");
+    let native_suffix = native("^[0-9a-f]{0,64}_[0-9]+$");
+    Ok(json!({
+        "outcome": "ok",
+        "exact": (length == 36 && uuid_prefix) || native_exact,
+        "prefix": uuid_prefix || native_prefix,
+        "suffix": uuid_suffix || native_suffix,
+    }))
+}
+
+#[cfg(test)]
+mod tests;

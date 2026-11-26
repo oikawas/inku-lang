@@ -547,6 +547,19 @@ fn pipeline_lineage_generations<'py>(
     })
 }
 
+/// The saved work context and work pack conversions (`persistence/saved-work-context.md`).
+#[pyfunction]
+fn pipeline_saved_work<'py>(
+    py: Python<'py>,
+    input_bytes: &Bound<'py, PyBytes>,
+) -> PyResult<Bound<'py, PyBytes>> {
+    catch_python_panic(|| {
+        let input = input_bytes.as_bytes().to_vec();
+        let output = py.detach(|| inku_pipeline_uniffi::saved_work(input));
+        Ok(PyBytes::new(py, &output))
+    })
+}
+
 #[pyfunction]
 fn pipeline_workpack_read_line<'py>(
     py: Python<'py>,
@@ -1060,6 +1073,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(pipeline_composition_rules, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_description_groups, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_lineage_generations, module)?)?;
+    module.add_function(wrap_pyfunction!(pipeline_saved_work, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_workpack_read_line, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_workpack_plan, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_workpack_encode_line, module)?)?;

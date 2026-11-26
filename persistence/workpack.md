@@ -50,15 +50,22 @@ On import the core checks that `config` and the saved records are objects. It ch
 | `instruction_lang`, `instruction_lang_resolved` | `instruction_lang_requested` and `instruction_lang_resolved` in history |
 | `canvas_aspect` | `render_canvas_aspect` and `render_canvas_aspect_id` in history |
 | `wild` | `render_wild` in history |
-| `sketch` | `sketch_text`, `sketch_grain`, `sketch_state` in history |
+| `sketch` | `sketch_requested` in history; the sketch text is `sketch_text`, `sketch_grain`, `sketch_state` |
+| `composition` | `composition_requested` in history (the composition switch; the form, main law and thesis choices are not inherited and not carried) |
+| `route`, `catalog_mode` | `draw_route` and `catalog_mode` in history, also written to the keys of the same name in `refinement.options` for older readers |
 | `canvas_fit` | `config.compiler.host.canvas_fit` |
-| `composition` | Omitted because a child does not inherit this choice |
-| `catalog_mode`, `route`, `ui_lang` | Keys of the same name in `refinement.options` |
+| `ui_lang` | `refinement.options.ui_lang` |
 
 Exclude diagnostics, provider usage and metrics, personal provider context, ChatGPT pins, batch, save, counting and developer keys, `catalog_reading`, `chunk_plugin_offers`, `presentation` and `clip`. The destination rebuilds host values `variation_id`, `revision`, `ddl_digest`, `score_sha256` and `protocol_version`.
 
 On export, copy the document's `saijiki`. If the saved document omits it, write `inku.saijiki.v1` explicitly. If the refinement omits the edition, import the work, lineage nodes and edges, annotation, and colophon as usual and skip the refinement context. Do not infer an edition. `workpack_plan` still returns those rows, so the host checks for null in the `saijiki` identity field returned by `workpack_read_line`.
 
 To reconstruct the document, use history's `ddl` as `source`, history's `instruction_lang_resolved` as `language` (falling back to `config.language`), `definition_locks` as `macro_locks`, and the refinement's edition as `saijiki`. For `inku.saijiki.v1`, omit `saijiki` from the reconstructed document and use the existing migration path for saved v1 documents.
+
+## Drawing choices in history
+
+`draw_route` (`stages`, `read_and_draw`), `sketch_requested` and `composition_requested` (0/1), and `catalog_mode` (`fixed`, `auto`, `random`) are `optional_common` history fields that carry what was recorded when the work was drawn. Server and Swift text 0/1 is converted to integers. `workpack_read_line` refuses values outside these lists.
+
+An importing host reads the history fields first. For older packs without them (Build 1478, 1479, Mac Build 409 and similar), the core's `saved_work` `import_work` decides them from the refinement and its records ([saved work context](saved-work-context.md), §4).
 
 Shared fixtures include the [original minimal pack](fixtures/workpack-minimal.inkupack) and the [pack with refinement records](fixtures/workpack-refinement.inkupack).

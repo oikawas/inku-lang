@@ -74,6 +74,10 @@
         {"name": "starred", "affinity": "INTEGER", "nullable": false, "classification": "required_common", "encoding": "boolean_0_1"},
         {"name": "trashed", "affinity": "INTEGER", "nullable": false, "classification": "required_common", "encoding": "boolean_0_1"},
         {"name": "history_visibility", "affinity": "TEXT", "nullable": false, "classification": "optional_common", "encoding": "text"},
+        {"name": "draw_route", "affinity": "TEXT", "nullable": true, "classification": "optional_common", "encoding": "text"},
+        {"name": "sketch_requested", "affinity": "INTEGER", "nullable": true, "classification": "optional_common", "encoding": "boolean_0_1"},
+        {"name": "composition_requested", "affinity": "INTEGER", "nullable": true, "classification": "optional_common", "encoding": "boolean_0_1"},
+        {"name": "catalog_mode", "affinity": "TEXT", "nullable": true, "classification": "optional_common", "encoding": "text"},
         {"name": "lineage_node_id", "affinity": "TEXT", "nullable": true, "classification": "required_common", "encoding": "text"}
       ],
       "constraints": {
@@ -136,13 +140,15 @@
             "sketch_text": {"column": "sketch_text"}, "sketch_grain": {"column": "sketch_grain"}, "sketch_state": {"column": "sketch_state"},
             "render_limits": {"column": "render_limits"}, "render_hash": {"column": "render_hash"}, "description_hash": {"column": "description_hash"},
             "starred": {"column": "starred"}, "trashed": {"column": "trashed"}, "history_visibility": {"column": "history_visibility"},
+            "draw_route": {"column": "draw_route"}, "sketch_requested": {"column": "sketch_requested", "adapter_encoding": "text_boolean_1_0"},
+            "composition_requested": {"column": "composition_requested", "adapter_encoding": "text_boolean_1_0"}, "catalog_mode": {"column": "catalog_mode"},
             "lineage_node_id": {"column": "lineage_node_id"}
           }
         },
         "lineage_nodes": {"model": "LineageNodeRow", "table": "lineage_nodes", "fields": {"id": {"column": "id"}, "history_id": {"column": "history_id"}, "state": {"column": "state"}, "description_hash": {"column": "description_hash"}, "render_hash": {"column": "render_hash"}, "at": {"column": "at"}, "deleted_at": {"column": "deleted_at"}, "root_node_id": {"column": "root_node_id"}}},
         "lineage_edges": {"model": "LineageEdgeRow", "table": "lineage_edges", "fields": {"id": {"column": "id"}, "parent_node_id": {"column": "parent_node_id"}, "child_node_id": {"column": "child_node_id"}, "derivation_kind": {"column": "derivation_kind"}, "metadata_json": {"column": "metadata_json"}, "at": {"column": "at"}}}
       },
-      "host_only_history_extensions": ["user_id", "output_path", "stage1_prompt_digest", "stage1_prompt_base_digest", "stage2_prompt_digest", "tokens_in", "tokens_out", "catalog_mode", "ddl_version", "ddl_engine_version", "render_build_number", "render_color_catalog", "ui_lang", "tenkei", "focus", "for_revision", "for_share", "share_group_id", "note", "display_label", "batch_line_number", "batch_run_id", "idempotency_key", "score_pre_coerce", "coerce_trace_version", "coerce_catalog_digest", "coerce_trace", "image_provenance", "image_ddl", "draw_route", "sketch_requested", "composition_requested"],
+      "host_only_history_extensions": ["user_id", "output_path", "stage1_prompt_digest", "stage1_prompt_base_digest", "stage2_prompt_digest", "tokens_in", "tokens_out", "ddl_version", "ddl_engine_version", "render_build_number", "render_color_catalog", "ui_lang", "tenkei", "focus", "for_revision", "for_share", "share_group_id", "note", "display_label", "batch_line_number", "batch_run_id", "idempotency_key", "score_pre_coerce", "coerce_trace_version", "coerce_catalog_digest", "coerce_trace", "image_provenance", "image_ddl"],
       "constraint_coverage": {
         "history.id.primary_key": {"status": "enforced", "mechanism": "database", "authority": "HistoryRow.id"},
         "history.render_hash.non_unique": {"status": "enforced", "mechanism": "database", "authority": "HistoryRow.render_hash"},
@@ -180,13 +186,13 @@
             "sketch_text": {"column": "sketch_text"}, "sketch_grain": {"column": "sketch_grain"}, "sketch_state": {"column": "sketch_state"},
             "render_hash": {"column": "render_hash"}, "description_hash": {"related_record": "lineage_nodes", "column": "description_hash", "join": "lineage_node_id=id"},
             "starred": {"column": "starred"}, "trashed": {"column": "trashed"}, "history_visibility": {"constant": "normal"},
-            "lineage_node_id": {"column": "lineage_node_id"}
+            "catalog_mode": {"column": "catalog_mode"}, "lineage_node_id": {"column": "lineage_node_id"}
           }
         },
         "lineage_nodes": {"table": "lineage_nodes", "fields": {"id": {"column": "id"}, "history_id": {"column": "history_id"}, "state": {"column": "state"}, "description_hash": {"column": "description_hash"}, "render_hash": {"column": "render_hash"}, "at": {"column": "at"}, "deleted_at": {"column": "deleted_at"}, "root_node_id": {"column": "root_node_id"}}},
         "lineage_edges": {"table": "lineage_edges", "fields": {"id": {"column": "id"}, "parent_node_id": {"column": "parent_node_id"}, "child_node_id": {"column": "child_node_id"}, "derivation_kind": {"column": "derivation_kind"}, "metadata_json": {"column": "metadata_json"}, "at": {"column": "at"}}}
       },
-      "host_only_history_extensions": ["updated_at", "render_metadata_json", "render_hash_short", "catalog_mode", "token_metadata_json", "thumbnail_path", "thumbnail_width", "thumbnail_height"],
+      "host_only_history_extensions": ["updated_at", "render_metadata_json", "render_hash_short", "token_metadata_json", "thumbnail_path", "thumbnail_width", "thumbnail_height"],
       "constraint_coverage": {
         "history.id.primary_key": {"status": "enforced", "mechanism": "database", "authority": "HistoryItemEntity.id"},
         "history.render_hash.non_unique": {"status": "enforced", "mechanism": "database", "authority": "index_history_items_render_hash"},
@@ -226,13 +232,15 @@
             "sketch_text": {"column": "sketch_text"}, "sketch_grain": {"column": "sketch_grain"}, "sketch_state": {"column": "sketch_state"},
             "render_limits": {"column": "render_limits"}, "render_hash": {"column": "render_hash"}, "description_hash": {"column": "description_hash"},
             "starred": {"column": "starred"}, "trashed": {"column": "trashed"}, "history_visibility": {"column": "history_visibility"},
+            "draw_route": {"column": "draw_route"}, "sketch_requested": {"column": "sketch_requested", "adapter_encoding": "text_boolean_1_0"},
+            "composition_requested": {"column": "composition_requested", "adapter_encoding": "text_boolean_1_0"}, "catalog_mode": {"column": "catalog_mode"},
             "lineage_node_id": {"column": "lineage_node_id"}
           }
         },
         "lineage_nodes": {"model": "LineageNode", "table": "lineage_nodes", "fields": {"id": {"column": "id"}, "history_id": {"column": "history_id"}, "state": {"column": "state"}, "description_hash": {"column": "description_hash"}, "render_hash": {"column": "render_hash"}, "at": {"column": "at"}, "deleted_at": {"column": "deleted_at"}, "root_node_id": {"column": "root_node_id"}}},
         "lineage_edges": {"model": "LineageEdge", "table": "lineage_edges", "fields": {"id": {"column": "id"}, "parent_node_id": {"column": "parent_node_id"}, "child_node_id": {"column": "child_node_id"}, "derivation_kind": {"column": "derivation_kind"}, "metadata_json": {"column": "metadata_json"}, "at": {"column": "at"}}}
       },
-      "host_only_history_extensions": ["draw_route", "sketch_requested", "composition_requested", "catalog_mode"],
+      "host_only_history_extensions": [],
       "constraint_coverage": {
         "history.id.primary_key": {"status": "enforced", "mechanism": "database", "authority": "history.id"},
         "history.render_hash.non_unique": {"status": "enforced", "mechanism": "database", "authority": "index_history_render_hash"},

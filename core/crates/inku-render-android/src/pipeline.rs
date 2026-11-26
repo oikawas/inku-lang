@@ -256,6 +256,19 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_modelC
 
 const LINEAGE_GENERATIONS: fn(Vec<u8>) -> Vec<u8> = inku_pipeline_uniffi::lineage_generations;
 
+const SAVED_WORK: fn(Vec<u8>) -> Vec<u8> = inku_pipeline_uniffi::saved_work;
+
+/// The saved work context and work pack conversions (`persistence/saved-work-context.md`).
+#[unsafe(no_mangle)]
+#[allow(non_snake_case)]
+pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_savedWork(
+    env: JNIEnv<'_>,
+    _receiver: JObject<'_>,
+    input: JByteArray<'_>,
+) -> jbyteArray {
+    unary_bytes(env, input, SAVED_WORK)
+}
+
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
 pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_lineageGenerations(
@@ -596,6 +609,22 @@ mod tests {
         assert_eq!(
             serde_json::from_slice::<serde_json::Value>(&output).unwrap(),
             case["expected"]
+        );
+    }
+
+    #[test]
+    fn saved_work_jni_payload_matches_fixture() {
+        let output = super::SAVED_WORK(
+            include_bytes!(
+                "../../../../persistence/fixtures/saved-context/search-native-full.request.json"
+            )
+            .to_vec(),
+        );
+        assert_eq!(
+            output,
+            include_bytes!(
+                "../../../../persistence/fixtures/saved-context/search-native-full.answer.json"
+            )
         );
     }
 }

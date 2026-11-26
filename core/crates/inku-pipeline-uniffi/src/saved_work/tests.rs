@@ -1,0 +1,247 @@
+use super::*;
+use std::path::PathBuf;
+
+/// The shared fixture: each `<name>.request.json` and the answer every host must give.
+/// `INKU_BLESS_SAVED_WORK=1` writes the answers; review them before committing.
+fn fixture_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../persistence/fixtures/saved-context")
+}
+
+fn call(request: &Value) -> Value {
+    serde_json::from_slice(&saved_work_bytes(&serde_json::to_vec(request).unwrap())).unwrap()
+}
+
+fn request(name: &str) -> Value {
+    let path = fixture_dir().join(format!("{name}.request.json"));
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+#[test]
+fn shared_fixture_answers() {
+    let bless = std::env::var("INKU_BLESS_SAVED_WORK").is_ok_and(|value| value == "1");
+    let mut names: Vec<String> = std::fs::read_dir(fixture_dir())
+        .unwrap()
+        .filter_map(|entry| {
+            let name = entry.unwrap().file_name().into_string().unwrap();
+            name.strip_suffix(".request.json").map(str::to_owned)
+        })
+        .collect();
+    names.sort();
+    assert!(names.len() >= 20, "{names:?}");
+    for name in names {
+        let bytes = std::fs::read(fixture_dir().join(format!("{name}.request.json"))).unwrap();
+        let answer = saved_work_bytes(&bytes);
+        let path = fixture_dir().join(format!("{name}.answer.json"));
+        if bless {
+            std::fs::write(&path, &answer).unwrap();
+        } else {
+            let expected = std::fs::read(&path).unwrap_or_else(|_| panic!("{name}: no answer"));
+            assert_eq!(
+                String::from_utf8(answer).unwrap(),
+                String::from_utf8(expected).unwrap(),
+                "{name}"
+            );
+        }
+    }
+}
+
+fn ok(answer: &Value) -> &Value {
+    assert_eq!(answer["outcome"], "ok", "{answer}");
+    answer
+}
+
+#[test]
+fn mac_pack_import_records_sketch_on_and_composition_off() {
+    let answer = call(&request("import-mac-b409"));
+    let history = &ok(&answer)["history"];
+    assert_eq!(history["draw_route"], "read_and_draw");
+    assert_eq!(history["catalog_mode"], "auto");
+    assert_eq!(history["sketch_requested"], "1");
+    assert_eq!(history["composition_requested"], "0");
+    assert!(answer["context"]["bytes"].is_string(), "{answer}");
+    assert_eq!(answer["variation"]["revision"], "1");
+    let read = call(&json!({"action":"read","bytes":answer["context"]["bytes"],
+        "expected":{"digest":answer["context"]["digest"]}}));
+    let context = &ok(&read)["context"];
+    assert_eq!(context["host"], json!({}));
+    assert_eq!(
+        context["render"]["canvas"],
+        json!({"width":1000.0,"height":1000.0})
+    );
+    assert_eq!(context["document"]["saijiki"], SAIJIKI_ASSET_ID);
+}
+
+#[test]
+fn recorded_history_fields_win_over_the_refinement() {
+    let answer = call(&request("import-recorded-facts"));
+    let history = &ok(&answer)["history"];
+    assert_eq!(history["draw_route"], "stages");
+    assert_eq!(history["sketch_requested"], "0");
+    assert_eq!(history["composition_requested"], "1");
+    assert_eq!(history["catalog_mode"], "fixed");
+}
+
+#[test]
+fn derived_facts_follow_the_drawing_rules() {
+    let stages = call(&request("import-stages-sketch-off"));
+    assert_eq!(ok(&stages)["history"]["sketch_requested"], "0");
+    assert_eq!(stages["history"]["composition_requested"], "1");
+    let image = call(&request("import-image-work"));
+    assert_eq!(ok(&image)["history"]["composition_requested"], Value::Null);
+    assert_eq!(image["history"]["image_provenance"], "fixture-image");
+    let none = call(&request("import-no-refinement"));
+    assert_eq!(ok(&none)["context_skipped"], "no_refinement");
+    assert_eq!(none["history"]["draw_route"], Value::Null);
+    let edition = call(&request("import-no-edition"));
+    assert_eq!(ok(&edition)["context_skipped"], "no_edition");
+    assert_eq!(edition["variation"], Value::Null);
+}
+
+#[test]
+fn upgrades_read_back_with_the_same_refinement_inputs() {
+    let mut contexts = Vec::new();
+    for name in [
+        "upgrade-server-v1",
+        "upgrade-server-v2",
+        "upgrade-server-v3",
+        "upgrade-android-v2",
+        "upgrade-swift-performance-v1",
+        "upgrade-swift-imported",
+    ] {
+        let answer = call(&request(name));
+        let read = call(&json!({"action":"read","bytes":ok(&answer)["bytes"],
+            "expected":{"digest":answer["digest"]}}));
+        contexts.push((name, ok(&read)["context"].clone()));
+    }
+    // Every host's context names the same document, config and description record.
+    let first = &contexts[0].1;
+    for (name, context) in &contexts {
+        assert_eq!(
+            context["document"]["source"], first["document"]["source"],
+            "{name}"
+        );
+        assert_eq!(context["config"], first["config"], "{name}");
+        if *name != "upgrade-server-v1" && *name != "upgrade-server-v2" {
+            assert!(context["description_ddl"].is_object(), "{name}");
+        }
+    }
+    let android = call(&request("upgrade-android-v2"));
+    assert_eq!(android["history_fill"]["draw_route"], "read_and_draw");
+    assert_eq!(android["history_fill"]["sketch_requested"], "1");
+    assert_eq!(android["history_fill"]["composition_requested"], "0");
+    let imported = call(&request("upgrade-swift-imported"));
+    assert_eq!(imported["revision"], "1");
+    let server = call(&request("upgrade-server-v3-imported"));
+    assert_eq!(
+        server["history_fill"],
+        json!({"draw_route":"read_and_draw",
+        "sketch_requested":"1","composition_requested":"0"})
+    );
+    // A host that does not ask for the fill gets none.
+    assert!(
+        call(&request("upgrade-server-v3"))
+            .get("history_fill")
+            .is_none()
+    );
+}
+
+#[test]
+fn refusals_are_named() {
+    for (name, code) in [
+        ("refuse-locks-mismatch", "definition_locks_mismatch"),
+        ("refuse-record-unreadable", "record_unreadable"),
+        ("refuse-render-options-mismatch", "render_options_mismatch"),
+        ("refuse-read-legacy", "legacy_saved_context"),
+    ] {
+        assert_eq!(call(&request(name))["code"], code, "{name}");
+    }
+}
+
+#[test]
+fn derive_keeps_records_unless_dropped() {
+    let parent = call(&request("upgrade-server-v3"));
+    let bytes = ok(&parent)["bytes"].clone();
+    let child = call(&json!({"action":"derive","parent":bytes,"changes":{
+        "variation_id":"child","source":"｛若葉｝。"}}));
+    let read = call(&json!({"action":"read","bytes":ok(&child)["bytes"]}));
+    let context = &ok(&read)["context"];
+    assert!(context["description_ddl"].is_object());
+    assert_eq!(context["ddl_digest"], sha256_hex("｛若葉｝。".as_bytes()));
+    let dropped =
+        call(&json!({"action":"derive","parent":bytes,"changes":{"drop":["description_ddl"]}}));
+    let read = call(&json!({"action":"read","bytes":ok(&dropped)["bytes"]}));
+    assert!(ok(&read)["context"].get("description_ddl").is_none());
+    let unknown = call(&json!({"action":"derive","parent":bytes,"changes":{"drop":["config"]}}));
+    assert_eq!(unknown["code"], "invalid");
+}
+
+#[test]
+fn render_request_uses_the_history_columns() {
+    let import = request("import-mac-b409");
+    let answer = call(&import);
+    let history = &import["history"];
+    let render = call(
+        &json!({"action":"render_request","bytes":answer["context"]["bytes"],
+        "history":history}),
+    );
+    let options = &ok(&render)["request"]["request"]["options"];
+    assert_eq!(options["catalog_id"], "dye_earth");
+    assert_eq!(options["render_seed"], json!(6613567043918894_u64));
+    assert_eq!(options["wild"], true);
+    let wide = call(
+        &json!({"action":"render_request","bytes":answer["context"]["bytes"],
+        "history":history,"overrides":{"canvas_aspect_id":"hd_monitor","canvas_height":900}}),
+    );
+    let canvas = &ok(&wide)["request"]["request"]["options"]["canvas"];
+    assert_eq!(canvas, &json!({"width":1600.0,"height":900.0}));
+}
+
+#[test]
+fn export_writes_the_pack_record_of_the_context() {
+    let import = request("import-mac-b409");
+    let answer = call(&import);
+    let record = call(
+        &json!({"action":"export_refinement","bytes":answer["context"]["bytes"],
+        "history":{"id":"w","catalog_mode":"auto","draw_route":"read_and_draw","ui_lang":"ja"}}),
+    );
+    let record = &ok(&record)["record"];
+    assert_eq!(record["saijiki"], SAIJIKI_ASSET_ID);
+    assert_eq!(
+        record["options"],
+        json!({"catalog_mode":"auto","route":"read_and_draw","ui_lang":"ja"})
+    );
+    assert_eq!(
+        record["authority"],
+        json!({"authority":"description_authoritative","origin":"stage1_generated"})
+    );
+    assert_eq!(
+        record["definition_locks"],
+        import["refinement"]["definition_locks"]
+    );
+    let omitted = call(&json!({"action":"export_refinement","bytes":"{}","history":{"id":"w"}}));
+    assert_eq!(omitted["outcome"], "omit");
+}
+
+#[test]
+fn history_id_search_answers_both_id_shapes() {
+    for (name, exact, prefix, suffix) in [
+        ("search-uuid-prefix", false, true, true),
+        ("search-uuid-full", true, true, true),
+        ("search-uuid-suffix", false, true, true),
+        ("search-native-full", true, true, true),
+        ("search-native-prefix", false, true, true),
+        ("search-native-suffix", false, true, true),
+        ("search-text", false, false, false),
+    ] {
+        let answer = call(&request(name));
+        assert_eq!(
+            (
+                answer["exact"].as_bool(),
+                answer["prefix"].as_bool(),
+                answer["suffix"].as_bool()
+            ),
+            (Some(exact), Some(prefix), Some(suffix)),
+            "{name}"
+        );
+    }
+}

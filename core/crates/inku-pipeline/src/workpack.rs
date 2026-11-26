@@ -239,6 +239,10 @@ const REFINEMENT_FIELDS: [&str; 7] = [
     "image_provenance",
     "saijiki",
 ];
+const HISTORY_CHOICES: [(&str, &[&str]); 2] = [
+    ("draw_route", &["stages", "read_and_draw"]),
+    ("catalog_mode", &["fixed", "auto", "random"]),
+];
 const REFINEMENT_OPTIONS: [(&str, &[&str]); 3] = [
     ("catalog_mode", &["fixed", "auto", "random"]),
     ("route", &["stages", "read_and_draw"]),
@@ -359,6 +363,15 @@ fn validate_record(kind: &str, row: &RawObject<'_>, writing: bool) -> Check<()> 
                 .ok_or_else(|| invalid(format!("unknown encoding {}", field.encoding)))?
             {
                 return Err(invalid(format!("type {}", field.name)));
+            }
+        }
+        // The drawing facts a host records when a work is drawn (contract optional_common).
+        for (name, allowed) in HISTORY_CHOICES {
+            if kind == "history"
+                && let Some(value) = read::<Option<String>>(row, name).flatten()
+                && !allowed.contains(&value.as_str())
+            {
+                return Err(invalid(format!("value {name}")));
             }
         }
         if kind == "lineage_edge"

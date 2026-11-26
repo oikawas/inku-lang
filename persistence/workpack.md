@@ -2,7 +2,7 @@
 
 The shared core exports `workpack_read_line`, `workpack_plan`, and `workpack_encode_line` for line validation, import selection and lineage roots, and canonical JSON lines. The core enforces the 64 MiB limit per line. The host enforces the 256 MiB file limit, splits and stages lines, and owns database reads, writes and transactions.
 
-An `.inkupack` file is UTF-8 JSON Lines separated by LF. The first line contains `format: "inku.workpack"`, `format_version: 1`, `persistence_contract_version: 2`, `exported_at` (Unix milliseconds), `producer` (host, app_version, build, schema_version), and `counts`. Following lines carry `kind` in this order: history, lineage_node, lineage_edge, annotation, colophon. Counts give the number of each kind; a mismatch indicates an incomplete file. Ignore unknown fields and kinds in the same format version; reject a newer format version.
+An `.inkupack` file is UTF-8 JSON Lines separated by LF. The first line contains `format: "inku.workpack"`, `format_version: 1`, `persistence_contract_version: 2`, `exported_at` (Unix milliseconds), `producer` (host, app_version, build, schema_version), and `counts`. Following lines carry `kind` in this order: history, lineage_node, lineage_edge, annotation, colophon, refinement. Counts give the number of each kind; a mismatch indicates an incomplete file. The first five counts are required. An omitted `counts.refinement` means zero. Ignore unknown fields and kinds in the same format version; reject a newer format version.
 
 The Server producer uses host `server` and its `MIGRATION_VERSION` as schema_version.
 
@@ -27,4 +27,33 @@ An annotation contains `history_id`, `note` (null or a string of at most 240 cha
 
 Skip works whose work or node ID already exists, preserving existing marks and notes. Do not insert nodes without works. Insert edges only when both ends exist and the child has no parent, and recompute roots in the destination. Validate all lines before importing in a single transaction. The limits are 256 MiB per file and 64 MiB per line. Exports omit trashed works; imports preserve `trashed`. Connection details, settings, execution records and thumbnails are excluded.
 
-The common fixture is [workpack-minimal.inkupack](fixtures/workpack-minimal.inkupack).
+## Refinement records
+
+Allow at most one `refinement` row per work, with a matching history row in the same pack. When import skips an existing work, it also skips its refinement. Older readers can skip the trailing rows as an unknown kind.
+
+| Field | Required | JSON type and constraints |
+| --- | --- | --- |
+| `history_id` | Yes | Nonempty string |
+| `config` | Yes | Saved `PipelineConfig` object |
+| `options` | Yes | Object with optional keys `catalog_mode` (`fixed`, `auto`, `random`), `route` (`stages`, `read_and_draw`), and `ui_lang` (`ja`, `en`) |
+| `authority` | Yes | Object with `authority` (`description_authoritative`, `ddl_authoritative`, or `legacy_unknown`) and `origin` (`stage1_generated` or `user_authored_ddl`) |
+| `definition_locks` | No | Array. Each lock has nonempty strings `qualified_name` and `version`, and a `digest` consisting of `sha256:` and 64 lowercase hexadecimal digits. Optional `aliases` is an array of strings |
+| `completion_ranges`, `laws_layers`, `laws_basis`, `description_ddl`, `image_ddl` | No | Saved record objects |
+| `image_provenance` | No | String |
+
+On import the core checks that `config` and the saved records are objects. It checks their contents when the destination refines the work. Readers ignore unknown fields. Writers reject unknown fields and unknown `options` keys.
+
+| Server choices | Export location |
+| --- | --- |
+| `stage1_model`, `stage2_model`, `catalog_id`, `render_seed`, `composition_seed` | Fields of the same name in history |
+| `instruction_lang`, `instruction_lang_resolved` | `instruction_lang_requested` and `instruction_lang_resolved` in history |
+| `canvas_aspect` | `render_canvas_aspect` and `render_canvas_aspect_id` in history |
+| `wild` | `render_wild` in history |
+| `sketch` | `sketch_text`, `sketch_grain`, `sketch_state` in history |
+| `canvas_fit` | `config.compiler.host.canvas_fit` |
+| `composition` | Omitted because a child does not inherit this choice |
+| `catalog_mode`, `route`, `ui_lang` | Keys of the same name in `refinement.options` |
+
+Exclude diagnostics, provider usage and metrics, personal provider context, ChatGPT pins, batch, save, counting and developer keys, `catalog_reading`, `chunk_plugin_offers`, `presentation` and `clip`. The destination rebuilds host values `variation_id`, `revision`, `ddl_digest`, `score_sha256` and `protocol_version`. It reconstructs `document` from history's `ddl` and `source_text`.
+
+Shared fixtures include the [original minimal pack](fixtures/workpack-minimal.inkupack) and the [pack with refinement records](fixtures/workpack-refinement.inkupack).

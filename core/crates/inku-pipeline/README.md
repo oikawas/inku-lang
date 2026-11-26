@@ -98,9 +98,10 @@ JSON bytes. Line bytes exclude the newline.
   `existing` holds `works` (IDs), `node_roots` (node ID to root ID) and `parents`
   (child ID to parent ID), limited to IDs relevant to the pack. Pass
   `existing: {}` for file validation. On success, `works`, `edges`,
-  `annotations` and `colophons` are ID arrays in file order, `node_roots`
+  `annotations`, `colophons` and `refinements` are ID arrays in file order, `node_roots`
   maps each imported node to its destination root, and `skipped` counts
-  skipped works. Annotation IDs are history IDs.
+  skipped works. Annotation and refinement IDs are history IDs. A refinement
+  requires a history row in the pack and is included only for an imported work.
 - `workpack_encode_line` takes `kind: "header"` with `exported_at`, `producer`
   and `counts`, or a record `kind` with `record` containing the logical fields.
   The result contains optional `line` and `error` byte buffers (a dict in Python).

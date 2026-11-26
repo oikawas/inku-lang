@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 from inku_render import (
     pipeline_workpack_encode_line,
@@ -15,7 +16,7 @@ def test_workpack_byte_facades_share_record_identity_and_order():
     }).encode())
     assert header["error"] is None
     assert json.loads(pipeline_workpack_read_line(header["line"], line_number=1)) == {
-        "outcome": "header", "format_version": 1, "counts": counts, "producer": producer,
+        "outcome": "header", "format_version": 1, "counts": {**counts, "refinement": 0}, "producer": producer,
     }
     result = pipeline_workpack_encode_line(json.dumps({
         "kind": "annotation", "record": {"history_id": "a", "note": " 文 / ", "for_revision": 1},
@@ -32,5 +33,26 @@ def test_workpack_byte_facades_share_record_identity_and_order():
     }).encode())
     assert json.loads(plan) == {
         "outcome": "ok", "works": [], "edges": [], "annotations": [], "colophons": [],
-        "node_roots": {}, "skipped": 0,
+        "node_roots": {}, "refinements": [], "skipped": 0,
     }
+
+
+def test_refinement_fixture_passes_through_workpack_byte_facades():
+    fixture = Path(__file__).resolve().parents[4] / "persistence/fixtures/workpack-refinement.inkupack"
+    records = []
+    for number, line in enumerate(fixture.read_bytes().splitlines(), 1):
+        result = json.loads(pipeline_workpack_read_line(line, line_number=number))
+        payload = json.loads(line)
+        if number == 1:
+            counts = result["counts"]
+            request = {"kind": "header", **{key: payload[key] for key in ("counts", "producer", "exported_at")}}
+        else:
+            assert result.pop("outcome") == "record"
+            records.append(result)
+            request = {"kind": payload.pop("kind"), "record": payload}
+        assert pipeline_workpack_encode_line(json.dumps(request).encode()) == {"line": line, "error": None}
+    result = json.loads(pipeline_workpack_plan(json.dumps({
+        "action": "plan", "counts": counts, "records": records, "existing": {"works": ["work-1"]},
+    }).encode()))
+    assert result["works"] == ["work-0", "work-2"]
+    assert result["refinements"] == ["work-2"]

@@ -1,13 +1,18 @@
 use super::*;
 
 const FIXTURE: &str = include_str!("../../../../../persistence/fixtures/workpack-minimal.inkupack");
+const REFINED: &str =
+    include_str!("../../../../../persistence/fixtures/workpack-refinement.inkupack");
 
 fn as_json(bytes: &[u8]) -> Value {
     serde_json::from_slice(bytes).unwrap()
 }
 
 fn fixture_plan() -> Value {
-    let lines = FIXTURE.lines();
+    pack_plan(FIXTURE.lines())
+}
+
+fn pack_plan<'a>(lines: impl Iterator<Item = &'a str>) -> Value {
     let mut records = Vec::new();
     let mut counts = Value::Null;
     for (index, line) in lines.enumerate() {
@@ -70,7 +75,7 @@ fn new_duplicate_and_partial_graphs_choose_records_in_file_order() {
         json!({
             "outcome":"ok","works":["work-0","work-1","work-2"],
             "node_roots":{"node-0":"node-0","node-1":"node-0","node-2":"node-0"},
-            "edges":["edge-1","edge-2"],"annotations":["work-1"],"colophons":["colophon-1"],"skipped":0
+            "edges":["edge-1","edge-2"],"annotations":["work-1"],"colophons":["colophon-1"],"refinements":[],"skipped":0
         })
     );
     request["existing"] = json!({"works":["work-0","work-1","work-2"],
@@ -78,7 +83,7 @@ fn new_duplicate_and_partial_graphs_choose_records_in_file_order() {
     assert_eq!(
         decide(&request),
         json!({"outcome":"ok","works":[],"node_roots":{},
-        "edges":[],"annotations":[],"colophons":[],"skipped":3})
+        "edges":[],"annotations":[],"colophons":[],"refinements":[],"skipped":3})
     );
 
     request["existing"] =
@@ -102,6 +107,107 @@ fn new_duplicate_and_partial_graphs_choose_records_in_file_order() {
     assert_eq!(result["works"], json!(["work-2"]));
     assert_eq!(result["annotations"], json!([]));
     assert_eq!(result["colophons"], json!(["colophon-1"]));
+}
+
+#[test]
+fn refinement_fixture_is_canonical_and_imports_only_with_accepted_works() {
+    for (index, raw) in REFINED.lines().enumerate() {
+        let mut row = as_json(raw.as_bytes());
+        let request = if index == 0 {
+            json!({"kind":"header","exported_at":row["exported_at"],"producer":row["producer"],"counts":row["counts"]})
+        } else {
+            let kind = row.as_object_mut().unwrap().remove("kind").unwrap();
+            json!({"kind":kind,"record":row})
+        };
+        let (line, error) = encode(request);
+        assert!(error.is_none(), "line {}: {error:?}", index + 1);
+        assert_eq!(line.unwrap(), raw.as_bytes());
+    }
+    let mut request = pack_plan(REFINED.lines());
+    assert_eq!(decide(&request)["refinements"], json!(["work-1", "work-2"]));
+    request["existing"]["works"] = json!(["work-1"]);
+    assert_eq!(decide(&request)["refinements"], json!(["work-2"]));
+    request["existing"] = json!({"node_roots":{"node-2":"existing-root"}});
+    assert_eq!(decide(&request)["refinements"], json!(["work-1"]));
+}
+
+#[test]
+fn legacy_projection_skips_refinement_lines_with_original_five_counts() {
+    let mut lines = REFINED.lines();
+    let mut header = as_json(lines.next().unwrap().as_bytes());
+    header["counts"]
+        .as_object_mut()
+        .unwrap()
+        .remove("refinement");
+    let header = header.to_string();
+    let legacy_kinds = &KINDS[..5];
+    let request = pack_plan(std::iter::once(header.as_str()).chain(lines.filter(|line| {
+        let row = as_json(line.as_bytes());
+        legacy_kinds.contains(&row["kind"].as_str().unwrap())
+    })));
+    assert_eq!(decide(&request), decide(&fixture_plan()));
+}
+
+#[test]
+fn refuses_orphan_duplicate_and_malformed_refinements() {
+    let original = pack_plan(REFINED.lines());
+    let mut request = original.clone();
+    let last = request["records"]
+        .as_array_mut()
+        .unwrap()
+        .last_mut()
+        .unwrap();
+    last["key"] = json!("orphan");
+    last["identity"]["history_id"] = json!("orphan");
+    request["existing"]["works"] = json!(["orphan"]);
+    assert_eq!(decide(&request)["reason"], "refinement without work");
+    let mut request = original;
+    let records = request["records"].as_array_mut().unwrap();
+    let n = records.len();
+    records[n - 1] = records[n - 2].clone();
+    assert_eq!(decide(&request)["reason"], "duplicate refinement id");
+    let full = as_json(REFINED.lines().rev().nth(1).unwrap().as_bytes());
+    for (pointer, value) in [
+        ("/options/route", json!("unknown")),
+        ("/authority/authority", json!("unknown")),
+        ("/definition_locks/0/digest", json!("0".repeat(64))),
+        ("/config", json!([])),
+    ] {
+        let mut row = full.clone();
+        *row.pointer_mut(pointer).unwrap() = value;
+        let decision = as_json(&read_line(row.to_string().as_bytes(), 12));
+        assert_eq!(decision["code"], "invalid", "{pointer}");
+        row.as_object_mut().unwrap().remove("kind");
+        assert!(
+            encode(json!({"kind":"refinement","record":row}))
+                .0
+                .is_none(),
+            "{pointer}"
+        );
+    }
+}
+
+#[test]
+fn refinement_reader_ignores_unknown_fields_and_keeps_opaque_objects() {
+    let mut row = as_json(REFINED.lines().last().unwrap().as_bytes());
+    row["config"] = json!({"legacy": [1, 2]});
+    row["laws_layers"] = json!({"legacy": true});
+    for field in ["/options", "/authority", ""] {
+        let mut future = row.clone();
+        future.pointer_mut(field).unwrap()["future"] = json!(true);
+        let result = as_json(&read_line(future.to_string().as_bytes(), 13));
+        assert_eq!(
+            result,
+            json!({"outcome":"record","kind":"refinement","key":"work-2","identity":{"history_id":"work-2"}})
+        );
+        future.as_object_mut().unwrap().remove("kind");
+        assert!(
+            encode(json!({"kind":"refinement","record":future}))
+                .0
+                .is_none(),
+            "{field}"
+        );
+    }
 }
 
 #[test]

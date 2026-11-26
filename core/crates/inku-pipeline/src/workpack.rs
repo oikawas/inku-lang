@@ -7,13 +7,16 @@ use serde::Deserialize;
 use serde_json::{Value, json, value::RawValue};
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::authority::{AuthoringAuthority, VariationOrigin};
+
 const MAX_LINE: usize = 64 * 1024 * 1024;
-const KINDS: [&str; 5] = [
+const KINDS: [&str; 6] = [
     "history",
     "lineage_node",
     "lineage_edge",
     "annotation",
     "colophon",
+    "refinement",
 ];
 const CONTRACT_JSON: &str = include_str!("../../../../persistence/contract.json");
 
@@ -193,6 +196,9 @@ fn checked_counts(counts: &BTreeMap<String, Value>) -> Check<BTreeMap<&'static s
     KINDS
         .into_iter()
         .map(|kind| {
+            if kind == "refinement" && !counts.contains_key(kind) {
+                return Ok((kind, 0));
+            }
             let count = counts
                 .get(kind)
                 .and_then(|value| integer(&value.to_string()))
@@ -216,8 +222,112 @@ const COLOPHON_REQUIRED: [&str; 9] = [
     "at",
 ];
 const COLOPHON_OPTIONAL: [&str; 3] = ["generated_body", "adopted_body", "signature"];
+const REFINEMENT_OBJECTS: [&str; 5] = [
+    "completion_ranges",
+    "laws_layers",
+    "laws_basis",
+    "description_ddl",
+    "image_ddl",
+];
+const REFINEMENT_FIELDS: [&str; 6] = [
+    "history_id",
+    "config",
+    "options",
+    "authority",
+    "definition_locks",
+    "image_provenance",
+];
+const REFINEMENT_OPTIONS: [(&str, &[&str]); 3] = [
+    ("catalog_mode", &["fixed", "auto", "random"]),
+    ("route", &["stages", "read_and_draw"]),
+    ("ui_lang", &["ja", "en"]),
+];
 
-fn validate_record(kind: &str, row: &RawObject<'_>) -> Check<()> {
+fn validate_refinement(row: &RawObject<'_>, writing: bool) -> Check<()> {
+    let object = |name| {
+        row.get(name)
+            .and_then(|raw| raw_object(raw.get().as_bytes()).ok())
+            .ok_or_else(|| invalid(format!("refinement {name}")))
+    };
+    if !read::<String>(row, "history_id").is_some_and(|id| !id.is_empty()) {
+        return Err(invalid("refinement history_id"));
+    }
+    // These objects can come from older builds. Their contents are checked
+    // when a saved work is refined, not while importing the pack.
+    if !row
+        .get("config")
+        .is_some_and(|raw| raw.get().starts_with('{'))
+    {
+        return Err(invalid("refinement config"));
+    }
+    for name in REFINEMENT_OBJECTS {
+        if row.get(name).is_some_and(|raw| !raw.get().starts_with('{')) {
+            return Err(invalid(format!("refinement {name}")));
+        }
+    }
+    if row
+        .get("image_provenance")
+        .is_some_and(|raw| !valid_string(raw.get()))
+    {
+        return Err(invalid("refinement image_provenance"));
+    }
+    let options = object("options")?;
+    for (key, allowed) in REFINEMENT_OPTIONS {
+        if options.contains_key(key)
+            && !read::<String>(&options, key).is_some_and(|value| allowed.contains(&value.as_str()))
+        {
+            return Err(invalid(format!("refinement options {key}")));
+        }
+    }
+    if writing
+        && options
+            .keys()
+            .any(|key| !REFINEMENT_OPTIONS.iter().any(|(name, _)| key == name))
+    {
+        return Err(invalid("refinement unknown option"));
+    }
+    let authority = object("authority")?;
+    if read::<AuthoringAuthority>(&authority, "authority").is_none()
+        || read::<VariationOrigin>(&authority, "origin").is_none()
+        || (writing && authority.len() != 2)
+    {
+        return Err(invalid("refinement authority"));
+    }
+    if let Some(raw) = row.get("definition_locks") {
+        let locks: Vec<RawObject<'_>> =
+            serde_json::from_str(raw.get()).map_err(|_| invalid("refinement definition_locks"))?;
+        for lock in locks {
+            let digest = read::<String>(&lock, "digest");
+            let valid_digest = digest
+                .as_deref()
+                .and_then(|value| value.strip_prefix("sha256:"))
+                .is_some_and(|hex| {
+                    hex.len() == 64
+                        && hex
+                            .bytes()
+                            .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
+                });
+            if ["qualified_name", "version"]
+                .iter()
+                .any(|key| !read::<String>(&lock, key).is_some_and(|value| !value.is_empty()))
+                || !valid_digest
+                || (lock.contains_key("aliases") && read::<Vec<String>>(&lock, "aliases").is_none())
+                || (writing
+                    && lock.keys().any(|key| {
+                        !["qualified_name", "version", "digest", "aliases"].contains(&key.as_str())
+                    }))
+            {
+                return Err(invalid("refinement definition_locks"));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn validate_record(kind: &str, row: &RawObject<'_>, writing: bool) -> Check<()> {
+    if kind == "refinement" {
+        return validate_refinement(row, writing);
+    }
     if let Some(fields) = fields(kind) {
         for field in fields {
             let Some(raw) = row.get(&field.name).map(|raw| raw.get()) else {
@@ -309,8 +419,8 @@ fn read_line_inner(line: &[u8], line_number: u64) -> Check<Value> {
     if !KINDS.contains(&kind.as_str()) {
         return Ok(json!({"outcome":"unknown_kind"}));
     }
-    validate_record(&kind, &row)?;
-    let key_field = if kind == "annotation" {
+    validate_record(&kind, &row, false)?;
+    let key_field = if matches!(kind.as_str(), "annotation" | "refinement") {
         "history_id"
     } else {
         "id"
@@ -322,7 +432,7 @@ fn read_line_inner(line: &[u8], line_number: u64) -> Check<Value> {
         "lineage_edge" => {
             json!({"id":key,"parent":read::<String>(&row,"parent_node_id"),"child":read::<String>(&row,"child_node_id")})
         }
-        "annotation" => json!({"history_id":key}),
+        "annotation" | "refinement" => json!({"history_id":key}),
         _ => json!({"id":key,"target_node_id":read::<String>(&row,"target_node_id")}),
     };
     Ok(json!({"outcome":"record","kind":kind,"key":key,"identity":identity}))
@@ -380,6 +490,9 @@ enum Entry {
         id: String,
         target_node_id: String,
     },
+    Refinement {
+        history_id: String,
+    },
 }
 
 impl Entry {
@@ -390,6 +503,7 @@ impl Entry {
             Self::LineageEdge { id, .. } => (2, id),
             Self::Annotation { history_id } => (3, history_id),
             Self::Colophon { id, .. } => (4, id),
+            Self::Refinement { history_id } => (5, history_id),
         }
     }
 }
@@ -409,7 +523,7 @@ fn plan_inner(input: &[u8]) -> Check<Value> {
             return Err(invalid("record order"));
         }
         last_rank = rank;
-        if id != record.key || (rank <= 3 && id.is_empty()) {
+        if id != record.key || (!matches!(record.entry, Entry::Colophon { .. }) && id.is_empty()) {
             return Err(invalid(format!("invalid {} id", KINDS[rank])));
         }
         if !seen[rank].insert(id) {
@@ -425,6 +539,9 @@ fn plan_inner(input: &[u8]) -> Check<Value> {
         .any(|(rank, kind)| seen[rank].len() != expected[kind])
     {
         return Err(invalid("counts"));
+    }
+    if !seen[5].is_subset(&seen[0]) {
+        return Err(invalid("refinement without work"));
     }
 
     if !(req.existing.works.is_empty()
@@ -530,6 +647,7 @@ fn decide(
     }
     let mut annotations = Vec::new();
     let mut colophons = Vec::new();
+    let mut refinements = Vec::new();
     for record in records {
         match &record.entry {
             Entry::Annotation { history_id } if accepted.contains(history_id.as_str()) => {
@@ -540,12 +658,15 @@ fn decide(
             {
                 colophons.push(id)
             }
+            Entry::Refinement { history_id } if accepted.contains(history_id.as_str()) => {
+                refinements.push(history_id)
+            }
             _ => {}
         }
     }
     Ok(
         json!({"outcome":"ok","works":works,"node_roots":roots,"edges":edges,"annotations":annotations,
-              "colophons":colophons,"skipped":history_count-works.len()}),
+              "colophons":colophons,"refinements":refinements,"skipped":history_count-works.len()}),
     )
 }
 
@@ -588,6 +709,10 @@ fn encode_inner(request: &[u8]) -> Check<Option<Vec<u8>>> {
         let allowed = match &common {
             Some(fields) => fields.iter().any(|field| field.name == *name),
             None if kind == "annotation" => ANNOTATION_FIELDS.contains(&name.as_str()),
+            None if kind == "refinement" => {
+                REFINEMENT_FIELDS.contains(&name.as_str())
+                    || REFINEMENT_OBJECTS.contains(&name.as_str())
+            }
             None => {
                 COLOPHON_REQUIRED.contains(&name.as_str())
                     || COLOPHON_OPTIONAL.contains(&name.as_str())
@@ -635,7 +760,7 @@ fn encode_inner(request: &[u8]) -> Check<Option<Vec<u8>>> {
     object.insert("kind".into(), json!(kind));
     let bytes = checked_encoded(&mut value)?;
     let normalized = raw_object(&bytes)?;
-    validate_record(&kind, &normalized)?;
+    validate_record(&kind, &normalized, true)?;
     if kind == "annotation"
         && value["note"].is_null()
         && integer(normalized["for_revision"].get()) == Some(0)

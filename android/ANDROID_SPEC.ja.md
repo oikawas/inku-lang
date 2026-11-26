@@ -1,5 +1,15 @@
 # inku Android 実装メモ
 
+## 2026-11-27 設定画面の再構成・表示と操作拡充・色カタログシート・About 拡充・描画ログ（Step 7）
+
+iPhone UI 移植の Step 7 として、設定画面の情報設計をカテゴリ別に再構成し、表示と操作・色カタログ選択・inku について・描画ログを拡充した。
+
+- 設定トップの再構成（`SettingsHomePanel`）：最上部にクイック切替（テーマ／言語／UI モード［標準・シンプル・カスタム］）を配置し、カテゴリグループ（表示と操作／制作・描画／接続とモデル／書き出しと制限／inku について・ログ）で整理、最下部に「描画ログ」と Build 番号を配置した。
+- 「表示と操作」拡充（`MiscSettingsPanel`）：文字サイズ 5 段階スライダー、カスタム UI モード項目別トグル、詞書き設定（表示・縦横・左右位置）、描画モーション ON/OFF（`draw_motion_enabled`）を追加した。
+- 色カタログ選択の独立シート化（`ColorCatalogSelectionDialog`）：`ModalBottomSheet` へ刷新し、全カタログのスウォッチ展開と和名表示（`paletteNamesJa`）を備えた（`CatalogSelection.AUTO_ID` の位置・自動選択規約は維持）。
+- 「inku について」拡充（`VersionInfoPanel`, `ui/settings/AboutInkuExtensions.kt`）：バージョン・キャンバススキーマ・プラットフォーム情報に加え、コンセプト・用語集・作者紹介・全依存の第三者ライセンス一覧ダイアログ（`ThirdPartyNoticesDialog`）を追加した。
+- 「描画ログ」画面（`ui/settings/DrawingLogPanel.kt`）：直近 100 件の描画履歴一覧から詳細ボトムシートを開き、処理時間・モデル・色カタログ・キャンバス・SVG サイズ・Score version・トークン数・作品 ID コピーを確認できる。
+
 ## 2026-11-27 作品情報・生成情報 3 タブ・推敲シート刷新・DDL エディタ改善（Step 6）
 
 iPhone UI 移植の Step 6 として、作品情報と生成情報の整理、推敲メニューと推敲シートの刷新、DDL エディタの機能拡充を実装した。

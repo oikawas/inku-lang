@@ -45,7 +45,9 @@ import app.inku.mobile.ui.refinement.RefinementCandidateCompareDialog
 import app.inku.mobile.ui.refinement.RefinementTargetWorkCard
 import app.inku.mobile.ui.refinement.WorkActionsBottomSheet
 import app.inku.mobile.ui.refinement.WorkSketchBottomSheet
+import app.inku.mobile.ui.settings.AboutInkuExtendedSections
 import app.inku.mobile.ui.settings.DrawDefaultsSettingsPanel
+import app.inku.mobile.ui.settings.DrawingLogSettingsPanel
 import app.inku.mobile.ui.studio.ImageDrawPanel
 import android.provider.Settings
 import android.util.LruCache
@@ -127,6 +129,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -1456,86 +1459,121 @@ private fun ModelSelectionDialog(state: InkuUiState, viewModel: InkuViewModel) {
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ColorCatalogSelectionDialog(state: InkuUiState, viewModel: InkuViewModel) {
     val autoSelected = state.selectedCatalogId == CatalogSelection.AUTO_ID
     val current = ColorCatalogs.get(state.selectedCatalogId)
-    AlertDialog(
-        // Back and a tap outside are a cancel, as in the model dialog. The
-        // dialog window receives the back key before the screen's BackHandler,
-        // which already maps this dialog to cancel.
-        onDismissRequest = viewModel::cancelCatalogSelection,
-        title = { Text(S.colorCatalog) },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().height(Dimens.colorCatalogDialogHeight).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+    val isEn = LocalUiLanguage.current.isEnglish
+    ModalBottomSheet(onDismissRequest = viewModel::cancelCatalogSelection) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Dimens.spaceL)
+                .padding(bottom = Dimens.spaceXl),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
             ) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().clickable { viewModel.setCatalog(CatalogSelection.AUTO_ID) },
-                    shape = RoundedCornerShape(Dimens.radiusCard),
-                    color = if (autoSelected) LocalInkuColors.current.activeRowTint else MaterialTheme.colorScheme.surface,
+                Text(
+                    S.colorCatalog,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = viewModel::cancelCatalogSelection) { Text(S.cancel) }
+                TextButton(onClick = viewModel::confirmCatalogSelection) { Text(S.confirm) }
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth().clickable { viewModel.setCatalog(CatalogSelection.AUTO_ID) },
+                shape = RoundedCornerShape(Dimens.radiusCard),
+                color = if (autoSelected) LocalInkuColors.current.activeRowTint else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline),
+            ) {
+                Row(
+                    modifier = Modifier.padding(Dimens.spaceM),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(Dimens.spaceM),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(S.colorCatalogAuto, style = MaterialTheme.typography.bodySmall)
-                            Text(S.colorCatalogAutoDescription, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        if (autoSelected) Text("✓", color = MaterialTheme.colorScheme.secondary)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(S.colorCatalogAuto, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Text(S.colorCatalogAutoDescription, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    if (autoSelected) Text("✓", color = MaterialTheme.colorScheme.secondary)
                 }
-                ColorCatalogs.all.forEach { catalog ->
-                    val active = catalog.id == state.selectedCatalogId
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().clickable { viewModel.setCatalog(catalog.id) },
-                        shape = RoundedCornerShape(Dimens.radiusCard),
-                        color = if (active) LocalInkuColors.current.activeRowTint else MaterialTheme.colorScheme.surface,
+            }
+            ColorCatalogs.all.forEach { catalog ->
+                val active = catalog.id == state.selectedCatalogId
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clickable { viewModel.setCatalog(catalog.id) },
+                    shape = RoundedCornerShape(Dimens.radiusCard),
+                    color = if (active) LocalInkuColors.current.activeRowTint else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(
+                        Dimens.hairline,
+                        if (active) MaterialTheme.colorScheme.primary else LocalInkuColors.current.cardHairline,
+                    ),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(Dimens.spaceM),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
                     ) {
                         Row(
-                            modifier = Modifier.padding(Dimens.spaceM),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
                         ) {
-                            SwatchStrip(catalog.swatches.take(8))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(catalog.name, style = MaterialTheme.typography.bodySmall)
-                                Text(catalog.sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(catalog.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text(
+                                    if (isEn) catalog.sub else catalog.subJa,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                             if (active) Text("✓", color = MaterialTheme.colorScheme.secondary)
                         }
-                    }
-                }
-                if (autoSelected) {
-                    SettingsSectionHeader(S.colorCatalogAuto.uppercase(), S.catalogDetail)
-                    Text(S.colorCatalogAutoDescription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    SettingsSectionHeader(current.name.uppercase(), S.catalogDetail)
-                    current.map.forEach { (name, code) ->
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
-                            Box(
-                                modifier = Modifier
-                                    .size(Dimens.swatchSize)
-                                    .background(parseColor(code), RoundedCornerShape(100))
-                                    .border(Dimens.hairline, MaterialTheme.colorScheme.outline, RoundedCornerShape(100)),
+                        SwatchStrip(catalog.swatches)
+                        if (catalog.paletteNamesJa.isNotEmpty()) {
+                            Text(
+                                catalog.paletteNamesJa.joinToString("・"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                            Text(code, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = viewModel::confirmCatalogSelection) { Text(S.confirm) }
-        },
-        dismissButton = {
-            TextButton(onClick = viewModel::cancelCatalogSelection) { Text(S.cancel) }
-        },
-    )
+            if (autoSelected) {
+                SettingsSectionHeader(S.colorCatalogAuto.uppercase(), S.catalogDetail)
+                Text(S.colorCatalogAutoDescription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                SettingsSectionHeader(current.name.uppercase(), S.catalogDetail)
+                current.map.entries.forEachIndexed { index, (name, code) ->
+                    val jaName = current.paletteNamesJa.getOrNull(index)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+                        Box(
+                            modifier = Modifier
+                                .size(Dimens.swatchSize)
+                                .background(parseColor(code), RoundedCornerShape(100))
+                                .border(Dimens.hairline, MaterialTheme.colorScheme.outline, RoundedCornerShape(100)),
+                        )
+                        Text(
+                            if (jaName != null && !isEn) "$jaName ($name)" else name,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text(code, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -4956,6 +4994,7 @@ private fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier
             when (state.settingsPane) {
                 SettingsPane.Home -> SettingsHomePanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.DrawDefaults -> DrawDefaultsSettingsPanel(state, viewModel, Modifier.fillMaxSize())
+                SettingsPane.DrawingLog -> DrawingLogSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Models -> ModelSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.ChatGpt -> ChatGptSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Demo -> DemoSettingsPanel(state, viewModel, Modifier.fillMaxSize())
@@ -4988,11 +5027,12 @@ private fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier
 
 @Composable
 private fun SettingsHomePanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
+    val isEn = state.uiLanguage.isEnglish
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Dimens.spaceXs),
-        verticalArrangement = Arrangement.spacedBy(Dimens.spaceL),
+        verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = Dimens.spaceXs),
@@ -5002,24 +5042,80 @@ private fun SettingsHomePanel(state: InkuUiState, viewModel: InkuViewModel, modi
             TextButton(onClick = viewModel::closeSettings) { Text(S.back) }
             Text(S.settings, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium)
         }
-        val isEn = state.uiLanguage.isEnglish
+
+        // Top quick switches: Theme / Language / UI Mode
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(Dimens.radiusCard),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(Dimens.spaceM),
+                verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+            ) {
+                CompactLabel(if (isEn) "Quick switches" else "クイック切替")
+                WrapRow(horizontal = Dimens.spaceXs, vertical = Dimens.spaceXs) {
+                    ChipButton(S.settingsThemeSystem, selected = state.uiTheme == ThemePreference.System, onClick = { viewModel.setUiTheme(ThemePreference.System) })
+                    ChipButton(S.settingsThemeLight, selected = state.uiTheme == ThemePreference.Light, onClick = { viewModel.setUiTheme(ThemePreference.Light) })
+                    ChipButton(S.settingsThemeDark, selected = state.uiTheme == ThemePreference.Dark, onClick = { viewModel.setUiTheme(ThemePreference.Dark) })
+                }
+                WrapRow(horizontal = Dimens.spaceXs, vertical = Dimens.spaceXs) {
+                    UiLanguage.entries.forEach { language ->
+                        ChipButton(language.label, selected = state.uiLanguage == language, onClick = { viewModel.setUiLanguage(language) })
+                    }
+                    ChipButton(S.uiModeFull, selected = state.uiMode == "full", onClick = { viewModel.setUiMode("full") })
+                    ChipButton(S.uiModeSimple, selected = state.uiMode == "simple", onClick = { viewModel.setUiMode("simple") })
+                    ChipButton(if (isEn) "Custom" else "カスタム", selected = state.uiMode == "custom", onClick = { viewModel.setUiMode("custom") })
+                }
+            }
+        }
+
+        // Category: Display & Controls
+        CompactLabel(if (isEn) "Display & Controls" else "表示と操作")
+        SettingsListItem(mark = "◐", title = if (isEn) "Display & Controls" else "表示と操作", sub = S.miscSubtitle, onClick = { viewModel.setSettingsPane(SettingsPane.Misc) })
+
+        // Category: Studio & Drawing
+        CompactLabel(if (isEn) "Studio & Drawing" else "制作・描画")
         SettingsListItem(
             mark = "✎",
             title = if (isEn) "Drawing defaults" else "描くときのデフォルト",
             sub = if (isEn) "Description / Image / Batch" else "記述・画像・バッチの既定条件",
             onClick = { viewModel.setSettingsPane(SettingsPane.DrawDefaults) },
         )
+        SettingsListItem(mark = "◉", title = S.demo, sub = S.demoRunAndSeed, onClick = { viewModel.setSettingsPane(SettingsPane.Demo) })
+
+        // Category: Connections & Models
+        CompactLabel(if (isEn) "Connections & Models" else "接続とモデル")
         SettingsListItem(mark = "◇", title = S.modelSettings, sub = "OpenAI / Claude / Gemini / NVIDIA", onClick = { viewModel.setSettingsPane(SettingsPane.Models) })
         SettingsListItem(mark = "◎", title = S.chatGptPlan, sub = S.chatGptConnectionSubtitle, onClick = { viewModel.setSettingsPane(SettingsPane.ChatGpt) })
-        SettingsListItem(mark = "◉", title = S.demo, sub = S.demoRunAndSeed, onClick = { viewModel.setSettingsPane(SettingsPane.Demo) })
+
+        // Category: Export & Limits
+        CompactLabel(if (isEn) "Export & Limits" else "書き出しと制限")
         SettingsListItem(mark = "⬚", title = S.export, sub = "PNG 1080 / 2160", onClick = { viewModel.setSettingsPane(SettingsPane.Export) })
         SettingsListItem(mark = "◇", title = S.settingsLimitsTitle, sub = S.settingsLimitsSubtitle, onClick = { viewModel.setSettingsPane(SettingsPane.Limits) })
-        SettingsListItem(mark = "◐", title = S.settingsMisc, sub = S.miscSubtitle, onClick = { viewModel.setSettingsPane(SettingsPane.Misc) })
+
+        // Category: About & Logs
+        CompactLabel(if (isEn) "About & Diagnostics" else "inku について・ログ")
         SettingsListItem(
             mark = "#",
-            title = S.versionInfo,
+            title = if (isEn) "About inku" else "inku について",
             sub = "Android ${BuildConfig.VERSION_NAME} · build ${BuildConfig.BUILD_NUMBER}",
             onClick = { viewModel.setSettingsPane(SettingsPane.Version) },
+        )
+        SettingsListItem(
+            mark = "≡",
+            title = if (isEn) "Drawing log" else "描画ログ",
+            sub = if (isEn) "Latest 100 runs and metrics" else "直近 100 件の実測メトリクス",
+            onClick = { viewModel.setSettingsPane(SettingsPane.DrawingLog) },
+        )
+
+        Text(
+            "Android ${BuildConfig.VERSION_NAME} · build ${BuildConfig.BUILD_NUMBER}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.spaceM),
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -5140,7 +5236,19 @@ private fun MiscSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modi
                 ChipButton(S.settingsThemeDark, selected = state.uiTheme == ThemePreference.Dark, onClick = { viewModel.setUiTheme(ThemePreference.Dark) })
             }
         }
+        val isEn = LocalUiLanguage.current.isEnglish
         SettingsCard(S.settingsTextSizeTitle, S.settingsTextSizeSubtitle, "${(state.uiTextScale * 100).toInt()}%") {
+            val scaleIndex = UI_TEXT_SCALE_CHOICES.indexOfFirst { it == state.uiTextScale }.coerceAtLeast(0)
+            Slider(
+                value = scaleIndex.toFloat(),
+                onValueChange = { raw ->
+                    val idx = raw.roundToInt().coerceIn(0, UI_TEXT_SCALE_CHOICES.lastIndex)
+                    viewModel.setUiTextScale(UI_TEXT_SCALE_CHOICES[idx])
+                },
+                valueRange = 0f..UI_TEXT_SCALE_CHOICES.lastIndex.toFloat(),
+                steps = (UI_TEXT_SCALE_CHOICES.size - 2).coerceAtLeast(0),
+                modifier = Modifier.fillMaxWidth(),
+            )
             WrapRow {
                 UI_TEXT_SCALE_CHOICES.forEach { scale ->
                     ChipButton(
@@ -5168,10 +5276,71 @@ private fun MiscSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modi
             }
         }
         SettingsCard(S.uiModeTitle, S.uiModeSubtitle, state.uiMode) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+            WrapRow {
                 ChipButton(S.uiModeFull, selected = state.uiMode == "full", onClick = { viewModel.setUiMode("full") })
                 ChipButton(S.uiModeSimple, selected = state.uiMode == "simple", onClick = { viewModel.setUiMode("simple") })
+                ChipButton(if (isEn) "Custom" else "カスタム", selected = state.uiMode == "custom", onClick = { viewModel.setUiMode("custom") })
             }
+            if (state.uiMode == "custom") {
+                SettingCheckRow(
+                    checked = state.captionVisible,
+                    text = if (isEn) "Show work caption in viewer" else "ビューアで詞書きを表示",
+                    onCheckedChange = viewModel::setCaptionVisible,
+                )
+                SettingCheckRow(
+                    checked = state.drawMotionEnabled,
+                    text = if (isEn) "Drawing wait motion" else "描画待機モーションを有効化",
+                    onCheckedChange = viewModel::setDrawMotionEnabled,
+                )
+            }
+        }
+        SettingsCard(
+            if (isEn) "Work caption" else "詞書きの表示",
+            if (isEn) "Visibility, writing direction, and vertical placement" else "表示のオン/オフ・縦横・左右位置",
+            if (state.captionVisible) "ON" else "OFF",
+        ) {
+            SettingCheckRow(
+                checked = state.captionVisible,
+                text = S.viewerCaptionShow,
+                onCheckedChange = viewModel::setCaptionVisible,
+            )
+            WrapRow {
+                ChipButton(
+                    S.viewerCaptionHorizontal,
+                    selected = !state.captionVertical,
+                    onClick = { viewModel.setCaptionVertical(false) },
+                )
+                ChipButton(
+                    S.viewerCaptionVertical,
+                    selected = state.captionVertical,
+                    onClick = { viewModel.setCaptionVertical(true) },
+                )
+            }
+            if (state.captionVertical) {
+                WrapRow {
+                    ChipButton(
+                        S.viewerCaptionLeft,
+                        selected = state.captionPosition == CaptionPosition.Left,
+                        onClick = { viewModel.setCaptionPosition(CaptionPosition.Left) },
+                    )
+                    ChipButton(
+                        S.viewerCaptionRight,
+                        selected = state.captionPosition == CaptionPosition.Right,
+                        onClick = { viewModel.setCaptionPosition(CaptionPosition.Right) },
+                    )
+                }
+            }
+        }
+        SettingsCard(
+            if (isEn) "Drawing motion" else "描画モーション",
+            if (isEn) "Animate mascot and progress pulse while waiting" else "描画待機中のマスコットと進行アニメーション",
+            if (state.drawMotionEnabled) "ON" else "OFF",
+        ) {
+            SettingCheckRow(
+                checked = state.drawMotionEnabled,
+                text = if (isEn) "Enable drawing motion" else "描画モーションをオンにする",
+                onCheckedChange = viewModel::setDrawMotionEnabled,
+            )
         }
         SettingsCard(
             S.displaySafeMarginsTitle,
@@ -5283,6 +5452,8 @@ internal fun VersionInfoPanel(viewModel: InkuViewModel, modifier: Modifier = Mod
             VersionInfoRow("build type", BuildConfig.BUILD_TYPE)
             VersionInfoRow("applicationId", BuildConfig.APPLICATION_ID)
             VersionInfoRow("render engine", renderEngineIdentity)
+            VersionInfoRow("canvas schema", CanvasAspects.REGISTRY_SCHEMA)
+            VersionInfoRow("platform", "Android API ${android.os.Build.VERSION.SDK_INT}")
         }
         val context = LocalContext.current
         val ddl3dRegistered = remember(context) { ddl3dRegistration(context) }
@@ -5293,6 +5464,7 @@ internal fun VersionInfoPanel(viewModel: InkuViewModel, modifier: Modifier = Mod
             }
             if (noticesOpen) Ddl3DNoticesDialog(registered, onDismiss = { noticesOpen = false })
         }
+        AboutInkuExtendedSections()
     }
 }
 
@@ -6318,6 +6490,7 @@ private fun SettingsListItem(mark: String, title: String, sub: String, onClick: 
 private fun settingsPaneTitle(pane: SettingsPane): String = when (pane) {
     SettingsPane.Home -> S.settings
     SettingsPane.DrawDefaults -> if (LocalUiLanguage.current.isEnglish) "Drawing defaults" else "描くときのデフォルト"
+    SettingsPane.DrawingLog -> if (LocalUiLanguage.current.isEnglish) "Drawing log" else "描画ログ"
     SettingsPane.Models -> S.modelSettings
     SettingsPane.ChatGpt -> S.chatGptPlan
     SettingsPane.Demo -> S.demo
@@ -6331,6 +6504,7 @@ private fun settingsPaneTitle(pane: SettingsPane): String = when (pane) {
 private fun settingsPaneSubtitle(pane: SettingsPane): String = when (pane) {
     SettingsPane.Home -> "List + Detail"
     SettingsPane.DrawDefaults -> if (LocalUiLanguage.current.isEnglish) "Description / Image / Batch" else "記述・画像・バッチ"
+    SettingsPane.DrawingLog -> if (LocalUiLanguage.current.isEnglish) "Latest 100 runs" else "直近 100 件"
     SettingsPane.Models -> "OpenAI / Claude / Gemini / NVIDIA"
     SettingsPane.ChatGpt -> S.chatGptConnectionSubtitle
     SettingsPane.Demo -> S.demoSubtitle

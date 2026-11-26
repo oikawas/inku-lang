@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Work pack refinement records can carry the Saijiki edition used by the original DDL.
+
 - Android counts lineage generations in the shared core and shows “Lineage maximum-current” on Works cards and in the full-screen viewer menu. Long-press the label to see what the numbers mean.
 
 - Swift counts lineage generations in the shared core and shows the maximum and current generations on the workspace lineage tab.

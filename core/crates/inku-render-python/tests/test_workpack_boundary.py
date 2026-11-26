@@ -48,6 +48,10 @@ def test_refinement_fixture_passes_through_workpack_byte_facades():
             request = {"kind": "header", **{key: payload[key] for key in ("counts", "producer", "exported_at")}}
         else:
             assert result.pop("outcome") == "record"
+            if result["kind"] == "refinement":
+                assert result["identity"] == {
+                    "history_id": payload["history_id"], "saijiki": payload.get("saijiki"),
+                }
             records.append(result)
             request = {"kind": payload.pop("kind"), "record": payload}
         assert pipeline_workpack_encode_line(json.dumps(request).encode()) == {"line": line, "error": None}

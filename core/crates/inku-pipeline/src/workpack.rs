@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::LazyLock;
 
+use inku_ddl::{SAIJIKI_ASSET_ID, SAIJIKI_V1_ASSET_ID, SAIJIKI_V2_ASSET_ID, SAIJIKI_V3_ASSET_ID};
 use serde::Deserialize;
 use serde_json::{Value, json, value::RawValue};
 use unicode_segmentation::UnicodeSegmentation;
@@ -229,13 +230,14 @@ const REFINEMENT_OBJECTS: [&str; 5] = [
     "description_ddl",
     "image_ddl",
 ];
-const REFINEMENT_FIELDS: [&str; 6] = [
+const REFINEMENT_FIELDS: [&str; 7] = [
     "history_id",
     "config",
     "options",
     "authority",
     "definition_locks",
     "image_provenance",
+    "saijiki",
 ];
 const REFINEMENT_OPTIONS: [(&str, &[&str]); 3] = [
     ("catalog_mode", &["fixed", "auto", "random"]),
@@ -251,6 +253,19 @@ fn validate_refinement(row: &RawObject<'_>, writing: bool) -> Check<()> {
     };
     if !read::<String>(row, "history_id").is_some_and(|id| !id.is_empty()) {
         return Err(invalid("refinement history_id"));
+    }
+    if row.contains_key("saijiki") {
+        let edition = read::<String>(row, "saijiki")
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| invalid("refinement saijiki"))?;
+        if writing
+            && !matches!(
+                edition.as_str(),
+                SAIJIKI_V1_ASSET_ID | SAIJIKI_V2_ASSET_ID | SAIJIKI_V3_ASSET_ID | SAIJIKI_ASSET_ID
+            )
+        {
+            return Err(invalid("refinement saijiki"));
+        }
     }
     // These objects can come from older builds. Their contents are checked
     // when a saved work is refined, not while importing the pack.
@@ -432,7 +447,8 @@ fn read_line_inner(line: &[u8], line_number: u64) -> Check<Value> {
         "lineage_edge" => {
             json!({"id":key,"parent":read::<String>(&row,"parent_node_id"),"child":read::<String>(&row,"child_node_id")})
         }
-        "annotation" | "refinement" => json!({"history_id":key}),
+        "annotation" => json!({"history_id":key}),
+        "refinement" => json!({"history_id":key,"saijiki":read::<String>(&row,"saijiki")}),
         _ => json!({"id":key,"target_node_id":read::<String>(&row,"target_node_id")}),
     };
     Ok(json!({"outcome":"record","kind":kind,"key":key,"identity":identity}))

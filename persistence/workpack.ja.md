@@ -34,6 +34,7 @@ annotation は `history_id`、`note`（null または前後の空白を除く 24
 | 欄 | 必須 | JSON の型と制約 |
 | --- | --- | --- |
 | `history_id` | はい | 空でない文字列 |
+| `saijiki` | いいえ | 空でない文字列。書き出しは `inku.saijiki.v1`〜`inku.saijiki.v4` を許す。無ければ推敲の記録なしとして取り込む |
 | `config` | はい | 保存した `PipelineConfig` のオブジェクト |
 | `options` | はい | オブジェクト。任意の鍵は `catalog_mode`（`fixed`・`auto`・`random`）、`route`（`stages`・`read_and_draw`）、`ui_lang`（`ja`・`en`） |
 | `authority` | はい | オブジェクト。 `authority` は `description_authoritative`・`ddl_authoritative`・`legacy_unknown` のいずれか、`origin` は `stage1_generated`・`user_authored_ddl` のいずれか |
@@ -54,6 +55,10 @@ annotation は `history_id`、`note`（null または前後の空白を除く 24
 | `composition` | 引き継がない選びなので省く |
 | `catalog_mode`・`route`・`ui_lang` | `refinement.options` の同名の鍵 |
 
-診断、provider の使用量・計測値・個人の接続文脈・ChatGPT の固定、batch・保存・数え・developer の鍵、`catalog_reading`、`chunk_plugin_offers`、`presentation`、`clip` は運ばない。ホスト側の `variation_id`・`revision`・`ddl_digest`・`score_sha256`・`protocol_version` は取り込み先で作り直す。`document` は history の `ddl` と `source_text` から作り直す。
+診断、provider の使用量・計測値・個人の接続文脈・ChatGPT の固定、batch・保存・数え・developer の鍵、`catalog_reading`、`chunk_plugin_offers`、`presentation`、`clip` は運ばない。ホスト側の `variation_id`・`revision`・`ddl_digest`・`score_sha256`・`protocol_version` は取り込み先で作り直す。
+
+書き出すホストは document の `saijiki` をそのまま書く。保存した document に欄がなければ、`inku.saijiki.v1` を明示する。取り込み時に refinement の版が無ければ、推敲の文脈を作らず、作品・節・注・奥書は従来どおり取り込む。版を推測しない。`workpack_plan` は版なしの行も返すので、ホストは `workpack_read_line` の identity の `saijiki` が null かどうかで判断する。
+
+document を作り直すとき、`source` は history の `ddl`、`language` は history の `instruction_lang_resolved`（無ければ `config.language`）、`macro_locks` は `definition_locks`、`saijiki` は refinement の版を使う。`inku.saijiki.v1` は保存済み document の形に合わせて `saijiki` を書かず、従来と同じ手順で移し替える。
 
 共通 fixture は [従来の最小パック](fixtures/workpack-minimal.inkupack) と [推敲の記録を含むパック](fixtures/workpack-refinement.inkupack)。

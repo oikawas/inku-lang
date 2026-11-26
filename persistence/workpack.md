@@ -34,6 +34,7 @@ Allow at most one `refinement` row per work, with a matching history row in the 
 | Field | Required | JSON type and constraints |
 | --- | --- | --- |
 | `history_id` | Yes | Nonempty string |
+| `saijiki` | No | Nonempty string. Writers accept `inku.saijiki.v1` through `inku.saijiki.v4`. If absent, import the work without refinement context |
 | `config` | Yes | Saved `PipelineConfig` object |
 | `options` | Yes | Object with optional keys `catalog_mode` (`fixed`, `auto`, `random`), `route` (`stages`, `read_and_draw`), and `ui_lang` (`ja`, `en`) |
 | `authority` | Yes | Object with `authority` (`description_authoritative`, `ddl_authoritative`, or `legacy_unknown`) and `origin` (`stage1_generated` or `user_authored_ddl`) |
@@ -54,6 +55,10 @@ On import the core checks that `config` and the saved records are objects. It ch
 | `composition` | Omitted because a child does not inherit this choice |
 | `catalog_mode`, `route`, `ui_lang` | Keys of the same name in `refinement.options` |
 
-Exclude diagnostics, provider usage and metrics, personal provider context, ChatGPT pins, batch, save, counting and developer keys, `catalog_reading`, `chunk_plugin_offers`, `presentation` and `clip`. The destination rebuilds host values `variation_id`, `revision`, `ddl_digest`, `score_sha256` and `protocol_version`. It reconstructs `document` from history's `ddl` and `source_text`.
+Exclude diagnostics, provider usage and metrics, personal provider context, ChatGPT pins, batch, save, counting and developer keys, `catalog_reading`, `chunk_plugin_offers`, `presentation` and `clip`. The destination rebuilds host values `variation_id`, `revision`, `ddl_digest`, `score_sha256` and `protocol_version`.
+
+On export, copy the document's `saijiki`. If the saved document omits it, write `inku.saijiki.v1` explicitly. If the refinement omits the edition, import the work, lineage nodes and edges, annotation, and colophon as usual and skip the refinement context. Do not infer an edition. `workpack_plan` still returns those rows, so the host checks for null in the `saijiki` identity field returned by `workpack_read_line`.
+
+To reconstruct the document, use history's `ddl` as `source`, history's `instruction_lang_resolved` as `language` (falling back to `config.language`), `definition_locks` as `macro_locks`, and the refinement's edition as `saijiki`. For `inku.saijiki.v1`, omit `saijiki` from the reconstructed document and use the existing migration path for saved v1 documents.
 
 Shared fixtures include the [original minimal pack](fixtures/workpack-minimal.inkupack) and the [pack with refinement records](fixtures/workpack-refinement.inkupack).

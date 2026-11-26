@@ -198,7 +198,7 @@ fn refinement_reader_ignores_unknown_fields_and_keeps_opaque_objects() {
         let result = as_json(&read_line(future.to_string().as_bytes(), 13));
         assert_eq!(
             result,
-            json!({"outcome":"record","kind":"refinement","key":"work-2","identity":{"history_id":"work-2"}})
+            json!({"outcome":"record","kind":"refinement","key":"work-2","identity":{"history_id":"work-2","saijiki":null}})
         );
         future.as_object_mut().unwrap().remove("kind");
         assert!(
@@ -206,6 +206,40 @@ fn refinement_reader_ignores_unknown_fields_and_keeps_opaque_objects() {
                 .0
                 .is_none(),
             "{field}"
+        );
+    }
+}
+
+#[test]
+fn refinement_saijiki_is_optional_and_readers_accept_future_editions() {
+    let mut row = as_json(REFINED.lines().last().unwrap().as_bytes());
+    let read = |row: &Value| as_json(&read_line(row.to_string().as_bytes(), 13));
+    assert_eq!(
+        read(&row)["identity"],
+        json!({"history_id":"work-2","saijiki":null})
+    );
+    for invalid in [json!(""), json!(4), Value::Null] {
+        row["saijiki"] = invalid;
+        assert_eq!(read(&row)["reason"], "refinement saijiki");
+    }
+    row["saijiki"] = json!("inku.saijiki.v9");
+    assert_eq!(read(&row)["identity"]["saijiki"], "inku.saijiki.v9");
+    row.as_object_mut().unwrap().remove("kind");
+    let (line, error) = encode(json!({"kind":"refinement","record":row}));
+    assert!(line.is_none());
+    assert_eq!(as_json(&error.unwrap())["reason"], "refinement saijiki");
+    for edition in [
+        "inku.saijiki.v1",
+        "inku.saijiki.v2",
+        "inku.saijiki.v3",
+        "inku.saijiki.v4",
+    ] {
+        row["saijiki"] = json!(edition);
+        let (line, error) = encode(json!({"kind":"refinement","record":row}));
+        assert!(error.is_none(), "{edition}");
+        assert_eq!(
+            as_json(&read_line(&line.unwrap(), 13))["identity"]["saijiki"],
+            edition
         );
     }
 }

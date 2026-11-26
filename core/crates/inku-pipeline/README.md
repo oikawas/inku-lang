@@ -91,7 +91,9 @@ JSON bytes. Line bytes exclude the newline.
 - `workpack_read_line` validates a raw line of up to 64 MiB. Line 1 returns
   `outcome: "header"`, `format_version`, `counts`, and `producer`. Known records
   return `outcome: "record"`, `kind`, `key`, and a small `identity` object.
-  Unknown record kinds return `outcome: "unknown_kind"`. A refusal includes
+  A refinement identity includes `history_id` and `saijiki` (string or null).
+  The host uses the edition to decide whether it can restore refinement
+  context. Unknown record kinds return `outcome: "unknown_kind"`. A refusal includes
   `outcome: "refused"`, `code`, `reason`, and `line`.
 - `workpack_plan` takes `action: "plan"`, header `counts`, and a file-ordered
   `records` array of the `kind`, `key`, and `identity` values from the reader.

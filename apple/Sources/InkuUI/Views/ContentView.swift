@@ -915,11 +915,11 @@ public struct ContentView: View {
                         defer { workPackImporting = false }
                         guard !model.isBusy, !automation.isOccupied else { return }
                         do {
-                            let result = try await model.importWorkPack(session.reader)
+                            _ = try await model.importWorkPack(session.reader)
                             await history.library.resetAfterRestore()
                             workPackRevision += 1
                             if workPack?.id == session.id { workPack = nil }
-                            workPackResult = model.display.label("\(result.workIDs.count) 作品を取り込み、\(result.skipped) 作品を飛ばしました", "Imported \(result.workIDs.count) works; skipped \(result.skipped)")
+                            workPackResult = model.status
                         } catch { model.errorText = model.failureMessage(error) }
                     }
                 } label: {

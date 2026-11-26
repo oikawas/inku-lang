@@ -23,11 +23,14 @@ public struct WorkPackDecision: Decodable, Sendable, Equatable {
     public let edgeIDs: [String]
     let annotationIDs: [String]
     let colophonIDs: [String]
+    let refinementIDs: [String]
     public let skipped: Int
+    public internal(set) var refinementContextsSkipped = 0
 
     enum CodingKeys: String, CodingKey {
         case workIDs = "works", nodeRoots = "node_roots", edgeIDs = "edges"
         case annotationIDs = "annotations", colophonIDs = "colophons", skipped
+        case refinementIDs = "refinements"
     }
 }
 

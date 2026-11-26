@@ -35,7 +35,7 @@ Tap **Share** in the viewer to open the iOS share sheet with the work’s share 
 2. **From the Web.** Open inku in Chrome on your iPhone and use **Export work pack** under **Export** to download the file.
 3. Open the received file with inku. You can also save it to Files and choose it via **⋯** → **Import work pack** on home. Review the preview and counts, then tap **Import**. If a drawing is in progress, wait for it to finish.
 
-Matching works are skipped, and their stars and comments on the receiving device are kept. You can view, share, and star imported works. Work packs omit the source execution records that hold the saved drawing conditions. Refinement options that need those conditions, such as **Change the description**, are disabled for imported works.
+Matching works are skipped, and their stars and comments on the receiving device are kept. You can view, share, and star imported works. If a work contains a refinement record with a Saijiki edition and its saved drawing conditions can be restored, you can also use refinements such as **Change the description**.
 
 ## Settings
 

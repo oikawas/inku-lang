@@ -20,7 +20,7 @@ public enum LibraryAnnotationMark: Sendable {
 
 /// One actor owns one SQLite writer. No database handle escapes this boundary.
 public actor InkuDatabase {
-    public static let currentSchemaVersion = 11
+    public static let currentSchemaVersion = 12
     private static let vacuumMarker = "swift-v9-vacuum-complete"
     public nonisolated let url: URL
     public nonisolated let vacuumDeferred: Bool
@@ -227,6 +227,10 @@ public actor InkuDatabase {
         if try Int.fetchOne(db, sql: "PRAGMA user_version") == 10 {
             try Self.validateSchema(db)
             try db.execute(sql: Self.resourceSQL("migration-v11"))
+        }
+        if try Int.fetchOne(db, sql: "PRAGMA user_version") == 11 {
+            try Self.validateSchema(db)
+            try db.execute(sql: Self.resourceSQL("migration-v12"))
         }
     }
 
@@ -1134,8 +1138,28 @@ public actor InkuDatabase {
         }
     }
 
-    /// Project menu eligibility without transferring/parsing/serializing every saved document.
-    /// The object/string guards mirror PipelineHost.savedAuthoringContext's required fields.
+    public func performanceContext(workID: String) throws -> Data? {
+        try queue.read { try Self.performanceContext(workID: workID, in: $0) }
+    }
+
+    static func performanceContext(workID: String, in db: Database) throws -> Data? {
+        if let separator = workID.lastIndex(of: "_"), separator != workID.startIndex {
+            let sequence = workID[workID.index(after: separator)...]
+            if !sequence.isEmpty, sequence.utf8.allSatisfy({ (48...57).contains($0) }),
+               let text = try String.fetchOne(db, sql: """
+                    SELECT json_extract(document, '$.performance')
+                    FROM (SELECT CASE WHEN json_valid(CAST(acknowledgement AS TEXT))
+                        THEN CAST(acknowledgement AS TEXT) END AS document FROM effect_acknowledgements
+                        WHERE execution_id = ? AND effect_id = ?)
+                    WHERE json_extract(document, '$.work_id') = ? AND json_type(document, '$.performance') = 'object'
+                    """, arguments: [String(workID[..<separator]), "save-render:" + sequence, workID]) {
+                return Data(text.utf8)
+            }
+        }
+        return try Data.fetchOne(db, sql: "SELECT context FROM imported_performance_contexts WHERE work_id = ?", arguments: [workID])
+    }
+
+    /// Project menu eligibility without transferring each complete saved document.
     public func savedAuthoringSummaries(locations: [(workID: String, executionID: String, effectID: String)]) throws -> [String: SavedAuthoringSummary] {
         guard !locations.isEmpty else { return [:] }
         return try queue.read { db in
@@ -1147,10 +1171,15 @@ public actor InkuDatabase {
                 let rows = try Row.fetchAll(db, sql: """
                     WITH wanted(work_id, execution_id, effect_id) AS (VALUES \(values)),
                     records AS (
-                        SELECT wanted.work_id, CASE WHEN json_valid(CAST(a.acknowledgement AS TEXT))
-                            THEN CAST(a.acknowledgement AS TEXT) ELSE '{}' END AS document
-                        FROM wanted JOIN effect_acknowledgements a
+                        SELECT wanted.work_id, CASE
+                            WHEN json_valid(CAST(a.acknowledgement AS TEXT))
+                            THEN CAST(a.acknowledgement AS TEXT)
+                            WHEN imported.context IS NOT NULL
+                            THEN json_object('work_id', wanted.work_id, 'performance', json(CAST(imported.context AS TEXT)))
+                            ELSE '{}' END AS document, a.acknowledgement IS NULL AS imported
+                        FROM wanted LEFT JOIN effect_acknowledgements a
                         ON a.execution_id = wanted.execution_id AND a.effect_id = wanted.effect_id
+                        LEFT JOIN imported_performance_contexts imported ON imported.work_id = wanted.work_id
                     )
                     SELECT work_id, json_extract(document, '$.performance.authority.authority') AS authority,
                            json_extract(document, '$.performance.authority.origin') AS origin,
@@ -1164,7 +1193,7 @@ public actor InkuDatabase {
                     AND json_type(document, '$.performance.authority') = 'object'
                     AND json_type(document, '$.performance.authority.authority') = 'text'
                     AND json_type(document, '$.performance.authority.origin') = 'text'
-                    AND json_type(document, '$.performance.authority.revision') = 'text'
+                    AND (imported OR json_type(document, '$.performance.authority.revision') = 'text')
                     """, arguments: StatementArguments(arguments))
                 for row in rows {
                     result[row["work_id"]] = SavedAuthoringSummary(authority: row["authority"], origin: row["origin"],
@@ -1187,10 +1216,15 @@ public actor InkuDatabase {
                 let rows = try Row.fetchAll(db, sql: """
                     WITH wanted(work_id, execution_id, effect_id) AS (VALUES \(values)),
                     records AS (
-                        SELECT wanted.work_id, CASE WHEN json_valid(CAST(a.acknowledgement AS TEXT))
-                            THEN CAST(a.acknowledgement AS TEXT) ELSE '{}' END AS document
-                        FROM wanted JOIN effect_acknowledgements a
+                        SELECT wanted.work_id, CASE
+                            WHEN json_valid(CAST(a.acknowledgement AS TEXT))
+                            THEN CAST(a.acknowledgement AS TEXT)
+                            WHEN imported.context IS NOT NULL
+                            THEN json_object('work_id', wanted.work_id, 'performance', json(CAST(imported.context AS TEXT)))
+                            ELSE '{}' END AS document, a.acknowledgement IS NULL AS imported
+                        FROM wanted LEFT JOIN effect_acknowledgements a
                         ON a.execution_id = wanted.execution_id AND a.effect_id = wanted.effect_id
+                        LEFT JOIN imported_performance_contexts imported ON imported.work_id = wanted.work_id
                     )
                     SELECT work_id,
                         json_extract(document, '$.performance.presentation.provenance.displayLabel') AS label,
@@ -1383,7 +1417,9 @@ public actor InkuDatabase {
         if version == 9 { return ninth }
         let tenth = ninth + "\n" + (try resourceSQL("migration-v10"))
         if version == 10 { return tenth }
-        return tenth + "\n" + (try resourceSQL("migration-v11"))
+        let eleventh = tenth + "\n" + (try resourceSQL("migration-v11"))
+        if version == 11 { return eleventh }
+        return eleventh + "\n" + (try resourceSQL("migration-v12"))
     }
 
     private struct SchemaObject: Equatable {
@@ -1422,6 +1458,7 @@ public actor InkuDatabase {
         if version >= 9 { identifiers.append("swift-v9-effect-digests") }
         if version >= 10 { identifiers.append("swift-v10-saijiki-v4") }
         if version >= 11 { identifiers.append("swift-v11-execution-updated-at") }
+        if version >= 12 { identifiers.append("swift-v12-imported-performance-contexts") }
         guard try schemaObjects(in: db) == expectedObjects else { throw PersistenceError.unknownSchema }
         let actualIdentifiers = try String.fetchAll(db, sql: "SELECT identifier FROM schema_migrations ORDER BY identifier")
         let completedIdentifiers = version >= 9 ? (identifiers + [vacuumMarker]).sorted() : identifiers

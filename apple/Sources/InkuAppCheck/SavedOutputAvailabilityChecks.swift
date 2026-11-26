@@ -32,6 +32,20 @@ func runSavedOutputAvailabilityChecks() async throws {
     // The current editor forks a new execution. Exercise the older same-execution
     // revision explicitly so this check still covers unavailable historical output.
     let host = PipelineHost(database: database, transport: provider)
+    let pack = folder.appendingPathComponent("refinement.inkupack")
+    try await database.exportWorkPack(ids: [parent.id], to: pack, host: "test", appVersion: "1", build: 1)
+    let importedDB = try InkuDatabase(url: folder.appendingPathComponent("imported.sqlite"))
+    let imported = try await importedDB.importWorkPack(WorkPackReader(url: pack),
+        validateContext: PipelineHost.validateImportedPerformance)
+    let importedHost = PipelineHost(database: importedDB, transport: provider)
+    let importedContext = try await importedHost.savedPerformanceContext(workID: parent.id)
+    let importedSummaries = try await importedHost.savedAuthoringSummaries(workIDs: [parent.id])
+    guard imported.workIDs == [parent.id], imported.refinementContextsSkipped == 0,
+          importedContext["presentation"].object == nil, importedContext["provider_metrics"].array == nil,
+          importedSummaries[parent.id]?.authority == parentContext.authority else {
+        throw CheckFailure.message("Work-pack round trip did not restore the saved refinement context")
+    }
+    _ = try await importedHost.makeSavedScoreReplayPlan(workID: parent.id)
     let later = try await host.perform(executionID: executionID,
         command: .commitUserDDL(expectedRevision: app.authoringRevision, source: "place one blue circle at center."),
         parentWorkID: parent.id, derivationKind: "ddl_edit")

@@ -18,7 +18,7 @@ Server registry v5の`image_provenance`と`image_ddl`はServerのhost拡張と�
 
 Androidの現行物理正本は生成済み[Room schema 14](../android/app/schemas/app.inku.mobile.data.db.InkuDatabase/14.json)。`history_items.normalized_ddl`と`ddl_source_origin`はともにNULL可のTEXTであり、旧`expanded_ddl`列を持たない。共通checkerはServer、Android、Swiftの現行schemaを契約v2へ照合する。
 
-Swiftの実装は[InkuPersistence](../apple/Packages/InkuPersistence/Package.swift)。GRDB 7.11.1を[SwiftPMの解決記録](../apple/Packages/InkuPersistence/Package.resolved)で固定する。[物理schema v1のSQL](../apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql)に順次移行v2〜v11を適用した[現行schema export](reference/swift-schema-v11.json)が正本である。v11はannotation・奥書・未読語とprovider送信予算を含む10 tableで、v8は作品ごとの描画条件を、v9は効果のACKに要約値を持つ。v10は歳時記を移行し、v11は実行の最終書込時刻を記録する。版は論理契約v2、Room 14やServer registry v4とは独立している。[SavedWork／LineageNode／LineageEdge](../apple/Packages/InkuPersistence/Sources/InkuPersistence/Records.swift)は全共通項目を保持する。各Apple hostのDBはローカルのApplication Supportに置き、Server／AndroidのDBをSwift DBとして直接開いたり、macOS／iOSでlive DBファイルを共有したりしない。
+Swiftの実装は[InkuPersistence](../apple/Packages/InkuPersistence/Package.swift)。GRDB 7.11.1を[SwiftPMの解決記録](../apple/Packages/InkuPersistence/Package.resolved)で固定する。[物理schema v1のSQL](../apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql)に順次移行v2〜v12を適用した[現行schema export](reference/swift-schema-v12.json)が正本である。v12は取り込んだ推敲の文脈に加え、annotation・奥書・未読語とprovider送信予算を含む11 tableで、v8は作品ごとの描画条件を、v9は効果のACKに要約値を持つ。v10は歳時記を移行し、v11は実行の最終書込時刻を記録する。版は論理契約v2、Room 14やServer registry v4とは独立している。[SavedWork／LineageNode／LineageEdge](../apple/Packages/InkuPersistence/Sources/InkuPersistence/Records.swift)は全共通項目を保持する。各Apple hostのDBはローカルのApplication Supportに置き、Server／AndroidのDBをSwift DBとして直接開いたり、macOS／iOSでlive DBファイルを共有したりしない。
 
 `required_common`は宣言した全hostが保存または決定的に公開する事実、`optional_common`は共通の意味を予約しproducerのないhostによる省略を許す項目。認証・管理・端末固有のprovider/model/cacheはhost拡張である。
 
@@ -43,7 +43,7 @@ Androidの`render_seed`、`composition_seed`、`render_wild`は専用列が正�
 
 ## 現行runtimeと確認の順序
 
-Swift の現行物理 schema は [v11](reference/swift-schema-v11.json)。v11 は実行記録の最終書込時刻を追加し、既存の行には移行時刻を入れる。v10 は検証した控えを作って歳時記 v3 の作品を v4 へ移し、effect の二つの digest と過去の実行記録を保持する。以下の旧版への移行説明は当時の記録である。
+Swift の現行物理 schema は [v12](reference/swift-schema-v12.json)。v12 は取り込んだ作品の推敲の文脈を作品 ID ごとに保持する。v11 は実行記録の最終書込時刻を追加し、既存の行には移行時刻を入れる。v10 は検証した控えを作って歳時記 v3 の作品を v4 へ移し、effect の二つの digest と過去の実行記録を保持する。以下の旧版への移行説明は当時の記録である。
 
 ServerはSQLAlchemy/SQLite、AndroidはRoom/SQLiteの物理schemaを所有する。Serverの`db.init_db()`はcomposition façadeであり、新規DBを現行schemaで作り、旧二本文DBは明示的な手動DDL移行が必要として通常起動を拒否する。移行後の起動でもregistry/checksum、必要列、廃止列の不存在、FTSを確認する。凍結した旧schema/adapterは旧backupの隔離復元に使い、新規DBの定義で旧schemaを代用しない。
 
@@ -55,7 +55,7 @@ Swiftの[PipelineHost](../apple/Packages/InkuHost/Sources/InkuHost/PipelineHost.
 
 Swiftのmanual backupはSQLite Backup APIでWALを含む整合snapshotを作り、schema／integrity／保存値を検証した後、sidecar不要の単一SQLiteファイルとして新規保存先へ公開する。既存backupを上書きしない。restoreはpipelineを止め、原backupを読み取り専用で保持したまま隔離snapshotを検証し、Backup APIでactive DBを置き換える。DB本体だけのfile copyをbackupとして扱わない。
 
-SQLite backupは作品・系譜・execution／snapshot／ACK、annotation・奥書・未読語とprovider送信予算を含む全10tableを対象とする。既知のv1／v2 backupは隔離snapshotをv3へ移行してから復元する。復元直前の送信予算・待機期限・旧JSON取込記録を隔離snapshotへ保守的に統合し、古い作品backupで当日の上限をリセットしない。DBに隣接する現在の`providers.json`は[ProviderSettingsStore](../apple/Packages/InkuHost/Sources/InkuHost/ProviderSettings.swift)が別に保存し、API keyはKeychain、Personal ChatGPTの資格情報は別の暗号化vaultに保持するため、SQLite backup／restoreにこれらのファイル・credentialは含まれない。Swiftの自動backupは検証成功したsnapshotだけを世代管理し、検索は全件SQLで行う。専用FTS indexと旧Server／Android物理DBのimportは未対応。旧history.json配列は現行Webの復元形式ではなく、`DDLSource`の旧本文選択helperやDDL＋plugin package importとは別の境界である。
+SQLite backupは作品・系譜・execution／snapshot／ACK、annotation・奥書・未読語とprovider送信予算を含む取り込んだ推敲の文脈も含む全11tableを対象とする。既知のv1／v2 backupは隔離snapshotをv3へ移行してから復元する。復元直前の送信予算・待機期限・旧JSON取込記録を隔離snapshotへ保守的に統合し、古い作品backupで当日の上限をリセットしない。DBに隣接する現在の`providers.json`は[ProviderSettingsStore](../apple/Packages/InkuHost/Sources/InkuHost/ProviderSettings.swift)が別に保存し、API keyはKeychain、Personal ChatGPTの資格情報は別の暗号化vaultに保持するため、SQLite backup／restoreにこれらのファイル・credentialは含まれない。Swiftの自動backupは検証成功したsnapshotだけを世代管理し、検索は全件SQLで行う。専用FTS indexと旧Server／Android物理DBのimportは未対応。旧history.json配列は現行Webの復元形式ではなく、`DDLSource`の旧本文選択helperやDDL＋plugin package importとは別の境界である。
 
 ## Serverの手動移行
 

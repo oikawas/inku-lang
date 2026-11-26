@@ -1,12 +1,96 @@
 import Foundation
+import GRDB
 import XCTest
 @testable import InkuPersistence
 
 final class WorkPackTests: XCTestCase {
-    private func fixture() -> URL {
+    private func fixture(_ name: String = "workpack-minimal") -> URL {
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<6 { root.deleteLastPathComponent() }
-        return root.appendingPathComponent("persistence/fixtures/workpack-minimal.inkupack")
+        return root.appendingPathComponent("persistence/fixtures/\(name).inkupack")
+    }
+
+    func testRefinementFixtureAndDuplicate() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("workpack-refinement-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let db = try InkuDatabase(url: directory.appendingPathComponent("works.sqlite"))
+        let reader = try WorkPackReader(url: fixture("workpack-refinement"))
+        let imported = try await db.importWorkPack(reader)
+        XCTAssertEqual(imported.workIDs, ["work-0", "work-1", "work-2"])
+        XCTAssertEqual(imported.nodeRoots.count, 3)
+        XCTAssertEqual(imported.annotationIDs, ["work-1"])
+        XCTAssertEqual(imported.colophonIDs.count, 1)
+        XCTAssertEqual(imported.refinementContextsSkipped, 1)
+        let first = try await db.performanceContext(workID: "work-0")
+        let current = try await db.performanceContext(workID: "work-1")
+        let unknown = try await db.performanceContext(workID: "work-2")
+        XCTAssertNil(first)
+        XCTAssertNotNil(current)
+        XCTAssertNil(unknown)
+
+        let duplicate = try await db.importWorkPack(reader)
+        XCTAssertEqual(duplicate.skipped, 3)
+        XCTAssertEqual(duplicate.refinementContextsSkipped, 0)
+        let unchanged = try await db.performanceContext(workID: "work-1")
+        XCTAssertEqual(unchanged, current)
+
+        let existingDB = try InkuDatabase(url: directory.appendingPathComponent("existing.sqlite"))
+        _ = try await existingDB.importWorkPack(WorkPackReader(url: fixture()))
+        let skipped = try await existingDB.importWorkPack(reader)
+        let absent = try await existingDB.performanceContext(workID: "work-1")
+        XCTAssertEqual(skipped.skipped, 3)
+        XCTAssertNil(absent)
+
+        _ = try await db.permanentlyDelete(ids: ["work-1"], requireTrashed: false)
+        let removed = try await db.performanceContext(workID: "work-1")
+        XCTAssertNil(removed)
+    }
+
+    func testRetiredEditionsUseCoreMigration() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("workpack-retired-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let original = try String(contentsOf: fixture("workpack-refinement"), encoding: .utf8)
+        for edition in ["inku.saijiki.v1", "inku.saijiki.v2", "inku.saijiki.v3"] {
+            let file = directory.appendingPathComponent("\(edition).inkupack")
+            let old = original.replacingOccurrences(of: #""saijiki":"inku.saijiki.v4""#, with: "\"saijiki\":\"\(edition)\"")
+            XCTAssertNotEqual(old, original)
+            try old.write(to: file, atomically: true, encoding: .utf8)
+            let db = try InkuDatabase(url: directory.appendingPathComponent("\(edition).sqlite"))
+            let result = try await db.importWorkPack(WorkPackReader(url: file))
+            XCTAssertEqual(result.refinementContextsSkipped, 1, edition)
+            let bytes = try await db.performanceContext(workID: "work-1")
+            let context = try XCTUnwrap(bytes, edition)
+            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: context) as? [String: Any])
+            let document = try XCTUnwrap(object["document"] as? [String: Any])
+            let savedWork = try await db.work(id: "work-1")
+            XCTAssertEqual(document["saijiki"] as? String, "inku.saijiki.v4")
+            XCTAssertEqual(document["source"] as? String, savedWork?.ddl)
+        }
+    }
+
+    func testV11UpgradePreservesImportedWorks() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("workpack-v11-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appendingPathComponent("works.sqlite")
+        let fresh = try InkuDatabase(url: url)
+        _ = try await fresh.importWorkPack(WorkPackReader(url: fixture()))
+        let raw = try DatabaseQueue(path: url.path)
+        try await raw.write { db in
+            try db.execute(sql: """
+                DROP TABLE imported_performance_contexts;
+                DELETE FROM schema_migrations WHERE identifier = 'swift-v12-imported-performance-contexts';
+                PRAGMA user_version = 11;
+                """)
+        }
+        try raw.close()
+        let migrated = try InkuDatabase(url: url)
+        let restored = try await migrated.work(id: "work-1")
+        let context = try await migrated.performanceContext(workID: "work-1")
+        XCTAssertNotNil(restored)
+        XCTAssertNil(context)
     }
     func testFixtureImportDuplicateAndRoundTrip() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("workpack-tests-\(UUID().uuidString)")

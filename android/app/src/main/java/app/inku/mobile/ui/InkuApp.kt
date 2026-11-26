@@ -41,7 +41,9 @@ import app.inku.mobile.ui.info.GenerationInfoExtrasCard
 import app.inku.mobile.ui.info.GenerationInfoTab
 import app.inku.mobile.ui.info.WorkInfoSheet
 import app.inku.mobile.ui.info.extractWorkExtraMetrics
+import app.inku.mobile.ui.refinement.CompositionFormSheet
 import app.inku.mobile.ui.refinement.RefinementCandidateCompareDialog
+import app.inku.mobile.ui.refinement.RefinementPlaceSheet
 import app.inku.mobile.ui.refinement.RefinementTargetWorkCard
 import app.inku.mobile.ui.refinement.WorkActionsBottomSheet
 import app.inku.mobile.ui.refinement.WorkSketchBottomSheet
@@ -564,6 +566,8 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
         state.canvasSelectionOpen -> viewModel::closeTransientPanel
         state.workActionsTarget != null -> viewModel::closeWorkActions
         state.workSketchTarget != null -> viewModel::closeWorkSketch
+        state.compositionFormTarget != null -> viewModel::closeCompositionFormSheet
+        state.workPlaceTarget != null -> viewModel::closeWorkPlaceSheet
         state.tab == AppTab.Settings && state.settingsPane != SettingsPane.Home ->
             ({ viewModel.setSettingsPane(SettingsPane.Home) })
         state.tab == AppTab.Settings -> viewModel::closeSettings
@@ -672,6 +676,8 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
                 // After the dialogs it may be asked from, so it is drawn over them.
                 state.discardConfirm?.let { DiscardConfirmDialog(it, viewModel) }
                 state.workSketchTarget?.let { WorkSketchDialog(it, state, viewModel) }
+                state.compositionFormTarget?.let { CompositionFormSheet(it, state, viewModel) }
+                state.workPlaceTarget?.let { RefinementPlaceSheet(it, state, viewModel) }
                 if (state.canvasSearchOpen) {
                     val history by viewModel.historyItems.collectAsState()
                     val byId = remember(history) { history.associateBy { it.id } }
@@ -3425,6 +3431,7 @@ private fun CanvasHeroCard(
     if (showControls && workInfoOpen && state.refinementPreviewId == null) item?.let {
         WorkInfoSheet(
             item = it,
+            viewModel = viewModel,
             onOpenGenerationInfo = { generationInfoOpen = true },
             onDismiss = { workInfoOpen = false },
         )

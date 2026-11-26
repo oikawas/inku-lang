@@ -16,11 +16,18 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -97,12 +104,21 @@ fun extractWorkExtraMetrics(item: HistoryItemEntity): WorkExtraMetrics {
 @Composable
 internal fun WorkInfoSheet(
     item: HistoryItemEntity,
+    viewModel: InkuViewModel,
     onOpenGenerationInfo: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val isEn = LocalUiLanguage.current.isEnglish
     val strings = LocalStrings.current
     val clipboard = LocalClipboardManager.current
+    val annotation by remember(item.id) { viewModel.observeWorkAnnotation(item.id) }.collectAsState(initial = null)
+    var noteDraft by remember(item.id) { mutableStateOf("") }
+    var forRevisionDraft by remember(item.id) { mutableStateOf(false) }
+    var annotationSavedNotice by remember(item.id) { mutableStateOf(false) }
+    LaunchedEffect(annotation?.historyId, annotation?.updatedAt) {
+        noteDraft = annotation?.note.orEmpty()
+        forRevisionDraft = annotation?.forRevision ?: false
+    }
     val metrics = remember(item.id, item.renderMetadataJson, item.scoreJson) {
         extractWorkExtraMetrics(item)
     }
@@ -216,6 +232,75 @@ internal fun WorkInfoSheet(
                             }
                         }
                         Text(item.originalInput, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+
+            // Annotation: comment & revision mark
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(Dimens.radiusCard),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(Dimens.spaceM),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+                ) {
+                    Text(
+                        if (isEn) "Comment & revision mark" else "コメント・推敲の印",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = noteDraft,
+                        onValueChange = {
+                            noteDraft = it.take(app.inku.mobile.data.db.WORK_ANNOTATION_MAX_LENGTH)
+                            annotationSavedNotice = false
+                        },
+                        label = { Text(if (isEn) "Comment (up to 240 chars)" else "コメント（最大240文字）") },
+                        minLines = 2,
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            if (isEn) "Mark for revision" else "推敲の印を付ける",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = forRevisionDraft,
+                            onCheckedChange = { checked ->
+                                forRevisionDraft = checked
+                                annotationSavedNotice = false
+                                viewModel.saveWorkAnnotation(item.id, noteDraft, checked)
+                            },
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (annotationSavedNotice) {
+                            Text(
+                                strings.saved,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(
+                            onClick = {
+                                viewModel.saveWorkAnnotation(item.id, noteDraft, forRevisionDraft)
+                                annotationSavedNotice = true
+                            },
+                        ) {
+                            Text(strings.save)
+                        }
                     }
                 }
             }

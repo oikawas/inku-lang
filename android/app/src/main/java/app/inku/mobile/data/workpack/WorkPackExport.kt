@@ -24,6 +24,18 @@ internal class WorkPackExport(private val database: InkuDatabase) {
                 .put("deleted_at", node.deletedAt ?: JSONObject.NULL).put("root_node_id", node.rootNodeId ?: JSONObject.NULL)
             lines.add(requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "lineage_node").put("record", record))))
         }
+        var annotations = 0
+        database.workAnnotationDao().get(id)?.let { annotation ->
+            val record = JSONObject()
+                .put("history_id", annotation.historyId)
+                .put("note", annotation.note ?: JSONObject.NULL)
+                .put("for_revision", if (annotation.forRevision) 1 else 0)
+            val line = WorkPackEncoder.encode(JSONObject().put("kind", "annotation").put("record", record))
+            if (line != null) {
+                lines.add(line)
+                annotations++
+            }
+        }
         val link = database.sharedPipelineDao().getHistoryLink(AndroidWorkPipeline.OWNER_ID, id)
         var refinements = 0
         if (link != null && database.sharedPipelineDao().getAuthority(AndroidWorkPipeline.OWNER_ID, link.variationId) != null) {
@@ -44,7 +56,7 @@ internal class WorkPackExport(private val database: InkuDatabase) {
             } else require(reply.optString("outcome") == "omit") { "Unable to export saved context" }
         }
         val counts = JSONObject().put("history", 1).put("lineage_node", if (node == null) 0 else 1)
-            .put("lineage_edge", 0).put("annotation", 0).put("colophon", 0).put("refinement", refinements)
+            .put("lineage_edge", 0).put("annotation", annotations).put("colophon", 0).put("refinement", refinements)
         val producer = JSONObject().put("host", "android").put("app_version", BuildConfig.VERSION_NAME)
             .put("build", BuildConfig.BUILD_NUMBER).put("schema_version", InkuDatabase.SCHEMA_VERSION)
         val header = requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "header").put("counts", counts)

@@ -1,5 +1,20 @@
 # inku Android 実装メモ
 
+## 2026-11-27 推敲の高度な手：構図と法則を変える・配置の物選択パッド（Step 8b）
+
+Step 8b として、推敲メニューへ「構図と法則を変える（`composition-form`）」と「物の置き場を変える（配置の物選択パッド）」を追加した。
+
+- 構図と法則を変える（`CompositionFormSheet`）：`PaintRequest` と `AndroidWorkPipeline` の `compositionJson` を拡張し、7 種の画の型（`one_corner / all_over / bands / dividing_line / grid / flock_and_stray / unequal_triangle`）および主の法則（`B1`〜`B10` 等）を指定して親作品から描き直せるようにした（推敲メニューの LLM グループに配置）。
+- 配置の物選択パッド（`RefinementPlaceSheet`, `NativePipelineBridge.chunkMoves`）：Rust 共有コアの `inku_pipeline_uniffi::chunk_moves` を JNI 公開し、`work_boxes` で抽出した動かす物一覧と 3 つの置き場パッド（黄金分割の交点・三分割の線・中心）から、LLM 送信なしで指定位置へ移動して描き直せるようにした（推敲メニューの非 LLM グループに配置）。
+
+## 2026-11-27 作品アノテーション（Room 18・コメント・推敲の印・作品パック連携）（Step 8a）
+
+Step 8a として、作品ごとのコメントと推敲の印を保存できるアノテーション機能を Room 18 スキーマ移行とともに実装した。
+
+- Room 18 スキーマ移行（`WorkAnnotationEntity`, `WorkAnnotationDao`, `WorkAnnotationsMigration`）：独立テーブル `work_annotations`（`history_id`, `note`［最大 240 文字］, `for_revision`, `updated_at`）を `MIGRATION_17_18` で追加し、完全削除時は連動して削除する。
+- 作品パック（`.inkupack`）連携（`WorkPackExport.kt`, `WorkPackImport.kt`）：共有コアの `annotation` レコード形式で書き出し・取り込みに対応した（空アノテーションは omit）。
+- UI（`WorkInfoSheet`, `WorkViewer`, `LibraryHome`）：作品情報シートからコメント編集・推敲の印 ON/OFF を保存でき、ビューアメニューからも推敲の印を切り替えられる。ライブラリ一覧では「推敲マークのみ」フィルタとコメント文の検索、タイル上の推敲印（`✎`）表示に対応した。
+
 ## 2026-11-27 設定画面の再構成・表示と操作拡充・色カタログシート・About 拡充・描画ログ（Step 7）
 
 iPhone UI 移植の Step 7 として、設定画面の情報設計をカテゴリ別に再構成し、表示と操作・色カタログ選択・inku について・描画ログを拡充した。

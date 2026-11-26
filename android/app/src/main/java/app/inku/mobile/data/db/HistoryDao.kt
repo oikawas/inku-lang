@@ -23,10 +23,12 @@ interface HistoryDao {
     fun listActive(limit: Int, offset: Int): Flow<List<HistoryItemEntity>>
 
     @Query(
-        "SELECT id, created_at, updated_at, original_input, normalized_ddl, ddl_source_origin, stage1_model, stage2_model, " +
-            "render_hash, render_hash_short, color_catalog_id, canvas_aspect, starred, trashed, " +
-            "thumbnail_path, thumbnail_width, thumbnail_height " +
-            "FROM history_items WHERE trashed = 0 AND NOT EXISTS (SELECT 1 FROM lineage_nodes WHERE lineage_nodes.id = history_items.lineage_node_id AND lineage_nodes.state = 'lineage_only') ORDER BY created_at DESC LIMIT :limit OFFSET :offset",
+        "SELECT history_items.id, history_items.created_at, history_items.updated_at, history_items.original_input, history_items.normalized_ddl, history_items.ddl_source_origin, history_items.stage1_model, history_items.stage2_model, " +
+            "history_items.render_hash, history_items.render_hash_short, history_items.color_catalog_id, history_items.canvas_aspect, history_items.starred, history_items.trashed, " +
+            "history_items.thumbnail_path, history_items.thumbnail_width, history_items.thumbnail_height, " +
+            "work_annotations.note AS annotation_note, COALESCE(work_annotations.for_revision, 0) AS for_revision " +
+            "FROM history_items LEFT JOIN work_annotations ON work_annotations.history_id = history_items.id " +
+            "WHERE history_items.trashed = 0 AND NOT EXISTS (SELECT 1 FROM lineage_nodes WHERE lineage_nodes.id = history_items.lineage_node_id AND lineage_nodes.state = 'lineage_only') ORDER BY history_items.created_at DESC LIMIT :limit OFFSET :offset",
     )
     fun listActiveSummaries(limit: Int, offset: Int): Flow<List<HistoryListItem>>
 
@@ -34,10 +36,12 @@ interface HistoryDao {
     suspend fun canvasSearchEntries(): List<CanvasSearchEntry>
 
     @Query(
-        "SELECT id, created_at, updated_at, original_input, normalized_ddl, ddl_source_origin, stage1_model, stage2_model, " +
-            "render_hash, render_hash_short, color_catalog_id, canvas_aspect, starred, trashed, " +
-            "thumbnail_path, thumbnail_width, thumbnail_height " +
-            "FROM history_items WHERE trashed = 1 ORDER BY created_at DESC LIMIT :limit OFFSET :offset",
+        "SELECT history_items.id, history_items.created_at, history_items.updated_at, history_items.original_input, history_items.normalized_ddl, history_items.ddl_source_origin, history_items.stage1_model, history_items.stage2_model, " +
+            "history_items.render_hash, history_items.render_hash_short, history_items.color_catalog_id, history_items.canvas_aspect, history_items.starred, history_items.trashed, " +
+            "history_items.thumbnail_path, history_items.thumbnail_width, history_items.thumbnail_height, " +
+            "work_annotations.note AS annotation_note, COALESCE(work_annotations.for_revision, 0) AS for_revision " +
+            "FROM history_items LEFT JOIN work_annotations ON work_annotations.history_id = history_items.id " +
+            "WHERE history_items.trashed = 1 ORDER BY history_items.created_at DESC LIMIT :limit OFFSET :offset",
     )
     fun listTrashedSummaries(limit: Int, offset: Int): Flow<List<HistoryListItem>>
 

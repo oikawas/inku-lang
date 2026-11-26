@@ -23,7 +23,7 @@ func runLibraryParityChecks() async throws {
     for (index, run) in runs.enumerated() {
         _ = try await database.compareAndSwapExecution(id: run, expectedRevision: nil, snapshot: Data("{}".utf8))
         let provenance: [String: Any] = index < 2 ? ["batchRunID": run, "batchLineNumber": 280] : [:]
-        let performance: [String: Any] = ["presentation": ["provenance": provenance],
+        let performance: [String: Any] = ["schema": "inku.saved-work-context.v1", "host": ["presentation": ["provenance": provenance]],
             "authority": ["origin": index == 2 ? "direct_ddl" : "stage1_generated"]]
         let ack = try JSONSerialization.data(withJSONObject: ["work_id": index == 3 ? "wrong" : run + "_0", "performance": performance])
         _ = try await database.commitEffect(id: run, expectedRevision: 0, effectID: "save-render:0", snapshot: Data("{}".utf8), acknowledgement: ack)
@@ -46,7 +46,10 @@ func runLibraryParityChecks() async throws {
         try await database.libraryPage(query: LibraryQuery(text: text, canvasSearch: canvas), limit: 20).items.map(\.id)
     }
     guard try await search(firstID.uppercased()) == [firstID],
-          try await search("12345678-abcd-4321-abcd-123456789ab") == [],
+          try await search("12345678-abcd-4321-abcd-123456789ab") == [firstID],
+          try await search("123456789abc") == [firstID],
+          try await search(String(ids[0].prefix(8))) == [ids[0]],
+          try await search("aaaaaa_0") == [ids[0]],
           try await search("100%_literal") == [firstID],
           try await search("spring").count == 2,
           try await search("abcdef") == [firstID],

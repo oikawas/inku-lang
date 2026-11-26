@@ -69,6 +69,13 @@ struct LibraryRemovalSearchTests {
         }
         #expect(try await db.libraryPage(query: LibraryQuery(text: "444455556666")).items.map(\.id) == [uuid])
         #expect(try await db.libraryPage(query: LibraryQuery(text: "222222_6")).items.map(\.id) == [legacyNative])
+        for query in ["A1B2C3D4", "444455556666"] {
+            #expect(try await db.libraryPage(query: LibraryQuery(text: query, canvasSearch: true)).items.map(\.id) == [uuid])
+        }
+        for query in ["E1E2E3E4", "000000_0"] {
+            #expect(try await db.libraryPage(query: LibraryQuery(text: query, canvasSearch: true)).items.map(\.id) == [native])
+        }
+        #expect(try await db.libraryPage(query: LibraryQuery(text: "222222_6", canvasSearch: true)).items.map(\.id) == [legacyNative])
         #expect(try await db.libraryPage(query: LibraryQuery(text: "zz-not-present")).total == 0)
         #expect(try await db.list().count == 3)
     }

@@ -954,6 +954,12 @@ public actor InkuDatabase {
                     .replacingOccurrences(of: "%", with: "/%").replacingOccurrences(of: "_", with: "/_")
                 var fields = ["coalesce(h.source_text, h.input) LIKE ? ESCAPE '/'"]
                 arguments += ["%\(literal)%"]
+                if response?["prefix"] as? Bool == true {
+                    fields.append("h.id LIKE ? ESCAPE '/'"); arguments += ["\(literal)%"]
+                }
+                if response?["suffix"] as? Bool == true {
+                    fields.append("h.id LIKE ? ESCAPE '/'"); arguments += ["%\(literal)"]
+                }
                 for column in ["h.render_hash", "h.description_hash"] {
                     fields += ["\(column) LIKE ? ESCAPE '/'", "\(column) LIKE ? ESCAPE '/'"]
                     arguments += ["\(literal)%", "%\(literal)"]

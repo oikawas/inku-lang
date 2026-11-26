@@ -300,6 +300,20 @@ pub fn workpack_encode_line_bytes(request: &[u8]) -> WorkpackLineOutput {
     WorkpackLineOutput { line, error }
 }
 
+/// One JSON answer for hosts without a two-channel record (Android's JNI):
+/// `{"line":"<canonical line text>"}`, or the refusal or omit JSON as it is.
+pub fn workpack_encode_line_json(request: &[u8]) -> Vec<u8> {
+    let WorkpackLineOutput { line, error } = workpack_encode_line_bytes(request);
+    match line {
+        Some(line) => match String::from_utf8(line) {
+            Ok(text) => serde_json::to_vec(&serde_json::json!({"line": text}))
+                .expect("a line answer serializes"),
+            Err(_) => WORKPACK_INVARIANT.to_vec(),
+        },
+        None => error.unwrap_or_else(|| WORKPACK_INVARIANT.to_vec()),
+    }
+}
+
 /// The refinements that change one part of a saved Score (touches, support,
 /// color arrangement): one JSON request with an `action`, one JSON answer
 /// (`inku.saved-variants.v1`). A panic answers `{"error": "internal_invariant"}`.

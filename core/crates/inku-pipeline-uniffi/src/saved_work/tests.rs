@@ -245,3 +245,55 @@ fn history_id_search_answers_both_id_shapes() {
         );
     }
 }
+
+#[test]
+fn a_saved_document_with_the_same_locks_in_another_order_or_without_aliases_is_kept() {
+    for name in ["upgrade-android-lock-order", "upgrade-android-alias"] {
+        let request = request(name);
+        let answer = call(&request);
+        let context: Value = serde_json::from_str(ok(&answer)["bytes"].as_str().unwrap()).unwrap();
+        let saved: Value = serde_json::from_str(
+            request["facts"]["variation"]["document_json"]
+                .as_str()
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(context["document"], saved, "{name}");
+    }
+    // Another lock set is still refused.
+    let mut request = request("upgrade-android-lock-order");
+    let mut saved: Value = serde_json::from_str(
+        request["facts"]["variation"]["document_json"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    saved["macro_locks"].as_array_mut().unwrap().pop();
+    request["facts"]["variation"]["document_json"] = json!(saved.to_string());
+    assert_eq!(call(&request)["code"], "document_mismatch");
+}
+
+#[test]
+fn derive_replaces_the_config_and_records() {
+    let answer = call(&request("derive-config"));
+    let read = call(&json!({"action":"read","bytes":ok(&answer)["bytes"]}));
+    let config = &ok(&read)["context"]["config"]["compiler"];
+    assert_eq!(config["composition_seed"], "5");
+    assert_eq!(config["host"]["canvas_fit"], "contain");
+    let answer = call(&request("derive-records"));
+    let read = call(&json!({"action":"read","bytes":ok(&answer)["bytes"]}));
+    let context = &ok(&read)["context"];
+    assert_eq!(
+        context["laws_layers"],
+        json!({"layers":[],"schema":"inku.laws-layers.v1"})
+    );
+    assert!(context.get("description_ddl").is_none());
+    let parent = request("derive-records")["parent"].clone();
+    let bad = call(
+        &json!({"action":"derive","parent":parent,"changes":{"records":{"laws_layers":{"layers":1}}}}),
+    );
+    assert_eq!(bad["code"], "record_unreadable");
+    let unknown =
+        call(&json!({"action":"derive","parent":parent,"changes":{"records":{"config":{}}}}));
+    assert_eq!(unknown["code"], "invalid");
+}

@@ -258,6 +258,53 @@ const LINEAGE_GENERATIONS: fn(Vec<u8>) -> Vec<u8> = inku_pipeline_uniffi::lineag
 
 const SAVED_WORK: fn(Vec<u8>) -> Vec<u8> = inku_pipeline_uniffi::saved_work;
 
+/// Work pack line validation (`persistence/workpack.md`); `line` excludes the newline.
+#[unsafe(no_mangle)]
+#[allow(non_snake_case)]
+pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_workpackReadLine(
+    env: JNIEnv<'_>,
+    _receiver: JObject<'_>,
+    line: JByteArray<'_>,
+    line_number: jlong,
+) -> jbyteArray {
+    jni_boundary(env, null_mut(), |env| {
+        let line = read_bytes(env, line)?;
+        let number = u64::try_from(line_number).unwrap_or(0);
+        write_bytes(
+            env,
+            &inku_pipeline_uniffi::workpack_read_line_bytes(&line, number),
+        )
+    })
+}
+
+/// Work pack import selection and lineage roots.
+#[unsafe(no_mangle)]
+#[allow(non_snake_case)]
+pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_workpackPlan(
+    env: JNIEnv<'_>,
+    _receiver: JObject<'_>,
+    request: JByteArray<'_>,
+) -> jbyteArray {
+    unary_bytes(env, request, inku_pipeline_uniffi::workpack_plan)
+}
+
+/// A canonical work pack line, as `{"line":"..."}` or the refusal or omit JSON.
+#[unsafe(no_mangle)]
+#[allow(non_snake_case)]
+pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_workpackEncodeLine(
+    env: JNIEnv<'_>,
+    _receiver: JObject<'_>,
+    request: JByteArray<'_>,
+) -> jbyteArray {
+    jni_boundary(env, null_mut(), |env| {
+        let request = read_bytes(env, request)?;
+        write_bytes(
+            env,
+            &inku_pipeline_uniffi::workpack_encode_line_json(&request),
+        )
+    })
+}
+
 /// The saved work context and work pack conversions (`persistence/saved-work-context.md`).
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
@@ -610,6 +657,39 @@ mod tests {
             serde_json::from_slice::<serde_json::Value>(&output).unwrap(),
             case["expected"]
         );
+    }
+
+    #[test]
+    fn workpack_jni_answers_wrap_the_core_lines() {
+        let line = include_str!("../../../../persistence/fixtures/workpack-minimal.inkupack")
+            .lines()
+            .nth(2)
+            .unwrap();
+        let read: serde_json::Value = serde_json::from_slice(
+            &inku_pipeline_uniffi::workpack_read_line_bytes(line.as_bytes(), 3),
+        )
+        .unwrap();
+        assert_eq!(read["outcome"], "record");
+        let mut record: serde_json::Value = serde_json::from_str(line).unwrap();
+        let kind = record.as_object_mut().unwrap().remove("kind").unwrap();
+        let request = serde_json::json!({"kind": kind, "record": record});
+        let answer: serde_json::Value =
+            serde_json::from_slice(&inku_pipeline_uniffi::workpack_encode_line_json(
+                &serde_json::to_vec(&request).unwrap(),
+            ))
+            .unwrap();
+        let direct = inku_pipeline_uniffi::workpack_encode_line_bytes(
+            &serde_json::to_vec(&request).unwrap(),
+        );
+        let text = String::from_utf8(direct.line.unwrap()).unwrap();
+        assert_eq!(answer, serde_json::json!({"line": text}));
+        let omitted: serde_json::Value = serde_json::from_slice(
+            &inku_pipeline_uniffi::workpack_encode_line_json(
+                br#"{"kind":"annotation","record":{"history_id":"a","note":null,"for_revision":0}}"#,
+            ),
+        )
+        .unwrap();
+        assert_eq!(omitted, serde_json::json!({"outcome":"omit"}));
     }
 
     #[test]

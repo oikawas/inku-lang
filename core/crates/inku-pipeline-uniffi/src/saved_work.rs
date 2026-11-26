@@ -445,8 +445,10 @@ fn derive(request: &Map<String, Value>) -> Check<Value> {
     let changes = object(request.get("changes").unwrap_or(&Value::Null), "changes")
         .cloned()
         .unwrap_or_default();
-    const CHANGES: [&str; 9] = [
+    const CHANGES: [&str; 11] = [
         "variation_id",
+        "config",
+        "records",
         "authority",
         "source",
         "canvas_format_id",
@@ -469,9 +471,24 @@ fn derive(request: &Map<String, Value>) -> Check<Value> {
             context.remove(&name);
         }
     }
-    for name in ["variation_id", "render", "diagnostics", "host"] {
+    // `config` replaces the whole saved config (a redraw that changes the colour catalog,
+    // the catalogs or the composition seed); the canvas changes below apply on top of it.
+    for name in ["variation_id", "config", "render", "diagnostics", "host"] {
         if let Some(value) = changes.get(name) {
             context.insert(name.into(), value.clone());
+        }
+    }
+    // `records` maps a record name to its new value, or to null to remove it.
+    if let Some(records) = changes.get("records") {
+        for (name, value) in object(records, "records")? {
+            if !DROPPABLE.contains(&name.as_str()) || name == "diagnostics" {
+                return Err(invalid(format!("record {name}")));
+            }
+            if value.is_null() {
+                context.remove(name);
+            } else {
+                context.insert(name.clone(), value.clone());
+            }
         }
     }
     if let Some(authority) = changes.get("authority") {
@@ -786,14 +803,22 @@ fn rebuilt_document(
     if text(variation, "revision") == Some(revision)
         && let Some(stored) = stored
     {
+        // The saved document is the one the variation committed. It may list its locks in
+        // another order, or without aliases, than the core makes them from the definitions;
+        // those are the same locks, and the saved document is kept as it is.
         let rebuilt: VisibleDocument = typed(&document, "document")?;
         let saved: VisibleDocument = typed(&stored, "variation.document_json")?;
-        if rebuilt != saved {
+        if rebuilt.source != saved.source
+            || rebuilt.language != saved.language
+            || rebuilt.saijiki != saved.saijiki
+            || lock_set(&document["macro_locks"])? != lock_set(&stored["macro_locks"])?
+        {
             return Err(refuse(
                 "document_mismatch",
                 "the variation's document differs from the rebuilt one",
             ));
         }
+        return Ok(stored);
     }
     Ok(document)
 }

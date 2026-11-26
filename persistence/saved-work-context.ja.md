@@ -34,13 +34,15 @@
 - `build`：`snapshot`（`PipelineSnapshot`）、`render`、任意の `image_provenance`・`diagnostics`、`host` から作る。`delivery.source_digest` と `document.source` の sha256 が等しいこと。答えは `bytes`・`digest`・`variation_id`・`revision`・`ddl_digest`。ホストは link の行にこの 4 つを書く。
 - `derive`：親の `parent`（bytes の文字列）から子を作る。`changes` に書けるのは次の物だけ。
   - `variation_id`
+  - `config`（保存した config の全体を替える。色の表・カタログ・構図の種を替える描き直し）
+  - `records`（記録の名から新しい値への対応。null はその記録を落とす。値は core の型で確かめる）
   - `authority`（`revision` も替わる）
   - `source`（`ddl_digest` を数え直す）
   - `canvas_format_id`・`canvas_fit`（`config.compiler.host` に書く）
   - `render`・`diagnostics`・`host`
   - `drop`（落とす記録の名）
 
-  記録は既定で引き継ぎ、`drop` で名指した物だけを落とす。
+  記録は既定で引き継ぎ、`drop` で名指した物か、`records` で null にした物だけを落とす。`config` を替えた後に `canvas_format_id`・`canvas_fit` を重ねる。
 - `read`：`bytes` と任意の `expected`（`digest`・`variation_id`・`revision`・`ddl_digest`・作品の `ddl`）を確かめ、`context` を返す。古い形は `legacy_saved_context` で断る（`reason` はどの古い形か）。
 
 ## 3. 描き直し
@@ -85,7 +87,7 @@
   - Server・Android：`link`（`variation_id`・`revision`・`ddl_digest`）、`history`、`variation`（`revision`・`origin`・`authority`・`document_json`）、`render_defaults`。
   - Swift：`variation_id` と `history`。
 - 作り方：
-  - Server の document は、作品の `ddl`・`config.language`・`config.definitions` の lock・variation の版で作る。variation が同じ revision なら、その document と等しいことを確かめる。
+  - Server の document は、作品の `ddl`・`config.language`・`config.definitions` の lock・variation の版で作る。variation が同じ revision なら、その document と source・language・版が等しく、lock が名・版・digest の集合として等しい（並びと `sha256:`・aliases の有無は数えない）ことを確かめ、variation に保存した document をそのまま使う。
   - Android の記録は `render_metadata_json` から移す。
   - Swift は、取り込んだ作品の revision が無ければ "1"。保存していた描き直しの options が、§3 で作り直す物と等しいことを確かめる。
 - 歳時記の版は変えない。

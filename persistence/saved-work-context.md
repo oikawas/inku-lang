@@ -34,13 +34,15 @@ Context bytes are the core's canonical JSON (keys in lexicographic order, no spa
 - `build`: from `snapshot` (`PipelineSnapshot`), `render`, optional `image_provenance` and `diagnostics`, and `host`. `delivery.source_digest` must equal the SHA-256 of `document.source`. The answer carries `bytes`, `digest`, `variation_id`, `revision` and `ddl_digest`; the host writes the last four to its link row.
 - `derive`: a child from `parent` (the bytes text). `changes` may hold:
   - `variation_id`
+  - `config` (replaces the whole saved config, for a redraw that changes the colour catalog, catalogs or composition seed)
+  - `records` (a map from a record name to its new value, or to null to remove it; values are checked as core types)
   - `authority` (which also sets `revision`)
   - `source` (`ddl_digest` is recomputed)
   - `canvas_format_id` and `canvas_fit` (written to `config.compiler.host`)
   - `render`, `diagnostics` and `host`
   - `drop` (names of records to remove)
 
-  Records are kept unless named in `drop`.
+  Records are kept unless named in `drop` or set to null in `records`. `canvas_format_id` and `canvas_fit` apply after a `config` change.
 - `read`: checks `bytes` and optional `expected` (`digest`, `variation_id`, `revision`, `ddl_digest`, the work's `ddl`) and returns `context`. An old shape is refused with `legacy_saved_context`, with the shape as `reason`.
 
 ## 3. Redraw
@@ -85,7 +87,7 @@ Context bytes are the core's canonical JSON (keys in lexicographic order, no spa
   - Server and Android: `link` (`variation_id`, `revision`, `ddl_digest`), `history`, `variation` (`revision`, `origin`, `authority`, `document_json`) and `render_defaults`.
   - Swift: `variation_id` and `history`.
 - How each shape is rewritten:
-  - The Server document is made from the work's `ddl`, `config.language`, the locks of `config.definitions` and the variation's edition. When the variation is still at the work's revision, the two documents must be equal.
+  - The Server document is made from the work's `ddl`, `config.language`, the locks of `config.definitions` and the variation's edition. When the variation is still at the work's revision, its document must have the same source, language and edition, and the same locks as a set of name, version and digest (order, `sha256:` and aliases do not count); the variation's saved document is then kept as it is.
   - Android records move from `render_metadata_json`.
   - A Swift imported work without a revision gets "1". The saved redraw options must equal those §3 rebuilds.
 - The Saijiki edition does not change.

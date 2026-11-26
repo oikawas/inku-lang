@@ -85,7 +85,9 @@ digests, not authenticated bearer tokens for an untrusted client.
 
 UniFFI exposes `workpack_read_line(line, line_number)`, `workpack_plan(request)`
 and `workpack_encode_line(request)`. Python exposes the same functions with a
-`pipeline_` prefix in `inku_render`. Request and response metadata use UTF-8
+`pipeline_` prefix in `inku_render`. Android's JNI exposes `workpackReadLine`,
+`workpackPlan` and `workpackEncodeLine`; the last returns one JSON answer,
+`{"line":"<canonical line text>"}` or the refusal or omit JSON. Request and response metadata use UTF-8
 JSON bytes. Line bytes exclude the newline.
 
 - `workpack_read_line` validates a raw line of up to 64 MiB. Line 1 returns

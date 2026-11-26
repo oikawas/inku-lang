@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Android's native bridge gains the work pack functions `workpackReadLine`, `workpackPlan` and `workpackEncodeLine`. The saved work context rewrite keeps a saved document whose locks differ from the rebuilt ones only in order or aliases, and `derive` can replace the config and individual records.
+
 - The shared core now owns the saved work context `inku.saved-work-context.v1`: building, deriving, reading and rewriting it from each host's old shape, the redraw request, the work pack refinement conversions and the work ID search rule (`saved_work`). Work pack history lines can carry the route, sketch, composition and catalog choices of a work, so an imported work keeps them instead of showing N/A. Hosts switch to it in the next step.
 
 - Swift work packs export refinement records. Imported works can be refined when their saved settings can be restored.

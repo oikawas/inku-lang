@@ -40,9 +40,6 @@ from .schema import (
 
 AUTHORITY_PROTOCOL = "inku.variation-authority.v1"
 COMMIT_ACTION_TAG = "commit_visible_normalized_ddl"
-_LEGACY_HISTORY_FORK_CONTEXT_PROTOCOL = "inku.pipeline-history-fork-context.v1"
-_DIAGNOSTICS_HISTORY_FORK_CONTEXT_PROTOCOL = "inku.pipeline-history-fork-context.v2"
-HISTORY_FORK_CONTEXT_PROTOCOL = "inku.pipeline-history-fork-context.v3"
 # The derivations the Server draws from the parent without a run to link: the
 # color arrangement, the support, the touches, and a redraw of such a work. Their
 # child keeps the parent's laws record on its lineage edge (2026-10-20). The
@@ -59,7 +56,6 @@ LAWS_RECORD_DERIVATIONS = frozenset(
 LAWS_RECORD_KEYS = ("laws_layers", "laws_basis")
 # The snapshot's records a saved work keeps beside its config, each only when
 # the run made it. Read and draw's record (SPEC §12.6.7) joined them 2026-10-26.
-_OPTIONAL_FORK_CONTEXT_KEYS = ("completion_ranges", *LAWS_RECORD_KEYS, "description_ddl", "catalog_reading")
 # The host's records a saved work keeps, each only when the run made it: the
 # tokens its sends used by stage (2026-10-26).
 _OPTIONAL_HOST_CONTEXT_KEYS = ("provider_usage", "chunk_plugin_offers")
@@ -192,6 +188,7 @@ class LinkedHistoryForkRecord:
     host_options: dict[str, object]
     macro_catalog: dict[str, object]
     pipeline_diagnostics: dict[str, object] | None
+    fork_context_bytes: bytes = b""
     completion_ranges: object | None = None
     # The layers the laws stage placed, which "change the layout" keeps (2026-10-20).
     laws_layers: object | None = None
@@ -643,166 +640,35 @@ def _validated_state_bytes(value: bytes) -> tuple[bytes, str]:
     return value, hashlib.sha256(value).hexdigest()
 
 
-def _history_fork_context_bytes(
-    snapshot: Mapping[str, Any],
-    context: Mapping[str, Any],
-    *,
-    variation_id: str,
-    revision: str,
-    ddl_digest: str,
-    pipeline_diagnostics: Mapping[str, Any],
-) -> tuple[bytes, str]:
-    """Freeze trusted fork inputs and the raw diagnostics of this performance."""
-    authority = snapshot.get("authority")
-    document = snapshot.get("document")
-    delivery = snapshot.get("delivery")
-    config = snapshot.get("config")
-    host_options = context.get("host_options")
-    macro_catalog = context.get("macro_catalog")
-    if not all(
-        isinstance(value, Mapping)
-        for value in (
-            authority,
-            document,
-            delivery,
-            config,
-            host_options,
-            macro_catalog,
-        )
-    ):
-        raise VariationAuthorityAdapterError(
-            "history fork context requires config, document, delivery, and host metadata"
-        )
-    source = document.get("source")
-    if (
-        snapshot.get("variation_id") != variation_id
-        or authority.get("revision") != revision
-        or delivery.get("source_digest") != ddl_digest
-        or not isinstance(source, str)
-        or hashlib.sha256(source.encode("utf-8")).hexdigest() != ddl_digest
-    ):
-        raise VariationAuthorityAdapterError(
-            "history fork context does not match the committed revision"
-        )
-    payload = {
-        "protocol_version": HISTORY_FORK_CONTEXT_PROTOCOL,
-        "variation_id": variation_id,
-        "revision": revision,
-        "ddl_digest": ddl_digest,
-        "config": config,
-        "host_options": host_options,
-        "macro_catalog": macro_catalog,
-        "pipeline_diagnostics": _validate_pipeline_diagnostics(
-            pipeline_diagnostics
-        ),
-    }
-    for key in _OPTIONAL_FORK_CONTEXT_KEYS:
-        if snapshot.get(key) is not None:
-            payload[key] = snapshot[key]
-    for key in _OPTIONAL_HOST_CONTEXT_KEYS:
-        if context.get(key):
-            payload[key] = context[key]
-    encoded = _canonical_json(payload, sort_keys=True).encode("utf-8")
-    return encoded, hashlib.sha256(encoded).hexdigest()
+def _read_saved_context(row: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, object] | None]:
+    from ..saved_work import saved_work
 
-
-def _validate_pipeline_diagnostics(value: object) -> dict[str, object]:
-    # Plugin explanations and render warnings are kept only when there are any.
-    optional = {"plugin_diagnostics", "render_warnings"}
-    if not isinstance(value, Mapping) or not (
-        _PIPELINE_DIAGNOSTIC_KEYS <= set(value) <= _PIPELINE_DIAGNOSTIC_KEYS | optional
-    ):
-        raise VariationAuthorityAdapterError(
-            "pipeline diagnostics have an unexpected shape"
-        )
-    for key in (
-        "upstream_diagnostics",
-        "downstream_diagnostics",
-        "resource_omissions",
-        "relation_omissions",
-    ):
-        if not isinstance(value[key], list):
-            raise VariationAuthorityAdapterError(
-                "pipeline diagnostic channels must be arrays"
-            )
-    if any(key in value and not isinstance(value[key], list) for key in optional):
-        raise VariationAuthorityAdapterError(
-            "pipeline diagnostic channels must be arrays"
-        )
-    for key in ("render_diagnostics", "resource_execution"):
-        if value[key] is not None and not isinstance(value[key], Mapping):
-            raise VariationAuthorityAdapterError(
-                "render diagnostic records must be objects or null"
-            )
-    return dict(value)
-
-
-def _decode_history_fork_context_payload(
-    row: Mapping[str, Any],
-) -> tuple[dict[str, Any], dict[str, object] | None]:
-    encoded = bytes(row["fork_context_bytes"])
-    digest = hashlib.sha256(encoded).hexdigest()
-    if digest != row["fork_context_digest"]:
-        raise VariationAuthorityAdapterError(
-            "stored history fork context failed integrity validation"
-        )
     try:
-        payload = json.loads(encoded.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise VariationAuthorityAdapterError(
-            "stored history fork context is not UTF-8 JSON"
-        ) from exc
-    legacy_keys = {
-        "protocol_version",
-        "variation_id",
-        "revision",
-        "ddl_digest",
-        "config",
-        "host_options",
-        "macro_catalog",
-    }
-    if not isinstance(payload, dict):
-        raise VariationAuthorityAdapterError(
-            "stored history fork context has an unexpected shape"
-        )
-    protocol = payload.get("protocol_version")
-    if protocol == _LEGACY_HISTORY_FORK_CONTEXT_PROTOCOL:
-        expected_keys = legacy_keys
-        pipeline_diagnostics = None
-    elif protocol in {_DIAGNOSTICS_HISTORY_FORK_CONTEXT_PROTOCOL, HISTORY_FORK_CONTEXT_PROTOCOL}:
-        expected_keys = legacy_keys | {"pipeline_diagnostics"}
-        if protocol == HISTORY_FORK_CONTEXT_PROTOCOL:
-            expected_keys |= set(_OPTIONAL_FORK_CONTEXT_KEYS + _OPTIONAL_HOST_CONTEXT_KEYS) & set(payload)
-        pipeline_diagnostics = _validate_pipeline_diagnostics(
-            payload.get("pipeline_diagnostics")
-        )
-    else:
-        raise VariationAuthorityAdapterError(
-            "stored history fork context does not match its history link"
-        )
-    if set(payload) != expected_keys:
-        raise VariationAuthorityAdapterError(
-            "stored history fork context has an unexpected shape"
-        )
-    if (
-        payload["variation_id"] != row["variation_id"]
-        or payload["revision"] != row["revision"]
-        or payload["ddl_digest"] != row["ddl_digest"]
-        or not isinstance(payload["config"], dict)
-        or not isinstance(payload["host_options"], dict)
-        or not isinstance(payload["macro_catalog"], dict)
-    ):
-        raise VariationAuthorityAdapterError(
-            "stored history fork context does not match its history link"
-        )
-    return payload, pipeline_diagnostics
+        encoded = bytes(row["fork_context_bytes"]).decode("utf-8")
+    except (TypeError, UnicodeDecodeError) as error:
+        raise VariationAuthorityAdapterError("stored history fork context is not UTF-8") from error
+    answer = saved_work({"action": "read", "bytes": encoded,
+                         "expected": {"digest": row["fork_context_digest"],
+                                      "variation_id": row["variation_id"], "revision": row["revision"],
+                                      "ddl_digest": row["ddl_digest"]}})
+    if answer.get("outcome") != "ok":
+        raise VariationAuthorityAdapterError(f"saved work context refused: {answer.get('code')}")
+    shared = answer["context"]
+    host = shared["host"]
+    projected = {**shared, "host_options": host.get("host_options", {}),
+                 "macro_catalog": {"definition_locks": shared["document"].get("macro_locks", []),
+                                   "diagnostics": host.get("macro_catalog_diagnostics", host.get("macro_catalog", {}).get("diagnostics", []))}}
+    for key in _OPTIONAL_HOST_CONTEXT_KEYS:
+        if key in host:
+            projected[key] = host[key]
+    return projected, shared.get("diagnostics")
 
 
 def history_pipeline_diagnostics(
     row: Mapping[str, Any],
 ) -> dict[str, object] | None:
     """Read only diagnostics frozen on this exact immutable history link."""
-    _, pipeline_diagnostics = _decode_history_fork_context_payload(row)
+    _, pipeline_diagnostics = _read_saved_context(row)
     return pipeline_diagnostics
 
 
@@ -811,7 +677,7 @@ def history_link_records(
 ) -> tuple[dict[str, object] | None, dict[str, object]]:
     """The diagnostics and the optional records (read and draw's, the tokens by
     stage) frozen on one history link, each record only when it was kept."""
-    payload, pipeline_diagnostics = _decode_history_fork_context_payload(row)
+    payload, pipeline_diagnostics = _read_saved_context(row)
     records = {key: payload[key] for key in ("description_ddl", "catalog_reading", "provider_usage") if payload.get(key) is not None}
     from ..macro_catalog import plugin_offer_records
     offers = plugin_offer_records(payload["config"], payload.get("chunk_plugin_offers", []))
@@ -820,10 +686,10 @@ def history_link_records(
     return pipeline_diagnostics, records
 
 
-def _decode_history_fork_context(
+def _linked_history_from_context(
     row: Mapping[str, Any], history: LegacyHistoryRecord
 ) -> LinkedHistoryForkRecord:
-    payload, pipeline_diagnostics = _decode_history_fork_context_payload(row)
+    payload, pipeline_diagnostics = _read_saved_context(row)
     # An imported work with a null DDL still has an empty authority document.
     if hashlib.sha256((history.source or "").encode("utf-8")).hexdigest() != row["ddl_digest"]:
         raise VariationAuthorityAdapterError(
@@ -838,6 +704,7 @@ def _decode_history_fork_context(
         host_options=payload["host_options"],
         macro_catalog=payload["macro_catalog"],
         pipeline_diagnostics=pipeline_diagnostics,
+        fork_context_bytes=bytes(row["fork_context_bytes"]),
         completion_ranges=payload.get("completion_ranges"),
         laws_layers=payload.get("laws_layers"),
         laws_basis=payload.get("laws_basis"),
@@ -999,6 +866,9 @@ class VariationAuthorityStore:
             "at",
             "catalog_id",
             "catalog_mode",
+            "draw_route",
+            "sketch_requested",
+            "composition_requested",
             "ddl_version",
             "ddl_engine_version",
             "stage1_model",
@@ -1167,17 +1037,42 @@ class VariationAuthorityStore:
         snapshot: Mapping[str, Any],
         context: Mapping[str, Any],
         pipeline_diagnostics: Mapping[str, Any],
+        render: Mapping[str, Any] | None = None,
+        parent_context: bytes | None = None,
         connection=None,
     ) -> None:
         revision, _ = _decimal_u64(revision, "history revision")
-        context_bytes, context_digest = _history_fork_context_bytes(
-            snapshot,
-            context,
-            variation_id=variation_id,
-            revision=revision,
-            ddl_digest=ddl_digest,
-            pipeline_diagnostics=pipeline_diagnostics,
-        )
+        from ..saved_work import saved_work
+        if parent_context is not None:
+            changes = {"diagnostics": dict(pipeline_diagnostics)}
+            if render is not None:
+                changes["render"] = dict(render)
+            request = {"action": "derive", "parent": parent_context.decode("utf-8"), "changes": changes}
+        else:
+            if render is None:
+                from ..pipeline_candidate import PipelineBinding
+                from ..pipeline_defaults import default_manifest
+                defaults = default_manifest(PipelineBinding())["render"]
+                render = {"canvas": context.get("performance_options", {}).get("canvas", defaults["options"]["canvas"]),
+                          "clip": defaults["clip"]}
+            host = {"host_options": context.get("host_options", {}),
+                    "macro_catalog_diagnostics": context.get("macro_catalog", {}).get("diagnostics", [])}
+            for key in _OPTIONAL_HOST_CONTEXT_KEYS:
+                if context.get(key) is not None:
+                    host[key] = context[key]
+            shared_snapshot = dict(snapshot)
+            if shared_snapshot.get("image_ddl") is None and context.get("image_ddl") is not None:
+                shared_snapshot["image_ddl"] = context["image_ddl"]
+            request = {"action": "build", "snapshot": shared_snapshot, "render": dict(render),
+                       "diagnostics": dict(pipeline_diagnostics), "host": host}
+            if context.get("image_provenance") is not None:
+                request["image_provenance"] = context["image_provenance"]
+        answer = saved_work(request)
+        if answer.get("outcome") != "ok":
+            raise VariationAuthorityAdapterError(f"saved work context refused: {answer.get('code')}: {answer.get('reason')}")
+        if (answer["variation_id"], answer["revision"], answer["ddl_digest"]) != (variation_id, revision, ddl_digest):
+            raise VariationAuthorityAdapterError("saved work context identity mismatch")
+        context_bytes, context_digest = answer["bytes"].encode("utf-8"), answer["digest"]
         values = dict(owner_id=owner_id, history_id=history_id, variation_id=variation_id,
                       revision=revision, ddl_digest=ddl_digest,
                       fork_context_bytes=context_bytes,
@@ -1238,7 +1133,7 @@ class VariationAuthorityStore:
             ).mappings().one_or_none()
         if row is None:
             return None
-        return _decode_history_fork_context(row, history)
+        return _linked_history_from_context(row, history)
 
     def create_execution(
         self,

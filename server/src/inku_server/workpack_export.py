@@ -7,24 +7,12 @@ import time
 
 from .persistence import access
 from .persistence.migrations import MIGRATION_VERSION
-from .persistence.schema import HistoryRow, LineageEdgeRow, LineageNodeRow, OkugakiRow, PipelineHistoryLinkRow, VariationAuthorityRow
-from .workpack_refinement import export_refinement
+from .persistence.workpack_history_fields import HISTORY_FIELDS as _HISTORY_FIELDS
+from .persistence.schema import HistoryRow, LineageEdgeRow, LineageNodeRow, OkugakiRow, PipelineHistoryLinkRow
+from .workpack_saved_work import export_refinement
 
 MAX_PACK = 256 * 1024 * 1024
 
-# Server mappings for common fields whose logical names match their DB columns.
-_HISTORY_FIELDS = (
-    "id", "at", "input", "source_text", "ddl", "ddl_source_origin", "score", "svg",
-    "elapsed_ms", "stage1_model", "stage2_model", "catalog_id", "render_engine_id",
-    "render_engine_version", "render_color_catalog_id", "render_color_catalog_name",
-    "render_color_catalog_sub", "render_color_profile", "render_color_map",
-    "render_canvas_aspect", "render_canvas_aspect_id", "render_canvas_aspect_ratio",
-    "render_seed", "render_wild", "composition_seed", "interpretation_seed",
-    "variation_amplitude", "variation_seed", "seed_text", "instruction_lang_requested",
-    "instruction_lang_resolved", "interpret_fallback", "compose_fallback", "sketch_text",
-    "sketch_grain", "sketch_state", "render_limits", "render_hash", "description_hash",
-    "starred", "trashed", "history_visibility", "lineage_node_id",
-)
 _NODE_FIELDS = ("id", "history_id", "state", "description_hash", "render_hash", "at", "deleted_at", "root_node_id")
 _EDGE_FIELDS = ("id", "parent_node_id", "child_node_id", "derivation_kind", "metadata_json", "at")
 
@@ -61,16 +49,11 @@ def export_workpack(session_factory, actor: dict, ids: list[str], *, app_version
         if len(by_id) != len(ids):
             raise LookupError("One or more works are unavailable or in the trash")
         works = [by_id[item_id] for item_id in ids]
-        from sqlalchemy import and_, tuple_
+        from sqlalchemy import tuple_
 
         linked = {
-            link.history_id: (link, authority)
-            for link, authority in session.query(PipelineHistoryLinkRow, VariationAuthorityRow).join(
-                VariationAuthorityRow, and_(
-                    VariationAuthorityRow.owner_id == PipelineHistoryLinkRow.owner_id,
-                    VariationAuthorityRow.variation_id == PipelineHistoryLinkRow.variation_id,
-                )
-            ).filter(tuple_(PipelineHistoryLinkRow.owner_id, PipelineHistoryLinkRow.history_id).in_(
+            link.history_id: link
+            for link in session.query(PipelineHistoryLinkRow).filter(tuple_(PipelineHistoryLinkRow.owner_id, PipelineHistoryLinkRow.history_id).in_(
                 [(work.user_id, work.id) for work in works]
             ))
         }
@@ -87,7 +70,9 @@ def export_workpack(session_factory, actor: dict, ids: list[str], *, app_version
             OkugakiRow.target_node_id.in_(node_ids), access._readable_by(actor, OkugakiRow.user_id)
         ).order_by(OkugakiRow.at, OkugakiRow.id).all()
         rows_by_kind = {
-            "history": [{name: getattr(row, name) for name in _HISTORY_FIELDS} for row in works],
+            "history": [{name: getattr(row, name) for name in _HISTORY_FIELDS
+                         if name not in {"draw_route", "sketch_requested", "composition_requested", "catalog_mode"}
+                         or getattr(row, name) is not None} for row in works],
             "lineage_node": [{name: getattr(row, name) for name in _NODE_FIELDS} for row in nodes],
             "lineage_edge": [{name: getattr(edge_by_child[node_id], name) for name in _EDGE_FIELDS}
                              for node_id in node_ids if node_id in edge_by_child],
@@ -97,7 +82,7 @@ def export_workpack(session_factory, actor: dict, ids: list[str], *, app_version
                           "warnings_json": row.warnings_json, "fact_sheet_json": row.fact_sheet_json}
                          for node_id in node_ids for row in colophons if row.target_node_id == node_id],
             "refinement": [record for work in works
-                           if (record := export_refinement(work, *linked.get(work.id, (None, None)))) is not None],
+                           if (record := export_refinement(work, linked.get(work.id))) is not None],
         }
     counts = dict.fromkeys(rows_by_kind, 0)
     output = bytearray()

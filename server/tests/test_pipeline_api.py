@@ -93,7 +93,9 @@ def test_save_that_read_execution_before_discard_rolls_back_and_returns_404(tmp_
     monkeypatch.setattr(db, "get_items", lambda *_args: [{"description_ddl": {}}])
     monkeypatch.setattr(db, "history_description_locked", lambda _id: False)
     monkeypatch.setattr(inku_render, "pipeline_composition_rules", lambda _request: b'{"outcome":"ok","result":{"metadata":{}}}')
-    monkeypatch.setattr(authority, "_history_fork_context_bytes", lambda *_args, **_kwargs: (b"context", "digest"))
+    from inku_server import saved_work
+    monkeypatch.setattr(saved_work, "saved_work", lambda *_args: {"outcome": "ok", "bytes": "context", "digest": "digest",
+        "variation_id": "variation-1", "revision": "1", "ddl_digest": "missing"})
     run = SimpleNamespace(_lock=threading.RLock(), context={"parent": {"kind": "variation", "id": "parent-variation"}, "host_options": {}},
                           _rendered={}, snapshot=lambda: {}, view=lambda: {"busy": False})
     service = PipelineService.__new__(PipelineService)

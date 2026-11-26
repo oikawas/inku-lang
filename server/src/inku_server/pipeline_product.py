@@ -383,21 +383,25 @@ class ProductPipelineEffects:
             for key in ("history_input", "history_source_text"):
                 options[key] = ""
         requested_limits = options.pop("limits", None)
-        previous = deepcopy((work or {}).get("host_options", {}))
-        # The form, the main law and the thesis are choices for this
-        # execution, not settings inherited by children.
-        for chosen in COMPOSITION_CHOICES:
-            previous.pop(chosen, None)
-        for retired in ("variation_amplitude", "variation_seed"):
-            previous.pop(retired, None)
         metadata = (work or {}).get("metadata", {})
+        previous = {}
         for name in ("stage1_model", "stage2_model", "catalog_id", "catalog_mode", "composition_seed", "render_seed",
-                     "instruction_lang_requested", "ui_lang"):
+                     "instruction_lang_requested", "ui_lang", "draw_route", "render_canvas_aspect_id"):
             if metadata.get(name) is not None:
-                previous["instruction_lang" if name == "instruction_lang_requested" else name] = metadata[name]
-        # Each new run starts with the requested switch, not the parent's.
-        # None and omission both mean OFF; saved-score replay has its own path.
-        options["wild"] = options.get("wild") is True
+                key = {"instruction_lang_requested": "instruction_lang", "draw_route": "route",
+                       "render_canvas_aspect_id": "canvas_aspect"}.get(name, name)
+                previous[key] = metadata[name]
+        for column, option in (("sketch_requested", "sketch"), ("composition_requested", "composition")):
+            if metadata.get(column) is not None:
+                previous[option] = "on" if metadata[column] in (1, True, "1") else "off"
+        if metadata.get("render_wild") is not None:
+            previous["wild"] = metadata["render_wild"] in (1, True, "1")
+        saved_host = ((work or {}).get("saved_config") or {}).get("compiler", {}).get("host", {})
+        if saved_host.get("canvas_fit") is not None:
+            previous["canvas_fit"] = saved_host["canvas_fit"]
+        # A request overrides the saved switch; explicit null uses the API default.
+        if "wild" in options:
+            options["wild"] = options["wild"] is True
         imported_plugins = options.pop("imported_plugins", None)
         if imported_plugins and work and "saved_config" in work:
             raise CandidateHostError("imported_plugins_require_new_work")
@@ -859,7 +863,9 @@ class ProductPipelineEffects:
             store.link_history(owner, item["id"], snapshot["variation_id"],
                                snapshot["authority"]["revision"], snapshot["delivery"]["source_digest"],
                                snapshot=snapshot, context=context,
-                               pipeline_diagnostics=pipeline_diagnostics, connection=session.connection())
+                               pipeline_diagnostics=pipeline_diagnostics,
+                               render={"canvas": performance["canvas"], "clip": self.manifest["render"]["clip"]},
+                               connection=session.connection())
             if not item.get("_idempotent_replay") and settings.get("count_generation") is not False:
                 result["user_generation_count"] = db.increment_user_generation_count(owner, session=session)
         result.update({"history_id": item["id"], "history_at": item["at"], "draw_options": item["draw_options"],
@@ -928,6 +934,25 @@ class ProductPipelineEffects:
                        error_policy="omit_and_continue")
         payload = {"request": {"score": score, "options": options}, "hard_policy": policy["hard_policy"],
                    "operational_budget": policy["operational_budget"], "clip": self.manifest["render"]["clip"]}
+        if work and work.get("pipeline_variation_id"):
+            from .saved_work import saved_work
+            linked = VariationAuthorityStore(db.engine).read_linked_history(work.get("user_id") or owner, work["id"])
+            if linked is None:
+                raise CandidateHostError("linked_history_context_unavailable")
+            history = {**work, "score": score}
+            overrides = {"render_seed": seed, "composition_seed": composition_seed,
+                         "wild": request.get("wild", False), "svg_profile": request.get("svg_profile", "display"),
+                         "catalog_id": catalog_id, "color_map": colors,
+                         "canvas_aspect_id": canvas, "canvas_height": height}
+            answer = saved_work({"action": "render_request", "bytes": linked.fork_context_bytes.decode("utf-8"),
+                                 "history": history, "overrides": overrides})
+            if answer.get("outcome") != "ok":
+                raise CandidateHostError("linked_history_context_unavailable")
+            payload = answer["request"]
+            # Server still owns policy and request-limit overrides.
+            payload["hard_policy"] = policy["hard_policy"]
+            payload["operational_budget"] = policy["operational_budget"]
+            options = payload["request"]["options"]
         with _render_capacity(owner):
             render_saved = getattr(self.binding, "render_saved_with_svg_limit", None)
             if not callable(render_saved):

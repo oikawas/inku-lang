@@ -93,7 +93,7 @@ def test_refinement_preview_and_import_preserve_records_and_legacy_fork(harness)
     record = next(row for row in map(json.loads, data.splitlines())
                   if row.get("kind") == "refinement" and row["history_id"] == "work-1")
     linked = store.read_linked_history("owner", "work-1")
-    assert linked.history.source is None
+    assert linked.history.source == "place one small blue circle at center."
     assert linked.saved_config == record["config"]
     assert linked.history.metadata["image_ddl"] == record["image_ddl"]
     for key in ("completion_ranges", "laws_layers", "laws_basis", "description_ddl"):
@@ -164,10 +164,9 @@ def test_export_normalizes_locks_and_drops_host_only_options(harness):
     with factory.begin() as session:
         link = session.get(PipelineHistoryLinkRow, ("owner", "work-1"))
         context = json.loads(link.fork_context_bytes)
-        lock = context["macro_catalog"]["definition_locks"][0]
-        lock["digest"] = "a" * 64
-        context["host_options"]["chatgpt_owner_id"] = "private"
-        context["host_options"]["count_generation"] = True
+        context["document"]["macro_locks"] = [{"qualified_name": "Nature.Example", "version": "1.0.0",
+                                               "digest": "sha256:" + "a" * 64}]
+        context["host"]["host_options"] = {"chatgpt_owner_id": "private", "count_generation": True}
         fit = "contain"
         context["config"]["compiler"]["host"]["canvas_fit"] = fit
         link.fork_context_bytes = json.dumps(context).encode()
@@ -180,10 +179,10 @@ def test_export_normalizes_locks_and_drops_host_only_options(harness):
     assert refinement["config"]["compiler"]["host"]["canvas_fit"] == fit
     response = upload(client, pack, "fit-copy")
     assert response.status_code == 200, response.text
-    assert store.read_linked_history("fit-copy", response.json()["ids"][0]).host_options["canvas_fit"] == fit
+    assert store.read_linked_history("fit-copy", response.json()["ids"][0]).saved_config["compiler"]["host"]["canvas_fit"] == fit
 
 
-def test_v1_round_trip_keeps_the_implicit_document_edition(harness):
+def test_v1_without_saved_ddl_imports_without_refinement(harness):
     factory, store, client, _, _ = harness
     data = (FIXTURES / "workpack-refinement.inkupack").read_bytes()
     rows = [json.loads(line) for line in data.splitlines()]
@@ -192,14 +191,12 @@ def test_v1_round_trip_keeps_the_implicit_document_edition(harness):
     data = b"\n".join(json.dumps(row, ensure_ascii=False).encode() for row in rows) + b"\n"
     response = upload(client, data)
     assert response.status_code == 200, response.text
-    original = store.read_linked_history("owner", "work-2")
-    assert "saijiki" not in store.read("owner", original.variation_id)["document"]
+    assert store.read_linked_history("owner", "work-2") is None
     exported = export_workpack(factory, actor("owner"), ["work-2"], app_version="test", build=1)
-    assert json.loads(exported.splitlines()[-1])["saijiki"] == "inku.saijiki.v1"
+    assert all(json.loads(line).get("kind") != "refinement" for line in exported.splitlines())
     response = upload(client, exported, "copy")
     assert response.status_code == 200, response.text
-    copy = store.read_linked_history("copy", response.json()["ids"][0])
-    assert "saijiki" not in store.read("copy", copy.variation_id)["document"]
+    assert store.read_linked_history("copy", response.json()["ids"][0]) is None
 
 
 def test_v4_round_trip_can_fork_with_the_native_core(harness):

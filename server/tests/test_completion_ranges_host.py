@@ -25,10 +25,11 @@ _action = runpy.run_path(str(Path(__file__).with_name("test_persistence_variatio
 
 RECORD = {"schema": "inku.completion-ranges.v1", "ranges": [{
     "words": "右下", "horizontal": ["2/3", "1"], "vertical": ["2/3", "1"],
-    "sentence": "\ufffcに、橙色の小さな円。", "future_field": {"kept": True},
+    "sentence": "\ufffcに、橙色の小さな円。",
 }]}
 SOURCE = "  🌙\r\n右下（横2/3〜1、縦2/3〜1）に、橙色の小さな円。  "
-CONFIG = {"saved_setting": "this performance"}
+CONFIG = json.loads(json.loads((Path(__file__).resolve().parents[2] /
+    "persistence/fixtures/saved-context/derive-records.request.json").read_text())["parent"])["config"]
 DIAGNOSTICS = {"upstream_diagnostics": [], "downstream_diagnostics": [],
                "resource_omissions": [], "relation_omissions": [],
                "render_diagnostics": None, "resource_execution": None}
@@ -46,8 +47,9 @@ def saved_work(tmp_path):
         ))
     store.commit_effect("owner", _action(action_digit="8", source=SOURCE,
                         expected_revision="0", next_revision="1"), create_if_missing=True)
-    snapshot = {"variation_id": "variation-1", "authority": {"revision": "1"},
-                "document": {"source": SOURCE}, "config": CONFIG,
+    snapshot = {"variation_id": "variation-1", "authority": {"protocol_version": "inku.variation-authority.v1",
+                "revision": "1", "origin": "stage1_generated", "authority": "description_authoritative"},
+                "document": {"source": SOURCE, "language": "ja", "macro_locks": []}, "config": CONFIG,
                 "delivery": {"source_digest": hashlib.sha256(SOURCE.encode()).hexdigest()},
                 "phase": {"tag": "awaiting_llm"}, "completion_ranges": deepcopy(RECORD)}
     store.link_history("owner", "work", "variation-1", "1", snapshot["delivery"]["source_digest"],
@@ -57,7 +59,7 @@ def saved_work(tmp_path):
     engine.dispose()
 
 
-def test_saved_record_is_opaque_and_old_fork_contexts_have_no_record(saved_work):
+def test_saved_record_is_preserved_and_old_contexts_are_refused(saved_work):
     store, snapshot = saved_work
     assert store.read_linked_history("owner", "work").completion_ranges == RECORD
     assert store.read_linked_history("other", "work") is None
@@ -65,20 +67,16 @@ def test_saved_record_is_opaque_and_old_fork_contexts_have_no_record(saved_work)
     with store.engine.connect() as connection:
         row = connection.execute(select(PipelineHistoryLinkRow)).mappings().one()
         payload = json.loads(bytes(row["fork_context_bytes"]))
-    assert payload["protocol_version"] == "inku.pipeline-history-fork-context.v3"
+    assert payload["schema"] == "inku.saved-work-context.v1"
     assert payload["completion_ranges"] == snapshot["completion_ranges"]
     for version in ("v3", "v2", "v1"):
-        old = {**payload, "protocol_version": f"inku.pipeline-history-fork-context.{version}"}
-        del old["completion_ranges"]
-        if version == "v1":
-            del old["pipeline_diagnostics"]
+        old = {"protocol_version": f"inku.pipeline-history-fork-context.{version}"}
         encoded = json.dumps(old, ensure_ascii=False).encode()
         with store.engine.begin() as connection:
             connection.execute(PipelineHistoryLinkRow.__table__.update().values(
                 fork_context_bytes=encoded, fork_context_digest=hashlib.sha256(encoded).hexdigest()))
-        linked = store.read_linked_history("owner", "work")
-        assert linked.completion_ranges is None
-        assert linked.saved_config == CONFIG
+        with pytest.raises(ValueError, match="legacy_saved_context"):
+            store.read_linked_history("owner", "work")
 
 
 def make_service(store, binding=None, prepare_for=None):
@@ -229,20 +227,22 @@ def test_plugin_calls_read_work_or_current_catalog_without_starting_a_run(saved_
     service.close()
 
 
-def test_plugin_offers_are_frozen_and_read_with_the_history_context(saved_work):
-    from inku_server.persistence.variation_authority import _history_fork_context_bytes, history_link_records
+def test_plugin_offers_are_frozen_and_read_with_the_history_context(saved_work, monkeypatch):
+    from inku_server import macro_catalog
+    from inku_server.persistence.variation_authority import history_link_records
+    from inku_server.saved_work import saved_work as core_saved_work
 
-    _, snapshot = saved_work
-    snapshot = deepcopy(snapshot)
-    snapshot["config"] = {"definitions": [{"namespace": "Sky", "id": "Stars", "names": {"ja": ["星"], "en": ["stars"]}}],
-                          "plugin_offers": [{"stage": "generate_normalized_ddl", "offer": {"offered": [{"qualified_name": "Sky.Stars", "reason": "brace"}], "omitted": []}}]}
-    context = {"host_options": {}, "macro_catalog": {}, "chunk_plugin_offers": [{"stage": "chunk_rewrite", "offer": {"offered": [], "omitted": []}}]}
-    digest = snapshot["delivery"]["source_digest"]
-    encoded, checksum = _history_fork_context_bytes(snapshot, context, variation_id="variation-1", revision="1", ddl_digest=digest, pipeline_diagnostics=DIAGNOSTICS)
-    _, records = history_link_records({"variation_id": "variation-1", "revision": "1", "ddl_digest": digest,
-                                       "fork_context_bytes": encoded, "fork_context_digest": checksum})
-    assert records["plugin_offers"][0]["offered"][0]["written_ja"] == "｛星｝"
-    assert records["plugin_offers"][1]["stage"] == "chunk_rewrite"
+    store, snapshot = saved_work
+    with store.engine.connect() as connection:
+        row = dict(connection.execute(select(PipelineHistoryLinkRow)).mappings().one())
+    chunks = [{"stage": "chunk_rewrite", "offer": {"offered": [], "omitted": []}}]
+    answer = core_saved_work({"action": "derive", "parent": bytes(row["fork_context_bytes"]).decode(),
+                              "changes": {"host": {"chunk_plugin_offers": chunks}}})
+    assert answer["outcome"] == "ok"
+    row.update(fork_context_bytes=answer["bytes"].encode(), fork_context_digest=answer["digest"])
+    monkeypatch.setattr(macro_catalog, "plugin_offer_records", lambda config, offers: offers)
+    _, records = history_link_records(row)
+    assert records["plugin_offers"] == chunks
 
 
 def test_saved_editor_only_uses_the_installed_picture_for_the_same_lock(saved_work, monkeypatch):
@@ -261,7 +261,8 @@ def test_saved_editor_only_uses_the_installed_picture_for_the_same_lock(saved_wo
     config = {"definitions": [], "macro_summaries": []}
     locks = [{"qualified_name": "Sky.Stars", "version": "1.0.0", "digest": "aaa"},
              {"qualified_name": "Sky.Moon", "version": "1.0.0", "digest": "old"}]
-    service._runs[("owner", "run")] = SimpleNamespace(snapshot=lambda: {**snapshot, "config": config},
+    service._runs[("owner", "run")] = SimpleNamespace(snapshot=lambda: {**snapshot, "config": config,
+        "document": {**snapshot["document"], "macro_locks": locks}},
                                                        context={"macro_catalog": {"definition_locks": locks}},
                                                        view=lambda: {"busy": False}, image_data={})
     app = FastAPI()

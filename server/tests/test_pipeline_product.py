@@ -476,11 +476,16 @@ def test_description_fork_uses_inherited_route_and_composition(tmp_path, monkeyp
     monkeypatch.setattr(db, "SessionLocal", sessionmaker(bind=engine))
     monkeypatch.setattr(common, "_model_offered_to", lambda *args, **kwargs: True)
     effects = ProductPipelineEffects(binding, default_manifest(binding))
-    parent = {"host_options": {"route": "read_and_draw", "composition": "on"}}
+    parent = {"metadata": {"draw_route": "read_and_draw", "composition_requested": 1},
+              "host_options": {"route": "stages", "composition": "off", "sketch_text": "old input",
+                               "save_artifacts": False, "count_generation": False}}
     _, context = effects.prepare("author", "description", "A line",
         {"instruction_lang": "en", "stage1_model": "fixture:one", "sketch": "on"}, parent)
     assert context["host_options"]["route"] == "read_and_draw"
     assert context["host_options"]["composition"] == "on"
+    assert "sketch_text" not in context["host_options"]
+    assert "save_artifacts" not in context["host_options"]
+    assert "count_generation" not in context["host_options"]
     assert context["sketch_request"]["mode"] == "on"
     engine.dispose()
 

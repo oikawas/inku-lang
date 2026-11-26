@@ -89,6 +89,8 @@ SVGの共有数値formatterに渡す有限数値は、`MASTER_GRID_DECIMALS` が
 
 Webの保存済みScoreとseedの比較は「再演」と表示し、画面いっぱいのダイアログで保存済みSVGと現行engineの描き直しを並べる。狭い画面では上下に並べる。「描き直しを子として保存」は「閉じる」の左側に置き、元作品のScore・色・seed・wild・紙・描画上限を引き継いだ現行engineの結果を、元作品の系譜の子（`replay`）として通常履歴へ保存する。比較と保存は共通のServer処理で、DBの保存済みScoreと条件を使う。browserによるJSON数値表記の変化を再演へ持ち込まない。`/api/render-score` の明示 `replay_saved_work=true` は `work_id` を必須とし、送信側のScoreや描画条件を使わず保存元を再演する。通常の描画要求は従来どおり明示条件を使う。世代の実行回数は増やさない。保存時は読取可能な元作品と親nodeを検証し、プレビューのrh3とSVG SHA256が一致しなければ保存せず409を返す。保存中の重複操作を防ぎ、同じ保存の再試行は同じidempotency keyを使う。管理済み作品は所有者自身の保存済みauthority・policyリンクを子へ引き継ぐ。他者所有の管理済み作品でそのリンクを引き継げない場合は、子を作る前に409を返す。元作品は変更しない。
 
+Server は推敲可能な作品パックの取り込みで保存済み authority を記録し、取り込んだ作品の描き直しも子として保存できる。推敲の子は、保存ごとの入力と印（筆致制限、写生の入力文、成果物の保存、描画数を数えるかなど）を親から引き継がず、子の要求か API の既定で決める。
+
 PNGは正本SVGを写す派生出力であり、縮小してもSVGの材質・地のfilterを黙って落としてはならない。`feTurbulence` / `feDisplacementMap` / `feGaussianBlur`を省略する`cairosvg`は使わず、必要なラスタライザが無い場合は劣化したPNGへのfallbackではなく停止する。ServerとCLIは`shared/src/inku_analysis/rasterizer.py`を通して共有coreのPython wheelの`inku_render.svg_to_png`（coreが同梱するresvg、Androidと同じ）を使い、`inku_render.raster_identity_json()`をPNGの描き手として記録する。Androidは §12.14 の共有native raster APIを使う。`svg_to_png`は、64 MiBを超えるSVGと、出力が600,000,000画素を超える寸法を、描く前に断る（2026-11-06。それまではそのまま描こうとし、巨大な寸法ではメモリを使い切りえた。上限はServerの書き出しの上限に合わせ、今受けている書き出しは断らない）。描き手に渡すフォントの表は、フォントのファイルのパス・大きさ・更新時刻が同じ間、process の中で使い回す（2026-11-06。それまでは1枚ごとにフォントを読み直した）。PNGのbytesは変わらない。
 
 ---

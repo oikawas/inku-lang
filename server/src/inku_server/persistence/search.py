@@ -29,29 +29,31 @@ def _is_render_hash_prefix_search(search: str) -> bool:
     return bool(_RENDER_HASH_PREFIX.fullmatch(search))
 
 
-def _is_history_id_fragment(search: str, start: int) -> bool:
-    """Check a fragment against the canonical UUID's hexadecimal and hyphen positions."""
-    if not 1 <= len(search) <= 36:
-        return False
-    return all(
-        character == "-" if position in (8, 13, 18, 23) else character.lower() in "0123456789abcdef"
-        for position, character in enumerate(search, start)
-    )
+def _history_id_matches(search: str) -> dict:
+    from ..saved_work import saved_work
+    answer = saved_work({"action": "history_id_search", "query": search})
+    if answer.get("outcome") != "ok":
+        raise ValueError("history ID search refused")
+    return answer
 
 
 def _is_history_id_prefix_search(search: str) -> bool:
-    return _is_history_id_fragment(search, 0)
+    return _history_id_matches(search)["prefix"]
 
 
 def _is_history_id_suffix_search(search: str) -> bool:
-    return _is_history_id_fragment(search, 36 - len(search))
+    return _history_id_matches(search)["suffix"]
 
 
 def _history_id_edge_clauses(search: str):
-    if _is_history_id_prefix_search(search):
-        yield HistoryRow.id.ilike(f"{search}%")
-    if _is_history_id_suffix_search(search):
-        yield HistoryRow.id.ilike(f"%{search}")
+    matches = _history_id_matches(search)
+    literal = search.replace("/", "//").replace("%", "/%").replace("_", "/_")
+    if matches["exact"]:
+        yield func.lower(HistoryRow.id) == search.lower()
+    if matches["prefix"]:
+        yield HistoryRow.id.ilike(f"{literal}%", escape="/")
+    if matches["suffix"]:
+        yield HistoryRow.id.ilike(f"%{literal}", escape="/")
 
 
 def _is_render_hash_suffix_search(search: str) -> bool:
@@ -92,7 +94,7 @@ def _history_search_clause(search: str):
 
 
 def _canvas_history_search_clause(search: str):
-    if len(search) == 36 and _is_history_id_prefix_search(search):
+    if _history_id_matches(search)["exact"]:
         return func.lower(HistoryRow.id) == search.lower()
     literal = search.replace("/", "//").replace("%", "/%").replace("_", "/_")
     clauses = [func.coalesce(HistoryRow.source_text, HistoryRow.input).ilike(f"%{literal}%", escape="/")]

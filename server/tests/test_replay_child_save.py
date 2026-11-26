@@ -1,8 +1,10 @@
 """A replay child saves the authorized source's exact current performance."""
 
 import json
+import io
 import uuid
 from hashlib import sha256
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -107,7 +109,10 @@ def test_replay_child_matches_preview_and_rejects_unbound_source(monkeypatch):
                 assert session.query(HistoryRow).filter_by(id=child["id"]).one().history_visibility == "normal"
             assert child["lineage_parent_node_id"] == parent["lineage_node_id"]
             assert child["derivation_kind"] == "replay"
-            assert db.get_items(user["id"], [parent["id"]])[0] == parent
+            after_parent = db.get_items(user["id"], [parent["id"]])[0]
+            assert after_parent.pop("lineage_max_generation") == 2
+            parent.pop("lineage_max_generation")
+            assert after_parent == parent
             repeated = client.post("/api/history", json=payload, headers=save_headers)
             assert repeated.status_code == 200, repeated.text
             assert repeated.json()["id"] == child["id"]
@@ -161,10 +166,20 @@ def test_managed_replay_child_replays_its_inherited_saved_policy(monkeypatch):
         execution.run_effect()
         snapshot = execution.snapshot()
         assert snapshot["phase"]["tag"] == "score_ready"
+        fixture = Path(__file__).resolve().parents[2] / "persistence/fixtures/saved-context/derive-records.request.json"
+        description = json.loads(json.loads(fixture.read_text())["parent"])["description_ddl"]
+        axis = {"value": "none", "quote": ""}
+        reading = {"reading": {"note": "", "brightness": axis, "vividness": axis,
+                               "warmth": axis, "colors": []},
+                   "dropped_axes": 0, "dropped_colors": 0, "reading_text": ""}
+        snapshot["description_ddl"] = description
+        snapshot["catalog_reading"] = reading
+        context["provider_usage"] = {"stage1": {"input_tokens": 1, "sends": 1, "unreported_sends": 0}}
         parent = db.add_item({
             "id": str(uuid.uuid4()), "user_id": user["id"], "at": 1, "input": "managed leaves",
             "ddl": source, "score": snapshot["delivery"]["score"], "svg": "<svg/>",
             "render_seed": 0, "seed_text": "   ", "render_wild": True, "composition_seed": 17,
+            "render_canvas_aspect_id": "square", "render_canvas_aspect_ratio": 1.0,
             "render_color_map": render_color_map_for_catalog("default"),
             "render_color_catalog_id": "default", "render_limits": limits_as_dict(DEFAULT_LIMITS),
         })
@@ -175,6 +190,15 @@ def test_managed_replay_child_replays_its_inherited_saved_policy(monkeypatch):
                     "upstream_diagnostics", "downstream_diagnostics", "resource_omissions", "relation_omissions",
                 )}, "render_diagnostics": None, "resource_execution": None,
             })
+        from inku_server.saved_work import saved_work as core_saved_work
+        from inku_server.persistence.schema import PipelineHistoryLinkRow
+        with db.SessionLocal() as session:
+            source_link = session.get(PipelineHistoryLinkRow, (user["id"], parent["id"]))
+            source_bytes = source_link.fork_context_bytes
+        source_context = json.loads(source_bytes)
+        built = core_saved_work({"action": "build", "snapshot": snapshot, "render": source_context["render"],
+                                "diagnostics": source_context["diagnostics"], "host": source_context["host"]})
+        assert built["bytes"].encode() == source_bytes
         from inku_server.persistence.schema import PipelineCandidateExecutionRow
         from inku_server.persistence.config import PersistenceConfig
         import time
@@ -191,6 +215,49 @@ def test_managed_replay_child_replays_its_inherited_saved_policy(monkeypatch):
         assert db.prune_execution_records(1)["executions"] >= 1
         assert store.read_execution(user["id"], execution_id) is None
         assert store.read_linked_history(user["id"], parent["id"]) is not None
+        # An imported managed work must be acknowledged before it can be
+        # saved as a replay child, just like a work created on this server.
+        from inku_server.workpack_export import export_workpack
+        from inku_server.workpack_import import import_workpack, read_workpack
+        from inku_server.persistence.schema import PipelineHistoryLinkRow, VariationAuthorityActionRow
+        from inku_server.saved_work import saved_work
+        pack = export_workpack(db.SessionLocal, {"id": user["id"], "permission_groups": []},
+                               [parent["id"]], app_version="test", build=1)
+        imported_ids, _ = import_workpack(db.SessionLocal, guest["id"], read_workpack(io.BytesIO(pack)))
+        assert len(imported_ids) == 1
+        imported = db.get_items(guest["id"], imported_ids)[0]
+        imported_link = store.read_linked_history(guest["id"], imported["id"])
+        assert imported_link is not None
+        pack_rows = [json.loads(line) for line in pack.splitlines()]
+        packed_history = next(row for row in pack_rows if row.get("kind") == "history")
+        packed_history["id"] = imported["id"]
+        packed_refinement = next(row for row in pack_rows if row.get("kind") == "refinement")
+        packed_refinement["history_id"] = imported["id"]
+        render = default_manifest(binding)["render"]
+        expected = saved_work({"action": "import_work", "history": packed_history,
+            "refinement": packed_refinement, "variation_id": imported_link.variation_id,
+            "render_defaults": {"canvas_height": render["options"]["canvas"]["height"], "clip": render["clip"]}})
+        with db.SessionLocal() as session:
+            stored = session.get(PipelineHistoryLinkRow, (guest["id"], imported["id"]))
+            assert stored.fork_context_bytes == expected["context"]["bytes"].encode("utf-8")
+            ack = session.query(VariationAuthorityActionRow).filter_by(
+                owner_id=guest["id"], variation_id=imported_link.variation_id).one()
+            assert ack.revision == imported_link.revision == "1"
+            assert ack.ddl_digest == imported_link.ddl_digest
+            assert ack.authority_digest == expected["variation"]["authority_digest"]
+        guest_headers = {"Authorization": f"Bearer {guest_token}"}
+        imported_preview = client.post("/api/render-score", json={"work_id": imported["id"],
+            "score": imported["score"], "render_seed": 0, "composition_seed": 17,
+            "wild": True, "replay_saved_work": True}, headers=guest_headers)
+        assert imported_preview.status_code == 200, imported_preview.text
+        imported_result = imported_preview.json()
+        imported_child = client.post("/api/history", json={"input": "ignored", "score": {},
+            "at": 2, "save_artifacts": False, "derivation_kind": "replay",
+            "lineage_parent_node_id": imported["lineage_node_id"], "replay_work_id": imported["id"],
+            "replay_render_hash": imported_result["render_hash"],
+            "replay_svg_sha256": imported_result["svg_sha256"]}, headers=guest_headers)
+        assert imported_child.status_code == 200, imported_child.text
+        assert imported_child.json()["pipeline_variation_id"] == imported_link.variation_id
         with monkeypatch.context() as admission:
             admission.setattr(common, "_model_offered_to", lambda *args, **kwargs: True)
             fork = client.post(f"/api/pipeline/history/{parent['id']}/fork",
@@ -233,9 +300,24 @@ def test_managed_replay_child_replays_its_inherited_saved_policy(monkeypatch):
         child = saved.json()
         assert child["svg"] == preview["svg"]
         assert child["lineage_parent_node_id"] == parent["lineage_node_id"]
-        assert db.get_items(user["id"], [parent["id"]])[0] == parent
+        after_parent = db.get_items(user["id"], [parent["id"]])[0]
+        # The parent is unchanged, but its lineage now includes the child.
+        assert after_parent.pop("lineage_max_generation") == 2
+        parent.pop("lineage_max_generation")
+        assert after_parent == parent
         assert child["pipeline_variation_id"] == parent["pipeline_variation_id"]
         assert child["pipeline_revision"] == parent["pipeline_revision"]
+        assert child["description_ddl"] == description
+        assert child["catalog_reading"] == reading
+        assert child["provider_usage"]["stage1"]["input_tokens"] == 1
+        assert child["provider_usage"]["stage1"]["sends"] == 1
+        with db.SessionLocal() as session:
+            child_link = session.get(PipelineHistoryLinkRow, (user["id"], child["id"]))
+            child_bytes = child_link.fork_context_bytes
+        child_context = json.loads(child_bytes)
+        derived = core_saved_work({"action": "derive", "parent": source_bytes.decode(),
+            "changes": {"diagnostics": child_context["diagnostics"], "render": child_context["render"]}})
+        assert derived["bytes"].encode() == child_bytes
         assert child["pipeline_diagnostics"]["render_diagnostics"] == preview["render_diagnostics"]
         replay = client.post("/api/render-score", json={**request, "work_id": child["id"],
             "score": child["score"]}, headers=headers)

@@ -5,7 +5,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from .persistence.schema import HistoryRow, LineageEdgeRow, LineageNodeRow, OkugakiRow
 from .workpack_export import MAX_PACK, _EDGE_FIELDS, _HISTORY_FIELDS, _NODE_FIELDS
-from .workpack_refinement import import_refinement
+from .workpack_saved_work import configured_render_defaults, import_work
 
 _MAX_LINE = 64 * 1024 * 1024
 _MODELS = {"history": HistoryRow, "lineage_node": LineageNodeRow,
@@ -134,6 +134,7 @@ def plan_workpack(session_factory, owner, pack):
 
 
 def import_workpack(session_factory, owner, pack):
+    render_defaults = configured_render_defaults()
     with session_factory() as session, session.begin():
         session.connection().exec_driver_sql("BEGIN IMMEDIATE")
         plan, rows = _plan(session, owner, pack)
@@ -151,13 +152,7 @@ def import_workpack(session_factory, owner, pack):
             session.add(work)
             if key in refinements:
                 record = rows["refinement", key]
-                work.catalog_mode = record["options"].get("catalog_mode")
-                work.draw_route = record["options"].get("route")
-                work.ui_lang = record["options"].get("ui_lang")
-                if "image_ddl" in record:
-                    work.image_ddl = json.dumps(record["image_ddl"], ensure_ascii=False)
-                work.image_provenance = record.get("image_provenance")
-                import_refinement(session, work, record)
+                import_work(session, work, item, record, render_defaults)
             thumbs.append({"id": work.id, "svg": work.svg, "render_hash": work.render_hash})
         for key, root in plan["node_roots"].items():
             node = rows["lineage_node", key]

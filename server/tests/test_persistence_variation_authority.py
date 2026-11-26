@@ -468,24 +468,22 @@ def test_linked_history_fork_context_is_exact_and_owner_scoped(tmp_path) -> None
         ),
         create_if_missing=True,
     )
+    from inku_server.pipeline_candidate import PipelineBinding
+    from inku_server.pipeline_defaults import default_manifest
     snapshot = {
         "variation_id": "variation-1",
-        "authority": {"revision": "1"},
-        "document": {"source": source},
+        "authority": {"protocol_version": AUTHORITY_PROTOCOL, "revision": "1", "origin": "stage1_generated",
+                      "authority": "description_authoritative"},
+        "document": {"source": source, "language": "ja", "macro_locks": []},
         "delivery": {"source_digest": ddl_digest},
-        "config": {
-            "definitions": [{"qualified_name": "Example.RevisionOne"}],
-            "compiler": {"hard_resource_policy": {"identity": "policy-1"}},
-        },
+        "config": default_manifest(PipelineBinding())["pipeline"],
     }
     context = {
         "host_options": {
             "catalog_id": "catalog-revision-1",
             "render_seed": "41",
         },
-        "macro_catalog": {
-            "definition_locks": [{"qualified_name": "Example.RevisionOne"}]
-        },
+        "macro_catalog": {"definition_locks": [], "diagnostics": []},
     }
     pipeline_diagnostics = {
         "upstream_diagnostics": [
@@ -566,8 +564,7 @@ def test_linked_history_fork_context_is_exact_and_owner_scoped(tmp_path) -> None
             },
         )
 
-    # Links saved by the unshipped v1 sidecar remain exact fork inputs, while
-    # their absent diagnostics stay absent instead of being inferred later.
+    # A legacy link must be migrated before the new reader accepts it.
     with engine.begin() as connection:
         stored_link = connection.execute(
             select(PipelineHistoryLinkRow).where(
@@ -576,8 +573,7 @@ def test_linked_history_fork_context_is_exact_and_owner_scoped(tmp_path) -> None
             )
         ).mappings().one()
         legacy_payload = json.loads(bytes(stored_link["fork_context_bytes"]))
-        legacy_payload["protocol_version"] = "inku.pipeline-history-fork-context.v1"
-        del legacy_payload["pipeline_diagnostics"]
+        legacy_payload = {"protocol_version": "inku.pipeline-history-fork-context.v1"}
         legacy_bytes = json.dumps(
             legacy_payload,
             ensure_ascii=False,
@@ -595,10 +591,8 @@ def test_linked_history_fork_context_is_exact_and_owner_scoped(tmp_path) -> None
                 fork_context_digest=hashlib.sha256(legacy_bytes).hexdigest(),
             )
         )
-    legacy_linked = store.read_linked_history("author-1", "managed-revision-1")
-    assert legacy_linked is not None
-    assert legacy_linked.saved_config == snapshot["config"]
-    assert legacy_linked.pipeline_diagnostics is None
+    with pytest.raises(VariationAuthorityAdapterError, match="legacy_saved_context"):
+        store.read_linked_history("author-1", "managed-revision-1")
 
     with engine.begin() as connection:
         connection.execute(
@@ -608,7 +602,7 @@ def test_linked_history_fork_context_is_exact_and_owner_scoped(tmp_path) -> None
         )
     with pytest.raises(
         VariationAuthorityAdapterError,
-        match="history source does not match",
+        match="legacy_saved_context",
     ):
         store.read_linked_history("author-1", "managed-revision-1")
     engine.dispose()

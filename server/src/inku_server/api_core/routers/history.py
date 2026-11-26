@@ -1132,6 +1132,11 @@ def api_history_post(
             raise _unexpected_http_error("history score render", 500) from e
     def persist_managed(item):
         store, linked = replay_link
+        from ...pipeline_runtime import get_service
+        manifest = get_service().replay_for.__self__.manifest["render"]
+        height = manifest["options"]["canvas"]["height"]
+        replay_render = {"canvas": {"width": round(height * replayed["render_canvas_aspect_ratio"]),
+                                    "height": height}, "clip": manifest["clip"]}
         with _db.SessionLocal.begin() as session:
             saved = _db.add_item(item, session=session, actor=actor)
             store.link_history(actor["id"], saved["id"], linked.variation_id, linked.revision,
@@ -1141,7 +1146,8 @@ def api_history_post(
                     "config": linked.saved_config, "completion_ranges": linked.completion_ranges,
                     "laws_layers": linked.laws_layers, "laws_basis": linked.laws_basis,
                 }, context={"host_options": linked.host_options, "macro_catalog": linked.macro_catalog},
-                pipeline_diagnostics=diagnostics, connection=session.connection())
+                pipeline_diagnostics=diagnostics, parent_context=linked.fork_context_bytes, render=replay_render,
+                connection=session.connection())
             if body.count_generation and not saved.get("_idempotent_replay"):
                 if _db.increment_user_generation_count(actor["id"], session=session) is None:
                     raise HTTPException(status_code=404, detail="user not found")

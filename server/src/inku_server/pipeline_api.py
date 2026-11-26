@@ -1081,6 +1081,11 @@ class PipelineService:
         source_work = {**previous, "saved_config": source_run.config,
                        "host_options": source_run.context.get("host_options", {}),
                        "macro_catalog": source_run.context.get("macro_catalog", {})}
+        saved_id = (previous.get("result") or {}).get("history_id")
+        if saved_id:
+            saved_history = self.store.read_legacy_history(owner, saved_id)
+            if saved_history is not None:
+                source_work["metadata"] = saved_history.metadata
         return self.start(owner, "description", body.description,
                           parent=self._fork_parent(owner, variation_id), source_work=source_work, options=body.options)
 

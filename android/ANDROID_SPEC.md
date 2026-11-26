@@ -1,5 +1,15 @@
 # inku Android Implementation Notes
 
+## 2026-11-27 Work info, 3-tab provenance, refinement sheets, and DDL editor updates (Step 6)
+
+As Step 6 of the iPhone UI port, Android separates Work info from 3-tab Provenance, upgrades refinement menus and sheets, and adds discard/always-on preview to the DDL editor.
+
+- Work info sheet and 3-tab Provenance (`ui/info/WorkInfoSheets.kt`, `GenerationInfoSheet`): adds a dedicated Work info summary sheet (thumbnail, hash, date, canvas, catalog, copyable description, SVG size, Score version, Build, tokens, origin) accessible from both Viewer and Studio, and upgrades Provenance into a 3-tab sheet (`Details / Prompt / Score JSON`).
+- 3-group Refinement bottom sheet (`ui/refinement/RefinementSheets.kt`): replaces the flat `WorkActionsDialog` with a `ModalBottomSheet` grouped into artwork refinement, LLM re-interpretation (with `LLM` badges and lock reasons), and work management.
+- Independent sketch sheet (`WorkSketchBottomSheet`): includes the target work card, inline model switcher, and Wild toggle.
+- Unified refinement candidate and tool-change layout (`RefinementPanel`, `ToolChangeDialog.kt`): adds the shared `RefinementTargetWorkCard`, tap-to-enlarge `RefinementCandidateCompareDialog`, and multi-candidate checkbox batch save across both flows.
+- DDL editor improvements (`DdlEditorDialog`): adds a "Discard edits" button restoring saved DDL and an always-on thumbnail preview with range hints while preserving the Saijiki vocabulary bar.
+
 ## 2026-11-26 Studio 3 tabs, Image tab, Drawing defaults, and camera alignment (Step 5)
 
 As Step 5 of the iPhone UI port, Android aligns Studio inputs to 3 tabs (Description / Image / Batch), adds the Image tab and Drawing defaults settings, and aligns camera capture with the iPhone flow.

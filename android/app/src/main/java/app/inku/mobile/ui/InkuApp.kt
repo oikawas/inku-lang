@@ -37,6 +37,14 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.net.Uri
+import app.inku.mobile.ui.info.GenerationInfoExtrasCard
+import app.inku.mobile.ui.info.GenerationInfoTab
+import app.inku.mobile.ui.info.WorkInfoSheet
+import app.inku.mobile.ui.info.extractWorkExtraMetrics
+import app.inku.mobile.ui.refinement.RefinementCandidateCompareDialog
+import app.inku.mobile.ui.refinement.RefinementTargetWorkCard
+import app.inku.mobile.ui.refinement.WorkActionsBottomSheet
+import app.inku.mobile.ui.refinement.WorkSketchBottomSheet
 import app.inku.mobile.ui.settings.DrawDefaultsSettingsPanel
 import app.inku.mobile.ui.studio.ImageDrawPanel
 import android.provider.Settings
@@ -656,11 +664,11 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
                 if (state.canvasSelectionOpen) {
                     CanvasAspectSelectionDialog(state, viewModel)
                 }
-                state.workActionsTarget?.let { WorkActionsDialog(it, viewModel) }
+                state.workActionsTarget?.let { WorkActionsDialog(it, state, viewModel) }
                 if (state.toolChangeOpen) ToolChangeDialog(state, viewModel, S)
                 // After the dialogs it may be asked from, so it is drawn over them.
                 state.discardConfirm?.let { DiscardConfirmDialog(it, viewModel) }
-                state.workSketchTarget?.let { WorkSketchDialog(it, viewModel) }
+                state.workSketchTarget?.let { WorkSketchDialog(it, state, viewModel) }
                 if (state.canvasSearchOpen) {
                     val history by viewModel.historyItems.collectAsState()
                     val byId = remember(history) { history.associateBy { it.id } }
@@ -777,30 +785,13 @@ private fun DdlOverwriteDialog(viewModel: InkuViewModel) {
 
 /** All saved-work entrances share this menu and the same immutable target. */
 @Composable
-private fun WorkActionsDialog(item: HistoryItemEntity, viewModel: InkuViewModel) {
+private fun WorkActionsDialog(item: HistoryItemEntity, state: InkuUiState, viewModel: InkuViewModel) {
     var confirmTrash by remember(item.id) { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = viewModel::closeWorkActions,
-        title = { Text(S.reviseWork) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
-                if (item.renderHash != null) Text(S.editingWorkLabel(item.renderHashShort), style = MaterialTheme.typography.labelMedium)
-                TextButton(onClick = { viewModel.refineWork(item, RefinementElement.Layout) }, modifier = Modifier.fillMaxWidth().testTag(LAYOUT_REFINE_ENTRY_TAG)) { Text(S.layoutEditAction) }
-                TextButton(onClick = { viewModel.refineWork(item, RefinementElement.Color) }, modifier = Modifier.fillMaxWidth().testTag(COLOR_REFINE_ENTRY_TAG)) { Text(S.colorCatalogEditAction) }
-                TextButton(onClick = { viewModel.refineWork(item, RefinementSubview.ColorArrangement) }, modifier = Modifier.fillMaxWidth().testTag("color-arrangement-entry")) { Text(savedWorkParityStrings(LocalUiLanguage.current).colorArrangementAction) }
-                TextButton(onClick = { viewModel.refineWork(item, RefinementSubview.Ground) }, modifier = Modifier.fillMaxWidth().testTag("ground-entry")) { Text(savedWorkParityStrings(LocalUiLanguage.current).groundAction) }
-                TextButton(onClick = { viewModel.openToolChange(item) }, modifier = Modifier.fillMaxWidth().testTag(TOOL_CHANGE_ENTRY_TAG)) { Text(S.workActionTool) }
-                TextButton(onClick = { viewModel.editWorkDescription(item) }, modifier = Modifier.fillMaxWidth()) { Text(S.descriptionEditAction) }
-                TextButton(onClick = { viewModel.editWorkInstructions(item) }, modifier = Modifier.fillMaxWidth().testTag(DDL_ENTRY_TAG)) { Text(S.instructionEditAction) }
-                TextButton(onClick = { viewModel.showWorkSketch(item) }, modifier = Modifier.fillMaxWidth()) { Text(S.workActionSketchRedraw) }
-                TextButton(onClick = { viewModel.refineWork(item, RefinementSubview.Model) }, modifier = Modifier.fillMaxWidth().testTag(MODEL_ENTRY_TAG)) { Text(S.modelEditAction) }
-                HorizontalDivider()
-                TextButton(onClick = { viewModel.openReplayComparison(item) }, modifier = Modifier.fillMaxWidth().testTag("replay-entry")) { Text(savedWorkParityStrings(LocalUiLanguage.current).replayAction) }
-                TextButton(onClick = { viewModel.openWorkLineage(item) }, modifier = Modifier.fillMaxWidth()) { Text(S.workLineage) }
-                TextButton(onClick = { confirmTrash = true }, modifier = Modifier.fillMaxWidth().testTag(TRASH_ENTRY_TAG)) { Text(S.moveToTrash, color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = { TextButton(onClick = viewModel::closeWorkActions) { Text(S.close) } },
+    WorkActionsBottomSheet(
+        item = item,
+        state = state,
+        viewModel = viewModel,
+        onRequestTrash = { confirmTrash = true },
     )
     if (confirmTrash) ConfirmDialog(
         message = S.confirmTrash(1),
@@ -810,26 +801,8 @@ private fun WorkActionsDialog(item: HistoryItemEntity, viewModel: InkuViewModel)
 }
 
 @Composable
-private fun WorkSketchDialog(item: HistoryItemEntity, viewModel: InkuViewModel) {
-    var draft by remember(item.id) { mutableStateOf(item.sketchText.orEmpty()) }
-    AlertDialog(
-        onDismissRequest = viewModel::closeWorkSketch,
-        title = { Text(S.workActionSketchRedraw) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
-                if (item.renderHash != null) Text(S.editingWorkLabel(item.renderHashShort), style = MaterialTheme.typography.labelMedium)
-                Text(Sketches.stateNote(item.sketchState, !LocalUiLanguage.current.isEnglish), style = MaterialTheme.typography.labelSmall)
-                item.sketchText?.takeIf { it.isNotBlank() }?.let {
-                    OutlinedTextField(value = draft, onValueChange = { draft = it }, label = { Text(S.sketchTextEditLabel) }, modifier = Modifier.fillMaxWidth(), minLines = 3)
-                    SecondarySmallButton(S.sketchTextRedraw, onClick = { viewModel.redrawWorkSketchText(item, draft) }, enabled = draft.isNotBlank())
-                }
-                Sketches.MODES.forEach { mode ->
-                    SecondarySmallButton(S.workActionSketchWithMode(Sketches.modeLabel(mode, !LocalUiLanguage.current.isEnglish)), onClick = { viewModel.redrawWorkSketch(item, mode) }, modifier = Modifier.fillMaxWidth())
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = viewModel::closeWorkSketch) { Text(S.close) } },
-    )
+private fun WorkSketchDialog(item: HistoryItemEntity, state: InkuUiState, viewModel: InkuViewModel) {
+    WorkSketchBottomSheet(item = item, state = state, viewModel = viewModel)
 }
 
 @Composable
@@ -1011,10 +984,28 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
                 ) {
                     Text(S.ddlEdit, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
+                    val savedDdl = state.selectedHistory?.normalizedDdl
+                    val canDiscardEdits = !state.isDrawing && savedDdl != null && editorValue.text != savedDdl
+                    if (savedDdl != null) {
+                        TextButton(
+                            onClick = {
+                                session.reset()
+                                synchronization.adopt(savedDdl)
+                                editorState.edit {
+                                    replace(0, length, savedDdl)
+                                    selection = TextRange(savedDdl.length)
+                                }
+                                viewModel.setDdl(savedDdl)
+                            },
+                            enabled = canDiscardEdits,
+                        ) {
+                            Text(if (lang.isEnglish) "Discard edits" else "編集を破棄")
+                        }
+                    }
                     TextButton(
                         onClick = { importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
                         enabled = !state.isDrawing,
@@ -1038,17 +1029,41 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
                     }
                 }
                 DdlSelectedVocabularyHeader(selectedWord)
-                if (rangeStatus.active != null || rangeStatus.invalid) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
-                        state.selectedHistory?.let { item ->
-                            ArtworkPreview(item, rangeBounds = rangeStatus.bounds, fitArtwork = true,
-                                modifier = Modifier.size(Dimens.ddlEditorPreviewSize))
-                        }
-                        Text(if (rangeStatus.invalid) S.rangeInvalid else S.rangeEditNote,
-                            modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall,
-                            color = if (rangeStatus.invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                state.selectedHistory?.let { item ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ArtworkPreview(
+                            item,
+                            rangeBounds = rangeStatus.bounds,
+                            fitArtwork = true,
+                            modifier = Modifier.size(Dimens.ddlEditorPreviewSize),
+                        )
+                        Text(
+                            text = when {
+                                rangeStatus.invalid -> S.rangeInvalid
+                                rangeStatus.active != null -> S.rangeEditNote
+                                else -> if (lang.isEnglish) {
+                                    "Place the cursor on a numeric range to preview its frame on the artwork."
+                                } else {
+                                    "数値範囲にカーソルを置くと、作品上に範囲枠をプレビューします。"
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (rangeStatus.invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                }
+                } ?: if (rangeStatus.active != null || rangeStatus.invalid) {
+                    Text(
+                        if (rangeStatus.invalid) S.rangeInvalid else S.rangeEditNote,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (rangeStatus.invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else Unit
                 DdlRangeEditor(
                     state = editorState,
                     focused = focused,
@@ -2945,6 +2960,7 @@ private fun CanvasHeroCard(
         }
     }
     var exportSheetOpen by remember { mutableStateOf(false) }
+    var workInfoOpen by remember { mutableStateOf(false) }
     var generationInfoOpen by remember { mutableStateOf(false) }
     var pngExporting by remember { mutableStateOf(false) }
     // The experimental 3D view (Web's `viewMode`): offered only for a work, and
@@ -3305,6 +3321,10 @@ private fun CanvasHeroCard(
                     }
                     MiniPill(text = S.seriesTitle, onClick = { item?.let(viewModel::openWorkLineage) })
                     if (state.refinementPreviewId == null) {
+                        MiniPill(
+                            text = if (state.uiLanguage.isEnglish) "Work info" else "作品情報",
+                            onClick = { workInfoOpen = true },
+                        )
                         MiniPill(text = S.generationInfoTitle, onClick = { generationInfoOpen = true })
                     }
                     MiniPill(text = S.exportButton, onClick = { exportSheetOpen = true })
@@ -3362,6 +3382,13 @@ private fun CanvasHeroCard(
                     pngExporting = false
                 }
             },
+        )
+    }
+    if (showControls && workInfoOpen && state.refinementPreviewId == null) item?.let {
+        WorkInfoSheet(
+            item = it,
+            onOpenGenerationInfo = { generationInfoOpen = true },
+            onDismiss = { workInfoOpen = false },
         )
     }
     if (showControls && generationInfoOpen && state.refinementPreviewId == null) item?.let {
@@ -4273,6 +4300,7 @@ private fun RefinementPanel(state: InkuUiState, viewModel: InkuViewModel) {
     val parent = state.refinementParent
     val parityStrings = savedWorkParityStrings(LocalUiLanguage.current)
     val busy = state.refinementBusy || state.refinementCandidates.any { it.saveState == RefinementSaveState.Saving }
+    var compareCandidate by remember { mutableStateOf<RefinementCandidate?>(null) }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
@@ -4289,6 +4317,8 @@ private fun RefinementPanel(state: InkuUiState, viewModel: InkuViewModel) {
             }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             ChipButton(S.close, enabled = !busy, onClick = viewModel::requestCloseRefinement)
         }
+
+        parent?.let { RefinementTargetWorkCard(item = it) }
 
         // 調整・モデル (SPEC :616). Two faces of one screen.
         WrapRow(horizontal = Dimens.spaceM, vertical = Dimens.spaceM) {
@@ -4403,9 +4433,11 @@ private fun RefinementPanel(state: InkuUiState, viewModel: InkuViewModel) {
                         candidate = candidate,
                         shownOnCanvas = state.refinementPreviewId == candidate.id,
                         onSave = { viewModel.saveRefinementCandidate(candidate.id) },
-                        onPreview = { viewModel.previewRefinementCandidate(candidate.id) },
-                        onToggleSelected = if (state.refinementSubview == RefinementSubview.Adjust &&
-                            state.refinementElement == RefinementElement.Layout && state.refinementCount == 4) {
+                        onPreview = {
+                            viewModel.previewRefinementCandidate(candidate.id)
+                            compareCandidate = candidate
+                        },
+                        onToggleSelected = if (state.refinementCandidates.size > 1) {
                             { viewModel.toggleRefinementCandidateSelection(candidate.id) }
                         } else null,
                         enabled = !busy,
@@ -4415,6 +4447,14 @@ private fun RefinementPanel(state: InkuUiState, viewModel: InkuViewModel) {
                 repeat(columns - row.size) { Spacer(modifier = Modifier.weight(1f)) }
             }
         }
+    }
+    compareCandidate?.let { cand ->
+        RefinementCandidateCompareDialog(
+            parent = parent,
+            candidate = cand,
+            onSave = { if (!busy) viewModel.saveRefinementCandidate(cand.id) },
+            onDismiss = { compareCandidate = null },
+        )
     }
 }
 
@@ -6687,6 +6727,7 @@ private fun CanvasPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: 
         value = null
         value = item?.id?.let { viewModel.savedWorkContext(it) }
     }
+    var workInfoOpen by remember { mutableStateOf(false) }
     var generationInfoOpen by remember { mutableStateOf(false) }
     var sentPrompts by remember(item?.id) { mutableStateOf<SentPrompts?>(null) }
     LaunchedEffect(item?.id, state.renderTab) {
@@ -6990,10 +7031,18 @@ internal fun GenerationInfoSheet(item: HistoryItemEntity, viewModel: InkuViewMod
     val parityText = savedWorkParityStrings(LocalUiLanguage.current)
     val english = LocalUiLanguage.current.isEnglish
     val strings = S
+    var selectedTab by remember(item.id) { mutableStateOf(GenerationInfoTab.Details) }
     val offerConfig by produceState<JSONObject?>(null, item.id) { value = viewModel.pluginOfferConfig(item.id) }
     val savedContext by produceState<JSONObject?>(null, item.id) {
         value = null
         value = viewModel.savedWorkContext(item.id)
+    }
+    val sentPrompts by produceState<SentPrompts?>(null, item.id) {
+        value = null
+        value = runCatching { viewModel.sentPrompts(item.id) }.getOrNull()
+    }
+    val extraMetrics = remember(item.id, item.renderMetadataJson, item.scoreJson) {
+        extractWorkExtraMetrics(item)
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -7005,93 +7054,148 @@ internal fun GenerationInfoSheet(item: HistoryItemEntity, viewModel: InkuViewMod
             verticalArrangement = Arrangement.spacedBy(Dimens.spaceL),
         ) {
             Text(S.generationInfoTitle, style = MaterialTheme.typography.titleMedium)
-            offerConfig?.let { config ->
-                val offers = config.optJSONArray("plugin_offers") ?: org.json.JSONArray()
-                val definitions = config.optJSONArray("definitions") ?: org.json.JSONArray()
-                val names = (0 until definitions.length()).mapNotNull { definitions.optJSONObject(it) }.associate { definition ->
-                    val id = definition.optString("id").ifEmpty { definition.optString("heading") }
-                    val primary = definition.optJSONObject("names")?.optJSONArray(if (english) "en" else "ja")?.optString(0).orEmpty()
-                    val name = if (primary.isEmpty()) "${definition.optString("namespace")}.$id" else if (english) "{$primary}" else "｛$primary｝"
-                    "${definition.optString("namespace")}.$id" to name
-                }
-                fun offerName(entry: JSONObject): String {
-                    val id = entry.optString("qualified_name")
-                    return entry.optString(if (english) "written_en" else "written_ja").ifEmpty { names[id] ?: id }
-                }
-                if (offers.length() > 0) Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
-                    CompactLabel(S.pluginOffersTitle)
-                    for (i in 0 until offers.length()) {
-                        val record = offers.optJSONObject(i) ?: continue
-                        val offer = record.optJSONObject("offer") ?: JSONObject()
-                        val offered = offer.optJSONArray("offered") ?: org.json.JSONArray()
-                        val omitted = offer.optJSONArray("omitted") ?: org.json.JSONArray()
-                        val text = (0 until offered.length()).mapNotNull { offered.optJSONObject(it) }.joinToString(strings.listSeparator) {
-                            "${offerName(it)}（${strings.pluginOfferReason(it.optString("reason"))}）"
-                        }.ifEmpty { strings.pluginOffersNone }
-                        Text("${S.pluginOfferStage(record.optString("stage"))}: $text", style = MaterialTheme.typography.bodySmall)
-                        if (omitted.length() > 0) Text("${S.pluginOffersOmitted}: " +
-                            (0 until omitted.length()).mapNotNull { omitted.optJSONObject(it) }.joinToString(S.listSeparator, transform = ::offerName), style = MaterialTheme.typography.bodySmall)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(Dimens.hairline, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(Dimens.radiusCard))
+                    .padding(Dimens.spaceXs),
+            ) {
+                listOf(
+                    GenerationInfoTab.Details to (if (english) "Details" else "詳細"),
+                    GenerationInfoTab.Prompt to (if (english) "Prompt" else "プロンプト"),
+                    GenerationInfoTab.ScoreJson to "Score JSON",
+                ).forEach { (tab, label) ->
+                    val isSelected = selectedTab == tab
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .background(
+                                if (isSelected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
+                                RoundedCornerShape(Dimens.radiusCard),
+                            )
+                            .semantics { selected = isSelected }
+                            .clickable(role = Role.Tab) { selectedTab = tab }
+                            .padding(vertical = Dimens.spaceM),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                     }
                 }
             }
-            val descriptionRecord = savedContext?.optJSONObject("description_ddl")
-            descriptionRecord?.let { record ->
-                Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
-                    CompactLabel(S.drawRouteWords)
-                    descriptionDetails(record, S).forEach { (name, value) ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
-                            Text(name, Modifier.weight(0.42f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(value, Modifier.weight(0.58f), style = MaterialTheme.typography.bodySmall)
+            when (selectedTab) {
+                GenerationInfoTab.Prompt -> {
+                    val promptText = remember(sentPrompts, item.id, savedContext, english) {
+                        sentPrompts?.let { prompts ->
+                            renderSentPrompts(prompts, parityText, catalogReadingPromptsExpected(item, savedContext))
+                        } ?: parityText.sentPromptLoading
+                    }
+                    CopyableRenderTextView(
+                        text = promptText,
+                        modifier = Modifier.fillMaxWidth().height(Dimens.renderTextViewHeight),
+                        ddl = item.normalizedDdl,
+                        rangePreview = { bounds -> RangeArtworkPreview(item, bounds) },
+                    )
+                }
+                GenerationInfoTab.ScoreJson -> {
+                    val jsonText = remember(item.id, item.renderMetadataJson, item.scoreJson) {
+                        renderJsonText(item)
+                    }
+                    CopyableRenderTextView(
+                        text = jsonText,
+                        modifier = Modifier.fillMaxWidth().height(Dimens.renderTextViewHeight),
+                    )
+                }
+                GenerationInfoTab.Details -> {
+                    GenerationInfoExtrasCard(metrics = extraMetrics)
+                    offerConfig?.let { config ->
+                        val offers = config.optJSONArray("plugin_offers") ?: org.json.JSONArray()
+                        val definitions = config.optJSONArray("definitions") ?: org.json.JSONArray()
+                        val names = (0 until definitions.length()).mapNotNull { definitions.optJSONObject(it) }.associate { definition ->
+                            val id = definition.optString("id").ifEmpty { definition.optString("heading") }
+                            val primary = definition.optJSONObject("names")?.optJSONArray(if (english) "en" else "ja")?.optString(0).orEmpty()
+                            val name = if (primary.isEmpty()) "${definition.optString("namespace")}.$id" else if (english) "{$primary}" else "｛$primary｝"
+                            "${definition.optString("namespace")}.$id" to name
+                        }
+                        fun offerName(entry: JSONObject): String {
+                            val id = entry.optString("qualified_name")
+                            return entry.optString(if (english) "written_en" else "written_ja").ifEmpty { names[id] ?: id }
+                        }
+                        if (offers.length() > 0) Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
+                            CompactLabel(S.pluginOffersTitle)
+                            for (i in 0 until offers.length()) {
+                                val record = offers.optJSONObject(i) ?: continue
+                                val offer = record.optJSONObject("offer") ?: JSONObject()
+                                val offered = offer.optJSONArray("offered") ?: org.json.JSONArray()
+                                val omitted = offer.optJSONArray("omitted") ?: org.json.JSONArray()
+                                val text = (0 until offered.length()).mapNotNull { offered.optJSONObject(it) }.joinToString(strings.listSeparator) {
+                                    "${offerName(it)}（${strings.pluginOfferReason(it.optString("reason"))}）"
+                                }.ifEmpty { strings.pluginOffersNone }
+                                Text("${S.pluginOfferStage(record.optString("stage"))}: $text", style = MaterialTheme.typography.bodySmall)
+                                if (omitted.length() > 0) Text("${S.pluginOffersOmitted}: " +
+                                    (0 until omitted.length()).mapNotNull { omitted.optJSONObject(it) }.joinToString(S.listSeparator, transform = ::offerName), style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
-                }
-            }
-            // Four parses of the metadata; built once per work, not per recomposition.
-            val sections = remember(item.id, item.renderMetadataJson, savedContext) { generationInfoSections(item, savedContext) }
-            sections.forEach { section ->
-                Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
-                    CompactLabel(generationInfoSectionLabel(section.id))
-                    section.rows.forEach { row ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
-                        ) {
-                            Text(
-                                generationInfoFieldLabel(row.field),
-                                modifier = Modifier.weight(0.42f),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                generationInfoDisplayValue(row),
-                                modifier = Modifier.weight(if (row.field == GenerationInfoField.HistoryId) 0.38f else 0.58f),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            if (row.field == GenerationInfoField.HistoryId) {
-                                TextButton(onClick = { clipboard.setText(AnnotatedString(row.value)) }) {
-                                    Text(parityText.copy)
+                    val descriptionRecord = savedContext?.optJSONObject("description_ddl")
+                    descriptionRecord?.let { record ->
+                        Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+                            CompactLabel(S.drawRouteWords)
+                            descriptionDetails(record, S).forEach { (name, value) ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+                                    Text(name, Modifier.weight(0.42f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(value, Modifier.weight(0.58f), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
                     }
-                    if (section.colorMapEntries.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
-                        ) {
-                            Text(
-                                S.generationInfoColorMap,
-                                modifier = Modifier.weight(0.42f),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Column(
-                                modifier = Modifier.weight(0.58f),
-                                verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
-                            ) {
-                                section.colorMapEntries.forEach { entry ->
-                                    GenerationInfoColorMapEntryRow(entry)
+                    // Four parses of the metadata; built once per work, not per recomposition.
+                    val sections = remember(item.id, item.renderMetadataJson, savedContext) { generationInfoSections(item, savedContext) }
+                    sections.forEach { section ->
+                        Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+                            CompactLabel(generationInfoSectionLabel(section.id))
+                            section.rows.forEach { row ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+                                ) {
+                                    Text(
+                                        generationInfoFieldLabel(row.field),
+                                        modifier = Modifier.weight(0.42f),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        generationInfoDisplayValue(row),
+                                        modifier = Modifier.weight(if (row.field == GenerationInfoField.HistoryId) 0.38f else 0.58f),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    if (row.field == GenerationInfoField.HistoryId) {
+                                        TextButton(onClick = { clipboard.setText(AnnotatedString(row.value)) }) {
+                                            Text(parityText.copy)
+                                        }
+                                    }
+                                }
+                            }
+                            if (section.colorMapEntries.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+                                ) {
+                                    Text(
+                                        S.generationInfoColorMap,
+                                        modifier = Modifier.weight(0.42f),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Column(
+                                        modifier = Modifier.weight(0.58f),
+                                        verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+                                    ) {
+                                        section.colorMapEntries.forEach { entry ->
+                                            GenerationInfoColorMapEntryRow(entry)
+                                        }
+                                    }
                                 }
                             }
                         }

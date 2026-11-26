@@ -96,6 +96,7 @@ import app.inku.mobile.ui.ddl3d.Ddl3DModeStore
 import app.inku.mobile.ui.ddl3d.MainThreadDdl3DTimer
 import app.inku.mobile.ui.ddl3dRegistration
 import app.inku.mobile.ui.historySwipeNavigation
+import app.inku.mobile.ui.info.WorkInfoSheet
 import app.inku.mobile.ui.home.CompactRunStatusBar
 import app.inku.mobile.ui.home.DrawingCompletionBar
 import app.inku.mobile.ui.i18n.InkuStrings
@@ -182,6 +183,7 @@ internal fun WorkViewerScreen(
     var chromeVisible by remember(item?.id) { mutableStateOf(true) }
     var menuOpen by remember { mutableStateOf(false) }
     var exportOpen by remember { mutableStateOf(false) }
+    var workInfoOpen by remember { mutableStateOf(false) }
     var generationInfoOpen by remember { mutableStateOf(false) }
     var sharingBusy by remember { mutableStateOf(false) }
     var viewerMessage by remember { mutableStateOf<String?>(null) }
@@ -374,6 +376,13 @@ internal fun WorkViewerScreen(
                     }
                 }
             },
+        )
+    }
+    if (workInfoOpen && item != null) {
+        WorkInfoSheet(
+            item = item,
+            onOpenGenerationInfo = { generationInfoOpen = true },
+            onDismiss = { workInfoOpen = false },
         )
     }
     if (generationInfoOpen && item != null) {
@@ -597,6 +606,7 @@ internal fun WorkViewerScreen(
                                     canGoLatest = canGoLatest,
                                     canGoOldest = canGoOldest,
                                     onDismiss = { menuOpen = false },
+                                    onOpenWorkInfo = { workInfoOpen = true },
                                     onOpenGenerationInfo = { generationInfoOpen = true },
                                     onOpenExport = { exportOpen = true },
                                     onCopyImage = { copyImageToClipboard(item) },
@@ -779,6 +789,7 @@ private fun WorkViewerOverflowMenu(
     canGoLatest: Boolean,
     canGoOldest: Boolean,
     onDismiss: () -> Unit,
+    onOpenWorkInfo: () -> Unit,
     onOpenGenerationInfo: () -> Unit,
     onOpenExport: () -> Unit,
     onCopyImage: () -> Unit,
@@ -821,6 +832,10 @@ private fun WorkViewerOverflowMenu(
             }
             HorizontalDivider(color = LocalInkuColors.current.cardHairline)
         }
+        DropdownMenuItem(
+            text = { Text(if (state.uiLanguage.isEnglish) "Work info" else "作品情報") },
+            onClick = { onDismiss(); onOpenWorkInfo() },
+        )
         DropdownMenuItem(
             text = { Text(strings.generationInfoTitle) },
             onClick = { onDismiss(); onOpenGenerationInfo() },

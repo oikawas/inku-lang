@@ -16,6 +16,7 @@ struct RefinementDialog<Controls: View, Options: View>: View {
     var targetUnit: ExactJSON? = nil
     var topControls: AnyView? = nil
     var bottomControls: AnyView? = nil
+    var revealOptions = 0
     @ViewBuilder let controls: () -> Controls
     @ViewBuilder let options: () -> Options
     @State private var topControlsHeight: CGFloat = 0
@@ -31,7 +32,8 @@ struct RefinementDialog<Controls: View, Options: View>: View {
                     .disabled(closeDisabled).keyboardShortcut(.cancelAction)
             }.padding(.horizontal, 16).inkuPhoneMinimumHeight(48)
             Divider()
-            GeometryReader { geometry in
+            ScrollViewReader { reader in
+              GeometryReader { geometry in
                 ScrollView {
                     VStack(spacing: 12) {
                         if let topControls {
@@ -51,7 +53,8 @@ struct RefinementDialog<Controls: View, Options: View>: View {
                                 RefinementTargetCard(model: model, work: work, title: targetTitle, modelName: targetModelName, unit: targetUnit, wide: columnWidth == 388)
                                     .frame(maxWidth: 280, alignment: .leading)
                                 controls()
-                                options().frame(maxWidth: .infinity)
+                                if let bottomControls { bottomControls }
+                                options().frame(maxWidth: .infinity).id("refinement-options")
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         } else {
                             HStack(alignment: .top, spacing: 14) {
@@ -67,13 +70,13 @@ struct RefinementDialog<Controls: View, Options: View>: View {
                         }
                     }.padding(16)
                 }
+                .onChange(of: revealOptions) { _, _ in
+                    guard phone else { return }
+                    withAnimation { reader.scrollTo("refinement-options", anchor: .top) }
+                }
+              }
             }
         }.background(InkuColor.panel)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if phone, let bottomControls {
-                bottomControls.padding(.horizontal, 16).padding(.vertical, 8).background(InkuColor.panel)
-            }
-        }
         .inkuDialogFrame(minWidth: 700, idealWidth: 1200, minHeight: 520, idealHeight: 780)
     }
 }

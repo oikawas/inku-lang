@@ -8,6 +8,7 @@ import SwiftUI
     var wild: Bool? = nil
     var frozenRoute: String? = nil
     var frozenComposition: Bool? = nil
+    @Environment(\.inkuPhoneLayout) private var phone
     private var display: DisplaySettings { model.display }
     private var route: String { frozenRoute ?? model.drawRoute }
     private var composition: Bool { frozenComposition ?? model.descriptionComposition }
@@ -47,12 +48,15 @@ import SwiftUI
         Text(text).inkuFont(11).foregroundStyle(.tertiary)
     }
     private func routeButton(_ route: String, _ title: String) -> some View {
-        Button { model.selectDrawRoute(route) } label: {
-            Text(title).inkuFont(12, weight: self.route == route ? .semibold : .regular)
+        let selected = self.route == route
+        let fill: Color = selected ? (phone ? .accentColor : InkuColor.bg2) : .clear
+        return Button { model.selectDrawRoute(route) } label: {
+            Text(title).inkuFont(12, weight: selected ? .semibold : .regular)
+                .foregroundStyle(phone && selected ? Color.white : Color.primary)
                 .frame(maxWidth: .infinity).inkuPhoneMinimumHeight(26)
-                .background(self.route == route ? InkuColor.bg2 : Color.clear, in: RoundedRectangle(cornerRadius: 5))
+                .background(fill, in: RoundedRectangle(cornerRadius: 5))
                 .inkuPhoneTarget()
-        }.buttonStyle(.plain).accessibilityAddTraits(self.route == route ? .isSelected : [])
+        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
     }
     private var drawingFlow: some View {
         let steps = DrawPresentation.flow(route: route, sketch: sketch == "on", composition: composition, japanese: display.preferences.language != "en")

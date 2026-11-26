@@ -84,6 +84,7 @@ struct PhoneWorkViewer: View {
                             if dy > 90 && dy > abs(dx) * 1.4 { onClose() }
                             else if abs(dx) > 70 && abs(dx) > abs(dy) * 1.4 { onMove(dx < 0 ? 1 : -1) }
                         })
+                        .contextMenu { menu }
                 }
                 if overlayVisible || threeDimensional {
                     VStack(spacing: 0) {

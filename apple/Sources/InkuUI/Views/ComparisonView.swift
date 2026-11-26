@@ -7,6 +7,7 @@ public struct ComparisonView: View {
     @Bindable var model: AppModel
     @State private var comparison: ComparisonModel
     @State private var namingProviders: [ProviderSettings] = []
+    @State private var revealOptions = 0
     @Environment(\.dismiss) private var dismiss
     private let onCommitted: (SavedWork) -> Void
 
@@ -23,7 +24,8 @@ public struct ComparisonView: View {
                     closeDisabled: comparison.running || comparison.hasUnsaved || model.isBusy, onClose: { dismiss() },
                     targetTitle: comparison.kind == .model ? model.display.webCopy("modelCompareTargetTitle", "対象作品") : "推敲対象",
                     targetModelName: comparison.kind == .model ? ModelNaming(providers: namingProviders, stageProvider: model.stageDefaultProviderID, language: model.display.preferences.language).displayName(work.stage1Model ?? work.stage2Model) : nil,
-                    topControls: comparison.kind == .model ? AnyView(modelChoices) : nil) {
+                    topControls: comparison.kind == .model ? AnyView(modelChoices) : nil,
+                    revealOptions: revealOptions) {
                     VStack(alignment: .leading, spacing: 12) {
                         if comparison.kind == .catalog { catalogControls }
                         if !comparison.running && comparison.kind == .catalog && comparison.candidates.isEmpty {
@@ -104,7 +106,14 @@ public struct ComparisonView: View {
                     .accessibilityValue(model.display.localized(effectiveWild ? "入" : "切"))
                 Spacer()
                 Button(model.display.webCopy("modelCompareButton", "選んだモデルで描く"), systemImage: "play.fill") {
-                    Task { await comparison.generate(app: model) }
+                    revealOptions += 1
+                    Task {
+                        let previousID = comparison.candidates.first?.id
+                        await comparison.generate(app: model)
+                        if let firstID = comparison.candidates.first?.id, firstID != previousID {
+                            revealOptions += 1
+                        }
+                    }
                 }.buttonStyle(.borderedProminent).disabled(!comparison.canGenerate || model.isBusy)
                     .inkuTooltip(model.display.tooltip("選んだモデルで記述から描き直し、候補を並べます。記述、色カタログ、キャンバスは保ちます。", serverKey: "tooltipModelCompare"))
             }

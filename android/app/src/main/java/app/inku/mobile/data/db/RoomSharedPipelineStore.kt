@@ -313,7 +313,7 @@ class RoomSharedPipelineStore(
 
             val hostOptions = JSONObject(input.hostOptionsJson)
             val sourceHost = sourceContext.objectField("host")
-            val colorMaps = JSONObject(sourceHost.objectField("color_maps").toString())
+            val colorMaps = JSONObject((sourceHost.optJSONObject("color_maps") ?: JSONObject()).toString())
                 .put(hostOptions.stringField("catalog_id"), JSONObject(input.resolvedColorMapJson))
             val host = JSONObject(sourceHost.toString()).put("host_options", hostOptions).put("color_maps", colorMaps)
             val changes = JSONObject().put("host", host).put("render", savedRender(history))
@@ -422,7 +422,7 @@ class RoomSharedPipelineStore(
             ))
             val options = JSONObject(replay.hostOptionsJson)
             val parentHost = context.objectField("host")
-            val maps = JSONObject(parentHost.objectField("color_maps").toString())
+            val maps = JSONObject((parentHost.optJSONObject("color_maps") ?: JSONObject()).toString())
                 .put(options.stringField("catalog_id"), JSONObject(replay.resolvedColorMapJson))
             val diagnostics = JSONObject(replay.pipelineDiagnosticsJson)
             validateDiagnostics(diagnostics)
@@ -468,7 +468,7 @@ class RoomSharedPipelineStore(
                 "ground derivation does not match the core result"
             }
             val parentColors = JSONObject(parent.renderMetadataJson).optJSONObject("render_color_map")
-                ?: context.objectField("host").objectField("color_maps").optJSONObject(parent.colorCatalogId)
+                ?: context.objectField("host").optJSONObject("color_maps")?.optJSONObject(parent.colorCatalogId)
             require(parentColors != null && LineagePlanner.canonicalJson(parentColors) ==
                 LineagePlanner.canonicalJson(JSONObject(replay.resolvedColorMapJson))) { "ground colors changed" }
             val variationId = java.util.UUID.randomUUID().toString()
@@ -498,7 +498,7 @@ class RoomSharedPipelineStore(
                 "ground canvas or seeds changed"
             }
             val parentHost = context.objectField("host")
-            val maps = JSONObject(parentHost.objectField("color_maps").toString())
+            val maps = JSONObject((parentHost.optJSONObject("color_maps") ?: JSONObject()).toString())
                 .put(options.stringField("catalog_id"), JSONObject(replay.resolvedColorMapJson))
             val diagnostics = JSONObject(replay.pipelineDiagnosticsJson)
             validateDiagnostics(diagnostics)

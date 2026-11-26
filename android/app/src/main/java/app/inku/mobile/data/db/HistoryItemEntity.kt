@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import org.json.JSONObject
+import app.inku.mobile.data.model.CanvasAspects
 
 /**
  * One saved work, read whole: the small columns of `history_items` joined with
@@ -37,15 +38,15 @@ data class HistoryItemEntity(
     @ColumnInfo(name = "render_metadata_json")
     val renderMetadataJson: String,
     @ColumnInfo(name = "render_hash")
-    val renderHash: String,
+    val renderHash: String?,
     @ColumnInfo(name = "render_hash_short")
     val renderHashShort: String,
     @ColumnInfo(name = "color_catalog_id")
-    val colorCatalogId: String,
+    val colorCatalogId: String?,
     @ColumnInfo(name = "catalog_mode")
     val catalogMode: String? = null,
     @ColumnInfo(name = "canvas_aspect")
-    val canvasAspect: String,
+    val canvasAspect: String?,
     val starred: Boolean,
     val trashed: Boolean,
     @ColumnInfo(name = "elapsed_ms")
@@ -159,11 +160,11 @@ data class HistoryRowEntity(
     @ColumnInfo(name = "normalized_ddl") val normalizedDdl: String?,
     @ColumnInfo(name = "stage1_model") val stage1Model: String?,
     @ColumnInfo(name = "stage2_model") val stage2Model: String?,
-    @ColumnInfo(name = "render_hash") val renderHash: String,
+    @ColumnInfo(name = "render_hash") val renderHash: String?,
     @ColumnInfo(name = "render_hash_short") val renderHashShort: String,
-    @ColumnInfo(name = "color_catalog_id") val colorCatalogId: String,
+    @ColumnInfo(name = "color_catalog_id") val colorCatalogId: String?,
     @ColumnInfo(name = "catalog_mode") val catalogMode: String?,
-    @ColumnInfo(name = "canvas_aspect") val canvasAspect: String,
+    @ColumnInfo(name = "canvas_aspect") val canvasAspect: String?,
     val starred: Boolean,
     val trashed: Boolean,
     @ColumnInfo(name = "elapsed_ms") val elapsedMs: Long?,
@@ -208,3 +209,20 @@ data class HistoryPayloadEntity(
  */
 val HistoryItemEntity.drawnWild: Boolean
     get() = renderWild ?: runCatching { JSONObject(renderMetadataJson).optBoolean("render_wild", false) }.getOrDefault(false)
+
+val HistoryItemEntity.renderingCatalogId: String
+    get() = colorCatalogId ?: "default"
+
+val HistoryItemEntity.renderingCanvasAspect: String
+    get() {
+        val metadata = runCatching { JSONObject(renderMetadataJson) }.getOrNull()
+        val score = runCatching { JSONObject(scoreJson) }.getOrNull()
+        val scoreCanvas = when (val value = score?.opt("canvas")) {
+            is JSONObject -> value.optString("aspect").takeIf { it.isNotBlank() }
+            is String -> value.takeIf { it.isNotBlank() }
+            else -> null
+        }
+        return canvasAspect?.takeIf { it.isNotBlank() }
+            ?: metadata?.let { if (it.isNull("render_canvas_aspect_id")) null else it.optString("render_canvas_aspect_id").takeIf(String::isNotBlank) }
+            ?: scoreCanvas ?: CanvasAspects.DEFAULT_ID
+    }

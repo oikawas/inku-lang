@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- Android の作品パックを Works から取り込み、開いている作品を書き出せるようにしました。Room 17 は作品のハッシュ・色・画面比の未指定を保持します。
+
 - Androidの保存作品は共通coreの文脈で推敲・描き直しを引き継ぎます。作品IDの頭と尾で検索でき、起動時に旧文脈を移行します。
 
 - Android の native の口に、作品パックの `workpackReadLine`・`workpackPlan`・`workpackEncodeLine` を足しました。保存した作品の文脈の書き直しは、lock の並びと aliases の有無だけが違う保存済みの document を、そのまま使うようにしました。`derive` で config と記録ごとの値を差し替えられるようにしました。

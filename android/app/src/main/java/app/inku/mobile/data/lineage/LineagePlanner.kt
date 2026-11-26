@@ -68,7 +68,7 @@ object LineagePlanner {
         historyId: String,
         at: Long,
         descriptionHash: String,
-        renderHash: String,
+        renderHash: String?,
         historyVisibility: String?,
         declaration: LineageDeclaration,
         parentNode: LineageNodeEntity?,

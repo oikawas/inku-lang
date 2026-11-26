@@ -127,6 +127,12 @@ object InkuStringsJa : InkuStrings {
     override val textSizeLargest = "最大"
     override val studioTitle = "制作"
     override val worksTitle = "作品"
+    override val historyWorkPackImport = "作品パックを取り込む"
+    override val historyWorkPackPreview = "作品パックの取り込みを確認"
+    override val historyWorkPackAccept = "取り込む"
+    override val savedWorkExportWorkPack = "作品パックに書き出す"
+    override fun historyWorkPackCounts(works: Int, skipped: Int, refinements: Int, nodes: Int, edges: Int) =
+        "取り込む作品 $works 件、既存のため飛ばす作品 $skipped 件、推敲の記録 $refinements 件\n系譜の節 $nodes 件、辺 $edges 件"
     override val seriesTitle = "系譜"
     override val studioSubtitle = "言葉を記して、描く"
     override val productionTools = "制作ツール"

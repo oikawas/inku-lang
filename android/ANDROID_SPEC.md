@@ -1,5 +1,7 @@
 # inku Android Implementation Notes
 
+Room 17 allows null `render_hash`, `color_catalog_id` and `canvas_aspect` on saved works. Redrawing uses default colors and canvas when absent, and does not calculate and store a hash for the original work.
+
 ## Saved work context and search
 
 The shared core creates and validates `inku.saved-work-context.v1`, derives child contexts, and builds saved-render requests. Room 16 stores the chosen drawing route, sketch, and composition. At startup the host upgrades old Android contexts together and reports any refusal without writing changes. Links without works are counted and retained. Works and canvas searches match complete, prefix, and suffix work IDs.
@@ -3656,3 +3658,5 @@ M6-1 of Abstract Instant Print makes the bottom Camera action open a source choo
 While the selected content URI is readable, the app copies it into app-owned cache with a fail-closed 64 MiB input cap. Both captured and selected files are checked against the same 64 MiB source limit immediately before `ImageDecoder`, then sent through the capture path's existing orientation handling, long-edge limit of 1280, and JPEG quality 85 normalization. Description mode retains local Vision followed by fixed-NIM Stages 1 and 2; Direct DDL retains validated local DDL followed by fixed-NIM Stage 2. NIM receives text alone. Image bytes, URI, path, display name, EXIF, location, and digest enter neither a remote request nor history or metadata. A user-selected cloud-backed item may be materialized by Photo Picker itself; that does not authorize sending the image to a remote model.
 
 Cancelling Photo Picker or receiving a null result restores the pre-run Compose state without starting local Vision, NIM, rendering, or saving. Unreadable, empty, unsupported, or undecodable content fails during image preparation with no remote call or save. The app deletes only its owned temporary copy after success, failure, Cancel, system Back, a stale run, or ViewModel shutdown and never modifies or deletes the original. Existing `input_provenance.origin` records `camera` for a capture and `photo_picker` for Photo Picker; Provenance displays the latter as Existing photo. This milestone adds no Room schema, migration, backfill, new column, per-stage resume, background recovery, custom reduce-motion setting, E4B, or CameraX.
+
+From Works, select a work pack, review it, and import it in one transaction. The open work can be exported as a work pack. Input is limited to 256 MiB total and 64 MiB per line. Existing IDs, annotations, and colophons are skipped; thumbnails are regenerated afterwards.

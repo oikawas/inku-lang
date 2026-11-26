@@ -212,6 +212,7 @@ import androidx.core.content.FileProvider
 import app.inku.mobile.BuildConfig
 import app.inku.mobile.data.db.ExportTemplateEntity
 import app.inku.mobile.data.db.HistoryItemEntity
+import app.inku.mobile.data.db.renderingCanvasAspect
 import app.inku.mobile.data.DdlSource
 import app.inku.mobile.data.strings
 import app.inku.mobile.data.db.HistoryListItem
@@ -774,7 +775,7 @@ private fun WorkActionsDialog(item: HistoryItemEntity, viewModel: InkuViewModel)
         title = { Text(S.reviseWork) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
-                Text(S.editingWorkLabel(item.renderHashShort), style = MaterialTheme.typography.labelMedium)
+                if (item.renderHash != null) Text(S.editingWorkLabel(item.renderHashShort), style = MaterialTheme.typography.labelMedium)
                 TextButton(onClick = { viewModel.refineWork(item, RefinementElement.Layout) }, modifier = Modifier.fillMaxWidth().testTag(LAYOUT_REFINE_ENTRY_TAG)) { Text(S.layoutEditAction) }
                 TextButton(onClick = { viewModel.refineWork(item, RefinementElement.Color) }, modifier = Modifier.fillMaxWidth().testTag(COLOR_REFINE_ENTRY_TAG)) { Text(S.colorCatalogEditAction) }
                 TextButton(onClick = { viewModel.refineWork(item, RefinementSubview.ColorArrangement) }, modifier = Modifier.fillMaxWidth().testTag("color-arrangement-entry")) { Text(savedWorkParityStrings(LocalUiLanguage.current).colorArrangementAction) }
@@ -807,7 +808,7 @@ private fun WorkSketchDialog(item: HistoryItemEntity, viewModel: InkuViewModel) 
         title = { Text(S.workActionSketchRedraw) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
-                Text(S.editingWorkLabel(item.renderHashShort), style = MaterialTheme.typography.labelMedium)
+                if (item.renderHash != null) Text(S.editingWorkLabel(item.renderHashShort), style = MaterialTheme.typography.labelMedium)
                 Text(Sketches.stateNote(item.sketchState, !LocalUiLanguage.current.isEnglish), style = MaterialTheme.typography.labelSmall)
                 item.sketchText?.takeIf { it.isNotBlank() }?.let {
                     OutlinedTextField(value = draft, onValueChange = { draft = it }, label = { Text(S.sketchTextEditLabel) }, modifier = Modifier.fillMaxWidth(), minLines = 3)
@@ -2829,7 +2830,7 @@ private fun CanvasHeroCard(
 ) {
     val item = if (state.canvasPresentationMode) state.presentationHistory ?: state.selectedHistory else state.selectedHistory
     val canvasAspectId = canvasAspectOverride
-        ?: item?.canvasAspect ?: state.selectedCanvasAspect
+        ?: item?.renderingCanvasAspect ?: state.selectedCanvasAspect
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val savedWorkContext by produceState<JSONObject?>(null, item?.id) {
@@ -2844,6 +2845,26 @@ private fun CanvasHeroCard(
         context.applicationContext.getSharedPreferences(PRESENTATION_PREFS_NAME, Context.MODE_PRIVATE)
     }
     var canvasMessage by remember { mutableStateOf<String?>(null) }
+    var workPackExportId by remember { mutableStateOf<String?>(null) }
+    val workPackExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val workId = workPackExportId
+        workPackExportId = null
+        if (uri != null && workId != null) {
+            scope.launch {
+                canvasMessage = try {
+                    val bytes = viewModel.exportWorkPack(workId)
+                    withContext(Dispatchers.IO) {
+                        requireNotNull(context.contentResolver.openOutputStream(uri, "w")).use { it.write(bytes) }
+                    }
+                    strings.exportDone("work pack", "")
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    messageFor(error, strings, strings.exportFailed("work pack"))
+                }
+            }
+        }
+    }
     var exportSheetOpen by remember { mutableStateOf(false) }
     var generationInfoOpen by remember { mutableStateOf(false) }
     var pngExporting by remember { mutableStateOf(false) }
@@ -2953,14 +2974,16 @@ private fun CanvasHeroCard(
                     ) {
                         item?.let {
                             MiniPill(text = if (it.starred) "★" else "☆", selected = it.starred, onClick = { viewModel.toggleStar(it) })
-                            ProvenanceTooltipTarget(
-                                tooltipText = S.provenanceHash,
-                                contentLabel = "F${it.renderHashShort}",
-                                onContentClick = {
-                                    clipboard.setText(AnnotatedString(it.renderHashShort))
-                                    canvasMessage = strings.hashCopied
-                                },
-                            )
+                            if (it.renderHash != null) {
+                                ProvenanceTooltipTarget(
+                                    tooltipText = S.provenanceHash,
+                                    contentLabel = "F${it.renderHashShort}",
+                                    onContentClick = {
+                                        clipboard.setText(AnnotatedString(it.renderHashShort))
+                                        canvasMessage = strings.hashCopied
+                                    },
+                                )
+                            }
                             val routeLabel = if (savedWorkContext?.optJSONObject("image_ddl") != null) S.drawRouteImage
                             else if (it.drawRoute == "read_and_draw") S.drawRouteWords else S.drawRoutePlan
                             Text(routeLabel, style = MaterialTheme.typography.labelSmall)
@@ -3216,6 +3239,11 @@ private fun CanvasHeroCard(
         ExportSheet(
             item = it,
             templates = state.exportTemplates,
+            onExportWorkPack = {
+                workPackExportId = it.id
+                exportSheetOpen = false
+                workPackExportLauncher.launch("inku-works.inkupack")
+            },
             onDismiss = { exportSheetOpen = false },
             onEditTemplates = {
                 exportSheetOpen = false
@@ -3304,6 +3332,7 @@ private fun CanvasHeroCard(
 private fun ExportSheet(
     item: HistoryItemEntity,
     templates: List<ExportTemplateEntity>,
+    onExportWorkPack: () -> Unit,
     onDismiss: () -> Unit,
     onEditTemplates: () -> Unit,
     onExportDdl: () -> Unit,
@@ -3320,6 +3349,7 @@ private fun ExportSheet(
             verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
         ) {
             Text(S.exportOf(item.renderHashShort), style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = onExportWorkPack) { Text(S.savedWorkExportWorkPack) }
             CompactLabel("DDL")
             SvgExportOption(title = S.ddlExportWithPlugins, sub = S.ddlExportWithPluginsNote, onClick = onExportDdl)
             CompactLabel("SVG")
@@ -3817,6 +3847,42 @@ private fun HistoryScreen(
     viewModel: InkuViewModel,
     gridState: LazyGridState,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val strings = S
+    var pendingPack by remember { mutableStateOf<app.inku.mobile.data.workpack.WorkPack?>(null) }
+    var packPlan by remember { mutableStateOf<JSONObject?>(null) }
+    var packError by remember { mutableStateOf<String?>(null) }
+    var packBusy by remember { mutableStateOf(false) }
+    val packPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                packBusy = true
+                try {
+                    val pack = withContext(Dispatchers.IO) {
+                        requireNotNull(context.contentResolver.openInputStream(uri)).use {
+                            app.inku.mobile.data.workpack.WorkPackReader.read(it, context.cacheDir)
+                        }
+                    }
+                    try {
+                        packPlan = viewModel.previewWorkPack(pack)
+                        pendingPack = pack
+                    } catch (error: Throwable) {
+                        pack.close()
+                        throw error
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    packError = messageFor(error, strings, strings.operationFailed)
+                } finally { packBusy = false }
+            }
+        }
+    }
+    DisposableEffect(pendingPack) {
+        val staged = pendingPack
+        onDispose { staged?.close() }
+    }
     val filteredHistory = remember(history, state.historySearchQuery, state.historyStarredOnly) {
         filterHistoryItems(history, state)
     }
@@ -3828,7 +3894,41 @@ private fun HistoryScreen(
             filteredCount = filteredHistory.size,
             trashedCount = trashed.size,
             viewModel = viewModel,
+            onImportWorkPack = { packPicker.launch(arrayOf("*/*")) },
+            workPackBusy = packBusy,
         )
+    }
+    val currentPlan = packPlan
+    val currentPack = pendingPack
+    if (currentPlan != null && currentPack != null) {
+        AlertDialog(
+            onDismissRequest = { if (!packBusy) { pendingPack = null; packPlan = null } },
+            title = { Text(S.historyWorkPackPreview) },
+            text = { Text(S.historyWorkPackCounts(currentPlan.getJSONArray("works").length(), currentPlan.getInt("skipped"),
+                currentPack.refinementCount(currentPlan), currentPlan.getJSONObject("node_roots").length(),
+                currentPlan.getJSONArray("edges").length())) },
+            confirmButton = {
+                TextButton(enabled = !packBusy, onClick = {
+                    scope.launch {
+                        packBusy = true
+                        try {
+                            viewModel.importWorkPack(currentPack)
+                            pendingPack = null
+                            packPlan = null
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            packError = messageFor(error, strings, strings.operationFailed)
+                        } finally { packBusy = false }
+                    }
+                }) { Text(S.historyWorkPackAccept) }
+            },
+            dismissButton = { TextButton(enabled = !packBusy, onClick = { pendingPack = null; packPlan = null }) { Text(S.cancel) } },
+        )
+    }
+    packError?.let { error ->
+        AlertDialog(onDismissRequest = { packError = null }, title = { Text(S.historyWorkPackImport) },
+            text = { Text(error) }, confirmButton = { TextButton(onClick = { packError = null }) { Text(S.close) } })
     }
     if (state.historyTrashView) {
         TrashGrid(trashed, gridState, header, viewModel)
@@ -3982,6 +4082,8 @@ private fun HistoryHeader(
     filteredCount: Int,
     trashedCount: Int,
     viewModel: InkuViewModel,
+    onImportWorkPack: () -> Unit,
+    workPackBusy: Boolean,
 ) {
     var searchOpen by remember { mutableStateOf(state.historySearchQuery.isNotBlank()) }
     // The search icon opens the field ready to type; before, a second tap on
@@ -4006,6 +4108,7 @@ private fun HistoryHeader(
             }
             return@Column
         }
+        TextButton(onClick = onImportWorkPack, enabled = !workPackBusy) { Text(S.historyWorkPackImport) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM), modifier = Modifier.fillMaxWidth()) {
             Text(S.filteredOfTotal(filteredCount, sourceCount), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             TextButton(
@@ -4180,7 +4283,7 @@ private fun RefinementPanel(state: InkuUiState, viewModel: InkuViewModel) {
                 RefinementSubview.ColorArrangement -> parityStrings.colorArrangementAction
                 RefinementSubview.Ground -> parityStrings.groundAction
             } + (parent?.let {
-                S.parentSuffix(it.renderHashShort, ColorCatalogs.currentDisplayCatalog(it.colorCatalogId)?.name ?: it.colorCatalogId)
+                S.parentSuffix(it.renderHashShort, it.colorCatalogId?.let { id -> ColorCatalogs.currentDisplayCatalog(id)?.name ?: id } ?: "—")
             } ?: ""),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -6548,7 +6651,10 @@ private fun CanvasPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: 
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
-                item?.let { Text("F${it.renderHashShort}  ${it.canvasAspect}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) }
+                item?.let {
+                    val hash = it.renderHash?.let { _ -> "F${it.renderHashShort}  " }.orEmpty()
+                    Text("$hash${it.canvasAspect ?: "—"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                }
             }
             Box(
                 modifier = Modifier
@@ -8535,13 +8641,13 @@ private fun HistoryArtworkPreview(item: HistoryListItem, modifier: Modifier = Mo
 @Composable
 private fun ArtworkThumbnail(
     id: String,
-    renderHash: String,
+    renderHash: String?,
     thumbnailPath: String?,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val thumbnail by produceState<ImageBitmap?>(initialValue = null, id, renderHash, thumbnailPath) {
-        value = HistoryThumbnailCache.get(context, renderHash, thumbnailPath)
+        value = HistoryThumbnailCache.get(context, renderHash ?: id, thumbnailPath)
     }
     Surface(color = Color.White, shape = RoundedCornerShape(0.dp), modifier = modifier) {
         val image = thumbnail

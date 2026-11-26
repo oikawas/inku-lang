@@ -16,6 +16,9 @@ private const val WHOLE_WORK = "SELECT history_items.*, history_payloads.score_j
 
 @Dao
 interface HistoryDao {
+    @Query("SELECT id FROM history_items WHERE id IN (:ids)")
+    suspend fun existingIds(ids: Collection<String>): List<String>
+
     @Query("$WHOLE_WORK WHERE trashed = 0 AND NOT EXISTS (SELECT 1 FROM lineage_nodes WHERE lineage_nodes.id = history_items.lineage_node_id AND lineage_nodes.state = 'lineage_only') ORDER BY created_at DESC LIMIT :limit OFFSET :offset")
     fun listActive(limit: Int, offset: Int): Flow<List<HistoryItemEntity>>
 

@@ -1,0 +1,87 @@
+package app.inku.mobile.data.workpack
+
+import androidx.room.withTransaction
+import app.inku.mobile.BuildConfig
+import app.inku.mobile.data.db.InkuDatabase
+import app.inku.mobile.pipeline.AndroidWorkPipeline
+import app.inku.mobile.pipeline.NativePipelineBridge
+import app.inku.mobile.pipeline.SavedWorkCore
+import org.json.JSONObject
+
+internal class WorkPackExport(private val database: InkuDatabase) {
+    suspend fun one(id: String): ByteArray = database.withTransaction {
+        val item = requireNotNull(database.historyDao().getById(id)).takeUnless { it.trashed }
+            ?: error("Work is unavailable")
+        val metadata = JSONObject(item.renderMetadataJson)
+        val node = item.lineageNodeId?.let { database.lineageDao().getNodeById(it) }
+        val history = workPackHistory(item, node)
+        val lines = mutableListOf<ByteArray>()
+        lines.add(requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "history").put("record", history))))
+        if (node != null) {
+            val record = JSONObject().put("id", node.id).put("history_id", node.historyId ?: JSONObject.NULL)
+                .put("state", node.state).put("description_hash", node.descriptionHash ?: JSONObject.NULL)
+                .put("render_hash", node.renderHash ?: JSONObject.NULL).put("at", node.at)
+                .put("deleted_at", node.deletedAt ?: JSONObject.NULL).put("root_node_id", node.rootNodeId ?: JSONObject.NULL)
+            lines.add(requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "lineage_node").put("record", record))))
+        }
+        val link = database.sharedPipelineDao().getHistoryLink(AndroidWorkPipeline.OWNER_ID, id)
+        var refinements = 0
+        if (link != null && database.sharedPipelineDao().getAuthority(AndroidWorkPipeline.OWNER_ID, link.variationId) != null) {
+            val expected = JSONObject().put("digest", link.forkContextDigest).put("variation_id", link.variationId)
+                .put("revision", link.revision).put("ddl_digest", link.ddlDigest).put("ddl", item.normalizedDdl)
+            val readable = runCatching {
+                SavedWorkCore.call(JSONObject().put("action", "read").put("bytes", link.forkContextBytes.decodeToString())
+                    .put("expected", expected))
+            }.isSuccess
+            val work = JSONObject().put("id", item.id).put("catalog_mode", item.catalogMode ?: JSONObject.NULL)
+                .put("draw_route", item.drawRoute ?: JSONObject.NULL).put("ui_lang", metadata.opt("ui_lang") ?: JSONObject.NULL)
+            val request = JSONObject().put("action", "export_refinement").put("bytes", link.forkContextBytes.decodeToString()).put("history", work)
+            val reply = if (readable) JSONObject(NativePipelineBridge.savedWork(request.toString().encodeToByteArray()).decodeToString())
+                else JSONObject().put("outcome", "omit")
+            if (reply.optString("outcome") == "ok") {
+                val line = WorkPackEncoder.encode(JSONObject().put("kind", "refinement").put("record", reply.getJSONObject("record")))
+                if (line != null) { lines.add(line); refinements++ }
+            } else require(reply.optString("outcome") == "omit") { "Unable to export saved context" }
+        }
+        val counts = JSONObject().put("history", 1).put("lineage_node", if (node == null) 0 else 1)
+            .put("lineage_edge", 0).put("annotation", 0).put("colophon", 0).put("refinement", refinements)
+        val producer = JSONObject().put("host", "android").put("app_version", BuildConfig.VERSION_NAME)
+            .put("build", BuildConfig.BUILD_NUMBER).put("schema_version", InkuDatabase.SCHEMA_VERSION)
+        val header = requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "header").put("counts", counts)
+            .put("producer", producer).put("exported_at", System.currentTimeMillis())))
+        val output = java.io.ByteArrayOutputStream()
+        for (line in listOf(header) + lines) {
+            require(output.size().toLong() + line.size + 1 <= 256L * 1024 * 1024)
+            output.write(line); output.write('\n'.code)
+        }
+        output.toByteArray()
+    }
+}
+
+internal fun workPackHistory(item: app.inku.mobile.data.db.HistoryItemEntity, node: app.inku.mobile.data.db.LineageNodeEntity?): JSONObject {
+    val metadata = JSONObject(item.renderMetadataJson)
+    val history = JSONObject()
+    fun put(name: String, value: Any?) {
+        history.put(name, if (value is Boolean) if (value) 1 else 0 else value ?: JSONObject.NULL)
+    }
+    put("id", item.id); put("at", item.createdAt); put("input", item.originalInput)
+    put("source_text", item.sourceText); put("ddl", item.normalizedDdl); put("ddl_source_origin", item.ddlSourceOrigin)
+    put("score", item.scoreJson); put("svg", item.displaySvg); put("elapsed_ms", item.elapsedMs)
+    put("stage1_model", item.stage1Model); put("stage2_model", item.stage2Model); put("catalog_id", item.colorCatalogId)
+    for (key in listOf("render_engine_id", "render_engine_version", "render_color_catalog_id", "render_color_catalog_name",
+        "render_color_catalog_sub", "render_color_profile", "render_color_map", "render_canvas_aspect_id", "render_canvas_aspect_ratio")) {
+        val value = metadata.opt(key)
+        put(key, if (value is JSONObject) value.toString() else value)
+    }
+    put("render_canvas_aspect", item.canvasAspect); put("render_seed", item.renderSeed); put("render_wild", item.renderWild)
+    put("composition_seed", item.compositionSeed); put("interpretation_seed", item.interpretationSeed)
+    put("variation_amplitude", item.variationAmplitude); put("variation_seed", item.variationSeed); put("seed_text", item.seedText)
+    put("instruction_lang_requested", item.instructionLangRequested); put("instruction_lang_resolved", item.instructionLangResolved)
+    put("sketch_text", item.sketchText); put("sketch_grain", item.sketchGrain); put("sketch_state", item.sketchState)
+    put("render_hash", item.renderHash); put("starred", item.starred); put("trashed", item.trashed)
+    put("history_visibility", if (node?.state == "lineage_only") "lineage_only" else "normal"); put("lineage_node_id", item.lineageNodeId)
+    put("draw_route", item.drawRoute); put("sketch_requested", item.sketchRequested)
+    put("composition_requested", item.compositionRequested); put("catalog_mode", item.catalogMode)
+    put("description_hash", node?.descriptionHash)
+    return history
+}

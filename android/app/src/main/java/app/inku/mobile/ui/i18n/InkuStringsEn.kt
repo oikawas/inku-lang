@@ -134,6 +134,12 @@ object InkuStringsEn : InkuStrings {
     override val textSizeLargest = "Largest"
     override val studioTitle = "Studio"
     override val worksTitle = "Works"
+    override val historyWorkPackImport = "Import work pack"
+    override val historyWorkPackPreview = "Review work pack import"
+    override val historyWorkPackAccept = "Import"
+    override val savedWorkExportWorkPack = "Export work pack"
+    override fun historyWorkPackCounts(works: Int, skipped: Int, refinements: Int, nodes: Int, edges: Int) =
+        "Works to import: $works, already present: $skipped, refinement records: $refinements\nLineage nodes: $nodes, edges: $edges"
     override val seriesTitle = "Lineage"
     override val studioSubtitle = "Write, then draw"
     override val productionTools = "Studio tools"

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Android can import work packs from Works and export the open work. Room 17 preserves absent work hashes, color catalogs, and canvas aspects.
+
 - Android saves shared-core work contexts for refinement and redraw, migrates old contexts at startup, and searches work IDs by prefix and suffix.
 
 - Android's native bridge gains the work pack functions `workpackReadLine`, `workpackPlan` and `workpackEncodeLine`. The saved work context rewrite keeps a saved document whose locks differ from the rebuilt ones only in order or aliases, and `derive` can replace the config and individual records.

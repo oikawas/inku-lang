@@ -139,6 +139,11 @@ interface InkuStrings {
     val textSizeLargest: String
     val studioTitle: String
     val worksTitle: String
+    val historyWorkPackImport: String
+    val historyWorkPackPreview: String
+    val historyWorkPackAccept: String
+    val savedWorkExportWorkPack: String
+    fun historyWorkPackCounts(works: Int, skipped: Int, refinements: Int, nodes: Int, edges: Int): String
     val seriesTitle: String
     val studioSubtitle: String
     val productionTools: String

@@ -1,0 +1,177 @@
+import hashlib
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from fastapi import FastAPI, Header
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from inku_server.api_core.deps import _current_user
+from inku_server.api_core.routers import history
+from inku_server.persistence.schema import Base, HistoryRow, LineageEdgeRow, LineageNodeRow, PipelineHistoryLinkRow
+from inku_server.persistence.variation_authority import VariationAuthorityStore
+from inku_server.pipeline_api import PipelineService, pipeline_router
+from inku_server.security import RequestBodyLimitMiddleware
+from inku_server.workpack_export import export_workpack
+
+
+FIXTURES = Path(__file__).resolve().parents[2] / "persistence" / "fixtures"
+IMPORT = "/api/history/import-workpack"
+
+
+def actor(x_owner: str = Header(...)):
+    return {"id": x_owner, "permission_groups": []}
+
+
+@pytest.fixture
+def harness(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{tmp_path / 'works.db'}")
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine)
+    store = VariationAuthorityStore(engine)
+    service = PipelineService(
+        SimpleNamespace(canvas_registry={"registry": {"formats": []}}), store,
+        config_for=lambda _owner, work: work.get("saved_config", {}),
+        provider_for=lambda _owner: pytest.fail("no provider calls"), render_for=None,
+        max_workers=1, max_effect_steps=1, max_retained_runs=16,
+    )
+    starts = []
+
+    class Run:
+        busy = False
+
+        def __init__(self, context):
+            self.context = context
+
+        def start_new(self, authoring):
+            starts.append(authoring)
+
+        def view(self):
+            return {"execution_id": str(len(starts)), "variation_id": "test", "authority": {"revision": "1"},
+                    "phase": {"tag": "score_ready"}, "document": {"source": starts[-1].get("source")}}
+
+    monkeypatch.setattr(service, "_host", lambda _owner, _config, context: Run(context))
+    monkeypatch.setattr(history._db, "SessionLocal", factory)
+    thumbnails = []
+    monkeypatch.setattr(history, "submit_thumbnail_build", thumbnails.append)
+    app = FastAPI()
+    app.add_middleware(RequestBodyLimitMiddleware, max_bytes=1024, upload_limits={
+        IMPORT: 1024 * 1024, IMPORT + "/plan": 1024 * 1024,
+    })
+    app.include_router(history.router)
+    app.include_router(pipeline_router(service, actor))
+    app.dependency_overrides[_current_user] = actor
+    with TestClient(app) as client:
+        yield factory, store, client, starts, thumbnails
+    engine.dispose()
+
+
+def upload(client, payload, owner="owner", plan=False):
+    return client.post(IMPORT + ("/plan" if plan else ""), headers={"x-owner": owner},
+                       files={"file": ("works.inkupack", payload, "application/x-ndjson")})
+
+
+def test_refinement_preview_and_import_preserve_records_and_legacy_fork(harness):
+    factory, store, client, starts, thumbnails = harness
+    data = (FIXTURES / "workpack-refinement.inkupack").read_bytes()
+    preview = upload(client, data, plan=True)
+    assert preview.status_code == 200, preview.text
+    assert preview.json() == {"works": 3, "skipped": 0, "nodes": 3, "edges": 2,
+                              "annotations": 1, "colophons": 1, "refinements": 2,
+                              "titles": ["work 0", "work 1", "work 2"]}
+    with factory() as session:
+        assert session.query(HistoryRow).count() == 0
+    answer = upload(client, data)
+    assert answer.status_code == 200, answer.text
+    assert answer.json() == {"ids": ["work-0", "work-1", "work-2"], "count": 3}
+    assert [item["id"] for item in thumbnails] == answer.json()["ids"]
+    record = next(row for row in map(json.loads, data.splitlines())
+                  if row.get("kind") == "refinement" and row["history_id"] == "work-1")
+    linked = store.read_linked_history("owner", "work-1")
+    assert linked.history.source is None
+    assert linked.saved_config == record["config"]
+    assert linked.history.metadata["image_ddl"] == record["image_ddl"]
+    for key in ("completion_ranges", "laws_layers", "laws_basis", "description_ddl"):
+        assert getattr(linked, key) == record[key]
+    for path in ("history/work-1/fork", "legacy/work-0/fork"):
+        response = client.post(f"/api/pipeline/{path}", headers={"x-owner": "owner"},
+                               json={"kind": "direct_ddl", "text": "中心に黒い円。"})
+        assert response.status_code == 200, response.text
+    assert starts[0]["completion_ranges"] == record["completion_ranges"]
+    assert store.read_linked_history("owner", "work-0") is None
+    with factory.begin() as session:
+        session.get(HistoryRow, "work-1").note = "keep this"
+    assert upload(client, data, plan=True).json()["skipped"] == 3
+    assert upload(client, data).json() == {"ids": [], "count": 0}
+    with factory() as session:
+        assert session.get(HistoryRow, "work-1").note == "keep this"
+
+
+def test_exchange_between_owners_and_reject_a_broken_line(harness):
+    factory, store, client, _, _ = harness
+    minimal = (FIXTURES / "workpack-minimal.inkupack").read_bytes()
+    broken = minimal + b'not JSON\n'
+    assert upload(client, broken).status_code == 422
+    newer = minimal.replace(b'"format_version":1', b'"format_version":2', 1)
+    assert upload(client, newer).status_code == 422
+    with factory() as session:
+        assert session.query(HistoryRow).count() == 0
+    assert upload(client, minimal, "legacy").status_code == 200
+    assert store.read_linked_history("legacy", "work-0") is None
+    assert store.read_legacy_history("legacy", "work-0") is not None
+    legacy_fork = client.post("/api/pipeline/legacy/work-0/fork", headers={"x-owner": "legacy"},
+                              json={"kind": "direct_ddl", "text": "中心に黒い円。"})
+    assert legacy_fork.status_code == 200, legacy_fork.text
+    data = (FIXTURES / "workpack-refinement.inkupack").read_bytes()
+    ids = upload(client, data).json()["ids"]
+    assert len(ids) == 3 and not set(ids) & {"work-0", "work-1", "work-2"}
+    exported = export_workpack(factory, actor("owner"), ids, app_version="test", build=1)
+    rows = [json.loads(line) for line in exported.splitlines()]
+    refinements = [row for row in rows if row.get("kind") == "refinement"]
+    assert rows[0]["counts"]["refinement"] == len(refinements) == 2
+    assert all(set(item["authority"]) == {"authority", "origin"} for item in refinements)
+    assert all(set(item["options"]) <= {"catalog_mode", "route", "ui_lang"} for item in refinements)
+    copies = upload(client, exported, "copy").json()["ids"]
+    assert len(copies) == 3 and set(copies).isdisjoint(ids)
+    assert upload(client, exported, "copy").json()["count"] == 0
+    original = store.read_linked_history("owner", ids[1])
+    copied = store.read_linked_history("copy", copies[1])
+    assert original.variation_id != copied.variation_id
+    for key in ("ddl_digest", "saved_config", "host_options", "macro_catalog", "completion_ranges",
+                "laws_layers", "laws_basis", "description_ddl"):
+        assert getattr(original, key) == getattr(copied, key)
+    with factory() as session:
+        assert session.query(HistoryRow).count() == 9
+        assert session.query(PipelineHistoryLinkRow).count() == 4
+        for row in session.query(LineageEdgeRow):
+            assert session.get(LineageNodeRow, row.parent_node_id).user_id == row.user_id
+            assert session.get(LineageNodeRow, row.child_node_id).user_id == row.user_id
+
+
+def test_export_normalizes_locks_and_drops_host_only_options(harness):
+    factory, store, client, _, _ = harness
+    data = (FIXTURES / "workpack-refinement.inkupack").read_bytes()
+    assert upload(client, data).status_code == 200
+    with factory.begin() as session:
+        link = session.get(PipelineHistoryLinkRow, ("owner", "work-1"))
+        context = json.loads(link.fork_context_bytes)
+        lock = context["macro_catalog"]["definition_locks"][0]
+        lock["digest"] = "a" * 64
+        context["host_options"]["chatgpt_owner_id"] = "private"
+        context["host_options"]["count_generation"] = True
+        fit = "contain"
+        context["config"]["compiler"]["host"]["canvas_fit"] = fit
+        link.fork_context_bytes = json.dumps(context).encode()
+        link.fork_context_digest = hashlib.sha256(link.fork_context_bytes).hexdigest()
+    pack = export_workpack(factory, actor("owner"), ["work-1"], app_version="test", build=1)
+    refinement = json.loads(pack.splitlines()[-1])
+    assert refinement["definition_locks"][0]["digest"] == "sha256:" + "a" * 64
+    assert set(refinement["options"]) == {"catalog_mode", "route", "ui_lang"}
+    assert set(refinement["authority"]) == {"authority", "origin"}
+    assert refinement["config"]["compiler"]["host"]["canvas_fit"] == fit
+    response = upload(client, pack, "fit-copy")
+    assert response.status_code == 200, response.text
+    assert store.read_linked_history("fit-copy", response.json()["ids"][0]).host_options["canvas_fit"] == fit

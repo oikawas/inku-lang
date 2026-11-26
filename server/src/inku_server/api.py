@@ -20,6 +20,7 @@ from starlette.middleware import gzip as _gzip
 from .color_catalogs import render_color_map_for_catalog
 from .compression import FlushingGZipMiddleware
 from .render_engines import current_render_engine
+from .workpack_export import MAX_PACK
 from .security import (
     ConcurrencyLimitMiddleware,
     CrossSiteWriteGuardMiddleware,
@@ -251,7 +252,14 @@ app.add_middleware(
 )
 
 
-app.add_middleware(RequestBodyLimitMiddleware, max_bytes=_MAX_REQUEST_BODY_BYTES)
+app.add_middleware(
+    RequestBodyLimitMiddleware,
+    max_bytes=_MAX_REQUEST_BODY_BYTES,
+    upload_limits={
+        "/api/history/import-workpack": MAX_PACK + 64 * 1024,
+        "/api/history/import-workpack/plan": MAX_PACK + 64 * 1024,
+    },
+)
 
 
 # Outside the body limit, so a refused request is refused on its headers alone.

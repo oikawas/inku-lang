@@ -824,11 +824,8 @@ def _decode_history_fork_context(
     row: Mapping[str, Any], history: LegacyHistoryRecord
 ) -> LinkedHistoryForkRecord:
     payload, pipeline_diagnostics = _decode_history_fork_context_payload(row)
-    if (
-        history.source is None
-        or hashlib.sha256(history.source.encode("utf-8")).hexdigest()
-        != row["ddl_digest"]
-    ):
+    # An imported work with a null DDL still has an empty authority document.
+    if hashlib.sha256((history.source or "").encode("utf-8")).hexdigest() != row["ddl_digest"]:
         raise VariationAuthorityAdapterError(
             "history source does not match its committed revision"
         )

@@ -584,6 +584,19 @@ export class HistoryManagerState {
 		void this.fetch({ page: 0 });
 	};
 
+	showImported = (ids: string[]) => {
+		if (!this.open || ids.length === 0) return;
+		this.displayMode = 'chronological';
+		this.view = 'active';
+		this.search = this.appliedSearch = '';
+		this.starredOnly = this.forRevisionOnly = this.forShareOnly = false;
+		this.awaitingInitialPageSize = false;
+		this.resetSelection('filter');
+		this.resetStart();
+		this.page = 0;
+		void this.openAt(ids[0]);
+	};
+
 	private resetStart(): void {
 		this.startOffset = 0;
 		this.focusRequest = null;

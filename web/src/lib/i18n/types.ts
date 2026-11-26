@@ -1434,6 +1434,11 @@ export interface LangPack {
 	historyCurrentBadge: string;
 	historyManagerTitle: string;
 	historyLibraryTitle: string;
+	historyWorkPackImport: string;
+	historyWorkPackPreview: string;
+	historyWorkPackCounts: (works: number, skipped: number, refinements: number) => string;
+	historyWorkPackAccept: string;
+	historyWorkPackClose: string;
 	historyLibraryReturn: string;
 	historyLibraryLoadFailed: string;
 	historyLibraryEmpty: string;

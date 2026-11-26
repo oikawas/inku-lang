@@ -17,6 +17,7 @@ dependencies = [
     "pillow>=12.3.0",
     "sudachipy>=0.6.10",
     "sudachidict-small>=20250825",
+    "python-multipart>=0.0.22",
 ]
 
 [project.scripts]

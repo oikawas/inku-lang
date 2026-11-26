@@ -418,9 +418,9 @@ class SharedPipelineHostTest {
         val link = initial.managedHistoryLink!!
         val hostContext = JSONObject(link.contextJson)
         val fixture = JSONObject(app.inku.mobile.data.db.productFile("persistence/fixtures/saved-context/derive-records.request.json").readText())
-        val savedContext = JSONObject(fixture.getString("parent")).put("config", JSONObject(link.snapshotJson).getJSONObject("config"))
-            .put("host", hostContext)
+        val savedContext = JSONObject(fixture.getString("parent")).put("host", hostContext)
             .put("completion_ranges", record)
+        savedContext.getJSONObject("config").getJSONObject("compiler").getJSONObject("host").put("resolved_catalog_id", "default")
         val parent = HistoryItemEntity(
             id = "parent", createdAt = 1, updatedAt = 2, originalInput = "", normalizedDdl = source,
             scoreJson = initial.scoreJson, displaySvg = initial.displaySvg, stage1Model = null, stage2Model = null,
@@ -693,8 +693,8 @@ class SharedPipelineHostTest {
         val initial = androidPipeline(binding).composeFromDdl("place one red circle.", describe("").copy(renderSeed = 9L))
         val link = initial.managedHistoryLink!!
         val fixture = JSONObject(app.inku.mobile.data.db.productFile("persistence/fixtures/saved-context/derive-records.request.json").readText())
-        val savedContext = JSONObject(fixture.getString("parent"))
-            .put("config", JSONObject(link.snapshotJson).getJSONObject("config")).put("host", JSONObject(link.contextJson))
+        val savedContext = JSONObject(fixture.getString("parent")).put("host", JSONObject(link.contextJson))
+        savedContext.getJSONObject("config").getJSONObject("compiler").getJSONObject("host").put("resolved_catalog_id", "default")
         val parent = HistoryItemEntity(
             id = "word-parent", createdAt = 1, updatedAt = 2, originalInput = "", normalizedDdl = initial.normalizedDdl,
             scoreJson = initial.scoreJson, displaySvg = initial.displaySvg, stage1Model = null, stage2Model = null,

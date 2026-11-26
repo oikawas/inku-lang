@@ -42,10 +42,12 @@ class ToolChangeRequestTest {
             starred=false,trashed=false,elapsedMs=null,tokenMetadataJson=null,renderSeed=null,compositionSeed=null,
         )
         val fixture = JSONObject(app.inku.mobile.data.db.productFile("persistence/fixtures/saved-context/derive-records.request.json").readText())
-        val context = JSONObject(fixture.getString("parent")).put("config", JSONObject(config.configJson))
+        val context = JSONObject(fixture.getString("parent"))
             .put("host", JSONObject().put("color_maps", JSONObject(config.renderColorMaps.mapValues { JSONObject(it.value) }))
                 .put("macro_catalog", JSONObject().put("diagnostics", JSONArray()))
                 .put("host_options", JSONObject().put("render_seed", "14859340650796947346")))
+        context.getJSONObject("config").getJSONObject("compiler").put("composition_seed", "77")
+            .getJSONObject("host").put("resolved_catalog_id", "default")
         var stored = ManagedHistoryRead(parent,"ddl_authoritative",variationId="parent-variation",forkContextJson=context.toString())
         val pipeline = AndroidWorkPipeline(
             binding=binding,

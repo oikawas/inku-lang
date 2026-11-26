@@ -79,7 +79,7 @@ def _plan(session, owner, pack):
     counts, entries, rows = pack
     maps = _destination_ids(session, owner, entries)
     works, nodes = maps["history"], maps["lineage_node"]
-    records, destination_rows = [], {}
+    records, destination_rows, known_editions = [], {}, set()
     for entry in entries:
         kind, key = entry["kind"], entry["key"]
         identity = dict(entry["identity"])
@@ -96,6 +96,9 @@ def _plan(session, owner, pack):
                 identity[field] = row[target] = mapping[identity[field]]
         if kind in ("annotation", "refinement"):
             key = identity["history_id"]
+        if kind == "refinement" and identity["saijiki"] is not None:
+            row["saijiki"] = identity["saijiki"]
+            known_editions.add(key)
         if kind == "colophon" and nodes:
             snapshot = json.loads(row["branch_snapshot"])
             row["branch_snapshot"] = json.dumps([nodes.get(item, item) for item in snapshot], ensure_ascii=False)
@@ -116,6 +119,7 @@ def _plan(session, owner, pack):
     }).encode()))
     if answer["outcome"] != "ok":
         raise ValueError(f"Invalid work pack: {answer.get('detail') or answer.get('code', 'invalid')}")
+    answer["refinements"] = [key for key in answer["refinements"] if key in known_editions]
     return answer, destination_rows
 
 

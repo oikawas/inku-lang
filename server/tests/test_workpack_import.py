@@ -14,6 +14,8 @@ from inku_server.api_core.routers import history
 from inku_server.persistence.schema import Base, HistoryRow, LineageEdgeRow, LineageNodeRow, PipelineHistoryLinkRow
 from inku_server.persistence.variation_authority import VariationAuthorityStore
 from inku_server.pipeline_api import PipelineService, pipeline_router
+from inku_server.pipeline_candidate import PipelineBinding
+from inku_server.pipeline_defaults import default_manifest
 from inku_server.security import RequestBodyLimitMiddleware
 from inku_server.workpack_export import export_workpack
 
@@ -80,7 +82,7 @@ def test_refinement_preview_and_import_preserve_records_and_legacy_fork(harness)
     preview = upload(client, data, plan=True)
     assert preview.status_code == 200, preview.text
     assert preview.json() == {"works": 3, "skipped": 0, "nodes": 3, "edges": 2,
-                              "annotations": 1, "colophons": 1, "refinements": 2,
+                              "annotations": 1, "colophons": 1, "refinements": 1,
                               "titles": ["work 0", "work 1", "work 2"]}
     with factory() as session:
         assert session.query(HistoryRow).count() == 0
@@ -96,12 +98,14 @@ def test_refinement_preview_and_import_preserve_records_and_legacy_fork(harness)
     assert linked.history.metadata["image_ddl"] == record["image_ddl"]
     for key in ("completion_ranges", "laws_layers", "laws_basis", "description_ddl"):
         assert getattr(linked, key) == record[key]
-    for path in ("history/work-1/fork", "legacy/work-0/fork"):
+    assert store.read("owner", linked.variation_id)["document"]["saijiki"] == "inku.saijiki.v4"
+    for path in ("history/work-1/fork", "legacy/work-0/fork", "legacy/work-2/fork"):
         response = client.post(f"/api/pipeline/{path}", headers={"x-owner": "owner"},
                                json={"kind": "direct_ddl", "text": "中心に黒い円。"})
         assert response.status_code == 200, response.text
     assert starts[0]["completion_ranges"] == record["completion_ranges"]
     assert store.read_linked_history("owner", "work-0") is None
+    assert store.read_linked_history("owner", "work-2") is None
     with factory.begin() as session:
         session.get(HistoryRow, "work-1").note = "keep this"
     assert upload(client, data, plan=True).json()["skipped"] == 3
@@ -131,7 +135,8 @@ def test_exchange_between_owners_and_reject_a_broken_line(harness):
     exported = export_workpack(factory, actor("owner"), ids, app_version="test", build=1)
     rows = [json.loads(line) for line in exported.splitlines()]
     refinements = [row for row in rows if row.get("kind") == "refinement"]
-    assert rows[0]["counts"]["refinement"] == len(refinements) == 2
+    assert rows[0]["counts"]["refinement"] == len(refinements) == 1
+    assert refinements[0]["saijiki"] == "inku.saijiki.v4"
     assert all(set(item["authority"]) == {"authority", "origin"} for item in refinements)
     assert all(set(item["options"]) <= {"catalog_mode", "route", "ui_lang"} for item in refinements)
     copies = upload(client, exported, "copy").json()["ids"]
@@ -140,12 +145,13 @@ def test_exchange_between_owners_and_reject_a_broken_line(harness):
     original = store.read_linked_history("owner", ids[1])
     copied = store.read_linked_history("copy", copies[1])
     assert original.variation_id != copied.variation_id
+    assert store.read("copy", copied.variation_id)["document"]["saijiki"] == "inku.saijiki.v4"
     for key in ("ddl_digest", "saved_config", "host_options", "macro_catalog", "completion_ranges",
                 "laws_layers", "laws_basis", "description_ddl"):
         assert getattr(original, key) == getattr(copied, key)
     with factory() as session:
         assert session.query(HistoryRow).count() == 9
-        assert session.query(PipelineHistoryLinkRow).count() == 4
+        assert session.query(PipelineHistoryLinkRow).count() == 2
         for row in session.query(LineageEdgeRow):
             assert session.get(LineageNodeRow, row.parent_node_id).user_id == row.user_id
             assert session.get(LineageNodeRow, row.child_node_id).user_id == row.user_id
@@ -175,3 +181,65 @@ def test_export_normalizes_locks_and_drops_host_only_options(harness):
     response = upload(client, pack, "fit-copy")
     assert response.status_code == 200, response.text
     assert store.read_linked_history("fit-copy", response.json()["ids"][0]).host_options["canvas_fit"] == fit
+
+
+def test_v1_round_trip_keeps_the_implicit_document_edition(harness):
+    factory, store, client, _, _ = harness
+    data = (FIXTURES / "workpack-refinement.inkupack").read_bytes()
+    rows = [json.loads(line) for line in data.splitlines()]
+    old = next(row for row in rows if row.get("kind") == "refinement" and row["history_id"] == "work-2")
+    old["saijiki"] = "inku.saijiki.v1"
+    data = b"\n".join(json.dumps(row, ensure_ascii=False).encode() for row in rows) + b"\n"
+    response = upload(client, data)
+    assert response.status_code == 200, response.text
+    original = store.read_linked_history("owner", "work-2")
+    assert "saijiki" not in store.read("owner", original.variation_id)["document"]
+    exported = export_workpack(factory, actor("owner"), ["work-2"], app_version="test", build=1)
+    assert json.loads(exported.splitlines()[-1])["saijiki"] == "inku.saijiki.v1"
+    response = upload(client, exported, "copy")
+    assert response.status_code == 200, response.text
+    copy = store.read_linked_history("copy", response.json()["ids"][0])
+    assert "saijiki" not in store.read("copy", copy.variation_id)["document"]
+
+
+def test_v4_round_trip_can_fork_with_the_native_core(harness):
+    factory, store, client, _, _ = harness
+    binding = PipelineBinding()
+    rows = [json.loads(line) for line in (FIXTURES / "workpack-refinement.inkupack").read_bytes().splitlines()]
+    refinement = next(row for row in rows if row.get("kind") == "refinement" and row["history_id"] == "work-1")
+    # The shared pack tests transport of opaque record shapes. Use the running
+    # core's config and a simple saved document for the actual execution.
+    for key in ("completion_ranges", "laws_layers", "laws_basis", "description_ddl", "definition_locks",
+                "image_ddl", "image_provenance"):
+        refinement.pop(key, None)
+    refinement["config"] = default_manifest(binding)["pipeline"]
+    source = "背景を黄で埋める。"
+    work = next(row for row in rows if row.get("kind") == "history" and row["id"] == "work-1")
+    work["ddl"] = source
+    data = b"\n".join(json.dumps(row, ensure_ascii=False).encode() for row in rows) + b"\n"
+    response = upload(client, data)
+    assert response.status_code == 200, response.text
+    exported = export_workpack(factory, actor("owner"), ["work-1"], app_version="test", build=1)
+    response = upload(client, exported, "copy")
+    assert response.status_code == 200, response.text
+    copied_id = response.json()["ids"][0]
+    linked = store.read_linked_history("copy", copied_id)
+    assert store.read("copy", linked.variation_id)["document"]["saijiki"] == "inku.saijiki.v4"
+
+    native = PipelineService(
+        binding, store, config_for=lambda _owner, work: work["saved_config"],
+        provider_for=lambda _: pytest.fail("no provider calls"), render_for=None,
+        max_workers=1, max_effect_steps=1, max_retained_runs=16,
+    )
+    native_app = FastAPI()
+    native_app.include_router(pipeline_router(native, actor))
+    try:
+        with TestClient(native_app) as native_client:
+            fork = native_client.post(f"/api/pipeline/history/{copied_id}/fork", headers={"x-owner": "copy"},
+                                      json={"kind": "direct_ddl", "text": source})
+        assert fork.status_code == 200, fork.text
+        execution = store.read_execution("copy", fork.json()["execution_id"])
+        assert json.loads(execution.state_bytes)["snapshot"]["document"]["saijiki"] == "inku.saijiki.v4"
+        assert store.read("copy", linked.variation_id)["document"]["saijiki"] == "inku.saijiki.v4"
+    finally:
+        native.close()

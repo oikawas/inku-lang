@@ -17,12 +17,14 @@ from .persistence.variation_authority import (
 
 RECORDS = ("completion_ranges", "laws_layers", "laws_basis", "description_ddl")
 OPTIONS = ("catalog_mode", "route", "ui_lang")
+LEGACY_SAIJIKI = "inku.saijiki.v1"
 
 
 def export_refinement(work, link, authority):
     if link is None or authority is None:
         return None
     try:
+        document = json.loads(authority.document_json)
         context, _ = _decode_history_fork_context_payload({
             key: getattr(link, key) for key in (
                 "variation_id", "revision", "ddl_digest", "fork_context_bytes", "fork_context_digest",
@@ -30,7 +32,7 @@ def export_refinement(work, link, authority):
         })
     except (VariationAuthorityAdapterError, TypeError, ValueError):
         return None
-    if hashlib.sha256((work.ddl or "").encode()).hexdigest() != link.ddl_digest:
+    if not isinstance(document, dict) or hashlib.sha256((work.ddl or "").encode()).hexdigest() != link.ddl_digest:
         return None
     locks = []
     for lock in context["macro_catalog"].get("definition_locks", []):
@@ -42,6 +44,7 @@ def export_refinement(work, link, authority):
     options = context["host_options"]
     record = {
         "history_id": work.id, "config": context["config"],
+        "saijiki": document.get("saijiki", LEGACY_SAIJIKI),
         "options": {key: options[key] for key in OPTIONS if options.get(key) is not None},
         "authority": {"authority": authority.authority, "origin": authority.origin},
         **{key: context[key] for key in RECORDS if context.get(key) is not None},
@@ -62,9 +65,11 @@ def import_refinement(session, work, record):
     # string source, empty when the portable work has no saved DDL.
     source = work.ddl or ""
     document = {
-        "source": source, "language": work.instruction_lang_resolved or "ja",
+        "source": source, "language": work.instruction_lang_resolved or config.get("language") or "ja",
         "macro_locks": locks,
     }
+    if record["saijiki"] != LEGACY_SAIJIKI:
+        document["saijiki"] = record["saijiki"]
     variation_id = str(uuid4())
     state = {
         "protocol_version": AUTHORITY_PROTOCOL, "revision": "1",

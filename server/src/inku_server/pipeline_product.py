@@ -394,14 +394,12 @@ class ProductPipelineEffects:
         for column, option in (("sketch_requested", "sketch"), ("composition_requested", "composition")):
             if metadata.get(column) is not None:
                 previous[option] = "on" if metadata[column] in (1, True, "1") else "off"
-        if metadata.get("render_wild") is not None:
-            previous["wild"] = metadata["render_wild"] in (1, True, "1")
         saved_host = ((work or {}).get("saved_config") or {}).get("compiler", {}).get("host", {})
         if saved_host.get("canvas_fit") is not None:
             previous["canvas_fit"] = saved_host["canvas_fit"]
-        # A request overrides the saved switch; explicit null uses the API default.
-        if "wild" in options:
-            options["wild"] = options["wild"] is True
+        # Each new run starts with the requested switch, not the parent's.
+        # None and omission both mean OFF; saved-score replay has its own path.
+        options["wild"] = options.get("wild") is True
         imported_plugins = options.pop("imported_plugins", None)
         if imported_plugins and work and "saved_config" in work:
             raise CandidateHostError("imported_plugins_require_new_work")

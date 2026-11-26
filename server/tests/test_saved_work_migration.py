@@ -126,9 +126,5 @@ def test_rehearsal_compares_three_works_on_a_copy(tmp_path, wild):
     assert report["refused"] == {}
     assert set(report["comparisons"]) == {"work", "work-2", "work-3"}
     assert all(row["svg_sha256"] for row in report["comparisons"].values()), report["comparisons"]
-    if wild:
-        assert all(not row["selected_sha256"] and row["different_selected_fields"] == ["wild"]
-                   for row in report["comparisons"].values())
-    else:
-        assert all(row["selected_sha256"] for row in report["comparisons"].values()), report["comparisons"]
+    assert all(row["selected_sha256"] for row in report["comparisons"].values()), report["comparisons"]
     assert hashlib.sha256(path.read_bytes()).hexdigest() == before

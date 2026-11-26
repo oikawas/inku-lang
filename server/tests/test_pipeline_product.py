@@ -446,8 +446,8 @@ def test_one_model_draws_both_stages(tmp_path, monkeypatch, requested, expected)
     engine.dispose()
 
 
-@pytest.mark.parametrize("supplied, expected", [({}, True), ({"wild": None}, False), ({"wild": False}, False), ({"wild": True}, True)])
-def test_fork_uses_saved_stroke_limit_unless_requested(tmp_path, monkeypatch, supplied, expected):
+@pytest.mark.parametrize("supplied, expected", [({}, False), ({"wild": None}, False), ({"wild": False}, False), ({"wild": True}, True)])
+def test_fork_does_not_inherit_the_parent_stroke_limit(tmp_path, monkeypatch, supplied, expected):
     from inku_server import db
     from inku_server.api_core import common
 

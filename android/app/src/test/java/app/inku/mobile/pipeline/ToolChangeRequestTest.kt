@@ -41,13 +41,11 @@ class ToolChangeRequestTest {
             renderHash="hash",renderHashShort="PPPP",colorCatalogId="default",canvasAspect="square",
             starred=false,trashed=false,elapsedMs=null,tokenMetadataJson=null,renderSeed=null,compositionSeed=null,
         )
-        val diagnostics = JSONObject()
-        for (key in listOf("upstream_diagnostics","downstream_diagnostics","resource_omissions","relation_omissions")) diagnostics.put(key,JSONArray())
-        val context = JSONObject().put("config",JSONObject(config.configJson))
-            .put("color_maps",JSONObject(config.renderColorMaps.mapValues { JSONObject(it.value) }))
-            .put("macro_catalog",JSONObject().put("definition_locks",JSONArray()).put("diagnostics",JSONArray()))
-            .put("host_options",JSONObject().put("render_seed","14859340650796947346"))
-            .put("pipeline_diagnostics",diagnostics)
+        val fixture = JSONObject(app.inku.mobile.data.db.productFile("persistence/fixtures/saved-context/derive-records.request.json").readText())
+        val context = JSONObject(fixture.getString("parent")).put("config", JSONObject(config.configJson))
+            .put("host", JSONObject().put("color_maps", JSONObject(config.renderColorMaps.mapValues { JSONObject(it.value) }))
+                .put("macro_catalog", JSONObject().put("diagnostics", JSONArray()))
+                .put("host_options", JSONObject().put("render_seed", "14859340650796947346")))
         var stored = ManagedHistoryRead(parent,"ddl_authoritative",variationId="parent-variation",forkContextJson=context.toString())
         val pipeline = AndroidWorkPipeline(
             binding=binding,

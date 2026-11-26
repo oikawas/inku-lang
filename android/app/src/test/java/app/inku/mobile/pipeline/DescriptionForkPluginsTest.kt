@@ -61,12 +61,12 @@ class DescriptionForkPluginsTest {
         suspend fun parent(): PaintResult {
             val result = pipeline.paint(request())
             val link = requireNotNull(result.managedHistoryLink)
-            val context = JSONObject(link.contextJson).put("config", JSONObject(link.snapshotJson).getJSONObject("config"))
             val item = HistoryItemEntity(id = "parent", createdAt = 1, updatedAt = 1, originalInput = DESCRIPTION,
                 normalizedDdl = result.normalizedDdl, scoreJson = result.scoreJson, displaySvg = result.displaySvg,
                 stage1Model = "fixture:model", stage2Model = "fixture:model", renderMetadataJson = result.renderMetadataJson,
                 renderHash = result.renderHash, renderHashShort = result.renderHashShort, colorCatalogId = "default",
                 canvasAspect = "square", starred = false, trashed = false, elapsedMs = null, tokenMetadataJson = null)
+            val context = JSONObject(app.inku.mobile.data.db.RoomSharedPipelineStore.buildSavedHistoryLink(item, link).forkContextBytes.decodeToString())
             saved = ManagedHistoryRead(item, "description_authoritative", variationId = link.variationId, forkContextJson = context.toString())
             return result
         }
@@ -81,7 +81,7 @@ class DescriptionForkPluginsTest {
         val parentContext = JSONObject(f.saved!!.forkContextJson!!)
         val parentConfig = parentContext.getJSONObject("config")
         assertTrue("parent must have bundled definitions", parentConfig.getJSONArray("definitions").length() > 0)
-        val parentLocks = parentContext.getJSONObject("macro_catalog").getJSONArray("definition_locks")
+        val parentLocks = parentContext.getJSONObject("document").getJSONArray("macro_locks")
         assertTrue("parent must have bundled locks", parentLocks.length() > 0)
         f.enabled = false
         f.clear()
@@ -106,7 +106,7 @@ class DescriptionForkPluginsTest {
         val parent = f.parent()
         val parentContext = JSONObject(f.saved!!.forkContextJson!!)
         val parentConfig = parentContext.getJSONObject("config")
-        val locks = parentContext.getJSONObject("macro_catalog").getJSONArray("definition_locks").toString()
+        val locks = parentContext.getJSONObject("document").getJSONArray("macro_locks").toString()
         f.enabled = false
         f.clear()
         val ddl = f.pipeline.composeFromDdl(parent.normalizedDdl!!, request().copy(parentHistoryId = "parent", canvasAspect = "vertical"))

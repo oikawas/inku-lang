@@ -218,9 +218,11 @@ class SharedPipelineHostTest {
         )
         val forkContext = JSONObject()
             .put("config", JSONObject(config.configJson))
-            .put("color_maps", JSONObject().put("default", JSONObject(config.renderColorMaps.getValue("default"))))
-            .put("macro_catalog", JSONObject().put("definition_locks", JSONArray()).put("diagnostics", JSONArray()))
-            .put("host_options", JSONObject().put("render_seed", "7"))
+            .put("host", JSONObject()
+                .put("color_maps", JSONObject().put("default", JSONObject(config.renderColorMaps.getValue("default"))))
+                .put("macro_catalog", JSONObject().put("diagnostics", JSONArray()))
+                .put("host_options", JSONObject().put("render_seed", "7")))
+            .put("document", JSONObject().put("macro_locks", JSONArray()))
         val safeResults = mutableListOf<PaintResult>()
         val pipeline = AndroidWorkPipeline(
             binding = binding, modelProvider = provider, commitStore = commits, executionStore = executions,
@@ -407,14 +409,18 @@ class SharedPipelineHostTest {
 
     @Test
     fun completionRecordSurvivesSavedWorkForkAndExecutionForkButNotANewImportedRun() = runBlocking {
-        val record = JSONObject("""{"schema":"inku.completion-ranges.v1","ranges":[{"words":"右下","horizontal":["2/3","1"],"vertical":["2/3","1"],"sentence":"\uFFFCに、赤い円。"}],"future":{"keep":"opaque"}}""")
+        val record = JSONObject("""{"schema":"inku.completion-ranges.v1","ranges":[{"words":"右下","horizontal":["2/3","1"],"vertical":["2/3","1"],"sentence":"\uFFFCに、赤い円。"}]}""")
         val binding = ScriptedBinding(uniqueExecutions = true).apply { completionRecord = record }
         val source = "右下（横2/3〜1、縦2/3〜1）に、赤い円。"
         val initial = androidPipeline(binding).composeFromDdl(source, describe(""))
-        assertEquals(record.toString(), JSONObject(initial.renderMetadataJson).getJSONObject("completion_ranges").toString())
+        assertFalse(JSONObject(initial.renderMetadataJson).has("completion_ranges"))
         assertEquals(record.toString(), initial.pipelineView!!.completionRangesJson)
         val link = initial.managedHistoryLink!!
-        val savedContext = JSONObject(link.contextJson).put("config", JSONObject(link.snapshotJson).getJSONObject("config"))
+        val hostContext = JSONObject(link.contextJson)
+        val fixture = JSONObject(app.inku.mobile.data.db.productFile("persistence/fixtures/saved-context/derive-records.request.json").readText())
+        val savedContext = JSONObject(fixture.getString("parent")).put("config", JSONObject(link.snapshotJson).getJSONObject("config"))
+            .put("host", hostContext)
+            .put("completion_ranges", record)
         val parent = HistoryItemEntity(
             id = "parent", createdAt = 1, updatedAt = 2, originalInput = "", normalizedDdl = source,
             scoreJson = initial.scoreJson, displaySvg = initial.displaySvg, stage1Model = null, stage2Model = null,
@@ -429,17 +435,15 @@ class SharedPipelineHostTest {
             override fun renderSavedSvgLimited(inputBytes: ByteArray, maxSvgBytes: Long) =
                 NativeSvgOutput(renderSaved(inputBytes), null)
         }
-        val replayContext = JSONObject(savedContext.toString()).put("pipeline_diagnostics", JSONObject()
-            .put("upstream_diagnostics", JSONArray()).put("downstream_diagnostics", JSONArray())
-            .put("resource_omissions", JSONArray()).put("relation_omissions", JSONArray()))
-        val replay = androidPipeline(replayBinding) { saved.copy(forkContextJson = replayContext.toString()) }
+        val replay = androidPipeline(replayBinding) { saved }
             .renderFromScore(initial.scoreJson, describe("").copy(parentHistoryId = "parent"))
-        assertEquals(record.toString(), JSONObject(replay.renderMetadataJson).getJSONObject("completion_ranges").toString())
+        assertFalse(JSONObject(replay.renderMetadataJson).has("completion_ranges"))
+        assertNotNull(replay.managedHistoryReplay)
         val safe = mutableListOf<PaintResult>()
         val safeBinding = ScriptedBinding().apply { completionRecord = record; holeDelivers = true }
         val waiting = runCatching { answeringPipeline(safeBinding) { safe += it }.paint(describe("a circle")) }.exceptionOrNull()
         assertTrue(waiting is PipelineInteractionRequired)
-        assertEquals(record.toString(), JSONObject(safe.single().renderMetadataJson).getJSONObject("completion_ranges").toString())
+        assertFalse(JSONObject(safe.single().renderMetadataJson).has("completion_ranges"))
         binding.completionRecord = null
         val pipeline = androidPipeline(binding) { saved }
         pipeline.completionRangeStates(source, null, "parent")
@@ -448,12 +452,12 @@ class SharedPipelineHostTest {
         val fork = pipeline.composeFromDdl(source, describe("").copy(parentHistoryId = "parent"))
         assertEquals(record.toString(), binding.inputs.last { it.optString("tag") == "start" }
             .getJSONObject("authoring").getJSONObject("completion_ranges").toString())
-        assertEquals(record.toString(), JSONObject(fork.renderMetadataJson).getJSONObject("completion_ranges").toString())
+        assertFalse(JSONObject(fork.renderMetadataJson).has("completion_ranges"))
         val starts = binding.inputs.count { it.optString("tag") == "start" }
         pipeline.composeFromDdl(source, describe("").copy(parentHistoryId = "parent", executionId = fork.pipelineView!!.executionId))
         assertEquals(starts, binding.inputs.count { it.optString("tag") == "start" })
 
-        val currentRecord = JSONObject(record.toString()).put("future", JSONObject().put("keep", "current snapshot"))
+        val currentRecord = JSONObject(record.toString()).put("ranges", JSONArray())
         binding.completionRecord = currentRecord
         val current = pipeline.composeFromDdl(source, describe("").copy(parentHistoryId = "parent"))
         binding.completionRecord = null
@@ -464,7 +468,7 @@ class SharedPipelineHostTest {
 
         androidPipeline(binding).composeFromDdl(source, describe(""))
         assertFalse(binding.inputs.last { it.optString("tag") == "start" }.getJSONObject("authoring").has("completion_ranges"))
-        val older = saved.copy(history = parent.copy(renderMetadataJson = "{}"))
+        val older = saved.copy(forkContextJson = JSONObject(savedContext.toString()).apply { remove("completion_ranges") }.toString())
         androidPipeline(binding) { older }.composeFromDdl(source, describe("").copy(parentHistoryId = "parent"))
         assertFalse(binding.inputs.last { it.optString("tag") == "start" }.getJSONObject("authoring").has("completion_ranges"))
     }
@@ -688,9 +692,9 @@ class SharedPipelineHostTest {
         }
         val initial = androidPipeline(binding).composeFromDdl("place one red circle.", describe("").copy(renderSeed = 9L))
         val link = initial.managedHistoryLink!!
-        val savedContext = JSONObject(link.contextJson).put("config", JSONObject(link.snapshotJson).getJSONObject("config"))
-            .put("pipeline_diagnostics", JSONObject().put("upstream_diagnostics", JSONArray())
-                .put("downstream_diagnostics", JSONArray()).put("resource_omissions", JSONArray()).put("relation_omissions", JSONArray()))
+        val fixture = JSONObject(app.inku.mobile.data.db.productFile("persistence/fixtures/saved-context/derive-records.request.json").readText())
+        val savedContext = JSONObject(fixture.getString("parent"))
+            .put("config", JSONObject(link.snapshotJson).getJSONObject("config")).put("host", JSONObject(link.contextJson))
         val parent = HistoryItemEntity(
             id = "word-parent", createdAt = 1, updatedAt = 2, originalInput = "", normalizedDdl = initial.normalizedDdl,
             scoreJson = initial.scoreJson, displaySvg = initial.displaySvg, stage1Model = null, stage2Model = null,
@@ -733,9 +737,11 @@ class SharedPipelineHostTest {
         )
         val forkContext = JSONObject()
             .put("config", JSONObject(parentConfig.configJson))
-            .put("color_maps", JSONObject().put("default", JSONObject(parentConfig.renderColorMaps.getValue("default"))))
-            .put("macro_catalog", JSONObject().put("definition_locks", JSONArray()).put("diagnostics", JSONArray()))
-            .put("host_options", JSONObject().put("render_seed", "7"))
+            .put("host", JSONObject()
+                .put("color_maps", JSONObject().put("default", JSONObject(parentConfig.renderColorMaps.getValue("default"))))
+                .put("macro_catalog", JSONObject().put("diagnostics", JSONArray()))
+                .put("host_options", JSONObject().put("render_seed", "7")))
+            .put("document", JSONObject().put("macro_locks", JSONArray()))
         val parent = HistoryItemEntity(
             id = "parent", createdAt = 1, updatedAt = 2, originalInput = "",
             normalizedDdl = "place one red circle.", ddlSourceOrigin = null,

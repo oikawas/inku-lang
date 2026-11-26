@@ -36,7 +36,7 @@ class ImageDdlPipelineTest {
         val result = first.pipeline.paint(request)
         assertEquals(listOf(readingId, choiceId), first.promptIds.filter { it == readingId || it == choiceId })
         val metadata = JSONObject(result.renderMetadataJson)
-        val record = metadata.getJSONObject("catalog_reading")
+        val record = JSONObject(result.managedHistoryLink!!.snapshotJson).getJSONObject("catalog_reading")
         assertEquals("model", record.getString("method"))
         assertEquals(record.getJSONArray("candidate_order").getString(0), record.getString("catalog_id"))
         assertEquals(record.getJSONArray("candidate_order").getString(0), metadata.getString("catalog_id"))
@@ -54,8 +54,8 @@ class ImageDdlPipelineTest {
             stage1Model = request.stage1Model, stage2Model = request.stage2Model, renderMetadataJson = result.renderMetadataJson,
             renderHash = result.renderHash, renderHashShort = result.renderHashShort, colorCatalogId = metadata.getString("catalog_id"),
             canvasAspect = "square", starred = false, trashed = false, elapsedMs = null, tokenMetadataJson = null)
-        val forkContext = JSONObject(link.contextJson)
-            .put("config", JSONObject(link.snapshotJson).getJSONObject("config")).toString()
+        val forkContext = app.inku.mobile.data.db.RoomSharedPipelineStore.buildSavedHistoryLink(history, link)
+            .forkContextBytes.decodeToString()
         first.parent = app.inku.mobile.data.db.ManagedHistoryRead(history, "managed", link.variationId,
             link.revision, link.ddlDigest, forkContext)
         val child = first.pipeline.paint(request.copy(colorCatalogId = "default", parentHistoryId = "parent"))
@@ -66,7 +66,7 @@ class ImageDdlPipelineTest {
         val fallback = fixture(empty)
         val seeded = fallback.pipeline.paint(request)
         assertEquals(listOf(readingId), fallback.promptIds.filter { it == readingId || it == choiceId })
-        assertEquals("seed", JSONObject(seeded.renderMetadataJson).getJSONObject("catalog_reading").getString("method"))
+        assertEquals("seed", JSONObject(seeded.managedHistoryLink!!.snapshotJson).getJSONObject("catalog_reading").getString("method"))
     }
 
     @Test
@@ -97,7 +97,7 @@ class ImageDdlPipelineTest {
         ))
         assertEquals(listOf("write_description_ddl"), fixture.requests.map { it.pipelineAction })
         assertEquals("作者が直した読み", result.sketchText)
-        assertEquals("supplied", JSONObject(result.renderMetadataJson).getJSONObject("description_ddl").getString("reading_state"))
+        assertEquals("supplied", JSONObject(result.managedHistoryLink!!.snapshotJson).getJSONObject("description_ddl").getString("reading_state"))
     }
 
     @Test
@@ -112,7 +112,7 @@ class ImageDdlPipelineTest {
             uiLang = "ja", readAndDraw = true, descriptionComposition = true, descriptionReview = true,
         ))
         assertEquals(listOf("compose_description", "write_description_ddl", "review_description_ddl", "choose_colors"), fixture.requests.map { it.pipelineAction })
-        val record = JSONObject(result.renderMetadataJson).getJSONObject("description_ddl").getJSONObject("composition")
+        val record = JSONObject(result.managedHistoryLink!!.snapshotJson).getJSONObject("description_ddl").getJSONObject("composition")
         assertEquals("used", record.getString("state"))
         assertEquals("used", record.getJSONObject("colors").getString("state"))
     }
@@ -134,8 +134,8 @@ class ImageDdlPipelineTest {
         }
         assertEquals(listOf("read_description", "write_description_ddl", "review_description_ddl"), fixture.requests.map { it.pipelineAction })
         val metadata = JSONObject(result.renderMetadataJson)
-        assertEquals("read_and_draw", metadata.getString("route"))
-        assertEquals("大海人皇子", metadata.getJSONObject("description_ddl").getJSONArray("source_labels").getString(0))
+        assertEquals("read_and_draw", result.drawRoute)
+        assertEquals("大海人皇子", JSONObject(result.managedHistoryLink!!.snapshotJson).getJSONObject("description_ddl").getJSONArray("source_labels").getString(0))
         assertEquals("supplemented", result.sketchState)
         assertTrue(result.sketchText.orEmpty().isNotBlank())
         assertEquals(1, fixture.requests.last().pipelineImages!!.dataUrls.size)
@@ -233,7 +233,7 @@ class ImageDdlPipelineTest {
         // the run still draws fitted.
         assertEquals("contain", JSONObject(drawn.managedHistoryLink!!.snapshotJson).getJSONObject("config")
             .getJSONObject("compiler").getJSONObject("host").getString("canvas_fit"))
-        val record = JSONObject(drawn.renderMetadataJson).getJSONObject("image_ddl")
+        val record = JSONObject(drawn.managedHistoryLink!!.snapshotJson).getJSONObject("image_ddl")
         assertTrue(record.getString("before_review").contains("青"))
         assertEquals("image/png", record.getJSONObject("drawing").getString("media_type"))
         assertEquals(image.reference.sha256, record.getJSONObject("image").getJSONObject("sent").getString("sha256"))

@@ -52,8 +52,7 @@ class CanvasFitPipelineTest {
         suspend fun saveParent(): PaintResult {
             val result = pipeline.composeFromDdl(DDL, request())
             val link = requireNotNull(result.managedHistoryLink)
-            val context = JSONObject(link.contextJson).put("config", JSONObject(link.snapshotJson).getJSONObject("config"))
-                .put("pipeline_diagnostics", JSONObject(link.pipelineDiagnosticsJson))
+            val context = JSONObject(app.inku.mobile.data.db.RoomSharedPipelineStore.buildSavedHistoryLink(item(result), link).forkContextBytes.decodeToString())
             parent = ManagedHistoryRead(item(result), "ddl_authoritative", variationId = link.variationId,
                 forkContextJson = context.toString())
             starts.clear()

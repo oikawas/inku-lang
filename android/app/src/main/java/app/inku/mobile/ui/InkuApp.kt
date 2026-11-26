@@ -12,7 +12,10 @@ import app.inku.mobile.data.model.cameraInputProvenance
 import app.inku.mobile.llm.SupportedModels
 import app.inku.mobile.llm.isLocalVisionModel
 import app.inku.mobile.ui.home.CompactRunStatusBar
+import app.inku.mobile.ui.home.DrawingCompletionBar
+import app.inku.mobile.ui.home.DrawingWaitScreen
 import app.inku.mobile.ui.home.LibraryHomeScreen
+import app.inku.mobile.ui.home.QuickDrawSheet
 import app.inku.mobile.ui.viewer.WorkViewerScreen
 import app.inku.mobile.ui.mascot.MascotArt
 import app.inku.mobile.ui.theme.*
@@ -556,6 +559,8 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
     val backTarget: (() -> Unit)? = when {
         state.cameraCaptureState.locksCameraInteraction || state.cameraCaptureState is CameraCaptureState.Failed ->
             viewModel::cancelCameraDevelopment
+        state.quickDrawWaitVisible -> viewModel::hideQuickDrawWait
+        state.quickDrawSheetOpen -> viewModel::closeQuickDrawSheet
         state.canvasFitQuestion != null -> viewModel::cancelCanvasFit
         state.discardConfirm != null -> viewModel::cancelDiscard
         // 3D goes back to 2D before anything else is left (Web's Esc).
@@ -584,6 +589,12 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
     }
     BackHandler(enabled = backTarget != null) { backTarget?.invoke() }
 
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    LaunchedEffect(state.quickDrawHapticSerial) {
+        if (state.quickDrawHapticSerial > 0) {
+            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+        }
+    }
     val darkTheme = resolveDarkTheme(state.uiTheme, isSystemInDarkTheme())
     val colorScheme = remember(darkTheme) { inkuColorScheme(darkTheme) }
     val extendedColors = remember(darkTheme) { inkuExtendedColors(darkTheme) }
@@ -629,7 +640,9 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
             ) {
                 // A full screen over a run that is waiting for an answer gives
                 // way to the studio, which keeps the answer beside the work.
-                if (state.canvasPresentationMode && (state.presentationHistory != null || composeScreenLayout(state).presentationOnly)) {
+                if (state.quickDrawWaitVisible) {
+                    DrawingWaitScreen(state, viewModel, modifier = Modifier.fillMaxSize())
+                } else if (state.canvasPresentationMode && (state.presentationHistory != null || composeScreenLayout(state).presentationOnly)) {
                     WorkViewerScreen(state, viewModel, deviceRotation = deviceRotation, modifier = Modifier.fillMaxSize())
                 } else {
                     screenStates.SaveableStateProvider("${state.tab}:${state.workContextId.orEmpty()}") {
@@ -651,7 +664,10 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
                     DdlEditorDialog(state, viewModel)
                 }
                 state.canvasFitQuestion?.let { CanvasFitDialog(it, viewModel) }
-                if (state.modelSelectionOpen) {
+                if (state.quickDrawSheetOpen) {
+            QuickDrawSheet(state, viewModel)
+        }
+        if (state.modelSelectionOpen) {
                     ModelSelectionDialog(state, viewModel)
                 }
                 if (state.catalogSelectionOpen) {
@@ -4855,6 +4871,9 @@ private fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier
                 SettingsPane.Version -> VersionInfoPanel(viewModel, Modifier.fillMaxSize())
             }
         }
+        if (state.quickDrawCompletionId != null) {
+            DrawingCompletionBar(onOpen = viewModel::openCompletedQuickDrawWork)
+        }
         if (state.isRunning) {
             Surface(
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
@@ -4863,7 +4882,9 @@ private fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier
             ) {
                 CompactRunStatusBar(
                     state = state,
-                    onOpen = viewModel::openStudio,
+                    onOpen = {
+                        if (state.quickDrawActive) viewModel.showQuickDrawWait() else viewModel.openStudio()
+                    },
                     onStop = viewModel::stopDrawing,
                 )
             }

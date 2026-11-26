@@ -119,6 +119,7 @@ const val SETTING_KEY_UI_THEME = "ui_theme"
 const val SETTING_KEY_CAPTION_VISIBLE = "caption_visible"
 const val SETTING_KEY_CAPTION_VERTICAL = "caption_vertical"
 const val SETTING_KEY_CAPTION_POSITION = "caption_position"
+const val SETTING_KEY_DRAW_MOTION_ENABLED = "draw_motion_enabled"
 val UI_TEXT_SCALE_CHOICES: List<Float> = listOf(0.9f, 1f, 1.1f, 1.2f, 1.3f)
 
 private fun normalizeUiTextScale(scale: Float): Float =
@@ -318,6 +319,16 @@ data class InkuUiState(
     val captionVisible: Boolean = true,
     val captionVertical: Boolean = false,
     val captionPosition: CaptionPosition = CaptionPosition.Left,
+    val drawMotionEnabled: Boolean = true,
+    val quickDrawSheetOpen: Boolean = false,
+    val quickDrawText: String = "",
+    val quickDrawStartedText: String? = null,
+    val quickDrawActive: Boolean = false,
+    val quickDrawWaitVisible: Boolean = false,
+    val quickDrawFailure: String? = null,
+    val quickDrawNeedsReview: Boolean = false,
+    val quickDrawCompletionId: String? = null,
+    val quickDrawHapticSerial: Int = 0,
     val mascotKind: String = "incu",
     val canvasZoom: Float = 1.0f,
     val canvasPanX: Float = 0f,
@@ -2414,6 +2425,103 @@ class InkuViewModel @JvmOverloads constructor(
         persistSetting(SETTING_KEY_CAPTION_POSITION, JSONObject().put("value", position.storageValue).toString())
     }
 
+    fun setDrawMotionEnabled(enabled: Boolean) {
+        localState.value = localState.value.copy(drawMotionEnabled = enabled)
+        persistSetting(SETTING_KEY_DRAW_MOTION_ENABLED, JSONObject().put("enabled", enabled).toString())
+    }
+
+    fun quickDrawModelValidationError(): String? = validateModelsForRun(state.value)
+
+    fun openQuickDrawSheet() {
+        localState.value = localState.value.copy(quickDrawSheetOpen = true, quickDrawFailure = null)
+    }
+
+    fun closeQuickDrawSheet() {
+        localState.value = localState.value.copy(quickDrawSheetOpen = false)
+    }
+
+    fun updateQuickDrawText(text: String) {
+        localState.value = localState.value.copy(quickDrawText = text)
+    }
+
+    fun openStudioWithQuickDrawText() {
+        val text = localState.value.quickDrawText
+        localState.value = localState.value.copy(
+            quickDrawSheetOpen = false,
+            prompt = if (text.isNotBlank()) text else localState.value.prompt,
+            composeMode = ComposeMode.Write,
+        )
+        openStudio()
+    }
+
+    fun startQuickDraw() {
+        val current = state.value
+        val text = current.quickDrawText.trim()
+        if (text.isBlank()) return
+        if (current.refinementBusy) {
+            localState.value = localState.value.copy(quickDrawFailure = REFINEMENT_IN_PROGRESS(strings()))
+            return
+        }
+        validateModelsForRun(current)?.let { error ->
+            localState.value = localState.value.copy(quickDrawFailure = error)
+            return
+        }
+        val prepared = localState.value.copy(
+            prompt = text,
+            lineageDetached = true,
+            pendingDescriptionParent = null,
+            ddlEditedAfterGeneration = false,
+            quickDrawSheetOpen = false,
+            quickDrawStartedText = current.quickDrawText,
+            quickDrawActive = true,
+            quickDrawWaitVisible = true,
+            quickDrawFailure = null,
+            quickDrawNeedsReview = false,
+            quickDrawCompletionId = null,
+        )
+        localState.value = prepared
+        runSubmit(prepared)
+    }
+
+    fun retryQuickDraw() {
+        startQuickDraw()
+    }
+
+    fun hideQuickDrawWait() {
+        localState.value = localState.value.copy(quickDrawWaitVisible = false)
+    }
+
+    fun showQuickDrawWait() {
+        localState.value = localState.value.copy(
+            tab = AppTab.History,
+            canvasPresentationMode = false,
+            quickDrawWaitVisible = true,
+        )
+    }
+
+    fun dismissQuickDrawCompletion() {
+        localState.value = localState.value.copy(quickDrawCompletionId = null)
+    }
+
+    fun openCompletedQuickDrawWork() {
+        val workId = localState.value.quickDrawCompletionId ?: return
+        localState.value = localState.value.copy(quickDrawCompletionId = null, quickDrawWaitVisible = false)
+        guardedScope.launch {
+            val entity = repository.getHistoryById(workId) ?: return@launch
+            val ids = historyItems.value.map { it.id }.ifEmpty { listOf(workId) }
+            val sequence = if (workId in ids) ids else listOf(workId) + ids
+            localState.value = localState.value.copy(
+                tab = AppTab.History,
+                canvasZoom = CANVAS_FIT_ZOOM,
+                canvasPanX = 0f,
+                canvasPanY = 0f,
+                canvasPresentationMode = true,
+                presentationHistory = entity,
+                presentationSequence = sequence,
+            )
+        }
+    }
+
     fun setMascotKind(kind: String) {
         val normalized = if (kind == "yuragi") "yuragi" else "incu"
         localState.value = localState.value.copy(mascotKind = normalized, message = null)
@@ -3063,6 +3171,9 @@ class InkuViewModel @JvmOverloads constructor(
             }.onSuccess { item ->
                 if (!isCurrentDrawingRun(runId)) return@onSuccess
                 promptEditedByUser = false
+                val wasQuickDraw = localState.value.quickDrawActive
+                val waitVisible = localState.value.quickDrawWaitVisible
+                val clearQuickText = wasQuickDraw && localState.value.quickDrawText == localState.value.quickDrawStartedText
                 adoptSavedHistory(item, activeExecution = true, isCurrent = { isCurrentDrawingRun(runId) }) { latest ->
                     latest.copy(
                         prompt = item.originalInput,
@@ -3076,14 +3187,61 @@ class InkuViewModel @JvmOverloads constructor(
                         cameraCaptureState = if (cameraProvenance != null) CameraCaptureState.Idle else latest.cameraCaptureState,
                         isDrawing = false,
                         message = strings().statusRendered(item.renderHashShort),
+                        quickDrawActive = false,
+                        quickDrawStartedText = if (wasQuickDraw) null else latest.quickDrawStartedText,
+                        quickDrawText = if (clearQuickText) "" else latest.quickDrawText,
+                        quickDrawFailure = null,
+                        quickDrawNeedsReview = false,
+                        quickDrawWaitVisible = false,
+                        quickDrawCompletionId = if (wasQuickDraw && !waitVisible) item.id else null,
+                        quickDrawHapticSerial = if (wasQuickDraw) latest.quickDrawHapticSerial + 1 else latest.quickDrawHapticSerial,
                     )
+                }
+                if (wasQuickDraw) {
+                    val application = getApplication<InkuApplication>()
+                    if (waitVisible) {
+                        val ids = historyItems.value.map { it.id }
+                        val sequence = if (item.id in ids) ids else listOf(item.id) + ids
+                        localState.value = localState.value.copy(
+                            tab = AppTab.History,
+                            canvasZoom = CANVAS_FIT_ZOOM,
+                            canvasPanX = 0f,
+                            canvasPanY = 0f,
+                            canvasPresentationMode = true,
+                            presentationHistory = item,
+                            presentationSequence = sequence,
+                        )
+                    } else if (!application.activityForeground.value) {
+                        app.inku.mobile.ui.home.DrawingNotificationHelper.notifyDrawingCompleted(
+                            context = application,
+                            title = strings().quickDrawNotificationTitle,
+                            body = strings().quickDrawNotificationBody,
+                        )
+                    }
                 }
                 if (sketchRedraw) refreshLineage()
             }.onFailure { error ->
                 if (!isCurrentDrawingRun(runId)) return@onFailure
-                if (presentPipelineInteraction(error)) return@onFailure
-                val message = if (error is CancellationException) strings().statusStopped else messageFor(error, strings(), strings().statusDrawFailed)
-                localState.value = localState.value.copy(isDrawing = false, message = message)
+                val wasQuickDraw = localState.value.quickDrawActive
+                if (presentPipelineInteraction(error)) {
+                    if (wasQuickDraw) {
+                        localState.value = localState.value.copy(
+                            quickDrawActive = false,
+                            quickDrawNeedsReview = true,
+                        )
+                    }
+                    return@onFailure
+                }
+                val stopped = error is CancellationException
+                val message = if (stopped) strings().statusStopped else messageFor(error, strings(), strings().statusDrawFailed)
+                localState.value = localState.value.copy(
+                    isDrawing = false,
+                    message = message,
+                    quickDrawActive = false,
+                    quickDrawWaitVisible = if (stopped) false else localState.value.quickDrawWaitVisible,
+                    quickDrawFailure = if (wasQuickDraw && !stopped) message else null,
+                    quickDrawCompletionId = null,
+                )
             }
         }
     }
@@ -4712,6 +4870,9 @@ class InkuViewModel @JvmOverloads constructor(
         val captionPosition = settings[SETTING_KEY_CAPTION_POSITION]
             ?.let { CaptionPosition.fromStorage(JSONObject(it).optString("value")) }
             ?: current.captionPosition
+        val drawMotionEnabled = settings[SETTING_KEY_DRAW_MOTION_ENABLED]
+            ?.let { JSONObject(it).optBoolean("enabled", current.drawMotionEnabled) }
+            ?: current.drawMotionEnabled
         val mascotKind = settings[SETTING_KEY_MASCOT_KIND]?.let { JSONObject(it).optString("value", current.mascotKind) } ?: current.mascotKind
         val demoSeed = settings["demo_seed_phrase"]?.let { JSONObject(it).optString("value", current.demoSeed) } ?: current.demoSeed
         val demoInterval = settings["demo_interval_seconds"]?.let { JSONObject(it).optInt("value", current.demoIntervalSeconds) } ?: current.demoIntervalSeconds
@@ -4751,6 +4912,7 @@ class InkuViewModel @JvmOverloads constructor(
             captionVisible = captionVisible,
             captionVertical = captionVertical,
             captionPosition = captionPosition,
+            drawMotionEnabled = drawMotionEnabled,
             mascotKind = mascotKind,
             demoSeed = demoSeed,
             demoIntervalSeconds = demoInterval.coerceIn(1, 999),

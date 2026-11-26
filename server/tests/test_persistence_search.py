@@ -439,6 +439,27 @@ def test_canvas_search_matches_uuid_edges_description_substrings_and_hash_edges(
         engine.dispose()
 
 
+def test_swift_history_id_prefix_suffix_and_exact(tmp_path) -> None:
+    engine = create_engine(f"sqlite:///{tmp_path / 'swift-ids.sqlite3'}")
+    HistoryRow.__table__.create(engine)
+    sessions = sessionmaker(bind=engine)
+    native_id = "d592c3d5" + "a" * 24 + "_8"
+    shadow_id = "d592c3d5" + "b" * 24 + "x8"
+    with sessions.begin() as session:
+        session.add_all([HistoryRow(id=key, user_id="reader", at=1, input="unrelated", score="{}", svg="")
+                         for key in (native_id, shadow_id)])
+    service = _service(session_factory=sessions,
+        rows_to_dicts_with_lineage=lambda session, rows, actor, **kwargs: [{"id": row.id} for row in rows])
+    try:
+        for term, expected in ((native_id, {native_id}), ("D592C3D5", {native_id, shadow_id}),
+                               ("aaaa_8", {native_id}), ("_8", {native_id})):
+            rows, total = service.list_items("reader", query_text=term, canvas_search=True, include_svg=False)
+            assert {row["id"] for row in rows} == expected
+            assert total == len(expected)
+    finally:
+        engine.dispose()
+
+
 def test_fts_execution_preserves_visibility_filters_order_and_hydration() -> None:
     rows = [SimpleNamespace(id="first"), SimpleNamespace(id="second")]
     session = _FtsSession(total=4, ids=["second", "first"], rows=rows)

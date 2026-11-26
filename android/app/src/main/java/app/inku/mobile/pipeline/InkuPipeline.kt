@@ -67,6 +67,8 @@ data class PaintRequest(
     val sketch: SketchInput = SketchInput(),
     val readAndDraw: Boolean = false,
     val descriptionComposition: Boolean = false,
+    val compositionForm: String? = null,
+    val compositionMainLaw: String? = null,
     val descriptionReview: Boolean = false,
     val workColorSnapshot: WorkColorSnapshot? = null,
     val renderWild: Boolean? = null,

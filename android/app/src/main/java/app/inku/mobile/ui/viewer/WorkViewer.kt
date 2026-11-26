@@ -381,6 +381,7 @@ internal fun WorkViewerScreen(
     if (workInfoOpen && item != null) {
         WorkInfoSheet(
             item = item,
+            viewModel = viewModel,
             onOpenGenerationInfo = { generationInfoOpen = true },
             onDismiss = { workInfoOpen = false },
         )
@@ -835,6 +836,10 @@ private fun WorkViewerOverflowMenu(
         DropdownMenuItem(
             text = { Text(if (state.uiLanguage.isEnglish) "Work info" else "作品情報") },
             onClick = { onDismiss(); onOpenWorkInfo() },
+        )
+        DropdownMenuItem(
+            text = { Text(if (state.uiLanguage.isEnglish) "Toggle revision mark" else "推敲の印を切り替え") },
+            onClick = { onDismiss(); viewModel.toggleWorkForRevision(item.id) },
         )
         DropdownMenuItem(
             text = { Text(strings.generationInfoTitle) },

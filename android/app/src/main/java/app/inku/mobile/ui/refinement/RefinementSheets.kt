@@ -128,6 +128,11 @@ internal fun WorkActionsBottomSheet(
                 onClick = { viewModel.refineWork(item, RefinementElement.Layout) },
             )
             ActionSheetRow(
+                title = if (isEn) "Move thing to place" else "物の置き場を変える",
+                subtitle = if (isEn) "Move one thing on the golden/thirds pad without LLM" else "黄金分割・三分割パッドで物の置き場を動かす",
+                onClick = { viewModel.openWorkPlaceSheet(item) },
+            )
+            ActionSheetRow(
                 title = strings.colorCatalogEditAction,
                 subtitle = if (isEn) "Try other color catalogs" else "別の色カタログを試す",
                 testTag = COLOR_REFINE_ENTRY_TAG,
@@ -185,6 +190,17 @@ internal fun WorkActionsBottomSheet(
                 usesLlm = true,
                 locked = noDescription,
                 onClick = { viewModel.showWorkSketch(item) },
+            )
+            ActionSheetRow(
+                title = if (isEn) "Change composition & laws" else "構図と法則を変える",
+                subtitle = if (noDescription) {
+                    if (isEn) "Requires a text description." else "記述のない作品では利用できません。"
+                } else {
+                    if (isEn) "Choose a picture form or main law and redraw" else "画の型や主の法則を指定して描き直す"
+                },
+                usesLlm = true,
+                locked = noDescription,
+                onClick = { viewModel.openCompositionFormSheet(item) },
             )
             ActionSheetRow(
                 title = strings.modelEditAction,

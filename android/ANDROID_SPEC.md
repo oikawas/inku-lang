@@ -1,5 +1,20 @@
 # inku Android Implementation Notes
 
+## 2026-11-27 Advanced refinement: composition & laws and object placement pad (Step 8b)
+
+As Step 8b, Android adds "Change composition & laws" (`composition-form`) and "Move thing to place" (object placement pad) to the refinement menu.
+
+- Change composition & laws (`CompositionFormSheet`): extends `PaintRequest` and `AndroidWorkPipeline`'s `compositionJson` so the author can pick a picture form (7 canonical forms) and/or main law (`B1`–`B10`, etc.) and redraw from the parent work (under the LLM refinement group).
+- Object placement pad (`RefinementPlaceSheet`, `NativePipelineBridge.chunkMoves`): exposes shared Rust `inku_pipeline_uniffi::chunk_moves` over JNI to inspect movable units (`work_boxes`) and move a selected unit onto golden-section, rule-of-thirds, or center slots without calling an LLM (under the non-LLM refinement group).
+
+## 2026-11-27 Work annotations (Room 18, comments, revision mark, WorkPack sync) (Step 8a)
+
+As Step 8a, Android adds per-work comments and revision marks backed by Room schema 18.
+
+- Room 18 migration (`WorkAnnotationEntity`, `WorkAnnotationDao`, `WorkAnnotationsMigration`): adds `work_annotations` (`history_id`, `note` up to 240 chars, `for_revision`, `updated_at`) via `MIGRATION_17_18`, cleaned up on permanent work deletion.
+- WorkPack (`.inkupack`) integration (`WorkPackExport.kt`, `WorkPackImport.kt`): exports and imports shared-core `annotation` records (omitting empty annotations).
+- UI (`WorkInfoSheet`, `WorkViewer`, `LibraryHome`): allows editing comments and toggling the revision mark in Work info and Viewer menu, filtering by "Marked for revision only" and searching comments in Library, and showing a revision badge (`✎`) on library tiles.
+
 ## 2026-11-27 Categorized settings, Display & Controls, Color Catalog sheet, About inku, and Drawing log (Step 7)
 
 As Step 7 of the iPhone UI port, Android reorganizes Settings into categorized groups and expands Display & Controls, Color Catalog selection, About inku, and Drawing log.

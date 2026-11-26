@@ -7,7 +7,9 @@ import app.inku.mobile.data.db.LineageEdgeEntity
 import app.inku.mobile.data.db.LineageNodeEntity
 import app.inku.mobile.data.db.PipelineHistoryLinkEntity
 import app.inku.mobile.data.db.VariationAuthorityEntity
+import app.inku.mobile.data.db.WorkAnnotationEntity
 import app.inku.mobile.data.db.insert
+import app.inku.mobile.data.db.normalizeAnnotationNote
 import app.inku.mobile.pipeline.AndroidWorkPipeline
 import app.inku.mobile.pipeline.SavedWorkCore
 import java.util.UUID
@@ -24,6 +26,7 @@ internal class WorkPackImport(private val database: InkuDatabase) {
             override suspend fun link(item: PipelineHistoryLinkEntity) = database.sharedPipelineDao().insertHistoryLink(item)
             override suspend fun node(item: LineageNodeEntity) = database.lineageDao().insertNode(item)
             override suspend fun edge(item: LineageEdgeEntity) = database.lineageDao().insertEdge(item)
+            override suspend fun annotation(item: WorkAnnotationEntity) = database.workAnnotationDao().upsert(item)
         })
     }
 }
@@ -34,6 +37,7 @@ internal interface WorkPackSink {
     suspend fun link(item: PipelineHistoryLinkEntity)
     suspend fun node(item: LineageNodeEntity)
     suspend fun edge(item: LineageEdgeEntity)
+    suspend fun annotation(item: WorkAnnotationEntity) {}
 }
 
 internal suspend fun applyWorkPack(pack: WorkPack, plan: JSONObject, sink: WorkPackSink): List<HistoryItemEntity> {
@@ -108,6 +112,21 @@ internal suspend fun applyWorkPack(pack: WorkPack, plan: JSONObject, sink: WorkP
             val row = pack.row("lineage_edge", id)
             sink.edge(LineageEdgeEntity(id, row.getString("parent_node_id"), row.getString("child_node_id"),
                 row.getString("derivation_kind"), row.getString("metadata_json"), row.getLong("at")))
+        }
+        plan.optJSONArray("annotations")?.strings()?.forEach { id ->
+            val row = pack.row("annotation", id)
+            val note = normalizeAnnotationNote(row.text("note"))
+            val forRevision = row.boolean("for_revision") ?: false
+            if (note != null || forRevision) {
+                sink.annotation(
+                    WorkAnnotationEntity(
+                        historyId = id,
+                        note = note,
+                        forRevision = forRevision,
+                        updatedAt = System.currentTimeMillis(),
+                    ),
+                )
+            }
         }
         return saved
 }

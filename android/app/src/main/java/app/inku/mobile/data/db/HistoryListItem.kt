@@ -35,6 +35,10 @@ data class HistoryListItem(
     val thumbnailHeight: Int?,
     @ColumnInfo(name = "ddl_source_origin")
     val ddlSourceOrigin: String? = null,
+    @ColumnInfo(name = "annotation_note")
+    val annotationNote: String? = null,
+    @ColumnInfo(name = "for_revision")
+    val forRevision: Boolean = false,
 ) {
     @Ignore
     val searchText: String = listOf(
@@ -47,5 +51,6 @@ data class HistoryListItem(
         stage2Model.orEmpty(),
         colorCatalogId.orEmpty(),
         canvasAspect.orEmpty(),
+        annotationNote.orEmpty(),
     ).joinToString("\n").lowercase()
 }

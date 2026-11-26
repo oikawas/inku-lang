@@ -1,5 +1,9 @@
 package app.inku.mobile.pipeline
 
+import app.inku.mobile.data.db.HistoryItemEntity
+import app.inku.mobile.data.db.renderingCanvasAspect
+import app.inku.mobile.data.db.renderingCatalogId
+
 import android.util.Log
 import app.inku.mobile.data.DdlSource
 import app.inku.mobile.data.db.ManagedHistoryLinkInput
@@ -1050,7 +1054,11 @@ class AndroidWorkPipeline(
                 sketch = PipelineSketchRequest.from(request.sketch),
                 route = "read_and_draw".takeIf { descriptionFlow && request.readAndDraw },
                 sourceLabelsJson = if (descriptionFlow && request.readAndDraw) binding.descriptionSourceLabels(text) else null,
-                compositionJson = "{\"mode\":\"on\"}".takeIf { descriptionFlow && request.readAndDraw && request.descriptionComposition },
+                compositionJson = buildCompositionRequestJson(
+                    enabled = descriptionFlow && request.readAndDraw && (request.descriptionComposition || request.compositionForm != null || request.compositionMainLaw != null),
+                    form = request.compositionForm,
+                    mainLaw = request.compositionMainLaw,
+                ),
                 parentHistoryId = request.parentHistoryId,
                 inputProvenanceJson = request.inputProvenance?.toJson()?.toString(),
                 completionRangesJson = when {
@@ -1396,6 +1404,64 @@ class AndroidWorkPipeline(
 
     private data class CanvasInfo(val width: Double, val height: Double, val ratio: Double)
 
+    suspend fun workPlaceBoxes(item: HistoryItemEntity, savedContext: JSONObject? = null): String {
+        val ddl = item.normalizedDdl?.takeIf { it.isNotBlank() }
+            ?: return JSONObject().put("outcome", "refused").put("reason", "no_ddl").toString()
+        val lang = InstructionLanguages.ofDdl(ddl, item.normalizedDdl, item.instructionLangResolved, "ja")
+        val config = configBuilder.build(
+            SharedPipelineConfigRequest(
+                resolvedLanguage = lang,
+                canvasFormatId = item.renderingCanvasAspect,
+                catalogSelectionId = item.renderingCatalogId,
+                renderSeed = newRenderSeed(),
+                compositionSeed = null,
+                bundledPluginsEnabled = bundledPluginsEnabled(),
+            ),
+        )
+        val request = JSONObject()
+            .put("action", "work_boxes")
+            .put("config", JSONObject(config.configJson))
+            .put("ddl", ddl)
+            .put("score", runCatching { JSONObject(item.scoreJson) }.getOrDefault(JSONObject()))
+        savedContext?.optJSONObject("composition")?.let { request.put("own_record", it) }
+        return NativePipelineBridge.chunkMoves(request.toString().encodeToByteArray()).toString(Charsets.UTF_8)
+    }
+
+    suspend fun applyWorkPlaceMove(
+        item: HistoryItemEntity,
+        chunk: String,
+        at: String,
+    ): String {
+        val ddl = item.normalizedDdl?.takeIf { it.isNotBlank() }
+            ?: throw PipelineHostException("no_ddl")
+        val lang = InstructionLanguages.ofDdl(ddl, item.normalizedDdl, item.instructionLangResolved, "ja")
+        val config = configBuilder.build(
+            SharedPipelineConfigRequest(
+                resolvedLanguage = lang,
+                canvasFormatId = item.renderingCanvasAspect,
+                catalogSelectionId = item.renderingCatalogId,
+                renderSeed = newRenderSeed(),
+                compositionSeed = null,
+                bundledPluginsEnabled = bundledPluginsEnabled(),
+            ),
+        )
+        val request = JSONObject()
+            .put("action", "place")
+            .put("config", JSONObject(config.configJson))
+            .put("ddl", ddl)
+            .put("score", runCatching { JSONObject(item.scoreJson) }.getOrDefault(JSONObject()))
+            .put("chunk", chunk)
+            .put("at", at)
+        val raw = NativePipelineBridge.chunkMoves(request.toString().encodeToByteArray()).toString(Charsets.UTF_8)
+        val response = JSONObject(raw)
+        if (response.optString("outcome") != "ok") {
+            throw PipelineHostException(response.optString("detail").ifBlank { response.optString("reason", "place_failed") })
+        }
+        return response.optString("ddl").takeIf { it.isNotBlank() }
+            ?: response.optString("source").takeIf { it.isNotBlank() }
+            ?: throw PipelineHostException("place_empty_ddl")
+    }
+
     companion object {
         /** Convert only completed sketch outcomes to the saved-column vocabulary. */
         internal fun savedSketchResult(sketch: PipelineSketchResult): PipelineSketchResult = when (sketch.state) {
@@ -1415,4 +1481,16 @@ class AndroidWorkPipeline(
         private const val CANVAS_BASE_PX = 1000.0
         private const val MAX_INPUT_CHARACTERS = 100_000
     }
+}
+
+internal fun buildCompositionRequestJson(
+    enabled: Boolean,
+    form: String?,
+    mainLaw: String?,
+): String? {
+    if (!enabled) return null
+    return JSONObject().put("mode", "on").apply {
+        form?.trim()?.takeIf { it.isNotEmpty() }?.let { put("form", it) }
+        mainLaw?.trim()?.takeIf { it.isNotEmpty() }?.let { put("main_law", it) }
+    }.toString()
 }

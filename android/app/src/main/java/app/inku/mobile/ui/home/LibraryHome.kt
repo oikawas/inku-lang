@@ -103,11 +103,13 @@ internal fun filterAndSortLibraryItems(
     searchQuery: String,
     starredOnly: Boolean,
     sortOrder: HistorySortOrder,
+    revisionOnly: Boolean = false,
 ): List<HistoryListItem> {
     val query = searchQuery.trim().lowercase()
     val idSearch = if (query.isNotBlank()) HistoryIdSearch.forQuery(query) else null
     val filtered = history.filter { item ->
         (!starredOnly || item.starred) &&
+            (!revisionOnly || item.forRevision) &&
             (query.isBlank() || item.searchText.contains(query) || idSearch?.matches(item.id, query) == true)
     }
     return when (sortOrder) {
@@ -126,14 +128,20 @@ internal fun LibraryHomeScreen(
     onImportWorkPack: () -> Unit,
     workPackBusy: Boolean,
 ) {
-    val activeItems = remember(history, trashed, state.historyTrashView, state.historySearchQuery, state.historyStarredOnly, state.historySortOrder) {
+    val activeItems = remember(history, trashed, state.historyTrashView, state.historySearchQuery, state.historyStarredOnly, state.historyRevisionOnly, state.historySortOrder) {
         if (state.historyTrashView) {
             when (state.historySortOrder) {
                 HistorySortOrder.NewestFirst -> trashed
                 HistorySortOrder.OldestFirst -> trashed.reversed()
             }
         } else {
-            filterAndSortLibraryItems(history, state.historySearchQuery, state.historyStarredOnly, state.historySortOrder)
+            filterAndSortLibraryItems(
+                history = history,
+                searchQuery = state.historySearchQuery,
+                starredOnly = state.historyStarredOnly,
+                sortOrder = state.historySortOrder,
+                revisionOnly = state.historyRevisionOnly,
+            )
         }
     }
     val listState = rememberLazyListState()
@@ -344,6 +352,17 @@ private fun LibraryTopHeader(
                         onClick = {
                             menuOpen = false
                             viewModel.setHistorySelectionMode(true)
+                        },
+                    )
+                    HorizontalDivider(color = LocalInkuColors.current.cardHairline)
+                    DropdownMenuItem(
+                        text = {
+                            val label = if (state.uiLanguage.isEnglish) "Marked for revision only" else "推敲マークのみ"
+                            Text("${if (state.historyRevisionOnly) "✓ " else "   "}$label")
+                        },
+                        onClick = {
+                            menuOpen = false
+                            viewModel.setHistoryRevisionOnly(!state.historyRevisionOnly)
                         },
                     )
                     HorizontalDivider(color = LocalInkuColors.current.cardHairline)
@@ -596,6 +615,17 @@ private fun LibraryPhotoTile(
                     .padding(horizontal = Dimens.spaceXs),
             ) {
                 Text("★", style = MaterialTheme.typography.labelSmall, color = PresentationStarInk)
+            }
+        }
+        if (item.forRevision) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(Dimens.spaceXs)
+                    .background(PresentationCaptionScrim, RoundedCornerShape(100))
+                    .padding(horizontal = Dimens.spaceXs),
+            ) {
+                Text("✎", style = MaterialTheme.typography.labelSmall, color = PresentationCaptionInk)
             }
         }
         if (selectionMode) {

@@ -277,6 +277,7 @@ data class InkuUiState(
     val lineageLoading: Boolean = false,
     val historySearchQuery: String = "",
     val historyStarredOnly: Boolean = false,
+    val historyRevisionOnly: Boolean = false,
     val canvasSearchOpen: Boolean = false,
     val canvasSearchQuery: String = "",
     val canvasSearchBusy: Boolean = false,
@@ -302,6 +303,8 @@ data class InkuUiState(
     val workContextId: String? = null,
     val workActionsTarget: HistoryItemEntity? = null,
     val workSketchTarget: HistoryItemEntity? = null,
+    val compositionFormTarget: HistoryItemEntity? = null,
+    val workPlaceTarget: HistoryItemEntity? = null,
     val ddlEditorOpen: Boolean = false,
     val cameraCaptureState: CameraCaptureState = CameraCaptureState.Idle,
     val cameraSourcePhotoPath: String? = null,
@@ -2173,6 +2176,30 @@ class InkuViewModel @JvmOverloads constructor(
     suspend fun loadHistoryEntity(historyId: String): HistoryItemEntity? =
         withContext(Dispatchers.IO) { repository.getHistoryById(historyId) }
 
+    fun setHistoryRevisionOnly(value: Boolean) {
+        localState.value = localState.value.copy(historyRevisionOnly = value)
+    }
+
+    fun observeWorkAnnotation(historyId: String): kotlinx.coroutines.flow.Flow<app.inku.mobile.data.db.WorkAnnotationEntity?> =
+        repository.observeAnnotation(historyId)
+
+    fun saveWorkAnnotation(historyId: String, note: String?, forRevision: Boolean) {
+        guardedScope.launch {
+            withContext(Dispatchers.IO) {
+                repository.saveAnnotation(historyId, note, forRevision)
+            }
+        }
+    }
+
+    fun toggleWorkForRevision(historyId: String) {
+        guardedScope.launch {
+            withContext(Dispatchers.IO) {
+                val existing = repository.getAnnotation(historyId)
+                repository.saveAnnotation(historyId, existing?.note, !(existing?.forRevision ?: false))
+            }
+        }
+    }
+
     suspend fun sentPrompts(historyId: String) = withContext(Dispatchers.IO) { repository.sentPrompts(historyId) }
 
     internal suspend fun previewWorkPack(pack: app.inku.mobile.data.workpack.WorkPack): JSONObject =
@@ -2274,6 +2301,168 @@ class InkuViewModel @JvmOverloads constructor(
 
     fun closeWorkSketch() {
         localState.value = localState.value.copy(workSketchTarget = null)
+    }
+
+    fun openCompositionFormSheet(item: HistoryItemEntity) {
+        localState.value = localState.value.copy(
+            workActionsTarget = null,
+            compositionFormTarget = item,
+        )
+    }
+
+    fun closeCompositionFormSheet() {
+        localState.value = localState.value.copy(compositionFormTarget = null)
+    }
+
+    fun openWorkPlaceSheet(item: HistoryItemEntity) {
+        localState.value = localState.value.copy(
+            workActionsTarget = null,
+            workPlaceTarget = item,
+        )
+    }
+
+    fun closeWorkPlaceSheet() {
+        localState.value = localState.value.copy(workPlaceTarget = null)
+    }
+
+    suspend fun loadWorkPlaceBoxes(item: HistoryItemEntity): app.inku.mobile.ui.refinement.PlaceBoxesView =
+        withContext(Dispatchers.IO) {
+            val raw = runCatching { repository.workPlaceBoxes(item) }.getOrElse {
+                return@withContext app.inku.mobile.ui.refinement.PlaceBoxesView(
+                    units = emptyList(),
+                    freeLines = false,
+                    error = it.message ?: "unavailable",
+                )
+            }
+            app.inku.mobile.ui.refinement.parsePlaceBoxesResponse(raw)
+        }
+
+    fun applyWorkPlaceMove(item: HistoryItemEntity, chunkTitle: String, slotId: String) {
+        if (state.value.isRunning) return
+        val current = state.value
+        closeWorkPlaceSheet()
+        val runId = beginDrawingRun(keepDescriptionParent = false)
+        drawingJob = guardedScope.launch {
+            try {
+                val movedDdl = withContext(Dispatchers.IO) {
+                    repository.applyWorkPlaceMove(item, chunkTitle, slotId)
+                }
+                if (!isCurrentDrawingRun(runId)) return@launch
+                val saved = withContext(Dispatchers.IO) {
+                    repository.composeFromDdl(
+                        description = item.originalInput,
+                        ddl = movedDdl,
+                        catalogId = item.renderingCatalogId,
+                        canvasAspect = item.renderingCanvasAspect,
+                        stage1ModelId = item.stage1Model ?: current.selectedModelId,
+                        stage2ModelId = item.stage2Model ?: current.selectedStage2ModelId,
+                        autoRepair = false,
+                        lineage = LineageDeclaration(
+                            parentNodeId = item.lineageNodeId,
+                            derivationKind = "chunk_move",
+                            derivationMetadata = mapOf(
+                                "chunk" to chunkTitle,
+                                "at" to slotId,
+                            ),
+                        ),
+                        instructionLang = item.instructionLangResolved ?: InstructionLanguages.AUTO,
+                        uiLang = current.uiLanguage.code,
+                        sourceText = item.sourceText,
+                        parentHistoryId = item.id,
+                        renderWild = item.drawnWild,
+                    )
+                }
+                if (!isCurrentDrawingRun(runId)) return@launch
+                adoptSavedHistory(saved, activeExecution = true, isCurrent = { isCurrentDrawingRun(runId) }) { s ->
+                    s.copy(
+                        prompt = saved.originalInput,
+                        ddl = saved.normalizedDdl.orEmpty(),
+                        ddlEditedAfterGeneration = false,
+                        isDrawing = false,
+                        quickDrawCompletionId = if (s.tab != AppTab.Compose) saved.id else s.quickDrawCompletionId,
+                        quickDrawHapticSerial = s.quickDrawHapticSerial + 1,
+                        message = strings().statusRendered(saved.renderHashShort),
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                if (isCurrentDrawingRun(runId)) {
+                    localState.value = localState.value.copy(
+                        isDrawing = false,
+                        message = messageFor(error, strings(), strings().operationFailed),
+                    )
+                }
+            }
+        }
+    }
+
+    fun redrawWithCompositionForm(item: HistoryItemEntity, form: String?, mainLaw: String?) {
+        if (state.value.isRunning) return
+        val current = state.value
+        val sourceText = sourceTextOf(item)
+        if (sourceText.isBlank()) return
+        validateModelsForRun(current)?.let { error ->
+            localState.value = localState.value.copy(message = error)
+            return
+        }
+        closeCompositionFormSheet()
+        val runId = beginDrawingRun(keepDescriptionParent = false)
+        drawingJob = guardedScope.launch {
+            try {
+                val saved = withContext(Dispatchers.IO) {
+                    repository.paint(
+                        description = sourceText,
+                        catalogId = item.renderingCatalogId,
+                        canvasAspect = item.renderingCanvasAspect,
+                        stage1ModelId = current.selectedModelId,
+                        stage2ModelId = current.selectedStage2ModelId,
+                        autoRepair = true,
+                        lineage = LineageDeclaration(
+                            parentNodeId = item.lineageNodeId,
+                            derivationKind = "composition_form_change",
+                            derivationMetadata = buildMap {
+                                form?.let { put("composition_form", it) }
+                                mainLaw?.let { put("composition_main_law", it) }
+                            },
+                        ),
+                        instructionLang = InstructionLanguages.AUTO,
+                        uiLang = current.uiLanguage.code,
+                        sourceText = sourceText,
+                        sketch = SketchInput(requested = current.sketchMode == SketchMode.On),
+                        parentHistoryId = item.id,
+                        renderWild = current.renderWild,
+                        readAndDraw = true,
+                        descriptionComposition = true,
+                        compositionForm = form,
+                        compositionMainLaw = mainLaw,
+                    )
+                }
+                if (!isCurrentDrawingRun(runId)) return@launch
+                adoptSavedHistory(saved, activeExecution = true, isCurrent = { isCurrentDrawingRun(runId) }) { s ->
+                    s.copy(
+                        prompt = saved.originalInput,
+                        ddl = saved.normalizedDdl.orEmpty(),
+                        ddlEditedAfterGeneration = false,
+                        isDrawing = false,
+                        quickDrawCompletionId = if (s.tab != AppTab.Compose) saved.id else s.quickDrawCompletionId,
+                        quickDrawHapticSerial = s.quickDrawHapticSerial + 1,
+                        message = strings().statusRendered(saved.renderHashShort),
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: PipelineInteractionRequired) {
+                if (isCurrentDrawingRun(runId)) presentPipelineInteraction(error)
+            } catch (error: Throwable) {
+                if (isCurrentDrawingRun(runId)) {
+                    localState.value = localState.value.copy(
+                        isDrawing = false,
+                        message = messageFor(error, strings(), strings().operationFailed),
+                    )
+                }
+            }
+        }
     }
 
     fun redrawWorkSketch(item: HistoryItemEntity, mode: SketchMode) {

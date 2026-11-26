@@ -977,7 +977,7 @@ class InkuRepository(
         companion object Key : CoroutineContext.Key<PerformanceSaveObserver>
     }
 
-    suspend fun paint(description: String, catalogId: String, canvasAspect: String, stage1ModelId: String, stage2ModelId: String, autoRepair: Boolean = true, historyInput: String? = null, litertStage1PromptOptimization: Boolean = false, lineage: LineageDeclaration = LineageDeclaration(), historyVisibility: String? = null, seeds: PaintSeeds = PaintSeeds(), instructionLang: String? = null, uiLang: String? = null, sourceText: String? = null, sketch: SketchInput = SketchInput(), parentHistoryId: String? = null, inputProvenance: CameraInputProvenance? = null, renderWild: Boolean? = null, readAndDraw: Boolean = false, descriptionComposition: Boolean = false, descriptionReview: Boolean = false, onPerformanceSaved: suspend () -> Unit = {}): HistoryItemEntity {
+    suspend fun paint(description: String, catalogId: String, canvasAspect: String, stage1ModelId: String, stage2ModelId: String, autoRepair: Boolean = true, historyInput: String? = null, litertStage1PromptOptimization: Boolean = false, lineage: LineageDeclaration = LineageDeclaration(), historyVisibility: String? = null, seeds: PaintSeeds = PaintSeeds(), instructionLang: String? = null, uiLang: String? = null, sourceText: String? = null, sketch: SketchInput = SketchInput(), parentHistoryId: String? = null, inputProvenance: CameraInputProvenance? = null, renderWild: Boolean? = null, readAndDraw: Boolean = false, descriptionComposition: Boolean = false, compositionForm: String? = null, compositionMainLaw: String? = null, descriptionReview: Boolean = false, onPerformanceSaved: suspend () -> Unit = {}): HistoryItemEntity {
         val started = System.currentTimeMillis()
         val stage1Text = description
         val result = withContext(PerformanceSaveObserver(onPerformanceSaved)) {
@@ -998,6 +998,8 @@ class InkuRepository(
                     sketch = sketch,
                     readAndDraw = readAndDraw,
                     descriptionComposition = descriptionComposition,
+                    compositionForm = compositionForm,
+                    compositionMainLaw = compositionMainLaw,
                     descriptionReview = descriptionReview,
                     parentHistoryId = parentHistoryId,
                     inputProvenance = inputProvenance,
@@ -1647,6 +1649,38 @@ class InkuRepository(
         database.historyDao().setStarred(id, starred, System.currentTimeMillis())
     }
 
+    suspend fun workPlaceBoxes(item: HistoryItemEntity): String {
+        val savedContext = runCatching {
+            readManagedHistory(AndroidWorkPipeline.OWNER_ID, item.id)?.forkContextJson?.let(::JSONObject)
+        }.getOrNull()
+        return pipeline.workPlaceBoxes(item, savedContext)
+    }
+
+    suspend fun applyWorkPlaceMove(item: HistoryItemEntity, chunk: String, at: String): String =
+        pipeline.applyWorkPlaceMove(item, chunk, at)
+
+    suspend fun getAnnotation(historyId: String): app.inku.mobile.data.db.WorkAnnotationEntity? =
+        database.workAnnotationDao().get(historyId)
+
+    fun observeAnnotation(historyId: String): kotlinx.coroutines.flow.Flow<app.inku.mobile.data.db.WorkAnnotationEntity?> =
+        database.workAnnotationDao().observe(historyId)
+
+    suspend fun saveAnnotation(historyId: String, note: String?, forRevision: Boolean) {
+        val normalized = app.inku.mobile.data.db.normalizeAnnotationNote(note)
+        if (normalized == null && !forRevision) {
+            database.workAnnotationDao().delete(historyId)
+        } else {
+            database.workAnnotationDao().upsert(
+                app.inku.mobile.data.db.WorkAnnotationEntity(
+                    historyId = historyId,
+                    note = normalized,
+                    forRevision = forRevision,
+                    updatedAt = System.currentTimeMillis(),
+                ),
+            )
+        }
+    }
+
     suspend fun trash(id: String) {
         database.historyDao().setTrashed(id, true, System.currentTimeMillis())
     }
@@ -1677,6 +1711,7 @@ class InkuRepository(
                 database.lineageDao().tombstoneNode(nodeId, System.currentTimeMillis())
                 database.lineageDao().clearEdgeMetadataTouching(nodeId)
             }
+            database.workAnnotationDao().delete(id)
             history.deletePermanently(id)
             if (existed && allowDraftCleanup && link != null) {
                 sharedPipelineStore.discardUnlinkedDraftInTransaction(link.ownerId, link.variationId,

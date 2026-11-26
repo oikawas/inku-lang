@@ -37,6 +37,8 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.net.Uri
+import app.inku.mobile.ui.settings.DrawDefaultsSettingsPanel
+import app.inku.mobile.ui.studio.ImageDrawPanel
 import android.provider.Settings
 import android.util.LruCache
 import android.view.OrientationEventListener
@@ -517,8 +519,6 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
             if (!openChatGptBrowser(appContext, url)) viewModel.chatGptBrowserUnavailable()
         }
     }
-    var inAppCapture by remember { mutableStateOf<CameraCaptureRequest?>(null) }
-    var permissionCapture by remember { mutableStateOf<CameraCaptureRequest?>(null) }
     val launchSystemCamera: (CameraCaptureRequest) -> Unit = { request ->
         try {
             cameraCaptureLauncher.launch(request.uri)
@@ -526,28 +526,9 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
             viewModel.onCameraCaptureLaunchFailed()
         }
     }
-    val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        val request = permissionCapture
-        permissionCapture = null
-        if (request != null) {
-            if (granted) inAppCapture = request else launchSystemCamera(request)
-        }
-    }
     LaunchedEffect(viewModel) {
         viewModel.cameraCaptureRequests.collect { request ->
-            val granted = ContextCompat.checkSelfPermission(appContext, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED
-            if (granted) {
-                inAppCapture = request
-            } else {
-                permissionCapture = request
-                try {
-                    cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                } catch (_: Throwable) {
-                    permissionCapture = null
-                    launchSystemCamera(request)
-                }
-            }
+            launchSystemCamera(request)
         }
     }
     val deviceRotation = rememberDeviceRotation(enabled = state.canvasPresentationMode)
@@ -557,8 +538,7 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
     // "up one level"; before this it meant "leave the app" from everywhere except
     // a dialog, so the full screen and the four tabs were one-way doors.
     val backTarget: (() -> Unit)? = when {
-        state.cameraCaptureState.locksCameraInteraction || state.cameraCaptureState is CameraCaptureState.Failed ->
-            viewModel::cancelCameraDevelopment
+        state.pendingImageUploadConfirm != null -> viewModel::cancelImageUploadNotice
         state.quickDrawWaitVisible -> viewModel::hideQuickDrawWait
         state.quickDrawSheetOpen -> viewModel::closeQuickDrawSheet
         state.canvasFitQuestion != null -> viewModel::cancelCanvasFit
@@ -710,32 +690,35 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
                         confirmButton = { TextButton(onClick = viewModel::closeReplayComparison) { Text(S.close) } },
                     )
                 }
-                CameraDevelopmentSurface(state, viewModel)
+                if (state.pendingImageUploadConfirm != null) {
+                    val isEn = state.uiLanguage.isEnglish
+                    AlertDialog(
+                        onDismissRequest = viewModel::cancelImageUploadNotice,
+                        title = {
+                            Text(if (isEn) "Send image to remote model?" else "画像を外部モデルへ送信しますか？")
+                        },
+                        text = {
+                            Text(
+                                if (isEn) {
+                                    "The resized image is sent to the selected remote Vision model to draw the work. Original photos are not stored in the app."
+                                } else {
+                                    "選んだ画像（または撮影した写真）を縮小・再圧縮して外部Visionモデルへ送信し、作品を描きます。元写真はアプリ内に保存しません。"
+                                },
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = viewModel::confirmImageUploadNotice) {
+                                Text(if (isEn) "Continue" else "続ける")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = viewModel::cancelImageUploadNotice) {
+                                Text(S.cancel)
+                            }
+                        },
+                    )
+                }
             }
-        }
-        inAppCapture?.let { request ->
-            BackHandler {
-                inAppCapture = null
-                viewModel.onCameraCaptureResult(false)
-            }
-            InAppCameraCapture(
-                file = request.file,
-                shutterLabel = S.cameraShutter,
-                cancelLabel = S.cancel,
-                onCaptured = {
-                    inAppCapture = null
-                    viewModel.onCameraCaptureResult(true)
-                },
-                onCancel = {
-                    inAppCapture = null
-                    viewModel.onCameraCaptureResult(false)
-                },
-                onUnavailable = {
-                    inAppCapture = null
-                    launchSystemCamera(request)
-                },
-                overlay = { CameraModelOverlay(state, viewModel, Modifier.align(Alignment.TopEnd)) },
-            )
         }
     }
     }
@@ -1811,9 +1794,17 @@ private enum class BottomNavigationDestination {
 }
 
 @Composable
-private fun StudioHeader(title: String, viewModel: InkuViewModel, showTools: Boolean = false, onBack: (() -> Unit)? = null) {
+private fun StudioHeader(
+    title: String,
+    viewModel: InkuViewModel,
+    showTools: Boolean = false,
+    onBack: (() -> Unit)? = null,
+    selectedWork: HistoryItemEntity? = null,
+    isRunning: Boolean = false,
+) {
     var toolsOpen by remember { mutableStateOf(false) }
     val strings = S
+    val isEn = LocalUiLanguage.current.isEnglish
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.studioHeaderMinHeight),
         verticalAlignment = Alignment.CenterVertically,
@@ -1825,6 +1816,12 @@ private fun StudioHeader(title: String, viewModel: InkuViewModel, showTools: Boo
                 Box(Modifier.size(Dimens.studioHeaderDot).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(100)))
             }
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (selectedWork != null) {
+                MiniPill(
+                    text = S.seriesTitle,
+                    onClick = { if (!isRunning) viewModel.openWorkLineage(selectedWork) },
+                )
+            }
             if (showTools) {
                 Box {
                     TextButton(
@@ -1841,6 +1838,11 @@ private fun StudioHeader(title: String, viewModel: InkuViewModel, showTools: Boo
                         DropdownMenuItem(text = { Text(S.description) }, onClick = {
                             toolsOpen = false
                             viewModel.setComposeMode(ComposeMode.Write)
+                            viewModel.finishDescriptionEditing()
+                        })
+                        DropdownMenuItem(text = { Text(if (isEn) "Image" else "画像") }, onClick = {
+                            toolsOpen = false
+                            viewModel.setComposeMode(ComposeMode.Image)
                             viewModel.finishDescriptionEditing()
                         })
                         DropdownMenuItem(text = { Text(S.instructionEditAction) }, onClick = {
@@ -1864,6 +1866,48 @@ private fun StudioHeader(title: String, viewModel: InkuViewModel, showTools: Boo
                     }
                 }
             }
+    }
+}
+
+@Composable
+private fun StudioInputTabs(
+    selectedMode: ComposeMode,
+    enabled: Boolean,
+    onSelect: (ComposeMode) -> Unit,
+) {
+    val isEn = LocalUiLanguage.current.isEnglish
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(Dimens.hairline, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(Dimens.radiusCard))
+            .padding(Dimens.spaceXs),
+    ) {
+        listOf(
+            ComposeMode.Write to S.description,
+            ComposeMode.Image to (if (isEn) "Image" else "画像"),
+            ComposeMode.Batch to S.batch,
+        ).forEach { (mode, label) ->
+            val isSelected = selectedMode == mode
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .background(
+                        if (isSelected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
+                        RoundedCornerShape(Dimens.radiusCard),
+                    )
+                    .semantics { selected = isSelected }
+                    .clickable(enabled = enabled, role = Role.Tab) { onSelect(mode) }
+                    .padding(vertical = Dimens.spaceM),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 
@@ -1958,7 +2002,7 @@ private fun ComposeScreen(state: InkuUiState, viewModel: InkuViewModel) {
             // Controls may scroll within the work's own pane; the description
             // scroll cannot push the work away. IME space belongs to the work
             // and input, so secondary controls wait until the keyboard closes.
-            CameraRevealCanvasHeroCard(
+            CanvasHeroCard(
                 state,
                 viewModel,
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
@@ -1985,6 +2029,8 @@ private fun ComposeScreen(state: InkuUiState, viewModel: InkuViewModel) {
                     viewModel,
                     showTools = true,
                     onBack = if (state.workContextId != null) viewModel::closeWorkContext else viewModel::openHome,
+                    selectedWork = state.selectedHistory,
+                    isRunning = state.isRunning,
                 )
                 ChatGptDrawingStatus(state, viewModel)
                 RunStatusRow(state, viewModel)
@@ -2005,17 +2051,24 @@ private fun ComposeScreen(state: InkuUiState, viewModel: InkuViewModel) {
                     }
                 }
                 if (showEditor && !editingWork) {
+                    StudioInputTabs(
+                        selectedMode = state.composeMode,
+                        enabled = !state.isDrawing,
+                        onSelect = viewModel::setComposeMode,
+                    )
                     if (!hasWork) Text(S.studioSubtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (state.composeMode == ComposeMode.Batch) {
-                        DrawSettingsRow(state, viewModel)
-                        BatchPanel(state, viewModel, onEditorFocusChanged = { batchEditorFocused = it })
-                    } else {
-                        DrawPanel(
+                    when (state.composeMode) {
+                        ComposeMode.Write -> DrawPanel(
                             state,
                             viewModel,
                             onDescriptionFocusChanged = viewModel::setDescriptionFocused,
                             onDescriptionPositioned = { descriptionTop = it },
                         )
+                        ComposeMode.Image -> ImageDrawPanel(state, viewModel)
+                        ComposeMode.Batch -> {
+                            DrawSettingsRow(state, viewModel)
+                            BatchPanel(state, viewModel, onEditorFocusChanged = { batchEditorFocused = it })
+                        }
                     }
                 }
                 if (writeImeBar || batchImeBar) {
@@ -4862,6 +4915,7 @@ private fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (state.settingsPane) {
                 SettingsPane.Home -> SettingsHomePanel(state, viewModel, Modifier.fillMaxSize())
+                SettingsPane.DrawDefaults -> DrawDefaultsSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Models -> ModelSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.ChatGpt -> ChatGptSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Demo -> DemoSettingsPanel(state, viewModel, Modifier.fillMaxSize())
@@ -4908,6 +4962,13 @@ private fun SettingsHomePanel(state: InkuUiState, viewModel: InkuViewModel, modi
             TextButton(onClick = viewModel::closeSettings) { Text(S.back) }
             Text(S.settings, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium)
         }
+        val isEn = state.uiLanguage.isEnglish
+        SettingsListItem(
+            mark = "✎",
+            title = if (isEn) "Drawing defaults" else "描くときのデフォルト",
+            sub = if (isEn) "Description / Image / Batch" else "記述・画像・バッチの既定条件",
+            onClick = { viewModel.setSettingsPane(SettingsPane.DrawDefaults) },
+        )
         SettingsListItem(mark = "◇", title = S.modelSettings, sub = "OpenAI / Claude / Gemini / NVIDIA", onClick = { viewModel.setSettingsPane(SettingsPane.Models) })
         SettingsListItem(mark = "◎", title = S.chatGptPlan, sub = S.chatGptConnectionSubtitle, onClick = { viewModel.setSettingsPane(SettingsPane.ChatGpt) })
         SettingsListItem(mark = "◉", title = S.demo, sub = S.demoRunAndSeed, onClick = { viewModel.setSettingsPane(SettingsPane.Demo) })
@@ -6216,6 +6277,7 @@ private fun SettingsListItem(mark: String, title: String, sub: String, onClick: 
 @Composable
 private fun settingsPaneTitle(pane: SettingsPane): String = when (pane) {
     SettingsPane.Home -> S.settings
+    SettingsPane.DrawDefaults -> if (LocalUiLanguage.current.isEnglish) "Drawing defaults" else "描くときのデフォルト"
     SettingsPane.Models -> S.modelSettings
     SettingsPane.ChatGpt -> S.chatGptPlan
     SettingsPane.Demo -> S.demo
@@ -6228,6 +6290,7 @@ private fun settingsPaneTitle(pane: SettingsPane): String = when (pane) {
 @Composable
 private fun settingsPaneSubtitle(pane: SettingsPane): String = when (pane) {
     SettingsPane.Home -> "List + Detail"
+    SettingsPane.DrawDefaults -> if (LocalUiLanguage.current.isEnglish) "Description / Image / Batch" else "記述・画像・バッチ"
     SettingsPane.Models -> "OpenAI / Claude / Gemini / NVIDIA"
     SettingsPane.ChatGpt -> S.chatGptConnectionSubtitle
     SettingsPane.Demo -> S.demoSubtitle

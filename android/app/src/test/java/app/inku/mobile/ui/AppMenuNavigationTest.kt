@@ -56,15 +56,20 @@ class AppMenuNavigationTest {
     }
 
     @Test
-    fun cameraUsesAFullImageResultContract() {
+    fun cameraUsesSystemTakePictureOnlyWithoutInAppCameraOrDevelopmentSurface() {
         val source = appSource()
         assertFalse("the fire-and-forget camera skeleton must be removed", source.contains("MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA"))
         assertTrue("camera action must receive a full-image result", source.contains("ActivityResultContracts.TakePicture"))
         assertTrue("the result contract must be registered by Compose", source.contains("rememberLauncherForActivityResult"))
+        assertFalse("in-app CameraX capture is retired in favor of system camera", source.contains("InAppCameraCapture("))
+        assertFalse("camera development card overlay is retired", source.contains("CameraDevelopmentSurface(state, viewModel)"))
     }
 
     @Test
-    fun composeModeTabsAreRemovedFromProduction() {
-        assertFalse("Batch is entered through the canvas menu, not mode tabs", appSource().contains("ComposeModeTabs"))
+    fun studioProvidesThreeInputTabsForWriteImageAndBatch() {
+        val source = appSource()
+        assertEquals(listOf(ComposeMode.Write, ComposeMode.Image, ComposeMode.Batch), ComposeMode.entries)
+        assertTrue("Studio renders 3-tab input switcher", source.contains("StudioInputTabs("))
+        assertTrue("Studio renders ImageDrawPanel for Image tab", source.contains("ImageDrawPanel("))
     }
 }

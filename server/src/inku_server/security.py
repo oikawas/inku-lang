@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from threading import BoundedSemaphore, Lock
 import anyio
+from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -63,20 +64,23 @@ def _get_redis_client():
 class RequestBodyLimitMiddleware:
     """Reject oversized request bodies, including chunked requests."""
 
-    def __init__(self, app: ASGIApp, *, max_bytes: int) -> None:
+    def __init__(self, app: ASGIApp, *, max_bytes: int, upload_limits: dict[str, int] | None = None) -> None:
         self.app = app
         self.max_bytes = max(1, max_bytes)
+        self.upload_limits = upload_limits or {}
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
 
+        upload_limit = self.upload_limits.get(scope["path"]) if scope["method"] == "POST" else None
+        max_bytes = upload_limit or self.max_bytes
         headers = dict(scope.get("headers") or [])
         content_length = headers.get(b"content-length")
         if content_length:
             try:
-                if int(content_length) > self.max_bytes:
+                if int(content_length) > max_bytes:
                     await self._reject(scope, receive, send)
                     return
             except ValueError:
@@ -84,6 +88,20 @@ class RequestBodyLimitMiddleware:
                 return
 
         received = 0
+        if upload_limit is not None:
+            # The multipart parser spools files to disk. Count the stream
+            # without retaining a second copy of an entire upload in memory.
+            async def receive_upload() -> Message:
+                nonlocal received
+                message = await receive()
+                if message["type"] == "http.request":
+                    received += len(message.get("body", b""))
+                    if received > max_bytes:
+                        raise HTTPException(413, "request body is too large")
+                return message
+
+            await self.app(scope, receive_upload, send)
+            return
         messages: list[Message] = []
         while True:
             message = await receive()
@@ -92,7 +110,7 @@ class RequestBodyLimitMiddleware:
                 return
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
-                if received > self.max_bytes:
+                if received > max_bytes:
                     await self._reject(scope, receive, send)
                     return
                 if not message.get("more_body", False):

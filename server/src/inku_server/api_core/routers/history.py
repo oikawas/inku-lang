@@ -4,13 +4,16 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from copy import deepcopy
+import hashlib
 import json
+import re
 from typing import Annotated, Literal
-from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request, Response
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Path, Query, Request, Response, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from ...animation_export import build_animation, build_layer_animation
 from ...card_export import build_card
-from ...workpack_export import export_workpack
+from ...workpack_export import MAX_PACK, export_workpack
+from ...workpack_import import import_workpack, plan_workpack, read_workpack
 from ...limits import limits_as_dict
 from ...saved_score_compat import coerce_saved_score
 from ...schema import Score
@@ -23,6 +26,7 @@ from ...persistence.schema import LineageNodeRow
 from ...persistence.variation_authority import LAWS_RECORD_KEYS
 from ..deps import _current_user
 from ..state import _render_capacity
+from ..thumbnails import submit_thumbnail_build
 from ..rendering import _submit_history_artifact_rebuild
 from ..models import HistoryItem, HistoryListResponse, HistoryPostBody
 from ..rendering import _COMPACT_SCORE_VERSIONS, _capture_history_coerce_observability, _effective_limits, _add_history_item, _output_save_settings, _render_metadata, _render_score_svg, _render_with_metadata, _resolved_catalog_id, _score_canvas_aspect_value, _score_with_canvas, _validated_canvas_aspect_override, _validated_svg_profile
@@ -53,6 +57,53 @@ def api_history_export_workpack(body: WorkPackExportBody, actor: dict = Depends(
         raise HTTPException(status_code=400, detail=str(error)) from error
     return Response(content=payload, media_type="application/x-ndjson", headers={
         "Content-Disposition": 'attachment; filename="inku-works.inkupack"', "Cache-Control": "no-store"})
+
+
+class WorkPackPlanResponse(BaseModel):
+    works: int
+    skipped: int
+    nodes: int
+    edges: int
+    annotations: int
+    colophons: int
+    refinements: int
+    titles: list[str]
+
+
+class WorkPackImportResponse(BaseModel):
+    ids: list[str]
+    count: int
+
+
+def _read_uploaded_workpack(file: UploadFile):
+    if file.size is not None and file.size > MAX_PACK:
+        raise ValueError("Work pack exceeds 256 MiB")
+    return read_workpack(file.file)
+
+
+@router.post("/api/history/import-workpack/plan", response_model=WorkPackPlanResponse, summary="Preview a work pack import")
+def api_history_import_workpack_plan(
+    file: Annotated[UploadFile, File(description="The work pack to preview.")],
+    actor: dict = Depends(_current_user),
+) -> dict:
+    try:
+        return plan_workpack(_db.SessionLocal, actor["id"], _read_uploaded_workpack(file))
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.post("/api/history/import-workpack", response_model=WorkPackImportResponse, summary="Import works from a work pack")
+def api_history_import_workpack(
+    file: Annotated[UploadFile, File(description="The work pack to import.")],
+    actor: dict = Depends(_current_user),
+) -> dict:
+    try:
+        ids, thumbnails = import_workpack(_db.SessionLocal, actor["id"], _read_uploaded_workpack(file))
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    for item in thumbnails:
+        submit_thumbnail_build(item)
+    return {"ids": ids, "count": len(ids)}
 
 
 class AnimationExportBody(BaseModel):
@@ -451,7 +502,14 @@ def _thumb_etag(row: dict) -> str:
     # sizes baked from it. built_at only stands in for works saved before the
     # render hash existed.
     source = row.get("source_render_hash") or f"built-{row.get('built_at')}"
-    return f'"{source}-{row.get("scale")}"'
+    return _artwork_etag(source, row.get("scale"))
+
+
+def _artwork_etag(source: str, variant: str | int) -> str:
+    # Work packs preserve historical render hashes, including free-form text.
+    if not re.fullmatch(r"[a-zA-Z0-9:._-]+", source):
+        source = hashlib.sha256(source.encode()).hexdigest()
+    return f'"{source}-{variant}"'
 
 
 @router.get("/api/history/{item_id}/thumb", summary="Get a work's thumbnail")
@@ -702,7 +760,7 @@ def api_history_svg(
     if svg_profile == "display" and request is not None and request.headers.get("if-none-match"):
         render_hash = _db.readable_history_render_hash(actor["id"], item_id)
         if render_hash:
-            etag = f'"{render_hash}-display"'
+            etag = _artwork_etag(render_hash, "display")
             if request.headers["if-none-match"] == etag:
                 return Response(status_code=304, headers={"ETag": etag, "Cache-Control": _THUMB_CACHE_CONTROL})
     items = _db.get_items(actor["id"], [item_id])
@@ -759,9 +817,9 @@ def api_history_svg(
             raise HTTPException(status_code=422, detail=str(e)) from e
         except Exception as e:  # noqa: BLE001
             raise _unexpected_http_error("history svg render", 500) from e
-    headers = {}
+    headers = {"Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"}
     if svg_profile == "display" and item.get("render_hash"):
-        headers = {"ETag": f'"{item["render_hash"]}-display"', "Cache-Control": _THUMB_CACHE_CONTROL}
+        headers.update({"ETag": _artwork_etag(item["render_hash"], "display"), "Cache-Control": _THUMB_CACHE_CONTROL})
     return Response(content=svg, media_type="image/svg+xml; charset=utf-8", headers=headers)
 
 

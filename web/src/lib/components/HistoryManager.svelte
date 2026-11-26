@@ -1,4 +1,5 @@
 <script lang="ts">
+	import WorkPackImport from './WorkPackImport.svelte';
 	import { selectionOrder } from '$lib/features/history/selection-order';
 	import Tooltip from './Tooltip.svelte';
 	import { onMount, tick, untrack } from 'svelte';
@@ -152,6 +153,9 @@
 		historyPreviewText: (text: string) => string;
 		shortModel: (model: string | null | undefined) => string;
 		apiFetch: ApiFetch;
+		workPackImportDisabled: boolean;
+		describeApiError: (detail: unknown, status: number) => string;
+		onWorkPackImported: (ids: string[]) => void;
 		currentHistoryId?: string | null;
 		currentLineageRootId?: string | null;
 	};
@@ -221,6 +225,9 @@
 		historyPreviewText,
 		shortModel,
 		apiFetch,
+		workPackImportDisabled,
+		describeApiError,
+		onWorkPackImported,
 		currentHistoryId = null,
 		currentLineageRootId = null
 	}: Props = $props();
@@ -955,6 +962,7 @@
 	<div class="modal-head">
 		<div class="history-head-left">
 			<div class="catalog-modal-title">{t().historyLibraryTitle}</div>
+			<WorkPackImport disabled={workPackImportDisabled} {apiFetch} {describeApiError} onImported={onWorkPackImported} />
 			<div class="history-control-group">
 				<span>{t().historyDisplayFormat}</span>
 				<div class="settings-tabs history-mode-tabs">

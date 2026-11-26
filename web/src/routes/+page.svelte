@@ -3757,6 +3757,9 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	{#await import('$lib/components/HistoryManager.svelte') then { default: HistoryManager }}
 		<HistoryManager
 			active={historyManager.open}
+			workPackImportDisabled={work.loading || work.reloading || work.singleRunning || work.pipelineBusy || refinementSession.gridBusy || demoRunning || batchRunning || batch.resuming}
+			{describeApiError}
+			onWorkPackImported={historyManager.showImported}
 			historyDisplayMode={historyManager.displayMode}
 			onDisplayModeChange={historyManager.setDisplayMode}
 			{singleUserMode}

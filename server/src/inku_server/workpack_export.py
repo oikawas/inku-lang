@@ -7,7 +7,8 @@ import time
 
 from .persistence import access
 from .persistence.migrations import MIGRATION_VERSION
-from .persistence.schema import HistoryRow, LineageEdgeRow, LineageNodeRow, OkugakiRow
+from .persistence.schema import HistoryRow, LineageEdgeRow, LineageNodeRow, OkugakiRow, PipelineHistoryLinkRow, VariationAuthorityRow
+from .workpack_refinement import export_refinement
 
 MAX_PACK = 256 * 1024 * 1024
 
@@ -60,6 +61,19 @@ def export_workpack(session_factory, actor: dict, ids: list[str], *, app_version
         if len(by_id) != len(ids):
             raise LookupError("One or more works are unavailable or in the trash")
         works = [by_id[item_id] for item_id in ids]
+        from sqlalchemy import and_, tuple_
+
+        linked = {
+            link.history_id: (link, authority)
+            for link, authority in session.query(PipelineHistoryLinkRow, VariationAuthorityRow).join(
+                VariationAuthorityRow, and_(
+                    VariationAuthorityRow.owner_id == PipelineHistoryLinkRow.owner_id,
+                    VariationAuthorityRow.variation_id == PipelineHistoryLinkRow.variation_id,
+                )
+            ).filter(tuple_(PipelineHistoryLinkRow.owner_id, PipelineHistoryLinkRow.history_id).in_(
+                [(work.user_id, work.id) for work in works]
+            ))
+        }
         node_ids = list(dict.fromkeys(row.lineage_node_id for row in works if row.lineage_node_id))
         nodes_by_id = {row.id: row for row in session.query(LineageNodeRow).filter(LineageNodeRow.id.in_(node_ids)).all()}
         nodes = [nodes_by_id[node_id] for node_id in node_ids if node_id in nodes_by_id]
@@ -82,6 +96,8 @@ def export_workpack(session_factory, actor: dict, ids: list[str], *, app_version
                           "model": row.model, "at": row.at, "language": row.language, "body": row.body,
                           "warnings_json": row.warnings_json, "fact_sheet_json": row.fact_sheet_json}
                          for node_id in node_ids for row in colophons if row.target_node_id == node_id],
+            "refinement": [record for work in works
+                           if (record := export_refinement(work, *linked.get(work.id, (None, None)))) is not None],
         }
     counts = dict.fromkeys(rows_by_kind, 0)
     output = bytearray()
@@ -95,6 +111,8 @@ def export_workpack(session_factory, actor: dict, ids: list[str], *, app_version
             output.extend(line)
             output.extend(b"\n")
             counts[kind] += 1
+    if not counts["refinement"]:
+        del counts["refinement"]
     header = _encode_line(pipeline_workpack_encode_line, {
         "kind": "header", "exported_at": int(time.time() * 1000), "counts": counts,
         "producer": {"host": "server", "app_version": app_version, "build": build, "schema_version": MIGRATION_VERSION},

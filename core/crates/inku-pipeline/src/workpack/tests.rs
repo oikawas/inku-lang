@@ -166,7 +166,11 @@ fn refuses_orphan_duplicate_and_malformed_refinements() {
     let n = records.len();
     records[n - 1] = records[n - 2].clone();
     assert_eq!(decide(&request)["reason"], "duplicate refinement id");
-    let full = as_json(REFINED.lines().rev().nth(1).unwrap().as_bytes());
+    let mut full = as_json(REFINED.lines().rev().nth(1).unwrap().as_bytes());
+    // The portable drawing uses built-in DDL, so add a lock just for this test.
+    full["definition_locks"] = json!([{
+        "qualified_name":"fixture.circle", "version":"1", "digest":format!("sha256:{}", "0".repeat(64))
+    }]);
     for (pointer, value) in [
         ("/options/route", json!("unknown")),
         ("/authority/authority", json!("unknown")),

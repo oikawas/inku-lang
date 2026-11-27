@@ -2,6 +2,14 @@
 
 This file records revisions to user and operations documents under `manual/`. See `SPEC.ja.md` for the detailed product change history.
 
+## 2026-11-28 — Catching up with recent features and checking the CLI reference
+
+- The index (README) now bases the Web screen descriptions on v2.15.410 (Web Build 1486).
+- [Creating Images](image-creation.md) covers the 3D view (experiment), the batch's `Est. left` and `Est. end` and the `Can resume from here` note under the stop button, the `Output limit` row of the generation information, the lineage tab's generation title, how `Lift the stroke limit` is taken when a work is opened and when instructions are edited or the layout changed, that the refinement window does not close while drawing, redrawing works imported from a work pack, ChatGPT models in the demo's description model list, `Save again` when saving the drawing defaults fails, and what to do when an answer is cut at the output limit.
+- [Server Configuration](server-configuration.md) rewrites the Sign in with ChatGPT connection as one connection per member with one action for its state, and adds the `Model selection` display, `INKU_API_PORT`, and the defaults of a member who has not saved drawing defaults. [Application Installation](application-install.md) adds `compose.https.yaml` and `INKU_API_PORT`.
+- [Using the iPhone App](iphone-app.md) follows the bottom tabs (Making, Library, Settings), the library grid and menu, where the camera is, the settings list, and how to return from 3D to 2D. The [DDL reference](ddl-reference.md) points to Saijiki v4.
+- The [CLI reference](cli-reference.md) and the [CLI reference for AI](cli-reference-for-ai.md) were checked against the commands, flags and defaults and corrected.
+
 ## 2026-11-22 — HTTPS reverse proxy and export folders
 
 - [Application Installation](application-install.md) and [Server Configuration](server-configuration.md) now explain HTTPS reverse proxies, listen addresses, and CA setup.

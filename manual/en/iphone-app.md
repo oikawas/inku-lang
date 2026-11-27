@@ -1,27 +1,29 @@
 # Using the iPhone app
 
-On iPhone, inku opens to a home screen with your saved works. From home you can draw from a short description, page through works, or share an image.
+On iPhone, switch between **Making**, **Library**, and **Settings** with the tabs at the bottom. The app opens to **Library**, which shows your saved works. From there you can draw from a short description, page through works, or share an image.
 
-## Home
+## Library
 
 - Use **All** and **Starred** to switch between all works and works you have starred. Tap a work to open the viewer.
-- The **⋯** menu includes **Select**, **Order**, **Group by**, **Display**, **Trash**, **Import work pack**, and **Refresh**.
+- The **⋯** menu at the top right includes **Select**, **Revision**, **Order**, **Group by**, **Display**, **Trash**, **Import work pack**, and **Refresh**.
 - Pull the works down to reveal search. Tap the gear at the top right to open Settings.
+- Works appear as square thumbnails in three columns, newest first by default, and more load as you scroll down. Stars and refinement marks show at the lower left, and a check mark at the upper right shows a selected work. Tap a work to open the viewer, or long-press it for the work menu. When **Display** is set to **List**, each work is one row.
 
 ## Draw
 
-1. Tap **Draw** on home and enter a description. You can enter several lines and see an approximate sound count below the field.
+1. Tap the description field at the bottom of **Library** to open the draw sheet, and enter a description. You can enter several lines and see an approximate sound count below the field.
 2. Tap **Draw** in the sheet to create a new work with the **Describe** settings in **Drawing defaults**. **Draw in detail** takes what you typed to the Making screen.
-3. The waiting page shows progress from description to instructions, score, and picture. Drawing continues if you go back. Tap the progress row on home or another screen to return to the waiting page. Tap **Stop** to stop drawing.
+3. The waiting page shows progress from description to instructions, score, and picture. Drawing continues if you go back. Tap the progress row on Library or another screen to return to the waiting page. Tap **Stop** to stop drawing.
 4. After the work is saved, the waiting page shows the picture building up and gives haptic feedback as it opens the viewer. Tap the picture during the build-up to skip it and open the viewer. The full picture appears at once if the build-up is not ready in time or **Show drawing motion** is off. If you are elsewhere in the app, use **View** on the **Drawing finished** banner. Outside the app, iOS can notify you if you have granted permission.
 
-A successful save clears the home description if it still matches what you submitted. Any text you changed during the run stays in the field. The description also stays if drawing fails, stops, or needs review.
+A successful save clears the description field at the bottom of Library if it still matches what you submitted. Any text you changed during the run stays in the field. The description also stays if drawing fails, stops, or needs review.
 
-To draw from a photo, tap the camera on home and take a picture. The app draws from the photo using the **Picture** settings in **Drawing defaults**.
+To draw from a photo, tap the camera button beside the description field at the bottom of Library and take a picture. The app draws from the photo using the **Picture** settings in **Drawing defaults**.
 
 ## View works
 
 - When zoomed out, swipe left or right to page through works, or swipe down to close the viewer. Pinch to zoom. Tap once to toggle the controls. Double-tap the picture to switch to 3D when available.
+- In 3D view, double-tap the picture or tap **Return to 2D** at the top to go back to 2D.
 - Use the controls below the work to star it, **Refine** it, or **Share** it.
 - The **⋯** menu opens **Work details** and comments, Lineage, **Open in Paint**, **Export**, caption settings, and Trash actions. The comment’s **Save** button is below the comment field in **Work details**.
 
@@ -39,6 +41,7 @@ Matching works are skipped, and their stars and comments on the receiving device
 
 ## Settings
 
+- The top of the list has **UI mode** and **Display mode** (**Standard** or **Detailed**). Each section opens its own page: **Display and operation**, **Making**, **Image**, **Sign in with ChatGPT**, **Export**, **Connections and administration**, **This device**, and **About inku**. In **Detailed** mode, **Extensions and details** also appears. The list ends with **Drawing log** and the build number.
 - Open **Display and operation** to choose **Text size** and the **Mascot shown while drawing**. **Show drawing motion** is on by default. Turn it off to hold the drawing mascot still and show the process rows and finished picture all at once.
 - To draw with a ChatGPT plan, open **Sign in with ChatGPT**. Use **Model settings** to configure connections and models, and the **Describe** and **Picture** sections of **Drawing defaults** to choose the models and settings to draw with.
 - **Database** lets you save a backup or set up automatic backups. The database backup lets you restore works, lineage, and working state. Connection settings and API keys are managed separately.

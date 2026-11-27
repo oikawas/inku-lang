@@ -37,6 +37,7 @@ Rendering, history redraws, and account administration return 4xx for invalid in
 | `INKU_CORS_ORIGINS` | Comma-separated allowed origins | localhost only |
 | `INKU_LISTEN_HOST` | Listen address shown in the API startup banner | `0.0.0.0` |
 | `INKU_LISTEN_PORT` | Listen port shown in the API startup banner | `INKU_SERVER_PORT`, else `8100` |
+| `INKU_API_PORT` | Where the distributed Compose publishes the API, as `[IP:]port`; a bare port publishes on all interfaces | `127.0.0.1:8100` |
 | `INKU_VITE_HMR_CLIENT_PORT` | Browser-side Vite HMR port, 1–65535 | unset |
 | `INKU_ENV` | Run mode displayed at startup | The value of `ENVIRONMENT`, or `development` if unset |
 | `INKU_ANYIO_THREAD_TOKENS` | Ceiling on threads running synchronous endpoints (**for tuning**: raise it only if `/health` and the like stall while heavy renders wait; at least 1) | `100` |
@@ -282,7 +283,7 @@ Open `Settings` from the application rail. The top `Standard` / `Detailed` switc
 | `Export` | Save location, PNG templates, animation, and cards | The save location belongs only to the browser that chose it. PNG templates apply to that member's PNG menu. |
 | `Connections and administration` | `Models`, `User management`, `DB settings`, `Log retention`, and, in Detailed mode, `Other (server)` and `Limits` | `User management` is available to `admins` and to `leaders` (for the ordinary users of their own organisation group); the other items to `admins` only. |
 
-`Drawing defaults` are each input tab's first drawing conditions (drawing, sketch, composition, stroke limit, color catalog, canvas and model). Until a member saves them, they are the shipped defaults (`core/crates/inku-pipeline/data/release-defaults.json`, reviewed at each public release) with the drawing model, Vision model and color catalog the member chose in an earlier version laid over them, and saving another setting never writes them. The old per-member canvas (plugin storage `canvas-aspect`) is not carried over and is removed the next time settings are saved.
+`Drawing defaults` are each input tab's first drawing conditions (drawing, sketch, composition, stroke limit, color catalog, canvas and model). Until a member saves them, they are the shipped defaults (`core/crates/inku-pipeline/data/release-defaults.json`, reviewed at each public release) with the drawing model, Vision model and color catalog the member chose in an earlier version laid over them, and saving another setting never writes them. The old per-member canvas (plugin storage `canvas-aspect`) is not carried over and is removed the next time settings are saved. In the shipped defaults, a member who has not saved drawing defaults has `Describe` and `Batch: descriptions` with composition, laws and colors on.
 
 The Web saves each change and shows the result just below the fields for the tab you changed.
 
@@ -302,22 +303,25 @@ A model left unpublished, or one the connection service does not list, is not ca
 
 An administrator opens a model in the list to edit its assessment. The recommendation is chosen for `LLM` and for `Vision` in three tiers, ★★★, ★★☆ and ★☆☆, stored as 5, 3 and 2. The approximate cost (USD, per drawing for LLM and per picture for Vision) and the measured mean seconds can be entered too; the speed label stays for models without measured means. The `LLM` or `Vision` button of a purpose measured without a response is framed in red. It can be pressed, but the system does not recommend it (a drawing may fail), and `Select visible` does not choose it. A model published for such a purpose is framed in red in members' model selection too, with `Not recommended (no response when measured)`. A Sign in with ChatGPT model's such purpose still cannot be pressed.
 
-When a member hovers over a model in `Model selection`, the card shows `LLM` and `Vision` badges for its purposes (greyed where it cannot be chosen), the recommendation in three tiers, the approximate cost ($0 for a free model) and its speed: the measured mean seconds as a reference value when present, the speed label otherwise. The stored five-level recommendation reads 4–5 as ★★★, 3 as ★★☆ and 1–2 as ★☆☆.
+In a member's `Model selection` section of Settings, each model's button shows its name, the recommendation in three tiers, its status tags and the not-recommended note; when a model has a note, that note is shown too. Hovering over a model shows no rating card. The approximate cost, the measured mean seconds and the evaluation comment are seen only in the administrator's model editing fields under `Models`. The stored five-level recommendation reads 4–5 as ★★★, 3 as ★★☆ and 1–2 as ★☆☆.
 
 **Sign in with ChatGPT.** Where a member can use Sign in with ChatGPT, the member fetches their model list under `Sign in with ChatGPT` in `Models`, chooses the models to publish and their `LLM` / `Vision` purposes, and saves. Published LLM models appear as "Sign in with ChatGPT" candidates for drawing, and published Vision models for colophons. Model assessments (recommendation, purposes measured without a response, labels, cost, mean seconds, speed label and comments) live in the model catalog in the same format as every other provider's; administrators save their edits through `providers.chatgpt.models` in `PUT /api/settings/models`, each entry replacing that model's assessment. The assessment fields are shown to administrators only. Saving a member's publications and purposes (`PUT /api/me/chatgpt/models/settings`) takes no assessment, and sending `model_metadata` is refused with 422. A purpose measured without a response leaves the purposes, and a model with no purpose left, or not supported, cannot be published. For connection, transfer and recovery see `docs/guide/chatgpt-plan.md`.
 
-**Sign in with ChatGPT connection.** Connections and registrations are managed under `Sign in with ChatGPT` in `Settings`. A new registration is connected with `Connect with inku ChatGPT` on a self-hosted server, or `Sign in to ChatGPT` on the same PC, and `Check connection` reads the state again. Each registration shows its name and state (`Connected`, `Not connected` and so on), and the selected one is marked `Selected`. The buttons of each registration are:
+**Sign in with ChatGPT connection.** Each member has one connection; the credential store (`INKU_CHATGPT_AUTH_DIR`) keeps one encrypted file per member, and that member's registrations are tidied to one. Under `Sign in with ChatGPT` in `Settings`, the page shows the state of the connection and one action for that state. A new registration is connected with `Connect with inku ChatGPT` on a self-hosted server, or `Sign in to ChatGPT` on the same PC. The action for each state is:
 
-| Button | Action |
+| State | Action shown |
 |---|---|
-| `Select this account` | Use this registration for drawing and Vision |
-| `Sign in again` | Sign in to ChatGPT again with the same registration |
-| `Allow plan usage` | For a registration without plan usage permission, sign in again asking for it |
-| `Check usage and retry` | Resume a registration that a usage limit stopped |
-| `Sign out` | Remove the tokens and ask OpenAI to revoke them. The registration stays, as `Not connected` |
-| `Delete` | `Delete`, shown in place, removes the registration and its published model settings; `Keep` cancels. A connected registration is signed out first, as by `Sign out`. Deleting the selected registration leaves none selected |
+| Connected | None |
+| Plan usage not allowed | `Allow plan usage` (sign in again, asking for it) |
+| Stopped at the usage limit | `Check usage and retry` |
+| Changed to another account | `Sign in with a new registration` |
+| Other (for example not connected) | `Sign in to ChatGPT`, or `Connect with inku ChatGPT` on a self-hosted server |
 
-On a self-hosted server on another host, `Connect with inku ChatGPT` and `Sign in again` open the Mac helper app "inku ChatGPT". Chrome or Brave then asks at the top of its window whether to open "inku ChatGPT"; press `Open inku ChatGPT` (it is easy to miss while the settings dim the page). If it does not open, `Open inku ChatGPT again` on screen opens it again. When you return to the Web page after connecting with the helper, the page reads the connection state again. If pressing the button does not bring up the helper's confirmation, quit "inku ChatGPT" in Activity Monitor (it has no Dock icon) and press it again.
+A registration removed in ChatGPT's settings is treated as another account when you sign in again with it, and the page then shows `Sign in with a new registration`; while the page shows it connected, it does not notice the removal, so sign out first and then sign in.
+
+`Sign out` is shown apart from these actions, and only while the registration holds tokens (connected, or stopped at the usage limit). It asks for confirmation: `Sign out` in the confirmation runs it, and `Keep` cancels. The notice that inku's connection can be removed in ChatGPT's settings is shown while the registration holds tokens, or after the account changed.
+
+On a self-hosted server, `Connect with inku ChatGPT`, `Allow plan usage` and `Sign in with a new registration` open the Mac helper app "inku ChatGPT". Chrome or Brave then asks at the top of its window whether to open "inku ChatGPT"; press `Open inku ChatGPT` (it is easy to miss while the settings dim the page). If it does not open, `Open inku ChatGPT again` on screen opens it again. When you return to the Web page after connecting with the helper, the page reads the connection state again. If pressing the button does not bring up the helper's confirmation, quit "inku ChatGPT" in Activity Monitor (it has no Dock icon) and press it again.
 
 | Stage | Role |
 |---|---|

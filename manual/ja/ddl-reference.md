@@ -4,7 +4,7 @@ DDL（Drawing Description Language）は、形、道具、置き場所と、そ�
 
 本章が扱うのは **可視 DDL** である。自由な記述を DDL へ解釈する段階と、DDL をコンパイラが読む段階は異なる。自由記述で「夕暮れのように」と書けても、その表現がそのまま DDL の修飾語になるわけではない。DDL から描く場合は、受理済みの語と構文で意味を完結させる。
 
-記述の意味は [SPEC.ja.md](../../SPEC.ja.md)、語形は共有 core の[歳時記](../../core/crates/inku-ddl/assets/saijiki-v3.json)、数と句の結び方は[パーサー](../../core/crates/inku-ddl/src/parser.rs)および[共有文法](../../core/crates/inku-pipeline/src/prompts.rs)に従う。本章の基準ソースは `97b50a52367554a94e9f364b90dc538d0f6b68bc`。後述する「受理」は、このソースの文法・実装上の条件を指す。実際の個数は作品の資源制限、色は作品の配色条件にも従う。
+記述の意味は [SPEC.ja.md](../../SPEC.ja.md)、語形は共有 core の[歳時記](../../core/crates/inku-ddl/assets/saijiki-v4.json)、数と句の結び方は[パーサー](../../core/crates/inku-ddl/src/parser.rs)および[共有文法](../../core/crates/inku-pipeline/src/prompts.rs)に従う。本章の基準ソースは `97b50a52367554a94e9f364b90dc538d0f6b68bc`。後述する「受理」は、このソースの文法・実装上の条件を指す。実際の個数は作品の資源制限、色は作品の配色条件にも従う。
 
 ## 1. 文法の原則
 
@@ -604,7 +604,7 @@ connected partway along the previous arc
 
 ### 3.18 きめと下塗り
 
-きめは、質感の一つ一つの痕の大きさと詰まり方を言う。
+きめは、質感の一つ一つの痕の大きさと詰まり方、および質感の下の下塗りを言う。
 
 | 日本語 | 英語 | 指定 |
 |---|---|---|

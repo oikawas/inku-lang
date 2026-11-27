@@ -285,7 +285,7 @@ DB、暗号化鍵、出力artifactを削除すると復旧できません。保�
 
 従来のuv、npm、systemd開発・運用手順は維持されています。コンテナ実行はrootの compose.yaml を使う追加経路です。
 
-リリースイメージ用の `deploy/compose.yaml` では、API の既定の公開先は `127.0.0.1:8100` です。別の端末からは Web の `/api/` を使えます。HTTPS の有効化は [配置ガイド](../../deploy/README.md#serving-over-https--https-で公開する)を参照してください。
+リリースイメージ用の `deploy/compose.yaml` では、API の既定の公開先は `127.0.0.1:8100` です。`INKU_API_PORT` を設定すると、この公開先が変わります（値は `[IP:]ポート` の形です）。別の端末からは Web の `/api/` を使えます。HTTPS で公開するには、`deploy/compose.https.yaml` を `deploy/compose.yaml` に重ねます。同梱の Caddy が HTTPS を提供します。手順は [配置ガイド](../../deploy/README.md#serving-over-https--https-で公開する)を参照してください。
 
     export INKU_ORIGIN=http://localhost:5173
     export INKU_BOOTSTRAP_ADMIN_PASSWORD='replace-with-a-long-secret'

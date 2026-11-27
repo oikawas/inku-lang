@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The manual follows the recent features: the 3D view, the batch forecast and resume note, the output limit, the lineage tab title, the stroke limit rules, the demo's ChatGPT models, the Sign in with ChatGPT connection, `INKU_API_PORT` and `compose.https.yaml`, and the iPhone app's tabs, library and settings. Its Web screen descriptions are based on v2.15.410 (Web Build 1486).
+
 - The inku-cli reference (`manual/en/cli-reference.md`, its Japanese twin, the reference for AI and the CLI README) is brought up to date with the commands: the `workpack` and `single-user` commands, the `models` defaults, flags and defaults that were missing (render-local, analyze, contact-sheet, history, history-export, unread-words, colophon, user update), the flags an image run refuses, when `--summary-json` writes a file, and statements that no longer matched (`--sketch` is a switch, `--instruction-lang` sets the DDL's language, the lineage command has no promotion).
 
 - Deleting a plugin or switching it on or off with an id that is not of the `Namespace.name` form answers 404 "plugin not found", as export does, instead of a server error.

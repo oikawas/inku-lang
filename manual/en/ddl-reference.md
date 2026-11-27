@@ -4,7 +4,7 @@ DDL (Drawing Description Language) writes forms, tools, positions, and their rel
 
 The subject here is **visible DDL**. Interpreting a free description and compiling DDL are separate stages. A description may say “like dusk,” but that phrase does not thereby become a DDL modifier. Direct DDL must express its meaning with accepted words and finite constructions.
 
-Meaning follows [SPEC.md](../../SPEC.md), vocabulary follows the shared core's [Saijiki asset](../../core/crates/inku-ddl/assets/saijiki-v3.json), and numeric and phrase attachment follows the [parser](../../core/crates/inku-ddl/src/parser.rs) and [shared grammar](../../core/crates/inku-pipeline/src/prompts.rs). The reference source is `97b50a52367554a94e9f364b90dc538d0f6b68bc`. “Accepted” below describes that source's grammar and implementation boundaries. Executed counts also depend on resource limits, and actual colors depend on the work's color conditions.
+Meaning follows [SPEC.md](../../SPEC.md), vocabulary follows the shared core's [Saijiki asset](../../core/crates/inku-ddl/assets/saijiki-v4.json), and numeric and phrase attachment follows the [parser](../../core/crates/inku-ddl/src/parser.rs) and [shared grammar](../../core/crates/inku-pipeline/src/prompts.rs). The reference source is `97b50a52367554a94e9f364b90dc538d0f6b68bc`. “Accepted” below describes that source's grammar and implementation boundaries. Executed counts also depend on resource limits, and actual colors depend on the work's color conditions.
 
 ## 1. Grammar principles
 
@@ -594,6 +594,8 @@ Handling is dense, moderate, faint and bleeding. Bleeding is independent of inte
 Diagnostics: `unsupported_surface_without_face` covers flat on lines/free lines and unsupported open-mark surfaces; `unsupported_fluctuation_on_point` covers point sway; `unsupported_surface_intensity_for_digital` covers handling on digital lines/outlines; `unsupported_continuity_without_line` covers dashed/dotted arcs and closed shapes. Only the offending word is omitted.
 
 ### 3.18 Fineness and underpainting
+
+Fineness sets the size and packing of each texture mark, and the underpainting beneath the texture.
 
 | English | Japanese | Meaning |
 |---|---|---|

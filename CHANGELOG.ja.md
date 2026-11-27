@@ -8,15 +8,7 @@
 
 ## 未リリース
 
-- マニュアルを最新の機能に合わせました。3D 表示、バッチの予測と再開の注記、出力の上限、系譜タブの見出し、筆致制限の扱い、デモの ChatGPT のモデル、ChatGPT でサインインの接続、`INKU_API_PORT` と `compose.https.yaml`、iPhone アプリのタブ・ライブラリ・設定です。Web 画面の説明は v2.15.410（Web Build 1486）を基準にしました。
-
-- inku-cli のリファレンス（`manual/ja/cli-reference.md` と英語版、AI 向けのリファレンス、CLI の README）を今の命令に合わせました。`workpack` と `single-user` の命令、`models` の既定、抜けていた旗と既定値（render-local・analyze・contact-sheet・history・history-export・unread-words・奥書・user update）、画像から描くときに断る旗、`--summary-json` がファイルを書く時を足し、合わなくなっていた記述（`--sketch` は値の無い旗、`--instruction-lang` は DDL の言語、系譜の命令に昇格は無い）を直しました。
-
-- `Namespace.name` の形でない id でプラグインを消す・有効と無効を切り替えると、Server の誤り（500）でなく、書き出しと同じ 404「plugin not found」を返すようにしました。
-
 - Android と Swift の作品の生成情報にも、Web と同じ「出力の上限」の行を足しました。Android は切れた送りと浅く送った送りを段ごとに数えて作品のメタに保存し、Swift は送りごとの記録に上限切れと印を残します。
-
-- Server の `/docs`（OpenAPI）で、前にリファレンスを書いた後に増えた route・引数・欄（バッチ、作品パック、実行の記録の保持、DB の詰め直し、DDL の書き出しの移行、物の型など）に説明を付け、コードと合わなくなった説明を直しました。説明が無いのは、FastAPI が自分で作る検証エラーの型の 6 欄だけです。route・引数・型・既定値・検証は変えていません。API 表面の記録と Score の JSON schema（`score.schema.json` とその digest）は、説明の文に合わせて作り直しました。
 
 - Android の「描くときのデフォルト」のモデルを、iPhone と同じく行から開く選ぶ画面で選ぶようにしました。用途（描画か画像を読むか）で絞ったモデルを接続ごとのカードで並べ、「決定」で保存します。選んでいないときのモデルは iPhone と同じく core の既定から引き、端末で使えないモデルなら「未設定」と出して、画像から描く前に選ぶよう求めます。
 
@@ -846,6 +838,16 @@ macOSの`dh1`・`rh3`と正準JSON、指示言語の判定、記述ラベルの�
 Anthropicの対象Claudeモデルは通常描画とVisionでも思考用8,192 tokenを出力枠に加え、pipeline応答が `max_tokens` で切れたときは内容が読めても拒否して診断を残す。
 
 保存作品からランダムまたはVisionの自律推敲を開始できる。世代数、色・配置の対象、Wildを指定し、直前の作品を親として各世代を保存する。途中の世代は系譜専用、最終世代は通常の作品一覧にも表示する。Visionは作品画像への限定された助言を使い、観察と次の方向を表示する。画像の送信はこの専用助言requestに限り、既存の接続・ChatGPTプランのsession pinを保つ。
+
+## v2.15.411（2026-11-28 / Build 1487）
+
+- マニュアルを最新の機能に合わせました。3D 表示、バッチの予測と再開の注記、出力の上限、系譜タブの見出し、筆致制限の扱い、デモの ChatGPT のモデル、ChatGPT でサインインの接続、`INKU_API_PORT` と `compose.https.yaml`、iPhone アプリのタブ・ライブラリ・設定です。Web 画面の説明は v2.15.410（Web Build 1486）を基準にしました。
+
+- inku-cli のリファレンス（`manual/ja/cli-reference.md` と英語版、AI 向けのリファレンス、CLI の README）を今の命令に合わせました。`workpack` と `single-user` の命令、`models` の既定、抜けていた旗と既定値（render-local・analyze・contact-sheet・history・history-export・unread-words・奥書・user update）、画像から描くときに断る旗、`--summary-json` がファイルを書く時を足し、合わなくなっていた記述（`--sketch` は値の無い旗、`--instruction-lang` は DDL の言語、系譜の命令に昇格は無い）を直しました。
+
+- `Namespace.name` の形でない id でプラグインを消す・有効と無効を切り替えると、Server の誤り（500）でなく、書き出しと同じ 404「plugin not found」を返すようにしました。
+
+- Server の `/docs`（OpenAPI）で、前にリファレンスを書いた後に増えた route・引数・欄（バッチ、作品パック、実行の記録の保持、DB の詰め直し、DDL の書き出しの移行、物の型など）に説明を付け、コードと合わなくなった説明を直しました。説明が無いのは、FastAPI が自分で作る検証エラーの型の 6 欄だけです。route・引数・型・既定値・検証は変えていません。API 表面の記録と Score の JSON schema（`score.schema.json` とその digest）は、説明の文に合わせて作り直しました。
 
 ## v2.15.410（2026-11-27 / Build 1486）
 

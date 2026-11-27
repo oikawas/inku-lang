@@ -8,15 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The manual follows the recent features: the 3D view, the batch forecast and resume note, the output limit, the lineage tab title, the stroke limit rules, the demo's ChatGPT models, the Sign in with ChatGPT connection, `INKU_API_PORT` and `compose.https.yaml`, and the iPhone app's tabs, library and settings. Its Web screen descriptions are based on v2.15.410 (Web Build 1486).
-
-- The inku-cli reference (`manual/en/cli-reference.md`, its Japanese twin, the reference for AI and the CLI README) is brought up to date with the commands: the `workpack` and `single-user` commands, the `models` defaults, flags and defaults that were missing (render-local, analyze, contact-sheet, history, history-export, unread-words, colophon, user update), the flags an image run refuses, when `--summary-json` writes a file, and statements that no longer matched (`--sketch` is a switch, `--instruction-lang` sets the DDL's language, the lineage command has no promotion).
-
-- Deleting a plugin or switching it on or off with an id that is not of the `Namespace.name` form answers 404 "plugin not found", as export does, instead of a server error.
-
 - Android's and Swift's generation information also show Web's "Output limit" row. Android counts cut and reduced sends per stage into the work's saved metadata; Swift keeps the cut and the mark in each saved send record.
-
-- The server's `/docs` (OpenAPI) describes the routes, parameters and fields added since the reference was last written (batches, work packs, execution retention, database vacuum, DDL export migration, object templates and others), and descriptions that no longer matched the code were corrected. Only the six fields of FastAPI's own validation error types are left without a description. No route, parameter, type, default or validation changed; the recorded API surface and the Score JSON schema (`score.schema.json` and its digest) were regenerated for the new words.
 
 - Android's drawing defaults choose a model as the iPhone does: a row opens a sheet of the models for the purpose (drawing or reading the image) as cards under each service, saved with Confirm. With nothing chosen, the model comes from the core's defaults as on the iPhone; one the device cannot use reads "Not set", and a drawing from an image asks for a model first.
 
@@ -846,6 +838,16 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.411 (2026-11-28 / Build 1487)
+
+- The manual follows the recent features: the 3D view, the batch forecast and resume note, the output limit, the lineage tab title, the stroke limit rules, the demo's ChatGPT models, the Sign in with ChatGPT connection, `INKU_API_PORT` and `compose.https.yaml`, and the iPhone app's tabs, library and settings. Its Web screen descriptions are based on v2.15.410 (Web Build 1486).
+
+- The inku-cli reference (`manual/en/cli-reference.md`, its Japanese twin, the reference for AI and the CLI README) is brought up to date with the commands: the `workpack` and `single-user` commands, the `models` defaults, flags and defaults that were missing (render-local, analyze, contact-sheet, history, history-export, unread-words, colophon, user update), the flags an image run refuses, when `--summary-json` writes a file, and statements that no longer matched (`--sketch` is a switch, `--instruction-lang` sets the DDL's language, the lineage command has no promotion).
+
+- Deleting a plugin or switching it on or off with an id that is not of the `Namespace.name` form answers 404 "plugin not found", as export does, instead of a server error.
+
+- The server's `/docs` (OpenAPI) describes the routes, parameters and fields added since the reference was last written (batches, work packs, execution retention, database vacuum, DDL export migration, object templates and others), and descriptions that no longer matched the code were corrected. Only the six fields of FastAPI's own validation error types are left without a description. No route, parameter, type, default or validation changed; the recorded API surface and the Score JSON schema (`score.schema.json` and its digest) were regenerated for the new words.
 
 ## v2.15.410 (2026-11-27 / Build 1486)
 

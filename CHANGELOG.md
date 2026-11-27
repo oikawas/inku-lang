@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The generation information gains an "Output limit" row: the stages whose answer was cut at the model's output limit, and how many times each was sent again with less thinking. It shows only on a work with such a stage, whatever the token detail choice. The saved `provider_usage` counts `output_limit_cuts` and `reduced_sends` per stage (absent when none).
+
 - Android's drawing defaults choose a model as the iPhone does: a row opens a sheet of the models for the purpose (drawing or reading the image) as cards under each service, saved with Confirm.
 
 - While a batch or a picture folder runs, the stop button carries "Can resume from here" under it.

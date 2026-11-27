@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { en } from '../../i18n/en.ts';
 import { ja } from '../../i18n/ja.ts';
 import {
+	outputLimitRows,
 	tokenDetailFromSettings,
 	tokenStageLabel,
 	tokenStageRows,
@@ -39,4 +40,19 @@ test('every stage the server times is named in both languages, and a later one b
 		assert.equal(tokenStageLabel('later', messages), 'later');
 	}
 	assert.equal(tokenStageLabel('laws', ja), '法則');
+});
+
+// 2026-11-27: a stage whose answer was cut at the output limit is named, with
+// the retries sent with less thinking; a work without one shows no row.
+test('only the stages with an answer cut at the output limit make the output limit row', () => {
+	assert.deepEqual(outputLimitRows({ read_and_draw: usage(2), colors: usage(1) }), []);
+	assert.deepEqual(outputLimitRows(null), []);
+	const rows = outputLimitRows({
+		colors: usage(1),
+		read_and_draw: { ...usage(3), output_limit_cuts: 1, reduced_sends: 2 }
+	});
+	assert.deepEqual(rows, [{ stage: 'read_and_draw', cuts: 1, reduced: 2 }]);
+	assert.equal(ja.provenanceOutputLimit(tokenStageLabel('read_and_draw', ja), 1, 2),
+		'言葉で描く：1 回切れた、思考を浅くして 2 回送り直した');
+	assert.equal(en.provenanceOutputLimit('In words', 1, 0), 'In words: cut 1 time');
 });

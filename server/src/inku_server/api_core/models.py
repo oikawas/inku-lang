@@ -398,6 +398,8 @@ class ProviderStageUsage(BaseModel):
     input_tokens: int | None = Field(default=None, description="The input tokens, cache reads and writes included. Null when no send reported it.")
     output_tokens: int | None = Field(default=None, description="The output tokens, thinking and reasoning included. Null when no send reported it.")
     cached_input_tokens: int | None = Field(default=None, description="The part of input_tokens read from the provider's cache. Null when no send reported it.")
+    output_limit_cuts: int | None = Field(default=None, exclude_if=lambda value: value is None, description="The sends whose answer was cut at the output limit. Absent when there were none.")
+    reduced_sends: int | None = Field(default=None, exclude_if=lambda value: value is None, description="The sends the shared core marked for reduced thinking after a cut answer of the same stage. Absent when there were none.")
 
 
 class HistoryItem(HistoryPostBody):

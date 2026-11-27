@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Drawing requests to the ChatGPT plan's reasoning models (the gpt-5, gpt-6 and o families) now ask for `reasoning.effort: high`. Before, no effort was sent and the plan answered at its default, medium: gpt-6.2-sol thought a median of 100 tokens before writing a drawing's DDL, and over 50 pairs of abstract works from the same descriptions it read half as many items as Claude Opus 5.5 and drew more thin, faint marks (draw session, 2026-11-28). Vision requests are unchanged.
+
 - Android's and Swift's generation information also show Web's "Output limit" row. Android counts cut and reduced sends per stage into the work's saved metadata; Swift keeps the cut and the mark in each saved send record.
 
 - Android's drawing defaults choose a model as the iPhone does: a row opens a sheet of the models for the purpose (drawing or reading the image) as cards under each service, saved with Confirm. With nothing chosen, the model comes from the core's defaults as on the iPhone; one the device cannot use reads "Not set", and a drawing from an image asks for a model first.

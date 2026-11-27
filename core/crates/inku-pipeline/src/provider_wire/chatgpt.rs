@@ -22,6 +22,10 @@ use crate::identity::canonical_json;
 
 use crate::model_catalog::sign_in::{chatgpt, count, text, texts};
 
+/// The thinking a drawing request asks of the plan's reasoning models
+/// (`pipeline_request`); a Vision request is not asked.
+const REASONING_EFFORT: &str = "high";
+
 /// The service's sending and listing values (step 3: `sign-in-services.json`).
 fn namespace() -> &'static str {
     text(&chatgpt()["send"]["tool_namespace"])
@@ -329,7 +333,7 @@ pub(super) fn pipeline_request<T: AsRef<str>>(
     } else {
         responses_parts(message, images)
     };
-    let body = object(vec![
+    let mut members = vec![
         ("model", string(model)),
         ("store", Value::Bool(false)),
         ("stream", Value::Bool(true)),
@@ -364,8 +368,21 @@ pub(super) fn pipeline_request<T: AsRef<str>>(
         ),
         ("tool_choice", string("required")),
         ("parallel_tool_calls", Value::Bool(false)),
-        ("prompt_cache_key", string(&cache_key(system, schema))),
-    ]);
+    ];
+    // Without an effort the plan answers at its default, medium, and
+    // gpt-6.2-sol then thought a median of 100 tokens before writing a
+    // drawing's DDL (Pentala observations to 2026-11-21); its works read half
+    // as many items as claude-opus-5-5's and drew thinner, fewer marks
+    // (draw session, 2026-11-28). The reasoning families are asked to think
+    // at `high`.
+    if super::openai_reasoning(model) {
+        members.push((
+            "reasoning",
+            object(vec![("effort", string(REASONING_EFFORT))]),
+        ));
+    }
+    members.push(("prompt_cache_key", string(&cache_key(system, schema))));
+    let body = object(members);
     Ok(request_answer(&body, &Limits::for_answer(answer_limit)))
 }
 

@@ -18,6 +18,18 @@ public enum ProviderWire {
         return value
     }
 
+    /// The core's answer class of a pipeline effect (`stage1`, `stage2` or
+    /// `written_ddl`) and its `max_tokens` (2026-11-27; each host chose the
+    /// number itself before, and the copies drifted).
+    public static func answerBudget(tag: String) throws -> (budgetClass: String, maxTokens: Int) {
+        let answer = try evaluate(Data(ExactJSON.object(["action": .string("answer_budget"), "tag": .string(tag)]).text.utf8))
+        guard answer["outcome"].string == "ok", let budgetClass = answer["class"].string,
+              let tokens = answer["max_tokens"].number.flatMap(Int.init), tokens > 0 else {
+            throw HostError("pipeline_schema_violation")
+        }
+        return (budgetClass, tokens)
+    }
+
     static func connection(_ provider: ProviderSettings) -> ExactJSON {
         .object(["id": .string(provider.id), "kind": .string(provider.kind.rawValue),
             "api_profile": .string(provider.apiProfile ?? ""), "base_url": .string(provider.baseURL.absoluteString)])

@@ -20,6 +20,7 @@ from .pipeline_provider import ProviderOptions, SingleAttemptProvider, provider_
 from .pipeline_settings import PipelineSettings, select_canvas
 from .persistence.variation_authority import VariationAuthorityStore
 from .provider_observation import ProviderObservationStore
+from .provider_wire import answer_budget
 
 
 _logger = logging.getLogger(__name__)
@@ -286,11 +287,6 @@ _SYSTEM_PROMPT_STAGE_NAMES = ["catalog_reading", *_SYSTEM_PROMPT_STAGES.values()
 # color stage and read and draw's reading were given.
 _MESSAGE_STAGES = {"sketch", "composition", "laws", "colors", "reading", "description_composition",
                    "catalog", "catalog_reading", "image_catalog", "image_ddl", "image_review"}
-# The requests given the image tab's answer limit: the image tab's DDL and
-# read and draw's, as they were measured (8192 tokens, 2026-10-25; the
-# composition and laws answered at most 1,662 tokens, 2026-10-26).
-_WRITTEN_DDL_EFFECTS = frozenset({"write_image_ddl", "review_image_ddl", "read_description", "compose_description",
-                                  "write_description_ddl", "review_description_ddl"})
 # The stages an execution saved before 2026-10-13 kept.
 _EARLIER_STAGES = ["stage1", "stage2"]
 
@@ -588,19 +584,22 @@ class ProductPipelineEffects:
         configured = self.manifest["provider"]
         def perform(action):
             from .chatgpt_runtime import execution_cancel
-            stage = "stage2" if action["tag"] == "complete_visible_ddl_holes" else "stage1"
             # The reading, the laws stage and the color stage use Stage 1's limits and are timed apart from it.
             recorded = provider_stage_record(action["tag"])
             def received_bytes(count):
                 context["provider_receiving"] = {"action": action["tag"],
                     "attempt": int(action["identity"]["attempt"]), "bytes": count}
 
+            # The core names each effect's answer class and budget; the manifest
+            # may replace the budget of its class (2026-11-27).
+            budget_class, budget = answer_budget(action["tag"])
+            max_tokens = {"written_ddl": configured.get("image_max_tokens", budget),
+                          "stage1": configured.get("stage1_max_tokens", configured.get("max_tokens", budget)),
+                          "stage2": configured.get("max_tokens", budget)}[budget_class]
             transport = SingleAttemptProvider(ProviderOptions(
                 settings=db.get_model_settings(), settings_normalized=True, stage1_model=options.get("stage1_model", configured["stage1_model"]),
                 stage2_model=options.get("stage2_model", configured["stage2_model"]),
-                max_tokens=(configured.get("image_max_tokens", 16384) if action["tag"] in _WRITTEN_DDL_EFFECTS
-                            else configured.get("stage1_max_tokens", configured["max_tokens"]) if stage == "stage1"
-                            else configured["max_tokens"]),
+                max_tokens=max_tokens,
                 max_response_bytes=self.manifest["pipeline"]["prompt_limits"]["max_response_bytes"],
                 chatgpt_owner=owner, chatgpt_profile=options.get("chatgpt_profile"),
                 chatgpt_generation=options.get("chatgpt_generation"),

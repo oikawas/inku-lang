@@ -97,7 +97,12 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
         let began = ContinuousClock.now
         let deadline = budget.now().addingTimeInterval(Double(timeoutMS) / 1000)
         let modelReference = tag == "complete_visible_ddl_holes" ? models.stage2Model : models.stage1Model
-        let maxTokens = tag == "complete_visible_ddl_holes" ? models.holeMaxTokens : (["write_image_ddl", "review_image_ddl", "read_description", "compose_description", "write_description_ddl", "review_description_ddl"].contains(tag) ? 8192 : models.stage1MaxTokens)
+        // The core names each effect's answer class and the written DDL's budget;
+        // Stage 1 and hole completion keep this host's settings, as the server's
+        // manifest does (2026-11-27).
+        let answerBudget = try ProviderWire.answerBudget(tag: tag)
+        let maxTokens = answerBudget.budgetClass == "stage2" ? models.holeMaxTokens
+            : answerBudget.budgetClass == "written_ddl" ? answerBudget.maxTokens : models.stage1MaxTokens
         var failure: String?
         var response: String?
         let rateWait = ProviderRateWait()

@@ -20,4 +20,15 @@ internal object SharedProviderWire {
         check(answer.optString("schema") == SCHEMA) { "provider wire schema mismatch" }
         return answer
     }
+
+    /**
+     * The core's answer class of a pipeline effect (`stage1`, `stage2` or
+     * `written_ddl`) and its `max_tokens` (2026-11-27; each host chose the
+     * number itself before, and the copies drifted).
+     */
+    fun answerBudget(tag: String, binding: SharedPipelineBinding = NativePipelineBridge): Pair<String, Int> {
+        val answer = call(JSONObject().put("action", "answer_budget").put("tag", tag), binding)
+        check(answer.optString("outcome") == "ok") { "answer budget refused: ${answer.optString("detail")}" }
+        return answer.getString("class") to answer.getInt("max_tokens")
+    }
 }

@@ -2003,6 +2003,43 @@ fn limit_of(request: &Value) -> Result<usize, Refusal> {
     }
 }
 
+/// The answer budget of the stages that fill the plan, choose a catalog, read a
+/// composition and choose laws and colors (Server's `stage1_max_tokens`).
+const STAGE1_ANSWER_TOKENS: i64 = 2048;
+/// The answer budget of hole completion (Server's `max_tokens`).
+const HOLE_ANSWER_TOKENS: i64 = 2048;
+/// The answer budget of the six stages that read a description or an image and
+/// write or review its DDL. 8192 until 2026-11-27, when claude-opus-5-5's
+/// thinking used all of 8192 + the thinking room on one description four
+/// times; 16384 + the room is about 245 s at its speed, inside Stage 1's 300 s
+/// attempt deadline.
+const WRITTEN_DDL_ANSWER_TOKENS: i64 = 16384;
+
+/// The answer to `answer_budget`: the `max_tokens` a host sends a pipeline
+/// effect with, before the thinking room `pipeline_request` adds, and the class
+/// a host's own setting for it is named by. Each host chose this itself until
+/// 2026-11-27, and the copies drifted.
+fn answer_budget(tag: &str) -> Option<(&'static str, i64)> {
+    use crate::prompts::LlmStage;
+    let stage: LlmStage = serde_json::from_value(serde_json::Value::String(tag.to_owned())).ok()?;
+    Some(match stage {
+        LlmStage::CompleteVisibleDdlHoles => ("stage2", HOLE_ANSWER_TOKENS),
+        LlmStage::WriteImageDdl
+        | LlmStage::ReviewImageDdl
+        | LlmStage::ReadDescription
+        | LlmStage::ComposeDescription
+        | LlmStage::WriteDescriptionDdl
+        | LlmStage::ReviewDescriptionDdl => ("written_ddl", WRITTEN_DDL_ANSWER_TOKENS),
+        LlmStage::GenerateSketch
+        | LlmStage::SelectDescriptionCatalog
+        | LlmStage::GenerateNormalizedDdl
+        | LlmStage::ReadComposition
+        | LlmStage::ChooseLaws
+        | LlmStage::ChooseColors
+        | LlmStage::SelectImageCatalog => ("stage1", STAGE1_ANSWER_TOKENS),
+    })
+}
+
 /// The answer a ChatGPT action reads: `value` as the host read it, or `body`,
 /// the answer's text as it came (step 4), read here. A body that is not JSON
 /// reads as nothing; the two are not sent together.
@@ -2056,6 +2093,16 @@ fn answer(request: &Value, gated: bool) -> Result<Value, Refusal> {
     let model =
         || as_str(get(request, "model")).ok_or_else(|| Refusal::invalid("model must be a string"));
     match action {
+        "answer_budget" => {
+            let tag = as_str(get(request, "tag"))
+                .ok_or_else(|| Refusal::invalid("tag must be a string"))?;
+            let (class, tokens) =
+                answer_budget(tag).ok_or_else(|| Refusal::invalid("tag is unknown"))?;
+            Ok(object(vec![
+                ("max_tokens", integer(tokens)),
+                ("class", string(class)),
+            ]))
+        }
         "pipeline_request" => {
             let connection = connection_of(request)?;
             let model = model()?;
@@ -2864,6 +2911,55 @@ mod tests {
             assert_eq!(answer["reason"], "invalid_request");
             assert_eq!(answer["detail"], detail);
         }
+    }
+
+    /// Every pipeline effect has one answer budget, which every host reads
+    /// from here (2026-11-27).
+    #[test]
+    fn every_pipeline_effect_has_one_answer_budget() {
+        let budget = |tag: &str| ask(&serde_json::json!({"action": "answer_budget", "tag": tag}));
+        for (tags, class, tokens) in [
+            (&["complete_visible_ddl_holes"][..], "stage2", 2048),
+            (
+                &[
+                    "write_image_ddl",
+                    "review_image_ddl",
+                    "read_description",
+                    "compose_description",
+                    "write_description_ddl",
+                    "review_description_ddl",
+                ][..],
+                "written_ddl",
+                16384,
+            ),
+            (
+                &[
+                    "generate_sketch",
+                    "select_description_catalog",
+                    "generate_normalized_ddl",
+                    "read_composition",
+                    "choose_laws",
+                    "choose_colors",
+                    "select_image_catalog",
+                ][..],
+                "stage1",
+                2048,
+            ),
+        ] {
+            for tag in tags {
+                assert_eq!(
+                    budget(tag),
+                    serde_json::json!({"schema": PROVIDER_WIRE_SCHEMA_ID, "outcome": "ok",
+                                       "max_tokens": tokens, "class": class}),
+                    "{tag}"
+                );
+            }
+        }
+        assert_eq!(budget("theses")["outcome"], "refused");
+        assert_eq!(
+            ask(&serde_json::json!({"action": "answer_budget"}))["outcome"],
+            "refused"
+        );
     }
 
     #[test]

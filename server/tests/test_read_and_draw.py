@@ -283,7 +283,10 @@ def test_read_and_draw_sends_with_the_image_tabs_limit_and_records_apart(host, m
     tags = ("read_description", "write_description_ddl", "review_description_ddl")
     for tag in tags:
         effects.provider_for("owner", context, [])({"tag": tag, "identity": {"attempt": 1}})
-    assert limits == [8192, 8192, 8192]
+    # The core's written-DDL budget (16384 since 2026-11-27).
+    from inku_server.provider_wire import answer_budget
+    assert answer_budget("write_description_ddl") == ("written_ddl", 16384)
+    assert limits == [16384, 16384, 16384]
     assert {provider_stage_record(tag) for tag in tags} == {"read_and_draw"}
     assert context["provider_failure"]["stage"] == "read_and_draw"
 
@@ -677,7 +680,7 @@ def test_the_composition_is_sent_with_the_limit_and_recorded_as_read_and_draw(ho
     monkeypatch.setattr(pipeline_product, "SingleAttemptProvider", Transport)
     context = {"host_options": {"stage1_model": "openai:fixture-vision"}}
     effects.provider_for("owner", context, [])({"tag": "compose_description", "identity": {"attempt": 1}})
-    assert limits == [8192]
+    assert limits == [16384]
     assert provider_stage_record("compose_description") == "read_and_draw"
     assert _ACTION_STAGES["compose_description"] == "read_and_draw"
     assert "compose_description" in provider_wire.READ_AND_DRAW_EFFECTS

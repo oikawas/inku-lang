@@ -233,7 +233,8 @@ class SharedPipelineHost(
                 stage2ModelId = models.requiredString("stage2_model_id"),
                 stage1MaxTokens = models.getInt("stage1_max_tokens"),
                 holeMaxTokens = models.getInt("hole_max_tokens"),
-                imageMaxTokens = models.optInt("image_max_tokens", IMAGE_DDL_MAX_TOKENS),
+                // A run saved before 2026-11-27 also kept `image_max_tokens`; the
+                // core's budget replaces it on resume (author, 2026-11-27).
                 chatGptSession = models.optJSONObject("chatgpt_session")?.let {
                     app.inku.mobile.llm.ChatGptSessionRef(it.requiredString("profile_id"), it.getLong("generation"))
                 },
@@ -821,7 +822,6 @@ class SharedPipelineHost(
                 .put("stage2_model_id", session.models.stage2ModelId)
                 .put("stage1_max_tokens", session.models.stage1MaxTokens)
                 .put("hole_max_tokens", session.models.holeMaxTokens)
-                .put("image_max_tokens", session.models.imageMaxTokens)
                 .apply { session.models.chatGptSession?.let {
                     put("chatgpt_session", JSONObject().put("profile_id", it.profileId).put("generation", it.generation))
                 } },

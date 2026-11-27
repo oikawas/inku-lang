@@ -8,6 +8,7 @@ from copy import deepcopy
 
 from .color_catalogs import render_color_map_for_catalog
 from .limits import DEFAULT_LIMITS
+from .provider_wire import answer_budget
 from .request_timeout import request_timeout_seconds
 from .pipeline_candidate import PipelineBinding, _bytes
 from .plugins.system.canvas_aspect import CANVAS_BASE_PX
@@ -120,7 +121,10 @@ def default_manifest(binding: PipelineBinding) -> dict:
                      "max_flattened_points": "200000", "max_work": "10000000", "max_output_vertices": "200000"},
         },
         "provider": {"stage1_model": "nvidia:google/gemma-4-31b-it", "stage2_model": "nvidia:google/gemma-4-31b-it",
-                     "max_tokens": 2048, "stage1_max_tokens": 2048,
-                     "image_max_tokens": max(1, int(os.getenv("INKU_IMAGE_DDL_MAX_TOKENS", "16384")))},
+                     # The core's answer budgets; the environment may replace the written-DDL one.
+                     "max_tokens": answer_budget("complete_visible_ddl_holes")[1],
+                     "stage1_max_tokens": answer_budget("generate_normalized_ddl")[1],
+                     "image_max_tokens": max(1, int(os.getenv("INKU_IMAGE_DDL_MAX_TOKENS",
+                                                              str(answer_budget("write_description_ddl")[1]))))},
         "host_limits": deepcopy(HOST_LIMITS),
     }

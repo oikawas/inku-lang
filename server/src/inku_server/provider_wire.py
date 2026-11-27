@@ -77,6 +77,18 @@ def _connection(connection: dict) -> dict:
             "api_profile": str(connection.get("api_profile") or ""), "base_url": str(connection.get("base_url") or "")}
 
 
+@lru_cache(maxsize=None)
+def answer_budget(tag: str) -> tuple[str, int]:
+    """The answer class of a pipeline effect and the core's ``max_tokens`` for it.
+
+    The class names the host's own setting that may replace the number:
+    ``stage1``, ``stage2`` or ``written_ddl`` (2026-11-27; each host chose the
+    number itself before, and the copies drifted).
+    """
+    answer = _ask("answer_budget", tag=tag)
+    return str(answer["class"]), int(answer["max_tokens"])
+
+
 def pipeline_request(connection: dict, model: str, prompt: dict, max_tokens: int, *, images: list[str] | None = None) -> dict:
     """The request for one pipeline effect: url, headers, auth, format, output_budget, body."""
     return _ask("pipeline_request", connection=_connection(connection), model=model,

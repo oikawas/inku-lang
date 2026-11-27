@@ -38,15 +38,9 @@ data class PipelineModelSelection(
     val stage1MaxTokens: Int = 2048,
     val holeMaxTokens: Int = 2048,
     val chatGptSession: app.inku.mobile.llm.ChatGptSessionRef? = null,
-    /**
-     * The answer limit of writing and reviewing a DDL from an image, the
-     * server's `image_max_tokens`: its answers run past Stage 1's 2048.
-     */
-    val imageMaxTokens: Int = IMAGE_DDL_MAX_TOKENS,
+    // The budget of reading a description or an image and writing its DDL is
+    // the shared core's (`provider_wire` `answer_budget`), not kept here.
 )
-
-/** The server's default `image_max_tokens` (`pipeline_defaults.py`). */
-const val IMAGE_DDL_MAX_TOKENS = 8192
 
 /**
  * Draws the DDL a run wrote from an image, for the model to see beside the

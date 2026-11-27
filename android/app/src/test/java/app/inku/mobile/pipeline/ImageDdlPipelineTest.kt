@@ -211,7 +211,10 @@ class ImageDdlPipelineTest {
         val request = request(image)
         val written = fixture.pipeline.interpretImage(request, image)
         assertEquals(listOf("write_image_ddl", "review_image_ddl"), fixture.requests.map { it.pipelineAction })
-        assertTrue(fixture.requests.all { it.maxTokens == IMAGE_DDL_MAX_TOKENS })
+        // The core's written-DDL budget (`answer_budget`, 16384 since 2026-11-27).
+        val budget = app.inku.mobile.llm.SharedProviderWire.answerBudget("write_image_ddl")
+        assertEquals("written_ddl" to 16384, budget)
+        assertTrue(fixture.requests.all { it.maxTokens == budget.second })
         // The photo goes with the writing, the photo then the drawing with the review.
         val (write, review) = fixture.requests
         assertEquals(listOf("data:image/jpeg"), write.pipelineImages!!.dataUrls.map { it.substringBefore(';') })

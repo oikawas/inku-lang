@@ -281,7 +281,7 @@ DDL と作品 JSON の書き出しに `saijiki: inku.saijiki.v3` を付ける。
 
 外部のVisionモデルで撮った写真は、共通coreの画像の実行（SPEC §12.6.6）で描く。観察記述・詩的な記述・記述から指示書を書く工程は通らず、選んだ1つのモデルが写真からDDLを書き、描いた画と写真を見比べて直し、DDL編集として確定する。色カタログが自動なら、先に写真からカタログを選ぶ。作品はDDLが正本で記述を持たず（記述固定）、写生と暴れるは使わない。端末内モデル（LiteRT）は写真を添えてDDLを書かせる道を持たないため、従来の観察記述・詩的な記述と、その記述から指示書を書く道で描く（2026-10-24 作者の選択）。
 
-写真はcoreの決まり（`image_input_policy`・`image_canvas`。長辺1568、JPEG品質90、4 MiBまで）で向きを補正し、透明部を白に置き、送る大きさにしてJPEGにする。紙は写真の比に近い11形式の紙（`nearest_format_id`）で、DDLの1文目に写真の比を宣言し、はめ込み（contain）で描く。書く回と見比べの回の答えの上限は8192 token（Serverの`image_max_tokens`）、カタログ選びは型を埋めると同じ2048 tokenの上限（`stage1_max_tokens`）のまま。見比べの画は、作品と同じ色・種・紙でcoreが返すSVG（`image_review_svg`）を、指定の大きさのPNGにして写真の後に送る。画を作れなければcoreへ`image_review_undrawn`を返し、書いたDDLを確定する。
+写真はcoreの決まり（`image_input_policy`・`image_canvas`。長辺1568、JPEG品質90、4 MiBまで）で向きを補正し、透明部を白に置き、送る大きさにしてJPEGにする。紙は写真の比に近い11形式の紙（`nearest_format_id`）で、DDLの1文目に写真の比を宣言し、はめ込み（contain）で描く。書く回と見比べの回の答えの上限は共通coreの`answer_budget`（16384 token。Serverの`image_max_tokens`の既定と同じ）、カタログ選びは型を埋めると同じ2048 tokenの上限（`stage1_max_tokens`）のまま。見比べの画は、作品と同じ色・種・紙でcoreが返すSVG（`image_review_svg`）を、指定の大きさのPNGにして写真の後に送る。画を作れなければcoreへ`image_review_undrawn`を返し、書いたDDLを確定する。
 
 写真と見比べのPNGは実行の間だけメモリに持ち、snapshot・Room・ログには参照（形式・大きさ・SHA-256・バイト数）だけが入る。アプリが止まるなどで画像が無い実行は、送らずに取り消して`image_missing`とする。確定の後の記録`image_ddl`（送った画像の参照、宣言した比、近い紙、回ごとの記録、見比べる前のDDL、見比べの画の参照、除いた行）を作品のrender metadataに保存し、`input_provenance`の経路を`image_ddl_to_pipeline`（出力の形は`ddl`）とする。Room schemaは変えない。JNIには`imageInputPolicy`・`imageCanvas`・`imageReviewSvg`を足した（uniffiの関数の包みで、coreの動作は変えない）。
 

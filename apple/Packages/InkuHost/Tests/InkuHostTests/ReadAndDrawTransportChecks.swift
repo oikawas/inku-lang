@@ -4,7 +4,7 @@ import XCTest
 @testable import InkuHost
 
 final class ReadAndDrawTransportChecks: XCTestCase, @unchecked Sendable {
-    func testFourActionsUseStageOneAnd8192Tokens() async throws {
+    func testFourActionsUseStageOneAndTheCoresWrittenDdlBudget() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-read-wire-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -24,7 +24,12 @@ final class ReadAndDrawTransportChecks: XCTestCase, @unchecked Sendable {
         }
         let bodies = await http.bodies
         XCTAssertEqual(bodies.count, 4)
-        XCTAssertTrue(bodies.allSatisfy { $0["model"].string == "first" && $0["max_tokens"].number == "8192" })
+        // The core's written-DDL budget (`answer_budget`, 16384 since 2026-11-27);
+        // the fixture model is not a Claude 5 one, so no thinking room is added.
+        let budget = try ProviderWire.answerBudget(tag: "write_description_ddl")
+        XCTAssertEqual(budget.budgetClass, "written_ddl")
+        XCTAssertEqual(budget.maxTokens, 16384)
+        XCTAssertTrue(bodies.allSatisfy { $0["model"].string == "first" && $0["max_tokens"].number == "16384" })
     }
 }
 private struct ReadAndDrawNoKeys: CredentialStore { func key(for credentialID: String) async throws -> String? { nil } }

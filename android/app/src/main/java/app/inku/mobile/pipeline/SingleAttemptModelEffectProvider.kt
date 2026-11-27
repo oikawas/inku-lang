@@ -74,10 +74,13 @@ class SingleAttemptModelEffectProvider(
         val timeoutMs = action.requiredCanonicalLong("timeout_ms")
         val stage2 = tag == "complete_visible_ddl_holes"
         val modelId = if (stage2) models.stage2ModelId else models.stage1ModelId
-        // The catalog choice keeps Stage 1's limit, as on the server.
-        val maxTokens = when {
-            stage2 -> models.holeMaxTokens
-            tag in setOf("write_image_ddl", "review_image_ddl", "read_description", "compose_description", "write_description_ddl", "review_description_ddl") -> models.imageMaxTokens
+        // The core names each effect's answer class and the written DDL's
+        // budget; Stage 1 and hole completion keep this host's settings, as
+        // the server's manifest does (2026-11-27).
+        val (budgetClass, budget) = app.inku.mobile.llm.SharedProviderWire.answerBudget(tag)
+        val maxTokens = when (budgetClass) {
+            "stage2" -> models.holeMaxTokens
+            "written_ddl" -> budget
             else -> models.stage1MaxTokens
         }
         val pipelineImages = prompt.optJSONArray("images")?.takeIf { it.length() > 0 }?.let { references ->

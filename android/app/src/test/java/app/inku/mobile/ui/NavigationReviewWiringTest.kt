@@ -74,7 +74,7 @@ class NavigationReviewWiringTest {
     fun theCameraTakesAChatGptPlanModelThroughTheImageRun() {
         // Until 2026-10-24 the camera refused a ChatGPT plan model before the
         // shutter; the shared core's image run now sends it the photo.
-        val start = body("private fun startCameraCapture()", "mutableCameraCaptureRequests.emit(")
+        val start = body("fun requestCameraCaptureDirect()", "mutableCameraCaptureRequests.emit(")
         assertFalse(start.contains("startsWith(\"chatgpt:\")"))
         assertTrue(start.indexOf("modelReadinessIssue(visionModelId") < start.indexOf("CameraCaptureState.Capturing"))
         val app = projectFile("app/src/main/java/app/inku/mobile/ui/InkuApp.kt").readText()

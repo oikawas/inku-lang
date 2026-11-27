@@ -130,25 +130,33 @@ class UiLanguageSettingTest {
 
         val viewModel = source("main/java/app/inku/mobile/ui/InkuViewModel.kt")
         val uiLanguageCalls = Regex(
-            """uiLang = (?:(?:current|cycle)\.uiLanguage\.code|input\.uiLanguageCode|conditions\.languageCode)""",
+            """uiLang = (?:(?:current|cycle)\.uiLanguage\.code|input\.uiLanguageCode|conditions\.languageCode|uiLanguageCode\b)""",
         ).findAll(viewModel).count()
-        // Six: the single draw, the DDL draw, the batch, the demo, and the
-        // camera's Stage 1 and compose. The camera's direct-DDL call went with
+        // Twelve: the single draw, the DDL draw, the batch, the demo, the
+        // camera's Stage 1 and compose, the image tab's four calls (local and
+        // remote, each a Stage 1 and a compose; `uiLanguageCode` is read from
+        // the screen at the start of `executeDrawFromImageTab`), and the two
+        // refinements added on 2026-11-27 (`applyWorkPlaceMove`,
+        // `redrawWithCompositionForm`). The camera's direct-DDL call went with
         // that mode (2026-09-25). The batch sends the language its held
         // conditions took from the screen when it started.
         assertEquals(
             "every screen call that starts a drawing must send the ui language",
-            6,
+            12,
             uiLanguageCalls,
         )
         // Without `auto` the resolution never reaches the fallback, so the wire
         // above would be carrying a value nothing ever reads. The web sends a
         // constant `instruction_lang: 'auto'` on every paint (`+page.svelte:329`).
+        // The one exception is `applyWorkPlaceMove`: it redraws a saved work's
+        // instructions without a model, so it keeps the language the work was
+        // resolved to and asks for `auto` only when none was recorded.
         assertEquals(
-            "every one of those calls must also request auto",
-            uiLanguageCalls,
+            "every one of those calls but the place move must also request auto",
+            uiLanguageCalls - 1,
             Regex("""instructionLang = InstructionLanguages\.AUTO""").findAll(viewModel).count(),
         )
+        assertTrue(viewModel.contains("instructionLang = item.instructionLangResolved ?: InstructionLanguages.AUTO"))
     }
 
     /**

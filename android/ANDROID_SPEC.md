@@ -1,5 +1,17 @@
 # inku Android Implementation Notes
 
+## 2026-11-27 Fixes to Steps 1-8e: restore, settings that did nothing, camera permission, wording
+
+Fixes for what the review of Steps 1-8e found. Where this section and the Step 7 and Step 8e sections below differ, this section replaces them.
+
+- Database backup (`InkuApplication.backupDatabaseTo`): `VACUUM INTO` through the open connection builds one file, which is copied to the chosen document. Writes still in the WAL are in the copy (before, only the `inku.sqlite` file itself was copied).
+- Database restore (`InkuApplication.restoreDatabaseFrom`): the picked file is copied to a temporary file and its SQLite header and version (10 to `SCHEMA_VERSION`) are checked; a version outside that range is refused before anything is replaced. The current database is copied once to `noBackupFilesDir/inku-before-restore.sqlite`, Room is closed, the main file and its `-wal`, `-shm` and `-journal` are replaced, and the app restarts. Restore is unavailable while drawing (before, the files were overwritten under the open connection).
+- The auto-backup switch is removed. It saved a setting and nothing made a copy.
+- Taken off the screen: user plugins (import, enable, remove; they never reached the drawing), the provider "Options" (rate limit, output cap, note; never used when sending), the hand-written limits table (not read from the core's values), and the hand-written third-party list (six entries, not every dependency). The saved `user_plugins_v1` and `provider_meta_v1` setting rows are kept and not read.
+- Settings "Plugins, Saijiki & Unread words" is now "Saijiki & Unread words" (`SettingsPane.Saijiki`). The unread words ledger compares with the built-in Saijiki only.
+- Camera: the in-app capture (`InAppCameraCapture.kt`) and the CameraX dependencies are removed, and so is the manifest's `CAMERA` permission. An app that declares it without holding it cannot start the system camera (`ACTION_IMAGE_CAPTURE` throws `SecurityException`). The development overlay (`CameraDevelopmentSurface`) and the view model's development machinery remain, with nothing calling them.
+- Wording: the 62 Japanese literals in `InkuApp.kt` moved to `InkuStrings` or went with the items taken off the screen. The English "artwork" follows the glossary as "work".
+
 ## 2026-11-27 Plugins, Saijiki, unread words, DB backup, limit details, and library grouping (Step 8e)
 
 As Step 8e, Android expands device management, vocabulary inspection, provider options, and library grouping.

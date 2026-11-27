@@ -17,18 +17,22 @@ class CameraLocalDescriptionWiringTest {
     }
 
     @Test
-    fun cameraCapturesInAppWithTheSystemCameraAsFallbackInARestrictedCachePath() {
+    fun cameraUsesOnlyTheSystemCameraInARestrictedCachePath() {
         val app = projectFile("app/src/main/java/app/inku/mobile/ui/InkuApp.kt").readText()
         val paths = projectFile("app/src/main/res/xml/file_paths.xml").readText()
         val manifest = projectFile("app/src/main/AndroidManifest.xml").readText()
 
-        assertTrue(app.contains("InAppCameraCapture("))
-        assertTrue(app.contains("ActivityResultContracts.RequestPermission()"))
+        // The in-app CameraX capture went with the iPhone parity (2026-11-26,
+        // the author's choice): the system camera is the only capture.
+        assertFalse(app.contains("InAppCameraCapture("))
         assertTrue(app.contains("ActivityResultContracts.TakePicture"))
         assertFalse(app.contains("MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA"))
         assertTrue(paths.contains("name=\"camera\""))
         assertTrue(paths.contains("path=\"camera/\""))
-        assertTrue(manifest.contains("android.permission.CAMERA"))
+        // An app that declares CAMERA without holding it cannot start the
+        // system camera (ACTION_IMAGE_CAPTURE throws SecurityException), so
+        // the declaration goes with the in-app capture that asked for it.
+        assertFalse(manifest.contains("android.permission.CAMERA"))
         assertFalse(manifest.contains("READ_MEDIA_IMAGES"))
         assertFalse(manifest.contains("WRITE_EXTERNAL_STORAGE"))
     }
@@ -66,17 +70,19 @@ class CameraLocalDescriptionWiringTest {
     }
 
     @Test
-    fun cameraPreflightsTheVisionAndDrawingModelsBeforeEmittingTheCaptureRequest() {
+    fun cameraPreflightsTheVisionModelAndTheUploadNoticeBeforeEmittingTheCaptureRequest() {
         val viewModel = projectFile("app/src/main/java/app/inku/mobile/ui/InkuViewModel.kt").readText()
-        val start = section(viewModel, "private fun startCameraCapture()", "fun onCameraCaptureResult")
-        val localReady = start.indexOf("modelReadinessIssue(visionModelId, cameraProviders, cameraAssets)")
-        val providerReady = start.indexOf("cameraDrawReadiness(snapshot, cameraProviders, cameraAssets)")
+        val start = section(viewModel, "fun requestCameraCaptureDirect()", "fun onCameraCaptureResult")
+        val ready = start.indexOf("modelReadinessIssue(visionModelId, providers, assets)")
+        val notice = start.indexOf("PendingImageUploadAction.Camera")
+        val launch = start.indexOf("launchSystemCameraCapture()")
         val createFile = start.indexOf("cameraFiles.createPendingCapture()")
         val emit = start.indexOf("mutableCameraCaptureRequests.emit")
 
-        assertTrue(localReady >= 0)
-        assertTrue(providerReady > localReady)
-        assertTrue(createFile > providerReady)
+        assertTrue(ready >= 0)
+        assertTrue(notice > ready)
+        assertTrue(launch > notice)
+        assertTrue(createFile > launch)
         assertTrue(emit > createFile)
     }
 

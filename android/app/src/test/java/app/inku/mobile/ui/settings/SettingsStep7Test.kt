@@ -44,8 +44,7 @@ class SettingsStep7Test {
     }
 
     @Test
-    fun thirdPartyNoticesAndSettingsHomeAreWired() {
-        assertTrue(THIRD_PARTY_NOTICES.size >= 5)
+    fun settingsHomeIsWired() {
         var appFile = File("src/main/java/app/inku/mobile/ui/InkuApp.kt")
         if (!appFile.isFile) appFile = File("app/src/main/java/app/inku/mobile/ui/InkuApp.kt")
         val app = appFile.readText()

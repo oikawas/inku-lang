@@ -17,7 +17,8 @@ class HistoryDdlUnifiedMigrationTest {
         assertTrue(RoomV10ResetCoordinator.isNonDestructiveVersion(15))
         assertTrue(RoomV10ResetCoordinator.isNonDestructiveVersion(16))
         assertTrue(RoomV10ResetCoordinator.isNonDestructiveVersion(17))
-        assertFalse(RoomV10ResetCoordinator.isNonDestructiveVersion(18))
+        assertTrue(RoomV10ResetCoordinator.isNonDestructiveVersion(18))
+        assertFalse(RoomV10ResetCoordinator.isNonDestructiveVersion(19))
         HostSqlite().use { host ->
             val entities = host.createSchema(13)
             val history = entities.single { it.getString("tableName") == "history_items" }

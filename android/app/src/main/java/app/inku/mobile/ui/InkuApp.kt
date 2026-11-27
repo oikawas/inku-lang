@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import app.inku.mobile.ui.camera.CameraCaptureRequest
-import app.inku.mobile.ui.camera.InAppCameraCapture
 import app.inku.mobile.data.model.workColorSnapshot
 import app.inku.mobile.data.model.cameraInputProvenance
 import app.inku.mobile.llm.SupportedModels
@@ -713,20 +712,14 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
                     AlertDialog(
                         onDismissRequest = viewModel::cancelImageUploadNotice,
                         title = {
-                            Text(if (isEn) "Send image to remote model?" else "画像を外部モデルへ送信しますか？")
+                            Text(S.imageUploadNoticeTitle)
                         },
                         text = {
-                            Text(
-                                if (isEn) {
-                                    "The resized image is sent to the selected remote Vision model to draw the work. Original photos are not stored in the app."
-                                } else {
-                                    "選んだ画像（または撮影した写真）を縮小・再圧縮して外部Visionモデルへ送信し、作品を描きます。元写真はアプリ内に保存しません。"
-                                },
-                            )
+                            Text(S.imageUploadNoticeBody)
                         },
                         confirmButton = {
                             TextButton(onClick = viewModel::confirmImageUploadNotice) {
-                                Text(if (isEn) "Continue" else "続ける")
+                                Text(S.continueAction)
                             }
                         },
                         dismissButton = {
@@ -1013,7 +1006,7 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
                             },
                             enabled = canDiscardEdits,
                         ) {
-                            Text(if (lang.isEnglish) "Discard edits" else "編集を破棄")
+                            Text(S.discardEdits)
                         }
                     }
                     TextButton(
@@ -1055,11 +1048,7 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
                             text = when {
                                 rangeStatus.invalid -> S.rangeInvalid
                                 rangeStatus.active != null -> S.rangeEditNote
-                                else -> if (lang.isEnglish) {
-                                    "Place the cursor on a numeric range to preview its frame on the artwork."
-                                } else {
-                                    "数値範囲にカーソルを置くと、作品上に範囲枠をプレビューします。"
-                                }
+                                else -> S.ddlRangeCursorHint
                             },
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.labelSmall,
@@ -1546,7 +1535,7 @@ private fun ColorCatalogSelectionDialog(state: InkuUiState, viewModel: InkuViewM
                         SwatchStrip(catalog.swatches)
                         if (catalog.paletteNamesJa.isNotEmpty()) {
                             Text(
-                                catalog.paletteNamesJa.joinToString("・"),
+                                catalog.paletteNamesJa.joinToString(S.paletteNameSeparator),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2,
@@ -1900,7 +1889,7 @@ private fun StudioHeader(
                             viewModel.setComposeMode(ComposeMode.Write)
                             viewModel.finishDescriptionEditing()
                         })
-                        DropdownMenuItem(text = { Text(if (isEn) "Image" else "画像") }, onClick = {
+                        DropdownMenuItem(text = { Text(S.imageTab) }, onClick = {
                             toolsOpen = false
                             viewModel.setComposeMode(ComposeMode.Image)
                             viewModel.finishDescriptionEditing()
@@ -1944,7 +1933,7 @@ private fun StudioInputTabs(
     ) {
         listOf(
             ComposeMode.Write to S.description,
-            ComposeMode.Image to (if (isEn) "Image" else "画像"),
+            ComposeMode.Image to S.imageTab,
             ComposeMode.Batch to S.batch,
         ).forEach { (mode, label) ->
             val isSelected = selectedMode == mode
@@ -3367,7 +3356,7 @@ private fun CanvasHeroCard(
                     MiniPill(text = S.seriesTitle, onClick = { item?.let(viewModel::openWorkLineage) })
                     if (state.refinementPreviewId == null) {
                         MiniPill(
-                            text = if (state.uiLanguage.isEnglish) "Work info" else "作品情報",
+                            text = S.workInfo,
                             onClick = { workInfoOpen = true },
                         )
                         MiniPill(text = S.generationInfoTitle, onClick = { generationInfoOpen = true })
@@ -3519,8 +3508,8 @@ internal fun ExportSheet(
             TextButton(onClick = onExportWorkPack) { Text(S.savedWorkExportWorkPack) }
             if (onExportShareCard != null) {
                 SvgExportOption(
-                    title = if (isEn) "Share card (PNG)" else "共有カード（PNG）",
-                    sub = if (isEn) "Framed artwork with description and catalog" else "作品に記述と色カタログを添えたカード画像",
+                    title = S.shareCardTitle,
+                    sub = S.shareCardSubtitle,
                     onClick = onExportShareCard,
                 )
             }
@@ -4939,16 +4928,16 @@ private fun LineageColumns(graph: LineageGraphResult, viewModel: InkuViewModel) 
             ChipButton(S.lineageVertical, selected = !horizontal, onClick = { horizontal = false })
             ChipButton(S.lineageHorizontal, selected = horizontal, onClick = { horizontal = true })
             ChipButton(
-                text = if (isEn) "Overview" else "全体図",
+                text = S.lineageOverview,
                 selected = overviewMode,
                 onClick = { overviewMode = !overviewMode },
             )
             ChipButton(
-                text = if (isEn) "Colophon" else "奥書を読む",
+                text = S.lineageColophonButton,
                 onClick = { colophonNodeId = graph.focusNodeId },
             )
             ChipButton(
-                text = if (selectionMode) (if (isEn) "Done" else "選択終了") else (if (isEn) "Select" else "選択"),
+                text = if (selectionMode) S.selectionDone else S.librarySelect,
                 selected = selectionMode,
                 onClick = {
                     selectionMode = !selectionMode
@@ -4957,7 +4946,7 @@ private fun LineageColumns(graph: LineageGraphResult, viewModel: InkuViewModel) 
             )
             if (collapsedNodeIds.isNotEmpty()) {
                 ChipButton(
-                    text = if (isEn) "Expand all" else "すべて展開",
+                    text = S.expandAll,
                     onClick = { collapsedNodeIds = emptySet() },
                 )
             }
@@ -5107,7 +5096,7 @@ private fun LineageColumns(graph: LineageGraphResult, viewModel: InkuViewModel) 
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        if (isEn) "${selectedWorkIds.size} selected" else "${selectedWorkIds.size} 件選択",
+                        S.librarySelectedCount(selectedWorkIds.size),
                         style = MaterialTheme.typography.labelMedium,
                     )
                     Spacer(Modifier.weight(1f))
@@ -5117,7 +5106,7 @@ private fun LineageColumns(graph: LineageGraphResult, viewModel: InkuViewModel) 
                             pendingPackIds = selectedWorkIds
                             bulkPackSaver.launch("inku-lineage-${selectedWorkIds.size}.inkupack")
                         },
-                    ) { Text(if (isEn) "Work pack" else "パック書出") }
+                    ) { Text(S.workPackExportShort) }
                     TextButton(
                         enabled = selectedWorkIds.isNotEmpty(),
                         onClick = { confirmTrashIds = selectedWorkIds },
@@ -5264,9 +5253,9 @@ private fun LineageNodeCard(
                     TextButton(onClick = onToggleCollapse) {
                         Text(
                             if (collapsed) {
-                                if (isEn) "▶ Expand (+$hiddenDescendantCount)" else "▶ 子を開く（+$hiddenDescendantCount）"
+                                S.lineageExpandChildren(hiddenDescendantCount)
                             } else {
-                                if (isEn) "▼ Collapse children (${node.childCount})" else "▼ 子を畳む（${node.childCount}）"
+                                S.lineageCollapseChildren(node.childCount)
                             },
                             style = MaterialTheme.typography.labelSmall,
                         )
@@ -5278,11 +5267,11 @@ private fun LineageNodeCard(
         }
         DropdownMenu(expanded = longPressMenuOpen, onDismissRequest = { longPressMenuOpen = false }) {
             DropdownMenuItem(
-                text = { Text(if (isEn) "Lineage details" else "系譜の詳細") },
+                text = { Text(S.lineageDetails) },
                 onClick = { longPressMenuOpen = false; onOpenDetail() },
             )
             DropdownMenuItem(
-                text = { Text(if (isEn) "Read colophon" else "奥書を読む") },
+                text = { Text(S.lineageReadColophon) },
                 onClick = { longPressMenuOpen = false; onOpenColophon() },
             )
             if (item != null && !trashed) {
@@ -5293,7 +5282,7 @@ private fun LineageNodeCard(
             }
             if (item != null) {
                 DropdownMenuItem(
-                    text = { Text(if (isEn) "Select multiple" else "複数選択を開始") },
+                    text = { Text(S.startMultiSelect) },
                     onClick = { longPressMenuOpen = false; onStartMultiSelect() },
                 )
             }
@@ -5320,8 +5309,7 @@ private fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier
                 SettingsPane.Demo -> DemoSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Export -> ExportSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Limits -> LimitsSettingsPanel(state, viewModel, Modifier.fillMaxSize())
-                SettingsPane.Plugins -> app.inku.mobile.ui.settings.PluginsAndSaijikiPanel(
-                    state = state,
+                SettingsPane.Saijiki -> app.inku.mobile.ui.settings.SaijikiAndUnreadPanel(
                     viewModel = viewModel,
                     header = { SettingsHeader(state.settingsPane, viewModel) },
                     modifier = Modifier.fillMaxSize(),
@@ -5386,7 +5374,7 @@ private fun SettingsHomePanel(state: InkuUiState, viewModel: InkuViewModel, modi
                 modifier = Modifier.fillMaxWidth().padding(Dimens.spaceM),
                 verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
             ) {
-                CompactLabel(if (isEn) "Quick switches" else "クイック切替")
+                CompactLabel(S.settingsQuickSwitches)
                 WrapRow(horizontal = Dimens.spaceXs, vertical = Dimens.spaceXs) {
                     ChipButton(S.settingsThemeSystem, selected = state.uiTheme == ThemePreference.System, onClick = { viewModel.setUiTheme(ThemePreference.System) })
                     ChipButton(S.settingsThemeLight, selected = state.uiTheme == ThemePreference.Light, onClick = { viewModel.setUiTheme(ThemePreference.Light) })
@@ -5398,62 +5386,62 @@ private fun SettingsHomePanel(state: InkuUiState, viewModel: InkuViewModel, modi
                     }
                     ChipButton(S.uiModeFull, selected = state.uiMode == "full", onClick = { viewModel.setUiMode("full") })
                     ChipButton(S.uiModeSimple, selected = state.uiMode == "simple", onClick = { viewModel.setUiMode("simple") })
-                    ChipButton(if (isEn) "Custom" else "カスタム", selected = state.uiMode == "custom", onClick = { viewModel.setUiMode("custom") })
+                    ChipButton(S.uiModeCustom, selected = state.uiMode == "custom", onClick = { viewModel.setUiMode("custom") })
                 }
             }
         }
 
         // Category: Display & Controls
-        CompactLabel(if (isEn) "Display & Controls" else "表示と操作")
-        SettingsListItem(mark = "◐", title = if (isEn) "Display & Controls" else "表示と操作", sub = S.miscSubtitle, onClick = { viewModel.setSettingsPane(SettingsPane.Misc) })
+        CompactLabel(S.settingsDisplayAndControls)
+        SettingsListItem(mark = "◐", title = S.settingsDisplayAndControls, sub = S.miscSubtitle, onClick = { viewModel.setSettingsPane(SettingsPane.Misc) })
 
         // Category: Studio & Drawing
-        CompactLabel(if (isEn) "Studio & Drawing" else "制作・描画")
+        CompactLabel(S.settingsStudioAndDrawing)
         SettingsListItem(
             mark = "✎",
-            title = if (isEn) "Drawing defaults" else "描くときのデフォルト",
-            sub = if (isEn) "Description / Image / Batch" else "記述・画像・バッチの既定条件",
+            title = S.drawDefaultsTitle,
+            sub = S.drawDefaultsSubtitle,
             onClick = { viewModel.setSettingsPane(SettingsPane.DrawDefaults) },
         )
         SettingsListItem(mark = "◉", title = S.demo, sub = S.demoRunAndSeed, onClick = { viewModel.setSettingsPane(SettingsPane.Demo) })
 
         // Category: Connections & Models
-        CompactLabel(if (isEn) "Connections & Models" else "接続とモデル")
+        CompactLabel(S.settingsConnectionsAndModels)
         SettingsListItem(mark = "◇", title = S.modelSettings, sub = "OpenAI / Claude / Gemini / NVIDIA", onClick = { viewModel.setSettingsPane(SettingsPane.Models) })
         SettingsListItem(mark = "◎", title = S.chatGptPlan, sub = S.chatGptConnectionSubtitle, onClick = { viewModel.setSettingsPane(SettingsPane.ChatGpt) })
 
         // Category: Export & Limits
-        CompactLabel(if (isEn) "Export & Limits" else "書き出しと制限")
+        CompactLabel(S.settingsExportAndLimits)
         SettingsListItem(mark = "⬚", title = S.export, sub = "PNG 1080 / 2160", onClick = { viewModel.setSettingsPane(SettingsPane.Export) })
         SettingsListItem(mark = "◇", title = S.settingsLimitsTitle, sub = S.settingsLimitsSubtitle, onClick = { viewModel.setSettingsPane(SettingsPane.Limits) })
 
-        // Category: Extensions & Device Data
-        CompactLabel(if (isEn) "Extensions & Data" else "拡張とデータ管理")
+        // Category: Vocabulary & Device Data
+        CompactLabel(S.settingsVocabularyAndData)
         SettingsListItem(
             mark = "❖",
-            title = if (isEn) "Plugins, Saijiki & Unread words" else "プラグイン・歳時記・未読語",
-            sub = if (isEn) "${state.userPlugins.size} plugins · vocabulary ledger" else "プラグイン ${state.userPlugins.size} 件・歳時記・未読語台帳",
-            onClick = { viewModel.setSettingsPane(SettingsPane.Plugins) },
+            title = S.saijikiPaneTitle,
+            sub = S.saijikiPaneSubtitle,
+            onClick = { viewModel.setSettingsPane(SettingsPane.Saijiki) },
         )
         SettingsListItem(
             mark = "▤",
-            title = if (isEn) "Backup & Data" else "バックアップとデータ",
-            sub = if (isEn) "SQLite backup & restore" else "データベースのバックアップ・復元",
+            title = S.dataPaneTitle,
+            sub = S.dataPaneSubtitle,
             onClick = { viewModel.setSettingsPane(SettingsPane.DataManagement) },
         )
 
         // Category: About & Logs
-        CompactLabel(if (isEn) "About & Diagnostics" else "inku について・ログ")
+        CompactLabel(S.settingsAboutAndLogs)
         SettingsListItem(
             mark = "#",
-            title = if (isEn) "About inku" else "inku について",
+            title = S.aboutInku,
             sub = "Android ${BuildConfig.VERSION_NAME} · build ${BuildConfig.BUILD_NUMBER}",
             onClick = { viewModel.setSettingsPane(SettingsPane.Version) },
         )
         SettingsListItem(
             mark = "≡",
-            title = if (isEn) "Drawing log" else "描画ログ",
-            sub = if (isEn) "Latest 100 runs and metrics" else "直近 100 件の実測メトリクス",
+            title = S.drawingLogTitle,
+            sub = S.drawingLogSubtitle,
             onClick = { viewModel.setSettingsPane(SettingsPane.DrawingLog) },
         )
 
@@ -5545,8 +5533,8 @@ private fun ExportSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, mo
             }
         }
         SettingsCard(
-            title = if (isEn) "Clipboard image size" else "クリップボード画像サイズ",
-            sub = if (isEn) "Long-edge height used when copying a work as PNG." else "作品を画像としてコピーするときの高さ（px）です。",
+            title = S.clipboardImageSize,
+            sub = S.clipboardImageSizeSubtitle,
             status = "${state.clipboardImageHeight}px",
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
@@ -5580,7 +5568,6 @@ private fun LimitsSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, mo
             SecondarySmallButton(text = S.save, enabled = valid && value.trim() != state.maxSvgMiB.toString(),
                 onClick = { viewModel.setMaxSvgMiB(value) })
         }
-        app.inku.mobile.ui.settings.DrawingLimitDetailsCard(state.maxSvgMiB)
     }
 }
 
@@ -5646,24 +5633,24 @@ private fun MiscSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modi
             WrapRow {
                 ChipButton(S.uiModeFull, selected = state.uiMode == "full", onClick = { viewModel.setUiMode("full") })
                 ChipButton(S.uiModeSimple, selected = state.uiMode == "simple", onClick = { viewModel.setUiMode("simple") })
-                ChipButton(if (isEn) "Custom" else "カスタム", selected = state.uiMode == "custom", onClick = { viewModel.setUiMode("custom") })
+                ChipButton(S.uiModeCustom, selected = state.uiMode == "custom", onClick = { viewModel.setUiMode("custom") })
             }
             if (state.uiMode == "custom") {
                 SettingCheckRow(
                     checked = state.captionVisible,
-                    text = if (isEn) "Show work caption in viewer" else "ビューアで詞書きを表示",
+                    text = S.showCaptionInViewer,
                     onCheckedChange = viewModel::setCaptionVisible,
                 )
                 SettingCheckRow(
                     checked = state.drawMotionEnabled,
-                    text = if (isEn) "Drawing wait motion" else "描画待機モーションを有効化",
+                    text = S.drawWaitMotionToggle,
                     onCheckedChange = viewModel::setDrawMotionEnabled,
                 )
             }
         }
         SettingsCard(
-            if (isEn) "Work caption" else "詞書きの表示",
-            if (isEn) "Visibility, writing direction, and vertical placement" else "表示のオン/オフ・縦横・左右位置",
+            S.captionSettingsTitle,
+            S.captionSettingsSubtitle,
             if (state.captionVisible) "ON" else "OFF",
         ) {
             SettingCheckRow(
@@ -5699,13 +5686,13 @@ private fun MiscSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modi
             }
         }
         SettingsCard(
-            if (isEn) "Drawing motion" else "描画モーション",
-            if (isEn) "Animate mascot and progress pulse while waiting" else "描画待機中のマスコットと進行アニメーション",
+            S.drawMotionTitle,
+            S.drawMotionSubtitle,
             if (state.drawMotionEnabled) "ON" else "OFF",
         ) {
             SettingCheckRow(
                 checked = state.drawMotionEnabled,
-                text = if (isEn) "Enable drawing motion" else "描画モーションをオンにする",
+                text = S.enableDrawMotion,
                 onCheckedChange = viewModel::setDrawMotionEnabled,
             )
         }
@@ -6054,7 +6041,6 @@ private fun ModelSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, mod
                     onAcceptModelLicense = viewModel::acceptModelLicense,
                     onDownloadModel = viewModel::downloadModel,
                     onRedownloadModel = viewModel::redownloadModel,
-                    onSaveProviderMeta = { viewModel.saveProviderMeta(provider.providerId, it) },
                     statusMessage = state.message,
                     fetchState = state.providerModelFetchStates[provider.providerId],
                 )
@@ -6091,7 +6077,6 @@ private fun ProviderConnectionCard(
     onAcceptModelLicense: (String) -> Unit,
     onDownloadModel: (String) -> Unit,
     onRedownloadModel: (String) -> Unit,
-    onSaveProviderMeta: (app.inku.mobile.ui.settings.ProviderExtendedMeta) -> Unit = {},
     statusMessage: String?,
     fetchState: ProviderModelFetchState?,
 ) {
@@ -6107,8 +6092,6 @@ private fun ProviderConnectionCard(
     var modelPickerOpen by remember(provider.providerId) { mutableStateOf(false) }
     var confirmClearKey by remember(provider.providerId) { mutableStateOf(false) }
     var confirmDeleteService by remember(provider.providerId) { mutableStateOf(false) }
-    var metaDialogOpen by remember(provider.providerId) { mutableStateOf(false) }
-    val providerMeta = state.providerMeta[provider.providerId] ?: app.inku.mobile.ui.settings.ProviderExtendedMeta()
     // The fields show the saved values; a refused save leaves them as they
     // were and says why here, instead of showing a value that was not kept.
     var saveError by remember(provider.providerId) { mutableStateOf<String?>(null) }
@@ -6132,32 +6115,10 @@ private fun ProviderConnectionCard(
         if (provider.isDefaultLocal) "Service ID: ${provider.providerId}" else "Service ID: ${provider.providerId} · $apiKeyState",
         "",
         titleAction = {
-            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
-                SecondarySmallButton(
-                    text = if (LocalUiLanguage.current.isEnglish) "Options" else "制限・メモ",
-                    onClick = { metaDialogOpen = true },
-                )
-                SecondarySmallButton(text = S.change, onClick = { editNameOpen = true })
-            }
+            SecondarySmallButton(text = S.change, onClick = { editNameOpen = true })
         },
     ) {
-        if (metaDialogOpen) {
-            app.inku.mobile.ui.settings.ProviderMetaDialog(
-                providerDisplayName = provider.displayName,
-                initial = providerMeta,
-                onSave = onSaveProviderMeta,
-                onDismiss = { metaDialogOpen = false },
-            )
-        }
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM), modifier = Modifier.testTag("ProviderCard:${provider.providerId}")) {
-            val metaSummary = listOfNotNull(
-                providerMeta.rateLimitRpm?.let { "${it} RPM" },
-                providerMeta.defaultMaxOutputTokens?.let { "max ${it} tok" },
-                providerMeta.serviceNote.takeIf { it.isNotBlank() },
-            ).joinToString(" · ")
-            if (metaSummary.isNotBlank()) {
-                Text(metaSummary, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
             saveError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall) }
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
                 Row(
@@ -6882,15 +6843,15 @@ private fun SettingsListItem(mark: String, title: String, sub: String, onClick: 
 @Composable
 private fun settingsPaneTitle(pane: SettingsPane): String = when (pane) {
     SettingsPane.Home -> S.settings
-    SettingsPane.DrawDefaults -> if (LocalUiLanguage.current.isEnglish) "Drawing defaults" else "描くときのデフォルト"
-    SettingsPane.DrawingLog -> if (LocalUiLanguage.current.isEnglish) "Drawing log" else "描画ログ"
+    SettingsPane.DrawDefaults -> S.drawDefaultsTitle
+    SettingsPane.DrawingLog -> S.drawingLogTitle
     SettingsPane.Models -> S.modelSettings
     SettingsPane.ChatGpt -> S.chatGptPlan
     SettingsPane.Demo -> S.demo
     SettingsPane.Export -> S.export
     SettingsPane.Limits -> S.settingsLimitsTitle
-    SettingsPane.Plugins -> if (LocalUiLanguage.current.isEnglish) "Plugins & Saijiki" else "プラグイン・歳時記"
-    SettingsPane.DataManagement -> if (LocalUiLanguage.current.isEnglish) "Backup & Data" else "バックアップとデータ"
+    SettingsPane.Saijiki -> S.saijikiPaneTitle
+    SettingsPane.DataManagement -> S.dataPaneTitle
     SettingsPane.Misc -> S.settingsMisc
     SettingsPane.Version -> S.versionInfo
 }
@@ -6898,15 +6859,15 @@ private fun settingsPaneTitle(pane: SettingsPane): String = when (pane) {
 @Composable
 private fun settingsPaneSubtitle(pane: SettingsPane): String = when (pane) {
     SettingsPane.Home -> "List + Detail"
-    SettingsPane.DrawDefaults -> if (LocalUiLanguage.current.isEnglish) "Description / Image / Batch" else "記述・画像・バッチ"
-    SettingsPane.DrawingLog -> if (LocalUiLanguage.current.isEnglish) "Latest 100 runs" else "直近 100 件"
+    SettingsPane.DrawDefaults -> S.drawDefaultsPaneSubtitle
+    SettingsPane.DrawingLog -> S.drawingLogPaneSubtitle
     SettingsPane.Models -> "OpenAI / Claude / Gemini / NVIDIA"
     SettingsPane.ChatGpt -> S.chatGptConnectionSubtitle
     SettingsPane.Demo -> S.demoSubtitle
     SettingsPane.Export -> "PNG / SVG templates"
     SettingsPane.Limits -> S.settingsLimitsSubtitle
-    SettingsPane.Plugins -> if (LocalUiLanguage.current.isEnglish) "User plugins / Saijiki / Unread words" else "ユーザープラグイン・歳時記・未読語台帳"
-    SettingsPane.DataManagement -> if (LocalUiLanguage.current.isEnglish) "Database backup & restore" else "データベースのバックアップと復元"
+    SettingsPane.Saijiki -> S.saijikiPaneSubtitle
+    SettingsPane.DataManagement -> S.dataPaneSubtitle
     SettingsPane.Misc -> S.miscSubtitle
     SettingsPane.Version -> "version / build"
 }
@@ -7632,8 +7593,8 @@ internal fun GenerationInfoSheet(item: HistoryItemEntity, viewModel: InkuViewMod
                     .padding(Dimens.spaceXs),
             ) {
                 listOf(
-                    GenerationInfoTab.Details to (if (english) "Details" else "詳細"),
-                    GenerationInfoTab.Prompt to (if (english) "Prompt" else "プロンプト"),
+                    GenerationInfoTab.Details to S.generationInfoDetails,
+                    GenerationInfoTab.Prompt to S.generationInfoPrompt,
                     GenerationInfoTab.ScoreJson to "Score JSON",
                 ).forEach { (tab, label) ->
                     val isSelected = selectedTab == tab

@@ -64,6 +64,6 @@ class WorkInfoAndRefinementTest {
         assertTrue("WorkActionsBottomSheet uses ModalBottomSheet with LLM badge", refinement.contains("ModalBottomSheet") && refinement.contains("\"LLM\""))
         assertTrue("RefinementPanel shows target work card and compare dialog", app.contains("RefinementTargetWorkCard(") && app.contains("RefinementCandidateCompareDialog("))
         assertTrue("ToolChangeDialog shares target work card and compare dialog", toolChange.contains("RefinementTargetWorkCard(") && toolChange.contains("RefinementCandidateCompareDialog("))
-        assertTrue("DdlEditorDialog offers discard edits action", app.contains("編集を破棄") && app.contains("Discard edits"))
+        assertTrue("DdlEditorDialog offers discard edits action", app.contains("Text(S.discardEdits)"))
     }
 }

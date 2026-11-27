@@ -3,55 +3,32 @@ package app.inku.mobile.ui.settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import app.inku.mobile.ui.i18n.LocalStrings
 import app.inku.mobile.ui.i18n.LocalUiLanguage
 import app.inku.mobile.ui.theme.Dimens
 import app.inku.mobile.ui.theme.LocalInkuColors
 
-data class ThirdPartyNoticeItem(
-    val name: String,
-    val license: String,
-    val note: String,
-)
-
-internal val THIRD_PARTY_NOTICES: List<ThirdPartyNoticeItem> = listOf(
-    ThirdPartyNoticeItem("Jetpack Compose & AndroidX", "Apache-2.0", "UI toolkit, Activity, Lifecycle, Navigation, Room, Security"),
-    ThirdPartyNoticeItem("Kotlin & kotlinx.coroutines", "Apache-2.0", "Language runtime and structured concurrency"),
-    ThirdPartyNoticeItem("OkHttp", "Apache-2.0", "HTTP client for remote model providers"),
-    ThirdPartyNoticeItem("resvg / usvg / tiny-skia", "MPL-2.0 / BSD-3-Clause", "SVG rasterization inside the shared Rust core"),
-    ThirdPartyNoticeItem("Three.js (DDL 3D Viewer)", "MIT", "Interactive 3D view asset bundle"),
-    ThirdPartyNoticeItem("LiteRT / MediaPipe", "Apache-2.0", "On-device local model inference runtime"),
-)
-
+/**
+ * The concept, glossary and project cards of "About inku".
+ *
+ * There is no third-party list here: a hand-written list named six libraries
+ * as if it were every dependency (2026-11-27). The release notices are built
+ * from the dependency inventory by `android/scripts/build_release_notices.py`;
+ * a list on this screen should show that output, not a copy of it.
+ */
 @Composable
 internal fun AboutInkuExtendedSections(
     modifier: Modifier = Modifier,
 ) {
     val isEn = LocalUiLanguage.current.isEnglish
-    var thirdPartyOpen by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -93,43 +70,6 @@ internal fun AboutInkuExtendedSections(
                 "inku は Web・Apple・Android で共通の Rust コアを共有し、同じ指示書からどの環境でも同じ作品を再現できるように作られています。"
             },
         )
-
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(Dimens.radiusCard),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(Dimens.spaceL),
-                verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
-            ) {
-                Text(
-                    if (isEn) "Third-party notices" else "第三者ライセンス",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
-                )
-                Text(
-                    if (isEn) {
-                        "Open-source libraries and components used by inku Android."
-                    } else {
-                        "inku Android が利用しているオープンソースライブラリとコンポーネントの一覧です。"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedButton(
-                    onClick = { thirdPartyOpen = true },
-                    shape = RoundedCornerShape(Dimens.radiusCard),
-                ) {
-                    Text(if (isEn) "View notices (${THIRD_PARTY_NOTICES.size})" else "ライセンス一覧を見る（${THIRD_PARTY_NOTICES.size}件）")
-                }
-            }
-        }
-    }
-
-    if (thirdPartyOpen) {
-        ThirdPartyNoticesDialog(onDismiss = { thirdPartyOpen = false })
     }
 }
 
@@ -147,63 +87,6 @@ private fun AboutCard(title: String, body: String) {
         ) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
             Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-private fun ThirdPartyNoticesDialog(onDismiss: () -> Unit) {
-    val isEn = LocalUiLanguage.current.isEnglish
-    val strings = LocalStrings.current
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxSize().padding(Dimens.spaceL),
-            shape = RoundedCornerShape(Dimens.radiusCard),
-            color = MaterialTheme.colorScheme.surface,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(Dimens.spaceL),
-                verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
-            ) {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (isEn) "Third-party notices" else "第三者ライセンス",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = onDismiss) { Text(strings.close) }
-                }
-                THIRD_PARTY_NOTICES.forEachIndexed { index, entry ->
-                    if (index > 0) HorizontalDivider(color = LocalInkuColors.current.cardHairline)
-                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                entry.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                entry.license,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        Text(
-                            entry.note,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
         }
     }
 }

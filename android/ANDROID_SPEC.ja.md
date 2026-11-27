@@ -1,5 +1,17 @@
 # inku Android 実装メモ
 
+## 2026-11-27 Step 1〜8e の直し：データの復元・働かない設定・カメラの権限・文言
+
+Step 1〜8e の確かめで見つけた問題を直した。下の Step 7・Step 8e の節のうち、ここに書いた所はこの節が置き換える。
+
+- DB のバックアップ（`InkuApplication.backupDatabaseTo`）：開いた接続から `VACUUM INTO` で 1 つのファイルを作り、選んだ文書へ写す。WAL にまだある書き込みも写しに入る（前は `inku.sqlite` の本体だけを写していた）。
+- DB の復元（`InkuApplication.restoreDatabaseFrom`）：選んだファイルを一時ファイルに写し、SQLite の頭と版（10〜`SCHEMA_VERSION`）を確かめる。版がその外なら、何も替えずに断る。今の DB を `noBackupFilesDir/inku-before-restore.sqlite` に 1 つだけ写し、Room を閉じ、本体と `-wal`・`-shm`・`-journal` を替えて、アプリを起動し直す。描いている間は復元できない（前は開いた接続の下でファイルを上書きしていた）。
+- 自動バックアップのスイッチを外した。保存するだけで、写しを作る処理が無かった。
+- 画面から外した物：ユーザープラグイン（取り込み・有効・削除。描画に渡っていなかった）、モデルの「制限・メモ」（レート制限・出力の上限・メモ。送信で使われていなかった）、手書きの制限値の表（core の値から引いていなかった）、手書きの第三者ライセンス一覧（6 件だけで、全ての依存ではなかった）。保存済みの `user_plugins_v1`・`provider_meta_v1` の設定の行は消さず、読まない。
+- 設定の「プラグイン・歳時記・未読語」は「歳時記・未読語」（`SettingsPane.Saijiki`）になった。未読語台帳は組み込みの歳時記だけと照らす。
+- カメラ：アプリ内カメラ（`InAppCameraCapture.kt`）と CameraX の依存を消した。マニフェストの `CAMERA` の権限の宣言も外した。宣言したまま許可を持たないアプリは標準カメラを起動できない（`ACTION_IMAGE_CAPTURE` が `SecurityException` になる）。現像の画面（`CameraDevelopmentSurface`）と ViewModel の現像の仕組みは、呼ぶ所が無いまま残っている。
+- 文言：`InkuApp.kt` の日本語の直書き 62 件は、`InkuStrings` に移すか、外した項目と一緒に消した。英語の「artwork」は用語集に合わせて「work」にした。
+
 ## 2026-11-27 プラグイン・歳時記・未読語・DB バックアップ・制限詳細・ライブラリグループ化（Step 8e）
 
 Step 8e として、設定とライブラリの管理・拡張機能を拡充した。

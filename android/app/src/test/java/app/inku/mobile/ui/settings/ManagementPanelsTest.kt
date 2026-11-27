@@ -3,36 +3,12 @@ package app.inku.mobile.ui.settings
 import app.inku.mobile.data.db.HistoryListItem
 import app.inku.mobile.ui.HistoryGroupMode
 import app.inku.mobile.ui.home.groupLibraryItems
-import java.io.ByteArrayOutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ManagementPanelsTest {
-    @Test
-    fun inspectsJsonAndZipPlugins() {
-        val json = """{"id":"custom-brush","name":"Custom Brush","version":"1.2.0","words":["霞","墨流し"]}"""
-        val res = inspectUserPluginBytes(json.toByteArray(Charsets.UTF_8), "custom-brush.json", now = 1000L)
-        assertNotNull(res.record)
-        assertEquals("custom-brush", res.record!!.id)
-        assertEquals(listOf("霞", "墨流し"), res.record!!.words)
-
-        val baos = ByteArrayOutputStream()
-        ZipOutputStream(baos).use { zos ->
-            zos.putNextEntry(ZipEntry("plugin.json"))
-            zos.write(json.toByteArray(Charsets.UTF_8))
-            zos.closeEntry()
-        }
-        val zipRes = inspectUserPluginBytes(baos.toByteArray(), "custom.zip", now = 2000L)
-        assertNotNull(zipRes.record)
-        assertEquals("custom-brush", zipRes.record!!.id)
-        assertEquals(2, zipRes.record!!.words.size)
-    }
-
     @Test
     fun validatesSqliteMagicHeader() {
         assertTrue(isValidSqliteHeader("SQLite format 3\u0000rest".toByteArray(Charsets.US_ASCII)))
@@ -40,26 +16,13 @@ class ManagementPanelsTest {
     }
 
     @Test
-    fun providerMetaRoundTrips() {
-        val input = mapOf(
-            "openai" to ProviderExtendedMeta(rateLimitRpm = 30, serviceNote = "Tier 2", defaultMaxOutputTokens = 4096),
-        )
-        val parsed = parseProviderMetaMap(serializeProviderMetaMap(input))
-        assertEquals(input, parsed)
-    }
-
-    @Test
-    fun extractsUnreadWordsExcludingBuiltInAndPluginWords() {
+    fun extractsUnreadWordsExcludingBuiltInSaijikiWords() {
         val items = listOf(
             sampleItem("1", "円 未知語X 未知語X 鉛筆"),
-            sampleItem("2", "未知語Y と 霞"),
+            sampleItem("2", "未知語Y と"),
         )
-        val plugins = listOf(
-            UserPluginRecord("p1", "P1", "1.0", enabled = true, words = listOf("霞"), sourceFileName = "p1.json", importedAt = 1L),
-        )
-        val unread = extractUnreadWords(items, plugins).toMap()
+        val unread = extractUnreadWords(items).toMap()
         assertFalse(unread.containsKey("鉛筆"))
-        assertFalse(unread.containsKey("霞"))
         assertEquals(2, unread["未知語X"])
         assertEquals(1, unread["未知語Y"])
     }

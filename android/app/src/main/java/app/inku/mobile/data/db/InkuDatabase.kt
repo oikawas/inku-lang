@@ -40,7 +40,7 @@ abstract class InkuDatabase : RoomDatabase() {
 
     companion object {
         const val SCHEMA_VERSION = 18
-        private const val DB_NAME = "inku.sqlite"
+        internal const val DB_NAME = "inku.sqlite"
 
         val MIGRATION_12_13: Migration = HistoryDdlNullableMigration
         val MIGRATION_13_14: Migration = HistoryDdlUnifiedMigration

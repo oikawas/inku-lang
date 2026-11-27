@@ -769,6 +769,60 @@ interface InkuStrings {
     val exportFailed: (String) -> String
     val copy: String
     val providerLabel: String
+
+    // The iPhone-parity screens (2026-11-26..27): settings home, image tab,
+    // viewer, lineage and display settings.
+    val settingsQuickSwitches: String
+    val uiModeCustom: String
+    val settingsDisplayAndControls: String
+    val settingsStudioAndDrawing: String
+    val drawDefaultsTitle: String
+    val drawDefaultsSubtitle: String
+    val drawDefaultsPaneSubtitle: String
+    val settingsConnectionsAndModels: String
+    val settingsExportAndLimits: String
+    val settingsVocabularyAndData: String
+    val saijikiPaneTitle: String
+    val saijikiPaneSubtitle: String
+    val dataPaneTitle: String
+    val dataPaneSubtitle: String
+    val settingsAboutAndLogs: String
+    val aboutInku: String
+    val drawingLogTitle: String
+    val drawingLogSubtitle: String
+    val drawingLogPaneSubtitle: String
+    val imageUploadNoticeTitle: String
+    val imageUploadNoticeBody: String
+    val continueAction: String
+    val discardEdits: String
+    val ddlRangeCursorHint: String
+    val imageTab: String
+    val workInfo: String
+    val shareCardTitle: String
+    val shareCardSubtitle: String
+    val lineageOverview: String
+    val lineageColophonButton: String
+    val lineageReadColophon: String
+    val selectionDone: String
+    val expandAll: String
+    val workPackExportShort: String
+    fun lineageExpandChildren(hidden: Int): String
+    fun lineageCollapseChildren(children: Int): String
+    val lineageDetails: String
+    val startMultiSelect: String
+    val clipboardImageSize: String
+    val clipboardImageSizeSubtitle: String
+    val showCaptionInViewer: String
+    val drawWaitMotionToggle: String
+    val captionSettingsTitle: String
+    val captionSettingsSubtitle: String
+    val drawMotionTitle: String
+    val drawMotionSubtitle: String
+    val enableDrawMotion: String
+    val generationInfoDetails: String
+    val generationInfoPrompt: String
+    /** Between the Japanese color names of a catalog in the selection sheet. */
+    val paletteNameSeparator: String
 }
 
 /**

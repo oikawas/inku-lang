@@ -33,11 +33,11 @@ class CameraPhotoPickerInputTest {
     fun cameraRequestGoesStraightToTheCapture() {
         val viewModel = projectFile("app/src/main/java/app/inku/mobile/ui/InkuViewModel.kt").readText()
         val begin = viewModel.substring(
-            viewModel.indexOf("private fun beginCameraInput()"),
-            viewModel.indexOf("private fun startCameraCapture()"),
+            viewModel.indexOf("fun requestCameraCaptureDirect()"),
+            viewModel.indexOf("private fun launchSystemCameraCapture()"),
         )
 
-        assertTrue(begin.contains("startCameraCapture()"))
+        assertTrue(begin.contains("launchSystemCameraCapture()"))
         // The picker, the source chooser and the overwrite question were
         // removed with their screens; nothing in the view model waits on them.
         for (gone in listOf("onPhotoPickerResult", "photoPickerRequests", "ChoosingSource", "PickingPhoto", "AwaitingOverwriteConfirmation")) {

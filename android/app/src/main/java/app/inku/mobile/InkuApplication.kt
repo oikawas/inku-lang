@@ -21,6 +21,9 @@ private const val MIGRATION_LOG_TAG = "InkuMigration"
 /** The report of the Saijiki v4 migration, kept in the app's files for the count. */
 internal const val MIGRATION_REPORT = "saijiki-v4-migration.json"
 
+/** The database as it was just before the last restore from a file. */
+internal const val PRE_RESTORE_COPY = "inku-before-restore.sqlite"
+
 class InkuApplication : Application() {
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     internal val activityForeground = kotlinx.coroutines.flow.MutableStateFlow(false)
@@ -98,6 +101,50 @@ class InkuApplication : Application() {
                 }
             }
             is RoomV10ResetCoordinator.Result.Refused -> result
+        }
+    }
+
+    /**
+     * Writes a consistent single-file copy of the open database to [target].
+     *
+     * `VACUUM INTO` reads through the open connection, so the pages still in
+     * the WAL are in the copy. Copying `inku.sqlite` itself would leave them
+     * out (2026-11-27, the first version of the backup did that).
+     */
+    fun backupDatabaseTo(target: java.io.File) {
+        target.delete()
+        database.openHelper.writableDatabase.execSQL("VACUUM INTO ?", arrayOf<Any>(target.absolutePath))
+    }
+
+    /**
+     * Replaces the database with [source] and leaves the process ready to restart.
+     *
+     * The database is closed before its files are replaced; replacing them under
+     * an open connection can corrupt the file. A [source] whose version Room
+     * would not open without a reset is refused here, before anything is
+     * touched. The current database is first copied to [PRE_RESTORE_COPY] in the
+     * no-backup folder (one copy, overwritten by the next restore).
+     *
+     * After this returns the database is closed; the caller restarts the app.
+     */
+    fun restoreDatabaseFrom(source: java.io.File) {
+        // Read-write: [source] is the caller's own temporary copy, and a
+        // read-only open of a WAL-mode file without its `-shm` can fail.
+        val version = android.database.sqlite.SQLiteDatabase.openDatabase(
+            source.absolutePath, null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE,
+        ).use { it.version }
+        require(RoomV10ResetCoordinator.isNonDestructiveVersion(version)) {
+            "unsupported database version $version"
+        }
+        synchronized(databaseLock) {
+            databaseInstance?.let { open ->
+                backupDatabaseTo(noBackupFilesDir.resolve(PRE_RESTORE_COPY))
+                open.close()
+            }
+            databaseInstance = null
+            val path = getDatabasePath(InkuDatabase.DB_NAME)
+            listOf("", "-wal", "-shm", "-journal").forEach { java.io.File(path.path + it).delete() }
+            source.copyTo(path, overwrite = true)
         }
     }
 

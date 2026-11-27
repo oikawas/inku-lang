@@ -81,8 +81,9 @@ server's history database; without it nothing is saved.
 inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨川で撮影" --vision-model chatgpt:gpt-6-luna --save-history -o ./out --png
 ```
 
-An image run takes no description, `--input-mode`, sketch, `--wild`,
-`--stage1-model` or `--include-thinking`, and refuses them.
+An image run takes no description, `--input-mode`, sketch (`--sketch`,
+`--sketch-grain`, `--sketch-text`), `--route`, `--composition`, `--wild`,
+`--stage1-provider`, `--stage1-model` or `--include-thinking`, and refuses them.
 
 ## List history, with or without the drawings
 
@@ -174,7 +175,7 @@ It needs the checkout's pinned Rust toolchain and cached dependencies, and build
 incrementally offline on every invocation. It requires no server or login.
 
 ```sh
-inku-cli render-local --from-work-file review-set/items/001-F3DE.json --core-root /path/to/product-copy --output test.svg
+inku-cli render-local --from-work-file cli/out/review-set/items/001-F3DE.json --core-root /path/to/product-copy --output test.svg
 inku-cli render-local --file score.json --color-map colors.json --catalog-id sea_stone --render-seed 6902696091315693 --canvas-aspect square --canvas-height 1000 --svg-profile display --no-wild --output test.svg --png test.png
 ```
 

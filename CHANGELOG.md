@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The inku-cli reference (`manual/en/cli-reference.md`, its Japanese twin, the reference for AI and the CLI README) is brought up to date with the commands: the `workpack` and `single-user` commands, the `models` defaults, flags and defaults that were missing (render-local, analyze, contact-sheet, history, history-export, unread-words, colophon, user update), the flags an image run refuses, when `--summary-json` writes a file, and statements that no longer matched (`--sketch` is a switch, `--instruction-lang` sets the DDL's language, the lineage command has no promotion).
+
 - Deleting a plugin or switching it on or off with an id that is not of the `Namespace.name` form answers 404 "plugin not found", as export does, instead of a server error.
 
 - Android's and Swift's generation information also show Web's "Output limit" row. Android counts cut and reduced sends per stage into the work's saved metadata; Swift keeps the cut and the mark in each saved send record.

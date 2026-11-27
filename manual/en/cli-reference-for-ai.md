@@ -2,7 +2,7 @@
 
 This document serves as a guideline for AI agents to operate the `inku-server` via command line and paint works autonomously, evaluate them visually, and refine them while tracking lineage nodes.
 
-It covers inku v2.15.329 (Web Build 1405). The full flag list lives in the `inku-cli Reference`.
+It covers inku v2.15.410 (Web Build 1486). The full flag list lives in the `inku-cli Reference`.
 
 Future tests and comparisons that call a real provider use these models (two routes: Sign in with ChatGPT and Gemini API (Cloud)). Exclude NVIDIA NIM from candidates, defaults, fallbacks, and Vision evaluation.
 
@@ -88,9 +88,9 @@ Compare the exported PNGs under the same viewing conditions. Check the descripti
 
 ### 0.5 `plugin`
 
-* **`plugin list`** — Returns loaded and rejected v2 packages with reasons.
+* **`plugin list`** — Returns loaded and rejected v2 packages with reasons as JSON.
 * **`plugin validate <FILE>`** — Sends a local v2 JSON or zip to the management API for all three checks.
-* **`plugin preview <FILE>`** — Draws a v2 package, definition or DDL export without installing it, writing SVGs and `index.html` to `--out-dir` (`plugin-preview` by default). `--ddl`, `--before`, `--lang`, `--seed` (repeatable; 1 2 3 4 by default), `--png`, `--strict`. Exit 1 when a drawing cannot be made.
+* **`plugin preview <FILE>`** — Draws a v2 package, definition or DDL export without installing it, writing SVGs and `index.html` to `--out-dir` (`plugin-preview` by default). `--ddl`, `--before`, `--lang`, `--seed` (repeatable; 1 2 3 4 by default), `--png`, `--strict`. Exit 1 when a drawing cannot be made, or with `--strict` when any drawing reports diagnostics.
 * `plugin validate` requires an administrator session; `plugin list` and `plugin preview` require only a signed-in session. Keep test artifacts untracked.
 
 ### 0.6 `reference`

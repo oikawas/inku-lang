@@ -2,7 +2,7 @@
 
 inku-cli controls the same public HTTP API as the Web UI. It uses the stored session, while the server enforces the permissions that follow from the `users`, `leaders`, and `admins` groups.
 
-It covers inku v2.15.329 (Web Build 1405).
+It covers inku v2.15.410 (Web Build 1486).
 
 ## Basics
 
@@ -29,7 +29,8 @@ Run inku-cli COMMAND --help for the complete option list. This document states w
 | replay | Draw a saved work again with the current engine, compare it with the saved SVG, and optionally save it as a child (the web's `Replay`) |
 | render-local | Render and compare Score offline with a chosen checkout's core; no server connection or DB save |
 | demo-instruction | Write a demo description |
-| history / history-export | List or export history by hash. `history show` / `history png` read one work by its UUID |
+| history / history-export | List or export history by hash. `history show` / `history png` read one work by its UUID or its first characters |
+| workpack | Export (`export`), preview (`plan`) and import (`import`) a work pack |
 | unread-words | Show the user's ledger; administrators may use --all |
 | contact-sheet / analyze / ddl-compare | Compare and analyze local artifacts (`analyze --replay` and `analyze --census --history` call the server's API) |
 | rasterize | Burn a folder of SVGs to PNG, one child process per file; `--workers` sets how many run at once |
@@ -38,6 +39,7 @@ Run inku-cli COMMAND --help for the complete option list. This document states w
 | plugin | List and validate declarative DDL plugins, and draw a plugin file's words without installing it (preview) |
 | reference | Dump the implementation vocabulary and constant tables, read-only |
 | user / group | Manage user accounts and groups |
+| single-user | Show or change the account a single-user server opens as |
 | config | Show and update the server's system settings |
 | api | Call any public API with an explicit HTTP method |
 | ddl-export / export-card | Export a saved work's DDL, or write a shareable card (PNG) |
@@ -56,10 +58,14 @@ Settings live in `~/.config/inku-cli/config.json` (`INKU_CLI_CONFIG` names anoth
 | `login --username` / `-u` | The user name to log in with. Required |
 | `login --password` / `-p` | The password. If omitted, you are asked for it interactively |
 | `models --vision-provider` | Save the default Vision provider. The choices are the same list as the other provider flags |
+| `models --stage1-provider` | Save the default provider for Stage 1 and Stage 2, used by paint and batch when they are not given one. It is not part of the model name |
+| `models --stage1-model` | Save the default drawing model for paint and batch |
+| `models --vision-model` | Save the default Vision model for reading an image |
+| `models --color-catalog` | Save the default server color catalog for paint and batch |
 
 ## Flags for paint and batch
 
-paint and batch take the same flags, except that only paint draws from an image and takes `--full-json`. batch alone takes `--continue-on-error`, `--summary-json PATH` (default `OUT_DIR/analysis-summary.json`) and `--composition-count N`. **A flag you omit falls back to the server default, and the server default is not always the Web UI default.**
+paint and batch take the same flags, except that only paint draws from an image and takes `--full-json`. batch alone takes `--continue-on-error`, `--summary-json PATH` (default `OUT_DIR/analysis-summary.json` only when `--out-dir` is given; otherwise no file is written, and the JSON still goes to standard output) and `--composition-count N`. **A flag you omit falls back to the server default, and the server default is not always the Web UI default.**
 
 ### Input and output
 
@@ -68,7 +74,7 @@ For limits they record the values used in `render_limits` and their origin in `r
 
 | Flag | Contents |
 |---|---|
-| `--file FILE` / `-f` | Read the description or DDL from a UTF-8 file; `-` means stdin for both paint and batch. For batch, each non-empty line is one work; with `--input-mode ddl`, a title line (a line of only `"lighthouse"`) is not a work |
+| `--file FILE` / `-f` | Read the description or DDL from a UTF-8 file; `-` means stdin for both paint and batch. For batch, each non-empty line is one work; with `--input-mode ddl`, a title line (a line holding only one name in 「」, `"…"` or `“…”`, such as `"lighthouse"`) is not a work |
 | `--out-dir DIR` / `-o` | Destination for JSON, SVG, and PNG output |
 | `--prefix P` | Output filename prefix |
 | `--png` | Also write PNG when `--out-dir` is set |
@@ -78,7 +84,7 @@ For limits they record the values used in `render_limits` and their origin in `r
 | `--ddl-file PATH` | **`render-score` only.** Reads the instructions from a file; `-` means stdin. Cannot be combined with `--ddl-text` |
 | `--save-history` | Add the drawing to the server's history database as a work. Without it no work is saved, though the drawing still counts toward the generation count. This holds for `--image` too |
 | `--history-input TEXT` | The description shown as the work's input in history. It is not sent to the models; without it, the description itself is recorded |
-| `--save-artifacts` / `--no-save-artifacts` | Whether the server stores artifacts |
+| `--save-artifacts` / `--no-save-artifacts` | Whether the server stores the output files (SVG, JSON, PNG) with the saved work. Without `--save-history` nothing is saved; omitted, the server default applies |
 | `--full-json` | Print the full response |
 | `--no-progress` | Disable the elapsed-time animation |
 
@@ -91,7 +97,7 @@ For limits they record the values used in `render_limits` and their origin in `r
 | `--provenance-file PATH` | Read the source note from a UTF-8 file; `-` means stdin |
 | `--vision-model MODEL` | The Vision model that writes the DDL. Defaults to the one saved with `models --vision-model` |
 
-With `--image`, the description, `--input-mode`, the sketch flags, `--wild`, `--stage1-provider` / `--stage1-model` and `--include-thinking` are refused. The color catalog, seeds, `--limits`, `--out-dir`, `--png` and `--save-history` work as for a description.
+With `--image`, the description, `--input-mode`, the sketch flags, `--route`, `--composition`, `--wild`, `--stage1-provider` / `--stage1-model` and `--include-thinking` are refused. The color catalog, seeds, `--limits`, `--out-dir`, `--png` and `--save-history` work as for a description.
 
 ```sh
 uv run inku-cli paint --image photo.jpg --provenance "Taken by the Kamo River, Kyoto, October 2026" --vision-model chatgpt:gpt-6-luna --save-history -o ./out --png
@@ -101,7 +107,7 @@ uv run inku-cli paint --image photo.jpg --provenance "Taken by the Kamo River, K
 
 | Flag | Contents |
 |---|---|
-| `--sketch` | Enable a sketch that adds place and light alongside the original description for interpretation. Both server and Web UI default to off. Current choices are off/on |
+| `--sketch` | Enable a sketch that adds place and light alongside the original description for interpretation. Both server and Web UI default to off. A switch with no value |
 | `--sketch-grain {fine,coarse}` | Compatibility flag for old works; unused by the current sketch |
 | `--sketch-text TEXT` | Use this sketch text instead of asking for a sketch from life, replaying a saved or hand-edited sketch |
 | `--route {stages,read_and_draw}` | How the description is drawn: `stages` (the current stages, the default) or `read_and_draw` (read from the speaker's eye, written as DDL and corrected once beside its drawing). With read and draw, `--sketch` passes through the reading and `--sketch-text` is an edited reading |
@@ -133,7 +139,7 @@ Variation is retired. The old amplitude and seed flags are rejected. Saved varia
 | Flag | Contents |
 |---|---|
 | `--stage1-provider` / `--stage1-model` | The drawing model, written as `provider:model` (for example `chatgpt:gpt-6-luna`), used for both stages. `--stage1-provider` is only shown in the run summary and is not sent |
-| `--instruction-lang {auto,ja,en}` | Description language |
+| `--instruction-lang {auto,ja,en}` | The language of the instructions (DDL) written from the description; `auto` follows the description's language |
 | `--ui-lang LANG` | The value recorded as the UI language |
 | `--include-thinking` | Accepted for compatibility only; the server always returns `thinking` as null |
 
@@ -167,7 +173,9 @@ uv run inku-cli render-local --core-root /path/to/inku-lang \
 
 | Flag | Contents |
 |---|---|
+| `--composition-seed SEED` | Placement seed; defaults to the render (performance) seed |
 | `--canvas-height PX` | Canvas height in pixels; the width follows from the chosen aspect. When omitted: with `--from-work-file` and no `--canvas-aspect`, the saved SVG's size; otherwise the selected checkout's base height (1000 in the current source). Giving `--canvas-aspect` also stops the saved SVG's size from being inherited |
+| `--svg-profile {display,editable,compat,live}` | Output profile; inherits the work's profile, otherwise `display` |
 | `--wild` / `--no-wild` | Remove / keep the stroke-amplitude ceiling. When omitted: with `--from-work-file`, the work's record; with `--file`, off |
 
 Both inputs require a current compiled Score with `resource_policy.hard_policy` and `resource_policy.operational_budget`; this is not a general migration command for old Scores. (a) inherits the work's color map, seeds, canvas, profile, wild setting, and limits, and compares bytes with its saved SVG when present. (b) uses core defaults for unspecified conditions. `--limits` accepts only the four replay ceilings and rejects values above the Score's saved hard policy. `--compare-svg FILE` adds another SVG byte comparison. JSON on stdout records hashes, timings, selected conditions, and checkout HEAD / dirty state, among other provenance. No DB save occurs. Equality across different source or conditions is not guaranteed.
@@ -183,7 +191,7 @@ uv run inku-cli replay WORK_ID --out-dir replay-out --png
 uv run inku-cli replay WORK_ID --save-child
 ```
 
-The JSON on standard output records the engine versions at saving and now (`recorded_render_engine_version`, `render_engine_version`, `version_changed`), the `render_hash`, the SHA-256 of the replay and of the saved SVG, and whether the two are byte-identical (`svg_equal`). With `--save-child` the server draws the work once more and saves the child only when that matches the replay shown, returning its `child_id`; otherwise it answers 409 and saves nothing.
+The JSON on standard output records the engine versions at saving and now (`recorded_render_engine_version`, `render_engine_version`, `version_changed`), the `render_hash`, the SHA-256 of the replay and of the saved SVG, and whether the two are byte-identical (`svg_equal`). With `--save-child` the server draws the work once more and saves the child only when that matches the replay shown, returning its `child_id`; otherwise it answers 409 and saves nothing. The SVG and the Score are in the output only with `--full-json`.
 
 ## Analyzing and comparing artifacts (analyze, contact-sheet)
 
@@ -191,18 +199,22 @@ The JSON on standard output records the engine versions at saving and now (`reco
 |---|---|
 | `analyze --diversity` | Compute diversity metrics and write INPUT_DIR/diversity-summary.json; `-o` changes the destination |
 | `analyze --census` | Report frequent mechanical motif signatures with thumbnail examples; written to INPUT_DIR/motif-census.json (`-o` changes it) |
-| `analyze --census --history` | Use the logged-in user's history instead of INPUT_DIR; cannot be combined with INPUT_DIR. `--history` is used together with `--census` |
+| `analyze --census --history` | Use the logged-in user's history instead of INPUT_DIR; cannot be combined with INPUT_DIR. `--history` is used together with `--census`. The JSON is written only when `-o` is given |
 | `analyze --replay N` | Used with `--diversity`. When N is 2 or more, each sampled score is drawn 2N times: N composition seeds with the render seed fixed, and N render seeds with the composition seed fixed. Calls the server's API. N of 1 or less draws nothing |
 | `analyze --replay-limit M` | The maximum number of scores to replay (default 5, minimum 1), taken from the head of the loaded works |
+| `analyze --canvas-aspect ID` | The canvas shape of the `--replay` renders (default `square`) |
+| `contact-sheet -o PATH` | The output PNG (default `INPUT_DIR/contact-sheet.png`) |
+| `contact-sheet --columns N` | Thumbnails per row, at least 1 (default 5) |
+| `contact-sheet --thumb-size PX` | Width and height of each thumbnail box, at least 64 (default 220) |
 | `contact-sheet --order {name,similarity}` | The order. `name` (default) sorts by file name. `similarity` places each image next to the one with the closest composition, reading the Score JSON in the folder |
 
 ## History and feedback
 
 | Command | Main flags |
 |---|---|
-| `history` | `--limit` / `--offset` / `--query` / `--starred` / `--for-revision` / `--for-share` / `--no-svg` (leaves each work's drawing out of the listing; `svg` comes back empty) |
-| `history-export` | `--from` / `--to` (a range of hash suffixes) / `--out-dir` / `--columns` / `--thumb-size` / `--starred` / `--for-revision` / `--for-share` |
-| `unread-words` | `--all` (administrator-only aggregate) / `--limit` / `--all-pages` (fetch all pages for the current user; requires a compatible server) |
+| `history` | `--limit` (default 20, 1 to 100) / `--offset` (default 0) / `--query` / `--starred` / `--for-revision` / `--for-share` / `--no-svg` (leaves each work's drawing out of the listing; `svg` comes back empty) |
+| `history-export` | `hashes` (positional; the last characters of render hashes, narrowed first by `--query`) / `--from` / `--to` (a range of hash suffixes) / `--query` (`-q`) / `--out-dir` (receives a contact sheet PNG and JSON; the PNG needs the core wheel, `inku_render`) / `--columns` / `--thumb-size` / `--starred` / `--for-revision` / `--for-share` |
+| `unread-words` | `--all` (administrator-only aggregate) / `--limit` (default 100, 1 to 500; up to 2000 with `--all`) / `--all-pages` (fetch all pages for the current user; requires a compatible server) |
 | `history share` | `--to-user` / `--to-group` (one or the other) / `--permission {read,write}` |
 | `history unshare` | `--to-user` / `--to-group` (one or the other) |
 | `history acl` | (the work ID only) shows who else may see or change that work |
@@ -211,7 +223,7 @@ The JSON on standard output records the engine versions at saving and now (`reco
 | `history show WORK_ID` | `--part {all,description,ddl,score}`. Prints the work's description (the author's own words), DDL and JSON Score. The default `all` prints `id`, `at`, `description`, `ddl` and `score` as one JSON object; `description` and `ddl` print that text alone, and `score` prints the JSON Score alone |
 | `history png WORK_ID` | `--out` / `-o` (required; a path ending in `/`, or an existing directory, gets `<UUID>.png` inside it) / `--size` (pixels on the longer side, at least 64, default 1024). Rasterizes the saved display SVG into a PNG of the drawing alone, for showing a work to an AI |
 
-`WORK_ID` is the work's UUID. The `#` copy buttons on the web canvas and in the library copy it, and the history preview shows its first eight characters. Its first few characters are enough; when they fit more than one work, the command stops and lists the candidates. Unlike the hash, no two works share a UUID and it never changes after the work is saved.
+`WORK_ID` is the work's UUID, or its first characters. The `#` copy buttons on the web canvas and in the library copy it, and the history preview shows its first eight characters. Its first few characters are enough; when they fit more than one work, the command stops and lists the candidates. Unlike the hash, no two works share a UUID and it never changes after the work is saved.
 
 `--for-revision` narrows to works carrying the revision mark. That mark is independent of the star.
 `--for-share` narrows to the works their owner has opened to an organisation group. That mark is independent too, and the three can be combined.
@@ -232,7 +244,7 @@ somebody else's.
 
 | Flag | Contents |
 |---|---|
-| `ddl-export WORK_ID --output` / `-o` | Output file. The `inku.ddl-export.v2` JSON contains the work's DDL and definitions and notes selected by saved locks |
+| `ddl-export WORK_ID --output` / `-o` | Output file; without `-o` the JSON goes to standard output. The `inku.ddl-export.v2` JSON contains the work's DDL and definitions and notes selected by saved locks |
 | `export-card HASH --out` / `-o` | The destination PNG path. A path ending in `/`, or an existing directory, receives the file as `inku-card-<the work's short hash>-<layout>.png`. Any other path is written as the PNG file itself. Required |
 | `export-card --layout {square,portrait}` | `square` is a 1080×1080 sheet; `portrait` is 1080×1350 |
 | `export-card --no-seal` | Leave off the small `inku` mark printed on the sheet. By default it is printed |
@@ -284,7 +296,7 @@ Each drawing prints one line: the word, seed, outcome (`ok`, `diagnostics`, `fai
 
     uv run inku-cli colophon ITEM_ID --language en --dry-run
 
-A vision-capable model reads one branch, from the origin to the target work, in the first person and in generation order. By default the signed colophon is appended and stored; `--dry-run` prints to stdout without saving. `--vision-model` chooses the reader (`--model` is the legacy alias).
+A vision-capable model reads one branch, from the origin to the target work, in the first person and in generation order. By default the signed colophon is appended and stored; `--dry-run` prints to stdout without saving. `--vision-model` chooses the reader (`--model` is the legacy alias). `--language` defaults to `ja`. `--json` prints the whole response, and `--output FILE` also writes the recitation body to a UTF-8 file.
 
 The colophon is neither an evaluation nor a selection command. It must not be connected to painting, refinement, or branch choice.
 
@@ -299,7 +311,7 @@ The colophon is neither an evaluation nor a selection command. It must not be co
 | `single-user show` | Show which account a single-user server opens as, and who else could |
 | `single-user set USER_ID` | Move it to another account, which must hold `admins` |
 
-`user` requires a session in `admins` or `leaders`. `group list` is open to both; `group create`, `group update` and `group delete` need `admins`. `config` requires one in `admins`. `user create` takes the permission groups as `--permission-group {users,leaders,admins}`, which may be repeated. Existing limits, log retention policy, and DB backup settings are `config` subjects. Painting concurrency has no dedicated flags; set it with `api PUT /api/settings/render-concurrency` and read the `render_concurrency` field of `api GET /api/settings/status` (see [Server Configuration §2.3](server-configuration.md#23-artifacts-and-concurrency)).
+`user` requires a session in `admins` or `leaders`. `group list` is open to both; `group create`, `group update` and `group delete` need `admins`. `group delete` is refused with 409 while accounts still belong to the group, and it also removes the group's sharing grants. `config` requires one in `admins`. `single-user` needs an `admins` session; `single-user set` is refused with 400 when single-user mode is off, or when the account does not exist or does not hold `admins`. `user create` takes the permission groups as `--permission-group {users,leaders,admins}`, which may be repeated. Existing limits, log retention policy, and DB backup settings are `config` subjects. Painting concurrency has no dedicated flags; set it with `api PUT /api/settings/render-concurrency` and read the `render_concurrency` field of `api GET /api/settings/status` (see [Server Configuration §2.3](server-configuration.md#23-artifacts-and-concurrency)).
 
 ### user flags
 
@@ -309,8 +321,9 @@ The colophon is neither an evaluation nor a selection command. It must not be co
 | `user update --username` | Change the user name |
 | `user update --email` | Change the email address |
 | `user update --password` | Change the password. This works only when an `admins` member resets another account; every other change needs the current password, which this command cannot send, so use `api PATCH /api/users/ID --data '{"password":…,"current_password":…}'` |
+| `user update --permission-group {users,leaders,admins}` | Replace the permission groups; repeat to grant several |
 | `user update --group-id ID` | Change the user group the account belongs to |
-| `user delete --cascade` | Also delete the account's generation history. Without it, an account that has history is not deleted, and the server answers 409 |
+| `user delete --cascade` | Also delete the account's generation history and lineage nodes. Without it, an account that has history is not deleted, and the server answers 409 |
 
 ### config update flags
 
@@ -395,7 +408,7 @@ Poll until `busy=false` and `result` is present, then inspect the completed resu
 
 ## Commands for autonomous operation and quality improvement
 
-These commands serve automated painting, evaluation, and the autonomous refinement loop that walks the lineage tree. The procedure itself lives in `inku-cli Reference for AI Autonomous Operation and Testing`.
+These commands serve automated painting, evaluation, and the autonomous refinement loop that walks the lineage tree. The procedure itself lives in `inku-cli AI Autonomous Operation & Testing Reference`.
 
 ### 1. Lineage
 
@@ -441,7 +454,7 @@ Autonomous assessment by a Vision model, and reporting of words the interpreter 
   ```sh
   uv run inku-cli review evaluate drawing.png --model VISION_MODEL
   ```
-  Sends the rendered image to the Vision model and returns a 0–100 score for color harmony, composition balance, negative space pressure, and overall visual eventfulness, together with a one-sentence summary. It needs the `NVIDIA_API_KEY` (or `NVIDIA_NIM_API_KEY`) environment variable. Without a Vision setting it uses `nvidia/neva-22b`. `--prompt` replaces the default evaluation prompt with the given text.
+  Sends the rendered image to the Vision model. The prompt asks for a 0–100 score for each of color harmony, composition balance, negative space pressure, and overall visual eventfulness, and a one-sentence summary; the CLI prints the model's reply as the `evaluation` text without parsing it. It needs the `NVIDIA_API_KEY` (or `NVIDIA_NIM_API_KEY`) environment variable. Without a Vision setting it uses `nvidia/neva-22b`. `--prompt` replaces the default evaluation prompt with the given text.
 * **Report an unread word**:
   ```sh
   uv run inku-cli review unread "usuzumi" --context "draw a circle on a pale ink ground"

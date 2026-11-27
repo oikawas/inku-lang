@@ -2,7 +2,7 @@
 
 本ドキュメントは、AIエージェントが `inku-server` をコマンドラインから操作し、自律的に作品の生成、評価、および「系譜（Lineage）」を駆使した「推敲（Refine/Vary）」の品質向上プロセスをテスト・実行するためのガイドラインです。
 
-対象はinku v2.15.329（Web Build 1405）です。旗の全一覧は`inku-cli リファレンス`が持ちます。
+対象はinku v2.15.410（Web Build 1486）です。旗の全一覧は`inku-cli リファレンス`が持ちます。
 
 今後の実providerテスト・比較では、次のモデルを使います（接続はChatGPT でサインインとGemini API（Cloud）の2系統）。NVIDIA NIMは候補・既定・fallback・Vision評価から外します。
 
@@ -90,7 +90,7 @@ uv run inku-cli lineage show PARENT_ID
 
 * **`plugin list`** — ロード済み／拒否された v2 パッケージと理由を JSON で取得します。
 * **`plugin validate <FILE>`** — ローカルの v2 JSON または zip を管理 API の三段階の検査へ送ります。
-* **`plugin preview <FILE>`** — v2 のパッケージ・定義・書き出しファイルを導入せずに描き、`--out-dir`（既定 `plugin-preview`）に SVG と `index.html` を書きます。`--ddl`・`--before`・`--lang`・`--seed`（繰り返し、既定 1 2 3 4）・`--png`・`--strict`。描けない描画があると終了コード 1。
+* **`plugin preview <FILE>`** — v2 のパッケージ・定義・書き出しファイルを導入せずに描き、`--out-dir`（既定 `plugin-preview`）に SVG と `index.html` を書きます。`--ddl`・`--before`・`--lang`・`--seed`（繰り返し、既定 1 2 3 4）・`--png`・`--strict`。描けない描画があると終了コード 1。`--strict` を付けると、診断を報告する描画があっても終了コード 1。
 * `plugin validate` は管理者セッション、`plugin list` と `plugin preview` はログイン済みセッションで実行できます。試験で生成するファイルは Git 追跡しません。
 
 ### 0.6 `reference`

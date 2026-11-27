@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- inku-cli のリファレンス（`manual/ja/cli-reference.md` と英語版、AI 向けのリファレンス、CLI の README）を今の命令に合わせました。`workpack` と `single-user` の命令、`models` の既定、抜けていた旗と既定値（render-local・analyze・contact-sheet・history・history-export・unread-words・奥書・user update）、画像から描くときに断る旗、`--summary-json` がファイルを書く時を足し、合わなくなっていた記述（`--sketch` は値の無い旗、`--instruction-lang` は DDL の言語、系譜の命令に昇格は無い）を直しました。
+
 - `Namespace.name` の形でない id でプラグインを消す・有効と無効を切り替えると、Server の誤り（500）でなく、書き出しと同じ 404「plugin not found」を返すようにしました。
 
 - Android と Swift の作品の生成情報にも、Web と同じ「出力の上限」の行を足しました。Android は切れた送りと浅く送った送りを段ごとに数えて作品のメタに保存し、Swift は送りごとの記録に上限切れと印を残します。

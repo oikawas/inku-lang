@@ -2,7 +2,7 @@
 
 inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです。保存済みセッションを使い、`users`・`leaders`・`admins`のどの権限グループに属するかによる権限判定はサーバーが行います。
 
-対象はinku v2.15.329（Web Build 1405）です。
+対象はinku v2.15.410（Web Build 1486）です。
 
 ## 基本操作
 
@@ -21,7 +21,7 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 | models | CLI既定の描画モデル（指示書を書く工程と補完に共通）・Visionモデルと色カタログの設定 |
 | paint / batch | 記述または指示書から単体・一括描画 |
 | refine | 既存作品から要素（構図・色）を推敲し派生を生成・保存 |
-| lineage | 作品の系譜（親・子・兄弟）ツリーの探索表示、中間ノードの昇格 |
+| lineage | 作品の系譜（親・子・兄弟）ツリーの探索表示 |
 | colophon | 起点から対象作品までの一本の枝を、追記専用の読みとして朗読 |
 | inspect | 同一記述に対する複数モデルの解釈・描画を順に実行して比較 |
 | review | Vision による視覚的評価、および未読語フィードバック |
@@ -29,7 +29,8 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 | replay | 保存済み作品を現行engineで描き直して保存済みSVGと比較し、必要なら子として保存（Webの`再演`） |
 | render-local | 指定checkoutのcoreでScoreをoffline描画・比較。サーバー接続・DB保存なし |
 | demo-instruction | デモ用記述の生成 |
-| history / history-export | 履歴一覧とhash指定の書き出し。`history show` / `history png` はUUIDで1作品を読み出す |
+| history / history-export | 履歴一覧とhash指定の書き出し。`history show` / `history png` はUUID（先頭数文字でも可）で1作品を読み出す |
+| workpack | 作品パックの書き出し（export）、確認（plan）、取り込み（import） |
 | unread-words | 本人の未読語台帳。管理者は --all で全体集計 |
 | contact-sheet / analyze / ddl-compare | ローカル成果物の比較・解析（`analyze --replay` と `analyze --census --history` はサーバーのAPIを呼ぶ） |
 | rasterize | SVGのフォルダをPNGへ焼く。1ファイル1子プロセスで、`--workers` で同時に走らせる本数を決める |
@@ -38,6 +39,7 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 | plugin | 宣言的DDLプラグインの一覧、検証、導入せずに描いて確かめる（preview） |
 | reference | 実装内の語彙・定数テーブルの読み取り専用ダンプ |
 | user / group | ユーザーアカウントとグループの管理 |
+| single-user | 単独利用モードでサーバーが開くアカウントの表示と変更 |
 | config | サーバーのシステム設定の表示と更新 |
 | api | 任意の公開APIをHTTP method指定で操作 |
 | ddl-export / export-card | 保存済み作品のDDLの書き出し、共有用カード（PNG）の書き出し |
@@ -55,11 +57,15 @@ inku-cliはWeb UIと同じ公開HTTP APIを操作するクライアントです�
 |---|---|
 | `login --username` / `-u` | ログインするユーザー名。必須 |
 | `login --password` / `-p` | パスワード。省略すると対話で入力を求めます |
+| `models --stage1-provider` | Stage 1・Stage 2 に使う既定のproviderを保存します。paint・batch で指定しないときに使います。モデル名（`provider:model`）には含まれません |
+| `models --stage1-model` | paintとbatchに使う既定の描画モデルを保存します |
 | `models --vision-provider` | 既定のVision providerを保存します。選べる値は他のprovider旗と同じ一覧です |
+| `models --vision-model` | 画像を読むときに使う既定のVisionモデルを保存します |
+| `models --color-catalog` | paintとbatchに使う既定のサーバー色カタログを保存します |
 
 ## paint と batch の旗
 
-paintとbatchは同じ旗を受け取ります（画像から描く旗と `--full-json` はpaintだけ）。batchだけが `--continue-on-error`、`--summary-json PATH`（既定は OUT_DIR/analysis-summary.json）、`--composition-count N` を持ちます。**旗を書かなければサーバーの既定が使われ、サーバーの既定はWeb UIの既定と同じとは限りません。**
+paintとbatchは同じ旗を受け取ります（画像から描く旗と `--full-json` はpaintだけ）。batchだけが `--continue-on-error`、`--summary-json PATH`（既定は `--out-dir` を指定したときだけ OUT_DIR/analysis-summary.json。指定しなければファイルは書かれず、JSONは標準出力に出ます）、`--composition-count N` を持ちます。**旗を書かなければサーバーの既定が使われ、サーバーの既定はWeb UIの既定と同じとは限りません。**
 
 ### 入力と出力
 
@@ -68,7 +74,7 @@ JSON成果物は、その絵を描いたDDL層の版を `ddl_version` と `ddl_e
 
 | 旗 | 内容 |
 |---|---|
-| `--file FILE` / `-f` | 記述またはDDLをUTF-8ファイルから読む。`-` で標準入力を読みます（paintとbatchの両方）。batchは空行以外の1行が1作品。`--input-mode ddl`のbatchは、題の行（`「灯台」`だけの行）を作品にしない |
+| `--file FILE` / `-f` | 記述またはDDLをUTF-8ファイルから読む。`-` で標準入力を読みます（paintとbatchの両方）。batchは空行以外の1行が1作品。`--input-mode ddl`のbatchは、題の行（「」、`"…"`、`“…”`のどれか一つの名前だけの行。例 `「灯台」`）を作品にしない |
 | `--out-dir DIR` / `-o` | JSON / SVG / PNGの出力先 |
 | `--prefix P` | 出力ファイル名の接頭辞 |
 | `--png` | `--out-dir` を指定したとき、PNGも書き出す |
@@ -78,7 +84,7 @@ JSON成果物は、その絵を描いたDDL層の版を `ddl_version` と `ddl_e
 | `--ddl-file PATH` | **`render-score` 専用。**指示書をファイルから読む。`-` は標準入力。`--ddl-text` とは併用できない |
 | `--save-history` | 描いた絵を作品としてサーバーの履歴のDBへ追加する。付けなければ作品は保存されず、ただし描画は生成回数に数えられます（`--image` も同じ）。 |
 | `--history-input TEXT` | 履歴に作品の入力として表示する記述。モデルには送らず、省略すると記述そのものが記録される |
-| `--save-artifacts` / `--no-save-artifacts` | サーバー側の成果物保存の有無 |
+| `--save-artifacts` / `--no-save-artifacts` | 作品を保存するとき、成果物（SVG・JSON・PNG）をサーバーへ書くかどうか。`--save-history` を付けなければ何も保存されません。省略するとサーバーの既定に従います |
 | `--full-json` | 応答全体を印字する |
 | `--no-progress` | 経過時間のアニメーションを止める |
 
@@ -91,7 +97,7 @@ JSON成果物は、その絵を描いたDDL層の版を `ddl_version` と `ddl_e
 | `--provenance-file PATH` | 来歴をUTF-8ファイルから読む。`-` は標準入力 |
 | `--vision-model MODEL` | DDLを書くVisionモデル。省略すると `models --vision-model` で保存したモデル |
 
-`--image` と、記述・`--input-mode`・写生の旗・`--wild`・`--stage1-provider` / `--stage1-model`・`--include-thinking` は併用できない。色カタログ・seed・`--limits`・`--out-dir`・`--png`・`--save-history` は記述からの描画と同じく使える。
+`--image` と、記述・`--input-mode`・写生の旗・`--route`・`--composition`・`--wild`・`--stage1-provider` / `--stage1-model`・`--include-thinking` は併用できない。色カタログ・seed・`--limits`・`--out-dir`・`--png`・`--save-history` は記述からの描画と同じく使える。
 
 ```sh
 uv run inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨川で撮影" --vision-model chatgpt:gpt-6-luna --save-history -o ./out --png
@@ -101,7 +107,7 @@ uv run inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨�
 
 | 旗 | 内容 |
 |---|---|
-| `--sketch` | 写生を有効にし、元の記述を残して場所と光を補って解釈へ渡す。サーバー・Web UIとも既定はなし（off）。現行選択はなし／あり（off/on） |
+| `--sketch` | 写生を有効にし、元の記述を残して場所と光を補って解釈へ渡す。サーバー・Web UIとも既定はなし（off） |
 | `--sketch-grain {fine,coarse}` | 旧作品との互換用の旗。現行写生には使わない |
 | `--sketch-text TEXT` | 写生を頼まず、この写生文を使う（保存済みまたは手で直した写生の再演） |
 | `--route {stages,read_and_draw}` | 描き方。`stages`（Web の「型で描く」。既定）か `read_and_draw`（Web の「言葉で描く」。記述を語り手の目から読み、DDL に書き、描いた画を見て一度直す）。`read_and_draw` では `--sketch` が読みを通し、`--sketch-text` は直した読みになる |
@@ -133,7 +139,7 @@ uv run inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨�
 | 旗 | 内容 |
 |---|---|
 | `--stage1-provider` / `--stage1-model` | `provider:model` の形で指定する描画モデル（例 `chatgpt:gpt-6-luna`）。両段に使います。`--stage1-provider` は実行の要約に表示されるだけで、送信されません |
-| `--instruction-lang {auto,ja,en}` | 記述の言語 |
+| `--instruction-lang {auto,ja,en}` | 記述から書く指示書（DDL）の言語。`auto` は記述の言語に従います |
 | `--ui-lang LANG` | UI言語として記録する値 |
 | `--include-thinking` | 互換のために受け付けるだけです。サーバーは `thinking` を常に null で返します |
 
@@ -168,6 +174,8 @@ uv run inku-cli render-local --core-root /path/to/inku-lang \
 | 旗 | 内容 |
 |---|---|
 | `--canvas-height PX` | キャンバスの高さ（ピクセル）。幅は選んだ比率から決まります。省略時は、`--from-work-file` で `--canvas-aspect` を指定しなければ保存SVGの大きさ、それ以外は選んだcheckoutの基準高さ（現行は1000）を使います。`--canvas-aspect` を指定すると保存SVGの大きさは引き継ぎません |
+| `--svg-profile {display,editable,compat,live}` | 保存するSVGのプロファイル。作品のプロファイルを引き継ぎ、なければ `display` |
+| `--composition-seed SEED` | 墨を置く位置のseed。省略すると `--render-seed` に従います |
 | `--wild` / `--no-wild` | 筆致の振幅の天井を外す／外さない。省略時は、`--from-work-file` なら作品の記録、`--file` なら外さない |
 
 どちらの入力も、`resource_policy.hard_policy`と`resource_policy.operational_budget`を持つ現行のcompile済みScoreが必要です。旧Score一般を自動移行するコマンドではありません。(a)は作品の色map・seed・canvas・profile・wild・制限値を継承し、保存SVGがあればbyte比較します。(b)は指定しなかった条件にcoreの既定を使います。`--limits`は四つのreplay上限だけを受け、Scoreの保存hard policyを越える指定は拒否します。`--compare-svg FILE`で別のSVGとも比較できます。標準出力のJSONにhash、時間、採用条件、checkoutのHEAD／dirty状態等を記録します。DBへは保存しません。異なるsource／条件での一致は保証しません。
@@ -183,7 +191,7 @@ uv run inku-cli replay WORK_ID --out-dir replay-out --png
 uv run inku-cli replay WORK_ID --save-child
 ```
 
-標準出力のJSONに、保存時と現行のengineの版（`recorded_render_engine_version`・`render_engine_version`・`version_changed`）、`render_hash`、描き直しと保存済みSVGのSHA-256と、両者がbyte一致したか（`svg_equal`）を記録します。`--save-child`では、サーバーが元作品からもう一度描き、表示した描き直しと一致したときだけ子として保存し、子の`child_id`を返します。一致しなければ409で保存しません。
+SVGとScoreは `--full-json` を付けたときだけ出力に入ります。標準出力のJSONに、保存時と現行のengineの版（`recorded_render_engine_version`・`render_engine_version`・`version_changed`）、`render_hash`、描き直しと保存済みSVGのSHA-256と、両者がbyte一致したか（`svg_equal`）を記録します。`--save-child`では、サーバーが元作品からもう一度描き、表示した描き直しと一致したときだけ子として保存し、子の`child_id`を返します。一致しなければ409で保存しません。
 
 ## 成果物の解析と比較（analyze・contact-sheet）
 
@@ -191,18 +199,21 @@ uv run inku-cli replay WORK_ID --save-child
 |---|---|
 | `analyze --diversity` | 多様性の指標を計算し、INPUT_DIR/diversity-summary.json へ書きます。`-o` で出力先を変えられます |
 | `analyze --census` | 頻出する機械的な動機の署名を、サムネイルの例つきで報告します。INPUT_DIR/motif-census.json へ書きます（`-o` で変更） |
-| `analyze --census --history` | INPUT_DIR の代わりに、ログイン中の利用者の履歴を対象にします。INPUT_DIR とは併用できません。`--history` は `--census` と併用します |
-| `analyze --replay N` | `--diversity` と併用します。Nが2以上のとき、対象のScoreを1件あたり2N回描き直します。composition seed をN通り（render seed は固定）と、render seed をN通り（composition seed は固定）で描きます。サーバーのAPIを呼びます。Nが1以下なら描き直しません |
+| `analyze --census --history` | INPUT_DIR の代わりに、ログイン中の利用者の履歴を対象にします。INPUT_DIR とは併用できません。`--history` は `--census` と併用します。JSON は `-o` を付けたときだけ書きます |
+| `analyze --replay N` | `--diversity` と併用します。Nが2以上のとき、対象のScoreを1件あたり2N回描き直します。composition seed をN通り（render seed は固定）と、render seed をN通り（composition seed は固定）で描きます。描き直しの紙は `--canvas-aspect` で選び（既定は square）、サーバーのAPIを呼びます。Nが1以下なら描き直しません |
 | `analyze --replay-limit M` | 描き直すScoreの数の上限（既定5、最小1）。読み込んだ作品の先頭から選びます |
 | `contact-sheet --order {name,similarity}` | 並べる順序。`name`（既定）はファイル名順です。`similarity` は、直前の画に配置が近いものから順に並べます。フォルダ内のScore JSONを読みます |
+| `contact-sheet -o PATH` | 出力するPNGのパス。既定は INPUT_DIR/contact-sheet.png です |
+| `contact-sheet --columns N` | 1行に並べるサムネイルの数。1以上、既定は5です |
+| `contact-sheet --thumb-size PX` | サムネイル枠の一辺（ピクセル）。64以上、既定は220です |
 
 ## 履歴とフィードバック
 
 | コマンド | 主な旗 |
 |---|---|
-| `history` | `--limit` / `--offset` / `--query` / `--starred` / `--for-revision` / `--for-share` / `--no-svg`（作品の絵を一覧に含めません。`svg`は空文字で返ります） |
-| `history-export` | `--from` / `--to`（hash下位桁の範囲）/ `--out-dir` / `--columns` / `--thumb-size` / `--starred` / `--for-revision` / `--for-share` |
-| `unread-words` | `--all`（管理者のみの全体集計）/ `--limit` / `--all-pages`（本人の未読語を全ページ取得。対応するサーバーが必要） |
+| `history` | `--limit`（既定20、1〜100）/ `--offset`（既定0）/ `--query` / `--starred` / `--for-revision` / `--for-share` / `--no-svg`（作品の絵を一覧に含めません。`svg`は空文字で返ります） |
+| `history-export` | hashを位置引数で指定 / `--from` / `--to`（hash下位桁の範囲）/ `--query` / `--out-dir` / `--columns` / `--thumb-size` / `--starred` / `--for-revision` / `--for-share` |
+| `unread-words` | `--all`（管理者のみの全体集計）/ `--limit`（既定100、1〜500。`--all` を付けると2000まで）/ `--all-pages`（本人の未読語を全ページ取得。対応するサーバーが必要） |
 | `history share` | `--to-user` / `--to-group`（どちらか一方）/ `--permission {read,write}` |
 | `history unshare` | `--to-user` / `--to-group`（どちらか一方） |
 | `history acl` | （引数は作品IDのみ）いま誰がその作品を見られる／変えられるかを表示します |
@@ -215,6 +226,8 @@ uv run inku-cli replay WORK_ID --save-child
 
 `--for-revision` は推敲マークの付いた作品だけに絞ります。スターとは別の印です。
 `--for-share` は、所有者が組織グループへ開いた作品だけに絞ります。これも別の印で、3つは併用できます。
+
+`history-export` は、hashを位置引数に並べて指定できます（描画のhashの末尾の文字）。`--query` などの絞り込みはhashを解決する前に掛かります。出力先には接触シートのPNGとJSONが書かれ、PNGには共有 core の wheel（`inku_render`）が要ります。
 
     uv run inku-cli history share WORK_ID --to-user USER_ID --permission read
     uv run inku-cli history share WORK_ID --to-group GROUP_ID --permission write
@@ -231,7 +244,7 @@ uv run inku-cli replay WORK_ID --save-child
 
 | 旗 | 内容 |
 |---|---|
-| `ddl-export WORK_ID --output` / `-o` | 書き出し先。出力は `inku.ddl-export.v2` で、作品の DDL と保存した lock が選ぶ定義・note を含みます |
+| `ddl-export WORK_ID --output` / `-o` | 書き出し先。省略すると標準出力へ出ます。出力は `inku.ddl-export.v2` で、作品の DDL と保存した lock が選ぶ定義・note を含みます |
 | `export-card HASH --out` / `-o` | 保存先のPNGパス。末尾が `/` のパス、または既存のディレクトリを指定すると、その中に `inku-card-<作品の短いhash>-<layout>.png` の名前で書きます。それ以外のパスは、そのままPNGファイルとして書きます。必須です |
 | `export-card --layout {square,portrait}` | `square` は1080×1080、`portrait` は1080×1350の紙です |
 | `export-card --no-seal` | 紙に小さく入る `inku` の印を入れません。省略時は入ります |
@@ -283,7 +296,7 @@ uv run inku-cli replay WORK_ID --save-child
 
     uv run inku-cli colophon ITEM_ID --language ja --dry-run
 
-起点から対象作品までの一本の枝を、vision対応モデルが世代順に一人称で読みます。通常は署名付きの奥書を追記保存し、`--dry-run` は保存せず標準出力だけを行います。`--vision-model` で読み手を選べます（`--model` は旧名）。
+起点から対象作品までの一本の枝を、vision対応モデルが世代順に一人称で読みます。通常は署名付きの奥書を追記保存し、`--dry-run` は保存せず標準出力だけを行います。`--vision-model` で読み手を選べます（`--model` は旧名）。`--json` を付けると応答全体を印字し、`--output FILE` を付けると朗読の本文をUTF-8のファイルにも書きます。`--language` の既定は `ja` です。
 
 奥書は評価・選別のコマンドではありません。生成、推敲、枝の選択へ接続してはいけません。
 
@@ -300,6 +313,8 @@ uv run inku-cli replay WORK_ID --save-child
 
 `user` は`admins`または`leaders`のセッションを必要とします。`group list` は両方から使えますが、`group create / update / delete` は`admins`が必要です。`config` は`admins`のセッションを必要とします。`user create` の権限グループは `--permission-group {users,leaders,admins}` で指定し、複数回渡せます。既存の制限値、ログ保存ポリシー、DBバックアップ設定は `config` の対象です。描画の並列度には専用の旗がないので、`api PUT /api/settings/render-concurrency` で設定し、`api GET /api/settings/status` の `render_concurrency` で読みます（[サーバー設定§2.3](server-configuration.md#23-artifactと同時実行)）。
 
+`single-user` は`admins`のセッションを必要とします。単独利用モードが無効のとき、または移す先のアカウントが無い・`admins`に属さないときは、`single-user set` は400で拒否されます。`group delete` は、グループに所属するアカウントがまだ残っていると409で拒否されます。削除が通ると、そのグループの共有の許可も消えます。
+
 ### user の旗
 
 | 旗 | 内容 |
@@ -309,7 +324,8 @@ uv run inku-cli replay WORK_ID --save-child
 | `user update --email` | メールアドレスを変えます |
 | `user update --password` | パスワードを変えます。`admins`が自分以外の利用者を再設定するときだけ使えます（それ以外は現在のパスワードが要り、このコマンドにはその旗が無いので、`api PATCH /api/users/ID --data '{"password":…,"current_password":…}'`を使います） |
 | `user update --group-id ID` | 所属するユーザーグループを変えます |
-| `user delete --cascade` | 生成履歴も一緒に削除します。省略時は、履歴が残っている利用者を削除せず409を返します |
+| `user update --permission-group {users,leaders,admins}` | 権限グループを置き換えます。複数回渡すと複数を与えます |
+| `user delete --cascade` | 生成履歴と系譜のノードも一緒に削除します。省略時は、履歴が残っている利用者を削除せず409を返します |
 
 ### config update の旗
 
@@ -436,7 +452,7 @@ Visionモデルによる自律的な出来栄え評価、および解釈に自�
   ```sh
   uv run inku-cli review evaluate drawing.png --model VISION_MODEL
   ```
-  描画された画像をVisionモデルに送り、色の調和・構図のバランス・余白の圧迫・全体の視覚的な出来事性のそれぞれについて0〜100の点数と、一文の要約を返します。`NVIDIA_API_KEY`（または `NVIDIA_NIM_API_KEY`）の環境変数が必要です。Vision設定がないときは `nvidia/neva-22b` を使います。`--prompt` を付けると、既定の評価文の代わりにその文を使います。
+  描画された画像をVisionモデルに送り、色の調和・構図のバランス・余白の圧迫・全体の視覚的な出来事性のそれぞれについて0〜100の点数と一文の要約を求めます。CLIはモデルの返答を解釈せず、そのまま `evaluation` の文として印字します。`NVIDIA_API_KEY`（または `NVIDIA_NIM_API_KEY`）の環境変数が必要です。Vision設定がないときは `nvidia/neva-22b` を使います。`--prompt` を付けると、既定の評価文の代わりにその文を使います。
 * **未読語のフィードバック登録**:
   ```sh
   uv run inku-cli review unread "薄墨" --context "薄墨の地に円を描く"

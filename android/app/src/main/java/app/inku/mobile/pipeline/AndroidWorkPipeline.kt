@@ -798,6 +798,9 @@ class AndroidWorkPipeline(
         }
         val renderHash = renderHash(delivery.requiredObject("score"), metadata, catalogId)
         metadata.put("render_hash", renderHash).put("render_hash_short", renderHash.takeLast(4).uppercase())
+        // The stages whose answer was cut at the output limit, for the generation
+        // information (2026-11-27). Written after the hash, which it is not part of.
+        hostContext.optJSONObject("output_limits")?.takeIf { it.length() > 0 }?.let { metadata.put("output_limits", it) }
         return PaintResult(
             originalInput = resultOptions.optString("original_input", execution.authoringContext.description),
             normalizedDdl = ddl,

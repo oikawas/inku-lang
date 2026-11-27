@@ -62,7 +62,38 @@ data class WorkExtraMetrics(
     val appBuild: String,
     val totalTokens: Int?,
     val originSummary: String?,
+    /** The saved `output_limits`: stages whose answer was cut at the output limit (2026-11-27). */
+    val outputLimits: JSONObject? = null,
 )
+
+/** The stages in the order a work calls them, named as Web's generation information names them. */
+private val OUTPUT_LIMIT_STAGES = listOf(
+    "read_and_draw" to ("言葉で描く" to "In words"),
+    "image" to ("画像から書く" to "Written from a picture"),
+    "stage1" to ("型を埋める・写生・色カタログ" to "Fill the plan, sketch from life and color catalog"),
+    "composition" to ("構図の読み" to "Composition reading"),
+    "laws" to ("法則" to "Laws"),
+    "colors" to ("配色" to "Colors"),
+    "stage2" to ("補完" to "Completion"),
+)
+
+/**
+ * Web's "Output limit" row: each stage with an answer cut at the output limit,
+ * and the sends made again with less thinking (2026-11-27).
+ */
+internal fun outputLimitText(limits: JSONObject, isEn: Boolean): String {
+    val known = OUTPUT_LIMIT_STAGES.map { it.first }
+    val stages = known.filter { limits.has(it) } + limits.keys().asSequence().filter { it !in known }.sorted()
+    return stages.mapNotNull { stage ->
+        val entry = limits.optJSONObject(stage) ?: return@mapNotNull null
+        val cuts = entry.optInt("output_limit_cuts", 0).takeIf { it > 0 } ?: return@mapNotNull null
+        val reduced = entry.optInt("reduced_sends", 0)
+        val name = OUTPUT_LIMIT_STAGES.firstOrNull { it.first == stage }?.second?.let { if (isEn) it.second else it.first } ?: stage
+        if (isEn) "$name: cut $cuts ${if (cuts == 1) "time" else "times"}" +
+            (if (reduced > 0) ", sent again with less thinking $reduced ${if (reduced == 1) "time" else "times"}" else "")
+        else "$name：$cuts 回切れた" + (if (reduced > 0) "、思考を浅くして $reduced 回送り直した" else "")
+    }.joinToString(if (isEn) "; " else "。")
+}
 
 fun formatByteSize(bytes: Int): String = when {
     bytes <= 0 -> "0 B"
@@ -97,6 +128,9 @@ fun extractWorkExtraMetrics(item: HistoryItemEntity): WorkExtraMetrics {
         appBuild = build,
         totalTokens = tokens,
         originSummary = origin,
+        outputLimits = meta?.optJSONObject("output_limits")?.takeIf { limits ->
+            limits.keys().asSequence().any { (limits.optJSONObject(it)?.optInt("output_limit_cuts", 0) ?: 0) > 0 }
+        },
     )
 }
 
@@ -343,6 +377,7 @@ internal fun GenerationInfoExtrasCard(metrics: WorkExtraMetrics) {
             metrics.scoreVersion?.let { MetricRow("Score version", it) }
             MetricRow("Build", metrics.appBuild)
             metrics.totalTokens?.let { MetricRow("Tokens", it.toString()) }
+            metrics.outputLimits?.let { MetricRow(if (isEn) "Output limit" else "出力の上限", outputLimitText(it, isEn)) }
             metrics.originSummary?.let { MetricRow(if (isEn) "Origin" else "由来", it) }
         }
     }

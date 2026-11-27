@@ -1352,6 +1352,7 @@
 "実行" = "Run";
 "作成日" = "Created";
 "処理時間" = "Elapsed time";
+"出力の上限" = "Output limit";
 "UI 言語" = "UI language";
 "Stage 1 ユーザー入力" = "Fill the plan input as sent";
 "Stage 1 システムプロンプト" = "Fill the plan system prompt";

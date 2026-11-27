@@ -202,7 +202,7 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
             }
             // Server pipeline_provider logs what a cut-off answer spent before refusing it.
             ProviderOutputLimit.log(read, outputBudget: wire.outputBudget, provider: provider.id, model: model, action: tag)
-            if read["outcome"].string == "cut" { cutRead = read }
+            if read["outcome"].string == "cut" { cutRead = read; recorder?.markOutputLimitCut() }
             response = try ProviderWire.answer(read)
         } catch let error as ProviderObservationFailure { throw error }
         catch is CancellationError {

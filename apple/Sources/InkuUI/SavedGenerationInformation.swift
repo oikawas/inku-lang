@@ -78,6 +78,34 @@ struct SavedGenerationInformation: Sendable {
         }
     }
 
+    /// Web's "Output limit" row (2026-11-27): each stage with an answer cut at the
+    /// output limit, in the order a work calls them, and the sends the core made
+    /// again with reduced thinking. Nil when no answer was cut.
+    func outputLimitText(japanese: Bool) -> String? {
+        Self.outputLimitText(metrics: metrics, japanese: japanese)
+    }
+
+    static func outputLimitText(metrics: [ProviderAttemptMetric], japanese: Bool) -> String? {
+        let order: [(ProviderObservationStage, String, String)] = [
+            (.read_and_draw, "言葉で描く", "In words"), (.image, "画像から書く", "Written from a picture"),
+            (.stage1, "型を埋める・写生・色カタログ", "Fill the plan, sketch from life and color catalog"),
+            (.composition, "構図の読み", "Composition reading"), (.laws, "法則", "Laws"),
+            (.colors, "配色", "Colors"), (.stage2, "補完", "Completion"),
+        ]
+        let rows = order.compactMap { stage, ja, en -> String? in
+            let sends = metrics.filter { $0.stage == stage }
+            let cuts = sends.filter { $0.outputLimitCut == true }.count
+            guard cuts > 0 else { return nil }
+            let reduced = sends.filter { $0.thinking == "reduced" }.count
+            if japanese {
+                return "\(ja)：\(cuts) 回切れた" + (reduced > 0 ? "、思考を浅くして \(reduced) 回送り直した" : "")
+            }
+            func times(_ count: Int) -> String { "\(count) \(count == 1 ? "time" : "times")" }
+            return "\(en): cut \(times(cuts))" + (reduced > 0 ? ", sent again with less thinking \(times(reduced))" : "")
+        }
+        return rows.isEmpty ? nil : rows.joined(separator: japanese ? "。" : "; ")
+    }
+
     func tokenTotal(input: Bool) -> String? {
         let values = metrics.compactMap { input ? $0.usage?.inputTokens : $0.usage?.outputTokens }
         guard !values.isEmpty else { return nil }

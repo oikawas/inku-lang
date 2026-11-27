@@ -623,7 +623,9 @@ gemini-3.1-flash-lite-image、gemini-robotics-er-2-preview、nano-banana-pro-pre
 Geminiのすべての要求はtemperatureを送らず、既定samplingを使う。
 描画のMAX_TOKENSは、関数引数が揃って見えても答えにせず、malformed_payloadとして、
 coreの読み（`read`）を添えて共有coreへ失敗を返す。`output_limit_reached`の名はcoreが付け、その段の残りを
-思考を浅くして送る（2026-11-27）。Androidはactionの`thinking`を読まずに`pipeline_request`へ渡す。カメラの記述生成は従来どおり打切りを拒む。
+思考を浅くして送る（2026-11-27）。Androidはactionの`thinking`を読まずに`pipeline_request`へ渡す。
+切れた送りと浅く送った送りは実行の文脈の`output_limits`に段ごとに数え（Serverの`provider_usage`と同じ鍵）、
+作品の保存のメタへ写して、生成情報にWebと同じ「出力の上限」の行を出す。カメラの記述生成は従来どおり打切りを拒む。
 デモの指示文はthoughtを除いた本文だけを読む。デモのClaudeもtemperatureを送らず、
 ServerのClaude5系・Mythos Previewの規則に当たる場合はmax_tokensに8192を加える。
 根拠はGoogleの[思考資料](https://ai.google.dev/gemini-api/docs/thinking)、

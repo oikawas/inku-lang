@@ -84,6 +84,10 @@ public struct ProviderAttemptMetric: Codable, Sendable, Equatable {
     public var failure: String?
     public var sent: Bool
     public var diagnostic: ProviderAttemptDiagnostic?
+    /// The answer was cut at the output limit, as the core read it (2026-11-27). Absent before.
+    public var outputLimitCut: Bool?
+    /// The core's thinking mark of this send (`reduced` on a retry after a cut). Absent when none.
+    public var thinking: String?
     public init(identity: ProviderActionIdentity, action: String, stage: ProviderObservationStage,
                 requestedModelReference: String, providerID: String? = nil, model: String? = nil,
                 responseModel: String? = nil, timeoutMS: UInt64, elapsedMS: UInt64? = nil,
@@ -195,7 +199,10 @@ final class ProviderAttemptRecorder: @unchecked Sendable {
         value = ProviderAttemptObservation(metric: ProviderAttemptMetric(identity: try ProviderActionIdentity(effect: effect),
             action: tag, stage: stage, requestedModelReference: reference, timeoutMS: timeout),
             raw: options.captureRaw ? ProviderRawObservation() : nil)
+        value.metric.thinking = effect["thinking"].string
     }
+    /// The core read this attempt's answer as cut at the output limit.
+    func markOutputLimitCut() { lock.withLock { value.metric.outputLimitCut = true } }
     func prepare(body: Data, providerID: String, model: String, secrets: [String]) {
         lock.withLock {
             self.secrets += secrets.filter { !$0.isEmpty }

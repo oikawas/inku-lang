@@ -208,7 +208,7 @@ def api_plugin_delete(
         raise HTTPException(status_code=409, detail="a package the drawing uses cannot be deleted; switch it off instead")
     try:
         PLUGIN_PACKAGE_MANAGER.delete(plugin_id)
-    except FileNotFoundError:
+    except (FileNotFoundError, PluginPackageError):
         raise HTTPException(status_code=404, detail="plugin not found") from None
     return {"ok": True}
 
@@ -227,7 +227,7 @@ def api_plugin_set_enabled(
     """
     try:
         PLUGIN_PACKAGE_MANAGER.set_enabled(plugin_id, body.enabled)
-    except FileNotFoundError:
+    except (FileNotFoundError, PluginPackageError):
         raise HTTPException(status_code=404, detail="plugin not found") from None
     return next(item for item in PLUGIN_PACKAGE_MANAGER.status_items() if item["id"] == plugin_id)
 

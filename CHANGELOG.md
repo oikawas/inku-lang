@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Deleting a plugin or switching it on or off with an id that is not of the `Namespace.name` form answers 404 "plugin not found", as export does, instead of a server error.
+
 - Android's and Swift's generation information also show Web's "Output limit" row. Android counts cut and reduced sends per stage into the work's saved metadata; Swift keeps the cut and the mark in each saved send record.
 
 - The server's `/docs` (OpenAPI) describes the routes, parameters and fields added since the reference was last written (batches, work packs, execution retention, database vacuum, DDL export migration, object templates and others), and descriptions that no longer matched the code were corrected. Only the six fields of FastAPI's own validation error types are left without a description. No route, parameter, type, default or validation changed; the recorded API surface and the Score JSON schema (`score.schema.json` and its digest) were regenerated for the new words.

@@ -598,7 +598,7 @@ class ProductPipelineEffects:
             transport = SingleAttemptProvider(ProviderOptions(
                 settings=db.get_model_settings(), settings_normalized=True, stage1_model=options.get("stage1_model", configured["stage1_model"]),
                 stage2_model=options.get("stage2_model", configured["stage2_model"]),
-                max_tokens=(configured.get("image_max_tokens", 8192) if action["tag"] in _WRITTEN_DDL_EFFECTS
+                max_tokens=(configured.get("image_max_tokens", 16384) if action["tag"] in _WRITTEN_DDL_EFFECTS
                             else configured.get("stage1_max_tokens", configured["max_tokens"]) if stage == "stage1"
                             else configured["max_tokens"]),
                 max_response_bytes=self.manifest["pipeline"]["prompt_limits"]["max_response_bytes"],
@@ -650,10 +650,26 @@ class ProductPipelineEffects:
                 detail = getattr(transport, "failure_detail", None)
                 if result["failure"] == "provider_rejected" and detail in {"credentials_unavailable", "observation_incomplete"}:
                     context["provider_failure"]["detail"] = detail
+                # An answer cut at the output limit reads as malformed, and the
+                # stage's last try may then run out of time instead. Either way
+                # the cause shown is the limit (2026-11-27, a 5173 batch line
+                # whose thinking used all 16384 tokens three times).
+                if result["failure"] == "malformed_payload" and detail == "output_limit_reached":
+                    limited = context.setdefault("output_limit_stages", [])
+                    if recorded not in limited:
+                        limited.append(recorded)
+                if (result["failure"] in {"malformed_payload", "transport_timeout"}
+                        and recorded in context.get("output_limit_stages", [])):
+                    context["provider_failure"]["detail"] = "output_limit_reached"
                 if safe_detail:
                     context["provider_failure"].update(chatgpt=safe_detail, action_id=str(action["identity"]["action_id"]))
             else:
                 context.pop("provider_failure", None)
+                limited = context.get("output_limit_stages")
+                if limited and recorded in limited:
+                    limited.remove(recorded)
+                    if not limited:
+                        context.pop("output_limit_stages")
             return result
         return perform
 

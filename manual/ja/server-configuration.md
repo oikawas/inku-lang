@@ -85,7 +85,7 @@ passwordを忘れた管理者が締め出されたままになることはあり
 | `INKU_DB_BACKUP_SCHEDULER` | `0` にすると定期backupのschedulerを起動しない | `1` |
 | `INKU_THUMBNAIL_WORKERS` | 保存後の焼き付けを受け持つworker数（**再作成の並列度とは別**。再作成は管理設定の`workers`で決まる）。**v2.13.37から実際に効きます**——それまでは同じプロセスの中で焼いており、ラスタライザが1コアを握るので何本立てても1枚ずつしか進みませんでした | `2` |
 | `INKU_THUMBNAIL_QUEUE_LIMIT` | サムネイル生成queue上限 | `64` |
-| `INKU_IMAGE_DDL_MAX_TOKENS` | 画像から書く送信の出力トークン上限 | `8192` |
+| `INKU_IMAGE_DDL_MAX_TOKENS` | 画像からDDLを書く送信と、記述を読みDDLを書く送信の出力トークン上限 | `16384` |
 | `INKU_DB_BACKUP_DIR` | DB backupの置き場 | `~/.local/share/inku/db-backups` |
 
 queue上限時も履歴DB保存を優先し、artifact保存だけをskipします。providerの無料queueによる遅延と、server worker不足を区別してください。

@@ -121,6 +121,6 @@ def default_manifest(binding: PipelineBinding) -> dict:
         },
         "provider": {"stage1_model": "nvidia:google/gemma-4-31b-it", "stage2_model": "nvidia:google/gemma-4-31b-it",
                      "max_tokens": 2048, "stage1_max_tokens": 2048,
-                     "image_max_tokens": max(1, int(os.getenv("INKU_IMAGE_DDL_MAX_TOKENS", "8192")))},
+                     "image_max_tokens": max(1, int(os.getenv("INKU_IMAGE_DDL_MAX_TOKENS", "16384")))},
         "host_limits": deepcopy(HOST_LIMITS),
     }

@@ -213,7 +213,7 @@ export const ja: LangPack = {
 		compiler_boundary_failed: 'DDLを楽譜へ変換できませんでした',
 	} as Record<string, string>)[reason] ?? reason}`,
 	pipelineFailureCause: (failure, attempts, detail) => {
-		const cause = ({
+		const cause = detail === 'output_limit_reached' ? 'モデルの出力が上限の長さに達し、答えを書き終えられませんでした' : ({
 			transport_timeout: 'モデルの応答が制限時間内に返りませんでした',
 			transport_unavailable: 'モデルに接続できませんでした',
 			rate_limited: 'モデルの提供元が要求を制限しました',

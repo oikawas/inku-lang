@@ -197,6 +197,12 @@ test('a read-and-draw run that stops says why, with the failure of its own reque
 		const timedOut = pipelineAttentionText('description_ddl_failed', { failure: 'transport_timeout', stage: 'read_and_draw', attempt: 2 }, strings);
 		assert.ok(timedOut.length > pipelineAttentionText('description_ddl_failed', null, strings).length);
 	}
+	// An answer cut at the output limit names the limit, also when the last
+	// try ran out of time (2026-11-27).
+	const limited = { failure: 'transport_timeout', stage: 'read_and_draw', attempt: 4, detail: 'output_limit_reached' };
+	assert.equal(pipelineAttentionText('description_ddl_failed', limited, ja),
+		`${ja.pipelineNeedsAttention} ${ja.pipelineAttentionReason('description_ddl_failed')}（モデルの出力が上限の長さに達し、答えを書き終えられませんでした。4回試しました）`);
+	assert.ok(pipelineAttentionText('description_ddl_failed', { ...limited, failure: 'malformed_payload' }, en).includes('length limit'));
 });
 
 test('the reading says what it did and what its anchor check dropped', () => {

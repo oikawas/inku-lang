@@ -517,7 +517,14 @@ def test_reading_fallback_is_logged_once_without_provider_text(caplog):
     assert "PRIVATE" not in caplog.text
 
 
-def test_matching_safe_provider_detail_is_persisted_and_logged(caplog):
+@pytest.mark.parametrize(("failure", "detail", "kept"), [
+    ("provider_rejected", "credentials_unavailable", True),
+    # 2026-11-27: the output limit names the stage's last timeout too.
+    ("transport_timeout", "output_limit_reached", True),
+    ("malformed_payload", "output_limit_reached", True),
+    ("provider_rejected", "output_limit_reached", False),
+])
+def test_matching_safe_provider_detail_is_persisted_and_logged(caplog, failure, detail, kept):
     class FixtureBinding:
         def step(self, snapshot_bytes, _input_bytes):
             if not snapshot_bytes:
@@ -545,7 +552,7 @@ def test_matching_safe_provider_detail_is_persisted_and_logged(caplog):
                     "tag": "failed",
                     "payload": {
                         "stage": "generate_normalized_ddl",
-                        "reason": "provider_rejected",
+                        "reason": failure,
                     },
                 }]
             return json.dumps({
@@ -564,16 +571,16 @@ def test_matching_safe_provider_detail_is_persisted_and_logged(caplog):
 
     def provider(action):
         holder["run"].context["provider_failure"] = {
-            "failure": "provider_rejected",
+            "failure": failure,
             "stage": "stage1",
             "attempt": 1,
             "elapsed_ms": 3,
-            "detail": "credentials_unavailable",
+            "detail": detail,
         }
         return {
             "tag": "provider_failed",
             "identity": action["identity"],
-            "failure": "provider_rejected",
+            "failure": failure,
             "elapsed_ms": "3",
         }
 
@@ -598,11 +605,11 @@ def test_matching_safe_provider_detail_is_persisted_and_logged(caplog):
         run.run_effect()
 
     diagnostic = {
-        "failure": "provider_rejected",
+        "failure": failure,
         "stage": "stage1",
         "attempt": 1,
         "elapsed_ms": 3,
-        "detail": "credentials_unavailable",
+        **({"detail": detail} if kept else {}),
     }
     assert run.view()["provider_failure"] == diagnostic
     assert persisted[-1]["provider_failure"] == diagnostic

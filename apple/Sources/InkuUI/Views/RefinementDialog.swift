@@ -233,6 +233,9 @@ struct RefinementOptionsGrid: View {
         GeometryReader { geometry in
             VStack(alignment: .leading, spacing: 12) {
                 header
+                // Above the options, as Web's status: the empty placeholder fills the viewport, and a failure below it
+                // was out of sight on iPad and Mac (Build 418, an old work's layout dialog).
+                errorLines
                 GeometryReader { viewport in
                   ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
@@ -249,7 +252,6 @@ struct RefinementOptionsGrid: View {
                                 ForEach(shown) { option in optionCell(option, height: height) }
                             }
                         }
-                        errorLines
                     }.padding(2)
                   }.id(previewID.map { "preview:" + $0 } ?? "grid:" + (options.first?.id ?? "empty"))
                 }

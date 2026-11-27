@@ -8,6 +8,7 @@ import InkuHost
     @State private var lastEditedTab: String?
     @State private var validationFailed = false
     @State private var providers: [ProviderSettings] = []
+    @State private var hostSettings: HostSettings?
     @State private var loaded = false
     @Environment(\.inkuPhoneLayout) private var phone
     private let tabs = ["describe", "image", "batch_text", "batch_image"]
@@ -66,7 +67,7 @@ import InkuHost
     private var loader: DrawDefaultsLoader {
         DrawDefaultsLoader(revision: model.providerSettingsRevision, load: {
             if !loaded { draft = model.drawDefaults; loaded = true }
-        }, loadProviders: { providers = await model.hostSettings().providers })
+        }, loadProviders: { await loadProviders() })
     }
 
     private func presenters<Content: View>(_ content: Content) -> some View {
@@ -116,7 +117,7 @@ import InkuHost
                         Spacer()
                         // Two lines: at the iPhone settings' 17-point text a service and model name no longer fit one
                         // (2026-11-12, "NVIDIA NIM / google/gemma…").
-                        Text(modelName(shownModel(tab)))
+                        Text(shownModelName(tab))
                             .foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.trailing)
                         Image(systemName: "chevron.right").inkuFont(12).foregroundStyle(.tertiary)
                     }.contentShape(Rectangle())
@@ -127,7 +128,7 @@ import InkuHost
                 .sheet(isPresented: Binding(get: { pickerTab == tab }, set: { if !$0 && pickerTab == tab { pickerTab = nil } })) {
                     modelPicker(tab)
                 }
-                .task(id: model.providerSettingsRevision) { providers = await model.hostSettings().providers }
+                .task(id: model.providerSettingsRevision) { await loadProviders() }
             } header: {
                 if tab == tabs[0] { Text(tabTitle(tab)).modifier(loader) }
                 else { Text(tabTitle(tab)) }
@@ -211,7 +212,7 @@ import InkuHost
                     HStack {
                         Text(imageTab(tab) ? copy("drawDefaultsVision", "画像を読むモデル") : copy("drawDefaultsModel", "描画モデル"))
                         Spacer()
-                        Text(modelName(shownModel(tab)))
+                        Text(shownModelName(tab))
                             .foregroundStyle(.secondary)
                         Button(copy("editButton", "変更")) { pickerTab = tab }
                     }
@@ -228,6 +229,25 @@ import InkuHost
 
     private func modelName(_ reference: String) -> String {
         ModelNaming(providers: providers, stageProvider: model.stageDefaultProviderID, language: model.display.preferences.language).displayName(reference)
+    }
+
+    /// Android `drawDefaultModelName` (author 2026-11-27: "core ＋使えなければ未設定"): the tab's model, or "Not set"
+    /// when this device cannot choose it for the tab's purpose (iPad Build 418 showed "SIWC / gpt-6.2-sol" with no
+    /// ChatGPT model published).
+    private func shownModelName(_ tab: String) -> String {
+        let reference = shownModel(tab)
+        guard let hostSettings else { return modelName(reference) }
+        guard !reference.isEmpty, SettingsModel.isRegisteredModelAvailable(reference, purpose: imageTab(tab) ? "vision" : "llm",
+                                                                         settings: hostSettings) else {
+            return model.display.localized("未設定")
+        }
+        return modelName(reference)
+    }
+
+    private func loadProviders() async {
+        let settings = await model.hostSettings()
+        hostSettings = settings
+        providers = settings.providers
     }
     private func togglePicker(_ title: String, tab: String, path: WritableKeyPath<DrawOptions, String>) -> some View {
         Picker(title, selection: binding(tab, path)) {

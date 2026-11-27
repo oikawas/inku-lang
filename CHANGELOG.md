@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Swift's drawing defaults show "Not set" for a model this device cannot choose, as Android does; an unpublished ChatGPT model was shown by name. On iPad and Mac, the refinement dialogs show failures above the options, where the empty placeholder no longer hides them.
+
 - Swift copies the models published by the ChatGPT connection into the settings at start. Until now the model pickers, on iPad for example, offered no ChatGPT model before the ChatGPT settings screen was opened. For an old work without saved conditions, "Another composition" is held with the same reason as the other redraws, and its dialog shows that reason instead of staying at "Checking the original work's settings".
 
 - Android's and Swift's generation information also show Web's "Output limit" row. Android counts cut and reduced sends per stage into the work's saved metadata; Swift keeps the cut and the mark in each saved send record.

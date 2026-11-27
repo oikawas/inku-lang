@@ -516,7 +516,7 @@ public final class AppModel {
             let routed = PersonalPlanRoutingTransport(ordinary: ordinary, runtime: personalRuntime)
             self.personalRuntime = personalRuntime
             // One connection per host (the author, 2026-11-14): the core keeps the chosen registration once at start.
-            Task { try? await personalRuntime.tidy() }
+            let tidied = Task { try? await personalRuntime.tidy() }
             self.managedTransport = routed
             let host = PipelineHost(database: database, transport: routed, credentials: credentials,
                                     svgLimitBytes: { try await store.svgLimitBytes() })
@@ -530,6 +530,12 @@ public final class AppModel {
             self.productReference = bootstrap.productReference
             self.saijikiBundles = bootstrap.saijikiBundles
             self.drawingLimitDefinition = bootstrap.drawingLimitDefinition
+            // Server `/api/models` reads the active profile's publication on every listing. The pickers read the
+            // settings copy, so it is refreshed once at start; before this only the ChatGPT settings screen did it.
+            Task { [weak self] in
+                await tidied.value
+                await self?.synchronizePersonalPlanModels()
+            }
             descriptionMeter.connect(directory: url.deletingLastPathComponent())
             self.saijiki = bootstrap.saijiki
             self.pluginWords = bootstrap.pluginWords.filter { settings.plugins?.isEnabled($0.packageID ?? "") ?? true }

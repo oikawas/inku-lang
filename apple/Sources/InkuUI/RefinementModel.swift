@@ -107,7 +107,11 @@ public final class RefinementModel {
             errorText = nil
             status = "変更条件を固定しました。候補を用意してください。"
         } catch is CancellationError { }
-        catch { if !closed { errorText = error.localizedDescription } }
+        catch let error as HostError where error.code == "saved_authoring_context_unavailable" {
+            // An old work without saved conditions: the status says why the options cannot be made, as the menus do.
+            if !closed { status = SavedWorkActionState.missingSavedConditionsReason }
+        }
+        catch { if !closed { status = ""; errorText = error.localizedDescription } }
     }
 
     public func selectCandidate(_ id: String, selected: Bool) {

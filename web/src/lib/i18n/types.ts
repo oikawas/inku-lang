@@ -408,6 +408,11 @@ export interface LangPack {
 	batchTileLine: string;
 	batchTileElapsed: string;
 	batchTileAverage: string;
+	batchTileRemaining: string;
+	batchTileEndsAt: string;
+	batchRemainingMinutes: (minutes: string) => string;
+	batchRemaining: (minutes: string) => string;
+	batchEndsAt: (time: string) => string;
 	elapsedSeconds: (s: string) => string;
 	elapsedMinutes: (m: string, s: string) => string;
 	elapsedHours: (h: string, m: string, s: string) => string;

@@ -2,7 +2,27 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ja } from '../../i18n/ja.ts';
 import { en } from '../../i18n/en.ts';
-import { batchClockTime, batchElapsedTime } from './elapsed.ts';
+import { batchClockTime, batchElapsedTime, batchEndClock, batchForecast, batchRemainingMinutes } from './elapsed.ts';
+
+test('batch forecast counts the works after the current one and what is left of the current one', () => {
+	const now = new Date(2026, 10, 27, 14, 0, 0).getTime();
+	assert.equal(batchForecast(null, 2, 10, now, now), null);
+	assert.equal(batchForecast(60_000, 0, 10, null, now), null);
+	// line 3 of 10, 20 s into a 60 s mean: 7 more works plus 40 s.
+	assert.deepEqual(batchForecast(60_000, 3, 10, now - 20_000, now), { remainingMs: 7 * 60_000 + 40_000, endsAt: now + 460_000 });
+	// past the mean, the current work adds nothing.
+	assert.equal(batchForecast(60_000, 10, 10, now - 90_000, now)?.remainingMs, 0);
+	assert.equal(batchForecast(60_000, 9, 10, null, now)?.remainingMs, 120_000);
+});
+
+test('batch forecast shows whole minutes rounded up and the local end time', () => {
+	assert.deepEqual([0, 1, 60_000, 60_001, 460_000].map(batchRemainingMinutes), ['0', '1', '1', '2', '8']);
+	const now = new Date(2026, 10, 27, 14, 0, 0).getTime();
+	assert.equal(batchEndClock(new Date(2026, 10, 27, 15, 7).getTime(), now), '15:07');
+	assert.equal(batchEndClock(new Date(2026, 10, 28, 1, 5).getTime(), now), '11/28 1:05');
+	assert.deepEqual([ja.batchTileRemaining, ja.batchTileEndsAt, ja.batchRemainingMinutes('8')], ['残りの予測', '終了の予測', '8 分']);
+	assert.deepEqual([en.batchTileRemaining, en.batchTileEndsAt, en.batchRemainingMinutes('8')], ['Est. left', 'Est. end', '8 min']);
+});
 
 test('batch clock uses compact minutes and hours, flooring and clamping', () => {
 	assert.deepEqual([45, 60, 723, 3723].map((s) => batchClockTime(s * 1000)), ['0:45', '1:00', '12:03', '1:02:03']);

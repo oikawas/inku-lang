@@ -318,7 +318,7 @@
 <div><div class="batch-fixed-action" use:placeIn={actionTarget}>
 {#if batchRunning && batchTotal > 0}
 	<div class="batch-progress-wrap">
-		<BatchRunSummary current={batchSummaryCurrent} total={batchSummaryTotal} startedAt={batchStartedAt} averageWorkMs={batchAverageWorkMs} />
+		<BatchRunSummary current={batchSummaryCurrent} total={batchSummaryTotal} startedAt={batchStartedAt} averageWorkMs={batchAverageWorkMs} workStartedAt={batchWorkStartedAt} />
 		<RunStatus
 			label={batchWaitingLine !== null
 				? t().batchWaitingForServer(batchWaitingLine)

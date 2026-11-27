@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
-	import { batchClockTime, batchElapsedTime } from '$lib/features/batch/elapsed';
+	import { batchClockTime, batchElapsedTime, batchEndClock, batchForecast, batchRemainingMinutes } from '$lib/features/batch/elapsed';
 
-	let { current, total, startedAt, averageWorkMs = null }: { current: number; total: number; startedAt: number; averageWorkMs?: number | null } = $props();
+	let { current, total, startedAt, averageWorkMs = null, workStartedAt = null }: { current: number; total: number; startedAt: number; averageWorkMs?: number | null; workStartedAt?: number | null } = $props();
 	let now = $state(Date.now());
+	const forecast = $derived(batchForecast(averageWorkMs, current, total, workStartedAt, now));
+	const remainingMinutes = $derived(forecast ? batchRemainingMinutes(forecast.remainingMs) : '');
+	const endClock = $derived(forecast ? batchEndClock(forecast.endsAt, now) : '');
 	onMount(() => {
 		const timer = setInterval(() => { now = Date.now(); }, 1000);
 		return () => clearInterval(timer);
@@ -24,6 +27,16 @@
 		<div class="batch-tile" role="group" title={t().batchAverageWork(batchElapsedTime(averageWorkMs, t()))} aria-label={t().batchAverageWork(batchElapsedTime(averageWorkMs, t()))}>
 			<span class="batch-tile-label">{t().batchTileAverage}</span>
 			<span class="batch-tile-value">{batchClockTime(averageWorkMs)}</span>
+		</div>
+	{/if}
+	{#if forecast}
+		<div class="batch-tile" role="group" title={t().batchRemaining(remainingMinutes)} aria-label={t().batchRemaining(remainingMinutes)}>
+			<span class="batch-tile-label">{t().batchTileRemaining}</span>
+			<span class="batch-tile-value">{t().batchRemainingMinutes(remainingMinutes)}</span>
+		</div>
+		<div class="batch-tile" role="group" title={t().batchEndsAt(endClock)} aria-label={t().batchEndsAt(endClock)}>
+			<span class="batch-tile-label">{t().batchTileEndsAt}</span>
+			<span class="batch-tile-value">{endClock}</span>
 		</div>
 	{/if}
 </div>

@@ -50,14 +50,22 @@ router = APIRouter(dependencies=[Depends(_current_user)])
 
 
 class DdlExportMigrationRequest(BaseModel):
-    ddl: str = Field(max_length=100_000)
-    language: Literal["ja", "en"]
-    saijiki: Literal["inku.saijiki.v2", "inku.saijiki.v3"] = "inku.saijiki.v2"
-    plugins: list[dict] = Field(default_factory=list, max_length=64)
+    ddl: str = Field(max_length=100_000, description="The DDL text of the export to migrate.")
+    language: Literal["ja", "en"] = Field(description="Language of the export's document: ja or en.")
+    saijiki: Literal["inku.saijiki.v2", "inku.saijiki.v3"] = Field(
+        "inku.saijiki.v2",
+        description="Saijiki edition used for the migration: inku.saijiki.v2 or inku.saijiki.v3. Omitted means inku.saijiki.v2.",
+    )
+    plugins: list[dict] = Field(
+        default_factory=list,
+        max_length=64,
+        description="Plugins the export carries, at most 64. Each item is an object with a definition object and an optional note string (omitted means an empty note). The whole list is at most 2,000,000 bytes of JSON. Omitted means none.",
+    )
 
 
 @router.post("/api/ddl-export/migrate-v2", summary="Migrate a Saijiki v2 DDL export")
 def migrate_ddl_export(request: DdlExportMigrationRequest) -> dict:
+    """Migrate a DDL export and return the migrated export. Each plugin needs a definition object; its note, when given, must be a string. Requires a signed-in user. Raises 422 when a plugin is invalid, when the plugins are larger than 2,000,000 bytes of JSON, or when the export cannot be migrated."""
     from ...ddl_export import migrate_v2_export
 
     if any(not isinstance(item.get("definition"), dict) or not isinstance(item.get("note", ""), str)
@@ -458,7 +466,7 @@ class ColorArrangementPlanRequest(BaseModel):
 class ColorArrangementRenderRequest(BaseModel):
     work_id: str = Field(min_length=1, max_length=200, description="Id of the saved work to draw in a color arrangement.")
     index: int = Field(ge=0, strict=True, description="Index of the color arrangement to draw, as listed by the plan.")
-    wild: bool | None = Field(default=None, description="Lift the stroke limit; omitted or null means off.")
+    wild: bool | None = Field(default=None, description="Unleash the stroke performance (removes the amplitude ceiling). Omitted or null means off, also when the saved work was drawn wild.")
 
 
 def _saved_color_map(work: dict) -> tuple[dict[str, str], str]:
@@ -538,7 +546,7 @@ class GroundVariantPlanRequest(BaseModel):
 class GroundVariantRenderRequest(BaseModel):
     work_id: str = Field(min_length=1, max_length=200, description="Id of the saved work to draw on another ground.")
     material: str = Field(min_length=1, max_length=40, description="Name of the ground to draw on, as listed by the ground plan.")
-    wild: bool | None = Field(default=None, description="Lift the stroke limit; omitted or null means off.")
+    wild: bool | None = Field(default=None, description="Unleash the stroke performance (removes the amplitude ceiling). Omitted or null means off, also when the saved work was drawn wild.")
 
 
 class GroundVariantResponse(RenderScoreResponse):
@@ -636,7 +644,7 @@ class ToolVariantRenderRequest(BaseModel):
     mode: Literal["uniform", "per_sentence"] = Field(default="uniform", description="uniform: one tool for every sentence. per_sentence: a tool chosen for each sentence.")
     # The tool asked for each sentence, keyed by its instruction index.
     tools: dict[str, str] = Field(min_length=1, max_length=200, description="Tool word for each sentence, keyed by the sentence's instruction index. At least one entry is required.")
-    wild: bool | None = Field(default=None, description="Lift the stroke limit; omitted or null means off.")
+    wild: bool | None = Field(default=None, description="Unleash the stroke performance (removes the amplitude ceiling). Omitted or null means off, also when the saved work was drawn wild.")
 
 
 class ToolVariantResponse(RenderScoreResponse):
@@ -797,7 +805,7 @@ def _render_authorized_score(req: RenderScoreRequest, actor: dict, work: dict | 
 
 @router.post("/api/render-svg", summary="Render a score as SVG", responses={500: {"description": "Unexpected server failure"}})
 def api_render_svg(req: RenderSvgRequest, actor: dict = Depends(_current_user)) -> Response:
-    """Draw a score as SVG. Invalid input returns 422; unexpected failures return 500."""
+    """Draw a score and return only the SVG as the response body. The color source, catalog id and limits source are returned in response headers. Invalid input returns 422; unexpected failures return 500."""
     if req.score.get("version") in _COMPACT_SCORE_VERSIONS:
         from ...pipeline_runtime import get_service
         work = _work_for_color_snapshot(actor, req.work_id) if req.work_id else None

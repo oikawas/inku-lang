@@ -51,18 +51,35 @@ class DatabaseVacuumResult(BaseModel):
 @router.get("/api/settings/execution-retention", response_model=ExecutionRetentionBody,
             summary="Read execution record retention")
 def api_execution_retention() -> ExecutionRetentionBody:
+    """Return how many days idle execution records are kept after their last update, or null when they are kept indefinitely.
+
+    Only an administrator may call it.
+    """
     return ExecutionRetentionBody(**_db.database_maintenance_settings())
 
 
 @router.put("/api/settings/execution-retention", response_model=ExecutionRetentionBody,
             summary="Set execution record retention")
 def api_update_execution_retention(body: ExecutionRetentionBody) -> ExecutionRetentionBody:
+    """Save how many days idle execution records are kept after their last update, and return the setting.
+
+    Idle records not updated for more than this many days are deleted at once, together with
+    provider observations of that age. Records of a run still in progress, and their
+    observations, are kept. Send null to keep them indefinitely;
+    deleting is then not done. Values outside 1 to 36500 are refused with 422 by request validation.
+    Only an administrator may call it.
+    """
     return ExecutionRetentionBody(**_db.update_execution_retention(body.retention_days))
 
 
 @router.post("/api/settings/database/vacuum", response_model=DatabaseVacuumResult,
              summary="Compact the database")
 def api_database_vacuum() -> DatabaseVacuumResult:
+    """Compact the SQLite database file and its write-ahead log, and return their size in bytes before and after.
+
+    Returns 400 when the database is not a file database, or when another restore or maintenance is
+    running. Only an administrator may call it.
+    """
     try:
         return DatabaseVacuumResult(**_db.vacuum_database())
     except ValueError as error:
@@ -168,8 +185,16 @@ class DbBackupStatus(BaseModel):
 
 
 class DbBackupSettingsBody(BaseModel):
-    cleanup_unlinked_drafts: bool = True
-    cleanup_grace_days: int = Field(default=7, ge=1, le=365)
+    cleanup_unlinked_drafts: bool = Field(
+        default=True,
+        description="Whether unlinked drafts are cleaned up after a verified backup; true by default",
+    )
+    cleanup_grace_days: int = Field(
+        default=7,
+        ge=1,
+        le=365,
+        description="Days an unlinked draft is kept before cleanup, from 1 to 365; 7 by default",
+    )
     interval_days: int = Field(
         default=7,
         ge=1,
@@ -819,7 +844,7 @@ def api_settings_fetch_provider_models(
 def api_settings_update_db_backup(
     body: DbBackupSettingsBody,
 ) -> DbBackupStatus:
-    """Save the automatic backup interval, generation count and time of day, and return the backup status.
+    """Save the automatic backup interval, generation count, time of day and unlinked-draft cleanup settings, and return the backup status.
 
     Out-of-range values are refused with 422 by request validation. Only an administrator may call it.
     """

@@ -199,8 +199,9 @@ def api_users_update(
     `users`, nor move it to another user group or out of its group with `group_id: null`; those
     requests return 403. Password changes require the account's current password, except when an
     administrator changes another account. Returns 409 when the
-    change would leave the server without an administrator, 400 when a value is invalid, and 404
-    when the account does not exist or a leader may not change it.
+    change would leave the server without an administrator or duplicates an existing account, 400
+    when a value is invalid, 404 when the account does not exist or a leader may not change it, and
+    500 on an unexpected failure.
     """
     if not _db.has_permission_group(actor, "admins"):
         if body.permission_groups is not None and set(body.permission_groups) != {"users"}:

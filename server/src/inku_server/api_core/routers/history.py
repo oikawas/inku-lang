@@ -44,11 +44,23 @@ class HistoryIdsBody(BaseModel):
 
 
 class WorkPackExportBody(BaseModel):
-    ids: list[str] = Field(..., min_length=1, max_length=1000)
+    ids: list[str] = Field(
+        ...,
+        min_length=1,
+        max_length=1000,
+        description="Ids of the works to export, from 1 to 1000. Duplicates are removed, keeping the first.",
+    )
 
 
 @router.post("/api/history/export-workpack", summary="Export works as a work pack")
 def api_history_export_workpack(body: WorkPackExportBody, actor: dict = Depends(_current_user)) -> Response:
+    """Build a work pack from the works named in the body and return it as an attachment.
+
+    The pack holds the works, the lineage nodes and edges they belong to, the
+    notes on the works, the colophons on the lineage nodes and the refinements.
+    Returns 404 when any id is not found for the caller or the work is in the trash, and 400 when
+    the pack would exceed 256 MiB.
+    """
     try:
         payload = export_workpack(_db.SessionLocal, actor, body.ids, app_version=_APP_VERSION, build=int(_build_number() or 0))
     except LookupError as error:
@@ -60,19 +72,19 @@ def api_history_export_workpack(body: WorkPackExportBody, actor: dict = Depends(
 
 
 class WorkPackPlanResponse(BaseModel):
-    works: int
-    skipped: int
-    nodes: int
-    edges: int
-    annotations: int
-    colophons: int
-    refinements: int
-    titles: list[str]
+    works: int = Field(description="Number of works the import would add.")
+    skipped: int = Field(description="Number of works in the pack that the import would skip.")
+    nodes: int = Field(description="Number of lineage nodes the import would add.")
+    edges: int = Field(description="Number of lineage edges, the links from a parent node to a child node, that the import would add.")
+    annotations: int = Field(description="Number of notes on works that the import would add.")
+    colophons: int = Field(description="Number of colophons on lineage nodes that the import would add.")
+    refinements: int = Field(description="Number of refinements that the import would add.")
+    titles: list[str] = Field(description="The start of the input text of the first five works the import would add, up to 100 characters each.")
 
 
 class WorkPackImportResponse(BaseModel):
-    ids: list[str]
-    count: int
+    ids: list[str] = Field(description="Ids of the works the import added.")
+    count: int = Field(description="Number of works the import added; the length of ids.")
 
 
 def _read_uploaded_workpack(file: UploadFile):
@@ -86,6 +98,11 @@ def api_history_import_workpack_plan(
     file: Annotated[UploadFile, File(description="The work pack to preview.")],
     actor: dict = Depends(_current_user),
 ) -> dict:
+    """Read a work pack and report what importing it would add, without saving anything.
+
+    The file is sent as multipart form data under the field name file. Returns
+    422 when the file is larger than 256 MiB, is not a valid work pack, or its ids conflict with works of another account.
+    """
     try:
         return plan_workpack(_db.SessionLocal, actor["id"], _read_uploaded_workpack(file))
     except ValueError as error:
@@ -97,6 +114,13 @@ def api_history_import_workpack(
     file: Annotated[UploadFile, File(description="The work pack to import.")],
     actor: dict = Depends(_current_user),
 ) -> dict:
+    """Import the works of a work pack into the caller's history and return their ids.
+
+    The import is applied in one step: all of the pack is saved or none of it is.
+    Thumbnails for the imported works are queued after the import. The file is
+    sent as multipart form data under the field name file. Returns 422 when the
+    file is larger than 256 MiB, is not a valid work pack, or its ids conflict with works of another account.
+    """
     try:
         ids, thumbnails = import_workpack(_db.SessionLocal, actor["id"], _read_uploaded_workpack(file))
     except ValueError as error:
@@ -393,9 +417,9 @@ def api_history_export_animation(
     One work makes a DDL line animation; several make a sequence joined by the
     chosen transition. The file is returned as an attachment. Single-work
     responses include X-Inku-Matches-Saved-Svg and X-Inku-Compile-Outcome.
-    Returns 404 when
-    any id is not found for the caller, 409 when a work has no saved SVG, and
-    400 when the animation cannot be built from the settings sent.
+    Returns 404 when any id is not found for the caller, 409 when a work has no
+    saved SVG, 400 when the animation cannot be built from the settings sent, and
+    503 when render capacity is full.
     """
     ids = list(dict.fromkeys(body.ids))
     items = _db.get_items(actor["id"], ids)
@@ -450,8 +474,9 @@ def api_history_export_card(
 
     The card uses the work's description as its headnote and its render seed to
     identify the picture. The PNG is returned as an attachment. Returns 404 when
-    the work is not found for the caller, 409 when it has no saved SVG, and 400
-    when the card cannot be built from the settings sent.
+    the work is not found for the caller, 409 when it has no saved SVG, 400 when
+    the card cannot be built from the settings sent, and 503 when render capacity
+    is full.
     """
     items = _db.get_items(actor["id"], [body.id])
     if not items:
@@ -524,7 +549,8 @@ def api_history_thumb(
 
     Nothing is drawn here. The bytes were baked from the SVG this work has been
     holding since it was saved; if none were, the answer is 404 and the client
-    draws the SVG itself.
+    draws the SVG itself. When If-None-Match carries the thumbnail's current ETag,
+    the answer is 304.
     """
     # This uses the listing's visibility rule without materializing the work.
     # A thumbnail page asks once per image; loading every SVG and lineage just
@@ -571,7 +597,7 @@ class CompositionBoxUnit(BaseModel):
 
 
 class ChunkPlaceBody(BaseModel):
-    """One chunk of a work and the place to move it to (step 3)."""
+    """One chunk of a work and the place to move it to."""
 
     model_config = ConfigDict(extra="forbid")
     chunk: str = Field(min_length=1, max_length=200, description="The chunk's title, as composition-boxes names it.")
@@ -606,7 +632,7 @@ class CompositionBoxesResponse(BaseModel):
     units: list[CompositionBoxUnit] = Field(description="The chunks in the order their first sentences come; empty when the instructions have none.")
     free_lines: bool = Field(
         default=False,
-        description="Whether the instructions draw free lines: moving one thing may draw them again (step 3).",
+        description="Whether the instructions draw free lines: moving one thing may draw them again.",
     )
 
 
@@ -676,7 +702,7 @@ def _chunk_input(actor: dict, item_id: str) -> tuple[dict, dict, dict | None, di
 def api_history_chunk_place(
     item_id: Annotated[str, Path(description="Id of the work.")], body: ChunkPlaceBody, actor: dict = Depends(_current_user)
 ) -> ChunkPlaceResponse:
-    """Return the work's instructions with one chunk moved to one of nine places (step 3, "Change the layout").
+    """Return the work's instructions with one chunk moved to one of nine places.
 
     Only the numbers of the chunk's sentences change, and never its size. Nothing is drawn or saved: the caller
     draws the instructions as a DDL fork of the work and saves the drawn option. Returns 404 when the work is not
@@ -696,7 +722,7 @@ def api_history_chunk_place(
 
 
 class CompositionThesesBody(BaseModel):
-    """The work whose description the theses are for, and the model that writes them (step 4)."""
+    """The work whose description the theses are for, and the model that writes them."""
 
     model_config = ConfigDict(extra="forbid")
     history_id: str = Field(min_length=1, max_length=200, description="Id of the work.")
@@ -726,10 +752,9 @@ class CompositionThesesResponse(BaseModel):
     },
 )
 def api_composition_theses(body: CompositionThesesBody, actor: dict = Depends(_current_user)) -> CompositionThesesResponse:
-    """Ask the model for four theses for one work's description (step 4, "Change the composition and laws").
+    """Ask the model for four theses for one work's description.
 
-    The shared core builds the request from the description, its reading and the work's thesis, and checks the
-    answer: four sentences, none empty or longer than 400 characters, different from each other and from the
+    The request is built from the description, its reading and the work's thesis, and the answer is checked: four sentences, none empty or longer than 400 characters, different from each other and from the
     work's thesis. A refused answer is asked once more with the problems. One send (two when asked again) counts
     against the work's connection. Returns 404 when the work is not found for the caller.
     """
@@ -755,6 +780,7 @@ def api_history_svg(
     The display profile returns the SVG saved with the work. Other profiles are
     drawn again from the work's saved score. Returns 404 when the work is not
     found for the caller, 422 for an invalid redraw, and 500 for an unexpected failure.
+    The display profile answers 304 when If-None-Match carries the work's current ETag.
     """
     svg_profile = _validated_svg_profile(profile)
     if svg_profile == "display" and request is not None and request.headers.get("if-none-match"):

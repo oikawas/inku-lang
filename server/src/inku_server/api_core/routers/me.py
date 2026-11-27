@@ -251,7 +251,7 @@ class DrawOptionsForTabResponse(BaseModel):
              summary="Choices to adopt from a saved work")
 def api_auth_me_draw_options_for_tab(body: DrawOptionsForTabBody,
                                      actor: dict = Depends(_current_user)) -> DrawOptionsForTabResponse:
-    """Return the choices an input tab takes when a saved work is opened, by the shared core's rule.
+    """Return the choices an input tab takes when a saved work is opened.
 
     An unknown tab is rejected with 400.
     """

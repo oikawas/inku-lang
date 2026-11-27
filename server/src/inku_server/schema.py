@@ -1927,9 +1927,9 @@ class ScoreBody(BaseModel):
 class ObjectTemplate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    instruction_index: int = Field(ge=0)
-    aspect: tuple[Annotated[int, Field(ge=1, le=16)], Annotated[int, Field(ge=1, le=16)]]
-    body: ScoreBody
+    instruction_index: int = Field(ge=0, description="Index of the square instruction this drawing belongs to. Zero or greater. The instruction must be a square.")
+    aspect: tuple[Annotated[int, Field(ge=1, le=16)], Annotated[int, Field(ge=1, le=16)]] = Field(description="Width and height ratio of the invisible box, as two whole numbers from 1 to 16, for example [2, 1] for a box twice as wide as it is high. The square instruction sets the box's size, and the body is drawn inside the box.")
+    body: ScoreBody = Field(description="The drawing shown inside the box. It cannot contain placement groups or mirror relations.")
 
 
 class Score(ScoreBody):

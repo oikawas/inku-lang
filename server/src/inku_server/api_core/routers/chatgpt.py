@@ -78,7 +78,7 @@ class AuthorizeBody(BaseModel):
 def authorize(body: AuthorizeBody, actor: str = Depends(owner)) -> dict:
     """Begin Sign in with ChatGPT and return the connection attempt to poll.
 
-    Otherwise the answer holds `attempt_id`, `profile_id`, `authorization_url`,
+    On a server that is not self-hosted, the answer holds `attempt_id`, `profile_id`, `authorization_url`,
     `authorization_endpoint` (the only place the URL may open) and `deadline_seconds` (how long the
     attempt is waited for). On a self-hosted server this returns status
     `local_authorization_required` with action `local_helper` and `deadline_seconds`. The
@@ -213,7 +213,7 @@ class PublishedModelsBody(BaseModel):
     profile_id: str = Field(
         min_length=1,
         max_length=128,
-        description="Id of the active Sign in with ChatGPT profile profile the settings are saved for. Rejected with 403 when it is no longer the active plan.",
+        description="Id of the active Sign in with ChatGPT profile the settings are saved for. Rejected with 403 when it is no longer the active profile.",
     )
     generation: int = Field(
         ge=1,
@@ -222,7 +222,7 @@ class PublishedModelsBody(BaseModel):
     published_models: list[Annotated[str, Field(min_length=1, max_length=256)]] | None = Field(
         default=None,
         max_length=1024,
-        description="Model ids to publish, each 1 to 256 characters and at most 1,024 ids. Each must be in the plan's offered list. Null leaves the published selection unchanged.",
+        description="Model ids to publish, each 1 to 256 characters and at most 1,024 ids. Each must be in the offered list of the profile. Null leaves the published selection unchanged.",
     )
     model_purposes: dict[Annotated[str, Field(min_length=1, max_length=256)], list[Literal["llm", "vision"]]] | None = Field(
         default=None,
@@ -256,8 +256,8 @@ def model_settings(actor: str = Depends(owner)) -> dict:
 def publish_models(body: PublishedModelsBody, actor: str = Depends(owner)) -> dict:
     """Save which models are published for the active Sign in with ChatGPT profile, and their purposes.
 
-    Returns the saved settings. Returns 403 when a model is not in the plan's offered list, when the
-    profile is no longer the active plan, or when its sign-in generation has changed.
+    Returns the saved settings. Returns 403 when a model is not in the profile's offered list, when the
+    profile is no longer the active profile, or when its sign-in generation has changed.
     """
     try:
         # Assessments are shared model settings now, saved through /api/settings/models.
@@ -310,6 +310,7 @@ def publication_draft(body: PublicationDraftBody) -> dict:
     """Return the shared core's draft, rows, whether it changed, the save body and the changed assessments.
 
     Nothing is saved: PUT /api/me/chatgpt/models/settings saves the body it returns.
+    Responds 422 with the code `chatgpt_invalid_draft` when the shared core refuses the draft.
     """
     request = {key: value for key, value in body.model_dump().items() if value is not None}
     try:

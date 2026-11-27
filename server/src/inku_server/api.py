@@ -96,7 +96,7 @@ API_TAGS = [
     {"name": "Server", "description": "Health, version, client configuration, color catalogs, models, notices, the Saijiki and the implementation reference. Some calls need no sign-in."},
     {"name": "Sign-in", "description": "Sign in and out, and how this server authenticates."},
     {"name": "My account", "description": "The signed-in user's profile, settings, templates and plugin storage."},
-    {"name": "Sign in with ChatGPT", "description": "Sign the signed-in user in with ChatGPT and choose its models."},
+    {"name": "Sign in with ChatGPT", "description": "Sign the signed-in user in and out with ChatGPT, and choose its models."},
     {"name": "Plugins", "description": "Declarative DDL plugins."},
     {"name": "Administration", "description": "Server settings. Administrators only."},
     {"name": "Users and groups", "description": "User accounts and user groups."},

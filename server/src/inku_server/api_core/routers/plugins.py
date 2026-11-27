@@ -154,8 +154,8 @@ def api_plugin_package_install(
     Japanese example, and are offered to Stage 1 through their notes.
     Saved works keep drawing with the definitions they saved. Requires an
     administrator; responds 403 otherwise. Responds 422 with the check report
-    as detail when a check fails, and 409 when a package with the same id is
-    installed and replace is false.
+    as detail when a check fails, 409 when the id is the built-in package's, and
+    409 when a package with the same id is installed and replace is false.
     """
     checked = _check(body, actor["id"])
     package, report = checked.package, checked.report
@@ -201,9 +201,8 @@ def api_plugin_delete(
 
     Saved works keep drawing with the definitions they saved. Requires an
     administrator; responds 403 otherwise. Responds 409 for the built-in
-    Nature.leaves package, which can be switched off instead,
-    404 when no plugin has this identifier, and 422 when the
-    identifier is not a valid plugin file name.
+    Nature.leaves package, which can be switched off instead, and 404 when no
+    plugin has this identifier.
     """
     if plugin_id == "Nature.leaves":
         raise HTTPException(status_code=409, detail="a package the drawing uses cannot be deleted; switch it off instead")
@@ -222,10 +221,9 @@ def api_plugin_set_enabled(
 ) -> dict[str, object]:
     """Switch a plugin package on or off and return the updated item.
 
-    Requires an administrator; responds 403 otherwise. Responds 404 when no
-    plugin has this identifier, and 422 when the identifier is not a valid
-    plugin file name. A package with format errors is still switched; its item
-    carries the status and the reasons.
+    Requires an administrator; responds 403 otherwise, and 404 when no plugin
+    has this identifier. A package with format errors is still switched; its
+    item carries the status and the reasons.
     """
     try:
         PLUGIN_PACKAGE_MANAGER.set_enabled(plugin_id, body.enabled)
@@ -235,7 +233,10 @@ def api_plugin_set_enabled(
 
 
 @router.get("/api/plugins/{plugin_id}/words/{heading}/preview", summary="Read a package word's picture")
-def api_plugin_word_preview(plugin_id: str, heading: str) -> Response:
+def api_plugin_word_preview(
+    plugin_id: Annotated[str, Path(description="Identifier of the plugin package, as the id field of GET /api/plugins.")],
+    heading: Annotated[str, Path(description="The word's heading, as in its definition (not an alias).")],
+) -> Response:
     """Read a word picture using the package and word identifiers."""
     bundled, _ = PLUGIN_PACKAGE_MANAGER.bundled()
     package = bundled if plugin_id == bundled.id else PLUGIN_PACKAGE_MANAGER.get(plugin_id)

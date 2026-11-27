@@ -266,6 +266,7 @@ def api_model_references(body: ModelReferencesRequest, actor: dict = Depends(_cu
     """Resolve model references against active services and the caller's published Sign in with ChatGPT models.
 
     The sign-in service's label in each result follows `language`, with its abbreviation.
+    Requires a signed-in user; responds 401 when there is no valid session.
     """
     clean = normalize_model_settings(_db.get_model_settings())
     groups = [{"id": provider["id"], "label": provider["label"], "active": provider["active"],
@@ -347,7 +348,8 @@ def api_plugin_preview(
 
     It is a separate request, so a client can cache the image instead of
     receiving it with every Saijiki listing. Requires a signed-in user. Responds
-    404 when the name matches no word of a loaded plugin.
+    404 when the name matches no word of an installed plugin package, or when
+    that word has no picture at this scale.
     """
     bundled = PLUGIN_PACKAGE_MANAGER.bundled_preview(name, hidpi=(scale == "2"))
     if bundled is not None:
@@ -469,8 +471,11 @@ def api_demo_instruction(req: DemoInstructionBody, actor: dict = Depends(_curren
     """Ask the chosen model for one short demo instruction, written from the seed phrase.
 
     Requires a signed-in user. Responds 403 when the model is not offered to the
-    caller, 422 when instruction_lang is not supported, and 502 when the model
-    call fails or its answer is malformed.
+    caller, or when a ChatGPT request is refused; 503 when the ChatGPT connection
+    is unavailable or times out. The 403 for a refused ChatGPT request and the
+    503 carry the error code and the next action in their details; the 403 for a
+    model that is not offered has a plain message. Responds 422 when instruction_lang is not supported, and
+    502 when a model other than ChatGPT fails or its answer is malformed.
     """
     settings = _db.get_model_settings()
     resolved = provider_for_model(req.model or None, stage="stage1", settings=settings)

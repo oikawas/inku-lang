@@ -14,7 +14,7 @@ from copy import deepcopy
 from dataclasses import asdict
 from typing import Callable, Literal
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -127,14 +127,14 @@ def _refuse_if_locked(history_id: str) -> None:
 
 class SaveCompositionFormBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    lineage_parent_node_id: str
+    lineage_parent_node_id: str = Field(description="ID of the lineage node of the parent work. The node must belong to the caller; returns 404 (history_not_found) when no such work is found.")
     # Another composition form, or the work drawn by another model
     # with the parent's route (step 1d, 2026-11-13), or one thing moved to a
     # place (step 3: a direct_ddl fork of the core's chunk place). The metadata
     # is the Server's, built from the execution; what a client sends here is
     # ignored.
-    derivation_kind: Literal["composition_form_change", "model_comparison", "layout_change"]
-    derivation_metadata: dict = Field(default_factory=dict)
+    derivation_kind: Literal["composition_form_change", "model_comparison", "layout_change"] = Field(description="What the saved child is: composition_form_change (another composition form), model_comparison (the work drawn by another model) or layout_change (one thing moved to a place). Must be the kind the execution was started with.")
+    derivation_metadata: dict = Field(default_factory=dict, description="Not used. The Server builds this metadata from the execution, so a value sent here is ignored.")
 
 
 class DiscardBody(BaseModel):
@@ -224,9 +224,9 @@ class CompletionRangeStatesBody(BaseModel):
 class PluginCallsBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     source: str = Field(max_length=100_000, description="DDL source to inspect without drawing.")
-    history_id: str | None = None
-    execution_id: str | None = None
-    language: Literal["ja", "en"] | None = None
+    history_id: str | None = Field(default=None, description="ID of a saved work whose plugin definitions are used. Give at most one of history_id and execution_id; omit both to use the account's settings.")
+    execution_id: str | None = Field(default=None, description="ID of an execution whose plugin definitions are used. Give at most one of history_id and execution_id; omit both to use the account's settings.")
+    language: Literal["ja", "en"] | None = Field(default=None, description="Language of the result: ja or en. Omitted, it is chosen from the source text.")
 
     @model_validator(mode="after")
     def at_most_one_work(self):
@@ -1237,18 +1237,18 @@ def laws_records_of(store, owner: str, history_id: str) -> dict[str, object]:
 
 class BatchStartBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    run_id: str = Field(min_length=1, max_length=200)
-    kind: Literal["web", "cli", "image"]
-    total: int = Field(ge=1, le=100000)
-    prompt: str = Field(default="", max_length=20000)
-    conditions: dict = Field(default_factory=dict)
+    run_id: str = Field(min_length=1, max_length=200, description="Client-chosen ID of the batch, unique for the caller, 1 to 200 characters. Sending the ID of a batch that is not running again resumes it.")
+    kind: Literal["web", "cli", "image"] = Field(description="Kind of the batch: web, cli or image.")
+    total: int = Field(ge=1, le=100000, description="Number of lines in the batch, from 1 to 100000. Must stay the same when the batch is resumed.")
+    prompt: str = Field(default="", max_length=20000, description="The batch prompt, up to 20000 characters. Default is an empty string. Must stay the same when the batch is resumed.")
+    conditions: dict = Field(default_factory=dict, description="The batch's saved settings as an object. Default is an empty object. Must stay the same when the batch is resumed.")
 
 
 class BatchUpdateBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    lease: str = Field(min_length=1, max_length=200)
-    completed: int = Field(ge=0, le=100000)
-    state: Literal["running", "completed", "stopped", "interrupted", "finished_with_failures"] = "running"
+    lease: str = Field(min_length=1, max_length=200, description="Lease returned by POST /api/pipeline/batches. Must be the batch's current lease; otherwise 409 (batch_lease_lost) is returned.")
+    completed: int = Field(ge=0, le=100000, description="Number of lines completed so far, from 0 to 100000. The stored count never goes down and must not exceed the batch total.")
+    state: Literal["running", "completed", "stopped", "interrupted", "finished_with_failures"] = Field(default="running", description="New state of the batch: running (default), completed (every line is done), stopped, interrupted or finished_with_failures (at least one line is not done). completed and finished_with_failures are refused with 422 when the count does not match.")
 
 
 def pipeline_router(service: PipelineService | Callable[[], PipelineService], actor_dependency: Callable,
@@ -1263,24 +1263,27 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
 
     @router.post("/batches", summary="Start or resume a client batch lease")
     def start_batch(body: BatchStartBody, actor: dict = Depends(actor_dependency)):
+        """Start a batch, or resume it with a new lease, and return the lease and its length in milliseconds. A batch is kept per run_id. Requires a signed-in user; returns 409 with batch_already_completed when the batch is completed, batch_still_active when it is running or has executions in progress, and batch_plan_changed when total, kind, prompt or conditions differ from the saved batch."""
         from .persistence.batch_runs import BatchRuns
         service = current_service()
         with service._lock:
             return BatchRuns(service.store.engine).start(actor["id"], body.model_dump(), active_batch_ids(actor["id"]))
 
     @router.post("/batches/{run_id}/heartbeat", summary="Update a client batch lease")
-    def update_batch(body: BatchUpdateBody, run_id: str = Path(max_length=200), actor: dict = Depends(actor_dependency)):
+    def update_batch(body: BatchUpdateBody, run_id: str = Path(max_length=200, description="ID of the batch, as sent to POST /api/pipeline/batches."), actor: dict = Depends(actor_dependency)):
+        """Renew a batch's lease and record how many lines are complete. Requires a signed-in user; returns 409 (batch_lease_lost) when the lease is not the batch's current lease or the batch is not running, and 422 (batch_completed_exceeds_total, batch_not_complete or batch_has_no_failures) when the count or state does not fit. A batch whose lease is not renewed for 90 seconds is listed as lease_expired."""
         from .persistence.batch_runs import BatchRuns
         BatchRuns(current_service().store.engine).update(actor["id"], run_id, body.lease, body.completed, body.state)
         return {"ok": True}
 
     @router.get("/batches", summary="Read the caller's client batches")
     def batches(actor: dict = Depends(actor_dependency)):
+        """List the caller's batches, most recently updated first, up to 100. Each item has the batch's fields (prompt and conditions included) and no lease. state is lease_expired when a running batch's lease has lapsed and none of its executions is running in this server process, and uncertain when a batch that is not completed still has executions running in this server process and is not running or its lease has lapsed. Requires a signed-in user."""
         from .persistence.batch_runs import BatchRuns
         return {"batches": BatchRuns(current_service().store.engine).list(actor["id"], active_batch_ids(actor["id"]))}
 
     @router.get("/activity", summary="Observe currently active pipeline work")
-    def activity(all_users: bool = False, actor: dict = Depends(actor_dependency)):
+    def activity(all_users: bool = Query(default=False, description="true lists the work of all users and needs the admins permission group (403 otherwise). false, the default, lists only the caller's work."), actor: dict = Depends(actor_dependency)):
         """Runs are DB-wide; execution and child observations are process-local. All users requires admin."""
         if all_users:
             from . import db
@@ -1309,7 +1312,7 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
 
     @router.post("/plugin-calls", summary="Read plugin calls in DDL")
     def plugin_calls(body: PluginCallsBody, actor: dict = Depends(actor_dependency)):
-        """Resolve editor references against the selected work without starting or saving a run."""
+        """Resolve editor references against the selected work without starting or saving a run. Requires a signed-in user; returns 404 (history_not_found or variation_not_found) when the given work or execution is not found, 422 when the reading reports an error, and 503 (binding_plugin_calls_unavailable) when the reader is not available."""
         return current_service().plugin_calls(actor["id"], body)
 
     @router.get("/history/{history_id}", summary="Read a work's variation link")
@@ -1322,7 +1325,7 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
 
     @router.get("/history/{history_id}/ddl-export", summary="Export a work's DDL")
     def ddl_export(history_id: str = Path(description="ID of the saved work to export."), actor: dict = Depends(actor_dependency)):
-        """Return the work's visible DDL together with the plugin definitions it names, for export. Requires a signed-in user; returns 404 (history_not_found) when the caller has no such work."""
+        """Return the work's visible DDL together with the plugin definitions saved with the work and those in its saved locks, for export. Requires a signed-in user; returns 404 (history_not_found) when the caller has no such work."""
         return current_service().ddl_export(actor["id"], history_id)
 
     @router.post("/history/{history_id}/fork", summary="Fork a linked work")
@@ -1331,12 +1334,12 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
         history_id: str = Path(description="ID of the saved work to fork from."),
         actor: dict = Depends(actor_dependency),
     ):
-        """Start a new variation from a saved work that is linked to a variation, as a description fork or a direct-DDL fork, and return its state. Requires a signed-in user; returns 404 (pipeline_history_not_found) when the work is not linked, and 409 (description_locked) when a changed description would reword a work whose DDL holds it."""
+        """Start a new variation from a saved work that is linked to a variation, as a description fork or a direct-DDL fork, and return its state. Requires a signed-in user; returns 404 (pipeline_history_not_found) when the work is not linked, and 409 (description_locked) when a description fork changes the words, or draws them again as a composition form or model comparison (options.derivation_kind), of a work whose DDL holds it."""
         return current_service().fork_linked_history(actor["id"], history_id, body)
 
     @router.post("/variations", summary="Start a variation")
     def start(body: NewVariationBody, actor: dict = Depends(actor_dependency)):
-        """Start a new variation from a description, DDL source or prepared image and return its state. The run continues in the background; read its progress with GET /api/pipeline/variations/{variation_id}. Requires a signed-in user; returns 400 for a description made only of labels, 422 for invalid options, canvas or image choices, and 429 when all authoring workers are busy."""
+        """Start a new variation from a description, DDL source or prepared image and return its state. The run continues in the background; read its progress with GET /api/pipeline/variations/{variation_id}. To start a batch line, give options.batch_lease and options.batch_run_id: a lease that is not the batch's current one returns 409 (batch_lease_lost), and a missing batch_run_id returns 422 (batch_id_required). Requires a signed-in user; returns 400 for a description made only of labels, 422 for invalid options, canvas or image choices, and 429 when all authoring workers are busy."""
         service = current_service()
         options = dict(body.options)
         lease = options.pop("batch_lease", None)
@@ -1378,16 +1381,16 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
 
     @router.post("/variations/{variation_id}/fork-description", summary="Fork a variation's description")
     def fork(body: ForkDescriptionBody, variation_id: str = Path(description="ID of the variation to fork from."), actor: dict = Depends(actor_dependency)):
-        """Start a new description variation from a variation, with the description given in the body, and return its state. Requires a signed-in user; returns 409 (authority_conflict) when expected_revision is stale and 409 (description_locked) when the words change on a variation whose DDL holds the work."""
+        """Start a new description variation from a variation, with the description given in the body, and return its state. Requires a signed-in user; returns 409 (authority_conflict) when expected_revision is stale and 409 (description_locked) when the words change, or options.derivation_kind is composition_form_change or model_comparison, on a variation whose DDL holds the work."""
         return current_service().fork_description(actor["id"], variation_id, body)
 
     @router.post("/executions/{execution_id}/save", summary="Save a rendered candidate")
     def save_composition_form(body: SaveCompositionFormBody, execution_id: str = Path(description="ID of the rendered execution."), actor: dict = Depends(actor_dependency)):
-        """Save an owned, completed candidate (another composition form, or another model) as a child without rendering it again. The kind must be the one the execution was started with and the parent its parent; returns 409 when it was saved already, is not ready, or its parent is held by its DDL, and 422 for another kind or parent."""
+        """Save an owned, completed candidate (another composition form, another model, or one thing moved to a place) as a child without rendering it again. The kind must be the one the execution was started with and the parent its parent; returns 409 when it was saved already, is not ready, or (for another composition form or another model) its parent is held by its DDL, 422 for another kind or parent, and 404 (variation_not_found or history_not_found) when the execution or the parent work is not found."""
         return current_service().save_composition_form(actor["id"], execution_id, body)
 
     @router.post("/executions/{execution_id}/discard", summary="Discard an unlinked candidate")
-    def discard_execution(execution_id: str, body: DiscardBody = DiscardBody(), actor: dict = Depends(actor_dependency)):
+    def discard_execution(execution_id: str = Path(description="ID of the candidate execution to discard."), body: DiscardBody = DiscardBody(), actor: dict = Depends(actor_dependency)):
         """Discard an owned unlinked candidate if no work, child, or running execution needs it.
 
         Returns discarded, absent, or kept with reason linked, has_child, busy,
@@ -1398,7 +1401,7 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
 
     @router.post("/executions/{execution_id}/commands", summary="Send a command to an execution")
     def command(body: dict, execution_id: str = Path(description="ID of the execution."), actor: dict = Depends(actor_dependency)):
-        """Send an author action to an execution and return its state. The accepted tags are perform (draw the saved score), commit_user_ddl, generate_from_description, complete_holes, approve_patch, decline_patch and cancel. Requires a signed-in user; returns 409 (authority_conflict, description_locked or stale_result) when the execution changed, 422 (unsupported_author_action or performance_unavailable) for an action it cannot take, and 403 or 503 for provider refusals."""
+        """Send an author action to an execution and return its state. The accepted tags are perform (draw the saved score), commit_user_ddl, generate_from_description, complete_holes, approve_patch, decline_patch and cancel. Requires a signed-in user; returns 409 (authority_conflict, description_locked or stale_result) when the execution changed, 422 (unsupported_author_action or performance_unavailable) for an action it cannot take, and 403 or 503 for provider refusals. A perform of a batch line returns 409 (batch_lease_lost) when the batch's lease is no longer current."""
         try:
             return current_service().command(actor["id"], execution_id, body)
         except CandidateHostError as error:
@@ -1444,7 +1447,7 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
 
     @router.post("/legacy/{history_id}/fork", summary="Fork an older work")
     def fork_legacy(body: NewVariationBody, history_id: str = Path(description="ID of the older work to fork from, one that is not linked to a variation."), actor: dict = Depends(actor_dependency)):
-        """Start a new variation from an older work that is not linked to a variation, as a description or DDL fork, and return its state. Requires a signed-in user; returns 404 (history_not_found) when the work does not exist and 409 (description_locked) when a changed description would reword a work whose DDL holds it."""
+        """Start a new variation from an older work that is not linked to a variation, as a description or DDL fork, and return its state. Requires a signed-in user; returns 404 (history_not_found) when the work does not exist and 409 (description_locked) when a description fork changes the words, or draws them again as a composition form or model comparison (options.derivation_kind), of a work whose DDL holds it."""
         return current_service().fork_legacy(actor["id"], history_id, body.kind, body.text, canvas_format_id=body.canvas_format_id, canvas_aspect=body.canvas_aspect, options=body.options)
 
     return router

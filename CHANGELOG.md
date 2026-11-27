@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- While a batch or a picture folder runs, the stop button carries "Can resume from here" under it.
+
 - Android's screens follow the iPhone redesign. The works library is the start screen, with a black full-screen viewer, a quick draw sheet and a full-screen wait while drawing, Description / Image / Batch tabs in the studio, drawing defaults, and a light, dark or system theme. The camera is the system camera only, and a photo is drawn from the Image tab. Work comments and the revision mark (Room 18), the composition-and-law and place refinements, a lineage overview and multi-select, and multi-work pack export are added.
 
 - Android's database backup now includes writes still in the WAL. Restore closes the database before replacing it, restarts the app, and keeps one copy of what it replaced; a file with an unsupported version, or a restore while drawing, is refused. Automatic backup, user plugins, provider limits and notes, and the hand-written limits and third-party lists, none of which did anything, are off the screen. The camera permission is no longer declared, so the system camera works on a device that never granted it.

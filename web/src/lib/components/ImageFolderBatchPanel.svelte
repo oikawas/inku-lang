@@ -109,6 +109,7 @@
 			tokensOut={runTokensOut}
 			attempt={runAttempt}
 			progress={runProgress}
+			stopNote={t().batchStopResumable}
 			{onStop}
 		/>
 	</div>

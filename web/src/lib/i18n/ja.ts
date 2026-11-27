@@ -552,6 +552,7 @@ export const ja: LangPack = {
 	batchTileElapsed: '開始から',
 	batchTileAverage: '1 枚の平均',
 	batchTileRemaining: '残りの予測',
+	batchStopResumable: '中断時点から再開可能',
 	batchTileEndsAt: '終了の予測',
 	batchRemainingMinutes: (minutes) => `${minutes} 分`,
 	batchRemaining: (minutes) => `1 枚の平均から、残り約 ${minutes} 分`,

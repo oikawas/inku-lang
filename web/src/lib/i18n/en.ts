@@ -554,6 +554,7 @@ export const en: LangPack = {
 	batchTileElapsed: 'Since start',
 	batchTileAverage: 'Avg / work',
 	batchTileRemaining: 'Est. left',
+	batchStopResumable: 'Can resume from here',
 	batchTileEndsAt: 'Est. end',
 	batchRemainingMinutes: (minutes) => `${minutes} min`,
 	batchRemaining: (minutes) => `about ${minutes} min left, from the average per work`,

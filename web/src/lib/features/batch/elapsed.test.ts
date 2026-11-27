@@ -22,6 +22,7 @@ test('batch forecast shows whole minutes rounded up and the local end time', () 
 	assert.equal(batchEndClock(new Date(2026, 10, 28, 1, 5).getTime(), now), '11/28 1:05');
 	assert.deepEqual([ja.batchTileRemaining, ja.batchTileEndsAt, ja.batchRemainingMinutes('8')], ['残りの予測', '終了の予測', '8 分']);
 	assert.deepEqual([en.batchTileRemaining, en.batchTileEndsAt, en.batchRemainingMinutes('8')], ['Est. left', 'Est. end', '8 min']);
+	assert.deepEqual([ja.batchStopResumable, en.batchStopResumable], ['中断時点から再開可能', 'Can resume from here']);
 });
 
 test('batch clock uses compact minutes and hours, flooring and clamping', () => {

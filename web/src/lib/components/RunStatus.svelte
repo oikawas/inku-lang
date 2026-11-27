@@ -40,6 +40,8 @@
 		tokensIn?: number | null;
 		tokensOut?: number | null;
 		stopLabel?: string;
+		/** A short line under the stop button (batches say they can be resumed). */
+		stopNote?: string | null;
 		onStop?: (() => void) | null;
 		children?: import('svelte').Snippet;
 	};
@@ -58,6 +60,7 @@
 		tokensIn = null,
 		tokensOut = null,
 		stopLabel,
+		stopNote = null,
 		onStop = null,
 		children
 	}: Props = $props();
@@ -128,7 +131,12 @@
 		{/if}
 	</div>
 	{#if children}<div class="run-extra">{@render children()}</div>{/if}
-	{#if onStop}<StopButton onclick={onStop}>{stopLabel ?? t().stopBtn}</StopButton>{/if}
+	{#if onStop && stopNote}
+		<div class="run-stop">
+			<StopButton onclick={onStop}>{stopLabel ?? t().stopBtn}</StopButton>
+			<span class="run-stop-note">{stopNote}</span>
+		</div>
+	{:else if onStop}<StopButton onclick={onStop}>{stopLabel ?? t().stopBtn}</StopButton>{/if}
 </div>
 
 <style>
@@ -212,6 +220,14 @@
 		display: flex;
 		align-items: center;
 	}
+	.run-stop {
+		flex: 0 0 auto;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 3px;
+	}
+	.run-stop-note { font-size: var(--ui-font-size-10); color: var(--fg3); white-space: nowrap; }
 	.run-status :global(.stop-btn) {
 		flex: 0 0 auto;
 		width: auto;

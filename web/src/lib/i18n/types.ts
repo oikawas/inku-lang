@@ -409,6 +409,7 @@ export interface LangPack {
 	batchTileElapsed: string;
 	batchTileAverage: string;
 	batchTileRemaining: string;
+	batchStopResumable: string;
 	batchTileEndsAt: string;
 	batchRemainingMinutes: (minutes: string) => string;
 	batchRemaining: (minutes: string) => string;

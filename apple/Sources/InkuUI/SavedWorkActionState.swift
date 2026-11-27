@@ -19,6 +19,9 @@ public enum SavedWorkActionState: Sendable, Equatable {
 
     var showsDescriptionActions: Bool { self != .userDDL }
     var canReadDescription: Bool { self == .description }
+    /// A work without saved conditions (an old work) cannot open the layout options either: the dialog pins them first.
+    var canVaryLayout: Bool { self != .unavailable }
+    static let missingSavedConditionsReason = "この作品には操作に必要な保存条件が記録されていません。"
 
     static func isBrowsingAction(_ action: String) -> Bool {
         ["info", "presentation", "copy-hash", "create", "lineage"].contains(action)
@@ -38,7 +41,7 @@ struct SavedWorkRefinementPopover: View {
     private var reason: String {
         if state == .lockedDescription { return model.display.webCopy("descriptionLockedReason", "編集した指示書で確定した作品です。記述を読み直す操作は使えません。") }
         if state == .image { return model.display.label("画像から作った作品では、記述から描き直せません。", "A work made from an image cannot be redrawn from a description.") }
-        return model.display.localized(state == nil ? "保存条件を読み込み中です。" : "この作品には操作に必要な保存条件が記録されていません。")
+        return model.display.localized(state == nil ? "保存条件を読み込み中です。" : SavedWorkActionState.missingSavedConditionsReason)
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -53,7 +56,7 @@ struct SavedWorkRefinementPopover: View {
             }
             Divider()
             group("workActionGroupForm", "形と指示書") {
-                item("canvasVaryComposition", "配置を変える", "layout")
+                item("canvasVaryComposition", "配置を変える", "layout", held: state?.canVaryLayout == false)
                 item("workActionInstructions", "指示書エディタ", "ddl", held: work.ddl?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false)
             }
             if state?.showsDescriptionActions != false {
@@ -108,7 +111,7 @@ struct SavedWorkRefinementActions: View {
         if state == .image {
             return model.display.label("画像から作った作品では、記述から描き直せません。", "A work made from an image cannot be redrawn from a description.")
         }
-        return model.display.tooltip(state == nil ? "保存条件を読み込み中です。" : "この作品には操作に必要な保存条件が記録されていません。")
+        return model.display.tooltip(state == nil ? "保存条件を読み込み中です。" : SavedWorkActionState.missingSavedConditionsReason)
     }
 
     /// WorkActionMenu.svelte: the items that always call the LLM carry a small mark; layout and the instruction
@@ -141,6 +144,7 @@ struct SavedWorkRefinementActions: View {
                 Section(model.display.webCopy("workActionGroupForm", "形と指示書")) {
                     // Layout keeps its own dialog after the reading and touch parameters are retired.
                     Button(model.display.webCopy("canvasVaryComposition", "配置を変える"), systemImage: "square.grid.2x2") { onAction(work, "layout") }
+                        .disabled(state?.canVaryLayout == false).help(state?.canVaryLayout == false ? reason : "")
                     Button(model.display.webCopy("workActionInstructions", "指示書エディタ"), systemImage: "doc.text") { onAction(work, "ddl") }
                         .disabled(work.ddl?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false)
                 }

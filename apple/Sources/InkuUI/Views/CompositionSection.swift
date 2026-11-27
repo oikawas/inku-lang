@@ -32,7 +32,8 @@ struct CompositionSection: View {
                             Button(display.webCopy("workActionComposition", "構図と法則を変える")) { onAction(work, "composition-form") }
                                 .disabled(disabled || model.workActionState(for: work)?.canReadDescription != true)
                         }
-                        Button(display.webCopy("canvasVaryComposition", "配置を変える")) { onAction(work, "layout") }.disabled(disabled)
+                        Button(display.webCopy("canvasVaryComposition", "配置を変える")) { onAction(work, "layout") }
+                            .disabled(disabled || model.workActionState(for: work)?.canVaryLayout == false)
                       }.buttonStyle(InkuGhostButtonStyle())
                     }
                     details(answer).padding(.top, 6)

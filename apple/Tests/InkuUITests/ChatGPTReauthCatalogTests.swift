@@ -5,6 +5,20 @@ import XCTest
 @testable import InkuUI
 
 @MainActor final class ChatGPTReauthCatalogTests: XCTestCase {
+    /// iPad Build 418 (2026-11-27): the pickers listed no ChatGPT model until the ChatGPT settings screen was opened.
+    func testStartupCopiesThePublishedChatGPTModelsIntoTheSettings() async throws {
+        let fixture = try ReauthFixture(existing: true, failure: .none)
+        defer { fixture.remove() }
+        await fixture.app.initialize()
+        var published: [String] = []
+        for _ in 0..<100 {
+            published = (await fixture.app.hostSettings()).providers.first { $0.kind == .chatGPTPlan }?.models?.map(\.id) ?? []
+            if !published.isEmpty { break }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTAssertEqual(published, ["offered"])
+    }
+
     func testChatGPTRefusalsHaveSpecificStatusCopyInBothLanguages() {
         XCTAssertEqual(ChatGPTStatusCopy.text("chatgpt_response_failed", language: "ja"),
                        "ChatGPT の応答が途中で失敗しました。もう一度お試しください。")

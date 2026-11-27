@@ -100,7 +100,7 @@
 <div><div class="folder-fixed-action" use:placeIn={actionTarget}>
 {#if folder.running}
 	<div class="batch-progress-wrap">
-		<BatchRunSummary current={folder.summaryCurrent} total={folder.summaryTotal} startedAt={folder.startedAt} averageWorkMs={folder.averageWorkMs} />
+		<BatchRunSummary current={folder.summaryCurrent} total={folder.summaryTotal} startedAt={folder.startedAt} averageWorkMs={folder.averageWorkMs} workStartedAt={folder.workStartedAt} />
 		<RunStatus
 			label={`${t().imageFolderProgress(folder.current, folder.total, folder.activePath)}${stageLabel ? ` · ${stageLabel}` : ''}`}
 			stage1Model={visionModelName}

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- While a batch or a picture folder runs, the summary row also shows the estimated minutes left and the estimated end time (local time), from the average per work.
+
 - The CLI can export work packs, preview imports, and import them.
 
 - Android can import work packs from Works and export the open work. Room 17 preserves absent work hashes, color catalogs, and canvas aspects.

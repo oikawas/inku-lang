@@ -44,6 +44,6 @@
 <style>
 	.batch-run-summary { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 6px; }
 	.batch-tile { display: flex; flex: 0 0 auto; flex-direction: column; white-space: nowrap; }
-	.batch-tile-label { color: var(--fg3); font-size: var(--ui-font-size-10); letter-spacing: .08em; text-transform: uppercase; }
-	.batch-tile-value { color: var(--fg); font-size: var(--ui-font-size-14); font-variant-numeric: tabular-nums; }
+	.batch-tile-label { color: var(--fg3); font-size: var(--ui-font-size-9); letter-spacing: .08em; text-transform: uppercase; }
+	.batch-tile-value { color: var(--fg); font-size: var(--ui-font-size-13); font-variant-numeric: tabular-nums; }
 </style>

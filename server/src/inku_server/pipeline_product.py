@@ -223,15 +223,23 @@ def reading_result(record: dict) -> dict:
 _USAGE_COUNTS = ("input_tokens", "output_tokens", "cached_input_tokens")
 
 
-def _add_provider_usage(context: dict, stage: str, used: dict | None) -> None:
+def _add_provider_usage(context: dict, stage: str, used: dict | None, *, cut: bool = False,
+                        reduced: bool = False) -> None:
     """Add one send to its stage's tokens, under the stage it is timed under.
 
     Every send counts, retries and cut answers included; one whose response
     reported no usage is counted apart, so a total is known to be partial.
+    A send whose answer was cut at the output limit, and one the core sent
+    with reduced thinking, are counted apart too, under keys a stage without
+    one does not carry (2026-11-27, for the generation information).
     """
     entry = context.setdefault("provider_usage", {}).setdefault(
         stage, {"sends": 0, "unreported_sends": 0, **dict.fromkeys(_USAGE_COUNTS)})
     entry["sends"] += 1
+    if cut:
+        entry["output_limit_cuts"] = entry.get("output_limit_cuts", 0) + 1
+    if reduced:
+        entry["reduced_sends"] = entry.get("reduced_sends", 0) + 1
     if used is None:
         entry["unreported_sends"] += 1
         return
@@ -627,7 +635,8 @@ class ProductPipelineEffects:
                 _increment_stage_stat("failed")
             metrics = context.setdefault("metrics", {})
             metrics[recorded] = metrics.get(recorded, 0) + int(result["elapsed_ms"])
-            _add_provider_usage(context, recorded, getattr(transport, "usage", None))
+            _add_provider_usage(context, recorded, getattr(transport, "usage", None),
+                                cut=result.get("read") is not None, reduced=action.get("thinking") == "reduced")
             used = getattr(transport, "usage", None) or {}
             send = {
                 "action": action["tag"], "attempt": int(action["identity"]["attempt"]),

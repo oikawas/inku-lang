@@ -20,7 +20,7 @@
 	import type { SvgWeight } from '$lib/svgWeight';
 	import { loadSystemPrompts, type SystemPromptsState } from './system-prompts';
 	import { generationInfoSettings } from './generation-info-settings.svelte';
-	import { tokenStageLabel, tokenStageRows, type ProviderUsage } from './generation-info-tokens';
+	import { outputLimitRows, tokenStageLabel, tokenStageRows, type ProviderUsage } from './generation-info-tokens';
 	import { offerName, offerReason, offerStage, type PluginOfferRecord } from './plugin-offers';
 	import { catalogReadingDetails, catalogReadingForWork, type CatalogReading } from './catalog-reading';
 	import { scoreVersionDisplay } from './score-version';
@@ -261,6 +261,8 @@
 	const detailTokenStages = $derived(
 		generationInfoSettings.tokenDetail ? tokenStageRows(statusHistoryItem?.provider_usage ?? result?.provider_usage) : []
 	);
+	// Answers cut at the output limit, shown whatever the token detail (2026-11-27).
+	const detailOutputLimits = $derived(outputLimitRows(statusHistoryItem?.provider_usage ?? result?.provider_usage));
 	const tokenCount = (value: number | null) => (value == null ? '-' : groupDigits(value));
 	const detailRequestedLang = $derived(statusHistoryItem?.instruction_lang_requested ?? result?.instruction_lang_requested ?? '');
 	const detailUiLang = $derived(statusHistoryItem?.ui_lang ?? result?.ui_lang ?? '');
@@ -630,6 +632,9 @@
 						{#each detailTokenStages as row (row.stage)}
 							<dt class="token-stage">{tokenStageLabel(row.stage, t())}</dt><dd>{tokenCount(row.usage.input_tokens)} / {tokenCount(row.usage.output_tokens)}<span class="token-sends">（{t().provenanceTokenSends(row.usage.sends, row.usage.unreported_sends)}）</span></dd>
 						{/each}
+						{#if detailOutputLimits.length > 0}
+							{@render term(t().provenanceLabelOutputLimit, t().provenanceHintOutputLimit)}<dd>{detailOutputLimits.map((row) => t().provenanceOutputLimit(tokenStageLabel(row.stage, t()), row.cuts, row.reduced)).join(isJapanese ? '。' : '; ')}</dd>
+						{/if}
 						{@render term(t().provenanceLabelUiLang, t().provenanceHintUiLang)}<dd>{detailUiLang ? displayLanguageName(detailUiLang) : '-'}</dd>
 					</dl>
 				</section>

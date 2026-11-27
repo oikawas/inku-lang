@@ -1854,6 +1854,10 @@ export const ja: LangPack = {
 	provenanceTokenStageStage2: "補完",
 	provenanceTokenSends: (sends, unreported) =>
 		`送信 ${sends} 回${unreported > 0 ? `、うち ${unreported} 回は数の報告なし` : ''}`,
+	provenanceLabelOutputLimit: '出力の上限',
+	provenanceHintOutputLimit: 'モデルの答えが出力の上限の長さで切れた送信の数と、その後に思考を浅くして送り直した数。2026-11-27 より前の作品には記録がない。',
+	provenanceOutputLimit: (stage, cuts, reduced) =>
+		`${stage}：${cuts} 回切れた${reduced > 0 ? `、思考を浅くして ${reduced} 回送り直した` : ''}`,
 	historyCreatedAtHeader: '作成日時',
 	historyDescriptionHeader: '記述',
 	historyCanvasHeader: 'キャンバス',

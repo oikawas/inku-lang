@@ -159,6 +159,29 @@ def _wait(service, execution_id):
     pytest.fail("the run did not finish")
 
 
+def test_cut_answers_and_reduced_retries_are_counted_apart_only_where_they_happened():
+    # 2026-11-27: the generation information names a stage whose answer was
+    # cut and the retries the core sent with reduced thinking.
+    from inku_server.api_core.models import ProviderStageUsage
+    from inku_server.pipeline_product import _add_provider_usage
+
+    context: dict = {}
+    _add_provider_usage(context, "read_and_draw", {"input_tokens": 10, "output_tokens": 24576}, cut=True)
+    _add_provider_usage(context, "read_and_draw", {"input_tokens": 10, "output_tokens": 900}, reduced=True)
+    _add_provider_usage(context, "colors", {"input_tokens": 5, "output_tokens": 50})
+    assert context["provider_usage"] == {
+        "read_and_draw": {"sends": 2, "unreported_sends": 0, "input_tokens": 20, "output_tokens": 25476,
+                          "cached_input_tokens": None, "output_limit_cuts": 1, "reduced_sends": 1},
+        "colors": {"sends": 1, "unreported_sends": 0, "input_tokens": 5, "output_tokens": 50,
+                   "cached_input_tokens": None},
+    }
+    assert usage_result(context["provider_usage"])["tokens_out"] == 25526
+    # The API names the counts where they are and leaves them out elsewhere.
+    shown = {name: ProviderStageUsage(**entry).model_dump(mode="json")
+             for name, entry in context["provider_usage"].items()}
+    assert shown == context["provider_usage"]
+
+
 def test_a_saved_work_keeps_its_total_and_its_stages(host):
     client, service = host
     started = client.post("/api/pipeline/variations", headers={"x-owner": "owner"}, json={

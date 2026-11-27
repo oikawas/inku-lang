@@ -26,6 +26,10 @@ export type ProviderStageUsage = {
 	input_tokens: number | null;
 	output_tokens: number | null;
 	cached_input_tokens: number | null;
+	/** Sends whose answer was cut at the output limit; absent when none (2026-11-27). */
+	output_limit_cuts?: number;
+	/** Sends the core marked for reduced thinking after a cut; absent when none. */
+	reduced_sends?: number;
 };
 
 export type ProviderUsage = Record<string, ProviderStageUsage>;
@@ -51,6 +55,20 @@ export function tokenStageLabel(stage: string, messages: Record<(typeof TOKEN_ST
 }
 
 export type TokenStageRow = { stage: string; usage: ProviderStageUsage };
+
+/** A stage whose answer was cut at the output limit, and the retries sent with reduced thinking. */
+export type OutputLimitRow = { stage: string; cuts: number; reduced: number };
+
+/**
+ * The stages with an answer cut at the output limit, in the rows' order. The
+ * generation information shows them whatever the token detail choice: a
+ * retry that then answered leaves no other mark on screen (2026-11-27).
+ */
+export function outputLimitRows(record: ProviderUsage | null | undefined): OutputLimitRow[] {
+	return tokenStageRows(record)
+		.filter((row) => (row.usage.output_limit_cuts ?? 0) > 0)
+		.map((row) => ({ stage: row.stage, cuts: row.usage.output_limit_cuts ?? 0, reduced: row.usage.reduced_sends ?? 0 }));
+}
 
 /** The rows of the stages that sent, known stages first in call order, then any other. */
 export function tokenStageRows(record: ProviderUsage | null | undefined): TokenStageRow[] {

@@ -646,6 +646,9 @@ When a thinking level is sent, add 8192 to the answer budget for maxOutputTokens
 All Gemini requests omit temperature and use default sampling.
 A drawing response marked MAX_TOKENS is not an answer even if its function arguments look complete:
 return a malformed_payload failure to the shared core with the core's reading of it (`read`).
+Cut sends and reduced sends are counted per stage in the run's host context `output_limits` (the keys of the
+server's `provider_usage`), copied to the saved work's metadata, and shown as Web's "Output limit" row in the
+generation information.
 The core names it `output_limit_reached` and sends the rest of the stage with reduced thinking (2026-11-27);
 Android passes the action's `thinking` to `pipeline_request` unread.
 Camera description writing still refuses truncated output. Demo instructions read only text without thought parts.

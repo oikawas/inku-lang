@@ -145,7 +145,7 @@ class ImageDdlPipelineTest {
         assertTrue(prompts.getJSONObject("description_review").getString("message").isNotBlank())
     }
 
-    private class Fixture(private val answers: Map<String, String>) {
+    private class Fixture(private val answers: Map<String, String>, private val cutOnce: MutableSet<String> = mutableSetOf()) {
         val requests = mutableListOf<ModelRequest>()
         val promptIds = mutableListOf<String>()
         var currentPromptId: String? = null
@@ -175,6 +175,10 @@ class ImageDdlPipelineTest {
                 promptIds += currentPromptId.orEmpty()
                 bodies += JSONObject(ProviderWireTransport.build("anthropic", "anthropic", "https://api.anthropic.com", request).getString("body"))
                 chatGptBodies += JSONObject(chatGptRequest(request.copy(modelId = "chatgpt:gpt-6-luna")).body)
+                // The core's reading of an answer cut at the output limit, once per named action.
+                if (cutOnce.remove(request.pipelineAction)) throw app.inku.mobile.llm.ProviderOutputLimitException(
+                    null, JSONObject().put("schema", "inku.provider-wire.v1").put("outcome", "cut")
+                        .put("cut", JSONObject().put("stop_reason", "max_tokens")))
                 val answer = currentPromptId?.let { answers[it] } ?: answers[request.pipelineAction] ?: error("unexpected ${request.pipelineAction} $currentPromptId")
                 return ModelResponse(answer, request.modelId)
             }
@@ -199,6 +203,28 @@ class ImageDdlPipelineTest {
             reviewSvgs += svg
             REVIEW_PNG
         })
+    }
+
+    /**
+     * 2026-11-27: a writing cut at the output limit is sent again with reduced
+     * thinking, and the saved work keeps the count for its generation information.
+     */
+    @Test
+    fun aCutWritingIsSentAgainThinkingLessAndTheWorkKeepsTheCount() = runBlocking {
+        val fixture = Fixture(mapOf(
+            "write_image_ddl" to """{"ddl":"青の円を1個置く。"}""",
+            "review_image_ddl" to """{"ddl":"赤の円を1個置く。"}""",
+        ), cutOnce = mutableSetOf("write_image_ddl"))
+        val image = photo()
+        val request = request(image)
+        val written = fixture.pipeline.interpretImage(request, image)
+        assertEquals(listOf("write_image_ddl", "write_image_ddl", "review_image_ddl"), fixture.requests.map { it.pipelineAction })
+        // The review is another stage, so it starts without the mark.
+        assertEquals(listOf(null, "reduced", null), fixture.requests.map { it.thinking })
+        val drawn = fixture.pipeline.composeFromDdl(written.normalizedDdl, request.copy(executionId = written.executionId))
+        val limits = JSONObject(drawn.renderMetadataJson).getJSONObject("output_limits")
+        assertEquals(1, limits.getJSONObject("image").getInt("output_limit_cuts"))
+        assertEquals(1, limits.getJSONObject("image").getInt("reduced_sends"))
     }
 
     @Test

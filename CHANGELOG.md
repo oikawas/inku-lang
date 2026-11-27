@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Android's and Swift's generation information also show Web's "Output limit" row. Android counts cut and reduced sends per stage into the work's saved metadata; Swift keeps the cut and the mark in each saved send record.
+
 - The server's `/docs` (OpenAPI) describes the routes, parameters and fields added since the reference was last written (batches, work packs, execution retention, database vacuum, DDL export migration, object templates and others), and descriptions that no longer matched the code were corrected. Only the six fields of FastAPI's own validation error types are left without a description. No route, parameter, type, default or validation changed; the recorded API surface and the Score JSON schema (`score.schema.json` and its digest) were regenerated for the new words.
 
 - Android's drawing defaults choose a model as the iPhone does: a row opens a sheet of the models for the purpose (drawing or reading the image) as cards under each service, saved with Confirm. With nothing chosen, the model comes from the core's defaults as on the iPhone; one the device cannot use reads "Not set", and a drawing from an image asks for a model first.

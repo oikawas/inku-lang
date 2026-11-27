@@ -231,6 +231,10 @@ struct CreationWorkInfoView: View {
                     row(model.display.localized("作成日"), Date(timeIntervalSince1970: Double(work.at) / 1000).formatted(date: .numeric, time: .standard), hint: "provenanceHintCreated")
                     row(model.display.localized("処理時間"), work.elapsedMS.map { $0 > 0 ? String(format: "%.1fs", Double($0) / 1000) : copy("provenanceElapsedNotRecorded", "記録なし") }, hint: "provenanceHintElapsed")
                     row("tokens in / out", (information?.tokenTotal(input: true) ?? absent) + " / " + (information?.tokenTotal(input: false) ?? absent), hint: "provenanceHintTokens")
+                    // Answers cut at the output limit (Web's row, 2026-11-27).
+                    if let limits = information?.outputLimitText(japanese: model.display.preferences.language != "en") {
+                        row(copy("provenanceLabelOutputLimit", "出力の上限"), limits, hint: "provenanceHintOutputLimit")
+                    }
                     row(copy("provenanceLabelUiLang", "UI 言語"), languageName(provenance?.uiLanguage), hint: "provenanceHintUiLang")
                     if let information { ProviderObservationView(model: model, metrics: information.metrics, workID: work.id) }
                 }

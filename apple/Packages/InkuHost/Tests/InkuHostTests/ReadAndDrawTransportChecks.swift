@@ -54,14 +54,25 @@ final class ReadAndDrawTransportChecks: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(first["read"]["schema"].string, "inku.provider-wire.v1")
 
         action["thinking"] = .string("reduced")
-        _ = try await transport.perform(action: action.data, models: models, providers: [provider], credentials: ReadAndDrawNoKeys(), onBytes: { _ in })
+        // The saved send record keeps the cut and the mark (2026-11-27, generation information).
+        let records = ReadAndDrawRecords()
+        _ = try await transport.performObserved(action: action.data, models: models, providers: [provider], credentials: ReadAndDrawNoKeys(),
+            observation: .init(), willSend: { await records.keep($0) }, didFinish: { await records.keep($0) }, onBytes: { _ in })
         let bodies = await http.bodies
         XCTAssertEqual(bodies.count, 2)
         XCTAssertTrue(bodies[0]["output_config"].object == nil)
         XCTAssertEqual(bodies[1]["output_config"]["effort"].string, "low")
+        let last = await records.last
+        let saved = try XCTUnwrap(last)
+        XCTAssertEqual(saved.metric.outputLimitCut, true)
+        XCTAssertEqual(saved.metric.thinking, "reduced")
     }
 }
 private struct ReadAndDrawNoKeys: CredentialStore { func key(for credentialID: String) async throws -> String? { nil } }
+private actor ReadAndDrawRecords {
+    private(set) var last: ProviderAttemptObservation?
+    func keep(_ record: ProviderAttemptObservation) { last = record }
+}
 private actor ReadAndDrawWireHTTP: ProviderHTTPClient {
     private(set) var bodies: [ExactJSON] = []
     private let answer: String

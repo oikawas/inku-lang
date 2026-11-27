@@ -50,6 +50,14 @@ class WorkInfoAndRefinementTest {
         assertEquals("inku.score.v12", metrics.scoreVersion)
         assertEquals(200, metrics.totalTokens)
         assertEquals("camera", metrics.originSummary)
+        assertEquals(null, metrics.outputLimits)
+
+        // 2026-11-27: a work whose answer was cut at the output limit names it.
+        val cut = extractWorkExtraMetrics(item.copy(renderMetadataJson =
+            """{"output_limits":{"colors":{"output_limit_cuts":1},"read_and_draw":{"output_limit_cuts":1,"reduced_sends":2}}}"""))
+        val limits = requireNotNull(cut.outputLimits)
+        assertEquals("言葉で描く：1 回切れた、思考を浅くして 2 回送り直した。配色：1 回切れた", outputLimitText(limits, isEn = false))
+        assertEquals("In words: cut 1 time, sent again with less thinking 2 times; Colors: cut 1 time", outputLimitText(limits, isEn = true))
     }
 
     @Test

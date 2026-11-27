@@ -562,6 +562,7 @@ class SharedPipelineHost(
         val stage = ACTION_STAGES[action.requiredString("tag")] ?: return
         val elapsed = result.optString("elapsed_ms").toLongOrNull() ?: 0L
         session.metrics = session.metrics + (stage to (session.metrics[stage] ?: 0L) + elapsed)
+        recordOutputLimit(session, stage, cut = result.has("read"), reduced = action.optString("thinking") == "reduced")
         session.providerFailure = if (result.optString("tag") == "provider_failed") {
             val identity = action.requiredObject("identity")
             val failure = result.requiredString("failure")
@@ -576,6 +577,22 @@ class SharedPipelineHost(
         } else {
             null
         }
+    }
+
+    /**
+     * Counts, under the run's host context `output_limits`, the sends of a
+     * stage whose answer the core read as cut at the output limit and the
+     * sends the core marked for reduced thinking, with the keys of the
+     * server's `provider_usage` (2026-11-27). A stage without either is not written.
+     */
+    private fun recordOutputLimit(session: Session, stage: String, cut: Boolean, reduced: Boolean) {
+        if (!cut && !reduced) return
+        val context = JSONObject(session.hostContextJson)
+        val limits = context.optJSONObject("output_limits") ?: JSONObject()
+        val entry = limits.optJSONObject(stage) ?: JSONObject()
+        if (cut) entry.put("output_limit_cuts", entry.optInt("output_limit_cuts", 0) + 1)
+        if (reduced) entry.put("reduced_sends", entry.optInt("reduced_sends", 0) + 1)
+        session.hostContextJson = context.put("output_limits", limits.put(stage, entry)).toString()
     }
 
     /**

@@ -215,7 +215,7 @@ export const en: LangPack = {
 		compiler_boundary_failed: 'the DDL could not be converted into a score',
 	} as Record<string, string>)[reason] ?? reason}`,
 	pipelineFailureCause: (failure, attempts, detail) => {
-		const cause = ({
+		const cause = detail === 'output_limit_reached' ? "the model's output reached its length limit before the answer was finished" : ({
 			transport_timeout: 'the model did not answer within the time limit',
 			transport_unavailable: 'the model could not be reached',
 			rate_limited: 'the model provider rate-limited the request',

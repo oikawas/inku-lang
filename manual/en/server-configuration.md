@@ -85,7 +85,7 @@ An administrator who forgets the password is not shut out for good. `inku-admin 
 | `INKU_DB_BACKUP_SCHEDULER` | Set to `0` to leave the periodic backup scheduler unstarted | `1` |
 | `INKU_THUMBNAIL_WORKERS` | Workers that bake after a save (**separate from the rebuild**, whose parallelism comes from the stored `workers` setting). **It starts having an effect in v2.13.37** -- until then the bake ran inside the same process, and the rasterizer holds one core, so any number of workers finished one image at a time | `2` |
 | `INKU_THUMBNAIL_QUEUE_LIMIT` | Thumbnail baking queue ceiling | `64` |
-| `INKU_IMAGE_DDL_MAX_TOKENS` | Output-token ceiling for the write-from-image request | `8192` |
+| `INKU_IMAGE_DDL_MAX_TOKENS` | Output-token ceiling for writing DDL from an image and for reading a description and writing its DDL | `16384` |
 | `INKU_DB_BACKUP_DIR` | Where DB backups are kept | `~/.local/share/inku/db-backups` |
 
 When the artifact queue is full, DB history remains the priority and only artifact saving is skipped. Distinguish provider queue latency from insufficient server workers.

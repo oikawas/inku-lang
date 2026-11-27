@@ -30,7 +30,12 @@ _PIPELINE_FAILURES = {
     "schema_violation",
     "semantic_violation",
 }
-_PIPELINE_FAILURE_DETAILS = {"credentials_unavailable"}
+# The details a host's provider failure carries onto the pipeline's own, and
+# the failures each belongs to.
+_PIPELINE_FAILURE_DETAILS = {
+    "credentials_unavailable": {"provider_rejected"},
+    "output_limit_reached": {"malformed_payload", "transport_timeout"},
+}
 _FALLBACK_STAGES = {
     "description_reading_fallback": "read_and_draw",
     "description_composition_fallback": "read_and_draw",
@@ -627,10 +632,9 @@ class CandidateExecution:
         for transition, diagnostic in _pipeline_failures(state, envelope, result):
             existing = self.context.get("provider_failure")
             if (
-                diagnostic.get("failure") == "provider_rejected"
-                and isinstance(existing, dict)
+                isinstance(existing, dict)
                 and all(existing.get(key) == diagnostic.get(key) for key in ("failure", "stage", "attempt"))
-                and existing.get("detail") in _PIPELINE_FAILURE_DETAILS
+                and diagnostic.get("failure") in _PIPELINE_FAILURE_DETAILS.get(existing.get("detail"), ())
             ):
                 diagnostic["detail"] = existing["detail"]
             self.context["provider_failure"] = diagnostic

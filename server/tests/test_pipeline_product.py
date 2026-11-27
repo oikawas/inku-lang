@@ -206,6 +206,48 @@ def test_provider_failure_diagnostic_is_cleared_by_success(monkeypatch):
     assert context["metrics"] == {"stage1": 300011}
 
 
+def test_output_limit_names_the_failure_through_the_stage_last_timeout(monkeypatch):
+    # 2026-11-27: a 5173 batch line whose thinking used the whole output limit
+    # three times, then ran out of time on the fourth try.
+    from inku_server import db, pipeline_product
+
+    monkeypatch.delenv("INKU_IMAGE_DDL_MAX_TOKENS", raising=False)
+    binding = PipelineBinding()
+    manifest = default_manifest(binding)
+    assert manifest["provider"]["image_max_tokens"] == 16384
+    effects = ProductPipelineEffects(binding, manifest)
+    context = {"host_options": {"stage1_model": "fixture:stage1", "stage2_model": "fixture:stage2"}, "metrics": {}}
+    results = [("malformed_payload", "output_limit_reached"), ("transport_timeout", None), ("ok", None)]
+    budgets = []
+
+    class FixtureProvider:
+        def __init__(self, options, **_kwargs):
+            budgets.append(options.max_tokens)
+            self.failure_detail = None
+
+        def __call__(self, action):
+            failure, self.failure_detail = results.pop(0)
+            if failure == "ok":
+                return {"tag": "description_ddl_written", "identity": action["identity"], "response": "{}", "elapsed_ms": "5"}
+            return {"tag": "provider_failed", "identity": action["identity"], "failure": failure, "elapsed_ms": "7"}
+
+    monkeypatch.setattr(db, "get_model_settings", lambda: {})
+    monkeypatch.setattr(pipeline_product, "SingleAttemptProvider", FixtureProvider)
+    perform = effects.provider_for("author", context)
+
+    def action(attempt):
+        return {"tag": "write_description_ddl", "identity": {"action_id": "a", "attempt": attempt, "request_digest": "r"}}
+
+    perform(action(1))
+    assert context["provider_failure"]["detail"] == "output_limit_reached"
+    perform(action(2))
+    assert context["provider_failure"] == {"failure": "transport_timeout", "stage": "read_and_draw", "attempt": 2,
+                                           "elapsed_ms": 7, "detail": "output_limit_reached"}
+    perform(action(3))
+    assert "provider_failure" not in context and "output_limit_stages" not in context
+    assert budgets == [16384, 16384, 16384]
+
+
 def test_bundled_macro_enters_new_work_with_localized_summary_and_saved_lock(tmp_path, monkeypatch):
     binding = PipelineBinding()
     engine = create_engine(f"sqlite:///{tmp_path / 'bundled-macro.db'}")

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Reading a description and writing its DDL, and writing DDL from an image, now answer within 16384 output tokens by default instead of 8192 (`INKU_IMAGE_DDL_MAX_TOKENS`); Claude 5 models get 24576 with their thinking room. An answer cut at the output limit now says so, even when the last try ran out of time. A description whose thinking used the whole limit had failed again and again.
+
 - The CLI can export work packs, preview imports, and import them.
 
 - Android can import work packs from Works and export the open work. Room 17 preserves absent work hashes, color catalogs, and canvas aspects.

@@ -292,7 +292,7 @@ def test_review_render_failure_commits_written_ddl_without_logging_pixels(image_
     assert "private-bytes" not in caplog.text and "<svg>" not in caplog.text
 
 
-def test_image_requires_vision_and_8192_tokens_for_write_review(image_host, monkeypatch):
+def test_image_requires_vision_and_16384_tokens_for_write_review(image_host, monkeypatch):
     _, _, effects, _, _ = image_host
     with pytest.raises(CandidateHostError, match="image_model_not_vision"):
         effects.prepare("owner", "image", "", {"stage1_model": "openai:text-only"}, None)
@@ -309,4 +309,4 @@ def test_image_requires_vision_and_8192_tokens_for_write_review(image_host, monk
     context = {"host_options": {"stage1_model": "openai:fixture-vision"}}
     for tag in ("select_image_catalog", "write_image_ddl", "review_image_ddl"):
         effects.provider_for("owner", context, [])({"tag": tag, "identity": {"attempt": 1}})
-    assert limits == [2048, 8192, 8192]
+    assert limits == [2048, 16384, 16384]

@@ -1,5 +1,15 @@
 # inku Android Implementation Notes
 
+## 2026-11-28 The camera development overlay and its machinery are removed
+
+The author's instruction: remove the development overlay and the view model's development machinery, which nothing called any more. Since 2026-11-26 (Step 5) a photo is drawn the ordinary way, through the image tab. Where the sections below describe camera development (its phases, retry, cancel, the model choice over the preview, the pending copy of the photo before saving), this section replaces them.
+
+- Screen: the development card (`CameraDevelopmentSurface`) and its drawing functions, the reveal card (`CameraRevealCanvasHeroCard`), the model panel over the preview (`CameraModelOverlay`) and the note that a remote model is sent the photo (`CameraVisionRemoteNotice`) are removed, with their colour tokens (`CameraDevelopment*`) and size tokens (the card width, signal lines, saving outline, plotter stroke).
+- View model: the run that took a capture through to saving (`runCameraInstantPrint`, `retryCameraDevelopment`, `cancelCameraDevelopment`, `CameraInstantPrintCoordinator`) is removed, with what it kept for a retry, the photo pending before saving and the id of a stopped run. Approving or resuming a stopped drawing no longer passes a photo.
+- The model choice over the camera preview (`openCameraModelSelection`, state `modelSelectionForCamera`) is removed. The model selection dialog offers drawing models only.
+- The camera state (`CameraCaptureState`) is now taking a photo (`Capturing`), the camera could not be opened (`Failed(CaptureUnavailable)`), none (`Idle`), and the older `ReadyToEdit`. The seven development phase strings ("Preparing image" and the rest) are removed.
+- Kept: a saved work's original photo (`CameraOriginalPhotoThumbnail`) and its removal with the work. `ReadyToEdit`, which nothing has made for some time, and the drawing branch that reads it (`CameraDrawRouting`). The repository's `originalPhoto` parameters of `approvePipelinePatch`, `resumePipeline` and `composeFromDdl`, which nothing passes now.
+
 ## 2026-11-27 Drawing defaults choose a model as the iPhone does
 
 The author asked for the drawing defaults' model choice to match the iPhone. It follows the iPhone's `DrawDefaultsSettingsView` and `BatchModelPickerView`.

@@ -103,9 +103,6 @@ object Dimens {
     /** 44dp. The narrowest a presentation control may get. */
     val presentationControlMinWidth: Dp = 44.dp
 
-    /** 48dp. The minimum touch height for camera actions and camera-mode choices. */
-    val cameraControlMinHeight: Dp = 48.dp
-
     /** 240dp. The widest the model panel over the camera preview gets. */
     val cameraModelOverlayMaxWidth: Dp = 240.dp
 
@@ -187,9 +184,6 @@ object Dimens {
 
     /** 420dp. The add-provider card. */
     val addProviderCardHeight: Dp = 420.dp
-
-    /** 440dp. The camera-development card's readable maximum width. */
-    val cameraDevelopmentCardMaxWidth: Dp = 440.dp
 
     /** 432dp. The model selection dialog. */
     val modelDialogMaxHeight: Dp = 432.dp
@@ -274,18 +268,6 @@ object Dimens {
 
     /** 40dp. From the navigation bar to the shutter. */
     val cameraShutterBottomInset: Dp = 40.dp
-
-    /** 3dp. The outline drawn while a camera work is saved. */
-    val cameraSavingOutlineWidth: Dp = 3.dp
-
-    /** 2dp. A scanline, signal band, or thin noise block over the photo. */
-    val cameraSignalLine: Dp = 2.dp
-
-    /** 8dp. A thick noise block over the photo. */
-    val cameraSignalBlock: Dp = 8.dp
-
-    /** 2.5dp. The plotter-like stroke of the finishing forms. */
-    val cameraPlotterStroke: Dp = 2.5.dp
 
     // --- Database startup refusal -----------------------------------------
 

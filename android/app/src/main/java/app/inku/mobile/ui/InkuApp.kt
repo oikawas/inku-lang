@@ -274,12 +274,9 @@ import app.inku.mobile.ui.i18n.stringsFor
 import app.inku.mobile.ui.i18n.UiLanguage
 import app.inku.mobile.ui.i18n.savedWorkParityStrings
 import app.inku.mobile.ui.camera.CameraCaptureState
-import app.inku.mobile.ui.camera.CameraDevelopmentEffect
 import app.inku.mobile.ui.camera.CameraFailure
 import app.inku.mobile.ui.camera.CameraOriginalPhotoStore
 import app.inku.mobile.ui.camera.cameraOriginalPhotoWords
-import app.inku.mobile.ui.camera.cameraDevelopmentPresentation
-import app.inku.mobile.ui.camera.locksCameraInteraction
 import app.inku.mobile.render.NativeRenderBridge
 import app.inku.mobile.render.RustArtworkRasterizer
 import app.inku.mobile.render.AndroidDisplayRenderer
@@ -1368,54 +1365,6 @@ internal fun isLightColor(color: Color): Boolean {
     return luminance >= 0.58f
 }
 
-/** Where the photo goes while a remote model is selected (ANDROID_SPEC). */
-@Composable
-private fun CameraVisionRemoteNotice(state: InkuUiState) {
-    if (isLocalVisionModel(state.selectedModelId)) return
-    val provider = state.providerSettings
-        .firstOrNull { state.selectedModelId.startsWith("${it.providerId}:") }
-        ?.displayName
-        ?: state.selectedModelId.substringBefore(':')
-    Text(
-        S.cameraVisionRemoteNotice(provider),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.error,
-    )
-}
-
-/**
- * The model a capture will use and the way to change it before the shutter.
- */
-@Composable
-private fun CameraModelOverlay(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .statusBarsPadding()
-            .padding(Dimens.spaceM)
-            .widthIn(max = Dimens.cameraModelOverlayMaxWidth)
-            .background(HeroOverlayScrim, RoundedCornerShape(Dimens.radiusCard))
-            .padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs)
-            .testTag(CAMERA_MODEL_OVERLAY_TAG),
-        verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
-    ) {
-        CameraModelOverlayLine(S.model, modelLabelFor(state, state.selectedModelId))
-        TextButton(
-            onClick = viewModel::openCameraModelSelection,
-            modifier = Modifier.align(Alignment.End).heightIn(min = Dimens.cameraControlMinHeight),
-        ) {
-            Text(S.modelSelection, color = Color.White)
-        }
-    }
-}
-
-@Composable
-private fun CameraModelOverlayLine(label: String, model: String) {
-    Column {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.72f))
-        Text(model, style = MaterialTheme.typography.bodyMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
 @Composable
 private fun ModelSelectionDialog(state: InkuUiState, viewModel: InkuViewModel) {
     AlertDialog(
@@ -1427,13 +1376,12 @@ private fun ModelSelectionDialog(state: InkuUiState, viewModel: InkuViewModel) {
                 verticalArrangement = Arrangement.spacedBy(Dimens.spaceL),
             ) {
                 WebStyleModelStageEditor(
-                    title = if (state.modelSelectionForCamera) S.model else S.drawingModel,
-                    sub = if (state.modelSelectionForCamera) S.camera else S.stagesShared,
+                    title = S.drawingModel,
+                    sub = S.stagesShared,
                     state = state,
                     selectedModelId = state.selectedModelId,
                     onSelectModel = viewModel::setSelectedModel,
                 )
-                if (state.modelSelectionForCamera) CameraVisionRemoteNotice(state)
                 if (state.selectedModelId.contains("qwen3")) {
                     SettingCheckRow(
                         checked = state.includeThinking,
@@ -1709,8 +1657,7 @@ private fun WebStyleModelStageEditor(
                                         )
                                     }
                                     if (selectedProviderId != "local-litert-lm") {
-                                        ModelRecommendationStars(catalogModelFor(state, selectedProviderId, option.rawId),
-                                            if (state.modelSelectionForCamera) "vision" else "llm")
+                                        ModelRecommendationStars(catalogModelFor(state, selectedProviderId, option.rawId), "llm")
                                     }
                                 }
                                 if (option.notRecommended) {
@@ -1744,7 +1691,7 @@ private fun drawDefaultModelGroups(
     modelProviderGroupsFor(state).map { provider ->
         val providerId = provider.providerId
         val options = if (providerId == "local-litert-lm") {
-            modelOptionsForProvider(state.copy(modelSelectionForCamera = false), providerId, strings)
+            modelOptionsForProvider(state, providerId, strings)
         } else {
             availablePublishedModels(provider, state)
                 .filter { purpose in servedPurposes(state, providerId, it) }
@@ -2236,12 +2183,9 @@ private fun ComposeScreen(state: InkuUiState, viewModel: InkuViewModel) {
     val showEditor = layout.showEditor
     // Back from 「この作品を推敲」 returns to the work's result, one level up,
     // instead of leaving the app: the screen-wide handler in InkuApp cannot see
-    // this local state. Whatever that handler does own -- the camera, the DDL
-    // overwrite question -- keeps the key.
-    val appOwnsBack = state.cameraCaptureState.locksCameraInteraction ||
-        state.cameraCaptureState is CameraCaptureState.Failed ||
-        state.confirmDdlOverwrite
-    BackHandler(enabled = editingWork && hasWork && !appOwnsBack) {
+    // this local state. What that handler does own -- the DDL overwrite
+    // question -- keeps the key.
+    BackHandler(enabled = editingWork && hasWork && !state.confirmDdlOverwrite) {
         if (state.workContextId != null) viewModel.closeWorkContext() else viewModel.finishDescriptionEditing()
     }
     // Closing the keyboard (its own key, or the first back) leaves the field
@@ -2382,446 +2326,6 @@ private fun ComposeScreen(state: InkuUiState, viewModel: InkuViewModel) {
 }
 
 @Composable
-private fun CameraRevealCanvasHeroCard(
-    state: InkuUiState,
-    viewModel: InkuViewModel,
-    modifier: Modifier = Modifier,
-    showControls: Boolean = true,
-    maxPreviewHeight: Dp = Dimens.heroPreviewMaxHeight,
-) {
-    val completedId = (state.cameraCaptureState as? CameraCaptureState.Completed)?.historyId
-    var revealed by remember(completedId) { mutableStateOf(completedId == null) }
-    LaunchedEffect(completedId) {
-        if (completedId != null) revealed = true
-    }
-    val alpha by animateFloatAsState(
-        targetValue = if (revealed) 1f else 0f,
-        animationSpec = tween(durationMillis = 420),
-        label = "camera-artwork-reveal",
-    )
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
-        if (completedId != null) {
-            Text(
-                cameraDevelopmentPresentation(
-                    state.cameraCaptureState,
-                    isJapanese = !state.uiLanguage.isEnglish,
-                    animationsEnabled = false,
-                )?.message.orEmpty(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center,
-            )
-        }
-        CanvasHeroCard(
-            state,
-            viewModel,
-            modifier = Modifier.fillMaxWidth().graphicsLayer(alpha = alpha),
-            showControls = showControls,
-            maxPreviewHeight = maxPreviewHeight,
-        )
-    }
-}
-
-@Composable
-private fun CameraDevelopmentSurface(state: InkuUiState, viewModel: InkuViewModel) {
-    val shouldCover = state.cameraCaptureState.locksCameraInteraction || state.cameraCaptureState is CameraCaptureState.Failed
-    if (!shouldCover) return
-    val context = LocalContext.current
-    val animationsEnabled = remember(context, state.cameraCaptureState) {
-        systemAnimationsEnabled(context)
-    }
-    val presentation = cameraDevelopmentPresentation(
-        state.cameraCaptureState,
-        isJapanese = !state.uiLanguage.isEnglish,
-        animationsEnabled = animationsEnabled,
-    ) ?: return
-    val sourcePhoto = rememberCameraOriginalPhoto(state.cameraSourcePhotoPath, maxEdge = 960)
-    val effectsAnimate = presentation.animationsEnabled &&
-        state.cameraCaptureState !is CameraCaptureState.Failed &&
-        state.cameraCaptureState != CameraCaptureState.Cancelling
-    val (pulse, cycle) = if (effectsAnimate) key(presentation.effect) {
-        val transition = rememberInfiniteTransition(label = "camera-development")
-        val pulseValue by transition.animateFloat(
-            initialValue = 0.35f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1200, easing = LinearEasing),
-                repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
-            ),
-            label = "camera-development-pulse",
-        )
-        val cycleValue by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2400, easing = LinearEasing),
-                repeatMode = androidx.compose.animation.core.RepeatMode.Restart,
-            ),
-            label = "camera-development-effect-cycle",
-        )
-        pulseValue to cycleValue
-    } else {
-        1f to 0.5f
-    }
-    Surface(
-        modifier = Modifier
-            .fillMaxSize()
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        awaitPointerEvent(PointerEventPass.Final).changes.forEach { it.consume() }
-                    }
-                }
-            },
-        color = CameraDevelopmentBackdrop,
-    ) {
-        Box(modifier = Modifier.fillMaxSize().padding(Dimens.spaceXl), contentAlignment = Alignment.Center) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().widthIn(max = Dimens.cameraDevelopmentCardMaxWidth).aspectRatio(0.78f),
-                color = CameraDevelopmentPaper,
-                shape = RoundedCornerShape(Dimens.radiusCard),
-                shadowElevation = Dimens.spaceL,
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(Dimens.spaceXl),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.spaceL),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    CameraDevelopmentEffectCanvas(
-                        effect = presentation.effect,
-                        pulse = pulse,
-                        cycle = cycle,
-                        animationsEnabled = effectsAnimate,
-                        photo = sourcePhoto,
-                        photoLabel = cameraOriginalPhotoWords(!state.uiLanguage.isEnglish).label,
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                    )
-                    if (state.isDrawing) {
-                        RunStatusRow(state, viewModel)
-                    }
-                    Text(
-                        presentation.message,
-                        modifier = Modifier.semantics {
-                            if (presentation.politeLiveRegion) liveRegion = LiveRegionMode.Polite
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        color = CameraDevelopmentInk,
-                        textAlign = TextAlign.Center,
-                    )
-                    val detail = if (state.cameraCaptureState is CameraCaptureState.Failed) {
-                        state.message?.takeIf { it.isNotBlank() && it != presentation.message }
-                    } else {
-                        null
-                    }
-                    detail?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = CameraDevelopmentMutedInk,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM, Alignment.CenterHorizontally),
-                    ) {
-                        if (presentation.showRetry) {
-                            Button(
-                                onClick = viewModel::retryCameraDevelopment,
-                                modifier = Modifier.heightIn(min = Dimens.cameraControlMinHeight),
-                            ) {
-                                Text(S.retry)
-                            }
-                        }
-                        OutlinedButton(
-                            onClick = viewModel::cancelCameraDevelopment,
-                            modifier = Modifier.heightIn(min = Dimens.cameraControlMinHeight),
-                        ) {
-                            Text(S.cancel)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CameraDevelopmentEffectCanvas(
-    effect: CameraDevelopmentEffect,
-    pulse: Float,
-    cycle: Float,
-    animationsEnabled: Boolean,
-    photo: ImageBitmap?,
-    photoLabel: String,
-    modifier: Modifier = Modifier,
-) {
-    val vivid = listOf(
-        CameraDevelopmentVividPink,
-        CameraDevelopmentVividGreen,
-        CameraDevelopmentVividSky,
-        CameraDevelopmentVividOrange,
-        CameraDevelopmentVividPurple,
-        CameraDevelopmentVividYellow,
-    )
-    Box(modifier = modifier.clipToBounds()) {
-        if (photo != null) {
-            val signalFrame = if (effect == CameraDevelopmentEffect.PhotoReading && animationsEnabled) {
-                (cycle * 18f).toInt()
-            } else {
-                0
-            }
-            Image(
-                bitmap = photo,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize().graphicsLayer {
-                    if (effect == CameraDevelopmentEffect.PhotoReading && animationsEnabled) {
-                        translationX = ((signalFrame * 17) % 7 - 3) * 6f
-                        translationY = ((signalFrame * 11) % 5 - 2) * 4f
-                        scaleX = 1.16f
-                        scaleY = 1.08f
-                    }
-                },
-                contentScale = ContentScale.Crop,
-            )
-        }
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            if (photo == null) drawRect(CameraDevelopmentCanvasPaper)
-            when (effect) {
-            CameraDevelopmentEffect.PhotoPreparing -> {
-                drawCircle(CameraDevelopmentExposureGlow.copy(alpha = 0.08f + pulse * 0.12f), radius = size.minDimension * 0.38f, center = center)
-                repeat(18) { index ->
-                    val x = size.width * ((index * 37 % 101) / 100f)
-                    val y = size.height * ((index * 61 % 97) / 96f)
-                    drawCircle(CameraDevelopmentGrain.copy(alpha = 0.08f + pulse * 0.06f), 1.5f + index % 3, Offset(x, y))
-                }
-            }
-            CameraDevelopmentEffect.PhotoReading -> {
-                if (photo != null && animationsEnabled) drawCameraPhotoTears(photo, cycle)
-                drawCameraPhotoScan(cycle, animationsEnabled)
-            }
-            CameraDevelopmentEffect.GrainAndForms -> {
-                repeat(8) { index ->
-                    val x = size.width * (0.12f + (index % 4) * 0.24f)
-                    val y = size.height * (0.18f + (index / 4) * 0.5f)
-                    drawCircle(CameraDevelopmentGrain.copy(alpha = 0.16f + pulse * 0.16f), size.minDimension * (0.05f + (index % 3) * 0.02f), Offset(x, y))
-                }
-            }
-            CameraDevelopmentEffect.VividColorFields -> {
-                vivid.forEachIndexed { index, color ->
-                    val column = index % 3
-                    val row = index / 3
-                    drawCircle(
-                        color.copy(alpha = 0.32f + pulse * 0.4f),
-                        radius = size.minDimension * (0.11f + (index % 2) * 0.035f),
-                        center = Offset(size.width * (0.2f + column * 0.3f), size.height * (0.27f + row * 0.46f)),
-                    )
-                }
-            }
-            CameraDevelopmentEffect.OutlineSettling -> {
-                drawCameraMechanicalComposition(cycle, animationsEnabled, cameraMechanicalPalette)
-            }
-            CameraDevelopmentEffect.Saving -> {
-                drawRect(
-                    CameraDevelopmentOutline.copy(alpha = 0.45f + pulse * 0.25f),
-                    style = Stroke(width = Dimens.cameraSavingOutlineWidth.toPx()),
-                )
-            }
-            CameraDevelopmentEffect.FinalArtwork -> Unit
-            }
-        }
-        if (photo != null) {
-            Text(
-                photoLabel,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .background(CameraDevelopmentBackdrop.copy(alpha = 0.8f))
-                    .padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs),
-                style = MaterialTheme.typography.labelSmall,
-                color = CameraDevelopmentPaper,
-            )
-        }
-    }
-}
-
-/** Offset crops of the preview create horizontal signal tears without changing the source file. */
-private fun DrawScope.drawCameraPhotoTears(photo: ImageBitmap, cycle: Float) {
-    if (size.width <= 0f || size.height <= 0f) return
-    val frame = (cycle * 18f).toInt()
-    val photoAspect = photo.width.toFloat() / photo.height
-    val displayAspect = size.width / size.height
-    val sourceWidth = if (photoAspect > displayAspect) {
-        (photo.height * displayAspect).toInt().coerceIn(1, photo.width)
-    } else {
-        photo.width
-    }
-    val sourceHeight = if (photoAspect > displayAspect) {
-        photo.height
-    } else {
-        (photo.width / displayAspect).toInt().coerceIn(1, photo.height)
-    }
-    val sourceLeft = (photo.width - sourceWidth) / 2
-    val sourceTop = (photo.height - sourceHeight) / 2
-    repeat(4) { index ->
-        val yFraction = ((index * 23 + frame * 17) % 80) / 100f
-        val heightFraction = 0.06f + (index % 3) * 0.025f
-        val sourceY = sourceTop + (sourceHeight * yFraction).toInt()
-        val bandSourceHeight = (sourceHeight * heightFraction).toInt()
-            .coerceAtLeast(1)
-            .coerceAtMost(photo.height - sourceY)
-        val shift = (((frame * 13 + index * 7) % 9) - 4) * size.width * 0.026f
-        drawImage(
-            image = photo,
-            srcOffset = IntOffset(sourceLeft, sourceY),
-            srcSize = IntSize(sourceWidth, bandSourceHeight),
-            dstOffset = IntOffset(shift.toInt(), (size.height * yFraction).toInt()),
-            dstSize = IntSize(size.width.toInt().coerceAtLeast(1), (size.height * heightFraction).toInt().coerceAtLeast(1)),
-            alpha = 0.94f,
-        )
-        drawRect(
-            (if (index % 2 == 0) CameraDevelopmentVividSky else CameraDevelopmentVividPink)
-                .copy(alpha = 0.42f),
-            topLeft = Offset(0f, size.height * yFraction),
-            size = Size(size.width, Dimens.cameraSignalLine.toPx()),
-        )
-    }
-}
-
-/** Video-signal scanlines and bounded interference over the input photo. */
-private fun DrawScope.drawCameraPhotoScan(cycle: Float, animationsEnabled: Boolean) {
-    val hairline = Dimens.hairline.toPx()
-    drawRect(CameraDevelopmentScanTint.copy(alpha = 0.2f))
-    repeat(52) { index ->
-        val y = size.height * (index + 0.5f) / 52f
-        drawLine(
-            CameraDevelopmentVividSky.copy(alpha = if (index % 2 == 0) 0.2f else 0.1f),
-            Offset(0f, y),
-            Offset(size.width, y),
-            strokeWidth = hairline,
-        )
-    }
-
-    val scanY = size.height * (0.06f + cycle * 0.88f)
-    drawRect(
-        CameraDevelopmentVividSky.copy(alpha = 0.22f),
-        topLeft = Offset(0f, scanY - size.height * 0.055f),
-        size = Size(size.width, size.height * 0.11f),
-    )
-    drawLine(
-        CameraDevelopmentVividSky.copy(alpha = 0.94f),
-        Offset(0f, scanY),
-        Offset(size.width, scanY),
-        strokeWidth = Dimens.cameraSignalLine.toPx(),
-    )
-
-    val noiseFrame = if (animationsEnabled) (cycle * 18f).toInt() else 7
-    val interferenceY = size.height * ((noiseFrame * 13 + 9) % 73) / 100f
-    drawRect(
-        CameraDevelopmentVividPink.copy(alpha = 0.16f),
-        topLeft = Offset(0f, interferenceY),
-        size = Size(size.width, size.height * 0.075f),
-    )
-    repeat(42) { index ->
-        if ((index * 7 + noiseFrame) % 3 != 0) return@repeat
-        val x = size.width * ((index * 41 + noiseFrame * 17) % 97) / 97f
-        val y = size.height * ((index * 29 + noiseFrame * 11) % 89) / 89f
-        val width = minOf(size.width * (0.07f + (index % 6) * 0.048f), size.width - x)
-        drawRect(
-            (if (index % 3 == 0) CameraDevelopmentVividPink else CameraDevelopmentVividSky)
-                .copy(alpha = 0.56f),
-            topLeft = Offset(x, y),
-            size = Size(width, if (index % 5 == 0) Dimens.cameraSignalBlock.toPx() else Dimens.cameraSignalLine.toPx()),
-        )
-    }
-}
-
-private val cameraMechanicalPalette = listOf(
-    CameraDevelopmentVividPink,
-    CameraDevelopmentVividGreen,
-    CameraDevelopmentVividSky,
-    CameraDevelopmentVividOrange,
-    CameraDevelopmentVividPurple,
-    CameraDevelopmentVividYellow,
-    CameraDevelopmentVividCyan,
-    CameraDevelopmentVividRed,
-    CameraDevelopmentVividBlue,
-    CameraDevelopmentVividLime,
-)
-
-/** A rapid plotter-like stack of large overlapping forms over the preview. */
-private fun DrawScope.drawCameraMechanicalComposition(
-    cycle: Float,
-    animationsEnabled: Boolean,
-    colors: List<Color>,
-) {
-    drawRect(CameraDevelopmentPlotterShade.copy(alpha = 0.14f))
-    val stroke = Dimens.cameraPlotterStroke.toPx()
-    val radius = size.minDimension * 0.105f
-    val drawingPosition = if (animationsEnabled) 3f + cycle * 29f else 32f
-    val visible = (drawingPosition.toInt() + 1).coerceAtMost(32)
-    repeat(32) { index ->
-        if (index >= visible) return@repeat
-        val column = (index * 3) % 5
-        val row = (index * 5) % 7
-        val center = Offset(
-            size.width * (0.16f + column * 0.17f + (index % 3) * 0.022f),
-            size.height * (0.13f + row * 0.115f),
-        )
-        val arrival = if (animationsEnabled) (drawingPosition - index).coerceIn(0f, 1f) else 1f
-        val extent = radius * (0.82f + (index % 4) * 0.2f) * (0.35f + arrival * 0.65f)
-        val color = colors[index % colors.size]
-        drawLine(
-            CameraDevelopmentPaper.copy(alpha = 0.24f),
-            Offset(center.x - extent * 1.35f, center.y - extent * 1.35f),
-            Offset(center.x + extent * 0.3f, center.y - extent * 1.35f),
-            strokeWidth = Dimens.hairline.toPx(),
-        )
-        when (index % 4) {
-            0 -> {
-                drawCircle(color.copy(alpha = 0.56f), radius = extent, center = center)
-                drawCircle(color.copy(alpha = 0.98f), radius = extent, center = center, style = Stroke(width = stroke))
-            }
-            1 -> {
-                val topLeft = Offset(center.x - extent, center.y - extent)
-                val square = Size(extent * 2f, extent * 2f)
-                drawRect(color.copy(alpha = 0.54f), topLeft = topLeft, size = square)
-                drawRect(color.copy(alpha = 0.98f), topLeft = topLeft, size = square, style = Stroke(width = stroke))
-            }
-            2 -> {
-                val top = Offset(center.x, center.y - extent)
-                val left = Offset(center.x - extent, center.y + extent)
-                val right = Offset(center.x + extent, center.y + extent)
-                val triangle = Path().apply {
-                    moveTo(top.x, top.y)
-                    lineTo(left.x, left.y)
-                    lineTo(right.x, right.y)
-                    close()
-                }
-                drawPath(triangle, color.copy(alpha = 0.52f))
-                drawPath(triangle, color.copy(alpha = 0.98f), style = Stroke(width = stroke))
-            }
-            else -> {
-                drawRect(
-                    color.copy(alpha = 0.5f),
-                    topLeft = Offset(center.x - extent, center.y - extent * 0.22f),
-                    size = Size(extent * 2f, extent * 0.44f),
-                )
-                drawRect(
-                    color.copy(alpha = 0.5f),
-                    topLeft = Offset(center.x - extent * 0.22f, center.y - extent),
-                    size = Size(extent * 0.44f, extent * 2f),
-                )
-                drawLine(color.copy(alpha = 0.98f), Offset(center.x - extent, center.y), Offset(center.x + extent, center.y), strokeWidth = stroke)
-                drawLine(color.copy(alpha = 0.98f), Offset(center.x, center.y - extent), Offset(center.x, center.y + extent), strokeWidth = stroke)
-            }
-        }
-    }
-}
-
-@Composable
 private fun rememberCameraOriginalPhoto(path: String?, maxEdge: Int): ImageBitmap? {
     val context = LocalContext.current
     val image by produceState<ImageBitmap?>(initialValue = null, path, maxEdge) {
@@ -2895,10 +2399,6 @@ private fun CameraOriginalPhotoThumbnail(path: String?, isEnglish: Boolean) {
         }
     }
 }
-
-private fun systemAnimationsEnabled(context: Context): Boolean = runCatching {
-    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-}.getOrDefault(true)
 
 /**
  * The main action, pinned above the keyboard.
@@ -3067,7 +2567,6 @@ internal fun RunStatusRow(state: InkuUiState, viewModel: InkuViewModel) {
             MiniPill(
                 text = S.stop,
                 onClick = when {
-                    state.cameraCaptureState.locksCameraInteraction -> viewModel::cancelCameraDevelopment
                     state.refinementBusy -> viewModel::abortRefinementCandidates
                     else -> viewModel::stopDrawing
                 },
@@ -3812,38 +3311,9 @@ private fun exportTemplateDescription(description: String, heightPx: Int): Strin
 private fun cameraStatusText(state: CameraCaptureState): String? = when (state) {
     CameraCaptureState.Idle -> null
     CameraCaptureState.Capturing -> S.cameraCapturing
-    CameraCaptureState.PreparingImage -> S.cameraPreparingImage
-    CameraCaptureState.LoadingLocalModel -> S.cameraLoadingLocalModel
-    CameraCaptureState.AnalyzingLocally -> S.cameraAnalyzingLocally
-    CameraCaptureState.WritingDescription,
-    CameraCaptureState.InterpretingStage1,
-    CameraCaptureState.WritingFromImage,
-    CameraCaptureState.Composing,
-    CameraCaptureState.Rendering,
-    CameraCaptureState.Saving,
-    is CameraCaptureState.Completed,
-    CameraCaptureState.Cancelling,
-    -> cameraDevelopmentPresentation(
-        state,
-        isJapanese = !LocalUiLanguage.current.isEnglish,
-        animationsEnabled = false,
-    )?.message
     is CameraCaptureState.ReadyToEdit -> S.cameraReadyToEdit
-    CameraCaptureState.Cancelled -> S.cameraCancelled
     is CameraCaptureState.Failed -> when (state.reason) {
-        CameraFailure.ModelNotReady -> S.cameraModelNotReady
         CameraFailure.CaptureUnavailable -> S.cameraCaptureUnavailable
-        CameraFailure.EmptyImage -> S.cameraEmptyImage
-        CameraFailure.DecodeFailed -> S.cameraDecodeFailed
-        CameraFailure.AnalysisFailed -> S.cameraAnalysisFailed
-        CameraFailure.EmptyResult -> S.cameraEmptyResult
-        CameraFailure.DescriptionFailed -> cameraDevelopmentPresentation(
-            state,
-            isJapanese = !LocalUiLanguage.current.isEnglish,
-            animationsEnabled = false,
-        )?.message
-        CameraFailure.DrawModelNotReady -> S.cameraDrawModelNotReady
-        CameraFailure.DrawFailed -> S.cameraDrawFailed
     }
 }
 
@@ -4945,7 +4415,7 @@ private fun RefinementAdjustControls(
 @Composable
 private fun ModelInspectionControls(state: InkuUiState, viewModel: InkuViewModel) {
     // Drawing models only: those that serve LLM, as on the drawing model chooser.
-    val choices = modelChoicesFor(state.copy(modelSelectionForCamera = false), includeChatGpt = true).filter { choice ->
+    val choices = modelChoicesFor(state, includeChatGpt = true).filter { choice ->
         val provider = providerOfModelId(choice.id, state)
         provider == "local-litert-lm" || "llm" in servedPurposes(state, provider, choice.id)
     }
@@ -7231,7 +6701,7 @@ private fun providerGroupLabel(provider: app.inku.mobile.data.db.ProviderSetting
     } else provider.displayName
 
 private fun visionModelChoicesFor(state: InkuUiState): List<ModelChoice> = modelChoicesFor(
-    state.copy(modelSelectionForCamera = false), includeChatGpt = true,
+    state, includeChatGpt = true,
 ).filter { choice ->
     // Server's `vision_catalog`: the published models that serve Vision.
     val provider = providerOfModelId(choice.id, state)
@@ -7272,20 +6742,15 @@ private fun modelOptionsForProvider(state: InkuUiState, providerId: String, stri
     }
     val provider = state.providerSettings.firstOrNull { it.providerId == providerId } ?: return emptyList()
     // The drawing models are Server's `drawing_catalog`: those that serve LLM.
-    // The camera reads the photo and draws with the same model, so it needs both.
     return availablePublishedModels(provider, state)
-        .filter { id ->
-            val purposes = servedPurposes(state, providerId, id)
-            "llm" in purposes && (!state.modelSelectionForCamera || "vision" in purposes)
-        }
+        .filter { id -> "llm" in servedPurposes(state, providerId, id) }
         .map { id ->
         ModelOptionChoice(
             rawId = id,
             qualifiedId = qualifyModelId(provider.providerId, id, state),
             label = modelDisplayName(id, providerId),
             notes = id,
-            notRecommended = (if (state.modelSelectionForCamera) listOf("llm", "vision") else listOf("llm"))
-                .any { purposeUnsupported(catalogModelFor(state, providerId, id), it) },
+            notRecommended = purposeUnsupported(catalogModelFor(state, providerId, id), "llm"),
         )
     }.sortedBy { it.notRecommended }
 }

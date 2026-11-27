@@ -933,8 +933,6 @@ class InkuRepository(
             RemoteVisionAnalyzer(activeModelProvider).analyze(request)
         }
 
-    suspend fun releaseLocalVisionModel(modelId: String) = localLiteRtProvider.releaseVisionModel(modelId)
-
     suspend fun writeCameraDescription(request: CameraDescriptionRequest): CameraDescriptionResult =
         CameraDescriptionWriter(activeModelProvider).write(request)
 

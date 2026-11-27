@@ -23,8 +23,6 @@ import app.inku.mobile.data.db.HistoryItemEntity
 import app.inku.mobile.data.db.InkuDatabase
 import app.inku.mobile.data.db.LineageNodeEntity
 import app.inku.mobile.ui.i18n.InkuStringsJa
-import app.inku.mobile.ui.camera.CameraCaptureState
-import app.inku.mobile.ui.camera.CameraFailure
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -100,13 +98,6 @@ class WorkspaceNavigationTest {
         await { it.tab == AppTab.History }
         destination(InkuStringsJa.settings).performClick()
         await { it.tab == AppTab.Settings }
-        // With no downloaded model in this fixture, capture must reach its
-        // readiness check directly, then cancel back to the same workspace.
-        destination(InkuStringsJa.camera).performClick()
-        await { it.cameraCaptureState is CameraCaptureState.Failed }
-        assertEquals(CameraFailure.ModelNotReady, (vm.state.value.cameraCaptureState as CameraCaptureState.Failed).reason)
-        compose.onNodeWithText(InkuStringsJa.cancel).performClick()
-        await { it.cameraCaptureState == CameraCaptureState.Idle && it.tab == AppTab.Settings }
         assertEquals("制作中の青い線の草稿", vm.state.value.prompt)
         compose.onNodeWithText(InkuStringsJa.back).performClick()
         await { it.tab == AppTab.History }

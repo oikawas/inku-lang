@@ -237,15 +237,6 @@ class LocalLiteRtLmProvider(
         }
     }
 
-    suspend fun releaseVisionModel(modelId: String): Unit = withContext(Dispatchers.IO) {
-        inferenceMutex.withLock {
-            if (loadedModelId == modelId) {
-                closeEngine()
-                Log.i(PERF_TAG, "litert_vision_engine_released")
-            }
-        }
-    }
-
     private fun closeEngine() {
         engine?.close()
         engine = null

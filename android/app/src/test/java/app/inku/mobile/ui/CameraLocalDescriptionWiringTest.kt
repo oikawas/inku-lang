@@ -38,35 +38,17 @@ class CameraLocalDescriptionWiringTest {
     }
 
     @Test
-    fun cameraResultHandsTheLocalDescriptionToTheOneTouchOwner() {
+    fun cameraResultDrawsThroughTheImageTab() {
         val viewModel = projectFile("app/src/main/java/app/inku/mobile/ui/InkuViewModel.kt").readText()
-        val cameraStart = viewModel.indexOf("fun onCameraCaptureResult")
-        val cameraEnd = viewModel.indexOf("fun onCameraCaptureLaunchFailed", cameraStart)
-        assertTrue("camera result owner must exist", cameraStart >= 0)
-        assertTrue("camera result owner must be bounded", cameraEnd > cameraStart)
-        val cameraBoundary = viewModel.substring(cameraStart, cameraEnd)
+        val result = section(viewModel, "fun onCameraCaptureResult", "fun onCameraCaptureLaunchFailed")
 
-        assertTrue(cameraBoundary.contains("runCameraInstantPrint"))
-        assertTrue(cameraBoundary.contains("repository.analyzeVision(request)"))
-        assertTrue(cameraBoundary.contains("val request = VisionAnalysisRequest("))
-        assertTrue(cameraBoundary.contains("CameraInputProvenance.fromAnalysis(request, result, origin)"))
-        // A photo always becomes a description that the normal Stage 1 plans from.
-        assertFalse(cameraBoundary.contains("outputMode"))
-        assertFalse(cameraBoundary.contains("directDdl"))
-        assertTrue(cameraBoundary.contains("description = result.text.trim()"))
-        assertTrue(cameraBoundary.contains("repository.writeCameraDescription("))
-        assertTrue(cameraBoundary.contains("observation = observed.description"))
-        assertTrue(cameraBoundary.contains("description = result.text,"))
-        assertTrue(cameraBoundary.contains("modelId = observed.drawSettings.stage1ModelId"))
-        assertTrue(cameraBoundary.contains("modelId = snapshot.selectedModelId"))
-        assertTrue(cameraBoundary.contains("prompt = input.description"))
-        assertTrue(cameraBoundary.contains("repository.interpret("))
-        assertTrue(cameraBoundary.contains("repository.composeFromDdl("))
-        assertTrue(cameraBoundary.contains("interpreted.normalizedDdl"))
-        assertTrue(cameraBoundary.contains("beforeSave ="))
-        assertTrue(cameraBoundary.contains("serial != cameraRunSerial"))
-        assertFalse(cameraBoundary.contains("CameraCaptureState.ReadyToEdit"))
-        assertFalse(cameraBoundary.contains("saveHistory("))
+        // The development card and its own run went with the iPhone parity
+        // (2026-11-26); a capture is drawn as a photo picked in the image tab.
+        assertTrue(result.contains("origin = CameraInputOrigin.Camera"))
+        assertTrue(result.contains("executeDrawFromImageTab()"))
+        assertTrue(result.contains("cameraFiles.delete(file)"))
+        assertFalse(viewModel.contains("runCameraInstantPrint"))
+        assertFalse(viewModel.contains("retryCameraDevelopment"))
     }
 
     @Test
@@ -97,16 +79,6 @@ class CameraLocalDescriptionWiringTest {
         assertTrue(saving >= 0)
         assertTrue(fence > saving)
         assertTrue(save > fence)
-    }
-
-    @Test
-    fun developmentOverlayLetsChildControlsHandleInputBeforeBlockingBackground() {
-        val app = projectFile("app/src/main/java/app/inku/mobile/ui/InkuApp.kt").readText()
-        val surface = section(app, "private fun CameraDevelopmentSurface", "private fun CameraDevelopmentEffectCanvas")
-
-        assertTrue(surface.contains("awaitPointerEvent(PointerEventPass.Final)"))
-        assertFalse(surface.contains("awaitPointerEvent(PointerEventPass.Initial)"))
-        assertTrue(surface.contains("onClick = viewModel::cancelCameraDevelopment"))
     }
 
     @Test

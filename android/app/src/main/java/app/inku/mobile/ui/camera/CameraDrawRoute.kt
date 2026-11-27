@@ -5,13 +5,8 @@ import app.inku.mobile.data.db.ProviderSettingEntity
 import app.inku.mobile.data.model.CameraInputProvenance
 import app.inku.mobile.llm.RoutingModelProvider
 import app.inku.mobile.llm.requiresApiKey
-import app.inku.mobile.pipeline.SketchInput
 
-/**
- * The drawing settings a camera run was started with. They are read once when
- * the capture begins, so a later settings change does not alter a run or its
- * retry.
- */
+/** The drawing settings a photo is written into a DDL with ([CameraImageDdl.request]). */
 internal data class CameraDrawSettings(
     val stage1ModelId: String,
     val stage2ModelId: String,
@@ -19,19 +14,6 @@ internal data class CameraDrawSettings(
     val sketchRequested: Boolean,
     val renderWild: Boolean = false,
 )
-
-/** Immutable run values used while drawing one camera result. */
-internal data class CameraDrawRoute(
-    val inputProvenance: CameraInputProvenance,
-    val settings: CameraDrawSettings,
-) {
-    val stage1ModelId: String get() = settings.stage1ModelId
-    val stage2ModelId: String get() = settings.stage2ModelId
-    val catalogId: String get() = settings.catalogId
-    val sketch: SketchInput get() = SketchInput(requested = settings.sketchRequested)
-    val renderWild: Boolean get() = settings.renderWild
-    val autoRepair: Boolean get() = true
-}
 
 internal object CameraDrawRouting {
     fun provenanceFor(state: CameraCaptureState): CameraInputProvenance? =
@@ -76,9 +58,7 @@ internal fun modelReadinessIssue(
 internal fun CameraCaptureState.clearCameraOrigin(): CameraCaptureState =
     when (this) {
         is CameraCaptureState.ReadyToEdit,
-        is CameraCaptureState.Completed,
         is CameraCaptureState.Failed,
-        CameraCaptureState.Cancelled,
         -> CameraCaptureState.Idle
         else -> this
     }

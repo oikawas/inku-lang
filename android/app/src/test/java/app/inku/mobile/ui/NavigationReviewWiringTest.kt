@@ -63,14 +63,6 @@ class NavigationReviewWiringTest {
     }
 
     @Test
-    fun aStoppedCameraDrawingKeepsItsRetryAndThePhotoStaysWithItsOwnRun() {
-        val camera = body("private suspend fun presentCameraPipelineStop", "private fun failCameraRun")
-        assertTrue(camera.contains("failCameraRun(serial, CameraFailure.DrawFailed"))
-        val resume = body("private fun continuePipeline", "fun declinePipelinePatch()")
-        assertTrue(resume.contains("takeIf { view.executionId == cameraPipelineExecutionId }"))
-    }
-
-    @Test
     fun theCameraTakesAChatGptPlanModelThroughTheImageRun() {
         // Until 2026-10-24 the camera refused a ChatGPT plan model before the
         // shutter; the shared core's image run now sends it the photo.

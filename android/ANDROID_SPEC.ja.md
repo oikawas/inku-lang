@@ -1,5 +1,15 @@
 # inku Android 実装メモ
 
+## 2026-11-28 カメラの現像の画面と、その仕組みを消した
+
+作者の指示「3を削除」（呼ぶ所が無いまま残っていた現像の画面と ViewModel の現像の仕組み）。撮った写真は、11-26 から画像のタブの通常の描き方で描いている（Step 5）。この節は、下の節のうちカメラの現像（現像の表示の段・再試行・取消・撮影プレビューのモデル選択・保存前の写真の一時コピー）を書いた所を置き換える。
+
+- 画面：現像のカード（`CameraDevelopmentSurface`）と描き方の関数、完成を見せるカード（`CameraRevealCanvasHeroCard`）、プレビューの上のモデルの欄（`CameraModelOverlay`）、リモートへ写真を送る旨の注（`CameraVisionRemoteNotice`）を消した。色の token（`CameraDevelopment*`）と寸法の token（カードの幅・信号の線・保存の枠・描線）も消した。
+- ViewModel：撮影から保存までを自分で進める仕組み（`runCameraInstantPrint`・`retryCameraDevelopment`・`cancelCameraDevelopment`・`CameraInstantPrintCoordinator`）、再試行のための入力・保存前の写真・止まった実行の id の保持を消した。止まった描画の承認・再開に写真を渡す道も無くなった。
+- 撮影プレビューのモデル選択（`openCameraModelSelection`、状態の `modelSelectionForCamera`）を消した。モデル選択の窓は描画モデルだけを出す。
+- カメラの状態（`CameraCaptureState`）は、撮影中（`Capturing`）・カメラを起動できない（`Failed(CaptureUnavailable)`）・なし（`Idle`）と、前からの `ReadyToEdit` だけになった。現像の段の文言（「画像を準備中」など 7 件）も消した。
+- 残した物：保存済みの作品の元の写真の表示（`CameraOriginalPhotoThumbnail`）と、その写真を作品と一緒に消す処理。前からどこも作らない `ReadyToEdit` と、それを読む描画の分かれ道（`CameraDrawRouting`）。リポジトリの `approvePipelinePatch`・`resumePipeline`・`composeFromDdl` の `originalPhoto` の引数（今は渡す所が無い）。
+
 ## 2026-11-27 描くときのデフォルトのモデルの選び方を iPhone に揃える
 
 作者の指示「描くときのデフォルトのモデルの変更UIをiphoneと同じに揃えて」「iphone版に寄せて」。iPhone の `DrawDefaultsSettingsView` と `BatchModelPickerView` に合わせた。

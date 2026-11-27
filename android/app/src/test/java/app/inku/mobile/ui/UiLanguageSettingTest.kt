@@ -132,17 +132,18 @@ class UiLanguageSettingTest {
         val uiLanguageCalls = Regex(
             """uiLang = (?:(?:current|cycle)\.uiLanguage\.code|input\.uiLanguageCode|conditions\.languageCode|uiLanguageCode\b)""",
         ).findAll(viewModel).count()
-        // Twelve: the single draw, the DDL draw, the batch, the demo, the
-        // camera's Stage 1 and compose, the image tab's four calls (local and
-        // remote, each a Stage 1 and a compose; `uiLanguageCode` is read from
-        // the screen at the start of `executeDrawFromImageTab`), and the two
-        // refinements added on 2026-11-27 (`applyWorkPlaceMove`,
-        // `redrawWithCompositionForm`). The camera's direct-DDL call went with
-        // that mode (2026-09-25). The batch sends the language its held
-        // conditions took from the screen when it started.
+        // Ten: the single draw, the DDL draw, the batch, the demo, the image
+        // tab's four calls (local and remote, each a Stage 1 and a compose;
+        // `uiLanguageCode` is read from the screen at the start of
+        // `executeDrawFromImageTab`), and the two refinements added on
+        // 2026-11-27 (`applyWorkPlaceMove`, `redrawWithCompositionForm`). The
+        // camera's direct-DDL call went with that mode (2026-09-25), and its
+        // own Stage 1 and compose with the development card (2026-11-28); a
+        // capture is drawn through the image tab. The batch sends the language
+        // its held conditions took from the screen when it started.
         assertEquals(
             "every screen call that starts a drawing must send the ui language",
-            12,
+            10,
             uiLanguageCalls,
         )
         // Without `auto` the resolution never reaches the fallback, so the wire

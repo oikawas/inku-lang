@@ -8,11 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The generation information gains an "Output limit" row: the stages whose answer was cut at the model's output limit, and how many times each was sent again with less thinking. It shows only on a work with such a stage, whatever the token detail choice. The saved `provider_usage` counts `output_limit_cuts` and `reduced_sends` per stage (absent when none).
-
 - Android's drawing defaults choose a model as the iPhone does: a row opens a sheet of the models for the purpose (drawing or reading the image) as cards under each service, saved with Confirm.
-
-- While a batch or a picture folder runs, the stop button carries "Can resume from here" under it.
 
 - Android's screens follow the iPhone redesign. The works library is the start screen, with a black full-screen viewer, a quick draw sheet and a full-screen wait while drawing, Description / Image / Batch tabs in the studio, drawing defaults, and a light, dark or system theme. The camera is the system camera only, and a photo is drawn from the Image tab. Work comments and the revision mark (Room 18), the composition-and-law and place refinements, a lineage overview and multi-select, and multi-work pack export are added.
 
@@ -840,6 +836,12 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.410 (2026-11-27 / Build 1486)
+
+- The generation information gains an "Output limit" row: the stages whose answer was cut at the model's output limit, and how many times each was sent again with less thinking. It shows only on a work with such a stage, whatever the token detail choice. The saved `provider_usage` counts `output_limit_cuts` and `reduced_sends` per stage (absent when none).
+
+- While a batch or a picture folder runs, the stop button carries "Can resume from here" under it.
 
 ## v2.15.409 (2026-11-27 / Build 1485)
 

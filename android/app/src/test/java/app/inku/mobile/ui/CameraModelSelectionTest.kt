@@ -17,9 +17,6 @@ class CameraModelSelectionTest {
         assertFalse(app.contains("setCameraVisionModel"))
         assertFalse(app.contains("selectCameraVisionModelForCapture"))
         assertFalse(headless.contains("CameraVisionModelSetting"))
-        assertTrue(viewModel.contains("modelId = snapshot.selectedModelId"))
-        assertTrue(viewModel.contains("modelId = observed.drawSettings.stage1ModelId"))
-        assertTrue(viewModel.contains("cameraComposeSnapshot = cameraComposeSnapshot?.copy("))
         assertTrue(headless.contains("analyzeHeadlessImage(repository, outputDir, runId, stage1Model)"))
         assertFalse(viewModel.contains("camera_vision_output_mode"))
     }

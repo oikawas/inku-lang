@@ -627,9 +627,6 @@ interface InkuStrings {
     val camera: String
     val cameraShutter: String
     val cameraCapturing: String
-    val cameraPreparingImage: String
-    val cameraLoadingLocalModel: String
-    val cameraAnalyzingLocally: String
     val bundledPluginsTitle: String
     val ddlImportFile: String
     val ddlImportInvalid: String
@@ -649,17 +646,13 @@ interface InkuStrings {
     fun pluginOfferStage(stage: String): String
     fun pluginOfferReason(reason: String): String
     fun bundledPluginsToggle(words: String): String
-    fun cameraVisionRemoteNotice(provider: String): String
     val cameraReadyToEdit: String
-    val cameraCancelled: String
     val cameraModelNotReady: String
     val cameraCaptureUnavailable: String
     val cameraEmptyImage: String
     val cameraDecodeFailed: String
     val cameraAnalysisFailed: String
     val cameraEmptyResult: String
-    val cameraDrawModelNotReady: String
-    val cameraDrawFailed: String
     val retry: String
     val menu: String
     val settings: String

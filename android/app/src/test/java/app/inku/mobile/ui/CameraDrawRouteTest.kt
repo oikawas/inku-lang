@@ -7,9 +7,7 @@ import app.inku.mobile.data.model.CameraInputProvenance
 import app.inku.mobile.data.model.CameraInputRoute
 import app.inku.mobile.data.model.CameraVisionOutputMode
 import app.inku.mobile.ui.camera.CameraCaptureState
-import app.inku.mobile.ui.camera.CameraDrawRoute
 import app.inku.mobile.ui.camera.CameraDrawRouting
-import app.inku.mobile.ui.camera.CameraDrawSettings
 import app.inku.mobile.ui.camera.ModelReadinessIssue
 import app.inku.mobile.ui.camera.clearCameraOrigin
 import app.inku.mobile.ui.camera.modelReadinessIssue
@@ -20,17 +18,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CameraDrawRouteTest {
-    @Test
-    fun cameraDescriptionDrawsWithTheSettingsTakenAtCapture() {
-        val route = CameraDrawRoute(provenance(), settings())
-
-        assertEquals("gemini:gemma-4-31b-it", route.stage1ModelId)
-        assertEquals("gemini:gemma-4-31b-it", route.stage2ModelId)
-        assertEquals("auto", route.catalogId)
-        assertTrue(route.sketch.requested)
-        assertTrue(route.autoRepair)
-    }
-
     @Test
     fun onlyReadyToEditCarriesACameraOrigin() {
         assertEquals(provenance(), CameraDrawRouting.provenanceFor(CameraCaptureState.ReadyToEdit(provenance())))
@@ -70,18 +57,9 @@ class CameraDrawRouteTest {
     @Test
     fun explicitBoundaryActionsClearTerminalCameraOrigin() {
         assertSame(CameraCaptureState.Idle, CameraCaptureState.ReadyToEdit(provenance()).clearCameraOrigin())
-        val failed = CameraCaptureState.Failed(app.inku.mobile.ui.camera.CameraFailure.AnalysisFailed)
+        val failed = CameraCaptureState.Failed(app.inku.mobile.ui.camera.CameraFailure.CaptureUnavailable)
         assertSame(CameraCaptureState.Idle, failed.clearCameraOrigin())
-        assertSame(CameraCaptureState.Idle, CameraCaptureState.Cancelled.clearCameraOrigin())
-        assertSame(CameraCaptureState.Idle, CameraCaptureState.Completed("history-id").clearCameraOrigin())
     }
-
-    private fun settings() = CameraDrawSettings(
-        stage1ModelId = "gemini:gemma-4-31b-it",
-        stage2ModelId = "gemini:gemma-4-31b-it",
-        catalogId = "auto",
-        sketchRequested = true,
-    )
 
     private fun provider(
         enabled: Boolean = true,

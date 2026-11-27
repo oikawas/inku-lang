@@ -56,12 +56,9 @@ import app.inku.mobile.llm.CameraDescriptionRequest
 import app.inku.mobile.llm.CameraDescriptionPrompts
 import app.inku.mobile.llm.isLocalVisionModel
 import app.inku.mobile.llm.VisionAnalysisRequest
-import app.inku.mobile.llm.VisionImagePreparer
 import app.inku.mobile.pipeline.ImportedPluginDefinition
 import app.inku.mobile.pipeline.drawingModelOf
 import app.inku.mobile.pipeline.InstructionLanguages
-import app.inku.mobile.pipeline.ComposeFromDdlProgress
-import app.inku.mobile.pipeline.InterpretResult
 import app.inku.mobile.pipeline.PaintResult
 import app.inku.mobile.pipeline.RecomposeMode
 import app.inku.mobile.pipeline.AndroidWorkPipeline
@@ -78,17 +75,11 @@ import app.inku.mobile.ui.camera.CameraOriginalPhotoStore
 import app.inku.mobile.ui.camera.CameraCaptureRequest
 import app.inku.mobile.ui.camera.CameraCaptureState
 import app.inku.mobile.ui.camera.CameraFailure
-import app.inku.mobile.ui.camera.CameraDrawRoute
 import app.inku.mobile.ui.camera.CameraDrawRouting
-import app.inku.mobile.ui.camera.CameraDrawSettings
 import app.inku.mobile.ui.camera.CameraImageDdl
 import app.inku.mobile.ui.camera.ModelReadinessIssue
-import app.inku.mobile.ui.camera.CameraInstantPrintCoordinator
-import app.inku.mobile.ui.camera.CameraInstantPrintPhase
-import app.inku.mobile.ui.camera.cameraDevelopmentPresentation
 import app.inku.mobile.ui.camera.modelReadinessIssue
 import app.inku.mobile.ui.camera.clearCameraOrigin
-import app.inku.mobile.ui.camera.locksCameraInteraction
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -256,8 +247,6 @@ data class InkuUiState(
     val selectedStage2ModelId: String = CompatibilityConstants.defaultStage2Model,
     val includeThinking: Boolean = false,
     val modelSelectionOpen: Boolean = false,
-    // A model choice confirmed over the preview reaches the capture in progress.
-    val modelSelectionForCamera: Boolean = false,
     val catalogSelectionOpen: Boolean = false,
     val canvasSelectionOpen: Boolean = false,
     val selectedCatalogId: String = "default",
@@ -429,25 +418,8 @@ data class InkuUiState(
      * DDL editor's draw; `refinementBusy` covers the lineage's refinement and
      * the model and language comparisons.
      */
-    val isRunning: Boolean get() = isDrawing || refinementBusy || replayBusy || replaySaving ||
-        cameraCaptureState.locksCameraInteraction
+    val isRunning: Boolean get() = isDrawing || refinementBusy || replayBusy || replaySaving
 }
-
-private data class CameraDrawRunInput(
-    val description: String,
-    val inputProvenance: CameraInputProvenance,
-    val canvasAspect: String,
-    val uiLanguageCode: String,
-    val originalPhoto: java.io.File,
-    val drawSettings: CameraDrawSettings,
-    /** The photo as sent, when the shared core writes the DDL from it; a retry sends it again. */
-    val imageDdl: PreparedImageDdlInput? = null,
-) {
-    val route: CameraDrawRoute
-        get() = CameraDrawRoute(inputProvenance, drawSettings)
-}
-
-private class CameraStageFailure(val failure: CameraFailure) : RuntimeException()
 
 /**
  * The two sub-views of 推敲 (SPEC `:616`).
@@ -670,19 +642,13 @@ class InkuViewModel @JvmOverloads constructor(
     private var cameraJob: Job? = null
     private val cameraFiles = CameraCaptureFileStore(application.applicationContext)
     private val originalPhotos = CameraOriginalPhotoStore(application.filesDir).also { it.cleanupStagedOnce() }
-    private var stagedCameraPhoto: java.io.File? = null
     private var pendingCameraFile: java.io.File? = null
     private var cameraRunSerial: Long = 0L
-    private var cameraComposeSnapshot: InkuUiState? = null
-    private var cameraRetryInput: CameraDrawRunInput? = null
     private var imageTabPrepared: PreparedImageDdlInput? = null
     private var imageTabPreview: Bitmap? = null
     private var imageTabSelectionSerial: Long = 0L
 
     fun imageTabPreviewBitmap(): Bitmap? = imageTabPreview
-    // The run a camera capture stopped in for an answer. Its photo goes with
-    // that run's approval or resume and with no other run's.
-    private var cameraPipelineExecutionId: String? = null
     private val mutableCameraCaptureRequests = MutableSharedFlow<CameraCaptureRequest>(extraBufferCapacity = 1)
     val cameraCaptureRequests: SharedFlow<CameraCaptureRequest> = mutableCameraCaptureRequests.asSharedFlow()
     private val mutableChatGptAuthorizationRequests = MutableSharedFlow<String>()
@@ -800,7 +766,6 @@ class InkuViewModel @JvmOverloads constructor(
         cameraRunSerial += 1
         cameraJob?.cancel()
         cameraFiles.delete(pendingCameraFile)
-        discardStagedCameraPhoto()
         pendingCameraFile = null
         (getApplication() as InkuApplication).applicationScope.launch {
             repository.close()
@@ -913,7 +878,6 @@ class InkuViewModel @JvmOverloads constructor(
 
     private fun continuePipeline(approve: Boolean) {
         val view = localState.value.pipelineView ?: return
-        val originalPhoto = cameraRetryInput?.originalPhoto?.takeIf { view.executionId == cameraPipelineExecutionId }
         val runId = beginDrawingRun()
         localState.value = localState.value.copy(isDrawing = true)
         drawingJob = guardedScope.launch {
@@ -923,15 +887,13 @@ class InkuViewModel @JvmOverloads constructor(
                         // The proposal on screen is the one approved; one that
                         // changed since is refused by the core, as on web.
                         val proposal = view.patchProposal ?: throw app.inku.mobile.pipeline.PipelineHostException("patch_proposal_required")
-                        repository.approvePipelinePatch(view.executionId, view.revision, proposal.proposalDigest, originalPhoto)
+                        repository.approvePipelinePatch(view.executionId, view.revision, proposal.proposalDigest)
                     } else {
-                        repository.resumePipeline(view.executionId, originalPhoto)
+                        repository.resumePipeline(view.executionId)
                     }
                 }
             }.onSuccess { item ->
                 if (!isCurrentDrawingRun(runId)) return@onSuccess
-                discardStagedCameraPhoto()
-                cameraRetryInput = null
                 adoptSavedHistory(item, activeExecution = true, isCurrent = { isCurrentDrawingRun(runId) }) { current ->
                     current.copy(
                         prompt = item.originalInput,
@@ -1386,476 +1348,6 @@ class InkuViewModel @JvmOverloads constructor(
         }
     }
 
-    private suspend fun runCameraInstantPrint(
-        serial: Long,
-        file: java.io.File,
-        origin: CameraInputOrigin,
-        cleanup: (java.io.File?) -> Unit,
-    ) {
-        val coordinator = cameraCoordinator(serial)
-        var stagedPhoto: java.io.File? = null
-        try {
-            val outcome = if (CameraImageDdl.usesImageDdl((cameraComposeSnapshot ?: localState.value).selectedModelId)) {
-                coordinator.runFromImage(
-                    prepare = {
-                        try {
-                            val prepared = withContext(Dispatchers.IO) {
-                                ImageDdlInputs.prepare(file).also {
-                                    stagedPhoto = originalPhotos.stage(file)
-                                }
-                            }
-                            if (serial != cameraRunSerial) throw CancellationException("Camera input was replaced.")
-                            stagedCameraPhoto = stagedPhoto
-                            localState.value = localState.value.copy(cameraSourcePhotoPath = stagedPhoto?.absolutePath)
-                            val snapshot = cameraComposeSnapshot ?: localState.value
-                            CameraDrawRunInput(
-                                description = "",
-                                inputProvenance = CameraImageDdl.provenance(origin, snapshot.selectedModelId, prepared),
-                                canvasAspect = prepared.nearestFormatId,
-                                uiLanguageCode = snapshot.uiLanguage.code,
-                                originalPhoto = requireNotNull(stagedPhoto),
-                                drawSettings = cameraDrawSettings(snapshot),
-                                imageDdl = prepared,
-                            )
-                        } catch (error: CancellationException) {
-                            throw error
-                        } catch (_: Throwable) {
-                            throw CameraStageFailure(CameraFailure.DecodeFailed)
-                        }
-                    },
-                    onLocalReady = { input ->
-                        cameraRetryInput = input
-                        localState.value = localState.value.copy(
-                            prompt = "",
-                            ddl = "",
-                            ddlEditedAfterGeneration = false,
-                            message = null,
-                        )
-                    },
-                    interpret = ::interpretCameraInput,
-                    compose = { input, interpreted, progress ->
-                        composeCameraInput(serial, input, interpreted, progress)
-                    },
-                )
-            } else coordinator.run(
-                prepare = {
-                    try {
-                        val prepared = withContext(Dispatchers.IO) {
-                            VisionImagePreparer.prepare(file).also {
-                                stagedPhoto = originalPhotos.stage(file)
-                            }
-                        }
-                        if (serial != cameraRunSerial) throw CancellationException("Camera input was replaced.")
-                        stagedCameraPhoto = stagedPhoto
-                        localState.value = localState.value.copy(cameraSourcePhotoPath = stagedPhoto?.absolutePath)
-                        prepared
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Throwable) {
-                        throw CameraStageFailure(CameraFailure.DecodeFailed)
-                    }
-                },
-                load = {
-                    val snapshot = cameraComposeSnapshot ?: localState.value
-                    if (isLocalVisionModel(snapshot.selectedModelId)) {
-                        litertWarmupJob?.join()
-                        repository.warmupLocalModelIfReady(snapshot.selectedModelId)
-                    }
-                },
-                analyze = { prepared ->
-                    val current = localState.value
-                    val snapshot = cameraComposeSnapshot ?: current
-                    val uiLanguageCode = snapshot.uiLanguage.code
-                    val request = VisionAnalysisRequest(
-                        normalizedJpeg = prepared.jpegBytes,
-                        width = prepared.width,
-                        height = prepared.height,
-                        languageCode = uiLanguageCode,
-                        modelId = snapshot.selectedModelId,
-                    )
-                    val result = repository.analyzeVision(request)
-                    if (result.text.isBlank()) throw CameraStageFailure(CameraFailure.EmptyResult)
-                    CameraDrawRunInput(
-                        description = result.text.trim(),
-                        inputProvenance = CameraInputProvenance.fromAnalysis(request, result, origin),
-                        canvasAspect = snapshot.selectedCanvasAspect,
-                        uiLanguageCode = uiLanguageCode,
-                        originalPhoto = requireNotNull(stagedPhoto),
-                        drawSettings = cameraDrawSettings(snapshot),
-                    )
-                },
-                writeDescription = { observed ->
-                    try {
-                        val result = repository.writeCameraDescription(
-                            CameraDescriptionRequest(
-                                observation = observed.description,
-                                modelId = observed.drawSettings.stage1ModelId,
-                                languageCode = observed.uiLanguageCode,
-                            ),
-                        )
-                        observed.copy(
-                            description = result.text,
-                            inputProvenance = observed.inputProvenance.copy(
-                                descriptionModelId = result.modelId,
-                                descriptionPromptVersion = CameraDescriptionPrompts.VERSION,
-                            ),
-                        )
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Throwable) {
-                        throw CameraStageFailure(CameraFailure.DescriptionFailed)
-                    }
-                },
-                onLocalReady = { input ->
-                    cameraRetryInput = input
-                    promptEditedByUser = true
-                    localState.value = localState.value.copy(
-                        prompt = input.description,
-                        ddl = "",
-                        ddlEditedAfterGeneration = false,
-                        message = null,
-                    )
-                },
-                interpret = ::interpretCameraInput,
-                compose = { input, interpreted, progress ->
-                    composeCameraInput(serial, input, interpreted, progress)
-                },
-            )
-            finishCameraRun(serial, outcome.result)
-        } catch (error: CameraStageFailure) {
-            failCameraRun(serial, error.failure, canRetryDraw = false)
-        } catch (error: CancellationException) {
-            if (serial == cameraRunSerial) {
-                localState.value = localState.value.copy(
-                    cameraCaptureState = CameraCaptureState.Cancelled,
-                    isDrawing = false,
-                )
-            }
-            throw error
-        } catch (error: PipelineInteractionRequired) {
-            if (serial == cameraRunSerial) presentCameraPipelineStop(serial, error)
-        } catch (_: Throwable) {
-            failCameraRun(
-                serial,
-                if (cameraRetryInput != null) CameraFailure.DrawFailed else CameraFailure.AnalysisFailed,
-                canRetryDraw = cameraRetryInput != null,
-            )
-        } finally {
-            cleanup(file)
-            if (serial != cameraRunSerial || cameraRetryInput?.originalPhoto != stagedPhoto) {
-                originalPhotos.deleteStaged(stagedPhoto)
-                if (stagedCameraPhoto == stagedPhoto) {
-                    stagedCameraPhoto = null
-                    if (localState.value.cameraSourcePhotoPath == stagedPhoto?.absolutePath) {
-                        localState.value = localState.value.copy(cameraSourcePhotoPath = null)
-                    }
-                }
-            }
-        }
-    }
-
-    fun retryCameraDevelopment() {
-        val failed = localState.value.cameraCaptureState as? CameraCaptureState.Failed ?: return
-        val input = cameraRetryInput ?: return
-        if (!failed.canRetryDraw) return
-        cameraRunSerial += 1
-        val serial = cameraRunSerial
-        cameraJob?.cancel()
-        cameraJob = guardedScope.launch {
-            val cameraProviders = providerSettings.first()
-            cameraRouteReadiness(input.route, cameraProviders, modelAssets.first())?.let { message ->
-                if (serial == cameraRunSerial) {
-                    localState.value = localState.value.copy(
-                        cameraCaptureState = CameraCaptureState.Failed(CameraFailure.DrawModelNotReady, canRetryDraw = true),
-                        isDrawing = false,
-                        message = message,
-                    )
-                }
-                return@launch
-            }
-            val coordinator = cameraCoordinator(serial)
-            try {
-                val outcome = coordinator.runFromAnalysis(
-                    local = input,
-                    interpret = ::interpretCameraInput,
-                    compose = { retained, interpreted, progress ->
-                        composeCameraInput(serial, retained, interpreted, progress)
-                    },
-                    interpreting = if (input.imageDdl != null) {
-                        CameraInstantPrintPhase.WritingFromImage
-                    } else {
-                        CameraInstantPrintPhase.InterpretingStage1
-                    },
-                )
-                finishCameraRun(serial, outcome.result)
-            } catch (error: CancellationException) {
-                if (serial == cameraRunSerial) {
-                    localState.value = localState.value.copy(
-                        cameraCaptureState = CameraCaptureState.Cancelled,
-                        isDrawing = false,
-                    )
-                }
-                throw error
-            } catch (error: PipelineInteractionRequired) {
-                if (serial == cameraRunSerial) presentCameraPipelineStop(serial, error)
-            } catch (_: Throwable) {
-                failCameraRun(serial, CameraFailure.DrawFailed, canRetryDraw = true)
-            }
-        }
-    }
-
-    fun cancelCameraDevelopment() {
-        val current = localState.value.cameraCaptureState
-        if (current == CameraCaptureState.Cancelling) return
-        if (!current.locksCameraInteraction && current !is CameraCaptureState.Failed) return
-        cameraRunSerial += 1
-        val cancelSerial = cameraRunSerial
-        val job = cameraJob
-        cameraJob = null
-        val warmupJob = litertWarmupJob
-        litertWarmupJob = null
-        job?.cancel()
-        warmupJob?.cancel()
-        localState.value = localState.value.copy(
-            cameraCaptureState = CameraCaptureState.Cancelling,
-            isDrawing = false,
-            message = null,
-        )
-        guardedScope.launch {
-            // Native inference and warmup must finish before their engine is closed.
-            withContext(NonCancellable) {
-                job?.join()
-                warmupJob?.join()
-                repository.releaseLocalVisionModel(
-                    (cameraComposeSnapshot ?: localState.value).selectedModelId,
-                )
-            }
-            cameraFiles.delete(pendingCameraFile)
-            pendingCameraFile = null
-            if (cancelSerial == cameraRunSerial) restoreCameraComposeSnapshot()
-        }
-    }
-
-    private fun cameraCoordinator(serial: Long) = CameraInstantPrintCoordinator(
-        isCurrent = { serial == cameraRunSerial },
-        onPhase = { phase -> updateCameraPhase(serial, phase) },
-    )
-
-    private fun updateCameraPhase(serial: Long, phase: CameraInstantPrintPhase) {
-        if (serial != cameraRunSerial || phase == CameraInstantPrintPhase.Completed) return
-        val captureState = when (phase) {
-            CameraInstantPrintPhase.PreparingImage -> CameraCaptureState.PreparingImage
-            CameraInstantPrintPhase.LoadingLocalModel -> CameraCaptureState.LoadingLocalModel
-            CameraInstantPrintPhase.AnalyzingLocally -> CameraCaptureState.AnalyzingLocally
-            CameraInstantPrintPhase.WritingDescription -> CameraCaptureState.WritingDescription
-            CameraInstantPrintPhase.InterpretingStage1 -> CameraCaptureState.InterpretingStage1
-            CameraInstantPrintPhase.WritingFromImage -> CameraCaptureState.WritingFromImage
-            CameraInstantPrintPhase.Composing -> CameraCaptureState.Composing
-            CameraInstantPrintPhase.Rendering -> CameraCaptureState.Rendering
-            CameraInstantPrintPhase.Saving -> CameraCaptureState.Saving
-            CameraInstantPrintPhase.Completed -> return
-        }
-        val current = localState.value
-        val presentation = cameraDevelopmentPresentation(
-            captureState,
-            isJapanese = !current.uiLanguage.isEnglish,
-            animationsEnabled = false,
-        )
-        localState.value = current.copy(
-            tab = AppTab.Compose,
-            composeMode = ComposeMode.Write,
-            cameraCaptureState = captureState,
-            isDrawing = phase >= CameraInstantPrintPhase.InterpretingStage1,
-            selectedHistory = if (phase >= CameraInstantPrintPhase.InterpretingStage1) null else current.selectedHistory,
-            pendingDescriptionParent = if (phase >= CameraInstantPrintPhase.InterpretingStage1) null else current.pendingDescriptionParent,
-            pipelineView = if (phase >= CameraInstantPrintPhase.InterpretingStage1) null else current.pipelineView,
-            historyAuthority = if (phase >= CameraInstantPrintPhase.InterpretingStage1) null else current.historyAuthority,
-            historyDescriptionLocked = if (phase >= CameraInstantPrintPhase.InterpretingStage1) null else current.historyDescriptionLocked,
-            historyAuthorityLoading = if (phase >= CameraInstantPrintPhase.InterpretingStage1) false else current.historyAuthorityLoading,
-            message = presentation?.message,
-        )
-    }
-
-    private suspend fun interpretCameraInput(input: CameraDrawRunInput): InterpretResult {
-        val route = input.route
-        input.imageDdl?.let { image ->
-            return withContext(Dispatchers.IO) {
-                repository.interpretImage(
-                    image,
-                    CameraImageDdl.request(input.drawSettings, image, input.uiLanguageCode, input.inputProvenance),
-                )
-            }
-        }
-        return withContext(Dispatchers.IO) {
-            repository.interpret(
-                input.description,
-                route.catalogId,
-                input.canvasAspect,
-                route.stage1ModelId,
-                route.stage2ModelId,
-                route.autoRepair,
-                false,
-                instructionLang = InstructionLanguages.AUTO,
-                uiLang = input.uiLanguageCode,
-                sketch = route.sketch,
-                inputProvenance = input.inputProvenance,
-                renderWild = route.renderWild,
-            )
-        }
-    }
-
-    private suspend fun composeCameraInput(
-        serial: Long,
-        input: CameraDrawRunInput,
-        interpreted: InterpretResult,
-        progress: suspend (CameraInstantPrintPhase) -> Unit,
-    ): HistoryItemEntity = withContext(Dispatchers.IO) {
-        val route = input.route
-        repository.composeFromDdl(
-            input.description,
-            interpreted.normalizedDdl,
-            route.catalogId,
-            input.canvasAspect,
-            route.stage1ModelId,
-            route.stage2ModelId,
-            route.autoRepair,
-            false,
-            lineage = LineageDeclaration(),
-            instructionLang = InstructionLanguages.AUTO,
-            uiLang = input.uiLanguageCode,
-            // A run written from the photo is drawn under its own settings:
-            // no 写生 or Wild, fitted into the paper nearest the photo.
-            sketch = if (input.imageDdl != null) SketchInput() else route.sketch,
-            inputProvenance = input.inputProvenance,
-            executionId = interpreted.executionId,
-            originalPhoto = input.originalPhoto,
-            renderWild = if (input.imageDdl != null) false else null,
-            canvasFit = if (input.imageDdl != null) CameraImageDdl.CANVAS_FIT else null,
-            onProgress = { pipelinePhase ->
-                progress(
-                    when (pipelinePhase) {
-                        ComposeFromDdlProgress.Rendering -> CameraInstantPrintPhase.Rendering
-                        ComposeFromDdlProgress.Saving -> CameraInstantPrintPhase.Saving
-                    },
-                )
-            },
-            beforeSave = {
-                if (serial != cameraRunSerial) throw CancellationException("Camera run was cancelled before save.")
-            },
-        )
-    }
-
-    private fun finishCameraRun(serial: Long, item: HistoryItemEntity) {
-        if (serial != cameraRunSerial) return
-        promptEditedByUser = false
-        cameraRetryInput = null
-        discardStagedCameraPhoto()
-        cameraComposeSnapshot = null
-        adoptSavedHistory(item, activeExecution = true, isCurrent = { serial == cameraRunSerial }) { current ->
-            current.copy(
-                prompt = item.originalInput,
-                ddl = item.normalizedDdl.orEmpty(),
-                ddlEditedAfterGeneration = false,
-                confirmDdlOverwrite = false,
-                lineageDetached = false,
-                cameraCaptureState = CameraCaptureState.Completed(item.id),
-                isDrawing = false,
-                message = cameraDevelopmentPresentation(
-                    CameraCaptureState.Completed(item.id),
-                    isJapanese = !current.uiLanguage.isEnglish,
-                    animationsEnabled = false,
-                )?.message,
-            )
-        }
-    }
-
-    /**
-     * A camera drawing the pipeline stopped. A proposal, or a run that can be
-     * resumed, is shown for an answer as any drawing's is, and keeps the photo.
-     * A stop with nothing to answer is the drawing failing: the development
-     * screen stays with its 再試行 from the poetic description and its 取消
-     * back to before the capture (SPEC 2026-09-30), which the studio's stop
-     * panel offered neither of.
-     */
-    private suspend fun presentCameraPipelineStop(serial: Long, error: PipelineInteractionRequired) {
-        val view = error.view
-        val answerable = view.patchProposal != null || view.phaseReason == null || view.phaseReason == "svg_output_too_large"
-        if (answerable) {
-            cameraPipelineExecutionId = view.executionId
-            presentPipelineInteraction(error)
-            return
-        }
-        runCatching { withContext(Dispatchers.IO) { repository.cancelPipeline(view.executionId) } }
-        failCameraRun(serial, CameraFailure.DrawFailed, canRetryDraw = cameraRetryInput != null)
-        if (serial == cameraRunSerial) {
-            localState.value = localState.value.copy(
-                message = pipelineAttentionText(view.phaseReason!!, view.providerFailure, strings(), view.svgOutputLimitMiB),
-            )
-        }
-    }
-
-    private fun failCameraRun(serial: Long, failure: CameraFailure, canRetryDraw: Boolean) {
-        if (serial != cameraRunSerial) return
-        localState.value = localState.value.copy(
-            cameraCaptureState = CameraCaptureState.Failed(failure, canRetryDraw),
-            isDrawing = false,
-            message = null,
-        )
-    }
-
-    private fun discardStagedCameraPhoto() {
-        val discardedPath = stagedCameraPhoto?.absolutePath
-        originalPhotos.deleteStaged(stagedCameraPhoto)
-        stagedCameraPhoto = null
-        if (discardedPath != null && localState.value.cameraSourcePhotoPath == discardedPath) {
-            localState.value = localState.value.copy(cameraSourcePhotoPath = null)
-        }
-    }
-
-    private fun restoreCameraComposeSnapshot() {
-        val snapshot = cameraComposeSnapshot
-        cameraComposeSnapshot = null
-        cameraRetryInput = null
-        discardStagedCameraPhoto()
-        localState.value = (snapshot ?: localState.value).copy(
-            cameraCaptureState = CameraCaptureState.Idle,
-            isDrawing = false,
-            message = null,
-        )
-    }
-
-    /** The drawing settings a camera run keeps from its start. */
-    private fun cameraDrawSettings(snapshot: InkuUiState) = CameraDrawSettings(
-        stage1ModelId = snapshot.selectedModelId,
-        stage2ModelId = snapshot.selectedStage2ModelId,
-        catalogId = snapshot.selectedCatalogId,
-        sketchRequested = snapshot.sketchMode == SketchMode.On,
-        renderWild = snapshot.renderWild,
-    )
-
-    /** Checks the drawing models a camera run started from [snapshot] will call. */
-    private fun cameraDrawReadiness(
-        snapshot: InkuUiState,
-        providers: List<ProviderSettingEntity>,
-        assets: List<ModelAssetEntity>,
-    ): String? {
-        val models = listOf(snapshot.selectedModelId, snapshot.selectedStage2ModelId).distinct()
-        return models.firstNotNullOfOrNull { modelId ->
-            modelReadinessIssue(modelId, providers, assets)?.let { readinessMessage(it, modelId, providers) }
-        }
-    }
-
-    private fun cameraRouteReadiness(
-        route: CameraDrawRoute,
-        providers: List<ProviderSettingEntity>,
-        assets: List<ModelAssetEntity>,
-    ): String? {
-        val models = listOf(route.stage1ModelId, route.stage2ModelId).distinct()
-        return models.firstNotNullOfOrNull { modelId ->
-            modelReadinessIssue(modelId, providers, assets)?.let { readinessMessage(it, modelId, providers) }
-        }
-    }
-
     private fun readinessMessage(
         issue: ModelReadinessIssue,
         modelId: String,
@@ -1891,8 +1383,6 @@ class InkuViewModel @JvmOverloads constructor(
         // Starting a new work leaves a drawing that was waiting on the author --
         // restored at start or presented after a stop -- for good, as the stop
         // itself does; left open, it was restored again at every start.
-        discardStagedCameraPhoto()
-        cameraRetryInput = null
         promptEditedByUser = true
         val describeDefaults = localState.value.drawDefaults.describe
         // The drawing default (core's default with the earlier choice over it);
@@ -2072,7 +1562,6 @@ class InkuViewModel @JvmOverloads constructor(
 
     /** Return to the same description and work; only New work clears them. */
     fun openStudio() {
-        if (localState.value.cameraCaptureState.locksCameraInteraction) return
         if (askBeforeDroppingCandidates(::openStudio)) return
         if (localState.value.isDrawing) {
             setTab(AppTab.Compose)
@@ -2659,18 +2148,6 @@ class InkuViewModel @JvmOverloads constructor(
         localState.value = current.copy(modelSelectionOpen = true, message = null)
     }
 
-    /**
-     * The model selection over the camera preview (the author, 2026-09-30):
-     * one model reads the photo, writes the description, and draws the work.
-     * Only a capture in progress opens it.
-     */
-    fun openCameraModelSelection() {
-        val current = localState.value
-        if (current.cameraCaptureState != CameraCaptureState.Capturing) return
-        modelSelectionSnapshot = current.selectedModelId to current.selectedStage2ModelId
-        localState.value = current.copy(modelSelectionOpen = true, modelSelectionForCamera = true, message = null)
-    }
-
     fun confirmModelSelection() {
         modelSelectionSnapshot = null
         val current = localState.value
@@ -2685,22 +2162,11 @@ class InkuViewModel @JvmOverloads constructor(
             .put("stage2_provider", selectedProvider)
             .put("include_thinking", current.includeThinking)
             .toString())
-        val forCamera = current.modelSelectionForCamera
-        if (forCamera) {
-            // The capture runs on the settings it started with; a choice made
-            // over its preview is the one it is meant to use.
-            cameraComposeSnapshot = cameraComposeSnapshot?.copy(
-                selectedModelId = unifiedModelId,
-                selectedStage2ModelId = unifiedModelId,
-                includeThinking = current.includeThinking,
-            )
-        }
         localState.value = current.copy(
             selectedModelId = unifiedModelId,
             selectedStage2ModelId = unifiedModelId,
             drawRoute = if (app.inku.mobile.llm.isLocalVisionModel(unifiedModelId)) DrawRoute.Stages else current.drawRoute,
             modelSelectionOpen = false,
-            modelSelectionForCamera = false,
             message = null,
         )
         warmupLiteRtModels(unifiedModelId)
@@ -2713,7 +2179,6 @@ class InkuViewModel @JvmOverloads constructor(
             selectedModelId = snapshot?.first ?: localState.value.selectedModelId,
             selectedStage2ModelId = snapshot?.second ?: localState.value.selectedStage2ModelId,
             modelSelectionOpen = false,
-            modelSelectionForCamera = false,
             message = null,
         )
     }
@@ -3201,8 +2666,6 @@ class InkuViewModel @JvmOverloads constructor(
     private fun applyHistorySelection(item: HistoryItemEntity, tab: AppTab, asParent: Boolean = true) {
         if (localState.value.isDrawing) stopDrawing()
         discardStoppedDraft()
-        discardStagedCameraPhoto()
-        cameraRetryInput = null
         promptEditedByUser = false
         adoptSavedHistory(item) { current ->
             current.copy(
@@ -5539,7 +5002,6 @@ class InkuViewModel @JvmOverloads constructor(
     }
 
     private fun warmupLiteRtModels(vararg modelIds: String) {
-        if (localState.value.cameraCaptureState == CameraCaptureState.Cancelling) return
         val targets = modelIds.distinct().filter { it.startsWith("local-litert-lm:") }
         if (targets.isEmpty()) return
         litertWarmupJob?.cancel()

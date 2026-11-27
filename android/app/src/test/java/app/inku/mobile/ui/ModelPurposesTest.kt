@@ -101,8 +101,8 @@ class ModelPurposesTest {
         assertEquals(1, Regex("saveModelPurposes\\(").findAll(app).count())
         assertTrue(app.contains("publishChatGptModels(session, models, purposes)"))
         assertTrue(app.contains("provider != \"local-litert-lm\" && \"vision\" in servedPurposes(state, provider, choice.id)"))
-        // The camera reads the photo and draws with one model, so it offers those used for both (2026-10-21).
-        assertTrue(app.contains("\"llm\" in purposes && (!state.modelSelectionForCamera || \"vision\" in purposes)"))
+        // The drawing model chooser offers the models that serve LLM; the camera's own chooser went with the in-app camera.
+        assertTrue(app.contains(".filter { id -> \"llm\" in servedPurposes(state, providerId, id) }"))
         assertTrue(app.contains("testTag(\"PublishedPurpose:\${provider.providerId}:\$purpose\")"))
     }
 }

@@ -89,8 +89,10 @@ extension InkuDatabase {
     }
 
     /// All accepted records are inserted in one transaction; any failed constraint rolls it back.
-    public func importWorkPack(_ reader: WorkPackReader, renderDefaults: Data? = nil) throws -> WorkPackDecision {
-        try queue.write { db in
+    /// `colorMaps` (catalog id to render color map) fills an older work that left `render_color_map` empty.
+    public func importWorkPack(_ reader: WorkPackReader, renderDefaults: Data? = nil, colorMaps: Data? = nil) throws -> WorkPackDecision {
+        let colorMaps = try colorMaps.map { try JSONSerialization.jsonObject(with: $0) }
+        return try queue.write { db in
             var plan = try packDecision(reader, db: db)
             func insert(_ object: [String: Any], columns: [String], table: String,
                         overrides: [String: DatabaseValue] = [:]) throws {
@@ -151,6 +153,7 @@ extension InkuDatabase {
                 guard let id = history["id"] as? String else { throw WorkPackError.invalid("history id") }
                 var request: [String: Any] = ["action": "import_work", "history": history,
                     "variation_id": UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()]
+                if let colorMaps { request["color_maps"] = colorMaps }
                 if let refinement = refinements[id] {
                     guard let renderDefaults else { throw WorkPackError.invalid("render defaults unavailable") }
                     request["refinement"] = refinement
@@ -161,7 +164,7 @@ extension InkuDatabase {
                       result["outcome"] as? String == "ok", let fields = result["history"] as? [String: Any] else {
                     throw WorkPackError.invalid("import_work")
                 }
-                for column in ["ddl", "draw_route", "sketch_requested", "composition_requested", "catalog_mode"] {
+                for column in ["ddl", "draw_route", "sketch_requested", "composition_requested", "catalog_mode", "render_color_map"] {
                     guard let value = fields[column], !(value is NSNull) else { continue }
                     let json = try JSONSerialization.data(withJSONObject: [value])
                     try db.execute(sql: "UPDATE history SET \"\(column)\" = json_extract(?, '$[0]') WHERE id = ?",

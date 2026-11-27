@@ -61,8 +61,8 @@
   - `definition_locks`：`document.macro_locks`。
   - `options.route`・`options.catalog_mode`：古い読み手のために書く。
   - 文脈が読めない作品は `{"outcome":"omit"}`。
-- `import_work`：パックの `history` の行、任意の `refinement` の行、ホストが作る `variation_id`、ホストの `render_defaults`（`canvas_height`・`clip`）から、次を返す。
-  - `history`：作品に書く列の値。`draw_route`・`sketch_requested`・`composition_requested`・`catalog_mode`、`ui_lang`・`image_ddl`・`image_provenance`、版を移した時の `ddl`。
+- `import_work`：パックの `history` の行、任意の `refinement` の行、ホストが作る `variation_id`、ホストの `render_defaults`（`canvas_height`・`clip`）、任意の `color_maps`（色カタログの id から、その描画の色の表へ）から、次を返す。
+  - `history`：作品に書く列の値。`draw_route`・`sketch_requested`・`composition_requested`・`catalog_mode`、`ui_lang`・`image_ddl`・`image_provenance`、版を移した時の `ddl`、埋めた時の `render_color_map`。
   - `context`：文脈の bytes と link の値。
   - `variation`：variation の行の値（`revision` "1"・`document_json`・`authority_digest` ほか）。
   - `definitions`：版を移した時の `config.definitions`。
@@ -70,6 +70,7 @@
   決まり：
   - 歳時記が今の版でなければ、core の移し替えで今の版へ移す。
   - 文脈を作れない時（refinement が無い、版が無い、版を移せない、DDL が無い、型として読めない）は、`context: null` と `context_skipped` を返す。作品は推敲の記録なしで入る。
+  - `render_color_map` が無い・null・空の文字列で、作品の `render_color_catalog_id`（無ければ `catalog_id`）が `color_maps` にある時は、その表を正規の JSON の文字列にして返す。描き直しの要求はこの列が無い作品を断るので、古いパックの作品はこれで描き直せる。表が無い時・色カタログが表に無い時は返さない。
   - history の 4 つの欄は、行にあればそのまま使う。無い時だけ次の表で決める。
 
 | 列 | 無い時の決め方 |

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Swift: the iPhone work viewer menu shows “Lineage maximum-current”. The add-a-connection prompt no longer flashes right after the iPhone app starts. On iPad, the next work's conditions sit below the scrolled description, so landscape panels no longer cut them. Long-pressing a work in the iPad history strip opens the library's work menu. Composition and laws candidates show “Candidate 1/1” in English. The shared core's work import (`import_work`) fills an empty `render_color_map` from the work's catalog in the host's `color_maps`. Swift passes them, so works from older packs can be redrawn.
+
 - The CLI can export work packs, preview imports, and import them.
 
 - Android can import work packs from Works and export the open work. Room 17 preserves absent work hashes, color catalogs, and canvas aspects.

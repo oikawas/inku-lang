@@ -297,3 +297,53 @@ fn derive_replaces_the_config_and_records() {
         call(&json!({"action":"derive","parent":parent,"changes":{"records":{"config":{}}}}));
     assert_eq!(unknown["code"], "invalid");
 }
+
+#[test]
+fn import_fills_an_empty_color_map_from_the_hosts_catalog() {
+    let mut base = request("import-mac-b409");
+    let stored = base["history"]["render_color_map"].clone();
+    let catalog = base["history"]["render_color_catalog_id"]
+        .as_str()
+        .or_else(|| base["history"]["catalog_id"].as_str())
+        .unwrap()
+        .to_owned();
+    let map: Value = serde_json::from_str(stored.as_str().unwrap()).unwrap();
+    base["color_maps"] = json!({ catalog.clone(): map.clone() });
+    // A recorded map is kept: the column is not in the answer to overwrite it.
+    assert!(
+        ok(&call(&base))["history"]
+            .get("render_color_map")
+            .is_none()
+    );
+    for empty in [Value::Null, json!(""), json!("  ")] {
+        let mut request = base.clone();
+        request["history"]["render_color_map"] = empty;
+        let answer = call(&request);
+        let filled = ok(&answer)["history"]["render_color_map"].as_str().unwrap();
+        assert_eq!(serde_json::from_str::<Value>(filled).unwrap(), map);
+    }
+    let mut missing = base.clone();
+    missing["history"]
+        .as_object_mut()
+        .unwrap()
+        .remove("render_color_map");
+    assert!(ok(&call(&missing))["history"]["render_color_map"].is_string());
+    // Without the host's maps, or without the work's catalog among them, nothing is filled.
+    let mut without = missing.clone();
+    without.as_object_mut().unwrap().remove("color_maps");
+    assert!(
+        ok(&call(&without))["history"]
+            .get("render_color_map")
+            .is_none()
+    );
+    let mut other = missing.clone();
+    other["color_maps"] = json!({"another-catalog": map});
+    assert!(
+        ok(&call(&other))["history"]
+            .get("render_color_map")
+            .is_none()
+    );
+    let mut bad = missing;
+    bad["color_maps"] = json!({ catalog: {"white": 1} });
+    assert_eq!(call(&bad)["code"], "invalid");
+}

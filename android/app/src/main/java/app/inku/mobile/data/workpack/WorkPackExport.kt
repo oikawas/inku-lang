@@ -9,60 +9,93 @@ import app.inku.mobile.pipeline.SavedWorkCore
 import org.json.JSONObject
 
 internal class WorkPackExport(private val database: InkuDatabase) {
-    suspend fun one(id: String): ByteArray = database.withTransaction {
-        val item = requireNotNull(database.historyDao().getById(id)).takeUnless { it.trashed }
-            ?: error("Work is unavailable")
-        val metadata = JSONObject(item.renderMetadataJson)
-        val node = item.lineageNodeId?.let { database.lineageDao().getNodeById(it) }
-        val history = workPackHistory(item, node)
-        val lines = mutableListOf<ByteArray>()
-        lines.add(requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "history").put("record", history))))
-        if (node != null) {
-            val record = JSONObject().put("id", node.id).put("history_id", node.historyId ?: JSONObject.NULL)
-                .put("state", node.state).put("description_hash", node.descriptionHash ?: JSONObject.NULL)
-                .put("render_hash", node.renderHash ?: JSONObject.NULL).put("at", node.at)
-                .put("deleted_at", node.deletedAt ?: JSONObject.NULL).put("root_node_id", node.rootNodeId ?: JSONObject.NULL)
-            lines.add(requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "lineage_node").put("record", record))))
+    suspend fun one(id: String): ByteArray = many(listOf(id))
+
+    suspend fun many(ids: Collection<String>): ByteArray = database.withTransaction {
+        val uniqueIds = ids.distinct()
+        require(uniqueIds.isNotEmpty()) { "No works selected" }
+        val items = uniqueIds.mapNotNull { id ->
+            database.historyDao().getById(id)?.takeUnless { it.trashed }
         }
-        var annotations = 0
-        database.workAnnotationDao().get(id)?.let { annotation ->
-            val record = JSONObject()
-                .put("history_id", annotation.historyId)
-                .put("note", annotation.note ?: JSONObject.NULL)
-                .put("for_revision", if (annotation.forRevision) 1 else 0)
-            val line = WorkPackEncoder.encode(JSONObject().put("kind", "annotation").put("record", record))
-            if (line != null) {
-                lines.add(line)
-                annotations++
+        require(items.isNotEmpty()) { "Work is unavailable" }
+
+        val historyLines = mutableListOf<ByteArray>()
+        val nodeLines = mutableListOf<ByteArray>()
+        val edgeLines = mutableListOf<ByteArray>()
+        val annotationLines = mutableListOf<ByteArray>()
+        val refinementLines = mutableListOf<ByteArray>()
+        val seenNodes = linkedSetOf<String>()
+
+        for (item in items) {
+            val metadata = JSONObject(item.renderMetadataJson)
+            val node = item.lineageNodeId?.let { database.lineageDao().getNodeById(it) }
+            val history = workPackHistory(item, node)
+            historyLines.add(requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "history").put("record", history))))
+            if (node != null && seenNodes.add(node.id)) {
+                val record = JSONObject().put("id", node.id).put("history_id", node.historyId ?: JSONObject.NULL)
+                    .put("state", node.state).put("description_hash", node.descriptionHash ?: JSONObject.NULL)
+                    .put("render_hash", node.renderHash ?: JSONObject.NULL).put("at", node.at)
+                    .put("deleted_at", node.deletedAt ?: JSONObject.NULL).put("root_node_id", node.rootNodeId ?: JSONObject.NULL)
+                nodeLines.add(requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "lineage_node").put("record", record))))
+            }
+            database.workAnnotationDao().get(item.id)?.let { annotation ->
+                val record = JSONObject()
+                    .put("history_id", annotation.historyId)
+                    .put("note", annotation.note ?: JSONObject.NULL)
+                    .put("for_revision", if (annotation.forRevision) 1 else 0)
+                val line = WorkPackEncoder.encode(JSONObject().put("kind", "annotation").put("record", record))
+                if (line != null) annotationLines.add(line)
+            }
+            val link = database.sharedPipelineDao().getHistoryLink(AndroidWorkPipeline.OWNER_ID, item.id)
+            if (link != null && database.sharedPipelineDao().getAuthority(AndroidWorkPipeline.OWNER_ID, link.variationId) != null) {
+                val expected = JSONObject().put("digest", link.forkContextDigest).put("variation_id", link.variationId)
+                    .put("revision", link.revision).put("ddl_digest", link.ddlDigest).put("ddl", item.normalizedDdl)
+                val readable = runCatching {
+                    SavedWorkCore.call(JSONObject().put("action", "read").put("bytes", link.forkContextBytes.decodeToString())
+                        .put("expected", expected))
+                }.isSuccess
+                val work = JSONObject().put("id", item.id).put("catalog_mode", item.catalogMode ?: JSONObject.NULL)
+                    .put("draw_route", item.drawRoute ?: JSONObject.NULL).put("ui_lang", metadata.opt("ui_lang") ?: JSONObject.NULL)
+                val request = JSONObject().put("action", "export_refinement").put("bytes", link.forkContextBytes.decodeToString()).put("history", work)
+                val reply = if (readable) JSONObject(NativePipelineBridge.savedWork(request.toString().encodeToByteArray()).decodeToString())
+                    else JSONObject().put("outcome", "omit")
+                if (reply.optString("outcome") == "ok") {
+                    val line = WorkPackEncoder.encode(JSONObject().put("kind", "refinement").put("record", reply.getJSONObject("record")))
+                    if (line != null) refinementLines.add(line)
+                } else require(reply.optString("outcome") == "omit") { "Unable to export saved context" }
             }
         }
-        val link = database.sharedPipelineDao().getHistoryLink(AndroidWorkPipeline.OWNER_ID, id)
-        var refinements = 0
-        if (link != null && database.sharedPipelineDao().getAuthority(AndroidWorkPipeline.OWNER_ID, link.variationId) != null) {
-            val expected = JSONObject().put("digest", link.forkContextDigest).put("variation_id", link.variationId)
-                .put("revision", link.revision).put("ddl_digest", link.ddlDigest).put("ddl", item.normalizedDdl)
-            val readable = runCatching {
-                SavedWorkCore.call(JSONObject().put("action", "read").put("bytes", link.forkContextBytes.decodeToString())
-                    .put("expected", expected))
-            }.isSuccess
-            val work = JSONObject().put("id", item.id).put("catalog_mode", item.catalogMode ?: JSONObject.NULL)
-                .put("draw_route", item.drawRoute ?: JSONObject.NULL).put("ui_lang", metadata.opt("ui_lang") ?: JSONObject.NULL)
-            val request = JSONObject().put("action", "export_refinement").put("bytes", link.forkContextBytes.decodeToString()).put("history", work)
-            val reply = if (readable) JSONObject(NativePipelineBridge.savedWork(request.toString().encodeToByteArray()).decodeToString())
-                else JSONObject().put("outcome", "omit")
-            if (reply.optString("outcome") == "ok") {
-                val line = WorkPackEncoder.encode(JSONObject().put("kind", "refinement").put("record", reply.getJSONObject("record")))
-                if (line != null) { lines.add(line); refinements++ }
-            } else require(reply.optString("outcome") == "omit") { "Unable to export saved context" }
+
+        if (seenNodes.size > 1) {
+            val candidateEdges = database.lineageDao().getEdgesByChildIds(seenNodes)
+            val seenEdges = linkedSetOf<String>()
+            candidateEdges.forEach { edge ->
+                if (edge.parentNodeId in seenNodes && edge.childNodeId in seenNodes && seenEdges.add(edge.id)) {
+                    val record = JSONObject()
+                        .put("id", edge.id)
+                        .put("parent_node_id", edge.parentNodeId)
+                        .put("child_node_id", edge.childNodeId)
+                        .put("derivation_kind", edge.derivationKind)
+                        .put("metadata_json", edge.metadataJson)
+                        .put("at", edge.at)
+                    edgeLines.add(requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "lineage_edge").put("record", record))))
+                }
+            }
         }
-        val counts = JSONObject().put("history", 1).put("lineage_node", if (node == null) 0 else 1)
-            .put("lineage_edge", 0).put("annotation", annotations).put("colophon", 0).put("refinement", refinements)
+
+        val counts = JSONObject()
+            .put("history", historyLines.size)
+            .put("lineage_node", nodeLines.size)
+            .put("lineage_edge", edgeLines.size)
+            .put("annotation", annotationLines.size)
+            .put("colophon", 0)
+            .put("refinement", refinementLines.size)
         val producer = JSONObject().put("host", "android").put("app_version", BuildConfig.VERSION_NAME)
             .put("build", BuildConfig.BUILD_NUMBER).put("schema_version", InkuDatabase.SCHEMA_VERSION)
         val header = requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "header").put("counts", counts)
             .put("producer", producer).put("exported_at", System.currentTimeMillis())))
         val output = java.io.ByteArrayOutputStream()
-        for (line in listOf(header) + lines) {
+        for (line in listOf(header) + historyLines + nodeLines + edgeLines + annotationLines + refinementLines) {
             require(output.size().toLong() + line.size + 1 <= 256L * 1024 * 1024)
             output.write(line); output.write('\n'.code)
         }

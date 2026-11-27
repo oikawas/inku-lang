@@ -1,5 +1,30 @@
 # inku Android Implementation Notes
 
+## 2026-11-27 Plugins, Saijiki, unread words, DB backup, limit details, and library grouping (Step 8e)
+
+As Step 8e, Android expands device management, vocabulary inspection, provider options, and library grouping.
+
+- User plugins, Saijiki, and unread words ledger (`SettingsPane.Plugins`, `ui/settings/ManagementPanels.kt`): supports importing and inspecting `.json` / `.zip` user plugins (enable/disable/remove), browsing and searching the built-in Saijiki vocabulary inside Settings, and surfacing an unread words ledger from saved works (with clipboard copy).
+- Database backup & restore (`SettingsPane.DataManagement`): provides SAF-based manual SQLite backup (`CreateDocument`) and header-validated restore (`OpenDocument` checking `SQLite format 3\0`), plus an auto-backup preference and last backup timestamp.
+- Drawing limit details & provider options (`DrawingLimitDetailsCard`, `ProviderMetaDialog`): adds a structured drawing processing limits breakdown to Limits settings and per-provider rate limit (RPM), default max output tokens, and service note fields in Model settings.
+- Library grouping (`LibraryHome.kt`, `HistoryGroupMode`, `LineageDao.getHistoryRootPairs`): adds "No grouping / Group by description / Group by lineage" to the Library overflow menu with section headers in the grid.
+
+## 2026-11-27 Lineage enhancements: overview, collapsible branches, multi-select, detail sheet, colophon, and long-press menu (Step 8d)
+
+As Step 8d, Android expands the Lineage screen (`LineageColumns`, `LineageNodeCard`, `ui/lineage/LineageEnhancements.kt`).
+
+- Overview & collapsible child branches: adds an Overview zoom toggle to the toolbar and per-node collapse/expand toggles (`Expand (+N)`) with an "Expand all" action.
+- Multi-select in Lineage: supports selecting multiple works in Lineage for bulk WorkPack export (`exportWorkPackMany`) and bulk trash with confirmation.
+- Lineage detail sheet, Colophon, and long-press menu: adds a long-press context menu on lineage cards (`combinedClickable`) opening a Lineage detail bottom sheet (node metadata, derivation metadata, parent/child navigation), a readable/copyable Colophon dialog (`buildLineageColophon`), refinements, multi-select, and trash.
+
+## 2026-11-27 WorkPack & export extensions (Step 8c)
+
+As Step 8c, Android extends WorkPack sharing and PNG/clipboard exports.
+
+- Bulk WorkPack export & `.inkupack` direct launch (`WorkPackExport.many`, `AndroidManifest.xml`, `MainActivity.kt`, `InkuApplication.kt`): exports multiple selected works into a single `.inkupack` from Library multi-select and handles `ACTION_VIEW` intents for `.inkupack` files directly into the import preview flow.
+- Share card & contact sheet (`ui/export/ExtendedExports.kt`, `ExportSheet`): adds a framed Share card (PNG) option to `ExportSheet` and a Contact sheet (PNG, up to 24 works) action to Library multi-select.
+- Clipboard image size setting (`ExportSettingsPanel`, `WorkViewer.kt`): adds a persisted `1080px` / `2160px` setting used when copying a work as PNG to the clipboard.
+
 ## 2026-11-27 Advanced refinement: composition & laws and object placement pad (Step 8b)
 
 As Step 8b, Android adds "Change composition & laws" (`composition-form`) and "Move thing to place" (object placement pad) to the refinement menu.

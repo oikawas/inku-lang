@@ -313,6 +313,12 @@ class InkuRepository(
     internal suspend fun exportWorkPack(id: String): ByteArray =
         app.inku.mobile.data.workpack.WorkPackExport(database).one(id)
 
+    internal suspend fun exportWorkPackMany(ids: Collection<String>): ByteArray =
+        app.inku.mobile.data.workpack.WorkPackExport(database).many(ids)
+
+    internal suspend fun historyRootMap(): Map<String, String> =
+        database.lineageDao().getHistoryRootPairs().associate { it.historyId to it.rootNodeId }
+
     fun pipelineExecutionStore(): PipelineExecutionStore = sharedPipelineStore
 
     suspend fun pipelineViewFor(item: HistoryItemEntity): PipelineView? {

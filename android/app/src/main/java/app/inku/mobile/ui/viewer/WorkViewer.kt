@@ -264,7 +264,7 @@ internal fun WorkViewerScreen(
     fun copyImageToClipboard(target: HistoryItemEntity) {
         scope.launch {
             runCatching {
-                val payload = withContext(Dispatchers.IO) { buildHistoryPngPayload(context, target, QUICK_SHARE_HEIGHT_PX) }
+                val payload = withContext(Dispatchers.IO) { buildHistoryPngPayload(context, target, state.clipboardImageHeight) }
                 val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     ?: error("Clipboard unavailable")
                 manager.setPrimaryClip(ClipData.newUri(context.contentResolver, payload.clipLabel, payload.uri))
@@ -370,6 +370,17 @@ internal fun WorkViewerScreen(
                 scope.launch {
                     runCatching {
                         shareHistoryPng(context, item, height)
+                    }.onFailure { error ->
+                        if (error is CancellationException) throw error
+                        viewerMessage = messageFor(error, strings, strings.exportFailed("PNG"))
+                    }
+                }
+            },
+            onExportShareCard = {
+                exportOpen = false
+                scope.launch {
+                    runCatching {
+                        app.inku.mobile.ui.export.shareWorkCardPng(context, item)
                     }.onFailure { error ->
                         if (error is CancellationException) throw error
                         viewerMessage = messageFor(error, strings, strings.exportFailed("PNG"))

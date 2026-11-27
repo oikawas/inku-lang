@@ -130,6 +130,11 @@ const val SETTING_KEY_CAPTION_VISIBLE = "caption_visible"
 const val SETTING_KEY_CAPTION_VERTICAL = "caption_vertical"
 const val SETTING_KEY_CAPTION_POSITION = "caption_position"
 const val SETTING_KEY_DRAW_MOTION_ENABLED = "draw_motion_enabled"
+const val SETTING_KEY_CLIPBOARD_IMAGE_HEIGHT = "clipboard_image_height"
+const val SETTING_KEY_USER_PLUGINS = "user_plugins_v1"
+const val SETTING_KEY_AUTO_BACKUP = "auto_backup_enabled"
+const val SETTING_KEY_LAST_BACKUP_AT = "last_backup_at"
+const val SETTING_KEY_PROVIDER_META = "provider_meta_v1"
 val UI_TEXT_SCALE_CHOICES: List<Float> = listOf(0.9f, 1f, 1.1f, 1.2f, 1.3f)
 
 private fun normalizeUiTextScale(scale: Float): Float =
@@ -333,6 +338,13 @@ data class InkuUiState(
     val captionVertical: Boolean = false,
     val captionPosition: CaptionPosition = CaptionPosition.Left,
     val drawMotionEnabled: Boolean = true,
+    val clipboardImageHeight: Int = 1080,
+    val historyGroupMode: HistoryGroupMode = HistoryGroupMode.None,
+    val historyRootById: Map<String, String> = emptyMap(),
+    val userPlugins: List<app.inku.mobile.ui.settings.UserPluginRecord> = emptyList(),
+    val autoBackupEnabled: Boolean = false,
+    val lastBackupAt: Long? = null,
+    val providerMeta: Map<String, app.inku.mobile.ui.settings.ProviderExtendedMeta> = emptyMap(),
     val quickDrawSheetOpen: Boolean = false,
     val quickDrawText: String = "",
     val quickDrawStartedText: String? = null,
@@ -568,6 +580,12 @@ data class ImageTabSelection(
     val origin: CameraInputOrigin,
 )
 
+enum class HistoryGroupMode {
+    None,
+    ByDescription,
+    ByLineage,
+}
+
 enum class SettingsPane {
     Home,
     DrawDefaults,
@@ -577,6 +595,8 @@ enum class SettingsPane {
     Demo,
     Export,
     Limits,
+    Plugins,
+    DataManagement,
     Misc,
     Version,
 }
@@ -2210,6 +2230,62 @@ class InkuViewModel @JvmOverloads constructor(
 
     internal suspend fun exportWorkPack(id: String): ByteArray =
         withContext(Dispatchers.IO) { repository.exportWorkPack(id) }
+
+    internal suspend fun exportWorkPackMany(ids: Collection<String>): ByteArray =
+        withContext(Dispatchers.IO) { repository.exportWorkPackMany(ids) }
+
+    internal suspend fun loadHistoryEntities(ids: Collection<String>): List<HistoryItemEntity> =
+        withContext(Dispatchers.IO) { ids.mapNotNull { repository.getHistoryById(it) } }
+
+    fun setClipboardImageHeight(heightPx: Int) {
+        val normalized = if (heightPx >= 2160) 2160 else 1080
+        localState.value = localState.value.copy(clipboardImageHeight = normalized)
+        persistSetting(SETTING_KEY_CLIPBOARD_IMAGE_HEIGHT, JSONObject().put("value", normalized).toString())
+    }
+
+    fun setHistoryGroupMode(mode: HistoryGroupMode) {
+        localState.value = localState.value.copy(historyGroupMode = mode)
+        if (mode == HistoryGroupMode.ByLineage) {
+            viewModelScope.launch {
+                val roots = runCatching { withContext(Dispatchers.IO) { repository.historyRootMap() } }.getOrDefault(emptyMap())
+                localState.value = localState.value.copy(historyRootById = roots)
+            }
+        }
+    }
+
+    fun upsertUserPlugin(record: app.inku.mobile.ui.settings.UserPluginRecord) {
+        val next = localState.value.userPlugins.filterNot { it.id == record.id } + record
+        localState.value = localState.value.copy(userPlugins = next)
+        persistSetting(SETTING_KEY_USER_PLUGINS, app.inku.mobile.ui.settings.serializeUserPluginsJson(next))
+    }
+
+    fun setUserPluginEnabled(pluginId: String, enabled: Boolean) {
+        val next = localState.value.userPlugins.map { if (it.id == pluginId) it.copy(enabled = enabled) else it }
+        localState.value = localState.value.copy(userPlugins = next)
+        persistSetting(SETTING_KEY_USER_PLUGINS, app.inku.mobile.ui.settings.serializeUserPluginsJson(next))
+    }
+
+    fun removeUserPlugin(pluginId: String) {
+        val next = localState.value.userPlugins.filterNot { it.id == pluginId }
+        localState.value = localState.value.copy(userPlugins = next)
+        persistSetting(SETTING_KEY_USER_PLUGINS, app.inku.mobile.ui.settings.serializeUserPluginsJson(next))
+    }
+
+    fun setAutoBackupEnabled(enabled: Boolean) {
+        localState.value = localState.value.copy(autoBackupEnabled = enabled)
+        persistSetting(SETTING_KEY_AUTO_BACKUP, JSONObject().put("enabled", enabled).toString())
+    }
+
+    fun recordBackupTimestamp(timestamp: Long) {
+        localState.value = localState.value.copy(lastBackupAt = timestamp)
+        persistSetting(SETTING_KEY_LAST_BACKUP_AT, JSONObject().put("value", timestamp).toString())
+    }
+
+    fun saveProviderMeta(providerId: String, meta: app.inku.mobile.ui.settings.ProviderExtendedMeta) {
+        val next = localState.value.providerMeta + (providerId to meta)
+        localState.value = localState.value.copy(providerMeta = next)
+        persistSetting(SETTING_KEY_PROVIDER_META, app.inku.mobile.ui.settings.serializeProviderMetaMap(next))
+    }
 
     internal suspend fun savedWorkContext(historyId: String): JSONObject? = withContext(Dispatchers.IO) {
         repository.readManagedHistory(AndroidWorkPipeline.OWNER_ID, historyId)?.forkContextJson?.let(::JSONObject)
@@ -5384,6 +5460,17 @@ class InkuViewModel @JvmOverloads constructor(
         val drawMotionEnabled = settings[SETTING_KEY_DRAW_MOTION_ENABLED]
             ?.let { JSONObject(it).optBoolean("enabled", current.drawMotionEnabled) }
             ?: current.drawMotionEnabled
+        val clipboardImageHeight = settings[SETTING_KEY_CLIPBOARD_IMAGE_HEIGHT]
+            ?.let { if (JSONObject(it).optInt("value", 1080) >= 2160) 2160 else 1080 }
+            ?: current.clipboardImageHeight
+        val userPlugins = app.inku.mobile.ui.settings.parseUserPluginsJson(settings[SETTING_KEY_USER_PLUGINS])
+        val autoBackupEnabled = settings[SETTING_KEY_AUTO_BACKUP]
+            ?.let { JSONObject(it).optBoolean("enabled", false) }
+            ?: current.autoBackupEnabled
+        val lastBackupAt = settings[SETTING_KEY_LAST_BACKUP_AT]
+            ?.let { JSONObject(it).optLong("value", 0L).takeIf { ts -> ts > 0L } }
+            ?: current.lastBackupAt
+        val providerMeta = app.inku.mobile.ui.settings.parseProviderMetaMap(settings[SETTING_KEY_PROVIDER_META])
         val drawDefaults = DrawDefaultsState.fromJson(settings[SETTING_KEY_DRAW_DEFAULTS])
         val imageUploadNoticeAcknowledged = settings[SETTING_KEY_IMAGE_UPLOAD_NOTICE_ACK]
             ?.let { runCatching { JSONObject(it).optBoolean("acknowledged", false) }.getOrDefault(false) }
@@ -5428,6 +5515,11 @@ class InkuViewModel @JvmOverloads constructor(
             captionVertical = captionVertical,
             captionPosition = captionPosition,
             drawMotionEnabled = drawMotionEnabled,
+            clipboardImageHeight = clipboardImageHeight,
+            userPlugins = userPlugins,
+            autoBackupEnabled = autoBackupEnabled,
+            lastBackupAt = lastBackupAt,
+            providerMeta = providerMeta,
             drawDefaults = drawDefaults,
             imageUploadNoticeAcknowledged = imageUploadNoticeAcknowledged,
             imageTabCanvasAspect = drawDefaults.image.canvasAspect,

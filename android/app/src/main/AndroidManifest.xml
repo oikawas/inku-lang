@@ -42,6 +42,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" android:mimeType="application/octet-stream" android:pathPattern=".*\\.inkupack" />
+                <data android:scheme="content" android:mimeType="text/plain" android:pathPattern=".*\\.inkupack" />
+                <data android:scheme="file" android:mimeType="*/*" android:pathPattern=".*\\.inkupack" />
+            </intent-filter>
         </activity>
         <activity
             android:name=".HeadlessRenderActivity"

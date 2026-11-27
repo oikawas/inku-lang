@@ -1079,11 +1079,23 @@ class InkuViewModel @JvmOverloads constructor(
         localState.value = localState.value.copy(pendingImageUploadConfirm = null)
     }
 
+    /**
+     * The image tab's model: its own choice, else the image drawing default
+     * (`resolvedDrawDefaultModel`). Null when neither is a model this device
+     * can read images with; the drawing does not start (author 2026-11-27).
+     */
+    private fun imageVisionModel(current: InkuUiState): String? =
+        current.imageTabModelId.takeIf { it.isNotBlank() }
+            ?: resolvedDrawDefaultModel(state.value, DrawDefaultPurpose.Image)
+
     fun requestDrawFromImage() {
         val current = localState.value
         if (current.isRunning || current.imageTabLoading) return
         if (current.imageTabSelection == null || imageTabPrepared == null) return
-        val visionModelId = current.imageTabModelId.ifBlank { current.selectedModelId }
+        val visionModelId = imageVisionModel(current) ?: run {
+            localState.value = current.copy(message = strings().drawDefaultsChooseVisionModel)
+            return
+        }
         if (!isLocalVisionModel(visionModelId) && !current.imageUploadNoticeAcknowledged) {
             localState.value = current.copy(pendingImageUploadConfirm = PendingImageUploadAction.ImageTab)
             return
@@ -1096,7 +1108,10 @@ class InkuViewModel @JvmOverloads constructor(
         val selection = current.imageTabSelection ?: return
         val prepared = imageTabPrepared ?: return
         if (current.isRunning) return
-        val visionModelId = current.imageTabModelId.ifBlank { current.selectedModelId }
+        val visionModelId = imageVisionModel(current) ?: run {
+            localState.value = current.copy(imageTabLoading = false, message = strings().drawDefaultsChooseVisionModel)
+            return
+        }
         val resolvedAspect = resolveImageCanvasAspect(current.imageTabCanvasAspect, prepared.nearestFormatId)
         val catalogId = CatalogSelection.normalizedSelectionId(current.imageTabCatalogId)
         val provenanceNote = current.imageTabProvenance.trim()
@@ -1256,7 +1271,10 @@ class InkuViewModel @JvmOverloads constructor(
     fun requestCameraCaptureDirect() {
         if (!canRequestCameraInput()) return
         val current = localState.value
-        val visionModelId = current.drawDefaults.image.modelId.ifBlank { current.selectedModelId }
+        val visionModelId = resolvedDrawDefaultModel(state.value, DrawDefaultPurpose.Image) ?: run {
+            localState.value = current.copy(message = strings().drawDefaultsChooseVisionModel)
+            return
+        }
         guardedScope.launch {
             val providers = providerSettings.first()
             val assets = modelAssets.first()
@@ -1867,7 +1885,9 @@ class InkuViewModel @JvmOverloads constructor(
         cameraRetryInput = null
         promptEditedByUser = true
         val describeDefaults = localState.value.drawDefaults.describe
-        val nextModelId = describeDefaults.modelId.ifBlank { localState.value.selectedModelId }
+        // The drawing default (core's default with the earlier choice over it);
+        // a model this device cannot use leaves the studio's as it was.
+        val nextModelId = resolvedDrawDefaultModel(state.value, DrawDefaultPurpose.Describe) ?: localState.value.selectedModelId
         val nextRoute = if (app.inku.mobile.llm.isLocalVisionModel(nextModelId)) DrawRoute.Stages else describeDefaults.drawRoute
         localState.value = localState.value.copy(
             prompt = "",
@@ -3008,7 +3028,7 @@ class InkuViewModel @JvmOverloads constructor(
             return
         }
         val describeDefaults = current.drawDefaults.describe
-        val nextModelId = describeDefaults.modelId.ifBlank { current.selectedModelId }
+        val nextModelId = resolvedDrawDefaultModel(state.value, DrawDefaultPurpose.Describe) ?: current.selectedModelId
         val nextRoute = if (app.inku.mobile.llm.isLocalVisionModel(nextModelId)) DrawRoute.Stages else describeDefaults.drawRoute
         val prepared = localState.value.copy(
             prompt = text,

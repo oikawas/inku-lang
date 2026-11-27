@@ -4,10 +4,11 @@
 
 The author asked for the drawing defaults' model choice to match the iPhone. It follows the iPhone's `DrawDefaultsSettingsView` and `BatchModelPickerView`.
 
-- Row: "Drawing model" for Description and Text batch, "Model that reads the image" for Image and Image folder. The model's name (the core's `resolve_display`) shows on the right in up to two lines, and the chevron opens the choice. With nothing chosen, it names the studio model it follows.
+- Row: "Drawing model" for Description and Text batch, "Model that reads the image" for Image and Image folder. The model's name (the core's `resolve_display`) shows on the right in up to two lines, and the chevron opens the choice.
+- The model with nothing chosen (the author's choices: follow the core's defaults, and "Not set" when unusable): read from the core's `normalize_user`, as the iPhone's `DrawOptionsCore.normalized` does. The model chosen earlier in the studio (`stage1_provider`, `stage1_model`) lies over the core's default. Android keeps no separate vision model, so Image and Image folder get the core's default vision model. When that model is not one the device can choose (not a card in the sheet), the row reads "Not set", the sheet opens with nothing selected, and the Image tab and the camera stop before drawing with "Choose a model that reads images…". Description draws with the studio model in that case. The empty item in the Image tab's model list follows the drawing default.
 - Choice sheet (`DrawDefaultModelPickerSheet`): "Model selection" and close at the top, the purpose tab, a one-line hint, and the models for the purpose (`llm` or `vision`) as cards under each service's heading. A card shows the name, the chosen mark, not-recommended (red frame), labels and the recommendation; an unselectable model is dimmed and cannot be pressed. "Selected …", Cancel and Confirm are at the bottom. A card only moves the draft; Confirm saves it. With no models, it says to choose them in Settings → Model settings.
 - The on-device models (`local-litert-lm`) read images too, so they are offered for both purposes.
-- The "use current model" item is gone, as on the iPhone. "Restore the defaults" returns to following the studio model.
+- The "use current model" item is gone, as on the iPhone. "Restore the defaults" returns to nothing chosen.
 
 ## 2026-11-27 Fixes to Steps 1-8e: restore, settings that did nothing, camera permission, wording
 

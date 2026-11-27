@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import app.inku.mobile.ui.DrawDefaultModelPickerSheet
 import app.inku.mobile.ui.drawDefaultModelName
+import app.inku.mobile.ui.resolvedDrawDefaultModel
 import app.inku.mobile.data.model.CanvasAspects
 import app.inku.mobile.data.model.CatalogSelection
 import app.inku.mobile.data.model.ColorCatalogs
@@ -276,14 +277,14 @@ internal fun DrawDefaultsSettingsPanel(
                 // the model sheet (author 2026-11-27: "iphone版に寄せて").
                 DefaultModelRow(
                     label = if (purpose.isImageBased) strings.drawDefaultsVisionModel else strings.drawDefaultsDrawingModel,
-                    value = drawDefaultModelName(state, entry.modelId),
+                    value = drawDefaultModelName(state, purpose),
                     onClick = { modelMenuOpen = true },
                 )
                 if (modelMenuOpen) {
                     DrawDefaultModelPickerSheet(
                         state = state,
                         purpose = if (purpose.isImageBased) "vision" else "llm",
-                        initialModelId = entry.modelId,
+                        initialModelId = resolvedDrawDefaultModel(state, purpose).orEmpty(),
                         onConfirm = { modelId ->
                             modelMenuOpen = false
                             viewModel.updateDrawDefault(purpose, entry.copy(modelId = modelId))

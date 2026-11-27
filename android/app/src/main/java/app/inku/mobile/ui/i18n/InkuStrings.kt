@@ -834,6 +834,8 @@ interface InkuStrings {
     fun modelPickerSelected(name: String): String
     val modelPickerConfirm: String
     val modelUnset: String
+    /** A drawing from an image stopped because no usable model reads it. */
+    val drawDefaultsChooseVisionModel: String
 }
 
 /**

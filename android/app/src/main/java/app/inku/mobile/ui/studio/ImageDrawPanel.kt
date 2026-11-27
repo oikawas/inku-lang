@@ -223,7 +223,11 @@ internal fun ImageDrawPanel(
 
                 // Model picker
                 Box {
-                    val effectiveModel = state.imageTabModelId.ifBlank { state.selectedModelId }
+                    // The tab's own choice, else the image drawing default; "Not set"
+                    // when this device has no model that default can read with.
+                    val effectiveModel = state.imageTabModelId.ifBlank {
+                        app.inku.mobile.ui.drawDefaultModelName(state, app.inku.mobile.ui.settings.DrawDefaultPurpose.Image)
+                    }
                     ImageConditionRow(
                         label = if (isEn) "Vision model" else "Visionモデル",
                         value = effectiveModel,
@@ -233,7 +237,8 @@ internal fun ImageDrawPanel(
                     )
                     DropdownMenu(expanded = modelMenuOpen, onDismissRequest = { modelMenuOpen = false }) {
                         DropdownMenuItem(
-                            text = { Text(if (isEn) "Use current model (${state.selectedModelId})" else "現在のモデル（${state.selectedModelId}）") },
+                            // An empty choice follows the image drawing default, not the studio's model.
+                            text = { Text(if (isEn) "Drawing default" else "描くときのデフォルト") },
                             onClick = {
                                 modelMenuOpen = false
                                 viewModel.setImageTabModelId("")

@@ -1762,11 +1762,62 @@ private fun drawDefaultModelGroups(
     }.filter { it.second.isNotEmpty() }
 
 /**
- * The drawing defaults' model row reads the model a purpose draws with: its
- * own choice, or else the studio's model it follows while none is chosen.
+ * The core's default model for a drawing defaults tab, as the iPhone reads it
+ * (`DrawOptionsCore.normalized`): the release's model with the model the
+ * person chose before laid over it. The studio's model is that earlier choice;
+ * no vision model is kept apart on Android, so an image tab gets the release's.
  */
-internal fun drawDefaultModelName(state: InkuUiState, modelId: String): String =
-    modelLabelFor(state, modelId.ifBlank { state.selectedModelId })
+private fun coreDrawDefaultModel(state: InkuUiState, purpose: app.inku.mobile.ui.settings.DrawDefaultPurpose): String? =
+    runCatching {
+        val legacy = JSONObject()
+        state.selectedModelId.takeIf { it.isNotBlank() }?.let { selected ->
+            val provider = providerOfModelId(selected, state)
+            legacy.put("stage1_provider", provider).put("stage1_model", selected.removePrefix("$provider:"))
+        }
+        val providers = JSONObject()
+        state.providerSettings.forEach { provider ->
+            providers.put(provider.providerId, JSONObject().put("models", org.json.JSONArray(
+                parsePublishedModelIds(provider.publishedModelsJson).map { JSONObject().put("id", it.removePrefix("${provider.providerId}:")) })))
+        }
+        if (!providers.has("chatgpt")) {
+            providers.put("chatgpt", JSONObject().put("models", org.json.JSONArray(
+                state.chatGptPlan.publishedModels.map { JSONObject().put("id", it) })))
+        }
+        val answer = app.inku.mobile.data.catalogRequest("normalize_user", JSONObject()
+            .put("settings", legacy)
+            .put("color_ids", org.json.JSONArray(ColorCatalogs.all.map { it.id }))
+            .put("providers", providers))
+        val models = answer.getJSONObject("settings").getJSONObject("draw_defaults")
+            .getJSONObject(purpose.key).getJSONObject("models")
+        models.optString(if (purpose.isImageBased) "vision" else "stage1").takeIf { it.isNotBlank() }
+    }.getOrNull()
+
+/** The qualified ids a drawing default may draw with for [purpose]: the model sheet's cards. */
+private fun drawDefaultChoiceIds(state: InkuUiState, purpose: String): Set<String> =
+    drawDefaultModelGroups(state, purpose, stringsFor(state.uiLanguage))
+        .flatMap { it.second }.mapTo(linkedSetOf()) { it.qualifiedId }
+
+/**
+ * The model a drawing defaults tab draws with (author 2026-11-27: "core ＋使えなければ未設定"):
+ * the tab's own choice, or else the core's default. Null when that model is
+ * not one this device can choose for the tab's purpose; the row then reads
+ * "Not set" and a drawing from an image stops before it starts.
+ */
+internal fun resolvedDrawDefaultModel(
+    state: InkuUiState,
+    purpose: app.inku.mobile.ui.settings.DrawDefaultPurpose,
+): String? {
+    val chosen = state.drawDefaults.forPurpose(purpose).modelId.ifBlank { coreDrawDefaultModel(state, purpose).orEmpty() }
+    return chosen.takeIf { it.isNotBlank() && it in drawDefaultChoiceIds(state, if (purpose.isImageBased) "vision" else "llm") }
+}
+
+/** The drawing defaults' model row: the resolved model's name, or "Not set". */
+@Composable
+internal fun drawDefaultModelName(state: InkuUiState, purpose: app.inku.mobile.ui.settings.DrawDefaultPurpose): String {
+    val resolved = remember(state.drawDefaults, state.selectedModelId, state.providerSettings, state.modelAssets,
+        state.modelCatalog, state.modelPurposes, state.chatGptPlan, purpose) { resolvedDrawDefaultModel(state, purpose) }
+    return resolved?.let { modelLabelFor(state, it) } ?: S.modelUnset
+}
 
 /**
  * The drawing defaults' model choice, in the form of the iPhone's
@@ -1789,7 +1840,7 @@ internal fun DrawDefaultModelPickerSheet(
         state.modelCatalogObservations, state.chatGptPlan, purpose) {
         drawDefaultModelGroups(state, purpose, strings)
     }
-    var draft by remember(initialModelId) { mutableStateOf(initialModelId.ifBlank { state.selectedModelId }) }
+    var draft by remember(initialModelId) { mutableStateOf(initialModelId) }
     val choices = groups.flatMap { it.second }
     val draftChoice = choices.firstOrNull { it.qualifiedId == draft }
     ModalBottomSheet(

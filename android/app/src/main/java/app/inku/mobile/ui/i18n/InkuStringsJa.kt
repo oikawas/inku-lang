@@ -953,4 +953,5 @@ object InkuStringsJa : InkuStrings {
     override fun modelPickerSelected(name: String) = "選択中 $name"
     override val modelPickerConfirm = "決定"
     override val modelUnset = "未設定"
+    override val drawDefaultsChooseVisionModel = "画像を読むモデルを選んでください。設定 → 描くときのデフォルト の「画像」で選べます。"
 }

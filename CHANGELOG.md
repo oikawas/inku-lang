@@ -8,7 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The batch summary row uses one step smaller type for its headings and values.
+- The batch summary row uses one step smaller type for its values. The headings keep their size.
 
 - Android's screens follow the iPhone redesign. The works library is the start screen, with a black full-screen viewer, a quick draw sheet and a full-screen wait while drawing, Description / Image / Batch tabs in the studio, drawing defaults, and a light, dark or system theme. The camera is the system camera only, and a photo is drawn from the Image tab. Work comments and the revision mark (Room 18), the composition-and-law and place refinements, a lineage overview and multi-select, and multi-work pack export are added.
 

@@ -347,6 +347,11 @@ data class InkuUiState(
     val quickDrawFailure: String? = null,
     val quickDrawNeedsReview: Boolean = false,
     val quickDrawCompletionId: String? = null,
+    /**
+     * Why the camera button stopped before the camera opened, shown on the
+     * works library (which shows no `message`) until dismissed or the next try.
+     */
+    val homeNotice: String? = null,
     val quickDrawHapticSerial: Int = 0,
     val mascotKind: String = "incu",
     val canvasZoom: Float = 1.0f,
@@ -1270,18 +1275,19 @@ class InkuViewModel @JvmOverloads constructor(
 
     fun requestCameraCaptureDirect() {
         if (!canRequestCameraInput()) return
-        val current = localState.value
+        val current = localState.value.copy(homeNotice = null)
         val visionModelId = resolvedDrawDefaultModel(state.value, DrawDefaultPurpose.Image) ?: run {
-            localState.value = current.copy(message = strings().drawDefaultsChooseVisionModel)
+            val notice = strings().drawDefaultsChooseVisionModel
+            localState.value = current.copy(message = notice, homeNotice = notice)
             return
         }
+        localState.value = current
         guardedScope.launch {
             val providers = providerSettings.first()
             val assets = modelAssets.first()
             modelReadinessIssue(visionModelId, providers, assets)?.let { issue ->
-                localState.value = localState.value.copy(
-                    message = readinessMessage(issue, visionModelId, providers),
-                )
+                val notice = readinessMessage(issue, visionModelId, providers)
+                localState.value = localState.value.copy(message = notice, homeNotice = notice)
                 return@launch
             }
             if (!isLocalVisionModel(visionModelId) && !localState.value.imageUploadNoticeAcknowledged) {
@@ -1290,6 +1296,10 @@ class InkuViewModel @JvmOverloads constructor(
             }
             launchSystemCameraCapture()
         }
+    }
+
+    fun dismissHomeNotice() {
+        localState.value = localState.value.copy(homeNotice = null)
     }
 
     private fun launchSystemCameraCapture() {

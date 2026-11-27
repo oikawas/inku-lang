@@ -415,3 +415,37 @@ internal fun DrawingCompletionBar(
         }
     }
 }
+
+/**
+ * Why the camera button stopped (`InkuUiState.homeNotice`), above the
+ * library's draw bar. The library shows no `message`, so before this the
+ * button did nothing that could be seen (Build 148522 screen check).
+ */
+@Composable
+internal fun HomeNoticeBar(
+    notice: String,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth().testTag("HomeNoticeBar"),
+        color = MaterialTheme.colorScheme.errorContainer,
+        border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+        ) {
+            Text(
+                notice,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onDismiss) {
+                Text("✕", color = MaterialTheme.colorScheme.onErrorContainer)
+            }
+        }
+    }
+}

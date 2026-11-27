@@ -292,6 +292,9 @@ internal fun LibraryHomeScreen(
         if (state.quickDrawCompletionId != null) {
             DrawingCompletionBar(onOpen = viewModel::openCompletedQuickDrawWork)
         }
+        state.homeNotice?.let { notice ->
+            HomeNoticeBar(notice = notice, onDismiss = viewModel::dismissHomeNotice)
+        }
         LibraryBottomFooter(
             state = state,
             visibleIds = activeItems.map { it.id },

@@ -1,5 +1,6 @@
 package app.inku.mobile
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -42,12 +43,27 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleIncomingWorkPack(intent)
         setContent {
             val application = application as InkuApplication
             DatabaseStartupGate(
                 prepare = application::prepareDatabase,
                 alreadyOpen = application.databaseOpen,
             ) { InkuApp() }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingWorkPack(intent)
+    }
+
+    private fun handleIncomingWorkPack(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_VIEW) {
+            intent.data?.let { uri ->
+                (application as InkuApplication).pendingWorkPackUri.value = uri
+            }
         }
     }
 }

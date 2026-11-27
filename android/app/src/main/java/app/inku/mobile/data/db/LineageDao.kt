@@ -76,4 +76,12 @@ interface LineageDao {
             "FROM lineage_edges WHERE child_node_id IN (:childNodeIds)",
     )
     suspend fun lockEdgesOfChildren(childNodeIds: Collection<String>): List<DescriptionLock.Edge>
+
+    @Query("SELECT history_id AS historyId, root_node_id AS rootNodeId FROM lineage_nodes WHERE history_id IS NOT NULL")
+    suspend fun getHistoryRootPairs(): List<HistoryRootPair>
 }
+
+data class HistoryRootPair(
+    val historyId: String,
+    val rootNodeId: String,
+)

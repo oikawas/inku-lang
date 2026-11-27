@@ -69,6 +69,7 @@ import app.inku.mobile.ui.AppTab
 import app.inku.mobile.ui.ConfirmDialog
 import app.inku.mobile.ui.HistoryArtworkPreview
 import app.inku.mobile.ui.HistoryDisplayMode
+import app.inku.mobile.ui.HistoryGroupMode
 import app.inku.mobile.ui.HistorySortOrder
 import app.inku.mobile.ui.ImeAwareOutlinedTextField
 import app.inku.mobile.ui.InkuUiState
@@ -97,6 +98,41 @@ internal const val HOME_MENU_BUTTON_TAG = "home_menu_button"
 
 private val S: InkuStrings
     @Composable @ReadOnlyComposable get() = LocalStrings.current
+
+internal data class LibraryItemGroup(
+    val key: String,
+    val title: String,
+    val items: List<HistoryListItem>,
+)
+
+internal fun groupLibraryItems(
+    items: List<HistoryListItem>,
+    mode: HistoryGroupMode,
+    historyRootById: Map<String, String>,
+): List<LibraryItemGroup> {
+    if (mode == HistoryGroupMode.None) {
+        return listOf(LibraryItemGroup("all", "", items))
+    }
+    val grouped = LinkedHashMap<String, MutableList<HistoryListItem>>()
+    items.forEach { item ->
+        val key = when (mode) {
+            HistoryGroupMode.ByDescription -> item.originalInput.trim().lineSequence().firstOrNull()?.take(48).orEmpty()
+                .ifBlank { item.renderHashShort.ifBlank { item.id.take(8) } }
+            HistoryGroupMode.ByLineage -> historyRootById[item.id] ?: item.id
+            HistoryGroupMode.None -> "all"
+        }
+        grouped.getOrPut(key) { mutableListOf() }.add(item)
+    }
+    return grouped.entries.map { (key, list) ->
+        val title = when (mode) {
+            HistoryGroupMode.ByDescription -> key
+            HistoryGroupMode.ByLineage -> list.first().originalInput.trim().lineSequence().firstOrNull()?.take(36).orEmpty()
+                .ifBlank { key.take(8) }
+            HistoryGroupMode.None -> ""
+        }
+        LibraryItemGroup(key = key, title = title, items = list)
+    }
+}
 
 internal fun filterAndSortLibraryItems(
     history: List<HistoryListItem>,
@@ -127,6 +163,8 @@ internal fun LibraryHomeScreen(
     gridState: LazyGridState,
     onImportWorkPack: () -> Unit,
     workPackBusy: Boolean,
+    onExportSelectedWorkPack: (Set<String>) -> Unit = {},
+    onExportSelectedContactSheet: (Set<String>) -> Unit = {},
 ) {
     val activeItems = remember(history, trashed, state.historyTrashView, state.historySearchQuery, state.historyStarredOnly, state.historyRevisionOnly, state.historySortOrder) {
         if (state.historyTrashView) {
@@ -259,6 +297,9 @@ internal fun LibraryHomeScreen(
             visibleIds = activeItems.map { it.id },
             trashedCount = trashed.size,
             viewModel = viewModel,
+            workPackBusy = workPackBusy,
+            onExportSelectedWorkPack = onExportSelectedWorkPack,
+            onExportSelectedContactSheet = onExportSelectedContactSheet,
             onRequestBulkTrash = { ids -> pendingBulkAction = BulkConfirmAction.Trash(ids) },
             onRequestBulkRestore = { ids -> pendingBulkAction = BulkConfirmAction.Restore(ids) },
             onRequestBulkDelete = { ids -> pendingBulkAction = BulkConfirmAction.Delete(ids) },
@@ -395,6 +436,21 @@ private fun LibraryTopHeader(
                             viewModel.setHistoryDisplayMode(HistoryDisplayMode.List)
                         },
                     )
+                    HorizontalDivider(color = LocalInkuColors.current.cardHairline)
+                    val isEn = state.uiLanguage.isEnglish
+                    listOf(
+                        HistoryGroupMode.None to (if (isEn) "No grouping" else "グループなし"),
+                        HistoryGroupMode.ByDescription to (if (isEn) "Group by description" else "記述ごとにまとめる"),
+                        HistoryGroupMode.ByLineage to (if (isEn) "Group by lineage" else "系譜ごとにまとめる"),
+                    ).forEach { (mode, label) ->
+                        DropdownMenuItem(
+                            text = { Text("${if (state.historyGroupMode == mode) "✓ " else "   "}$label") },
+                            onClick = {
+                                menuOpen = false
+                                viewModel.setHistoryGroupMode(mode)
+                            },
+                        )
+                    }
                     HorizontalDivider(color = LocalInkuColors.current.cardHairline)
                     DropdownMenuItem(
                         text = { Text(strings.trashView(trashedCount)) },
@@ -549,10 +605,28 @@ private fun LibraryPhotoGrid(
                 LibraryEmptyMessage(isTrash = state.historyTrashView, isEmptySource = isEmptySource)
             }
         }
-        gridItems(items, key = { it.id }) { item ->
-            LibraryPhotoTile(
-                item = item,
-                selectionMode = state.historySelectionMode,
+        val groups = if (state.historyTrashView || state.historyGroupMode == HistoryGroupMode.None) {
+            listOf(LibraryItemGroup("all", "", items))
+        } else {
+            groupLibraryItems(items, state.historyGroupMode, state.historyRootById)
+        }
+        groups.forEach { group ->
+            if (group.title.isNotEmpty()) {
+                item(key = "grp_${group.key}", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        text = "${group.title} (${group.items.size})",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs),
+                    )
+                }
+            }
+            gridItems(group.items, key = { it.id }) { item ->
+                LibraryPhotoTile(
+                    item = item,
+                    selectionMode = state.historySelectionMode,
                 checked = item.id in state.historySelectedIds,
                 isTrash = state.historyTrashView,
                 isRunning = state.isRunning,
@@ -570,6 +644,7 @@ private fun LibraryPhotoGrid(
                 onRestore = { onRequestSingleRestore(item.id) },
                 onDelete = { onRequestSingleDelete(item.id) },
             )
+            }
         }
     }
 }
@@ -883,6 +958,9 @@ private fun LibraryBottomFooter(
     visibleIds: List<String>,
     trashedCount: Int,
     viewModel: InkuViewModel,
+    workPackBusy: Boolean,
+    onExportSelectedWorkPack: (Set<String>) -> Unit,
+    onExportSelectedContactSheet: (Set<String>) -> Unit,
     onRequestBulkTrash: (Set<String>) -> Unit,
     onRequestBulkRestore: (Set<String>) -> Unit,
     onRequestBulkDelete: (Set<String>) -> Unit,
@@ -931,6 +1009,14 @@ private fun LibraryBottomFooter(
                             ) { Text(S.libraryEmptyTrash, color = MaterialTheme.colorScheme.error) }
                         }
                     } else {
+                        TextButton(
+                            enabled = state.historySelectedIds.isNotEmpty() && !state.isRunning && !workPackBusy,
+                            onClick = { onExportSelectedWorkPack(state.historySelectedIds) },
+                        ) { Text(if (state.uiLanguage.isEnglish) "Work pack" else "パック書出") }
+                        TextButton(
+                            enabled = state.historySelectedIds.isNotEmpty() && !state.isRunning && !workPackBusy,
+                            onClick = { onExportSelectedContactSheet(state.historySelectedIds) },
+                        ) { Text(if (state.uiLanguage.isEnglish) "Contact sheet" else "一覧画像") }
                         TextButton(
                             enabled = state.historySelectedIds.isNotEmpty() && !state.isRunning,
                             onClick = { onRequestBulkTrash(state.historySelectedIds) },

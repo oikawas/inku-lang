@@ -24,6 +24,7 @@ internal const val MIGRATION_REPORT = "saijiki-v4-migration.json"
 class InkuApplication : Application() {
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     internal val activityForeground = kotlinx.coroutines.flow.MutableStateFlow(false)
+    internal val pendingWorkPackUri = kotlinx.coroutines.flow.MutableStateFlow<android.net.Uri?>(null)
     val chatGptPlan by lazy {
         app.inku.mobile.llm.ChatGptPlanManager(app.inku.mobile.llm.AndroidChatGptCredentialStore(this), applicationScope,
             foreground = activityForeground,

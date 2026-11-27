@@ -17,6 +17,7 @@ import app.inku.mobile.ui.home.DrawingWaitScreen
 import app.inku.mobile.ui.home.LibraryHomeScreen
 import app.inku.mobile.ui.home.QuickDrawSheet
 import app.inku.mobile.ui.viewer.WorkViewerScreen
+import androidx.compose.foundation.combinedClickable
 import app.inku.mobile.ui.mascot.MascotArt
 import app.inku.mobile.ui.theme.*
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -3426,6 +3427,18 @@ private fun CanvasHeroCard(
                     pngExporting = false
                 }
             },
+            onExportShareCard = {
+                exportSheetOpen = false
+                pngExporting = true
+                canvasMessage = strings.exportPreparing("PNG")
+                scope.launch {
+                    canvasMessage = runCatching {
+                        app.inku.mobile.ui.export.shareWorkCardPng(context, it)
+                        strings.exportDone("PNG", it.renderHashShort)
+                    }.getOrElse { error -> messageFor(error, strings, strings.exportFailed("PNG")) }
+                    pngExporting = false
+                }
+            },
         )
     }
     if (showControls && workInfoOpen && state.refinementPreviewId == null) item?.let {
@@ -3490,7 +3503,9 @@ internal fun ExportSheet(
     onExportDdl: () -> Unit,
     onExportSvg: (String) -> Unit,
     onExportPng: (Int) -> Unit,
+    onExportShareCard: (() -> Unit)? = null,
 ) {
+    val isEn = LocalUiLanguage.current.isEnglish
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -3502,6 +3517,13 @@ internal fun ExportSheet(
         ) {
             Text(S.exportOf(item.renderHashShort), style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = onExportWorkPack) { Text(S.savedWorkExportWorkPack) }
+            if (onExportShareCard != null) {
+                SvgExportOption(
+                    title = if (isEn) "Share card (PNG)" else "共有カード（PNG）",
+                    sub = if (isEn) "Framed artwork with description and catalog" else "作品に記述と色カタログを添えたカード画像",
+                    onClick = onExportShareCard,
+                )
+            }
             CompactLabel("DDL")
             SvgExportOption(title = S.ddlExportWithPlugins, sub = S.ddlExportWithPluginsNote, onClick = onExportDdl)
             CompactLabel("SVG")
@@ -4006,30 +4028,59 @@ private fun HistoryScreen(
     var packPlan by remember { mutableStateOf<JSONObject?>(null) }
     var packError by remember { mutableStateOf<String?>(null) }
     var packBusy by remember { mutableStateOf(false) }
+    var pendingBulkPackIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    fun stageWorkPackUri(uri: android.net.Uri) {
+        scope.launch {
+            packBusy = true
+            try {
+                val pack = withContext(Dispatchers.IO) {
+                    requireNotNull(context.contentResolver.openInputStream(uri)).use {
+                        app.inku.mobile.data.workpack.WorkPackReader.read(it, context.cacheDir)
+                    }
+                }
+                try {
+                    packPlan = viewModel.previewWorkPack(pack)
+                    pendingPack = pack
+                } catch (error: Throwable) {
+                    pack.close()
+                    throw error
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                packError = messageFor(error, strings, strings.operationFailed)
+            } finally { packBusy = false }
+        }
+    }
     val packPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
+        if (uri != null) stageWorkPackUri(uri)
+    }
+    val bulkPackSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val ids = pendingBulkPackIds
+        pendingBulkPackIds = emptySet()
+        if (uri != null && ids.isNotEmpty()) {
             scope.launch {
                 packBusy = true
                 try {
-                    val pack = withContext(Dispatchers.IO) {
-                        requireNotNull(context.contentResolver.openInputStream(uri)).use {
-                            app.inku.mobile.data.workpack.WorkPackReader.read(it, context.cacheDir)
-                        }
+                    val bytes = viewModel.exportWorkPackMany(ids)
+                    withContext(Dispatchers.IO) {
+                        requireNotNull(context.contentResolver.openOutputStream(uri, "w")).use { it.write(bytes) }
                     }
-                    try {
-                        packPlan = viewModel.previewWorkPack(pack)
-                        pendingPack = pack
-                    } catch (error: Throwable) {
-                        pack.close()
-                        throw error
-                    }
+                    viewModel.setHistorySelectionMode(false)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    packError = messageFor(error, strings, strings.operationFailed)
+                    packError = messageFor(error, strings, strings.exportFailed("work pack"))
                 } finally { packBusy = false }
             }
         }
+    }
+    val appInstance = context.applicationContext as? app.inku.mobile.InkuApplication
+    val incomingPackUri by (appInstance?.pendingWorkPackUri?.collectAsState() ?: remember { mutableStateOf(null) })
+    LaunchedEffect(incomingPackUri) {
+        val uri = incomingPackUri ?: return@LaunchedEffect
+        appInstance?.pendingWorkPackUri?.value = null
+        stageWorkPackUri(uri)
     }
     DisposableEffect(pendingPack) {
         val staged = pendingPack
@@ -4076,6 +4127,29 @@ private fun HistoryScreen(
         gridState = gridState,
         onImportWorkPack = { packPicker.launch(arrayOf("*/*")) },
         workPackBusy = packBusy,
+        onExportSelectedWorkPack = { ids ->
+            if (ids.isNotEmpty()) {
+                pendingBulkPackIds = ids
+                bulkPackSaver.launch("inku-works-${ids.size}.inkupack")
+            }
+        },
+        onExportSelectedContactSheet = { ids ->
+            if (ids.isNotEmpty()) {
+                scope.launch {
+                    packBusy = true
+                    try {
+                        val items = viewModel.loadHistoryEntities(ids)
+                        if (items.isNotEmpty()) {
+                            app.inku.mobile.ui.export.shareContactSheetPng(context, items)
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        packError = messageFor(error, strings, strings.exportFailed("PNG"))
+                    } finally { packBusy = false }
+                }
+            }
+        },
     )
 }
 
@@ -4782,15 +4856,54 @@ internal fun RefinementCandidateImage(renderHash: String, svg: String, modifier:
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
 private fun LineageColumns(graph: LineageGraphResult, viewModel: InkuViewModel) {
+    val isEn = LocalUiLanguage.current.isEnglish
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val strings = S
+    var horizontal by rememberSaveable { mutableStateOf(false) }
+    var overviewMode by rememberSaveable { mutableStateOf(false) }
+    var collapsedNodeIds by remember(graph.focusNodeId) { mutableStateOf<Set<String>>(emptySet()) }
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedWorkIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var detailNode by remember { mutableStateOf<LineageGraphNode?>(null) }
+    var colophonNodeId by remember { mutableStateOf<String?>(null) }
+    var confirmTrashIds by remember { mutableStateOf<Set<String>?>(null) }
+    var pendingPackIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var lineageActionMessage by remember { mutableStateOf<String?>(null) }
+
+    val bulkPackSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val ids = pendingPackIds
+        pendingPackIds = emptySet()
+        if (uri != null && ids.isNotEmpty()) {
+            scope.launch {
+                lineageActionMessage = runCatching {
+                    val bytes = viewModel.exportWorkPackMany(ids)
+                    withContext(Dispatchers.IO) {
+                        requireNotNull(context.contentResolver.openOutputStream(uri, "w")).use { it.write(bytes) }
+                    }
+                    selectionMode = false
+                    selectedWorkIds = emptySet()
+                    strings.exportDone("work pack", "")
+                }.getOrElse { error -> messageFor(error, strings, strings.exportFailed("work pack")) }
+            }
+        }
+    }
+
+    val visibility = remember(graph, collapsedNodeIds) {
+        app.inku.mobile.ui.lineage.computeVisibleLineageNodes(graph, collapsedNodeIds)
+    }
+    val visibleNodes = visibility.visibleNodes
+    val visibleEdges = visibility.visibleEdges
+
     // Generation headings use distance from the topmost visible node, matching
     // the server panel's depthByNode and depth + 1 headings.
-    val parentOf = remember(graph) { graph.edges.associate { it.childNodeId to it.parentNodeId } }
-    val depthOf = remember(graph) {
-        val shown = graph.nodes.map { it.id }.toSet()
-        graph.nodes.associate { node ->
+    val parentOf = remember(visibleEdges) { visibleEdges.associate { it.childNodeId to it.parentNodeId } }
+    val depthOf = remember(visibleNodes, parentOf) {
+        val shown = visibleNodes.map { it.id }.toSet()
+        visibleNodes.associate { node ->
             var depth = 0
             var cursor = node.id
             val seen = mutableSetOf(cursor)
@@ -4803,12 +4916,12 @@ private fun LineageColumns(graph: LineageGraphResult, viewModel: InkuViewModel) 
             node.id to depth
         }
     }
-    val kindOf = remember(graph) { graph.edges.associate { it.childNodeId to it.derivationKind } }
+    val kindOf = remember(visibleEdges) { visibleEdges.associate { it.childNodeId to it.derivationKind } }
 
-    val generations = remember(graph, depthOf) { graph.nodes.groupBy { depthOf[it.id] ?: 0 }.toSortedMap() }
-    val starRoutes = remember(graph, parentOf) {
+    val generations = remember(visibleNodes, depthOf) { visibleNodes.groupBy { depthOf[it.id] ?: 0 }.toSortedMap() }
+    val starRoutes = remember(visibleNodes, parentOf) {
         buildSet {
-            graph.nodes.filterIsInstance<LineageGraphNode.Work>().filter { it.history?.item?.starred == true }.forEach { node ->
+            visibleNodes.filterIsInstance<LineageGraphNode.Work>().filter { it.history?.item?.starred == true }.forEach { node ->
                 var cursor = node.id
                 val seen = mutableSetOf<String>()
                 while (seen.add(cursor)) {
@@ -4819,24 +4932,52 @@ private fun LineageColumns(graph: LineageGraphResult, viewModel: InkuViewModel) 
             }
         }
     }
-    var horizontal by rememberSaveable { mutableStateOf(false) }
+    val childrenInGraph = remember(graph) { graph.edges.groupBy { it.parentNodeId }.mapValues { it.value.size } }
+
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
+        WrapRow(horizontal = Dimens.spaceXs, vertical = Dimens.spaceXs) {
             ChipButton(S.lineageVertical, selected = !horizontal, onClick = { horizontal = false })
             ChipButton(S.lineageHorizontal, selected = horizontal, onClick = { horizontal = true })
+            ChipButton(
+                text = if (isEn) "Overview" else "全体図",
+                selected = overviewMode,
+                onClick = { overviewMode = !overviewMode },
+            )
+            ChipButton(
+                text = if (isEn) "Colophon" else "奥書を読む",
+                onClick = { colophonNodeId = graph.focusNodeId },
+            )
+            ChipButton(
+                text = if (selectionMode) (if (isEn) "Done" else "選択終了") else (if (isEn) "Select" else "選択"),
+                selected = selectionMode,
+                onClick = {
+                    selectionMode = !selectionMode
+                    if (!selectionMode) selectedWorkIds = emptySet()
+                },
+            )
+            if (collapsedNodeIds.isNotEmpty()) {
+                ChipButton(
+                    text = if (isEn) "Expand all" else "すべて展開",
+                    onClick = { collapsedNodeIds = emptySet() },
+                )
+            }
+        }
+        lineageActionMessage?.let { msg ->
+            Text(msg, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val viewportHeight = maxHeight
-            val cardWidth = if (!horizontal && maxWidth >= Dimens.lineageTwoCardBreakpoint && generations.values.any { it.size > 1 }) {
+            val baseCardWidth = if (!horizontal && maxWidth >= Dimens.lineageTwoCardBreakpoint && generations.values.any { it.size > 1 }) {
                 minOf(Dimens.lineageCardWidth, (maxWidth - Dimens.spaceM) / 2)
             } else minOf(Dimens.lineageCardWidth, maxWidth)
+            val cardWidth = if (overviewMode) baseCardWidth * 0.72f else baseCardWidth
             val graphWidth = if (horizontal) maxOf(maxWidth, (cardWidth + Dimens.lineageGenerationGap) * generations.size - Dimens.lineageGenerationGap) else maxWidth
-            val nodeIds = graph.nodes.map { it.id }
-            val bounds = remember(nodeIds, horizontal) { mutableStateMapOf<String, Rect>() }
-            val coordinates = remember(nodeIds, horizontal) { mutableMapOf<String, LayoutCoordinates>() }
-            var graphCoordinates by remember(horizontal) { mutableStateOf<LayoutCoordinates?>(null) }
+            val nodeIds = visibleNodes.map { it.id }
+            val bounds = remember(nodeIds, horizontal, overviewMode) { mutableStateMapOf<String, Rect>() }
+            val coordinates = remember(nodeIds, horizontal, overviewMode) { mutableMapOf<String, LayoutCoordinates>() }
+            var graphCoordinates by remember(horizontal, overviewMode) { mutableStateOf<LayoutCoordinates?>(null) }
             val edgeColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .72f)
-            val deletedIds = graph.nodes.filter { it is LineageGraphNode.Tombstone }.map { it.id }.toSet()
+            val deletedIds = visibleNodes.filter { it is LineageGraphNode.Tombstone }.map { it.id }.toSet()
             val verticalScroll = rememberScrollState()
             val horizontalScroll = rememberScrollState()
             val scrollModifier = Modifier.fillMaxSize().verticalScroll(verticalScroll).let {
@@ -4853,7 +4994,7 @@ private fun LineageColumns(graph: LineageGraphResult, viewModel: InkuViewModel) 
                             }
                         }
                         .drawBehind {
-                            graph.edges.forEach { edge ->
+                            visibleEdges.forEach { edge ->
                                 val parent = bounds[edge.parentNodeId] ?: return@forEach
                                 val child = bounds[edge.childNodeId] ?: return@forEach
                                 val from = if (horizontal) Offset(parent.right, parent.center.y) else Offset(parent.center.x, parent.bottom)
@@ -4889,10 +5030,37 @@ private fun LineageColumns(graph: LineageGraphResult, viewModel: InkuViewModel) 
                 ) {
                     val cards: @Composable (List<LineageGraphNode>) -> Unit = { nodes ->
                         nodes.forEach { node ->
+                            val workId = (node as? LineageGraphNode.Work)?.history?.item?.id
+                            val isSelected = workId != null && workId in selectedWorkIds
+                            val isCollapsed = node.id in collapsedNodeIds
+                            val hasVisibleChildren = (childrenInGraph[node.id] ?: 0) > 0
+                            val hiddenCount = visibility.hiddenDescendantCounts[node.id] ?: 0
                             LineageNodeCard(
-                                node = node, focused = node.id == graph.focusNodeId,
+                                node = node,
+                                focused = node.id == graph.focusNodeId,
                                 derivationKind = kindOf[node.id],
-                                onSelect = { viewModel.selectLineageNode(node) },
+                                selectionMode = selectionMode,
+                                selected = isSelected,
+                                hasCollapsibleChildren = hasVisibleChildren,
+                                collapsed = isCollapsed,
+                                hiddenDescendantCount = hiddenCount,
+                                onSelect = {
+                                    if (selectionMode && workId != null) {
+                                        selectedWorkIds = if (workId in selectedWorkIds) selectedWorkIds - workId else selectedWorkIds + workId
+                                    } else {
+                                        viewModel.selectLineageNode(node)
+                                    }
+                                },
+                                onToggleCollapse = {
+                                    collapsedNodeIds = if (isCollapsed) collapsedNodeIds - node.id else collapsedNodeIds + node.id
+                                },
+                                onOpenDetail = { detailNode = node },
+                                onOpenColophon = { colophonNodeId = node.id },
+                                onStartMultiSelect = {
+                                    selectionMode = true
+                                    if (workId != null) selectedWorkIds = selectedWorkIds + workId
+                                },
+                                onTrashWork = { item -> confirmTrashIds = setOf(item.id) },
                                 onWorkActions = viewModel::openWorkActions,
                                 onToggleStar = viewModel::toggleStar,
                                 modifier = Modifier.width(cardWidth).onGloballyPositioned { card ->
@@ -4926,70 +5094,215 @@ private fun LineageColumns(graph: LineageGraphResult, viewModel: InkuViewModel) 
                 }
             }
         }
+        if (selectionMode) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(Dimens.radiusCard),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (isEn) "${selectedWorkIds.size} selected" else "${selectedWorkIds.size} 件選択",
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    TextButton(
+                        enabled = selectedWorkIds.isNotEmpty(),
+                        onClick = {
+                            pendingPackIds = selectedWorkIds
+                            bulkPackSaver.launch("inku-lineage-${selectedWorkIds.size}.inkupack")
+                        },
+                    ) { Text(if (isEn) "Work pack" else "パック書出") }
+                    TextButton(
+                        enabled = selectedWorkIds.isNotEmpty(),
+                        onClick = { confirmTrashIds = selectedWorkIds },
+                    ) { Text(S.moveToTrash, color = MaterialTheme.colorScheme.error) }
+                }
+            }
+        }
+    }
+
+    detailNode?.let { node ->
+        app.inku.mobile.ui.lineage.LineageDetailSheet(
+            node = node,
+            graph = graph,
+            onSelectNode = { viewModel.selectLineageNode(it) },
+            onOpenColophon = { colophonNodeId = it },
+            onOpenWorkActions = viewModel::openWorkActions,
+            onDismiss = { detailNode = null },
+        )
+    }
+    colophonNodeId?.let { nodeId ->
+        app.inku.mobile.ui.lineage.LineageColophonDialog(
+            graph = graph,
+            focusNodeId = nodeId,
+            onDismiss = { colophonNodeId = null },
+        )
+    }
+    confirmTrashIds?.let { ids ->
+        ConfirmDialog(
+            message = S.confirmTrash(ids.size),
+            onConfirm = {
+                confirmTrashIds = null
+                viewModel.trashHistoryItems(ids)
+                selectionMode = false
+                selectedWorkIds = emptySet()
+            },
+            onDismiss = { confirmTrashIds = null },
+        )
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LineageNodeCard(
     node: LineageGraphNode,
     focused: Boolean,
     derivationKind: String?,
+    selectionMode: Boolean,
+    selected: Boolean,
+    hasCollapsibleChildren: Boolean,
+    collapsed: Boolean,
+    hiddenDescendantCount: Int,
     onSelect: () -> Unit,
+    onToggleCollapse: () -> Unit,
+    onOpenDetail: () -> Unit,
+    onOpenColophon: () -> Unit,
+    onStartMultiSelect: () -> Unit,
+    onTrashWork: (HistoryItemEntity) -> Unit,
     onWorkActions: (HistoryItemEntity) -> Unit,
     onToggleStar: (HistoryItemEntity) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isEn = LocalUiLanguage.current.isEnglish
     val history = (node as? LineageGraphNode.Work)?.history
     val item = history?.item
     val trashed = item?.trashed == true
     val actionLabel = S.reviseWork
-    Card(
-        modifier = modifier
-            .testTag(LINEAGE_NODE_TAG)
-            .graphicsLayer { alpha = if (trashed || item == null) .65f else 1f }
-            .border(Dimens.hairline, if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(Dimens.radiusCard)),
-        shape = RoundedCornerShape(Dimens.radiusCard),
-        colors = CardDefaults.cardColors(containerColor = if (focused) MaterialTheme.colorScheme.primary.copy(alpha = .06f) else MaterialTheme.colorScheme.surface),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (item != null) {
-                    HistoryBadge(
-                        text = if (item.starred) "★" else "☆", selected = item.starred,
-                        onClick = { onToggleStar(item) },
-                        modifier = Modifier.testTag(LINEAGE_STAR_TAG),
-                    )
-                }
-                if (focused) {
-                    Text(S.lineageDisplayed, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                }
-                Spacer(Modifier.weight(1f))
-                if (item != null && !trashed) {
-                    TextButton(
-                        onClick = { onWorkActions(item) },
-                        modifier = Modifier.size(Dimens.touchTarget).testTag(LINEAGE_MENU_TAG).semantics { contentDescription = actionLabel },
-                    ) { Text("⋯", style = MaterialTheme.typography.titleMedium) }
-                }
-            }
-            Column(
-                Modifier.fillMaxWidth().clickable(enabled = item != null, onClick = onSelect),
-                verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
-            ) {
-                Text(derivationKindLabel(derivationKind), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                item?.stage1Model?.takeIf { it.isNotBlank() }?.let { model ->
-                    Text(model.substringAfter(':'), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (item != null) {
-                    ArtworkThumbnail(item.id, item.renderHash, item.thumbnailPath, Modifier.fillMaxWidth().height(Dimens.lineageThumbSize))
-                } else {
-                    Box(Modifier.fillMaxWidth().height(Dimens.lineageThumbSize).background(LocalInkuColors.current.lineagePlaceholderSurface), contentAlignment = Alignment.Center) {
-                        Text(S.lineageDeleted, style = MaterialTheme.typography.labelSmall)
+    var longPressMenuOpen by remember { mutableStateOf(false) }
+
+    Box(modifier = modifier) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(LINEAGE_NODE_TAG)
+                .graphicsLayer { alpha = if (trashed || item == null) .65f else 1f }
+                .border(
+                    Dimens.hairline,
+                    when {
+                        selected -> MaterialTheme.colorScheme.secondary
+                        focused -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.outline
+                    },
+                    RoundedCornerShape(Dimens.radiusCard),
+                ),
+            shape = RoundedCornerShape(Dimens.radiusCard),
+            colors = CardDefaults.cardColors(
+                containerColor = when {
+                    selected -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = .35f)
+                    focused -> MaterialTheme.colorScheme.primary.copy(alpha = .06f)
+                    else -> MaterialTheme.colorScheme.surface
+                },
+            ),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (selectionMode && item != null) {
+                        Text(
+                            if (selected) "☑ " else "☐ ",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else if (item != null) {
+                        HistoryBadge(
+                            text = if (item.starred) "★" else "☆", selected = item.starred,
+                            onClick = { onToggleStar(item) },
+                            modifier = Modifier.testTag(LINEAGE_STAR_TAG),
+                        )
+                    }
+                    if (focused) {
+                        Text(S.lineageDisplayed, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (item != null && !trashed && !selectionMode) {
+                        TextButton(
+                            onClick = { onWorkActions(item) },
+                            modifier = Modifier.size(Dimens.touchTarget).testTag(LINEAGE_MENU_TAG).semantics { contentDescription = actionLabel },
+                        ) { Text("⋯", style = MaterialTheme.typography.titleMedium) }
                     }
                 }
-                Text(item?.sourceText?.takeIf { it.isNotBlank() } ?: item?.originalInput ?: S.lineageDeleted, style = MaterialTheme.typography.bodySmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .combinedClickable(
+                            enabled = item != null,
+                            onClick = onSelect,
+                            onLongClick = { longPressMenuOpen = true },
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+                ) {
+                    Text(derivationKindLabel(derivationKind), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    item?.stage1Model?.takeIf { it.isNotBlank() }?.let { model ->
+                        Text(model.substringAfter(':'), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (item != null) {
+                        ArtworkThumbnail(item.id, item.renderHash, item.thumbnailPath, Modifier.fillMaxWidth().height(Dimens.lineageThumbSize))
+                    } else {
+                        Box(Modifier.fillMaxWidth().height(Dimens.lineageThumbSize).background(LocalInkuColors.current.lineagePlaceholderSurface), contentAlignment = Alignment.Center) {
+                            Text(S.lineageDeleted, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    Text(item?.sourceText?.takeIf { it.isNotBlank() } ?: item?.originalInput ?: S.lineageDeleted, style = MaterialTheme.typography.bodySmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (trashed) Text(S.trashedBadge, Modifier.testTag(LINEAGE_TRASHED_TAG), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                if (hasCollapsibleChildren) {
+                    TextButton(onClick = onToggleCollapse) {
+                        Text(
+                            if (collapsed) {
+                                if (isEn) "▶ Expand (+$hiddenDescendantCount)" else "▶ 子を開く（+$hiddenDescendantCount）"
+                            } else {
+                                if (isEn) "▼ Collapse children (${node.childCount})" else "▼ 子を畳む（${node.childCount}）"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                } else if (node.childCount > 0) {
+                    Text(S.lineageChildren(node.childCount), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-            if (trashed) Text(S.trashedBadge, Modifier.testTag(LINEAGE_TRASHED_TAG), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-            if (node.childCount > 0) Text(S.lineageChildren(node.childCount), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        DropdownMenu(expanded = longPressMenuOpen, onDismissRequest = { longPressMenuOpen = false }) {
+            DropdownMenuItem(
+                text = { Text(if (isEn) "Lineage details" else "系譜の詳細") },
+                onClick = { longPressMenuOpen = false; onOpenDetail() },
+            )
+            DropdownMenuItem(
+                text = { Text(if (isEn) "Read colophon" else "奥書を読む") },
+                onClick = { longPressMenuOpen = false; onOpenColophon() },
+            )
+            if (item != null && !trashed) {
+                DropdownMenuItem(
+                    text = { Text(S.reviseWork) },
+                    onClick = { longPressMenuOpen = false; onWorkActions(item) },
+                )
+            }
+            if (item != null) {
+                DropdownMenuItem(
+                    text = { Text(if (isEn) "Select multiple" else "複数選択を開始") },
+                    onClick = { longPressMenuOpen = false; onStartMultiSelect() },
+                )
+            }
+            if (item != null && !trashed) {
+                DropdownMenuItem(
+                    text = { Text(S.moveToTrash, color = MaterialTheme.colorScheme.error) },
+                    onClick = { longPressMenuOpen = false; onTrashWork(item) },
+                )
+            }
         }
     }
 }
@@ -5007,6 +5320,18 @@ private fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier
                 SettingsPane.Demo -> DemoSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Export -> ExportSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Limits -> LimitsSettingsPanel(state, viewModel, Modifier.fillMaxSize())
+                SettingsPane.Plugins -> app.inku.mobile.ui.settings.PluginsAndSaijikiPanel(
+                    state = state,
+                    viewModel = viewModel,
+                    header = { SettingsHeader(state.settingsPane, viewModel) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+                SettingsPane.DataManagement -> app.inku.mobile.ui.settings.DataManagementPanel(
+                    state = state,
+                    viewModel = viewModel,
+                    header = { SettingsHeader(state.settingsPane, viewModel) },
+                    modifier = Modifier.fillMaxSize(),
+                )
                 SettingsPane.Misc -> MiscSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Version -> VersionInfoPanel(viewModel, Modifier.fillMaxSize())
             }
@@ -5102,6 +5427,21 @@ private fun SettingsHomePanel(state: InkuUiState, viewModel: InkuViewModel, modi
         SettingsListItem(mark = "⬚", title = S.export, sub = "PNG 1080 / 2160", onClick = { viewModel.setSettingsPane(SettingsPane.Export) })
         SettingsListItem(mark = "◇", title = S.settingsLimitsTitle, sub = S.settingsLimitsSubtitle, onClick = { viewModel.setSettingsPane(SettingsPane.Limits) })
 
+        // Category: Extensions & Device Data
+        CompactLabel(if (isEn) "Extensions & Data" else "拡張とデータ管理")
+        SettingsListItem(
+            mark = "❖",
+            title = if (isEn) "Plugins, Saijiki & Unread words" else "プラグイン・歳時記・未読語",
+            sub = if (isEn) "${state.userPlugins.size} plugins · vocabulary ledger" else "プラグイン ${state.userPlugins.size} 件・歳時記・未読語台帳",
+            onClick = { viewModel.setSettingsPane(SettingsPane.Plugins) },
+        )
+        SettingsListItem(
+            mark = "▤",
+            title = if (isEn) "Backup & Data" else "バックアップとデータ",
+            sub = if (isEn) "SQLite backup & restore" else "データベースのバックアップ・復元",
+            onClick = { viewModel.setSettingsPane(SettingsPane.DataManagement) },
+        )
+
         // Category: About & Logs
         CompactLabel(if (isEn) "About & Diagnostics" else "inku について・ログ")
         SettingsListItem(
@@ -5185,6 +5525,7 @@ private fun DemoSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modi
 
 @Composable
 private fun ExportSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
+    val isEn = LocalUiLanguage.current.isEnglish
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = Dimens.spaceXs),
         verticalArrangement = Arrangement.spacedBy(Dimens.spaceL),
@@ -5201,6 +5542,24 @@ private fun ExportSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, mo
                     ExportTemplateRow(template, viewModel)
                 }
                 SecondarySmallButton(text = S.templateAdd, onClick = viewModel::addExportTemplate)
+            }
+        }
+        SettingsCard(
+            title = if (isEn) "Clipboard image size" else "クリップボード画像サイズ",
+            sub = if (isEn) "Long-edge height used when copying a work as PNG." else "作品を画像としてコピーするときの高さ（px）です。",
+            status = "${state.clipboardImageHeight}px",
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+                ChipButton(
+                    text = "1080px",
+                    selected = state.clipboardImageHeight == 1080,
+                    onClick = { viewModel.setClipboardImageHeight(1080) },
+                )
+                ChipButton(
+                    text = "2160px",
+                    selected = state.clipboardImageHeight == 2160,
+                    onClick = { viewModel.setClipboardImageHeight(2160) },
+                )
             }
         }
     }
@@ -5221,6 +5580,7 @@ private fun LimitsSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, mo
             SecondarySmallButton(text = S.save, enabled = valid && value.trim() != state.maxSvgMiB.toString(),
                 onClick = { viewModel.setMaxSvgMiB(value) })
         }
+        app.inku.mobile.ui.settings.DrawingLimitDetailsCard(state.maxSvgMiB)
     }
 }
 
@@ -5694,6 +6054,7 @@ private fun ModelSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, mod
                     onAcceptModelLicense = viewModel::acceptModelLicense,
                     onDownloadModel = viewModel::downloadModel,
                     onRedownloadModel = viewModel::redownloadModel,
+                    onSaveProviderMeta = { viewModel.saveProviderMeta(provider.providerId, it) },
                     statusMessage = state.message,
                     fetchState = state.providerModelFetchStates[provider.providerId],
                 )
@@ -5730,6 +6091,7 @@ private fun ProviderConnectionCard(
     onAcceptModelLicense: (String) -> Unit,
     onDownloadModel: (String) -> Unit,
     onRedownloadModel: (String) -> Unit,
+    onSaveProviderMeta: (app.inku.mobile.ui.settings.ProviderExtendedMeta) -> Unit = {},
     statusMessage: String?,
     fetchState: ProviderModelFetchState?,
 ) {
@@ -5745,6 +6107,8 @@ private fun ProviderConnectionCard(
     var modelPickerOpen by remember(provider.providerId) { mutableStateOf(false) }
     var confirmClearKey by remember(provider.providerId) { mutableStateOf(false) }
     var confirmDeleteService by remember(provider.providerId) { mutableStateOf(false) }
+    var metaDialogOpen by remember(provider.providerId) { mutableStateOf(false) }
+    val providerMeta = state.providerMeta[provider.providerId] ?: app.inku.mobile.ui.settings.ProviderExtendedMeta()
     // The fields show the saved values; a refused save leaves them as they
     // were and says why here, instead of showing a value that was not kept.
     var saveError by remember(provider.providerId) { mutableStateOf<String?>(null) }
@@ -5768,10 +6132,32 @@ private fun ProviderConnectionCard(
         if (provider.isDefaultLocal) "Service ID: ${provider.providerId}" else "Service ID: ${provider.providerId} · $apiKeyState",
         "",
         titleAction = {
-            SecondarySmallButton(text = S.change, onClick = { editNameOpen = true })
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
+                SecondarySmallButton(
+                    text = if (LocalUiLanguage.current.isEnglish) "Options" else "制限・メモ",
+                    onClick = { metaDialogOpen = true },
+                )
+                SecondarySmallButton(text = S.change, onClick = { editNameOpen = true })
+            }
         },
     ) {
+        if (metaDialogOpen) {
+            app.inku.mobile.ui.settings.ProviderMetaDialog(
+                providerDisplayName = provider.displayName,
+                initial = providerMeta,
+                onSave = onSaveProviderMeta,
+                onDismiss = { metaDialogOpen = false },
+            )
+        }
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM), modifier = Modifier.testTag("ProviderCard:${provider.providerId}")) {
+            val metaSummary = listOfNotNull(
+                providerMeta.rateLimitRpm?.let { "${it} RPM" },
+                providerMeta.defaultMaxOutputTokens?.let { "max ${it} tok" },
+                providerMeta.serviceNote.takeIf { it.isNotBlank() },
+            ).joinToString(" · ")
+            if (metaSummary.isNotBlank()) {
+                Text(metaSummary, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             saveError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall) }
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
                 Row(
@@ -6503,6 +6889,8 @@ private fun settingsPaneTitle(pane: SettingsPane): String = when (pane) {
     SettingsPane.Demo -> S.demo
     SettingsPane.Export -> S.export
     SettingsPane.Limits -> S.settingsLimitsTitle
+    SettingsPane.Plugins -> if (LocalUiLanguage.current.isEnglish) "Plugins & Saijiki" else "プラグイン・歳時記"
+    SettingsPane.DataManagement -> if (LocalUiLanguage.current.isEnglish) "Backup & Data" else "バックアップとデータ"
     SettingsPane.Misc -> S.settingsMisc
     SettingsPane.Version -> S.versionInfo
 }
@@ -6517,6 +6905,8 @@ private fun settingsPaneSubtitle(pane: SettingsPane): String = when (pane) {
     SettingsPane.Demo -> S.demoSubtitle
     SettingsPane.Export -> "PNG / SVG templates"
     SettingsPane.Limits -> S.settingsLimitsSubtitle
+    SettingsPane.Plugins -> if (LocalUiLanguage.current.isEnglish) "User plugins / Saijiki / Unread words" else "ユーザープラグイン・歳時記・未読語台帳"
+    SettingsPane.DataManagement -> if (LocalUiLanguage.current.isEnglish) "Database backup & restore" else "データベースのバックアップと復元"
     SettingsPane.Misc -> S.miscSubtitle
     SettingsPane.Version -> "version / build"
 }

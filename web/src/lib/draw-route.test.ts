@@ -126,6 +126,11 @@ test('the colors chosen after the review are counted by how each line was writte
 	assert.equal(compositionColorsStateNote(colors, true), '配色を選び、当てて確定した');
 	assert.equal(compositionColorsStateNote({ state: 'fallback', fallback: 'compile' }, true),
 		'配色を当てられず、配色の前の指示書で確定した（compile）');
+	// The core names a cut answer's fallback (2026-11-27).
+	assert.equal(compositionColorsStateNote({ state: 'fallback', fallback: 'output_limit_reached' }, true),
+		'配色を当てられず、配色の前の指示書で確定した（モデルの出力が上限の長さに達した）');
+	assert.ok(compositionStateNote({ state: 'fallback', fallback: 'output_limit_reached' }, false)
+		.includes("the model's output reached its length limit"));
 	assert.equal(compositionColorsChanges(null).length, 0);
 });
 

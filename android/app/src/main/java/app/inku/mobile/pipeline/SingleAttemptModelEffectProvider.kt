@@ -113,6 +113,7 @@ class SingleAttemptModelEffectProvider(
                         chatGptSession = models.chatGptSession,
                         pipelineImages = pipelineImages,
                         onReceivedBytes = { bytes -> runCatching { onReceived(bytes) } },
+                        thinking = action.optString("thinking").takeIf { it.isNotEmpty() },
                     ),
                 )
             }
@@ -149,7 +150,12 @@ class SingleAttemptModelEffectProvider(
             }
         // An observer is told, never trusted: the core still gets its result.
         runCatching { onFailure(identity.optString("action_id"), failure, detail, cause) }
-        return providerFailure(identity, failure, elapsedMs).toString()
+        return providerFailure(identity, failure, elapsedMs).apply {
+            // The core's reading of a cut answer goes back to the core, which
+            // names the failure and reduces the retry's thinking (2026-11-27).
+            val read = (cause as? ProviderOutputLimitException)?.read
+            if (read != null && failure == "malformed_payload") put("read", JSONObject(read.toString()))
+        }.toString()
     }
 
     private fun effectResult(tag: String, identity: JSONObject, response: String, elapsedMs: Long) =

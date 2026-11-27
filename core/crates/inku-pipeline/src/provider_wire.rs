@@ -78,6 +78,13 @@ fn anthropic_thinks_by_default(model: &str) -> bool {
     five || rest.strip_prefix("mythos-preview").is_some_and(dash_or_end)
 }
 
+/// The Claude 5 models documented to take `output_config.effort` (`low`
+/// through `max`): every model that thinks unasked but Mythos Preview, whose
+/// effort support is not documented (claude-api reference, 2026-11-27).
+fn anthropic_takes_effort(model: &str) -> bool {
+    anthropic_thinks_by_default(model) && !model.starts_with("claude-mythos-preview")
+}
+
 fn anthropic_max_tokens(model: &str, answer_tokens: i64) -> i64 {
     answer_tokens
         + if anthropic_thinks_by_default(model) {
@@ -257,6 +264,23 @@ fn object(members: Vec<(&str, Value)>) -> Value {
             .map(|(name, item)| (name.to_owned(), item))
             .collect(),
     )
+}
+
+/// An object with one more member at its end, when there is one.
+trait ThenMember {
+    fn then_member(self, member: Option<(&str, Value)>) -> Value;
+}
+
+impl ThenMember for Value {
+    fn then_member(self, member: Option<(&str, Value)>) -> Value {
+        match (self, member) {
+            (Value::Object(mut members), Some((name, item))) => {
+                members.push((name.to_owned(), item));
+                Value::Object(members)
+            }
+            (value, _) => value,
+        }
+    }
 }
 
 fn get<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
@@ -1002,12 +1026,16 @@ fn gemini_parts<T: AsRef<str>>(text: &str, images: &[T]) -> Result<Value, Refusa
 /// `SingleAttemptProvider._request`'s body for one pipeline effect. The
 /// images the prompt names follow its message in each dialect's Vision parts;
 /// a request without images is written as it was.
+/// `reduced`: the action is a retry the core marked for reduced thinking after
+/// an answer cut at the output limit (2026-11-27). Only a Claude 5 body changes,
+/// with `output_config.effort` `low`; every other body is the same.
 fn pipeline_request<T: AsRef<str>>(
     connection: &Connection,
     model: &str,
     prompt: &Value,
     max_tokens: i64,
     images: &[T],
+    reduced: bool,
 ) -> Result<Built, Refusal> {
     let field = |name: &str| {
         as_str(get(prompt, name))
@@ -1183,7 +1211,11 @@ fn pipeline_request<T: AsRef<str>>(
                 // Left to the model: claude-opus-5-5 refuses a forced tool
                 // (Pentala 2026-09-28). An answer given as text is read too.
                 ("tool_choice", object(vec![("type", string("auto"))])),
-            ]),
+            ])
+            .then_member(
+                (reduced && anthropic_takes_effort(model))
+                    .then(|| ("output_config", object(vec![("effort", string("low"))]))),
+            ),
         }),
         "gemini" => Ok(Built {
             url: format!(
@@ -2109,12 +2141,19 @@ fn answer(request: &Value, gated: bool) -> Result<Value, Refusal> {
             let prompt = get(request, "prompt")
                 .filter(|prompt| matches!(prompt, Value::Object(_)))
                 .ok_or_else(|| Refusal::invalid("prompt must be an object"))?;
+            // The action's thinking mark, relayed by the host as the core set it.
+            let reduced = match get(request, "thinking") {
+                None | Some(Value::Null) => false,
+                Some(Value::String(mark)) if mark == "reduced" => true,
+                Some(_) => return Err(Refusal::invalid("thinking must be \"reduced\"")),
+            };
             let built = pipeline_request(
                 &connection,
                 model,
                 prompt,
                 tokens_of(request, "max_tokens")?,
                 &prompt_images(request, prompt)?,
+                reduced,
             )?;
             Ok(built.answer(true, model))
         }
@@ -2530,8 +2569,9 @@ mod tests {
     fn every_shared_pipeline_request_is_written_as_server_wrote_it() {
         // 246 rows as Server wrote them, and the laws and colors stages' two
         // Anthropic rows the core wrote when it marked their system text for
-        // the cache (2026-10-25).
-        assert_eq!(check_requests("requests"), 248);
+        // the cache (2026-10-25), and the three reduced-thinking rows of
+        // 2026-11-27.
+        assert_eq!(check_requests("requests"), 251);
     }
 
     #[test]

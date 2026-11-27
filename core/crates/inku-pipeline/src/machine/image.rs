@@ -333,6 +333,7 @@ mod tests {
                 identity,
                 failure: ProviderFailure::TransportTimeout,
                 elapsed_ms: DecimalU64::new(20),
+                read: None,
             },
         )
     }

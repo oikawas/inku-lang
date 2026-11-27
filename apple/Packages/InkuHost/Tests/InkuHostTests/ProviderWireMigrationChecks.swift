@@ -24,7 +24,10 @@ final class ProviderWireMigrationChecks: XCTestCase {
 
     static func effect(_ rawRequest: Data) throws -> Data {
         let prompt = try ExactJSON.rawMember("prompt", in: rawRequest)
-        return Data(("{\"payload\":{\"prompt\":" + String(decoding: prompt, as: UTF8.self) + "}}").utf8)
+        // The core's thinking mark rides on the action, outside its payload (2026-11-27).
+        let mark = try ExactJSON(data: rawRequest)["thinking"]
+        let thinking = mark.string == nil ? "" : ",\"thinking\":" + mark.text
+        return Data(("{\"payload\":{\"prompt\":" + String(decoding: prompt, as: UTF8.self) + "}" + thinking + "}").utf8)
     }
 
     // Failure: core bytes are re-encoded, auth is added in core, a raw schema loses its
@@ -76,8 +79,8 @@ final class ProviderWireMigrationChecks: XCTestCase {
                 }
             }
         }
-        XCTAssertEqual(counts, ["requests": 248, "text_requests": 81, "responses": 97])
-        print("Shared provider wire rows checked: requests=248, text=81, responses=97, body/auth/budget/countTokens; synthetic KEY only, HTTP=0")
+        XCTAssertEqual(counts, ["requests": 251, "text_requests": 81, "responses": 97])
+        print("Shared provider wire rows checked: requests=251, text=81, responses=97, body/auth/budget/countTokens; synthetic KEY only, HTTP=0")
     }
 
     func testCaptureSwiftWireInventory() throws {

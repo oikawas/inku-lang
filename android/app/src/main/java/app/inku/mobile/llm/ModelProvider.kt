@@ -47,6 +47,12 @@ data class ModelRequest(
     val pipelineImages: PipelineImages? = null,
     /** Bytes received for this request, observed only for streamed responses. */
     val onReceivedBytes: ((Long) -> Unit)? = null,
+    /**
+     * The action's thinking mark as the shared core set it (`reduced` on a
+     * retry after an answer cut at the output limit, 2026-11-27), relayed
+     * unread to its `pipeline_request`.
+     */
+    val thinking: String? = null,
 )
 
 class PipelineImages(val referencesJson: String, val dataUrls: List<String>)
@@ -81,7 +87,11 @@ class MalformedProviderResponseException(message: String, override val inputToke
     IllegalStateException(message), ProviderInputUsage
 
 /** A cut-off tool input cannot become a complete pipeline answer. */
-class ProviderOutputLimitException(override val inputTokens: Long? = null) :
+/**
+ * The shared core read the answer as cut at the output limit. [read] is that
+ * answer, relayed back to the core, which names the failure (2026-11-27).
+ */
+class ProviderOutputLimitException(override val inputTokens: Long? = null, val read: JSONObject? = null) :
     IllegalStateException("Provider output reached its token limit."), ProviderInputUsage
 
 /**
@@ -170,7 +180,7 @@ internal fun providerWireModelResponse(
         Log.w("InkuProvider", "provider_output_limit " + JSONObject()
             .put("action", request.pipelineAction).put("model", request.modelId)
             .put("cut", answer.getJSONObject("cut")))
-        throw ProviderOutputLimitException((answer.opt("input_tokens") as? Number)?.toLong())
+        throw ProviderOutputLimitException((answer.opt("input_tokens") as? Number)?.toLong(), answer)
     }
     "malformed" -> throw MalformedProviderResponseException(answer.getString("detail"), (answer.opt("input_tokens") as? Number)?.toLong())
     "http_error" -> throw ModelProviderHttpException(

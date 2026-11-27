@@ -179,11 +179,19 @@ const COLORS_CHANGE_LABELS: Record<string, [string, string]> = {
 
 export const compositionColorsChangeLabel = (how: unknown, isJapanese: boolean) => labelOf(COLORS_CHANGE_LABELS, how, isJapanese);
 
+/** A fallback's reason in words where it has some: the core names an answer
+ * cut at the output limit (2026-11-27). */
+function fallbackReason(reason: string | null | undefined, isJapanese: boolean): string {
+	if (reason === 'output_limit_reached') return isJapanese ? 'モデルの出力が上限の長さに達した' : "the model's output reached its length limit";
+	return reason ?? '';
+}
+
 export function compositionColorsStateNote(record: CompositionColorsRecord, isJapanese: boolean): string {
 	if (record.state === 'used') return isJapanese ? '配色を選び、当てて確定した' : 'Colors were chosen and applied before the commit';
+	const reason = fallbackReason(record.fallback, isJapanese);
 	return isJapanese
-		? `配色を当てられず、配色の前の指示書で確定した（${record.fallback ?? ''}）`
-		: `No colors could be applied, so the DDL before them was committed (${record.fallback ?? ''})`;
+		? `配色を当てられず、配色の前の指示書で確定した（${reason}）`
+		: `No colors could be applied, so the DDL before them was committed (${reason})`;
 }
 
 /** How many lines the colors wrote, by how, in the order they first appear. */
@@ -218,7 +226,7 @@ export function compositionStateNote(record: CompositionRecord | null | undefine
 	if (record?.state === 'fallback') {
 		const reason = record.fallback === 'refused'
 			? (isJapanese ? '答えが決まりに合わなかった' : 'the answers broke the rules')
-			: (record.fallback ?? '');
+			: fallbackReason(record.fallback, isJapanese);
 		return isJapanese
 			? `構図と法則を決められず、構図と法則なしで書いた（${reason}）`
 			: `No composition and laws could be decided, so it was written without them (${reason})`;

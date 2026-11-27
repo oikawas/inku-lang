@@ -34,7 +34,6 @@ _PIPELINE_FAILURES = {
 # the failures each belongs to.
 _PIPELINE_FAILURE_DETAILS = {
     "credentials_unavailable": {"provider_rejected"},
-    "output_limit_reached": {"malformed_payload", "transport_timeout"},
 }
 _FALLBACK_STAGES = {
     "description_reading_fallback": "read_and_draw",
@@ -197,6 +196,10 @@ def _pipeline_failures(state: dict | None, envelope: dict, result: dict) -> list
             diagnostic["action_id"] = str(action_identity["action_id"])
         detail = _safe_compiler_failure_detail(payload.get("detail"))
         if failure == "semantic_violation" and detail is not None:
+            diagnostic["detail"] = detail
+        # The core names an answer cut at the output limit, and the stage's last
+        # timeout after one (2026-11-27).
+        if detail == "output_limit_reached" and failure in {"malformed_payload", "transport_timeout"}:
             diagnostic["detail"] = detail
         if attempt is not None:
             diagnostic["attempt"] = attempt

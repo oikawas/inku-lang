@@ -89,11 +89,16 @@ def answer_budget(tag: str) -> tuple[str, int]:
     return str(answer["class"]), int(answer["max_tokens"])
 
 
-def pipeline_request(connection: dict, model: str, prompt: dict, max_tokens: int, *, images: list[str] | None = None) -> dict:
-    """The request for one pipeline effect: url, headers, auth, format, output_budget, body."""
+def pipeline_request(connection: dict, model: str, prompt: dict, max_tokens: int, *, images: list[str] | None = None,
+                     thinking: str | None = None) -> dict:
+    """The request for one pipeline effect: url, headers, auth, format, output_budget, body.
+
+    ``thinking`` is the action's mark as the core set it (``"reduced"`` on a
+    retry after an answer cut at the output limit), relayed unread."""
     return _ask("pipeline_request", connection=_connection(connection), model=model,
                 prompt={key: prompt[key] for key in ("system", "message", "response_schema", "action_name", "images") if key in prompt},
-                max_tokens=max_tokens, **({"images": list(images)} if images is not None else {}))
+                max_tokens=max_tokens, **({"images": list(images)} if images is not None else {}),
+                **({"thinking": thinking} if thinking is not None else {}))
 
 
 def text_request(connection: dict, model: str, *, system: str, text: str, images: list[str],

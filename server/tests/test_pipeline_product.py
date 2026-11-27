@@ -206,9 +206,9 @@ def test_provider_failure_diagnostic_is_cleared_by_success(monkeypatch):
     assert context["metrics"] == {"stage1": 300011}
 
 
-def test_output_limit_names_the_failure_through_the_stage_last_timeout(monkeypatch):
-    # 2026-11-27: a 5173 batch line whose thinking used the whole output limit
-    # three times, then ran out of time on the fourth try.
+def test_a_cut_answer_is_relayed_to_the_core_and_its_reduced_retry_recorded(monkeypatch):
+    # 2026-11-27: the host names no cut; it relays the core's reading to the
+    # core, and records the retry the core marked for reduced thinking.
     from inku_server import db, pipeline_product
 
     monkeypatch.delenv("INKU_IMAGE_DDL_MAX_TOKENS", raising=False)
@@ -217,7 +217,8 @@ def test_output_limit_names_the_failure_through_the_stage_last_timeout(monkeypat
     assert manifest["provider"]["image_max_tokens"] == 16384
     effects = ProductPipelineEffects(binding, manifest)
     context = {"host_options": {"stage1_model": "fixture:stage1", "stage2_model": "fixture:stage2"}, "metrics": {}}
-    results = [("malformed_payload", "output_limit_reached"), ("transport_timeout", None), ("ok", None)]
+    read = {"schema": "inku.provider-wire.v1", "outcome": "cut", "cut": {"stop_reason": "max_tokens"}}
+    results = [read, None]
     budgets = []
 
     class FixtureProvider:
@@ -226,26 +227,25 @@ def test_output_limit_names_the_failure_through_the_stage_last_timeout(monkeypat
             self.failure_detail = None
 
         def __call__(self, action):
-            failure, self.failure_detail = results.pop(0)
-            if failure == "ok":
+            cut = results.pop(0)
+            if cut is None:
                 return {"tag": "description_ddl_written", "identity": action["identity"], "response": "{}", "elapsed_ms": "5"}
-            return {"tag": "provider_failed", "identity": action["identity"], "failure": failure, "elapsed_ms": "7"}
+            return {"tag": "provider_failed", "identity": action["identity"], "failure": "malformed_payload",
+                    "elapsed_ms": "7", "read": cut}
 
     monkeypatch.setattr(db, "get_model_settings", lambda: {})
     monkeypatch.setattr(pipeline_product, "SingleAttemptProvider", FixtureProvider)
     perform = effects.provider_for("author", context)
+    identity = {"action_id": "a", "attempt": 1, "request_digest": "r"}
 
-    def action(attempt):
-        return {"tag": "write_description_ddl", "identity": {"action_id": "a", "attempt": attempt, "request_digest": "r"}}
-
-    perform(action(1))
-    assert context["provider_failure"]["detail"] == "output_limit_reached"
-    perform(action(2))
-    assert context["provider_failure"] == {"failure": "transport_timeout", "stage": "read_and_draw", "attempt": 2,
-                                           "elapsed_ms": 7, "detail": "output_limit_reached"}
-    perform(action(3))
-    assert "provider_failure" not in context and "output_limit_stages" not in context
-    assert budgets == [16384, 16384, 16384]
+    failed = perform({"tag": "write_description_ddl", "identity": identity})
+    assert failed["read"] == read
+    assert context["provider_failure"] == {"failure": "malformed_payload", "stage": "read_and_draw", "attempt": 1,
+                                           "elapsed_ms": 7}
+    perform({"tag": "write_description_ddl", "identity": {**identity, "attempt": 2}, "thinking": "reduced"})
+    assert "provider_failure" not in context
+    assert [send.get("thinking") for send in context["provider_sends"]] == [None, "reduced"]
+    assert budgets == [16384, 16384]
 
 
 def test_bundled_macro_enters_new_work_with_localized_summary_and_saved_lock(tmp_path, monkeypatch):

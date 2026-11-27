@@ -634,7 +634,9 @@ gemini-3.1-flash-lite-image, gemini-robotics-er-2-preview, nano-banana-pro-previ
 When a thinking level is sent, add 8192 to the answer budget for maxOutputTokens; otherwise add nothing.
 All Gemini requests omit temperature and use default sampling.
 A drawing response marked MAX_TOKENS is not an answer even if its function arguments look complete:
-return a malformed_payload failure with detail output_limit_reached to the shared core.
+return a malformed_payload failure to the shared core with the core's reading of it (`read`).
+The core names it `output_limit_reached` and sends the rest of the stage with reduced thinking (2026-11-27);
+Android passes the action's `thinking` to `pipeline_request` unread.
 Camera description writing still refuses truncated output. Demo instructions read only text without thought parts.
 Claude demos also omit temperature and add 8192 to max_tokens when Server's Claude 5/Mythos Preview rule matches.
 Sources: Google's [thinking guide](https://ai.google.dev/gemini-api/docs/thinking),

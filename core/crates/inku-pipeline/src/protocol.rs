@@ -200,6 +200,16 @@ pub struct ActionEcho {
     pub request_digest: String,
 }
 
+/// How a host builds the request of an action, beside its payload. A stage's
+/// answer cut at the output limit is sent again with `Reduced` thinking for the
+/// rest of that stage's budget (2026-11-27). It lies outside the payload, so
+/// the request digest and the action identity stay as they were.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ThinkingMark {
+    Reduced,
+}
+
 /// One logical action keeps its ID through retries; only its attempt advances.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -210,6 +220,8 @@ pub struct EffectAction {
     pub timeout_ms: DecimalU64,
     pub delay_ms: DecimalU64,
     pub payload: serde_json::Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thinking: Option<ThinkingMark>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -305,6 +317,11 @@ pub enum EffectResult {
         identity: ActionEcho,
         failure: ProviderFailure,
         elapsed_ms: DecimalU64,
+        /// The core's `pipeline_response` answer the host read, relayed as it
+        /// came when that answer was cut at the output limit; the machine
+        /// names the failure from it (2026-11-27).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        read: Option<serde_json::Value>,
     },
     VisibleNormalizedDdlCommitted {
         identity: ActionEcho,

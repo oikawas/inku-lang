@@ -634,6 +634,9 @@ class ProductPipelineEffects:
                 "input_tokens": used.get("input_tokens"), "output_tokens": used.get("output_tokens"),
                 "usage_reported": getattr(transport, "usage", None) is not None,
             }
+            # A retry the core sent with reduced thinking after a cut answer.
+            if action.get("thinking") is not None:
+                send["thinking"] = action["thinking"]
             safe_detail = getattr(transport, "chatgpt_failure_detail", None)
             if result["tag"] == "provider_failed" and safe_detail:
                 send.update(action_id=str(action["identity"]["action_id"]), stage=recorded,
@@ -649,26 +652,12 @@ class ProductPipelineEffects:
                 detail = getattr(transport, "failure_detail", None)
                 if result["failure"] == "provider_rejected" and detail in {"credentials_unavailable", "observation_incomplete"}:
                     context["provider_failure"]["detail"] = detail
-                # An answer cut at the output limit reads as malformed, and the
-                # stage's last try may then run out of time instead. Either way
-                # the cause shown is the limit (2026-11-27, a 5173 batch line
-                # whose thinking used all 16384 tokens three times).
-                if result["failure"] == "malformed_payload" and detail == "output_limit_reached":
-                    limited = context.setdefault("output_limit_stages", [])
-                    if recorded not in limited:
-                        limited.append(recorded)
-                if (result["failure"] in {"malformed_payload", "transport_timeout"}
-                        and recorded in context.get("output_limit_stages", [])):
-                    context["provider_failure"]["detail"] = "output_limit_reached"
+                # An answer cut at the output limit is named by the core, from
+                # the reading this send relays (`read`), in its failure events.
                 if safe_detail:
                     context["provider_failure"].update(chatgpt=safe_detail, action_id=str(action["identity"]["action_id"]))
             else:
                 context.pop("provider_failure", None)
-                limited = context.get("output_limit_stages")
-                if limited and recorded in limited:
-                    limited.remove(recorded)
-                    if not limited:
-                        context.pop("output_limit_stages")
             return result
         return perform
 

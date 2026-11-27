@@ -517,14 +517,16 @@ def test_reading_fallback_is_logged_once_without_provider_text(caplog):
     assert "PRIVATE" not in caplog.text
 
 
-@pytest.mark.parametrize(("failure", "detail", "kept"), [
-    ("provider_rejected", "credentials_unavailable", True),
-    # 2026-11-27: the output limit names the stage's last timeout too.
-    ("transport_timeout", "output_limit_reached", True),
-    ("malformed_payload", "output_limit_reached", True),
-    ("provider_rejected", "output_limit_reached", False),
+@pytest.mark.parametrize(("failure", "detail", "core_detail", "shown"), [
+    ("provider_rejected", "credentials_unavailable", None, "credentials_unavailable"),
+    # 2026-11-27: the core names a cut answer and the stage's last timeout
+    # after one; a host's own name for it is not kept.
+    ("transport_timeout", None, "output_limit_reached", "output_limit_reached"),
+    ("malformed_payload", None, "output_limit_reached", "output_limit_reached"),
+    ("provider_rejected", None, "output_limit_reached", None),
+    ("malformed_payload", "output_limit_reached", None, None),
 ])
-def test_matching_safe_provider_detail_is_persisted_and_logged(caplog, failure, detail, kept):
+def test_matching_safe_provider_detail_is_persisted_and_logged(caplog, failure, detail, core_detail, shown):
     class FixtureBinding:
         def step(self, snapshot_bytes, _input_bytes):
             if not snapshot_bytes:
@@ -553,6 +555,7 @@ def test_matching_safe_provider_detail_is_persisted_and_logged(caplog, failure, 
                     "payload": {
                         "stage": "generate_normalized_ddl",
                         "reason": failure,
+                        **({"detail": core_detail} if core_detail else {}),
                     },
                 }]
             return json.dumps({
@@ -575,7 +578,7 @@ def test_matching_safe_provider_detail_is_persisted_and_logged(caplog, failure, 
             "stage": "stage1",
             "attempt": 1,
             "elapsed_ms": 3,
-            "detail": detail,
+            **({"detail": detail} if detail else {}),
         }
         return {
             "tag": "provider_failed",
@@ -609,7 +612,7 @@ def test_matching_safe_provider_detail_is_persisted_and_logged(caplog, failure, 
         "stage": "stage1",
         "attempt": 1,
         "elapsed_ms": 3,
-        **({"detail": detail} if kept else {}),
+        **({"detail": shown} if shown else {}),
     }
     assert run.view()["provider_failure"] == diagnostic
     assert persisted[-1]["provider_failure"] == diagnostic

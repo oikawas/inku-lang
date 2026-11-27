@@ -812,7 +812,7 @@ mod tests {
         PipelineInput, PipelinePhase, PipelineSnapshot, ReadingState, SketchRequest, StepOutput,
     };
     use crate::prompts::{DescriptionCatalogEntry, LlmStage, PromptImage};
-    use crate::protocol::{DecimalU64, EffectResult, ProviderFailure};
+    use crate::protocol::{DecimalU64, EffectResult, ProviderFailure, RetryPolicy, ThinkingMark};
 
     const POEM: &str = "紫のにほへる妹を憎くあらば人妻ゆゑに我恋ひめやも";
     const LABEL: &str = "万葉集 巻1・21 大海人皇子";
@@ -973,8 +973,33 @@ mod tests {
                 identity,
                 failure: ProviderFailure::TransportTimeout,
                 elapsed_ms: DecimalU64::new(20),
+                read: None,
             },
         )
+    }
+
+    /// The host could not read the answer, and relays the core's reading of
+    /// it: cut at the output limit. `failure` is the class the host chose.
+    fn cut_as(state: &PipelineSnapshot, failure: ProviderFailure) -> StepOutput {
+        let identity = state.action.as_ref().unwrap().identity.clone();
+        reply(
+            state,
+            EffectResult::ProviderFailed {
+                identity,
+                failure,
+                elapsed_ms: DecimalU64::new(20),
+                read: Some(json!({"schema": "inku.provider-wire.v1", "outcome": "cut",
+                                  "cut": {"stop_reason": "max_tokens", "output_tokens": 24576}})),
+            },
+        )
+    }
+
+    fn cut(state: &PipelineSnapshot) -> StepOutput {
+        cut_as(state, ProviderFailure::MalformedPayload)
+    }
+
+    fn thinking(state: &PipelineSnapshot) -> Option<ThinkingMark> {
+        state.action.as_ref().unwrap().thinking
     }
 
     fn prompt(state: &PipelineSnapshot) -> &Value {
@@ -1225,6 +1250,94 @@ mod tests {
             done.phase
         );
         assert!(done.action.is_none());
+    }
+
+    /// 2026-11-27: an answer cut at the output limit is named so, and the rest
+    /// of the stage's budget is sent with reduced thinking, also when the
+    /// stage asks again with the compiler's problems. The action keeps its
+    /// identity; the next stage starts without the mark.
+    #[test]
+    fn a_cut_answer_is_written_again_with_reduced_thinking_for_the_rest_of_the_stage() {
+        // Room for the cut, the reduced retry and the asked-again request.
+        let mut pipeline_config = read_config(false);
+        pipeline_config.image_retry = Some(RetryPolicy {
+            max_attempts: 4,
+            total_timeout_ms: DecimalU64::new(10_000),
+            ..pipeline_config.stage1_retry
+        });
+        let state = start_with(pipeline_config, authoring(SketchRequest::On, false)).snapshot;
+        let state = answer_text(&state, &reading().to_string()).snapshot;
+        assert_eq!(tag(&state), "write_description_ddl");
+        assert_eq!(thinking(&state), None);
+        let first = state.action.as_ref().unwrap().identity.clone();
+
+        let output = cut(&state);
+        assert_eq!(
+            event(&output, "retry_scheduled").unwrap()["detail"],
+            "output_limit_reached"
+        );
+        let state = output.snapshot;
+        let retried = &state.action.as_ref().unwrap().identity;
+        assert_eq!(
+            (&retried.action_id, &retried.request_digest, retried.attempt),
+            (&first.action_id, &first.request_digest, 2)
+        );
+        assert_eq!(thinking(&state), Some(ThinkingMark::Reduced));
+        let saved = serde_json::to_value(state.action.as_ref().unwrap()).unwrap();
+        assert_eq!(saved["thinking"], "reduced");
+
+        let asked = write(&state, &format!("{GOOD}\n{UNREAD}"));
+        assert_eq!(
+            event(&asked, "retry_scheduled").unwrap()["detail"],
+            "description_ddl_problems"
+        );
+        let state = asked.snapshot;
+        assert_eq!(state.action.as_ref().unwrap().identity.attempt, 3);
+        assert_eq!(thinking(&state), Some(ThinkingMark::Reduced));
+
+        let state = write(&state, GOOD).snapshot;
+        assert_eq!(tag(&state), "commit_visible_normalized_ddl");
+        assert_eq!(thinking(&state), None);
+    }
+
+    /// The stage's last timeout after a cut answer keeps the limit's name;
+    /// a timeout between them does not take it.
+    #[test]
+    fn the_last_timeout_after_a_cut_answer_is_named_by_the_limit() {
+        let state = start(false, SketchRequest::On).snapshot;
+        let state = answer_text(&state, &reading().to_string()).snapshot;
+        let mut step = cut(&state);
+        let mut ended = None;
+        while ended.is_none() {
+            assert_eq!(tag(&step.snapshot), "write_description_ddl");
+            step = failed(&step.snapshot);
+            if let Some(retry) = event(&step, "retry_scheduled") {
+                assert!(retry.get("detail").is_none(), "{retry}");
+            } else {
+                ended = Some(step.events.clone());
+            }
+        }
+        let details = ended
+            .unwrap()
+            .iter()
+            .filter_map(|event| event.payload.get("detail").cloned())
+            .collect::<Vec<_>>();
+        assert!(
+            details.contains(&json!("output_limit_reached")),
+            "{details:?}"
+        );
+    }
+
+    /// Only a failure the host classed as malformed is read as a cut: a
+    /// refusal the host chose stands, without the mark.
+    #[test]
+    fn a_cut_reading_beside_another_failure_class_changes_nothing() {
+        let state = start(false, SketchRequest::On).snapshot;
+        let state = answer_text(&state, &reading().to_string()).snapshot;
+        let output = cut_as(&state, ProviderFailure::TransportUnavailable);
+        let retry = event(&output, "retry_scheduled").unwrap();
+        assert!(retry.get("detail").is_none(), "{retry}");
+        assert_eq!(thinking(&output.snapshot), None);
     }
 
     #[test]
@@ -3188,6 +3301,20 @@ mod tests {
         assert_eq!(record.state, CompositionState::Fallback);
         assert_eq!(record.fallback.as_deref(), Some("transport_timeout"));
         assert_eq!(composition_record(&state).things, [0, 1, 2]);
+    }
+
+    /// 2026-11-27: colors whose first answer was cut and whose attempts then
+    /// ran out record the limit as the reason.
+    #[test]
+    fn colors_cut_then_spent_record_the_output_limit() {
+        let mut step = reviewed(colored_config());
+        step = cut(&step.snapshot);
+        while tag(&step.snapshot) == "choose_colors" {
+            step = failed(&step.snapshot);
+        }
+        let record = colors_record(&step.snapshot);
+        assert_eq!(record.state, CompositionState::Fallback);
+        assert_eq!(record.fallback.as_deref(), Some("output_limit_reached"));
     }
 
     /// A genuinely invalid sagitta, beyond the decimal-rounding tolerance of

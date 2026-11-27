@@ -39,15 +39,16 @@ def _built(row: dict) -> dict:
     request = row["request"]
     if request["action"] == "pipeline_request":
         return provider_wire.pipeline_request(request["connection"], request["model"], request["prompt"],
-                                              request["max_tokens"])
+                                              request["max_tokens"], thinking=request.get("thinking"))
     return provider_wire.text_request(request["connection"], request["model"], system=request["system"],
                                       text=request["text"], images=request["images"],
                                       temperature=request["temperature"], max_tokens=request["max_tokens"])
 
 
 # 246 requests as Server wrote them, and the laws and color stages' two Anthropic
-# rows the core wrote when it marked their system text for the cache (2026-10-25).
-@pytest.mark.parametrize(("section", "rows"), [("requests", 248), ("text_requests", 81)])
+# rows the core wrote when it marked their system text for the cache (2026-10-25),
+# and the three reduced-thinking rows (2026-11-27).
+@pytest.mark.parametrize(("section", "rows"), [("requests", 251), ("text_requests", 81)])
 def test_every_shared_request_is_written_as_server_wrote_it(section, rows):
     compared = 0
     for row in CASES[section]:
@@ -97,13 +98,16 @@ def test_the_pipeline_transport_sends_the_bytes_server_sent(monkeypatch):
                                          transport=httpx.MockTransport(refuse))
         action = {"tag": "generate_sketch", "timeout_ms": "5000", "identity": {"attempt": "1"},
                   "payload": {"prompt": request["prompt"]}}
+        # The core's thinking mark rides on the action, outside its payload (2026-11-27).
+        if "thinking" in request:
+            action["thinking"] = request["thinking"]
         assert provider(action)["failure"] == "transport_unavailable", row["why"]
         assert sent[0].content.decode("utf-8") == row["expect"]["body"], row["why"]
         assert str(sent[0].url) == row["expect"]["url"], row["why"]
         headers = {name: value for name, value in sent[0].headers.items() if name not in _CLIENT_HEADERS}
         assert headers == row["expect"]["headers"], row["why"]
         compared += 1
-    assert compared == 223
+    assert compared == 225
 
 
 def test_every_shared_response_is_read_as_server_read_it():

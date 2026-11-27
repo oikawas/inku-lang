@@ -180,7 +180,9 @@ def test_openai_gpt_6_1_sol_reasons_low_with_room_and_a_cut_answer_is_not_used(m
         result = provider(_action())
     assert seen[0]["reasoning"] == {"effort": "low"} and seen[0]["max_output_tokens"] == 256 + 25000
     assert "temperature" not in seen[0]
-    assert result["failure"] == "malformed_payload" and provider.failure_detail == "output_limit_reached"
+    # The core's reading goes back to the core, which names the cut (2026-11-27).
+    assert result["failure"] == "malformed_payload" and result["read"]["outcome"] == "cut"
+    assert result["read"]["schema"] == "inku.provider-wire.v1" and provider.failure_detail is None
     line = next(r.getMessage() for r in caplog.records if r.getMessage().startswith("provider_output_limit "))
     assert json.loads(line.split(" ", 1)[1]) == {
         "action": "generate_normalized_ddl", "provider": "openai", "model": "gpt-6.1-sol",
@@ -391,7 +393,7 @@ def test_anthropic_drawing_leaves_room_for_thinking_and_a_cut_tool_input_is_not_
     result = provider(_action())
     assert json.loads(seen[0].content)["max_tokens"] == 256 + 8192
     assert result["failure"] == "malformed_payload"
-    assert provider.failure_detail == "output_limit_reached"
+    assert result["read"]["outcome"] == "cut" and provider.failure_detail is None
 
 
 def test_anthropic_answer_given_as_text_is_read_as_the_response_object(monkeypatch):
@@ -572,7 +574,7 @@ def test_gemini_drawing_leaves_room_for_thinking_and_a_cut_answer_is_not_an_answ
     result = provider(_action())
     assert json.loads(seen[0].content)["generationConfig"]["maxOutputTokens"] == 256 + 8192
     assert result["failure"] == "malformed_payload"
-    assert provider.failure_detail == "output_limit_reached"
+    assert result["read"]["outcome"] == "cut" and provider.failure_detail is None
 
 
 def test_ollama_cloud_gpt_oss_is_asked_for_low_and_a_reasoning_only_answer_is_cut(monkeypatch, caplog):
@@ -597,7 +599,7 @@ def test_ollama_cloud_gpt_oss_is_asked_for_low_and_a_reasoning_only_answer_is_cu
         result = provider(_action())
     assert seen[0]["reasoning_effort"] == "low" and seen[0]["max_tokens"] == 256 + 8192
     assert result["failure"] == "malformed_payload"
-    assert provider.failure_detail == "output_limit_reached"
+    assert result["read"]["outcome"] == "cut" and provider.failure_detail is None
     line = next(r.getMessage() for r in caplog.records if r.getMessage().startswith("provider_output_limit "))
     assert json.loads(line.split(" ", 1)[1]) == {
         "action": "generate_normalized_ddl", "provider": "ollama-cloud", "model": "gpt-oss:20b",

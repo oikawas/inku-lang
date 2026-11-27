@@ -73,6 +73,14 @@ def resolved_drawing_model(model: str | None, actor: dict | None, *, model_setti
     return _resolved_default_model("stage1", actor, model_settings=model_settings)
 
 
+class ProviderOutputCut(TypeError):
+    """The core read the answer as cut at the output limit; ``read`` is its answer."""
+
+    def __init__(self, read: dict):
+        super().__init__("provider output reached its token limit")
+        self.read = read
+
+
 class _ExecutionCancelled(Exception):
     pass
 
@@ -102,6 +110,7 @@ class SingleAttemptProvider:
         # What this send used, as the response reported it; None when it reported nothing.
         self.usage: dict | None = None
         chatgpt_usage: list = []
+        cut_read: dict | None = None
         tags = {
             "generate_sketch": "sketch_generated",
             "select_description_catalog": "description_catalog_selected",
@@ -209,6 +218,10 @@ class SingleAttemptProvider:
             }, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
         except httpx.TransportError:
             failure = "transport_unavailable"
+        except ProviderOutputCut as cut:
+            # The core's reading goes back to the core, which names the failure.
+            failure = "malformed_payload"
+            cut_read = cut.read
         except (json.JSONDecodeError, KeyError, IndexError, TypeError):
             failure = "malformed_payload"
         except ProviderObservationError:
@@ -230,7 +243,10 @@ class SingleAttemptProvider:
                 failure = "provider_rejected"
         elapsed = str(elapsed_int)
         if failure is not None:
-            return {"tag": "provider_failed", "identity": identity, "failure": failure, "elapsed_ms": elapsed}
+            failed = {"tag": "provider_failed", "identity": identity, "failure": failure, "elapsed_ms": elapsed}
+            if cut_read is not None and failure == "malformed_payload":
+                failed["read"] = cut_read
+            return failed
         return {"tag": tags[action["tag"]], "identity": identity, "response": response, "elapsed_ms": elapsed}
 
     def _request_saved(self, truncated: bool) -> None:
@@ -241,7 +257,9 @@ class SingleAttemptProvider:
         # The shared core writes the body for the connection's dialect, byte for
         # byte as this transport wrote it (provider_wire), and names the header
         # the key goes under; a request it cannot build is a ValueError.
-        built = provider_wire.pipeline_request(connection, model, prompt, self.options.max_tokens, images=self.images)
+        # The core's thinking mark of a retry, relayed as it set it (2026-11-27).
+        built = provider_wire.pipeline_request(connection, model, prompt, self.options.max_tokens, images=self.images,
+                                               thinking=action.get("thinking"))
         url = built["url"]
         headers = provider_wire.headers(built, connection.get("api_key") or "")
         kind = connection["kind"]
@@ -351,12 +369,11 @@ class SingleAttemptProvider:
         # A response stopped at the output limit is cut off whatever it holds:
         # a tool input or JSON text that ends there is not the whole answer.
         if read["outcome"] == "cut":
-            self.failure_detail = "output_limit_reached"
             _logger.warning("provider_output_limit %s", json.dumps({
                 "action": action["tag"], "provider": connection["id"], "model": model,
                 "max_tokens": built["output_budget"], **({} if image_effect else read["cut"]),
             }, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
-            raise TypeError("provider output reached its token limit")
+            raise ProviderOutputCut(read)
         if read["outcome"] != "answer":
             raise TypeError(read.get("detail") or "provider returned no text")
         return read["text"]

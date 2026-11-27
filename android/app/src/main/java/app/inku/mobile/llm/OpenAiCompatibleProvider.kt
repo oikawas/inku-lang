@@ -141,7 +141,8 @@ internal object ProviderWireTransport {
                 "\"action_name\":${JSONObject.quote(request.pipelineAction)}," +
                 "\"response_schema\":${tool.parametersJson}" +
                 (images?.let { ",\"images\":${it.referencesJson}" } ?: "") + "}" +
-                (images?.let { ",\"images\":${JSONArray(it.dataUrls)}" } ?: "") + "}"
+                (images?.let { ",\"images\":${JSONArray(it.dataUrls)}" } ?: "") +
+                (request.thinking?.let { ",\"thinking\":${JSONObject.quote(it)}" } ?: "") + "}"
             return requestAnswer(SharedProviderWire.call(raw))
         }
         return requestAnswer(SharedProviderWire.call(input))

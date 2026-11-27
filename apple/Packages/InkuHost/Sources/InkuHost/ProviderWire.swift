@@ -51,7 +51,11 @@ public enum ProviderWire {
         // Passing the original prompt preserves variant member order as well as propertyOrdering.
         let transient = parsed.effect["_transient_images"]
         let images = transient.array == nil ? "" : ",\"images\":" + transient.text
-        let input = Data((String(envelope.text.dropLast()) + ",\"prompt\":" + String(decoding: prompt, as: UTF8.self) + images + "}").utf8)
+        // The action's thinking mark as the core set it (`reduced` on a retry after
+        // an answer cut at the output limit, 2026-11-27), relayed unread.
+        let mark = parsed.effect["thinking"]
+        let thinking = mark.string == nil ? "" : ",\"thinking\":" + mark.text
+        let input = Data((String(envelope.text.dropLast()) + ",\"prompt\":" + String(decoding: prompt, as: UTF8.self) + images + thinking + "}").utf8)
         return try prepared(evaluate(input), provider: provider, key: key)
     }
 

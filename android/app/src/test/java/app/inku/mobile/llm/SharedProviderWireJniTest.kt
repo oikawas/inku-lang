@@ -106,7 +106,7 @@ class SharedProviderWireJniTest {
     }
 
     @Test
-    fun allPipelineRequestsMatchServerWireBytes() = requests("requests", 248)
+    fun allPipelineRequestsMatchServerWireBytes() = requests("requests", 251)
 
     @Test
     fun allTextRequestsMatchServerWireBytes() = requests("text_requests", 81)

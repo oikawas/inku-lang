@@ -105,6 +105,9 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
             : answerBudget.budgetClass == "written_ddl" ? answerBudget.maxTokens : models.stage1MaxTokens
         var failure: String?
         var response: String?
+        // The core's reading of an answer cut at the output limit, relayed back
+        // to the core with the failure (2026-11-27).
+        var cutRead: ExactJSON?
         let rateWait = ProviderRateWait()
         recorder?.setOperation(.preparation)
         do {
@@ -199,6 +202,7 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
             }
             // Server pipeline_provider logs what a cut-off answer spent before refusing it.
             ProviderOutputLimit.log(read, outputBudget: wire.outputBudget, provider: provider.id, model: model, action: tag)
+            if read["outcome"].string == "cut" { cutRead = read }
             response = try ProviderWire.answer(read)
         } catch let error as ProviderObservationFailure { throw error }
         catch is CancellationError {
@@ -243,8 +247,10 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
         try await recorder?.finish(failure: failure, callback: didFinish)
         var result: ExactJSON = .object(["tag": .string(failure == nil ? resultTag : "provider_failed"), "identity": identity,
                                         "elapsed_ms": .string(String(milliseconds))])
-        if let failure { result["failure"] = .string(failure) }
-        else { result["response"] = .string(response!) }
+        if let failure {
+            result["failure"] = .string(failure)
+            if failure == "malformed_payload", let cutRead { result["read"] = cutRead }
+        } else { result["response"] = .string(response!) }
         return result.data
     }
 

@@ -35,6 +35,38 @@ class ProviderFailureCodeTest {
         assertEquals("malformed_payload", failureOf(provider))
     }
 
+    /**
+     * 2026-11-27: a cut answer's reading goes back to the core with the
+     * failure, and the core's thinking mark of a retry reaches the body.
+     */
+    @Test
+    fun aCutAnswerIsRelayedToTheCoreAndAMarkedRetryThinksLess() = runBlocking {
+        val cut = """{"stop_reason":"max_tokens","usage":{"output_tokens":24576},"content":[{"type":"thinking","thinking":""}]}"""
+        val provider = AnthropicModelProvider("anthropic", "https://api.anthropic.com", "test-key") { url ->
+            FixedConnection(url, cut)
+        }
+        val models = PipelineModelSelection("anthropic:claude-opus-5-5", "anthropic:claude-opus-5-5")
+        val first = JSONObject(SingleAttemptModelEffectProvider(provider).perform(ACTION.toString(), models))
+        assertEquals("malformed_payload", first.getString("failure"))
+        assertEquals("cut", first.getJSONObject("read").getString("outcome"))
+        assertEquals("inku.provider-wire.v1", first.getJSONObject("read").getString("schema"))
+
+        var sent: ModelRequest? = null
+        val recorder = object : ModelProvider {
+            override val providerId = "anthropic"
+            override suspend fun generate(request: ModelRequest): ModelResponse {
+                sent = request
+                throw IllegalStateException("not sent")
+            }
+        }
+        val retry = JSONObject(ACTION.toString()).put("thinking", "reduced")
+        SingleAttemptModelEffectProvider(recorder).perform(retry.toString(), models)
+        val request = requireNotNull(sent)
+        assertEquals("reduced", request.thinking)
+        val body = provider.payload(request.copy(modelId = "claude-opus-5-5"))
+        assertEquals("low", body.getJSONObject("output_config").getString("effort"))
+    }
+
     @Test
     fun aConfigurationFailureIsRejectedSoTheCoreDoesNotRetryIt() = runBlocking {
         val provider = object : ModelProvider {

@@ -46,8 +46,21 @@ use crate::prompts::{
 };
 use crate::protocol::{
     ActionEcho, DecimalU64, EffectAction, EffectResult, Envelope, PROTOCOL_NAME, PROTOCOL_VERSION,
-    PipelineEvent, ProtocolError, ProviderFailure, RetryPolicy, digest, value_digest,
+    PipelineEvent, ProtocolError, ProviderFailure, RetryPolicy, ThinkingMark, digest, value_digest,
 };
+
+/// The detail of a failure whose answer was cut at the output limit, and of
+/// the last timeout of a stage that had one (2026-11-27).
+const OUTPUT_LIMIT_REACHED: &str = "output_limit_reached";
+
+/// Whether a host relayed the core's own `pipeline_response` answer of a cut.
+fn read_is_cut(read: Option<&serde_json::Value>) -> bool {
+    read.is_some_and(|read| {
+        read.get("schema").and_then(serde_json::Value::as_str)
+            == Some(crate::provider_wire::PROVIDER_WIRE_SCHEMA_ID)
+            && read.get("outcome").and_then(serde_json::Value::as_str) == Some("cut")
+    })
+}
 
 fn stage1_compiler_failure_detail(compiled: &TypedDdlCompilation) -> &str {
     let kind = compiled
@@ -1405,6 +1418,14 @@ impl PipelineSnapshot {
             (_, None) => {}
             (_, Some(_)) => return Err(ProtocolError::InvalidState),
         }
+        // Reduced thinking marks only a later attempt of a provider request.
+        if let Some(action) = &self.action
+            && action.thinking.is_some()
+            && !(matches!(self.phase, PipelinePhase::AwaitingLlm { .. })
+                && action.identity.attempt >= 2)
+        {
+            return Err(ProtocolError::InvalidState);
+        }
         if let Some(action) = &self.action {
             let request_digest = value_digest("inku.pipeline-request.v1", &action.payload)?;
             let ordinal = self.action_ordinal.get().to_string();
@@ -1528,6 +1549,7 @@ impl PipelineSnapshot {
             timeout_ms: DecimalU64::new(timeout_ms),
             delay_ms: DecimalU64::new(0),
             payload,
+            thinking: None,
         });
         self.event(
             events,
@@ -2085,7 +2107,9 @@ impl PipelineSnapshot {
             hole_ids: Vec::new(),
             elapsed_ms: DecimalU64::new(total),
         };
-        // A changed request gets a new action identity but keeps the stage budget.
+        // A changed request gets a new action identity but keeps the stage
+        // budget, and the reduced thinking an earlier cut answer of it set.
+        let thinking = self.stage_thinking(stage);
         self.issue_attempt(
             stage.action_name(),
             json!({"prompt": prompt, "policy": policy}),
@@ -2093,8 +2117,19 @@ impl PipelineSnapshot {
             attempt,
             events,
         )?;
-        self.action.as_mut().unwrap().delay_ms = policy.retry_delay_ms;
+        let action = self.action.as_mut().unwrap();
+        action.delay_ms = policy.retry_delay_ms;
+        action.thinking = thinking;
         Ok(())
+    }
+
+    /// The thinking mark the current action of `stage` carries, for a changed
+    /// request of the same stage budget to keep.
+    fn stage_thinking(&self, stage: LlmStage) -> Option<ThinkingMark> {
+        self.action
+            .as_ref()
+            .filter(|action| action.tag == stage.action_name())
+            .and_then(|action| action.thinking)
     }
 
     /// Commit the kept candidate after the returned request failed.
@@ -3191,11 +3226,53 @@ impl PipelineSnapshot {
         self.failure_with_detail(failure, spent_ms, None, events)
     }
 
+    /// A host's failed send. An answer the host could not read because the
+    /// core's reading of it was cut at the output limit is named so, and the
+    /// rest of the stage's budget is sent with reduced thinking; a later
+    /// timeout that ends the stage keeps that name (2026-11-27). Only a failure
+    /// the host classed as malformed is read so: another class, such as a
+    /// refusal the host chose after the cut, stands as it came.
+    fn provider_failed(
+        &mut self,
+        failure: ProviderFailure,
+        spent_ms: u64,
+        read: Option<&serde_json::Value>,
+        events: &mut Vec<PipelineEvent>,
+    ) -> Result<(), ProtocolError> {
+        let cut = failure == ProviderFailure::MalformedPayload && read_is_cut(read);
+        if cut {
+            if let Some(action) = self.action.as_mut() {
+                action.thinking = Some(ThinkingMark::Reduced);
+            }
+            return self.failure_with_detail(failure, spent_ms, Some(OUTPUT_LIMIT_REACHED), events);
+        }
+        let reduced = self
+            .action
+            .as_ref()
+            .is_some_and(|action| action.thinking.is_some());
+        let last = (reduced && failure == ProviderFailure::TransportTimeout)
+            .then_some(OUTPUT_LIMIT_REACHED);
+        self.failure_with_details(failure, spent_ms, None, last, events)
+    }
+
     fn failure_with_detail(
         &mut self,
         failure: ProviderFailure,
         spent_ms: u64,
         detail: Option<&str>,
+        events: &mut Vec<PipelineEvent>,
+    ) -> Result<(), ProtocolError> {
+        self.failure_with_details(failure, spent_ms, detail, None, events)
+    }
+
+    /// `detail` names every event of this failure; `last_detail` only the
+    /// events that end the stage, when `detail` is absent.
+    fn failure_with_details(
+        &mut self,
+        failure: ProviderFailure,
+        spent_ms: u64,
+        detail: Option<&str>,
+        last_detail: Option<&str>,
         events: &mut Vec<PipelineEvent>,
     ) -> Result<(), ProtocolError> {
         let PipelinePhase::AwaitingLlm {
@@ -3207,11 +3284,12 @@ impl PipelineSnapshot {
         else {
             return Err(ProtocolError::InvalidState);
         };
+        let ending = detail.or(last_detail);
         if stage == LlmStage::GenerateNormalizedDdl && self.stage1_fallback.is_some() {
             // The returned request is a second chance, not the run: keep the
             // compiled candidate rather than wait for another attempt.
             let mut payload = json!({"failure": failure});
-            if let Some(detail) = detail {
+            if let Some(detail) = ending {
                 payload["detail"] = json!(detail);
             }
             return self.commit_stage1_fallback(payload, events);
@@ -3250,6 +3328,7 @@ impl PipelineSnapshot {
             }
             return self.event(events, "retry_scheduled", payload);
         }
+        let detail = ending;
         let catalog_request = self
             .action
             .as_ref()
@@ -3424,6 +3503,7 @@ impl PipelineSnapshot {
             hole_ids: hole_ids.to_vec(),
             elapsed_ms: DecimalU64::new(total),
         };
+        let thinking = self.stage_thinking(LlmStage::CompleteVisibleDdlHoles);
         self.issue_attempt(
             LlmStage::CompleteVisibleDdlHoles.action_name(),
             json!({"prompt": asked, "policy": policy}),
@@ -3431,10 +3511,12 @@ impl PipelineSnapshot {
             next,
             events,
         )?;
-        self.action
+        let action = self
+            .action
             .as_mut()
-            .ok_or(ProtocolError::InternalInvariant)?
-            .delay_ms = policy.retry_delay_ms;
+            .ok_or(ProtocolError::InternalInvariant)?;
+        action.delay_ms = policy.retry_delay_ms;
+        action.thinking = thinking;
         self.event(
             events,
             "retry_scheduled",
@@ -4707,8 +4789,9 @@ impl PipelineSnapshot {
             EffectResult::ProviderFailed {
                 failure,
                 elapsed_ms,
+                read,
                 ..
-            } => self.failure(failure, elapsed_ms.get(), events),
+            } => self.provider_failed(failure, elapsed_ms.get(), read.as_ref(), events),
             EffectResult::HostCommitFailed {
                 actual_revision, ..
             } => {

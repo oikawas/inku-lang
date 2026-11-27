@@ -12,8 +12,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Android's database backup now includes writes still in the WAL. Restore closes the database before replacing it, restarts the app, and keeps one copy of what it replaced; a file with an unsupported version, or a restore while drawing, is refused. Automatic backup, user plugins, provider limits and notes, and the hand-written limits and third-party lists, none of which did anything, are off the screen. The camera permission is no longer declared, so the system camera works on a device that never granted it.
 
-- Reading a description and writing its DDL, and writing DDL from an image, now answer within 16384 output tokens by default instead of 8192 (`INKU_IMAGE_DDL_MAX_TOKENS`); Claude 5 models get 24576 with their thinking room. An answer cut at the output limit now says so, even when the last try ran out of time. A description whose thinking used the whole limit had failed again and again.
-
 - The CLI can export work packs, preview imports, and import them.
 
 - Android can import work packs from Works and export the open work. Room 17 preserves absent work hashes, color catalogs, and canvas aspects.
@@ -834,6 +832,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.407 (2026-11-27 / Build 1483)
+
+- Reading a description and writing its DDL, and writing DDL from an image, now answer within 16384 output tokens by default instead of 8192 (`INKU_IMAGE_DDL_MAX_TOKENS`); Claude 5 models get 24576 with their thinking room. An answer cut at the output limit now says so, even when the last try ran out of time. A description whose thinking used the whole limit had failed again and again.
 
 ## v2.15.406 (2026-11-27 / Build 1482)
 

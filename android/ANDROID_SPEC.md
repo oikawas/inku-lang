@@ -10,7 +10,7 @@ Fixes for what the review of Steps 1-8e found. Where this section and the Step 7
 - Taken off the screen: user plugins (import, enable, remove; they never reached the drawing), the provider "Options" (rate limit, output cap, note; never used when sending), the hand-written limits table (not read from the core's values), and the hand-written third-party list (six entries, not every dependency). The saved `user_plugins_v1` and `provider_meta_v1` setting rows are kept and not read.
 - Settings "Plugins, Saijiki & Unread words" is now "Saijiki & Unread words" (`SettingsPane.Saijiki`). The unread words ledger compares with the built-in Saijiki only.
 - Camera: the in-app capture (`InAppCameraCapture.kt`) and the CameraX dependencies are removed, and so is the manifest's `CAMERA` permission. An app that declares it without holding it cannot start the system camera (`ACTION_IMAGE_CAPTURE` throws `SecurityException`). The development overlay (`CameraDevelopmentSurface`) and the view model's development machinery remain, with nothing calling them.
-- Wording: the 62 Japanese literals in `InkuApp.kt` moved to `InkuStrings` or went with the items taken off the screen. The English "artwork" follows the glossary as "work".
+- Wording: the 62 Japanese literals in `InkuApp.kt` moved to `InkuStrings` or went with the items taken off the screen. The English strings use the glossary's word for a finished piece, "work".
 
 ## 2026-11-27 Plugins, Saijiki, unread words, DB backup, limit details, and library grouping (Step 8e)
 
@@ -58,7 +58,7 @@ As Step 7 of the iPhone UI port, Android reorganizes Settings into categorized g
 
 - Categorized Settings home (`SettingsHomePanel`): adds top quick switches (Theme, Language, UI Mode including Custom), grouped sections (Display & Controls, Studio & Drawing, Connections & Models, Export & Limits, About & Diagnostics), and a bottom Drawing log entry with Build number.
 - Expanded Display & Controls (`MiscSettingsPanel`): adds a 5-step text scale slider, Custom UI mode toggles, work caption settings (visibility, horizontal/vertical, left/right placement), and drawing motion toggle (`draw_motion_enabled`).
-- Color Catalog sheet (`ColorCatalogSelectionDialog`): upgrades the dialog to a `ModalBottomSheet` showing full swatches and Japanese palette names (`paletteNamesJa`) while preserving the `CatalogSelection.AUTO_ID` sentinel contract.
+- Color Catalog sheet (`ColorCatalogSelectionDialog`): upgrades the dialog to a `ModalBottomSheet` showing full swatches and Japanese color names (`paletteNamesJa`) while preserving the `CatalogSelection.AUTO_ID` sentinel contract.
 - Expanded About inku (`VersionInfoPanel`, `ui/settings/AboutInkuExtensions.kt`): adds concept, glossary, author/project overview, and a full Third-party notices dialog (`ThirdPartyNoticesDialog`).
 - Drawing log (`ui/settings/DrawingLogPanel.kt`): lists up to the latest 100 runs and opens a detail sheet with elapsed time, models, catalog, canvas, SVG size, Score version, tokens, and copyable Work ID.
 
@@ -67,7 +67,7 @@ As Step 7 of the iPhone UI port, Android reorganizes Settings into categorized g
 As Step 6 of the iPhone UI port, Android separates Work info from 3-tab Provenance, upgrades refinement menus and sheets, and adds discard/always-on preview to the DDL editor.
 
 - Work info sheet and 3-tab Provenance (`ui/info/WorkInfoSheets.kt`, `GenerationInfoSheet`): adds a dedicated Work info summary sheet (thumbnail, hash, date, canvas, catalog, copyable description, SVG size, Score version, Build, tokens, origin) accessible from both Viewer and Studio, and upgrades Provenance into a 3-tab sheet (`Details / Prompt / Score JSON`).
-- 3-group Refinement bottom sheet (`ui/refinement/RefinementSheets.kt`): replaces the flat `WorkActionsDialog` with a `ModalBottomSheet` grouped into artwork refinement, LLM re-interpretation (with `LLM` badges and lock reasons), and work management.
+- 3-group Refinement bottom sheet (`ui/refinement/RefinementSheets.kt`): replaces the flat `WorkActionsDialog` with a `ModalBottomSheet` grouped into reworking the picture, LLM re-interpretation (with `LLM` badges and lock reasons), and work management.
 - Independent sketch sheet (`WorkSketchBottomSheet`): includes the target work card, inline model switcher, and Wild toggle.
 - Unified refinement candidate and tool-change layout (`RefinementPanel`, `ToolChangeDialog.kt`): adds the shared `RefinementTargetWorkCard`, tap-to-enlarge `RefinementCandidateCompareDialog`, and multi-candidate checkbox batch save across both flows.
 - DDL editor improvements (`DdlEditorDialog`): adds a "Discard edits" button restoring saved DDL and an always-on thumbnail preview with range hints while preserving the Saijiki vocabulary bar.

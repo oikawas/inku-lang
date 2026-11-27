@@ -11,7 +11,7 @@
 //! | `upgrade` | rewrites a Server v1–v3, Android v2 or Swift performance v1 context |
 //! | `render_request` | the request `render_saved` redraws a saved work with |
 //! | `export_refinement` | the work pack `refinement` record of a saved work |
-//! | `import_work` | the history columns, context and variation of an imported work |
+//! | `import_work` | the history columns, context and variation of an imported work; with the host's `color_maps`, an empty `render_color_map` from the work's catalog |
 //! | `history_id_search` | whether a search term is matched against work IDs |
 //!
 //! Everything a refinement, redraw or export reads is a common field. A host keeps
@@ -1411,6 +1411,40 @@ fn import_context(
     Ok(answer)
 }
 
+/// The map of the work's recorded catalog, as stored JSON text, when an older work left `render_color_map`
+/// empty. `render_request` refuses a work without a map, and the core does not hold the catalogs, so the
+/// host passes `color_maps` (catalog id to its render color map). Nothing is filled without the catalog.
+fn missing_color_map(
+    history: &Map<String, Value>,
+    color_maps: Option<&Value>,
+) -> Check<Option<Value>> {
+    let empty = match history.get("render_color_map") {
+        None | Some(Value::Null) => true,
+        Some(Value::String(text)) => text.trim().is_empty(),
+        Some(_) => false,
+    };
+    let Some(maps) = color_maps.filter(|maps| empty && !maps.is_null()) else {
+        return Ok(None);
+    };
+    let maps = object(maps, "color_maps")?;
+    let catalog = text(history, "render_color_catalog_id").or_else(|| text(history, "catalog_id"));
+    let Some(map) = catalog.and_then(|id| maps.get(id)) else {
+        return Ok(None);
+    };
+    if !map
+        .as_object()
+        .is_some_and(|map| map.values().all(Value::is_string))
+    {
+        return Err(invalid("color_maps entries must be objects of color text"));
+    }
+    // The contract's `canonical_json_object` encoding, which the pack export reads back.
+    let text = serde_json::to_string(map)
+        .ok()
+        .and_then(|text| canonical_json(&text).ok())
+        .ok_or_else(|| invalid("color_maps"))?;
+    Ok(Some(json!(text)))
+}
+
 fn import_work(request: &Map<String, Value>) -> Check<Value> {
     let history = object(field(request, "history")?, "history")?;
     let refinement = request
@@ -1434,6 +1468,9 @@ fn import_work(request: &Map<String, Value>) -> Check<Value> {
         .filter(|lang| ["ja", "en"].contains(lang))
     {
         columns.insert("ui_lang".into(), json!(lang));
+    }
+    if let Some(map) = missing_color_map(history, request.get("color_maps"))? {
+        columns.insert("render_color_map".into(), map);
     }
     if let Some(row) = refinement {
         if let Some(image) = present(row, "image_ddl") {

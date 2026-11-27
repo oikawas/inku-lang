@@ -523,6 +523,14 @@ struct Bootstrap: @unchecked Sendable {
         return maximum
     }
 
+    /// Every catalog's render color map, for the core to fill an imported work that left its map empty.
+    func workPackColorMaps() throws -> Data {
+        try Self.bytes(Dictionary(uniqueKeysWithValues: catalogRecords.map { item -> (String, [String: String]) in
+            guard let id = item["id"] as? String else { throw HostError("color_catalogs_invalid") }
+            return (id, try Self.renderColorMap(for: item))
+        }))
+    }
+
     func workPackRenderDefaults() throws -> Data {
         guard let render = manifest["render"] as? [String: Any],
               let options = render["options"] as? [String: Any],

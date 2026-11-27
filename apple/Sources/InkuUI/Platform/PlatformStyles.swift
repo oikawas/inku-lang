@@ -11,10 +11,28 @@ private struct InkuSearchFieldHeight: ViewModifier {
     }
 }
 
+enum InkuPanelPlatform {
+    /// iPad keeps the next work's conditions below the scrolled input: a landscape panel cut them at its edge
+    /// (the author's choice 2026-11-27). The Mac keeps the Web's single scrolled panel.
+    #if os(iOS)
+    static let pinsNextConditions = true
+    #else
+    static let pinsNextConditions = false
+    #endif
+}
+
 extension View {
     @ViewBuilder func inkuPhoneTabBarHidden() -> some View {
         #if os(iOS)
         toolbar(.hidden, for: .tabBar)
+        #else
+        self
+        #endif
+    }
+    /// A menu on a long press, on iOS only: the Mac keeps the Web's bare history strip, without a right-click menu.
+    @ViewBuilder func inkuTouchContextMenu<Menu: View>(@ViewBuilder _ menu: @escaping () -> Menu) -> some View {
+        #if os(iOS)
+        contextMenu(menuItems: menu)
         #else
         self
         #endif

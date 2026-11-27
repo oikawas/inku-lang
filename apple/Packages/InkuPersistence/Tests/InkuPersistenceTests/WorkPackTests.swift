@@ -227,6 +227,36 @@ final class WorkPackTests: XCTestCase {
         XCTAssertEqual(try WorkPackReader(url: output).counts["annotation", default: 0], 0)
     }
 
+    func testImportFillsAnEmptyColorMapFromTheCatalog() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("workpack-color-map-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var pack = Data()
+        for line in try Data(contentsOf: fixture()).split(separator: 10) {
+            var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(line)) as? [String: Any])
+            switch object["id"] as? String {
+            case "work-0": object["render_color_catalog_id"] = "kept"; object["render_color_map"] = NSNull()
+            case "work-1": object["render_color_catalog_id"] = "kept"; object["render_color_map"] = ##"{"black":"#101010"}"##
+            default: break
+            }
+            pack.append(try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .fragmentsAllowed]))
+            pack.append(10)
+        }
+        let file = directory.appendingPathComponent("old.inkupack")
+        try pack.write(to: file)
+        let maps = try JSONSerialization.data(withJSONObject: ["kept": ["black": "#222222", "palette:Ink": "#222222"]])
+        let db = try InkuDatabase(url: directory.appendingPathComponent("test.sqlite"))
+        _ = try await db.importWorkPack(WorkPackReader(url: file), colorMaps: maps)
+        let work = try await db.work(id: "work-0")
+        let filled = try XCTUnwrap(work?.renderColorMap)
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: Data(filled.utf8)) as? [String: String],
+                       ["black": "#222222", "palette:Ink": "#222222"])
+        let kept = try await db.work(id: "work-1")?.renderColorMap
+        XCTAssertEqual(kept, ##"{"black":"#101010"}"##)
+        let noCatalog = try await db.work(id: "work-2")?.renderColorMap
+        XCTAssertNil(noCatalog)
+    }
+
     func testConstraintFailureRollsBackEveryWork() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("workpack-rollback-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }

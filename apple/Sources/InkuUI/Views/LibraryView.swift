@@ -133,7 +133,8 @@ struct LibraryView: View {
         }
         .task(id: model.providerSettingsRevision) { providers = await model.hostSettings().providers }
         .task(id: "\(model.providerSettingsRevision):\(model.drawDefaults["describe"]?.models.stage1 ?? ""):\(phoneLayout)") {
-            guard phoneLayout else { return }
+            // Revision 0 is before the start reads the connections: an empty list there is not "no connection".
+            guard phoneLayout, model.providerSettingsRevision > 0 else { return }
             let state = await model.phoneDrawingAvailability()
             phoneDrawFacts.hasConnection = state.hasConnection; phoneDrawFacts.keyMissing = state.keyMissing
             phoneDrawFacts.chatGPTSelected = state.chatGPT; phoneDrawFacts.signedIn = state.signedIn
@@ -200,25 +201,7 @@ struct LibraryView: View {
             }
         }
         .inkuOnEscape { onClose?() }
-        .alert(item: $deletion) { request in
-          if request.movesToTrash {
-            return Alert(title: Text(display.localizedFormat("%ld件をごみ箱に移動しますか？", request.ids.count)),
-                  primaryButton: .default(Text(display.localized("実行"))) {
-                      guard !library.mutating, !writingDisabled else { return }
-                      Task { await library.trash(ids: request.ids); await reconcilePhoneRemoval(request.ids) }
-                  }, secondaryButton: .cancel(Text(display.localized("キャンセル"))))
-          } else {
-            return Alert(title: Text(display.localized(request.empty ? "ごみ箱を空にしますか？" : "選択した作品を完全に削除しますか？")),
-                  message: Text(display.localized("作品を復元することはできません。系譜には削除済みの節点が残ります。")),
-                  primaryButton: .destructive(Text(display.localized("完全に削除"))) {
-                      guard !library.mutating, !writingDisabled else { return }
-                      Task {
-                          if request.empty { await library.emptyTrash() } else { await library.permanentlyDelete(ids: request.ids) }
-                          await reconcilePhoneRemoval(request.ids)
-                      }
-                  }, secondaryButton: .cancel(Text(display.localized("キャンセル"))))
-          }
-        }
+        .libraryDeletionAlert($deletion, model: model, writingDisabled: writingDisabled) { await reconcilePhoneRemoval($0) }
     }
 
     private var phonePath: Binding<[String]> {
@@ -1769,11 +1752,38 @@ private final class LibraryModelLineMemo {
 }
 
 
-private struct LibraryDeletion: Identifiable {
+struct LibraryDeletion: Identifiable {
     let id = UUID()
     let ids: [String]
     var empty = false
     var movesToTrash = false
+}
+
+extension View {
+    /// The confirmation before a work goes to the trash or is deleted, shared by the library and the history strip.
+    func libraryDeletionAlert(_ deletion: Binding<LibraryDeletion?>, model: AppModel, writingDisabled: Bool,
+                              after: @escaping ([String]) async -> Void = { _ in }) -> some View {
+        let display = model.display, library = model.library
+        return alert(item: deletion) { request in
+            if request.movesToTrash {
+                return Alert(title: Text(display.localizedFormat("%ld件をごみ箱に移動しますか？", request.ids.count)),
+                      primaryButton: .default(Text(display.localized("実行"))) {
+                          guard !library.mutating, !writingDisabled else { return }
+                          Task { await library.trash(ids: request.ids); await after(request.ids) }
+                      }, secondaryButton: .cancel(Text(display.localized("キャンセル"))))
+            } else {
+                return Alert(title: Text(display.localized(request.empty ? "ごみ箱を空にしますか？" : "選択した作品を完全に削除しますか？")),
+                      message: Text(display.localized("作品を復元することはできません。系譜には削除済みの節点が残ります。")),
+                      primaryButton: .destructive(Text(display.localized("完全に削除"))) {
+                          guard !library.mutating, !writingDisabled else { return }
+                          Task {
+                              if request.empty { await library.emptyTrash() } else { await library.permanentlyDelete(ids: request.ids) }
+                              await after(request.ids)
+                          }
+                      }, secondaryButton: .cancel(Text(display.localized("キャンセル"))))
+            }
+        }
+    }
 }
 
 private struct LibraryTableRow: Identifiable {
@@ -2009,7 +2019,7 @@ private struct LibraryDisabledWhileLoading<Content: View>: View {
     }
 }
 
-private struct LibraryWorkMenuActions {
+struct LibraryWorkMenuActions {
     let open: (SavedWork) -> Void
     let openInCreate: (SavedWork) -> Void
     let perform: (SavedWork, String) -> Void
@@ -2020,7 +2030,7 @@ private struct LibraryWorkMenuActions {
 /// A work's menu, as the context menu and the ⋯ button. A view of its own, so the state it reads (checks, marks,
 /// action states) rebuilds the menu alone and not the card around it.
 @MainActor
-private struct LibraryWorkMenu: View {
+struct LibraryWorkMenu: View {
     @Bindable var model: AppModel
     let work: SavedWork
     let writingDisabled: Bool

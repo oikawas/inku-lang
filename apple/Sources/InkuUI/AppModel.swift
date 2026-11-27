@@ -2560,7 +2560,8 @@ public final class AppModel {
         isBusy = true
         defer { isBusy = false }
         guard let bootstrap else { throw HostError("installation_unavailable") }
-        let result = try await auxiliaryDatabase().importWorkPack(reader, renderDefaults: bootstrap.workPackRenderDefaults())
+        let result = try await auxiliaryDatabase().importWorkPack(reader, renderDefaults: bootstrap.workPackRenderDefaults(),
+                                                                   colorMaps: bootstrap.workPackColorMaps())
         await library.resetAfterRestore()
         await thumbnails.synchronize()
         try await reloadWorks()

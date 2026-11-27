@@ -13,7 +13,10 @@ import SwiftUI
     var onOpenLibrary: (() -> Void)? = nil
     /// The window width the thumbnail count is taken from. Without it the strip reads its own right edge in the window.
     var windowWidth: CGFloat? = nil
+    /// The library's work menu on a long press (iPad). The strip has no menu without it, as on the Web and the Mac.
+    var workMenu: HistoryStripWorkMenu? = nil
     @State private var collapsed = false
+    @State private var deletion: LibraryDeletion?
     @State private var measuredWindowWidth: CGFloat = 0
     @State private var providers: [ProviderSettings] = []
     @FocusState private var focusedWorkID: String?
@@ -73,6 +76,7 @@ import SwiftUI
         .task(id: library.filter) { await history.locate(app: model, workID: selectionID) }
         .task(id: model.providerSettingsRevision) { providers = await model.hostSettings().providers }
         .onChange(of: library.total, initial: true) { _, total in if total > 0, !heldWorks { heldWorks = true } }
+        .libraryDeletionAlert($deletion, model: model, writingDisabled: workMenu?.writingDisabled ?? true)
     }
 
     // MARK: Head (Web .history-head)
@@ -224,15 +228,7 @@ import SwiftUI
         let current = selectionID == work.id
         let lines = metadata(work)
         return Button {
-            guard !locked else { return }
-            Task {
-                do {
-                    let full = try await library.fullWork(id: work.id)
-                    guard !locked, !Task.isCancelled else { return }
-                    onSelectWork(full)
-                    await model.selectWork(full)
-                } catch { model.errorText = error.localizedDescription }
-            }
+            select(work)
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 ArtworkThumbnail(work: work, thumbnails: model.thumbnails)
@@ -291,8 +287,44 @@ import SwiftUI
         .onKeyPress(.leftArrow) { moveFocus(from: work.id, delta: -1) }
         .onKeyPress(.rightArrow) { moveFocus(from: work.id, delta: 1) }
         .overlay(alignment: .topTrailing) { starButton(work).padding(3) }
+        .inkuTouchContextMenu {
+            if let workMenu {
+                LibraryWorkMenu(model: model, work: work, writingDisabled: workMenu.writingDisabled, actions: menuActions(workMenu))
+            }
+        }
         .inkuTooltip(display.tooltipValue(detailsTip(work)))
         .accessibilityLabel(display.localizedFormat("作品を開く: %@", title(work)))
+    }
+
+    private func select(_ work: SavedWork, then: ((SavedWork) -> Void)? = nil) {
+        guard !locked else { return }
+        Task {
+            do {
+                let full = try await library.fullWork(id: work.id)
+                guard !locked, !Task.isCancelled else { return }
+                onSelectWork(full)
+                await model.selectWork(full)
+                then?(full)
+            } catch { model.errorText = error.localizedDescription }
+        }
+    }
+
+    /// The strip sits in the creation screen: previewing and opening in creation both show the work there.
+    private func menuActions(_ menu: HistoryStripWorkMenu) -> LibraryWorkMenuActions {
+        LibraryWorkMenuActions(
+            open: { select($0) },
+            openInCreate: { _ in },
+            perform: { work, action in
+                Task {
+                    do {
+                        let saved = try await library.fullWork(id: work.id)
+                        guard !Task.isCancelled else { return }
+                        menu.perform(saved, action)
+                    } catch { model.errorText = error.localizedDescription }
+                }
+            },
+            openLineage: { select($0, then: { _ in menu.openLineage() }) },
+            delete: { deletion = $0 })
     }
 
     private func moveFocus(from id: String, delta: Int) -> KeyPress.Result {
@@ -407,6 +439,13 @@ import SwiftUI
         let nodeIDs: [String]
         let loading: Bool
     }
+}
+
+/// What the creation screen lends the strip's work menu.
+struct HistoryStripWorkMenu {
+    let writingDisabled: Bool
+    let perform: (SavedWork, String) -> Void
+    let openLineage: () -> Void
 }
 
 /// Web `.history-title-btn`: a pill, 12px weight 500, padding 5×12.

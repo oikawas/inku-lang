@@ -61,8 +61,8 @@ Context bytes are the core's canonical JSON (keys in lexicographic order, no spa
   - `definition_locks`: `document.macro_locks`.
   - `options.route` and `options.catalog_mode`: written for older readers.
   - A context that does not read gives `{"outcome":"omit"}`.
-- `import_work`: from a pack `history` line, an optional `refinement` line, a host-made `variation_id` and the host's `render_defaults` (`canvas_height`, `clip`), it returns:
-  - `history`: the columns to write: `draw_route`, `sketch_requested`, `composition_requested` and `catalog_mode`; `ui_lang`, `image_ddl` and `image_provenance`; and `ddl` when the edition moved.
+- `import_work`: from a pack `history` line, an optional `refinement` line, a host-made `variation_id`, the host's `render_defaults` (`canvas_height`, `clip`) and optional `color_maps` (catalog id to its render color map), it returns:
+  - `history`: the columns to write: `draw_route`, `sketch_requested`, `composition_requested` and `catalog_mode`; `ui_lang`, `image_ddl` and `image_provenance`; `ddl` when the edition moved; and `render_color_map` when it was filled.
   - `context`: the context bytes and their link values.
   - `variation`: the variation row values (`revision` "1", `document_json`, `authority_digest` and others).
   - `definitions`: `config.definitions` when the edition moved.
@@ -70,6 +70,7 @@ Context bytes are the core's canonical JSON (keys in lexicographic order, no spa
   Rules:
   - A retired Saijiki edition is moved to the current one with the core's migrations.
   - When no context can be made (no refinement, no edition, an edition that does not move, no DDL, or a record that does not read), the answer has `context: null` and `context_skipped`, and the work is imported without refinement records.
+  - When `render_color_map` is absent, null or empty text and the work's `render_color_catalog_id` (else `catalog_id`) is in `color_maps`, that map is returned as canonical JSON text. A redraw request refuses a work without this column, so works from older packs can then be redrawn. Nothing is returned without the maps or when the catalog is not among them.
   - The four history fields are used as recorded when present. Only when one is absent is it decided as follows:
 
 | Column | When absent |

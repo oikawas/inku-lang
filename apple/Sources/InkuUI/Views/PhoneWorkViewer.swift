@@ -43,6 +43,8 @@ struct PhoneWorkViewer: View {
     @State private var starOverride: Bool?
     @State private var topHeight: CGFloat = 44
     @State private var bottomHeight: CGFloat = 58
+    /// The creation tabs' "系譜 最大-今", read for the work on view.
+    @State private var lineageDepth: (nodeID: String, depth: LineageDepth)?
     private var display: DisplaySettings { model.display }
     private var starred: Bool { starOverride ?? model.library.works.first(where: { $0.id == work.id })?.starred ?? work.starred }
     private var permissions: PhoneViewingPermissions {
@@ -107,6 +109,24 @@ struct PhoneWorkViewer: View {
         .onChange(of: work.id) { _, _ in viewport = CanvasViewport(); threeDimensional = false; starOverride = nil }
         .onAppear { overlayVisible = initialControls }
         .task(id: work.id) { await model.loadWorkActionState(work) }
+        .task(id: LineageDepthKey(nodeID: work.lineageNodeID, revision: model.library.mutationRevision(for: work.id))) {
+            lineageDepth = nil
+            guard let nodeID = work.lineageNodeID,
+                  let depth = try? await model.auxiliaryDatabase().lineageDepth(nodeID: nodeID),
+                  !Task.isCancelled, work.lineageNodeID == nodeID else { return }
+            lineageDepth = (nodeID, depth)
+        }
+    }
+
+    private struct LineageDepthKey: Equatable {
+        let nodeID: String?
+        let revision: Int
+    }
+
+    private var lineageText: LineageTabText {
+        let depth = lineageDepth?.nodeID == work.lineageNodeID ? lineageDepth?.depth : nil
+        return LineageTabText(japanese: display.preferences.language != "en", hasWork: true,
+                              pending: work.lineageNodeID != nil && depth == nil, maximum: depth?.maximum, current: depth?.current)
     }
 
     private func acceptsTap(_ location: CGPoint, height: CGFloat) -> Bool {
@@ -195,7 +215,7 @@ struct PhoneWorkViewer: View {
         }
         Button(display.webCopy("historyPreviewDetails", "作品情報")) { onInfo(work) }
         Button(display.localized("生成情報")) { onAction(work, "info") }.disabled(model.isBrowsingLocked || work.trashed)
-        Button(display.localized("系譜")) { onLineage(work) }.disabled(!permissions.canBrowse || work.lineageNodeID == nil)
+        Button(lineageText.label) { onLineage(work) }.accessibilityHint(lineageText.tooltip).disabled(!permissions.canBrowse || work.lineageNodeID == nil)
         Button(display.localized("制作で開く")) { onCreate(work) }.disabled(!permissions.canBrowse)
         SavedWorkExportMenu(model: model, count: 1, includesWorkPack: true) { onAction(work, $0) }.disabled(!permissions.canWrite)
         Button(display.localized("クリップボードにコピー")) { Task { await model.copyImage(work: work) } }.disabled(!permissions.canWrite)

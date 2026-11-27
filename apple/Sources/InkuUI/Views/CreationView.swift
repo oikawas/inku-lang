@@ -460,7 +460,10 @@ struct CreationView: View {
                 VStack(spacing: 0) {
                     Rectangle().fill(InkuColor.border).frame(height: 1)
                     HistoryStripView(model: model, history: history, displayedWorkID: workspaceWork?.id,
-                                     onSelectWork: { _ in batchWorkspace.showHistory() })
+                                     onSelectWork: { _ in batchWorkspace.showHistory() },
+                                     workMenu: HistoryStripWorkMenu(writingDisabled: model.isBusy || automation.isOccupied,
+                                                                    perform: onWorkAction,
+                                                                    openLineage: { ui.workspaceTab = "lineage" }))
                         .disabled(inlinePanel != nil)
                 }
                 // Folded rather than removed in the 3D full screen, so the strip's reads are not restarted.
@@ -717,7 +720,7 @@ struct CreationView: View {
                                 else if isImage { imageInputPanel }
                                 else {
                                     input
-                                    if display.visible("drawing_settings") { nextConditions }
+                                    if !InkuPanelPlatform.pinsNextConditions && display.visible("drawing_settings") { nextConditions }
                                 }
                             }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 14)
                         }
@@ -727,6 +730,8 @@ struct CreationView: View {
                     .clipped()
                     .contentShape(Rectangle())
                     VStack(alignment: .leading, spacing: 0) {
+                        // Outside the scrolled input, so a short panel never cuts the conditions at its edge.
+                        if InkuPanelPlatform.pinsNextConditions && !isBatch && !isImage && display.visible("drawing_settings") { nextConditions }
                         Group {
                             if isBatch { imageFolderActions }
                             else if isImage { imageActions }

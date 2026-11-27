@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The shared core now names each request's answer class and the default limit of reading a description or an image and writing its DDL (16384 tokens; `provider_wire` `answer_budget`), and Server, Android and Swift read it. Android and Swift had stayed at 8192, apart from Server. A run Android saved with the old limit takes the core's on resume.
-
 - Android's screens follow the iPhone redesign. The works library is the start screen, with a black full-screen viewer, a quick draw sheet and a full-screen wait while drawing, Description / Image / Batch tabs in the studio, drawing defaults, and a light, dark or system theme. The camera is the system camera only, and a photo is drawn from the Image tab. Work comments and the revision mark (Room 18), the composition-and-law and place refinements, a lineage overview and multi-select, and multi-work pack export are added.
 
 - Android's database backup now includes writes still in the WAL. Restore closes the database before replacing it, restarts the app, and keeps one copy of what it replaced; a file with an unsupported version, or a restore while drawing, is refused. Automatic backup, user plugins, provider limits and notes, and the hand-written limits and third-party lists, none of which did anything, are off the screen. The camera permission is no longer declared, so the system camera works on a device that never granted it.
@@ -836,6 +834,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.408 (2026-11-27 / Build 1484)
+
+- The shared core now names each request's answer class and the default limit of reading a description or an image and writing its DDL (16384 tokens; `provider_wire` `answer_budget`), and Server, Android and Swift read it. Android and Swift had stayed at 8192, apart from Server. A run Android saved with the old limit takes the core's on resume.
 
 ## v2.15.407 (2026-11-27 / Build 1483)
 

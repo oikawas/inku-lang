@@ -973,4 +973,13 @@ object InkuStringsEn : InkuStrings {
     override val generationInfoDetails = "Details"
     override val generationInfoPrompt = "Prompt"
     override val paletteNameSeparator = " · "
+
+    override val drawDefaultsDrawingModel = "Drawing model"
+    override val drawDefaultsVisionModel = "Model that reads the image"
+    override val modelPickerVisionHint = "Choose the model used to read images (Vision)."
+    override val modelPickerSingleHint = "The chosen model is used for this operation."
+    override val modelPickerNoModels = "There are no models to choose. Choose the models to use in Settings → Model settings."
+    override fun modelPickerSelected(name: String) = "Selected $name"
+    override val modelPickerConfirm = "Confirm"
+    override val modelUnset = "Not set"
 }

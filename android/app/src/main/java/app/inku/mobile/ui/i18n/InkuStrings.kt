@@ -823,6 +823,17 @@ interface InkuStrings {
     val generationInfoPrompt: String
     /** Between the Japanese color names of a catalog in the selection sheet. */
     val paletteNameSeparator: String
+
+    // The drawing defaults' model row and its choice sheet (the iPhone's
+    // `DrawDefaultsSettingsView` and `BatchModelPickerView`, 2026-11-27).
+    val drawDefaultsDrawingModel: String
+    val drawDefaultsVisionModel: String
+    val modelPickerVisionHint: String
+    val modelPickerSingleHint: String
+    val modelPickerNoModels: String
+    fun modelPickerSelected(name: String): String
+    val modelPickerConfirm: String
+    val modelUnset: String
 }
 
 /**

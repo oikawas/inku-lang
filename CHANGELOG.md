@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Android's drawing defaults choose a model as the iPhone does: a row opens a sheet of the models for the purpose (drawing or reading the image) as cards under each service, saved with Confirm.
+
 - While a batch or a picture folder runs, the stop button carries "Can resume from here" under it.
 
 - Android's screens follow the iPhone redesign. The works library is the start screen, with a black full-screen viewer, a quick draw sheet and a full-screen wait while drawing, Description / Image / Batch tabs in the studio, drawing defaults, and a light, dark or system theme. The camera is the system camera only, and a photo is drawn from the Image tab. Work comments and the revision mark (Room 18), the composition-and-law and place refinements, a lineage overview and multi-select, and multi-work pack export are added.

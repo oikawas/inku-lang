@@ -1,5 +1,14 @@
 # inku Android Implementation Notes
 
+## 2026-11-27 Drawing defaults choose a model as the iPhone does
+
+The author asked for the drawing defaults' model choice to match the iPhone. It follows the iPhone's `DrawDefaultsSettingsView` and `BatchModelPickerView`.
+
+- Row: "Drawing model" for Description and Text batch, "Model that reads the image" for Image and Image folder. The model's name (the core's `resolve_display`) shows on the right in up to two lines, and the chevron opens the choice. With nothing chosen, it names the studio model it follows.
+- Choice sheet (`DrawDefaultModelPickerSheet`): "Model selection" and close at the top, the purpose tab, a one-line hint, and the models for the purpose (`llm` or `vision`) as cards under each service's heading. A card shows the name, the chosen mark, not-recommended (red frame), labels and the recommendation; an unselectable model is dimmed and cannot be pressed. "Selected …", Cancel and Confirm are at the bottom. A card only moves the draft; Confirm saves it. With no models, it says to choose them in Settings → Model settings.
+- The on-device models (`local-litert-lm`) read images too, so they are offered for both purposes.
+- The "use current model" item is gone, as on the iPhone. "Restore the defaults" returns to following the studio model.
+
 ## 2026-11-27 Fixes to Steps 1-8e: restore, settings that did nothing, camera permission, wording
 
 Fixes for what the review of Steps 1-8e found. Where this section and the Step 7 and Step 8e sections below differ, this section replaces them.

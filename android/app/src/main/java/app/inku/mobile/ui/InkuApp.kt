@@ -194,6 +194,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntOffset
@@ -1724,6 +1725,191 @@ private fun WebStyleModelStageEditor(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The models one purpose ("llm" or "vision") can choose, grouped by service in
+ * the core's `provider_groups` order. The on-device models read images too, so
+ * they are in both. A service with nothing to choose is left out, as on the
+ * iPhone (`BatchModelPickerView.groups`).
+ */
+private fun drawDefaultModelGroups(
+    state: InkuUiState,
+    purpose: String,
+    strings: InkuStrings,
+): List<Pair<app.inku.mobile.data.db.ProviderSettingEntity, List<ModelOptionChoice>>> =
+    modelProviderGroupsFor(state).map { provider ->
+        val providerId = provider.providerId
+        val options = if (providerId == "local-litert-lm") {
+            modelOptionsForProvider(state.copy(modelSelectionForCamera = false), providerId, strings)
+        } else {
+            availablePublishedModels(provider, state)
+                .filter { purpose in servedPurposes(state, providerId, it) }
+                .map { id ->
+                    ModelOptionChoice(
+                        rawId = id,
+                        qualifiedId = qualifyModelId(providerId, id, state),
+                        label = modelDisplayName(id, providerId),
+                        notRecommended = purposeUnsupported(catalogModelFor(state, providerId, id), purpose),
+                    )
+                }
+                .sortedBy { it.notRecommended }
+        }
+        provider to options
+    }.filter { it.second.isNotEmpty() }
+
+/**
+ * The drawing defaults' model row reads the model a purpose draws with: its
+ * own choice, or else the studio's model it follows while none is chosen.
+ */
+internal fun drawDefaultModelName(state: InkuUiState, modelId: String): String =
+    modelLabelFor(state, modelId.ifBlank { state.selectedModelId })
+
+/**
+ * The drawing defaults' model choice, in the form of the iPhone's
+ * `BatchModelPickerView` (author 2026-11-27: "iphone版に寄せて"): a title and
+ * close, the one purpose tab, a hint, every service's models as cards, and
+ * the chosen model beside Cancel and Confirm. A card only moves the draft;
+ * Confirm saves it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DrawDefaultModelPickerSheet(
+    state: InkuUiState,
+    purpose: String,
+    initialModelId: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val strings = S
+    val groups = remember(state.providerSettings, state.modelAssets, state.modelCatalog, state.modelPurposes,
+        state.modelCatalogObservations, state.chatGptPlan, purpose) {
+        drawDefaultModelGroups(state, purpose, strings)
+    }
+    var draft by remember(initialModelId) { mutableStateOf(initialModelId.ifBlank { state.selectedModelId }) }
+    val choices = groups.flatMap { it.second }
+    val draftChoice = choices.firstOrNull { it.qualifiedId == draft }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().testTag("DrawDefaultModelPicker:$purpose")) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(S.modelSelection, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f))
+                TextButton(onClick = onDismiss, modifier = Modifier.semantics { contentDescription = strings.close }) {
+                    Text("✕")
+                }
+            }
+            HorizontalDivider()
+            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceXl, vertical = Dimens.spaceM)) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(Dimens.radiusCard),
+                    color = LocalInkuColors.current.activeRowTint,
+                ) {
+                    Text(S.modelSelection, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center, modifier = Modifier.padding(Dimens.spaceM))
+                }
+            }
+            HorizontalDivider()
+            val hint = if (purpose == "vision") S.modelPickerVisionHint else S.modelPickerSingleHint
+            if (groups.isEmpty()) {
+                Column(modifier = Modifier.padding(Dimens.spaceL), verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+                    Text(hint, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(S.modelPickerNoModels, style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())
+                        .padding(Dimens.spaceL),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.spaceL),
+                ) {
+                    Text(hint, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    groups.forEach { (provider, options) ->
+                        Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+                            Text(providerGroupLabel(provider, state.uiLanguage), style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            options.forEach { option ->
+                                DrawDefaultModelCard(state, provider.providerId, option, purpose,
+                                    selected = option.qualifiedId == draft, onSelect = { draft = option.qualifiedId })
+                            }
+                        }
+                    }
+                }
+            }
+            HorizontalDivider()
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+            ) {
+                Text(S.modelPickerSelected(draftChoice?.label ?: draft.ifBlank { S.modelUnset }),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f))
+                TextButton(onClick = onDismiss) { Text(S.cancel) }
+                Button(onClick = { onConfirm(draft) }, enabled = draftChoice != null) { Text(S.modelPickerConfirm) }
+            }
+        }
+    }
+}
+
+/** One model in [DrawDefaultModelPickerSheet], as the iPhone's `modelCard`. */
+@Composable
+private fun DrawDefaultModelCard(
+    state: InkuUiState,
+    providerId: String,
+    option: ModelOptionChoice,
+    purpose: String,
+    selected: Boolean,
+    onSelect: () -> Unit,
+) {
+    val local = providerId == "local-litert-lm"
+    val catalog = if (local) null else catalogModelFor(state, providerId, option.rawId)
+    val selectable = catalog == null || !isModelUnselectable(catalog)
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(enabled = selectable, onClick = onSelect)
+            .semantics { this.selected = selected }
+            .testTag("DrawDefaultModelOption:${option.qualifiedId}"),
+        shape = RoundedCornerShape(Dimens.radiusCard),
+        color = if (selected) LocalInkuColors.current.activeRowTint else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            if (selected || option.notRecommended) Dimens.notRecommendedFrame else Dimens.hairline,
+            when {
+                option.notRecommended -> MaterialTheme.colorScheme.error
+                selected -> MaterialTheme.colorScheme.primary
+                else -> LocalInkuColors.current.cardHairline
+            },
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(Dimens.spaceM).alpha(if (selectable) 1f else 0.55f),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+        ) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+                Text(option.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f))
+                if (selected) Text("✓", color = MaterialTheme.colorScheme.primary)
+            }
+            if (option.notRecommended) {
+                Text(S.modelNotRecommended, style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+            }
+            if (catalog != null) {
+                ModelCatalogDetails(catalog, S)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    ModelRecommendationStars(catalog, purpose)
+                }
+            }
+            option.notes?.let {
+                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

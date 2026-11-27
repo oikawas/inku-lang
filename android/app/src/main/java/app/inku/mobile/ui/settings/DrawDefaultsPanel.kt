@@ -36,7 +36,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import app.inku.mobile.ui.DrawDefaultModelPickerSheet
+import app.inku.mobile.ui.drawDefaultModelName
 import app.inku.mobile.data.model.CanvasAspects
 import app.inku.mobile.data.model.CatalogSelection
 import app.inku.mobile.data.model.ColorCatalogs
@@ -61,9 +64,6 @@ internal fun DrawDefaultsSettingsPanel(
     val strings = LocalStrings.current
     var purpose by remember { mutableStateOf(DrawDefaultPurpose.Describe) }
     val entry = state.drawDefaults.forPurpose(purpose)
-    val publishedModels = remember(state.providerSettings) {
-        publishedModelIds(state.providerSettings)
-    }
 
     var catalogMenuOpen by remember { mutableStateOf(false) }
     var canvasMenuOpen by remember { mutableStateOf(false) }
@@ -272,34 +272,24 @@ internal fun DrawDefaultsSettingsPanel(
                     }
                 }
 
-                // Model selector
-                Box {
-                    DefaultPickerRow(
-                        label = strings.conditionModel,
-                        value = entry.modelId.ifBlank {
-                            if (isEn) "Use current model (${state.selectedModelId})" else "現在のモデルを使う（${state.selectedModelId}）"
+                // Model row, as the iPhone's: the name it draws with, opening
+                // the model sheet (author 2026-11-27: "iphone版に寄せて").
+                DefaultModelRow(
+                    label = if (purpose.isImageBased) strings.drawDefaultsVisionModel else strings.drawDefaultsDrawingModel,
+                    value = drawDefaultModelName(state, entry.modelId),
+                    onClick = { modelMenuOpen = true },
+                )
+                if (modelMenuOpen) {
+                    DrawDefaultModelPickerSheet(
+                        state = state,
+                        purpose = if (purpose.isImageBased) "vision" else "llm",
+                        initialModelId = entry.modelId,
+                        onConfirm = { modelId ->
+                            modelMenuOpen = false
+                            viewModel.updateDrawDefault(purpose, entry.copy(modelId = modelId))
                         },
-                        action = strings.conditionChange,
-                        onClick = { modelMenuOpen = true },
+                        onDismiss = { modelMenuOpen = false },
                     )
-                    DropdownMenu(expanded = modelMenuOpen, onDismissRequest = { modelMenuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(if (isEn) "Use current model" else "現在のモデルを使う") },
-                            onClick = {
-                                modelMenuOpen = false
-                                viewModel.updateDrawDefault(purpose, entry.copy(modelId = ""))
-                            },
-                        )
-                        publishedModels.forEach { modelId ->
-                            DropdownMenuItem(
-                                text = { Text(modelId, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                onClick = {
-                                    modelMenuOpen = false
-                                    viewModel.updateDrawDefault(purpose, entry.copy(modelId = modelId))
-                                },
-                            )
-                        }
-                    }
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -334,6 +324,32 @@ private fun DefaultSwitchRow(
             modifier = Modifier.weight(1f),
         )
         Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+    }
+}
+
+/** The iPhone's model row: the label, the model's name in up to two lines, and a chevron. */
+@Composable
+private fun DefaultModelRow(
+    label: String,
+    value: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = Dimens.spaceM),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f),
+        )
+        Text("›", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

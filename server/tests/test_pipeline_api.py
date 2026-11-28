@@ -281,7 +281,9 @@ def test_hole_provider_runs_after_current_safe_render_is_persisted(monkeypatch) 
     def provider(action: dict) -> dict:
         saved = store.saved[-1]
         assert saved["rendered"]["svg"] == "<svg><circle/></svg>"
-        assert saved["context"]["result"]["svg"] == "<svg><circle/></svg>"
+        # The drawing is saved once, in `rendered`; a restore puts it back
+        # into the result (11-28 review D2).
+        assert "svg" not in saved["context"]["result"]
         assert saved["snapshot"]["completion_ranges"] == record
         order.append("provider")
         return {

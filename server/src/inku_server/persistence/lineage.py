@@ -428,3 +428,16 @@ class LineageStore:
                 "nodes": payload_nodes,
                 "edges": [self._lineage_edge_to_dict(edge) for edge in edges],
             }
+
+    def lineage_node_readable(self, user_id: str, node_id: str) -> bool:
+        """Whether the caller may read this one lineage node.
+
+        The colophon list asks only this; building the whole branch for it read
+        every work on the path with its SVG and threw it away (11-28 review D1).
+        """
+        actor = self.actor_of_fn(user_id)
+        with self.session_factory() as session:
+            return session.query(LineageNodeRow.id).filter(
+                LineageNodeRow.id == node_id,
+                access._readable_node(actor),
+            ).first() is not None

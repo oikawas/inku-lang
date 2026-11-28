@@ -348,8 +348,7 @@ def api_okugaki_list(
 
     Returns 404 when the lineage is not found for the caller.
     """
-    branch = _db.get_lineage_branch(actor["id"], node_id)
-    if branch is None:
+    if not _db.lineage_node_readable(actor["id"], node_id):
         raise HTTPException(status_code=404, detail="lineage not found")
     return [OkugakiItem(**item) for item in _db.list_okugaki(actor["id"], node_id)]
 

@@ -1479,7 +1479,7 @@ public final class AppModel {
               !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         do {
             let paperID = canvasID
-            let fit = await chooseCanvasFit(source: source, paperID: paperID, presentation: presentation)
+            let fit = await chooseCanvasFit(source: source, language: imported?.language, paperID: paperID, presentation: presentation)
             guard fit != .cancel, !isBusy, canvasID == paperID else { return false }
             var request = try bootstrap.request(inputMode: "ddl", source: source, description: "",
                 language: imported?.language ?? instructionLanguage(for: source), catalogID: catalogID, canvasID: paperID,
@@ -1503,7 +1503,7 @@ public final class AppModel {
             let target = paperID ?? options["canvas_aspect_id"].string ?? work.renderCanvasAspectID ?? canvasID
             let unchanged = !forceEdit && source == work.ddl
                 && work.stage1Model == nextDrawingModelReference && work.stage2Model == nextDrawingModelReference
-            let fit = await chooseCanvasFit(source: source, recordedWork: unchanged ? work : nil,
+            let fit = await chooseCanvasFit(source: source, language: work.instructionLangResolved, recordedWork: unchanged ? work : nil,
                                              paperID: target, presentation: presentation)
             guard fit != .cancel, !isBusy else { return false }
             if fit == .contain, unchanged { return await drawFittedSavedWork(work, paperID: target) }
@@ -3222,14 +3222,14 @@ extension AppModel {
         return value
     }
 
-    private func chooseCanvasFit(source: String, recordedWork: SavedWork? = nil, paperID: String,
+    private func chooseCanvasFit(source: String, language: String? = nil, recordedWork: SavedWork? = nil, paperID: String,
                                  presentation: CanvasFitPresentation) async -> CanvasFitChoice {
         guard let paper = canvases.first(where: { $0.id == paperID }),
               let target = CanvasRatio(width: Int(paper.widthRatio), height: Int(paper.heightRatio)) else { return .paper }
         let recorded = recordedWork.flatMap { work in
             canvases.first { $0.id == (work.renderCanvasAspectID ?? work.renderCanvasAspect) }
         }.flatMap { CanvasRatio(width: Int($0.widthRatio), height: Int($0.heightRatio)) }
-        guard let basis = CanvasRatio.declared(in: source) ?? recorded, basis != target else { return .paper }
+        guard let basis = CoreCanvasRatio.declared(in: source, language: language ?? instructionLanguage(for: source)) ?? recorded, basis != target else { return .paper }
         guard canvasFitQuestion == nil else { return .cancel }
         let question = CanvasFitQuestion(ratio: basis, paper: paper, presentation: presentation)
         if let handler = canvasFitChoiceHandler {

@@ -3,7 +3,6 @@ use std::collections::BTreeMap;
 use inku_ddl::{
     MacroExpansionLimits, NormalizedDdlDocument, ResolvedInstructionLanguage, ScoreErrorPolicy,
     ScoreLoweringContext, ScoreLoweringOutcome, compile_ddl_to_score,
-    map_compiler_render_execution,
 };
 use inku_render::render::render;
 use inku_render::types::{CanvasSize, Color, RenderOptions, RenderRequest, SvgProfile};
@@ -60,15 +59,11 @@ fn actual_compiler_touching_reaches_render_and_stop_continue() {
         assert!(output.svg.contains("instruction_001_line_blue"));
         assert!(output.svg.contains("instruction_002_circle_green"));
         assert_eq!(output.metadata.execution.is_some(), conflict);
-        let joined =
-            map_compiler_render_execution(&execution, score, output.metadata.execution.as_ref())
-                .unwrap();
-        assert_eq!(joined.rendered_origins.len(), 3);
     }
 }
 
 #[test]
-fn actual_compiler_score_reaches_checked_connected_render_and_exact_owner_join() {
+fn actual_compiler_score_reaches_checked_connected_render() {
     let source = concat!(
         "place one red line at center. ",
         "place one blue arc at center connected to the previous shape."
@@ -102,8 +97,4 @@ fn actual_compiler_score_reaches_checked_connected_render_and_exact_owner_join()
     assert!(output.svg.contains("instruction_000_line_red"));
     assert!(output.svg.contains("instruction_001_arc_blue"));
     assert!(output.metadata.execution.is_none());
-    let joined =
-        map_compiler_render_execution(&execution, &score, output.metadata.execution.as_ref())
-            .expect("renderer result joins to the exact compilation owners");
-    assert_eq!(joined.rendered_origins, execution.instruction_origins());
 }

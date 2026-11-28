@@ -1,19 +1,15 @@
 use inku_ddl::{
     CompilerExecutionDisposition, CompilerExecutionOmissionUnit, CompilerLockState,
-    CompilerRenderExecutionError, CompilerRenderOwner, MacroDefinition, MacroExpansionLimits,
-    MacroLock, NormalizedDdlDocument, ResolvedInstructionLanguage, ScoreDiagnosticDisposition,
-    ScoreErrorPolicy, ScoreFieldGap, ScoreInstructionField, ScoreInstructionOrigin,
-    ScoreLoweringContext, ScoreLoweringOutcome, ScoreOmissionUnit, SemanticPreviousReference,
-    SemanticRelationKind, compile_ddl_to_score, compile_typed_ddl, map_compiler_render_execution,
-    saijiki_asset, stage15_transformation_input,
+    MacroDefinition, MacroExpansionLimits, MacroLock, NormalizedDdlDocument,
+    ResolvedInstructionLanguage, ScoreDiagnosticDisposition, ScoreErrorPolicy, ScoreFieldGap,
+    ScoreInstructionField, ScoreInstructionOrigin, ScoreLoweringContext, ScoreLoweringOutcome,
+    ScoreOmissionUnit, SemanticPreviousReference, SemanticRelationKind, compile_ddl_to_score,
+    compile_typed_ddl, saijiki_asset, stage15_transformation_input,
 };
 use inku_render::checked_performance::resolve_checked_performance;
 use inku_render::performance::PerformanceRequest;
 use inku_score::math::DetFloat;
-use inku_score::{
-    Canvas, Color, GroundMaterial, Primitive, RelationType, ScoreExecutionDiagnostic,
-    ScoreExecutionDisposition, ScoreExecutionReason, ScoreExecutionSummary, canonical_score_digest,
-};
+use inku_score::{Canvas, Color, GroundMaterial, Primitive, RelationType, ScoreExecutionReason};
 
 const LIMITS: MacroExpansionLimits = MacroExpansionLimits {
     max_invocations: 8,
@@ -766,13 +762,6 @@ fn touching_explicit_facts_and_omission_chain_keep_original_dependencies() {
             summary.diagnostics[0].disposition,
             inku_score::ScoreExecutionDisposition::RelationOmitted
         );
-        let joined = map_compiler_render_execution(&execution, score, Some(summary)).unwrap();
-        assert_eq!(
-            joined.rendered_origins[1],
-            ScoreInstructionOrigin::SourceInstruction {
-                instruction_index: 1
-            }
-        );
     }
 }
 
@@ -897,12 +886,6 @@ fn touching_flat_macro_color_binding_has_same_effective_score_and_performance() 
         omitted.execution.as_ref().unwrap().diagnostics[0].disposition,
         inku_score::ScoreExecutionDisposition::RelationOmitted
     );
-    let joined =
-        map_compiler_render_execution(&conflict, score, omitted.execution.as_ref()).unwrap();
-    assert!(matches!(
-        joined.diagnostics[0].owner,
-        CompilerRenderOwner::Instruction(ScoreInstructionOrigin::MacroEmit { .. })
-    ));
 }
 
 #[test]
@@ -987,13 +970,6 @@ fn declared_normal_scale_is_fixed_for_touching_and_preserves_omission_owner() {
                 resolve_checked_performance(request(), ScoreErrorPolicy::OmitAndContinue).unwrap();
             // Only the touch is removed; both emits are still drawn.
             assert_eq!(continued.original_instruction_indices(), [0, 1]);
-            let joined =
-                map_compiler_render_execution(&execution, score, continued.execution.as_ref())
-                    .unwrap();
-            assert!(matches!(
-                joined.diagnostics[0].owner,
-                CompilerRenderOwner::Instruction(ScoreInstructionOrigin::MacroEmit { .. })
-            ));
         }
     }
 }
@@ -2382,153 +2358,6 @@ fn nonadjacent_macro_connected_keeps_emits_and_reports_relation_omission_in_both
             )
         }));
     }
-}
-
-#[test]
-fn checked_render_indices_join_only_to_the_exact_compiler_score_and_owner() {
-    let result = execute(
-        concat!(
-            "place one red line at center. ",
-            "place one blue line at center connected to the previous shape."
-        ),
-        &[],
-        LIMITS,
-        ScoreErrorPolicy::Stop,
-    );
-    let score = result.score().unwrap();
-    let summary = ScoreExecutionSummary {
-        input_score_digest: canonical_score_digest(score).unwrap(),
-        diagnostics: vec![ScoreExecutionDiagnostic {
-            instruction_index: 1,
-            anchor_index: None,
-            dependency_instruction_index: Some(0),
-            reason: ScoreExecutionReason::NumericConnectedPositionConflict,
-            disposition: ScoreExecutionDisposition::Omitted,
-        }],
-        rendered_instruction_indices: vec![0],
-    };
-    let joined = map_compiler_render_execution(&result, score, Some(&summary)).unwrap();
-    assert_eq!(
-        joined.rendered_origins,
-        [ScoreInstructionOrigin::SourceInstruction {
-            instruction_index: 0
-        }]
-    );
-    assert_eq!(
-        joined.diagnostics[0].owner,
-        CompilerRenderOwner::Instruction(ScoreInstructionOrigin::SourceInstruction {
-            instruction_index: 1
-        })
-    );
-
-    let mut different = score.clone();
-    different.background = Color::Black;
-    assert!(map_compiler_render_execution(&result, &different, Some(&summary)).is_err());
-
-    let definition = definition_from(
-        r#"{"schema":"inku.macro-definition.v1","namespace":"Path","heading":"OwnerPair","version":"1.0.0","parameters":{},"components":{},"body":[{"op":"emit","binding":"first","fields":{"shape":{"expr":"semantic_ref","category":"shape","id":"line"},"movement":{"expr":"semantic_ref","category":"movement","id":"place"},"place":{"expr":"semantic_ref","category":"place","id":"center"},"color":{"expr":"semantic_ref","category":"color","id":"red"}}},{"op":"emit","binding":"second","fields":{"shape":{"expr":"semantic_ref","category":"shape","id":"line"},"movement":{"expr":"semantic_ref","category":"movement","id":"place"},"place":{"expr":"semantic_ref","category":"place","id":"center"},"color":{"expr":"semantic_ref","category":"color","id":"blue"}}},{"op":"relation","kind":"connected","from":"first","to":"second"}]}"#,
-    );
-    let macro_result = execute_locked(
-        "｛OwnerPair｝",
-        &[definition],
-        LIMITS,
-        ScoreErrorPolicy::Stop,
-    );
-    let macro_score = macro_result.score().unwrap();
-    let macro_summary = ScoreExecutionSummary {
-        input_score_digest: canonical_score_digest(macro_score).unwrap(),
-        ..summary
-    };
-    let macro_joined =
-        map_compiler_render_execution(&macro_result, macro_score, Some(&macro_summary)).unwrap();
-    assert!(matches!(
-        &macro_joined.diagnostics[0].owner,
-        CompilerRenderOwner::Instruction(ScoreInstructionOrigin::MacroEmit {
-            binding: Some(binding),
-            ..
-        }) if binding.local_name == "second"
-    ));
-
-    let anchor_definition = definition_from(
-        r#"{"schema":"inku.macro-definition.v1","namespace":"Path","heading":"AnchorOwner","version":"1.0.0","parameters":{},"components":{},"body":[{"op":"emit","binding":"mark","fields":{"shape":{"expr":"semantic_ref","category":"shape","id":"line"},"movement":{"expr":"semantic_ref","category":"movement","id":"place"},"place":{"expr":"semantic_ref","category":"place","id":"center"},"color":{"expr":"semantic_ref","category":"color","id":"red"}}},{"op":"anchor","name":"origin","fields":{"place":{"expr":"semantic_ref","category":"place","id":"center"}}}]}"#,
-    );
-    let anchor_result = execute_locked(
-        "｛AnchorOwner｝",
-        &[anchor_definition],
-        LIMITS,
-        ScoreErrorPolicy::Stop,
-    );
-    let anchor_score = anchor_result.score().unwrap();
-    assert_eq!(anchor_result.anchor_origins().len(), 1);
-    let anchor_summary = ScoreExecutionSummary {
-        input_score_digest: canonical_score_digest(anchor_score).unwrap(),
-        diagnostics: vec![ScoreExecutionDiagnostic {
-            instruction_index: 0,
-            anchor_index: Some(0),
-            dependency_instruction_index: None,
-            reason: ScoreExecutionReason::InvalidTransformGroup,
-            disposition: ScoreExecutionDisposition::Omitted,
-        }],
-        rendered_instruction_indices: vec![0],
-    };
-    let anchor_joined =
-        map_compiler_render_execution(&anchor_result, anchor_score, Some(&anchor_summary)).unwrap();
-    assert!(matches!(
-        &anchor_joined.diagnostics[0].owner,
-        CompilerRenderOwner::Anchor(inku_ddl::ScoreAnchorOrigin::MacroAnchor { target, .. })
-            if target.local_name == "origin"
-    ));
-}
-
-#[test]
-fn checked_render_owner_join_rejects_a_summary_produced_from_another_score() {
-    let compilation_a = execute(
-        concat!(
-            "place one red line at center. ",
-            "place one blue line at center connected to the previous shape."
-        ),
-        &[],
-        LIMITS,
-        ScoreErrorPolicy::Stop,
-    );
-    let compilation_b = execute(
-        concat!(
-            "place one green line at center. ",
-            "place one yellow line at center connected to the previous shape."
-        ),
-        &[],
-        LIMITS,
-        ScoreErrorPolicy::Stop,
-    );
-    let mut score_b = compilation_b.score().unwrap().clone();
-    score_b.instructions[1]
-        .relation
-        .as_mut()
-        .unwrap()
-        .position_authority = None;
-    let rendered_b = resolve_checked_performance(
-        PerformanceRequest {
-            score: &score_b,
-            performance_seed: None,
-            composition_seed: None,
-            canvas: None,
-        },
-        ScoreErrorPolicy::OmitAndContinue,
-    )
-    .expect("B retains its independent first instruction");
-    let summary_b = rendered_b
-        .execution
-        .as_ref()
-        .expect("B records its omission");
-
-    assert_eq!(
-        map_compiler_render_execution(
-            &compilation_a,
-            compilation_a.score().unwrap(),
-            Some(summary_b),
-        ),
-        Err(CompilerRenderExecutionError::ScoreIdentityMismatch)
-    );
 }
 
 #[test]

@@ -48,7 +48,6 @@ pub use plan_resources::{
     preflight_composition_plan, select_composition_plan_resources,
 };
 pub mod relation_reference;
-pub mod render_execution;
 pub mod saijiki;
 pub mod saijiki_migration;
 pub use saijiki_migration::{
@@ -200,10 +199,6 @@ pub use relation_reference::{
     RelationReferenceEvidenceDiagnosticKind, RelationReferenceEvidenceResult,
     RelationReferenceOccurrence, RelationReferenceOccurrenceKind,
     collect_relation_reference_evidence,
-};
-pub use render_execution::{
-    CompilerRenderDiagnostic, CompilerRenderExecution, CompilerRenderExecutionError,
-    CompilerRenderOwner, map_compiler_render_execution,
 };
 pub use saijiki::{
     CanonicalPreviousReference, CanonicalRelationForm, CanonicalRelationIdentity,

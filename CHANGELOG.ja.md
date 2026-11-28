@@ -8,10 +8,6 @@
 
 ## 未リリース
 
-- core：まとまりの位置（「配置を変える」の 9 か所の候補と箱）を、1 回の要求の中で同じ文を読み直さずに作るようにしました。60 行の DDL では、まとまりの画面を開くたびに約 2,200 回の 1 行の compile が走っていました。答えは変えていません。11-26 の保存した作品の 7,490 本で、前と後の答えが全て同じで、全部を作る時間は 67 秒から 24 秒になりました。
-
-- 共有 core から、どこからも呼ばれていないコードを消しました（利用者に見える変化はありません）。消した物：`inku-ddl` の英語の限定詞の句・句の位相・不透明な主辞の evidence の 3 つのモジュール（試験と fixture を含む）、`source_canvas_ratio`、`resolve_instruction_language_for_ui`、`WORK_PLAN_SCHEMA_ID`、Stage 1.5 の実行射影の使われていない `context` 引数、コンパイラと描画の診断をつなぐ `render_execution`、`inku-render` の `contact` モジュール、`Score::uses_joint_relations`、UniFFI の export `stage1_system_projection`（`inku-pipeline` の関数は残る）、`LawsBasis::law_names`、Python の出口 `pipeline_description_label_spans`・`pipeline_composition_names`（UniFFI・JNI の呼び出しは残る）、`propose_description_edit` と権限の動作 `commit_description_edit`、既定の引数を渡すだけの `build_description_composition_prompt`・`check_composition`、`other_answer`（作者の決定の注は `search_and_other` に移した）。描画・依頼・保存済みの作品は今までどおりです。
-
 - Swift：系譜の画面のスクロールで、カードを作り直さないようにしました。スクロールの位置は、動いている間、毎コマ系譜の状態に書かれていて、そのたびに見えている全部のカードが作り直されていました（8 節点の系譜で、位置の書き込み 1 回につき 8 枚）。位置は、戻す時にだけ読む別の置き場に持ちます。全体図を閉じた時・木を替えた時に位置が戻るのは今までどおりです。カードはライブラリのタイルと同じく、受け取った値を比べ、ほかのカードのチェックなどでは作り直しません。モデルの名・親の辺・見える節点は、画面の組み立てごとに 1 回だけ求めます。
 
 - Swift：iPhone のライブラリで、スクロールで現れるタイル・行ごとの仕事を減らしました。長押しのメニューの項目は、メニューの部品の中で作り、タイルと行は値だけを渡します。一覧の形の行も、タイルと同じく受け取った値を比べ、日付は 1 回だけ整形し、モデルの行はグリッドと同じ覚えを使います。タイルの星・推敲の印・選択の印は、影ごと 1 枚の画にしてから置きます（見た目は同じ）。「さらに読む」の行を遅延の並びの中に移し、末に近づくたびに次の 120 件を足すようにしました（SWIFT_SPEC の決まりのとおり）。今までは並びの外にあったので、120 作品を越えると、末まで行っても続きを読まない時と、途中で全作品を一度に読む時がありました（825 作品の DB の写しで、シミュレータで確かめました）。作品を開く時は、読み込み済みの並びで先に開き、最後の作品の先は送った時に読みます。
@@ -856,6 +852,12 @@ macOSの`dh1`・`rh3`と正準JSON、指示言語の判定、記述ラベルの�
 Anthropicの対象Claudeモデルは通常描画とVisionでも思考用8,192 tokenを出力枠に加え、pipeline応答が `max_tokens` で切れたときは内容が読めても拒否して診断を残す。
 
 保存作品からランダムまたはVisionの自律推敲を開始できる。世代数、色・配置の対象、Wildを指定し、直前の作品を親として各世代を保存する。途中の世代は系譜専用、最終世代は通常の作品一覧にも表示する。Visionは作品画像への限定された助言を使い、観察と次の方向を表示する。画像の送信はこの専用助言requestに限り、既存の接続・ChatGPTプランのsession pinを保つ。
+
+## v2.15.429（2026-11-28 / Build 1505）
+
+- core：まとまりの位置（「配置を変える」の 9 か所の候補と箱）を、1 回の要求の中で同じ文を読み直さずに作るようにしました。60 行の DDL では、まとまりの画面を開くたびに約 2,200 回の 1 行の compile が走っていました。答えは変えていません。11-26 の保存した作品の 7,490 本で、前と後の答えが全て同じで、全部を作る時間は 67 秒から 24 秒になりました。
+
+- 共有 core から、どこからも呼ばれていないコードを消しました（利用者に見える変化はありません）。消した物：`inku-ddl` の英語の限定詞の句・句の位相・不透明な主辞の evidence の 3 つのモジュール（試験と fixture を含む）、`source_canvas_ratio`、`resolve_instruction_language_for_ui`、`WORK_PLAN_SCHEMA_ID`、Stage 1.5 の実行射影の使われていない `context` 引数、コンパイラと描画の診断をつなぐ `render_execution`、`inku-render` の `contact` モジュール、`Score::uses_joint_relations`、UniFFI の export `stage1_system_projection`（`inku-pipeline` の関数は残る）、`LawsBasis::law_names`、Python の出口 `pipeline_description_label_spans`・`pipeline_composition_names`（UniFFI・JNI の呼び出しは残る）、`propose_description_edit` と権限の動作 `commit_description_edit`、既定の引数を渡すだけの `build_description_composition_prompt`・`check_composition`、`other_answer`（作者の決定の注は `search_and_other` に移した）。描画・依頼・保存済みの作品は今までどおりです。
 
 ## v2.15.428（2026-11-28 / Build 1504）
 

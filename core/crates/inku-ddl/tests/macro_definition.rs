@@ -682,3 +682,69 @@ fn assert_required_invalid_coverage(ids: &HashSet<String>) {
         );
     }
 }
+
+/// A chain of components, each using the next, longer than any expansion can
+/// follow (16 on every host) is refused with a diagnostic, not by overflowing
+/// the stack of the thread that imports the package.
+#[test]
+fn a_chain_of_ten_thousand_components_is_refused_without_overflow() {
+    let validated = std::thread::Builder::new()
+        .stack_size(512 * 1024)
+        .spawn(|| {
+            let count = 10_000;
+            let components: serde_json::Map<String, Value> = (0..count)
+                .map(|index| {
+                    let body = if index + 1 < count {
+                        serde_json::json!([{"op": "use", "component": format!("c{}", index + 1), "arguments": {}}])
+                    } else {
+                        serde_json::json!([])
+                    };
+                    (format!("c{index}"), serde_json::json!({"parameters": {}, "body": body}))
+                })
+                .collect();
+            let raw = serde_json::json!({"schema": "inku.macro-definition.v1", "namespace": "macro", "heading": "chain", "version": "1.0.0", "parameters": {}, "components": components, "body": [{"op": "use", "component": "c0", "arguments": {}}]});
+            let definition = MacroDefinition::from_json(&raw.to_string()).unwrap();
+            definition
+                .validate()
+                .diagnostics()
+                .iter()
+                .map(|diagnostic| diagnostic.code().to_owned())
+                .collect::<Vec<_>>()
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+    assert!(
+        validated
+            .iter()
+            .any(|code| code == "resource_bound_overflow")
+    );
+}
+
+/// A chain as long as the check allows keeps its bound.
+#[test]
+fn a_chain_of_sixty_four_components_is_bounded() {
+    let count = 64;
+    let components: serde_json::Map<String, Value> = (0..count)
+        .map(|index| {
+            let body = if index + 1 < count {
+                serde_json::json!([{"op": "use", "component": format!("c{}", index + 1), "arguments": {}}])
+            } else {
+                serde_json::json!([])
+            };
+            (format!("c{index}"), serde_json::json!({"parameters": {}, "body": body}))
+        })
+        .collect();
+    let raw = serde_json::json!({"schema": "inku.macro-definition.v1", "namespace": "macro", "heading": "chain", "version": "1.0.0", "parameters": {}, "components": components, "body": [{"op": "use", "component": "c0", "arguments": {}}]});
+    let validation = MacroDefinition::from_json(&raw.to_string())
+        .unwrap()
+        .validate();
+    assert!(
+        validation
+            .diagnostics()
+            .iter()
+            .all(|diagnostic| diagnostic.code() != "resource_bound_overflow"),
+        "{:?}",
+        validation.diagnostics()
+    );
+}

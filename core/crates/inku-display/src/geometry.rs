@@ -222,12 +222,19 @@ pub fn region(intrinsic: (f64, f64), region: RasterRegionOptions) -> Result<Wind
 /// so what the viewer looks at comes first.
 pub fn tiles(window: RasterRegionOptions, side: u32) -> Vec<RasterRegionOptions> {
     let side = side.max(1);
+    // A window no check let through would make more tiles than any raster holds.
+    if check_pixels(window.width, window.height).is_err() {
+        return Vec::new();
+    }
     let (center_x, center_y) = (
         f64::from(window.x) + f64::from(window.width) / 2.0,
         f64::from(window.y) + f64::from(window.height) / 2.0,
     );
     let mut tiles = Vec::new();
-    let (right, bottom) = (window.x + window.width, window.y + window.height);
+    let (right, bottom) = (
+        window.x.saturating_add(window.width),
+        window.y.saturating_add(window.height),
+    );
     let mut y = window.y;
     while y < bottom {
         let height = side.min(bottom - y);
@@ -366,6 +373,16 @@ mod tests {
             width,
             height,
         }
+    }
+
+    /// A window at the end of the `u32` range stops at that end instead of
+    /// wrapping, and a window larger than any raster makes no tiles.
+    #[test]
+    fn tiles_of_a_window_past_the_range_do_not_wrap() {
+        let edge = tiles(window(u32::MAX - 100, 0, 1000, 10), TILE_SIDE);
+        assert_eq!(edge.len(), 1);
+        assert_eq!((edge[0].x, edge[0].width), (u32::MAX - 100, 100));
+        assert!(tiles(window(0, 0, u32::MAX, u32::MAX), 1).is_empty());
     }
 
     #[test]

@@ -991,7 +991,10 @@ fn marks_color_cycle(
     let mut per_mark = (0..marks)
         .map(|mark| {
             if shift {
-                colors[(mark * colors.len() / marks).min(colors.len() - 1)]
+                // In 64 bits: on a 32-bit host the product of a large count and
+                // several colors would wrap.
+                let run = (mark as u64 * colors.len() as u64 / marks as u64) as usize;
+                colors[run.min(colors.len() - 1)]
             } else {
                 colors[mark % colors.len()]
             }

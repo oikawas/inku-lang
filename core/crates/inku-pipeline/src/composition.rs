@@ -31,6 +31,17 @@ use sha2::{Digest, Sha256};
 /// with more is placed layer by layer (2026-10-21).
 pub const MAX_COMBINATIONS: u64 = 3_000_000;
 
+/// One combination of ranges is scored once per way its bare diagonal rows can
+/// run, up to this many ways (six such rows). A work with more scores the way
+/// every row runs its first way and each way only one row runs otherwise.
+const MAX_WAYS: u64 = 64;
+
+/// A work is searched through every combination only while the combinations
+/// times the ways each is scored stay within this many (three bare diagonal
+/// rows over every combination the search allows, the most a saved work had on
+/// 2026-11-26); a work past it is placed layer by layer.
+const MAX_SCORED_WAYS: u64 = MAX_COMBINATIONS * 8;
+
 /// A work placed layer by layer scores every combination of its first layers
 /// up to this many.
 const HEAD_COMBINATIONS: u64 = 200_000;
@@ -77,7 +88,36 @@ impl Frac {
     }
 
     fn half(self) -> Self {
-        Self::new(self.n, self.d * 2)
+        match self.d.checked_mul(2) {
+            Some(d) => Self::new(self.n, d),
+            None => Self::wide(i128::from(self.n), i128::from(self.d) * 2),
+        }
+    }
+
+    /// The fraction `n / d` worked out in 128 bits, for a sum or product whose
+    /// terms overflow 64 bits (a pinned layer's drawn box can have a large
+    /// denominator). In lowest terms it is exact when it fits 64 bits, as the
+    /// 64-bit arithmetic is; otherwise it is the nearest fraction over 2^30.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+    fn wide(n: i128, d: i128) -> Self {
+        let (mut a, mut b) = (n.abs(), d.abs());
+        while b != 0 {
+            (a, b) = (b, a % b);
+        }
+        let g = a.max(1);
+        let (n, d) = if d < 0 {
+            (-n / g, -d / g)
+        } else {
+            (n / g, d / g)
+        };
+        match (i64::try_from(n), i64::try_from(d)) {
+            (Ok(n), Ok(d)) => Self { n, d },
+            _ => {
+                const DENOMINATOR: i64 = 1 << 30;
+                let value = n as f64 / d as f64;
+                Self::new((value * DENOMINATOR as f64).round() as i64, DENOMINATOR)
+            }
+        }
     }
 }
 
@@ -96,21 +136,57 @@ impl PartialOrd for Frac {
 impl Add for Frac {
     type Output = Self;
     fn add(self, other: Self) -> Self {
-        Self::new(self.n * other.d + other.n * self.d, self.d * other.d)
+        let exact = (|| {
+            let n = self
+                .n
+                .checked_mul(other.d)?
+                .checked_add(other.n.checked_mul(self.d)?)?;
+            Some(Self::new(n, self.d.checked_mul(other.d)?))
+        })();
+        exact.unwrap_or_else(|| {
+            let (a, b, c, d) = (
+                i128::from(self.n),
+                i128::from(self.d),
+                i128::from(other.n),
+                i128::from(other.d),
+            );
+            Self::wide(a * d + c * b, b * d)
+        })
     }
 }
 
 impl Sub for Frac {
     type Output = Self;
     fn sub(self, other: Self) -> Self {
-        Self::new(self.n * other.d - other.n * self.d, self.d * other.d)
+        let exact = (|| {
+            let n = self
+                .n
+                .checked_mul(other.d)?
+                .checked_sub(other.n.checked_mul(self.d)?)?;
+            Some(Self::new(n, self.d.checked_mul(other.d)?))
+        })();
+        exact.unwrap_or_else(|| {
+            let (a, b, c, d) = (
+                i128::from(self.n),
+                i128::from(self.d),
+                i128::from(other.n),
+                i128::from(other.d),
+            );
+            Self::wide(a * d - c * b, b * d)
+        })
     }
 }
 
 impl Mul for Frac {
     type Output = Self;
     fn mul(self, other: Self) -> Self {
-        Self::new(self.n * other.n, self.d * other.d)
+        match (self.n.checked_mul(other.n), self.d.checked_mul(other.d)) {
+            (Some(n), Some(d)) => Self::new(n, d),
+            _ => Self::wide(
+                i128::from(self.n) * i128::from(other.n),
+                i128::from(self.d) * i128::from(other.d),
+            ),
+        }
     }
 }
 
@@ -1804,7 +1880,7 @@ fn other_of_with_totals<'a>(
     let keys = |choice: &[usize]| -> Vec<&str> { choice.iter().map(|i| region_key(*i)).collect() };
     let mut best: Option<(f64, Vec<usize>)> = None;
     let mut terms = Terms::default();
-    if work.combinations() > MAX_COMBINATIONS {
+    if !work.searched_whole() {
         for (layer, options) in work.options.iter().enumerate() {
             for &option in options {
                 if option == current[layer] {
@@ -2737,6 +2813,36 @@ impl<'a> Work<'a> {
             .fold(1, |product, o| product.saturating_mul(o.len() as u64))
     }
 
+    /// The most ways one combination of ranges is scored ([`Work::score`]).
+    fn ways(&self) -> u64 {
+        let most = |layer: usize| -> u64 {
+            self.options[layer]
+                .iter()
+                .map(|region| self.footprints[layer][*region].len() as u64)
+                .max()
+                .unwrap_or(1)
+        };
+        let all = (0..self.options.len())
+            .try_fold(1_u64, |product, layer| product.checked_mul(most(layer)));
+        match all {
+            Some(ways) if ways <= MAX_WAYS => ways,
+            _ => {
+                (0..self.options.len())
+                    .map(|layer| most(layer) - 1)
+                    .sum::<u64>()
+                    + 1
+            }
+        }
+    }
+
+    /// Whether the search scores every combination of ranges: not too many
+    /// combinations, and not too many ways to score over them all.
+    fn searched_whole(&self) -> bool {
+        let combinations = self.combinations();
+        combinations <= MAX_COMBINATIONS
+            && combinations.saturating_mul(self.ways()) <= MAX_SCORED_WAYS
+    }
+
     /// The work of the layers `keep` only, in that order, with the relations
     /// among them (`layers` and `reading` from [`part_of`]): how a placement of
     /// those layers scores while the other layers are not placed.
@@ -3044,7 +3150,10 @@ impl<'a> Work<'a> {
     /// printed instructions, so a work with such rows scores the mean over
     /// every way they can run (the first row's way changing first): each term
     /// is the mean of its values, none where a way lacks it, in the order the
-    /// ways first add them, and the total is their sum.
+    /// ways first add them, and the total is their sum. Past [`MAX_WAYS`] ways
+    /// (more than six such rows) the mean is over the way every row runs its
+    /// first way and, row by row, each way where that row alone runs otherwise,
+    /// so the ways grow with the rows instead of doubling with each.
     #[allow(clippy::cast_precision_loss)]
     fn score(&self, choice: &[usize], terms: &mut Terms) -> Score {
         let ways: Vec<&[Footprint]> = choice
@@ -3052,7 +3161,10 @@ impl<'a> Work<'a> {
             .enumerate()
             .map(|(i, region)| self.footprints[i][*region].as_slice())
             .collect();
-        let count: usize = ways.iter().map(|way| way.len()).product();
+        let all = ways
+            .iter()
+            .try_fold(1_usize, |product, way| product.checked_mul(way.len()))
+            .filter(|count| *count as u64 <= MAX_WAYS);
         let pick = |mut way: usize| -> Vec<&Footprint> {
             ways.iter()
                 .map(|footprints| {
@@ -3062,14 +3174,30 @@ impl<'a> Work<'a> {
                 })
                 .collect()
         };
-        if count == 1 {
+        if all == Some(1) {
             return self.score_placed(&pick(0), terms);
         }
+        let placements: Vec<Vec<&Footprint>> = match all {
+            Some(count) => (0..count).map(pick).collect(),
+            None => {
+                let first: Vec<&Footprint> = ways.iter().map(|footprints| &footprints[0]).collect();
+                let mut placements = vec![first.clone()];
+                for (layer, footprints) in ways.iter().enumerate() {
+                    for other in &footprints[1..] {
+                        let mut placed = first.clone();
+                        placed[layer] = other;
+                        placements.push(placed);
+                    }
+                }
+                placements
+            }
+        };
+        let count = placements.len();
         let mut scores = Vec::with_capacity(count);
         let mut each = Vec::with_capacity(count);
-        for way in 0..count {
+        for placed in &placements {
             let mut way_terms = Terms::default();
-            scores.push(self.score_placed(&pick(way), &mut way_terms));
+            scores.push(self.score_placed(placed, &mut way_terms));
             each.push(way_terms);
         }
         let n = count as f64;
@@ -3407,7 +3535,7 @@ fn search_work_with_totals(work: &Work<'_>) -> Result<(Searched, Option<Vec<f64>
     if combinations == 0 {
         return Err(Unsolved::NoRanges);
     }
-    if combinations > MAX_COMBINATIONS {
+    if !work.searched_whole() {
         return Ok((search_by_layers(work, combinations), None));
     }
     let sizes: Vec<usize> = work.options.iter().map(Vec::len).collect();
@@ -4048,6 +4176,27 @@ mod tests {
         }
     }
 
+    /// Fractions whose sum or product overflows 64 bits on the way (as a pinned
+    /// layer's drawn box with a large denominator can) come out exact when the
+    /// answer fits, and near it when it does not, instead of wrapping.
+    #[test]
+    fn fractions_past_sixty_four_bits_do_not_wrap() {
+        let (p, q) = (999_999_937_i64, 999_999_929_i64);
+        let a = frac(1, p * q);
+        assert_eq!(a + a, Frac::new(2, p * q));
+        assert_eq!(a - a, Frac::ZERO);
+        assert_eq!(frac(p * q, 3) * frac(3, p * q), Frac::ONE);
+        // Past 64 bits it is the nearest fraction over 2^30.
+        assert_eq!(frac(1, i64::MAX).half(), Frac::ZERO);
+        assert_eq!(
+            frac(i64::MAX - 1, i64::MAX).half(),
+            frac(i64::MAX / 2, i64::MAX)
+        );
+        let near = frac(1, p * q) + frac(1, p * q - 2);
+        assert!((near.f() - (1.0 / (p * q) as f64 + 1.0 / (p * q - 2) as f64)).abs() < 1e-9);
+        assert!(near.d <= 1 << 30 || near.d == p * q);
+    }
+
     #[test]
     fn fractions_compare_exactly_and_round_once() {
         assert!(frac(1, 3) < frac(1, 2));
@@ -4568,6 +4717,49 @@ mod tests {
                 assert_eq!(at, end, "{}", region.key);
             }
         }
+    }
+
+    /// Up to six bare diagonal rows a combination is scored over every way they
+    /// run; past six, over the way all run their first way and each way one
+    /// row alone runs otherwise, so the ways grow with the rows instead of
+    /// doubling with each (thirty rows: 31 ways, not a billion).
+    #[test]
+    fn many_bare_diagonal_rows_score_their_ways_one_row_at_a_time() {
+        let rows = |count: usize| vec![diagonal_row("diagonal"); count];
+        for (count, ways) in [(1, 2), (3, 8), (6, 64), (7, 8), (30, 31)] {
+            let layers = rows(count);
+            let reading = default_reading(&layers);
+            let work = Work::new(&layers, &reading, "white").expect("a work");
+            assert_eq!(work.ways(), ways, "{count} rows");
+        }
+        // Three rows, the most a saved work had: the whole search is as before.
+        let layers = rows(3);
+        let reading = default_reading(&layers);
+        let work = Work::new(&layers, &reading, "white").expect("a work");
+        assert_eq!(
+            work.searched_whole(),
+            work.combinations() <= MAX_COMBINATIONS
+        );
+        // Seven rows: the mean is over the eight ways named above.
+        let layers = rows(7);
+        let reading = default_reading(&layers);
+        let work = Work::new(&layers, &reading, "white").expect("a work");
+        let at = region_index("cell-20").expect("cell-20");
+        let choice = vec![at; 7];
+        let footprints: Vec<&[Footprint]> = (0..7)
+            .map(|layer| work.footprints[layer][at].as_slice())
+            .collect();
+        let first: Vec<&Footprint> = footprints.iter().map(|f| &f[0]).collect();
+        let mut totals = vec![work.score_placed(&first, &mut Terms::default()).void_cells];
+        for layer in 0..7 {
+            let mut placed = first.clone();
+            placed[layer] = &footprints[layer][1];
+            totals.push(work.score_placed(&placed, &mut Terms::default()).void_cells);
+        }
+        let score = work.score(&choice, &mut Terms::default());
+        assert_eq!(score.void_cells, sum(totals) / 8.0);
+        // Seven rows are past the whole search and are placed layer by layer.
+        assert!(!work.searched_whole());
     }
 
     /// A bare diagonal row runs either way, as the compiler chooses, so a

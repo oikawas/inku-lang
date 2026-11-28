@@ -963,6 +963,8 @@ fn asset_word_candidates(
 struct ParseMemo {
     candidates: HashMap<(usize, &'static str), Vec<Candidate>>,
     relative_heads: HashMap<(usize, &'static str), bool>,
+    /// The languages whose relative-scale heads were all evaluated, last first.
+    relative_heads_filled: Vec<&'static str>,
     left_ends: Option<Rc<LeftCandidateEnds>>,
     normalized_lock_names: Option<Rc<Vec<Option<Vec<String>>>>>,
 }
@@ -1953,6 +1955,43 @@ fn has_relative_scale_head_context(
     }) {
         return cached;
     }
+    if let Some(memo) = memo.as_ref() {
+        let first = !memo
+            .borrow()
+            .relative_heads_filled
+            .contains(&language.as_str());
+        if first {
+            memo.borrow_mut()
+                .relative_heads_filled
+                .push(language.as_str());
+            // Each head reads the candidates after it, and a relative-scale word
+            // among them reads its own head, so a long run of such words recursed
+            // once per word and overflowed a host thread's stack. Evaluating every
+            // head after such a word from the last to the first finds the later
+            // heads in the memo; the answer depends only on the source, the
+            // position and the language, so the order changes no answer.
+            for end in relative_scale_ends(edition, source, language)
+                .into_iter()
+                .rev()
+            {
+                let key = (end, language.as_str());
+                if memo.borrow().relative_heads.contains_key(&key) {
+                    continue;
+                }
+                let result =
+                    has_relative_scale_head_context_uncached(edition, source, end, language);
+                memo.borrow_mut().relative_heads.insert(key, result);
+            }
+            let cached = memo
+                .borrow()
+                .relative_heads
+                .get(&(start_byte, language.as_str()))
+                .copied();
+            if let Some(cached) = cached {
+                return cached;
+            }
+        }
+    }
     let result = has_relative_scale_head_context_uncached(edition, source, start_byte, language);
     if let Some(memo) = memo {
         memo.borrow_mut()
@@ -1962,14 +2001,53 @@ fn has_relative_scale_head_context(
     result
 }
 
+/// Every byte where a relative-scale word of `language` could end in `source`,
+/// ascending, matched as [`candidates_at`] matches the word's surface.
+fn relative_scale_ends(
+    edition: SaijikiEdition,
+    source: &str,
+    language: ResolvedInstructionLanguage,
+) -> Vec<usize> {
+    let forms = core_modifier_surface_forms_in(edition, language).relative_scale;
+    let mut ends = Vec::new();
+    for (start, _) in source.char_indices() {
+        for (surface, _) in forms {
+            let end = start + surface.len();
+            let matches = source.get(start..end).is_some_and(|actual| match language {
+                ResolvedInstructionLanguage::Ja => actual == *surface,
+                ResolvedInstructionLanguage::En => actual.eq_ignore_ascii_case(surface),
+            });
+            if matches {
+                ends.push(end);
+            }
+        }
+    }
+    ends.sort_unstable();
+    ends.dedup();
+    ends
+}
+
 fn has_relative_scale_head_context_uncached(
     edition: SaijikiEdition,
     source: &str,
     start_byte: usize,
     language: ResolvedInstructionLanguage,
 ) -> bool {
+    let memo = PARSE_MEMO.with(|slot| slot.borrow().clone());
     let mut cursor = start_byte;
     loop {
+        // The walk depends on the cursor alone, so from a position whose head
+        // is known it ends as that head's walk ended.
+        if cursor != start_byte
+            && let Some(known) = memo.as_ref().and_then(|memo| {
+                memo.borrow()
+                    .relative_heads
+                    .get(&(cursor, language.as_str()))
+                    .copied()
+            })
+        {
+            return known;
+        }
         while let Some(character) = source[cursor..].chars().next() {
             if !character.is_whitespace() {
                 break;
@@ -2773,6 +2851,43 @@ fn is_separator(character: char) -> bool {
 
 #[cfg(test)]
 mod tests {
+    /// A long run of relative-scale words compiles on a thread with the stack
+    /// of a host's background thread (512 KiB); 400 such words overflowed it.
+    #[test]
+    fn a_long_run_of_scale_words_compiles_on_a_small_stack() {
+        use crate::{
+            MacroExpansionLimits, NormalizedDdlDocument, ResolvedInstructionLanguage,
+            compile_typed_ddl,
+        };
+        let compiled = std::thread::Builder::new()
+            .stack_size(512 * 1024)
+            .spawn(|| {
+                for (source, language) in [
+                    (
+                        format!("{}円を置く。", "大きな".repeat(5000)),
+                        ResolvedInstructionLanguage::Ja,
+                    ),
+                    (
+                        format!("place one {}circle.", "big ".repeat(5000)),
+                        ResolvedInstructionLanguage::En,
+                    ),
+                ] {
+                    let document = NormalizedDdlDocument::new(source, language, vec![]).unwrap();
+                    let limits = MacroExpansionLimits {
+                        max_invocations: 16,
+                        max_depth: 16,
+                        max_evaluation_steps: 1000,
+                        max_nodes_per_invocation: 100,
+                        max_total_nodes: 500,
+                    };
+                    let _ = compile_typed_ddl(document, &[], None, limits);
+                }
+            })
+            .unwrap()
+            .join();
+        assert!(compiled.is_ok());
+    }
+
     #[test]
     fn p0_repeated_size_words_compile_in_both_languages() {
         use crate::{

@@ -1515,6 +1515,33 @@ fn finish(result: Value) -> Vec<u8> {
 mod tests {
     use super::*;
 
+    /// A saved or fetched model row that is not an object is passed over, not
+    /// indexed into: indexing a number or a string to write panics.
+    #[test]
+    fn a_model_row_that_is_not_an_object_does_not_panic() {
+        let previous = json!({"models": [7, "old", null, {"id": "kept"}, {"id": "gone"}]});
+        let rows = json!([1, "text", null, [], {"id": "kept"}, {"id": "new"}]);
+        let prepared = model_refresh::run(
+            &json!({"action": "refresh_prepare", "provider": "openai", "models": rows, "previous": previous}),
+        );
+        assert_eq!(prepared["models"], json!([{"id": "kept"}, {"id": "new"}]));
+        let finished = model_refresh::run(
+            &json!({"action": "refresh_finish", "models": prepared["models"], "previous": previous, "today": "2026-11-28"}),
+        );
+        let ids: Vec<&str> = finished["models"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|model| model["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids, ["kept", "new", "gone"]);
+        let applied = model_refresh::run(
+            &json!({"action": "access_apply", "models": [3, {"id": "b"}], "answers": [{"retired": "2026-10-28"}, {"retired": "2026-10-29"}]}),
+        );
+        assert_eq!(applied["models"][0], 3);
+        assert_eq!(applied["models"][1]["eol_date"], "2026-10-29");
+    }
+
     #[test]
     fn chatgpt_auth_addendum_cases() {
         let rows: Value = serde_json::from_str(include_str!(

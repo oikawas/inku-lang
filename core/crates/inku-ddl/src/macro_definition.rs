@@ -1095,7 +1095,10 @@ impl MacroDefinition {
         if !diagnostics.iter().any(|diagnostic| {
             matches!(
                 diagnostic.code,
-                "component_cycle" | "undefined_component" | "external_component_reference"
+                "component_cycle"
+                    | "undefined_component"
+                    | "external_component_reference"
+                    | "resource_bound_overflow"
             )
         }) {
             let mut memo = HashMap::new();
@@ -2103,17 +2106,34 @@ fn validate_component_cycles(
     let mut state = HashMap::<String, u8>::new();
     let mut reported = BTreeSet::new();
     for component in edges.keys() {
-        visit_component(component, edges, &mut state, &mut reported, diagnostics);
+        visit_component(component, 0, edges, &mut state, &mut reported, diagnostics);
     }
 }
 
+/// The longest chain of components using one another that a definition may
+/// hold. Expansion stops at a depth of 16 on every host, so a longer chain
+/// never expands; the check walks the chain by recursion, which a chain of
+/// thousands from an imported package would overflow.
+const MAX_COMPONENT_CHAIN: usize = 64;
+
 fn visit_component(
     component: &str,
+    depth: usize,
     edges: &BTreeMap<String, Vec<String>>,
     state: &mut HashMap<String, u8>,
     reported: &mut BTreeSet<String>,
     diagnostics: &mut Vec<MacroDefinitionDiagnostic>,
 ) {
+    if depth >= MAX_COMPONENT_CHAIN {
+        if reported.insert(component.to_owned()) {
+            push_diagnostic(
+                diagnostics,
+                "resource_bound_overflow",
+                format!("$.components.{component}"),
+            );
+        }
+        return;
+    }
     match state.get(component) {
         Some(2) => return,
         Some(1) => {
@@ -2132,7 +2152,7 @@ fn visit_component(
     if let Some(targets) = edges.get(component) {
         for target in targets {
             if edges.contains_key(target) {
-                visit_component(target, edges, state, reported, diagnostics);
+                visit_component(target, depth + 1, edges, state, reported, diagnostics);
             }
         }
     }

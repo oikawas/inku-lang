@@ -93,7 +93,8 @@ impl fmt::Display for RenderError {
                 formatter,
                 "rendered SVG contains a non-finite value from instruction {index}"
             ),
-            Self::InvalidCanvas => formatter.write_str("canvas size must be finite and positive"),
+            Self::InvalidCanvas => formatter
+                .write_str("canvas size must be finite, positive and within the canvas bounds"),
             Self::InvalidScore(reason) => write!(formatter, "invalid Score: {reason}"),
             Self::MarkTooLarge { instruction_index } => write!(
                 formatter,
@@ -389,6 +390,11 @@ fn check_mark_extent(
     }
 }
 
+/// The longest side of a canvas a host may ask for, in pixels.
+const MAX_CANVAS_SIDE: f64 = 1_000_000.0;
+/// The most a canvas's long side may be of its short side.
+const MAX_CANVAS_RATIO: f64 = 100.0;
+
 /// Refuse a request whose canvas or Score values no host could have produced.
 ///
 /// Both entry points check this before any expansion, because the work of
@@ -408,6 +414,17 @@ fn validate_request(request: &RenderRequest) -> Result<(), RenderError> {
         && canvas.height > 0.0
         && canvas.bleed.is_none())
     {
+        return Err(RenderError::InvalidCanvas);
+    }
+    // The paper's ground scatters a number of shapes in proportion to the long
+    // side over the short one. A host's canvas is a registered format (at most
+    // 5:1) a thousand pixels on its short side or so; these bounds stand far
+    // above every such canvas and refuse one whose ground could not be held.
+    let (long, short) = (
+        canvas.width.max(canvas.height),
+        canvas.width.min(canvas.height),
+    );
+    if long > MAX_CANVAS_SIDE || long / short > MAX_CANVAS_RATIO {
         return Err(RenderError::InvalidCanvas);
     }
     request
@@ -1559,6 +1576,43 @@ fn render_impl(
 mod tests {
     use super::*;
     use crate::types::{CanvasSize, RenderOptions};
+
+    /// The paper's ground grows with the canvas's long side over its short one,
+    /// so a canvas no registered format makes is refused before any drawing;
+    /// the widest format (47:20) and the tallest (1:5) still draw.
+    #[test]
+    fn a_canvas_far_past_every_format_is_refused() {
+        let request = |width: f64, height: f64| RenderRequest {
+            score: serde_json::from_value(serde_json::json!({"instructions": [
+                {"primitive":"circle", "center":[0.5,0.5], "radius":0.1, "color":"red"}
+            ]}))
+            .unwrap(),
+            options: RenderOptions {
+                resolved_color_map: Default::default(),
+                catalog_id: None,
+                canvas: CanvasSize::new(width, height),
+                canvas_aspect_id: "square".into(),
+                svg_profile: SvgProfile::Display,
+                render_seed: Some(17),
+                composition_seed: None,
+                wild: false,
+                error_policy: inku_score::ScoreErrorPolicy::OmitAndContinue,
+            },
+        };
+        for (width, height) in [(1000.0, 1000.0), (2350.0, 1000.0), (200.0, 1000.0)] {
+            assert!(validate_request(&request(width, height)).is_ok());
+        }
+        for (width, height) in [
+            (1_000_000.0, 1000.0),
+            (1000.0, 5.0),
+            (2_000_000.0, 2_000_000.0),
+        ] {
+            assert!(matches!(
+                validate_request(&request(width, height)),
+                Err(RenderError::InvalidCanvas)
+            ));
+        }
+    }
 
     #[test]
     fn instruction_prefix_keeps_the_resolved_marks_and_final_bytes() {

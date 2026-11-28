@@ -6,8 +6,11 @@ fn id(row: &Value) -> &str {
 fn prepare(provider: &str, rows: &Value, previous: &Value) -> Vec<Value> {
     let old = array(previous.get("models"));
     let known = array(catalog()["providers"][provider].get("models"));
+    // A host's row that is not an object is not a model: it is passed over, as
+    // `normalize_models` passes it, rather than indexed into (which panics).
     array(Some(rows))
         .iter()
+        .filter(|row| row.is_object())
         .map(|row| {
             let mut model = row.clone();
             if let Some(previous) = old.iter().find(|p| id(p) == id(row)) {
@@ -45,7 +48,7 @@ fn finish(rows: &Value, previous: &Value, today: &str) -> Value {
     let ids: HashSet<String> = models.iter().map(|m| id(m).to_owned()).collect();
     let mut retired: Vec<Value> = old
         .iter()
-        .filter(|p| !ids.contains(id(p)))
+        .filter(|p| p.is_object() && !ids.contains(id(p)))
         .map(|p| {
             let mut p = p.clone();
             p["eol"] = json!(true);
@@ -87,6 +90,11 @@ pub(super) fn run(request: &Value) -> Value {
             let Some(answer) = answers.next() else {
                 break;
             };
+            // The answers follow the rows `access_targets` gave, one each; a row
+            // that is not an object keeps its answer's turn and is left as it is.
+            if !model.is_object() {
+                continue;
+            }
             if let Some(date) = answer.get("retired") {
                 model["eol"] = json!(true);
                 model["eol_date"] = date.clone();

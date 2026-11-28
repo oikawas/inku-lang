@@ -1,5 +1,9 @@
 # inku Android Implementation Notes
 
+## 2026-11-28 The "Show the thinking" setting is removed
+
+The author's ruling in the Server and Web source review (08:22): remove `include_thinking` from the Server and from what Web, CLI and Android send. Android never sent it to the Server, and the value reached no drawing (the core does not read it either). The "Show the thinking" switch in the model selection dialog (shown for qwen3 only), the `includeThinking` state, the saving and reading of the `include_thinking` setting, and the `include_thinking` field of `model_selection` are removed. A saved `include_thinking` setting row is kept and not read.
+
 ## 2026-11-28 The camera development overlay and its machinery are removed
 
 The author's instruction: remove the development overlay and the view model's development machinery, which nothing called any more. Since 2026-11-26 (Step 5) a photo is drawn the ordinary way, through the image tab. Where the sections below describe camera development (its phases, retry, cancel, the model choice over the preview, the pending copy of the photo before saving), this section replaces them.

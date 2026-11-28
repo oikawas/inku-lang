@@ -1382,13 +1382,6 @@ private fun ModelSelectionDialog(state: InkuUiState, viewModel: InkuViewModel) {
                     selectedModelId = state.selectedModelId,
                     onSelectModel = viewModel::setSelectedModel,
                 )
-                if (state.selectedModelId.contains("qwen3")) {
-                    SettingCheckRow(
-                        checked = state.includeThinking,
-                        text = S.showThinking,
-                        onCheckedChange = viewModel::setIncludeThinking,
-                    )
-                }
             }
         },
         confirmButton = {

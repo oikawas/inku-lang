@@ -632,7 +632,6 @@ object InkuStringsJa : InkuStrings {
     override val demoSubtitle = "実行 / seed phrase / interval"
     override val demoRunAndSeed = "実行とシードフレーズ"
     override val history = "履歴"
-    override val showThinking = "思考を表示"
     override val providerKind = "接続形式"
     override val paint = "描画する"
     override val drawingModel = "描画モデル"

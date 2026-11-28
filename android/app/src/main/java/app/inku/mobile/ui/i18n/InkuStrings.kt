@@ -532,7 +532,6 @@ interface InkuStrings {
     val demoSubtitle: String
     val demoRunAndSeed: String
     val history: String
-    val showThinking: String
     val providerKind: String
     val paint: String
     val drawingModel: String

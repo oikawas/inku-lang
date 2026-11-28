@@ -658,7 +658,6 @@ object InkuStringsEn : InkuStrings {
     override val demoSubtitle = "Run / seed phrase / interval"
     override val demoRunAndSeed = "Run and seed phrase"
     override val history = "History"
-    override val showThinking = "Show the thinking"
     override val providerKind = "Connection type"
     override val paint = "Paint"
     override val drawingModel = "Drawing model"

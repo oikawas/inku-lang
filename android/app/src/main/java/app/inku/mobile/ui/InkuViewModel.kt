@@ -245,7 +245,6 @@ data class InkuUiState(
     val activeModelDownloadId: String? = null,
     val selectedModelId: String = CompatibilityConstants.defaultStage1Model,
     val selectedStage2ModelId: String = CompatibilityConstants.defaultStage2Model,
-    val includeThinking: Boolean = false,
     val modelSelectionOpen: Boolean = false,
     val catalogSelectionOpen: Boolean = false,
     val canvasSelectionOpen: Boolean = false,
@@ -1539,11 +1538,6 @@ class InkuViewModel @JvmOverloads constructor(
         warmupLiteRtModels(modelId)
     }
 
-    fun setIncludeThinking(enabled: Boolean) {
-        localState.value = localState.value.copy(includeThinking = enabled)
-        persistSetting("include_thinking", JSONObject().put("enabled", enabled).toString())
-    }
-
     fun setTab(tab: AppTab) {
         if (tab != AppTab.Settings) repository.chatGptPlan.cancelAuthorization()
         val current = localState.value
@@ -2160,7 +2154,6 @@ class InkuViewModel @JvmOverloads constructor(
             .put("stage2_model", unifiedModelId)
             .put("stage1_provider", selectedProvider)
             .put("stage2_provider", selectedProvider)
-            .put("include_thinking", current.includeThinking)
             .toString())
         localState.value = current.copy(
             selectedModelId = unifiedModelId,
@@ -4941,9 +4934,6 @@ class InkuViewModel @JvmOverloads constructor(
         val restoredUnifiedModel = (restoredStage1Model ?: restoredStage2Model)
             ?.let(DefaultModelDownloads::offeredOrStandard)
             ?: current.selectedModelId
-        val thinking = modelSelection?.optBoolean("include_thinking", current.includeThinking)
-            ?: settings["include_thinking"]?.let { JSONObject(it).optBoolean("enabled", current.includeThinking) }
-            ?: current.includeThinking
         // A work picked while this was reading -- the latest one at start-up,
         // or the reader's own pick -- has already set the catalog and canvas it
         // was drawn with. The saved values are for a start with no work on
@@ -4982,7 +4972,6 @@ class InkuViewModel @JvmOverloads constructor(
             batchRetryLimit = settings["batch_retry_limit"]?.let { JSONObject(it).optInt("value", 0).coerceIn(0, 5) } ?: 0,
             refinementElement = refinementElement,
             modelPurposes = parseModelPurposes(settings[SETTING_KEY_MODEL_PURPOSES]),
-            includeThinking = thinking,
             selectedModelId = restoredUnifiedModel,
             selectedStage2ModelId = restoredUnifiedModel,
         )

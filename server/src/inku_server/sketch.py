@@ -47,9 +47,3 @@ def sketch_state_of(
         return "not_applicable"
     return "off"
 
-
-def normalize_sketch_state(value: str | None) -> str | None:
-    if value is None:
-        return None
-    state = str(value).strip().lower()
-    return state if state in SKETCH_STATES else None

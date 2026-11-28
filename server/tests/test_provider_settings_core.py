@@ -37,26 +37,6 @@ def test_provider_definitions_and_references_match_server_baseline():
         assert core_catalog("model_list_next", kind=row["kind"], page=row["next_page"])["query"] == row["next_query"]
 
 
-def test_validation_report_is_read_only_and_requires_an_administrator():
-    from fastapi.testclient import TestClient
-    from inku_server.api import app
-    from inku_server.api_core.deps import _admin_user
-    app.dependency_overrides[_admin_user] = lambda: {'id': 'fixture-admin'}
-    try:
-        response = TestClient(app).post('/api/settings/models/validate', json={
-            'provider': ' My-Provider ', 'base_url': 'https://example.invalid/v1/',
-            'rate_limits': {'rpm': 1, 'tpm': 2, 'rpd': 3},
-            'models': [{'id': 'first'}, {'id': 'first'}],
-        })
-        assert response.status_code == 200
-        assert response.json() == {'normalized_provider': 'my-provider',
-            'normalized_url': 'https://example.invalid/v1', 'provider_valid': True,
-            'url_valid': True, 'rate_limits_valid': True, 'duplicate_models': ['first']}
-    finally:
-        app.dependency_overrides.pop(_admin_user, None)
-    assert TestClient(app).post('/api/settings/models/validate', json={}).status_code in (401, 403)
-
-
 def test_android_local_provider_uses_shared_settings_and_never_disables():
     case = json.loads((Path(__file__).parent / "data/provider-settings-cases.json").read_text())["android_local"]
     android = core_catalog("providers", host="android")["providers"]

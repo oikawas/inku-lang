@@ -241,7 +241,6 @@ export interface LangPack {
 	stage2Label: string;
 	providerLabel: string;
 	modelLabel: string;
-	showThinkingLabel: string;
 	modelSelectionSelected: (model: string) => string;
 	modelSelectionVisionHint: string;
 

@@ -41,19 +41,12 @@ def _owner(events):
     def callback(name):
         return lambda received: events.append((name, received))
 
-    def migrate_columns(connection, *, include_fts):
-        events.append(("columns", connection, include_fts))
-
     return _owner_type_or_fail()(
         Metadata(),
         session_factory,
         callback("default_group"),
         callback("permission_groups"),
         callback("bootstrap_admin"),
-        migrate_columns,
-        callback("role_mirror"),
-        callback("unowned_history"),
-        callback("identity_lineage"),
     ), session
 
 
@@ -90,30 +83,6 @@ def test_fresh_callback_uses_exact_session_kwargs_order_and_one_flush() -> None:
     ]
 
 
-def test_legacy_callback_preserves_columns_session_and_callback_order() -> None:
-    events = []
-    owner, session = _owner(events)
-    connection = object()
-
-    assert owner.apply_legacy(connection) is None
-    assert events == [
-        ("columns", connection, False),
-        (
-            "session",
-            {"bind": connection, "autocommit": False, "autoflush": False},
-        ),
-        ("session.enter", session),
-        ("default_group", session),
-        ("permission_groups", session),
-        ("bootstrap_admin", session),
-        ("role_mirror", session),
-        ("unowned_history", session),
-        ("identity_lineage", session),
-        ("flush", session),
-        ("session.exit", session),
-    ]
-
-
 def test_init_db_builds_owner_from_live_dependencies_and_assigns_outcome(
     monkeypatch,
 ) -> None:
@@ -123,7 +92,7 @@ def test_init_db_builds_owner_from_live_dependencies_and_assigns_outcome(
     metadata = object()
     engine = object()
     session_factory = object()
-    callbacks = [object() for _ in range(7)]
+    callbacks = [object() for _ in range(3)]
     enabled = object()
 
     class RecordingOwner:
@@ -134,9 +103,6 @@ def test_init_db_builds_owner_from_live_dependencies_and_assigns_outcome(
             return connection
 
         def seed_fresh(self, connection):
-            return connection
-
-        def apply_legacy(self, connection):
             return connection
 
     class Outcome:
@@ -159,10 +125,6 @@ def test_init_db_builds_owner_from_live_dependencies_and_assigns_outcome(
         "_ensure_default_user_group",
         "_ensure_permission_groups",
         "_ensure_bootstrap_admin",
-        "_migrate_columns",
-        "_migrate_roles_to_permission_groups",
-        "_assign_unowned_history_to_admin",
-        "_backfill_history_identity_and_lineage",
     )
     for name, callback in zip(callback_names, callbacks, strict=True):
         monkeypatch.setattr(db, name, callback)

@@ -49,7 +49,6 @@
 		visionProviderGroups: ProviderGroup[];
 		allowVisionSelection: boolean;
 		visionOnlySelection?: boolean;
-		includeThinking: boolean;
 		currentUser: SettingsUserItem | null;
 		uiMode: UiMode;
 		uiCustom: UiCustomVisibility;
@@ -102,7 +101,6 @@
 		visionProviderGroups,
 		allowVisionSelection,
 		visionOnlySelection = false,
-		includeThinking = $bindable(),
 		currentUser,
 		uiMode,
 		uiCustom,
@@ -289,7 +287,7 @@
 
 	{#if settingsMode === 'model'}
 		<ModelSelectionSettings
-			bind:includeThinking {stage1Provider} {stage1Model}
+			{stage1Provider} {stage1Model}
 			{visionProvider} {visionModel} {providerGroups} {visionProviderGroups} {allowVisionSelection} {visionOnlySelection}
 			{onSetStage1Provider} {onSetStage1Model} {onSetStage2Provider} {onSetStage2Model}
 			{onSetVisionProvider} {onSetVisionModel} onCancel={settings.close} onConfirm={onConfirmModelSelection}

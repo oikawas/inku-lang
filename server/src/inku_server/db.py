@@ -30,7 +30,6 @@ from .persistence.backup import (
 from .persistence import feedback as _feedback
 from .persistence import groups as _groups
 from .persistence import history as _history
-from .persistence import identities as _identities
 from .persistence import lineage as _lineage
 from .persistence import legacy_schema as _legacy_schema
 from .persistence import migrations as _migrations
@@ -106,7 +105,6 @@ _UI_MODES = _settings.UI_MODES
 _UI_CUSTOM_KEYS = _settings.UI_CUSTOM_KEYS
 _HISTORY_STRIP_FIELDS = _settings.HISTORY_STRIP_FIELDS
 _HISTORY_STRIP_FIELD_LIMIT = _settings.HISTORY_STRIP_FIELD_LIMIT
-_HISTORY_STRIP_FIELDS_DEFAULT = _settings.HISTORY_STRIP_FIELDS_DEFAULT
 
 
 def _loads_or_none(raw: str | None):
@@ -150,10 +148,6 @@ def init_db() -> None:
         _ensure_default_user_group,
         _ensure_permission_groups,
         _ensure_bootstrap_admin,
-        _migrate_columns,
-        _migrate_roles_to_permission_groups,
-        _assign_unowned_history_to_admin,
-        _backfill_history_identity_and_lineage,
     )
     try:
         outcome = ensure_current_schema(
@@ -239,15 +233,6 @@ def _canonical_json(value) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
-def _canvas_aspect_metadata(item: dict) -> tuple[str | None, float | None]:
-    canvas_aspect_id = item.get("render_canvas_aspect_id") or item.get("render_canvas_aspect")
-    if canvas_aspect_id is None:
-        return None, None
-    normalized = normalize_canvas_aspect_id(canvas_aspect_id)
-    ratio = item.get("render_canvas_aspect_ratio")
-    return normalized, ratio if ratio is not None else canvas_aspect_ratio_for_aspect(normalized)
-
-
 def _legacy_render_hash_for_item(item: dict) -> str:
     return _history.HistoryRenderHashService(_canonical_json, render_hash).legacy_render_hash_for_item(item)
 
@@ -258,39 +243,6 @@ def render_hash_for_item(item: dict) -> str:
 
 def render_hash_short(render_hash: str | None) -> str | None:
     return _history.render_hash_short(render_hash)
-
-
-def _row_hash_payload(row: HistoryRow) -> dict:
-    canvas_aspect_id, canvas_aspect_ratio = _canvas_aspect_metadata({
-        "render_canvas_aspect": row.render_canvas_aspect,
-        "render_canvas_aspect_id": row.render_canvas_aspect_id,
-        "render_canvas_aspect_ratio": row.render_canvas_aspect_ratio,
-    })
-    item = {
-        "input": row.input,
-        "ddl": row.ddl,
-        "score": json.loads(row.score) if row.score else {},
-        "svg": row.svg,
-        "catalog_id": row.catalog_id,
-        "render_build_number": row.render_build_number,
-        "render_engine_id": row.render_engine_id,
-        "render_engine_version": row.render_engine_version,
-        "render_canvas_aspect": row.render_canvas_aspect or canvas_aspect_id,
-        "render_canvas_aspect_id": canvas_aspect_id,
-        "render_canvas_aspect_ratio": canvas_aspect_ratio,
-        "render_color_catalog_id": row.render_color_catalog_id,
-        "render_color_catalog_name": row.render_color_catalog_name,
-        "render_color_catalog_sub": row.render_color_catalog_sub,
-        "render_seed": row.render_seed,
-        "render_wild": row.render_wild == "1",
-        "composition_seed": row.composition_seed,
-    }
-    if row.render_color_map is not None:
-        try:
-            item["render_color_map"] = json.loads(row.render_color_map)
-        except json.JSONDecodeError:
-            item["render_color_map"] = None
-    return item
 
 
 def _backfill_render_hashes(conn) -> None:
@@ -631,10 +583,6 @@ def _history_owner_user_id(session: Session | None = None) -> str | None:
     return _account_owner_resolver().history_owner_user_id(session)
 
 
-def admin_history_owner_id() -> str | None:
-    return _history_owner_user_id()
-
-
 # ---------------------------------------------------------------------------
 # Single-user mode
 #
@@ -769,10 +717,6 @@ def _backup_service() -> _BackupService:
         write_setting=_write_app_setting,
         update_setting=_update_app_setting,
     )
-
-
-def _normalize_db_backup_settings(settings: dict | None) -> dict:
-    return _backup_service().normalize_settings(settings)
 
 
 def get_db_backup_settings() -> dict:
@@ -958,20 +902,8 @@ def get_auth_settings() -> dict:
     return _auth_settings_store().get()
 
 
-def update_auth_settings(google_enabled: bool, local_enabled: bool) -> dict:
-    return _auth_settings_store().update(google_enabled, local_enabled)
-
-
-def _db_backup_file(kind: str, at_ms: int) -> Path:
-    return _backup_service().backup_file(kind, at_ms)
-
-
-def _copy_sqlite_database(destination: Path) -> None:
-    _backup_service().copy_sqlite_database(destination)
-
-
-def _prune_auto_backups(max_generations: int) -> None:
-    _backup_service().prune_auto_backups(max_generations)
+def update_auth_settings(local_enabled: bool) -> dict:
+    return _auth_settings_store().update(local_enabled)
 
 
 def create_db_backup(*, manual: bool = False) -> dict:
@@ -1458,29 +1390,6 @@ def delete_session(token: str) -> bool:
 
 def _end_user_sessions(session, user_id: str, *, keep_token: str | None = None) -> int:
     return _session_store().end_user_sessions(session, user_id, keep_token=keep_token)
-
-
-def _external_identity_store() -> _identities.ExternalIdentityStore:
-    return _identities.ExternalIdentityStore(SessionLocal, uuid.uuid4, _now_ms, _user_to_dict)
-
-
-def link_external_identity(
-    user_id: str,
-    *,
-    provider: str,
-    subject: str,
-    email: str | None = None,
-) -> dict:
-    return _external_identity_store().link_external_identity(
-        user_id,
-        provider=provider,
-        subject=subject,
-        email=email,
-    )
-
-
-def get_user_by_external_identity(provider: str, subject: str) -> dict | None:
-    return _external_identity_store().get_user_by_external_identity(provider, subject)
 
 
 def list_users_for_actor(actor: dict) -> list[dict]:

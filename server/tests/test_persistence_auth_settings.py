@@ -59,10 +59,10 @@ def test_settings_owns_auth_settings_and_db_delegates(
     monkeypatch.setattr(db._settings, "AuthSettingsStore", RecordingStore)
     monkeypatch.setattr(db, "_app_settings_store", lambda: dependency)
     assert db.get_auth_settings() == "get-sentinel"
-    assert db.update_auth_settings(True, False) == "update-sentinel"
+    assert db.update_auth_settings(False) == "update-sentinel"
     assert calls == [
         ("get", dependency, ()),
-        ("update", dependency, (True, False)),
+        ("update", dependency, (False,)),
     ]
 
 
@@ -75,12 +75,11 @@ def test_auth_environment_defaults_preserve_current_parsing() -> None:
     def getenv(key, default):
         return values.get(key, default)
 
+    # The Google switch left on 2026-11-28; its variable is no longer read.
     assert settings.auth_defaults_from_env(getenv) == {
-        "google_enabled": True,
         "local_enabled": False,
     }
     assert settings.auth_defaults_from_env(lambda _key, default: default) == {
-        "google_enabled": False,
         "local_enabled": True,
     }
 
@@ -107,14 +106,15 @@ def test_auth_store_preserves_stored_precedence_and_update() -> None:
         "INKU_AUTH_LOCAL_ENABLED": "false",
     }
     store = store_type(dependency, lambda key, default: values.get(key, default))
-    assert store.get() == {"google_enabled": False, "local_enabled": False}
-    assert store.update(1, 0) == {"google_enabled": True, "local_enabled": False}
+    # A stored Google switch from before 2026-11-28 is read past, not returned.
+    assert store.get() == {"local_enabled": False}
+    assert store.update(0) == {"local_enabled": False}
     assert dependency.calls == [
         ("read", settings.AUTH_SETTINGS_KEY),
         (
             "write",
             settings.AUTH_SETTINGS_KEY,
-            {"google_enabled": True, "local_enabled": False},
+            {"local_enabled": False},
         ),
     ]
 
@@ -125,7 +125,6 @@ def test_auth_store_preserves_missing_rows_and_exceptions() -> None:
         return default
 
     assert store_type(_AppSettings(None), defaults).get() == {
-        "google_enabled": False,
         "local_enabled": True,
     }
 

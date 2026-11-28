@@ -15,7 +15,6 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from .persistence.schema import AppSettingRow
 
-WINDOW_SECONDS = 62.0
 
 
 class RateLimitUnavailable(Exception):

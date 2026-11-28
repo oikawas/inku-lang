@@ -15,7 +15,6 @@
 		visionProviderGroups: ProviderGroup[];
 		allowVisionSelection: boolean;
 		visionOnlySelection?: boolean;
-		includeThinking: boolean;
 		onSetStage1Provider: (provider: Provider) => void;
 		onSetStage1Model: (model: string) => void;
 		onSetStage2Provider: (provider: Provider) => void;
@@ -29,7 +28,7 @@
 	let {
 		stage1Provider, stage1Model,
 		visionProvider, visionModel, providerGroups, visionProviderGroups,
-		allowVisionSelection, visionOnlySelection = false, includeThinking = $bindable(),
+		allowVisionSelection, visionOnlySelection = false,
 		onSetStage1Provider, onSetStage1Model, onSetStage2Provider, onSetStage2Model,
 		onSetVisionProvider, onSetVisionModel, onCancel, onConfirm
 	}: Props = $props();
@@ -109,12 +108,6 @@
 					{/if}
 				{/each}
 			</div>
-			{#if modelSelectionTab === 'shared' && stage1Model.includes('qwen3')}
-				<label class="check-row model-thinking-row">
-					<input type="checkbox" bind:checked={includeThinking} />
-					<span>{t().showThinkingLabel}</span>
-				</label>
-			{/if}
 	</div>
 		<div class="catalog-modal-foot">
 			<span class="model-selection-current">{catalogReady ? t().modelSelectionSelected(selectedName) : catalogLoad?.status() === 'error' ? t().modelCatalogLoadFailed : t().modelCatalogLoading}</span>

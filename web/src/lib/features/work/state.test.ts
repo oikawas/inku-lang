@@ -43,7 +43,7 @@ function imageWork(apiFetch: WorkStateDeps['apiFetch'], overrides: Partial<WorkS
 		models: { stage1Provider: () => 'openai', stage1Model: () => 'text-only',
 			stage2Provider: () => 'openai', stage2Model: () => 'text-only',
 			visionProvider: () => 'chatgpt', visionModel: () => 'vision',
-			includeThinking: () => false, available: () => [] },
+			available: () => [] },
 		...overrides,
 	} as unknown as WorkStateDeps);
 }
@@ -333,7 +333,7 @@ test('a batch drops the old single-work failure and retains its own line failure
 		models: {
 			stage1Provider: () => 'local-mlx', stage1Model: () => 'mlx-community/gemma-4-12B-it-4bit',
 			stage2Provider: () => 'local-mlx', stage2Model: () => 'mlx-community/gemma-4-12B-it-4bit',
-			includeThinking: () => false, available: () => []
+			available: () => []
 		},
 		canvasAspectId: () => 'square', resetTargetScopedState: () => {},
 		ensureVisibleLineageParentId: async () => null, showCanvas: () => {},
@@ -387,7 +387,7 @@ test('a new drawing uses the changed model and clears the preceding failure with
 		session: { updateGenerationCount: () => {} }, demo: { latestResult: null }, refinementSession: { gridBusy: false },
 		canvasViewport: { fit: () => {} }, history: () => ({}),
 		models: { stage1Provider: () => null, stage2Provider: () => null, stage1Model: () => model,
-			stage2Model: () => model, includeThinking: () => false, available: () => [] },
+			stage2Model: () => model, available: () => [] },
 		canvasAspectId: () => 'square', resetTargetScopedState: () => {}, showCanvas: () => {},
 	} as unknown as WorkStateDeps);
 	await assert.rejects(work.paintOne('red circle', { saveHistory: false }), /previous model failed/);
@@ -429,7 +429,7 @@ test('a saved sketch reaches authoring only for its description with sketching o
 		describeApiError: () => 'request captured', session: {}, history: () => ({}),
 		canvasViewport: {}, canvasAspectId: () => 'square',
 		models: { stage1Provider: () => 'openai', stage1Model: () => 'drawing',
-			stage2Provider: () => 'openai', stage2Model: () => 'drawing', includeThinking: () => false },
+			stage2Provider: () => 'openai', stage2Model: () => 'drawing' },
 	} as unknown as WorkStateDeps);
 	work.adoptSketch('original sketch', null, 'same description', 'generated');
 	await assert.rejects(work.authorDescription('same description'));
@@ -525,7 +525,7 @@ test('demo drawing sends its shared model to both stages even with a legacy stag
 		canvasViewport: { fit: () => {} }, canvasAspectId: () => 'square', resetTargetScopedState: () => {}, showCanvas: () => {},
 		models: { stage1Provider: () => 'chatgpt', stage1Model: () => 'drawing',
 			stage2Provider: () => 'openai', stage2Model: () => 'legacy-other',
-			includeThinking: () => false, available: () => [] },
+			available: () => [] },
 	} as unknown as WorkStateDeps);
 	await work.startDemo();
 	assert.equal(body?.stage1_model, 'chatgpt:drawing');

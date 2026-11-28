@@ -62,7 +62,6 @@ The distributed web image sets `BODY_SIZE_LIMIT`, the request limit of the proxy
 | `INKU_BOOTSTRAP_ADMIN_PASSWORD` | Initial administrator password |
 | `INKU_ALLOW_INSECURE_BOOTSTRAP_ADMIN` | Permit a password shorter than eight characters. **Do not set this in production** |
 | `INKU_AUTH_LOCAL_ENABLED` | Sign-in with username and password (default `true`) |
-| `INKU_AUTH_GOOGLE_ENABLED` | Sign-in with Google (default `false`) |
 | `INKU_SINGLE_USER` | Single-user mode: settle on one person and sign them in automatically (**code default `0`; default `1` in the source-build `compose.yaml`; default `0` in the released-image `deploy/compose.yaml` (sign-in required)**). **Does not engage on a database with no administrator** |
 
 The account is created only when a password is set and the DB contains no users. Passwords shorter than eight characters are rejected. Remove the secret from the environment after initial creation.
@@ -254,7 +253,7 @@ An administrator uses `User management` in Settings to create users and change m
 
 Setting a password again ends the account's other sessions: a reset by an administrator or by `inku-admin reset-password` ends all of them, and a person's own change ends all but the one that made it.
 
-**The last member of `admins` can be neither removed from the group nor deleted** (409); make someone else an administrator first. Turning local sign-in off (`inku-cli config update --local-auth false`) is refused with 409 as well: the Google switch exists, but nothing signs anyone in through it, so local sign-in is the only way in.
+**The last member of `admins` can be neither removed from the group nor deleted** (409); make someone else an administrator first. Turning local sign-in off (`inku-cli config update --local-auth false`) is refused with 409 as well: there is no other sign-in method, so local sign-in is the only way in.
 
 One member may hold several permission groups; where they overlap the stronger one decides (a member holding `admins` and `leaders` passes as `admins`). A user group — the organisational unit — is a separate thing: one per member, and independent of permission.
 
@@ -510,7 +509,7 @@ This version refuses to turn local sign-in off, but a setting made by an earlier
    # without the CLI
    curl -X PUT http://127.0.0.1:8101/api/auth/config \
      -H 'Content-Type: application/json' \
-     -d '{"google_enabled": false, "local_enabled": true}'
+     -d '{"local_enabled": true}'
    ```
 
 4. Put `INKU_SINGLE_USER` back, restart, and confirm that you can sign in. For released images, restore `0` or remove the line from `.env`.

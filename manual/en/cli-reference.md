@@ -97,7 +97,7 @@ For limits they record the values used in `render_limits` and their origin in `r
 | `--provenance-file PATH` | Read the source note from a UTF-8 file; `-` means stdin |
 | `--vision-model MODEL` | The Vision model that writes the DDL. Defaults to the one saved with `models --vision-model` |
 
-With `--image`, the description, `--input-mode`, the sketch flags, `--route`, `--composition`, `--wild`, `--stage1-provider` / `--stage1-model` and `--include-thinking` are refused. The color catalog, seeds, `--limits`, `--out-dir`, `--png` and `--save-history` work as for a description.
+With `--image`, the description, `--input-mode`, the sketch flags, `--route`, `--composition`, `--wild`, `--stage1-provider` / `--stage1-model` are refused. The color catalog, seeds, `--limits`, `--out-dir`, `--png` and `--save-history` work as for a description.
 
 ```sh
 uv run inku-cli paint --image photo.jpg --provenance "Taken by the Kamo River, Kyoto, October 2026" --vision-model chatgpt:gpt-6-luna --save-history -o ./out --png
@@ -141,7 +141,6 @@ Variation is retired. The old amplitude and seed flags are rejected. Saved varia
 | `--stage1-provider` / `--stage1-model` | The drawing model, written as `provider:model` (for example `chatgpt:gpt-6-luna`), used for both stages. `--stage1-provider` is only shown in the run summary and is not sent |
 | `--instruction-lang {auto,ja,en}` | The language of the instructions (DDL) written from the description; `auto` follows the description's language |
 | `--ui-lang LANG` | The value recorded as the UI language |
-| `--include-thinking` | Accepted for compatibility only; the server always returns `thinking` as null |
 
 batch additionally takes `--continue-on-error`, `--summary-json PATH`, and `--composition-count N`.
 
@@ -331,7 +330,6 @@ Of the nine render limits, the four current ones (`max_expanded_primitives`, `ma
 
 | Flag | Contents |
 |---|---|
-| `--google-auth true\|false` | Stores the Google sign-in switch only; nothing signs in through it yet. Omitted, it is left unchanged |
 | `--local-auth true\|false` | Local sign-in cannot be turned off, so only `true` is accepted. `false` is refused with 409. Omitted, it is left unchanged |
 | `--backup-interval N` | The interval between automatic DB backups, in days. Omitted, it is left unchanged. [Server Configuration §8](server-configuration.md#8-backup-and-recovery) |
 | `--backup-generations N` | The number of automatic DB backup generations to keep. Each time a new automatic backup is made, older ones beyond this count are deleted |

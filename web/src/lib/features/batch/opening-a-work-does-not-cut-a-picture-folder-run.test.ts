@@ -96,7 +96,7 @@ function pictureWork(fetch: (path: string, init?: RequestInit) => Promise<Respon
 		resetTargetScopedState: () => {}, showCanvas: () => {}, requestConfirmation: () => {},
 		models: { stage1Provider: () => 'openai', stage1Model: () => 'm', stage2Provider: () => 'openai',
 			stage2Model: () => 'm', visionProvider: () => 'openai', visionModel: () => 'v',
-			includeThinking: () => false, available: () => [] },
+			available: () => [] },
 	} as unknown as WorkStateDeps);
 	return { work, refreshed: () => refreshed };
 }

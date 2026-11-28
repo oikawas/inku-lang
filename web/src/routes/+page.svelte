@@ -584,7 +584,6 @@
 			stage2Model: () => stage2Model,
 			visionProvider: () => visionProvider,
 			visionModel: () => visionModel,
-			includeThinking: () => includeThinking,
 			available: () => availableModelCatalog
 		},
 		canvasAspectId: effectiveCanvasAspectId,
@@ -1462,7 +1461,6 @@
 	let visionProvider  = $state<Provider>('');
 	let visionModel     = $state<string>('');
 	let okugakiModel    = $state<string>('');
-	let includeThinking = $state(false);
 	let currentResultStarState = $state<HistoryStarProjection | null>(null);
 	const visibleThumbCount = $derived(Math.max(1, Math.floor((windowWidth - 40) / 89)));
 	const history = new HistoryBrowsingState({
@@ -3613,7 +3611,6 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			visionProviderGroups={availableVisionModelCatalog}
 			allowVisionSelection={modelSelectionAllowVision}
 			visionOnlySelection={modelSelectionVisionOnly}
-			bind:includeThinking
 			currentUser={session.currentUser}
 			uiMode={session.uiMode}
 			uiCustom={session.uiCustom}

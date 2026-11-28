@@ -370,7 +370,6 @@ export const ja: LangPack = {
 	stage2Label: "補完",
 	providerLabel: '接続先：',
 	modelLabel: 'モデル：',
-	showThinkingLabel: '思考を表示',
 	modelSelectionSelected: (model) => `選択中 ${model}`,
 	modelSelectionVisionHint: '画像を読むVision処理に使うモデルを選択します。',
 

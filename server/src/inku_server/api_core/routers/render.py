@@ -219,9 +219,6 @@ class InterpretRequest(BaseModel):
     model: str | None = Field(
         default=None, description="Stage 1 モデル名 (未指定時は利用者の Stage 1 既定)"
     )
-    include_thinking: bool = Field(
-        default=False, description="qwen3 の <think> 内容を別フィールドで返すか"
-    )
     instruction_lang: str = Field(default="auto", description="指示文言語 (auto / ja / en)")
     ui_lang: str | None = Field(default=None, description="UI表示言語")
     expand_intermediate: bool = Field(default=False, description="Deprecated compatibility field; ignored")
@@ -246,7 +243,6 @@ class PaintRequest(BaseModel):
     stage1_input: str | None = Field(default=None, max_length=100_000, description="Stage 1 が実際に読む文字列 (記述に文脈を注入したもの)。省略時は description")
     stage1_model: str | None = Field(default=None, description="Stage 1 モデル名")
     stage2_model: str | None = Field(default=None, description="Stage 2 モデル名")
-    include_thinking: bool = Field(default=False, description="Stage 1 の思考を返すか")
     instruction_lang: str = Field(default="auto", description="指示文言語 (auto / ja / en)")
     ui_lang: str | None = Field(default=None, description="UI表示言語")
     color_map: dict[str, str] | None = Field(default=None, description="Deprecated: ignored; catalog_id is resolved server-side")

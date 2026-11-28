@@ -42,7 +42,6 @@ DESCRIPTION_READING_KINDS = frozenset({
     "composition_form_change",
 })
 
-_MAX_DEPTH = 256
 
 def replay_ddls(session, ancestry) -> dict[str, str]:
     """The DDL, spacing aside, of each work on either end of a `replay` edge in

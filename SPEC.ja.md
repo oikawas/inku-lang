@@ -2744,7 +2744,7 @@ App rail のユーザーメニューは、ログイン中の利用者のプロ�
 
 設定の可視性は権限グループに応じる。**DB 設定は `admins` グループに属する利用者にだけ見える。ユーザー管理は `admins` と `leaders` に見え、`leaders` には自分の組織グループの通常ユーザーだけが現れる**（作者裁定・2026-09-26。API と CLI は以前から `leaders` にこの範囲を許していた）。`leaders` の画面には権限グループと組織グループの選択、組織グループの管理を出さない —— サーバーはどれも `admins` にしか許さない。プラグインタブはログイン中の全利用者に見えるが、**プラグイン設定の変更とプラグインストレージの更新 API は `admins` に制限する。**
 
-**サーバーから管理者と入口を失わせない（2026-09-26）。** 最後の `admins` を外す変更と、その利用者の削除は 409 で断る —— 起きてしまうと、`admins` を与える設定そのものが `admins` 専用で、`inku-admin` はパスワードの再設定しかできず、単独利用モードも管理者の居ない DB では働かないため、製品の中に戻る道が無い。同じ理由で、ローカルログインを止める要求（`PUT /api/auth/config` の `local_enabled: false`）も 409 で断る。Google ログインの切り替えは保存されるが、それで誰かがログインする実装は無く、ローカルログインが唯一の入口である。
+**サーバーから管理者と入口を失わせない（2026-09-26）。** 最後の `admins` を外す変更と、その利用者の削除は 409 で断る —— 起きてしまうと、`admins` を与える設定そのものが `admins` 専用で、`inku-admin` はパスワードの再設定しかできず、単独利用モードも管理者の居ない DB では働かないため、製品の中に戻る道が無い。同じ理由で、ローカルログインを止める要求（`PUT /api/auth/config` の `local_enabled: false`）も 409 で断る。Google ログインの実装は無く（保存するだけだった切り替えは 2026-11-28 に外した）、ローカルログインが唯一の入口である。
 
 **ブラウザが他サイト発と示した変更要求は断る（2026-09-26）。** `POST`・`PUT`・`PATCH`・`DELETE` のうち `Sec-Fetch-Site: cross-site` を持ち、`Origin` が CORS の許可（`INKU_CORS_ORIGINS` と localhost）に無いものを 403 にする。単独利用モードは資格情報の無い要求を持ち主（管理者）として答えるので、他サイトのページが持ち主のブラウザに本文の無い `POST`（バックアップ、サムネイル再構築、プラグイン再読込）を送らせれば、CORS の事前確認なしに管理者として実行された。CLI と Android はこの header を送らず、Web の中継は `same-origin` を渡すので影響を受けない。
 
@@ -2803,7 +2803,7 @@ CLI の設定はローカルで編集可能である。ベース URL・プロバ
 
 `inku-cli paint` と `inku-cli batch` は `--input-mode paint|ddl` に対応する。既定の `paint` モードは自然言語の入力を `/api/paint` へ送り、指示書を書く →（穴が残れば）補完 → compile（中間フィルタを含む）→ 描画のパイプライン全体を走らせる。`--input-mode ddl` は入力テキストを**既に正規化された DDL** として扱い、指示書を書く工程を飛ばして `/api/compose` へ送る。`--input-mode ddl --save-history` を使うと、CLI は compose の結果を `POST /api/history` で保存するので、出力は通常のサーバー履歴に現れる。`/api/compose` は compile（プラグインの書き下しと中間フィルタ）の後の**実効 DDL** を返し、CLI の出力と履歴はその実効 DDL を使う — DDL から描画までのベンチマークの対応を保つためである。
 
-`inku-cli paint --image PATH` は Web の画像タブと同じ API を同じ順で呼ぶ。画像のバイト列を `POST /api/pipeline/images` へ送り、`POST /api/pipeline/variations` を `kind=image`・来歴（`--provenance` / `--provenance-file`、既定は空）を `text` として始め、run が終わるまで待ち、Score が届いたら `perform` を頼む。options も画像タブと同じで、Vision モデル（`--vision-model`、既定は CLI の Vision 設定）を両段に、写生なし・wild なし・`--instruction-lang` の値（既定`auto`）・`canvas_fit=contain` を送る。紙は `--canvas-aspect` が無ければ `canvas_format_id=image`（画像の比に近い紙）。pipeline は既定で保存するので、CLI は `save_history` を必ず送り、`--save-history` が無ければ `false` にする。保存した作品は来歴と `image_ddl` を記述とは別の欄に持つ。記述・`--input-mode`・写生・`--wild`・描画モデル・`--include-thinking` は併用を断る。CLI が中断されたときは run に `cancel` を送る。
+`inku-cli paint --image PATH` は Web の画像タブと同じ API を同じ順で呼ぶ。画像のバイト列を `POST /api/pipeline/images` へ送り、`POST /api/pipeline/variations` を `kind=image`・来歴（`--provenance` / `--provenance-file`、既定は空）を `text` として始め、run が終わるまで待ち、Score が届いたら `perform` を頼む。options も画像タブと同じで、Vision モデル（`--vision-model`、既定は CLI の Vision 設定）を両段に、写生なし・wild なし・`--instruction-lang` の値（既定`auto`）・`canvas_fit=contain` を送る。紙は `--canvas-aspect` が無ければ `canvas_format_id=image`（画像の比に近い紙）。pipeline は既定で保存するので、CLI は `save_history` を必ず送り、`--save-history` が無ければ `false` にする。保存した作品は来歴と `image_ddl` を記述とは別の欄に持つ。記述・`--input-mode`・写生・`--wild`・描画モデルは併用を断る。CLI が中断されたときは run に `cancel` を送る。
 
 CLI は指示文の言語を `--instruction-lang auto|ja|en` で送る。既定の `auto` は、画像以外では入力テキストから日本語か英語かを解決する。画像は来歴を読まず `--ui-lang` を使い、未指定・未対応なら日本語にする。
 

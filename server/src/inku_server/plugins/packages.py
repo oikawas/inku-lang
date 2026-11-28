@@ -297,10 +297,6 @@ class PluginPackageManager:
     def get(self, package_id: str) -> PluginPackage | None:
         return next((package for package in self.packages() if package.id == package_id), None)
 
-    @staticmethod
-    def names_a_package(plugin_id: str) -> bool:
-        """Whether an id has a package's shape (`Namespace.name`) rather than a document file name's."""
-        return bool(_PACKAGE_ID_RE.match(plugin_id))
 
     def has(self, package_id: str) -> bool:
         if package_id == "Nature.leaves":

@@ -166,7 +166,7 @@ def test_paint_payload_drops_none_values():
     assert payload["description"] == "一滴の墨"
     assert payload["stage1_model"] == "gemma"
     assert payload["save_history"] is True
-    assert payload["include_thinking"] is False
+    assert "include_thinking" not in payload
     assert payload["catalog_id"] == "default"
     assert "color_map" not in payload
     assert payload["stage2_model"] == "gemma"
@@ -2080,10 +2080,10 @@ SENDER_PARITY_FLAGS = [
 # What a bare `paint TEXT` puts on the wire today. Frozen deliberately: the whole
 # point of the change is that adding the new keys must not alter the request of
 # a run that names none of them, or every past bench stops being comparable.
+# include_thinking left on 2026-11-28: the Server never read it (11-28 review C4).
 PAYLOAD_KEYS_WITHOUT_FLAGS = {
     "catalog_id",
     "description",
-    "include_thinking",
     "instruction_lang",
     "save_history",
     "stage1_input",
@@ -2096,7 +2096,6 @@ PAYLOAD_KEYS_BEFORE = {
     "composition_seed",
     "description",
     "history_input",
-    "include_thinking",
     "instruction_lang",
     "render_seed",
     "save_artifacts",
@@ -2110,7 +2109,6 @@ PAYLOAD_KEYS_BEFORE = {
 # Every pre-existing flag, so that the "all keys" count is measured and not assumed.
 ALL_PRIOR_FLAGS = [
     "--stage1-model", "s1",
-    "--include-thinking",
     "--ui-lang", "ja",
     "--save-history",
     "--save-artifacts",
@@ -2152,9 +2150,10 @@ def test_paint_payload_without_the_new_flags_is_byte_for_byte_the_old_request():
 
 
 def test_paint_payload_grows_by_exactly_the_five_keys():
-    """14 keys before, 19 after -- and the 14 are the same 14.
+    """13 keys before, 18 after -- and the 13 are the same 13.
 
-    The new keys were six until `interpretation_seed` left with the
+    It was 14 and 19 until `include_thinking` left with the `--include-thinking`
+    flag (2026-11-28; the Server never read it). The new keys were six until `interpretation_seed` left with the
     `--interpretation-seed` flag (2026-10-14).
 
     It was 17 and 25 until the staffage level was folded away (v2.11.0) and
@@ -2166,11 +2165,11 @@ def test_paint_payload_grows_by_exactly_the_five_keys():
     argv = ["paint", "一滴の墨", *ALL_PRIOR_FLAGS]
     prior_only = cli._paint_payload(parser.parse_args(argv), "一滴の墨")
     assert set(prior_only) == PAYLOAD_KEYS_BEFORE
-    assert len(prior_only) == 14
+    assert len(prior_only) == 13
 
     new_flags = [item for argv_fragment, _, _ in SENDER_PARITY_FLAGS for item in argv_fragment]
     everything = cli._paint_payload(parser.parse_args([*argv, *new_flags]), "一滴の墨")
-    assert len(everything) == 19
+    assert len(everything) == 18
     assert set(everything) - PAYLOAD_KEYS_BEFORE == {key for _, key, _ in SENDER_PARITY_FLAGS}
 
 

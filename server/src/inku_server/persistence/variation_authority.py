@@ -59,16 +59,6 @@ LAWS_RECORD_KEYS = ("laws_layers", "laws_basis")
 # The host's records a saved work keeps, each only when the run made it: the
 # tokens its sends used by stage (2026-10-26).
 _OPTIONAL_HOST_CONTEXT_KEYS = ("provider_usage", "chunk_plugin_offers")
-_PIPELINE_DIAGNOSTIC_KEYS = frozenset(
-    {
-        "upstream_diagnostics",
-        "downstream_diagnostics",
-        "resource_omissions",
-        "relation_omissions",
-        "render_diagnostics",
-        "resource_execution",
-    }
-)
 _U64_MAX = (1 << 64) - 1
 _ORIGINS = frozenset({"stage1_generated", "user_authored_ddl"})
 _AUTHORITIES = frozenset(
@@ -662,14 +652,6 @@ def _read_saved_context(row: Mapping[str, Any]) -> tuple[dict[str, Any], dict[st
         if key in host:
             projected[key] = host[key]
     return projected, shared.get("diagnostics")
-
-
-def history_pipeline_diagnostics(
-    row: Mapping[str, Any],
-) -> dict[str, object] | None:
-    """Read only diagnostics frozen on this exact immutable history link."""
-    _, pipeline_diagnostics = _read_saved_context(row)
-    return pipeline_diagnostics
 
 
 def history_link_records(

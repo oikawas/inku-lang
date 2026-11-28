@@ -19,9 +19,9 @@ from time import monotonic
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
+from inku_analysis import composition_family
 from inku_analysis.rasterizer import svg_to_png
 
-from .feature_analysis import composition_family
 from .model_settings import provider_for_model
 from .vision_client import check_vision_access, vision_connection, vision_text
 

@@ -49,7 +49,7 @@ function pictureWork(due: boolean) {
 		resetTargetScopedState: () => {}, showCanvas: () => {},
 		models: { stage1Provider: () => 'openai', stage1Model: () => 'm', stage2Provider: () => 'openai',
 			stage2Model: () => 'm', visionProvider: () => 'openai', visionModel: () => 'v',
-			includeThinking: () => false, available: () => [] },
+			available: () => [] },
 		requestConfirmation: (confirmation: Confirmation) => { asked.push(confirmation); },
 		imageUploadNotice: { due: () => due, acknowledge: () => { acknowledged += 1; } },
 	} as unknown as WorkStateDeps);

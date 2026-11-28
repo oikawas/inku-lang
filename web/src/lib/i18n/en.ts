@@ -372,7 +372,6 @@ export const en: LangPack = {
 	stage2Label: "Completion",
 	providerLabel: 'Provider:',
 	modelLabel: 'Model:',
-	showThinkingLabel: 'Show thinking',
 	modelSelectionSelected: (model) => `Selected ${model}`,
 	modelSelectionVisionHint: 'Choose the model used for Vision processing of images.',
 

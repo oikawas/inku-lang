@@ -547,7 +547,7 @@ class SharedPipelineHost(
         val context = JSONObject(session.hostContextJson)
         val prompts = context.optJSONObject("system_prompts") ?: JSONObject()
         if (context.optJSONArray("system_prompt_stages") == null) {
-            context.put("system_prompt_stages", JSONArray(app.inku.mobile.llm.SharedProviderWire.promptStages()))
+            context.put("system_prompt_stages", JSONArray(listOf("sketch", "stage1", "composition", "stage2")))
         }
         session.hostContextJson = context.put("system_prompts", prompts.put(stage, record)).toString()
     }

@@ -70,14 +70,14 @@ def _band_ink(png: bytes, band: tuple[int, int]) -> tuple[int, int]:
 
 def test_t1_bundled_font_puts_ink_in_the_headnote_band():
     """Through `build_card`, so it is the product's own font wiring being measured."""
-    png = build_card(WORK, headnote=HEADNOTE, seed=4821)
+    png = build_card(WORK, headnote=HEADNOTE)
     ink, _ = _band_ink(png, _headnote_band("square", 1))
     assert ink > 0
 
 
 def test_t1_control_without_the_font_the_same_band_is_empty():
     """The control for the test above. It has no discriminating power alone."""
-    document = compose_card_svg(WORK, headnote=HEADNOTE, seed=4821)
+    document = compose_card_svg(WORK, headnote=HEADNOTE)
     width, height = LAYOUT_SIZES["square"]
     png = svg_to_png(document, width=width, height=height)
     ink, _ = _band_ink(png, _headnote_band("square", 1))
@@ -88,18 +88,18 @@ def test_t1_a_longer_headnote_is_drawn_wider():
     """Rules out an implementation that draws a constant regardless of the text."""
     widths = []
     for text in ("石", "石の匂いだけが残っている"):
-        png = build_card(WORK, headnote=text, seed=4821)
+        png = build_card(WORK, headnote=text)
         _, drawn = _band_ink(png, _headnote_band("square", 1))
         widths.append(drawn)
     assert widths[0] > 0
     assert widths[1] > widths[0] * 2
 
 
-# --- T-2: four things are typeset, each matched against its source -----------
+# --- T-2: three things are typeset, each matched against its source -----------
 
 
 def test_t2_the_picture_is_the_work_itself():
-    found = _elements(compose_card_svg(WORK, headnote=HEADNOTE, seed=4821))
+    found = _elements(compose_card_svg(WORK, headnote=HEADNOTE))
     assert "inku_card_work" in found
     nested = found["inku_card_work"]
     assert nested.tag == f"{SVG_NS}svg"
@@ -108,18 +108,20 @@ def test_t2_the_picture_is_the_work_itself():
 
 
 def test_t2_the_headnote_is_the_source_text():
-    found = _elements(compose_card_svg(WORK, headnote=HEADNOTE, seed=4821))
+    found = _elements(compose_card_svg(WORK, headnote=HEADNOTE))
     lines = found["inku_card_headnote"].findall(f"{SVG_NS}text")
     assert "".join(line.text or "" for line in lines) == HEADNOTE
 
 
-def test_t2_the_seed_is_the_last_four_digits_of_the_works_seed():
-    found = _elements(compose_card_svg(WORK, headnote=HEADNOTE, seed=917364821))
-    assert found["inku_card_seed"].text == "seed 4821"
+def test_t2_the_card_carries_no_seed():
+    # The author took the seed line off the card (2026-11-28).
+    document = compose_card_svg(WORK, headnote=HEADNOTE)
+    assert "inku_card_seed" not in _elements(document)
+    assert "seed" not in document
 
 
 def test_t2_the_seal_reads_inku():
-    found = _elements(compose_card_svg(WORK, headnote=HEADNOTE, seed=4821))
+    found = _elements(compose_card_svg(WORK, headnote=HEADNOTE))
     assert found["inku_card_seal"].text == "inku"
 
 
@@ -127,12 +129,12 @@ def test_t2_the_seal_reads_inku():
 
 
 def test_t3_seal_on_puts_exactly_one_seal_in():
-    found = _elements(compose_card_svg(WORK, headnote=HEADNOTE, seed=4821, seal=True))
+    found = _elements(compose_card_svg(WORK, headnote=HEADNOTE, seal=True))
     assert sum(1 for key in found if key == "inku_card_seal") == 1
 
 
 def test_t3_seal_off_puts_none_in():
-    document = compose_card_svg(WORK, headnote=HEADNOTE, seed=4821, seal=False)
+    document = compose_card_svg(WORK, headnote=HEADNOTE, seal=False)
     assert "inku_card_seal" not in _elements(document)
     assert ">inku<" not in document
 
@@ -145,7 +147,7 @@ def test_t3_seal_off_puts_none_in():
     [("square", 1080 / 1080), ("portrait", 1080 / 1350)],
 )
 def test_t4_the_output_carries_the_layouts_aspect_ratio(layout, ratio):
-    png = build_card(WORK, headnote=HEADNOTE, seed=4821, layout=layout)
+    png = build_card(WORK, headnote=HEADNOTE, layout=layout)
     image = Image.open(BytesIO(png))
     assert image.size == LAYOUT_SIZES[layout]
     assert image.width / image.height == pytest.approx(ratio)
@@ -154,30 +156,19 @@ def test_t4_the_output_carries_the_layouts_aspect_ratio(layout, ratio):
 @pytest.mark.parametrize(("layout", "size"), [("square", (540, 540)), ("portrait", (432, 540))])
 def test_a_chosen_height_sizes_the_card_and_keeps_its_shape(layout, size):
     # The clipboard copy asks for the bitmap's height; the width follows the page shape.
-    png = build_card(WORK, headnote=HEADNOTE, seed=4821, layout=layout, pixel_height=540)
+    png = build_card(WORK, headnote=HEADNOTE, layout=layout, pixel_height=540)
     assert Image.open(BytesIO(png)).size == size
-
-
-# --- T-5: the seed belongs to the work --------------------------------------
-
-
-def test_t5_a_different_work_shows_a_different_seed_tail():
-    first = _elements(compose_card_svg(WORK, headnote=HEADNOTE, seed=917364821))
-    second = _elements(compose_card_svg(WORK, headnote=HEADNOTE, seed=917360137))
-    assert first["inku_card_seed"].text == "seed 4821"
-    assert second["inku_card_seed"].text == "seed 0137"
-    assert first["inku_card_seed"].text != second["inku_card_seed"].text
 
 
 # --- T-9: a work with no headnote -------------------------------------------
 
 
 def test_t9_a_work_without_a_headnote_still_produces_a_card():
-    document = compose_card_svg(WORK, headnote="", seed=4821)
+    document = compose_card_svg(WORK, headnote="")
     found = _elements(document)
     assert "inku_card_headnote" not in found
     assert "inku_card_work" in found
-    png = build_card(WORK, headnote="", seed=4821)
+    png = build_card(WORK, headnote="")
     image = Image.open(BytesIO(png))
     assert image.size == LAYOUT_SIZES["square"]
 
@@ -185,6 +176,4 @@ def test_t9_a_work_without_a_headnote_still_produces_a_card():
 def test_the_family_written_into_the_svg_is_the_one_the_bundled_file_answers_to():
     """resvg matches on the typographic family name; a mismatch draws nothing."""
     assert FONT_PATH.exists()
-    assert f'font-family="{FONT_FAMILY}"' in compose_card_svg(
-        WORK, headnote=HEADNOTE, seed=4821
-    )
+    assert f'font-family="{FONT_FAMILY}"' in compose_card_svg( WORK, headnote=HEADNOTE)

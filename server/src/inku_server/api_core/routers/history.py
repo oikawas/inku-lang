@@ -517,9 +517,6 @@ def api_history_export_card(
                 # The headnote is the description the author typed; ja.ts calls the
                 # canvas overlay of this same text 詞書.
                 headnote=str(item.get("input") or ""),
-                # The seed that fixes the performance, so the tail identifies this
-                # picture rather than the variation it was drawn under.
-                seed=item.get("render_seed"),
                 layout=body.layout,
                 seal=body.seal,
                 pixel_height=body.height,

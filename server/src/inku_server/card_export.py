@@ -1,4 +1,4 @@
-"""Compose a work into a single shareable sheet: picture, headnote, seed, seal.
+"""Compose a work into a single shareable sheet: picture, headnote, seal.
 
 Typesetting happens here rather than in the browser because a card has to look
 the same wherever it was made. A browser draws the headnote in whatever font the
@@ -36,10 +36,11 @@ LAYOUT_SIZES: dict[str, tuple[int, int]] = {
     "portrait": (1080, 1350),
 }
 
-MARGIN = 72
-HEADNOTE_SIZE = 32
-HEADNOTE_LINE_HEIGHT = 54
-FOOTER_SIZE = 22
+MARGIN = 36
+# The type is two thirds of the first layout's 32 / 54 / 22 (author, 2026-11-28).
+HEADNOTE_SIZE = 64 / 3
+HEADNOTE_LINE_HEIGHT = 36
+FOOTER_SIZE = 44 / 3
 GAP = 40
 
 # The headnote is the description the author typed, and it has no length limit.
@@ -150,21 +151,10 @@ def wrap_headnote(text: str, *, max_em: float) -> list[str]:
     return lines
 
 
-def _seed_tail(seed: int | str | None) -> str | None:
-    """The last four digits of the seed, or None when the work carries no seed."""
-    if seed is None:
-        return None
-    digits = "".join(ch for ch in str(seed) if ch.isdigit())
-    if not digits:
-        return None
-    return digits[-4:].rjust(4, "0")
-
-
 def compose_card_svg(
     svg: str,
     *,
     headnote: str = "",
-    seed: int | str | None = None,
     layout: CardLayout = "square",
     seal: bool = True,
 ) -> str:
@@ -206,26 +196,18 @@ def compose_card_svg(
     if lines:
         parts.append('<g id="inku_card_headnote">')
         for index, line in enumerate(lines):
-            baseline = headnote_top + HEADNOTE_LINE_HEIGHT * (index + 1) - 12
+            baseline = headnote_top + HEADNOTE_LINE_HEIGHT * (index + 1) - 8
             parts.append(
-                f'<text x="{MARGIN}" y="{baseline}" font-family="{FONT_FAMILY}" '
-                f'font-size="{HEADNOTE_SIZE}" fill="{INK}">{escape(line)}</text>'
+                f'<text x="{MARGIN}" y="{baseline:.2f}" font-family="{FONT_FAMILY}" '
+                f'font-size="{HEADNOTE_SIZE:.2f}" fill="{INK}">{escape(line)}</text>'
             )
         parts.append("</g>")
-
-    tail = _seed_tail(seed)
-    if tail is not None:
-        parts.append(
-            f'<text id="inku_card_seed" x="{MARGIN}" y="{footer_baseline}" '
-            f'font-family="{FONT_FAMILY}" font-size="{FOOTER_SIZE}" fill="{SUBDUED}" '
-            f'letter-spacing="2">seed {tail}</text>'
-        )
 
     if seal:
         parts.append(
             f'<text id="inku_card_seal" x="{width - MARGIN}" y="{footer_baseline}" '
-            f'font-family="{FONT_FAMILY}" font-size="{FOOTER_SIZE}" fill="{SUBDUED}" '
-            f'text-anchor="end" letter-spacing="4">inku</text>'
+            f'font-family="{FONT_FAMILY}" font-size="{FOOTER_SIZE:.2f}" fill="{SUBDUED}" '
+            f'text-anchor="end" letter-spacing="2.67">inku</text>'
         )
 
     parts.append("</svg>")
@@ -236,7 +218,6 @@ def build_card(
     svg: str,
     *,
     headnote: str = "",
-    seed: int | str | None = None,
     layout: CardLayout = "square",
     seal: bool = True,
     pixel_height: int | None = None,
@@ -252,7 +233,7 @@ def build_card(
     if pixel_height is not None:
         width, height = max(1, round(width * pixel_height / height)), pixel_height
     document = compose_card_svg(
-        svg, headnote=headnote, seed=seed, layout=layout, seal=seal
+        svg, headnote=headnote, layout=layout, seal=seal
     )
     return svg_to_png(
         document,

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The shareable card (saved as PNG or copied to the clipboard) leaves less room around the picture: the margin on every side is halved (72 to 36 at 1080 pixels wide), and the headnote and the seal are set at two thirds of their size. The seed line is gone. The Web, the CLI and the copy all take the card from the Server, so they change together; the Mac app composes its own card and is unchanged.
+
 - Swift's iPhone library no longer hitches as it scrolls. The bounce of an upward flick back to the top showed the search row even with no finger pulling, and the next flick down hid it; each time the listing shifted and the library and every visible tile were built again (with a library of a few screens, at nearly every flick). The search row now shows only when a finger pulls 20pt or more past the top. An empty search still closes on a tap on the listing or an upward flick. A tile compares the values it is given, as the iPad card does, so other changes no longer rebuild it. On a device trace (iPhone 14 Pro Max), hitch time went from 11.6 to 8.5 ms per second and the longest hitch from 87.5 to 16.7 ms.
 
 - Swift on iPad shows the screen-sized refinement dialogs (composition and laws, Another composition, Another catalog, Change the model, color arrangement, ground and touches) over the window, as the settings are, instead of in a sheet. Right after such a nearly screen-sized sheet closed, the first press (Refine, for example) did not reach the app for about half a second. The buttons tidy the candidates before closing. The iPhone and the Mac keep their sheets.

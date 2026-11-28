@@ -401,7 +401,7 @@ def _line_animation_request(owner: str, item: dict, show_ddl: bool) -> dict:
     if item.get("composition_seed") is not None:
         compiler["composition_seed"] = str(item["composition_seed"])
     compiler.pop("stage15_variation", None)
-    manifest = service.config_for.__self__.manifest
+    manifest = service.manifest
     render = deepcopy(manifest["render"])
     height = render["options"]["canvas"]["height"]
     render["options"].update(canvas={"width": round(height * entry["width_units"] / entry["height_units"]), "height": height},
@@ -1175,7 +1175,7 @@ def api_history_post(
     def persist_managed(item):
         store, linked = replay_link
         from ...pipeline_runtime import get_service
-        manifest = get_service().replay_for.__self__.manifest["render"]
+        manifest = get_service().manifest["render"]
         height = manifest["options"]["canvas"]["height"]
         replay_render = {"canvas": {"width": round(height * replayed["render_canvas_aspect_ratio"]),
                                     "height": height}, "clip": manifest["clip"]}

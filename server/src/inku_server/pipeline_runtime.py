@@ -66,6 +66,7 @@ def get_service():
             reading_config_for=effects.reading_config,
             image_provider_with_context=effects.provider_for,
             image_review_options=effects.image_review_options,
+            manifest=effects.manifest,
             max_workers=limits["max_workers"], max_effect_steps=limits["max_effect_steps"],
             max_retained_runs=limits["max_retained_runs"],
         )

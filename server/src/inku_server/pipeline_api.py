@@ -309,6 +309,7 @@ class PipelineService:
         reading_config_for: Callable[[str, str, dict | None], dict] | None = None,
         image_provider_with_context: Callable[[str, dict, list[str]], Callable[[dict], dict]] | None = None,
         image_review_options: Callable[[dict, dict], dict] | None = None,
+        manifest: dict | None = None,
     ):
         if max_workers <= 0 or max_effect_steps <= 0 or max_retained_runs < max_workers:
             raise ValueError("explicit positive pipeline host limits required")
@@ -321,6 +322,10 @@ class PipelineService:
         self.prepare_for, self.provider_with_context = prepare_for, provider_with_context
         self.render_with_context, self.project_result = render_with_context, project_result
         self.replay_for = replay_for
+        # The host manifest the effects were built from. Routes that render a
+        # saved work read its render section here; they used to reach through
+        # `config_for.__self__` (11-28 review F, S3-27).
+        self.manifest = manifest
         self.provider_observations = provider_observations
         self.reading_config_for = reading_config_for
         self.image_provider_with_context = image_provider_with_context

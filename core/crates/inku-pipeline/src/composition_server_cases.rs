@@ -19,7 +19,7 @@ fn keeping_kinds_returns_walk_order_and_values() {
     );
     assert_eq!(
         response,
-        json!({"schema":"inku.composition-rules.v1", "outcome":"ok", "result":{"kinds": crate::composition_rules::KEEPING}})
+        json!({"schema":"inku.composition-rules.v1", "outcome":"ok", "result":{"kinds": crate::composition_rules::keeping_kinds()}})
     );
 }
 

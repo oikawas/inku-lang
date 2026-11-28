@@ -1,0 +1,161 @@
+{
+  "schema": "inku.host-table-cases.v1",
+  "entry": "composition_rules",
+  "note": "The first three cases are the examples of server/tests/test_description_lock.py (work h is node n-h), written by hand as the nodes and facts the Server reads. The rest hold the rules of persistence/description_lock.py that the tests do not: an image work, a chain cut short, a cycle.",
+  "cases": [
+    {
+      "id": "server_ddl_edit_and_what_keeps_its_ddl",
+      "request": {
+        "action": "description_lock",
+        "starts": [
+          {"history_id": "root", "node_id": "n-root", "variation_authority": "description_authoritative"},
+          {"history_id": "edited", "node_id": "n-edited"},
+          {"history_id": "touched", "node_id": "n-touched"},
+          {"history_id": "recolored", "node_id": "n-recolored"},
+          {"history_id": "reread", "node_id": "n-reread"},
+          {"history_id": "reread-touched", "node_id": "n-reread-touched"},
+          {"history_id": "authored", "node_id": "n-authored", "variation_authority": "ddl_authoritative"},
+          {"history_id": "sibling", "node_id": "n-sibling"},
+          {"history_id": "unknown"}
+        ],
+        "nodes": [
+          {"node_id": "n-root", "history_id": "root", "variation_authority": "description_authoritative"},
+          {"node_id": "n-edited", "history_id": "edited", "parent_node_id": "n-root", "derivation_kind": "ddl_edit"},
+          {"node_id": "n-touched", "history_id": "touched", "parent_node_id": "n-edited", "derivation_kind": "touch_change"},
+          {"node_id": "n-recolored", "history_id": "recolored", "parent_node_id": "n-touched", "derivation_kind": "catalog_change"},
+          {"node_id": "n-reread", "history_id": "reread", "parent_node_id": "n-recolored", "derivation_kind": "reinterpretation"},
+          {"node_id": "n-reread-touched", "history_id": "reread-touched", "parent_node_id": "n-reread", "derivation_kind": "touch_change"},
+          {"node_id": "n-authored", "history_id": "authored", "variation_authority": "ddl_authoritative"},
+          {"node_id": "n-sibling", "history_id": "sibling", "parent_node_id": "n-root", "derivation_kind": "layout_change"}
+        ]
+      },
+      "result": {"locked": {"root": false, "edited": true, "touched": true, "recolored": true, "reread": false, "reread-touched": false, "authored": true, "sibling": false, "unknown": false}}
+    },
+    {
+      "id": "server_a_replay_is_held_by_its_ddl_not_by_its_kind",
+      "request": {
+        "action": "description_lock",
+        "starts": [
+          {"history_id": "edited", "node_id": "n-edited"},
+          {"history_id": "reread", "node_id": "n-reread"},
+          {"history_id": "redrawn", "node_id": "n-redrawn"},
+          {"history_id": "plain", "node_id": "n-plain"},
+          {"history_id": "plain-redrawn", "node_id": "n-plain-redrawn"},
+          {"history_id": "plain-redrawn-touched", "node_id": "n-plain-redrawn-touched"},
+          {"history_id": "unknown-ddl", "node_id": "n-unknown-ddl"}
+        ],
+        "nodes": [
+          {"node_id": "n-edited", "history_id": "edited", "ddl": "Scene:\n  Moon", "variation_authority": "ddl_authoritative"},
+          {"node_id": "n-reread", "history_id": "reread", "parent_node_id": "n-edited", "derivation_kind": "replay", "ddl": "Scene:\n  Sun", "variation_authority": "description_authoritative"},
+          {"node_id": "n-redrawn", "history_id": "redrawn", "parent_node_id": "n-edited", "derivation_kind": "replay", "ddl": "Scene:  Moon", "variation_authority": "ddl_authoritative"},
+          {"node_id": "n-plain", "history_id": "plain", "ddl": "Scene: Sun", "variation_authority": "description_authoritative"},
+          {"node_id": "n-plain-redrawn", "history_id": "plain-redrawn", "parent_node_id": "n-plain", "derivation_kind": "replay", "ddl": "Scene: Sun", "variation_authority": "ddl_authoritative"},
+          {"node_id": "n-plain-redrawn-touched", "history_id": "plain-redrawn-touched", "parent_node_id": "n-plain-redrawn", "derivation_kind": "touch_change", "ddl": "Scene: Sun, soft"},
+          {"node_id": "n-unknown-ddl", "history_id": "unknown-ddl", "parent_node_id": "n-edited", "derivation_kind": "replay"}
+        ]
+      },
+      "result": {"locked": {"edited": true, "reread": false, "redrawn": true, "plain": false, "plain-redrawn": false, "plain-redrawn-touched": false, "unknown-ddl": true}}
+    },
+    {
+      "id": "server_transferred_expanded_text_does_not_reclassify_a_replay",
+      "request": {
+        "action": "description_lock",
+        "starts": [
+          {"history_id": "transferred", "node_id": "n-transferred"},
+          {"history_id": "known-reread", "node_id": "n-known-reread"}
+        ],
+        "nodes": [
+          {"node_id": "n-edited", "history_id": "edited", "ddl": "Scene: Moon", "variation_authority": "ddl_authoritative"},
+          {"node_id": "n-transferred", "history_id": "transferred", "parent_node_id": "n-edited", "derivation_kind": "replay", "ddl": "Scene: Sun", "ddl_source_origin": "legacy_expanded"},
+          {"node_id": "n-known-reread", "history_id": "known-reread", "parent_node_id": "n-edited", "derivation_kind": "replay", "ddl": "Scene: Sun"}
+        ]
+      },
+      "result": {"locked": {"transferred": true, "known-reread": false}}
+    },
+    {
+      "id": "an_image_work_is_held_and_so_is_what_keeps_its_ddl",
+      "request": {
+        "action": "description_lock",
+        "starts": [
+          {"history_id": "image", "node_id": "n-image", "image_ddl": true},
+          {"history_id": "recolored", "node_id": "n-recolored"},
+          {"history_id": "imported-image", "image_ddl": true},
+          {"history_id": "fresh"}
+        ],
+        "nodes": [
+          {"node_id": "n-image", "history_id": "image", "image_ddl": true},
+          {"node_id": "n-recolored", "history_id": "recolored", "parent_node_id": "n-image", "derivation_kind": "color_arrangement_change"}
+        ]
+      },
+      "result": {"locked": {"image": true, "recolored": true, "imported-image": true, "fresh": false}}
+    },
+    {
+      "id": "a_deep_chain_is_followed_to_the_root",
+      "request": {
+        "action": "description_lock",
+        "starts": [{"history_id": "h5", "node_id": "n5"}],
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "variation_authority": "ddl_authoritative"},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "variation"},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "laws_change"},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n2", "derivation_kind": "chunk_move"},
+          {"node_id": "n4", "history_id": "h4", "parent_node_id": "n3", "derivation_kind": "age_change"},
+          {"node_id": "n5", "history_id": "h5", "parent_node_id": "n4", "derivation_kind": "canvas_fit"}
+        ]
+      },
+      "result": {"locked": {"h5": true}}
+    },
+    {
+      "id": "a_reading_kind_stops_the_chain",
+      "request": {
+        "action": "description_lock",
+        "starts": [{"history_id": "h2", "node_id": "n2"}, {"history_id": "h3", "node_id": "n3"}],
+        "nodes": [
+          {"node_id": "n0", "history_id": "h0", "variation_authority": "ddl_authoritative"},
+          {"node_id": "n1", "history_id": "h1", "parent_node_id": "n0", "derivation_kind": "composition_form_change"},
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "tool_change"},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n0", "derivation_kind": "canvas_aspect_change"}
+        ]
+      },
+      "result": {"locked": {"h2": false, "h3": false}}
+    },
+    {
+      "id": "a_chain_cut_short_is_unknown_only_when_not_complete",
+      "request": {
+        "action": "description_lock",
+        "starts": [{"history_id": "h2", "node_id": "n2"}, {"history_id": "h3", "node_id": "n3"}, {"history_id": "h4", "node_id": "n4"}],
+        "complete": false,
+        "nodes": [
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "tool_change"},
+          {"node_id": "n3", "history_id": "h3", "parent_node_id": "n3x", "derivation_kind": "ddl_edit"},
+          {"node_id": "n4", "history_id": "h4", "parent_node_id": "n5", "derivation_kind": "reinterpretation"}
+        ]
+      },
+      "result": {"locked": {"h2": null, "h3": true, "h4": false}}
+    },
+    {
+      "id": "the_same_cut_chain_is_a_root_when_complete",
+      "request": {
+        "action": "description_lock",
+        "starts": [{"history_id": "h2", "node_id": "n2"}],
+        "complete": true,
+        "nodes": [
+          {"node_id": "n2", "history_id": "h2", "parent_node_id": "n1", "derivation_kind": "tool_change"}
+        ]
+      },
+      "result": {"locked": {"h2": false}}
+    },
+    {
+      "id": "a_cycle_ends_unlocked",
+      "request": {
+        "action": "description_lock",
+        "starts": [{"history_id": "a", "node_id": "na"}],
+        "nodes": [
+          {"node_id": "na", "history_id": "a", "parent_node_id": "nb", "derivation_kind": "tool_change"},
+          {"node_id": "nb", "history_id": "b", "parent_node_id": "na", "derivation_kind": "tool_change"}
+        ]
+      },
+      "result": {"locked": {"a": false}}
+    }
+  ]
+}

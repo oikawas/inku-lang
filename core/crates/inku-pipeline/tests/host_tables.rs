@@ -6,8 +6,10 @@ use inku_pipeline::composition_rules::composition_rules_json;
 use inku_pipeline::provider_wire::provider_wire_json;
 use serde_json::{Value, json};
 
-const FIXTURES: [&str; 2] = [
+const FIXTURES: [&str; 4] = [
     include_str!("fixtures/declared-canvas-ratio.json"),
+    include_str!("fixtures/derivation-kinds.json"),
+    include_str!("fixtures/description-lock.json"),
     include_str!("fixtures/effect-table.json"),
 ];
 

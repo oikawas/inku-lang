@@ -4,17 +4,206 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-pub(crate) const KEEPING: &[&str] = &[
-    "replay",
-    "tool_change",
-    "ground_change",
-    "catalog_change",
-    "color_arrangement_change",
-    "canvas_fit",
-    "layout_change",
-    "chunk_move",
-    "touch_change",
+/// Whether a derivation draws from the description again.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Reads {
+    /// It keeps its parent's description (the child of an operation on the DDL).
+    No,
+    /// It reads the description again: the lineage goes back to the words.
+    Yes,
+    /// A `replay` reads it again only when its DDL differs from the parent's.
+    ByDdl,
+    /// A `ddl_edit` holds the work by its DDL.
+    Locks,
+}
+
+/// One kind of lineage edge and what each host asks of it.
+struct DerivationKind {
+    kind: &'static str,
+    /// The child keeps the parent's DDL (the walk through ancestry passes it).
+    keeps_ddl: bool,
+    reads_description: Reads,
+    /// The child keeps the parent's laws record on its lineage edge (the
+    /// Server's `LAWS_RECORD_DERIVATIONS`).
+    carries_laws_record: bool,
+    /// The child's description-DDL composition record is a copy of its
+    /// parent's, not its own execution (Android and Swift `COPIED_KINDS`).
+    /// Not the same set as `carries_laws_record`: a layout change carries a
+    /// laws record on its edge and has a composition record of its own.
+    copies_composition_record: bool,
+    /// A new edge of this kind may be written. `touch_change` is read only
+    /// (the touch refinement was removed 2026-10-14).
+    writable: bool,
+    /// A save with this kind is accepted (the Server's
+    /// `LINEAGE_DERIVATION_KINDS`).
+    saveable: bool,
+}
+
+const fn kind(
+    kind: &'static str,
+    keeps_ddl: bool,
+    reads_description: Reads,
+    carries_laws_record: bool,
+    copies_composition_record: bool,
+    writable: bool,
+    saveable: bool,
+) -> DerivationKind {
+    DerivationKind {
+        kind,
+        keeps_ddl,
+        reads_description,
+        carries_laws_record,
+        copies_composition_record,
+        writable,
+        saveable,
+    }
+}
+
+/// The kinds that keep the DDL come first, in the order a walk names them.
+const KINDS: &[DerivationKind] = &[
+    kind("replay", true, Reads::ByDdl, true, true, true, true),
+    kind("tool_change", true, Reads::No, true, true, true, true),
+    kind("ground_change", true, Reads::No, true, true, true, true),
+    kind("catalog_change", true, Reads::No, true, true, true, true),
+    kind(
+        "color_arrangement_change",
+        true,
+        Reads::No,
+        true,
+        true,
+        true,
+        true,
+    ),
+    kind("canvas_fit", true, Reads::No, true, true, true, true),
+    kind("layout_change", true, Reads::No, true, false, true, true),
+    kind("chunk_move", true, Reads::No, false, false, false, true),
+    kind("touch_change", true, Reads::No, false, false, false, true),
+    kind(
+        "reinterpretation",
+        false,
+        Reads::Yes,
+        false,
+        false,
+        true,
+        true,
+    ),
+    kind(
+        "description_edit",
+        false,
+        Reads::Yes,
+        false,
+        false,
+        true,
+        true,
+    ),
+    kind(
+        "sketch_grain_change",
+        false,
+        Reads::Yes,
+        false,
+        false,
+        true,
+        true,
+    ),
+    kind(
+        "model_comparison",
+        false,
+        Reads::Yes,
+        false,
+        false,
+        true,
+        true,
+    ),
+    kind(
+        "language_comparison",
+        false,
+        Reads::Yes,
+        false,
+        false,
+        true,
+        true,
+    ),
+    kind(
+        "canvas_aspect_change",
+        false,
+        Reads::Yes,
+        false,
+        false,
+        true,
+        true,
+    ),
+    kind(
+        "composition_form_change",
+        false,
+        Reads::Yes,
+        false,
+        false,
+        true,
+        true,
+    ),
+    kind("ddl_edit", false, Reads::Locks, false, false, true, true),
+    kind("laws_change", false, Reads::No, false, false, false, true),
+    kind("age_change", false, Reads::No, false, false, false, true),
+    kind("hacho_change", false, Reads::No, false, false, false, true),
+    kind("renga_reply", false, Reads::No, false, false, false, true),
+    kind(
+        "external_seed_change",
+        false,
+        Reads::No,
+        false,
+        false,
+        false,
+        true,
+    ),
+    kind(
+        "render_engine_change",
+        false,
+        Reads::No,
+        false,
+        false,
+        false,
+        true,
+    ),
+    // The retired variation edge: no host saves it, and the Server refuses it.
+    kind("variation", false, Reads::No, false, false, false, false),
 ];
+
+fn kind_info(name: &str) -> Option<&'static DerivationKind> {
+    KINDS.iter().find(|info| info.kind == name)
+}
+
+/// The kinds whose child keeps the parent's DDL, in table order.
+pub(crate) fn keeping_kinds() -> Vec<&'static str> {
+    KINDS
+        .iter()
+        .filter(|info| info.keeps_ddl)
+        .map(|info| info.kind)
+        .collect()
+}
+
+fn kinds_table() -> Value {
+    let kinds: Vec<Value> = KINDS
+        .iter()
+        .map(|info| {
+            let reads = match info.reads_description {
+                Reads::No => json!(false),
+                Reads::Yes => json!(true),
+                Reads::ByDdl => json!("by_ddl"),
+                Reads::Locks => json!("locks"),
+            };
+            json!({
+                "kind": info.kind,
+                "keeps_ddl": info.keeps_ddl,
+                "reads_description": reads,
+                "carries_laws_record": info.carries_laws_record,
+                "copies_composition_record": info.copies_composition_record,
+                "writable": info.writable,
+                "saveable": info.saveable,
+            })
+        })
+        .collect();
+    json!({"kinds": kinds})
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -42,6 +231,15 @@ struct Node {
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
     KeepingKinds,
+    DerivationKinds,
+    DescriptionLock {
+        starts: Vec<LockStart>,
+        nodes: Vec<LockNode>,
+        /// False when the host's read of the ancestors may have stopped
+        /// short; a walk that reaches a missing node then answers unknown.
+        #[serde(default = "complete_by_default")]
+        complete: bool,
+    },
     Walk {
         start: String,
         nodes: Vec<Node>,
@@ -90,7 +288,7 @@ fn walk(start: &str, nodes: &[Node]) -> Value {
         let Some(kind) = child.derivation_kind.as_deref() else {
             break;
         };
-        if !child.edge_readable || !KEEPING.contains(&kind) {
+        if !child.edge_readable || !kind_info(kind).is_some_and(|info| info.keeps_ddl) {
             break;
         }
         let Some(parent) = child.parent_node_id.as_deref().and_then(|id| by_id.get(id)) else {
@@ -161,6 +359,138 @@ fn walk(start: &str, nodes: &[Node]) -> Value {
         current = &parent.node_id;
     }
     json!({"composition_inherited": null, "places": []})
+}
+
+const fn complete_by_default() -> bool {
+    true
+}
+
+/// A work asked about: its history id, its lineage node (none when it has
+/// none), and the facts the node's own record gives.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LockStart {
+    history_id: String,
+    #[serde(default)]
+    node_id: Option<String>,
+    #[serde(default)]
+    image_ddl: bool,
+    #[serde(default)]
+    variation_authority: Option<String>,
+}
+
+/// One lineage node of the ancestry, with the edge to its parent.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LockNode {
+    node_id: String,
+    #[serde(default)]
+    history_id: Option<String>,
+    #[serde(default)]
+    parent_node_id: Option<String>,
+    #[serde(default)]
+    derivation_kind: Option<String>,
+    #[serde(default)]
+    ddl: Option<String>,
+    #[serde(default)]
+    ddl_source_origin: Option<String>,
+    #[serde(default)]
+    image_ddl: bool,
+    #[serde(default)]
+    variation_authority: Option<String>,
+}
+
+impl LockNode {
+    /// The DDL with its spacing folded, for telling a replay of the same DDL
+    /// from a reading. A transferred expanded text says nothing about the
+    /// historical input DDL, so it counts as none.
+    fn folded_ddl(&self) -> Option<String> {
+        if self.history_id.as_deref().is_none_or(str::is_empty)
+            || self.ddl_source_origin.as_deref() == Some("legacy_expanded")
+        {
+            return None;
+        }
+        let folded = self
+            .ddl
+            .as_deref()?
+            .split(crate::identity::is_python_space)
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ");
+        (!folded.is_empty()).then_some(folded)
+    }
+
+    fn ddl_authoritative(&self) -> bool {
+        self.image_ddl || self.variation_authority.as_deref() == Some("ddl_authoritative")
+    }
+}
+
+/// Whether each start work is description-locked: held by its DDL rather than
+/// by its description (the Server's `locked_history_ids`). `true`, `false`, or
+/// `null` when the walk met a node the host did not give and `complete` is
+/// false.
+fn description_lock(starts: &[LockStart], nodes: &[LockNode], complete: bool) -> Value {
+    let by_id: HashMap<&str, &LockNode> = nodes.iter().map(|n| (n.node_id.as_str(), n)).collect();
+    let mut locked = serde_json::Map::new();
+    for start in starts {
+        let answer = match start.node_id.as_deref() {
+            Some(node_id) => lock_of(node_id, &by_id, complete),
+            // A work with no lineage node is held when its record says so.
+            None => Some(
+                start.image_ddl
+                    || start.variation_authority.as_deref() == Some("ddl_authoritative"),
+            ),
+        };
+        locked.insert(
+            start.history_id.clone(),
+            answer.map_or(Value::Null, Value::Bool),
+        );
+    }
+    json!({"locked": locked})
+}
+
+fn lock_of(start: &str, by_id: &HashMap<&str, &LockNode>, complete: bool) -> Option<bool> {
+    let mut seen: HashSet<&str> = HashSet::new();
+    let mut current = start;
+    while seen.insert(current) {
+        let Some(node) = by_id.get(current) else {
+            // The node was not given: a cut chain is unknown, a whole one ends here.
+            return if complete { Some(false) } else { None };
+        };
+        let kind = node.derivation_kind.as_deref();
+        let parent = node
+            .parent_node_id
+            .as_deref()
+            .filter(|_| kind.is_some())
+            .and_then(|id| by_id.get(id).map(|parent| (id, *parent)));
+        if kind == Some("replay")
+            && let Some((parent_id, parent)) = parent
+            && let (Some(child_ddl), Some(parent_ddl)) = (node.folded_ddl(), parent.folded_ddl())
+        {
+            if child_ddl != parent_ddl {
+                return Some(false);
+            }
+            current = parent_id;
+            continue;
+        }
+        if node.ddl_authoritative() {
+            return Some(true);
+        }
+        let Some(kind) = kind else {
+            return Some(false);
+        };
+        if kind == "ddl_edit" {
+            return Some(true);
+        }
+        if kind_info(kind).is_some_and(|info| info.reads_description == Reads::Yes) {
+            return Some(false);
+        }
+        match node.parent_node_id.as_deref() {
+            Some(parent_id) => current = parent_id,
+            None => return Some(false),
+        }
+    }
+    Some(false)
 }
 
 /// The first sentence of the source that is a whole canvas ratio declaration
@@ -273,7 +603,13 @@ pub fn composition_rules_json(input: &[u8]) -> Vec<u8> {
         return br#"{"error":"invalid_request"}"#.to_vec();
     };
     let result = match request {
-        Request::KeepingKinds => Ok(json!({"kinds": KEEPING})),
+        Request::KeepingKinds => Ok(json!({"kinds": keeping_kinds()})),
+        Request::DerivationKinds => Ok(kinds_table()),
+        Request::DescriptionLock {
+            starts,
+            nodes,
+            complete,
+        } => Ok(description_lock(&starts, &nodes, complete)),
         Request::Walk { start, nodes } => Ok(walk(&start, &nodes)),
         Request::DeclaredCanvasRatio { source, language } => Ok(declared_ratio(&source, language)),
         Request::Metadata {

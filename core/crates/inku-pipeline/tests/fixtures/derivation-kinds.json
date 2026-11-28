@@ -1,0 +1,34 @@
+{
+  "schema": "inku.host-table-cases.v1",
+  "entry": "composition_rules",
+  "note": "Hand-written from the Server: keeps_ddl is the core's KEEPING (the walk); reads_description is description_lock.py DESCRIPTION_READING_KINDS (true), replay (by_ddl) and ddl_edit (locks); carries_laws_record is variation_authority.py LAWS_RECORD_DERIVATIONS (7); copies_composition_record is Android and Swift COPIED_KINDS (6, no layout_change); saveable is history.py LINEAGE_DERIVATION_KINDS (23, not variation); writable is false for the kinds no host writes now (chunk_move, laws_change, touch_change, variation and the five old kinds).",
+  "cases": [
+    {"id": "keeping_kinds", "request": {"action": "keeping_kinds"}, "result": {"kinds": ["replay", "tool_change", "ground_change", "catalog_change", "color_arrangement_change", "canvas_fit", "layout_change", "chunk_move", "touch_change"]}},
+    {"id": "derivation_kinds", "request": {"action": "derivation_kinds"}, "result": {"kinds": [
+      {"kind": "replay", "keeps_ddl": true, "reads_description": "by_ddl", "carries_laws_record": true, "copies_composition_record": true, "writable": true, "saveable": true},
+      {"kind": "tool_change", "keeps_ddl": true, "reads_description": false, "carries_laws_record": true, "copies_composition_record": true, "writable": true, "saveable": true},
+      {"kind": "ground_change", "keeps_ddl": true, "reads_description": false, "carries_laws_record": true, "copies_composition_record": true, "writable": true, "saveable": true},
+      {"kind": "catalog_change", "keeps_ddl": true, "reads_description": false, "carries_laws_record": true, "copies_composition_record": true, "writable": true, "saveable": true},
+      {"kind": "color_arrangement_change", "keeps_ddl": true, "reads_description": false, "carries_laws_record": true, "copies_composition_record": true, "writable": true, "saveable": true},
+      {"kind": "canvas_fit", "keeps_ddl": true, "reads_description": false, "carries_laws_record": true, "copies_composition_record": true, "writable": true, "saveable": true},
+      {"kind": "layout_change", "keeps_ddl": true, "reads_description": false, "carries_laws_record": true, "copies_composition_record": false, "writable": true, "saveable": true},
+      {"kind": "chunk_move", "keeps_ddl": true, "reads_description": false, "carries_laws_record": false, "copies_composition_record": false, "writable": false, "saveable": true},
+      {"kind": "touch_change", "keeps_ddl": true, "reads_description": false, "carries_laws_record": false, "copies_composition_record": false, "writable": false, "saveable": true},
+      {"kind": "reinterpretation", "keeps_ddl": false, "reads_description": true, "carries_laws_record": false, "copies_composition_record": false, "writable": true, "saveable": true},
+      {"kind": "description_edit", "keeps_ddl": false, "reads_description": true, "carries_laws_record": false, "copies_composition_record": false, "writable": true, "saveable": true},
+      {"kind": "sketch_grain_change", "keeps_ddl": false, "reads_description": true, "carries_laws_record": false, "copies_composition_record": false, "writable": true, "saveable": true},
+      {"kind": "model_comparison", "keeps_ddl": false, "reads_description": true, "carries_laws_record": false, "copies_composition_record": false, "writable": true, "saveable": true},
+      {"kind": "language_comparison", "keeps_ddl": false, "reads_description": true, "carries_laws_record": false, "copies_composition_record": false, "writable": true, "saveable": true},
+      {"kind": "canvas_aspect_change", "keeps_ddl": false, "reads_description": true, "carries_laws_record": false, "copies_composition_record": false, "writable": true, "saveable": true},
+      {"kind": "composition_form_change", "keeps_ddl": false, "reads_description": true, "carries_laws_record": false, "copies_composition_record": false, "writable": true, "saveable": true},
+      {"kind": "ddl_edit", "keeps_ddl": false, "reads_description": "locks", "carries_laws_record": false, "copies_composition_record": false, "writable": true, "saveable": true},
+      {"kind": "laws_change", "keeps_ddl": false, "reads_description": false, "carries_laws_record": false, "copies_composition_record": false, "writable": false, "saveable": true},
+      {"kind": "age_change", "keeps_ddl": false, "reads_description": false, "carries_laws_record": false, "copies_composition_record": false, "writable": false, "saveable": true},
+      {"kind": "hacho_change", "keeps_ddl": false, "reads_description": false, "carries_laws_record": false, "copies_composition_record": false, "writable": false, "saveable": true},
+      {"kind": "renga_reply", "keeps_ddl": false, "reads_description": false, "carries_laws_record": false, "copies_composition_record": false, "writable": false, "saveable": true},
+      {"kind": "external_seed_change", "keeps_ddl": false, "reads_description": false, "carries_laws_record": false, "copies_composition_record": false, "writable": false, "saveable": true},
+      {"kind": "render_engine_change", "keeps_ddl": false, "reads_description": false, "carries_laws_record": false, "copies_composition_record": false, "writable": false, "saveable": true},
+      {"kind": "variation", "keeps_ddl": false, "reads_description": false, "carries_laws_record": false, "copies_composition_record": false, "writable": false, "saveable": false}
+    ]}}
+  ]
+}

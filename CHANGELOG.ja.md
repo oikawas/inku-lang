@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- core：`composition_rules` の口に action `derivation_kinds` と `description_lock` を足しました。`derivation_kinds` は系譜の派生の種類ごとに、親の DDL を保つか・記述を読み直すか・子が親の法則の記録を引くか・構図の記録が写しか・新しく書いてよいか・保存で受けるかを 1 つの表で返します（`touch_change` は読むだけの種類）。`keeping_kinds` は表から答え、返す一覧は変わりません。`description_lock` は、祖先と一緒に渡された作品のうち、DDL で固定されているものを Server の規則どおりに決めます（根まで辿る・画像から作った作品は固定・`replay` は DDL で判定）。host が鎖を途中で切って渡した時は「不明」を返します。host はまだ呼んでいないので、利用者に見える変化はありません。共有の fixture に Server の試験の例を置きました。
+
 - core：`provider_wire` の口に action `effect_info`（`tag`・任意の `prompt_id`）と `effect_list` を足しました。effect ごとに、結果の印・観測の stage（`sketch`・`catalog` は別の stage）・prompt の stage・画像を送るか・答えの class・再試行の方針の欄を返し、host が自分で答える effect は local と印を付けます。`generate_title` も表に入っています。host は今も自分の表を持っていて、まだ呼んでいないので、利用者に見える変化はありません。共有の fixture に Server の今の表を置きました。
 
 - core：`composition_rules` の口に action `declared_canvas_ratio`（`source`・`language` → `declared`）を足しました。DDL のうち画面比を宣言した最初の文を、文書の言語の頭だけで読みます。Web・Android・Swift は今も自分のコピーを持っていて、host はまだ呼んでいないので、利用者に見える変化はありません。共有の fixture に例を置きました。

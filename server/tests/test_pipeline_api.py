@@ -28,6 +28,18 @@ _fixture_config = runpy.run_path(
 )["_fixture_config"]
 
 
+@pytest.mark.parametrize(("kind", "expected"), [
+    ("composition_form_change", True), ("model_comparison", True),
+    ("description_edit", False), ("reinterpretation", False),
+    ("layout_change", False), (None, False),
+])
+def test_unchanged_description_rereading_uses_core_kind_policy(kind, expected):
+    from inku_server.pipeline_api import _rereads
+
+    assert _rereads({"derivation_kind": kind}) is expected
+    assert _rereads(None) is False
+
+
 @pytest.mark.parametrize("route", ["interpret", "compose", "paint", "paint_stream", "plugin", "saved_paint"])
 def test_finished_compatibility_routes_discard_only_unsaved(monkeypatch, tmp_path, route):
     import threading

@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .description_labels import pipeline_description, source_labels
 from .pipeline_candidate import CandidateExecution, CandidateHostError, PipelineBinding
 from .pipeline_settings import select_canvas
+from .persistence.composition_rules import kinds_with
 from .persistence.variation_authority import (
     LAWS_RECORD_KEYS,
     _OwnedExecutionState,
@@ -112,7 +113,7 @@ DESCRIPTION_LOCKED = {
 # composition form, or another model (step 1d, 2026-11-13). A work its DDL
 # holds refuses them as it refuses changed words, since drawing from the
 # description again would throw the edits away.
-_REREADING_FORKS = frozenset({"composition_form_change", "model_comparison"})
+_REREADING_FORKS = kinds_with("rereads_unchanged")
 
 
 def _rereads(options: dict | None) -> bool:

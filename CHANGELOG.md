@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Server: the routes that change a work's star, revision or share mark (`PATCH /api/history/{id}/star`, `for-revision`, `for-share`) answer with the marks (`id`, `starred`, `note`, `for_revision`, `for_share`, `share_group_id`) instead of the whole work, and no longer read its drawing. Web reads only the marks.
-
 - Swift's drawing defaults show "Not set" for a model this device cannot choose, as Android does; an unpublished ChatGPT model was shown by name. The model rows of the composition-and-laws and redraw dialogs also read "Not set" for such a model, so the held paint buttons have a visible reason. On iPad and Mac, the refinement dialogs show failures above the options, where the empty placeholder no longer hides them.
 
 - Swift copies the models published by the ChatGPT connection into the settings at start. Until now the model pickers, on iPad for example, offered no ChatGPT model before the ChatGPT settings screen was opened. For an old work without saved conditions, "Another composition" is held with the same reason as the other redraws, and its dialog shows that reason instead of staying at "Checking the original work's settings".
@@ -844,6 +842,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.418 (2026-11-28 / Build 1494)
+
+- Server: the routes that change a work's star, revision or share mark (`PATCH /api/history/{id}/star`, `for-revision`, `for-share`) answer with the marks (`id`, `starred`, `note`, `for_revision`, `for_share`, `share_group_id`) instead of the whole work, and no longer read its drawing. Web reads only the marks.
 
 ## v2.15.417 (2026-11-28 / Build 1493)
 

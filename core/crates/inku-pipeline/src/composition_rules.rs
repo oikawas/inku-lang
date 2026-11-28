@@ -23,6 +23,8 @@ struct DerivationKind {
     /// The child keeps the parent's DDL (the walk through ancestry passes it).
     keeps_ddl: bool,
     reads_description: Reads,
+    /// Redraws from the description even when its words are unchanged.
+    rereads_unchanged: bool,
     /// The child keeps the parent's laws record on its lineage edge (the
     /// Server's `LAWS_RECORD_DERIVATIONS`).
     carries_laws_record: bool,
@@ -52,10 +54,18 @@ const fn kind(
         kind,
         keeps_ddl,
         reads_description,
+        rereads_unchanged: false,
         carries_laws_record,
         copies_composition_record,
         writable,
         saveable,
+    }
+}
+
+impl DerivationKind {
+    const fn rereads_unchanged(mut self) -> Self {
+        self.rereads_unchanged = true;
+        self
     }
 }
 
@@ -113,7 +123,8 @@ const KINDS: &[DerivationKind] = &[
         false,
         true,
         true,
-    ),
+    )
+    .rereads_unchanged(),
     kind(
         "language_comparison",
         false,
@@ -140,7 +151,8 @@ const KINDS: &[DerivationKind] = &[
         false,
         true,
         true,
-    ),
+    )
+    .rereads_unchanged(),
     kind("ddl_edit", false, Reads::Locks, false, false, true, true),
     kind("laws_change", false, Reads::No, false, false, false, true),
     kind("age_change", false, Reads::No, false, false, false, true),
@@ -195,6 +207,7 @@ fn kinds_table() -> Value {
                 "kind": info.kind,
                 "keeps_ddl": info.keeps_ddl,
                 "reads_description": reads,
+                "rereads_unchanged": info.rereads_unchanged,
                 "carries_laws_record": info.carries_laws_record,
                 "copies_composition_record": info.copies_composition_record,
                 "writable": info.writable,
@@ -597,6 +610,9 @@ fn metadata(
 }
 
 /// JSON entry for ancestry walks and candidate derivation metadata.
+/// `derivation_kinds` includes `rereads_unchanged` for kinds that redraw from
+/// the description even when its words are unchanged; hosts can use it to
+/// refuse those operations on description-locked works.
 #[must_use]
 pub fn composition_rules_json(input: &[u8]) -> Vec<u8> {
     let Ok(request) = serde_json::from_slice::<Request>(input) else {

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { aiMoveOf, chunkMoveText, sharePercent, type AiMoveRecord } from '$lib/features/history/ai-move';
 	import { hashDigest, hashSchemeLabel } from '$lib/hashIdentity';
+	import { copyText } from '$lib/clipboardText';
+	import { randomId } from '$lib/randomId';
 	import { onMount, tick, untrack } from 'svelte';
 	import { pageApiFetch } from '$lib/transport/page-api-fetch';
 	import type { HistoryItem } from '$lib/historyManagerState.svelte';
@@ -283,30 +285,10 @@
 		const value = kind === 'description' ? node.description_hash : node.render_hash;
 		if (!value) return;
 		const hash = hashDigest(value);
-		if (navigator.clipboard?.writeText) {
-			void navigator.clipboard.writeText(hash).catch(() => fallbackCopy(hash));
-		} else {
-			fallbackCopy(hash);
-		}
+		void copyText(hash);
 		copiedHashKey = `${node.id}:${kind}`;
 		if (copiedHashTimer) clearTimeout(copiedHashTimer);
 		copiedHashTimer = setTimeout(() => (copiedHashKey = null), 1400);
-	}
-
-	function fallbackCopy(text: string): void {
-		const textarea = document.createElement('textarea');
-		textarea.value = text;
-		textarea.setAttribute('readonly', '');
-		textarea.style.position = 'fixed';
-		textarea.style.left = '-9999px';
-		textarea.style.top = '0';
-		document.body.appendChild(textarea);
-		textarea.select();
-		try {
-			document.execCommand('copy');
-		} finally {
-			document.body.removeChild(textarea);
-		}
 	}
 
 	// Same shape the canvas provenance uses: the engine id and its version share a
@@ -412,19 +394,7 @@ async function saveNodeNote(node: LineageNode): Promise<void> {
 		}
 	}
 
-	function createIdempotencyKey(): string {
-		if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
-		const bytes = new Uint8Array(16);
-		if (typeof globalThis.crypto?.getRandomValues === 'function') {
-			globalThis.crypto.getRandomValues(bytes);
-		} else {
-			for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
-		}
-		bytes[6] = (bytes[6] & 0x0f) | 0x40;
-		bytes[8] = (bytes[8] & 0x3f) | 0x80;
-		const hex = Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('');
-		return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-	}
+	const createIdempotencyKey = randomId;
 
 	async function generateOkugaki(): Promise<void> {
 		const nodeId = graph?.focus_node_id;

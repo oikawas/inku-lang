@@ -1,4 +1,5 @@
 import type { ApiFetch } from '../../transport/api-fetch.ts';
+import { randomId } from '../../randomId.ts';
 import { isConnectionFailure, ConnectionFailure } from '../../transport/connection-failure.ts';
 import type { PaintOptions, PaintResult } from '../run/current-work.ts';
 import type { BatchFailure, BatchFailureReport } from './failure-report.svelte.ts';
@@ -124,9 +125,7 @@ export type ResumeInterruptedOptions = {
 	run: (lines: NumberedLine[]) => Promise<void>;
 };
 
-function defaultRunId(): string {
-	return typeof crypto?.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now()}`;
-}
+const defaultRunId = randomId;
 
 /**
  * Route-instance owner for one batch prompt and its asynchronous lifecycle.

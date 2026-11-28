@@ -1,5 +1,6 @@
 import { pipelineDescription } from '$lib/description-labels';
 import { hasDdlBody } from '$lib/ddl-source';
+import { randomId } from '$lib/randomId';
 import { limitNotesToShow } from '$lib/limitNotes';
 import { t, getLang } from '$lib/i18n/index.svelte';
 import { describeDrawingApiErrorDetail } from '$lib/apiError';
@@ -608,8 +609,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		adoptSketch(null, null, null, 'off');
 		startTimer();
 		let lease: Awaited<ReturnType<typeof startBatchLease>> = null;
-		const runId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-			? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+		const runId = randomId();
 		try {
 			if (!(await refreshImageBatchResume(!fromStart, true))) throw new Error('The previous image batch may still be running.');
 			const choices = copyDrawOptions(drawChoices.batch_image);

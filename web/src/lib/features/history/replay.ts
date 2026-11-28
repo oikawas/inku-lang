@@ -1,5 +1,6 @@
 import type { HistoryItem } from '../../historyManagerState.svelte.ts';
 import type { ApiFetch } from '../../transport/api-fetch.ts';
+import { randomId } from '../../randomId.ts';
 import type { SaveHistoryOptions } from './save.ts';
 
 export type ReplaySource = 'history-manager' | 'canvas' | 'refine' | 'lineage';
@@ -111,9 +112,7 @@ export async function replayHistoryItem(
 		},
 		renderHash: rendered.render_hash ?? null,
 		svgSha256: rendered.svg_sha256 ?? null,
-		saveKey: typeof globalThis.crypto?.randomUUID === 'function'
-			? globalThis.crypto.randomUUID()
-			: `replay-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
+		saveKey: randomId(),
 		saving: false, savedItem: null, saveError: null,
 	};
 }

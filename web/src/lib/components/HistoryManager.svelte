@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { HistoryMarks } from '$lib/features/history/mutations';
+	import { copyText } from '$lib/clipboardText';
 	import WorkPackImport from './WorkPackImport.svelte';
 	import { selectionOrder } from '$lib/features/history/selection-order';
 	import Tooltip from './Tooltip.svelte';
@@ -805,8 +806,7 @@
 		const id = item.id;
 		if (!id) return;
 		try {
-			if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(id);
-			else fallbackCopy(id);
+			await copyText(id);
 			copiedHistoryId = id;
 			if (copiedHistoryIdTimer !== null) window.clearTimeout(copiedHistoryIdTimer);
 			copiedHistoryIdTimer = window.setTimeout(() => {
@@ -815,22 +815,6 @@
 			}, 1200);
 		} catch {
 			copiedHistoryId = null;
-		}
-	}
-
-	function fallbackCopy(text: string) {
-		const textarea = document.createElement('textarea');
-		textarea.value = text;
-		textarea.setAttribute('readonly', '');
-		textarea.style.position = 'fixed';
-		textarea.style.left = '-9999px';
-		textarea.style.top = '0';
-		document.body.appendChild(textarea);
-		textarea.select();
-		try {
-			document.execCommand('copy');
-		} finally {
-			document.body.removeChild(textarea);
 		}
 	}
 

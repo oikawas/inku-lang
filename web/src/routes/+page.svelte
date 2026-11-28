@@ -7,6 +7,7 @@
 <script lang="ts">
 	import { onDestroy, onMount, setContext, tick, untrack } from 'svelte';
 	import { NoticeReader, EMPTY_NOTICE_STATE, type NoticeState } from '$lib/third-party-notices';
+	import { copyText } from '$lib/clipboardText';
 	import ThirdPartyNoticesDialog from '$lib/components/ThirdPartyNoticesDialog.svelte';
 	import { pipelineDescription } from '$lib/description-labels';
 	import { highlightDDL } from '$lib/highlight';
@@ -2452,21 +2453,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		await writePngToClipboard(png);
 	}
 
-	async function copyTextToClipboard(value: string): Promise<void> {
-		if (navigator.clipboard?.writeText) {
-			await navigator.clipboard.writeText(value);
-			return;
-		}
-		const textarea = document.createElement('textarea');
-		textarea.value = value;
-		textarea.setAttribute('readonly', 'true');
-		textarea.style.position = 'fixed';
-		textarea.style.left = '-9999px';
-		document.body.appendChild(textarea);
-		textarea.select();
-		document.execCommand('copy');
-		document.body.removeChild(textarea);
-	}
+	const copyTextToClipboard = copyText;
 
 	async function copyPromptText(kind: CopyKind, text: string | null | undefined): Promise<void> {
 		try {

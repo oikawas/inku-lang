@@ -19,11 +19,6 @@
     {"id": "resolve-empty-fallback-en", "operation": "resolve", "input": {"text": "", "requested": "auto", "fallback": "en"}, "expected": {"result": "en"}},
     {"id": "resolve-fallback-auto", "operation": "resolve", "input": {"text": "…", "requested": "auto", "fallback": "auto"}, "expected": {"result": "ja"}},
     {"id": "resolve-fallback-normalized-spelling", "operation": "resolve", "input": {"text": "…", "requested": "auto", "fallback": " EN "}, "expected": {"result": "en"}},
-    {"id": "resolve-fallback-unsupported", "operation": "resolve", "input": {"text": "…", "requested": "auto", "fallback": "fr"}, "expected": {"error_kind": "unsupported_code"}},
-    {"id": "ui-fallback-ja", "operation": "ui_fallback", "input": {"text": "…", "requested": "auto", "ui_lang": "ja"}, "expected": {"result": "ja"}},
-    {"id": "ui-fallback-en", "operation": "ui_fallback", "input": {"text": "…", "requested": "auto", "ui_lang": "en"}, "expected": {"result": "en"}},
-    {"id": "ui-fallback-none", "operation": "ui_fallback", "input": {"text": "…", "requested": "auto", "ui_lang": null}, "expected": {"result": "ja"}},
-    {"id": "ui-fallback-auto", "operation": "ui_fallback", "input": {"text": "…", "requested": "auto", "ui_lang": "auto"}, "expected": {"result": "ja"}},
-    {"id": "ui-fallback-unknown", "operation": "ui_fallback", "input": {"text": "…", "requested": "auto", "ui_lang": "fr"}, "expected": {"result": "ja"}}
+    {"id": "resolve-fallback-unsupported", "operation": "resolve", "input": {"text": "…", "requested": "auto", "fallback": "fr"}, "expected": {"error_kind": "unsupported_code"}}
   ]
 }

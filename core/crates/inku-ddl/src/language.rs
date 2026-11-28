@@ -137,20 +137,6 @@ pub fn resolve_instruction_language(
     }
 }
 
-/// Resolve with the server-router UI fallback boundary.
-pub fn resolve_instruction_language_for_ui(
-    text: &str,
-    requested: Option<&str>,
-    ui_lang: Option<&str>,
-) -> Result<ResolvedInstructionLanguage, InstructionLanguageError> {
-    let fallback = match ui_lang {
-        Some("ja") => "ja",
-        Some("en") => "en",
-        Some(_) | None => DEFAULT_RESOLVED_INSTRUCTION_LANGUAGE.as_str(),
-    };
-    resolve_instruction_language(text, requested, fallback)
-}
-
 fn is_japanese_script(character: char) -> bool {
     matches!(
         character as u32,

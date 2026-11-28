@@ -152,7 +152,6 @@ pub use language::{
     InstructionLanguageError, REQUESTABLE_INSTRUCTION_LANGUAGE_CODES, RequestedInstructionLanguage,
     ResolvedInstructionLanguage, SUPPORTED_INSTRUCTION_LANGUAGE_CODES,
     normalize_instruction_language, resolve_instruction_language,
-    resolve_instruction_language_for_ui,
 };
 pub use macro_definition::{
     ComponentDefinition, CountCounter, CountParameter, ExactDecimalDimension, Expression,

@@ -4,7 +4,7 @@ use inku_ddl::{
     DEFAULT_RESOLVED_INSTRUCTION_LANGUAGE, INSTRUCTION_LANGUAGE_REGISTRY_ID,
     InstructionLanguageError, REQUESTABLE_INSTRUCTION_LANGUAGE_CODES, ResolvedInstructionLanguage,
     SUPPORTED_INSTRUCTION_LANGUAGE_CODES, normalize_instruction_language,
-    resolve_instruction_language, resolve_instruction_language_for_ui,
+    resolve_instruction_language,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -65,12 +65,6 @@ fn instruction_language_fixture_matches_registry_api() {
                 required_string(&case.input, "text"),
                 optional_string(&case.input, "requested"),
                 required_string(&case.input, "fallback"),
-            )
-            .map(ResolvedInstructionLanguage::as_str),
-            "ui_fallback" => resolve_instruction_language_for_ui(
-                required_string(&case.input, "text"),
-                optional_string(&case.input, "requested"),
-                optional_string(&case.input, "ui_lang"),
             )
             .map(ResolvedInstructionLanguage::as_str),
             operation => panic!("unknown fixture operation {operation:?}: {}", case.id),

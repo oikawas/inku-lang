@@ -1682,15 +1682,63 @@ class InkuRepository(
         database.historyDao().setStarred(id, starred, System.currentTimeMillis())
     }
 
-    suspend fun workPlaceBoxes(item: HistoryItemEntity): String {
-        val savedContext = runCatching {
-            readManagedHistory(AndroidWorkPipeline.OWNER_ID, item.id)?.forkContextJson?.let(::JSONObject)
-        }.getOrNull()
-        return pipeline.workPlaceBoxes(item, savedContext)
-    }
+    suspend fun workPlaceBoxes(item: HistoryItemEntity): String =
+        pipeline.workPlaceBoxes(item, compositionRecordOf(item))
 
     suspend fun applyWorkPlaceMove(item: HistoryItemEntity, chunk: String, at: String): app.inku.mobile.pipeline.WorkPlaceMove =
-        pipeline.applyWorkPlaceMove(item, chunk, at)
+        pipeline.applyWorkPlaceMove(item, chunk, at, compositionRecordOf(item))
+
+    private suspend fun savedContextOf(historyId: String): JSONObject? = runCatching {
+        readManagedHistory(AndroidWorkPipeline.OWNER_ID, historyId)?.forkContextJson?.let(::JSONObject)
+    }.getOrNull()
+
+    /**
+     * [item]'s composition record as the Swift host's `compositionRecord`
+     * assembles it: storage facts along the lineage up to the root, with the
+     * core's `walk` deciding what is inherited.
+     */
+    suspend fun compositionRecordOf(item: HistoryItemEntity): app.inku.mobile.pipeline.WorkCompositionRecord {
+        val records = app.inku.mobile.pipeline.CompositionRecords
+        val context = savedContextOf(item.id)
+        val savedConfig = context?.optJSONObject("config")
+        val start = item.lineageNodeId
+            ?: return app.inku.mobile.pipeline.WorkCompositionRecord(records.ownRecord(context, null), null, null, savedConfig)
+        val lineage = database.lineageDao()
+        val nodes = org.json.JSONArray()
+        val seen = mutableSetOf<String>()
+        var own: JSONObject? = null
+        var ownKind: String? = null
+        var nodeId: String? = start
+        while (nodeId != null && seen.add(nodeId)) {
+            val node = lineage.getNodeById(nodeId) ?: break
+            val edge = lineage.getEdgeByChildId(nodeId)
+            val linked = node.historyId?.let { database.historyDao().getById(it) }
+            val record = records.ownRecord(node.historyId?.let { savedContextOf(it) }, edge?.derivationKind)
+            if (nodeId == start) {
+                own = record
+                ownKind = edge?.derivationKind
+            }
+            nodes.put(
+                records.walkNode(
+                    nodeId = nodeId,
+                    historyId = node.historyId,
+                    at = node.at,
+                    state = node.state,
+                    readable = linked != null && !linked.trashed && node.state == "active",
+                    parentNodeId = edge?.parentNodeId,
+                    derivationKind = edge?.derivationKind,
+                    ddl = linked?.normalizedDdl,
+                    composition = record,
+                    metadata = edge?.let { runCatching { JSONObject(it.metadataJson) }.getOrNull() } ?: JSONObject(),
+                ),
+            )
+            nodeId = edge?.parentNodeId
+        }
+        val inheritedFrom = records.inheritedHistoryId(NativePipelineBridge::compositionRules, start, nodes)
+        val inheritedRecord = inheritedFrom?.let { savedContextOf(it) }
+            ?.optJSONObject("description_ddl")?.optJSONObject("composition")
+        return app.inku.mobile.pipeline.WorkCompositionRecord(own, inheritedRecord, ownKind, savedConfig)
+    }
 
     suspend fun getAnnotation(historyId: String): app.inku.mobile.data.db.WorkAnnotationEntity? =
         database.workAnnotationDao().get(historyId)

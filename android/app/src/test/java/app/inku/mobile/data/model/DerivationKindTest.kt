@@ -62,7 +62,9 @@ class DerivationKindTest {
 
         // Active kinds keep their wording; the retired kind remains readable.
         assertEquals("タッチ", InkuStringsJa.derivationLabel("touch_change"))
-        assertEquals("構図", InkuStringsJa.derivationLabel("layout_change"))
+        // As on macOS and the web (derivation.ts), 2026-11-28.
+        assertEquals("配置", InkuStringsJa.derivationLabel("layout_change"))
+        assertEquals("Layout", InkuStringsEn.derivationLabel("layout_change"))
         assertEquals("色", InkuStringsJa.derivationLabel("catalog_change"))
         assertEquals("配色", InkuStringsJa.derivationLabel("color_arrangement_change"))
         assertEquals("Color arrangement", InkuStringsEn.derivationLabel("color_arrangement_change"))

@@ -402,7 +402,7 @@ object InkuStringsJa : InkuStrings {
             "ground_change" -> "支持体"
             "hacho_change" -> "破調"
             "language_comparison" -> "言語"
-            "layout_change" -> "構図"
+            "layout_change" -> "配置"
             "laws_change" -> "法則"
             "model_comparison" -> "モデル"
             "reinterpretation" -> "解釈"

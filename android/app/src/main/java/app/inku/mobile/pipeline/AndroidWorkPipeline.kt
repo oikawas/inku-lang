@@ -1407,9 +1407,13 @@ class AndroidWorkPipeline(
 
     private data class CanvasInfo(val width: Double, val height: Double, val ratio: Double)
 
-    suspend fun workPlaceBoxes(item: HistoryItemEntity, savedContext: JSONObject? = null): String {
-        val ddl = item.normalizedDdl?.takeIf { it.isNotBlank() }
-            ?: return JSONObject().put("outcome", "refused").put("reason", "no_ddl").toString()
+    /**
+     * The configuration a saved work's chunks are measured in: the one it was
+     * saved with, as the Swift host reads it, else today's for its language,
+     * canvas and catalog (a work saved without one).
+     */
+    private suspend fun chunkConfig(item: HistoryItemEntity, ddl: String, record: WorkCompositionRecord): JSONObject {
+        record.savedConfig?.let { return it }
         val lang = InstructionLanguages.ofDdl(ddl, item.normalizedDdl, item.instructionLangResolved, "ja")
         val config = configBuilder.build(
             SharedPipelineConfigRequest(
@@ -1421,41 +1425,45 @@ class AndroidWorkPipeline(
                 bundledPluginsEnabled = bundledPluginsEnabled(),
             ),
         )
+        return JSONObject(config.configJson)
+    }
+
+    /** The core's `work_boxes` with the inputs the Swift host's `compositionWorkBoxes` sends. */
+    suspend fun workPlaceBoxes(item: HistoryItemEntity, record: WorkCompositionRecord = WorkCompositionRecord.NONE): String {
+        val ddl = item.normalizedDdl?.takeIf { it.isNotBlank() }
+            ?: return JSONObject().put("outcome", "refused").put("reason", "no_ddl").toString()
         val request = JSONObject()
             .put("action", "work_boxes")
-            .put("config", JSONObject(config.configJson))
+            .put("config", chunkConfig(item, ddl, record))
             .put("ddl", ddl)
+            .put("own_record", record.own ?: JSONObject.NULL)
+            .put("inherited_record", record.inheritedRecord ?: JSONObject.NULL)
+            .put("derivation_kind", record.derivationKind ?: JSONObject.NULL)
             .put("score", runCatching { JSONObject(item.scoreJson) }.getOrDefault(JSONObject()))
-        savedContext?.optJSONObject("composition")?.let { request.put("own_record", it) }
         return NativePipelineBridge.chunkMoves(request.toString().encodeToByteArray()).toString(Charsets.UTF_8)
     }
 
-    /** The chunk moved to [at] by the core's `place`: the new DDL, and the `place` the edge records. */
+    /**
+     * The chunk moved to [at] by the core's `place`, with the inputs the Swift
+     * host's `compositionPlace` sends: the new DDL, and the `place` the edge
+     * records (its `thing` read from the composition record's owners).
+     */
     suspend fun applyWorkPlaceMove(
         item: HistoryItemEntity,
         chunk: String,
         at: String,
+        record: WorkCompositionRecord = WorkCompositionRecord.NONE,
     ): WorkPlaceMove {
         val ddl = item.normalizedDdl?.takeIf { it.isNotBlank() }
             ?: throw PipelineHostException("no_ddl")
-        val lang = InstructionLanguages.ofDdl(ddl, item.normalizedDdl, item.instructionLangResolved, "ja")
-        val config = configBuilder.build(
-            SharedPipelineConfigRequest(
-                resolvedLanguage = lang,
-                canvasFormatId = item.renderingCanvasAspect,
-                catalogSelectionId = item.renderingCatalogId,
-                renderSeed = newRenderSeed(),
-                compositionSeed = null,
-                bundledPluginsEnabled = bundledPluginsEnabled(),
-            ),
+        val request = CompositionRecords.placeRequest(
+            config = chunkConfig(item, ddl, record),
+            ddl = ddl,
+            record = record,
+            chunk = chunk,
+            at = at,
+            score = runCatching { JSONObject(item.scoreJson) }.getOrDefault(JSONObject()),
         )
-        val request = JSONObject()
-            .put("action", "place")
-            .put("config", JSONObject(config.configJson))
-            .put("ddl", ddl)
-            .put("score", runCatching { JSONObject(item.scoreJson) }.getOrDefault(JSONObject()))
-            .put("chunk", chunk)
-            .put("at", at)
         val raw = NativePipelineBridge.chunkMoves(request.toString().encodeToByteArray()).toString(Charsets.UTF_8)
         val response = JSONObject(raw)
         if (response.optString("outcome") != "ok") {

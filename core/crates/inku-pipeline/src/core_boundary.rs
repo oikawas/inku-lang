@@ -578,6 +578,19 @@ pub fn compile_committed(
     delivery_from_result(&result, options, source_digest)
 }
 
+/// Compile once as [`compile_committed`] does, keeping the typed compilation
+/// the resource stage ran over (unchanged by it) beside the delivery.
+pub(crate) fn compile_committed_keeping_typed(
+    document: NormalizedDdlDocument,
+    definitions: &[MacroDefinition],
+    options: &CompilerOptions,
+) -> Result<(CompiledDelivery, inku_ddl::TypedDdlCompilation), BoundaryError> {
+    let source_digest = sha256_hex(document.source().as_bytes());
+    let result = compile_with_resources(document, definitions, options)?;
+    let delivery = delivery_from_result(&result, options, source_digest)?;
+    Ok((delivery, result.compilation().clone()))
+}
+
 /// Compile once, retaining both the checked delivery and line provenance.
 pub fn compile_committed_with_line_ranges(
     document: NormalizedDdlDocument,

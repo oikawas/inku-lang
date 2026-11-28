@@ -3228,18 +3228,47 @@ impl PipelineSnapshot {
 
     /// Keep the record entries the committed document still has (A3). A record
     /// left empty is dropped.
-    fn settle_completion_ranges(&mut self) -> Result<(), ProtocolError> {
+    ///
+    /// `raw` is the committed document's compilation without any record laid
+    /// over it, as the commit step already holds it.
+    fn settle_completion_ranges(
+        &mut self,
+        raw: &inku_ddl::TypedDdlCompilation,
+    ) -> Result<(), ProtocolError> {
         let Some(record) = self.completion_ranges.take() else {
             return Ok(());
         };
-        let settled = settle_completion_record(&self.compilation()?, &record);
+        let settled = settle_completion_record(raw, &record);
         self.completion_ranges = (!settled.is_empty()).then_some(settled);
         Ok(())
+    }
+
+    /// [`Self::compilation`] over a raw compilation of the same document the
+    /// caller already holds.
+    fn compilation_over(
+        &self,
+        raw: &inku_ddl::TypedDdlCompilation,
+    ) -> inku_ddl::TypedDdlCompilation {
+        match &self.completion_ranges {
+            Some(record) => with_completion_record(raw.clone(), record, &[]),
+            None => raw.clone(),
+        }
     }
 
     fn complete_holes(
         &mut self,
         hole_ids: Vec<String>,
+        events: &mut Vec<PipelineEvent>,
+    ) -> Result<(), ProtocolError> {
+        self.complete_holes_over(hole_ids, None, events)
+    }
+
+    /// `raw`, when given, is the committed document's compilation the caller
+    /// already holds (the commit step); otherwise it is compiled here.
+    fn complete_holes_over(
+        &mut self,
+        hole_ids: Vec<String>,
+        raw: Option<&inku_ddl::TypedDdlCompilation>,
         events: &mut Vec<PipelineEvent>,
     ) -> Result<(), ProtocolError> {
         if matches!(
@@ -3248,7 +3277,10 @@ impl PipelineSnapshot {
         ) {
             return Err(ProtocolError::CompatibilityRequired);
         }
-        let base = self.compilation()?;
+        let base = match raw {
+            Some(raw) => self.compilation_over(raw),
+            None => self.compilation()?,
+        };
         if !visible_ddl_patch_available(&base) || hole_ids.is_empty() {
             return Err(ProtocolError::SemanticViolation);
         }
@@ -4967,12 +4999,12 @@ impl PipelineSnapshot {
                     self.completion_ranges = completion_ranges;
                 }
                 // Only acknowledged visible bytes enter the actual Score compiler.
-                let delivery = match crate::core_boundary::compile_committed(
+                let (delivery, raw) = match crate::core_boundary::compile_committed_keeping_typed(
                     document.document()?,
                     &self.config.definitions,
                     &self.config.compiler,
                 ) {
-                    Ok(delivery) => delivery,
+                    Ok(compiled) => compiled,
                     Err(_) => {
                         // The source commit already happened. Retain its new revision
                         // even if compilation cannot produce a semantic artifact.
@@ -4993,7 +5025,7 @@ impl PipelineSnapshot {
                     json!({"source_digest": document.source_digest(), "revision": revision}),
                 )?;
                 // The record keeps only the ranges this document still has (A3).
-                self.settle_completion_ranges()?;
+                self.settle_completion_ranges(&raw)?;
                 let compiler_holes = delivery.compiler_lock.as_ref().filter(|lock| {
                     lock.get("hole_identities")
                         .and_then(serde_json::Value::as_array)
@@ -5010,7 +5042,7 @@ impl PipelineSnapshot {
                 // A range whose words alone the author changed is a hole the
                 // completion writes the numbers of again (A3).
                 let words_changed = if completing && self.completion_ranges.is_some() {
-                    self.compilation()?
+                    self.compilation_over(&raw)
                         .holes
                         .into_iter()
                         .filter(|hole| hole.kind == RANGE_WORDS_CHANGED_HOLE_KIND)
@@ -5034,7 +5066,7 @@ impl PipelineSnapshot {
                     // separate user command. Declines and failures do not re-enter
                     // this commit-only branch; any retry is bounded by its action.
                     self.delivery = Some(delivery);
-                    if let Err(error) = self.complete_holes(hole_ids, events) {
+                    if let Err(error) = self.complete_holes_over(hole_ids, Some(&raw), events) {
                         // This revision is already committed. Preserve it even if
                         // a completion prompt cannot be constructed within policy.
                         self.action = None;

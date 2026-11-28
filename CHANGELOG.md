@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The core's `provider_wire` entry answers two new actions, `effect_info` (`tag`, optional `prompt_id`) and `effect_list`: for each pipeline effect, its result tag, observation stage (the sketch and the catalog are their own stages), prompt stage, whether it sends images, answer class and retry-policy field, with the host-answered effects marked local. `generate_title` is in the table. The hosts still keep their own copies of these tables and do not call the actions yet, so nothing changes for users. A shared fixture holds the Server's table.
+
 - The core's `composition_rules` entry answers a new action, `declared_canvas_ratio` (`source`, `language` to `declared`): the first sentence of a DDL that declares a canvas ratio, in the document's language only. Web, Android and Swift still keep their own copies of this rule; no host calls the action yet, so nothing changes for users. A shared fixture holds the cases.
 
 - Swift's lineage view no longer builds its cards again as it scrolls. The scroll offset was written into the lineage's browsing state on every frame while it moved, and each write rebuilt every visible card (all 8 of an 8-node lineage per write). The offset is now kept apart and read only when it is put back; closing the map or changing the tree still puts the position back as before. The cards, like the library's tiles, take values and compare them, so another card's check rebuilds none. The model names, each child's edge and the visible nodes are worked out once a layout pass.

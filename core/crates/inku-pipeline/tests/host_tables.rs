@@ -4,9 +4,34 @@
 
 use inku_pipeline::composition_rules::composition_rules_json;
 use inku_pipeline::provider_wire::provider_wire_json;
-use serde_json::Value;
+use serde_json::{Value, json};
 
-const FIXTURES: [&str; 1] = [include_str!("fixtures/declared-canvas-ratio.json")];
+const FIXTURES: [&str; 2] = [
+    include_str!("fixtures/declared-canvas-ratio.json"),
+    include_str!("fixtures/effect-table.json"),
+];
+
+fn ask(entry: &str, request: &Value) -> Value {
+    let bytes = serde_json::to_vec(request).expect("request");
+    let answer = match entry {
+        "composition_rules" => composition_rules_json(&bytes),
+        "provider_wire" => provider_wire_json(&bytes),
+        other => panic!("unknown entry {other}"),
+    };
+    serde_json::from_slice(&answer).expect("answer parses")
+}
+
+/// The answer's own members: `result` of the composition rules, and the
+/// members after `schema` and `outcome` of the provider wire.
+fn payload(entry: &str, mut answer: Value) -> Value {
+    if entry == "composition_rules" {
+        return answer["result"].take();
+    }
+    let members = answer.as_object_mut().expect("object");
+    members.remove("schema");
+    members.remove("outcome");
+    answer
+}
 
 #[test]
 fn fixtures_agree_with_the_core() {
@@ -17,17 +42,68 @@ fn fixtures_agree_with_the_core() {
         let entry = fixture["entry"].as_str().expect("entry");
         for case in fixture["cases"].as_array().expect("cases") {
             let id = case["id"].as_str().expect("id");
-            let request = serde_json::to_vec(&case["request"]).expect("request");
-            let answer = match entry {
-                "composition_rules" => composition_rules_json(&request),
-                "provider_wire" => provider_wire_json(&request),
-                other => panic!("unknown entry {other}"),
-            };
-            let answer: Value = serde_json::from_slice(&answer).expect("answer parses");
-            assert_eq!(answer["outcome"], "ok", "{entry} {id}: {answer}");
-            assert_eq!(answer["result"], case["result"], "{entry} {id}");
+            let answer = ask(entry, &case["request"]);
+            let outcome = case["outcome"].as_str().unwrap_or("ok");
+            assert_eq!(answer["outcome"], outcome, "{entry} {id}: {answer}");
+            if outcome == "ok" {
+                assert_eq!(payload(entry, answer), case["result"], "{entry} {id}");
+            }
             count += 1;
         }
     }
     assert!(count > 0);
+}
+
+/// Every effect the core knows answers, and `effect_list` is those answers.
+#[test]
+fn effect_list_holds_every_effect_once() {
+    let list = payload(
+        "provider_wire",
+        ask("provider_wire", &json!({"action": "effect_list"})),
+    );
+    let effects = list["effects"].as_array().expect("effects");
+    assert_eq!(effects.len(), 17);
+    let mut tags = std::collections::BTreeSet::new();
+    for effect in effects {
+        let tag = effect["tag"].as_str().expect("tag");
+        assert!(tags.insert(tag), "{tag} twice");
+        let single = payload(
+            "provider_wire",
+            ask(
+                "provider_wire",
+                &json!({"action": "effect_info", "tag": tag}),
+            ),
+        );
+        assert_eq!(&single, effect, "{tag}");
+    }
+    for stage in inku_pipeline::prompts::LlmStage::ALL {
+        assert!(
+            tags.contains(stage.action_name()),
+            "{}",
+            stage.action_name()
+        );
+    }
+}
+
+/// The effects that send images are the ones the ChatGPT policy names.
+#[test]
+fn image_effects_agree_with_the_chatgpt_policy() {
+    let constants: Value = serde_json::from_slice(&inku_pipeline::model_catalog::model_catalog_json(
+        br#"{"schema":"inku.model-catalog-request.v1","action":"sign_in_auth_constants","service":"chatgpt"}"#,
+    ))
+    .expect("constants");
+    let mut policy: Vec<&str> = constants["image_effects"]
+        .as_array()
+        .expect("image_effects")
+        .iter()
+        .map(|tag| tag.as_str().expect("tag"))
+        .collect();
+    policy.sort_unstable();
+    let mut table: Vec<&str> = inku_pipeline::prompts::LlmStage::ALL
+        .into_iter()
+        .filter(|stage| stage.with_images())
+        .map(|stage| stage.action_name())
+        .collect();
+    table.sort_unstable();
+    assert_eq!(policy, table);
 }

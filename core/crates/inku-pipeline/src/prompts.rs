@@ -104,7 +104,130 @@ impl LlmStage {
             Self::GenerateTitle => "generate_title",
         }
     }
+
+    /// Every stage, in the order of the enum.
+    pub const ALL: [Self; 15] = [
+        Self::GenerateSketch,
+        Self::SelectDescriptionCatalog,
+        Self::GenerateNormalizedDdl,
+        Self::CompleteVisibleDdlHoles,
+        Self::ReadComposition,
+        Self::ChooseLaws,
+        Self::ChooseColors,
+        Self::SelectImageCatalog,
+        Self::WriteImageDdl,
+        Self::ReviewImageDdl,
+        Self::ReadDescription,
+        Self::ComposeDescription,
+        Self::WriteDescriptionDdl,
+        Self::ReviewDescriptionDdl,
+        Self::GenerateTitle,
+    ];
+
+    /// The tag of the effect result this stage's answer comes back as.
+    pub const fn result_tag(self) -> &'static str {
+        match self {
+            Self::GenerateSketch => "sketch_generated",
+            Self::SelectDescriptionCatalog => "description_catalog_selected",
+            Self::GenerateNormalizedDdl => "normalized_ddl_generated",
+            Self::CompleteVisibleDdlHoles => "visible_ddl_hole_patch_generated",
+            Self::ReadComposition => "composition_read",
+            Self::ChooseLaws => "laws_chosen",
+            Self::ChooseColors => "colors_chosen",
+            Self::SelectImageCatalog => "image_catalog_selected",
+            Self::WriteImageDdl => "image_ddl_written",
+            Self::ReviewImageDdl => "image_ddl_reviewed",
+            Self::ReadDescription => "description_read",
+            Self::ComposeDescription => "description_composed",
+            Self::WriteDescriptionDdl => "description_ddl_written",
+            Self::ReviewDescriptionDdl => "description_ddl_reviewed",
+            Self::GenerateTitle => "title_generated",
+        }
+    }
+
+    /// The stage name a host records an observation and its timing under
+    /// (Server and Android's names; the sketch and the catalog are their own).
+    pub const fn observation_stage(self) -> &'static str {
+        match self {
+            Self::ReadDescription
+            | Self::ComposeDescription
+            | Self::WriteDescriptionDdl
+            | Self::ReviewDescriptionDdl => "read_and_draw",
+            Self::SelectImageCatalog | Self::WriteImageDdl | Self::ReviewImageDdl => "image",
+            Self::GenerateSketch => "sketch",
+            Self::GenerateTitle => "title",
+            Self::SelectDescriptionCatalog => "catalog",
+            Self::GenerateNormalizedDdl => "stage1",
+            Self::ReadComposition => "composition",
+            Self::ChooseLaws => "laws",
+            Self::ChooseColors => "colors",
+            Self::CompleteVisibleDdlHoles => "stage2",
+        }
+    }
+
+    /// The stage name of the system prompt record a host keeps for this
+    /// stage. The catalog stage names `catalog_reading` instead when its prompt
+    /// is the color reading prompt (`prompt_id`).
+    pub fn prompt_stage(self, prompt_id: Option<&str>) -> &'static str {
+        match self {
+            Self::SelectDescriptionCatalog
+                if prompt_id == Some(crate::catalog_reading::READING_ID) =>
+            {
+                "catalog_reading"
+            }
+            Self::SelectDescriptionCatalog => "catalog",
+            Self::SelectImageCatalog => "image_catalog",
+            Self::WriteImageDdl => "image_ddl",
+            Self::ReviewImageDdl => "image_review",
+            Self::GenerateSketch => "sketch",
+            Self::GenerateNormalizedDdl => "stage1",
+            Self::ReadComposition => "composition",
+            Self::ChooseLaws => "laws",
+            Self::ChooseColors => "colors",
+            Self::CompleteVisibleDdlHoles => "stage2",
+            Self::ReadDescription => "reading",
+            Self::ComposeDescription => "description_composition",
+            Self::WriteDescriptionDdl => "description_ddl",
+            Self::ReviewDescriptionDdl => "description_review",
+            Self::GenerateTitle => "title",
+        }
+    }
+
+    /// Whether the effect sends the work's images with its prompt.
+    pub const fn with_images(self) -> bool {
+        matches!(
+            self,
+            Self::SelectImageCatalog
+                | Self::WriteImageDdl
+                | Self::ReviewImageDdl
+                | Self::ReviewDescriptionDdl
+        )
+    }
+
+    /// The pipeline configuration field holding this stage's retry policy,
+    /// and the field it falls back to when that one is not set.
+    pub const fn retry_fields(self) -> (&'static str, Option<&'static str>) {
+        match self {
+            Self::GenerateSketch | Self::ReadDescription | Self::GenerateTitle => {
+                ("sketch_retry", Some("catalog_retry"))
+            }
+            Self::SelectDescriptionCatalog | Self::SelectImageCatalog => ("catalog_retry", None),
+            Self::GenerateNormalizedDdl => ("stage1_retry", None),
+            Self::CompleteVisibleDdlHoles => ("hole_retry", None),
+            Self::ReadComposition => ("composition_retry", Some("catalog_retry")),
+            Self::ChooseLaws | Self::ComposeDescription => ("laws_retry", Some("catalog_retry")),
+            Self::ChooseColors => ("colors_retry", Some("catalog_retry")),
+            Self::WriteImageDdl
+            | Self::ReviewImageDdl
+            | Self::WriteDescriptionDdl
+            | Self::ReviewDescriptionDdl => ("image_retry", Some("stage1_retry")),
+        }
+    }
 }
+
+/// The effects the host answers itself, without a provider (the commit of the
+/// visible DDL and the image review's drawing).
+pub const LOCAL_EFFECTS: [&str; 2] = ["commit_visible_normalized_ddl", "draw_image_review"];
 
 /// Caller-supplied hard bounds. This module has no shipping defaults.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]

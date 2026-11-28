@@ -2079,6 +2079,45 @@ fn answer_budget(tag: &str) -> Option<(&'static str, i64)> {
     })
 }
 
+/// The answer to `effect_info`: what a host keeps beside an effect's tag. A
+/// provider effect has a result tag, an observation stage, a prompt stage, the
+/// answer class of its budget and the configuration field of its retry policy
+/// (with the field it falls back to); a local effect (the host answers it
+/// itself) has none of these.
+fn effect_info(tag: &str, prompt_id: Option<&str>) -> Option<Value> {
+    use crate::prompts::{LOCAL_EFFECTS, LlmStage};
+    let null = || Value::Null;
+    let optional = |text: Option<&str>| text.map_or_else(null, string);
+    if let Some(local) = LOCAL_EFFECTS.iter().find(|local| **local == tag) {
+        return Some(object(vec![
+            ("tag", string(local)),
+            ("kind", string("local")),
+            ("result_tag", null()),
+            ("stage", null()),
+            ("prompt_stage", null()),
+            ("with_images", Value::Bool(false)),
+            ("answer_class", null()),
+            ("retry_field", null()),
+            ("retry_fallback", null()),
+        ]));
+    }
+    let stage = LlmStage::ALL
+        .into_iter()
+        .find(|stage| stage.action_name() == tag)?;
+    let (retry_field, retry_fallback) = stage.retry_fields();
+    Some(object(vec![
+        ("tag", string(tag)),
+        ("kind", string("provider")),
+        ("result_tag", string(stage.result_tag())),
+        ("stage", string(stage.observation_stage())),
+        ("prompt_stage", string(stage.prompt_stage(prompt_id))),
+        ("with_images", Value::Bool(stage.with_images())),
+        ("answer_class", optional(answer_budget(tag).map(|b| b.0))),
+        ("retry_field", string(retry_field)),
+        ("retry_fallback", optional(retry_fallback)),
+    ]))
+}
+
 /// The answer a ChatGPT action reads: `value` as the host read it, or `body`,
 /// the answer's text as it came (step 4), read here. A body that is not JSON
 /// reads as nothing; the two are not sent together.
@@ -2140,6 +2179,27 @@ fn answer_as(request: &Value, action: &str) -> Result<Value, Refusal> {
                 ("class", string(class)),
             ]))
         }
+        "effect_info" => {
+            let tag = as_str(get(request, "tag"))
+                .ok_or_else(|| Refusal::invalid("tag must be a string"))?;
+            let prompt_id = match get(request, "prompt_id") {
+                None | Some(Value::Null) => None,
+                Some(Value::String(id)) => Some(id.as_str()),
+                Some(_) => return Err(Refusal::invalid("prompt_id must be a string")),
+            };
+            effect_info(tag, prompt_id).ok_or_else(|| Refusal::invalid("tag is unknown"))
+        }
+        "effect_list" => Ok(object(vec![(
+            "effects",
+            Value::Array(
+                crate::prompts::LlmStage::ALL
+                    .iter()
+                    .map(|stage| stage.action_name())
+                    .chain(crate::prompts::LOCAL_EFFECTS)
+                    .filter_map(|tag| effect_info(tag, None))
+                    .collect(),
+            ),
+        )])),
         "pipeline_request" => {
             let connection = connection_of(request)?;
             let model = model()?;

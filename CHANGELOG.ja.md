@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- core：`provider_wire` の口に action `effect_info`（`tag`・任意の `prompt_id`）と `effect_list` を足しました。effect ごとに、結果の印・観測の stage（`sketch`・`catalog` は別の stage）・prompt の stage・画像を送るか・答えの class・再試行の方針の欄を返し、host が自分で答える effect は local と印を付けます。`generate_title` も表に入っています。host は今も自分の表を持っていて、まだ呼んでいないので、利用者に見える変化はありません。共有の fixture に Server の今の表を置きました。
+
 - core：`composition_rules` の口に action `declared_canvas_ratio`（`source`・`language` → `declared`）を足しました。DDL のうち画面比を宣言した最初の文を、文書の言語の頭だけで読みます。Web・Android・Swift は今も自分のコピーを持っていて、host はまだ呼んでいないので、利用者に見える変化はありません。共有の fixture に例を置きました。
 
 - Swift：系譜の画面のスクロールで、カードを作り直さないようにしました。スクロールの位置は、動いている間、毎コマ系譜の状態に書かれていて、そのたびに見えている全部のカードが作り直されていました（8 節点の系譜で、位置の書き込み 1 回につき 8 枚）。位置は、戻す時にだけ読む別の置き場に持ちます。全体図を閉じた時・木を替えた時に位置が戻るのは今までどおりです。カードはライブラリのタイルと同じく、受け取った値を比べ、ほかのカードのチェックなどでは作り直しません。モデルの名・親の辺・見える節点は、画面の組み立てごとに 1 回だけ求めます。

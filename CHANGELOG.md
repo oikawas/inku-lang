@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Swift on iPad shows the composition-and-laws and Another composition dialogs over the window, as the settings are, instead of in a sheet. Right after such a nearly screen-sized sheet closed, the first press (Refine, for example) did not reach the app for about half a second. The buttons tidy the candidates before closing. The iPhone and the Mac keep their sheets.
+
 - Swift's drawing defaults show "Not set" for a model this device cannot choose, as Android does; an unpublished ChatGPT model was shown by name. The model rows of the composition-and-laws and redraw dialogs also read "Not set" for such a model, so the held paint buttons have a visible reason. On iPad and Mac, the refinement dialogs show failures above the options, where the empty placeholder no longer hides them.
 
 - Swift copies the models published by the ChatGPT connection into the settings at start. Until now the model pickers, on iPad for example, offered no ChatGPT model before the ChatGPT settings screen was opened. For an old work without saved conditions, "Another composition" is held with the same reason as the other redraws, and its dialog shows that reason instead of staying at "Checking the original work's settings".

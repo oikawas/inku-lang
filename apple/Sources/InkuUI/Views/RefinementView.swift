@@ -75,7 +75,9 @@ public struct RefinementView: View {
             if (placeBoxes?["units"].array ?? []).isEmpty { await refinement.initialize(app: model) }
         }
         .interactiveDismissDisabled(refinement.running || refinement.hasUnsaved || model.isBusy || closing)
-        .onDisappear { Task { _ = await refinement.close(app: model) } }
+        // The close and save buttons have already closed the model; only a swipe leaves it to be closed here, so
+        // nothing changes while the dialog leaves.
+        .onDisappear { if !refinement.closed { Task { _ = await refinement.close(app: model) } } }
     }
 
     private func generateButton(count: Int) -> some View {

@@ -245,9 +245,10 @@ public struct ContentView: View {
                     phoneShell.disabled(!phoneWorkspaceInitialized).modifier(InkuCoveredView(covered: presentation, hidden: presentation))
                 } else {
                     mainShell
-                        .modifier(InkuCoveredView(covered: presentation || ui.libraryOpen || ui.settingsOpen, hidden: presentation))
-                    if ui.libraryOpen && !presentation { libraryOverlay.modifier(InkuCoveredView(covered: ui.settingsOpen)) }
+                        .modifier(InkuCoveredView(covered: presentation || ui.libraryOpen || ui.settingsOpen || overlaidDialog != nil, hidden: presentation))
+                    if ui.libraryOpen && !presentation { libraryOverlay.modifier(InkuCoveredView(covered: ui.settingsOpen || overlaidDialog != nil)) }
                     if ui.settingsOpen && !presentation { settingsOverlay }
+                    if let overlaidDialog, !presentation { dialogOverlay(overlaidDialog) }
                 }
                 if presentation { presentationView.inkuAllowsLandscape(phone) }
             }
@@ -470,7 +471,39 @@ public struct ContentView: View {
     #endif
 
     private var sheetDialog: Binding<WorkDialog?> {
-        $dialog
+        Binding(get: { overlaidDialog == nil ? dialog : nil }, set: { dialog = $0 })
+    }
+
+    /// iPad: the two screen-sized refinement dialogs sit over the window as the settings do, not in a sheet. After
+    /// such a sheet closed, the first press below it did not reach the app for about half a second (Build 427–430
+    /// probes; the author's choice 2026-11-28). The iPhone and the Mac keep their sheets.
+    private var overlaidDialog: WorkDialog? {
+        #if os(iOS)
+        guard !phoneLayout, let dialog else { return nil }
+        switch dialog {
+        case .refinement, .compositionForm: return dialog
+        default: return nil
+        }
+        #else
+        return nil
+        #endif
+    }
+
+    private func dialogOverlay(_ item: WorkDialog) -> some View {
+        ZStack {
+            Color.black.opacity(0.25).ignoresSafeArea()
+                .contentShape(Rectangle())
+                .accessibilityHidden(true)
+            dialogView(item)
+                .environment(\.locale, Locale(identifier: model.display.preferences.language))
+                .environment(\.inkuWindowSize, windowSize)
+                .environment(\.inkuPhoneLayout, false)
+                .inkuFileDialogs()
+                .background(InkuColor.bg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(InkuColor.border2))
+                .shadow(color: .black.opacity(0.18), radius: 24, y: 12)
+        }
     }
 
     private var importing: Bool { importer.isReading }
@@ -650,6 +683,12 @@ public struct ContentView: View {
         #endif
     }
 
+    /// The close of a dialog that sits over the window; nil for a sheet, which closes by `dismiss`.
+    private var overlaidDialogClose: (@MainActor () -> Void)? {
+        guard overlaidDialog != nil else { return nil }
+        return { dialog = nil }
+    }
+
     @ViewBuilder private func dialogView(_ item: WorkDialog) -> some View {
         switch item {
         case .export(let session):
@@ -671,7 +710,7 @@ public struct ContentView: View {
             RefinementView(model: model, work: session.work, onCommitted: refinementCommitted, onConfigureModels: { destination in
                 dialog = nil
                 openSettings(SettingsSection(rawValue: destination) ?? .models)
-            }).id(session.id).environment(model.display).inkuDialogFrame(.comparison)
+            }, onClose: overlaidDialogClose).id(session.id).environment(model.display).inkuDialogFrame(.comparison)
         case .replay(let session):
             ReplayComparisonView(model: model, work: session.work)
                 .id(session.id)
@@ -690,7 +729,8 @@ public struct ContentView: View {
             ToolChangeView(model: model, work: session.work, onCommitted: refinementCommitted).id(session.id).environment(model.display)
                 .inkuDialogFrame(.comparison)
         case .compositionForm(let session):
-            CompositionFormView(model: model, work: session.work, onCommitted: refinementCommitted).id(session.id).environment(model.display)
+            CompositionFormView(model: model, work: session.work, onCommitted: refinementCommitted,
+                                onClose: overlaidDialogClose).id(session.id).environment(model.display)
                 .inkuDialogFrame(.comparison)
         case .scoreVariant(let session):
             SavedScoreVariantView(model: model, work: session.work, kind: session.kind, onCommitted: refinementCommitted).id(session.id).environment(model.display)

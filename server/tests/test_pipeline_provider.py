@@ -783,8 +783,23 @@ def test_the_chatgpt_plan_writes_the_reading_in_its_property_order_and_other_sch
 def test_each_provider_action_is_recorded_under_its_stage():
     from inku_server.pipeline_provider import provider_stage_record
 
+    assert provider_stage_record("generate_sketch") == "sketch"
+    assert provider_stage_record("select_description_catalog") == "catalog"
     assert provider_stage_record("generate_normalized_ddl") == "stage1"
     assert provider_stage_record("read_composition") == "composition"
     assert provider_stage_record("choose_laws") == "laws"
     assert provider_stage_record("choose_colors") == "colors"
     assert provider_stage_record("complete_visible_ddl_holes") == "stage2"
+    for tag in ("not_an_effect", "draw_image_review"):
+        with pytest.raises(ValueError, match="unsupported provider effect"):
+            provider_stage_record(tag)
+        provider = SingleAttemptProvider(ProviderOptions({}, "m", "m", 1, 1))
+        with pytest.raises(ValueError, match="unsupported provider effect"):
+            provider({"tag": tag})
+
+
+def test_stage1_elapsed_combines_old_and_new_stage_records():
+    from inku_server.pipeline_product import _stage1_elapsed_ms
+
+    assert _stage1_elapsed_ms({"stage1": 60, "stage2": 9}) == 60
+    assert _stage1_elapsed_ms({"stage1": 30, "sketch": 10, "catalog": 20, "stage2": 9}) == 60

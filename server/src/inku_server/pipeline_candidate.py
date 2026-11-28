@@ -17,6 +17,7 @@ from contextlib import contextmanager, nullcontext
 from typing import Callable
 
 from .api_core.models import json_seeds
+from .provider_wire import provider_effect
 from .persistence.variation_authority import VariationAuthoringContext, VariationAuthorityStore
 
 
@@ -47,23 +48,6 @@ _FALLBACK_STAGES = {
 }
 _FALLBACK_FAILURES = _PIPELINE_FAILURES | {"prompt", "context", "compile", "refused", "failed", "undrawable"}
 _HOLE_COMPLETION_STATUSES = {"validated", "rejected", "unresolved"}
-_ACTION_STAGES = {
-    "read_description": "read_and_draw",
-    "compose_description": "read_and_draw",
-    "write_description_ddl": "read_and_draw",
-    "review_description_ddl": "read_and_draw",
-    "select_image_catalog": "image",
-    "write_image_ddl": "image",
-    "review_image_ddl": "image",
-    "generate_sketch": "sketch",
-    "generate_title": "title",
-    "select_description_catalog": "catalog",
-    "generate_normalized_ddl": "stage1",
-    "read_composition": "composition",
-    "choose_laws": "laws",
-    "choose_colors": "colors",
-    "complete_visible_ddl_holes": "stage2",
-}
 
 
 class CandidateHostError(ValueError):
@@ -182,7 +166,8 @@ def _pipeline_failures(state: dict | None, envelope: dict, result: dict) -> list
     effect_result = envelope["payload"].get("result") or {}
     elapsed_ms = _nonnegative_int(effect_result.get("elapsed_ms"))
     attempt = _nonnegative_int(action_identity.get("attempt"))
-    stage = _ACTION_STAGES.get(str(action.get("tag") or ""))
+    effect = provider_effect(str(action.get("tag") or ""))
+    stage = effect["stage"] if effect else None
     projected: list[tuple[str, dict]] = []
     for event in result.get("events") or []:
         transition = event.get("tag")
@@ -548,7 +533,7 @@ class CandidateExecution:
         began the attempt; an attempt it has not begun has none.
         """
         action = state["action"]
-        if action is None or action["tag"] not in _ACTION_STAGES:
+        if action is None or provider_effect(action["tag"]) is None:
             return None
         attempt = self._snapshot_report("provider_attempt", state)
         if attempt is None:

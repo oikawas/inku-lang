@@ -1377,6 +1377,12 @@
 		if (source === 'login') history.clear();
 		// A sign-in warns again before the first picture is painted.
 		if (source === 'login' && session.currentUser) forgetUploadNotice(String(session.currentUser.id));
+		// The strip's first page needs neither the paper sizes nor the model
+		// list, so it is read alongside them; the first work still opens after
+		// both, as before. It waited for the slowest of them first (11-28
+		// review E3: on 5173 the model list is 0.12 s and its references follow).
+		const historyLoaded = Promise.all([history.fetchOffset(0), history.fetchTrashPage()]);
+		historyLoaded.catch(() => {});
 		await loadCanvasFormats();
 		await Promise.all([
 			loadAvailableModels(),
@@ -1391,7 +1397,7 @@
 			...(source === 'login' ? [loadColorCatalogs()] : [])
 		]);
 		demo.reconcilePromptModel(demoPromptModelCatalog, availableModelsLoaded);
-		await Promise.all([history.fetchOffset(0), history.fetchTrashPage()]);
+		await historyLoaded;
 		if (historyItems.length > 0) loadIteration(0);
 	}
 

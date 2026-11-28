@@ -131,7 +131,7 @@ def test_4k_and_8k_presets_use_their_height_and_transition_steps(monkeypatch):
 
 
 def test_encoded_pixel_limit_accepts_boundary_and_rejects_one_pixel_over(monkeypatch):
-    assert animation_export.MAX_ENCODED_PIXELS == 600_000_000
+    assert animation_export.MAX_ENCODED_PIXELS == 150_000_000
     monkeypatch.setattr(animation_export, "svg_to_png", lambda svg, height: _png("red" if svg == "first" else "blue", width=10, height=height))
     monkeypatch.setitem(animation_export.RESOLUTION_HEIGHTS, "1k", 10)
     monkeypatch.setitem(animation_export.TRANSITION_STEPS, "1k", 3)

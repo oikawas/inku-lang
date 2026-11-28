@@ -17,7 +17,11 @@ LayerReplay = Literal["restart", "reverse", "once"]
 
 RESOLUTION_HEIGHTS = {"1k": 1080, "4k": 2160, "8k": 4320}
 TRANSITION_STEPS = {"1k": 6, "4k": 4, "8k": 2}
-MAX_ENCODED_PIXELS = 600_000_000
+# Every frame is held until the file is written. Production's works measured
+# 11 to 16 bytes for each encoded pixel, so the old 600 million came to 7-10 GB
+# against compose's 4 GB; 150 million peaks at about 2.4 GB (11-28 review D7,
+# author ruling). macOS keeps its own 600 million (ExportService.swift).
+MAX_ENCODED_PIXELS = 150_000_000
 
 
 def _fit_frame(svg: str, width: int, height: int) -> Image.Image:

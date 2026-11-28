@@ -631,6 +631,8 @@ For several works, choose the transition pattern and display hold for each work.
 
 From Library the order is oldest to newest; from the lineage it runs from the origin to the selected work.
 
+All the frames of one export together may hold up to 150 million pixels (from 2026-11-28; 600 million before). For square works, a cut animation holds up to 128 frames at 1K, 32 at 4K and 8 at 8K. Transition frames count too. A combination over the limit is not exported, and the dialog says so.
+
 ### 14.4 Copy to the Clipboard
 
 `Copy to clipboard` on the Work tab's canvas copies the displayed work as an image. Under `Settings` → `Export` → `Clipboard`, choose `Format` (`Picture only` / `Card`) and `Picture height (px)` (256 to 4096, default 1080); this is kept in this browser. `Card` uses the page shape and seal set for the share card under `Export` and can copy saved works only. A notice appears when the browser does not allow image copying over a non-https connection.

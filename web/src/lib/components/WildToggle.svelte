@@ -14,11 +14,10 @@
 
 	type Props = {
 		value: boolean;
-		disabled?: boolean;
 		onSelect: (value: boolean) => void;
 	};
 
-	let { value, disabled = false, onSelect }: Props = $props();
+	let { value, onSelect }: Props = $props();
 </script>
 
 <div class="wild-inline" role="group" aria-label={t().wildButton}>
@@ -27,7 +26,6 @@
 		class="ghost-btn wild-btn"
 		class:active={value}
 		aria-pressed={value}
-		{disabled}
 		onclick={() => onSelect(!value)}
 	>{t().wildButton}</button>
 </div>

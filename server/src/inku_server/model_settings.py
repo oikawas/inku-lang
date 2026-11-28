@@ -18,13 +18,7 @@ from .verified_model_catalog import core_catalog
 # Metadata field sets come from the same core that normalizes and refreshes models.
 _PROVIDER_METADATA = core_catalog("provider_metadata")
 MODEL_RECOMMENDATION_KEYS = tuple(_PROVIDER_METADATA["recommendation"])
-MODEL_MEASUREMENT_KEYS = tuple(_PROVIDER_METADATA["measurement"])
 MODEL_METADATA_KEYS = tuple(_PROVIDER_METADATA["metadata"])
-CATALOG_MODEL_KEYS = tuple(_PROVIDER_METADATA["catalog"])
-
-
-def normalize_rate_limits(value: Any, *, provider_id: str = "") -> dict[str, int]:
-    return core_catalog("rate_limits", value=value, provider=provider_id)["rate_limits"]
 
 
 PROVIDER_DEFINITIONS: list[dict[str, Any]] = core_catalog("providers", host="server")["providers"]

@@ -160,7 +160,6 @@ export type CurrentWorkDefaults = {
 	strings: LangPack;
 	stage1Model: string;
 	stage2Model: string;
-	includeThinking: boolean;
 	instructionLang: InstructionLang;
 	canvasAspectId: CanvasAspectId;
 	sketchMode: SketchMode;
@@ -229,7 +228,6 @@ export async function runCurrentWork(
 				...(options.sketchText ? { sketch_text: options.sketchText } : {}),
 				stage1_model: resolvedStage1Model,
 				stage2_model: resolvedStage2Model,
-				include_thinking: defaults.includeThinking,
 				instruction_lang: defaults.instructionLang,
 				ui_lang: defaults.uiLang,
 				canvas_aspect: options.canvasAspectId ?? defaults.canvasAspectId,

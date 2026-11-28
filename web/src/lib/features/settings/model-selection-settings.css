@@ -33,7 +33,6 @@
 	/* The grid's spans are muted (the rule above); a label that keeps the model from
 	   publication has to outrank it to show in the warning colour. */
 	.settings-feature-root .generation-model-grid span.eol-mark { color: var(--danger); }
-	.settings-feature-root .model-thinking-row { padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r); background: var(--panel); }
 	.settings-feature-root .catalog-modal-foot {
 		display: flex;
 		justify-content: flex-end;

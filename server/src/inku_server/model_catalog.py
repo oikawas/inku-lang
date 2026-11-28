@@ -6,7 +6,6 @@ from typing import Any
 from .verified_model_catalog import MODEL_CATALOG, catalog_info, core_catalog, internal_model
 
 MODEL_LABELS: list[dict[str, Any]] = MODEL_CATALOG["labels"]
-MEASUREMENT_KEYS = tuple(catalog_info()["measurement_keys"])
 ASSESSMENT_KEYS = tuple(catalog_info()["assessment_keys"])
 
 

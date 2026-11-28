@@ -7,6 +7,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import get_args
 from fastapi import HTTPException
 from ..color_catalogs import DEFAULT_COLOR_CATALOG_ID, get_color_catalog, render_color_map_for_catalog
 from ..layer_versions import DDL_ENGINE_VERSION, DDL_VERSION
@@ -22,7 +23,7 @@ from ..limits import (
 from ..plugins import canvas_aspect_ids, canvas_aspect_ratio_for_aspect, normalize_canvas_aspect_id
 from ..render_engines import SVG_PROFILES, current_render_engine, new_render_seed
 from ..saved_score_compat import coerce_saved_score
-from ..schema import CanvasSpec, Score
+from ..schema import CanvasSpec, Score, ScoreVersion
 from .. import db as _db
 from .common import _build_number, _model_metadata
 from .deps import _logger
@@ -211,10 +212,14 @@ def _composition_seed(value: object) -> int | None:
 # core will not draw.
 _RENDER_REFUSAL_PREFIX = "render failed: "
 
-# Score versions whose saved resource policy governs every performance. The
-# plain render refuses them, so their redraws go through the shared replay
-# (`replay_for`) instead.
-_COMPACT_SCORE_VERSIONS = frozenset({"0.10.0", "0.11.0", "0.12.0", "0.13.0", "0.14.0", "0.15.0", "0.16.0", "0.17.0", "0.18.0", "0.19.0", "0.20.0", "0.21.0", "0.22.0", "0.23.0", "0.24.0"})
+# Score versions whose saved resource policy governs every performance: 0.10.0
+# and every later one. The plain render refuses them, so their redraws go
+# through the shared replay (`replay_for`) instead. Read off the schema's list,
+# so a new Score version is not refused for being missing here (11-28 review F).
+_COMPACT_SCORE_VERSIONS = frozenset(
+    version for version in get_args(ScoreVersion)
+    if tuple(int(part) for part in version.split(".")) >= (0, 10, 0)
+)
 
 
 @contextmanager

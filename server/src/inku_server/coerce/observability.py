@@ -108,8 +108,6 @@ class TraceContext:
                 }
             )
 
-    def mark_not_executed(self, reason_class: str) -> None:
-        self.trace.update({"failure_stage": "coerce", "reason_class": reason_class})
 
     def finish(
         self, post: dict[str, Any], branches: dict[str, int], *, disabled: bool

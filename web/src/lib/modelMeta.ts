@@ -104,10 +104,6 @@ export function setModelLabelTable(labels: ModelLabel[] | undefined): void {
 	if (Array.isArray(labels) && labels.length > 0) labelTable = labels;
 }
 
-export function modelLabelTable(): ModelLabel[] {
-	return labelTable;
-}
-
 function labelText(id: string, isJapanese: boolean): string {
 	const label = labelTable.find((entry) => entry.id === id);
 	return label ? (isJapanese ? label.ja : label.en) : id;

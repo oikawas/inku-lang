@@ -62,7 +62,6 @@ API keyの環境変数は初期値です。管理UIでDBへ保存したprovider 
 | `INKU_BOOTSTRAP_ADMIN_PASSWORD` | 初期管理者password |
 | `INKU_ALLOW_INSECURE_BOOTSTRAP_ADMIN` | 8文字未満のpasswordを許す。**本番で設定しない** |
 | `INKU_AUTH_LOCAL_ENABLED` | ユーザー名とpasswordによるログイン（既定 `true`） |
-| `INKU_AUTH_GOOGLE_ENABLED` | Googleによるログイン（既定 `false`） |
 | `INKU_SINGLE_USER` | 単独利用モード。利用者を1人に定めて自動的にログイン済みにする（**コードの既定 `0`／ソースbuild用`compose.yaml`の既定 `1`／リリースイメージ用`deploy/compose.yaml`の既定 `0`（ログインが要る）**）。**管理者が1人も居ないDBでは働かない** |
 
 passwordが設定され、DBにユーザーがいない場合だけ作成します。8文字未満は拒否されます。初回作成後は秘密を環境から除去します。
@@ -243,7 +242,7 @@ APIは次のとおりです。
 
 passwordを設定し直すと、そのアカウントのほかのsessionは終わります。管理者の再設定と`inku-admin reset-password`はすべてのsessionを、本人の変更は変更した画面のsessionを残してほかを終わらせます。
 
-**最後の`admins`は、管理者から外すことも削除することもできません**（409）。先に別の利用者を`admins`にしてください。ローカルログインを止める設定（`inku-cli config update --local-auth false`）も409で断られます。Googleログインは切り替えだけがあってログインの実装が無く、ローカルログインが唯一の入口だからです。
+**最後の`admins`は、管理者から外すことも削除することもできません**（409）。先に別の利用者を`admins`にしてください。ローカルログインを止める設定（`inku-cli config update --local-auth false`）も409で断られます。ほかのログインの方法が無く、ローカルログインが唯一の入口だからです。
 
 1人の利用者は複数の権限グループに属せます。両方を持つ場合は強い側が効きます（`admins`と`leaders`を持つ利用者は`admins`として通ります）。ユーザーgroup（組織のまとまり）は権限グループとは別で、1人1つのまま権限とは独立に動きます。
 
@@ -499,7 +498,7 @@ curl -sS -i --max-time 5 \
    # CLIが無ければ
    curl -X PUT http://127.0.0.1:8101/api/auth/config \
      -H 'Content-Type: application/json' \
-     -d '{"google_enabled": false, "local_enabled": true}'
+     -d '{"local_enabled": true}'
    ```
 
 4. `INKU_SINGLE_USER`を元に戻して再起動し、ログインできることを確かめます。リリースイメージ用では`0`に戻すか、`.env`からその行を消します。

@@ -2,8 +2,7 @@
 	写生 selector: off (the default) or on. `modes` narrows the choice. Same two shapes as WildToggle, for the same reason -- it sits in
 	the same rows.
 	- compact=false: dropdown trigger + menu, for the describe tab's control row.
-	- compact=true: inline segmented control for the dialogs, where `inherited`
-	  marks that nothing will be sent unless the author picks a state.
+	- compact=true: inline segmented control for the dialogs.
 -->
 <script lang="ts">
 	import { SKETCH_MODES, sketchModeLabel, sketchModeHint, sketchModeNote, type SketchMode } from '$lib/sketch';
@@ -13,13 +12,12 @@
 		isJapanese: boolean;
 		compact?: boolean;
 		showValue?: boolean;
-		inherited?: boolean;
 		disabled?: boolean;
 		modes?: SketchMode[];
 		onSelect: (mode: SketchMode) => void;
 	};
 
-	let { value, isJapanese, compact = false, showValue = false, inherited = false, disabled = false, modes = SKETCH_MODES, onSelect }: Props = $props();
+	let { value, isJapanese, compact = false, showValue = false, disabled = false, modes = SKETCH_MODES, onSelect }: Props = $props();
 
 	let open = $state(false);
 	const title = $derived(isJapanese ? '写生' : 'Sketch from life');
@@ -33,9 +31,7 @@
 {#if compact}
 	<div class="sketch-inline" role="group" aria-label={title}>
 		<span class="sketch-inline-label"
-			>{title}{#if inherited}<span class="sketch-inherit"
-					>{isJapanese ? '（継承）' : '(inherited)'}</span
-				>{/if}{isJapanese ? '：' : ':'}</span
+			>{title}{isJapanese ? '：' : ':'}</span
 		>
 		<div class="sketch-seg">
 			{#each modes as mode (mode)}
@@ -139,7 +135,6 @@
 	/* compact variant (dialogs) */
 	.sketch-inline { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 	.sketch-inline-label { font-size: var(--ui-font-size-11); color: var(--fg3); white-space: nowrap; }
-	.sketch-inherit { margin-left: 2px; color: var(--fg3); }
 	.sketch-seg { display: inline-flex; border: 1px solid var(--border2); border-radius: var(--r); overflow: hidden; }
 	.sketch-seg button {
 		padding: 5px 10px;

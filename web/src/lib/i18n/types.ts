@@ -27,7 +27,6 @@ export interface LangPack {
 	settingsImageProvenanceFileName: string;
 	settingsImageProvenanceExif: string;
 	settingsImageProvenanceExifNote: string;
-	imageChooseFile: string;
 	imageChooseButton: string;
 	imageVisionUnavailableShort: string;
 	imageVisionNotPublished: string;
@@ -86,7 +85,6 @@ export interface LangPack {
 	chatgptPlanLabel: string;
 	chatgptPlanNotice: string;
 	chatgptLocalHelperHint: string;
-	chatgptContinue: string;
 	chatgptConnectHelper: string;
 	chatgptReopenHelper: string;
 	chatgptSignIn: string;
@@ -115,19 +113,13 @@ export interface LangPack {
 	drawingKeyMissingUser: string;
 	drawingOpenConnection: string;
 	chatgptStatus: (code: string) => string;
-	pipelineDescriptionLabel: string;
-	pipelineLegacyForkHint: string;
 	pipelineDescriptionLocked: string;
-	pipelineFromDescription: string;
 	pipelineForkDescription: string;
 	descriptionLockedMark: string;
 	descriptionLockedShort: string;
 	tooltipForkDescription: string;
 	descriptionLockedReason: string;
-	pipelineSaveDdl: string;
 	pipelineCancel: string;
-	pipelineReload: string;
-	pipelinePerform: string;
 	pipelineWorking: string;
 	pipelineRequestFailed: string;
 	drawingStartFailed: string;
@@ -164,7 +156,6 @@ export interface LangPack {
 	pipelinePluginDiagnostic: (reason: string, name: string, suggestion: string | null) => string;
 	/** What the render core drew around without stopping, such as an unusable color value. */
 	pipelineRenderWarning: (kind: string, name: string | null) => string;
-	pipelineDrawing: string;
 	code: string;
 	label: string;
 
@@ -237,24 +228,17 @@ export interface LangPack {
 	loginPasswordHide: string;
 
 	// Model row
-	stage1Label: string;
-	stage2Label: string;
 	providerLabel: string;
-	modelLabel: string;
-	showThinkingLabel: string;
 	modelSelectionSelected: (model: string) => string;
 	modelSelectionVisionHint: string;
 
 	// Saijiki
-	saijikiLabel: string;
 	saijikiToggleBtn: string;
 	saijikiTitle: string;
 	saijikiPlugins: string;
 	pluginObject: string;
 	pluginScene: string;
 	saijikiHint: string;
-	currentSetting: string;
-	saveCurrentBtn: string;
 
 	// Input
 	modeSingle: string;
@@ -268,7 +252,6 @@ export interface LangPack {
 	batchCount: (n: number) => string;
 	batchHistoryLabel: string;
 	batchHistoryPlaceholder: string;
-	batchHistoryApply: string;
 	batchResumeBtn: string;
 	batchInterruptedLabel: string;
 	/** A batch stopped because the Server did not come back after a cut connection (2026-10-21). */
@@ -299,8 +282,6 @@ export interface LangPack {
 	batchActiveDdlLabel: string;
 	batchActiveDdlPending: string;
 	batchActiveLine: (line: number) => string;
-	batchTokenLine: (input: number | null, output: number | null) => string;
-	batchTokenTotal: (input: number, output: number) => string;
 	demoSaveDb: string;
 	demoSaveFiles: string;
 	demoPromptModel: string;
@@ -396,7 +377,6 @@ export interface LangPack {
 	/** While the color stage's model call runs (2026-10-20). */
 	stageChoosingColors: string;
 	batchProgress: (current: number, total: number) => string;
-	workActionCompositionForm: string;
 	compositionFormCurrent: string;
 	compositionFormSwitchNotice: string;
 	compositionFormExpired: string;
@@ -425,24 +405,19 @@ export interface LangPack {
 	settingsBatchRetryCount: string;
 	settingsDownloadFolderLabel: string;
 	settingsDownloadFolderDescription: string;
-	settingsDownloadFolderBrowserOnly: string;
 	settingsDownloadFolderChoose: string;
 	settingsDownloadFolderClear: string;
 	settingsDownloadFolderNone: string;
 	settingsDownloadFolderNeedsPicking: string;
 	settingsDownloadFolderCurrent: (name: string) => string;
-	downloadFolderFellBack: string;
 
 	// Results
-	vocabInInputLabel: string;
 	thinkingLabel: string;
 	ddlLabel: string;
 	/** The instructions heading, naming the language the DDL is read in. */
 	ddlLabelIn: (lang: 'ja' | 'en') => string;
 	tooltipDdlLang: string;
-	displayedWorkProcess: string;
-	// The left panel's heading once it shows the composition (2026-11-13). The
-	// key above keeps its words: macOS reads it through ui-reference.json.
+	// The left panel's heading once it shows the composition (2026-11-13).
 	displayedWorkProcessWithComposition: string;
 	compositionSectionTitle: string;
 	compositionThesisLabel: string;
@@ -464,7 +439,7 @@ export interface LangPack {
 	compositionChipVersusTarget: (term: string, value: string) => string;
 	compositionDdlTerm: string;
 	compositionTargetNow: string;
-	/** The refinement that changes the form or the main law (step 2, 2026-11-13). macOS reads workActionCompositionForm, which keeps its words. */
+	/** The refinement that changes the form or the main law (step 2, 2026-11-13). */
 	workActionComposition: string;
 	compositionWhatToChange: string;
 	compositionKeepsTerm: string;
@@ -507,9 +482,7 @@ export interface LangPack {
 	sketchLabel: string;
 	readDrawReadingLabel: string;
 	sketchGrainLabel: string;
-	sketchOffNote: string;
 	sketchFallbackNote: string;
-	ddlEditSectionLabel: string;
 	ddlNewButton: string;
 	ddlEditButton: string;
 	ddlDiscardEdits: string;
@@ -541,7 +514,6 @@ export interface LangPack {
 	ddlUnknownNameUnregistered: string;
 	ddlPluginReason: (reason: string, suggestion: string | null, candidates: string[]) => string;
 	// The same loss, seen after the drawing: the warnings the server recorded.
-	ddlPluginWarningsTitle: string;
 	renderLimitNotesTitle: string;
 
 	// Output tabs
@@ -555,14 +527,11 @@ export interface LangPack {
 	ddl3dDetails: string;
 	ddl3dRetry: string;
 	ddl3dReturn: string;
-	tabRefine: string;
-	tabCompare: string;
 	tabPrompts: string;
 	tabScore: string;
 
 	// Input
 	inputSectionLabel: string;
-	interpretationFeedbackLabel: string;
 	canvasAspectButton: string;
 	canvasAspectTitle: string;
 	modelSelectButton: string;
@@ -571,17 +540,11 @@ export interface LangPack {
 	modelNotRecommended: string;
 	modelButton: string;
 	colorCatalogButton: string;
-	instructionLangLabel: string;
-	instructionLangAuto: string;
-	instructionLangJapanese: string;
-	instructionLangEnglish: string;
 	clearInputBtn: string;
 
 	// DDL edit
 	replayFromDdlButton: string;
 	ddlPaintButton: string;
-	ddlEditBtn: string;
-	ddlDoneBtn: string;
 	saijikiPreviewPlaceholder: string;
 	saijikiPreviewExampleLabel: string;
 
@@ -619,7 +582,6 @@ export interface LangPack {
 	retiredVariationMedium: string;
 	retiredVariationLarge: string;
 	variationGridDefault: string;
-	variationGridWithInterpretation: string;
 	refineSaveAndClose: string;
 	refineDiscardAndClose: string;
 	tooltipRefineDiscardAndClose: string;
@@ -657,7 +619,6 @@ export interface LangPack {
 	refineNeedsDescription: string;
 	refineNeedsDdl: string;
 	tooltipVariationGridDefault: string;
-	tooltipVariationGridWithInterpretation: string;
 	tooltipVariationGridSaveSelected: string;
 	tooltipModelCompare: string;
 	tooltipAppRailToggle: string;
@@ -676,7 +637,6 @@ export interface LangPack {
 	tooltipInputRoute: string;
 	tooltipInputComposition: string;
 	wildButton: string;
-	tooltipInputWild: string;
 	tooltipInputCanvas: string;
 	tooltipDdlNew: string;
 	tooltipDdlEdit: string;
@@ -694,27 +654,17 @@ export interface LangPack {
 	tooltipCanvasZoomOut: string;
 	tooltipCanvasZoomReset: string;
 	tooltipCanvasVaryComposition: string;
-	ddlRangeNumbers: string;
 	ddlRangeInvalid: string;
 	tooltipCanvasVaryColor: string;
 	tooltipCanvasNavNewer: string;
 	tooltipCanvasNavOlder: string;
 	tooltipCanvasNavLatest: string;
 	tooltipCanvasNavOldest: string;
-	tooltipCanvasDownloadSvg: string;
-	tooltipCanvasDownloadPng: string;
 	tooltipCanvasDownloadCard: string;
 	tooltipCanvasTabCanvas: string;
 	tooltipCanvasTabLineage: string;
 	tooltipCanvasTabLineageGenerations: (maximum: number, current: number) => string;
-	tooltipCanvasTabRefine: string;
-	tooltipCanvasTabCompare: string;
-	tooltipCanvasTabPrompts: string;
-	tooltipCanvasTabScore: string;
-	comparisonPrev: string;
-	comparisonCurrent: string;
 	modelCompareButton: string;
-	modelCompareSubtitle: string;
 	modelCompareModelSelectLabel: string;
 	modelCompareSelectPrompt: string;
 	modelCompareMaxSelected: string;
@@ -725,18 +675,9 @@ export interface LangPack {
 	modelCompareSelectedCount: (selected: number, max: number) => string;
 	modelCompareTargetModel: string;
 	modelCompareTargetTitle: string;
-	modelCompareTargetModelLabel: string;
-	modelCompareDrawingTitle: string;
-	modelCompareDrawingBody: string;
-	modelCompareEmpty: string;
-	modelCompareAdopt: string;
 	canvasSeedSummary: string;
 	seedBaseLabel: string;
 	refineTargetTitle: string;
-	refineSingleSubtitle: string;
-	refineGridSubtitle: string;
-	refineGenerating: string;
-	refineGeneratingBody: string;
 	refineGeneratingTask: (task: string) => string;
 	// The removed AI refinement's words the lineage still reads for its old
 	// children's "AI move" row (2026-11-13).
@@ -752,7 +693,6 @@ export interface LangPack {
 	canvasPresentationControls: string;
 	starOn: string;
 	starOff: string;
-	selectionNotePrompt: string;
 	historyFilterLabel: string;
 	historyNoCandidates: string;
 	historySearching: string;
@@ -774,7 +714,6 @@ export interface LangPack {
 	historyModelCompletion: string;
 	historyModelDrawing: string;
 	historyModelUnrecorded: string;
-	historyModelDetails: string;
 
 	// Prompts tab
 	promptCatalogInput: string;
@@ -822,8 +761,6 @@ export interface LangPack {
 	exportLabel: string;
 	/** The export button when the picture on the canvas is not saved. */
 	exportSaveFirst: string;
-	dlSvgBtn: string;
-	dlPngLabel: string;
 	svgExportHelpTitle: string;
 	svgExportHelpAria: string;
 	svgExportTableFormat: string;
@@ -845,10 +782,6 @@ export interface LangPack {
 	svgExportLiveSub: string;
 	svgExportLiveUse: string;
 	svgExportLiveFeature: string;
-	pngStandard: string;
-	pngHighRes: string;
-	pngSquare: string;
-	pngSquareHighRes: string;
 	pngYAxisDescription: (px: number) => string;
 	savedWorkExportCurrentScope: string;
 	savedWorkExportSelectionScope: (count: number) => string;
@@ -879,7 +812,6 @@ export interface LangPack {
 	workActionLlmMarkLabel: string;
 	workActionSaveFirst: string;
 	workActionGenerationLocked: string;
-	workEditCloseBackdrop: string;
 	workEditDescriptionTitle: string;
 	workEditSketchTitle: string;
 	workEditDescriptionHelp: string;
@@ -888,7 +820,6 @@ export interface LangPack {
 	workEditParentGrain: string;
 
 	// Elapsed / tokens
-	elapsedDetailed: (s1: number, s2: number, total: number) => string;
 	resultLogLabel: string;
 	interpretFallbackBadge: string;
 	interpretFallbackHint: (reason: string) => string;
@@ -905,15 +836,8 @@ export interface LangPack {
 	statsInterp: string;
 	statsStruct: string;
 	statsTotal: string;
-	statsProgress: string;
 	statsElapsed: string;
 	statsTokens: string;
-	tokenSummary: (
-		s1in: number | null,
-		s1out: number | null,
-		s2in: number | null,
-		s2out: number | null
-	) => string;
 
 	// History
 	historyTitle: string;
@@ -923,10 +847,6 @@ export interface LangPack {
 	historyNewerPage: (n: number) => string;
 	historyOlderPage: (n: number) => string;
 	historyLatest: string;
-	historyClearBtn: string;
-	navOlderBtn: string;
-	navNewerBtn: string;
-	historyRenderedAtLabel: string;
 
 	// Settings / catalog
 	unsavedRefinementPreviewLabel: string;
@@ -1000,7 +920,6 @@ export interface LangPack {
 	clipboardInsecure: string;
 	clipboardUnsupported: string;
 	clipboardNeedsSavedWork: string;
-	settingsTabMisc: string;
 	drawDefaultsTitle: string;
 	drawDefaultsDescribe: string;
 	drawDefaultsImage: string;
@@ -1017,7 +936,6 @@ export interface LangPack {
 	drawDefaultsCanvas: string;
 	drawDefaultsVision: string;
 	drawDefaultsModel: string;
-	drawDefaultsSave: string;
 	drawDefaultsAutoSaveHint: string;
 	drawDefaultsSaveFailed: string;
 	drawDefaultsSaveRetry: string;
@@ -1196,7 +1114,6 @@ export interface LangPack {
 	settingsLoading: string;
 	settingsLoadFailed: string;
 	settingsReload: string;
-	settingsModelDefaultsTitle: string;
 	settingsModelConnectionsTitle: string;
 	settingsModelAddServiceTitle: string;
 	settingsModelAddServiceButton: string;
@@ -1204,8 +1121,6 @@ export interface LangPack {
 	settingsModelServiceId: string;
 	settingsModelServiceName: string;
 	settingsModelServiceKind: string;
-	settingsModelRequiresApiKey: string;
-	settingsModelServiceModels: string;
 	settingsModelDeleteServiceConfirm: (provider: string) => string;
 	userDeleteConfirm: (username: string) => string;
 	groupDeleteConfirm: (group: string) => string;
@@ -1225,7 +1140,6 @@ export interface LangPack {
 	settingsModelApiKeyCleared: string;
 	settingsModelApiKeySet: string;
 	settingsModelApiKeyUnset: string;
-	settingsModelApiKeyOptionalHint: string;
 	settingsModelSecurityNote: string;
 	settingsModelPublishedModels: string;
 	settingsModelPublishedCount: (count: number) => string;
@@ -1251,17 +1165,10 @@ export interface LangPack {
 	settingsModelSelectModelsTitle: (provider: string) => string;
 	settingsModelSearchPlaceholder: string;
 	settingsModelNoPublishedModels: string;
-	settingsModelSelectAll: string;
-	settingsModelClearAll: string;
 	settingsModelSaved: string;
-	settingsPluginsStatus: string;
 	settingsPluginsEmpty: string;
-	settingsSystemPlugins: string;
-	settingsCanvasPluginTitle: string;
-	settingsCanvasPluginDescription: string;
 	settingsPluginEnabled: string;
 	settingsPluginDisabled: string;
-	settingsPluginAdminOnly: string;
 	settingsUserPlugins: string;
 	settingsPluginDrawn: string;
 	settingsPluginDrawnHint: string;
@@ -1286,17 +1193,12 @@ export interface LangPack {
 	settingsPluginPictureReset: string;
 	settingsPluginPictureFromFile: string;
 	settingsPluginPictureDrawn: string;
-	settingsPluginSummaryLabel: string;
 	settingsPluginPackageExport: string;
 	settingsPluginPictureRefused: string;
-	settingsUserPluginPathPlaceholder: string;
 	settingsYes: string;
 	settingsNo: string;
-	settingsUnavailable: string;
 	settingsUsersLabel: string;
-	settingsDisplayLabel: string;
 	settingsMascotLabel: string;
-	settingsGenerationLabel: string;
 	settingsExportLabel: string;
 	settingsExportTemplatesTitle: string;
 	settingsExportTemplatesDescription: string;
@@ -1336,9 +1238,6 @@ export interface LangPack {
 	animationResolution8k: string;
 	animationResolutionCustom: string;
 	animationCustomHeight: string;
-	historyAnimationExport: string;
-	historyAnimationExportHint: string;
-	animationExportTitle: string;
 	animationExportLayerTitle: string;
 	animationExportTransitionTitle: string;
 	animationExportSelection: (count: number) => string;
@@ -1346,26 +1245,17 @@ export interface LangPack {
 	animationExportSave: string;
 	animationExportFolderUnsupported: string;
 	animationExportFolderFailed: string;
-	animationExportWorkUnavailable: string;
-	lineageAnimationExport: string;
-	lineageAnimationExportHint: string;
-	lineageCheckedAnimationExport: string;
-	lineageCheckedAnimationExportHint: string;
 	lineageViewTools: string;
 	lineageFocusedWork: string;
-	lineageOpenLarge: string;
 	lineageImageWork: string;
 	lineageNoDescription: string;
 	lineagePathScope: (count: number) => string;
 	lineageSelectionScope: (count: number) => string;
-	lineageWorkActions: string;
 	lineageSelectionActions: string;
 	animationExportBusy: string;
 	animationExportFailed: (reason: string) => string;
 	historyCardExport: string;
-	historyCardExportHint: string;
 	cardExportBusy: string;
-	cardExportFailed: (reason: string) => string;
 	settingsCardExportTitle: string;
 	settingsCardExportDescription: string;
 	settingsCategoryDisplayOperation: string;
@@ -1380,7 +1270,6 @@ export interface LangPack {
 	settingsMascotYuragi: string;
 	settingsPngAlpha: string;
 	colorCatalogTitle: string;
-	colorCatalogDetail: string;
 	colorCatalogConfirm: string;
 	permissionGroupAdmins: string;
 	permissionGroupLeaders: string;
@@ -1418,7 +1307,6 @@ export interface LangPack {
 	userOwnRowProfileHint: string;
 	userGroupLabel: string;
 	userNoGroup: string;
-	userDeleteBlockedMessage: string;
 	profileButton: string;
 	profileTitle: string;
 	profileEmailLabel: string;
@@ -1433,13 +1321,9 @@ export interface LangPack {
 	editButton: string;
 	deleteButton: string;
 	closeLabel: string;
-	historyTooltipModel: string;
 	historyTooltipSavedAt: string;
-	historyTooltipSeconds: string;
 	historyTooltipColorCatalog: string;
-	historyTooltipTokens: string;
 	historyCurrentBadge: string;
-	historyManagerTitle: string;
 	historyLibraryTitle: string;
 	historyWorkPackImport: string;
 	historyWorkPackPreview: string;
@@ -1498,14 +1382,8 @@ export interface LangPack {
 	savedWorkExportWorkPack: string;
 	historySelectAll: string;
 	historyClearSelection: string;
-	historyContactSheet: string;
-	historyContactSheetHint: string;
-	historyContactSheetAi: string;
-	historyContactSheetAiHint: string;
-	historyContactSheetBusy: string;
 	historyContactSheetTitle: string;
 	historyContactSheetSubtitle: (count: number, at: string, page: number, pages: number) => string;
-	historyContactSheetFailed: string;
 	historyMoveToTrash: string;
 	historyRestoreSelected: string;
 	historyPermanentDelete: string;
@@ -1525,7 +1403,6 @@ export interface LangPack {
 	historyLoading: string;
 	historyRestore: string;
 	historyImageHeader: string;
-	historyHashHeader: string;
 	historyIdHeader: string;
 	tooltipHistoryThumbsTab: string;
 	tooltipHistoryListTab: string;
@@ -1535,7 +1412,6 @@ export interface LangPack {
 	tooltipHistoryNewerPage: string;
 	tooltipHistoryOlderPage: string;
 	tooltipHistoryOldestPage: string;
-	tooltipHistoryClose: string;
 	tooltipHistorySelectAll: string;
 	tooltipHistoryClearSelection: string;
 	tooltipHistoryStarredOnly: string;
@@ -1544,7 +1420,6 @@ export interface LangPack {
 	tooltipHistoryRestoreSelected: string;
 	tooltipHistoryPermanentDelete: string;
 	historyTrashItemTitle: string;
-	historyOpenItemTitle: string;
 	historyRestoreTitle: string;
 	historyPermanentDeleteTitle: string;
 	historyLineageExpandTitle: string;
@@ -1555,7 +1430,6 @@ export interface LangPack {
 	historyGenerationTitle: string;
 	historyReplay: string;
 	historyReplayTitle: string;
-	historyReplayMissingSeed: string;
 	historyReplayVersionMismatch: (recorded: string, current: string) => string;
 	historyReplayVersionNotRecorded: (current: string) => string;
 	historyVersionNotRecorded: string;
@@ -1589,14 +1463,10 @@ export interface LangPack {
 	provenanceLabelCanvasRatio: string;
 	provenanceLabelDdlSpec: string;
 	provenanceLabelTransformLayer: string;
-	provenanceLabelStage1PromptDigest: string;
-	provenanceLabelStage1PromptBaseDigest: string;
-	provenanceLabelStage2PromptDigest: string;
 	provenanceLabelGeneration: string;
 	provenanceLabelDerivation: string;
 	provenanceLabelBatchRun: string;
 	provenanceLabelBatchLine: string;
-	provenanceLabelComment: string;
 	provenanceLabelUiLang: string;
 	provenanceWildOn: string;
 	provenanceWildOff: string;
@@ -1637,15 +1507,11 @@ export interface LangPack {
 	provenanceHintDdlSpec: string;
 	provenanceHintTransformLayer: string;
 	provenanceHintScoreVersion: string;
-	provenanceHintStage1PromptDigest: string;
-	provenanceHintStage1PromptBaseDigest: string;
-	provenanceHintStage2PromptDigest: string;
 	provenanceHintBuild: string;
 	provenanceHintGeneration: string;
 	provenanceHintDerivation: string;
 	provenanceHintBatchRun: string;
 	provenanceHintBatchLine: string;
-	provenanceHintComment: string;
 	provenanceHintUiLang: string;
 	provenanceHintElapsed: string;
 	provenanceElapsedNotRecorded: string;

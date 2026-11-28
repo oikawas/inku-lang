@@ -97,7 +97,7 @@ JSON成果物は、その絵を描いたDDL層の版を `ddl_version` と `ddl_e
 | `--provenance-file PATH` | 来歴をUTF-8ファイルから読む。`-` は標準入力 |
 | `--vision-model MODEL` | DDLを書くVisionモデル。省略すると `models --vision-model` で保存したモデル |
 
-`--image` と、記述・`--input-mode`・写生の旗・`--route`・`--composition`・`--wild`・`--stage1-provider` / `--stage1-model`・`--include-thinking` は併用できない。色カタログ・seed・`--limits`・`--out-dir`・`--png`・`--save-history` は記述からの描画と同じく使える。
+`--image` と、記述・`--input-mode`・写生の旗・`--route`・`--composition`・`--wild`・`--stage1-provider` / `--stage1-model` は併用できない。色カタログ・seed・`--limits`・`--out-dir`・`--png`・`--save-history` は記述からの描画と同じく使える。
 
 ```sh
 uv run inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨川で撮影" --vision-model chatgpt:gpt-6-luna --save-history -o ./out --png
@@ -141,7 +141,6 @@ uv run inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨�
 | `--stage1-provider` / `--stage1-model` | `provider:model` の形で指定する描画モデル（例 `chatgpt:gpt-6-luna`）。両段に使います。`--stage1-provider` は実行の要約に表示されるだけで、送信されません |
 | `--instruction-lang {auto,ja,en}` | 記述から書く指示書（DDL）の言語。`auto` は記述の言語に従います |
 | `--ui-lang LANG` | UI言語として記録する値 |
-| `--include-thinking` | 互換のために受け付けるだけです。サーバーは `thinking` を常に null で返します |
 
 batchはさらに `--continue-on-error`、`--summary-json PATH`、`--composition-count N` を持ちます。
 
@@ -333,7 +332,6 @@ SVGとScoreは `--full-json` を付けたときだけ出力に入ります。標
 
 | 旗 | 内容 |
 |---|---|
-| `--google-auth true\|false` | Google認証の切り替えを保存するだけです（この切り替えでサインインはまだできません）。省略すると変えません |
 | `--local-auth true\|false` | ローカル認証は無効にできないため、指定できるのは `true` だけです。`false` は409で拒否されます。省略すると変えません |
 | `--backup-interval N` | 自動DBバックアップの間隔（日）。省略すると変えません。[サーバー設定§8](server-configuration.md#8-backupと復旧) |
 | `--backup-generations N` | 自動DBバックアップを残す世代数。超えた古い自動バックアップは、新しいものを作るたびに消えます |

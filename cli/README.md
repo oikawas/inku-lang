@@ -83,7 +83,7 @@ inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨川で�
 
 An image run takes no description, `--input-mode`, sketch (`--sketch`,
 `--sketch-grain`, `--sketch-text`), `--route`, `--composition`, `--wild`,
-`--stage1-provider`, `--stage1-model` or `--include-thinking`, and refuses them.
+`--stage1-provider` or `--stage1-model`, and refuses them.
 
 ## List history, with or without the drawings
 
@@ -442,7 +442,7 @@ usage: inku-cli paint [-h] [--base-url BASE_URL]
                       [--limits KEY=VALUE [KEY=VALUE ...]]
                       [--catalog-mode {fixed,auto,random}]
                       [--instruction-lang {auto,ja,en}] [--ui-lang UI_LANG]
-                      [--include-thinking] [--save-history]
+                      [--save-history]
                       [--save-artifacts | --no-save-artifacts] [--no-progress]
                       [--full-json]
                       [text]
@@ -551,8 +551,6 @@ options:
   --ui-lang UI_LANG     your interface language, such as ja or en; used when
                         --instruction-lang is auto and the description does
                         not decide it, and saved with the work
-  --include-thinking    accepted for compatibility; the server always returns
-                        thinking as null
   --save-history        add the drawing to the server's history database as a
                         work; without it no work is saved (a paint still
                         counts toward the generation counter)
@@ -589,7 +587,7 @@ usage: inku-cli batch [-h] [--base-url BASE_URL]
                       [--limits KEY=VALUE [KEY=VALUE ...]]
                       [--catalog-mode {fixed,auto,random}]
                       [--instruction-lang {auto,ja,en}] [--ui-lang UI_LANG]
-                      [--include-thinking] [--save-history]
+                      [--save-history]
                       [--save-artifacts | --no-save-artifacts] [--no-progress]
                       [--continue-on-error] [--summary-json SUMMARY_JSON]
                       [--composition-count COMPOSITION_COUNT]
@@ -681,8 +679,6 @@ options:
   --ui-lang UI_LANG     your interface language, such as ja or en; used when
                         --instruction-lang is auto and the description does
                         not decide it, and saved with the work
-  --include-thinking    accepted for compatibility; the server always returns
-                        thinking as null
   --save-history        add the drawing to the server's history database as a
                         work; without it no work is saved (a paint still
                         counts toward the generation counter)
@@ -1980,8 +1976,7 @@ options:
 ### `inku-cli config update`
 
 ```
-usage: inku-cli config update [-h] [--google-auth {true,false}]
-                              [--local-auth {true,false}]
+usage: inku-cli config update [-h] [--local-auth {true,false}]
                               [--backup-interval BACKUP_INTERVAL]
                               [--backup-generations BACKUP_GENERATIONS]
                               [--log-retention-days LOG_RETENTION_DAYS]
@@ -2000,9 +1995,6 @@ usage: inku-cli config update [-h] [--google-auth {true,false}]
 
 options:
   -h, --help            show this help message and exit
-  --google-auth {true,false}
-                        store the Google sign-in switch; the server does not
-                        sign anyone in through it yet
   --local-auth {true,false}
                         local sign-in cannot be turned off; only true is
                         accepted (false is refused with 409)

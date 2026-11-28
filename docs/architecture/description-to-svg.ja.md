@@ -89,7 +89,7 @@ flowchart TD
 - **空白だけの記述** — `PaintRequest`のvalidatorが422で断る。
 - **札の切除** — 行頭の連番と角括弧のコメントは作者の文書であって記述ではない。`PipelineService.start`が`description_labels.pipeline_description`で一度だけ切り、切った記述だけが写生・色カタログ選択・Stage 1と指示文言語の判定へ届く。作品と表示には書いたままの記述が残る。記述が空でないのに切ると空になる入力は、どの層も走らせる前に400で断る。記述からの再生成（`generate_from_description`）も同じ規則を通る。
 - **冪等な再送** — `Idempotency-Key`が同じ利用者の保存済み作品に一致すれば、新しいvariationを作らずその作品を返す。記述が異なれば409で断る。
-- **受理するoption** — `RunOptions`が`extra="forbid"`で検証する。旧requestの`stage1_input`、`include_thinking`、`auto_repair`、`sketch_grain`はrequest modelに残るが、互換投影はpipelineへ渡さない。
+- **受理するoption** — `RunOptions`が`extra="forbid"`で検証する。旧requestの`stage1_input`、`auto_repair`、`sketch_grain`はrequest modelに残るが、互換投影はpipelineへ渡さない。
 - **指示文言語** — 記述そのものから`_resolve_instruction_lang`が自動判定し、信号が無ければUI言語へ落とす。
 - **model** — Stage 1（写生、色カタログ選択、構図の読み、法則の段、配色の段も同じmodel）とStage 2（hole補完）を`resolved_stage_model`がそれぞれ解決する。優先順はrequest指定 → 利用者のStage設定 → manifestの既定。構図の読み・法則の段・配色の段は時間と送信の記録だけをStage 1と分ける。
 - **段の構成** — Serverの既定manifestは構図の読み（`composition.read`）、法則の段（`laws`）、配色の段（`colors`、2026-10-20から）を持つ。保存作品からの推敲は保存した設定に従うので、配色の段を既定にする前の作品からは行わない。

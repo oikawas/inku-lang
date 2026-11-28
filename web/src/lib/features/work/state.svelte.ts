@@ -59,7 +59,6 @@ export type WorkStateDeps = {
 		stage2Model: () => string;
 		visionProvider: () => Provider;
 		visionModel: () => string;
-		includeThinking: () => boolean;
 		available: () => ProviderGroup[];
 	};
 	canvasAspectId: () => CanvasAspectId;
@@ -834,7 +833,6 @@ export function createWorkState(deps: WorkStateDeps) {
 				// operation. A caller's one-run override still wins there.
 				stage1Model: tabModelRef('stage1'),
 				stage2Model: tabModelRef('stage2'),
-				includeThinking: deps.models.includeThinking(),
 				instructionLang,
 				canvasAspectId: currentOptions().canvas_aspect,
 				sketchMode: currentOptions().sketch,

@@ -67,7 +67,7 @@ def _clear_session_cookie(response: Response) -> None:
 
 @authenticated_router.get("/api/auth/config", summary="Get sign-in method settings")
 def api_auth_config() -> dict:
-    """Return the stored sign-in method settings, `google_enabled` and `local_enabled`.
+    """Return the stored sign-in method settings: `local_enabled`.
 
     Requires a signed-in user.
     """
@@ -75,9 +75,9 @@ def api_auth_config() -> dict:
 
 
 class AuthSettingsBody(BaseModel):
-    google_enabled: bool = Field(
-        ...,
-        description="Stored switch for Google sign-in. The server does not sign anyone in through it yet.",
+    google_enabled: bool | None = Field(
+        default=None,
+        description="Ignored. The server has no Google sign-in; the field is accepted so an older client is not refused.",
     )
     local_enabled: bool = Field(
         ...,
@@ -92,8 +92,8 @@ def api_auth_config_update(body: AuthSettingsBody) -> dict:
     Returns 409 when `local_enabled` is false, because local sign-in is the only method the server
     can use to sign anyone in.
     """
-    # Local sign-in is the only way in this server implements: the Google
-    # switch is stored, but nothing signs anyone in through it. Turning local
+    # Local sign-in is the only way in this server implements (the Google
+    # switch that was stored and never used left on 2026-11-28). Turning local
     # off therefore locked out every account, and `inku-admin reset-password`
     # could not help, since a new password still has nowhere to be entered.
     if not body.local_enabled:
@@ -101,7 +101,7 @@ def api_auth_config_update(body: AuthSettingsBody) -> dict:
             status_code=409,
             detail="local sign-in is the only sign-in method and cannot be turned off",
         )
-    return _db.update_auth_settings(body.google_enabled, body.local_enabled)
+    return _db.update_auth_settings(body.local_enabled)
 
 
 @router.post("/api/auth/login", response_model=LoginResponse, summary="Sign in with username and password")

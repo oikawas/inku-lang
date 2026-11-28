@@ -1,4 +1,3 @@
-export const CANVAS_ASPECT_PLUGIN_ID = 'canvas-aspect';
 export const DEFAULT_CANVAS_ASPECT_ID = 'square';
 
 export type CanvasAspectId = string;

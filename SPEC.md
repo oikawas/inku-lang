@@ -4738,9 +4738,9 @@ with 409 — once it happened, nothing inside the product could undo it: the
 settings that grant `admins` are `admins`-only, `inku-admin` only resets
 passwords, and single-user mode does not engage on a database without an
 administrator.  For the same reason a request to turn local sign-in off
-(`local_enabled: false` on `PUT /api/auth/config`) is refused with 409: the
-Google switch is stored, but nothing signs anyone in through it, so local
-sign-in is the only way in.
+(`local_enabled: false` on `PUT /api/auth/config`) is refused with 409: there
+is no Google sign-in (the switch that was only stored left on 2026-11-28), so
+local sign-in is the only way in.
 
 **A change the browser marks as sent by another site is refused (2026-09-26).**
 A `POST`, `PUT`, `PATCH` or `DELETE` carrying `Sec-Fetch-Site: cross-site` whose
@@ -4973,7 +4973,7 @@ Vision setting) for both stages, no sketch, no wild, the `--instruction-lang` va
 saves by default, so the CLI always sends `save_history`, as `false` unless
 `--save-history` is given. A saved work keeps the source note and `image_ddl`
 apart from its description. The description, `--input-mode`, the sketch,
-`--wild`, the drawing model and `--include-thinking` are refused with it. When
+`--wild` and the drawing model are refused with it. When
 the CLI is interrupted it sends `cancel` to the run.
 The CLI sends instruction language through `--instruction-lang auto|ja|en`.
 `auto` is the default and lets the server resolve Japanese or English from the

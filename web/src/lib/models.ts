@@ -105,11 +105,6 @@ export function splitModelReference(ref: string, _groups?: ProviderGroup[]): {pr
     const answer = modelReference({action:'split_ref', ref});
     return {provider: answer?.provider ?? null, model: answer?.model ?? ref};
 }
-export function displayModelReference(ref: string, _groups?: ProviderGroup[], defaultProvider?: Provider): {provider: Provider; model: string; providerLabel: string; providerAbbreviation?: string} {
-    const answer = modelReference({action:'resolve_display', ref, default_provider: defaultProvider});
-    return {provider: answer?.provider ?? '', model: answer?.model ?? ref, providerLabel: answer?.provider_label ?? '',
-        providerAbbreviation: answer?.provider_abbreviation};
-}
 export function modelDisplayName(ref: string | null | undefined, _groups?: ProviderGroup[], defaultProvider?: Provider): string {
 	ref = ref?.trim();
 	if (!ref) return '';

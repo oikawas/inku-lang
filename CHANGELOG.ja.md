@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- Server・Web・CLI：呼ぶ所の無い口と、読まれない欄を外しました。`POST /api/settings/models/validate` を消しました。`include_thinking`（Server は読まず、`thinking` は常に null）は、Server の要求の欄、Web の「思考を表示」、CLI の `--include-thinking` から消しました。旧い要求が送っても、知らない欄として捨てます。Google のサインインの切り替え（`google_enabled`、`INKU_AUTH_GOOGLE_ENABLED`、CLI の `--google-auth`）と外部の身元を結ぶ処理を消しました。サインインの実装は無く、保存するだけでした。`PUT /api/auth/config` は旧い `google_enabled` を受けて捨てます。表 `external_identities` は残します。ほかに Server の中で定義だけの関数・定数を消し、Score の版の一覧を型から作るようにしました。
+
 - Swift：設定の描画の既定で、その端末で選べないモデルは「未設定」と出します（Android と同じ）。これまでは、公開していない ChatGPT のモデルも名前のまま出ていました。「構図と法則を変える」と描き直しの窓のモデルの行も、使えないモデルを「未設定」と出し、描くボタンが押せない理由がわかるようにしました。iPad と Mac の推敲の窓では、失敗の文を候補の欄の上に出し、空の案内の下に隠れないようにしました。
 
 - Swift：起動の時に、ChatGPT の接続で公開したモデルを設定へ写します。これまでは ChatGPT の設定画面を開くまで、iPad などのモデル選びに ChatGPT が出ませんでした。保存した条件の無い古い作品では、「配置を変える」をほかの描き直しと同じ理由を添えて押せなくし、開いた窓も「元の作品の条件を確認中」で止まらずにその理由を出します。

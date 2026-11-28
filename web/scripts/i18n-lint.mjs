@@ -71,13 +71,10 @@ const RESTRICTED = [
 	{
 		word: 'prompt', re: /prompt/i, instead: 'the author\'s text is a "description"',
 		keys: [
-			'tabPrompts', 'tooltipCanvasTabPrompts', 'promptStage1System', 'promptStage2System',
+			'tabPrompts', 'promptStage1System', 'promptStage2System',
 			'promptSketchSystem', 'promptCompositionSystem', 'promptLawsSystem', 'promptColorsSystem',
 			'promptReadingSystem', 'promptDescriptionCompositionSystem', 'promptDescriptionDdlSystem', 'promptDescriptionReviewSystem',
 			'promptCatalogReadingSystem', 'promptCatalogSystem', 'promptImageCatalogSystem', 'promptImageDdlSystem', 'promptImageReviewSystem',
-			'provenanceLabelStage1PromptDigest', 'provenanceLabelStage1PromptBaseDigest',
-			'provenanceLabelStage2PromptDigest', 'provenanceHintStage1PromptDigest',
-			'provenanceHintStage1PromptBaseDigest', 'provenanceHintStage2PromptDigest',
 			'promptDigestLabel', 'promptDigestHint',
 		],
 		texts: ['Show the provenance, prompts, and JSON of the chosen work'],
@@ -90,7 +87,7 @@ const RESTRICTED = [
 	{
 		word: 'image', re: /\bimages?\b/i, instead: 'use "work" or "picture"',
 		keys: ['appInfoConceptBody', 'modelSelectionVisionHint', 'imageTab', 'imageTabHint',
-			'imageChooseFile', 'imageUploading', 'imageFolderHint', 'imageThumbnailAlt', 'imageVisionRequired',
+			'imageUploading', 'imageFolderHint', 'imageThumbnailAlt', 'imageVisionRequired',
 			'imageCanvasAspect', 'imageCatalogAuto', 'imageCatalogAutoHint', 'imageWritingDdl',
 			'imageReviewingDdl', 'imageSelectingCatalog', 'imageMissing', 'imageInvalid', 'imageTooLarge', 'imageDdlFailed'],
 		texts: [],
@@ -100,7 +97,7 @@ const RESTRICTED = [
 		keys: [
 			'canvasSeedSummary', 'settingsRenderConcurrencyTitle', 'settingsRenderConcurrencyServer',
 			'settingsRenderConcurrencyServerHelp', 'settingsRenderConcurrencyClientHelp',
-			'settingsRenderConcurrencySaved', 'historyReplayMissingSeed', 'replayComparisonTitle',
+			'settingsRenderConcurrencySaved', 'replayComparisonTitle',
 		],
 		texts: [],
 	},
@@ -219,6 +216,25 @@ const allowed = [];
 	const ja = pack(JA).map((e) => e.key);
 	for (const k of en) if (!ja.includes(k)) errors.push(`key present in en.ts but not ja.ts: ${k}`);
 	for (const k of ja) if (!en.includes(k)) errors.push(`key present in ja.ts but not en.ts: ${k}`);
+}
+
+// 1b. Every key is read somewhere. A key no product file names is a string the
+// screen never shows; 118 of them had piled up by 2026-11-28 (source review C6).
+// macOS reads these by name from the copy of this pack in ui-reference.json
+// (`webCopy("…")`), so Web need not name them itself.
+const READ_BY_MACOS = new Set([
+	'chatgptRefreshModels', 'compositionFormDescriptions', 'compositionFormNames',
+	'ddlUnknownNameUnregistered', 'settingsPluginDrawnHint', 'settingsRenderLimitsTitle', 'tooltipInputLang',
+]);
+{
+	const product = walk(SRC)
+		.filter((p) => !p.includes(`${join('lib', 'i18n')}`) && !/\.test\.ts$/.test(p))
+		.map((p) => readFileSync(p, 'utf8'))
+		.join('\n');
+	for (const { key } of pack(EN)) {
+		if (READ_BY_MACOS.has(key)) continue;
+		if (!new RegExp(`(?<![\\w$])${key}(?![\\w$])`).test(product)) errors.push(`key no product file reads: ${key}`);
+	}
 }
 
 // 2. The ruled labels must be exactly the ruled words.

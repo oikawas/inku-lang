@@ -23,7 +23,6 @@
 	let pickerTab = $state<DrawTab | null>(null);
 	let pickerProvider = $state<Provider>('');
 	let pickerModel = $state('');
-	let includeThinking = $state(false);
 	const tabs: DrawTab[] = ['describe', 'image', 'batch_text', 'batch_image'];
 	const tabName = (tab: DrawTab) => tab === 'describe' ? t().drawDefaultsDescribe : tab === 'image' ? t().drawDefaultsImage
 		: tab === 'batch_text' ? t().drawDefaultsBatchText : t().drawDefaultsBatchImage;
@@ -116,7 +115,7 @@
 	<div class="picker-backdrop" role="presentation" onclick={() => (pickerTab = null)}></div>
 	<div class="picker-dialog" role="dialog" aria-modal="true" aria-label={t().modelSelectButton}>
 		<ModelSelectionSettings stage1Provider={pickerProvider} stage1Model={pickerModel} visionProvider={pickerProvider} visionModel={pickerModel}
-			{providerGroups} {visionProviderGroups} allowVisionSelection={false} visionOnlySelection={isImageTab(pickerTab)} bind:includeThinking
+			{providerGroups} {visionProviderGroups} allowVisionSelection={false} visionOnlySelection={isImageTab(pickerTab)}
 			onSetStage1Provider={(v) => (pickerProvider = v)} onSetStage1Model={(v) => (pickerModel = v)} onSetStage2Provider={() => {}} onSetStage2Model={() => {}}
 			onSetVisionProvider={(v) => (pickerProvider = v)} onSetVisionModel={(v) => (pickerModel = v)} onCancel={() => (pickerTab = null)} onConfirm={confirmModel} />
 	</div>

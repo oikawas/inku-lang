@@ -2081,7 +2081,6 @@ def _paint_payload(
         "stage1_input": text,
         "stage1_model": stage1_model if stage1_model is not None else args.stage1_model,
         "stage2_model": stage2_model if stage2_model is not None else args.stage1_model,
-        "include_thinking": args.include_thinking,
         "instruction_lang": args.instruction_lang,
         "ui_lang": args.ui_lang,
         "save_history": args.save_history,
@@ -2483,7 +2482,6 @@ def _image_flag_conflicts(args: argparse.Namespace) -> list[str]:
         ("--wild", args.wild),
         ("--stage1-provider", args.stage1_provider),
         ("--stage1-model", args.stage1_model),
-        ("--include-thinking", args.include_thinking),
     ):
         if value:
             conflicts.append(flag)
@@ -4404,17 +4402,8 @@ def command_config(args: argparse.Namespace) -> int:
         }
         _print_json(combined)
     elif args.config_action == "update":
-        if args.google_auth is not None or args.local_auth is not None:
-            try:
-                auth_config, _ = client.request("GET", "/api/auth/config")
-            except Exception:
-                auth_config = {}
-            google_enabled = args.google_auth == "true" if args.google_auth is not None else auth_config.get("google_enabled", False)
-            local_enabled = args.local_auth == "true" if args.local_auth is not None else auth_config.get("local_enabled", True)
-            body = {
-                "google_enabled": google_enabled,
-                "local_enabled": local_enabled
-            }
+        if args.local_auth is not None:
+            body = {"local_enabled": args.local_auth == "true"}
             auth_res, _ = client.request("PUT", "/api/auth/config", data=body)
             print("Authentication config updated:")
             _print_json(auth_res)
@@ -4853,7 +4842,6 @@ def _add_paint_args(parser: argparse.ArgumentParser, *, batch: bool = False) -> 
         "--ui-lang",
         help="your interface language, such as ja or en; used when --instruction-lang is auto and the description does not decide it, and saved with the work",
     )
-    parser.add_argument("--include-thinking", action="store_true", help="accepted for compatibility; the server always returns thinking as null")
     parser.add_argument("--save-history", action="store_true", help="add the drawing to the server's history database as a work; without it no work is saved (a paint still counts toward the generation counter)")
     parser.add_argument(
         "--save-artifacts",
@@ -5516,7 +5504,6 @@ def build_parser() -> argparse.ArgumentParser:
     config_show = config_sub.add_parser("show", help="show current system configurations")
 
     config_update = config_sub.add_parser("update", help="update system configurations")
-    config_update.add_argument("--google-auth", choices=("true", "false"), help="store the Google sign-in switch; the server does not sign anyone in through it yet")
     config_update.add_argument("--local-auth", choices=("true", "false"), help="local sign-in cannot be turned off; only true is accepted (false is refused with 409)")
     config_update.add_argument("--backup-interval", type=int, help="DB backup interval in days")
     config_update.add_argument("--backup-generations", type=int, help="DB backup retention generations")

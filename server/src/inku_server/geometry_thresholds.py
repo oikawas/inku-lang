@@ -1,10 +1,9 @@
 """Single source for geometry-assertion thresholds.
 
-These numeric limits are the acceptance thresholds used by the leaf-sketch
-geometry checks. They live here, in tracked server code, so both the check
-script and the reference dump import the same values instead of duplicating
-them. This module holds constants only; it makes no rendering or acceptance
-decision on its own.
+These numeric limits are the acceptance thresholds of the leaf-sketch
+geometry checks. The reference dump (``reference.py``) reads them; the check
+script that shared them is gone. This module holds constants only; it makes no
+rendering or acceptance decision on its own.
 """
 
 from __future__ import annotations

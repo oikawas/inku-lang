@@ -151,21 +151,6 @@ def test_group_lead_scope_is_enforced_inside_update_and_delete_transactions() ->
         _cleanup(lead, lead_token, lead_group)
 
 
-def test_external_identity_subject_is_unique_and_resolves_existing_user() -> None:
-    user, _headers, token, group_id = _user("external-id")
-    try:
-        linked = db.link_external_identity(
-            user["id"],
-            provider="google",
-            subject="google-subject-1",
-            email=user["email"],
-        )
-        assert linked["provider"] == "google"
-        assert db.get_user_by_external_identity("GOOGLE", "google-subject-1")["id"] == user["id"]
-    finally:
-        _cleanup(user, token, group_id)
-
-
 def test_corrupt_score_json_does_not_hide_the_rest_of_history() -> None:
     user, _headers, token, group_id = _user("corrupt-json")
     try:

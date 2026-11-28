@@ -616,29 +616,6 @@ def api_settings_models() -> ModelSettingsResponse:
     )
 
 
-class ModelProviderValidationBody(BaseModel):
-    provider: str = Field(default="", description="Provider identifier to inspect")
-    base_url: str = Field(default="", description="Service URL to inspect")
-    rate_limits: dict = Field(default_factory=dict, description="Request and token limits to inspect")
-    models: list[dict] = Field(default_factory=list, description="Models to inspect for duplicate identifiers")
-
-
-class ModelProviderValidationResult(BaseModel):
-    normalized_provider: str = Field(description="Provider identifier after normalization")
-    normalized_url: str = Field(description="URL after normalization")
-    provider_valid: bool = Field(description="Whether the provider identifier has the supported form")
-    url_valid: bool = Field(description="Whether the URL has an HTTP or HTTPS origin")
-    rate_limits_valid: bool = Field(description="Whether all limits are integers in the supported range")
-    duplicate_models: list[str] = Field(description="Repeated non-empty model identifiers")
-
-
-@router.post("/api/settings/models/validate", response_model=ModelProviderValidationResult, summary="Inspect model provider settings")
-def api_settings_validate_model_provider(body: ModelProviderValidationBody) -> ModelProviderValidationResult:
-    """Inspect the supplied values without storing settings or contacting a provider."""
-    result = core_catalog("validate_settings", **body.model_dump())
-    return ModelProviderValidationResult(**result)
-
-
 @router.put("/api/settings/models", response_model=ModelSettingsResponse, summary="Update model settings")
 def api_settings_update_models(
     body: ModelSettingsPatch,

@@ -14,10 +14,9 @@ import anyio.to_thread
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware import gzip as _gzip
-from .color_catalogs import render_color_map_for_catalog
 from .compression import FlushingGZipMiddleware
 from .render_engines import current_render_engine
 from .workpack_export import MAX_PACK
@@ -247,13 +246,6 @@ def _log_startup_banner() -> None:
 
 
 _log_startup_banner()
-
-
-def _catalog_render_color_map(catalog_id: str | None) -> dict[str, str]:
-    color_map = render_color_map_for_catalog(catalog_id)
-    if color_map is None:
-        raise HTTPException(status_code=422, detail=f"unsupported color catalog: {catalog_id}")
-    return color_map
 
 
 _cors_origins = [

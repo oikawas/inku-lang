@@ -7,14 +7,6 @@
  */
 export type MascotKind = 'incu' | 'yuragi';
 
-export const MASCOT_KINDS: MascotKind[] = ['incu', 'yuragi'];
-
-/** Proper names, so they are not translated. */
-export const MASCOT_NAMES: Record<MascotKind, string> = {
-	incu: 'Incu',
-	yuragi: 'Yuragi'
-};
-
 const MASCOT_KEY = 'inku-mascot';
 
 let _mascot = $state<MascotKind>('incu');

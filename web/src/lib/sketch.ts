@@ -25,11 +25,9 @@ export type SketchState = 'fine' | 'coarse' | 'fallback' | 'off' | 'not_applicab
 export const SKETCH_STATES: SketchState[] = ['fine', 'coarse', 'fallback', 'off', 'not_applicable', 'not_needed', 'supplemented'];
 
 export const SKETCH_MODES: SketchMode[] = ['off', 'on'];
-export const SKETCH_GRAINS: SketchGrain[] = ['fine', 'coarse'];
 
 // The default: no sketch.
 export const DEFAULT_SKETCH_MODE: SketchMode = 'off';
-export const DEFAULT_SKETCH_GRAIN: SketchGrain = 'fine';
 
 export function sketchModeLabel(mode: SketchMode, isJapanese: boolean): string {
 	return mode === 'on' ? (isJapanese ? 'あり' : 'On') : (isJapanese ? 'なし' : 'Off');

@@ -10,8 +10,6 @@
 
 export type PermissionGroup = 'admins' | 'leaders' | 'users';
 
-export const PERMISSION_GROUPS: PermissionGroup[] = ['admins', 'leaders', 'users'];
-
 type MemberLike = { id?: string; permission_groups?: PermissionGroup[] } | null | undefined;
 
 export function holdsPermissionGroup(user: MemberLike, name: PermissionGroup): boolean {

@@ -34,17 +34,6 @@ export function drawRouteLabel(route: DrawRoute, isJapanese: boolean): string {
 	return isJapanese ? '型で描く' : 'With a plan';
 }
 
-export function drawRouteHint(route: DrawRoute, isJapanese: boolean): string {
-	if (route === 'read_and_draw') {
-		return isJapanese
-			? 'AI が指示書を自分で書き、描けた画を見て一度直す'
-			: 'The AI writes the instructions itself and corrects them once beside the drawing';
-	}
-	return isJapanese
-		? 'AI が決まった型の欄を選び、プログラムが指示書にする'
-		: 'The AI fills the fields of a fixed plan, and the program writes the instructions from it';
-}
-
 /** The two steps a run can leave out, named the same on both routes. The
  *  composition's switch names the colors too (the author, 2026-10-27): they
  *  come and go with it, and no switch leaves them out alone. */
@@ -117,10 +106,6 @@ export function workRouteLabel(
 // from the history sets it to the way that work was drawn.
 export type CompositionMode = 'off' | 'on';
 export const DEFAULT_COMPOSITION_MODE: CompositionMode = 'off';
-
-export function normalizeCompositionMode(value: unknown): CompositionMode | null {
-	return value === 'off' || value === 'on' ? value : null;
-}
 
 /** Whether a work was drawn with the composition and laws: its record says so,
  *  a fallback included (it was asked for and could not be used). */

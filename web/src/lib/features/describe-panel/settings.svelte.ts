@@ -32,16 +32,6 @@ class DescribePanelSettings {
 		this.compositionOpen = !this.compositionOpen;
 		persist({ [COMPOSITION_FIELD]: this.compositionOpen });
 	};
-
-	/**
-	 * Editing the sketch prose needs it on screen.  Opening this way is saved
-	 * like any other open: the author asked to see it, and would be surprised
-	 * to find it folded again next time.
-	 */
-	revealSketch = () => {
-		if (this.sketchOpen) return;
-		this.toggleSketch();
-	};
 }
 
 export const describePanelSettings = new DescribePanelSettings();

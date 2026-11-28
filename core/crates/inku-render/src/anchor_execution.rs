@@ -1254,12 +1254,13 @@ impl Execution<'_> {
         if let Some(reason) = self.free_line_refusal(index, &instruction, relation) {
             return Err(reason);
         }
-        if self.request.score.placement_groups.iter().any(|group| {
-            group.start <= index
-                && index < group.end
-                && self.schedule.external_groups[index].is_none()
-                && !relation_inside_member(group, index, relation)
-        }) {
+        if self.schedule.external_groups[index].is_none()
+            && self.request.score.placement_groups.iter().any(|group| {
+                group.start <= index
+                    && index < group.end
+                    && !relation_inside_member(group, index, relation)
+            })
+        {
             // Internal arrangement has priority. Check this relation against
             // the completed local layout instead of moving a child beforehand.
             return Ok(instruction);
@@ -2569,12 +2570,16 @@ fn resolve_impl(
                     .unwrap_or(original_score.transform_groups.len())
             })
             .collect::<Vec<_>>();
+        // The groups of each slot, in group order (insertion points are at
+        // most the number of transform groups).
+        let mut groups_by_slot = vec![Vec::new(); original_score.transform_groups.len() + 1];
+        for (index, slot) in insertion_points.iter().enumerate() {
+            groups_by_slot[*slot].push(index);
+        }
         let mut scopes = Vec::new();
-        for slot in 0..=original_score.transform_groups.len() {
-            for (index, group) in original_score.placement_groups.iter().enumerate() {
-                if insertion_points[index] != slot {
-                    continue;
-                }
+        for (slot, slot_groups) in groups_by_slot.iter().enumerate() {
+            for &index in slot_groups {
+                let group = &original_score.placement_groups[index];
                 scopes.push(TransformGroup {
                     start: group.start,
                     end: group.end,

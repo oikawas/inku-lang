@@ -10,12 +10,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Swift's drawing defaults show "Not set" for a model this device cannot choose, as Android does; an unpublished ChatGPT model was shown by name. The model rows of the composition-and-laws and redraw dialogs also read "Not set" for such a model, so the held paint buttons have a visible reason. On iPad and Mac, the refinement dialogs show failures above the options, where the empty placeholder no longer hides them.
 
-- Server: places that held up everyone else for long are fixed. A batch line's start waits for its preparation, such as the model check, outside the Server-wide lock; a resume of the batch during that wait refuses, seeing the line as running. Discarding a candidate no longer waits for a drawing run to finish. The cleanup after a backup first picks the removable variations in one query, and detaches the backup even when the write lock is not granted (the leftover attachment stopped later cleanups with "already in use"). A render waits for its turn outside the run's lock, and a retry on a full server wakes when a slot frees up. `/health` is not counted against the concurrent request limit.
-
-- Server: the execution record retention, besides applying when saved, is applied once a day by the backup scheduler while a number is saved (only on saving with `INKU_DB_BACKUP_SCHEDULER=0`). The deletion picks its candidates outside the write lock and takes the lock in small chunks; a run that started long ago and is still working keeps its old observations. The scheduled backup first checks three minutes after start, and after a failure retries after five minutes, doubling up to an hour; a copy whose time could not be recorded is removed.
-
-- Server: fetching a provider's model list keeps settings another administrator changed meanwhile. The render limits, the backup settings, the cleanup result and a user's model settings are also read and written under one write lock.
-
 - Swift copies the models published by the ChatGPT connection into the settings at start. Until now the model pickers, on iPad for example, offered no ChatGPT model before the ChatGPT settings screen was opened. For an old work without saved conditions, "Another composition" is held with the same reason as the other redraws, and its dialog shows that reason instead of staying at "Checking the original work's settings".
 
 - Android's and Swift's generation information also show Web's "Output limit" row. Android counts cut and reduced sends per stage into the work's saved metadata; Swift keeps the cut and the mark in each saved send record.
@@ -848,6 +842,14 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.413 (2026-11-28 / Build 1489)
+
+- Server: places that held up everyone else for long are fixed. A batch line's start waits for its preparation, such as the model check, outside the Server-wide lock; a resume of the batch during that wait refuses, seeing the line as running. Discarding a candidate no longer waits for a drawing run to finish. The cleanup after a backup first picks the removable variations in one query, and detaches the backup even when the write lock is not granted (the leftover attachment stopped later cleanups with "already in use"). A render waits for its turn outside the run's lock, and a retry on a full server wakes when a slot frees up. `/health` is not counted against the concurrent request limit.
+
+- Server: the execution record retention, besides applying when saved, is applied once a day by the backup scheduler while a number is saved (only on saving with `INKU_DB_BACKUP_SCHEDULER=0`). The deletion picks its candidates outside the write lock and takes the lock in small chunks; a run that started long ago and is still working keeps its old observations. The scheduled backup first checks three minutes after start, and after a failure retries after five minutes, doubling up to an hour; a copy whose time could not be recorded is removed.
+
+- Server: fetching a provider's model list keeps settings another administrator changed meanwhile. The render limits, the backup settings, the cleanup result and a user's model settings are also read and written under one write lock.
 
 ## v2.15.412 (2026-11-28 / Build 1488)
 

@@ -7,6 +7,7 @@ import hashlib
 import os
 import secrets as py_secrets
 import time
+from functools import lru_cache
 from pathlib import Path
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -29,13 +30,32 @@ def _read_key_file(key_file: Path) -> str:
     return material
 
 
+# The key file's material, by the file's path, modification time and size.
+# Every decryption read the file again: the provider settings decrypt each
+# connection's key on every read and every send (11-28 review F, S2-13).
+_file_key: tuple[str, int, int, str] | None = None
+
+
+def _stored_key(key_file: Path) -> str:
+    global _file_key
+    status = key_file.stat()
+    seen = (str(key_file), status.st_mtime_ns, status.st_size)
+    cached = _file_key
+    if cached is not None and cached[:3] == seen:
+        return cached[3]
+    material = _read_key_file(key_file)
+    if material:
+        _file_key = (*seen, material)
+    return material
+
+
 def _key_material() -> str:
     env_value = os.getenv("INKU_SECRET_KEY", "").strip()
     if env_value:
         return env_value
     key_file = Path(os.getenv("INKU_SECRET_KEY_FILE", str(_DEFAULT_KEY_FILE))).expanduser()
     if key_file.exists():
-        return _read_key_file(key_file)
+        return _stored_key(key_file)
     key_file.parent.mkdir(parents=True, exist_ok=True)
     material = py_secrets.token_urlsafe(48)
     # Created owner-only and exclusively in one step. Writing first and
@@ -53,7 +73,12 @@ def _key_material() -> str:
 
 
 def _fernet() -> Fernet:
-    digest = hashlib.sha256(_key_material().encode("utf-8")).digest()
+    return _fernet_for(_key_material())
+
+
+@lru_cache(maxsize=4)
+def _fernet_for(material: str) -> Fernet:
+    digest = hashlib.sha256(material.encode("utf-8")).digest()
     return Fernet(base64.urlsafe_b64encode(digest))
 
 

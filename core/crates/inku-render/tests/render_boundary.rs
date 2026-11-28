@@ -964,3 +964,75 @@ fn explicit_authority_limits_a_legacy_edition_score() {
         })
     ));
 }
+
+#[test]
+fn a_retry_after_a_fill_clip_refusal_reports_the_same_input_digest() {
+    // A compact Score with a clipped fill group. In Compat, a clip limit of one
+    // node refuses the fill and the render runs again without it (one retry);
+    // the digest of the input Score, computed once and kept for the retry, is
+    // the one of an unrefused render and of the Score itself.
+    let saved = br##"{"background":"white","canvas":"square","fill_groups":[{"boundary":"clip_to_target","end":1,"logical_count":3,"members":[{"end":1,"start":0,"symbolic":{"count_origin":{"kind":"explicit"},"first_instance_ordinal":0,"instance_count":3,"kind":"primitive","member_ordinal":0,"owner":{"instruction_index":2,"kind":"source_instruction"}}}],"ordinal_scheme":"source_member_then_instance_v1","owner":{"kind":"instruction","source_instruction_index":2},"recipe":"uniform_in_region","start":0,"target":{"geometry":{"anchor":{"kind":"numeric","point":[0.5,0.5]},"dimensions":{"kind":"circle","radius":0.25},"kind":"shape","primitive":"circle"},"owner":{"kind":"inline_shape","source":{"clause_index":1,"region_index":1},"source_instruction_index":1},"reference_area":0.196349540849375}}],"instructions":[{"angle_end":null,"angle_start":null,"arrangement":{"center":null,"cluster_count":null,"color_cycle":[],"cols":null,"count":1,"density":"none","fade":"none","group_size":1,"jitter":0.0,"layout":"horizontal","margin":0.0,"path":"none","preserve_space":false,"radius":null,"resolved":{"anchor":{"kind":"enclosing_group"},"count_origin":{"kind":"template_single"},"domain":[1.0,1.0],"first_instance_ordinal":0,"ordinal_scheme":"source_member_then_instance_v1","owner":{"instruction_index":2,"kind":"source_instruction"},"recipe":{"kind":"place"}},"rhythm_spacing":"none","rows":null},"at":{"region":[0.5,0.5,0.5,0.5]},"carve_depth":null,"center":null,"color":"red","color_hint":null,"filled":true,"from":null,"mode":"additive","note":null,"position":null,"primitive":"point","radius":0.006,"relation":null,"rotation":null,"sides":null,"size":null,"style":"solid","surface":null,"thinness":null,"to":null,"variation":null,"weight":"pen"},{"angle_end":null,"angle_start":null,"arrangement":{"center":null,"cluster_count":null,"color_cycle":[],"cols":null,"count":1,"density":"none","fade":"none","group_size":1,"jitter":0.0,"layout":"horizontal","margin":0.0,"path":"none","preserve_space":false,"radius":null,"resolved":{"anchor":{"kind":"named","region":[0.3888888888888889,0.3888888888888889,0.6111111111111112,0.6111111111111112]},"count_origin":{"kind":"explicit"},"domain":[1.0,1.0],"first_instance_ordinal":0,"ordinal_scheme":"source_member_then_instance_v1","owner":{"instruction_index":3,"kind":"source_instruction"},"recipe":{"kind":"place"}},"rhythm_spacing":"none","rows":null},"at":{"region":[0.3888888888888889,0.3888888888888889,0.6111111111111112,0.6111111111111112]},"carve_depth":null,"center":null,"color":"blue","color_hint":null,"filled":false,"from":[0.38,0.5],"mode":"additive","note":null,"position":null,"primitive":"line","radius":null,"relation":{"gap":"medium","position_authority":"named_movable","target_instruction_index":0,"type":"connected"},"rotation":null,"sides":null,"size":null,"style":"solid","surface":null,"thinness":null,"to":[0.62,0.5],"variation":null,"weight":"pen"}],"presence":null,"resource_policy":{"accounting_id":"inku.resource-accounting.v1","hard_policy":{"budget":{"maximum":{"anchor_instances":400,"fill_instances":400,"logical_objects":400,"maximum_per_template_primitive_marks":240,"maximum_resolved_count":2000,"object_templates":64,"placement_instances":400,"primitive_marks":400,"template_nodes":512,"transform_instances":400}},"identity":"delivery-fixture.v1"},"operational_budget":{"maximum":{"anchor_instances":400,"fill_instances":400,"logical_objects":400,"maximum_per_template_primitive_marks":240,"maximum_resolved_count":2000,"object_templates":64,"placement_instances":400,"primitive_marks":400,"template_nodes":512,"transform_instances":400}}},"version":"0.10.0"}"##;
+    let restored = inku_score::read_saved_score_json(saved).unwrap();
+    let expected = inku_score::canonical_score_digest(&restored).unwrap();
+    let budget = inku_score::ResourceBudget {
+        maximum: inku_score::ResourceDemand {
+            logical_objects: 400,
+            primitive_marks: 400,
+            object_templates: 64,
+            maximum_per_template_primitive_marks: 240,
+            maximum_resolved_count: 2000,
+            template_nodes: 512,
+            anchor_instances: 400,
+            transform_instances: 400,
+            placement_instances: 400,
+            fill_instances: 400,
+        },
+    };
+    let hard = inku_score::HardResourcePolicy {
+        identity: "delivery-fixture.v1".to_owned(),
+        budget,
+    };
+    let clip = inku_render::render::CompatFillClipPolicy {
+        tolerance_pixels: 0.1,
+        limits: inku_render::compat_clip::ClipLimits {
+            max_nodes: 50_000,
+            max_path_elements: 200_000,
+            max_flattened_points: 200_000,
+            max_work: 10_000_000,
+            max_output_vertices: 200_000,
+        },
+    };
+    let mut refusing = clip;
+    refusing.limits.max_nodes = 1;
+    let render_with = |clip| {
+        inku_render::render::render_with_resources(
+            RenderRequest {
+                score: restored.clone(),
+                options: RenderOptions {
+                    resolved_color_map: BTreeMap::new(),
+                    catalog_id: None,
+                    canvas: CanvasSize::new(256.0, 256.0),
+                    canvas_aspect_id: "square".to_owned(),
+                    svg_profile: SvgProfile::Compat,
+                    render_seed: Some(666010),
+                    composition_seed: Some(17),
+                    wild: false,
+                    error_policy: inku_score::ScoreErrorPolicy::OmitAndContinue,
+                },
+            },
+            &hard,
+            inku_score::OperationalResourceBudget(budget),
+            clip,
+        )
+        .unwrap()
+    };
+    let plain = render_with(clip);
+    let retried = render_with(refusing);
+    let plain_execution = plain.metadata.execution.as_ref().unwrap();
+    let retried_execution = retried.metadata.execution.as_ref().unwrap();
+    // The refusal happened: the first instruction was omitted by the retry.
+    assert_eq!(plain_execution.rendered_instruction_indices, vec![0, 1]);
+    assert_eq!(retried_execution.rendered_instruction_indices, vec![1]);
+    assert_eq!(plain_execution.input_score_digest, expected);
+    assert_eq!(retried_execution.input_score_digest, expected);
+}

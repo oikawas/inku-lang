@@ -662,6 +662,30 @@ pub(crate) fn resolve_checked_performance_with_resources_and_omissions(
     omitted_original_instruction_indices: &[usize],
     wild: bool,
 ) -> Result<PerformancePlan, CheckedPerformanceWithResourcesError> {
+    resolve_checked_performance_with_cached_digest(
+        request,
+        policy,
+        hard_policy,
+        operational_budget,
+        omitted_original_instruction_indices,
+        wild,
+        &mut None,
+    )
+}
+
+/// As [`resolve_checked_performance_with_resources_and_omissions`], keeping
+/// the canonical digest of `request.score` in `input_digest` so a retry of the
+/// same Score computes it once. The digest is computed where it always was,
+/// after the finalize, and only a successful one is kept.
+pub(crate) fn resolve_checked_performance_with_cached_digest(
+    request: PerformanceRequest<'_>,
+    policy: ScoreErrorPolicy,
+    hard_policy: &inku_score::HardResourcePolicy,
+    operational_budget: inku_score::OperationalResourceBudget,
+    omitted_original_instruction_indices: &[usize],
+    wild: bool,
+    input_digest: &mut Option<String>,
+) -> Result<PerformancePlan, CheckedPerformanceWithResourcesError> {
     if !request.score.uses_compact_resource_contract() {
         inku_score::check_legacy_resource_demand(request.score, hard_policy, operational_budget)?;
         return resolve_checked_performance_with_wild(request, policy, wild).map_err(Into::into);
@@ -672,12 +696,18 @@ pub(crate) fn resolve_checked_performance_with_resources_and_omissions(
         operational_budget,
         omitted_original_instruction_indices,
     )?;
-    let input_digest =
-        canonical_score_digest(request.score).map_err(|_| inku_score::SavedScoreResourceError {
-            owner: inku_score::SavedScoreResourceOwner::Score,
-            reason: inku_score::SavedScoreResourceFailure::InvalidContract("non-canonical Score"),
-        })?;
-    resolve_finalized_performance(request, &finalized, &input_digest, wild)
+    if input_digest.is_none() {
+        *input_digest = Some(canonical_score_digest(request.score).map_err(|_| {
+            inku_score::SavedScoreResourceError {
+                owner: inku_score::SavedScoreResourceOwner::Score,
+                reason: inku_score::SavedScoreResourceFailure::InvalidContract(
+                    "non-canonical Score",
+                ),
+            }
+        })?);
+    }
+    let input_digest = input_digest.as_deref().expect("digest set above");
+    resolve_finalized_performance(request, &finalized, input_digest, wild)
 }
 
 pub(crate) fn resolve_finalized_performance(

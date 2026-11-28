@@ -7,6 +7,7 @@ use crate::accepted_fills;
 use crate::arrangement::{ArrangementRequest, expand_arrangement};
 use crate::checked_performance::{
     CheckedPerformanceError, CheckedPerformanceWithResourcesError,
+    resolve_checked_performance_with_cached_digest,
     resolve_checked_performance_with_resources_and_omissions,
     resolve_checked_performance_with_wild,
 };
@@ -903,14 +904,18 @@ fn render_with_resources_and_allowance(
 ) -> Result<RenderOutput, RenderError> {
     validate_request(&request)?;
     let mut omitted = std::collections::BTreeMap::new();
+    // The Score does not change between attempts, so what is computed from it
+    // alone (its digest, its templates' finalized bodies) is kept for a retry.
+    let mut digests = ScoreDigests::default();
     loop {
         let excluded = omitted.keys().copied().collect::<Vec<_>>();
-        let mut output = render_impl(
+        let mut output = render_attempt(
             request.clone(),
             Some((hard_policy, operational_budget, clip_policy)),
             &excluded,
             allowance,
             instruction_limit,
+            &mut digests,
         )?;
         let mut changed = false;
         if let Some(execution) = &mut output.metadata.execution {
@@ -948,6 +953,37 @@ fn render_with_resources_and_allowance(
 /// and the document is serialized once. Every mark's extent is checked before
 /// it is drawn, and what it draws is charged to `allowance`.
 fn render_impl(
+    request: RenderRequest,
+    resources: Option<(
+        &inku_score::HardResourcePolicy,
+        inku_score::OperationalResourceBudget,
+        CompatFillClipPolicy,
+    )>,
+    omitted_instructions: &[usize],
+    allowance: OutputAllowance,
+    instruction_limit: Option<usize>,
+) -> Result<RenderOutput, RenderError> {
+    render_attempt(
+        request,
+        resources,
+        omitted_instructions,
+        allowance,
+        instruction_limit,
+        &mut ScoreDigests::default(),
+    )
+}
+
+/// What the attempts of one render compute from the Score alone: the canonical
+/// digest of the request's Score, and each compact object template's finalized
+/// body with its digest (finalized with nothing omitted, so the body alone
+/// decides it).
+#[derive(Default)]
+struct ScoreDigests {
+    input: Option<String>,
+    templates: std::collections::BTreeMap<usize, (inku_score::FinalizedScore, String)>,
+}
+
+fn render_attempt(
     mut request: RenderRequest,
     resources: Option<(
         &inku_score::HardResourcePolicy,
@@ -957,6 +993,7 @@ fn render_impl(
     omitted_instructions: &[usize],
     mut allowance: OutputAllowance,
     instruction_limit: Option<usize>,
+    digests: &mut ScoreDigests,
 ) -> Result<RenderOutput, RenderError> {
     let invalid_colors =
         crate::palette::sanitize_color_map(&mut request.options.resolved_color_map);
@@ -980,13 +1017,14 @@ fn render_impl(
         canvas: Some(request.options.canvas),
     };
     let mut performance = match resources {
-        Some((hard, operational, _)) => resolve_checked_performance_with_resources_and_omissions(
+        Some((hard, operational, _)) => resolve_checked_performance_with_cached_digest(
             performance_request,
             request.options.error_policy,
             hard,
             operational,
             omitted_instructions,
             request.options.wild,
+            &mut digests.input,
         )
         .map_err(|error| match error {
             CheckedPerformanceWithResourcesError::Resources(error) => {
@@ -1133,7 +1171,6 @@ fn render_impl(
     let keeps_obstacles = performance.score.uses_free_line();
     let mut obstacles = Vec::new();
     let mut object_diagnostics = Vec::new();
-    let mut finalized_templates = std::collections::BTreeMap::new();
     for (performed_index, (instruction, performed)) in ordered {
         let visible =
             instruction_limit.is_none_or(|limit| performed.original_instruction_index < limit);
@@ -1246,7 +1283,7 @@ fn render_impl(
                     &mut surface_definitions,
                     &mut allowance,
                     &mut body_diagnostics,
-                    &mut finalized_templates,
+                    &mut digests.templates,
                 )?;
                 if visible {
                     for mut diagnostic in body_diagnostics {

@@ -115,21 +115,6 @@ pub struct LawsBasis {
     pub reason: String,
 }
 
-impl LawsBasis {
-    /// The laws the answer applied, the main one first.
-    #[must_use]
-    pub fn law_names(&self) -> Vec<&str> {
-        let mut names = vec![self.main_law.as_str()];
-        names.extend(
-            self.laws
-                .keys()
-                .map(String::as_str)
-                .filter(|law| *law != self.main_law),
-        );
-        names
-    }
-}
-
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BasisWire {

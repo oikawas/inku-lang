@@ -108,9 +108,24 @@ fn surface_seed(instruction: &Instruction, context: MarkContext<'_>, grain: bool
     if let Some(seed) = surface.seed {
         return seed;
     }
-    let mut stable = instruction.clone();
+    let key = surface_seed_key(instruction, surface, context, grain);
+    let digest = Sha256::digest(&key);
+    i128::from(u64::from_le_bytes(
+        digest[..8].try_into().expect("eight digest bytes"),
+    ))
+}
+
+/// The bytes a surface seed hashes: the payload of the instruction with the
+/// fields that do not turn the surface held at their defaults, then the mark's
+/// place. Only the overridden fields are owned; the rest are borrowed.
+fn surface_seed_key(
+    instruction: &Instruction,
+    surface: &SurfaceSpec,
+    context: MarkContext<'_>,
+    grain: bool,
+) -> Vec<u8> {
+    let mut stable_surface = surface.clone();
     if grain {
-        let stable_surface = stable.surface.as_mut().expect("surface cloned above");
         stable_surface.density = 0.5;
         stable_surface.scale = 0.5;
         stable_surface.opacity = 0.5;
@@ -119,24 +134,21 @@ fn surface_seed(instruction: &Instruction, context: MarkContext<'_>, grain: bool
         // face it is: their fields seed as the defaults, so a word does not
         // turn the face's strokes around (render engine 89). Saved wash, bleed
         // and paper grain seed from their own fields, as they did.
-        let stable_surface = stable.surface.as_mut().expect("surface cloned above");
         stable_surface.density = SURFACE_DEFAULT_DENSITY;
         stable_surface.scale = SURFACE_DEFAULT_SCALE;
     }
     // Nor does the underlayer word (下塗り) turn them.
-    if is_named_texture(surface.texture) {
-        stable.filled = false;
-    }
+    let filled = if is_named_texture(surface.texture) {
+        false
+    } else {
+        instruction.filled
+    };
     // 刷毛目 lays the bands 刷き lays, each on its own (render engine 91): it
     // seeds as 刷き, so writing one for the other turns no band.
     if surface.texture == SurfaceTexture::Brushmarks {
-        stable
-            .surface
-            .as_mut()
-            .expect("surface cloned above")
-            .texture = SurfaceTexture::Sweep;
+        stable_surface.texture = SurfaceTexture::Sweep;
     }
-    let mut key = surface_seed_payload(stable);
+    let mut key = surface_seed_payload(instruction, filled, &stable_surface);
     key.extend_from_slice(
         format!(
             ":surface:{}:{}:{}",
@@ -146,17 +158,18 @@ fn surface_seed(instruction: &Instruction, context: MarkContext<'_>, grain: bool
         )
         .as_bytes(),
     );
-    let digest = Sha256::digest(&key);
-    i128::from(u64::from_le_bytes(
-        digest[..8].try_into().expect("eight digest bytes"),
-    ))
+    key
 }
 
 /// The bytes a surface seeds from, frozen as the Instruction serialized them
 /// at render engine 100 (I-733 RND-9): the same field names, order and
 /// omissions. Every field is named, so a field added to Instruction stops the
 /// build here until it is decided whether it turns the surface.
-fn surface_seed_payload(stable: Instruction) -> Vec<u8> {
+fn surface_seed_payload(
+    stable: &Instruction,
+    stable_filled: bool,
+    stable_surface: &SurfaceSpec,
+) -> Vec<u8> {
     let Instruction {
         primitive,
         note,
@@ -171,7 +184,7 @@ fn surface_seed_payload(stable: Instruction) -> Vec<u8> {
         angle_end,
         rotation,
         arc_form,
-        filled,
+        filled: _,
         style,
         weight,
         mode_,
@@ -185,7 +198,7 @@ fn surface_seed_payload(stable: Instruction) -> Vec<u8> {
         relation,
         surface_intensity,
         thinness,
-        surface,
+        surface: _,
     } = stable;
     serde_json::to_vec(&SurfaceSeedPayload {
         primitive,
@@ -201,7 +214,7 @@ fn surface_seed_payload(stable: Instruction) -> Vec<u8> {
         angle_end,
         rotation,
         arc_form,
-        filled,
+        filled: stable_filled,
         style,
         weight,
         mode_,
@@ -215,7 +228,7 @@ fn surface_seed_payload(stable: Instruction) -> Vec<u8> {
         relation,
         surface_intensity,
         thinness,
-        surface,
+        surface: Some(stable_surface),
     })
     .expect("surface seed payload is serializable")
 }
@@ -228,45 +241,49 @@ fn seed_debug_text(seed: Option<Seed>) -> String {
     }
 }
 
-fn intensity_is_normal(intensity: &SurfaceIntensity) -> bool {
-    *intensity == SurfaceIntensity::Normal
+#[derive(Serialize)]
+struct SurfaceSeedPayload<'a> {
+    primitive: &'a Primitive,
+    note: &'a Option<String>,
+    #[serde(rename = "from")]
+    from_: &'a Option<Point>,
+    to: &'a Option<Point>,
+    center: &'a Option<Point>,
+    radius: &'a Option<f64>,
+    sides: &'a Option<u8>,
+    position: &'a Option<Point>,
+    size: &'a Option<Point>,
+    angle_start: &'a Option<f64>,
+    angle_end: &'a Option<f64>,
+    rotation: &'a Option<f64>,
+    #[serde(skip_serializing_if = "option_ref_is_none")]
+    arc_form: &'a Option<ArcForm>,
+    filled: bool,
+    style: &'a LineStyle,
+    weight: &'a Weight,
+    #[serde(rename = "mode")]
+    mode_: &'a InstructionMode,
+    carve_depth: &'a Option<CarveDepth>,
+    color: &'a Color,
+    color_hint: &'a Option<String>,
+    variation: &'a Option<Variation>,
+    #[serde(skip_serializing_if = "option_ref_is_none")]
+    ink_spread: &'a Option<InkSpread>,
+    arrangement: &'a Option<Arrangement>,
+    at: &'a Option<AtRegion>,
+    relation: &'a Option<Relation>,
+    #[serde(skip_serializing_if = "intensity_ref_is_normal")]
+    surface_intensity: &'a SurfaceIntensity,
+    thinness: &'a Option<Thinness>,
+    surface: Option<&'a SurfaceSpec>,
 }
 
-#[derive(Serialize)]
-struct SurfaceSeedPayload {
-    primitive: Primitive,
-    note: Option<String>,
-    #[serde(rename = "from")]
-    from_: Option<Point>,
-    to: Option<Point>,
-    center: Option<Point>,
-    radius: Option<f64>,
-    sides: Option<u8>,
-    position: Option<Point>,
-    size: Option<Point>,
-    angle_start: Option<f64>,
-    angle_end: Option<f64>,
-    rotation: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    arc_form: Option<ArcForm>,
-    filled: bool,
-    style: LineStyle,
-    weight: Weight,
-    #[serde(rename = "mode")]
-    mode_: InstructionMode,
-    carve_depth: Option<CarveDepth>,
-    color: Color,
-    color_hint: Option<String>,
-    variation: Option<Variation>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    ink_spread: Option<InkSpread>,
-    arrangement: Option<Arrangement>,
-    at: Option<AtRegion>,
-    relation: Option<Relation>,
-    #[serde(skip_serializing_if = "intensity_is_normal")]
-    surface_intensity: SurfaceIntensity,
-    thinness: Option<Thinness>,
-    surface: Option<SurfaceSpec>,
+fn option_ref_is_none<T>(value: &&Option<T>) -> bool {
+    value.is_none()
+}
+
+fn intensity_ref_is_normal(intensity: &&SurfaceIntensity) -> bool {
+    **intensity == SurfaceIntensity::Normal
 }
 
 fn salted_seed(seed: Seed, label: &str, index: i64) -> Seed {
@@ -1953,7 +1970,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            String::from_utf8(surface_seed_payload(instruction.clone())).unwrap(),
+            String::from_utf8(surface_seed_payload(
+                &instruction,
+                instruction.filled,
+                instruction.surface.as_ref().unwrap()
+            ))
+            .unwrap(),
             concat!(
                 r#"{"primitive":"circle","note":"月","from":null,"to":null,"#,
                 r#""center":[0.25,0.5],"radius":0.125,"sides":null,"position":null,"#,
@@ -1974,6 +1996,76 @@ mod tests {
         );
         assert_eq!(seed_debug_text(Some(-7)), "Some(-7)");
         assert_eq!(seed_debug_text(None), "None");
+    }
+
+    #[test]
+    fn each_surface_seed_branch_keeps_the_bytes_and_seed_made_before_borrowing() {
+        // Constants taken from surface_seed before its payload borrowed the
+        // Instruction (I-733 RND-25): grain, a named texture, 刷毛目 and a
+        // filled named texture each override different fields.
+        let head = concat!(
+            r#"{"primitive":"circle","note":"月","from":null,"to":null,"#,
+            r#""center":[0.25,0.5],"radius":0.125,"sides":null,"position":null,"#,
+            r#""size":null,"angle_start":null,"angle_end":null,"rotation":null,"#,
+            r#""filled":false,"style":"solid","weight":"pencil","mode":"additive","#,
+            r#""carve_depth":null,"color":"red","color_hint":null,"variation":null,"#,
+            r#""arrangement":null,"at":null,"relation":null,"thinness":null,"#,
+            r#""surface":{"texture":""#
+        );
+        let tail = concat!(
+            r#""bleed":0.125,"direction":"none","spacing_gradient":"none","#,
+            r#""tone_steps":3,"seed":null}}:surface:2:3:Some(431)"#
+        );
+        let colors = BTreeMap::new();
+        for (texture, filled, grain, surface_fields, seed) in [
+            (
+                "grain",
+                false,
+                true,
+                r#"grain","density":0.5,"scale":0.5,"opacity":0.5,"#,
+                10_302_274_228_743_635_256_i128,
+            ),
+            (
+                "hatch",
+                false,
+                false,
+                r#"hatch","density":0.35,"scale":0.35,"opacity":0.4,"#,
+                7_260_603_248_843_657_795,
+            ),
+            (
+                "brushmarks",
+                false,
+                false,
+                r#"sweep","density":0.35,"scale":0.35,"opacity":0.4,"#,
+                8_343_625_788_775_252_216,
+            ),
+            (
+                "stipple",
+                true,
+                false,
+                r#"stipple","density":0.35,"scale":0.35,"opacity":0.4,"#,
+                6_350_628_126_619_202_359,
+            ),
+        ] {
+            let instruction: Instruction = serde_json::from_value(serde_json::json!({
+                "primitive":"circle","note":"月","center":[0.25,0.5],"radius":0.125,
+                "filled":filled,"weight":"pencil","color":"red",
+                "surface":{"texture":texture,"density":0.75,"scale":0.25,"opacity":0.4,"bleed":0.125,"tone_steps":3}
+            })).unwrap();
+            let key = surface_seed_key(
+                &instruction,
+                instruction.surface.as_ref().unwrap(),
+                context(&colors),
+                grain,
+            );
+            let text = String::from_utf8(key).unwrap();
+            assert_eq!(text, format!("{head}{surface_fields}{tail}"), "{texture}");
+            assert_eq!(
+                surface_seed(&instruction, context(&colors), grain),
+                seed,
+                "{texture}"
+            );
+        }
     }
 
     #[test]

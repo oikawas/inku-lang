@@ -28,6 +28,7 @@ struct PhoneCameraFlow: ViewModifier {
     }
 
     @State private var notice: Notice?
+    @State private var guideSheet = false
     @State private var capturing = false
     @State private var cameraAfterNotice = false
 
@@ -46,6 +47,10 @@ struct PhoneCameraFlow: ViewModifier {
                     try? await Task.sleep(for: .milliseconds(450))
                     openCamera()
                 }
+            }
+            .sheet(isPresented: $guideSheet) {
+                PhoneDrawGuideView(model: model, purpose: .camera, onReady: { Task { await afterCameraCloses(); await start() } }, onOpenSettings: onOpenSettings)
+                    .inkuPhoneFrontText(true, textScale: display.preferences.textScale)
             }
             .inkuCameraCapture(isPresented: $capturing) { data in Task { await draw(data) } }
             .alert(title(notice), isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } }),
@@ -73,11 +78,19 @@ struct PhoneCameraFlow: ViewModifier {
     /// Android's order: whether the camera may draw, then (once a launch) the upload notice, then the camera.
     private func start() async {
         if let refusal = await model.cameraDrawRefusal(otherRunActive: otherRunActive) {
-            notice = .refusal(refusal)
+            showRefusal(refusal)
         } else if !model.imageWarningAcknowledged {
             notice = .upload
         } else {
             openCamera()
+        }
+    }
+
+    /// A missing or unusable model opens the guide; "busy" and "preview open" stay a plain notice.
+    private func showRefusal(_ refusal: CameraDrawRefusal) {
+        switch refusal {
+        case .noModel, .modelUnavailable, .keyMissing: guideSheet = true
+        case .busy, .previewOpen: notice = .refusal(refusal)
         }
     }
 
@@ -97,7 +110,7 @@ struct PhoneCameraFlow: ViewModifier {
                     model.setImageInput(prepared.image, fileName: display.localized("写真"), automaticProvenance: prepared.provenance)
                 }
                 await afterCameraCloses()
-                notice = .refusal(refusal)
+                showRefusal(refusal)
                 return
             }
             model.prepareCameraDraw(prepared.image, provenance: prepared.provenance)

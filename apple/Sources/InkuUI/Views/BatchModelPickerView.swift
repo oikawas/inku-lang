@@ -111,6 +111,7 @@ struct BatchModelPickerView: View {
         // is gone, as on the Web). The card's name, labels, use and recommendation stay inside the button.
         .inkuDialogFrame(width: groups.isEmpty ? 440 : 800, iOSMaxWidth: 800)
         .task(id: model.providerSettingsRevision) {
+            await model.synchronizePersonalPlanModels() // read again at each listing, as the Server does
             let current = await model.hostSettings()
             guard !Task.isCancelled else { return }
             if settings == nil {

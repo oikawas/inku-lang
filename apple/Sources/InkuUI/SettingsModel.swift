@@ -88,7 +88,8 @@ public final class SettingsModel {
     }
 
     /// Server `/api/models` lists the active ChatGPT profile's published models as the `chatgpt` drawing group.
-    /// The pickers read registered models, so the publication is copied into the reserved provider; none clears it.
+    /// The pickers read registered models, so the publication is copied into the reserved provider; a nil publication (not signed in) clears it.
+    /// Callers must not pass nil for a failed read (see `AppModel.personalPlanMirrorAction`).
     public nonisolated static func mirroringPersonalPlan(_ settings: HostSettings, publication: ChatGPTPlanPublication?) -> HostSettings {
         var next = settings
         let models = (publication?.publishedModels ?? []).map {

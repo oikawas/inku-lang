@@ -994,10 +994,32 @@ public final class AppModel {
     public func shutdownPersonalPlan() async { await personalRuntime?.shutdown() }
 
     /// Copies the active ChatGPT profile's published models into the settings the model pickers read. It reads the
-    /// saved publication only (no catalog or token refresh); a profile that cannot be pinned leaves no ChatGPT model.
+    /// saved publication only (no catalog or token refresh). Like the Server's `/api/models`, a failed read never
+    /// writes: only a successful read (0 published models included) or a read sign-in state of "not signed in"
+    /// changes the saved list, and the next model list reads again.
     public func synchronizePersonalPlanModels() async {
         guard let personalRuntime else { return }
-        await synchronizePersonalPlanModels(try? await personalRuntime.publication())
+        let publication: ChatGPTPlanPublication?
+        var readFailed = false
+        do { publication = try await personalRuntime.publication() } catch { publication = nil; readFailed = true }
+        var signedIn: Bool?
+        if readFailed, let state = try? await personalRuntime.state() {
+            signedIn = SignInConnectionView.make(state: state, busy: false, attempt: .init(), code: nil,
+                                                 lastOperation: nil, revocationConfirmed: nil)?.guide == true
+        }
+        switch Self.personalPlanMirrorAction(publicationRead: !readFailed, signedIn: signedIn) {
+        case .mirror: await synchronizePersonalPlanModels(publication)
+        case .clear: await synchronizePersonalPlanModels(nil)
+        case .keep: break
+        }
+    }
+
+    enum PersonalPlanMirrorAction: Equatable { case mirror, clear, keep }
+    /// A failed publication read must never clear the saved list (it emptied the iPhone's models at launch).
+    /// Only a known "not signed in" clears it, as the Server shows no ChatGPT group then.
+    static func personalPlanMirrorAction(publicationRead: Bool, signedIn: Bool?) -> PersonalPlanMirrorAction {
+        if publicationRead { return .mirror }
+        return signedIn == false ? .clear : .keep
     }
     public func synchronizePersonalPlanModels(_ publication: ChatGPTPlanPublication?) async {
         let next = SettingsModel.mirroringPersonalPlan(settings, publication: publication)
@@ -2920,17 +2942,108 @@ public final class AppModel {
         let modelID = "gpt-6.1-terra"
         guard Self.shouldAdoptPhoneChatGPTDefault(available: availability.available, keyMissing: availability.keyMissing,
                                                  terraInCatalog: publication.models.contains { $0.id == modelID }) else { return }
-        var selected = publication.published
-        selected.insert(modelID)
-        var purposes = publication.purposes
-        purposes[modelID] = Array(Set((purposes[modelID] ?? []) + ["llm"]))
-        _ = try await runtime.savePublication(profileID: publication.profileID, generation: publication.generation,
-                                              models: selected.sorted(), purposes: purposes)
-        await synchronizePersonalPlanModels()
+        try await publishPhoneChatGPTModel(modelID, purpose: "llm", runtime: runtime, publication: publication)
         guard SettingsModel.isModelAvailable("chatgpt:" + modelID, settings: settings) else { return }
         var defaults = drawDefaults
         defaults["describe"]?.models.stage1 = "chatgpt:" + modelID
         defaults["describe"]?.models.stage2 = "chatgpt:" + modelID
+        try saveDrawDefaults(defaults)
+    }
+
+    /// Publishes a ChatGPT model for a purpose (keeping what is published) and mirrors it into the connection.
+    private func publishPhoneChatGPTModel(_ modelID: String, purpose: String, runtime: ChatGPTPlanRuntime,
+                                          publication: ChatGPTPlanPublication) async throws {
+        var selected = publication.published
+        selected.insert(modelID)
+        var purposes = publication.purposes
+        purposes[modelID] = Array(Set((purposes[modelID] ?? []) + [purpose]))
+        _ = try await runtime.savePublication(profileID: publication.profileID, generation: publication.generation,
+                                              models: selected.sorted(), purposes: purposes)
+        await synchronizePersonalPlanModels()
+    }
+
+    /// The iPhone's "描く準備" facts for what it draws with, and the nearest model it can draw with now.
+    func phoneDrawGuide(purpose: PhoneDrawPurpose) async -> PhoneDrawGuide {
+        await synchronizePersonalPlanModels() // heal an earlier failed read, as the Server's next model list does
+        let camera = purpose == .camera
+        let reference = camera ? (drawDefaults["image"]?.models.vision ?? "") : (drawDefaults["describe"]?.models.stage1 ?? "")
+        let naming = ModelNaming(providers: settings.providers, stageProvider: stageDefaultProviderID, language: display.preferences.language)
+        var facts = PhoneDrawGuide.Facts()
+        facts.reference = reference
+        facts.modelName = naming.displayName(reference)
+        let provider = settings.providers.first { reference.hasPrefix($0.id + ":") }
+        facts.chatGPT = reference.hasPrefix("chatgpt:")
+        // The sign-in connection exists in the list only once it publishes a model, so it is never "missing".
+        facts.providerRegistered = provider != nil || facts.chatGPT
+        if let provider {
+            facts.providerID = provider.id
+            facts.providerName = naming.providerLabel(provider.id)
+            facts.requiresKey = provider.requiresAPIKey
+            if provider.requiresAPIKey {
+                facts.keyConfigured = (try? await credentials.isConfigured(for: provider.credentialID)) == true
+            } else { facts.keyConfigured = true }
+        } else if facts.chatGPT { facts.providerID = "chatgpt"; facts.providerName = "ChatGPT" }
+        let state = try? await personalPlanRuntime().state()
+        let signedIn = SignInConnectionView.make(state: state, busy: false, attempt: .init(), code: nil,
+                                                 lastOperation: nil, revocationConfirmed: nil)?.guide == true
+        facts.signedIn = signedIn
+        facts.modelAvailable = SettingsModel.isRegisteredModelAvailable(reference, purpose: camera ? "vision" : "llm", settings: settings)
+        var shortcut: PhoneDrawGuide.Shortcut?
+        if signedIn, let publication = try? await personalPlanRuntime().publication() {
+            if publication.models.isEmpty {
+                // The catalog fetch after sign-in failed once and never retries: offer to fetch it first.
+                shortcut = .init(reference: "chatgpt:gpt-6.1-terra", modelName: "ChatGPT", publishes: true, fetchesCatalog: true)
+            }
+            let wanted = camera ? "vision" : "llm"
+            let terra = "gpt-6.1-terra"
+            let pick = publication.models.first { $0.id == terra }
+                ?? publication.models.first { publication.published.contains($0.id) && publication.purposes(of: $0.id).contains(wanted) }
+            if let pick {
+                let usable = publication.published.contains(pick.id) && publication.purposes(of: pick.id).contains(wanted)
+                let label = pick.label.isEmpty ? pick.id : pick.label
+                shortcut = .init(reference: "chatgpt:" + pick.id, modelName: "ChatGPT / " + label, publishes: !usable)
+            }
+        }
+        return PhoneDrawGuide(purpose: purpose, facts: facts, shortcut: shortcut)
+    }
+
+    /// "このモデルで描く": publishes the model when it is not yet (for this purpose), then makes it the draw default.
+    /// Returns the reference chosen (a catalog fetch picks it only now).
+    @discardableResult
+    func usePhoneDrawShortcut(_ shortcut: PhoneDrawGuide.Shortcut, purpose: PhoneDrawPurpose) async throws -> String {
+        let camera = purpose == .camera
+        let wanted = camera ? "vision" : "llm"
+        var reference = shortcut.reference
+        if shortcut.fetchesCatalog {
+            let runtime = try personalPlanRuntime()
+            let publication = try await runtime.refreshPublication()
+            let terra = "gpt-6.1-terra"
+            guard let pick = publication.models.first(where: { $0.id == terra })
+                    ?? publication.models.first(where: { publication.purposes(of: $0.id).contains(wanted) }) else {
+                throw HostError("chatgpt_models_unavailable")
+            }
+            reference = "chatgpt:" + pick.id
+            if !(publication.published.contains(pick.id) && publication.purposes(of: pick.id).contains(wanted)) {
+                try await publishPhoneChatGPTModel(pick.id, purpose: wanted, runtime: runtime, publication: publication)
+            }
+        } else if shortcut.publishes {
+            let runtime = try personalPlanRuntime()
+            let publication = try await runtime.publication()
+            try await publishPhoneChatGPTModel(String(shortcut.reference.dropFirst("chatgpt:".count)),
+                                               purpose: wanted, runtime: runtime, publication: publication)
+        }
+        try setPhoneDrawModel(reference, purpose: purpose)
+        return reference
+    }
+
+    /// The iPhone's draw default for a purpose: both stages of the words, or the camera's image model.
+    func setPhoneDrawModel(_ reference: String, purpose: PhoneDrawPurpose) throws {
+        var defaults = drawDefaults
+        if purpose == .camera { defaults["image"]?.models.vision = reference }
+        else {
+            defaults["describe"]?.models.stage1 = reference
+            defaults["describe"]?.models.stage2 = reference
+        }
         try saveDrawDefaults(defaults)
     }
 

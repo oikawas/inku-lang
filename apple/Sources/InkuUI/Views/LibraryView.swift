@@ -88,6 +88,10 @@ struct LibraryView: View {
     /// The iPhone's 選択: a tap toggles a work's selection instead of opening it, as in Photos.
     @State private var phoneSelecting = false
     @State private var phoneDrawSheet = false
+    @State private var phoneDrawGuideSheet = false
+    /// The draw sheet opens once the guide has gone: a sheet shown while another closes is dropped.
+    @State private var phoneDrawAfterGuide = false
+    @State private var phoneDrawGuide: PhoneDrawGuide?
     @State private var phoneViewerControls = true
     @State private var phonePictureHandoff: (workID: String, picture: CanvasPicture)?
     @State private var phoneDrawFacts = PhoneDrawState.Facts()
@@ -156,6 +160,14 @@ struct LibraryView: View {
             phoneDrawFacts.hasConnection = state.hasConnection; phoneDrawFacts.keyMissing = state.keyMissing
             phoneDrawFacts.chatGPTSelected = state.chatGPT; phoneDrawFacts.signedIn = state.signedIn
             phoneDrawFacts.modelAvailable = state.available
+            phoneDrawGuide = await model.phoneDrawGuide(purpose: .describe)
+        }
+        .sheet(isPresented: $phoneDrawGuideSheet, onDismiss: {
+            if phoneDrawAfterGuide { phoneDrawAfterGuide = false; phoneDrawSheet = true }
+        }) {
+            // The typed text stays in `model.phoneDrawText`; ready opens the draw sheet with it.
+            PhoneDrawGuideView(model: model, purpose: .describe, onReady: { phoneDrawAfterGuide = true }, onOpenSettings: onPhoneDrawSettings)
+                .inkuPhoneFrontText(true, textScale: textScale)
         }
         .sheet(isPresented: $phoneDrawSheet) {
             PhoneDrawSheet(model: model, onDetails: { phoneDrawSheet = false; onPhoneDrawDetails() }, onDraw: {
@@ -488,10 +500,9 @@ struct LibraryView: View {
 
     private var phoneDrawMessage: String {
         switch phoneDrawState {
-        case .noConnection: return display.localized("モデル設定で接続先を追加してください。")
-        case .keyMissing: return display.localized("描くモデルの接続先に、API キーがありません。")
-        case .signIn: return display.localized("ChatGPT にサインインすると描けます。")
-        case .modelUnavailable: return display.localized("描くときのデフォルトで、使える描画モデルを選んでください。")
+        case .noConnection, .keyMissing, .signIn, .modelUnavailable:
+            if let guide = phoneDrawGuide, !guide.ready { return guide.problemSentence(display) }
+            return display.label("まだ描けません", "Not ready to draw yet")
         case .needsReview: return display.localized("確かめることがあります。")
         case .candidate: return display.localized("保存していない候補があります。")
         case .stoppedInBackground: return display.localized("アプリを離れている間に、描画が止まりました。")
@@ -502,9 +513,7 @@ struct LibraryView: View {
 
     private var phoneDrawActionTitle: String {
         switch phoneDrawState {
-        case .noConnection, .keyMissing: return display.label("接続設定を開く", "Open connection settings")
-        case .signIn: return display.label("サインイン", "Sign in")
-        case .modelUnavailable: return display.label("選ぶ", "Choose")
+        case .noConnection, .keyMissing, .signIn, .modelUnavailable: return display.label("直す", "Fix")
         case .needsReview, .candidate: return display.label("開く", "Open")
         case .stoppedInBackground, .failed: return display.label("再試行", "Retry")
         default: return display.label("描く", "Draw")
@@ -513,9 +522,7 @@ struct LibraryView: View {
 
     private func phoneDrawAction() {
         switch phoneDrawState {
-        case .noConnection, .keyMissing: onPhoneDrawSettings(.models)
-        case .signIn: onPhoneDrawSettings(.personalPlan)
-        case .modelUnavailable: onPhoneDrawSettings(.drawDefaults)
+        case .noConnection, .keyMissing, .signIn, .modelUnavailable: phoneDrawGuideSheet = true
         case .needsReview: model.openPhonePendingReview(); onPhoneCreate()
         case .candidate: onPhoneCreate()
         case .stoppedInBackground, .failed: model.clearPhoneDrawFailure(); phoneDrawSheet = true

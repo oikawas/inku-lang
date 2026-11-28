@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The core repeats less work again in composition, colors, the commit step and drawing, with the same answers and pictures. The composition makes each layer's values once instead of for every placement it scores; the colors reuse the layers' order and first colors across their trials; the commit step compiles its document once instead of four times and works out the definitions' identities once a step; drawing narrows a free line's obstacles once for all its side candidates, no longer copies a surface seed's instruction, finds placement groups by slot, and keeps the input digest across a fill-clip retry.
-
 - Swift's lineage view no longer builds its cards again as it scrolls. The scroll offset was written into the lineage's browsing state on every frame while it moved, and each write rebuilt every visible card (all 8 of an 8-node lineage per write). The offset is now kept apart and read only when it is put back; closing the map or changing the tree still puts the position back as before. The cards, like the library's tiles, take values and compare them, so another card's check rebuilds none. The model names, each child's edge and the visible nodes are worked out once a layout pass.
 
 - Swift's iPhone library does less for each tile and row that scrolls into view. The long-press menu's items are built in the menu's own view; the tile and the row hand over only its values. The list's rows, like the tiles, take values and compare them, format the date once and share the grid's model-line memo. The tile's star, revision and selection marks are drawn as one picture with their shadow (the look is the same). The "more works" row is now inside the lazy grid and stack, so each time the end comes near the next 120 works are added, as SWIFT_SPEC says. Outside them, a library of more than 120 works sometimes read no more at the end and sometimes read every work at once (seen on the simulator with a copy of an 825-work database). Opening a work shows it with the works already listed and reads on when sent past the last.
@@ -854,6 +852,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.430 (2026-11-28 / Build 1506)
+
+- The core repeats less work again in composition, colors, the commit step and drawing, with the same answers and pictures. The composition makes each layer's values once instead of for every placement it scores; the colors reuse the layers' order and first colors across their trials; the commit step compiles its document once instead of four times and works out the definitions' identities once a step; drawing narrows a free line's obstacles once for all its side candidates, no longer copies a surface seed's instruction, finds placement groups by slot, and keeps the input digest across a fill-clip retry.
 
 ## v2.15.429 (2026-11-28 / Build 1505)
 

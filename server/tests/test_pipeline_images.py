@@ -259,6 +259,30 @@ def test_image_http_to_review_commit_and_saved_history_keeps_no_input_bytes(imag
         service.start("owner", "image", "", image_id=image["image_id"], options=options)
 
 
+def test_an_upload_waits_for_a_render_slot(image_host, monkeypatch):
+    """Decoding an upload takes a server render slot (11-28 review D7)."""
+    import threading
+
+    from inku_server.api_core import state
+
+    _, service, _, _, _ = image_host
+    slots = state._RenderCapacity(1)
+    monkeypatch.setattr(state, "_render_slots", slots)
+    assert slots.acquire()
+    prepared: list[dict] = []
+    upload = threading.Thread(target=lambda: prepared.append(service.prepare_image("owner", _file())))
+    upload.start()
+    try:
+        upload.join(0.3)
+        assert upload.is_alive() and prepared == []
+    finally:
+        slots.release()
+    upload.join(5)
+    assert not upload.is_alive()
+    assert prepared and prepared[0]["image_id"]
+    assert slots.active == 0
+
+
 def test_worker_replacement_stops_before_sending_lost_image(image_host, monkeypatch):
     _, service, _, sent, _ = image_host
     monkeypatch.setattr(service, "_schedule", lambda *args: None)

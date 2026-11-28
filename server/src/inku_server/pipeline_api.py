@@ -472,8 +472,19 @@ class PipelineService:
         return run
 
     def prepare_image(self, owner: str, raw: bytes) -> dict:
+        from .api_core.state import _render_capacity
         from .pipeline_images import prepare_image
-        return self._images.add(owner, prepare_image(self.binding, raw))
+
+        # Decoding a picture near Pillow's 89-megapixel ceiling took about 1 GB
+        # (a 2 MB JPEG can be that large), and nothing counted the uploads
+        # (11-28 review D7). They wait for one of the server's render slots, as
+        # drawings do; the account's own turn is left out, so an upload does not
+        # wait for that account's drawing.
+        def prepare():
+            with _render_capacity():
+                return prepare_image(self.binding, raw)
+
+        return self._images.add(owner, _wait_for_render_capacity(prepare))
 
     def discard_variation(self, owner: str, variation_id: str, revision: str | None = None,
                           *, before_ms: int | None = None, backup_path: str | None = None) -> dict:
@@ -1419,7 +1430,7 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
         }},
     })
     async def prepare_image(request: Request, actor: dict = Depends(actor_dependency)):
-        """Prepare an image file sent as the raw request body (application/octet-stream), for use as image_id when starting an image variation. The accepted formats are JPEG, PNG, GIF and TIFF, up to 32 MiB; the result gives the image ID, which stays valid for 15 minutes. Returns 413 (image_too_large) for an upload that is too large and 422 (image_invalid) for a file that is not an accepted image."""
+        """Prepare an image file sent as the raw request body (application/octet-stream), for use as image_id when starting an image variation. The accepted formats are JPEG, PNG, GIF and TIFF, up to 32 MiB; the result gives the image ID, which stays valid for 15 minutes. Returns 413 (image_too_large) for an upload that is too large and 422 (image_invalid) for a file that is not an accepted image. Reading the image takes one of the server's render slots; returns 503 (render capacity is full) when none frees within 30 seconds."""
         from .pipeline_images import IMAGE_UPLOAD_MAX_BYTES
         raw = bytearray()
         async for chunk in request.stream():

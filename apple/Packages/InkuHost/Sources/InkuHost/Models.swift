@@ -52,7 +52,9 @@ public struct ModelSelection: Codable, Sendable, Equatable {
     public var holeMaxTokens: Int
     /// "Show thinking" (`includeThinking`) is gone (the author, 2026-11-28, with Web, Server, CLI and Android). A saved
     /// selection that still carries it decodes as before; the key is ignored.
-    public init(stage1Model: String = "", stage2Model: String = "", stage1MaxTokens: Int = 2048, holeMaxTokens: Int = 2048) {
+    public init(stage1Model: String = "", stage2Model: String = "",
+                stage1MaxTokens: Int = Int(PipelineDefaults.value["answer_tokens"]["stage1_max_tokens"].number!)!,
+                holeMaxTokens: Int = Int(PipelineDefaults.value["answer_tokens"]["max_tokens"].number!)!) {
         self.stage1Model = stage1Model; self.stage2Model = stage2Model
         self.stage1MaxTokens = stage1MaxTokens; self.holeMaxTokens = holeMaxTokens
     }

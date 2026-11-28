@@ -125,7 +125,7 @@ struct Bootstrap: @unchecked Sendable {
             }
             return try Data(contentsOf: url)
         }
-        manifest = try Self.object(resource("server-defaults"))
+        manifest = try Self.coreDefaultsManifest(resource("server-defaults"))
         let reference = try JSONDecoder().decode(ProductReference.self, from: resource("ui-reference"))
         productReference = reference
         guard reference.schema == "inku.apple-ui-reference.v1", let drawingLimits = manifest["drawing_limits"] else {
@@ -211,6 +211,42 @@ struct Bootstrap: @unchecked Sendable {
         bundledPluginWords = bundled
         installedPluginPackages = try pluginDataDirectory.map { try PluginPackageRepository(dataDirectory: $0).load() } ?? []
         pluginWords = bundled + installedPluginPackages.flatMap { $0.pluginWords() }
+    }
+
+    static func coreDefaultsManifest(_ data: Data) throws -> [String: Any] {
+        var manifest = try ExactJSON(data: data)
+        let defaults = PipelineDefaults.value
+        let limits = defaults["limits"]
+        var drawing = manifest["drawing_limits"]
+        drawing["defaults"] = limits["defaults"]
+        drawing["absoluteMaximum"] = limits["absolute_maximum"]
+        drawing["budgetMapping"] = limits["budget_mapping"]
+        drawing["normalization"] = limits["normalization"]
+        drawing["groups"] = .array((limits["groups"].array ?? []).map { .object(["id": $0["group"], "fields": $0["fields"]]) })
+        manifest["drawing_limits"] = drawing
+        manifest["host_limits"] = defaults["host_limits"]
+        manifest["provider"] = defaults["answer_tokens"]
+        var render = manifest["render"]
+        render["clip"] = defaults["clip"]
+        manifest["render"] = render
+        var pipeline = manifest["pipeline"]
+        for (name, retry) in defaults["retry"].object ?? [:] { pipeline[name + "_retry"] = retry }
+        pipeline["envelope_limits"] = defaults["envelope_limits"]
+        pipeline["prompt_limits"] = defaults["prompt_limits"]
+        var compiler = pipeline["compiler"]
+        compiler["macro_expansion_limits"] = defaults["macro_expansion_limits"]
+        var maximum = limits["structural"].object ?? [:]
+        for (field, name) in limits["budget_mapping"].object ?? [:] {
+            if let key = name.string { maximum[field] = limits["defaults"][key] }
+        }
+        var hard = compiler["hard_resource_policy"]
+        var budget = hard["budget"]; budget["maximum"] = .object(maximum); hard["budget"] = budget
+        compiler["hard_resource_policy"] = hard
+        var operational = compiler["operational_resource_budget"]; operational["maximum"] = .object(maximum)
+        compiler["operational_resource_budget"] = operational
+        pipeline["compiler"] = compiler
+        manifest["pipeline"] = pipeline
+        return try Self.object(manifest.data)
     }
 
     var catalogs: [ColorCatalogOption] {

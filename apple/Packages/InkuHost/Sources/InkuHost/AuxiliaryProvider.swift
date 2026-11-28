@@ -104,7 +104,7 @@ public actor AuxiliaryProvider {
                              modelReference: String? = nil, language: String, settings: HostSettings) async throws -> AuxiliaryAdvice {
         let kinds = enabledKinds.filter(Self.allowedKinds.contains)
         guard !kinds.isEmpty, enabledKinds.allSatisfy(Self.allowedKinds.contains),
-              !instruction.isEmpty, instruction.unicodeScalars.count <= 100_000,
+              !instruction.isEmpty, instruction.unicodeScalars.count <= Int(PipelineDefaults.value["input"]["max_characters"].number!)!,
               direction.unicodeScalars.count <= 2000, png.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]) else {
             throw HostError("invalid_refinement_advice_request")
         }

@@ -74,16 +74,10 @@ public struct DrawingLimitDefinition: Decodable, Sendable {
     public let bytesPerMark: [String: UInt32]
 
     public func normalized(_ selected: [String: UInt32]?) -> [String: UInt32] {
-        var result = defaults
-        for (key, value) in selected ?? [:] where defaults[key] != nil {
-            result[key] = min(absoluteMaximum, max(1, value))
-        }
-        for rule in normalization {
-            if let value = result[rule.target], let ceiling = result[rule.ceiling] {
-                result[rule.target] = min(value, ceiling)
-            }
-        }
-        return result
+        let values = (selected ?? [:]).mapValues { ExactJSON.number(String($0)) }
+        guard let output = try? PipelineDefaults.call(.object(["action": .string("normalize_limits"), "mode": .string("round"), "settings": .object(values)])),
+              let limits = output["limits"].object else { preconditionFailure("Core drawing limits unavailable") }
+        return limits.compactMapValues { $0.number.flatMap(UInt32.init) }
     }
 
     public func parsedDraft(_ draft: [String: String]) throws -> [String: UInt32] {
@@ -92,7 +86,7 @@ public struct DrawingLimitDefinition: Decodable, Sendable {
             let text = (draft[key] ?? "").replacingOccurrences(of: ",", with: "")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty, let value = Int64(text) else { throw HostError("invalid_drawing_limit_value") }
-            parsed[key] = UInt32(min(Int64(absoluteMaximum), max(1, value)))
+            parsed[key] = UInt32(min(Int64(UInt32.max), max(0, value)))
         }
         return normalized(parsed)
     }

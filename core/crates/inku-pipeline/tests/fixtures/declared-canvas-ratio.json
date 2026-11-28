@@ -1,0 +1,24 @@
+{
+  "schema": "inku.host-table-cases.v1",
+  "entry": "composition_rules",
+  "note": "Expected answers written by hand from the core rule (inku-ddl canvas_ratio.rs) and from the host copies (Web canvas-ratio.ts, Android CanvasRatio.kt, Swift CanvasFit.swift). Where the host copies accept a head of the other language, the core answer (the document language only) is the expected one.",
+  "cases": [
+    {"id": "ja_plain", "request": {"action": "declared_canvas_ratio", "source": "画面比16:9。\n海の絵。", "language": "ja"}, "result": {"declared": {"width_units": 16, "height_units": 9}}},
+    {"id": "ja_fullwidth_and_space", "request": {"action": "declared_canvas_ratio", "source": " 画面比 １６：９ 。海", "language": "ja"}, "result": {"declared": {"width_units": 16, "height_units": 9}}},
+    {"id": "ja_reduced", "request": {"action": "declared_canvas_ratio", "source": "画面比32:18", "language": "ja"}, "result": {"declared": {"width_units": 16, "height_units": 9}}},
+    {"id": "ja_large_terms", "request": {"action": "declared_canvas_ratio", "source": "画面比809:500。", "language": "ja"}, "result": {"declared": {"width_units": 809, "height_units": 500}}},
+    {"id": "en_plain", "request": {"action": "declared_canvas_ratio", "source": "Aspect ratio 9:16.\nA sea.", "language": "en"}, "result": {"declared": {"width_units": 9, "height_units": 16}}},
+    {"id": "en_case_and_spaces", "request": {"action": "declared_canvas_ratio", "source": "aspect  RATIO 500:707", "language": "en"}, "result": {"declared": {"width_units": 500, "height_units": 707}}},
+    {"id": "en_document_with_ja_head_is_plain", "request": {"action": "declared_canvas_ratio", "source": "画面比16:9。\nA sea.", "language": "en"}, "result": {"declared": null}},
+    {"id": "ja_document_with_en_head_is_plain", "request": {"action": "declared_canvas_ratio", "source": "Aspect ratio 16:9.\n海の絵。", "language": "ja"}, "result": {"declared": null}},
+    {"id": "en_no_space_in_head", "request": {"action": "declared_canvas_ratio", "source": "Aspectratio 16:9", "language": "en"}, "result": {"declared": null}},
+    {"id": "out_of_range_zero", "request": {"action": "declared_canvas_ratio", "source": "画面比0:9。", "language": "ja"}, "result": {"declared": null}},
+    {"id": "out_of_range_over_10000", "request": {"action": "declared_canvas_ratio", "source": "画面比10001:9。", "language": "ja"}, "result": {"declared": null}},
+    {"id": "max_units", "request": {"action": "declared_canvas_ratio", "source": "画面比10000:1。", "language": "ja"}, "result": {"declared": {"width_units": 10000, "height_units": 1}}},
+    {"id": "six_digits_is_plain", "request": {"action": "declared_canvas_ratio", "source": "画面比100000:1。", "language": "ja"}, "result": {"declared": null}},
+    {"id": "out_of_range_then_next_fragment", "request": {"action": "declared_canvas_ratio", "source": "画面比0:9。画面比4:3。", "language": "ja"}, "result": {"declared": {"width_units": 4, "height_units": 3}}},
+    {"id": "first_valid_wins", "request": {"action": "declared_canvas_ratio", "source": "海。画面比4:3。画面比16:9。", "language": "ja"}, "result": {"declared": {"width_units": 4, "height_units": 3}}},
+    {"id": "trailing_text_is_plain", "request": {"action": "declared_canvas_ratio", "source": "画面比16:9の海", "language": "ja"}, "result": {"declared": null}},
+    {"id": "no_declaration", "request": {"action": "declared_canvas_ratio", "source": "海の絵。", "language": "ja"}, "result": {"declared": null}}
+  ]
+}

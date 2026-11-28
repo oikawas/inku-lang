@@ -46,6 +46,10 @@ enum Request {
         start: String,
         nodes: Vec<Node>,
     },
+    DeclaredCanvasRatio {
+        source: String,
+        language: inku_ddl::ResolvedInstructionLanguage,
+    },
     Metadata {
         derivation_kind: String,
         settings: Value,
@@ -159,6 +163,21 @@ fn walk(start: &str, nodes: &[Node]) -> Value {
     json!({"composition_inherited": null, "places": []})
 }
 
+/// The first sentence of the source that is a whole canvas ratio declaration
+/// in the document's language, as `{"declared": {width_units, height_units}}`
+/// or `{"declared": null}`. Sentences end at `。 . ！ ! ？ ?` and line breaks.
+fn declared_ratio(source: &str, language: inku_ddl::ResolvedInstructionLanguage) -> Value {
+    let declared = source
+        .split(['。', '.', '！', '!', '？', '?', '\n'])
+        .find_map(|fragment| inku_ddl::declared_canvas_ratio(fragment, language));
+    match declared {
+        Some(ratio) => {
+            json!({"declared": {"width_units": ratio.width_units, "height_units": ratio.height_units}})
+        }
+        None => json!({"declared": null}),
+    }
+}
+
 fn metadata(
     kind: &str,
     settings: &Value,
@@ -256,6 +275,7 @@ pub fn composition_rules_json(input: &[u8]) -> Vec<u8> {
     let result = match request {
         Request::KeepingKinds => Ok(json!({"kinds": KEEPING})),
         Request::Walk { start, nodes } => Ok(walk(&start, &nodes)),
+        Request::DeclaredCanvasRatio { source, language } => Ok(declared_ratio(&source, language)),
         Request::Metadata {
             derivation_kind,
             settings,

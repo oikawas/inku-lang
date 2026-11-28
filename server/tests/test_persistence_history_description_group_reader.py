@@ -82,28 +82,51 @@ def test_description_reader_keys_each_description_hash_once() -> None:
         made.append(text)
         return "dg1:" + ("a" * 64 if text else "")
 
+    unique = "dh1:test-" + inspect.currentframe().f_code.co_name
+    hashes = {"a": unique, "b": None, "c": unique, "d": None}
+
     class Row:
-        def __init__(self, id_: str, description_hash: str | None) -> None:
+        def __init__(self, id_: str, at: int = 1) -> None:
             self.id = id_
-            self.description_hash = description_hash
+            self.at = at
+
+    read: list[tuple[str, list[str]]] = []
 
     class Session:
-        def query(self, *_columns):
+        def query(self, *columns):
+            self.columns = [column.key for column in columns]
             return self
 
         def filter(self, clause):
-            ids = clause.right.value
+            ids = list(clause.right.value)
+            if self.columns == ["id", "description_hash"]:
+                read.append(("hash", ids))
+                return [(history_id, hashes[history_id]) for history_id in ids]
+            read.append(("text", ids))
             return [(history_id, f"text-{history_id}", "") for history_id in ids]
 
-    unique = "dh1:test-" + inspect.currentframe().f_code.co_name
     service = history.HistoryDescriptionGroupReader(None, None, None, None, key_of)
-    first = service._keys_for(Session(), [Row("a", unique), Row("b", None)])
-    second = service._keys_for(Session(), [Row("c", unique), Row("d", None)])
-    assert first == {"a": "dg1:" + "a" * 64, "b": "dg1:" + "a" * 64}
-    assert second == {"c": "dg1:" + "a" * 64, "d": "dg1:" + "a" * 64}
-    # The hash is keyed once; a row without one is keyed from its text each time.
-    assert made == ["text-a", "text-b", "text-d"]
-    history._DESCRIPTION_GROUP_KEYS.pop(unique, None)
+    key = "dg1:" + "a" * 64
+    try:
+        first = service._keys_for(Session(), [Row("a"), Row("b")])
+        second = service._keys_for(Session(), [Row("c"), Row("d")])
+        assert first == {"a": key, "b": key}
+        assert second == {"c": key, "d": key}
+        # The hash is keyed once; a row without one is keyed from its text.
+        assert made == ["text-a", "text-b", "text-d"]
+        assert read == [("hash", ["a", "b"]), ("text", ["a", "b"]), ("hash", ["c", "d"]), ("text", ["d"])]
+
+        # A work seen before is not read again (11-28 review D6) ...
+        read.clear()
+        assert service._keys_for(Session(), [Row("a"), Row("d")]) == {"a": key, "d": key}
+        assert read == [] and made == ["text-a", "text-b", "text-d"]
+        # ... unless it is another row with the same id.
+        assert service._keys_for(Session(), [Row("b", at=2)]) == {"b": key}
+        assert read == [("hash", ["b"]), ("text", ["b"])]
+    finally:
+        history._DESCRIPTION_GROUP_KEYS.pop(unique, None)
+        for work in [("a", 1), ("b", 1), ("c", 1), ("d", 1), ("b", 2)]:
+            history._DESCRIPTION_GROUP_KEY_BY_WORK.pop(work, None)
 
 
 def test_description_reader_propagates_dependency_exceptions() -> None:

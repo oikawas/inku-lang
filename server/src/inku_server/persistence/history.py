@@ -227,15 +227,15 @@ class HistoryLineageGroupReader:
     history_search_clause_fn: Callable[[str], object]
 
     def _visible_query(self, session, actor, trashed, query_text, starred, for_revision, for_share):
-        listed = select(HistoryRow.id).where(
-            HistoryRow.trashed == (1 if trashed else 0),
-        )
+        # The trash test is on the row itself: wrapping it in `id IN (SELECT ...)`
+        # made SQLite build every visible id into a temporary list first, and a
+        # group's position took 40 ms on production's 7,400 works (11-28 review D6).
         query = session.query(HistoryRow).join(
             LineageNodeRow, LineageNodeRow.history_id == HistoryRow.id
         ).filter(
             access._readable_by(actor, HistoryRow.user_id, HistoryRow.id),
             access._readable_node(actor),
-            HistoryRow.id.in_(listed),
+            HistoryRow.trashed == (1 if trashed else 0),
         )
         if starred:
             query = query.filter(HistoryRow.starred == 1)
@@ -460,6 +460,8 @@ class HistoryLineageGroupReader:
 # description_hash -> library "by description" key. The same hash is the same
 # canonical description, so its key is made once per process.
 _DESCRIPTION_GROUP_KEYS: dict[str, str] = {}
+# (history id, saved time) -> the same key, so a call reads no row it has seen.
+_DESCRIPTION_GROUP_KEY_BY_WORK: dict[tuple[str, int], str] = {}
 _DESCRIPTION_TEXT_CHUNK = 500
 
 
@@ -490,8 +492,9 @@ class HistoryDescriptionGroupReader(HistoryLineageGroupReader):
     """Read history cards grouped by their description (the library's "by description").
 
     The key (`dg1:` from the shared core) is not a column. Every call reads all
-    visible rows once -- id, description_hash, time and marks -- and groups them
-    here, so the work grows with the number of works. Works painted from a
+    visible rows once -- id, time and marks -- and groups them here, so the work
+    grows with the number of works. A work's key is read once per process (see
+    `_keys_for`). Works painted from a
     picture (`image_provenance`) and works whose description leaves nothing to
     group by are not grouped. The visibility, search and marks are the lineage
     groups' (`_visible_query`), and so are the order, `min_item_count` and the
@@ -501,16 +504,39 @@ class HistoryDescriptionGroupReader(HistoryLineageGroupReader):
     description_group_key_fn: Callable[[str], str]
 
     def _keys_for(self, session, rows) -> dict[str, str]:
-        """Each row id's key; "" for a row with nothing to group by."""
+        """Each row id's key; "" for a row with nothing to group by.
+
+        `rows` carry the id and time only. The description hash sits after the
+        SVG in the row, so reading it walks the drawing's overflow pages: on
+        production's 7,400 works that read was 0.4 s of every call (11-28 review
+        D6). A saved work's description does not change, so its key is kept by
+        (id, time) and only a work this process has not seen is read.
+        """
         keys: dict[str, str] = {}
-        texts_needed: list[str] = []
+        unseen: list[str] = []
         for row in rows:
-            cached = _DESCRIPTION_GROUP_KEYS.get(row.description_hash) if row.description_hash else None
+            cached = _DESCRIPTION_GROUP_KEY_BY_WORK.get((row.id, row.at))
             if cached is None:
-                texts_needed.append(row.id)
+                unseen.append(row.id)
             else:
                 keys[row.id] = cached
-        hash_by_id = {row.id: row.description_hash for row in rows}
+        if not unseen:
+            return keys
+        at_by_id = {row.id: row.at for row in rows}
+        texts_needed: list[str] = []
+        hash_by_id: dict[str, str | None] = {}
+        for start in range(0, len(unseen), _DESCRIPTION_TEXT_CHUNK):
+            chunk = unseen[start:start + _DESCRIPTION_TEXT_CHUNK]
+            for history_id, description_hash in session.query(
+                HistoryRow.id, HistoryRow.description_hash
+            ).filter(HistoryRow.id.in_(chunk)):
+                hash_by_id[history_id] = description_hash
+                cached = _DESCRIPTION_GROUP_KEYS.get(description_hash) if description_hash else None
+                if cached is None:
+                    texts_needed.append(history_id)
+                else:
+                    keys[history_id] = cached
+                    _DESCRIPTION_GROUP_KEY_BY_WORK[history_id, at_by_id[history_id]] = cached
         for start in range(0, len(texts_needed), _DESCRIPTION_TEXT_CHUNK):
             chunk = texts_needed[start:start + _DESCRIPTION_TEXT_CHUNK]
             for history_id, source_text, input_text in session.query(
@@ -519,6 +545,7 @@ class HistoryDescriptionGroupReader(HistoryLineageGroupReader):
                 text = source_text if source_text is not None else (input_text or "")
                 key = self.description_group_key_fn(text)
                 keys[history_id] = key
+                _DESCRIPTION_GROUP_KEY_BY_WORK[history_id, at_by_id[history_id]] = key
                 if hash_by_id.get(history_id):
                     _DESCRIPTION_GROUP_KEYS[hash_by_id[history_id]] = key
         return keys
@@ -531,8 +558,7 @@ class HistoryDescriptionGroupReader(HistoryLineageGroupReader):
             self._visible_query(session, actor, trashed, query_text, starred, for_revision, for_share)
             .filter(HistoryRow.image_provenance.is_(None))
             .with_entities(
-                HistoryRow.id, HistoryRow.description_hash, HistoryRow.at,
-                HistoryRow.starred, HistoryRow.for_revision,
+                HistoryRow.id, HistoryRow.at, HistoryRow.starred, HistoryRow.for_revision,
             )
             .order_by(HistoryRow.at.desc(), HistoryRow.id.asc())
             .all()

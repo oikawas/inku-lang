@@ -22,7 +22,6 @@ use crate::macro_definition::project_macro_semantic_ref;
 use crate::parser::{CoreModifierValue, core_modifier_surface_forms};
 use crate::saijiki::{canonical_wire_id, saijiki_asset};
 
-pub const WORK_PLAN_SCHEMA_ID: &str = "inku.work-plan.v2";
 pub const WORK_PLAN_CAPABILITIES_ASSET_ID: &str = "inku.work-plan-capabilities.v3";
 pub const WORK_PLAN_CAPABILITIES_ASSET_BYTES: &[u8] =
     include_bytes!("../assets/work-plan-capabilities-v3.json");

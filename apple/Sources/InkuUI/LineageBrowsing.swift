@@ -8,15 +8,39 @@ public struct LineageScrollPosition: Sendable, Equatable {
     public init(x: Double = 0, y: Double = 0) { self.x = x; self.y = y }
 }
 
+/// Where the normal view and the map were scrolled to. The scroll view reports its offset every frame while it moves;
+/// kept in the observed browsing state, each report rebuilt the whole lineage view and its cards (Swift source review
+/// A1, 2026-11-28). It is read only when a position is put back, so it is kept outside observation.
+final class LineageScrollMemory: @unchecked Sendable {
+    // Written and read on the main actor only: by the lineage view's scroll reports and its put-back.
+    var normal = LineageScrollPosition()
+    var overview = LineageScrollPosition()
+}
+
 public struct LineageBrowsingState: Sendable, Equatable {
     public private(set) var treeID: String?
     public var expandedNodeIDs: Set<String> = []
     public private(set) var overviewOpen = false
     public private(set) var overviewScale = 1.0
-    public var normalScroll = LineageScrollPosition()
-    public var overviewScroll = LineageScrollPosition()
+    /// A new browsing state (another tree, a cleared lineage) starts with its own positions at the top left.
+    private let scrolls = LineageScrollMemory()
+    /// Setting a position writes the memory, not this state, so it invalidates nothing that reads the browsing state.
+    public var normalScroll: LineageScrollPosition {
+        get { scrolls.normal }
+        nonmutating set { scrolls.normal = newValue }
+    }
+    public var overviewScroll: LineageScrollPosition {
+        get { scrolls.overview }
+        nonmutating set { scrolls.overview = newValue }
+    }
 
     public init() {}
+
+    /// The positions are where the views are scrolled, not what they show; two states differ only in what they show.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.treeID == rhs.treeID && lhs.expandedNodeIDs == rhs.expandedNodeIDs && lhs.overviewOpen == rhs.overviewOpen
+            && lhs.overviewScale == rhs.overviewScale
+    }
 
     public mutating func reconcile(_ graph: LineageSnapshot) {
         let tree = graph.rootNodeID
@@ -31,7 +55,7 @@ public struct LineageBrowsingState: Sendable, Equatable {
     public mutating func closeOverview() { overviewOpen = false }
     public mutating func setOverviewScale(_ value: Double) { overviewScale = min(1.4, max(0.4, value)) }
     public var scroll: LineageScrollPosition { overviewOpen ? overviewScroll : normalScroll }
-    public mutating func rememberScroll(_ value: LineageScrollPosition) {
+    public func rememberScroll(_ value: LineageScrollPosition) {
         if overviewOpen { overviewScroll = value } else { normalScroll = value }
     }
 }

@@ -384,35 +384,42 @@ struct LineageView: View {
         performAfterOverview { onOpenInCanvas(work) }
     }
 
-    private func visibleNodes(_ graph: LineageSnapshot) -> [LineageItem] {
-        let ids = LineagePresentation.visibleIDs(graph, browsing: library.lineageBrowsing)
-        return graph.nodes.filter { ids.contains($0.id) }
+    /// What one layout pass of the plot reads, worked out once: the visible nodes by generation, each child's edge
+    /// and the model names (step 1b, 2026-11-28: each card searched every edge and made the model naming again).
+    private func plotContext(_ graph: LineageSnapshot) -> LineagePlotContext {
+        let visible = LineagePresentation.visibleIDs(graph, browsing: library.lineageBrowsing)
+        let nodes = graph.nodes.filter { visible.contains($0.id) }
+        var parentEdges: [String: LineageEdge] = [:]
+        for edge in graph.edges where parentEdges[edge.childNodeID] == nil { parentEdges[edge.childNodeID] = edge }
+        return LineagePlotContext(visible: visible, byGeneration: Dictionary(grouping: nodes, by: \.generation),
+                                  parentEdges: parentEdges, focus: graph.nodes.first { $0.id == graph.focusNodeID },
+                                  naming: naming)
     }
 
     private func treePlot(_ graph: LineageSnapshot, width: CGFloat, scale: CGFloat) -> some View {
-        Group {
+        let context = plotContext(graph)
+        return Group {
             if library.lineageVertical {
                 VStack(alignment: .leading, spacing: 58) {
-                    ForEach(generations(graph), id: \.self) { generation in generationRow(graph, generation: generation) }
+                    ForEach(context.generations, id: \.self) { generation in generationRow(graph, context, generation: generation) }
                 }.frame(width: width)
             } else {
                 HStack(alignment: .top, spacing: 58) {
-                    ForEach(generations(graph), id: \.self) { generation in generationColumn(graph, generation: generation) }
+                    ForEach(context.generations, id: \.self) { generation in generationColumn(graph, context, generation: generation) }
                 }.fixedSize(horizontal: true, vertical: true)
             }
         }
         .backgroundPreferenceValue(LineageCardBounds.self) { anchors in
             GeometryReader { geometry in
-                Canvas { context, _ in
-                    let visible = LineagePresentation.visibleIDs(graph, browsing: library.lineageBrowsing)
-                    for edge in LineagePresentation.edges(graph, visibleIDs: visible) {
+                Canvas { canvas, _ in
+                    for edge in LineagePresentation.edges(graph, visibleIDs: context.visible) {
                         guard let parent = anchors[edge.parentID], let child = anchors[edge.childID] else { continue }
                         let line = LineagePresentation.connection(parent: geometry[parent], child: geometry[child], vertical: library.lineageVertical)
                         var path = Path(); path.move(to: line.start)
                         path.addCurve(to: line.end, control1: line.control1, control2: line.control2)
                         let color = edge.starredPath ? Color.orange : Color.secondary.opacity(0.72)
-                        context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: (edge.starredPath ? 2 : 1.5) / scale,
-                                                                                  dash: edge.tombstone ? [5 / scale, 4 / scale] : []))
+                        canvas.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: (edge.starredPath ? 2 : 1.5) / scale,
+                                                                                 dash: edge.tombstone ? [5 / scale, 4 / scale] : []))
                         var head = Path(); head.move(to: line.end)
                         if library.lineageVertical {
                             head.addLine(to: CGPoint(x: line.end.x - 3.5, y: line.end.y - 7))
@@ -421,29 +428,27 @@ struct LineageView: View {
                             head.addLine(to: CGPoint(x: line.end.x - 7, y: line.end.y - 3.5))
                             head.addLine(to: CGPoint(x: line.end.x - 7, y: line.end.y + 3.5))
                         }
-                        head.closeSubpath(); context.fill(head, with: .color(color))
+                        head.closeSubpath(); canvas.fill(head, with: .color(color))
                     }
                 }.allowsHitTesting(false).accessibilityHidden(true)
             }
         }
     }
 
-    private func generations(_ graph: LineageSnapshot) -> [Int] { Set(visibleNodes(graph).map(\.generation)).sorted() }
-
-    private func generationColumn(_ graph: LineageSnapshot, generation: Int) -> some View {
+    private func generationColumn(_ graph: LineageSnapshot, _ context: LineagePlotContext, generation: Int) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             generationHeading(graph, generation: generation)
-            ForEach(visibleNodes(graph).filter { $0.generation == generation }) { item in nodeCard(item, graph: graph) }
+            ForEach(context.byGeneration[generation] ?? []) { item in nodeCard(item, graph: graph, context: context) }
         }.frame(width: 210)
     }
 
-    private func generationRow(_ graph: LineageSnapshot, generation: Int) -> some View {
+    private func generationRow(_ graph: LineageSnapshot, _ context: LineagePlotContext, generation: Int) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             generationHeading(graph, generation: generation)
             let layout = phone ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(LineageWrappingRow())
             layout {
-                ForEach(visibleNodes(graph).filter { $0.generation == generation }) { item in
-                    nodeCard(item, graph: graph).inkuFixedWidth(210)
+                ForEach(context.byGeneration[generation] ?? []) { item in
+                    nodeCard(item, graph: graph, context: context).inkuFixedWidth(210)
                 }
             }
         }
@@ -454,142 +459,31 @@ struct LineageView: View {
             .foregroundStyle(.secondary).frame(maxWidth: .infinity)
     }
 
-    private func nodeCard(_ item: LineageItem, graph: LineageSnapshot) -> some View {
-        LibraryPerformanceProbe.lineageNodeBody()
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 5) {
-                if let work = item.work {
-                    if !work.trashed {
-                        let selection = Binding(get: { checkedIDs.contains(work.id) }, set: { value in
-                            if value { checkedIDs.insert(work.id) } else { checkedIDs.remove(work.id) }
-                        })
-                        let label = model.display.localized("一括操作の対象にする")
-                        Group {
-                            if phone {
-                                Button { selection.wrappedValue.toggle() } label: {
-                                    LibrarySelectionBox(selected: selection.wrappedValue)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityAddTraits(selection.wrappedValue ? .isSelected : [])
-                            } else {
-                                Toggle(label, isOn: selection).labelsHidden()
-                            }
-                        }
-                        .accessibilityLabel(label)
-                        .disabled(library.mutating || model.isBrowsingLocked)
-                    }
-                    Button { Task { await library.toggleStar(work) } } label: {
-                        Text("★").inkuFont(19).frame(width: 22, height: 22)
-                            .background(Color.secondary.opacity(0.08), in: Circle()).overlay(Circle().stroke(InkuColor.border))
-                            .inkuPhoneTarget()
-                    }
-                        .foregroundStyle(work.starred ? Color.orange : Color.secondary)
-                        .accessibilityLabel(model.display.localized(work.starred ? "スターを外す" : "スターを付ける"))
-                        .disabled(writingDisabled || library.mutating)
-                    Button { Task { await library.toggleRevision(work) } } label: {
-                        Image(systemName: "flag.fill").inkuFont(12).frame(width: 24, height: 24)
-                            .background(Color.secondary.opacity(0.08), in: Circle()).overlay(Circle().stroke(InkuColor.border))
-                            .inkuPhoneTarget()
-                    }
-                        .foregroundStyle(library.lineageAnnotation(for: work.id).forRevision ? Color.red : Color.secondary)
-                        .accessibilityLabel(model.display.localized("推敲の印"))
-                        .disabled(writingDisabled || library.mutating)
-                }
-                if !phone { identityMarks(item, graph: graph) }
-                Spacer(minLength: 0)
-                if let work = item.work, !work.trashed {
-                    Menu {
-                        LineageNodeRefinementMenu(model: model, work: work, onAction: dispatchWorkAction, writingLocked: writingDisabled)
-                    } label: { Image(systemName: "ellipsis").inkuPhoneTarget() }
-                        .fixedSize().accessibilityLabel(model.display.webCopy("workActionOpenMenu", "作品編集メニューを開く"))
-                        .disabled(writingDisabled)
-                }
-            }.buttonStyle(.borderless).frame(minHeight: 22)
-            if phone {
-                identityMarks(item, graph: graph).fixedSize(horizontal: false, vertical: true)
-            }
-            if let work = item.work {
-                LibraryClickButton(preview: { openWork(item) }, open: { openInCanvas(work) }) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        operationRow(item, graph: graph)
-                        ArtworkThumbnail(work: work, thumbnails: model.thumbnails).frame(height: 118)
-                        LineageNodeDisplayLabel(model: model, workID: work.id)
-                        if work.trashed { Text(model.display.localized("ゴミ箱（復元可能）")).inkuFont(12).foregroundStyle(.secondary) }
-                        LibraryWorkTitle(work: work, untitled: model.display.localized("無題"), lineLimit: 2, size: 14)
-                            .inkuTooltip(model.display.tooltipValue(work.effectiveSourceText.isEmpty ? (work.descriptionHash ?? "") : work.effectiveSourceText), focus: .none)
-                    }
-                }.buttonStyle(.plain).disabled(model.isBrowsingLocked)
-            } else {
-                operationRow(item, graph: graph)
-                VStack(spacing: 8) {
-                    Text(model.display.localized(item.node.state == "tombstone" ? "削除された作品" : "保存作品がありません"))
-                }.frame(maxWidth: .infinity, minHeight: 118).foregroundStyle(.secondary)
-            }
-            if !library.lineageBrowsing.overviewOpen {
-                if item.childCount > 0, !graph.pathOnly {
-                    let expanded = library.lineageBrowsing.expandedNodeIDs.contains(item.id)
-                    Button { Task { await library.toggleLineageBranch(item.id) } } label: {
-                        Label(model.display.localizedFormat("子作品 %ld 件", item.childCount), systemImage: expanded ? "chevron.down" : "chevron.right")
-                            .frame(maxWidth: .infinity)
-                    }.accessibilityValue(model.display.localized(expanded ? "展開中" : "折りたたみ中"))
-                        .disabled(library.lineageLoading).buttonStyle(InkuGhostButtonStyle()).inkuFont(12)
-                }
-                if item.work != nil {
-                    Button { openDetails(item) } label: {
-                        Text(model.display.localized("詳細")).frame(maxWidth: .infinity, alignment: .leading)
-                    }.buttonStyle(InkuGhostButtonStyle())
-                        .inkuFont(12).accessibilityLabel(model.display.localized("作品の詳細"))
-                }
-            }
-        }
-        .padding(8)
-        .modifier(LibraryCardSurface(current: item.id == graph.focusNodeID, focused: focusedNodeID == item.id, tombstone: item.node.state == "tombstone", cornerRadius: 10))
-        .opacity(item.work?.trashed == true ? 0.62 : 1)
-        .contextMenu { nodeMenu(item, graph: graph) }
-        .focusable().focused($focusedNodeID, equals: item.id)
-        .onKeyPress(.return) {
-            guard focusedNodeID == item.id, !model.isBrowsingLocked, !library.lineageLoading else { return .ignored }
-            if item.work != nil { openWork(item) } else { focusNode(item.id) }
-            return .handled
-        }
-        .onKeyPress(.space) {
-            guard focusedNodeID == item.id, let work = item.work, !library.mutating, !model.isBrowsingLocked else { return .ignored }
-            guard !work.trashed else { return .ignored }
-            if checkedIDs.contains(work.id) { checkedIDs.remove(work.id) } else { checkedIDs.insert(work.id) }
-            return .handled
-        }
-        .anchorPreference(key: LineageCardBounds.self, value: .bounds) { [item.id: $0] }
-        .id(item.id)
-    }
-
-    private func operationRow(_ item: LineageItem, graph: LineageSnapshot) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text(operation(graph.edges.first { $0.childNodeID == item.id }?.derivationKind)).fixedSize()
-            if let detail = compositionDerivationDetail(graph.edges.first { $0.childNodeID == item.id }, display: model.display) {
-                Text(detail).lineLimit(1)
-            }
-            if let work = item.work, !stageModelNames(work).isEmpty {
-                Text(stageModelNames(work)).lineLimit(1).truncationMode(.tail)
-                    .inkuTooltip(model.display.tooltipValue(stageModelTitle(work)), focus: .none)
-            }
-        }.inkuFont(12).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func identityMarks(_ item: LineageItem, graph: LineageSnapshot) -> some View {
-        let focus = graph.nodes.first { $0.id == graph.focusNodeID }
-        return VStack(alignment: .leading, spacing: 3) {
-            if item.id == graph.focusNodeID { identityBadge("表示中", active: true) }
-            if let work = item.work { LineageNodeLockMark(model: model, work: work) }
-            if LineageWorkScope.sameText(item, focus: focus) { identityBadge("同じ記述") }
-            if LineageWorkScope.sameEdition(item, focus: focus) { identityBadge("同じ版") }
-        }
-    }
-
-    private func identityBadge(_ key: String, active: Bool = false) -> some View {
-        Text(model.display.localized(key)).inkuFont(11, weight: active ? .semibold : .regular)
-            .foregroundStyle(active ? Color.accentColor : Color.secondary)
-            .padding(.horizontal, 5).padding(.vertical, 1)
-            .background(active ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.08), in: Capsule())
+    /// The card takes values read here, so SwiftUI rebuilds it only when what it shows changed (`LineageNodeCard`).
+    private func nodeCard(_ item: LineageItem, graph: LineageSnapshot, context: LineagePlotContext) -> some View {
+        let edge = context.parentEdges[item.id]
+        return LineageNodeCard(
+            model: model, item: item, parentEdge: edge, focusItem: context.focus,
+            isFocusNode: item.id == graph.focusNodeID, pathOnly: graph.pathOnly,
+            state: LineageNodeCardState(
+                checked: item.work.map { checkedIDs.contains($0.id) } ?? false, focused: focusedNodeID == item.id,
+                expanded: library.lineageBrowsing.expandedNodeIDs.contains(item.id),
+                overviewOpen: library.lineageBrowsing.overviewOpen,
+                forRevision: item.work.map { library.lineageAnnotation(for: $0.id).forRevision } ?? false,
+                mutating: library.mutating, browsingLocked: model.isBrowsingLocked, writingDisabled: writingDisabled,
+                lineageLoading: library.lineageLoading, phone: phone, language: model.display.preferences.language,
+                textScale: model.display.preferences.textScale),
+            operation: operation(edge?.derivationKind),
+            modelNames: item.work.map { stageModelNames($0, naming: context.naming) } ?? "",
+            modelTitle: item.work.map { stageModelTitle($0, naming: context.naming) } ?? "",
+            focus: $focusedNodeID,
+            actions: LineageNodeCardActions(
+                setChecked: { id, value in if value { checkedIDs.insert(id) } else { checkedIDs.remove(id) } },
+                open: openWork, openInCanvas: openInCanvas,
+                toggleBranch: { id in Task { await library.toggleLineageBranch(id) } },
+                openDetails: openDetails, focusNode: focusNode, dispatch: dispatchWorkAction,
+                trash: { trashConfirmation = LineageTrashConfirmation(ids: $0) }))
+            .equatable()
     }
 
     private func openWork(_ item: LineageItem) {
@@ -604,53 +498,6 @@ struct LineageView: View {
 
     private func focusNode(_ id: String) {
         Task { await library.loadLineage(nodeID: id) }
-    }
-
-    @ViewBuilder
-    private func nodeMenu(_ item: LineageItem, graph: LineageSnapshot) -> some View {
-        Button(model.display.localized("この節点を中心に表示"), systemImage: "scope") { focusNode(item.id) }.disabled(library.lineageLoading)
-            .help(tip("この節点を中心に系譜を表示します。"))
-        if let root = item.node.rootNodeID, root != item.id {
-            Button(model.display.localized("起点を中心に表示"), systemImage: "arrow.up.backward") { focusNode(root) }.disabled(library.lineageLoading)
-        }
-        if let parent = graph.edges.first(where: { $0.childNodeID == item.id }) {
-            Button(model.display.localized("親の節点"), systemImage: "arrow.left") { focusNode(parent.parentNodeID) }.disabled(library.lineageLoading)
-        }
-        if item.childCount > 0, !library.lineageBrowsing.overviewOpen, !graph.pathOnly {
-            Button(model.display.localized("子の節点を表示"), systemImage: "arrow.right") {
-                if !library.lineageBrowsing.expandedNodeIDs.contains(item.id) { Task { await library.toggleLineageBranch(item.id) } }
-            }.disabled(library.lineageLoading).help(tip("中心の作品を変えずに子作品の枝を開閉します。"))
-        }
-        if !library.lineageBrowsing.overviewOpen {
-            Button(model.display.localized("保存情報・コメント"), systemImage: "info.circle") { openDetails(item) }
-                .help(tip("作品の保存情報とコメントを開きます。"))
-        }
-        if let work = item.work {
-            Divider()
-            Button(model.display.localized("作品を大きく見る"), systemImage: "eye") { openInCanvas(work) }.disabled(model.isBrowsingLocked)
-            Button(model.display.localized("生成情報"), systemImage: "info.circle") { dispatchWorkAction(work, "info") }.disabled(model.isBrowsingLocked || work.trashed)
-            Button(model.display.localized("制作で編集"), systemImage: "pencil") {
-                Task { await model.selectWork(work); NotificationCenter.default.post(name: .inkuOpenSection, object: "create", userInfo: ["workID": work.id]) }
-            }.disabled(model.isBrowsingLocked || work.trashed)
-            SavedWorkRefinementActions(model: model, work: work, onAction: dispatchWorkAction, writingLocked: writingDisabled)
-            Button(model.display.localized("書き出す")) { dispatchWorkAction(work, "export") }.disabled(writingDisabled || work.trashed)
-            Button(model.display.localized(checkedIDs.contains(work.id) ? "チェックを外す" : "複数選択に追加"), systemImage: "checkmark.square") {
-                if checkedIDs.contains(work.id) { checkedIDs.remove(work.id) } else { checkedIDs.insert(work.id) }
-            }.disabled(library.mutating || model.isBrowsingLocked || work.trashed)
-            Button(model.display.localized(work.starred ? "スターを外す" : "スターを付ける"), systemImage: "star") { Task { await library.toggleStar(work) } }
-                .disabled(library.mutating || writingDisabled)
-            Button(model.display.localized("推敲の印"), systemImage: library.lineageAnnotation(for: work.id).forRevision ? "pencil.circle.fill" : "pencil.circle") { Task { await library.toggleRevision(work) } }
-                .disabled(library.mutating || writingDisabled)
-            if let hash = work.renderHash { Button(model.display.localized("描画ハッシュ全体をコピー"), systemImage: "doc.on.doc") { library.copyHash(hash) } }
-            Divider()
-            if work.trashed {
-                Button(model.display.localized("戻す"), systemImage: "arrow.uturn.backward") { Task { await library.restore(ids: [work.id]) } }.disabled(library.mutating || writingDisabled)
-            } else {
-                Button(model.display.localized("ごみ箱へ"), systemImage: "trash") {
-                    trashConfirmation = LineageTrashConfirmation(ids: [work.id])
-                }.disabled(library.mutating || writingDisabled)
-            }
-        }
     }
 
     private func nodeDetails(_ session: LineageDetailsSession) -> some View {
@@ -673,23 +520,25 @@ struct LineageView: View {
     }
 
     /// LineagePanel.svelte:297-309 `stageModelNames` / `stageModelTitle`.
-    private func stageModelNames(_ work: SavedWork) -> String {
+    private func stageModelNames(_ work: SavedWork, naming: ModelNaming) -> String {
         let stage1 = naming.modelShortName(work.stage1Model)
         let stage2 = naming.modelShortName(work.stage2Model)
         if !stage1.isEmpty, !stage2.isEmpty, stage1 != stage2 { return stage1 + " / " + stage2 }
         return stage1.isEmpty ? stage2 : stage1
     }
 
-    private func stageModelTitle(_ work: SavedWork) -> String {
+    private func stageModelTitle(_ work: SavedWork, naming: ModelNaming) -> String {
         let entries = [(model.display.webCopy("historyModelInterpretation", "指示書のモデル"), naming.displayName(work.stage1Model)),
                        (model.display.webCopy("historyModelCompletion", "補完のモデル"), naming.displayName(work.stage2Model))]
         return entries.compactMap { $0.1.isEmpty ? nil : "\($0.0): \($0.1)" }.joined(separator: "\n")
     }
 
-    private func operation(_ kind: String?) -> String {
-        if kind == "laws_change" { return model.display.preferences.language == "en" ? "Laws" : "法則" }
-        if kind == "chunk_move" { return model.display.webCopy("aiRefineKindChunks", "まとまりの手") }
-        if model.display.preferences.language == "en" {
+    private func operation(_ kind: String?) -> String { Self.operation(kind, display: model.display) }
+
+    static func operation(_ kind: String?, display: DisplaySettings) -> String {
+        if kind == "laws_change" { return display.preferences.language == "en" ? "Laws" : "法則" }
+        if kind == "chunk_move" { return display.webCopy("aiRefineKindChunks", "まとまりの手") }
+        if display.preferences.language == "en" {
             if kind == nil { return "Origin" }
             let labels = ["touch_change": "Touch", "layout_change": "Layout", "catalog_change": "Color",
                           "color_arrangement_change": "Color arrangement", "ground_change": "Ground", "tool_change": "Touches",
@@ -706,7 +555,253 @@ struct LineageView: View {
                       "ddl_edit": "DDL編集", "description_edit": "記述編集", "replay": "再描画",
                       "canvas_aspect_change": "キャンバス変更", "canvas_fit": "はめ込み", "variation": "変奏（旧）", "sketch_grain_change": "写生の有無",
                       "composition_form_change": "構図と法則", "render_engine_change": "描画エンジン", "external_seed_change": "シード", "renga_reply": "連歌"]
-        return model.display.localized(kind.flatMap { labels[$0] ?? $0 } ?? "起点")
+        return display.localized(kind.flatMap { labels[$0] ?? $0 } ?? "起点")
+    }
+}
+
+/// One layout pass of the lineage plot, worked out once (`LineageView.plotContext`).
+private struct LineagePlotContext {
+    let visible: Set<String>
+    let byGeneration: [Int: [LineageItem]]
+    let parentEdges: [String: LineageEdge]
+    let focus: LineageItem?
+    let naming: ModelNaming
+    var generations: [Int] { byGeneration.keys.sorted() }
+}
+
+/// What a lineage card reads besides its node: the lineage view's state and the library's, as values.
+private struct LineageNodeCardState: Equatable {
+    let checked: Bool
+    let focused: Bool
+    let expanded: Bool
+    let overviewOpen: Bool
+    let forRevision: Bool
+    let mutating: Bool
+    let browsingLocked: Bool
+    let writingDisabled: Bool
+    let lineageLoading: Bool
+    let phone: Bool
+    let language: String
+    let textScale: Double
+}
+
+/// What a lineage card does that the lineage view owns (its checks, sheets, alert and navigation).
+private struct LineageNodeCardActions {
+    let setChecked: (String, Bool) -> Void
+    let open: (LineageItem) -> Void
+    let openInCanvas: (SavedWork) -> Void
+    let toggleBranch: (String) -> Void
+    let openDetails: (LineageItem) -> Void
+    let focusNode: (String) -> Void
+    let dispatch: (SavedWork, String) -> Void
+    let trash: ([String]) -> Void
+}
+
+/// A node card of the lineage (step 1b, 2026-11-28). Like the library's tiles it is given values and compares them,
+/// so a change elsewhere (another card's check, a scroll report, a library page) rebuilds no card. Its marks, menu
+/// and buttons are the same as when the lineage view built them in its own body.
+@MainActor
+private struct LineageNodeCard: View, Equatable {
+    let model: AppModel
+    let item: LineageItem
+    let parentEdge: LineageEdge?
+    let focusItem: LineageItem?
+    let isFocusNode: Bool
+    let pathOnly: Bool
+    let state: LineageNodeCardState
+    let operation: String
+    let modelNames: String
+    let modelTitle: String
+    let focus: FocusState<String?>.Binding
+    let actions: LineageNodeCardActions
+    private var library: LibraryModel { model.library }
+    private var display: DisplaySettings { model.display }
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.item == rhs.item && lhs.parentEdge == rhs.parentEdge && lhs.focusItem == rhs.focusItem
+            && lhs.isFocusNode == rhs.isFocusNode && lhs.pathOnly == rhs.pathOnly && lhs.state == rhs.state
+            && lhs.operation == rhs.operation && lhs.modelNames == rhs.modelNames && lhs.modelTitle == rhs.modelTitle
+    }
+
+    var body: some View {
+        LibraryPerformanceProbe.lineageNodeBody()
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 5) {
+                if let work = item.work {
+                    if !work.trashed {
+                        let selection = Binding(get: { state.checked }, set: { actions.setChecked(work.id, $0) })
+                        let label = display.localized("一括操作の対象にする")
+                        Group {
+                            if state.phone {
+                                Button { selection.wrappedValue.toggle() } label: {
+                                    LibrarySelectionBox(selected: selection.wrappedValue)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(selection.wrappedValue ? .isSelected : [])
+                            } else {
+                                Toggle(label, isOn: selection).labelsHidden()
+                            }
+                        }
+                        .accessibilityLabel(label)
+                        .disabled(state.mutating || state.browsingLocked)
+                    }
+                    Button { Task { await library.toggleStar(work) } } label: {
+                        Text("★").inkuFont(19).frame(width: 22, height: 22)
+                            .background(Color.secondary.opacity(0.08), in: Circle()).overlay(Circle().stroke(InkuColor.border))
+                            .inkuPhoneTarget()
+                    }
+                        .foregroundStyle(work.starred ? Color.orange : Color.secondary)
+                        .accessibilityLabel(display.localized(work.starred ? "スターを外す" : "スターを付ける"))
+                        .disabled(state.writingDisabled || state.mutating)
+                    Button { Task { await library.toggleRevision(work) } } label: {
+                        Image(systemName: "flag.fill").inkuFont(12).frame(width: 24, height: 24)
+                            .background(Color.secondary.opacity(0.08), in: Circle()).overlay(Circle().stroke(InkuColor.border))
+                            .inkuPhoneTarget()
+                    }
+                        .foregroundStyle(state.forRevision ? Color.red : Color.secondary)
+                        .accessibilityLabel(display.localized("推敲の印"))
+                        .disabled(state.writingDisabled || state.mutating)
+                }
+                if !state.phone { identityMarks }
+                Spacer(minLength: 0)
+                if let work = item.work, !work.trashed {
+                    Menu {
+                        LineageNodeRefinementMenu(model: model, work: work, onAction: actions.dispatch, writingLocked: state.writingDisabled)
+                    } label: { Image(systemName: "ellipsis").inkuPhoneTarget() }
+                        .fixedSize().accessibilityLabel(display.webCopy("workActionOpenMenu", "作品編集メニューを開く"))
+                        .disabled(state.writingDisabled)
+                }
+            }.buttonStyle(.borderless).frame(minHeight: 22)
+            if state.phone {
+                identityMarks.fixedSize(horizontal: false, vertical: true)
+            }
+            if let work = item.work {
+                LibraryClickButton(preview: { actions.open(item) }, open: { actions.openInCanvas(work) }) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        operationRow
+                        ArtworkThumbnail(work: work, thumbnails: model.thumbnails).frame(height: 118)
+                        LineageNodeDisplayLabel(model: model, workID: work.id)
+                        if work.trashed { Text(display.localized("ゴミ箱（復元可能）")).inkuFont(12).foregroundStyle(.secondary) }
+                        LibraryWorkTitle(work: work, untitled: display.localized("無題"), lineLimit: 2, size: 14)
+                            .inkuTooltip(display.tooltipValue(work.effectiveSourceText.isEmpty ? (work.descriptionHash ?? "") : work.effectiveSourceText), focus: .none)
+                    }
+                }.buttonStyle(.plain).disabled(state.browsingLocked)
+            } else {
+                operationRow
+                VStack(spacing: 8) {
+                    Text(display.localized(item.node.state == "tombstone" ? "削除された作品" : "保存作品がありません"))
+                }.frame(maxWidth: .infinity, minHeight: 118).foregroundStyle(.secondary)
+            }
+            if !state.overviewOpen {
+                if item.childCount > 0, !pathOnly {
+                    Button { actions.toggleBranch(item.id) } label: {
+                        Label(display.localizedFormat("子作品 %ld 件", item.childCount), systemImage: state.expanded ? "chevron.down" : "chevron.right")
+                            .frame(maxWidth: .infinity)
+                    }.accessibilityValue(display.localized(state.expanded ? "展開中" : "折りたたみ中"))
+                        .disabled(state.lineageLoading).buttonStyle(InkuGhostButtonStyle()).inkuFont(12)
+                }
+                if item.work != nil {
+                    Button { actions.openDetails(item) } label: {
+                        Text(display.localized("詳細")).frame(maxWidth: .infinity, alignment: .leading)
+                    }.buttonStyle(InkuGhostButtonStyle())
+                        .inkuFont(12).accessibilityLabel(display.localized("作品の詳細"))
+                }
+            }
+        }
+        .padding(8)
+        .modifier(LibraryCardSurface(current: isFocusNode, focused: state.focused, tombstone: item.node.state == "tombstone", cornerRadius: 10))
+        .opacity(item.work?.trashed == true ? 0.62 : 1)
+        .contextMenu { nodeMenu }
+        .focusable().focused(focus, equals: item.id)
+        .onKeyPress(.return) {
+            guard focus.wrappedValue == item.id, !model.isBrowsingLocked, !library.lineageLoading else { return .ignored }
+            if item.work != nil { actions.open(item) } else { actions.focusNode(item.id) }
+            return .handled
+        }
+        .onKeyPress(.space) {
+            guard focus.wrappedValue == item.id, let work = item.work, !library.mutating, !model.isBrowsingLocked else { return .ignored }
+            guard !work.trashed else { return .ignored }
+            actions.setChecked(work.id, !state.checked)
+            return .handled
+        }
+        .anchorPreference(key: LineageCardBounds.self, value: .bounds) { [item.id: $0] }
+        .id(item.id)
+    }
+
+    private var operationRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text(operation).fixedSize()
+            if let detail = compositionDerivationDetail(parentEdge, display: display) {
+                Text(detail).lineLimit(1)
+            }
+            if !modelNames.isEmpty {
+                Text(modelNames).lineLimit(1).truncationMode(.tail)
+                    .inkuTooltip(display.tooltipValue(modelTitle), focus: .none)
+            }
+        }.inkuFont(12).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var identityMarks: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if isFocusNode { identityBadge("表示中", active: true) }
+            if let work = item.work { LineageNodeLockMark(model: model, work: work) }
+            if LineageWorkScope.sameText(item, focus: focusItem) { identityBadge("同じ記述") }
+            if LineageWorkScope.sameEdition(item, focus: focusItem) { identityBadge("同じ版") }
+        }
+    }
+
+    private func identityBadge(_ key: String, active: Bool = false) -> some View {
+        Text(display.localized(key)).inkuFont(11, weight: active ? .semibold : .regular)
+            .foregroundStyle(active ? Color.accentColor : Color.secondary)
+            .padding(.horizontal, 5).padding(.vertical, 1)
+            .background(active ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.08), in: Capsule())
+    }
+
+    private func tip(_ key: String) -> String { display.tooltip(key) }
+
+    @ViewBuilder private var nodeMenu: some View {
+        Button(display.localized("この節点を中心に表示"), systemImage: "scope") { actions.focusNode(item.id) }.disabled(state.lineageLoading)
+            .help(tip("この節点を中心に系譜を表示します。"))
+        if let root = item.node.rootNodeID, root != item.id {
+            Button(display.localized("起点を中心に表示"), systemImage: "arrow.up.backward") { actions.focusNode(root) }.disabled(state.lineageLoading)
+        }
+        if let parent = parentEdge {
+            Button(display.localized("親の節点"), systemImage: "arrow.left") { actions.focusNode(parent.parentNodeID) }.disabled(state.lineageLoading)
+        }
+        if item.childCount > 0, !state.overviewOpen, !pathOnly {
+            Button(display.localized("子の節点を表示"), systemImage: "arrow.right") {
+                if !state.expanded { actions.toggleBranch(item.id) }
+            }.disabled(state.lineageLoading).help(tip("中心の作品を変えずに子作品の枝を開閉します。"))
+        }
+        if !state.overviewOpen {
+            Button(display.localized("保存情報・コメント"), systemImage: "info.circle") { actions.openDetails(item) }
+                .help(tip("作品の保存情報とコメントを開きます。"))
+        }
+        if let work = item.work {
+            Divider()
+            Button(display.localized("作品を大きく見る"), systemImage: "eye") { actions.openInCanvas(work) }.disabled(state.browsingLocked)
+            Button(display.localized("生成情報"), systemImage: "info.circle") { actions.dispatch(work, "info") }.disabled(state.browsingLocked || work.trashed)
+            Button(display.localized("制作で編集"), systemImage: "pencil") {
+                Task { await model.selectWork(work); NotificationCenter.default.post(name: .inkuOpenSection, object: "create", userInfo: ["workID": work.id]) }
+            }.disabled(state.browsingLocked || work.trashed)
+            SavedWorkRefinementActions(model: model, work: work, onAction: actions.dispatch, writingLocked: state.writingDisabled)
+            Button(display.localized("書き出す")) { actions.dispatch(work, "export") }.disabled(state.writingDisabled || work.trashed)
+            Button(display.localized(state.checked ? "チェックを外す" : "複数選択に追加"), systemImage: "checkmark.square") {
+                actions.setChecked(work.id, !state.checked)
+            }.disabled(state.mutating || state.browsingLocked || work.trashed)
+            Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), systemImage: "star") { Task { await library.toggleStar(work) } }
+                .disabled(state.mutating || state.writingDisabled)
+            Button(display.localized("推敲の印"), systemImage: state.forRevision ? "pencil.circle.fill" : "pencil.circle") { Task { await library.toggleRevision(work) } }
+                .disabled(state.mutating || state.writingDisabled)
+            if let hash = work.renderHash { Button(display.localized("描画ハッシュ全体をコピー"), systemImage: "doc.on.doc") { library.copyHash(hash) } }
+            Divider()
+            if work.trashed {
+                Button(display.localized("戻す"), systemImage: "arrow.uturn.backward") { Task { await library.restore(ids: [work.id]) } }.disabled(state.mutating || state.writingDisabled)
+            } else {
+                Button(display.localized("ごみ箱へ"), systemImage: "trash") { actions.trash([work.id]) }
+                    .disabled(state.mutating || state.writingDisabled)
+            }
+        }
     }
 }
 

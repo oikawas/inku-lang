@@ -80,6 +80,11 @@ func runLibraryPagingPerformance(arguments: [String]) async throws {
     let lineageMeter = PagingMeter(host: lineageHost, app: app)
     _ = try await lineageMeter.settle()
     print("N2 lineage: nodes \(measuredGraph.nodes.count), summary reads \(LibraryPerformanceProbe.actionSummaryReads)")
+    // The scroll view reports its offset every frame while it moves; a report must rebuild no card (A1).
+    let nodesBeforeScroll = LibraryPerformanceProbe.lineageNodeBodies
+    library.lineageBrowsing.normalScroll = LineageScrollPosition(x: 0, y: 40)
+    _ = try await lineageMeter.settle()
+    print("N2 lineage scroll report: cards rebuilt \(LibraryPerformanceProbe.lineageNodeBodies - nodesBeforeScroll)")
     lineageWindow.contentView = nil; lineageWindow.close()
     // The lineage beneath the library: the root of the fixture's tree, whose members lie on many pages.
     let root = try await app.library.fullWork(id: PagingFixture.id(PagingFixture.lineageRoot))

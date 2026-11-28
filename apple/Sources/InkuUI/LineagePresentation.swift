@@ -11,9 +11,10 @@ public struct LineageSnapshot: Sendable, Equatable {
     public let pathOnly: Bool
 
     public var rootNodeID: String {
-        nodes.first(where: { $0.id == focusNodeID })?.node.rootNodeID
-            ?? nodes.first(where: { !Set(edges.map(\.childNodeID)).contains($0.id) })?.id
-            ?? focusNodeID
+        if let root = nodes.first(where: { $0.id == focusNodeID })?.node.rootNodeID { return root }
+        // The set of children is made once, not once a node (step 1b, 2026-11-28).
+        let children = Set(edges.map(\.childNodeID))
+        return nodes.first(where: { !children.contains($0.id) })?.id ?? focusNodeID
     }
 
     public init(_ graph: LineageGraph, focusNodeID: String? = nil) {
@@ -39,9 +40,10 @@ public struct LineageSnapshot: Sendable, Equatable {
         var edgeMap = Dictionary(uniqueKeysWithValues: edges.map { ($0.id, $0) })
         for node in branchNodes { nodeMap[node.id] = node }
         for edge in branchEdges { edgeMap[edge.id] = edge }
-        let missingChildren = nodeMap.values.contains { node in
-            node.childCount > edgeMap.values.filter { $0.parentNodeID == node.id }.count
-        }
+        // Each parent's edges are counted once, not by reading every edge for every node (step 1b, 2026-11-28).
+        var childEdges: [String: Int] = [:]
+        for edge in edgeMap.values { childEdges[edge.parentNodeID, default: 0] += 1 }
+        let missingChildren = nodeMap.values.contains { node in node.childCount > childEdges[node.id, default: 0] }
         let missingRoot = nodeMap.values.contains { node in
             node.node.rootNodeID.map { nodeMap[$0] == nil } ?? false
         }

@@ -8,14 +8,6 @@
 
 ## 未リリース
 
-- core：出荷の既定を新しい module `shipping_defaults` が 1 か所で持ち、`saved_work` の口で答えるようにしました。action は `pipeline_defaults`（再試行の予算・描く量の上限とその群と丸めの規則・SVG の範囲・入力の長さの上限・展開・prompt・envelope・clip の上限・答えの token 数。Server の環境変数の上書きは `overrides` で受ける）、`normalize_limits`、`normalize_svg_limit`（どちらも `mode` は `round` か `refuse`）です。実行の機械は今も既定を持ちません。host は今も自分のコピーを持っていて、まだ呼んでいないので、利用者に見える変化はありません。共有の fixture に Server の値と丸めを置きました。
-
-- core：`composition_rules` の口に action `derivation_kinds` と `description_lock` を足しました。`derivation_kinds` は系譜の派生の種類ごとに、親の DDL を保つか・記述を読み直すか・子が親の法則の記録を引くか・構図の記録が写しか・新しく書いてよいか・保存で受けるかを 1 つの表で返します（`touch_change` は読むだけの種類）。`keeping_kinds` は表から答え、返す一覧は変わりません。`description_lock` は、祖先と一緒に渡された作品のうち、DDL で固定されているものを Server の規則どおりに決めます（根まで辿る・画像から作った作品は固定・`replay` は DDL で判定）。host が鎖を途中で切って渡した時は「不明」を返します。host はまだ呼んでいないので、利用者に見える変化はありません。共有の fixture に Server の試験の例を置きました。
-
-- core：`provider_wire` の口に action `effect_info`（`tag`・任意の `prompt_id`）と `effect_list` を足しました。effect ごとに、結果の印・観測の stage（`sketch`・`catalog` は別の stage）・prompt の stage・画像を送るか・答えの class・再試行の方針の欄を返し、host が自分で答える effect は local と印を付けます。`generate_title` も表に入っています。host は今も自分の表を持っていて、まだ呼んでいないので、利用者に見える変化はありません。共有の fixture に Server の今の表を置きました。
-
-- core：`composition_rules` の口に action `declared_canvas_ratio`（`source`・`language` → `declared`）を足しました。DDL のうち画面比を宣言した最初の文を、文書の言語の頭だけで読みます。Web・Android・Swift は今も自分のコピーを持っていて、host はまだ呼んでいないので、利用者に見える変化はありません。共有の fixture に例を置きました。
-
 - Swift：系譜の画面のスクロールで、カードを作り直さないようにしました。スクロールの位置は、動いている間、毎コマ系譜の状態に書かれていて、そのたびに見えている全部のカードが作り直されていました（8 節点の系譜で、位置の書き込み 1 回につき 8 枚）。位置は、戻す時にだけ読む別の置き場に持ちます。全体図を閉じた時・木を替えた時に位置が戻るのは今までどおりです。カードはライブラリのタイルと同じく、受け取った値を比べ、ほかのカードのチェックなどでは作り直しません。モデルの名・親の辺・見える節点は、画面の組み立てごとに 1 回だけ求めます。
 
 - Swift：iPhone のライブラリで、スクロールで現れるタイル・行ごとの仕事を減らしました。長押しのメニューの項目は、メニューの部品の中で作り、タイルと行は値だけを渡します。一覧の形の行も、タイルと同じく受け取った値を比べ、日付は 1 回だけ整形し、モデルの行はグリッドと同じ覚えを使います。タイルの星・推敲の印・選択の印は、影ごと 1 枚の画にしてから置きます（見た目は同じ）。「さらに読む」の行を遅延の並びの中に移し、末に近づくたびに次の 120 件を足すようにしました（SWIFT_SPEC の決まりのとおり）。今までは並びの外にあったので、120 作品を越えると、末まで行っても続きを読まない時と、途中で全作品を一度に読む時がありました（825 作品の DB の写しで、シミュレータで確かめました）。作品を開く時は、読み込み済みの並びで先に開き、最後の作品の先は送った時に読みます。
@@ -860,6 +852,16 @@ macOSの`dh1`・`rh3`と正準JSON、指示言語の判定、記述ラベルの�
 Anthropicの対象Claudeモデルは通常描画とVisionでも思考用8,192 tokenを出力枠に加え、pipeline応答が `max_tokens` で切れたときは内容が読めても拒否して診断を残す。
 
 保存作品からランダムまたはVisionの自律推敲を開始できる。世代数、色・配置の対象、Wildを指定し、直前の作品を親として各世代を保存する。途中の世代は系譜専用、最終世代は通常の作品一覧にも表示する。Visionは作品画像への限定された助言を使い、観察と次の方向を表示する。画像の送信はこの専用助言requestに限り、既存の接続・ChatGPTプランのsession pinを保つ。
+
+## v2.15.431（2026-11-28 / Build 1507）
+
+- core：出荷の既定を新しい module `shipping_defaults` が 1 か所で持ち、`saved_work` の口で答えるようにしました。action は `pipeline_defaults`（再試行の予算・描く量の上限とその群と丸めの規則・SVG の範囲・入力の長さの上限・展開・prompt・envelope・clip の上限・答えの token 数。Server の環境変数の上書きは `overrides` で受ける）、`normalize_limits`、`normalize_svg_limit`（どちらも `mode` は `round` か `refuse`）です。実行の機械は今も既定を持ちません。host は今も自分のコピーを持っていて、まだ呼んでいないので、利用者に見える変化はありません。共有の fixture に Server の値と丸めを置きました。
+
+- core：`composition_rules` の口に action `derivation_kinds` と `description_lock` を足しました。`derivation_kinds` は系譜の派生の種類ごとに、親の DDL を保つか・記述を読み直すか・子が親の法則の記録を引くか・構図の記録が写しか・新しく書いてよいか・保存で受けるかを 1 つの表で返します（`touch_change` は読むだけの種類）。`keeping_kinds` は表から答え、返す一覧は変わりません。`description_lock` は、祖先と一緒に渡された作品のうち、DDL で固定されているものを Server の規則どおりに決めます（根まで辿る・画像から作った作品は固定・`replay` は DDL で判定）。host が鎖を途中で切って渡した時は「不明」を返します。host はまだ呼んでいないので、利用者に見える変化はありません。共有の fixture に Server の試験の例を置きました。
+
+- core：`provider_wire` の口に action `effect_info`（`tag`・任意の `prompt_id`）と `effect_list` を足しました。effect ごとに、結果の印・観測の stage（`sketch`・`catalog` は別の stage）・prompt の stage・画像を送るか・答えの class・再試行の方針の欄を返し、host が自分で答える effect は local と印を付けます。`generate_title` も表に入っています。host は今も自分の表を持っていて、まだ呼んでいないので、利用者に見える変化はありません。共有の fixture に Server の今の表を置きました。
+
+- core：`composition_rules` の口に action `declared_canvas_ratio`（`source`・`language` → `declared`）を足しました。DDL のうち画面比を宣言した最初の文を、文書の言語の頭だけで読みます。Web・Android・Swift は今も自分のコピーを持っていて、host はまだ呼んでいないので、利用者に見える変化はありません。共有の fixture に例を置きました。
 
 ## v2.15.430（2026-11-28 / Build 1506）
 

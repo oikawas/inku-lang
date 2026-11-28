@@ -6,19 +6,24 @@ import SwiftUI
 public struct ToolChangeView: View {
     @Bindable var model: AppModel
     @State private var change: ToolChangeModel
+    @State private var closedByButton = false
     @Environment(\.dismiss) private var dismiss
     private let onCommitted: (SavedWork) -> Void
+    /// Set when the dialog sits over the window instead of in a sheet (iPad), where `dismiss` does nothing.
+    private let onClose: (@MainActor () -> Void)?
 
-    public init(model: AppModel, work: SavedWork, onCommitted: @escaping (SavedWork) -> Void = { _ in }) {
+    public init(model: AppModel, work: SavedWork, onCommitted: @escaping (SavedWork) -> Void = { _ in },
+                onClose: (@MainActor () -> Void)? = nil) {
         self.model = model
         self.onCommitted = onCommitted
+        self.onClose = onClose
         _change = State(initialValue: ToolChangeModel(work: work))
     }
 
     public var body: some View {
         @Bindable var change = change
         RefinementDialog(model: model, title: "てざわりを変える", work: change.work,
-            closeDisabled: change.running || change.hasUnsaved || model.isBusy, onClose: { dismiss() }) {
+            closeDisabled: change.running || change.hasUnsaved || model.isBusy, onClose: { closeWithButton() }) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(model.display.webCopy("toolChangeHint", "てざわり（筆記具）だけを替えます。配置・色・支持体は保ちます。てざわりを書いていない文には、新しい語を書き足します。"))
                     .inkuFont(11).foregroundStyle(.secondary)
@@ -59,16 +64,24 @@ public struct ToolChangeView: View {
                 placeholder: model.display.webCopy("toolChangePlaceholder", "替え方を選んで「4案を作る」を押すと、筆記具を替えた4案を並べます。もう一度押すと、チェックした候補を先に保存してから新しい4案に替えます。"),
                 errors: change.failures + [change.errorText].compactMap { $0 },
                 onPreview: { change.preview($0) }, onSelect: { change.selectCandidate($0, selected: $1) },
-                onDiscard: { change.discardCandidates(); dismiss() },
+                onDiscard: { closeWithButton() },
                 onSave: { Task {
                     if await change.saveSelected(app: model) {
                         if let latest = change.candidates.compactMap(\.savedWork).last { onCommitted(latest) }
-                        dismiss()
+                        closeWithButton()
                     }
                 } })
         }
         .interactiveDismissDisabled(change.running || change.hasUnsaved || model.isBusy)
-        .onDisappear { Task { await change.stop(app: model); change.discardCandidates() } }
+        .onDisappear { if !closedByButton { Task { await change.stop(app: model); change.discardCandidates() } } }
+    }
+
+    /// The buttons tidy before the dialog goes away, so nothing changes while it leaves; a swipe still tidies in
+    /// `onDisappear`. On iPad the dialog sits over the window (`ContentView.overlaidDialog`) and closes by `onClose`.
+    private func closeWithButton() {
+        change.discardCandidates()
+        closedByButton = true
+        if let onClose { onClose() } else { dismiss() }
     }
 
 }

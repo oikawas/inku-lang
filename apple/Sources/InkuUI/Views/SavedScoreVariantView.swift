@@ -7,17 +7,22 @@ struct SavedScoreVariantView: View {
     @Bindable var model: AppModel
     @State private var change: SavedScoreVariantModel
     @State private var groundMaterial = "plain"
+    @State private var closedByButton = false
     @Environment(\.dismiss) private var dismiss
     private let onCommitted: (SavedWork) -> Void
-    init(model: AppModel, work: SavedWork, kind: SavedScoreVariantKind, onCommitted: @escaping (SavedWork) -> Void = { _ in }) {
+    /// Set when the dialog sits over the window instead of in a sheet (iPad), where `dismiss` does nothing.
+    private let onClose: (@MainActor () -> Void)?
+    init(model: AppModel, work: SavedWork, kind: SavedScoreVariantKind, onCommitted: @escaping (SavedWork) -> Void = { _ in },
+         onClose: (@MainActor () -> Void)? = nil) {
         self.model = model
         self.onCommitted = onCommitted
+        self.onClose = onClose
         _change = State(initialValue: SavedScoreVariantModel(work: work, kind: kind))
     }
     private var title: String { change.kind == .ground ? "支持体を変える" : "配色を変える" }
     var body: some View {
         RefinementDialog(model: model, title: title, work: change.work,
-            closeDisabled: change.running || change.hasUnsaved || model.isBusy, onClose: { dismiss() }) {
+            closeDisabled: change.running || change.hasUnsaved || model.isBusy, onClose: { closeWithButton() }) {
             VStack(alignment: .leading, spacing: 10) {
                 if change.kind == .ground {
                     Text(model.display.localized("いまの支持体") + ": " + currentGround).inkuFont(12, weight: .semibold)
@@ -51,11 +56,11 @@ struct SavedScoreVariantView: View {
                 placeholder: change.kind == .ground ? "この作品が使っていない支持体に差し替えた候補を並べます（支持体を指定した作品は6案、指定のない作品は7案）。" : "同じ色カタログの中で、重複しない配色の候補を8案ずつ並べます。",
                 errors: change.failures + [change.errorText].compactMap { $0 },
                 onPreview: { change.preview($0) }, onSelect: { change.selectCandidate($0, selected: $1) },
-                onDiscard: { change.discardCandidates(); dismiss() },
+                onDiscard: { closeWithButton() },
                 onSave: { Task {
                     if await change.saveSelected(app: model) {
                         if let latest = change.candidates.compactMap(\.savedWork).last { onCommitted(latest) }
-                        dismiss()
+                        closeWithButton()
                     }
                 } })
         }
@@ -64,7 +69,15 @@ struct SavedScoreVariantView: View {
             groundMaterial = (try? ExactJSON(data: Data(score.utf8)))?["canvas"]["ground"]["material"].string ?? "plain"
         }
         .interactiveDismissDisabled(change.running || change.hasUnsaved || model.isBusy)
-        .onDisappear { Task { await change.stop(app: model); change.discardCandidates() } }
+        .onDisappear { if !closedByButton { Task { await change.stop(app: model); change.discardCandidates() } } }
+    }
+
+    /// The buttons tidy before the dialog goes away, so nothing changes while it leaves; a swipe still tidies in
+    /// `onDisappear`. On iPad the dialog sits over the window (`ContentView.overlaidDialog`) and closes by `onClose`.
+    private func closeWithButton() {
+        change.discardCandidates()
+        closedByButton = true
+        if let onClose { onClose() } else { dismiss() }
     }
     private var catalogName: String {
         let id = change.work.renderColorCatalogID ?? change.work.catalogID ?? ""

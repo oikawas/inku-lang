@@ -474,14 +474,14 @@ public struct ContentView: View {
         Binding(get: { overlaidDialog == nil ? dialog : nil }, set: { dialog = $0 })
     }
 
-    /// iPad: the two screen-sized refinement dialogs sit over the window as the settings do, not in a sheet. After
+    /// iPad: the screen-sized refinement dialogs (the `.comparison` frame) sit over the window as the settings do, not in a sheet. After
     /// such a sheet closed, the first press below it did not reach the app for about half a second (Build 427–430
     /// probes; the author's choice 2026-11-28). The iPhone and the Mac keep their sheets.
     private var overlaidDialog: WorkDialog? {
         #if os(iOS)
         guard !phoneLayout, let dialog else { return nil }
         switch dialog {
-        case .refinement, .compositionForm: return dialog
+        case .refinement, .compositionForm, .comparison, .tool, .scoreVariant: return dialog
         default: return nil
         }
         #else
@@ -723,17 +723,20 @@ public struct ContentView: View {
             NewDdlAuthoringSheet(model: model, initialImport: session.imported, onPendingReview: showCompletionInCreation).id(session.id).environment(model.display)
                 .inkuDialogFrame(.ddlEditor)
         case .comparison(let session):
-            ComparisonView(model: model, work: session.work, kind: session.kind, onCommitted: refinementCommitted).id(session.id).environment(model.display)
+            ComparisonView(model: model, work: session.work, kind: session.kind, onCommitted: refinementCommitted,
+                           onClose: overlaidDialogClose).id(session.id).environment(model.display)
                 .inkuDialogFrame(.comparison)
         case .tool(let session):
-            ToolChangeView(model: model, work: session.work, onCommitted: refinementCommitted).id(session.id).environment(model.display)
+            ToolChangeView(model: model, work: session.work, onCommitted: refinementCommitted,
+                           onClose: overlaidDialogClose).id(session.id).environment(model.display)
                 .inkuDialogFrame(.comparison)
         case .compositionForm(let session):
             CompositionFormView(model: model, work: session.work, onCommitted: refinementCommitted,
                                 onClose: overlaidDialogClose).id(session.id).environment(model.display)
                 .inkuDialogFrame(.comparison)
         case .scoreVariant(let session):
-            SavedScoreVariantView(model: model, work: session.work, kind: session.kind, onCommitted: refinementCommitted).id(session.id).environment(model.display)
+            SavedScoreVariantView(model: model, work: session.work, kind: session.kind, onCommitted: refinementCommitted,
+                                  onClose: overlaidDialogClose).id(session.id).environment(model.display)
                 .inkuDialogFrame(.comparison)
         case .colophon(let session):
             AuxiliaryView(model: model, mode: .colophon, work: session.work).id(session.id).environment(model.display)

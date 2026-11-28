@@ -8,10 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The `reasoning.effort: high` that v2.15.412 added to the ChatGPT plan's drawing requests is removed; the plan answers at its default, medium, again. Over the same 10 descriptions drawn again, the thinking output grew two to three times, but the items read, the things composed, the share of thin marks and the drawn area hardly moved, while a work's median time rose from 145 to 298 seconds and more sends were retried (draw session, 2026-11-28).
-
-- Web: the models picked for model comparison are no longer removed and saved while the model list has not arrived or when a work opens. The open work's own model is only not offered for that work and stays picked. After a save only the drawing count is read back, so settings changed meanwhile are not put back. A quick second press of the star, revision or share mark is no longer undone by the first answer. The colophon list no longer shows another work's colophons when the focus changes quickly. Lineage branch, overview and group member reads are aborted by the next read. With "Composition and laws" folded, changing the work no longer points at the previous work's boxes. The share, unread words, colophon and thumbnail reads also return to sign-in after a sign-out in another tab. Vocabulary, color catalogs and composition ranges asked for by the previous user and answered after a sign-out are dropped.
-
 - Swift's drawing defaults show "Not set" for a model this device cannot choose, as Android does; an unpublished ChatGPT model was shown by name. The model rows of the composition-and-laws and redraw dialogs also read "Not set" for such a model, so the held paint buttons have a visible reason. On iPad and Mac, the refinement dialogs show failures above the options, where the empty placeholder no longer hides them.
 
 - Swift copies the models published by the ChatGPT connection into the settings at start. Until now the model pickers, on iPad for example, offered no ChatGPT model before the ChatGPT settings screen was opened. For an old work without saved conditions, "Another composition" is held with the same reason as the other redraws, and its dialog shows that reason instead of staying at "Checking the original work's settings".
@@ -846,6 +842,12 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.414 (2026-11-28 / Build 1490)
+
+- The `reasoning.effort: high` that v2.15.412 added to the ChatGPT plan's drawing requests is removed; the plan answers at its default, medium, again. Over the same 10 descriptions drawn again, the thinking output grew two to three times, but the items read, the things composed, the share of thin marks and the drawn area hardly moved, while a work's median time rose from 145 to 298 seconds and more sends were retried (draw session, 2026-11-28).
+
+- Web: the models picked for model comparison are no longer removed and saved while the model list has not arrived or when a work opens. The open work's own model is only not offered for that work and stays picked. After a save only the drawing count is read back, so settings changed meanwhile are not put back. A quick second press of the star, revision or share mark is no longer undone by the first answer. The colophon list no longer shows another work's colophons when the focus changes quickly. Lineage branch, overview and group member reads are aborted by the next read. With "Composition and laws" folded, changing the work no longer points at the previous work's boxes. The share, unread words, colophon and thumbnail reads also return to sign-in after a sign-out in another tab. Vocabulary, color catalogs and composition ranges asked for by the previous user and answered after a sign-out are dropped.
 
 ## v2.15.413 (2026-11-28 / Build 1489)
 

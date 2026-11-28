@@ -81,9 +81,18 @@ export type HistoryMutationDependencies = {
  */
 export class HistoryMutations {
 	private readonly deps: HistoryMutationDependencies;
+	// The latest press per mark and work. A quick second press sends a second
+	// request; the answer or failure of the first must not undo it (11-28 review B3).
+	private readonly presses = new Map<string, number>();
 
 	constructor(deps: HistoryMutationDependencies) {
 		this.deps = deps;
+	}
+
+	private press(key: string): () => boolean {
+		const ticket = (this.presses.get(key) ?? 0) + 1;
+		this.presses.set(key, ticket);
+		return () => this.presses.get(key) === ticket;
 	}
 
 	toggleStar = async (
@@ -93,6 +102,7 @@ export class HistoryMutations {
 		event?.stopPropagation();
 		if (!item?.id) return;
 		const nextStarred = !item.starred;
+		const latest = this.press(`star:${item.id}`);
 		this.applyStarState({ ...item, starred: nextStarred });
 		try {
 			const response = await this.deps.apiFetch(`/api/history/${item.id}/star`, {
@@ -102,6 +112,7 @@ export class HistoryMutations {
 			});
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 			const updated = await response.json() as HistoryItem;
+			if (!latest()) return;
 			this.applyStarState(updated);
 			const refreshes: Promise<unknown>[] = [];
 			if (this.deps.browsing.starredOnly) {
@@ -113,7 +124,7 @@ export class HistoryMutations {
 			}
 			if (refreshes.length > 0) await Promise.all(refreshes);
 		} catch (error) {
-			this.applyStarState(item);
+			if (latest()) this.applyStarState(item);
 			this.warn('failed to update history star', error);
 		}
 	};
@@ -143,6 +154,7 @@ export class HistoryMutations {
 		event?.stopPropagation();
 		if (!item?.id) return;
 		const nextForRevision = !item.for_revision;
+		const latest = this.press(`for_revision:${item.id}`);
 		this.projectForRevision({ ...item, for_revision: nextForRevision });
 		try {
 			const response = await this.deps.apiFetch(`/api/history/${item.id}/for-revision`, {
@@ -152,6 +164,7 @@ export class HistoryMutations {
 			});
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 			const updated = await response.json() as HistoryItem;
+			if (!latest()) return;
 			this.projectForRevision(updated);
 			const refreshes: Promise<unknown>[] = [];
 			if (this.deps.browsing.forRevisionOnly) {
@@ -165,7 +178,7 @@ export class HistoryMutations {
 			}
 			if (refreshes.length > 0) await Promise.all(refreshes);
 		} catch (error) {
-			this.projectForRevision(item);
+			if (latest()) this.projectForRevision(item);
 			this.warn('failed to update the revision mark', error);
 		}
 	};
@@ -177,6 +190,7 @@ export class HistoryMutations {
 		event?.stopPropagation();
 		if (!item?.id) return null;
 		const nextForShare = !item.for_share;
+		const latest = this.press(`for_share:${item.id}`);
 		// The server alone resolves a bare share bit to a destination. Optimism
 		// changes only the bit and keeps the last known destination until reply.
 		this.projectForShare({ ...item, for_share: nextForShare });
@@ -188,6 +202,7 @@ export class HistoryMutations {
 			});
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 			const updated = await response.json() as HistoryItem;
+			if (!latest()) return updated;
 			this.projectForShare(updated);
 			const refreshes: Promise<unknown>[] = [];
 			if (this.deps.browsing.forShareOnly) {
@@ -200,7 +215,7 @@ export class HistoryMutations {
 			if (refreshes.length > 0) await Promise.all(refreshes);
 			return updated;
 		} catch (error) {
-			this.projectForShare(item);
+			if (latest()) this.projectForShare(item);
 			this.warn('failed to update the share mark', error);
 			return null;
 		}

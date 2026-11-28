@@ -66,16 +66,16 @@
 	<div class="model-choice-grid" aria-label={t().modelCompareModelSelectLabel}>
 		{#each modelInspection.choices as choice (choice.id)}
 			{@const blocked = modelInspection.isChoiceBlocked(choice.id)}
-			{@const checked = modelInspection.selectedModels.includes(choice.id)}
+			{@const checked = !blocked && modelInspection.selectedModels.includes(choice.id)}
 			{@const failed = !!modelInspection.failedModels[choice.id]}
-			{@const full = !checked && modelInspection.selectedModels.length >= 4}
+			{@const full = !checked && modelInspection.drawableModels().length >= 4}
 			<label class="model-choice" class:checked={checked} class:target={blocked} class:failed={failed} class:disabled={blocked || full}>
 				<input type="checkbox" checked={checked} disabled={busy || blocked || full} onchange={() => modelInspection.toggleModel(choice.id)} />
 				<span><strong>{choice.label}</strong><small>{choice.providerLabel}{blocked ? ` · ${t().modelCompareTargetModel}` : ''}{failed ? ` · ${t().modelCompareFailedModel}` : ''}</small></span>
 			</label>
 		{/each}
 	</div>
-	<div class="model-choice-count">{t().modelCompareSelectedCount(modelInspection.selectedModels.length, 4)}</div>
+	<div class="model-choice-count">{t().modelCompareSelectedCount(modelInspection.drawableModels().length, 4)}</div>
 	{#if modelInspection.status}<div class="variation-grid-status">{modelInspection.status}</div>{/if}
 	<div class="refine-stage">
 		<div class="refine-target-column">

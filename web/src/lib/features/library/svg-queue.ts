@@ -1,11 +1,12 @@
-import { createApiFetch, type ApiFetch } from '../../transport/api-fetch';
+import type { ApiFetch } from '../../transport/api-fetch';
+import { pageApiFetch } from '../../transport/page-api-fetch';
 
 export class SvgQueue {
 	private active = 0;
 	private waiters: (() => void)[] = [];
 	private readonly fetch: ApiFetch;
 	private readonly limit: number;
-	constructor(fetch: ApiFetch = createApiFetch(), limit = 4) { this.fetch = fetch; this.limit = limit; }
+	constructor(fetch: ApiFetch = pageApiFetch, limit = 4) { this.fetch = fetch; this.limit = limit; }
 	async load(path: string, signal: AbortSignal): Promise<string> {
 		if (signal.aborted) return '';
 		if (this.active >= this.limit) await new Promise<void>((resolve) => this.waiters.push(resolve));

@@ -85,6 +85,7 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 	private readonly deps: DemoStateDependencies;
 	private runIdentity = 0;
 	private settingsRevision = 0;
+	private settingsSave = 0;
 	private activeRefreshAfterRun: (() => Promise<void>) | null = null;
 
 	constructor(deps: DemoStateDependencies) {
@@ -136,6 +137,9 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 
 	async saveSettings(settings: DemoSettings): Promise<void> {
 		const revision = this.settingsRevision;
+		// Only the latest save applies its answer; an earlier one answering late
+		// must not put back what the author changed since (11-28 review B7).
+		const save = ++this.settingsSave;
 		this.settings = this.normalizeSettings(settings);
 		if (!this.deps.signedIn() || !this.settingsLoaded) return;
 		try {
@@ -157,7 +161,7 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 			const saved = await response.json() as DemoSettings;
 			await loadModelReferences([{action: 'split_ref', ref: saved.prompt_model || DEFAULT_DEMO_SETTINGS.prompt_model}]);
-			if (revision !== this.settingsRevision || !this.deps.signedIn()) return;
+			if (revision !== this.settingsRevision || save !== this.settingsSave || !this.deps.signedIn()) return;
 			this.settings = this.normalizeSettings(saved);
 		} catch (cause) {
 			this.warn('failed to save demo settings', cause);

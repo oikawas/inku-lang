@@ -160,7 +160,10 @@ export class LineageQueryState {
 
 	loadBranch = async (nodeId: string): Promise<void> => {
 		if (!this.graph) return;
+		// A branch or overview is aborted by the next read like a focus read
+		// (11-28 review B4); the answer was dropped but the Server built it all.
 		this.controller?.abort(); this.pendingLoad = null; this.pendingFocus = null;
+		const controller = this.controller = new AbortController();
 		const focusNodeId = this.graph.focus_node_id;
 		const requestId = ++this.requestId;
 		this.loading = true;
@@ -168,7 +171,7 @@ export class LineageQueryState {
 		try {
 			const response = await this.apiFetch(
 				`/api/lineage/${encodeURIComponent(nodeId)}?descendant_depth=1&node_limit=200&include_svg=false`,
-				{ cache: 'no-store' }
+				{ cache: 'no-store', signal: controller.signal }
 			);
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 			const branch = await response.json() as LineageGraph;
@@ -179,7 +182,7 @@ export class LineageQueryState {
 			for (const edge of branch.edges) edges.set(edge.id, edge);
 			this.graph = { ...this.graph, nodes: [...nodes.values()], edges: [...edges.values()] };
 		} catch (cause) {
-			if (requestId === this.requestId) {
+			if (requestId === this.requestId && !controller.signal.aborted) {
 				this.error = cause instanceof Error ? cause.message : String(cause);
 			}
 		} finally {
@@ -191,6 +194,7 @@ export class LineageQueryState {
 		const focusNodeId = this.graph?.focus_node_id ?? fallbackFocusNodeId ?? null;
 		if (!focusNodeId || !this.graph) return;
 		this.controller?.abort(); this.pendingLoad = null; this.pendingFocus = null;
+		const controller = this.controller = new AbortController();
 		const childIds = new Set(this.graph.edges.map((edge) => edge.child_node_id));
 		const rootNodeId = this.graph.nodes.find((node) => !childIds.has(node.id))?.id ?? focusNodeId;
 		const requestId = ++this.requestId;
@@ -198,14 +202,14 @@ export class LineageQueryState {
 		this.error = null;
 		try {
 			const url = `/api/lineage/${encodeURIComponent(rootNodeId)}?descendant_depth=200&node_limit=200&include_svg=false`;
-			const response = await this.apiFetch(url, { cache: 'no-store' });
+			const response = await this.apiFetch(url, { cache: 'no-store', signal: controller.signal });
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 			const overview = await response.json() as LineageGraph;
 			if (requestId !== this.requestId) return;
 			this.graph = { ...overview, focus_node_id: focusNodeId };
 			this.loadedFocus = focusNodeId;
 		} catch (cause) {
-			if (requestId === this.requestId) {
+			if (requestId === this.requestId && !controller.signal.aborted) {
 				this.error = cause instanceof Error ? cause.message : String(cause);
 			}
 		} finally {

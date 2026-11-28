@@ -235,3 +235,18 @@ test('saving a comment keeps the star and reaches every view of the work', async
 	await assert.rejects(failure.mutations.saveNote(work(), 'lost'));
 	assert.deepEqual(failure.projections, []);
 });
+
+test('a quick second press is not undone by the first press answering or failing (11-28 review B3)', async () => {
+	const answers: Array<(response: Response) => void> = [];
+	const owner = harness(() => new Promise<Response>((resolve) => { answers.push(resolve); }));
+	const first = owner.mutations.toggleStar(work({ starred: false }));
+	const second = owner.mutations.toggleStar(work({ starred: true }));
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	// The second answer arrives first; the first one, starred as it was then, arrives last.
+	answers[1](jsonResponse(work({ starred: false })));
+	await second;
+	answers[0](jsonResponse(work({ starred: true })));
+	await first;
+	const stars = owner.projections.filter((line) => line.startsWith('browse:star:'));
+	assert.deepEqual(stars, ['browse:star:true:undefined', 'browse:star:false:undefined', 'browse:star:false:undefined']);
+});

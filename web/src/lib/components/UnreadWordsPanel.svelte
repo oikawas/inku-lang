@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { pageApiFetch } from '$lib/transport/page-api-fetch';
 	import { t } from '$lib/i18n/index.svelte';
 	import Tooltip from './Tooltip.svelte';
 
@@ -23,7 +24,7 @@
 		error = null;
 		try {
 			const path = normalizedScope === 'all' ? '/api/admin/unread-words?limit=2000' : '/api/feedback/unread-words?limit=500';
-			const response = await fetch(path, { cache: 'no-store', credentials: 'same-origin' });
+			const response = await pageApiFetch(path, { cache: 'no-store' });
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 			const data = await response.json();
 			if (currentRequest === requestId) items = Array.isArray(data) ? data : [];

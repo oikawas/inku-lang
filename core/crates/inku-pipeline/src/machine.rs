@@ -997,7 +997,40 @@ pub struct PipelineSnapshot {
     /// Completed steps of this run, without prompts, prose, or usage counters.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub run_finished: Vec<RunFinished>,
+    /// The identities of `config.definitions`, made once per step by `advance`
+    /// (never serialized, never cloned, empty in every snapshot it returns).
+    #[serde(skip)]
+    identities: IdentityTable,
     pub snapshot_digest: String,
+}
+
+/// What `MacroDefinition::identity` answers for one definition.
+type DefinitionIdentity =
+    Result<inku_ddl::MacroDefinitionIdentity, inku_ddl::MacroDefinitionValidation>;
+
+/// The identity of every definition, in the definitions' order, failures kept.
+/// It is filled on first use and only inside one `advance` step; a clone starts
+/// empty so a changed `definitions` list never meets an old table.
+#[derive(Default)]
+struct IdentityTable(std::sync::OnceLock<Vec<DefinitionIdentity>>);
+
+impl IdentityTable {
+    fn of(&self, definitions: &[MacroDefinition]) -> &[DefinitionIdentity] {
+        self.0
+            .get_or_init(|| definitions.iter().map(MacroDefinition::identity).collect())
+    }
+}
+
+impl Clone for IdentityTable {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+impl std::fmt::Debug for IdentityTable {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("IdentityTable")
+    }
 }
 
 /// One completed step retained in the sealed snapshot for progress displays.
@@ -1208,13 +1241,19 @@ impl PipelineSnapshot {
             facts,
         });
     }
-    fn seal(&mut self) -> Result<(), ProtocolError> {
+    pub(crate) fn seal(&mut self) -> Result<(), ProtocolError> {
         self.snapshot_digest.clear();
         self.snapshot_digest = value_digest("inku.pipeline-snapshot.v1", self)?;
         Ok(())
     }
 
     fn validate(&self) -> Result<(), ProtocolError> {
+        self.validate_using(&IdentityTable::default())
+    }
+
+    /// [`Self::validate`] with the identities of this step's table, which a
+    /// step later reuses for its documents.
+    fn validate_using(&self, identities: &IdentityTable) -> Result<(), ProtocolError> {
         if self.protocol != PROTOCOL_NAME || self.version != PROTOCOL_VERSION {
             return Err(ProtocolError::ProtocolMismatch);
         }
@@ -1255,7 +1294,7 @@ impl PipelineSnapshot {
         {
             document.require_current_saijiki()?;
         }
-        self.config.validate()?;
+        self.config.validate_with(identities)?;
         if self.stage1_fallback_plan.is_some() && self.stage1_fallback.is_none() {
             return Err(ProtocolError::InvalidState);
         }
@@ -1517,9 +1556,14 @@ impl PipelineSnapshot {
             return Err(ProtocolError::SchemaViolation);
         }
         let mut locks = Vec::new();
-        for definition in &self.config.definitions {
-            let identity = definition
-                .identity()
+        for (definition, identity) in self
+            .config
+            .definitions
+            .iter()
+            .zip(self.identities.of(&self.config.definitions))
+        {
+            let identity = identity
+                .as_ref()
                 .map_err(|_| ProtocolError::SchemaViolation)?;
             locks.push(LockedDefinition {
                 qualified_name: identity.qualified_name().to_owned(),
@@ -1848,7 +1892,7 @@ impl PipelineSnapshot {
 }
 
 impl PipelineConfig {
-    fn validate(&self) -> Result<(), ProtocolError> {
+    fn validate_with(&self, identities: &IdentityTable) -> Result<(), ProtocolError> {
         self.envelope_limits.validate()?;
         self.compiler
             .validate()
@@ -1878,8 +1922,12 @@ impl PipelineConfig {
             return Err(ProtocolError::InvalidPolicy);
         }
         let mut names = std::collections::BTreeSet::new();
-        for definition in &self.definitions {
-            let identity = definition.identity().map_err(|_| {
+        for (definition, identity) in self
+            .definitions
+            .iter()
+            .zip(identities.of(&self.definitions))
+        {
+            let identity = identity.as_ref().map_err(|_| {
                 if needs_saijiki_migration(definition) {
                     ProtocolError::SaijikiMigrationRequired
                 } else {
@@ -4469,7 +4517,8 @@ fn advance_impl(
     let mut events = Vec::new();
     let mut rendered = None;
     let mut state = if let Some(mut state) = snapshot {
-        state.validate()?;
+        state.identities = IdentityTable::default();
+        state.validate_using(&state.identities)?;
         if input.execution_id != state.execution_id
             || input.sequence != state.sequence.checked_next()?
         {
@@ -4702,7 +4751,8 @@ fn advance_impl(
         }
         let mut config = config;
         config.plugin_offers.clear();
-        config.validate()?;
+        let identities = IdentityTable::default();
+        config.validate_with(&identities)?;
         let execution_id = value_digest(
             "inku.pipeline-execution.v1",
             &json!({
@@ -4742,6 +4792,7 @@ fn advance_impl(
             description_ddl: None,
             catalog_reading: None,
             run_finished: Vec::new(),
+            identities,
             snapshot_digest: String::new(),
         };
         state.event(
@@ -4806,6 +4857,7 @@ fn advance_impl(
     };
     state.record_progress(previous, &events);
     state.seal()?;
+    state.identities = IdentityTable::default();
     Ok(StepOutput {
         snapshot: state,
         events,

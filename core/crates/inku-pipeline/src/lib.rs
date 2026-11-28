@@ -48,4 +48,6 @@ mod composition_server_cases;
 #[cfg(test)]
 mod focused_flow;
 #[cfg(test)]
+mod identity_table_tests;
+#[cfg(test)]
 mod object_word_tests;

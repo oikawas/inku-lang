@@ -2440,12 +2440,18 @@ fn drawn_area(placed: &[&Footprint], sparse_layers: &[bool]) -> f64 {
     };
     let (xs, ys) = (edges(0, 2), edges(1, 3));
     let mut covered = Frac::ZERO;
+    let mut across: Vec<&Rect> = Vec::with_capacity(rects.len());
     for x in xs.windows(2) {
-        for y in ys.windows(2) {
-            if rects
+        // Only a box that spans the whole window can cover a square in it.
+        across.clear();
+        across.extend(
+            rects
                 .iter()
-                .any(|r| r[0] <= x[0] && x[1] <= r[2] && r[1] <= y[0] && y[1] <= r[3])
-            {
+                .copied()
+                .filter(|r| r[0] <= x[0] && x[1] <= r[2]),
+        );
+        for y in ys.windows(2) {
+            if across.iter().any(|r| r[1] <= y[0] && y[1] <= r[3]) {
                 covered = covered + (x[1] - x[0]) * (y[1] - y[0]);
             }
         }
@@ -2453,16 +2459,68 @@ fn drawn_area(placed: &[&Footprint], sparse_layers: &[bool]) -> f64 {
     covered.f()
 }
 
+/// One footprint for each layer, each with what it gives the score.
+type Placement<'a> = Vec<(&'a Footprint, &'a Facts)>;
+
+/// What one footprint of one layer gives the score whichever footprints the
+/// other layers take: each value is the same expression the score used to make
+/// again for every combination, made once.
+struct Facts {
+    /// `Work::weight` of the layer at the footprint's extent.
+    weight: f64,
+    /// `center` of the extent.
+    center: (f64, f64),
+    /// `area` of the extent.
+    extent_area: f64,
+    /// `Footprint::area`.
+    cover_area: f64,
+    /// Whether a box of the cover lies on each cell of the thirds grid (row by
+    /// row), by `intersection > 0`.
+    lies_on: [bool; 9],
+    /// For each box of the cover, its `intersection` with each cell (row by
+    /// row); made only when the reading is symmetric.
+    mirror: Vec<[f64; 9]>,
+}
+
+impl Facts {
+    fn of(work: &Work<'_>, layer: usize, footprint: &Footprint) -> Self {
+        let mut lies_on = [false; 9];
+        let mut mirror = Vec::new();
+        let symmetric = work.tension("symmetry") == Some("symmetric");
+        for q in &footprint.cover {
+            let mut shared = [0.0_f64; 9];
+            for row in 0..3 {
+                for col in 0..3 {
+                    let value = intersection(&cell(col, row), q);
+                    shared[row * 3 + col] = value;
+                    lies_on[row * 3 + col] |= value > 0.0;
+                }
+            }
+            if symmetric {
+                mirror.push(shared);
+            }
+        }
+        Self {
+            weight: work.weight(layer, &footprint.extent),
+            center: center(&footprint.extent),
+            extent_area: area(&footprint.extent),
+            cover_area: footprint.area(),
+            lies_on,
+            mirror,
+        }
+    }
+}
+
 /// How far the weight on the thirds grid is from its left-right mirror image (0 to 1).
-fn mirror_mismatch(placed: &[&Footprint], weights: &[f64]) -> f64 {
+fn mirror_mismatch(placed: &[&Facts], weights: &[f64]) -> f64 {
     let mut grid = [[0.0_f64; 3]; 3];
     for (p, w) in placed.iter().zip(weights) {
         // A layer weighs where its marks are.
-        let size = p.area();
-        for r in &p.cover {
+        let size = p.cover_area;
+        for shared in &p.mirror {
             for (row, line) in grid.iter_mut().enumerate() {
                 for (col, value) in line.iter_mut().enumerate() {
-                    *value += w * intersection(&cell(col, row), r) / size;
+                    *value += w * shared[row * 3 + col] / size;
                 }
             }
         }
@@ -2558,6 +2616,9 @@ struct Work<'a> {
     joined: Vec<Vec<Joined>>,
     /// The footprints each layer can take, by range index.
     footprints: Vec<Vec<Vec<Footprint>>>,
+    /// What each footprint gives the score, made on first use (after the
+    /// footprints are final).
+    facts: OnceLock<Vec<Vec<OnceLock<Vec<Facts>>>>>,
 }
 
 /// A layer joined to a composed layer: the joint, the size of the range the
@@ -2733,6 +2794,7 @@ impl<'a> Work<'a> {
             options: Vec::with_capacity(layers.len()),
             joined: vec![Vec::new(); layers.len()],
             footprints: Vec::with_capacity(layers.len()),
+            facts: OnceLock::new(),
         };
         let table = regions();
         for (i, layer) in layers.iter().enumerate() {
@@ -2844,6 +2906,7 @@ impl<'a> Work<'a> {
             options: keep.iter().map(|i| self.options[*i].clone()).collect(),
             joined: keep.iter().map(|i| self.joined[*i].clone()).collect(),
             footprints: keep.iter().map(|i| self.footprints[*i].clone()).collect(),
+            facts: OnceLock::new(),
         }
     }
 
@@ -3135,36 +3198,44 @@ impl<'a> Work<'a> {
     /// so the ways grow with the rows instead of doubling with each.
     #[allow(clippy::cast_precision_loss)]
     fn score(&self, choice: &[usize], terms: &mut Terms) -> Score {
-        let ways: Vec<&[Footprint]> = choice
+        let ways: Vec<(&[Footprint], &[Facts])> = choice
             .iter()
             .enumerate()
-            .map(|(i, region)| self.footprints[i][*region].as_slice())
+            .map(|(i, region)| {
+                (
+                    self.footprints[i][*region].as_slice(),
+                    self.facts_of(i, *region),
+                )
+            })
             .collect();
         let all = ways
             .iter()
-            .try_fold(1_usize, |product, way| product.checked_mul(way.len()))
+            .try_fold(1_usize, |product, (way, _)| product.checked_mul(way.len()))
             .filter(|count| *count as u64 <= MAX_WAYS);
-        let pick = |mut way: usize| -> Vec<&Footprint> {
+        let pick = |mut way: usize| -> Placement<'_> {
             ways.iter()
-                .map(|footprints| {
-                    let chosen = &footprints[way % footprints.len()];
+                .map(|(footprints, facts)| {
+                    let at = way % footprints.len();
                     way /= footprints.len();
-                    chosen
+                    (&footprints[at], &facts[at])
                 })
                 .collect()
         };
         if all == Some(1) {
-            return self.score_placed(&pick(0), terms);
+            return self.score_placed_with(&pick(0), terms);
         }
-        let placements: Vec<Vec<&Footprint>> = match all {
+        let placements: Vec<Placement<'_>> = match all {
             Some(count) => (0..count).map(pick).collect(),
             None => {
-                let first: Vec<&Footprint> = ways.iter().map(|footprints| &footprints[0]).collect();
+                let first: Placement<'_> = ways
+                    .iter()
+                    .map(|(footprints, facts)| (&footprints[0], &facts[0]))
+                    .collect();
                 let mut placements = vec![first.clone()];
-                for (layer, footprints) in ways.iter().enumerate() {
-                    for other in &footprints[1..] {
+                for (layer, (footprints, facts)) in ways.iter().enumerate() {
+                    for (other, print) in footprints[1..].iter().enumerate() {
                         let mut placed = first.clone();
-                        placed[layer] = other;
+                        placed[layer] = (print, &facts[other + 1]);
                         placements.push(placed);
                     }
                 }
@@ -3176,7 +3247,7 @@ impl<'a> Work<'a> {
         let mut each = Vec::with_capacity(count);
         for placed in &placements {
             let mut way_terms = Terms::default();
-            scores.push(self.score_placed(placed, &mut way_terms));
+            scores.push(self.score_placed_with(placed, &mut way_terms));
             each.push(way_terms);
         }
         let n = count as f64;
@@ -3208,22 +3279,50 @@ impl<'a> Work<'a> {
     /// The score of one placement of every layer, with its terms: each layer's
     /// extent says where it sits and how far it spreads, and its cover where its
     /// marks are (the empty cells, the drawn area, the mirror, overlapping).
-    #[allow(clippy::too_many_lines, clippy::cast_precision_loss)]
+    #[cfg(test)]
     fn score_placed(&self, placed: &[&Footprint], terms: &mut Terms) -> Score {
+        let facts: Vec<Facts> = placed
+            .iter()
+            .enumerate()
+            .map(|(layer, footprint)| Facts::of(self, layer, footprint))
+            .collect();
+        let placement: Placement<'_> = placed.iter().copied().zip(&facts).collect();
+        self.score_placed_with(&placement, terms)
+    }
+
+    /// What each footprint a layer can take at `region` gives the score.
+    fn facts_of(&self, layer: usize, region: usize) -> &[Facts] {
+        let table = self.facts.get_or_init(|| {
+            self.footprints
+                .iter()
+                .map(|regions| regions.iter().map(|_| OnceLock::new()).collect())
+                .collect()
+        });
+        table[layer][region].get_or_init(|| {
+            self.footprints[layer][region]
+                .iter()
+                .map(|footprint| Facts::of(self, layer, footprint))
+                .collect()
+        })
+    }
+
+    #[allow(clippy::too_many_lines, clippy::cast_precision_loss)]
+    fn score_placed_with(&self, placement: &[(&Footprint, &Facts)], terms: &mut Terms) -> Score {
         let roles = &self.reading.roles;
         let n = self.layers.len();
+        let placed: Vec<&Footprint> = placement.iter().map(|(footprint, _)| *footprint).collect();
+        let placed = placed.as_slice();
+        let facts: Vec<&Facts> = placement.iter().map(|(_, facts)| *facts).collect();
         let boxes: Vec<Rect> = placed.iter().map(|footprint| footprint.extent).collect();
         terms.0.clear();
-        let weights: Vec<f64> = (0..n).map(|i| self.weight(i, &boxes[i])).collect();
+        let weights: Vec<f64> = facts.iter().map(|facts| facts.weight).collect();
         // 計白当黒: every empty cell of the thirds grid weighs a ninth of the marks, so an
         // empty side can hold a mass on the other side.
         let mut voids = Vec::new();
         for row in 0..3 {
             for col in 0..3 {
                 let c = cell(col, row);
-                if !(0..n).any(|i| {
-                    !self.sparse[i] && placed[i].cover.iter().any(|q| intersection(&c, q) > 0.0)
-                }) {
+                if !(0..n).any(|i| !self.sparse[i] && facts[i].lies_on[row * 3 + col]) {
                     voids.push(center(&c));
                 }
             }
@@ -3233,10 +3332,10 @@ impl<'a> Work<'a> {
         if total == 0.0 {
             total = 1.0;
         }
-        let cx = (sum((0..n).map(|i| weights[i] * center(&boxes[i]).0))
+        let cx = (sum((0..n).map(|i| weights[i] * facts[i].center.0))
             + sum(voids.iter().map(|p| blank * p.0)))
             / total;
-        let cy = (sum((0..n).map(|i| weights[i] * center(&boxes[i]).1))
+        let cy = (sum((0..n).map(|i| weights[i] * facts[i].center.1))
             + sum(voids.iter().map(|p| blank * p.1)))
             / total;
         let moment = hypot(cx - 0.5, cy - 0.5);
@@ -3252,7 +3351,8 @@ impl<'a> Work<'a> {
         let heavy = first_heaviest(&mut (0..n).filter(|i| roles[*i] != Role::Field));
         // The heaviest range that is not the whole canvas carries the side of the picture.
         let side = first_heaviest(&mut (0..n).filter(|i| {
-            area(&boxes[*i]) < 1.0 && !(boxes[*i][0] == Frac::ZERO && boxes[*i][2] == Frac::ONE)
+            facts[*i].extent_area < 1.0
+                && !(boxes[*i][0] == Frac::ZERO && boxes[*i][2] == Frac::ONE)
         }));
         let symmetric = self.tension("symmetry") == Some("symmetric");
         match self.balance.as_str() {
@@ -3266,7 +3366,7 @@ impl<'a> Work<'a> {
                 if let Some(heavy) = heavy {
                     terms.set(
                         Term::Asymmetry,
-                        pos(0.18 - distance(center(&boxes[heavy]), (0.5, 0.5))) / 0.18,
+                        pos(0.18 - distance(facts[heavy].center, (0.5, 0.5))) / 0.18,
                     );
                 }
                 // Dynamic balance is asymmetric across the vertical axis too, unless the reading is symmetric.
@@ -3275,7 +3375,7 @@ impl<'a> Work<'a> {
                 {
                     terms.set(
                         Term::OffAxis,
-                        pos(0.15 - (center(&boxes[side]).0 - 0.5).abs()) / 0.15,
+                        pos(0.15 - (facts[side].center.0 - 0.5).abs()) / 0.15,
                     );
                 }
             }
@@ -3287,7 +3387,7 @@ impl<'a> Work<'a> {
         }
         let motion = self.tension("motion");
         for i in (0..n).filter(|i| roles[*i] == Role::Focal) {
-            let (fx, fy) = center(&boxes[i]);
+            let (fx, fy) = facts[i].center;
             if motion == Some("moving") && (fx - 0.5).abs() < 0.12 && (fy - 0.5).abs() < 0.12 {
                 terms.add(Term::MovingFocus, 1.0);
             }
@@ -3313,7 +3413,7 @@ impl<'a> Work<'a> {
         }
         if symmetric {
             // The whole picture mirrors across the vertical axis, not only the focal thing.
-            terms.set(Term::Symmetry, mirror_mismatch(placed, &weights) / 0.1);
+            terms.set(Term::Symmetry, mirror_mismatch(&facts, &weights) / 0.1);
         }
         if let Some(focus) = self.tension("focus") {
             // Everything drawn except the ground counts; a thing read as isolated or
@@ -3379,7 +3479,7 @@ impl<'a> Work<'a> {
                 }
                 let shared = cover_overlap(placed[i], placed[j]);
                 if shared != 0.0 {
-                    let smaller = placed[i].area().min(placed[j].area());
+                    let smaller = facts[i].cover_area.min(facts[j].cover_area);
                     terms.add(Term::Overlap, 0.5 * shared / smaller);
                 }
             }
@@ -3388,11 +3488,12 @@ impl<'a> Work<'a> {
             match role {
                 Role::Field => terms.add(
                     Term::FieldSize,
-                    0.5 * pos(1.0 / 3.0 - area(&boxes[i])) * 3.0,
+                    0.5 * pos(1.0 / 3.0 - facts[i].extent_area) * 3.0,
                 ),
-                Role::Scattered => {
-                    terms.add(Term::ScatterSize, 0.5 * pos(0.25 - area(&boxes[i])) * 4.0)
-                }
+                Role::Scattered => terms.add(
+                    Term::ScatterSize,
+                    0.5 * pos(0.25 - facts[i].extent_area) * 4.0,
+                ),
                 _ => {}
             }
         }
@@ -4595,6 +4696,136 @@ mod tests {
             candidates(&shaped("scatter", None), Role::Scattered, None, false),
             Some(table.composed.clone())
         );
+    }
+
+    /// The drawn area as it was made before the boxes spanning each window were
+    /// picked out: every window of squares looked through every box.
+    fn drawn_area_before(placed: &[&Footprint], sparse_layers: &[bool]) -> f64 {
+        let rects: Vec<&Rect> = placed
+            .iter()
+            .zip(sparse_layers)
+            .filter(|(_, sparse)| !**sparse)
+            .flat_map(|(p, _)| p.cover.iter())
+            .collect();
+        if rects.is_empty() {
+            return 0.0;
+        }
+        let clip = |v: Frac| v.max(Frac::ZERO).min(Frac::ONE);
+        let edges = |a: usize, b: usize| {
+            let set: BTreeSet<Frac> = rects
+                .iter()
+                .flat_map(|r| [clip(r[a]), clip(r[b])])
+                .collect();
+            set.into_iter().collect::<Vec<_>>()
+        };
+        let (xs, ys) = (edges(0, 2), edges(1, 3));
+        let mut covered = Frac::ZERO;
+        for x in xs.windows(2) {
+            for y in ys.windows(2) {
+                if rects
+                    .iter()
+                    .any(|r| r[0] <= x[0] && x[1] <= r[2] && r[1] <= y[0] && y[1] <= r[3])
+                {
+                    covered = covered + (x[1] - x[0]) * (y[1] - y[0]);
+                }
+            }
+        }
+        covered.f()
+    }
+
+    /// Four layers, one of them a diagonal row (two ways) and one symmetric
+    /// reading, over every range the table has.
+    fn facts_work_layers() -> Vec<WorkPlanLayer> {
+        vec![
+            diagonal_row("diagonal"),
+            plan_layer("place", "circle", None),
+            plan_layer("place", "square", None),
+            plan_layer("fill", "square", None),
+        ]
+    }
+
+    /// What each footprint gives the score is, for every layer, range and way,
+    /// the same f64 bits as the expressions the score made for each
+    /// combination before the table, and the drawn area of every pair of
+    /// footprints is the same as before the boxes were picked out.
+    #[test]
+    fn the_table_of_footprints_holds_the_values_the_score_made_again_each_time() {
+        let layers = facts_work_layers();
+        for symmetric in [false, true] {
+            let mut reading = default_reading(&layers);
+            if symmetric {
+                reading
+                    .tension
+                    .insert("symmetry".to_owned(), "symmetric".to_owned());
+            }
+            let work = Work::new(&layers, &reading, "white").expect("a work");
+            let table = regions();
+            let mut checked = 0;
+            for layer in 0..layers.len() {
+                for region in 0..table.all.len() {
+                    let facts = work.facts_of(layer, region);
+                    let footprints = &work.footprints[layer][region];
+                    assert_eq!(facts.len(), footprints.len());
+                    for (fact, footprint) in facts.iter().zip(footprints) {
+                        let bits = f64::to_bits;
+                        let extent = &footprint.extent;
+                        assert_eq!(bits(fact.weight), bits(work.weight(layer, extent)));
+                        assert_eq!(bits(fact.center.0), bits(center(extent).0));
+                        assert_eq!(bits(fact.center.1), bits(center(extent).1));
+                        assert_eq!(bits(fact.extent_area), bits(area(extent)));
+                        assert_eq!(bits(fact.cover_area), bits(footprint.area()));
+                        for row in 0..3 {
+                            for col in 0..3 {
+                                let lies = footprint
+                                    .cover
+                                    .iter()
+                                    .any(|q| intersection(&cell(col, row), q) > 0.0);
+                                assert_eq!(fact.lies_on[row * 3 + col], lies);
+                            }
+                        }
+                        assert_eq!(
+                            fact.mirror.len(),
+                            if symmetric { footprint.cover.len() } else { 0 }
+                        );
+                        for (shared, q) in fact.mirror.iter().zip(&footprint.cover) {
+                            for row in 0..3 {
+                                for col in 0..3 {
+                                    assert_eq!(
+                                        bits(shared[row * 3 + col]),
+                                        bits(intersection(&cell(col, row), q))
+                                    );
+                                }
+                            }
+                        }
+                        checked += 1;
+                    }
+                }
+            }
+            assert!(checked > 0);
+            // The drawn area of a placement of every layer, over every pair of
+            // ranges of the first two layers and the others at two ranges.
+            let others = [
+                region_index("cell-20").expect("cell-20"),
+                region_index("cell-00").expect("cell-00"),
+            ];
+            for a in 0..table.all.len() {
+                for b in 0..table.all.len() {
+                    for other in others {
+                        for ways in [0, 1] {
+                            let pick = |layer: usize, region: usize| {
+                                let prints = &work.footprints[layer][region];
+                                &prints[ways.min(prints.len() - 1)]
+                            };
+                            let placed = [pick(0, a), pick(1, b), pick(2, other), pick(3, other)];
+                            assert_eq!(
+                                drawn_area(&placed, &work.sparse).to_bits(),
+                                drawn_area_before(&placed, &work.sparse).to_bits()
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 
     fn diagonal_row(direction: &str) -> WorkPlanLayer {

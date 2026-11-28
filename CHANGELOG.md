@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Two of v2.15.416's changes to Read and draw's prompts are corrected (Japanese and English). The writing and review stages follow the description for a thing's thinness, faintness, and medium, and keep only very thin lines for auxiliary lines and far things (silverpoint and faint handling stay as the description's words). An area may take any surface word, and an area the description makes from a line-up or a tiling keeps that line-up. The review's tool rule is only that it does not change a tool to digital unless the description names digital; other tools may be corrected. v2.15.416's "about a tenth of its drawn area" was the figure for the same 10 descriptions; over the same 50 it was about half (medians of 2.8% and 6.0%) (draw session, 2026-11-28).
+
 - Swift on iPad shows the composition-and-laws and Another composition dialogs over the window, as the settings are, instead of in a sheet. Right after such a nearly screen-sized sheet closed, the first press (Refine, for example) did not reach the app for about half a second. The buttons tidy the candidates before closing. The iPhone and the Mac keep their sheets.
 
 - Swift's drawing defaults show "Not set" for a model this device cannot choose, as Android does; an unpublished ChatGPT model was shown by name. The model rows of the composition-and-laws and redraw dialogs also read "Not set" for such a model, so the held paint buttons have a visible reason. On iPad and Mac, the refinement dialogs show failures above the options, where the empty placeholder no longer hides them.

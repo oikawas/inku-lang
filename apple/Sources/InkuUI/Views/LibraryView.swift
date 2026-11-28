@@ -2,18 +2,35 @@ import InkuHost
 import InkuPersistence
 import SwiftUI
 
-private struct PhoneLibraryOffset: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+/// Where the iPhone library's scroll stands. Only a change of this is reported, not every scrolled point: a report
+/// per frame, or a marker that a lazy stack let go reading as the top, rebuilt the whole library while it scrolled
+/// (device trace 2026-11-28).
+private enum PhoneScrollEdge: Equatable {
+    case scrolled, top, pulled
+}
+
+/// Whether a finger is dragging the iPhone library's scroll. It is not view state, so a phase change alone redraws
+/// nothing.
+@MainActor
+private final class PhoneScrollTouch {
+    var dragging = false
 }
 
 private extension View {
-    @ViewBuilder func phoneLibraryScrollTracking(enabled: Bool, atTop: Binding<Bool>, onPull: @escaping () -> Void) -> some View {
+    /// Applied to the listing's `ScrollView`. A finger pulling 20pt past the top shows the search (step 2 R4: a quick
+    /// short pull opens it). The bounce of a flick back to the top is not a pull: a library of a few screens reaches
+    /// its top at nearly every upward flick, and the search row coming and going there shifted the whole listing.
+    @ViewBuilder func phoneLibraryScrollTracking(enabled: Bool, atTop: Binding<Bool>, touch: PhoneScrollTouch,
+                                                 onPull: @escaping () -> Void) -> some View {
         if enabled {
-            coordinateSpace(name: "phoneLibraryScroll")
-                .onPreferenceChange(PhoneLibraryOffset.self) { offset in
-                    atTop.wrappedValue = offset >= -1
-                    if offset >= 20 { onPull() }
+            onScrollPhaseChange { _, phase in touch.dragging = phase == .interacting }
+                .onScrollGeometryChange(for: PhoneScrollEdge.self) { geometry in
+                    let pulled = -(geometry.contentOffset.y + geometry.contentInsets.top)
+                    return pulled >= 20 ? .pulled : pulled >= -1 ? .top : .scrolled
+                } action: { _, edge in
+                    let top = edge != .scrolled
+                    if atTop.wrappedValue != top { atTop.wrappedValue = top }
+                    if edge == .pulled && touch.dragging { onPull() }
                 }
         } else { self }
     }
@@ -77,6 +94,7 @@ struct LibraryView: View {
     @State private var phoneSearchVisible = false
     @State private var phoneSearchHasDraft = false
     @State private var phoneScrollAtTop = true
+    @State private var phoneScrollTouch = PhoneScrollTouch()
     @State private var phoneScrolledVisit: Int?
     @State private var phoneGroupLoadingVisit: Int?
     @State private var phoneOrder: PhoneViewingOrder?
@@ -247,16 +265,11 @@ struct LibraryView: View {
                     previewContent.frame(minWidth: 280, idealWidth: 360, maxWidth: 360, maxHeight: .infinity)
                 }
             }
-            .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { value in
-                guard phoneLayout, abs(value.translation.height) > abs(value.translation.width) else { return }
-                if phoneScrollAtTop && value.translation.height > 20 {
-                    showPhoneSearch()
-                } else if value.translation.height < -20 && library.query.isEmpty && !phoneSearchHasDraft {
-                    phoneSearchVisible = false
-                }
-            })
+            // The pull that shows the search and the scroll that hides it are read from the scroll itself
+            // (`phoneLibraryScrollTracking`, `onChange(of: phoneScrollAtTop)`); a drag gesture over the listing ran with
+            // every scroll and fought it.
             .simultaneousGesture(TapGesture().onEnded {
-                if phoneLayout && library.query.isEmpty && !phoneSearchHasDraft { phoneSearchVisible = false }
+                if phoneLayout && phoneSearchVisible && library.query.isEmpty && !phoneSearchHasDraft { phoneSearchVisible = false }
             })
             if phoneLayout {
                 if let id = model.phoneCompletionID {
@@ -802,7 +815,7 @@ struct LibraryView: View {
                         }
                     }.padding(12)
                 }
-                .phoneLibraryScrollTracking(enabled: phoneLayout, atTop: $phoneScrollAtTop, onPull: showPhoneSearch)
+                .phoneLibraryScrollTracking(enabled: phoneLayout, atTop: $phoneScrollAtTop, touch: phoneScrollTouch, onPull: showPhoneSearch)
                 .onChange(of: phoneScrollToTopRevision) { _, _ in proxy.scrollTo("phone-library-top", anchor: .top) }
                 .onChange(of: library.focusRequest?.visit, initial: true) { _, _ in scrollPhoneToGroupedWork(proxy) }
                 .onChange(of: phoneGroupedWorkIDs, initial: true) { _, _ in scrollPhoneToGroupedWork(proxy) }
@@ -835,7 +848,7 @@ struct LibraryView: View {
                 }
                 moreWorksFooter
             }
-            .phoneLibraryScrollTracking(enabled: true, atTop: $phoneScrollAtTop, onPull: showPhoneSearch)
+            .phoneLibraryScrollTracking(enabled: true, atTop: $phoneScrollAtTop, touch: phoneScrollTouch, onPull: showPhoneSearch)
             .onChange(of: phoneScrollToTopRevision) { _, _ in proxy.scrollTo("phone-library-top", anchor: .top) }
             .onChange(of: library.focusRequest?.visit, initial: true) { _, _ in scrollPhoneToFocusedWork(proxy) }
             .onChange(of: library.works.map(\.id), initial: true) { _, _ in scrollPhoneToFocusedWork(proxy) }
@@ -856,7 +869,7 @@ struct LibraryView: View {
                 }
                 moreWorksFooter
             }
-            .phoneLibraryScrollTracking(enabled: true, atTop: $phoneScrollAtTop, onPull: showPhoneSearch)
+            .phoneLibraryScrollTracking(enabled: true, atTop: $phoneScrollAtTop, touch: phoneScrollTouch, onPull: showPhoneSearch)
             .onChange(of: phoneScrollToTopRevision) { _, _ in proxy.scrollTo("phone-library-top", anchor: .top) }
             .onChange(of: library.focusRequest?.visit, initial: true) { _, _ in scrollPhoneToFocusedWork(proxy) }
             .onChange(of: library.works.map(\.id), initial: true) { _, _ in scrollPhoneToFocusedWork(proxy) }
@@ -904,9 +917,8 @@ struct LibraryView: View {
 
     @ViewBuilder private var phoneScrollMarker: some View {
         if phoneLayout {
-            GeometryReader { geometry in
-                Color.clear.preference(key: PhoneLibraryOffset.self, value: geometry.frame(in: .named("phoneLibraryScroll")).minY)
-            }.frame(height: 0).id("phone-library-top")
+            // The anchor that ↑ scrolls back to; the position itself is read by `phoneLibraryScrollTracking`.
+            Color.clear.frame(height: 0).id("phone-library-top")
         }
     }
 
@@ -964,37 +976,19 @@ struct LibraryView: View {
         }
     }
 
+    /// The tile takes values read here, so SwiftUI rebuilds it only when what it shows changed (`PhoneLibraryTile`).
     private func phoneTile(_ work: SavedWork) -> some View {
-        let selected = library.selectedIDs.contains(work.id)
-        let annotation = library.annotation(for: work.id)
-        return Button {
-            if phoneSelecting { library.toggleSelection(work.id) } else { openWork(work) }
-        } label: {
-            Color.clear
-                .aspectRatio(1, contentMode: .fit)
-                .overlay { ArtworkThumbnail(work: work, thumbnails: model.thumbnails, fills: true) }
-                .clipped()
-                .overlay(alignment: .bottomLeading) {
-                    HStack(spacing: 3) {
-                        if work.starred { Image(systemName: "star.fill").foregroundStyle(Color.yellow) }
-                        if annotation.forRevision { Image(systemName: "pencil.circle.fill") }
-                    }
-                    .inkuFont(11).foregroundStyle(.white).shadow(radius: 1.5).padding(4)
-                }
-                .overlay(alignment: .topTrailing) {
-                    if selected {
-                        Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.multicolor)
-                            .inkuFont(18).shadow(radius: 1.5).padding(4)
-                    }
-                }
-                .overlay { if selected { Rectangle().fill(.white.opacity(0.2)) } }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(model.isBrowsingLocked)
-        .contextMenu { workMenu(work) }
-        .accessibilityLabel(model.workPresentationTitle(work))
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        PhoneLibraryTile(
+            work: work, thumbnails: model.thumbnails, title: model.workPresentationTitle(work),
+            selected: library.selectedIDs.contains(work.id),
+            forRevision: library.annotation(for: work.id).forRevision,
+            locked: model.isBrowsingLocked,
+            menuState: PhoneLibraryTileMenuState(writingDisabled: writingDisabled, mutating: library.mutating,
+                                                 sharing: phoneShareInProgress, language: display.preferences.language,
+                                                 textScale: display.preferences.textScale),
+            onTap: { if phoneSelecting { library.toggleSelection(work.id) } else { openWork(work) } },
+            menu: { workMenu(work) })
+            .equatable()
     }
 
     /// Web `.history-thumb-grid-wrap` (padding 8/10/6) holding `repeat(auto-fill, minmax(142px, 1fr))`, gap 8.
@@ -1238,7 +1232,7 @@ struct LibraryView: View {
                 }
                 .padding(.top, 10).padding(.horizontal, 12).padding(.bottom, 16)
             }
-            .phoneLibraryScrollTracking(enabled: phoneLayout, atTop: $phoneScrollAtTop, onPull: showPhoneSearch)
+            .phoneLibraryScrollTracking(enabled: phoneLayout, atTop: $phoneScrollAtTop, touch: phoneScrollTouch, onPull: showPhoneSearch)
             .onChange(of: phoneScrollToTopRevision) { _, _ in proxy.scrollTo("phone-library-top", anchor: .top) }
             .onChange(of: library.focusRequest?.visit, initial: true) { _, _ in scrollPhoneToGroupedWork(proxy) }
             .onChange(of: phoneGroupedWorkIDs, initial: true) { _, _ in scrollPhoneToGroupedWork(proxy) }
@@ -2258,5 +2252,65 @@ private struct LibraryGridCard: View, Equatable {
                 .overlay(RoundedRectangle(cornerRadius: 3).stroke(LibraryChrome.border))
                 .inkuTooltip(strings.generation, focus: .none)
         }
+    }
+}
+
+/// What the iPhone tile's long-press menu reads besides the work and its selection; the menu is built with the tile.
+private struct PhoneLibraryTileMenuState: Equatable {
+    let writingDisabled: Bool
+    let mutating: Bool
+    let sharing: Bool
+    let language: String
+    let textScale: Double
+}
+
+/// One square tile of the iPhone library (2026-11-13, as in Photos): the picture fills it, the star and revision marks
+/// at its foot, the check when selected. Like `LibraryGridCard` it is given values and compares them, so a change
+/// elsewhere in the library (the search row, the top of the scroll) rebuilds no tile and no menu; the device trace of
+/// 2026-11-28 had every visible tile and its menu built again, a frame late each time.
+@MainActor
+private struct PhoneLibraryTile<Menu: View>: View, Equatable {
+    let work: SavedWork
+    let thumbnails: ArtworkThumbnails
+    let title: String
+    let selected: Bool
+    let forRevision: Bool
+    let locked: Bool
+    let menuState: PhoneLibraryTileMenuState
+    let onTap: () -> Void
+    @ViewBuilder let menu: () -> Menu
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.work == rhs.work && lhs.thumbnails === rhs.thumbnails && lhs.title == rhs.title && lhs.selected == rhs.selected
+            && lhs.forRevision == rhs.forRevision && lhs.locked == rhs.locked && lhs.menuState == rhs.menuState
+    }
+
+    var body: some View {
+        Button(action: onTap) {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay { ArtworkThumbnail(work: work, thumbnails: thumbnails, fills: true) }
+                .clipped()
+                .overlay(alignment: .bottomLeading) {
+                    HStack(spacing: 3) {
+                        if work.starred { Image(systemName: "star.fill").foregroundStyle(Color.yellow) }
+                        if forRevision { Image(systemName: "pencil.circle.fill") }
+                    }
+                    .inkuFont(11).foregroundStyle(.white).shadow(radius: 1.5).padding(4)
+                }
+                .overlay(alignment: .topTrailing) {
+                    if selected {
+                        Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.multicolor)
+                            .inkuFont(18).shadow(radius: 1.5).padding(4)
+                    }
+                }
+                .overlay { if selected { Rectangle().fill(.white.opacity(0.2)) } }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(locked)
+        .contextMenu { menu() }
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

@@ -195,6 +195,18 @@ With `In words`, the `Composition, laws, colors` chip can be lit or left off (of
 A work drawn with the composition and laws can be read without opening Generation Info (2026-11-13).
 
 - On the Work tab, a `Thesis` line sits under the condition strip: the thesis, and on its right the names of the form and the main law. A long thesis is cut with an ellipsis; resting the pointer on it shows all of it. A work without a thesis has no line.
+
+### Title
+
+A work can have a title. It need not have one (2026-11-28).
+
+1. On the Work tab, press `Add a title` over the thesis line. On a work that has a title, press the title.
+2. Write the title in the line and press Enter or `Save`. It is one line of up to 100 characters, not counting the spaces around it. Escape or `Cancel` leaves it as it was.
+3. To remove a title, save the line empty.
+
+The title also shows over the description on library cards and lineage groups. A work made by refining takes its parent's title. You cannot edit the title of someone else's work.
+
+A new work drawn from a description can be titled automatically. In Settings, under `Drawing defaults`, set `Title new works automatically` to `On` (it is `Off` by default). The title is then written from the description before the work is drawn. This calls the drawing model once, and it is counted in the tokens sent. When no title can be written, the work is drawn without one. Refining, drawing from the instructions and drawing from an image never add a title automatically.
 The left panel keeps its input tabs fixed and scrolls description or picture input and conditions separately from the displayed work's record. Batch has no lower record. The drawing action and progress stay between them in every tab. The lower panel has one scroll, with the instruction heading and actions staying at its top and bottom. When there is a parent, a line below the button says the drawing will be its child and points to New to start a new work.
 
 - The left panel of the Description tab is headed "Sketch from life, composition and instructions of the displayed work". Between `Sketch from life (reading)` and the instructions is the section `Composition and laws`. Folded, it still shows the thesis (up to two lines) and the names of the form and the main law. Pressing its heading opens it: the form, the main law, the other laws, the colors and the reason, and the list of things (number, role, what it is, where a law put it, the quoted words). A thing whose quoted words are not in the description carries the mark `From the reading`. `Change the composition form` inside it opens the same refinement. Whether it is open or folded is kept for your next login.

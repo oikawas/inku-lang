@@ -1317,7 +1317,23 @@ creation time. On the Work tab, the thesis line sits under the header (2026-11-1
 the label "Thesis", the displayed work's thesis (one line, cut with an ellipsis, the
 full text kept in the title) and, on the right, the names of the form and the main
 law with their figures. It only reads and has nothing to press; a narrow panel hides
-the names. A work whose composition record has no thesis shows no line. In the input panel, the current color catalog and its change
+the names. A work whose composition record has no thesis shows no line. Over the thesis line sits the
+title line (2026-11-28, the author). A work need not have a title; a title is one line of 1 to 100
+characters once its outer spaces are trimmed, and an empty one is no title (the shared core's
+`work_title` rule). On a work the author may edit (their own), pressing the title (or "Add a title"
+when it has none) opens one line: Enter saves, Escape cancels, and saving it empty removes it
+(`PATCH /api/history/{item_id}/title`; a refused title is 422 `title_too_long` or
+`title_control_character`). A work that may not be edited and has no title shows no line. Library cards
+and the representative of a lineage group show the title over the head of the description. A child made
+by refining takes its parent's title when it is saved (the author's choice). When the author's setting
+`auto_title` is on (Settings > Drawing defaults, off by default, not shown in the Description tab), only a
+drawing from a description without a parent (a Description tab drawing or a batch line) sends the shared
+core's `generate_title` stage once (prompt `inku.work-title-prompt.v1`, reading only the description with
+its labels cut), after the catalog is chosen and before the sketch and the plan or the reading, and saves
+the title it answers. It is sent with the drawing model and counted among the sends as the stage `title`.
+A failed, empty or refused answer leaves the work untitled and the drawing goes on. A title does not change
+the picture, so the drawing options record (`draw_options`) does not hold it. The library search does not
+read titles. In the input panel, the current color catalog and its change
 control share a row, with long names truncated with an ellipsis and the full name retained in the title.
 
 The Display and operation category of the settings modal carries the choice of **which facts the history strip prints**.  Up

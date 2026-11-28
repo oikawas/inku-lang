@@ -62,6 +62,9 @@ EXCUSED: dict[str, str] = {
     "derivation_kind": "lineage; `refine perform` sends it on its own path",
     "derivation_metadata": "lineage; `refine perform` sends it on its own path",
     "auto_repair": "deprecated compatibility field; ignored server-side",
+    # The work title (2026-11-28) is the Web's account setting; the CLI has no
+    # title screen yet, and a title does not change the drawing.
+    "auto_title": "history bookkeeping; names the saved work, does not change the drawing",
 }
 
 
@@ -125,6 +128,7 @@ def test_the_excuse_table_does_not_rot():
     assert not both, f"送っているのに除外表にも載っている: {both}"
 
     # history_visibility was removed from the API with hidden history.
-    assert len(EXCUSED) == 9, f"除外表が {len(EXCUSED)} 件（数を動かしたなら理由も書く）"
+    # auto_title joined it with the work title (2026-11-28).
+    assert len(EXCUSED) == 10, f"除外表が {len(EXCUSED)} 件（数を動かしたなら理由も書く）"
     for name, reason in EXCUSED.items():
         assert reason.strip(), f"{name} の除外理由が空"

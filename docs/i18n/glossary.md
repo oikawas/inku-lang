@@ -45,6 +45,7 @@
 | 楽譜 | **score**（固有表記は **JSON Score**） | 名詞 | — |
 | 演奏 | **performance** / **perform** | 名詞／動詞 | ~~rendering~~（技術文脈のみ） |
 | 作品 | **work**（複数 works） | 名詞 | ~~artwork~~（**禁止**）、~~image~~ |
+| 作品名（作品の名。無くてもよい） | **title** | 名詞（2026-11-28 作者）。画面の名は「作品名」。DDL の「題の行」（まとまりの名）と紛れるので、「題」単独では書かない | ~~name~~（作品の名として）、「題」単独 |
 | 作品パック | **Work pack** | 保存作品と系譜などを運ぶ `.inkupack` | — |
 | エディション／刷り | **edition** / **impression** | 名詞。`rh3` は edition ID、個々の SVG は an impression | — |
 | 版木・版 | **block** / **state** | 版画の文脈のみ。engine の版数は **engine version** | — |

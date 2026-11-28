@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Read and draw's prompts change in three places (Japanese and English). The reading gives five to eight items instead of at most eight (fewer only when the description is short and has too few words to quote). The writing and review stages add that an area is one closed shape that is filled, washed, brushed in strokes, or stippled, never stacked thin bands or lines, and that very thin lines, silverpoint, and faint handling are kept for auxiliary lines and far things. The review changes a sentence's tool only when the description and the reading name it, and to digital only when the description does. On the same abstract descriptions, ChatGPT's gpt-6.2-sol read half as many items as Claude Opus 5.5 and covered about a tenth of its drawn area, and some reviews turned fills to digital (draw session, 2026-11-28). Drawing from an image is unchanged.
-
 - Swift's drawing defaults show "Not set" for a model this device cannot choose, as Android does; an unpublished ChatGPT model was shown by name. The model rows of the composition-and-laws and redraw dialogs also read "Not set" for such a model, so the held paint buttons have a visible reason. On iPad and Mac, the refinement dialogs show failures above the options, where the empty placeholder no longer hides them.
 
 - Swift copies the models published by the ChatGPT connection into the settings at start. Until now the model pickers, on iPad for example, offered no ChatGPT model before the ChatGPT settings screen was opened. For an old work without saved conditions, "Another composition" is held with the same reason as the other redraws, and its dialog shows that reason instead of staying at "Checking the original work's settings".
@@ -844,6 +842,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.416 (2026-11-28 / Build 1492)
+
+- Read and draw's prompts change in three places (Japanese and English). The reading gives five to eight items instead of at most eight (fewer only when the description is short and has too few words to quote). The writing and review stages add that an area is one closed shape that is filled, washed, brushed in strokes, or stippled, never stacked thin bands or lines, and that very thin lines, silverpoint, and faint handling are kept for auxiliary lines and far things. The review changes a sentence's tool only when the description and the reading name it, and to digital only when the description does. On the same abstract descriptions, ChatGPT's gpt-6.2-sol read half as many items as Claude Opus 5.5 and covered about a tenth of its drawn area, and some reviews turned fills to digital (draw session, 2026-11-28). Drawing from an image is unchanged.
 
 ## v2.15.415 (2026-11-28 / Build 1491)
 

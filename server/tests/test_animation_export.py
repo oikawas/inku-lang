@@ -336,7 +336,8 @@ def test_saved_lock_digest_is_sent_in_document_format(monkeypatch):
 
     binding = SimpleNamespace(canvas_registry={"registry": {"formats": [{"id": "square", "width_units": 1, "height_units": 1}]}},
                               resolve_palette=lambda _request: json.dumps({"background": "white"}).encode())
-    monkeypatch.setattr(pipeline_runtime, "get_service", lambda: SimpleNamespace(store=None, binding=binding, config_for=Settings().config_for))
+    monkeypatch.setattr(pipeline_runtime, "get_service", lambda: SimpleNamespace(
+        store=None, binding=binding, config_for=Settings().config_for, manifest=Settings.manifest))
     monkeypatch.setattr(pipeline_api, "saved_work_parent", lambda *_args: (None, work))
     request = _line_animation_request("owner", {"id": "id", "ddl": "円", "svg": "svg", "score": {},
                                                        "render_seed": 1, "render_color_map": {"white": "#fff"}}, True)

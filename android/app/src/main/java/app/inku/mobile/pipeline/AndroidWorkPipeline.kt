@@ -1089,7 +1089,8 @@ class AndroidWorkPipeline(
     private fun checkInputLength(request: PaintRequest, text: String, descriptionFlow: Boolean) {
         fun check(kind: String, value: String?) {
             val length = value?.let { it.codePointCount(0, it.length) } ?: return
-            if (length > MAX_INPUT_CHARACTERS) throw InkuFailure { it.inputTooLong(kind, length, MAX_INPUT_CHARACTERS) }
+            val maximum = ShippingDefaults.values.getJSONObject("input").getInt("max_characters")
+            if (length > maximum) throw InkuFailure { it.inputTooLong(kind, length, maximum) }
         }
         check(if (descriptionFlow) "description" else "ddl", text)
         check("sketch", request.sketch.text)
@@ -1493,7 +1494,6 @@ class AndroidWorkPipeline(
         // renderer; a new work started from one uses the default canvas.
         private const val PIXEL9_HOST_ONLY_FORMAT = "pixel9_landscape_safe"
         private const val CANVAS_BASE_PX = 1000.0
-        private const val MAX_INPUT_CHARACTERS = 100_000
     }
 }
 

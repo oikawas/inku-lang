@@ -852,6 +852,7 @@ mod tests {
             description: POEM.into(),
             auto_catalog,
             sketch,
+            auto_title: false,
             route: DescriptionRoute::ReadAndDraw,
             source_labels: vec![format!(" {LABEL} "), "  ".into()],
             composition: CompositionRequest::Off,
@@ -1809,6 +1810,7 @@ mod tests {
                         description: POEM.into(),
                         auto_catalog: false,
                         sketch: SketchRequest::On,
+                        auto_title: false,
                         route,
                         source_labels: Vec::new(),
                         composition: CompositionRequest::Off,
@@ -1851,6 +1853,7 @@ mod tests {
                 description,
                 auto_catalog,
                 sketch,
+                auto_title: false,
                 route,
                 source_labels,
                 composition: CompositionRequest::On {
@@ -2476,6 +2479,7 @@ mod tests {
         config.macro_summaries = vec!["若葉を描く。".into()];
         let request = AuthoringInput::Description {
             description: "若葉と妹".into(),
+            auto_title: false,
             auto_catalog: false,
             sketch: SketchRequest::Off,
             route: DescriptionRoute::ReadAndDraw,
@@ -2600,6 +2604,7 @@ mod tests {
                 route,
                 source_labels: vec![],
                 composition,
+                auto_title: false,
             };
             assert_eq!(
                 run_error(Some(&state), &envelope(Some(&state), input))["payload"]["code"],
@@ -2763,6 +2768,7 @@ mod tests {
                     description: description.into(),
                     auto_catalog: false,
                     sketch: SketchRequest::Off,
+                    auto_title: false,
                     route: DescriptionRoute::ReadAndDraw,
                     source_labels: Vec::new(),
                     composition: CompositionRequest::On {
@@ -2872,6 +2878,7 @@ mod tests {
             config,
             AuthoringInput::Description {
                 description: "舟".into(),
+                auto_title: false,
                 auto_catalog: false,
                 sketch: SketchRequest::Off,
                 route: DescriptionRoute::ReadAndDraw,
@@ -3035,6 +3042,7 @@ mod tests {
                         description: POEM.into(),
                         auto_catalog: false,
                         sketch: SketchRequest::Off,
+                        auto_title: false,
                         route: DescriptionRoute::Stages,
                         source_labels: Vec::new(),
                         composition: CompositionRequest::On {
@@ -3142,6 +3150,7 @@ mod tests {
                 description,
                 auto_catalog,
                 sketch,
+                auto_title: false,
                 route,
                 source_labels,
                 composition: CompositionRequest::On {

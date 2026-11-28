@@ -86,7 +86,8 @@
         "complete_visible_ddl_holes",
         "read_description",
         "compose_description",
-        "write_description_ddl"
+        "write_description_ddl",
+        "generate_title"
       ],
       "vision": [
         "select_image_catalog",

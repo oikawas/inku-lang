@@ -503,7 +503,7 @@ fn user_defaults() -> Value {
         "instruction_caption_writing_mode":"horizontal", "instruction_caption_position":"left",
         "ui_text_size":1, "sketch_open":true,
         "generation_info_follows_selection":true, "generation_info_token_detail":false,
-        "composition_open":false});
+        "composition_open":false, "auto_title":false});
     // The drawing and vision models and the catalog a user has not chosen
     // come from the release's drawing defaults (one file decides them).
     if let (Some(settings), Some(legacy)) = (
@@ -587,7 +587,11 @@ fn normalize_user(
     ] {
         clean[key] = json!(input.get(key) != Some(&Value::Bool(false)));
     }
-    for key in ["generation_info_token_detail", "composition_open"] {
+    for key in [
+        "generation_info_token_detail",
+        "composition_open",
+        "auto_title",
+    ] {
         clean[key] = json!(input.get(key) == Some(&Value::Bool(true)));
     }
     for (key, valid, fallback) in [
@@ -671,6 +675,7 @@ fn update_user(
         "generation_info_follows_selection",
         "generation_info_token_detail",
         "composition_open",
+        "auto_title",
     ] {
         if let Some(value) = patch.get(key) {
             stored[key] = json!(truthy(value));
@@ -1855,7 +1860,7 @@ mod tests {
                 "image_effects":["select_image_catalog","write_image_ddl","review_image_ddl","review_description_ddl"],
                 "effects":["generate_sketch","select_description_catalog","generate_normalized_ddl","read_composition",
                     "choose_laws","choose_colors","complete_visible_ddl_holes","read_description","compose_description",
-                    "write_description_ddl"],
+                    "write_description_ddl","generate_title"],
                 "registrations":8,"callback_header_bytes":16384,
                 "public_codes":["subscription_sharing_usage_limit_exceeded","subscription_sharing_user_not_eligible",
                     "subscription_sharing_unsupported_capability","subscription_sharing_route_not_supported",

@@ -232,6 +232,11 @@ pub enum EffectResult {
         response: String,
         elapsed_ms: DecimalU64,
     },
+    TitleGenerated {
+        identity: ActionEcho,
+        response: String,
+        elapsed_ms: DecimalU64,
+    },
     DescriptionCatalogSelected {
         identity: ActionEcho,
         response: String,
@@ -339,6 +344,7 @@ impl EffectResult {
     pub fn identity(&self) -> &ActionEcho {
         match self {
             Self::SketchGenerated { identity, .. }
+            | Self::TitleGenerated { identity, .. }
             | Self::DescriptionCatalogSelected { identity, .. }
             | Self::NormalizedDdlGenerated { identity, .. }
             | Self::VisibleDdlHolePatchGenerated { identity, .. }

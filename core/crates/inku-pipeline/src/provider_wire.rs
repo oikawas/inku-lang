@@ -2063,6 +2063,7 @@ fn answer_budget(tag: &str) -> Option<(&'static str, i64)> {
         | LlmStage::WriteDescriptionDdl
         | LlmStage::ReviewDescriptionDdl => ("written_ddl", WRITTEN_DDL_ANSWER_TOKENS),
         LlmStage::GenerateSketch
+        | LlmStage::GenerateTitle
         | LlmStage::SelectDescriptionCatalog
         | LlmStage::GenerateNormalizedDdl
         | LlmStage::ReadComposition
@@ -2975,6 +2976,7 @@ mod tests {
             (
                 &[
                     "generate_sketch",
+                    "generate_title",
                     "select_description_catalog",
                     "generate_normalized_ddl",
                     "read_composition",

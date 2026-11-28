@@ -216,6 +216,7 @@ fn stage1_records_the_offer_in_the_saved_config() {
                 route: DescriptionRoute::Stages,
                 source_labels: Vec::new(),
                 composition: CompositionRequest::Off,
+                auto_title: false,
             },
         },
     );
@@ -476,6 +477,7 @@ fn stage1_compiler_feedback_retries_before_the_corrected_ddl_commits() {
                 route: DescriptionRoute::Stages,
                 source_labels: Vec::new(),
                 composition: CompositionRequest::Off,
+                auto_title: false,
             },
         },
     );
@@ -605,6 +607,7 @@ fn stage1_compiler_feedback_uses_the_shared_attempt_budget() {
                 route: DescriptionRoute::Stages,
                 source_labels: Vec::new(),
                 composition: CompositionRequest::Off,
+                auto_title: false,
             },
         },
     );
@@ -677,6 +680,7 @@ fn a_retrying_stage1_reports_its_attempt_and_budget() {
                 route: DescriptionRoute::Stages,
                 source_labels: Vec::new(),
                 composition: CompositionRequest::Off,
+                auto_title: false,
             },
         },
     );
@@ -727,6 +731,7 @@ fn an_answer_measured_past_the_attempt_deadline_is_read_within_the_total_budget(
                 route: DescriptionRoute::Stages,
                 source_labels: Vec::new(),
                 composition: CompositionRequest::Off,
+                auto_title: false,
             },
         },
     );
@@ -788,6 +793,7 @@ fn exhausted_stage1_proposes_sealed_residual_only_after_visible_ack() {
                 route: DescriptionRoute::Stages,
                 source_labels: Vec::new(),
                 composition: CompositionRequest::Off,
+                auto_title: false,
             },
         },
     );
@@ -899,6 +905,7 @@ fn stage1_does_not_correct_canonical_ddl_when_macro_expansion_exceeds_its_budget
                 route: DescriptionRoute::Stages,
                 source_labels: Vec::new(),
                 composition: CompositionRequest::Off,
+                auto_title: false,
             },
         },
     );
@@ -1013,6 +1020,7 @@ fn committed_ddl_and_approved_hole_patch_share_one_replayable_path() {
                 route: DescriptionRoute::Stages,
                 source_labels: Vec::new(),
                 composition: CompositionRequest::Off,
+                auto_title: false,
             },
         },
     )];
@@ -2064,6 +2072,7 @@ fn sketch_start(sketch: SketchRequest) -> PipelineSnapshot {
                 route: DescriptionRoute::Stages,
                 source_labels: Vec::new(),
                 composition: CompositionRequest::Off,
+                auto_title: false,
             },
         },
     );
@@ -2138,6 +2147,84 @@ fn a_failed_sketch_falls_back_to_the_description_without_stopping() {
     assert!(stage1_message(&state).get("sketch").is_none());
 }
 
+fn titled_start(sketch: SketchRequest) -> PipelineSnapshot {
+    let start = envelope(
+        None,
+        PipelineInput::Start {
+            variation_id: "title".into(),
+            authoring_nonce: "title-1".into(),
+            config: Box::new(config()),
+            authority: VariationAuthorityState::new_description(),
+            authoring: AuthoringInput::Description {
+                description: "A crane stands alone".into(),
+                auto_catalog: false,
+                sketch,
+                route: DescriptionRoute::Stages,
+                source_labels: Vec::new(),
+                composition: CompositionRequest::Off,
+                auto_title: true,
+            },
+        },
+    );
+    run(None, &start).snapshot
+}
+
+fn title_answer(state: &PipelineSnapshot, response: serde_json::Value) -> StepOutput {
+    let action = state.action.as_ref().unwrap();
+    assert_eq!(action.tag, "generate_title");
+    let message: serde_json::Value =
+        serde_json::from_str(action.payload["prompt"]["message"].as_str().unwrap()).unwrap();
+    assert_eq!(message, json!({"description": "A crane stands alone"}));
+    let result = PipelineInput::EffectResult {
+        result: EffectResult::TitleGenerated {
+            identity: action.identity.clone(),
+            response: response.to_string(),
+            elapsed_ms: DecimalU64::new(5),
+        },
+    };
+    run(Some(state), &envelope(Some(state), result))
+}
+
+#[test]
+fn an_automatic_title_is_asked_for_before_the_sketch_and_kept() {
+    let pending = titled_start(SketchRequest::On);
+    let output = title_answer(&pending, json!({"title": "\"Lone Crane\""}));
+    let state = output.snapshot;
+    let record = state.title.as_ref().unwrap();
+    assert_eq!(record.state, crate::machine::WorkTitleState::Generated);
+    assert_eq!(record.text.as_deref(), Some("Lone Crane"));
+    assert!(
+        output
+            .events
+            .iter()
+            .any(|event| event.tag == "title_ready" && event.payload["text"] == "Lone Crane")
+    );
+    assert_eq!(state.action.as_ref().unwrap().tag, "generate_sketch");
+}
+
+#[test]
+fn an_unusable_title_leaves_the_work_untitled_and_the_drawing_goes_on() {
+    let pending = titled_start(SketchRequest::Off);
+    let state = title_answer(&pending, json!({"title": "Lone\nCrane"})).snapshot;
+    let record = state.title.as_ref().unwrap();
+    assert_eq!(record.state, crate::machine::WorkTitleState::Fallback);
+    assert_eq!(record.text, None);
+    assert_eq!(
+        stage1_message(&state)["description"],
+        "A crane stands alone"
+    );
+}
+
+#[test]
+fn no_title_is_asked_for_unless_the_author_turned_it_on() {
+    let state = sketch_start(SketchRequest::Off);
+    assert!(state.title.is_none());
+    assert_eq!(
+        state.action.as_ref().unwrap().tag,
+        "generate_normalized_ddl"
+    );
+}
+
 #[test]
 fn an_edited_sketch_is_used_without_a_request() {
     let state = sketch_start(SketchRequest::Supplied {
@@ -2174,6 +2261,7 @@ fn ground_start(pipeline_config: PipelineConfig) -> PipelineSnapshot {
                 route: DescriptionRoute::Stages,
                 source_labels: Vec::new(),
                 composition: CompositionRequest::Off,
+                auto_title: false,
             },
         },
     );
@@ -2558,6 +2646,7 @@ fn started_description(pipeline_config: PipelineConfig) -> PipelineSnapshot {
                 route: DescriptionRoute::Stages,
                 source_labels: Vec::new(),
                 composition: CompositionRequest::Off,
+                auto_title: false,
             },
         },
     );
@@ -3417,6 +3506,7 @@ fn started_with(pipeline_config: PipelineConfig, description: &str) -> PipelineS
                 route: DescriptionRoute::Stages,
                 source_labels: Vec::new(),
                 composition: CompositionRequest::Off,
+                auto_title: false,
             },
         },
     );

@@ -504,6 +504,21 @@ pub fn description_without_labels_export(text: String) -> Result<String, CoreCal
     guarded_core_call(|| description_without_labels(text))
 }
 
+/// The title kept for `text`, as `{"title": "..."}` or `{"title": null}` (no
+/// title), or `{"error": "too_long" | "control_character"}` (2026-11-28).
+pub fn work_title(text: String) -> String {
+    match inku_pipeline::work_title::normalize_work_title(&text) {
+        Ok(title) => serde_json::json!({ "title": title }),
+        Err(error) => serde_json::json!({ "error": error }),
+    }
+    .to_string()
+}
+
+#[uniffi::export(name = "work_title")]
+pub fn work_title_export(text: String) -> Result<String, CoreCallFailure> {
+    guarded_core_call(|| work_title(text))
+}
+
 /// The labels' ranges as `[[start, end, kind], ...]` JSON, in Unicode scalar offsets.
 pub fn description_label_spans(text: String) -> String {
     description_labels::description_label_spans(&text)

@@ -703,6 +703,26 @@ impl SketchRecord {
     }
 }
 
+/// What the automatic title did for this run (2026-11-28).
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkTitleState {
+    /// The request is waiting to be made before the drawing.
+    Pending,
+    /// The answer gave a title.
+    Generated,
+    /// The request failed or its answer gave no usable title; the work has
+    /// no title.
+    Fallback,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkTitleRecord {
+    pub state: WorkTitleState,
+    pub text: Option<String>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "tag", rename_all = "snake_case", deny_unknown_fields)]
 pub enum AuthoringInput {
@@ -745,6 +765,10 @@ pub enum AuthoringInput {
         /// (2026-10-26).
         #[serde(default, skip_serializing_if = "CompositionRequest::is_off")]
         composition: CompositionRequest,
+        /// Whether the run names the work from its description first
+        /// (2026-11-28): the author's setting, off by default.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        auto_title: bool,
     },
     /// A work written from an image (2026-10-24): a Vision model writes the
     /// DDL, which is committed as a DDL edit. The catalog is chosen from the
@@ -823,6 +847,8 @@ pub enum PipelineInput {
         source_labels: Vec<String>,
         #[serde(default, skip_serializing_if = "CompositionRequest::is_off")]
         composition: CompositionRequest,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        auto_title: bool,
     },
     CompleteHoles {
         expected_revision: DecimalU64,
@@ -909,6 +935,9 @@ pub struct PipelineSnapshot {
     pub hole_completion_check: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sketch: Option<SketchRecord>,
+    /// The automatic title of this run, when the author asked for one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<WorkTitleRecord>,
     /// A compiled Stage 1 candidate kept while the reader is asked once about
     /// its layers drawn only in the colour the canvas shows under them. It is
     /// committed when that request fails.
@@ -1629,6 +1658,11 @@ impl PipelineSnapshot {
             LlmStage::ComposeDescription => {
                 self.config.laws_retry.unwrap_or(self.config.catalog_retry)
             }
+            // The title is as small a request as the sketch.
+            LlmStage::GenerateTitle => self
+                .config
+                .sketch_retry
+                .unwrap_or(self.config.catalog_retry),
         }
     }
 
@@ -1919,6 +1953,30 @@ impl PipelineSnapshot {
         }
         self.event(events, "sketch_ready", payload)?;
         self.stage1(description, events)
+    }
+
+    /// Record what the automatic title did and go on with the drawing. A
+    /// title never stops a run.
+    fn finish_title(
+        &mut self,
+        state: WorkTitleState,
+        text: Option<String>,
+        description: String,
+        detail: serde_json::Value,
+        events: &mut Vec<PipelineEvent>,
+    ) -> Result<(), ProtocolError> {
+        let record = self
+            .title
+            .as_mut()
+            .ok_or(ProtocolError::InternalInvariant)?;
+        record.state = state;
+        record.text = text;
+        let mut payload = json!({"state": state, "text": record.text});
+        if !detail.is_null() {
+            payload["detail"] = detail;
+        }
+        self.event(events, "title_ready", payload)?;
+        self.after_description_catalog(description, events)
     }
 
     fn stage1_prompt(&self, description: &str) -> Result<LlmPrompt, ProtocolError> {
@@ -3012,6 +3070,7 @@ impl PipelineSnapshot {
         route: DescriptionRoute,
         source_labels: Vec<String>,
         composition: CompositionRequest,
+        auto_title: bool,
         events: &mut Vec<PipelineEvent>,
     ) -> Result<(), ProtocolError> {
         let _ = proposal(
@@ -3062,6 +3121,10 @@ impl PipelineSnapshot {
         self.config.plugin_offers.clear();
         self.description_ddl = None;
         self.catalog_reading = None;
+        self.title = auto_title.then_some(WorkTitleRecord {
+            state: WorkTitleState::Pending,
+            text: None,
+        });
         match route {
             DescriptionRoute::Stages => self.sketch = SketchRecord::from_request(sketch),
             DescriptionRoute::ReadAndDraw => {
@@ -3090,13 +3153,27 @@ impl PipelineSnapshot {
         }
     }
 
-    /// Once the catalog is chosen: a read-and-draw run reads or writes, any
+    /// Once the catalog is chosen: the automatic title is asked for when the
+    /// author turned it on; then a read-and-draw run reads or writes, and any
     /// other description run goes to Stage 1.
     fn after_description_catalog(
         &mut self,
         description: String,
         events: &mut Vec<PipelineEvent>,
     ) -> Result<(), ProtocolError> {
+        if self
+            .title
+            .as_ref()
+            .is_some_and(|record| record.state == WorkTitleState::Pending)
+        {
+            let prompt = crate::work_title::build_work_title_prompt(
+                &description,
+                self.config.language,
+                self.config.prompt_limits,
+            )
+            .map_err(|_| ProtocolError::SchemaViolation)?;
+            return self.begin_llm(prompt, Some(description), Vec::new(), events);
+        }
         if self.description_ddl.is_some() {
             self.read_or_write_description(events)
         } else {
@@ -3345,6 +3422,13 @@ impl PipelineSnapshot {
         match stage {
             LlmStage::GenerateSketch => self.finish_sketch(
                 SketchState::Fallback,
+                None,
+                description.ok_or(ProtocolError::InternalInvariant)?,
+                json!({"failure": failure}),
+                events,
+            ),
+            LlmStage::GenerateTitle => self.finish_title(
+                WorkTitleState::Fallback,
                 None,
                 description.ok_or(ProtocolError::InternalInvariant)?,
                 json!({"failure": failure}),
@@ -4037,6 +4121,36 @@ impl PipelineSnapshot {
                     events,
                 )
             }
+            LlmStage::GenerateTitle => {
+                let Ok(parsed) = crate::work_title::parse_work_title_response(
+                    &response,
+                    self.config.prompt_limits,
+                ) else {
+                    return self.failure(ProviderFailure::SchemaViolation, spent_ms, events);
+                };
+                self.action = None;
+                // An empty, multi-line or overlong answer leaves the work
+                // without a title rather than asking again.
+                let (state, text, detail) = match parsed.title() {
+                    Some(title) => (
+                        WorkTitleState::Generated,
+                        Some(title),
+                        serde_json::Value::Null,
+                    ),
+                    None => (
+                        WorkTitleState::Fallback,
+                        None,
+                        json!({"failure": "unusable_title"}),
+                    ),
+                };
+                self.finish_title(
+                    state,
+                    text,
+                    description.ok_or(ProtocolError::InternalInvariant)?,
+                    detail,
+                    events,
+                )
+            }
             LlmStage::SelectDescriptionCatalog => {
                 let prompt_id = self
                     .action
@@ -4378,6 +4492,7 @@ fn advance_impl(
                 route,
                 source_labels,
                 composition,
+                auto_title,
             } => {
                 state.editable()?;
                 state.run_finished.clear();
@@ -4389,6 +4504,7 @@ fn advance_impl(
                     route,
                     source_labels,
                     composition,
+                    auto_title,
                     &mut events,
                 )?;
             }
@@ -4575,6 +4691,7 @@ fn advance_impl(
             delivery: None,
             hole_completion_check: None,
             sketch: None,
+            title: None,
             stage1_fallback: None,
             stage1_fallback_plan: None,
             composition: None,
@@ -4633,6 +4750,7 @@ fn advance_impl(
                 route,
                 source_labels,
                 composition,
+                auto_title,
             } => state.description(
                 description,
                 auto_catalog,
@@ -4640,6 +4758,7 @@ fn advance_impl(
                 route,
                 source_labels,
                 composition,
+                auto_title,
                 &mut events,
             )?,
             AuthoringInput::Image {
@@ -4674,6 +4793,11 @@ impl PipelineSnapshot {
                 elapsed_ms,
                 ..
             } => self.llm_response(LlmStage::GenerateSketch, response, elapsed_ms.get(), events),
+            EffectResult::TitleGenerated {
+                response,
+                elapsed_ms,
+                ..
+            } => self.llm_response(LlmStage::GenerateTitle, response, elapsed_ms.get(), events),
             EffectResult::DescriptionCatalogSelected {
                 response,
                 elapsed_ms,

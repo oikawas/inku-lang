@@ -780,6 +780,13 @@ fn pipeline_description_without_labels(text: &str) -> PyResult<String> {
     })
 }
 
+/// The title kept for `text` as JSON: `{"title": "..."}`, `{"title": null}`
+/// (no title), or `{"error": "too_long" | "control_character"}`.
+#[pyfunction]
+fn pipeline_work_title(text: &str) -> PyResult<String> {
+    catch_python_panic(|| Ok(inku_pipeline_uniffi::work_title(text.to_owned())))
+}
+
 /// The labels' ranges as `[[start, end, kind], ...]` JSON, in Unicode scalar
 /// offsets (Python's string indices): a host takes a read-and-draw run's
 /// source labels from the `comment` ranges.
@@ -1092,6 +1099,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     )?)?;
     module.add_function(wrap_pyfunction!(pipeline_description_label_spans, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_description_group_key, module)?)?;
+    module.add_function(wrap_pyfunction!(pipeline_work_title, module)?)?;
     module.add_function(wrap_pyfunction!(
         pipeline_description_source_labels,
         module

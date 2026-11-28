@@ -78,6 +78,9 @@ pub enum LlmStage {
     ComposeDescription,
     WriteDescriptionDdl,
     ReviewDescriptionDdl,
+    /// A new work's title from its description, when the author turned on
+    /// automatic titles (2026-11-28).
+    GenerateTitle,
 }
 
 impl LlmStage {
@@ -98,6 +101,7 @@ impl LlmStage {
             Self::ComposeDescription => "compose_description",
             Self::WriteDescriptionDdl => "write_description_ddl",
             Self::ReviewDescriptionDdl => "review_description_ddl",
+            Self::GenerateTitle => "generate_title",
         }
     }
 }
@@ -1955,6 +1959,7 @@ pub(crate) fn finish_prompt(mut prompt: LlmPrompt) -> Result<LlmPrompt, PromptEr
         && !crate::laws::PREVIOUS_LAWS_PROMPT_IDS.contains(&id)
         && id != crate::colors::COLORS_PROMPT_ID
         && !crate::colors::PREVIOUS_COLORS_PROMPT_IDS.contains(&id)
+        && id != crate::work_title::WORK_TITLE_PROMPT_ID
     {
         prompt.system.push_str(&format!(
             "\n\n{response_instruction}\n# response_schema\n{schema_text}"

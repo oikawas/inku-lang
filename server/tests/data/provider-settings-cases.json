@@ -8149,6 +8149,7 @@
     {
       "input": null,
       "result": {
+        "auto_title": false,
         "color_catalog_id": "default",
         "composition_open": false,
         "draw_defaults": {
@@ -8232,6 +8233,7 @@
     {
       "input": {},
       "result": {
+        "auto_title": false,
         "color_catalog_id": "default",
         "composition_open": false,
         "draw_defaults": {
@@ -8320,6 +8322,7 @@
         "stage2_provider": "gemini"
       },
       "result": {
+        "auto_title": false,
         "color_catalog_id": "default",
         "composition_open": false,
         "draw_defaults": {
@@ -8414,6 +8417,7 @@
         "okugaki_model": "local:vision"
       },
       "result": {
+        "auto_title": false,
         "color_catalog_id": "default",
         "composition_open": false,
         "draw_defaults": {
@@ -8511,6 +8515,7 @@
         "ui_text_size": 4
       },
       "result": {
+        "auto_title": false,
         "color_catalog_id": "auto",
         "composition_open": false,
         "draw_defaults": {
@@ -8598,6 +8603,7 @@
         "ui_text_size": true
       },
       "result": {
+        "auto_title": false,
         "color_catalog_id": "default",
         "composition_open": false,
         "draw_defaults": {
@@ -8683,6 +8689,7 @@
         "composition_open": true
       },
       "result": {
+        "auto_title": false,
         "color_catalog_id": "default",
         "composition_open": true,
         "draw_defaults": {
@@ -8774,6 +8781,7 @@
         "stage2_provider": "ollama"
       },
       "result": {
+        "auto_title": false,
         "composition_open": false,
         "generation_info_follows_selection": true,
         "generation_info_token_detail": false,
@@ -8800,6 +8808,7 @@
         "ui_text_size": 9
       },
       "result": {
+        "auto_title": false,
         "color_catalog_id": "auto",
         "composition_open": false,
         "generation_info_follows_selection": true,
@@ -8828,6 +8837,7 @@
         ]
       },
       "result": {
+        "auto_title": false,
         "composition_open": false,
         "generation_info_follows_selection": true,
         "generation_info_token_detail": true,

@@ -84,7 +84,7 @@ object LineagePlanner {
         val metadata = if (isTruthy(declaration.derivationMetadata)) declaration.derivationMetadata else emptyMap<String, Any?>()
 
         // db.py:2036-2041, in this order.
-        require(!hasParent || (derivationKind != "variation" && DerivationKindRegistry.KINDS.contains(derivationKind))) {
+        require(!hasParent || DerivationKindRegistry.writable(derivationKind)) {
             INVALID_KIND
         }
         require(hasParent || !isTruthy(derivationKind)) { PARENT_REQUIRED }

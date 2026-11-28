@@ -33,7 +33,7 @@ class DerivationKindTest {
         val kinds = serverKinds()
 
         assertEquals(23, kinds.size)
-        assertEquals((kinds + "variation").sorted(), DerivationKindRegistry.KINDS)
+        assertEquals((kinds + "variation").sorted(), DerivationKindRegistry.allKinds)
     }
 
     @Test
@@ -42,7 +42,7 @@ class DerivationKindTest {
         // list with no English label would otherwise show as "Unknown" to half
         // the readers and nothing would say so.
         listOf(InkuStringsJa, InkuStringsEn).forEach { strings ->
-            DerivationKindRegistry.KINDS.forEach { kind ->
+            DerivationKindRegistry.allKinds.forEach { kind ->
                 val label = strings.derivationLabel(kind)
                 assertTrue("${'$'}kind has an empty ${'$'}{strings.code} label", label.isNotEmpty())
                 assertNotEquals(

@@ -164,7 +164,7 @@ interface SharedPipelineDao {
 
     // The authority each saved work's variation holds now, for the description lock.
     @Query(
-        "SELECT owner_id AS ownerId, history_id AS historyId, variation_id AS variationId " +
+        "SELECT owner_id AS ownerId, history_id AS historyId, variation_id AS variationId, fork_context_bytes AS context " +
             "FROM pipeline_history_links WHERE history_id IN (:historyIds)",
     )
     suspend fun lockHistoryLinks(historyIds: Collection<String>): List<DescriptionLock.HistoryLink>

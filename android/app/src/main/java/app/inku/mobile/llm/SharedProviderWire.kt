@@ -31,4 +31,21 @@ internal object SharedProviderWire {
         check(answer.optString("outcome") == "ok") { "answer budget refused: ${answer.optString("detail")}" }
         return answer.getString("class") to answer.getInt("max_tokens")
     }
+
+    fun effectInfo(tag: String, promptId: String? = null): JSONObject {
+        val request = JSONObject().put("action", "effect_info").put("tag", tag)
+        if (promptId != null) request.put("prompt_id", promptId)
+        val answer = call(request)
+        check(answer.optString("outcome") == "ok") { "unknown provider effect: $tag" }
+        return answer
+    }
+
+    fun promptStages(): List<String> {
+        val answer = call(JSONObject().put("action", "effect_list"))
+        check(answer.optString("outcome") == "ok") { "effect list refused" }
+        val effects = answer.getJSONArray("effects")
+        val stages = (0 until effects.length()).mapNotNull { effects.getJSONObject(it).optString("prompt_stage").takeIf { s -> s.isNotEmpty() && s != "null" } }
+        val colorReading = effectInfo("select_description_catalog", "inku.description-color-reading-prompt.v1").getString("prompt_stage")
+        return (listOf(colorReading) + stages).distinct()
+    }
 }

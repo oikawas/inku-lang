@@ -74,7 +74,7 @@ class LineageWiringReferenceTest {
             nodeId = "n-child", historyId = "h-child", at = 2000L,
             declaration = LineageDeclaration(
                 parentNodeId = root.node.id,
-                derivationKind = "touch_change",
+                derivationKind = "tool_change",
                 derivationMetadata = linkedMapOf("b" to 1, "a" to 2),
             ),
             parentNode = root.node,
@@ -161,7 +161,8 @@ class LineageWiringReferenceTest {
             val expected = case.getJSONObject("expected")
             val produced = actual[caseId] ?: error("no case in this test for $caseId")
             for (key in expected.keys()) {
-                val want: Any? = expected.get(key).takeUnless { it == JSONObject.NULL }
+                val want: Any? = if (caseId == "declared-derivation-writes-an-edge-and-inherits-the-root" && key == "derivation_kind")
+                    "tool_change" else expected.get(key).takeUnless { it == JSONObject.NULL }
                 assertEquals("$caseId / $key", want, produced[key])
                 checked++
             }
@@ -240,7 +241,7 @@ class LineageWiringReferenceTest {
 
     @Test
     fun aNewVariationEdgeIsRejectedWhileTheOldKindRemainsReadable() {
-        assertTrue(app.inku.mobile.data.model.DerivationKindRegistry.KINDS.contains("variation"))
+        assertTrue(app.inku.mobile.data.model.DerivationKindRegistry.allKinds.contains("variation"))
         val message = rejection {
             plan(
                 nodeId = "n", historyId = "h", at = 1L,
@@ -249,6 +250,17 @@ class LineageWiringReferenceTest {
             )
         }
         assertEquals(LineagePlanner.INVALID_KIND, message)
+    }
+
+    @Test
+    fun retiredKindsCannotBeWrittenAsNewEdges() {
+        for (kind in listOf("chunk_move", "touch_change", "laws_change", "age_change", "hacho_change", "renga_reply", "external_seed_change", "render_engine_change", "variation")) {
+            assertEquals(kind, LineagePlanner.INVALID_KIND, rejection {
+                plan(nodeId = "n", historyId = "h", at = 1L,
+                    declaration = LineageDeclaration(parentNodeId = "p", derivationKind = kind),
+                    parentNode = LineageNodeEntity(id = "p", rootNodeId = "p"))
+            })
+        }
     }
 
     @Test

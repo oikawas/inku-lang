@@ -6,11 +6,11 @@ import org.json.JSONObject
 /** Runtime output allowance, independent of a work's compiler resource policy. */
 object SvgOutputLimit {
     const val SETTING_KEY = "max_svg_bytes"
-    const val DEFAULT_MIB = 12
-    const val MIN_MIB = 1
-    const val MAX_MIB = 32
+    val DEFAULT_MIB: Int get() = app.inku.mobile.pipeline.ShippingDefaults.values.getJSONObject("svg").getInt("default_mib")
+    val MIN_MIB: Int get() = app.inku.mobile.pipeline.ShippingDefaults.values.getJSONObject("svg").getInt("min_mib")
+    val MAX_MIB: Int get() = app.inku.mobile.pipeline.ShippingDefaults.values.getJSONObject("svg").getInt("max_mib")
     const val BYTES_PER_MIB = 1024L * 1024L
-    const val DEFAULT_BYTES = DEFAULT_MIB * BYTES_PER_MIB
+    val DEFAULT_BYTES: Long get() = DEFAULT_MIB * BYTES_PER_MIB
     const val CONSUMER_BYTES = 64L * BYTES_PER_MIB
 
     fun parseMiB(text: String): Int? = text.trim().takeIf { it.matches(Regex("[0-9]+")) }
@@ -24,8 +24,8 @@ object SvgOutputLimit {
             else -> return DEFAULT_MIB
         }
         if (integer % BYTES_PER_MIB != 0L) return DEFAULT_MIB
-        (integer / BYTES_PER_MIB).takeIf { it in MIN_MIB.toLong()..MAX_MIB.toLong() }
-            ?.toInt() ?: DEFAULT_MIB
+        app.inku.mobile.pipeline.SavedWorkCore.call(JSONObject().put("action", "normalize_svg_limit")
+            .put("mode", "round").put("value", integer / BYTES_PER_MIB)).getInt("mib")
     }.getOrDefault(DEFAULT_MIB)
 
     fun requireSvg(svg: String, maxBytes: Long, generatedWork: Boolean = true) {

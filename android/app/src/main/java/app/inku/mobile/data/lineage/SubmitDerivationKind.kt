@@ -15,7 +15,7 @@ package app.inku.mobile.data.lineage
  * Reordering these lines changes which single cause the lineage records.
  *
  * Returned as a `String` because that is what `LineageDeclaration` carries;
- * every value here is in `DerivationKindRegistry.KINDS`, and `LineagePlanner`
+ * every value here is in the core's derivation table, and `LineagePlanner`
  * rejects anything that is not.
  */
 object SubmitDerivationKind {

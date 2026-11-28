@@ -67,19 +67,19 @@ data class PreparedPipelineConfig(
 )
 
 data class PipelineHostPolicy(
-    val maxInputBytes: Int = 16 * 1024 * 1024,
-    val maxSnapshotBytes: Int = 32 * 1024 * 1024,
-    val maxOutputBytes: Int = 64 * 1024 * 1024,
-    val maximumProviderAttempts: Int = 4,
-    val providerAttemptTimeoutMs: Long = 120_000L,
-    val providerTotalTimeoutMs: Long = 120_000L,
+    val maxInputBytes: Int = ShippingDefaults.values.getJSONObject("envelope_limits").getInt("max_input_bytes"),
+    val maxSnapshotBytes: Int = ShippingDefaults.values.getJSONObject("envelope_limits").getInt("max_snapshot_bytes"),
+    val maxOutputBytes: Int = ShippingDefaults.values.getJSONObject("envelope_limits").getInt("max_output_bytes"),
+    val maximumProviderAttempts: Int = ShippingDefaults.values.getJSONObject("retry").getJSONObject("catalog").getInt("max_attempts"),
+    val providerAttemptTimeoutMs: Long = ShippingDefaults.values.getJSONObject("retry").getJSONObject("catalog").getLong("attempt_timeout_ms"),
+    val providerTotalTimeoutMs: Long = ShippingDefaults.values.getJSONObject("retry").getJSONObject("catalog").getLong("total_timeout_ms"),
     // Stage 1 has its own budget, as on the server since 2026-09-19: its
     // models can need longer than one 120-second request, and a total equal
     // to one attempt would leave no time to retry.
-    val stage1AttemptTimeoutMs: Long = 300_000L,
-    val stage1TotalTimeoutMs: Long = 540_000L,
-    val providerRetryDelayMs: Long = 2_000L,
-    val maximumEffectSteps: Int = 32,
+    val stage1AttemptTimeoutMs: Long = ShippingDefaults.values.getJSONObject("retry").getJSONObject("stage1").getLong("attempt_timeout_ms"),
+    val stage1TotalTimeoutMs: Long = ShippingDefaults.values.getJSONObject("retry").getJSONObject("stage1").getLong("total_timeout_ms"),
+    val providerRetryDelayMs: Long = ShippingDefaults.values.getJSONObject("retry").getJSONObject("catalog").getLong("retry_delay_ms"),
+    val maximumEffectSteps: Int = ShippingDefaults.values.getJSONObject("host_limits").getInt("max_effect_steps"),
 )
 
 /**
@@ -139,7 +139,7 @@ class SharedPipelineConfigBuilder(
         val macroCatalog = resolveMacros(request)
         val entries = macroCatalog.requiredArray("entries")
         val retry = retryPolicy()
-        val budgetJson = canonicalBudgetJson(RESOURCE_MAXIMUM)
+        val budgetJson = canonicalBudgetJson(ShippingDefaults.budget())
         val policyIdentity = "host-settings:" + sha256(budgetJson.encodeToByteArray())
         val compiler = JSONObject()
             .put("host", selectedHost)
@@ -602,21 +602,5 @@ class SharedPipelineConfigBuilder(
         const val PIXEL9_HOST_ONLY_FORMAT = "pixel9_landscape_safe"
         const val CANVAS_BASE_PX = 1000.0
 
-        /**
-         * The server's resource budget (`pipeline_defaults.py`). Fixed: no
-         * caller ever asked for another, so it is no longer a request field.
-         */
-        val RESOURCE_MAXIMUM: Map<String, Int> = linkedMapOf(
-            "logical_objects" to 4_096,
-            "template_nodes" to 128,
-            "anchor_instances" to 4_096,
-            "transform_instances" to 4_096,
-            "placement_instances" to 64,
-            "fill_instances" to 64,
-            "primitive_marks" to 400,
-            "maximum_per_template_primitive_marks" to 240,
-            "maximum_resolved_count" to 2_000,
-            "object_templates" to 64,
-        )
     }
 }

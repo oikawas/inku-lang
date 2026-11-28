@@ -60,6 +60,7 @@ internal suspend fun applyWorkPack(pack: WorkPack, plan: JSONObject, sink: WorkP
                 }
             }
             fields.optJSONObject("image_provenance")?.let { metadata.put("input_provenance", it) }
+            fields.optJSONObject("image_ddl")?.let { metadata.put("image_ddl", it) }
             fields.text("ui_lang")?.let { metadata.put("ui_lang", it) }
             val hash = row.text("render_hash")
             val item = HistoryItemEntity(

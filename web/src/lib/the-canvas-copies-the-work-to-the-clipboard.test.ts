@@ -37,6 +37,6 @@ test('an insecure page is told why it cannot copy', () => {
 });
 
 test('the card request carries the chosen height, and a download sends none', () => {
-	assert.deepEqual(cardExportRequestBody('w', DEFAULT_CARD_EXPORT_SETTINGS, 1600), { id: 'w', layout: 'square', seal: true, height: 1600 });
-	assert.deepEqual(cardExportRequestBody('w', DEFAULT_CARD_EXPORT_SETTINGS), { id: 'w', layout: 'square', seal: true });
+	assert.deepEqual(cardExportRequestBody('w', DEFAULT_CARD_EXPORT_SETTINGS, 1600), { id: 'w', seal: true, height: 1600 });
+	assert.deepEqual(cardExportRequestBody('w', DEFAULT_CARD_EXPORT_SETTINGS), { id: 'w', seal: true });
 });

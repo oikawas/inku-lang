@@ -18,8 +18,8 @@ from inku_server.card_export import (
     FONT_FAMILY,
     FONT_PATH,
     HEADNOTE_LINE_HEIGHT,
-    LAYOUT_SIZES,
     build_card,
+    card_size,
     compose_card_svg,
 )
 
@@ -46,13 +46,15 @@ def _elements(document: str) -> dict[str, ElementTree.Element]:
     return found
 
 
-def _headnote_band(layout: str, line_count: int) -> tuple[int, int]:
-    """Rows the headnote occupies, derived from the module's own layout constants."""
-    _, height = LAYOUT_SIZES[layout]
-    footer_baseline = height - card_export.MARGIN
-    block = line_count * HEADNOTE_LINE_HEIGHT
-    top = footer_baseline - card_export.FOOTER_SIZE - card_export.GAP - block
-    return top, top + block
+def _picture_side() -> int:
+    """The square WORK fills the card's width less the margin on both sides."""
+    return card_export.CARD_WIDTH - 2 * card_export.MARGIN
+
+
+def _headnote_band(line_count: int) -> tuple[int, int]:
+    """Rows the headnote occupies under the square WORK, from the module's constants."""
+    top = card_export.MARGIN + _picture_side() + card_export.GAP
+    return top, top + line_count * HEADNOTE_LINE_HEIGHT
 
 
 def _band_ink(png: bytes, band: tuple[int, int]) -> tuple[int, int]:
@@ -71,16 +73,16 @@ def _band_ink(png: bytes, band: tuple[int, int]) -> tuple[int, int]:
 def test_t1_bundled_font_puts_ink_in_the_headnote_band():
     """Through `build_card`, so it is the product's own font wiring being measured."""
     png = build_card(WORK, headnote=HEADNOTE)
-    ink, _ = _band_ink(png, _headnote_band("square", 1))
+    ink, _ = _band_ink(png, _headnote_band(1))
     assert ink > 0
 
 
 def test_t1_control_without_the_font_the_same_band_is_empty():
     """The control for the test above. It has no discriminating power alone."""
     document = compose_card_svg(WORK, headnote=HEADNOTE)
-    width, height = LAYOUT_SIZES["square"]
+    width, height = card_size(WORK, headnote=HEADNOTE)
     png = svg_to_png(document, width=width, height=height)
-    ink, _ = _band_ink(png, _headnote_band("square", 1))
+    ink, _ = _band_ink(png, _headnote_band(1))
     assert ink == 0
 
 
@@ -89,7 +91,7 @@ def test_t1_a_longer_headnote_is_drawn_wider():
     widths = []
     for text in ("石", "石の匂いだけが残っている"):
         png = build_card(WORK, headnote=text)
-        _, drawn = _band_ink(png, _headnote_band("square", 1))
+        _, drawn = _band_ink(png, _headnote_band(1))
         widths.append(drawn)
     assert widths[0] > 0
     assert widths[1] > widths[0] * 2
@@ -139,25 +141,35 @@ def test_t3_seal_off_puts_none_in():
     assert ">inku<" not in document
 
 
-# --- T-4: two page shapes ----------------------------------------------------
+# --- T-4: the card takes the work's shape ----------------------------------
+
+WIDE_WORK = WORK.replace('width="1000" height="1000" viewBox="0 0 1000 1000"',
+                         'width="1600" height="1000" viewBox="0 0 1600 1000"')
 
 
-@pytest.mark.parametrize(
-    ("layout", "ratio"),
-    [("square", 1080 / 1080), ("portrait", 1080 / 1350)],
-)
-def test_t4_the_output_carries_the_layouts_aspect_ratio(layout, ratio):
-    png = build_card(WORK, headnote=HEADNOTE, layout=layout)
-    image = Image.open(BytesIO(png))
-    assert image.size == LAYOUT_SIZES[layout]
-    assert image.width / image.height == pytest.approx(ratio)
+def _expected_height(picture_height: float, lines: int, seal: bool = True) -> int:
+    m = card_export
+    return round(m.MARGIN + picture_height + m.GAP + lines * HEADNOTE_LINE_HEIGHT
+                 + (m.FOOTER_ROW if seal else 0) + m.MARGIN)
 
 
-@pytest.mark.parametrize(("layout", "size"), [("square", (540, 540)), ("portrait", (432, 540))])
-def test_a_chosen_height_sizes_the_card_and_keeps_its_shape(layout, size):
-    # The clipboard copy asks for the bitmap's height; the width follows the page shape.
-    png = build_card(WORK, headnote=HEADNOTE, layout=layout, pixel_height=540)
-    assert Image.open(BytesIO(png)).size == size
+@pytest.mark.parametrize(("work", "picture_height"), [(WORK, 1056), (WIDE_WORK, 1056 / 1.6)])
+def test_t4_the_picture_spans_the_width_and_the_band_sits_under_it(work, picture_height):
+    found = _elements(compose_card_svg(work, headnote=HEADNOTE))
+    picture = found["inku_card_work"]
+    assert float(picture.get("x")) == card_export.MARGIN
+    assert float(picture.get("y")) == card_export.MARGIN
+    assert float(picture.get("width")) == _picture_side()
+    assert float(picture.get("height")) == pytest.approx(picture_height, abs=0.01)
+    png = build_card(work, headnote=HEADNOTE)
+    assert Image.open(BytesIO(png)).size == (1080, _expected_height(picture_height, 1))
+
+
+def test_a_chosen_height_sizes_the_card_and_keeps_its_shape():
+    # The clipboard copy asks for the bitmap's height; the width follows the card's shape.
+    width, height = card_size(WORK, headnote=HEADNOTE)
+    png = build_card(WORK, headnote=HEADNOTE, pixel_height=540)
+    assert Image.open(BytesIO(png)).size == (round(width * 540 / height), 540)
 
 
 # --- T-9: a work with no headnote -------------------------------------------
@@ -170,7 +182,7 @@ def test_t9_a_work_without_a_headnote_still_produces_a_card():
     assert "inku_card_work" in found
     png = build_card(WORK, headnote="")
     image = Image.open(BytesIO(png))
-    assert image.size == LAYOUT_SIZES["square"]
+    assert image.size == (1080, _expected_height(_picture_side(), 0))
 
 
 def test_the_family_written_into_the_svg_is_the_one_the_bundled_file_answers_to():

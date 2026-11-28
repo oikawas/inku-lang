@@ -244,8 +244,7 @@ somebody else's.
 | Flag | Contents |
 |---|---|
 | `ddl-export WORK_ID --output` / `-o` | Output file; without `-o` the JSON goes to standard output. The `inku.ddl-export.v2` JSON contains the work's DDL and definitions and notes selected by saved locks |
-| `export-card HASH --out` / `-o` | The destination PNG path. A path ending in `/`, or an existing directory, receives the file as `inku-card-<the work's short hash>-<layout>.png`. Any other path is written as the PNG file itself. Required |
-| `export-card --layout {square,portrait}` | `square` is a 1080×1080 sheet; `portrait` is 1080×1350 |
+| `export-card HASH --out` / `-o` | The destination PNG path. A path ending in `/`, or an existing directory, receives the file as `inku-card-<the work's short hash>.png`. Any other path is written as the PNG file itself. Required. The sheet is 1080 wide and as tall as the drawing's shape and the headnote need |
 | `export-card --no-seal` | Leave off the small `inku` mark printed on the sheet. By default it is printed |
 | `workpack export WORK_ID [WORK_ID ...] -o PATH` | Export works selected by ID or unique ID prefix to a file or directory |
 | `workpack plan FILE` | Preview import counts and titles without saving works |
@@ -255,7 +254,7 @@ somebody else's.
 
     uv run inku-cli ddl-export WORK_ID -o work.ddl.json
     uv run inku-cli paint --input-mode ddl --file work.ddl.json
-    uv run inku-cli export-card HASH -o ./cards/ --layout portrait
+    uv run inku-cli export-card HASH -o ./cards/
     uv run inku-cli workpack export WORK_ID -o ./packs/
     uv run inku-cli workpack plan work.inkupack
     uv run inku-cli workpack import work.inkupack

@@ -2427,7 +2427,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 
 	// The canvas toolbar builds the card from the work it is showing, which is
 	// the listed item when one is selected and the fresh drawing otherwise. The
-	// page shape and the seal come from the same settings the history modal uses.
+	// seal comes from the same settings the history modal uses.
 	async function downloadCurrentCard(): Promise<void> {
 		const id = work.displayedHistoryItem?.id ?? work.result?.history_id ?? null;
 		if (!id) return;

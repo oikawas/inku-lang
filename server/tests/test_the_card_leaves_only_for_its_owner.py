@@ -86,6 +86,18 @@ def test_the_card_route_refuses_a_caller_it_cannot_identify(world):
     assert identified.content[:8] == b"\x89PNG\r\n\x1a\n"
 
 
+def test_a_layout_from_an_older_client_is_ignored(world):
+    # The page shape was removed on 2026-11-28; an open page or an older CLI may
+    # still send one, and the card leaves all the same.
+    response = client.post(
+        "/api/history/export-card",
+        json={"id": world["work_id"], "layout": "portrait"},
+        headers=world["owner_headers"],
+    )
+    assert response.status_code == 200
+    assert response.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+
 def test_somebody_elses_work_is_not_found(world):
     response = client.post(
         "/api/history/export-card",

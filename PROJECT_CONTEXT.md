@@ -285,7 +285,7 @@ Dropping it leaves the destination, so raising it again returns to the same reci
 - Model, language, and drawing-element comparison; generation-info, prompt, and JSON inspectors; the
 colophon
 - SVG, PNG, and animation export, plus a shareable one-sheet card (drawing, headnote, and seal
-composed into one image, in a square and a portrait layout; the server bakes it with a bundled font,
+composed into one image, the drawing in its own shape with a band under it; the server bakes it with a bundled font,
 so the same characters appear on any machine).
 One code path drops every file, and it can write to a folder the user picked (browsers with the File
 System Access API; the rest fall back to the browser default)

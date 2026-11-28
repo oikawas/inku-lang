@@ -208,13 +208,6 @@
 				<div class="db-test-result">{t().settingsCardExportDescription}</div>
 				<div class="export-scope-note">{t().settingsExportDefaultScope}</div>
 				<div class="animation-settings-grid">
-					<label>
-						<span>{t().settingsCardLayout}</span>
-						<select value={cardExportSettings.layout} onchange={(event) => (cardExportSettings = { ...cardExportSettings, layout: event.currentTarget.value as CardExportSettings["layout"] })}>
-							<option value="square">{t().cardLayoutSquare}</option>
-							<option value="portrait">{t().cardLayoutPortrait}</option>
-						</select>
-					</label>
 					<label class="setting-toggle">
 						<input type="checkbox" checked={cardExportSettings.seal} onchange={(event) => (cardExportSettings = { ...cardExportSettings, seal: event.currentTarget.checked })} />
 						<span>{t().settingsCardSeal}</span>

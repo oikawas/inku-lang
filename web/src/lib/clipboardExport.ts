@@ -3,9 +3,9 @@
  * pasted into another application.
  *
  * Two shapes, chosen in Settings > Export > Clipboard: the picture alone, or
- * the share card (the card's page shape and seal come from the card settings
- * on the Export tab). The height is the bitmap's, in pixels, for both; the
- * width follows the canvas or card shape.
+ * the share card (the card's seal comes from the card settings on the Export
+ * tab). The height is the bitmap's, in pixels, for both; the width follows the
+ * canvas or card shape.
  *
  * The browser only lets a page write an image to the clipboard in a secure
  * context (https, or localhost). Plain .ts (no runes), so the rules are

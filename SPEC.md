@@ -1383,7 +1383,7 @@ no `PNG 4320px` (author's decision, 2026-10-06). The PNG choices in the shared E
 are generated from these templates, and export width is computed from
 the target work's canvas aspect ratio.
 
-`Copy to clipboard` on the Work tab's canvas copies the displayed work as a picture. Under `Settings` → `Clipboard` the user chooses `Format` (`Picture only` or `Card`) and `Picture height (px)` (256 to 4096, default 1080); this is kept in the browser (`localStorage`). The card uses the share card's page shape and seal settings and can be copied for a saved work only. When the page is not on a secure (https) connection the browser may refuse, and a notice says so.
+`Copy to clipboard` on the Work tab's canvas copies the displayed work as a picture. Under `Settings` → `Clipboard` the user chooses `Format` (`Picture only` or `Card`) and `Picture height (px)` (256 to 4096, default 1080); this is kept in the browser (`localStorage`). The card uses the share card's seal setting and can be copied for a saved work only. When the page is not on a secure (https) connection the browser may refuse, and a notice says so.
 
 The shared Export menu on a work, Library, or Lineage opens Line animation for one work and Transition animation for multiple works. For one work, the current compiler and renderer show the finished picture first, then the ground and each DDL instruction in turn. Choose DDL beside the picture or the picture alone, the interval (0.1–30 seconds, default 0.3), and replay behavior. The Server reports whether the final picture matches the saved SVG and the compiler outcome; Web shows a notice for a mismatch or incomplete compilation.
 

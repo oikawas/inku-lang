@@ -598,7 +598,7 @@ Works selected in Library are laid out on a single PNG. `Review contact sheet` a
 
 ### 14.2 Shareable Card
 
-A work is exported as a single card. The drawing, the headnote, the last four digits of the render seed, and the seal are composed into one sheet. A work with no headnote becomes a card of the drawing alone, and a work with no render seed shows no seed line.
+A work is exported as a single card. The drawing keeps its own shape and fills a card 1080 wide, with a thin margin on every side, and the headnote and the seal are set in a band under it. The card is as tall as the drawing's shape and the headnote's lines need. A work with no headnote becomes a card of the drawing and the seal.
 
 There are two doors.
 
@@ -607,16 +607,15 @@ There are two doors.
 | `Share card` inside `Export`, at the bottom of the Work tab | the displayed work | exports one sheet immediately |
 | `Share card` inside `Export` in the Library or Lineage | the one work shown in the menu | available when the selection or preview targets one work |
 
-Both follow the same layout and seal settings. A work that has not been saved yet has no card, so the button on the canvas cannot be pressed.
+Both follow the same seal setting. A work that has not been saved yet has no card, so the button on the canvas cannot be pressed.
 
 **In the simple UI — and in any custom UI without `refinement, comparison, export, and work actions` — the work's export control becomes a card-only button.** One press exports the card with no menu in between. SVG and PNG belong to that group and are not offered, but the card stays: it is how a work goes to someone else.
 
 | Setting | Choices |
 |---|---|
-| Layout | Square (1080×1080), portrait (1080×1350) |
 | Seal | On (default) or off |
 
-The server composes the card and bakes it with a bundled font, so the characters are the same whatever fonts the viewing machine happens to have. The drawing is nested as SVG rather than pasted as pixels, so the sheet stays vector until the single rasterization at the end. A long headnote shrinks the frame around the drawing, and anything past six lines is cut with `…`.
+The server composes the card and bakes it with a bundled font, so the characters are the same whatever fonts the viewing machine happens to have. The drawing is nested as SVG rather than pasted as pixels, so the sheet stays vector until the single rasterization at the end. A long headnote makes the card taller, and anything past six lines is cut with `…`. The drawing is set no taller than three times its width; a narrower one keeps room at its sides.
 
 The same card comes out of the CLI with `inku-cli export-card`.
 
@@ -647,7 +646,7 @@ All the frames of one export together may hold up to 150 million pixels (from 20
 
 ### 14.4 Copy to the Clipboard
 
-`Copy to clipboard` on the Work tab's canvas copies the displayed work as an image. Under `Settings` → `Export` → `Clipboard`, choose `Format` (`Picture only` / `Card`) and `Picture height (px)` (256 to 4096, default 1080); this is kept in this browser. `Card` uses the page shape and seal set for the share card under `Export` and can copy saved works only. A notice appears when the browser does not allow image copying over a non-https connection.
+`Copy to clipboard` on the Work tab's canvas copies the displayed work as an image. Under `Settings` → `Export` → `Clipboard`, choose `Format` (`Picture only` / `Card`) and `Picture height (px)` (256 to 4096, default 1080); this is kept in this browser. `Card` uses the seal set for the share card under `Export` and can copy saved works only. A notice appears when the browser does not allow image copying over a non-https connection.
 
 ## 15. Paint from an Image
 
@@ -744,7 +743,7 @@ Open it from `Settings` in the app rail. Settings are grouped as `Display and op
 | Making | `Drawing defaults`, `Batch retry` and `Demo` |
 | Image | `Image`. Whether the Image tab's source note gets the file name and the Exif shooting details |
 | Sign in with ChatGPT | When signed in and the feature is enabled, its dedicated page shows one connection with one action for its state. Ending it is `Sign out`, confirmed with `Sign out` again (`Keep` cancels). Publish models in your personal `Models` settings |
-| Export | `File saving` (save location, PNG export templates, animation, and the share card's page shape and seal) and `Clipboard` |
+| Export | `File saving` (save location, PNG export templates, animation, and the share card's seal) and `Clipboard` |
 | Connections and administration | Administrators manage shared `Models`, `User management`, `DB settings`, and `Log retention`. Leaders can also manage users within their scope. Where Sign in with ChatGPT is enabled, members can open their own `Models` settings. Administrators' `Detailed` mode also shows `Other (server)` and `Limits` |
 | Extensions and details | `Detailed` shows `Plugins` and `Unread-word ledger` |
 

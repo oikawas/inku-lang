@@ -3707,7 +3707,7 @@ def command_export_card(args: argparse.Namespace) -> int:
     client = _configured_client(args, config)
     items = _fetch_all_history(client)
     item = _resolve_history_hash(items, args.hash)
-    payload = {"id": item["id"], "layout": args.layout, "seal": not args.no_seal}
+    payload = {"id": item["id"], "seal": not args.no_seal}
     raw, _ = client.request_raw(
         "POST", "/api/history/export-card", data=payload, headers={"Accept": "image/png"}
     )
@@ -3717,14 +3717,13 @@ def command_export_card(args: argparse.Namespace) -> int:
     # `--out cards/`, and a second card then overwrites the first.
     if args.out.endswith(("/", os.sep)) or out.is_dir():
         out.mkdir(parents=True, exist_ok=True)
-        out = out / f"inku-card-{_history_hash_label(item)}-{args.layout}.png"
+        out = out / f"inku-card-{_history_hash_label(item)}.png"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(raw)
     _print_json(
         {
             "id": item["id"],
             "hash": _history_hash_label(item),
-            "layout": args.layout,
             "seal": not args.no_seal,
             "path": str(out),
             "bytes": len(raw),
@@ -5231,7 +5230,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     export_card = subparsers.add_parser(
         "export-card",
-        help="write one work as a shareable card: picture, headnote, seed and seal on one sheet",
+        help="write one work as a shareable card: the picture in its own shape, with the headnote and seal under it",
     )
     _add_common_server_args(export_card)
     export_card.add_argument("hash", help="history hash suffix of the work (4 or more characters recommended; a shorter one is refused when it is ambiguous)")
@@ -5240,12 +5239,6 @@ def build_parser() -> argparse.ArgumentParser:
         "-o",
         required=True,
         help="destination PNG path, or a directory to name the file inside",
-    )
-    export_card.add_argument(
-        "--layout",
-        choices=["square", "portrait"],
-        default="square",
-        help="square gives a 1080x1080 sheet, portrait a taller 1080x1350 one",
     )
     export_card.add_argument(
         "--no-seal",

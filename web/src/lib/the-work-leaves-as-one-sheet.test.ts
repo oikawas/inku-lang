@@ -2,7 +2,7 @@
 //
 // T-10, the web side of the card. Two different things:
 //
-// (1) the page shape and the seal chosen in the settings reach the request body
+// (1) the seal chosen in the settings reaches the request body
 //     unchanged. The server can already leave the seal off -- that is measured
 //     server-side -- but a client that sends two constants would pass that test
 //     and still make the setting do nothing. This drives the layer that builds
@@ -51,29 +51,22 @@ function hideRuleSelectors(source: string): string {
 
 // ── T-10 (1): the choices reach the wire ────────────────────────────────────
 
-test('the default card is square with the seal on', () => {
-	assert.deepEqual(DEFAULT_CARD_EXPORT_SETTINGS, { layout: 'square', seal: true });
+test('the default card has the seal on and sends no page shape', () => {
+	assert.deepEqual(DEFAULT_CARD_EXPORT_SETTINGS, { seal: true });
 	assert.deepEqual(cardExportRequestBody('work-1', DEFAULT_CARD_EXPORT_SETTINGS), {
 		id: 'work-1',
-		layout: 'square',
 		seal: true
 	});
 });
 
-test('every combination of page shape and seal is carried, not a constant', () => {
-	for (const layout of ['square', 'portrait'] as const) {
-		for (const seal of [true, false]) {
-			assert.deepEqual(cardExportRequestBody('work-2', { layout, seal }), {
-				id: 'work-2',
-				layout,
-				seal
-			});
-		}
+test('the seal is carried, not a constant', () => {
+	for (const seal of [true, false]) {
+		assert.deepEqual(cardExportRequestBody('work-2', { seal }), { id: 'work-2', seal });
 	}
 	// A stored setting from before the seal existed keeps the default rather
-	// than reading as off.
-	assert.equal(normalizeCardExportSettings({ layout: 'portrait' }).seal, true);
-	assert.equal(normalizeCardExportSettings({ layout: 'portrait', seal: false }).seal, false);
+	// than reading as off, and a page shape stored before 2026-11-28 is dropped.
+	assert.deepEqual(normalizeCardExportSettings({ layout: 'portrait' }), { seal: true });
+	assert.deepEqual(normalizeCardExportSettings({ layout: 'portrait', seal: false }), { seal: false });
 });
 
 // ── T-10 (2): the card has two doors, and no UI mode closes them ────────────

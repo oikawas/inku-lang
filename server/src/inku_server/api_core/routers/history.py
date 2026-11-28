@@ -183,21 +183,20 @@ class HistoryStateResponse(BaseModel):
 
 class CardExportBody(BaseModel):
     id: str = Field(description="Id of the work to put on the card.")
-    layout: Literal["square", "portrait"] = Field(
-        default="square", description="Card layout: square or portrait."
-    )
+    # The card takes its shape from the work (2026-11-28). A `layout` that an
+    # older client still sends is ignored, as any unknown field is.
     # On by default. A card that carries no mark of where it came from is the
     # honest option to offer, not the one to make people opt into.
     seal: bool = Field(
         default=True,
         description="When true, the card carries a seal that marks where the work came from. Set false to leave the seal off.",
     )
-    # The bitmap's height in pixels; absent keeps the layout's own size.
+    # The bitmap's height in pixels; absent keeps the card's own size.
     height: int | None = Field(
         default=None,
         ge=256,
         le=4096,
-        description="Height of the card's bitmap in pixels, from 256 to 4096. Omit to keep the layout's own size.",
+        description="Height of the card's bitmap in pixels, from 256 to 4096. Omit to keep the card's own size (1080 wide, as tall as the work's shape needs).",
     )
 
 
@@ -497,8 +496,9 @@ def api_history_export_card(
 ) -> Response:
     """Build a PNG card for one work from its saved SVG.
 
-    The card uses the work's description as its headnote and its render seed to
-    identify the picture. The PNG is returned as an attachment. Returns 404 when
+    The picture keeps the work's own shape, with a thin margin on every side and
+    a band under it for the work's description (the headnote) and the seal. The
+    PNG is returned as an attachment. Returns 404 when
     the work is not found for the caller, 409 when it has no saved SVG, 400 when
     the card cannot be built from the settings sent, and 503 when render capacity
     is full.
@@ -517,7 +517,6 @@ def api_history_export_card(
                 # The headnote is the description the author typed; ja.ts calls the
                 # canvas overlay of this same text 詞書.
                 headnote=str(item.get("input") or ""),
-                layout=body.layout,
                 seal=body.seal,
                 pixel_height=body.height,
             )

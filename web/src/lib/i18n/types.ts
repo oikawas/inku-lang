@@ -1280,9 +1280,6 @@ export interface LangPack {
 	settingsCategoryMaking: string;
 	settingsCategoryAdministration: string;
 	settingsCategoryExtensions: string;
-	settingsCardLayout: string;
-	cardLayoutSquare: string;
-	cardLayoutPortrait: string;
 	settingsCardSeal: string;
 	settingsMascotIncu: string;
 	settingsMascotYuragi: string;

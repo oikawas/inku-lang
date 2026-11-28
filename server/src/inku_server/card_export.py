@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Literal
 from xml.sax.saxutils import escape
 
 from inku_analysis.rasterizer import svg_to_png
@@ -27,21 +26,21 @@ FONT_DIR = Path(__file__).parent / "fonts"
 FONT_PATH = FONT_DIR / "NotoSerifJP-Variable.ttf"
 FONT_FAMILY = "Noto Serif JP"
 
-CardLayout = Literal["square", "portrait"]
-
-# Square for a timeline that crops to 1:1, portrait for the 4:5 that both X and
-# Instagram show at full height.
-LAYOUT_SIZES: dict[str, tuple[int, int]] = {
-    "square": (1080, 1080),
-    "portrait": (1080, 1350),
-}
-
-MARGIN = 36
-# The type is two thirds of the first layout's 32 / 54 / 22 (author, 2026-11-28).
+# The card takes its shape from the work (author, 2026-11-28): the picture at
+# the card's width less a thin margin on every side, and under it a band for the
+# headnote and the seal. The square and portrait page shapes were removed then.
+CARD_WIDTH = 1080
+MARGIN = 12
+# The type is two thirds of the first card's 32 / 54 / 22 (author, 2026-11-28).
 HEADNOTE_SIZE = 64 / 3
 HEADNOTE_LINE_HEIGHT = 36
 FOOTER_SIZE = 44 / 3
-GAP = 40
+# Picture to headnote, and the row the seal sits in.
+GAP = 24
+FOOTER_ROW = 28
+# A work taller than this many times its width is set no taller, so a sliver
+# of a picture cannot make an endless card.
+MAX_PICTURE_ASPECT = 3.0
 
 # The headnote is the description the author typed, and it has no length limit.
 # Past this many lines the text would crowd the picture out of its own card, so
@@ -155,13 +154,21 @@ def compose_card_svg(
     svg: str,
     *,
     headnote: str = "",
-    layout: CardLayout = "square",
     seal: bool = True,
 ) -> str:
     """Lay the work out as a card and return the composed SVG document."""
-    if layout not in LAYOUT_SIZES:
-        raise ValueError(f"unknown layout: {layout!r}")
-    width, height = LAYOUT_SIZES[layout]
+    document, _, _ = _compose(svg, headnote=headnote, seal=seal)
+    return document
+
+
+def card_size(svg: str, *, headnote: str = "", seal: bool = True) -> tuple[int, int]:
+    """The card's width and height in its own units (the width is always 1080)."""
+    _, width, height = _compose(svg, headnote=headnote, seal=seal)
+    return width, height
+
+
+def _compose(svg: str, *, headnote: str, seal: bool) -> tuple[str, int, int]:
+    width = CARD_WIDTH
     content_width = width - MARGIN * 2
 
     lines = wrap_headnote(headnote or "", max_em=content_width / HEADNOTE_SIZE)
@@ -170,19 +177,19 @@ def compose_card_svg(
         lines = lines[:MAX_HEADNOTE_LINES]
         lines[-1] = lines[-1][:-1] + "…" if len(lines[-1]) > 1 else "…"
 
-    footer_baseline = height - MARGIN
-    headnote_block = len(lines) * HEADNOTE_LINE_HEIGHT
-    headnote_top = footer_baseline - FOOTER_SIZE - GAP - headnote_block
-
-    frame_top = MARGIN
-    frame_bottom = headnote_top - (GAP if lines else 0)
-    frame_height = max(frame_bottom - frame_top, 1)
-
     viewbox, aspect = _work_viewbox(svg)
-    fitted_width = min(content_width, frame_height * aspect)
-    fitted_height = fitted_width / aspect if aspect else frame_height
-    work_x = (width - fitted_width) / 2
-    work_y = frame_top + (frame_height - fitted_height) / 2
+    fitted_width = float(content_width)
+    fitted_height = content_width / max(aspect, 1 / MAX_PICTURE_ASPECT)
+    work_x = MARGIN
+    work_y = MARGIN
+
+    # The band under the picture: the headnote, then the row the seal sits in.
+    headnote_top = work_y + fitted_height + GAP
+    headnote_block = len(lines) * HEADNOTE_LINE_HEIGHT
+    has_footer = seal or bool(lines)
+    footer_bottom = headnote_top + headnote_block + (FOOTER_ROW if seal else 0)
+    footer_baseline = round(footer_bottom - 8)
+    height = round(footer_bottom + MARGIN) if has_footer else round(work_y + fitted_height + MARGIN)
 
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
@@ -211,30 +218,24 @@ def compose_card_svg(
         )
 
     parts.append("</svg>")
-    return "".join(parts)
+    return "".join(parts), width, height
 
 
 def build_card(
     svg: str,
     *,
     headnote: str = "",
-    layout: CardLayout = "square",
     seal: bool = True,
     pixel_height: int | None = None,
 ) -> bytes:
     """Compose the card and rasterize it to PNG bytes.
 
-    At the layout's own size, or ``pixel_height`` pixels tall with the width
-    following the layout's shape (the clipboard copy asks for a chosen size).
+    At the card's own size, or ``pixel_height`` pixels tall with the width
+    following the card's shape (the clipboard copy asks for a chosen size).
     """
-    width, height = LAYOUT_SIZES[layout] if layout in LAYOUT_SIZES else (0, 0)
-    if not width:
-        raise ValueError(f"unknown layout: {layout!r}")
+    document, width, height = _compose(svg, headnote=headnote, seal=seal)
     if pixel_height is not None:
         width, height = max(1, round(width * pixel_height / height)), pixel_height
-    document = compose_card_svg(
-        svg, headnote=headnote, layout=layout, seal=seal
-    )
     return svg_to_png(
         document,
         width=width,

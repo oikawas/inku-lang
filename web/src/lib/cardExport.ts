@@ -6,8 +6,7 @@ export {
 	DEFAULT_CARD_EXPORT_SETTINGS,
 	normalizeCardExportSettings,
 	parseCardExportSettings,
-	type CardExportSettings,
-	type CardLayout
+	type CardExportSettings
 } from '$lib/cardExportRequest';
 
 type ApiFetch = (path: string, init?: RequestInit) => Promise<Response>;

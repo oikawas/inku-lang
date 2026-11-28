@@ -244,8 +244,7 @@ SVGとScoreは `--full-json` を付けたときだけ出力に入ります。標
 | 旗 | 内容 |
 |---|---|
 | `ddl-export WORK_ID --output` / `-o` | 書き出し先。省略すると標準出力へ出ます。出力は `inku.ddl-export.v2` で、作品の DDL と保存した lock が選ぶ定義・note を含みます |
-| `export-card HASH --out` / `-o` | 保存先のPNGパス。末尾が `/` のパス、または既存のディレクトリを指定すると、その中に `inku-card-<作品の短いhash>-<layout>.png` の名前で書きます。それ以外のパスは、そのままPNGファイルとして書きます。必須です |
-| `export-card --layout {square,portrait}` | `square` は1080×1080、`portrait` は1080×1350の紙です |
+| `export-card HASH --out` / `-o` | 保存先のPNGパス。末尾が `/` のパス、または既存のディレクトリを指定すると、その中に `inku-card-<作品の短いhash>.png` の名前で書きます。それ以外のパスは、そのままPNGファイルとして書きます。必須です。紙は幅1080で、高さは絵の形と詞書で決まります |
 | `export-card --no-seal` | 紙に小さく入る `inku` の印を入れません。省略時は入ります |
 | `workpack export WORK_ID [WORK_ID ...] -o PATH` | ID または一意な ID の頭で選んだ作品を、指定したファイルまたはディレクトリへ作品パックとして書き出す |
 | `workpack plan FILE` | パックの取り込み件数や題を表示する。作品は保存しない |
@@ -255,7 +254,7 @@ SVGとScoreは `--full-json` を付けたときだけ出力に入ります。標
 
     uv run inku-cli ddl-export WORK_ID -o work.ddl.json
     uv run inku-cli paint --input-mode ddl --file work.ddl.json
-    uv run inku-cli export-card HASH -o ./cards/ --layout portrait
+    uv run inku-cli export-card HASH -o ./cards/
     uv run inku-cli workpack export WORK_ID -o ./packs/
     uv run inku-cli workpack plan work.inkupack
     uv run inku-cli workpack import work.inkupack

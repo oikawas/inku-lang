@@ -33,7 +33,11 @@ def test_expired_batch_can_resume_only_after_active_draw_finishes_and_fences_old
         registry.update("alice", "run-1", first, 2, "running")
     registry.require("alice", "run-1", second)
     from inku_server.pipeline_compat import _start_batch_guarded
-    service = SimpleNamespace(_lock=threading.RLock(), store=SimpleNamespace(engine=engine))
+    from collections import Counter
+    from types import MethodType
+    from inku_server.pipeline_api import PipelineService
+    service = SimpleNamespace(_lock=threading.RLock(), _starting_batches=Counter(), store=SimpleNamespace(engine=engine))
+    service.batch_line_start = MethodType(PipelineService.batch_line_start, service)
     with pytest.raises(HTTPException):
         _start_batch_guarded(service, "alice", {"batch_run_id": "run-1", "batch_lease": first}, lambda: {"started": True})
     assert _start_batch_guarded(service, "alice", {"batch_run_id": "run-1", "batch_lease": second}, lambda: {"started": True}) == {"started": True}

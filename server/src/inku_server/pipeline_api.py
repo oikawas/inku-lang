@@ -8,7 +8,8 @@ import json
 import logging
 import threading
 import time
-from collections import OrderedDict
+from collections import Counter, OrderedDict
+from contextlib import contextmanager
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from copy import deepcopy
 from dataclasses import asdict
@@ -46,9 +47,10 @@ _logger = logging.getLogger(__name__)
 
 
 def _wait_for_render_capacity(render: Callable[[], object]):
-    from .api_core.state import _RENDER_TURN_WAIT_SECONDS
+    """Retry a render the full server refused, waking when a slot frees up."""
+    from .api_core import state
 
-    deadline = time.monotonic() + _RENDER_TURN_WAIT_SECONDS
+    deadline = time.monotonic() + state._RENDER_TURN_WAIT_SECONDS
     while True:
         try:
             return render()
@@ -58,7 +60,9 @@ def _wait_for_render_capacity(render: Callable[[], object]):
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise
-            time.sleep(min(0.1, remaining))
+            # The wait ends as soon as a render releases its slot; the short
+            # cap only covers a slot taken again before this one retries.
+            state._render_slots.wait_for_free(min(1.0, remaining))
 
 
 def _drawn_description(text: str) -> str:
@@ -302,6 +306,9 @@ class PipelineService:
         self._runs: OrderedDict[tuple[str, str], CandidateExecution] = OrderedDict()
         self._jobs: dict[tuple[str, str], Future] = {}
         self._starting = 0
+        # Batch lines whose lease was checked and that are still preparing
+        # outside the lock, keyed by (owner, batch_run_id).
+        self._starting_batches: Counter[tuple[str, str]] = Counter()
         self._lock = threading.RLock()
         self._pool = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="inku-pipeline")
 
@@ -353,6 +360,34 @@ class PipelineService:
                 "batch_line_number": options.get("batch_line_number"),
             })
         return active
+
+    def active_batch_ids(self, owner: str | None) -> set[str]:
+        """Batch IDs with a line running in this process or still starting."""
+        with self._lock:
+            starting = {run_id for (run_owner, run_id) in self._starting_batches if owner is None or run_owner == owner}
+        return starting | {item["batch_run_id"] for item in self.activity(owner) if item.get("batch_run_id")}
+
+    @contextmanager
+    def batch_line_start(self, owner: str, run_id: str, lease: str):
+        """Check a batch line's lease and keep the line visible while it starts.
+
+        The lease check and the mark are one step under the lock, so a resume
+        (``POST /api/pipeline/batches``) either refuses this line's lease first
+        or sees the line as active. The start itself, which can wait seconds for
+        the provider's model check, runs outside the lock.
+        """
+        from .persistence.batch_runs import BatchRuns
+        key = (owner, run_id)
+        with self._lock:
+            BatchRuns(self.store.engine).require(owner, run_id, lease)
+            self._starting_batches[key] += 1
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._starting_batches[key] -= 1
+                if self._starting_batches[key] <= 0:
+                    del self._starting_batches[key]
 
     def _host(self, owner: str, config: dict, context: dict) -> CandidateExecution:
         def provider(action):
@@ -427,7 +462,10 @@ class PipelineService:
             for key, run in self._runs.items():
                 if key[0] != owner:
                     continue
-                if run.snapshot().get("variation_id") == variation_id:
+                # Read the state without the run's lock, as activity() does: a
+                # run that is drawing holds it until the drawing ends, and this
+                # loop holds the service lock everyone needs.
+                if (run._snapshot or {}).get("variation_id") == variation_id:
                     job = self._jobs.get(key)
                     if run.busy or (job is not None and not job.done()):
                         return {"outcome": "kept", "reason": "busy"}
@@ -1259,7 +1297,7 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
         return service if isinstance(service, PipelineService) else service()
 
     def active_batch_ids(owner: str | None) -> set[str]:
-        return {item["batch_run_id"] for item in current_service().activity(owner) if item.get("batch_run_id")}
+        return current_service().active_batch_ids(owner)
 
     @router.post("/batches", summary="Start or resume a client batch lease")
     def start_batch(body: BatchStartBody, actor: dict = Depends(actor_dependency)):
@@ -1345,12 +1383,10 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
         lease = options.pop("batch_lease", None)
         if lease is None:
             return service.start(actor["id"], body.kind, body.text, image_id=body.image_id, canvas_format_id=body.canvas_format_id, canvas_aspect=body.canvas_aspect, options=options)
-        from .persistence.batch_runs import BatchRuns
         run_id = options.get("batch_run_id")
         if not isinstance(run_id, str) or not isinstance(lease, str):
             raise HTTPException(422, "batch_id_required")
-        with service._lock:
-            BatchRuns(service.store.engine).require(actor["id"], run_id, lease)
+        with service.batch_line_start(actor["id"], run_id, lease):
             return service.start(actor["id"], body.kind, body.text, image_id=body.image_id, canvas_format_id=body.canvas_format_id, canvas_aspect=body.canvas_aspect, options=options, batch_lease=lease)
 
     @router.post("/images", response_model=PreparedImageView, summary="Upload an image for an image variation", openapi_extra={

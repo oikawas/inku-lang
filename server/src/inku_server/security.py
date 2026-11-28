@@ -141,14 +141,20 @@ class RequestBodyLimitMiddleware:
 
 
 class ConcurrencyLimitMiddleware:
-    """Reject excess in-flight requests before buffering their bodies."""
+    """Reject excess in-flight requests before buffering their bodies.
+
+    The liveness check (``GET /health``) is not counted: long streams can hold
+    every slot, and the container health check must still answer then.
+    """
+
+    _UNCOUNTED_PATHS = frozenset({"/health"})
 
     def __init__(self, app: ASGIApp, *, max_requests: int) -> None:
         self.app = app
         self._slots = BoundedSemaphore(max(1, max_requests))
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
+        if scope["type"] != "http" or scope.get("path") in self._UNCOUNTED_PATHS:
             await self.app(scope, receive, send)
             return
         if not self._slots.acquire(blocking=False):

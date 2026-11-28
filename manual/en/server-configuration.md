@@ -233,12 +233,12 @@ The canonical payload of `rh3` is the score, `render_seed`, `render_wild`, the r
 
 ### 3.4 DB Compaction and Execution-Record Retention
 
-In the administrator's `DB settings`, `Database maintenance` offers `Compact database` (SQLite VACUUM), run only on request: after a confirmation, writes stop while it runs and the sizes are shown as `Before …, after …`. `Execution record retention (days)` takes a whole number from 1 to 36500; empty means indefinite retention (the default). `Save retention` asks for confirmation and then, once and immediately, deletes only finished execution and provider-observation records older than that period. Works, lineage, links and busy records stay.
+In the administrator's `DB settings`, `Database maintenance` offers `Compact database` (SQLite VACUUM), run only on request: after a confirmation, writes stop while it runs and the sizes are shown as `Before …, after …`. `Execution record retention (days)` takes a whole number from 1 to 36500; empty means indefinite retention (the default). `Save retention` asks for confirmation and then immediately deletes only finished execution and provider-observation records older than that period. While a number is saved, the periodic backup scheduler deletes such records again once a day (with `INKU_DB_BACKUP_SCHEDULER=0`, only the deletion on saving remains). Works, lineage, links and busy records stay.
 
 | API | What it does |
 |---|---|
 | `POST /api/settings/database/vacuum` | Runs the compaction and returns `before_bytes` and `after_bytes`. 400 if another restore or maintenance is running |
-| `GET` / `PUT /api/settings/execution-retention` | Reads or saves the retention (`retention_days` is 1 to 36500, `null` for indefinite). Saving a number prunes once at that moment |
+| `GET` / `PUT /api/settings/execution-retention` | Reads or saves the retention (`retention_days` is 1 to 36500, `null` for indefinite). Saving a number prunes at that moment, and then once a day |
 
 Lineage connects only explicit creation operations. It is never inferred from similarity, identical descriptions, or timestamps. Permanent removal of a regular-history work may leave a content-free tombstone so the lineage path remains recorded.
 

@@ -78,12 +78,18 @@ _stage_stats = {
 class _RenderCapacity:
     """描画スロット。上限は管理者設定で実行中に変更できるため、固定長の
     BoundedSemaphore ではなく上限と使用数を明示的に持つ。acquire は待たない
-    (満杯なら即 False) 従来どおりの挙動。"""
+    (満杯なら即 False) 従来どおりの挙動。待つ側は wait_for_free で空きの
+    知らせを待ってから acquire し直す。"""
 
     def __init__(self, limit: int) -> None:
-        self._lock = Lock()
+        self._lock = Condition(Lock())
         self._limit = max(1, limit)
         self._active = 0
+
+    def wait_for_free(self, timeout: float) -> bool:
+        """Wait until a slot is free or ``timeout`` passes; does not take it."""
+        with self._lock:
+            return self._lock.wait_for(lambda: self._active < self._limit, max(0.0, timeout))
 
     @property
     def limit(self) -> int:
@@ -98,6 +104,7 @@ class _RenderCapacity:
     def set_limit(self, limit: int) -> None:
         with self._lock:
             self._limit = max(1, limit)
+            self._lock.notify_all()
 
     def acquire(self) -> bool:
         with self._lock:
@@ -109,6 +116,7 @@ class _RenderCapacity:
     def release(self) -> None:
         with self._lock:
             self._active = max(0, self._active - 1)
+            self._lock.notify_all()
 
 
 _render_slots = _RenderCapacity(max(1, int(os.getenv("INKU_RENDER_CONCURRENCY", "2"))))

@@ -346,7 +346,15 @@ class CandidateExecution:
             allowed.add("render")
         if payload.get("tag") not in allowed:
             raise CandidateHostError("unsupported_author_action")
-        with self._lock:
+        if payload["tag"] == "render":
+            # Wait for the account's turn and a render slot before taking this
+            # run's lock: the wait can last 30 seconds, and every reader of the
+            # run (view, wait_for_change, a discard) needs the lock.
+            from .api_core.rendering import _render_capacity
+            capacity = _render_capacity(self.owner_id)
+        else:
+            capacity = nullcontext()
+        with capacity, self._lock:
             if self._snapshot is None:
                 raise CandidateHostError("execution_not_started")
             if self._pending_host_failure is not None:
@@ -581,24 +589,24 @@ class CandidateExecution:
         svg_limit = None
         if payload.get("tag") == "render":
             from .api_core.rendering import (
-                _generated_svg_limit_bytes, _render_capacity,
+                _generated_svg_limit_bytes,
                 _svg_limit_binding_unavailable, _validate_generated_svg,
             )
             render_step = getattr(self.binding, "step_with_svg_limit", None)
             if not callable(render_step):
                 raise _svg_limit_binding_unavailable()
-            with _render_capacity(self.owner_id):
-                svg_limit = _generated_svg_limit_bytes()
-                output_bytes, svg = render_step(snapshot_bytes, input_bytes, svg_limit)
-                if svg is not None:
-                    from fastapi import HTTPException
-                    try:
-                        _validate_generated_svg(svg, svg_limit)
-                    except HTTPException as error:
-                        self.context["svg_refusal"] = error.detail
-                        if self.on_render_refusal is not None:
-                            self.on_render_refusal(state, error.detail)
-                        raise
+            # command() holds the render capacity around the run's lock.
+            svg_limit = _generated_svg_limit_bytes()
+            output_bytes, svg = render_step(snapshot_bytes, input_bytes, svg_limit)
+            if svg is not None:
+                from fastapi import HTTPException
+                try:
+                    _validate_generated_svg(svg, svg_limit)
+                except HTTPException as error:
+                    self.context["svg_refusal"] = error.detail
+                    if self.on_render_refusal is not None:
+                        self.on_render_refusal(state, error.detail)
+                    raise
         else:
             output_bytes = self.binding.step(snapshot_bytes, input_bytes)
         if len(output_bytes) > limits["max_output_bytes"]:

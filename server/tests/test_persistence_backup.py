@@ -43,6 +43,7 @@ def test_cleanup_keeps_recent_and_parent_of_saved_child(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "SessionLocal", sessionmaker(bind=engine))
     monkeypatch.setattr(db, "get_db_backup_settings", lambda: settings)
     monkeypatch.setattr(db, "_write_app_setting", lambda key, value: value)
+    monkeypatch.setattr(db, "_update_app_setting", lambda key, change: settings.update(change(dict(settings))) or settings)
     monkeypatch.setattr(db, "require_background_write", lambda: None)
     monkeypatch.setattr(db, "_now_ms", lambda: 1_000_000_000)
     monkeypatch.setattr(pipeline_runtime, "get_service", lambda: Service())
@@ -60,6 +61,7 @@ def test_cleanup_is_recorded_as_skipped_when_writes_are_locked(monkeypatch):
     settings = {**backup.DB_BACKUP_DEFAULT_SETTINGS}
     monkeypatch.setattr(db, "get_db_backup_settings", lambda: settings)
     monkeypatch.setattr(db, "_write_app_setting", lambda key, value: value)
+    monkeypatch.setattr(db, "_update_app_setting", lambda key, change: settings.update(change(dict(settings))) or settings)
     def locked():
         raise RuntimeError("database_write_locked")
     monkeypatch.setattr(db, "require_background_write", locked)
@@ -82,6 +84,9 @@ class _SettingStore:
         self.value = dict(value)
         self.writes.append((key, dict(value)))
         return value
+
+    def update(self, key: str, change) -> dict:
+        return self.write(key, change(self.read(key)))
 
 
 def _sqlite_database(path: Path, marker: str = "source") -> Path:
@@ -194,6 +199,7 @@ def test_db_facade_observes_runtime_monkeypatch_seams(
     monkeypatch.setattr(db, "_now_ms", lambda: int(datetime(2030, 1, 2, 3, 4, 5).timestamp() * 1000))
     monkeypatch.setattr(db, "_read_app_setting", first_store.read)
     monkeypatch.setattr(db, "_write_app_setting", first_store.write)
+    monkeypatch.setattr(db, "_update_app_setting", first_store.update)
     first = db.create_db_backup(manual=True)
 
     assert Path(first["path"]).parent == tmp_path / "first" / "manual"
@@ -205,6 +211,7 @@ def test_db_facade_observes_runtime_monkeypatch_seams(
     monkeypatch.setattr(db, "_now_ms", lambda: int(datetime(2031, 2, 3, 4, 5, 6).timestamp() * 1000))
     monkeypatch.setattr(db, "_read_app_setting", second_store.read)
     monkeypatch.setattr(db, "_write_app_setting", second_store.write)
+    monkeypatch.setattr(db, "_update_app_setting", second_store.update)
     second = db.create_db_backup(manual=True)
 
     second_path = Path(second["path"])

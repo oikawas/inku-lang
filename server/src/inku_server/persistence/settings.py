@@ -615,20 +615,41 @@ class AppSettingsStore:
 
     def write(self, key: str, value: dict) -> dict:
         with self.session_factory() as session:
-            row = session.get(AppSettingRow, key)
-            if row:
-                row.value = json.dumps(value, ensure_ascii=False)
-                now = self.now_ms()
-                row.at = max(now, (row.at or 0) + 1) if key == MODEL_SETTINGS_KEY else now
-            else:
-                row = AppSettingRow(
-                    key=key,
-                    value=json.dumps(value, ensure_ascii=False),
-                    at=self.now_ms(),
-                )
-                session.add(row)
+            self._put(session, session.get(AppSettingRow, key), key, value)
             session.commit()
             return value
+
+    def update(self, key: str, change: Callable[[dict | None], dict]) -> dict:
+        """Read, change and write one setting under the SQLite write lock.
+
+        A plain read followed by ``write`` loses whatever another writer stored
+        in between; ``change`` gets the value as stored now and returns the value
+        to store.
+        """
+        with self.session_factory() as session:
+            if session.get_bind().dialect.name == "sqlite":
+                session.connection().exec_driver_sql("BEGIN IMMEDIATE")
+            row = session.get(AppSettingRow, key)
+            try:
+                current = json.loads(row.value or "{}") if row else None
+            except json.JSONDecodeError:
+                current = None
+            value = change(current if isinstance(current, dict) else None)
+            self._put(session, row, key, value)
+            session.commit()
+            return value
+
+    def _put(self, session: Session, row: AppSettingRow | None, key: str, value: dict) -> None:
+        if row:
+            row.value = json.dumps(value, ensure_ascii=False)
+            now = self.now_ms()
+            row.at = max(now, (row.at or 0) + 1) if key == MODEL_SETTINGS_KEY else now
+        else:
+            session.add(AppSettingRow(
+                key=key,
+                value=json.dumps(value, ensure_ascii=False),
+                at=self.now_ms(),
+            ))
 
 
 @dataclass(frozen=True)
@@ -659,6 +680,17 @@ class ModelSettingsStore:
     def update(self, settings: dict) -> dict:
         stored = self.storage(settings)
         self.app_settings.write(MODEL_SETTINGS_KEY, stored)
+        invalidate_model_cache()
+        return self.normalize(stored)
+
+    def change(self, change: Callable[[dict], dict]) -> dict:
+        """Apply ``change`` to the settings as stored now, under the write lock.
+
+        A caller that read the settings before slow work (a provider's model
+        list) would otherwise write that old copy back over another
+        administrator's change made meanwhile.
+        """
+        stored = self.app_settings.update(MODEL_SETTINGS_KEY, lambda current: self.storage(change(self.normalize(current))))
         invalidate_model_cache()
         return self.normalize(stored)
 
@@ -813,13 +845,15 @@ class RenderLimitSettingsStore:
         a caller that sent a self-contradicting set gets the corrected one, not its
         own input echoed.
         """
-        current = self.get()
-        if isinstance(settings, dict):
-            current.update(
-                {key: value for key, value in settings.items() if key in current}
-            )
-        clean = self.normalize(current)
-        return self.app_settings.write(RENDER_LIMIT_SETTINGS_KEY, clean)
+        def change(stored: dict | None) -> dict:
+            current = self.normalize(stored)
+            if isinstance(settings, dict):
+                current.update(
+                    {key: value for key, value in settings.items() if key in current}
+                )
+            return self.normalize(current)
+
+        return self.app_settings.update(RENDER_LIMIT_SETTINGS_KEY, change)
 
 
 @dataclass(frozen=True)
@@ -931,6 +965,10 @@ class UserSettingsUpdater:
             raise ValueError("invalid history strip fields")
         providers = self.model_settings_fn().get("providers", {}) if model_settings is not None and self.model_settings_fn else None
         with self.session_factory() as session:
+            if model_settings is not None and session.get_bind().dialect.name == "sqlite":
+                # The model settings are merged into the stored ones; read and
+                # write them under one write lock so a concurrent save is kept.
+                session.connection().exec_driver_sql("BEGIN IMMEDIATE")
             row = session.get(UserAccountRow, user_id)
             if not row:
                 return None

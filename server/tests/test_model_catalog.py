@@ -174,6 +174,9 @@ def test_a_model_first_met_in_a_fetched_list_takes_what_the_catalog_knows(monkey
             saved.update(settings)
             return settings
 
+        def change_model_settings(self, change):
+            return self.update_model_settings(change(self.get_model_settings()))
+
     monkeypatch.setattr(settings_routes, "_db", Store())
     monkeypatch.setattr(settings_routes, "_fetch_provider_model_list",
                         lambda provider_id, current: [{"id": "gpt-6-sol", "label": "gpt-6-sol"}, {"id": "dall-e-3", "label": "dall-e-3"}])

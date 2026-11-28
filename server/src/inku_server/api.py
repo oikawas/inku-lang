@@ -40,7 +40,17 @@ from .api_core.routers import public, auth, me, plugins, settings, users, histor
 
 
 _DB_BACKUP_SCHEDULER_TICK_SECONDS = 60
+# The first check waits a little after start, so a restart does not copy the
+# database while the Server is still warming up.
+_DB_BACKUP_SCHEDULER_START_DELAY_SECONDS = 180
+_DB_BACKUP_RETRY_MIN_SECONDS = 300
+_DB_BACKUP_RETRY_MAX_SECONDS = 3600
 _ANYIO_THREAD_TOKENS = max(1, int(os.getenv("INKU_ANYIO_THREAD_TOKENS", "100")))
+
+
+def _db_backup_retry_seconds(failures: int) -> int:
+    """Wait 5 minutes after the first failure, doubling up to an hour."""
+    return min(_DB_BACKUP_RETRY_MAX_SECONDS, _DB_BACKUP_RETRY_MIN_SECONDS * 2 ** max(0, failures - 1))
 
 
 async def _db_backup_scheduler_loop() -> None:
@@ -48,19 +58,38 @@ async def _db_backup_scheduler_loop() -> None:
 
     A coarse tick is deliberate: a missed or late wake-up delays a copy, it
     never skips one, because the schedule is derived from the last backup's
-    timestamp rather than from this loop's own cadence.
+    timestamp rather than from this loop's own cadence. A failing copy is
+    retried after a growing wait instead of every minute: each try copies the
+    whole database. The same tick applies the execution record retention once
+    a day.
     """
+    await asyncio.sleep(_DB_BACKUP_SCHEDULER_START_DELAY_SECONDS)
+    failures = 0
     while True:
+        wait = _DB_BACKUP_SCHEDULER_TICK_SECONDS
         try:
             result = await asyncio.to_thread(_db.ensure_scheduled_db_backup)
         except asyncio.CancelledError:
             raise
         except Exception:
-            _logger.exception("scheduled DB backup failed; will retry on the next tick")
+            failures += 1
+            wait = _db_backup_retry_seconds(failures)
+            _logger.exception("scheduled DB backup failed; will retry in %d seconds", wait)
         else:
+            failures = 0
             if result is not None:
                 _logger.info("scheduled DB backup written to %s", result["path"])
-        await asyncio.sleep(_DB_BACKUP_SCHEDULER_TICK_SECONDS)
+        try:
+            pruned = await asyncio.to_thread(_db.prune_expired_execution_records)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            _logger.exception("execution record retention failed; will retry on the next tick")
+        else:
+            if pruned is not None:
+                _logger.info("execution record retention removed %d executions and %d observations",
+                             pruned["executions"], pruned["observations"])
+        await asyncio.sleep(wait)
 
 
 @asynccontextmanager

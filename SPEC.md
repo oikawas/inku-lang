@@ -4830,7 +4830,7 @@ and four generations. Manual backups can be created immediately and are stored
 separately from the automatic generation limit. Backup and restore use the
 SQLite file boundary.
 
-An administrator may explicitly compact the database; writes stop during compaction and its size before and after is shown. Execution records are retained indefinitely by default. Saving a retention period removes older finished executions and provider observations. Documents linked to works remain. Unlinked documents can be removed at the end of a request, through the discard endpoint, or after a verified backup. Documents needed by children or running executions remain, and backup cleanup has a seven-day default grace period.
+An administrator may explicitly compact the database; writes stop during compaction and its size before and after is shown. Execution records are retained indefinitely by default. Saving a retention period removes older finished executions and provider observations at once, and the backup scheduler removes them again once a day while the period is set (with `INKU_DB_BACKUP_SCHEDULER=0` only the removal on saving remains). Documents linked to works remain. Unlinked documents can be removed at the end of a request, through the discard endpoint, or after a verified backup. Documents needed by children or running executions remain, and backup cleanup has a seven-day default grace period.
 
 `POST /api/pipeline/executions/{execution_id}/discard` discards an owner's unwanted execution. An optional `revision` keeps a document that has since changed. The outcome is `discarded`, `absent`, or `kept` with a reason. Documents needed by saved works, children, or active executions are kept.
 
@@ -4843,7 +4843,11 @@ Scheduled backups are taken by a resident scheduler owned by the application
 lifespan, which asks once a minute whether a backup is due.  `INKU_DB_BACKUP_SCHEDULER=0`
 removes it.  **The one-minute tick is deliberately coarse**: because the due
 moment comes from the last backup rather than from the loop's own period, a late
-wake-up delays a copy instead of skipping one.  **Reading the settings status
+wake-up delays a copy instead of skipping one.  The first check waits three
+minutes after the Server starts.  A copy that fails is retried after five
+minutes, the wait doubling up to an hour, because every try copies the whole
+database; a copy whose time could not be recorded is removed.  The same tick
+applies the execution record retention once a day.  **Reading the settings status
 endpoint does not create a backup.**  Until v2.9.7 that endpoint was the only
 trigger, which meant an interval of N days was really "whenever an admin next
 opened the panel after N days had passed", and it also meant that merely

@@ -92,6 +92,12 @@ class _Session:
     def commit(self) -> None:
         self.events.append("commit")
 
+    def get_bind(self) -> object:
+        return SimpleNamespace(dialect=SimpleNamespace(name="sqlite"))
+
+    def connection(self) -> object:
+        return SimpleNamespace(exec_driver_sql=lambda sql: self.events.append(("sql", sql)))
+
     def refresh(self, row: object) -> None:
         self.events.append(("refresh", row))
 
@@ -205,7 +211,9 @@ def test_user_settings_preserves_json_merge_transaction_and_exceptions(
     assert json.loads(row.model_settings) == {
         "current": {}, "patch": {"stage1_model": "example:model"}
     }
+    # The model settings are merged into the stored ones under one write lock.
     assert session.events == [
+        ("sql", "BEGIN IMMEDIATE"),
         ("get", "user_accounts", "u"),
         "commit",
         ("refresh", row),

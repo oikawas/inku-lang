@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Core: `composition_rules` now includes `rereads_unchanged` in `derivation_kinds`. It is true only for `composition_form_change` and `model_comparison`, which redraw even when the description's words are unchanged; hosts can use it to refuse those operations on description-locked works.
-
 - Swift's stop button and the running marks of the Create screen's input tabs now move at 30 frames a second, as the mascots do. They drew on every screen refresh, and the tab's two marks kept moving while the screen was covered or with drawing motion off; now they hold still then (the stop button as before, the tab's light at the middle).
 
 - Swift no longer empties the ChatGPT model list when reading the publication fails. Since the start-up copy of 11-28, one failed read at launch emptied the list and drawing stopped. Like the Server, a failed read now changes nothing, and the next model list reads it again; only signing out (not signed in) clears the list.
@@ -859,6 +857,11 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.434 (2026-11-29 / Build 1510)
+
+- Server and Web now read the canvas ratio declared in DDL from the shared core. Server also uses core rules to decide which redraws a description-locked work permits.
+- Core: `composition_rules` now includes `rereads_unchanged` in `derivation_kinds`. It is true only for `composition_form_change` and `model_comparison`, which redraw even when the description's words are unchanged; hosts can use it to refuse those operations on description-locked works.
 
 ## v2.15.433 (2026-11-29 / Build 1509)
 

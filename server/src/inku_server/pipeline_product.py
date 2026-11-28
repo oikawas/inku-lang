@@ -564,13 +564,15 @@ class ProductPipelineEffects:
                 # with its composition and laws then chooses its colors before
                 # the commit (2026-10-26); the core asks no other run.
                 config["description_ddl"] = {"review": reads_images(), "colors": True}
-            for stage in (() if kind == "image" else
-                          (("stage1", "stage2") if kind == "description" else ("stage2",))):
-                if not _model_offered_to(
-                    actor, selected[f"{stage}_model"], stage=stage, purpose="llm", settings=model_settings, operation="pipeline",
-                    resolved=(provider, model_id), normalized_settings=model_settings
-                ):
-                    raise CandidateHostError("model_not_offered")
+            # Both stages draw with the one resolved model, and the check is
+            # given that resolution, so the stage does not change its answer:
+            # asking once spares a second ChatGPT check (11-28 review D4).
+            if kind != "image" and not _model_offered_to(
+                actor, model, stage="stage1" if kind == "description" else "stage2", purpose="llm",
+                settings=model_settings, operation="pipeline",
+                resolved=(provider, model_id), normalized_settings=model_settings
+            ):
+                raise CandidateHostError("model_not_offered")
         except ChatGPTError as error:
             code = "chatgpt_transport_unavailable" if error.failure in {"transport_unavailable", "transport_timeout"} else error.code
             raise CandidateHostError(code) from None

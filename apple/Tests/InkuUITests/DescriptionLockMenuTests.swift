@@ -44,4 +44,30 @@ final class DescriptionLockMenuTests: XCTestCase {
         await app.loadWorkActionStates(workIDs: works.map(\.id))
         XCTAssertEqual(works.map { app.workActionState(for: $0) }, [.description, .lockedDescription, .lockedDescription, .description])
     }
+
+    @MainActor func testImageAndUnavailableSelectionAreNotSourceLocked() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-lock-selection-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("works.sqlite")
+        let database = try InkuDatabase(url: url)
+        let image = SavedWork(id: "image", at: 1, input: "image", score: "{}", svg: "<svg/>", lineageNodeID: "n-image")
+        let unavailable = SavedWork(id: "unavailable", at: 2, input: "old", score: "{}", svg: "<svg/>", lineageNodeID: "n-unavailable")
+        for work in [image, unavailable] {
+            try await database.save(work, node: LineageNode(id: work.lineageNodeID!, historyID: work.id, at: work.at))
+        }
+        var sqlite: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(url.path, &sqlite), SQLITE_OK)
+        defer { sqlite3_close(sqlite) }
+        let context = #"{"schema":"inku.saved-work-context.v1","config":{},"render":{},"authority":{"authority":"ddl_authoritative","origin":"stage1_generated","revision":"1"},"image_ddl":{}}"#
+        XCTAssertEqual(sqlite3_exec(sqlite, "INSERT INTO imported_performance_contexts(work_id, context) VALUES ('image', CAST('\(context)' AS BLOB))", nil, nil, nil), SQLITE_OK)
+        let app = AppModel(databaseURL: url)
+        await app.initialize()
+        await app.loadWorkActionStates(workIDs: [image.id, unavailable.id])
+        await app.selectWork(image)
+        XCTAssertEqual(app.workActionState(for: image), .image)
+        XCTAssertFalse(app.sourceLocked)
+        await app.selectWork(unavailable)
+        XCTAssertEqual(app.workActionState(for: unavailable), .unavailable)
+        XCTAssertFalse(app.sourceLocked)
+    }
 }

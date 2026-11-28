@@ -11,7 +11,6 @@ public enum CoreDerivations {
     }()
 
     public static func copiesComposition(_ kind: String?) -> Bool { kinds[kind ?? ""]?["copies_composition_record"] == .bool(true) }
-    public static func readsDescription(_ kind: String) -> Bool { kinds[kind]?["reads_description"] == .bool(true) }
 
     public static func requireWritable(_ kind: String) throws {
         guard kinds[kind]?["writable"] == .bool(true) else {

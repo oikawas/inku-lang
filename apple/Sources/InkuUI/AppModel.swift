@@ -348,8 +348,8 @@ public final class AppModel {
     }
 
     public var sourceLocked: Bool {
-        guard let id = selectedWorkID else { return authoringAuthority == "ddl_authoritative" }
-        return workActionStates[id]?.canReadDescription != true
+        guard let id = selectedWorkID, let state = workActionStates[id] else { return authoringAuthority == "ddl_authoritative" }
+        return state == .lockedDescription || state == .userDDL
     }
     public var developerModeEnabled: Bool { ProviderObservationPolicy.developerModeEnabled }
 
@@ -1304,9 +1304,9 @@ public final class AppModel {
         if mode == "description", !SettingsModel.isModelAvailable(nextDrawingModelReference, settings: settings) {
             throw HostError("drawing_model_not_available")
         }
-        // Description-reading derivations are unavailable while the saved work is locked.
+        // A locked work accepts unchanged words except for the two rereading forks.
         if parentWorkID != nil && mode == "description" && sourceLocked,
-           try (CoreDerivations.readsDescription(derivationKind) || parentWorkID != selectedWorkID
+           try (DescriptionLabels.alwaysRereads(derivationKind) || parentWorkID != selectedWorkID
             || DescriptionLabels.rewords(description ?? descriptionText, selectedWork?.effectiveSourceText ?? "")) {
             throw HostError("description_source_locked")
         }
@@ -1743,7 +1743,7 @@ public final class AppModel {
         let config = try ExactJSON(data: saved.configuration)
         let options = try ExactJSON(data: saved.renderOptions)
         let held = try await descriptionLocked(workID: work.id)
-        let reading = kind == "model_comparison" || formChange
+        let reading = DescriptionLabels.alwaysRereads(kind)
         if held && reading { throw HostError("description_source_locked") }
         let language = work.instructionLangResolved ?? config["language"].string ?? instructionLanguage(for: work.effectiveSourceText)
         guard let renderSeed = work.renderSeed ?? options["render_seed"].string ?? options["render_seed"].number,

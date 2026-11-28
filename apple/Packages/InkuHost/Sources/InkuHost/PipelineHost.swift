@@ -97,11 +97,11 @@ public actor PipelineHost {
             request.inheritedImageDDL = imageDDL
             request.imageProvenance = parent.imageProvenance
         }
-        // A locked work cannot enter a description-reading derivation, including unchanged text.
+        // A locked work allows its unchanged description except for the two rereading forks.
         try CompositionForm.validate(request)
         if !request.authoring.isDirect, let parentID = request.parentWorkID,
            try await descriptionLocked(workID: parentID) {
-            if CoreDerivations.readsDescription(request.derivationKind) { throw HostError("description_source_locked") }
+            if DescriptionLabels.alwaysRereads(request.derivationKind) { throw HostError("description_source_locked") }
             guard let parent = try await database.work(id: parentID),
                   try !DescriptionLabels.rewords(request.description, parent.effectiveSourceText) else {
                 throw HostError("description_source_locked")

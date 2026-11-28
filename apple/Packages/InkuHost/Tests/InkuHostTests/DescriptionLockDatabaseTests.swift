@@ -29,16 +29,22 @@ final class DescriptionLockDatabaseTests: XCTestCase, @unchecked Sendable {
         let host = PipelineHost(database: db)
         let locked = try await host.descriptionLocks(workIDs: rows.map(\.0))
         XCTAssertEqual(locked, ["root": false, "edit": true, "color": true, "reread": false, "dangling": false])
-        let request = GenerationRequest(authoring: .description("different words", autoCatalog: false),
-            configuration: Data(#"{"compiler":{}}"#.utf8), renderOptions: Data(#"{"render_seed":"1"}"#.utf8), clipPolicy: Data("{}".utf8),
-            parentWorkID: "color", derivationKind: "description_edit")
+        var request = try fixture(.description("different words", autoCatalog: false))
+        request.parentWorkID = "color"; request.derivationKind = "description_edit"
+        request.noProviderEffects = true
         do { _ = try await host.generate(request); XCTFail("Locked descendant accepted a new description") }
         catch let error as HostError { XCTAssertEqual(error.code, "description_source_locked") }
         var same = request
         same.authoring = .description("original", autoCatalog: false)
         same.description = "original"
-        do { _ = try await host.generate(same); XCTFail("Locked descendant reread its unchanged description") }
-        catch let error as HostError { XCTAssertEqual(error.code, "description_source_locked") }
+        let accepted = try await host.generate(same)
+        XCTAssertNotEqual(accepted.phase, "failed")
+        for kind in ["model_comparison", "composition_form_change"] {
+            var reread = same
+            reread.derivationKind = kind
+            do { _ = try await host.generate(reread); XCTFail("Locked descendant accepted \(kind)") }
+            catch let error as HostError { XCTAssertEqual(error.code, "description_source_locked") }
+        }
         XCTAssertEqual(sqlite3_exec(sqlite, "DELETE FROM lineage_nodes WHERE id = 'n-root'", nil, nil, nil), SQLITE_OK)
         let incomplete = try await host.descriptionLocks(workIDs: ["dangling"])
         XCTAssertEqual(incomplete["dangling"], true)

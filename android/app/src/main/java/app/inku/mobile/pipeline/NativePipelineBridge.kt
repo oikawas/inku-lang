@@ -21,6 +21,8 @@ object NativePipelineBridge : SharedPipelineBinding {
     external override fun explainPluginDiagnostics(inputBytes: ByteArray): ByteArray
     external override fun recompose(inputBytes: ByteArray): ByteArray
     external fun chunkMoves(inputBytes: ByteArray): ByteArray
+    /** The core's composition rules (`composition_rules_json`): the metadata a refinement edge records. */
+    external fun compositionRules(inputBytes: ByteArray): ByteArray
     external override fun retouch(inputBytes: ByteArray): ByteArray
     external override fun savedVariants(inputBytes: ByteArray): ByteArray
     external override fun providerWire(inputBytes: ByteArray): ByteArray

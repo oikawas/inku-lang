@@ -1,5 +1,15 @@
 # inku Android 実装メモ
 
+## 2026-11-28 「配置を変える」「構図と法則を変える」の保存を決まりに揃え、4 つの再試行の予算を書く
+
+core のレビューの step 1（作者の 15:26 の裁定、描画セッション-claude の依頼）。
+
+- 「配置を変える」（物の置き場）：辺の種類を `layout_change`、metadata を `{"place": {title, thing, at_from, at}}` にした（SPEC §12.6.3）。`place` は core の `chunk_moves` の action `place` の答えをそのまま使い、metadata は core の構図の決まり（`composition_rules_json` の action `metadata`）に作らせる。親の描画の種と構図の種を引き継ぐ（Swift と同じ）。前は `chunk_move`・`{chunk, at}` で書き、Android の表に無い種類なので保存で断られていた。
+- 「構図と法則を変える」：metadata を core が作る鍵にした。法則を変える時 `{main_law_from, main_law_to, form}`、型だけの時 `{form_from, form_to}`。from は親の作品自身の構図の答え（`description_ddl.composition.answer`、Server と同じ）。親の記述が指示書で固定されていれば、送る前に core が断る。
+- 派生の種類の表と、記述を読み直す種類（`DescriptionLock`）に `composition_form_change` を足した（Server と同じ 7 種）。札は「構図と法則」。
+- JNI に `compositionRules` を足した（`inku-render-android` の口だけで、core の中身は変えない）。
+- `sketch_retry`・`composition_retry`・`laws_retry`・`colors_retry` を Stage 1 の予算で書く（Server の `pipeline_defaults.py` と同じ）。
+
 ## 2026-11-28 「思考を表示」の設定を消した
 
 作者の裁定（Server・Web のソースレビュー、08:22）「`include_thinking` は Server の欄と Web・CLI・Android の送る側を消す」による。Android は Server へ送っておらず、この値は描画に渡っていなかった（core も読まない）。モデル選択の窓の「思考を表示」の切り替え（qwen3 の時だけ出ていた）、状態の `includeThinking`、設定の `include_thinking` の保存と読み戻し、`model_selection` の `include_thinking` の欄を消した。保存済みの `include_thinking` の設定の行は消さず、読まない。
@@ -830,7 +840,7 @@ LiteRT-LMは0.17.1を使う。端末providerは `ModelRequest.tool.parametersJso
 
 ## 2026-10-03 下絵の後の構図と読み
 
-共有SPEC §12.6.2の構図を新規設定へ取り込む。雲のモデルは `composition: {"read": true}` とし、下絵の後・可視DDLのcommit前に `read_composition` を描画モデルで、型を埋めると同じ最大token・sampling（OpenAI互換は温度0.3、2026-10-06に揃えた）で送り、`composition_read` を返す。読みの再試行は共有coreが `composition_retry`、無ければ `catalog_retry` の予算で行う。端末のLiteRT Gemma 4 E2Bは作者の判断どおり `read: false` とし、読みの要求を送らず既定の読みで構図を入れる。
+共有SPEC §12.6.2の構図を新規設定へ取り込む。雲のモデルは `composition: {"read": true}` とし、下絵の後・可視DDLのcommit前に `read_composition` を描画モデルで、型を埋めると同じ最大token・sampling（OpenAI互換は温度0.3、2026-10-06に揃えた）で送り、`composition_read` を返す。読みの再試行は共有coreが `composition_retry` の予算で行う。Androidは `composition_retry` を Server と同じく Stage 1 の予算（`stage1_retry` と同じ値）で書く（2026-11-28。前は書かず、coreが `catalog_retry` の 1 回 120 秒に落としていた）。端末のLiteRT Gemma 4 E2Bは作者の判断どおり `read: false` とし、読みの要求を送らず既定の読みで構図を入れる。
 
 Geminiへ渡す応答の型は、各objectの `propertyOrdering` に沿って `properties` を書き、要旨 `thesis` を先頭にする。指名されない項目も残す。読みが使えない場合と構図を入れられない場合はcoreの既定の読み／下絵のままのcommitへ進み、Android hostは止めない。新しいsnapshot欄と出来事は共有coreの記録として保持し、読みの段を進み具合やプロンプトのタブへ加えない。
 
@@ -966,7 +976,7 @@ Androidの固定色カタログ13件はServerと同じID、色map、paletteを�
 
 共有仕様§12.6.1に従い、写生は描画ごとに作者が選ぶ。既定は「なし」で、記述ごとに要否を決める自動modeは置かない。開始入力と記述からの再生成には`sketch`を渡し、`{"mode":"off"}`、作者が選ぶ`{"mode":"on"}`、作者が直した文または保存済み文を使う`{"mode":"supplied","text":"..."}`を区別する。suppliedでは写生providerを呼ばない。
 
-`on`では描画モデルで、指示書を書く前に`generate_sketch`を任意effectとして実行し、prompt `inku.sketch-supplement-prompt.v1`への応答JSON `{"sketch":"..."}`から`sketch_generated`を作り、その文を下絵へ渡す。失敗時の再試行予算は`sketch_retry`（未設定なら`catalog_retry`）を使う。写生を作者確認で止めず、provider失敗は`fallback`として記述だけで続行し、空の応答は`not_needed`として記述だけで続行する。snapshotの状態は`pending`、`supplemented`、`not_needed`、`fallback`、`supplied`を表す。保存時は`supplemented`または`supplied`の文を`sketch_text`へ保存し、`sketch_grain`はnullとする。`not_needed`と`fallback`はそれぞれ状態だけを保存し、写生記録がない場合は`off`である。`sketch_state`には`supplemented`と`not_needed`を含める。
+`on`では描画モデルで、指示書を書く前に`generate_sketch`を任意effectとして実行し、prompt `inku.sketch-supplement-prompt.v1`への応答JSON `{"sketch":"..."}`から`sketch_generated`を作り、その文を下絵へ渡す。失敗時の再試行予算は`sketch_retry`を使い、Androidは Server と同じく Stage 1 の予算で書く（2026-11-28。前は書かず、`catalog_retry`に落ちていた）。写生を作者確認で止めず、provider失敗は`fallback`として記述だけで続行し、空の応答は`not_needed`として記述だけで続行する。snapshotの状態は`pending`、`supplemented`、`not_needed`、`fallback`、`supplied`を表す。保存時は`supplemented`または`supplied`の文を`sketch_text`へ保存し、`sketch_grain`はnullとする。`not_needed`と`fallback`はそれぞれ状態だけを保存し、写生記録がない場合は`off`である。`sketch_state`には`supplemented`と`not_needed`を含める。
 
 通常のなし／あり選択はAndroidの描画設定に置き、既定をなしとする。作品からの「写生なし／ありで描き直す」は選択作品の子を系譜へ保存し、派生種別には既存の`sketch_grain_change`を使う。metadataは`from_sketch_state`と`to_sketch_mode`を記録する。旧`fine`／`coarse`は保存済み作品の表示と再描画時の選択判定にのみ使い、新しい写生の入力や保存には使わない。
 

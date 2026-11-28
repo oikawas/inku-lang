@@ -24,13 +24,15 @@ class DerivationKindTest {
      * The registry also keeps `variation` readable: the server stopped accepting
      * it on 2026-10-04, and the edges saved before still have to show a label.
      * The fixture's `derivation_kinds` was rebaked from
-     * `persistence/history.py` on 2026-10-18; its cases were not.
+     * `persistence/history.py` on 2026-10-18; its cases were not. On
+     * 2026-11-28 `chunk_move` and `composition_form_change` were added to it
+     * by hand from the same set (twenty-three).
      */
     @Test
     fun derivationKindRegistry_isTheServersKindsAndTheRetiredVariation() {
         val kinds = serverKinds()
 
-        assertEquals(21, kinds.size)
+        assertEquals(23, kinds.size)
         assertEquals((kinds + "variation").sorted(), DerivationKindRegistry.KINDS)
     }
 
@@ -50,7 +52,11 @@ class DerivationKindTest {
                 )
             }
         }
-        assertEquals(22, DerivationKindRegistry.ALL_INFOS.size)
+        assertEquals(24, DerivationKindRegistry.ALL_INFOS.size)
+        // As on macOS and the web (derivation.ts).
+        assertEquals("構図と法則", InkuStringsJa.derivationLabel("composition_form_change"))
+        assertEquals("Composition and laws", InkuStringsEn.derivationLabel("composition_form_change"))
+        assertEquals("まとまりの手", InkuStringsJa.derivationLabel("chunk_move"))
         assertEquals("はめ込み", InkuStringsJa.derivationLabel("canvas_fit"))
         assertEquals("Fit", InkuStringsEn.derivationLabel("canvas_fit"))
 

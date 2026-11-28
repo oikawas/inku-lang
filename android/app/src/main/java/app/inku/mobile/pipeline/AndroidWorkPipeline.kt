@@ -1430,11 +1430,12 @@ class AndroidWorkPipeline(
         return NativePipelineBridge.chunkMoves(request.toString().encodeToByteArray()).toString(Charsets.UTF_8)
     }
 
+    /** The chunk moved to [at] by the core's `place`: the new DDL, and the `place` the edge records. */
     suspend fun applyWorkPlaceMove(
         item: HistoryItemEntity,
         chunk: String,
         at: String,
-    ): String {
+    ): WorkPlaceMove {
         val ddl = item.normalizedDdl?.takeIf { it.isNotBlank() }
             ?: throw PipelineHostException("no_ddl")
         val lang = InstructionLanguages.ofDdl(ddl, item.normalizedDdl, item.instructionLangResolved, "ja")
@@ -1460,9 +1461,11 @@ class AndroidWorkPipeline(
         if (response.optString("outcome") != "ok") {
             throw PipelineHostException(response.optString("detail").ifBlank { response.optString("reason", "place_failed") })
         }
-        return response.optString("ddl").takeIf { it.isNotBlank() }
+        val movedDdl = response.optString("ddl").takeIf { it.isNotBlank() }
             ?: response.optString("source").takeIf { it.isNotBlank() }
             ?: throw PipelineHostException("place_empty_ddl")
+        val place = response.optJSONObject("place") ?: throw PipelineHostException("place_missing")
+        return WorkPlaceMove(movedDdl, place)
     }
 
     companion object {
@@ -1485,6 +1488,9 @@ class AndroidWorkPipeline(
         private const val MAX_INPUT_CHARACTERS = 100_000
     }
 }
+
+/** A chunk moved by the core's `chunk_moves` action `place`: the DDL to draw and the answer's `place`. */
+data class WorkPlaceMove(val ddl: String, val place: JSONObject)
 
 internal fun buildCompositionRequestJson(
     enabled: Boolean,

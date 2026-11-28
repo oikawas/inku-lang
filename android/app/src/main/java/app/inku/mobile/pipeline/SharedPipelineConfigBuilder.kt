@@ -231,6 +231,13 @@ class SharedPipelineConfigBuilder(
             .put("catalog_retry", JSONObject(retry.toString()))
             .put("stage1_retry", retryPolicy(policy.stage1AttemptTimeoutMs, policy.stage1TotalTimeoutMs))
             .put("hole_retry", JSONObject(retry.toString()))
+            // The core falls back to catalog_retry (one 120 s attempt) for
+            // these four; the Server gives them the Stage 1 budget
+            // (pipeline_defaults.py), and so does this device.
+            .put("sketch_retry", retryPolicy(policy.stage1AttemptTimeoutMs, policy.stage1TotalTimeoutMs))
+            .put("composition_retry", retryPolicy(policy.stage1AttemptTimeoutMs, policy.stage1TotalTimeoutMs))
+            .put("laws_retry", retryPolicy(policy.stage1AttemptTimeoutMs, policy.stage1TotalTimeoutMs))
+            .put("colors_retry", retryPolicy(policy.stage1AttemptTimeoutMs, policy.stage1TotalTimeoutMs))
             // A run written from an image (SPEC §12.6.6) has the image stages;
             // the server sets the review round on for every such run.
             .also { config -> request.imageReview?.let { config.put("image", JSONObject().put("review", it)) } }

@@ -46,6 +46,7 @@ import app.inku.mobile.data.lineage.WorkLineageGenerations
 import app.inku.mobile.data.lineage.SubmitDerivationKind
 import app.inku.mobile.data.refinement.ComparisonPlanner
 import app.inku.mobile.data.refinement.MODEL_COMPARISON_MODE
+import app.inku.mobile.data.refinement.PaintSeeds
 import app.inku.mobile.data.refinement.RefinementElement
 import app.inku.mobile.data.refinement.RefinementParent
 import app.inku.mobile.data.refinement.RefinementPlan
@@ -1898,14 +1899,22 @@ class InkuViewModel @JvmOverloads constructor(
         val runId = beginDrawingRun(keepDescriptionParent = false)
         drawingJob = guardedScope.launch {
             try {
-                val movedDdl = withContext(Dispatchers.IO) {
-                    repository.applyWorkPlaceMove(item, chunkTitle, slotId)
+                // 「配置を変える」 is a `layout_change` with the core's `place`
+                // (SPEC 12.6.3, composition_rules.rs), drawn with the parent's
+                // render and composition seeds as the Swift host does.
+                val (moved, metadata) = withContext(Dispatchers.IO) {
+                    val moved = repository.applyWorkPlaceMove(item, chunkTitle, slotId)
+                    moved to repository.compositionEdgeMetadata(
+                        item,
+                        "layout_change",
+                        JSONObject().put("derivation_metadata", JSONObject().put("place", moved.place)),
+                    )
                 }
                 if (!isCurrentDrawingRun(runId)) return@launch
                 val saved = withContext(Dispatchers.IO) {
                     repository.composeFromDdl(
                         description = item.originalInput,
-                        ddl = movedDdl,
+                        ddl = moved.ddl,
                         catalogId = item.renderingCatalogId,
                         canvasAspect = item.renderingCanvasAspect,
                         stage1ModelId = item.stage1Model ?: current.selectedModelId,
@@ -1913,12 +1922,10 @@ class InkuViewModel @JvmOverloads constructor(
                         autoRepair = false,
                         lineage = LineageDeclaration(
                             parentNodeId = item.lineageNodeId,
-                            derivationKind = "chunk_move",
-                            derivationMetadata = mapOf(
-                                "chunk" to chunkTitle,
-                                "at" to slotId,
-                            ),
+                            derivationKind = "layout_change",
+                            derivationMetadata = metadata,
                         ),
+                        seeds = PaintSeeds.of(item),
                         instructionLang = item.instructionLangResolved ?: InstructionLanguages.AUTO,
                         uiLang = current.uiLanguage.code,
                         sourceText = item.sourceText,
@@ -1965,6 +1972,18 @@ class InkuViewModel @JvmOverloads constructor(
         drawingJob = guardedScope.launch {
             try {
                 val saved = withContext(Dispatchers.IO) {
+                    // The core writes the edge's keys from the parent's own
+                    // answer: {main_law_from, main_law_to, form} or
+                    // {form_from, form_to} (composition_rules.rs), and refuses a
+                    // parent held by its DDL before anything is sent.
+                    val metadata = repository.compositionEdgeMetadata(
+                        item,
+                        "composition_form_change",
+                        JSONObject().apply {
+                            form?.let { put("composition_form", it) }
+                            mainLaw?.let { put("composition_main_law", it) }
+                        },
+                    )
                     repository.paint(
                         description = sourceText,
                         catalogId = item.renderingCatalogId,
@@ -1975,10 +1994,7 @@ class InkuViewModel @JvmOverloads constructor(
                         lineage = LineageDeclaration(
                             parentNodeId = item.lineageNodeId,
                             derivationKind = "composition_form_change",
-                            derivationMetadata = buildMap {
-                                form?.let { put("composition_form", it) }
-                                mainLaw?.let { put("composition_main_law", it) }
-                            },
+                            derivationMetadata = metadata,
                         ),
                         instructionLang = InstructionLanguages.AUTO,
                         uiLang = current.uiLanguage.code,

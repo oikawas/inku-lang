@@ -19,7 +19,11 @@ object DerivationKindRegistry {
         "canvas_aspect_change",
         "canvas_fit",
         "catalog_change",
+        // The AI refinement's chunk move, removed on 2026-11-13. Kept, as on the
+        // Server, to read the children saved before; nothing here writes it.
+        "chunk_move",
         "color_arrangement_change",
+        "composition_form_change",
         "ddl_edit",
         "description_edit",
         "external_seed_change",

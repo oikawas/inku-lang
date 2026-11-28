@@ -35,6 +35,7 @@ object DescriptionLock {
         "model_comparison",
         "language_comparison",
         "canvas_aspect_change",
+        "composition_form_change",
     )
 
     private const val MAX_DEPTH = 256

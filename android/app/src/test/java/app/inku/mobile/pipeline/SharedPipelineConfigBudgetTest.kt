@@ -50,6 +50,23 @@ class SharedPipelineConfigBudgetTest {
         else -> value
     }
 
+    /**
+     * Without these four the core falls back to `catalog_retry` (one 120 s
+     * attempt); the Server gives each the Stage 1 budget (pipeline_defaults.py).
+     */
+    @Test
+    fun theSketchCompositionLawsAndColorsRetriesHaveTheStage1Budget() {
+        val config = JSONObject(
+            SharedPipelineConfigBuilder(RecordingBinding()).build(
+                SharedPipelineConfigRequest("ja", "square", "default", bundledPluginsEnabled = false),
+            ).configJson,
+        )
+        val stage1 = tree(config.getJSONObject("stage1_retry"))
+        listOf("sketch_retry", "composition_retry", "laws_retry", "colors_retry").forEach { key ->
+            assertEquals(key, stage1, tree(config.getJSONObject(key)))
+        }
+    }
+
     @Test
     fun aNewWorkIsCompiledUnderTheServerDefaultBudgetAndMacroRequest() {
         val binding = RecordingBinding()

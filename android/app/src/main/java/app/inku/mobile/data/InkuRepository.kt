@@ -71,6 +71,7 @@ import app.inku.mobile.pipeline.AndroidWorkPipeline
 import app.inku.mobile.pipeline.BUNDLED_PLUGIN_PACKAGE
 import app.inku.mobile.pipeline.ImportedPluginDefinition
 import app.inku.mobile.pipeline.NativePipelineBridge
+import app.inku.mobile.pipeline.PipelineHostException
 import app.inku.mobile.pipeline.PipelineView
 import app.inku.mobile.pipeline.SharedPipelineHost
 import app.inku.mobile.pipeline.ComposeFromDdlProgress
@@ -486,6 +487,34 @@ class InkuRepository(
      */
     suspend fun isDescriptionLocked(item: HistoryItemEntity): Boolean =
         item.id in DescriptionLock.lockedHistoryIds(descriptionLockStore, listOf(item.id))
+
+    /**
+     * The metadata a `layout_change` or `composition_form_change` edge from
+     * [parent] records, written by the core's composition rules (action
+     * `metadata`), as the Server's `save_composition_form` and the Swift host
+     * ask it. [settings] carries what the author chose (`composition_form`,
+     * `composition_main_law`, or `derivation_metadata.place`). The parent's
+     * answer is its own composition record, as on the Server. A refusal (a
+     * description held by its DDL, a missing place) is thrown before drawing.
+     */
+    suspend fun compositionEdgeMetadata(
+        parent: HistoryItemEntity,
+        derivationKind: String,
+        settings: JSONObject,
+    ): Map<String, Any?> {
+        val parentNodeId = parent.lineageNodeId ?: throw PipelineHostException("lineage_parent_unavailable")
+        val context = readManagedHistory(AndroidWorkPipeline.OWNER_ID, parent.id)?.forkContextJson?.let(::JSONObject)
+        val answer = context?.optJSONObject("description_ddl")?.optJSONObject("composition")?.optJSONObject("answer")
+        val request = app.inku.mobile.pipeline.CompositionEdgeMetadata.request(
+            derivationKind = derivationKind,
+            settings = settings,
+            parentNodeId = parentNodeId,
+            parentAnswer = answer,
+            historyFound = !parent.trashed,
+            descriptionLocked = isDescriptionLocked(parent),
+        )
+        return app.inku.mobile.pipeline.CompositionEdgeMetadata.ask(NativePipelineBridge::compositionRules, request)
+    }
 
     private val descriptionLockStore = object : DescriptionLock.Store {
         override suspend fun nodesOfHistories(historyIds: Collection<String>) =
@@ -1660,7 +1689,7 @@ class InkuRepository(
         return pipeline.workPlaceBoxes(item, savedContext)
     }
 
-    suspend fun applyWorkPlaceMove(item: HistoryItemEntity, chunk: String, at: String): String =
+    suspend fun applyWorkPlaceMove(item: HistoryItemEntity, chunk: String, at: String): app.inku.mobile.pipeline.WorkPlaceMove =
         pipeline.applyWorkPlaceMove(item, chunk, at)
 
     suspend fun getAnnotation(historyId: String): app.inku.mobile.data.db.WorkAnnotationEntity? =

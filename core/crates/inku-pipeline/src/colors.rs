@@ -1306,14 +1306,40 @@ impl ColorsContext {
     /// and the laws that hold and the values the tool can realize read again
     /// there. `None` when the renderer does not draw it.
     fn regrounded(&self, ground: Color) -> Option<Self> {
-        let mut context = self.clone();
-        context.score.background = ground;
-        (context.now, context.by_color) = drawings(
-            &context.painter,
-            &context.score,
-            &context.colorable,
-            &context.object_sources,
-        )?;
+        // Every field is named so that the ones drawn or found again below are
+        // not cloned first only to be replaced.
+        let mut score = self.score.clone();
+        score.background = ground;
+        let (now, by_color) =
+            drawings(&self.painter, &score, &self.colorable, &self.object_sources)?;
+        let mut context = Self {
+            score,
+            printed: self.printed.clone(),
+            units: self.units,
+            paints: self.paints.clone(),
+            fixed: self.fixed.clone(),
+            stated: self.stated.clone(),
+            stated_ground: self.stated_ground.clone(),
+            plugins: self.plugins.clone(),
+            summaries: self.summaries.clone(),
+            object_labels: self.object_labels.clone(),
+            object_sources: self.object_sources.clone(),
+            now,
+            by_color,
+            painter: self.painter.clone(),
+            colorable: self.colorable.clone(),
+            multi: self.multi.clone(),
+            graded: self.graded.clone(),
+            deterministic: self.deterministic.clone(),
+            scatter_small: self.scatter_small.clone(),
+            pairs: Vec::new(),
+            vivid: self.vivid.clone(),
+            already: BTreeSet::new(),
+            feasible: BTreeMap::new(),
+            hue_layers: BTreeMap::new(),
+            d2_alone: self.d2_alone.clone(),
+            ground_from: None,
+        };
         let layers: Vec<usize> = context.layers().collect();
         context.pairs = touching(&layers, &context.colorable, &context.now);
         context.ground_from = Some(self.ground());
@@ -1644,13 +1670,16 @@ impl ColorsContext {
             return (found, on);
         }
         let layers = self.nameable();
+        let beginning = Beginning::of(self);
         for law in ["D1", "D5"] {
             let mut hues = Vec::new();
             for hue in WHEEL.iter().map(|hue| hue.as_str()) {
                 let fit: Vec<usize> = layers
                     .iter()
                     .copied()
-                    .filter(|layer| self.trial(law, json!({"hue": hue, "layer": layer})))
+                    .filter(|layer| {
+                        self.trial(law, json!({"hue": hue, "layer": layer}), &beginning)
+                    })
                     .collect();
                 if !fit.is_empty() {
                     hues.push(hue);
@@ -1661,7 +1690,7 @@ impl ColorsContext {
         }
         let levels: Vec<&'static str> = ["light", "middle", "dark"]
             .into_iter()
-            .filter(|level| self.trial("D7", json!({"level": level})))
+            .filter(|level| self.trial("D7", json!({"level": level}), &beginning))
             .collect();
         found.insert("D7", levels);
         (found, on)
@@ -1672,12 +1701,15 @@ impl ColorsContext {
         if self.colorable.is_empty() {
             return BTreeMap::new();
         }
+        let beginning = Beginning::of(self);
         self.d2_choices()
             .into_iter()
             .filter_map(|(layer, colors)| {
                 let realized: Vec<&'static str> = colors
                     .into_iter()
-                    .filter(|vivid| self.trial("D2", json!({"vivid": vivid, "layer": layer})))
+                    .filter(|vivid| {
+                        self.trial("D2", json!({"vivid": vivid, "layer": layer}), &beginning)
+                    })
                     .collect();
                 (!realized.is_empty()).then_some((layer, realized))
             })
@@ -1693,13 +1725,15 @@ impl ColorsContext {
             .collect()
     }
 
-    fn trial(&self, law: &'static str, value: Value) -> bool {
+    fn trial(&self, law: &'static str, value: Value, beginning: &Beginning) -> bool {
         let answer = Answer {
             main_law: law.to_owned(),
             laws: BTreeMap::from([(law, value)]),
             colors: None,
         };
-        Painting::new(self, &answer, true).run().is_ok()
+        Painting::new_from(self, &answer, true, beginning)
+            .run()
+            .is_ok()
     }
 }
 
@@ -3796,12 +3830,20 @@ struct Painting<'a> {
     redrawn: Option<Drawing>,
     redrawn_first: BTreeMap<usize, Color>,
     /// The colors each layer had before the colors.
-    before: BTreeMap<usize, Vec<Color>>,
+    before: std::borrow::Cow<'a, BTreeMap<usize, Vec<Color>>>,
     positions: BTreeMap<usize, Vec<usize>>,
 }
 
-impl<'a> Painting<'a> {
-    fn new(context: &'a ColorsContext, answer: &'a Answer, trial: bool) -> Self {
+/// What every `Painting` of one context starts from: the instruction positions
+/// of each layer, and the colors each layer had, both read from the context's
+/// own Score. A run of trials makes it once.
+struct Beginning {
+    positions: BTreeMap<usize, Vec<usize>>,
+    before: BTreeMap<usize, Vec<Color>>,
+}
+
+impl Beginning {
+    fn of(context: &ColorsContext) -> Self {
         let positions = laws::layers(&context.score);
         let before = context
             .layers()
@@ -3816,6 +3858,46 @@ impl<'a> Painting<'a> {
                 (layer, colors)
             })
             .collect();
+        Self { positions, before }
+    }
+}
+
+impl<'a> Painting<'a> {
+    fn new(context: &'a ColorsContext, answer: &'a Answer, trial: bool) -> Self {
+        let Beginning { positions, before } = Beginning::of(context);
+        Self::begin(
+            context,
+            answer,
+            trial,
+            positions,
+            std::borrow::Cow::Owned(before),
+        )
+    }
+
+    /// A painting that starts from a `Beginning` the caller already made of
+    /// this context.
+    fn new_from(
+        context: &'a ColorsContext,
+        answer: &'a Answer,
+        trial: bool,
+        beginning: &'a Beginning,
+    ) -> Self {
+        Self::begin(
+            context,
+            answer,
+            trial,
+            beginning.positions.clone(),
+            std::borrow::Cow::Borrowed(&beginning.before),
+        )
+    }
+
+    fn begin(
+        context: &'a ColorsContext,
+        answer: &'a Answer,
+        trial: bool,
+        positions: BTreeMap<usize, Vec<usize>>,
+        before: std::borrow::Cow<'a, BTreeMap<usize, Vec<Color>>>,
+    ) -> Self {
         Self {
             context,
             answer,
@@ -6000,3 +6082,6 @@ pub fn reprinted_record(
     }
     out
 }
+
+#[cfg(test)]
+mod regrounded_tests;

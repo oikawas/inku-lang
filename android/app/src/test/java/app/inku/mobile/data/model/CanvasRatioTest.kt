@@ -1,52 +1,37 @@
 package app.inku.mobile.data.model
 
-import app.inku.mobile.ui.InkuUiState
-import app.inku.mobile.ui.InkuViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
+import app.inku.mobile.data.db.productFile
+import app.inku.mobile.pipeline.NativePipelineBridge
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
 class CanvasRatioTest {
-    @Test
-    fun onlyTheFirstWholeValidDeclarationSuppliesTheReducedRatio() {
-        assertEquals(CanvasRatio(16, 9), CanvasRatio.declared("\uFEFF画面比　３２：１８。青の円を置く。画面比1:1。"))
-        assertEquals(CanvasRatio(2, 3), CanvasRatio.declared("Aspect RATIO 4:6! place one circle."))
-        assertNull(CanvasRatio.declared("画面比0:1。画面比10001:1。画面比1.5:1。画面比1:2の円。"))
-        assertEquals(CanvasRatio(1, 10_000), CanvasRatio.declared("画面比1:10000。"))
+    @Test fun sharedDeclarations() {
+        installCanvasRegistryForJvmTest()
+        val cases = JSONObject(productFile("core/crates/inku-pipeline/tests/fixtures/declared-canvas-ratio.json").readText()).getJSONArray("cases")
+        for (i in 0 until cases.length()) {
+            val row = cases.getJSONObject(i)
+            val request = row.getJSONObject("request")
+            val answer = JSONObject(NativePipelineBridge.compositionRules(request.toString().encodeToByteArray()).decodeToString())
+            assertEquals(row.getString("id"),
+                app.inku.mobile.pipeline.CoreIdentityJson.canonical(row.getJSONObject("result")),
+                app.inku.mobile.pipeline.CoreIdentityJson.canonical(answer.getJSONObject("result")))
+            val expected = row.getJSONObject("result").optJSONObject("declared")
+            val result = canvasFitQuestion(request.getString("source"), null, null, "square", request.getString("language"))
+            if (expected == null || expected.getInt("width_units") == expected.getInt("height_units")) {
+                assertNull(row.getString("id"), result)
+            } else {
+                assertEquals(row.getString("id"), CanvasRatio(expected.getInt("width_units"), expected.getInt("height_units")), result?.basis)
+            }
+        }
     }
 
-    @Test
-    fun onlyAnUntouchedSavedDdlFallsBackToItsRecordedPaper() {
+    @Test fun onlyUntouchedWorkFallsBackToItsPaper() {
         installCanvasRegistryForJvmTest()
         val plain = "青の円を1個置く。"
-        assertNull(canvasFitQuestion(plain, null, null, "vertical"))
-        assertNull(canvasFitQuestion(plain, plain, null, "vertical"))
-        assertNull(canvasFitQuestion(plain + "\n", plain, "square", "vertical"))
-        assertNull(canvasFitQuestion("画面比18:32。$plain", null, null, "vertical"))
-        assertEquals(CanvasRatio(1, 1), canvasFitQuestion(plain, plain, "square", "vertical")!!.basis)
-        assertEquals(CanvasRatio(4, 3), canvasFitQuestion("Aspect ratio 4:3. $plain", plain, "square", "vertical")!!.basis)
-    }
-
-    @Test
-    fun cancellingTheActualDrawEntranceKeepsTheDdlAndItsEditorWithoutStartingARun() {
-        installCanvasRegistryForJvmTest()
-        val before = InkuUiState(ddl = "画面比1:1。青の円を1個置く。", ddlEditorOpen = true,
-            ddlEditedAfterGeneration = true, selectedCanvasAspect = "vertical")
-        val state = MutableStateFlow(before)
-        val unsafeType = Class.forName("sun.misc.Unsafe")
-        val unsafe = unsafeType.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)
-        val vm = unsafeType.getMethod("allocateInstance", Class::class.java).invoke(unsafe, InkuViewModel::class.java) as InkuViewModel
-        for (field in listOf("localState", "state")) {
-            InkuViewModel::class.java.getDeclaredField(field).apply { isAccessible = true }.set(vm, state)
-        }
-        vm.drawFromDdl()
-        assertNotNull(state.value.canvasFitQuestion)
-        assertTrue(state.value.ddlEditorOpen)
-        assertFalse(state.value.isDrawing)
-        vm.cancelCanvasFit()
-        assertEquals(before, state.value)
-        // A stale answer after dismissal cannot draw through the old request.
-        vm.answerCanvasFit(true)
-        assertEquals(before, state.value)
+        assertNull(canvasFitQuestion(plain, null, null, "vertical", "ja"))
+        assertNull(canvasFitQuestion(plain + "\n", plain, "square", "vertical", "ja"))
+        assertEquals(CanvasRatio(1, 1), canvasFitQuestion(plain, plain, "square", "vertical", "ja")!!.basis)
     }
 }

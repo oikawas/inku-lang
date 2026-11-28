@@ -3323,8 +3323,11 @@ class InkuViewModel @JvmOverloads constructor(
         val ddl = current.ddl
         if (!DdlSource.hasBody(ddl)) return
         val parent = lineageParent(current)
+        val language = app.inku.mobile.pipeline.InstructionLanguages.resolveWithUiLang(
+            ddl, parent?.instructionLangResolved ?: app.inku.mobile.pipeline.InstructionLanguages.AUTO,
+        )
         val question = app.inku.mobile.data.model.canvasFitQuestion(
-            ddl, parent?.normalizedDdl, parent?.let { app.inku.mobile.data.refinement.recordedCanvasAspect(it) }, current.selectedCanvasAspect,
+            ddl, parent?.normalizedDdl, parent?.let { app.inku.mobile.data.refinement.recordedCanvasAspect(it) }, current.selectedCanvasAspect, language,
         )
         if (question != null) {
             pendingCanvasFitDraw = current

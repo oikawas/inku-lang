@@ -92,11 +92,16 @@ def test_v7_startup_preserves_existing_schema_with_or_without_listing_indexes(tm
     path = tmp_path / "v7.db"
     engine = _engine(path)
     indexes = {
-        "ix_history_user_trashed_at",
-        "ix_history_user_starred_trashed_at",
-        "ix_history_user_for_revision_trashed_at",
-        "ix_history_for_share_group",
-        "ix_history_user_description_hash",
+        "history": {
+            "ix_history_user_trashed_at",
+            "ix_history_user_starred_trashed_at",
+            "ix_history_user_for_revision_trashed_at",
+            "ix_history_for_share_group",
+            "ix_history_user_description_hash",
+        },
+        # 11-28 review D6: production's database was made without these two.
+        "variation_authority": {"ix_variation_authority_parent"},
+        "variation_authority_actions": {"ix_variation_authority_actions_variation"},
     }
 
     def start():
@@ -106,11 +111,12 @@ def test_v7_startup_preserves_existing_schema_with_or_without_listing_indexes(tm
 
     assert start().mode == "fresh"
     with engine.begin() as connection:
-        present = {row[1] for row in connection.exec_driver_sql("PRAGMA index_list(history)")}
-        assert indexes <= present
-        if not with_indexes:
-            for name in indexes:
-                connection.exec_driver_sql(f'DROP INDEX "{name}"')
+        for table, names in indexes.items():
+            present = {row[1] for row in connection.exec_driver_sql(f'PRAGMA index_list("{table}")')}
+            assert names <= present
+            if not with_indexes:
+                for name in names:
+                    connection.exec_driver_sql(f'DROP INDEX "{name}"')
         before = connection.exec_driver_sql(
             "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name"
         ).all()

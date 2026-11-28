@@ -174,6 +174,10 @@ class VariationAuthorityRow(Base):
             "AND parent_variation_id IS NOT NULL)",
             name="ck_variation_authority_parent",
         ),
+        # A discard and a work's deletion ask whether a variation has a child
+        # (11-28 review D6). A database made before this has no such index and
+        # is left as it is: startup does not rebuild a current schema.
+        Index("ix_variation_authority_parent", "owner_id", "parent_variation_id"),
     )
 
     owner_id = Column(String, primary_key=True)
@@ -198,6 +202,8 @@ class VariationAuthorityActionRow(Base):
     """Durable acknowledgment for one logical shared-core commit action."""
 
     __tablename__ = "variation_authority_actions"
+    # Each save looks up the variation's acknowledgment (11-28 review D6).
+    __table_args__ = (Index("ix_variation_authority_actions_variation", "owner_id", "variation_id"),)
 
     owner_id = Column(String, primary_key=True)
     action_id = Column(String, primary_key=True)

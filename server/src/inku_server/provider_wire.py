@@ -72,6 +72,24 @@ def _sign_in(action: str, **fields: Any) -> dict:
     return _ask("sign_in_" + action, service="chatgpt", **fields)
 
 
+@lru_cache(maxsize=None)
+def effect_info(tag: str, prompt_id: str | None = None) -> dict:
+    return _ask("effect_info", tag=tag, prompt_id=prompt_id)
+
+
+@lru_cache(maxsize=1)
+def provider_effect_tags() -> tuple[str, ...]:
+    return tuple(effect["tag"] for effect in _ask("effect_list")["effects"] if effect["kind"] == "provider")
+
+
+def provider_effect(tag: str, prompt_id: str | None = None) -> dict | None:
+    try:
+        answer = effect_info(tag, prompt_id)
+    except ProviderWireRefused:
+        return None
+    return answer if answer["kind"] == "provider" else None
+
+
 def _connection(connection: dict) -> dict:
     return {"id": str(connection.get("id") or ""), "kind": str(connection.get("kind") or ""),
             "api_profile": str(connection.get("api_profile") or ""), "base_url": str(connection.get("base_url") or "")}

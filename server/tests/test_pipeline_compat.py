@@ -18,6 +18,31 @@ from inku_server.api_core.routers.render import ComposeResponse
 from inku_server.persistence.schema import Base
 
 
+@pytest.mark.parametrize("metrics", [
+    {"stage1": 60, "stage2": 9},
+    {"stage1": 30, "sketch": 10, "catalog": 20, "stage2": 9},
+])
+def test_interpret_http_preserves_stage1_elapsed_for_old_and_split_metrics(monkeypatch, metrics):
+    from types import SimpleNamespace
+    from inku_server.api_core.deps import _current_user
+    from inku_server.api_core.routers.render import router
+
+    view = {"execution_id": "e", "variation_id": "v", "authority": {"revision": "1"},
+            "document": {"source": "circle"}}
+    service = SimpleNamespace(start=lambda *args, **kwargs: view,
+                              execution=lambda *args: SimpleNamespace(context={"metrics": metrics}))
+    monkeypatch.setattr(pipeline_compat, "_service", lambda: service)
+    monkeypatch.setattr(pipeline_compat, "_settled", lambda _owner, result, **_kwargs: result)
+    monkeypatch.setattr(pipeline_compat, "_discard", lambda *_args: None)
+    app = FastAPI()
+    app.dependency_overrides[_current_user] = lambda: {"id": "author"}
+    app.include_router(router)
+    with TestClient(app) as client:
+        response = client.post("/api/interpret", json={"description": "circle"})
+    assert response.status_code == 200, response.text
+    assert response.json()["elapsed_ms"] == 60
+
+
 def test_compose_http_forwards_requested_limits_to_the_pipeline(monkeypatch) -> None:
     """The HTTP schema must preserve limits before the host applies its ceiling."""
     from types import SimpleNamespace

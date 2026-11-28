@@ -20,7 +20,7 @@ from .pipeline_provider import ProviderOptions, SingleAttemptProvider, provider_
 from .pipeline_settings import PipelineSettings, select_canvas
 from .persistence.variation_authority import VariationAuthorityStore
 from .provider_observation import ProviderObservationStore
-from .provider_wire import answer_budget
+from .provider_wire import answer_budget, provider_effect, provider_effect_tags
 from .saved_work import shipping_defaults
 
 
@@ -282,28 +282,24 @@ def usage_result(record: dict) -> dict:
             "provider_usage": deepcopy(record) if record else None}
 
 
+def _stage1_elapsed_ms(metrics: dict) -> int:
+    """Keep the historical display aggregate when the core names stages separately."""
+    return sum(metrics.get(stage, 0) for stage in ("stage1", "sketch", "catalog"))
+
+
 # The provider actions whose system prompt the prompt tab shows, by the name
 # the tab gives each stage, in the order a work calls them.
-_SYSTEM_PROMPT_STAGES = {
-    # The catalog chosen from the description and the image tab's three joined
-    # 2026-10-26; they sent without a record before.
-    "select_description_catalog": "catalog",
-    "select_image_catalog": "image_catalog",
-    "write_image_ddl": "image_ddl",
-    "review_image_ddl": "image_review",
-    "generate_sketch": "sketch",
-    "generate_normalized_ddl": "stage1",
-    "read_composition": "composition",
-    "choose_laws": "laws",
-    "choose_colors": "colors",
-    "complete_visible_ddl_holes": "stage2",
-    "read_description": "reading",
-    "compose_description": "description_composition",
-    "write_description_ddl": "description_ddl",
-    "review_description_ddl": "description_review",
-    "generate_title": "title",
-}
-_SYSTEM_PROMPT_STAGE_NAMES = ["catalog_reading", *_SYSTEM_PROMPT_STAGES.values()]
+_PROMPT_ORDER = (
+    "select_description_catalog", "select_image_catalog", "write_image_ddl", "review_image_ddl",
+    "generate_sketch", "generate_normalized_ddl", "read_composition", "choose_laws", "choose_colors",
+    "complete_visible_ddl_holes", "read_description", "compose_description", "write_description_ddl",
+    "review_description_ddl", "generate_title",
+)
+_PROMPT_TAGS = (*_PROMPT_ORDER, *(tag for tag in provider_effect_tags() if tag not in _PROMPT_ORDER))
+_SYSTEM_PROMPT_STAGE_NAMES = [
+    provider_effect("select_description_catalog", "inku.description-color-reading-prompt.v1")["prompt_stage"],
+    *(provider_effect(tag)["prompt_stage"] for tag in _PROMPT_TAGS),
+]
 # The stages whose message the tab shows as sent too (2026-10-13): no other
 # view shows what the sketch, the composition reading, the laws stage, the
 # color stage and read and draw's reading were given.
@@ -322,10 +318,10 @@ def record_system_prompt(context: dict, action: dict) -> None:
     they sent as well. The record lives
     in the execution's saved context and is read only by its owner.
     """
-    stage = _SYSTEM_PROMPT_STAGES.get(action["tag"])
     prompt = (action.get("payload") or {}).get("prompt")
-    if action["tag"] == "select_description_catalog" and isinstance(prompt, dict) and prompt.get("prompt_id") == "inku.description-color-reading-prompt.v1":
-        stage = "catalog_reading"
+    prompt_id = prompt.get("prompt_id") if isinstance(prompt, dict) else None
+    effect = provider_effect(action["tag"], prompt_id if isinstance(prompt_id, str) else None)
+    stage = effect["prompt_stage"] if effect else None
     # A record for the reader: an action without a prompt draws as before.
     if stage is None or not isinstance(prompt, dict):
         return
@@ -739,7 +735,7 @@ class ProductPipelineEffects:
         result = {
             "description": context["committed_description"], "ddl": document["source"],
             "score": score, "svg": rendered["svg"], "stage1_model": settings["stage1_model"], "stage2_model": settings["stage2_model"],
-            "elapsed_stage1_ms": metrics.get("stage1", 0), "elapsed_stage2_ms": metrics.get("stage2", 0),
+            "elapsed_stage1_ms": _stage1_elapsed_ms(metrics), "elapsed_stage2_ms": metrics.get("stage2", 0),
             "elapsed_total_ms": sum(metrics.values()), **usage_result(context.get("provider_usage") or {}), "thinking": None,
             **sketch_result(snapshot.get("sketch")),
             **title_result(snapshot.get("title")),

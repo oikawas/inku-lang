@@ -32,21 +32,10 @@ def provider_stage_record(tag: str) -> str:
     color stage are recorded apart from Stage 1, whose model they use, so no
     time hides another.
     """
-    if tag == "complete_visible_ddl_holes":
-        return "stage2"
-    if tag == "read_composition":
-        return "composition"
-    if tag == "choose_laws":
-        return "laws"
-    if tag == "choose_colors":
-        return "colors"
-    if tag == "generate_title":
-        return "title"
-    if tag in provider_wire.READ_AND_DRAW_EFFECTS:
-        return "read_and_draw"
-    if tag in provider_wire.IMAGE_EFFECTS:
-        return "image"
-    return "stage1"
+    effect = provider_wire.provider_effect(tag)
+    if effect is None:
+        raise ValueError("unsupported provider effect")
+    return effect["stage"]
 
 
 @dataclass(frozen=True)
@@ -113,24 +102,8 @@ class SingleAttemptProvider:
         self.usage: dict | None = None
         chatgpt_usage: list = []
         cut_read: dict | None = None
-        tags = {
-            "generate_sketch": "sketch_generated",
-            "generate_title": "title_generated",
-            "select_description_catalog": "description_catalog_selected",
-            "generate_normalized_ddl": "normalized_ddl_generated",
-            "read_composition": "composition_read",
-            "choose_laws": "laws_chosen",
-            "choose_colors": "colors_chosen",
-            "complete_visible_ddl_holes": "visible_ddl_hole_patch_generated",
-            "select_image_catalog": "image_catalog_selected",
-            "write_image_ddl": "image_ddl_written",
-            "review_image_ddl": "image_ddl_reviewed",
-            "read_description": "description_read",
-            "compose_description": "description_composed",
-            "write_description_ddl": "description_ddl_written",
-            "review_description_ddl": "description_ddl_reviewed",
-        }
-        if action["tag"] not in tags:
+        effect = provider_wire.provider_effect(action["tag"])
+        if effect is None:
             raise ValueError("unsupported provider effect")
         started = time.monotonic()
         timeout = int(action["timeout_ms"]) / 1000
@@ -250,7 +223,7 @@ class SingleAttemptProvider:
             if cut_read is not None and failure == "malformed_payload":
                 failed["read"] = cut_read
             return failed
-        return {"tag": tags[action["tag"]], "identity": identity, "response": response, "elapsed_ms": elapsed}
+        return {"tag": effect["result_tag"], "identity": identity, "response": response, "elapsed_ms": elapsed}
 
     def _request_saved(self, truncated: bool) -> None:
         self._observation_request_saved = True

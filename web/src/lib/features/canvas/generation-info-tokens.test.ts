@@ -34,6 +34,18 @@ test('the stages that sent are rowed in the order a work calls them', () => {
 	assert.deepEqual(tokenStageRows(null), []);
 });
 
+test('legacy and split stage one records give the same single row', () => {
+	const old = { stage1: { ...usage(3, 30, 6), cached_input_tokens: 4, output_limit_cuts: 1, reduced_sends: 1 } };
+	const split = {
+		stage1: { ...usage(1, 10, 2), cached_input_tokens: 4 },
+		sketch: { ...usage(1, 10, 2), output_limit_cuts: 1 },
+		catalog: { ...usage(1, 10, 2), reduced_sends: 1 }
+	};
+	assert.deepEqual(tokenStageRows(split), tokenStageRows(old));
+	assert.deepEqual(outputLimitRows(split), outputLimitRows(old));
+	assert.deepEqual(tokenStageRows({ sketch: usage(1) }).map((row) => row.stage), ['stage1']);
+});
+
 test('every stage the server times is named in both languages, and a later one by its own name', () => {
 	for (const messages of [ja, en]) {
 		for (const stage of TOKEN_STAGES) assert.ok(tokenStageLabel(stage, messages));

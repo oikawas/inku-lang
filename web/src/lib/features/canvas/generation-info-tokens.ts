@@ -73,10 +73,30 @@ export function outputLimitRows(record: ProviderUsage | null | undefined): Outpu
 /** The rows of the stages that sent, known stages first in call order, then any other. */
 export function tokenStageRows(record: ProviderUsage | null | undefined): TokenStageRow[] {
 	if (!record) return [];
+	const combined = ['stage1', 'sketch', 'catalog'].map((stage) => record[stage]).filter((entry) => entry != null);
+	const sumNullable = (key: 'input_tokens' | 'output_tokens' | 'cached_input_tokens'): number | null => {
+		const values = combined.map((entry) => entry[key]).filter((value): value is number => value != null);
+		return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
+	};
+	const stage1: ProviderStageUsage | undefined = combined.length === 1 ? combined[0] : combined.length ? {
+		sends: combined.reduce((sum, entry) => sum + entry.sends, 0),
+		unreported_sends: combined.reduce((sum, entry) => sum + entry.unreported_sends, 0),
+		input_tokens: sumNullable('input_tokens'), output_tokens: sumNullable('output_tokens'),
+		cached_input_tokens: sumNullable('cached_input_tokens'),
+		...(combined.some((entry) => entry.output_limit_cuts != null) ? {
+			output_limit_cuts: combined.reduce((sum, entry) => sum + (entry.output_limit_cuts ?? 0), 0)
+		} : {}),
+		...(combined.some((entry) => entry.reduced_sends != null) ? {
+			reduced_sends: combined.reduce((sum, entry) => sum + (entry.reduced_sends ?? 0), 0)
+		} : {})
+	} : undefined;
+	const display: Record<string, ProviderStageUsage | undefined> = { ...record, stage1 };
+	delete display.sketch;
+	delete display.catalog;
 	const known: readonly string[] = TOKEN_STAGES;
 	const names = [
-		...TOKEN_STAGES.filter((stage) => record[stage]),
-		...Object.keys(record).filter((stage) => !known.includes(stage)).sort()
+		...TOKEN_STAGES.filter((stage) => display[stage]),
+		...Object.keys(display).filter((stage) => !known.includes(stage)).sort()
 	];
-	return names.filter((stage) => record[stage]?.sends > 0).map((stage) => ({ stage, usage: record[stage] }));
+	return names.filter((stage) => (display[stage]?.sends ?? 0) > 0).map((stage) => ({ stage, usage: display[stage]! }));
 }

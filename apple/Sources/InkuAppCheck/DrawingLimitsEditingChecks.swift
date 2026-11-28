@@ -27,7 +27,7 @@ func runDrawingLimitsEditingChecks() async throws {
     let selected = try definition.parsedDraft(draft)
     try await app.updateDrawingLimits(selected)
     let next = try app.requestForCurrentInput()
-    let inherited = try app.requestForCurrentInput(parentWorkID: work.id, derivationKind: "user_edit")
+    let inherited = try app.requestForCurrentInput(parentWorkID: work.id, derivationKind: "ddl_edit")
     let nextBudgets = try limitsBudgets(next.configuration)
     let inheritedBudgets = try limitsBudgets(inherited.configuration)
     let originalBudgets = try limitsBudgets(savedContext.configuration)

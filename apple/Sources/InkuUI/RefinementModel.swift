@@ -101,7 +101,7 @@ public final class RefinementModel {
             guard ["description_authoritative", "ddl_authoritative"].contains(context.authority) else {
                 throw HostError("saved_authoring_context_unavailable")
             }
-            sourceIsLocked = context.authority != "description_authoritative"
+            sourceIsLocked = try await app.descriptionLocked(workID: work.id)
             sourceIsDDLOrigin = context.origin == "direct_ddl"
             initialized = true
             errorText = nil

@@ -5,15 +5,15 @@ import SwiftUI
 public enum SavedWorkActionState: Sendable, Equatable {
     case description, lockedDescription, userDDL, image, unavailable
 
-    init(_ context: SavedAuthoringContext) {
+    init(_ context: SavedAuthoringContext, locked: Bool) {
         if context.imageDDL != nil { self = .image }
-        else { self.init(origin: context.origin, authority: context.authority) }
+        else { self.init(origin: context.origin, locked: locked) }
     }
 
-    init(origin: String, authority: String) {
+    init(origin: String, locked: Bool) {
         if origin == AuthoringOrigin.userAuthoredDDL.rawValue { self = .userDDL }
         else if origin == AuthoringOrigin.stage1Generated.rawValue {
-            self = authority == "ddl_authoritative" ? .lockedDescription : .description
+            self = locked ? .lockedDescription : .description
         } else { self = .unavailable }
     }
 

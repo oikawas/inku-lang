@@ -374,9 +374,10 @@ struct Bootstrap: @unchecked Sendable {
                  savedConfiguration: Data? = nil, importedPlugins: [ImportedMacroDefinition] = [],
                  compositionSeed: String? = nil, batchInvariant: BatchInvariant? = nil,
                  batchSelectedCatalog: String? = nil) throws -> GenerationRequest {
-        guard derivationKind != "variation", variationAmplitude == nil, variationSeed == nil else {
+        guard variationAmplitude == nil, variationSeed == nil else {
             throw HostError("variation_retired")
         }
+        if derivationKind != "new" { try CoreDerivations.requireWritable(derivationKind) }
         let selectedID: String
         if catalogMode == "random" {
             guard let id = batchSelectedCatalog ?? catalogs.filter({ $0.id != catalogID }).randomElement()?.id else { throw HostError("catalog_selection_unavailable") }

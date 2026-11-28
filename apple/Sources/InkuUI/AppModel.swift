@@ -347,7 +347,10 @@ public final class AppModel {
         self.openDatabase = openDatabase
     }
 
-    public var sourceLocked: Bool { authoringAuthority == "ddl_authoritative" }
+    public var sourceLocked: Bool {
+        guard let id = selectedWorkID else { return authoringAuthority == "ddl_authoritative" }
+        return workActionStates[id]?.canReadDescription != true
+    }
     public var developerModeEnabled: Bool { ProviderObservationPolicy.developerModeEnabled }
 
     func pluginCalls(source: String, workID: String? = nil) async -> [PluginCall] {
@@ -1113,7 +1116,8 @@ public final class AppModel {
     public func savedConfiguration(workID: String) async throws -> SavedAuthoringContext {
         guard let host else { throw HostError("pipeline_unavailable") }
         let context = try await host.savedAuthoringContext(workID: workID)
-        workActionStates[workID] = SavedWorkActionState(context)
+        let locked = try await host.descriptionLocked(workID: workID)
+        workActionStates[workID] = SavedWorkActionState(context, locked: locked)
         if context.imageDDL != nil { imageWorkProvenance[workID] = context.imageProvenance ?? "" }
         return context
     }
@@ -1121,6 +1125,11 @@ public final class AppModel {
     public func compositionRecord(work: SavedWork) async throws -> CompositionRecordSnapshot {
         guard let host else { throw HostError("pipeline_unavailable") }
         return try await host.compositionRecord(work: work)
+    }
+
+    public func descriptionLocked(workID: String) async throws -> Bool {
+        guard let host else { throw HostError("pipeline_unavailable") }
+        return try await host.descriptionLocked(workID: workID)
     }
 
     public func compositionWorkBoxes(work: SavedWork) async throws -> ExactJSON {
@@ -1199,7 +1208,6 @@ public final class AppModel {
 
     public func workActionState(for work: SavedWork) -> SavedWorkActionState? {
         if let state = workActionStates[work.id] { return state }
-        if selectedWorkID == work.id, let selectedContext { return SavedWorkActionState(selectedContext) }
         return nil
     }
 
@@ -1243,10 +1251,11 @@ public final class AppModel {
         do {
             LibraryPerformanceProbe.actionSummaryRead()
             let summaries = try await host.savedAuthoringSummaries(workIDs: Array(missing))
+            let locks = try await host.descriptionLocks(workIDs: Array(missing))
             let labels = try await host.savedDisplayLabels(workIDs: Array(labelIDs))
             guard token == workActionReadToken, !Task.isCancelled else { return }
             let states = Dictionary(uniqueKeysWithValues: missing.map { id in
-                (id, summaries[id].map { $0.isImage ? .image : SavedWorkActionState(origin: $0.origin, authority: $0.authority) } ?? .unavailable)
+                (id, summaries[id].map { $0.isImage ? .image : SavedWorkActionState(origin: $0.origin, locked: locks[id] ?? true) } ?? .unavailable)
             })
             // Every menu observes this dictionary. Publish the page once, not once per card, and not at all when
             // nothing new came back: an unchanged write still redraws every reader.
@@ -1295,9 +1304,9 @@ public final class AppModel {
         if mode == "description", !SettingsModel.isModelAvailable(nextDrawingModelReference, settings: settings) {
             throw HostError("drawing_model_not_available")
         }
-        // Server `_refuse_if_locked` after `_rewords`: a held parent takes only its own description back (the fork).
-        if parentWorkID != nil && mode == "description" && (selectedContext?.authority == "ddl_authoritative" || sourceLocked),
-           try (parentWorkID != selectedWorkID
+        // Description-reading derivations are unavailable while the saved work is locked.
+        if parentWorkID != nil && mode == "description" && sourceLocked,
+           try (CoreDerivations.readsDescription(derivationKind) || parentWorkID != selectedWorkID
             || DescriptionLabels.rewords(description ?? descriptionText, selectedWork?.effectiveSourceText ?? "")) {
             throw HostError("description_source_locked")
         }
@@ -1733,7 +1742,7 @@ public final class AppModel {
         let saved = try await savedConfiguration(workID: work.id)
         let config = try ExactJSON(data: saved.configuration)
         let options = try ExactJSON(data: saved.renderOptions)
-        let held = saved.authority == "ddl_authoritative"
+        let held = try await descriptionLocked(workID: work.id)
         let reading = kind == "model_comparison" || formChange
         if held && reading { throw HostError("description_source_locked") }
         let language = work.instructionLangResolved ?? config["language"].string ?? instructionLanguage(for: work.effectiveSourceText)
@@ -1898,7 +1907,7 @@ public final class AppModel {
         let context = try await savedConfiguration(workID: work.id)
         try Task.checkCancellation()
         guard ["description_authoritative", "ddl_authoritative"].contains(context.authority) else { throw HostError("saved_authoring_context_unavailable") }
-        guard context.authority == "description_authoritative" else { throw HostError("description_source_locked") }
+        guard try await !descriptionLocked(workID: work.id) else { throw HostError("description_source_locked") }
         guard !work.effectiveSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw HostError("description_required") }
         return context
     }

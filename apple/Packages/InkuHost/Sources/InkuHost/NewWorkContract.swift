@@ -4,7 +4,7 @@ extension GenerationRequest {
     /// Normalize only this operation's copy. Saved configuration and a frozen
     /// batch journal remain readable without rewriting either record.
     func normalizedForNewWork() throws -> Self {
-        guard derivationKind != "variation" else { throw HostError("variation_retired") }
+        if derivationKind != "new" { try CoreDerivations.requireWritable(derivationKind) }
         var result = self
         if retainedDocument == nil, !authoring.isDirect || parentWorkID == nil {
             result.models = models.normalizedForNewWork(stage2Only: authoring.isDirect)

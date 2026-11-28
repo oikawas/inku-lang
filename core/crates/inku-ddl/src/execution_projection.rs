@@ -7,8 +7,8 @@ use crate::sha256_hex;
 use crate::{
     CompilerExecutionDiagnostic, CompilerExecutionDisposition, CompilerExecutionIssueKind,
     CompilerExecutionOmissionUnit, ExpandedMacroInvocation, MacroDefinition, MacroExpansionLimits,
-    MacroInvocation, ScoreLoweringContext, SemanticDocumentAst, SemanticHead,
-    SemanticPreviousReference, TypedDdlCompilation,
+    MacroInvocation, SemanticDocumentAst, SemanticHead, SemanticPreviousReference,
+    TypedDdlCompilation,
     compiler_lock::{
         SemanticMacroExecutionOwners, compiler_seed_identity,
         expanded_meaning_canonical_bytes_with_owners, semantic_macro_execution_owners,
@@ -43,13 +43,11 @@ pub(crate) enum ExecutionProjectionResult {
     Stopped(Vec<CompilerExecutionDiagnostic>),
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn project_compilation_for_execution(
     compilation: &TypedDdlCompilation,
     definitions: &[MacroDefinition],
     composition_seed: Option<u64>,
     limits: MacroExpansionLimits,
-    _context: ScoreLoweringContext,
 ) -> ExecutionProjectionResult {
     let Some(lock) = compilation.compiler_lock.as_ref() else {
         return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation));

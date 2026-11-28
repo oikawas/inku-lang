@@ -224,13 +224,11 @@ struct PreparedStage15Execution {
     upstream_diagnostics: Vec<CompilerExecutionDiagnostic>,
 }
 
-#[allow(clippy::too_many_arguments)]
 fn prepare_stage15_execution(
     compilation: &TypedDdlCompilation,
     definitions: &[MacroDefinition],
     composition_seed: Option<u64>,
     limits: MacroExpansionLimits,
-    context: ScoreLoweringContext,
 ) -> Result<PreparedStage15Execution, Vec<CompilerExecutionDiagnostic>> {
     let canonical_ready = compilation
         .compiler_lock
@@ -244,13 +242,7 @@ fn prepare_stage15_execution(
             })
             .map_err(|_| stopped_diagnostics(compilation));
     }
-    match project_compilation_for_execution(
-        compilation,
-        definitions,
-        composition_seed,
-        limits,
-        context,
-    ) {
+    match project_compilation_for_execution(compilation, definitions, composition_seed, limits) {
         ExecutionProjectionResult::Stopped(diagnostics) => Err(diagnostics),
         ExecutionProjectionResult::Ready(ready) => Ok(PreparedStage15Execution {
             input: stage15_execution_projection_input(ready.projection),
@@ -268,18 +260,13 @@ fn execute_compilation(
     context: ScoreLoweringContext,
     error_policy: ScoreErrorPolicy,
 ) -> CompilerExecutionResult {
-    let prepared = match prepare_stage15_execution(
-        &compilation,
-        definitions,
-        composition_seed,
-        limits,
-        context,
-    ) {
-        Ok(prepared) => prepared,
-        Err(upstream_diagnostics) => {
-            return stopped_with_diagnostics(compilation, error_policy, upstream_diagnostics);
-        }
-    };
+    let prepared =
+        match prepare_stage15_execution(&compilation, definitions, composition_seed, limits) {
+            Ok(prepared) => prepared,
+            Err(upstream_diagnostics) => {
+                return stopped_with_diagnostics(compilation, error_policy, upstream_diagnostics);
+            }
+        };
     let execution_pre_expansion_digest = Some(prepared.input.pre_expansion_digest().to_owned());
     let transformed = match transform_stage15(prepared.input) {
         Ok(value) => value,
@@ -340,18 +327,13 @@ fn execute_compilation_with_resources(
     hard_policy: HardResourcePolicy,
     operational_budget: OperationalResourceBudget,
 ) -> CompilerResourceExecutionResult {
-    let prepared = match prepare_stage15_execution(
-        &compilation,
-        definitions,
-        composition_seed,
-        limits,
-        context,
-    ) {
-        Ok(prepared) => prepared,
-        Err(upstream_diagnostics) => {
-            return stopped_resource(compilation, error_policy, upstream_diagnostics);
-        }
-    };
+    let prepared =
+        match prepare_stage15_execution(&compilation, definitions, composition_seed, limits) {
+            Ok(prepared) => prepared,
+            Err(upstream_diagnostics) => {
+                return stopped_resource(compilation, error_policy, upstream_diagnostics);
+            }
+        };
     let execution_pre_expansion_digest = Some(prepared.input.pre_expansion_digest().to_owned());
     let transformed = match transform_stage15(prepared.input) {
         Ok(value) => value,

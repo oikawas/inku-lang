@@ -97,8 +97,7 @@ pub use attachment::{
 };
 pub use canvas_ratio::{
     CANVAS_RATIO_HEAD_EN, CANVAS_RATIO_HEAD_JA, CanvasRatioDeclaration, CanvasRatioWriting,
-    canvas_ratio_sentence, declare_canvas_ratio, declared_canvas_ratio,
-    without_canvas_ratio,
+    canvas_ratio_sentence, declare_canvas_ratio, declared_canvas_ratio, without_canvas_ratio,
 };
 pub use chunk_title::{
     DdlChunk, DdlTitleLine, ddl_title_lines, ddl_title_name, ddl_title_text, print_ddl_titles,

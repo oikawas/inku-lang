@@ -9004,7 +9004,6 @@ mod tests {
                 &[],
                 None,
                 limits,
-                context,
             )
         else {
             panic!("expected typed independent survivor")
@@ -9037,8 +9036,7 @@ mod tests {
                 &compilation,
                 &[],
                 None,
-                limits,
-                context
+                limits
             ),
             crate::execution_projection::ExecutionProjectionResult::Stopped(_)
         ));

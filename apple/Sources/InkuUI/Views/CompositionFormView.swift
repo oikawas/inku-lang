@@ -172,7 +172,8 @@ public struct CompositionFormView: View {
                 .background(InkuColor.bg2).overlay(RoundedRectangle(cornerRadius: 6).stroke(InkuColor.border))
             HStack(spacing: 8) {
                 Text(model.display.webCopy("modelButton", "モデル")).inkuFont(11).foregroundStyle(.tertiary)
-                Text(form.modelReference.isEmpty ? model.display.localized("選択してください") : naming.displayName(form.modelReference))
+                Text(form.modelReference.isEmpty || !model.refinementModelAvailable(form.modelReference)
+                     ? model.refinementModelName(form.modelReference) : naming.displayName(form.modelReference))
                     .inkuFont(14).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                 Button(model.display.webCopy("editButton", "変更")) { showModelPicker = true }
                     .buttonStyle(InkuGhostButtonStyle()).disabled(form.running || model.isBusy)

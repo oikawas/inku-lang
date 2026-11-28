@@ -890,6 +890,14 @@ public final class AppModel {
         SettingsModel.isModelAvailable(reference, settings: settings)
     }
 
+    /// A refinement dialog's model row: "Not set" for a model this device cannot draw with, as the drawing defaults
+    /// show (Android's "core ＋使えなければ未設定"); the paint buttons are held for the same reason.
+    public func refinementModelName(_ reference: String) -> String {
+        if reference.isEmpty { return display.localized("選択してください") }
+        guard refinementModelAvailable(reference) else { return display.localized("未設定") }
+        return modelDisplayName(reference, empty: display.localized("選択してください"))
+    }
+
     public func refinementHostSettings(modelReference: String) throws -> HostSettings {
         guard refinementModelAvailable(modelReference) else { throw HostError("drawing_model_not_available") }
         var next = settings

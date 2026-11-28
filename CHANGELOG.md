@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Server and Web: fewer copies of one rule (source review step 7). On the Server, the routes that redraw a saved work read the manifest from the pipeline service instead of reaching inside another object; the secret key file is read again only when it changes; and a plugin package is replaced by moving the old one aside and removing it after the new one is in place, so a stop in between no longer loses the package. On the Web, text copy and random ids each have one function. A copy now falls back to the older way also when the Clipboard API refuses (before, only the lineage panel did), and a batch id on a plain-HTTP LAN page is a random UUID rather than a timestamp. The library, the strip and the thumbnail take their work type from the one type, and the five saves of one's own settings share one request.
-
 - Swift on iPad shows the screen-sized refinement dialogs (composition and laws, Another composition, Another catalog, Change the model, color arrangement, ground and touches) over the window, as the settings are, instead of in a sheet. Right after such a nearly screen-sized sheet closed, the first press (Refine, for example) did not reach the app for about half a second. The buttons tidy the candidates before closing. The iPhone and the Mac keep their sheets.
 
 - Swift drops "Show thinking" from the model picker (the toggle shown for qwen3) and its setting (`includeThinking`). It was only copied into a drawing's record and never changed what was sent. This matches Web, Server, the CLI and Android. A value left in saved display settings or run records is no longer read.
@@ -848,6 +846,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.421 (2026-11-28 / Build 1497)
+
+- Server and Web: fewer copies of one rule (source review step 7). On the Server, the routes that redraw a saved work read the manifest from the pipeline service instead of reaching inside another object; the secret key file is read again only when it changes; and a plugin package is replaced by moving the old one aside and removing it after the new one is in place, so a stop in between no longer loses the package. On the Web, text copy and random ids each have one function. A copy now falls back to the older way also when the Clipboard API refuses (before, only the lineage panel did), and a batch id on a plain-HTTP LAN page is a random UUID rather than a timestamp. The library, the strip and the thumbnail take their work type from the one type, and the five saves of one's own settings share one request.
 
 ## v2.15.420 (2026-11-28 / Build 1496)
 

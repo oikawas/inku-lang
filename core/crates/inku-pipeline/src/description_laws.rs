@@ -162,7 +162,23 @@ pub(crate) fn parse_with_definitions(
     language: ResolvedInstructionLanguage,
     definitions: &[MacroDefinition],
 ) -> Option<Numbers> {
-    let document = locked_document(line, language, definitions)?;
+    parse_with_locks(
+        line,
+        language,
+        definitions,
+        locks_of(definitions).as_deref(),
+    )
+}
+
+/// [`parse_with_definitions`] with the definitions' locks made once by the
+/// caller ([`locks_of`]; `None` when one of them has no identity).
+pub(crate) fn parse_with_locks(
+    line: &str,
+    language: ResolvedInstructionLanguage,
+    definitions: &[MacroDefinition],
+    locks: Option<&[MacroLock]>,
+) -> Option<Numbers> {
+    let document = NormalizedDdlDocument::new(line, language, locks?.to_vec()).ok()?;
     let compilation = compile_typed_ddl(document, definitions, None, LIMITS);
     let semantic = compilation.semantic_document.as_ref()?;
     let [instruction] = semantic.ast.instructions.as_slice() else {
@@ -213,7 +229,13 @@ pub(crate) fn locked_document(
     language: ResolvedInstructionLanguage,
     definitions: &[MacroDefinition],
 ) -> Option<NormalizedDdlDocument> {
-    let locks: Vec<MacroLock> = definitions
+    NormalizedDdlDocument::new(source, language, locks_of(definitions)?).ok()
+}
+
+/// The locks of `definitions` in their order, or `None` when one of them has
+/// no identity (then no sentence is read with them).
+pub(crate) fn locks_of(definitions: &[MacroDefinition]) -> Option<Vec<MacroLock>> {
+    definitions
         .iter()
         .map(|definition| {
             let identity = definition.identity().ok()?;
@@ -225,16 +247,21 @@ pub(crate) fn locked_document(
             .and_then(|lock| lock.with_aliases(definition.alias_qualified_names()))
             .ok()
         })
-        .collect::<Option<Vec<_>>>()?;
-    NormalizedDdlDocument::new(source, language, locks).ok()
+        .collect::<Option<Vec<_>>>()
 }
 
-pub(crate) fn scene_word(
+/// Whether a sentence is a single scene word (a plugin word with no object
+/// aspect), read with the definitions' locks made once by the caller
+/// ([`locks_of`]; `None` reads no sentence).
+pub(crate) fn scene_word_with_locks(
     line: &str,
     language: ResolvedInstructionLanguage,
     definitions: &[MacroDefinition],
+    locks: Option<&[MacroLock]>,
 ) -> bool {
-    let Some(document) = locked_document(line, language, definitions) else {
+    let Some(document) =
+        locks.and_then(|locks| NormalizedDdlDocument::new(line, language, locks.to_vec()).ok())
+    else {
         return false;
     };
     let compilation = compile_typed_ddl(document, definitions, None, LIMITS);

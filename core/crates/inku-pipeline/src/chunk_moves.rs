@@ -15,8 +15,7 @@ use crate::description_composition::{
     CompositionThing, GOLDEN, composed_thing_titles, titled_composed_source,
 };
 use crate::description_laws::{
-    Numbers, center, inside, moved_values, parse_with_definitions, rewritten, scene_word,
-    sentence_box, union,
+    Numbers, center, inside, moved_values, rewritten, sentence_box, union,
 };
 use crate::image_ddl::{ImageDdlProblem, check_image_document};
 use crate::machine::PipelineConfig;
@@ -94,9 +93,65 @@ struct Paper<'a> {
     language: ResolvedInstructionLanguage,
     units: [f64; 2],
     definitions: &'a [MacroDefinition],
+    read: &'a Readings,
+}
+
+/// What one request has read of its sentences. A sentence's reading depends
+/// only on its text, the language and the definitions, which do not change
+/// within a request, so the nine places a chunk is tried at read the work's
+/// lines once (they compiled each line about 37 times, PIPE-C3), and the
+/// definitions' locks are made once (PIPE-C4).
+#[derive(Debug)]
+struct Readings {
+    locks: Option<Vec<inku_ddl::MacroLock>>,
+    numbers: std::cell::RefCell<std::collections::HashMap<String, Option<Numbers>>>,
+    scene: std::cell::RefCell<std::collections::HashMap<String, bool>>,
+}
+
+impl Readings {
+    fn of(definitions: &[MacroDefinition]) -> Self {
+        Self {
+            locks: crate::description_laws::locks_of(definitions),
+            numbers: Default::default(),
+            scene: Default::default(),
+        }
+    }
 }
 
 impl Paper<'_> {
+    /// The sentence's numbers, as `parse_with_definitions` reads them.
+    fn parse(self, line: &str) -> Option<Numbers> {
+        if let Some(known) = self.read.numbers.borrow().get(line) {
+            return known.clone();
+        }
+        let numbers = crate::description_laws::parse_with_locks(
+            line,
+            self.language,
+            self.definitions,
+            self.read.locks.as_deref(),
+        );
+        self.read
+            .numbers
+            .borrow_mut()
+            .insert(line.to_owned(), numbers.clone());
+        numbers
+    }
+
+    /// Whether the sentence is a single scene word, read with the request's locks.
+    fn scene_word(self, line: &str) -> bool {
+        if let Some(known) = self.read.scene.borrow().get(line) {
+            return *known;
+        }
+        let scene = crate::description_laws::scene_word_with_locks(
+            line,
+            self.language,
+            self.definitions,
+            self.read.locks.as_deref(),
+        );
+        self.read.scene.borrow_mut().insert(line.to_owned(), scene);
+        scene
+    }
+
     fn say(self, ja: impl Into<String>, en: impl Into<String>) -> String {
         match self.language {
             ResolvedInstructionLanguage::Ja => ja.into(),
@@ -105,7 +160,7 @@ impl Paper<'_> {
     }
 
     fn numbers(self, line: &str) -> Result<Numbers, String> {
-        parse_with_definitions(line, self.language, self.definitions).ok_or_else(|| {
+        self.parse(line).ok_or_else(|| {
             let head: String = line.chars().take(40).collect();
             self.say(
                 format!("数の位置の無い文: {head}"),
@@ -129,7 +184,7 @@ impl Paper<'_> {
     /// cannot read (a number below zero) does not: the prototype read it and
     /// found it off the canvas.
     fn fits(self, line: &str) -> bool {
-        parse_with_definitions(line, self.language, self.definitions)
+        self.parse(line)
             .is_some_and(|numbers| inside(sentence_box(&numbers, self.units)))
     }
 
@@ -171,7 +226,10 @@ fn refuse(reason: &'static str, detail: impl Into<String>) -> Refusal {
     }
 }
 
-fn paper_of(config: &PipelineConfig) -> Result<(Paper<'_>, CanvasRatio), Refusal> {
+fn paper_of<'a>(
+    config: &'a PipelineConfig,
+    read: &'a Readings,
+) -> Result<(Paper<'a>, CanvasRatio), Refusal> {
     let format = inku_score::lookup_canvas_format(config.compiler.host.canvas_format_id())
         .map_err(|_| refuse("paper", "the configuration names no known paper"))?;
     let ratio = CanvasRatio::reduced(format.width_units, format.height_units)
@@ -185,6 +243,7 @@ fn paper_of(config: &PipelineConfig) -> Result<(Paper<'_>, CanvasRatio), Refusal
                 f64::from(ratio.height_units) / short,
             ],
             definitions: &config.definitions,
+            read,
         },
         ratio,
     ))
@@ -241,7 +300,8 @@ pub fn boxes(
     ddl: &str,
     composition: Option<&Composition>,
 ) -> Result<Vec<UnitBox>, Refusal> {
-    let (paper, _) = paper_of(config)?;
+    let read = Readings::of(&config.definitions);
+    let (paper, _) = paper_of(config, &read)?;
     let doc = Doc::of(&titled_source(ddl, composition, paper.language));
     let titles = composition.map(|composition| {
         composed_thing_titles(&composition.owners, &composition.things, paper.language)
@@ -254,9 +314,7 @@ pub fn boxes(
             let members = doc.members(&title);
             let placed: Vec<[f64; 4]> = members
                 .iter()
-                .filter_map(|index| {
-                    parse_with_definitions(&doc.lines[*index], paper.language, paper.definitions)
-                })
+                .filter_map(|index| paper.parse(&doc.lines[*index]))
                 .map(|numbers| sentence_box(&numbers, paper.units))
                 .collect();
             let thing = titles.as_ref().and_then(|titles| {
@@ -400,10 +458,7 @@ fn move_chunk(
         .iter()
         .map(|index| doc.lines[*index].clone())
         .collect();
-    if lines
-        .iter()
-        .any(|line| scene_word(line, paper.language, paper.definitions))
-    {
+    if lines.iter().any(|line| paper.scene_word(line)) {
         return Err(refuse(
             "scene_word",
             paper.say("情景の語のまとまり", "a chunk of a scene word"),
@@ -460,7 +515,8 @@ pub fn place_at(
     chunk: &str,
     at: &str,
 ) -> Result<(String, Placed), Refusal> {
-    let (paper, _) = paper_of(config)?;
+    let read = Readings::of(&config.definitions);
+    let (paper, _) = paper_of(config, &read)?;
     let doc = Doc::of(&titled_source(ddl, composition, paper.language));
     let (child, from, to, clamped) = move_chunk(&doc, paper, chunk, at)?;
     // A moved sentence the compiler would not draw (an arc stopped right at
@@ -687,7 +743,8 @@ fn respond(request: Request) -> Result<Value, Refusal> {
         }
         Request::Boxes(request) => {
             let units = boxes(&request.config, &request.ddl, request.composition.as_ref())?;
-            let (paper, _) = paper_of(&request.config)?;
+            let read = Readings::of(&request.config.definitions);
+            let (paper, _) = paper_of(&request.config, &read)?;
             // A work with free lines says so: moving a thing may draw them again.
             let free_lines = request.ddl.lines().any(|line| {
                 crate::description_laws::draws_free_line(line, paper.language, paper.definitions)
@@ -700,7 +757,8 @@ fn respond(request: Request) -> Result<Value, Refusal> {
                 None => composition_record(request.inherited_record.as_ref())?,
             };
             let mut units = boxes(&request.config, &request.ddl, composition.as_ref())?;
-            let (paper, _) = paper_of(&request.config)?;
+            let read = Readings::of(&request.config.definitions);
+            let (paper, _) = paper_of(&request.config, &read)?;
             let free_lines = request.ddl.lines().any(|line| {
                 crate::description_laws::draws_free_line(line, paper.language, paper.definitions)
             });

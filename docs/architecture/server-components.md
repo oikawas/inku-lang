@@ -180,7 +180,7 @@ Of the ten crates, the six host-neutral ones (`inku-score`, `inku-ddl`, `inku-pi
 ```mermaid
 flowchart LR
     SRC["document / parser / clause / numeric_range\nsource-preserving lexemes and clauses"]
-    EVID["noun_phrase / phrase / attachment\nrelation_reference / opaque_head\nmeaning-neutral evidence"]
+    EVID["noun_phrase / attachment\nrelation_reference\nmeaning-neutral evidence"]
     MACRO["macro_resolution / macro_parameter_binding\nmacro_expansion / macro_seed / macro_definition"]
     SEM["semantic_association / semantic_instruction\nsemantic_document / composition\ngeometry / shape_constraint / fluctuation"]
     LOCK["compiler_lock\ncanonical meaning, four lock states"]

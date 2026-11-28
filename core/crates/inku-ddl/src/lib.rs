@@ -39,10 +39,7 @@ pub use numeric_range::{
     ExactFraction, FadeDirection, FadeLexeme, NumericAngleLexeme, NumericRangeLexeme,
     NumericSegmentLexeme,
 };
-pub mod opaque_head;
 pub mod parser;
-pub mod phrase;
-pub mod phrase_topology;
 mod plan_reference_extent;
 pub mod plan_resources;
 pub use plan_resources::{
@@ -193,27 +190,11 @@ pub use noun_phrase::{
     NOUN_PHRASE_EVIDENCE_SCHEMA_ID, NounPhraseEvidenceDiagnostic, NounPhraseEvidenceDiagnosticKind,
     collect_english_noun_phrase_evidence,
 };
-pub use opaque_head::{
-    EnglishOpaqueHeadCandidateEvidenceResult, OPAQUE_HEAD_CANDIDATE_EVIDENCE_SCHEMA_ID,
-    OpaqueHeadCandidateEvidence, OpaqueHeadCandidateEvidenceDiagnostic,
-    OpaqueHeadCandidateEvidenceDiagnosticKind, collect_english_opaque_head_candidate_evidence,
-};
 pub use parser::{
     CoreModifierDimension, CoreModifierIdentity, CoreModifierSurfaceForms, CoreModifierValue,
     NEUTRAL_LEXEME_PARSER_SCHEMA_ID, NeutralDiagnostic, NeutralDiagnosticKind, NeutralParseResult,
     NeutralToken, NeutralTokenKind, SourceSpan, bracketed_plugin_at, core_modifier_surface_forms,
     parse_neutral_lexemes,
-};
-pub use phrase::{
-    DETERMINER_PHRASE_EVIDENCE_SCHEMA_ID, DeterminerPhraseEvidenceAvailability,
-    DeterminerPhraseOpaqueCandidateRun, EnglishDeterminerPhraseEvidence,
-    EnglishDeterminerPhraseEvidenceResult, collect_english_determiner_phrase_evidence,
-};
-pub use phrase_topology::{
-    EnglishUnresolvedDeterminerPhraseTopologyEvidenceResult,
-    UNRESOLVED_DETERMINER_PHRASE_TOPOLOGY_EVIDENCE_SCHEMA_ID,
-    UnresolvedDeterminerPhraseOpaqueCandidateRun, UnresolvedDeterminerPhraseTopologyEvidence,
-    collect_english_unresolved_determiner_phrase_topology_evidence,
 };
 pub use relation_reference::{
     RELATION_REFERENCE_EVIDENCE_SCHEMA_ID, RelationReferenceCandidateEnvelope,

@@ -180,7 +180,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     SRC["document / parser / clause / numeric_range\nsource-preserving lexeme・clause"]
-    EVID["noun_phrase / phrase / attachment\nrelation_reference / opaque_head\n意味中立のevidence"]
+    EVID["noun_phrase / attachment\nrelation_reference\n意味中立のevidence"]
     MACRO["macro_resolution / macro_parameter_binding\nmacro_expansion / macro_seed / macro_definition"]
     SEM["semantic_association / semantic_instruction\nsemantic_document / composition\ngeometry / shape_constraint / fluctuation"]
     LOCK["compiler_lock\ncanonical meaning・4状態のlock"]

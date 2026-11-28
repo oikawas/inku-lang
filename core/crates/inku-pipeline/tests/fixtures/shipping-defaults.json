@@ -1,0 +1,92 @@
+{
+  "schema": "inku.host-table-cases.v1",
+  "entry": "shipping_defaults",
+  "note": "Written by hand from the Server's sources: pipeline_defaults.py default_manifest (retry budgets, envelope, macro, prompt and clip limits, host limits, answer tokens), request_timeout.py, limits.py (Limits defaults, LIMIT_GROUPS, normalize_limits, normalize_svg_limit_mib) and pipeline_settings.py (budget mapping). The input limit is Server RunOptions.sketch_text max_length and Android MAX_INPUT_CHARACTERS. A case with `at` compares only the values at the JSON pointers.",
+  "cases": [
+    {"id": "defaults", "request": {"action": "pipeline_defaults"}, "result": {
+      "retry": {
+        "catalog": {"max_attempts": 4, "attempt_timeout_ms": "120000", "total_timeout_ms": "120000", "retry_delay_ms": "2000"},
+        "hole": {"max_attempts": 4, "attempt_timeout_ms": "120000", "total_timeout_ms": "120000", "retry_delay_ms": "2000"},
+        "stage1": {"max_attempts": 4, "attempt_timeout_ms": "300000", "total_timeout_ms": "540000", "retry_delay_ms": "2000"},
+        "sketch": {"max_attempts": 4, "attempt_timeout_ms": "300000", "total_timeout_ms": "540000", "retry_delay_ms": "2000"},
+        "composition": {"max_attempts": 4, "attempt_timeout_ms": "300000", "total_timeout_ms": "540000", "retry_delay_ms": "2000"},
+        "laws": {"max_attempts": 4, "attempt_timeout_ms": "300000", "total_timeout_ms": "540000", "retry_delay_ms": "2000"},
+        "colors": {"max_attempts": 4, "attempt_timeout_ms": "300000", "total_timeout_ms": "540000", "retry_delay_ms": "2000"}
+      },
+      "limits": {
+        "defaults": {"max_expanded_primitives": 400, "max_expanded_per_instruction": 240, "literal_count_threshold": 240, "represented_count_min": 80, "represented_count_max": 120, "ddl_count_max": 1000, "ddl_count_max_grid": 2000, "schema_count_max": 2000, "max_instructions": 64},
+        "groups": [
+          {"group": "capability", "fields": ["max_expanded_primitives", "max_expanded_per_instruction"]},
+          {"group": "legibility", "fields": ["literal_count_threshold", "represented_count_min", "represented_count_max"]},
+          {"group": "safety", "fields": ["max_instructions", "ddl_count_max", "ddl_count_max_grid", "schema_count_max"]}
+        ],
+        "absolute_maximum": 100000,
+        "normalization": [
+          {"target": "represented_count_max", "ceiling": "literal_count_threshold"},
+          {"target": "represented_count_min", "ceiling": "represented_count_max"},
+          {"target": "max_expanded_per_instruction", "ceiling": "max_expanded_primitives"}
+        ],
+        "budget_mapping": {"primitive_marks": "max_expanded_primitives", "maximum_per_template_primitive_marks": "max_expanded_per_instruction", "maximum_resolved_count": "schema_count_max", "object_templates": "max_instructions"},
+        "structural": {"logical_objects": 4096, "template_nodes": 128, "anchor_instances": 4096, "transform_instances": 4096, "placement_instances": 64, "fill_instances": 64}
+      },
+      "svg": {"min_mib": 1, "default_mib": 12, "max_mib": 32},
+      "input": {"max_characters": 100000},
+      "answer_tokens": {"max_tokens": 2048, "stage1_max_tokens": 2048, "image_max_tokens": 16384},
+      "macro_expansion_limits": {"max_invocations": "64", "max_depth": "16", "max_evaluation_steps": "8192", "max_nodes_per_invocation": "128", "max_total_nodes": "128"},
+      "prompt_limits": {"max_catalog_entries": 64, "max_summary_bytes": 8192, "max_offered_plugins": 8, "max_catalog_serialized_bytes": 1048576, "max_source_bytes": 400000, "max_response_bytes": 1048576},
+      "envelope_limits": {"max_input_bytes": 16777216, "max_snapshot_bytes": 33554432, "max_output_bytes": 67108864},
+      "clip": {"tolerance_pixels": 0.1, "max_nodes": "50000", "max_path_elements": "200000", "max_flattened_points": "200000", "max_work": "10000000", "max_output_vertices": "200000"},
+      "host_limits": {"max_workers": 4, "max_effect_steps": 32, "max_retained_runs": 8}
+    }},
+    {"id": "overrides_are_taken_as_the_environment_is", "request": {"action": "pipeline_defaults", "overrides": {"retry_attempts": 7, "retry_base_delay_seconds": 0.5, "request_timeout_seconds": 30, "stage1_attempt_timeout_seconds": 200.5, "stage1_total_timeout_seconds": 400, "image_ddl_max_tokens": 4096}}, "at": {
+      "/retry/catalog": {"max_attempts": 7, "attempt_timeout_ms": "30000", "total_timeout_ms": "30000", "retry_delay_ms": "500"},
+      "/retry/hole": {"max_attempts": 7, "attempt_timeout_ms": "30000", "total_timeout_ms": "30000", "retry_delay_ms": "500"},
+      "/retry/stage1": {"max_attempts": 7, "attempt_timeout_ms": "200500", "total_timeout_ms": "400000", "retry_delay_ms": "500"},
+      "/retry/colors": {"max_attempts": 7, "attempt_timeout_ms": "200500", "total_timeout_ms": "400000", "retry_delay_ms": "500"},
+      "/answer_tokens": {"max_tokens": 2048, "stage1_max_tokens": 2048, "image_max_tokens": 4096}
+    }},
+    {"id": "overrides_are_rounded_as_the_server_does", "request": {"action": "pipeline_defaults", "overrides": {"retry_attempts": 0, "retry_base_delay_seconds": -3, "request_timeout_seconds": 0.0004, "stage1_attempt_timeout_seconds": 600, "stage1_total_timeout_seconds": 100, "image_ddl_max_tokens": 0}}, "at": {
+      "/retry/catalog": {"max_attempts": 1, "attempt_timeout_ms": "1", "total_timeout_ms": "1", "retry_delay_ms": "0"},
+      "/retry/stage1": {"max_attempts": 1, "attempt_timeout_ms": "600000", "total_timeout_ms": "600000", "retry_delay_ms": "0"},
+      "/answer_tokens/image_max_tokens": 1
+    }},
+    {"id": "an_override_that_is_not_a_number_is_refused", "request": {"action": "pipeline_defaults", "overrides": {"retry_attempts": "4"}}, "outcome": "refused", "code": "invalid_override"},
+    {"id": "an_unknown_override_is_refused", "request": {"action": "pipeline_defaults", "overrides": {"retry_attemps": 4}}, "outcome": "refused", "code": "invalid_override"},
+    {"id": "limits_are_rounded_to_the_absolute_maximum_and_the_ceiling", "request": {"action": "normalize_limits", "mode": "round", "settings": {"max_expanded_primitives": 9999999, "represented_count_max": 1000}}, "result": {
+      "limits": {"max_expanded_primitives": 100000, "max_expanded_per_instruction": 240, "literal_count_threshold": 240, "represented_count_min": 80, "represented_count_max": 240, "ddl_count_max": 1000, "ddl_count_max_grid": 2000, "schema_count_max": 2000, "max_instructions": 64},
+      "adjustments": [{"field": "max_expanded_primitives", "from": 9999999, "to": 100000}, {"field": "represented_count_max", "from": 1000, "to": 240}]
+    }},
+    {"id": "not_numbers_keep_the_default_and_small_numbers_rise_to_one", "request": {"action": "normalize_limits", "mode": "round", "settings": {"ddl_count_max": "abc", "max_instructions": 0, "schema_count_max": true, "ddl_count_max_grid": null}}, "result": {
+      "limits": {"max_expanded_primitives": 400, "max_expanded_per_instruction": 240, "literal_count_threshold": 240, "represented_count_min": 80, "represented_count_max": 120, "ddl_count_max": 1000, "ddl_count_max_grid": 2000, "schema_count_max": 1, "max_instructions": 1},
+      "adjustments": [{"field": "ddl_count_max", "from": "abc", "to": 1000}, {"field": "ddl_count_max_grid", "from": null, "to": 2000}, {"field": "max_instructions", "from": 0, "to": 1}]
+    }},
+    {"id": "the_legibility_ceilings_apply_in_order", "request": {"action": "normalize_limits", "mode": "round", "settings": {"literal_count_threshold": 50, "represented_count_min": 90}}, "result": {
+      "limits": {"max_expanded_primitives": 400, "max_expanded_per_instruction": 240, "literal_count_threshold": 50, "represented_count_min": 50, "represented_count_max": 50, "ddl_count_max": 1000, "ddl_count_max_grid": 2000, "schema_count_max": 2000, "max_instructions": 64},
+      "adjustments": [{"field": "represented_count_max", "from": 120, "to": 50}, {"field": "represented_count_min", "from": 90, "to": 50}]
+    }},
+    {"id": "one_instruction_may_not_exceed_the_whole_work", "request": {"action": "normalize_limits", "mode": "round", "settings": {"max_expanded_primitives": 100, "max_expanded_per_instruction": 300}}, "result": {
+      "limits": {"max_expanded_primitives": 100, "max_expanded_per_instruction": 100, "literal_count_threshold": 240, "represented_count_min": 80, "represented_count_max": 120, "ddl_count_max": 1000, "ddl_count_max_grid": 2000, "schema_count_max": 2000, "max_instructions": 64},
+      "adjustments": [{"field": "max_expanded_per_instruction", "from": 300, "to": 100}]
+    }},
+    {"id": "a_float_and_a_numeric_string_are_read_as_python_int_reads_them", "request": {"action": "normalize_limits", "mode": "round", "settings": {"max_instructions": 12.9, "ddl_count_max": " 30 "}}, "at": {"/limits/max_instructions": 12, "/limits/ddl_count_max": 30, "/adjustments": []}},
+    {"id": "settings_that_are_not_an_object_are_no_settings", "request": {"action": "normalize_limits", "mode": "round", "settings": "x"}, "at": {"/limits/max_expanded_primitives": 400, "/limits/max_instructions": 64, "/adjustments": []}},
+    {"id": "refuse_a_value_that_is_not_a_number", "request": {"action": "normalize_limits", "mode": "refuse", "settings": {"ddl_count_max": "abc"}}, "outcome": "refused", "code": "invalid_drawing_limit_value"},
+    {"id": "refuse_still_rounds_a_number_out_of_range", "request": {"action": "normalize_limits", "mode": "refuse", "settings": {"max_instructions": 200000}}, "at": {"/limits/max_instructions": 100000}},
+    {"id": "svg_round_clamps_a_whole_number", "request": {"action": "normalize_svg_limit", "mode": "round", "value": 100}, "result": {"mib": 32}},
+    {"id": "svg_round_zero_rises_to_one", "request": {"action": "normalize_svg_limit", "mode": "round", "value": 0}, "result": {"mib": 1}},
+    {"id": "svg_round_negative_rises_to_one", "request": {"action": "normalize_svg_limit", "mode": "round", "value": -5}, "result": {"mib": 1}},
+    {"id": "svg_round_in_range", "request": {"action": "normalize_svg_limit", "mode": "round", "value": 20}, "result": {"mib": 20}},
+    {"id": "svg_round_whole_float", "request": {"action": "normalize_svg_limit", "mode": "round", "value": 8.0}, "result": {"mib": 8}},
+    {"id": "svg_round_fractional_float_is_the_default", "request": {"action": "normalize_svg_limit", "mode": "round", "value": 7.5}, "result": {"mib": 12}},
+    {"id": "svg_round_bool_is_the_default", "request": {"action": "normalize_svg_limit", "mode": "round", "value": true}, "result": {"mib": 12}},
+    {"id": "svg_round_text_is_the_default", "request": {"action": "normalize_svg_limit", "mode": "round", "value": "abc"}, "result": {"mib": 12}},
+    {"id": "svg_round_null_is_the_default", "request": {"action": "normalize_svg_limit", "mode": "round", "value": null}, "result": {"mib": 12}},
+    {"id": "svg_round_numeric_text_is_read", "request": {"action": "normalize_svg_limit", "mode": "round", "value": "7"}, "result": {"mib": 7}},
+    {"id": "svg_refuse_in_range", "request": {"action": "normalize_svg_limit", "mode": "refuse", "value": 8}, "result": {"mib": 8}},
+    {"id": "svg_refuse_out_of_range", "request": {"action": "normalize_svg_limit", "mode": "refuse", "value": 100}, "outcome": "refused", "code": "invalid_svg_limit"},
+    {"id": "svg_refuse_zero", "request": {"action": "normalize_svg_limit", "mode": "refuse", "value": 0}, "outcome": "refused", "code": "invalid_svg_limit"},
+    {"id": "svg_refuse_text", "request": {"action": "normalize_svg_limit", "mode": "refuse", "value": "8"}, "outcome": "refused", "code": "invalid_svg_limit"},
+    {"id": "svg_refuse_fractional", "request": {"action": "normalize_svg_limit", "mode": "refuse", "value": 8.5}, "outcome": "refused", "code": "invalid_svg_limit"},
+    {"id": "svg_refuse_bool", "request": {"action": "normalize_svg_limit", "mode": "refuse", "value": true}, "outcome": "refused", "code": "invalid_svg_limit"}
+  ]
+}

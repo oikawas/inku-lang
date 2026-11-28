@@ -347,3 +347,30 @@ fn import_fills_an_empty_color_map_from_the_hosts_catalog() {
     bad["color_maps"] = json!({ catalog: {"white": 1} });
     assert_eq!(call(&bad)["code"], "invalid");
 }
+
+/// The shipping defaults and the roundings answer through the saved work entry
+/// as the shared fixture of `inku-pipeline` says (written from the Server).
+#[test]
+fn shipping_defaults_answer_through_the_entry() {
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../../inku-pipeline/tests/fixtures/shipping-defaults.json"
+    ))
+    .unwrap();
+    for case in fixture["cases"].as_array().unwrap() {
+        let id = case["id"].as_str().unwrap();
+        let answer = call(&case["request"]);
+        if case["outcome"] == "refused" {
+            assert_eq!(answer["outcome"], "refused", "{id}");
+            assert_eq!(answer["code"], case["code"], "{id}");
+        } else if let Some(at) = case.get("at") {
+            for (pointer, expected) in at.as_object().unwrap() {
+                assert_eq!(answer.pointer(pointer), Some(expected), "{id} {pointer}");
+            }
+        } else {
+            let mut answer = answer;
+            assert_eq!(answer["outcome"], "ok", "{id}");
+            answer.as_object_mut().unwrap().remove("outcome");
+            assert_eq!(answer, case["result"], "{id}");
+        }
+    }
+}

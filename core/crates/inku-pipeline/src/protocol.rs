@@ -140,7 +140,8 @@ pub enum ProviderFailure {
     SemanticViolation,
 }
 
-/// Values are caller-authorized. This crate supplies no shipping timeout/retry default.
+/// Values are caller-authorized. The shipping timeout and retry defaults belong
+/// only to the `shipping_defaults` module; the execution machine holds none.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RetryPolicy {

@@ -6,11 +6,12 @@ use inku_pipeline::composition_rules::composition_rules_json;
 use inku_pipeline::provider_wire::provider_wire_json;
 use serde_json::{Value, json};
 
-const FIXTURES: [&str; 4] = [
+const FIXTURES: [&str; 5] = [
     include_str!("fixtures/declared-canvas-ratio.json"),
     include_str!("fixtures/derivation-kinds.json"),
     include_str!("fixtures/description-lock.json"),
     include_str!("fixtures/effect-table.json"),
+    include_str!("fixtures/shipping-defaults.json"),
 ];
 
 fn ask(entry: &str, request: &Value) -> Value {
@@ -18,6 +19,15 @@ fn ask(entry: &str, request: &Value) -> Value {
     let answer = match entry {
         "composition_rules" => composition_rules_json(&bytes),
         "provider_wire" => provider_wire_json(&bytes),
+        "shipping_defaults" => {
+            let map = request.as_object().expect("request object");
+            let action = map["action"].as_str().expect("action");
+            let answered = inku_pipeline::shipping_defaults::answer(action, map)
+                .expect("a shipping defaults action");
+            return answered.unwrap_or_else(
+                |refused| json!({"outcome": "refused", "code": refused.code, "reason": refused.reason}),
+            );
+        }
         other => panic!("unknown entry {other}"),
     };
     serde_json::from_slice(&answer).expect("answer parses")
@@ -47,7 +57,20 @@ fn fixtures_agree_with_the_core() {
             let answer = ask(entry, &case["request"]);
             let outcome = case["outcome"].as_str().unwrap_or("ok");
             assert_eq!(answer["outcome"], outcome, "{entry} {id}: {answer}");
-            if outcome == "ok" {
+            if outcome == "refused" {
+                if let Some(code) = case.get("code") {
+                    assert_eq!(&answer["code"], code, "{entry} {id}");
+                }
+            } else if let Some(at) = case.get("at") {
+                let payload = payload(entry, answer);
+                for (pointer, expected) in at.as_object().expect("at") {
+                    assert_eq!(
+                        payload.pointer(pointer),
+                        Some(expected),
+                        "{entry} {id} {pointer}"
+                    );
+                }
+            } else {
                 assert_eq!(payload(entry, answer), case["result"], "{entry} {id}");
             }
             count += 1;

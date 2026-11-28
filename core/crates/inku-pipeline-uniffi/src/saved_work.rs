@@ -13,6 +13,9 @@
 //! | `export_refinement` | the work pack `refinement` record of a saved work |
 //! | `import_work` | the history columns, context and variation of an imported work; with the host's `color_maps`, an empty `render_color_map` from the work's catalog |
 //! | `history_id_search` | whether a search term is matched against work IDs |
+//! | `pipeline_defaults` | the shipping defaults of the retry budgets, limits and sizes (`inku_pipeline::shipping_defaults`) |
+//! | `normalize_limits` | the render limits rounded (`mode` `round`) or refused (`refuse`) |
+//! | `normalize_svg_limit` | the generated SVG limit in MiB, rounded or refused |
 //!
 //! Everything a refinement, redraw or export reads is a common field. A host keeps
 //! only its own records in `host`, which the core does not read. The bytes are the
@@ -167,7 +170,10 @@ fn dispatch(input: &[u8]) -> Check<Value> {
         "export_refinement" => export_refinement(&request),
         "import_work" => import_work(&request),
         "history_id_search" => history_id_search(&request),
-        _ => Err(invalid("action")),
+        _ => match inku_pipeline::shipping_defaults::answer(action, &request) {
+            Some(answer) => answer.map_err(|refused| refuse(refused.code, refused.reason)),
+            None => Err(invalid("action")),
+        },
     }
 }
 

@@ -40,6 +40,7 @@ pub mod recompose;
 pub mod replay;
 pub mod retouch;
 pub mod saved_variants;
+pub mod shipping_defaults;
 pub mod work_title;
 pub mod workpack;
 

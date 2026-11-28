@@ -6,12 +6,23 @@ import importlib.metadata
 import os
 from pathlib import Path
 from fastapi import HTTPException
-from ..build_info import build_number as _build_number  # noqa: F401 - api.py and the pipeline modules import it from here
+from ..build_info import build_number
 from ..languages import SUPPORTED_INSTRUCTION_LANGS, normalize_instruction_lang, resolve_instruction_lang
 from ..model_settings import model_is_offered, provider_for_model
 from ..verified_model_catalog import core_catalog
 from .. import db as _db
 from .deps import _logger
+
+
+# The build this process started as. Every drawing used to read the file again,
+# so during a deploy a work drawn by the old code could be stamped with the new
+# number (11-28 review D9). A deploy restarts the process, which reads it anew.
+_BUILD_NUMBER = build_number()
+
+
+def _build_number() -> str | None:
+    """The build number this process started with; api.py and the pipeline modules import it from here."""
+    return _BUILD_NUMBER
 
 
 def _app_version() -> str:

@@ -503,12 +503,6 @@ fn pipeline_chunk_moves<'py>(
     })
 }
 
-/// Composition names and bilingual summaries.
-#[pyfunction]
-fn pipeline_composition_names() -> PyResult<String> {
-    catch_python_panic(|| Ok(inku_pipeline_uniffi::composition_names()))
-}
-
 /// Composition ancestry and derivation metadata.
 #[pyfunction]
 fn pipeline_composition_rules<'py>(
@@ -1064,7 +1058,6 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(pipeline_canonical_json, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_saved_variants, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_chunk_moves, module)?)?;
-    module.add_function(wrap_pyfunction!(pipeline_composition_names, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_composition_rules, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_description_groups, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_lineage_generations, module)?)?;

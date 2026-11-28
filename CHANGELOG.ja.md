@@ -858,6 +858,10 @@ Anthropicの対象Claudeモデルは通常描画とVisionでも思考用8,192 to
 
 保存作品からランダムまたはVisionの自律推敲を開始できる。世代数、色・配置の対象、Wildを指定し、直前の作品を親として各世代を保存する。途中の世代は系譜専用、最終世代は通常の作品一覧にも表示する。Visionは作品画像への限定された助言を使い、観察と次の方向を表示する。画像の送信はこの専用助言requestに限り、既存の接続・ChatGPTプランのsession pinを保つ。
 
+## v2.15.432（2026-11-29 / Build 1508）
+
+- Server は、派生の種類と記述の固定、および出荷時の既定値を共通 core の決まりから取得します。
+
 ## v2.15.431（2026-11-28 / Build 1507）
 
 - core：出荷の既定を新しい module `shipping_defaults` が 1 か所で持ち、`saved_work` の口で答えるようにしました。action は `pipeline_defaults`（再試行の予算・描く量の上限とその群と丸めの規則・SVG の範囲・入力の長さの上限・展開・prompt・envelope・clip の上限・答えの token 数。Server の環境変数の上書きは `overrides` で受ける）、`normalize_limits`、`normalize_svg_limit`（どちらも `mode` は `round` か `refuse`）です。実行の機械は今も既定を持ちません。host は今も自分のコピーを持っていて、まだ呼んでいないので、利用者に見える変化はありません。共有の fixture に Server の値と丸めを置きました。

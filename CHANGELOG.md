@@ -858,6 +858,10 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+## v2.15.432 (2026-11-29 / Build 1508)
+
+- The Server now obtains derivation kinds, description locks, and shipping defaults from the shared core.
+
 ## v2.15.431 (2026-11-28 / Build 1507)
 
 - The core holds the shipping defaults in one new module, `shipping_defaults`, and answers them through the `saved_work` entry: `pipeline_defaults` (retry budgets, the render limits with their groups and rounding rules, the SVG range, the input length limit, the macro, prompt, envelope and clip limits and the answer token budgets; the Server's environment overrides come in as `overrides`), `normalize_limits` and `normalize_svg_limit` (each with `mode` `round` or `refuse`). The execution machine still holds no default. The hosts keep their own copies and do not call the actions yet, so nothing changes for users. A shared fixture holds the Server's values and roundings.

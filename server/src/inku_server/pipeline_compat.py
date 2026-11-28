@@ -224,6 +224,8 @@ def _history_replay(owner: str, key: str, data: dict[str, Any]) -> dict | None:
 
 
 def interpret(owner: str, data: dict[str, Any], reader_left: Callable[[], bool] | None = None) -> dict:
+    from .pipeline_product import _stage1_elapsed_ms
+
     options = _options(data, save_history=False)
     if data.get("model") is not None:
         options["stage1_model"] = data["model"]
@@ -246,7 +248,7 @@ def interpret(owner: str, data: dict[str, Any], reader_left: Callable[[], bool] 
         "ui_lang": host_options.get("ui_lang"),
         "tokens_in": None,
         "tokens_out": None,
-        "elapsed_ms": metrics.get("stage1", 0),
+        "elapsed_ms": _stage1_elapsed_ms(metrics),
         **_identity(view),
     }
     _discard(owner, view)

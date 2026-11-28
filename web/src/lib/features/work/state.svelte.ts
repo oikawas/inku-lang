@@ -16,6 +16,7 @@ import { modelDisplayName, qualifiedModelRef, type Provider, type ProviderGroup 
 import { AUTO_CATALOG_ID, colorCatalogOverride, resolveCatalogId } from '$lib/features/color-catalog/render';
 import { renderSettingsPayload } from '$lib/features/render-payload';
 import { runCurrentWork, type InstructionLang, type PaintOptions, type PaintResult, type Seed } from '$lib/features/run/current-work';
+import { autoTitleSettings } from '$lib/features/work-title/auto-title-settings.svelte';
 import { batchSettings } from '$lib/features/batch/settings.svelte';
 import { wildOverride } from '$lib/features/wild/render';
 import type { NumberedLine } from '$lib/features/batch/resume';
@@ -838,6 +839,7 @@ export function createWorkState(deps: WorkStateDeps) {
 				sketchMode: currentOptions().sketch,
 				route: currentOptions().route,
 				compositionMode: currentOptions().composition,
+				autoTitle: autoTitleSettings.enabled,
 				renderPayload: renderSettingsPayload('paint', { ...colorCatalogOverride(tabCatalogSelection()),
 					...wildOverride(currentOptions().wild === 'on'), ...options.renderOverrides })
 			},

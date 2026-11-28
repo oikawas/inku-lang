@@ -40,7 +40,7 @@
 		| 'render_color_catalog_id' | 'render_color_catalog_name' | 'render_color_catalog_sub'
 		| 'render_canvas_aspect_id' | 'render_canvas_aspect' | 'render_canvas_aspect_ratio' | 'variation_amplitude'
 		| 'variation_seed' | 'render_seed' | 'composition_seed' | 'interpretation_seed' | 'lineage_node_id'
-		| 'lineage_root_node_id' | 'trashed' | 'starred' | 'for_revision' | 'for_share' | 'share_group_id' | 'note'>;
+		| 'lineage_root_node_id' | 'trashed' | 'starred' | 'for_revision' | 'for_share' | 'share_group_id' | 'note' | 'title'>;
 
 	type LineageHistoryGroup = { root_node_id: string; representative: HistoryItem; item_count: number; starred_count: number; for_revision_count: number; latest_at: number };
 	type ApiFetch = (path: string, init?: RequestInit) => Promise<Response>;
@@ -1230,7 +1230,7 @@
 							<div class="lineage-group-summary">
 								<!-- A work drawn straight from DDL has no description; its label ('DDL') is what the
 								     thumbnail grid shows for it, so the group names it the same way. -->
-								<strong>{thumbnailPromptText(group.representative.image_provenance ?? group.representative.source_text ?? group.representative.input) || group.representative.display_label || ''}</strong>
+								<strong>{group.representative.title || thumbnailPromptText(group.representative.image_provenance ?? group.representative.source_text ?? group.representative.input) || group.representative.display_label || ''}</strong>
 								<span>{t().historyLineageWorkCount(group.item_count)} · {t().historyLineageStarCount(group.starred_count)} · {t().historyLineageForRevisionCount(group.for_revision_count)} · {formatHistoryDate(group.latest_at)}</span>
 								{#if isCurrentGroup(group)}<span class="current-lineage-badge">{byDescription ? t().historyCurrentDescription : t().historyCurrentLineage}</span>{/if}
 							</div>
@@ -1341,6 +1341,7 @@
 						</div>
 						<div class="manager-thumb-actions">
 							{#if it.display_label}<span class="history-display-label">{it.display_label}</span>{/if}
+							{#if it.title}<div class="thumb-title" title={it.title}>{it.title}</div>{/if}
 							<HistoryDescription text={it.image_provenance ?? historyListDescription(it.source_text ?? it.input)} className="thumb-description" />
 							{@render shareStatus(it)}
 							{#if it.note}<div class="thumb-note"><span>{t().historyPreviewCommentLabel}</span>{it.note}</div>{/if}
@@ -1942,6 +1943,7 @@
 		transition: border-color 0.1s;
 	}
 	.thumb-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg3); font-size: var(--ui-font-size-10); line-height: 1.25; }
+	.thumb-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font-size: var(--ui-font-size-12); font-weight: 600; line-height: 1.3; }
 	.thumb-note span { margin-right: 4px; font-weight: 600; }
 	.thumb-action-row {
 		display: flex;

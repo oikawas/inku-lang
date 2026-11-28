@@ -5,6 +5,7 @@
 	import { loadModelReferences } from '$lib/modelReferences';
 	import { modelDisplayName, qualifiedModelRef, splitModelReference, type Provider, type ProviderGroup } from '$lib/models';
 	import ModelSelectionSettings from './ModelSelectionSettings.svelte';
+	import { autoTitleSettings } from '$lib/features/work-title/auto-title-settings.svelte';
 
 	type Props = {
 		defaults: DrawDefaults;
@@ -110,6 +111,16 @@
 		{/if}
 	</div>
 {/each}
+
+<!-- The automatic title is the account's, not a tab's, so it is not one of
+     the conditions the input panel shows (2026-11-28, the author's choice). -->
+<div class="popover-group" data-setting="auto_title">
+	<div class="popover-group-label">{t().workTitleLabel}</div>
+	<div class="db-test-result">{t().autoTitleHint}</div>
+	<div class="db-backup-grid">
+		<label data-draw-option="auto_title"><span>{t().autoTitleLabel}</span><select value={autoTitleSettings.enabled ? 'on' : 'off'} onchange={(event) => autoTitleSettings.setEnabled(event.currentTarget.value === 'on')}><option value="off">{t().drawDefaultsOff}</option><option value="on">{t().drawDefaultsOn}</option></select></label>
+	</div>
+</div>
 
 {#if pickerTab}
 	<div class="picker-backdrop" role="presentation" onclick={() => (pickerTab = null)}></div>

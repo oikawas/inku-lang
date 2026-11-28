@@ -50,6 +50,8 @@
 	const scoreJsonHiddenCount = $derived(scoreJsonLines.length - scoreJsonShownCount);
 
 	let sketchSystemExpanded = $state(false);
+	let titleSystemExpanded = $state(false);
+	const titleSystem = $derived(systemPrompts.state === 'recorded' ? systemPrompts.title : null);
 	let stage1SystemExpanded = $state(false);
 	let compositionSystemExpanded = $state(false);
 	let lawsSystemExpanded = $state(false);
@@ -110,7 +112,7 @@
 
 <!-- The sketch, the composition reading, the laws stage and the color stage: what each was given, then its system prompt. -->
 {#snippet sentStage(
-	kind: 'catalog_reading' | 'catalog' | 'image_catalog' | 'image_ddl' | 'image_review' | 'sketch' | 'composition' | 'laws' | 'colors' | 'reading' | 'description_composition' | 'description_ddl' | 'description_review',
+	kind: 'catalog_reading' | 'catalog' | 'title' | 'image_catalog' | 'image_ddl' | 'image_review' | 'sketch' | 'composition' | 'laws' | 'colors' | 'reading' | 'description_composition' | 'description_ddl' | 'description_review',
 	inputLabel: string,
 	systemLabel: string,
 	sent: SentSystemPrompt | null,
@@ -166,6 +168,7 @@
 			{@render sentStage('image_ddl', t().promptImageDdlInput, t().promptImageDdlSystem, imageDdlSystem, imageDdlSystemExpanded, () => (imageDdlSystemExpanded = !imageDdlSystemExpanded))}
 			{@render sentStage('image_review', t().promptImageReviewInput, t().promptImageReviewSystem, imageReviewSystem, imageReviewSystemExpanded, () => (imageReviewSystemExpanded = !imageReviewSystemExpanded))}
 		{/if}
+		{@render sentStage('title', t().promptTitleInput, t().promptTitleSystem, titleSystem, titleSystemExpanded, () => (titleSystemExpanded = !titleSystemExpanded))}
 		{@render sentStage('sketch', t().promptSketchInput, t().promptSketchSystem, sketchSystem, sketchSystemExpanded, () => (sketchSystemExpanded = !sketchSystemExpanded))}
 		{#if readAndDrawSent}
 			{@render sentStage('reading', t().promptReadingInput, t().promptReadingSystem, readingSystem, readingSystemExpanded, () => (readingSystemExpanded = !readingSystemExpanded))}

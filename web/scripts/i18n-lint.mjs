@@ -75,6 +75,7 @@ const RESTRICTED = [
 			'promptSketchSystem', 'promptCompositionSystem', 'promptLawsSystem', 'promptColorsSystem',
 			'promptReadingSystem', 'promptDescriptionCompositionSystem', 'promptDescriptionDdlSystem', 'promptDescriptionReviewSystem',
 			'promptCatalogReadingSystem', 'promptCatalogSystem', 'promptImageCatalogSystem', 'promptImageDdlSystem', 'promptImageReviewSystem',
+			'promptTitleSystem',
 			'promptDigestLabel', 'promptDigestHint',
 		],
 		texts: ['Show the provenance, prompts, and JSON of the chosen work'],

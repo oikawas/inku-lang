@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import WorkThesisLine from '$lib/features/composition-record/WorkThesisLine.svelte';
+	import WorkTitleLine from '$lib/features/work-title/WorkTitleLine.svelte';
 	import { compositionOf, compositionSummary } from '$lib/features/composition-record/record';
 	import type { ExportTemplate } from '$lib/exportTemplates';
 	import type { AnimationExportSettings } from '$lib/animationExport';
@@ -127,6 +128,7 @@
 		onCopyStatusHash: () => void | Promise<void>;
 		onCopyWorkId: (workId: string) => void | Promise<void>;
 		onSaveNote: HistoryMutations['saveNote'];
+		onSaveTitle: HistoryMutations['saveTitle'];
 		onToggleStar: (item: HistoryItem | null | undefined, event?: Event) => void | Promise<void>;
 		/** The revision mark of the work on screen, the same flag the history
 		    manager's pencil toggles. */
@@ -267,6 +269,7 @@
 		onCopyStatusHash,
 		onCopyWorkId,
 		onSaveNote,
+		onSaveTitle,
 		onToggleStar,
 		onToggleForRevision,
 		onToggleForShare = null,
@@ -799,6 +802,14 @@
 		{/if}
 	</div>
 	{#if outputTab === 'canvas'}
+		<!-- The title (2026-11-28), written and edited here, over the thesis. -->
+		<WorkTitleLine
+			workId={currentHistoryId}
+			title={statusWork?.title}
+			canEdit={!!currentHistoryId && !statusHistoryItem?.shared}
+			locked={interactionLocked}
+			onSave={onSaveTitle}
+		/>
 		<!-- The thesis under the strip (2026-11-13): read without opening anything. -->
 		<WorkThesisLine work={statusWork} {isJapanese} />
 	{/if}

@@ -22,7 +22,7 @@ test('the prompt tab tells a recorded prompt from an unrecorded or unreadable on
 	// A server from before 2026-10-13 names no stages: it kept Stage 1 and Stage 2.
 	assert.deepEqual(
 		await loadSystemPrompts('variation/1', answering(200, { recorded: true, stage1: sent, stage2: null }, paths)),
-		{ state: 'recorded', stages: ['stage1', 'stage2'], catalog_reading: null, catalog: null, image_catalog: null, image_ddl: null, image_review: null, sketch: null, reading: null, description_composition: null, description_ddl: null, description_review: null, stage1: sent, composition: null, laws: null, colors: null, stage2: null }
+		{ state: 'recorded', stages: ['stage1', 'stage2'], catalog_reading: null, catalog: null, title: null, image_catalog: null, image_ddl: null, image_review: null, sketch: null, reading: null, description_composition: null, description_ddl: null, description_review: null, stage1: sent, composition: null, laws: null, colors: null, stage2: null }
 	);
 	assert.deepEqual(paths, ['/api/pipeline/variations/variation%2F1/system-prompts']);
 	assert.deepEqual(await loadSystemPrompts('v', answering(200, { recorded: false })), { state: 'not_recorded' });
@@ -58,6 +58,7 @@ test('the sketch, the composition reading, the laws stage and the color stage co
 		stages: ['sketch', 'stage1', 'composition', 'laws', 'colors', 'stage2'],
 		catalog_reading: null,
 		catalog: null,
+		title: null,
 		image_catalog: null,
 		image_ddl: null,
 		image_review: null,

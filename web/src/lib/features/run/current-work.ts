@@ -47,6 +47,8 @@ export type PaintResult = {
 	catalog_reading?: import('../canvas/catalog-reading.ts').CatalogReading | null;
 	/** The tokens by stage (2026-10-26); null when the drawing sent nothing. */
 	provider_usage?: ProviderUsage | null;
+	/** The work's title (2026-11-28): the automatic one a new work was given, or its own. */
+	title?: string | null;
 	image_provenance?: string | null;
 	svg: string;
 	score: PaintScore;
@@ -165,6 +167,8 @@ export type CurrentWorkDefaults = {
 	sketchMode: SketchMode;
 	route: DrawRoute;
 	compositionMode: CompositionMode;
+	/** The author's setting `auto_title` (2026-11-28); only a new saved work is named. */
+	autoTitle?: boolean;
 	renderPayload: Record<string, unknown>;
 };
 
@@ -245,6 +249,8 @@ export async function runCurrentWork(
 				lineage_parent_node_id: options.lineageParentNodeId ?? null,
 				derivation_kind: options.derivationKind ?? null,
 				derivation_metadata: options.derivationMetadata ?? {},
+				// A child takes its parent's title; a drawing that is not saved needs none.
+				...(defaults.autoTitle && !options.lineageParentNodeId && (options.saveHistory ?? true) ? { auto_title: true } : {}),
 				...defaults.renderPayload
 			})
 		});

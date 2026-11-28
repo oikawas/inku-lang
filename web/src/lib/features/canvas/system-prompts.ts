@@ -18,6 +18,7 @@ export type SentSystemPrompt = {
 export const PROMPT_STAGES = [
 	'catalog_reading',
 	'catalog',
+	'title',
 	'image_catalog',
 	'image_ddl',
 	'image_review',
@@ -80,6 +81,7 @@ export async function loadSystemPrompts(
 			stages: PROMPT_STAGES.filter((stage) => kept.includes(stage)),
 			catalog_reading: sentPrompt(body.catalog_reading),
 			catalog: sentPrompt(body.catalog),
+			title: sentPrompt(body.title),
 			image_catalog: sentPrompt(body.image_catalog),
 			image_ddl: sentPrompt(body.image_ddl),
 			image_review: sentPrompt(body.image_review),

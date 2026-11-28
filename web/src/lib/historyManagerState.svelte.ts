@@ -127,6 +127,8 @@ export type HistoryItem = {
 	for_share?: boolean;
 	share_group_id?: string | null;
 	note?: string | null;
+	/** The work's title (2026-11-28); null or absent when it has none. */
+	title?: string | null;
 };
 
 type ApiFetch = (path: string, init?: RequestInit) => Promise<Response>;
@@ -717,6 +719,14 @@ export class HistoryManagerState {
 		const hasNote = Object.prototype.hasOwnProperty.call(item, "note");
 		this.activeItems = this.activeItems.map((it) => it.id === item.id ? { ...it, starred: item.starred, note: hasNote ? item.note : it.note } : it);
 		this.trashItems = this.trashItems.map((it) => it.id === item.id ? { ...it, starred: item.starred, note: hasNote ? item.note : it.note } : it);
+		this.preloadKey = "";
+	}
+
+	applyTitleState(item: { id?: string; title?: string | null }) {
+		if (!item.id) return;
+		const title = item.title ?? null;
+		this.activeItems = this.activeItems.map((it) => it.id === item.id ? { ...it, title } : it);
+		this.trashItems = this.trashItems.map((it) => it.id === item.id ? { ...it, title } : it);
 		this.preloadKey = "";
 	}
 

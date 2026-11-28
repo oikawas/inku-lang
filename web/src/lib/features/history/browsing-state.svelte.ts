@@ -25,8 +25,8 @@ import {
 export const HISTORY_EXTERNAL_REFRESH_MS = 12_000;
 export const HISTORY_EXTERNAL_REFRESH_MIN_GAP_MS = 5_000;
 
-import type { HistoryStarProjection, HistoryForRevisionProjection, HistoryForShareProjection } from './projections.ts';
-export type { HistoryStarProjection, HistoryForRevisionProjection, HistoryForShareProjection } from './projections.ts';
+import type { HistoryStarProjection, HistoryForRevisionProjection, HistoryForShareProjection, HistoryTitleProjection } from './projections.ts';
+export type { HistoryStarProjection, HistoryForRevisionProjection, HistoryForShareProjection, HistoryTitleProjection } from './projections.ts';
 
 export type HistoryBrowsingDependencies = {
 	apiFetch: ApiFetch;
@@ -513,6 +513,13 @@ export class HistoryBrowsingState {
 			? { ...candidate, starred: item.starred, note: hasNote ? item.note : candidate.note }
 			: candidate);
 		this.manager.applyStarState(item);
+	}
+
+	applyTitleState(item: HistoryTitleProjection): void {
+		if (!item.id) return;
+		const title = item.title ?? null;
+		this.items = this.items.map((candidate) => candidate.id === item.id ? { ...candidate, title } : candidate);
+		this.manager.applyTitleState(item);
 	}
 
 	applyForRevisionState(item: HistoryForRevisionProjection): void {

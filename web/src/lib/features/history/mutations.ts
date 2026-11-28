@@ -5,7 +5,8 @@ import type {
 	FetchHistoryResult,
 	HistoryForRevisionProjection,
 	HistoryForShareProjection,
-	HistoryStarProjection
+	HistoryStarProjection,
+	HistoryTitleProjection
 } from './browsing-state.svelte.ts';
 
 /** What a mark route answers with: the work's marks, not the work (2026-11-28). */
@@ -51,6 +52,7 @@ export type HistoryMutationBrowsing = {
 	applyStarState: (item: HistoryStarProjection) => void;
 	applyForRevisionState: (item: HistoryForRevisionProjection) => void;
 	applyForShareState: (item: HistoryForShareProjection) => void;
+	applyTitleState: (item: HistoryTitleProjection) => void;
 	clearStarredFilter: () => void;
 	clearForRevisionFilter: () => void;
 	clearForShareFilter: () => void;
@@ -150,6 +152,30 @@ export class HistoryMutations {
 		const updated = await response.json() as HistoryMarks;
 		this.applyStarState(updated);
 		return updated;
+	};
+
+	/**
+	 * Save a work's title (2026-11-28); an empty one removes it. Every view
+	 * that shows the work takes the saved value. A refused title throws a
+	 * HistoryMutationError whose detail is the server's code
+	 * (`title_too_long`, `title_control_character`).
+	 */
+	saveTitle = async (itemId: string, title: string): Promise<string | null> => {
+		const response = await this.deps.apiFetch(`/api/history/${encodeURIComponent(itemId)}/title`, {
+			method: 'PATCH',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ title })
+		});
+		if (!response.ok) {
+			const body = await response.json().catch(() => ({})) as { detail?: unknown };
+			throw new HistoryMutationError(response.status, body.detail);
+		}
+		const updated = await response.json() as HistoryTitleProjection;
+		const saved = updated.title ?? null;
+		this.deps.browsing.applyTitleState({ id: itemId, title: saved });
+		const current = this.deps.currentItem();
+		if (current?.id === itemId) this.deps.setCurrentItem({ ...current, title: saved });
+		return saved;
 	};
 
 	toggleForRevision = async (

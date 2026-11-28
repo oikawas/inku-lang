@@ -10,7 +10,8 @@ export function stageName(action: string, s: LangPack): string {
 		choose_laws: s.runStageLaws, generate_normalized_ddl: s.runStageInterpret,
 		generate_sketch: s.runStageSketch, read_composition: s.runStageCompositionReading,
 		complete_visible_ddl_holes: s.runStageCompletion, select_image_catalog: s.runStageImageCatalog,
-		write_image_ddl: s.runStageImageWriting, review_image_ddl: s.runStageImageReview
+		write_image_ddl: s.runStageImageWriting, review_image_ddl: s.runStageImageReview,
+		generate_title: s.runStageTitle
 	};
 	return names[action] ?? action;
 }

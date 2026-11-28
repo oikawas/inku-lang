@@ -71,6 +71,7 @@
 	import { ThingLinks } from '$lib/features/composition-record/things.svelte';
 	import { shownRecordOf } from '$lib/features/composition-record/record';
 	import { bindGenerationInfoSettingsPersist } from '$lib/features/canvas/generation-info-settings.svelte';
+	import { bindAutoTitleSettingsPersist } from '$lib/features/work-title/auto-title-settings.svelte';
 	import { bindCaptionSettingsPersist, captionSettings } from '$lib/features/canvas/caption-settings.svelte';
 	import { bindTextSizePersist, textSizeSettings } from '$lib/features/appearance/text-size.svelte';
 	import { bindColorCatalogFallback } from '$lib/features/color-catalog/render';
@@ -1062,6 +1063,8 @@
 		} catch (e) { console.warn('failed to save generation info settings', e); }
 	}
 	bindGenerationInfoSettingsPersist((fields) => { void persistGenerationInfoSettings(fields); });
+	// The automatic title is an account setting saved the same way (2026-11-28).
+	bindAutoTitleSettingsPersist((fields) => { void persistGenerationInfoSettings(fields); });
 
 	// Serialize quick direction changes so the last choice is also the saved one.
 	let captionSettingsWrite = Promise.resolve();
@@ -3254,6 +3257,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			<CanvasPanel
 				bind:this={canvasPanelHandle}
 				onSaveNote={historyMutations.saveNote}
+				onSaveTitle={historyMutations.saveTitle}
 				{singleUserMode}
 				{savedWorkExportActions}
 				{catalogName}

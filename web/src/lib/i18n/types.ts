@@ -421,6 +421,21 @@ export interface LangPack {
 	displayedWorkProcessWithComposition: string;
 	compositionSectionTitle: string;
 	compositionThesisLabel: string;
+	/** The work's title (2026-11-28). */
+	workTitleLabel: string;
+	workTitleAdd: string;
+	workTitleEdit: string;
+	workTitlePlaceholder: string;
+	workTitleSave: string;
+	workTitleCancel: string;
+	workTitleTooLong: string;
+	workTitleOneLine: string;
+	workTitleFailed: string;
+	autoTitleLabel: string;
+	autoTitleHint: string;
+	runStageTitle: string;
+	promptTitleInput: string;
+	promptTitleSystem: string;
 	compositionFormTerm: string;
 	compositionMainLawTerm: string;
 	compositionLawsTerm: string;

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Two of v2.15.416's changes to Read and draw's prompts are corrected (Japanese and English). The writing and review stages follow the description for a thing's thinness, faintness, and medium, and keep only very thin lines for auxiliary lines and far things (silverpoint and faint handling stay as the description's words). An area may take any surface word, and an area the description makes from a line-up or a tiling keeps that line-up. The review's tool rule is only that it does not change a tool to digital unless the description names digital; other tools may be corrected. v2.15.416's "about a tenth of its drawn area" was the figure for the same 10 descriptions; over the same 50 it was about half (medians of 2.8% and 6.0%) (draw session, 2026-11-28).
+
 - Swift's drawing defaults show "Not set" for a model this device cannot choose, as Android does; an unpublished ChatGPT model was shown by name. The model rows of the composition-and-laws and redraw dialogs also read "Not set" for such a model, so the held paint buttons have a visible reason. On iPad and Mac, the refinement dialogs show failures above the options, where the empty placeholder no longer hides them.
 
 - Swift copies the models published by the ChatGPT connection into the settings at start. Until now the model pickers, on iPad for example, offered no ChatGPT model before the ChatGPT settings screen was opened. For an old work without saved conditions, "Another composition" is held with the same reason as the other redraws, and its dialog shows that reason instead of staying at "Checking the original work's settings".

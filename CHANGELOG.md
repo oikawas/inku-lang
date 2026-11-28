@@ -849,6 +849,10 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+## v2.15.424 (2026-11-28 / Build 1500)
+
+- Web: drawing from the Description tab now sends the automatic title setting (`auto_title`) too. In v2.15.423 it was missing from new works drawn through the pipeline API.
+
 ## v2.15.423 (2026-11-28 / Build 1499)
 
 - Server, Web and the shared core: a work can have a title (it need not have one). On the Work tab a title line sits over the thesis line; pressing the title (or "Add a title" on a work without one) opens one line to write or edit it, and saving it empty removes it. A title is one line of 1 to 100 characters once its outer spaces are trimmed. Library cards and lineage groups show the title over the head of the description. A work made by refining takes its parent's title when it is saved. With "Title new works automatically" on (Settings > Drawing defaults, off by default), a new work drawn from a description is given a title written from the description before it is drawn (one LLM request with the drawing model, counted in the tokens sent); an unusable answer leaves the work untitled. The Server adds `title` to the history table and its database edition becomes 8 (migrated at startup after a snapshot). The portable persistence contract gains it as an `optional_common` field. A work pack carries `title` only for a titled work, so an untitled pack keeps its bytes. The route is `PATCH /api/history/{item_id}/title` and the drawing option is `auto_title`. Android, macOS and the CLI have no screen for it yet.

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Read and draw's prompts return to v2.15.414's text, undoing v2.15.416's and v2.15.419's changes (five to eight reading items, areas as one closed shape, very thin lines for auxiliary lines, no change to digital in the review). Over the same 10 descriptions drawn again, ChatGPT's gpt-6.2-sol read more items, but neither the things composed nor the drawn area changed, and Claude Opus 5.5 covered less than half its former drawn area in 4 of 10 works (draw session, 2026-11-28).
+
 - Swift on iPad shows the screen-sized refinement dialogs (composition and laws, Another composition, Another catalog, Change the model, color arrangement, ground and touches) over the window, as the settings are, instead of in a sheet. Right after such a nearly screen-sized sheet closed, the first press (Refine, for example) did not reach the app for about half a second. The buttons tidy the candidates before closing. The iPhone and the Mac keep their sheets.
 
 - Swift drops "Show thinking" from the model picker (the toggle shown for qwen3) and its setting (`includeThinking`). It was only copied into a drawing's record and never changed what was sent. This matches Web, Server, the CLI and Android. A value left in saved display settings or run records is no longer read.

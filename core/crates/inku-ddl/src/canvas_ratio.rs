@@ -93,17 +93,6 @@ pub fn declare_canvas_ratio(
     declared
 }
 
-/// The ratio of the source's first whole declaration sentence.
-#[must_use]
-pub fn source_canvas_ratio(
-    source: &str,
-    language: ResolvedInstructionLanguage,
-) -> Option<CanvasRatio> {
-    source
-        .split(['。', '.', '！', '!', '？', '?', '\n'])
-        .find_map(|sentence| declared_canvas_ratio(sentence, language))
-}
-
 /// The source without its declaration sentences: what is left of a DDL to
 /// plan and draw when its ratio is carried apart.
 #[must_use]

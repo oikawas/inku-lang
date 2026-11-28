@@ -18,13 +18,18 @@ public struct CompositionFormView: View {
     @State private var namingProviders: [ProviderSettings] = []
     @State private var revealOptions = 0
     @FocusState private var thesisFocused: Bool
+    @State private var closedByButton = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkuWindowSize) private var windowSize
     private let onCommitted: (SavedWork) -> Void
+    /// Set when the dialog sits over the window instead of in a sheet (iPad), where `dismiss` does nothing.
+    private let onClose: (@MainActor () -> Void)?
 
-    public init(model: AppModel, work: SavedWork? = nil, onCommitted: @escaping (SavedWork) -> Void = { _ in }) {
+    public init(model: AppModel, work: SavedWork? = nil, onCommitted: @escaping (SavedWork) -> Void = { _ in },
+                onClose: (@MainActor () -> Void)? = nil) {
         self.model = model
         self.onCommitted = onCommitted
+        self.onClose = onClose
         _form = State(initialValue: CompositionFormModel(work: work))
     }
 
@@ -32,7 +37,7 @@ public struct CompositionFormView: View {
         Group {
             if let work = form.original {
                 RefinementDialog(model: model, title: model.display.webCopy("workActionComposition", "構図と法則を変える"), work: work,
-                    closeDisabled: form.running || form.hasUnsaved || model.isBusy, onClose: { dismiss() },
+                    closeDisabled: form.running || form.hasUnsaved || model.isBusy, onClose: { closeWithButton() },
                     targetTitle: model.display.webCopy("refineTargetTitle", "推敲対象"), columnWidth: 388,
                     bottomControls: AnyView(controlsFooter), revealOptions: revealOptions) {
                     controls
@@ -46,11 +51,11 @@ public struct CompositionFormView: View {
                         compactPlaceholder: true,
                         targetWork: work, targetComposition: form.currentComposition,
                         onPreview: { form.preview($0) }, onSelect: { form.selectCandidate($0, selected: $1) },
-                        onDiscard: { form.discardCandidates(); dismiss() },
+                        onDiscard: { closeWithButton() },
                         onSave: { Task {
                             if await form.saveSelected(app: model) {
                                 if let latest = form.candidates.compactMap(\.savedWork).last { onCommitted(latest) }
-                                dismiss()
+                                closeWithButton()
                             }
                         } })
                 }
@@ -58,7 +63,7 @@ public struct CompositionFormView: View {
                 VStack {
                     if let error = form.errorText { Text(model.display.message(error)).foregroundStyle(.red) }
                     else { ProgressView() }
-                    Button(model.display.localized("閉じる")) { dismiss() }
+                    Button(model.display.localized("閉じる")) { closeWithButton() }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -70,7 +75,15 @@ public struct CompositionFormView: View {
                 .environment(\.inkuWindowSize, windowSize).inkuDialogFrame(.modelSelection)
         }
         .interactiveDismissDisabled(form.running || form.hasUnsaved || model.isBusy)
-        .onDisappear { Task { await form.stop(app: model); form.discardCandidates() } }
+        .onDisappear { if !closedByButton { Task { await form.stop(app: model); form.discardCandidates() } } }
+    }
+
+    /// The buttons tidy before the dialog goes away, so nothing changes while it leaves; a swipe still tidies in
+    /// `onDisappear`. On iPad the dialog sits over the window (`ContentView.overlaidDialog`) and closes by `onClose`.
+    private func closeWithButton() {
+        form.discardCandidates()
+        closedByButton = true
+        if let onClose { onClose() } else { dismiss() }
     }
 
     private var controls: some View {

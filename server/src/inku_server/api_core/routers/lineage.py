@@ -300,12 +300,12 @@ def api_history_lineage(
     description lock. Returns 404 when the work is not found, has no lineage
     node, or its lineage cannot be read.
     """
-    items = _db.get_items(actor["id"], [item_id])
-    if not items or not items[0].get("lineage_node_id"):
+    item = _db.readable_history_fields(actor["id"], item_id, ("lineage_node_id",))
+    if not item or not item.get("lineage_node_id"):
         raise HTTPException(status_code=404, detail="history item not found")
     lineage = _db.get_lineage(
         actor["id"],
-        items[0]["lineage_node_id"],
+        item["lineage_node_id"],
         descendant_depth=descendant_depth,
         node_limit=node_limit,
     )

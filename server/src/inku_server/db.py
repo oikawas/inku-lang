@@ -1963,6 +1963,13 @@ def readable_history_render_hash(user_id: str, item_id: str) -> str | None:
     ).readable_render_hash(user_id, item_id)
 
 
+def readable_history_fields(user_id: str, item_id: str, fields: tuple[str, ...]) -> dict | None:
+    """A few columns of one readable active work, or None."""
+    return _history.HistoryItemReader(
+        SessionLocal, _actor_of, _rows_to_dicts_with_lineage,
+    ).readable_fields(user_id, item_id, fields)
+
+
 def can_read_history_item(user_id: str, item_id: str, *, actor: dict | None = None) -> bool:
     """Decide access to one active history work without loading its payload."""
     return _history.HistoryItemReader(

@@ -247,6 +247,7 @@ def test_legacy_common_paths_refuse_before_return_and_use_same_runtime_limit(mon
 def test_stored_display_is_exact_but_fresh_history_profile_is_checked(monkeypatch):
     stored_svg = "日本"  # Oversized only under the tiny injected fixture bound.
     monkeypatch.setattr(history._db, "get_items", lambda *_: [{"score": {}, "svg": stored_svg}])
+    monkeypatch.setattr(history._db, "readable_history_fields", lambda *_: {"svg": stored_svg, "render_hash": None})
 
     def refuse(*_, **__):
         rendering._validate_generated_svg(stored_svg, 5)

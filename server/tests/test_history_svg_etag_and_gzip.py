@@ -15,11 +15,15 @@ def _request(etag=None):
 def test_display_conditional_get_skips_svg_and_other_profiles_have_no_etag(monkeypatch):
     item = {"svg": "<svg/>", "score": {}, "render_hash": "rh2:abc"}
     monkeypatch.setattr(history._db, "get_items", lambda *_: [item])
+    # The display profile reads only the SVG and its validator (11-28 review D5).
+    monkeypatch.setattr(history._db, "readable_history_fields",
+                        lambda _user, _item, fields: {name: item[name] for name in fields})
     first = history.api_history_svg("work", profile="display", actor={"id": "u"}, request=_request())
     assert first.headers["etag"] == '"rh2:abc-display"'
     assert first.headers["cache-control"] == history._THUMB_CACHE_CONTROL
     monkeypatch.setattr(history._db, "readable_history_render_hash", lambda *_: "rh2:abc")
     monkeypatch.setattr(history._db, "get_items", lambda *_: (_ for _ in ()).throw(AssertionError("SVG read")))
+    monkeypatch.setattr(history._db, "readable_history_fields", lambda *_: (_ for _ in ()).throw(AssertionError("SVG read")))
     second = history.api_history_svg("work", profile="display", actor={"id": "u"}, request=_request(first.headers["etag"]))
     assert second.status_code == 304
     monkeypatch.setattr(history._db, "get_items", lambda *_: [item])

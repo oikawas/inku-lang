@@ -1826,33 +1826,8 @@ pub enum OtherAnswer {
 /// An answer other than `current` (the author's decision Q5, 2026-10-04): among the
 /// near-best answers, chosen by the seed and the work as `solve` chooses; when the
 /// near-best holds only the current answer, the best other combination by score,
-/// then by range keys.
-pub fn other_answer(
-    layers: &[WorkPlanLayer],
-    reading: &CheckedReading,
-    background: &str,
-    searched: &Searched,
-    current: Option<&[usize]>,
-    seed: u64,
-    work_id: &str,
-) -> Result<(Vec<usize>, OtherAnswer), Unsolved> {
-    other_of(searched, current, seed, work_id, || {
-        Work::new(layers, reading, background)
-    })
-}
-
-/// [`other_answer`] for the solver's work, which `work` gives only when the
-/// near-best hold no other answer.
-fn other_of<'a>(
-    searched: &Searched,
-    current: Option<&[usize]>,
-    seed: u64,
-    work_id: &str,
-    work: impl FnOnce() -> Result<Work<'a>, Unsolved>,
-) -> Result<(Vec<usize>, OtherAnswer), Unsolved> {
-    other_of_with_totals(searched, current, seed, work_id, work, None)
-}
-
+/// then by range keys. `work` gives the solver's work only when the near-best
+/// hold no other answer.
 fn other_of_with_totals<'a>(
     searched: &Searched,
     current: Option<&[usize]>,
@@ -1936,6 +1911,10 @@ fn other_of_with_totals<'a>(
     })
 }
 
+/// An answer other than `current` (the author's decision Q5, 2026-10-04): among the
+/// near-best answers, chosen by the seed and the work as `solve` chooses; when the
+/// near-best holds only the current answer, the best other combination by score,
+/// then by range keys.
 pub(crate) fn search_and_other(
     layers: &[WorkPlanLayer],
     reading: &CheckedReading,
@@ -2012,7 +1991,7 @@ fn chance_pick(options: &[usize], seed: u64, work_id: &str, index: usize) -> usi
     options[usize::try_from(value % count).expect("an index below the count")]
 }
 
-/// [`other_answer`] for instructions whose sentences carry joints (I-711 C6),
+/// The other answer (see `search_and_other`) for instructions whose sentences carry joints (I-711 C6),
 /// placed as [`join`] places a work: each joined layer keeps the range its
 /// sentence writes (`bounds`, by layer), which sets how far it spreads, and the
 /// other layers are placed again, a partner weighing with the layers joined to
@@ -4149,7 +4128,9 @@ mod tests {
                 near: vec![current.clone()],
                 combinations: work.combinations(),
             };
-            let result = other_of(&searched, Some(&current), 1, "work", || Ok(work)).unwrap();
+            let result =
+                other_of_with_totals(&searched, Some(&current), 1, "work", || Ok(work), None)
+                    .unwrap();
             assert_ne!(result.0, current);
             return;
         }

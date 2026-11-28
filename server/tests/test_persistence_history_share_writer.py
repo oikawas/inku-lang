@@ -216,9 +216,11 @@ def test_share_writer_preserves_real_sqlalchemy_access_and_destination_state() -
     )
     assert writer.set_item_for_share("owner", "fresh", True) == {
         "id": "fresh",
+        "starred": False,
+        "note": None,
+        "for_revision": False,
         "for_share": True,
         "share_group_id": "owner-group",
-        "input": "work",
     }
     assert writer.set_item_for_share("writer", "write", True)["share_group_id"] == "owner-group"
     assert writer.set_item_for_share("admin", "fresh", True, "target-group")["share_group_id"] == "target-group"
@@ -228,9 +230,11 @@ def test_share_writer_preserves_real_sqlalchemy_access_and_destination_state() -
     assert writer.set_item_for_share("owner", "missing", True) is None
     assert writer.set_item_for_share("admin", "nullable", True) == {
         "id": "nullable",
+        "starred": False,
+        "note": None,
+        "for_revision": False,
         "for_share": True,
         "share_group_id": "stored-group",
-        "input": "work",
     }
 
     assert writer.set_item_for_share("owner", "fresh", False)["share_group_id"] == "target-group"
@@ -300,9 +304,14 @@ def test_share_writer_preserves_lookup_timing_order_and_exceptions(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     events: list[str] = []
-    row = SimpleNamespace(id="ordered", user_id="owner", for_share=0, share_group_id=None, input="keep")
+    row = SimpleNamespace(id="ordered", user_id="owner", for_share=0, share_group_id=None, input="keep",
+                          starred=0, note=None, for_revision=0)
 
     class Query:
+        def options(self, *options: object) -> "Query":
+            events.append("options")
+            return self
+
         def filter(self, *clauses: object) -> "Query":
             events.append("filter")
             return self
@@ -346,19 +355,21 @@ def test_share_writer_preserves_lookup_timing_order_and_exceptions(
     )
     assert writer.set_item_for_share("writer", "ordered", True) == {
         "id": "ordered",
+        "starred": False,
+        "note": None,
+        "for_revision": False,
         "for_share": True,
         "share_group_id": "owner-group",
-        "input": "keep",
     }
     assert events == [
         "actor:writer",
         "query",
+        "options",
         "writable",
         "filter",
         "first",
         "get:owner",
         "get:owner-group",
-        "project",
         "commit",
     ]
 
@@ -367,10 +378,10 @@ def test_share_writer_preserves_lookup_timing_order_and_exceptions(
     assert events == [
         "actor:writer",
         "query",
+        "options",
         "writable",
         "filter",
         "first",
-        "project",
         "commit",
     ]
 

@@ -134,7 +134,8 @@ def test_history_options_raw_flags_list_and_one_work(user):
     assert lineage.status_code == 200
     assert next(node["history"] for node in lineage.json()["nodes"] if node.get("history"))["draw_options"] == new["draw_options"]
     updated = client.patch("/api/history/new/star", headers=headers, json={"starred": True})
-    assert updated.status_code == 200 and updated.json()["draw_options"] == new["draw_options"]
+    # A mark route answers with the marks only (11-28 review D5, author ruling).
+    assert updated.status_code == 200 and updated.json()["starred"] is True and "draw_options" not in updated.json()
 
 
 def test_v6_upgrade_keeps_old_rows_null_and_snapshot(tmp_path):

@@ -8,6 +8,9 @@ import type {
 	HistoryStarProjection
 } from './browsing-state.svelte.ts';
 
+/** What a mark route answers with: the work's marks, not the work (2026-11-28). */
+export type HistoryMarks = Pick<HistoryItem, 'id' | 'starred' | 'note' | 'for_revision' | 'for_share' | 'share_group_id'>;
+
 export type HistoryBulkMutationPath =
 	| '/api/history/trash'
 	| '/api/history/restore'
@@ -111,7 +114,7 @@ export class HistoryMutations {
 				body: JSON.stringify({ starred: nextStarred })
 			});
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
-			const updated = await response.json() as HistoryItem;
+			const updated = await response.json() as HistoryMarks;
 			if (!latest()) return;
 			this.applyStarState(updated);
 			const refreshes: Promise<unknown>[] = [];
@@ -134,7 +137,7 @@ export class HistoryMutations {
 	 * that shows the work takes the saved value; a failure throws, so the
 	 * editor can keep what was typed and say so.
 	 */
-	saveNote = async (item: HistoryStarProjection, note: string): Promise<HistoryItem> => {
+	saveNote = async (item: HistoryStarProjection, note: string): Promise<HistoryMarks> => {
 		if (!item.id) throw new Error('history item has no id');
 		const response = await this.deps.apiFetch(`/api/history/${item.id}/star`, {
 			method: 'PATCH',
@@ -142,7 +145,7 @@ export class HistoryMutations {
 			body: JSON.stringify({ starred: !!item.starred, note: note.trim().slice(0, 240) })
 		});
 		if (!response.ok) throw new Error(`HTTP ${response.status}`);
-		const updated = await response.json() as HistoryItem;
+		const updated = await response.json() as HistoryMarks;
 		this.applyStarState(updated);
 		return updated;
 	};
@@ -163,7 +166,7 @@ export class HistoryMutations {
 				body: JSON.stringify({ for_revision: nextForRevision })
 			});
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
-			const updated = await response.json() as HistoryItem;
+			const updated = await response.json() as HistoryMarks;
 			if (!latest()) return;
 			this.projectForRevision(updated);
 			const refreshes: Promise<unknown>[] = [];
@@ -186,7 +189,7 @@ export class HistoryMutations {
 	toggleForShare = async (
 		item: HistoryForShareProjection | null | undefined,
 		event?: Event
-	): Promise<HistoryItem | null> => {
+	): Promise<HistoryMarks | null> => {
 		event?.stopPropagation();
 		if (!item?.id) return null;
 		const nextForShare = !item.for_share;
@@ -201,7 +204,7 @@ export class HistoryMutations {
 				body: JSON.stringify({ for_share: nextForShare })
 			});
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
-			const updated = await response.json() as HistoryItem;
+			const updated = await response.json() as HistoryMarks;
 			if (!latest()) return updated;
 			this.projectForShare(updated);
 			const refreshes: Promise<unknown>[] = [];

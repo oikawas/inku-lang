@@ -1,6 +1,7 @@
 import type { HistoryItem } from '../../historyManagerState.svelte.ts';
 import type { ApiFetch } from '../../transport/api-fetch.ts';
 import type { LineageNode } from './types.ts';
+import type { HistoryMarks } from './mutations.ts';
 import type { FetchHistoryResult } from './browsing-state.svelte.ts';
 
 type FetchOffset = (
@@ -52,7 +53,7 @@ export async function focusSavedLineageChild(
 export type SaveLineageNoteDependencies = {
 	apiFetch: ApiFetch;
 	contextVersion: () => number;
-	applyStarState: (item: HistoryItem) => void;
+	applyStarState: (item: HistoryMarks) => void;
 	loadLineage: (nodeId: string) => Promise<void>;
 };
 
@@ -70,7 +71,7 @@ export async function saveLineageNote(
 		body: JSON.stringify({ starred: !!node.history.starred, note: note.trim().slice(0, 240) })
 	});
 	if (!response.ok) throw new Error(`HTTP ${response.status}`);
-	const updated = await response.json() as HistoryItem;
+	const updated = await response.json() as HistoryMarks;
 	if (contextVersion !== deps.contextVersion()) return;
 	deps.applyStarState(updated);
 	await deps.loadLineage(node.id);

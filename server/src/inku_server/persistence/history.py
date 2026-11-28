@@ -16,7 +16,7 @@ from typing import Any
 
 from sqlalchemy import LargeBinary, and_, case, func, or_, select, tuple_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import defer
+from sqlalchemy.orm import defer, load_only
 
 from . import access
 from .schema import (
@@ -789,6 +789,28 @@ class HistoryItemReader:
             return dict(zip(fields, row)) if row else None
 
 
+def history_marks(row: HistoryRow) -> dict:
+    """The marks of one work: what a mark route changes and answers with.
+
+    The routes used to answer with the whole work, its SVG included, read for
+    a star (11-28 review D5, author ruling: answer with the marks only).
+    """
+    return {
+        "id": row.id,
+        "starred": bool(row.starred),
+        "note": row.note,
+        "for_revision": bool(row.for_revision),
+        "for_share": bool(row.for_share),
+        "share_group_id": row.share_group_id,
+    }
+
+
+def _mark_columns():
+    # Only the columns a mark change reads or writes: never the SVG or score.
+    return load_only(HistoryRow.id, HistoryRow.user_id, HistoryRow.starred, HistoryRow.note,
+                     HistoryRow.for_revision, HistoryRow.for_share, HistoryRow.share_group_id)
+
+
 @dataclass(frozen=True)
 class HistoryMarkWriter:
     """Write the two independent, user-owned marks on one history row."""
@@ -804,6 +826,7 @@ class HistoryMarkWriter:
         with self.session_factory() as session:
             row = (
                 session.query(HistoryRow)
+                .options(_mark_columns())
                 .filter(access._writable_by(actor, HistoryRow.user_id, HistoryRow.id), HistoryRow.id == item_id)
                 .first()
             )
@@ -813,7 +836,7 @@ class HistoryMarkWriter:
             if note is not None:
                 clean_note = note.strip()[:240]
                 row.note = clean_note or None
-            result = self.row_to_dict_fn(row)
+            result = history_marks(row)
             session.commit()
             return result
 
@@ -823,13 +846,14 @@ class HistoryMarkWriter:
         with self.session_factory() as session:
             row = (
                 session.query(HistoryRow)
+                .options(_mark_columns())
                 .filter(access._writable_by(actor, HistoryRow.user_id, HistoryRow.id), HistoryRow.id == item_id)
                 .first()
             )
             if not row:
                 return None
             row.for_revision = 1 if for_revision else 0
-            result = self.row_to_dict_fn(row)
+            result = history_marks(row)
             session.commit()
             return result
 
@@ -1050,6 +1074,7 @@ class HistoryShareWriter:
         with self.session_factory() as session:
             row = (
                 session.query(HistoryRow)
+                .options(_mark_columns())
                 .filter(access._writable_by(actor, HistoryRow.user_id, HistoryRow.id), HistoryRow.id == item_id)
                 .first()
             )
@@ -1057,7 +1082,7 @@ class HistoryShareWriter:
                 return None
             if not for_share:
                 row.for_share = 0
-                result = self.row_to_dict_fn(row)
+                result = history_marks(row)
                 session.commit()
                 return result
             # Only a NAMED group is checked, not the one already on the row. `chmod
@@ -1079,7 +1104,7 @@ class HistoryShareWriter:
                 raise ValueError(f"no such organisation group: {target_group}")
             row.for_share = 1
             row.share_group_id = target_group
-            result = self.row_to_dict_fn(row)
+            result = history_marks(row)
             session.commit()
             return result
 

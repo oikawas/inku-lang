@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { HistoryMarks } from '$lib/features/history/mutations';
 	import WorkPackImport from './WorkPackImport.svelte';
 	import { selectionOrder } from '$lib/features/history/selection-order';
 	import Tooltip from './Tooltip.svelte';
@@ -141,7 +142,7 @@
 		onRefine: (item: HistoryItem) => void;
 		onToggleStar: (item: HistoryItem, event?: Event) => void | Promise<void>;
 		/** Save the work's comment (its note); resolves with the saved work. */
-		onSaveNote: (item: HistoryItem, note: string) => Promise<HistoryItem>;
+		onSaveNote: (item: HistoryItem, note: string) => Promise<HistoryMarks>;
 		// Absent in single-user mode, where there is nobody to share with.
 		onShareItem?: ((item: HistoryItem) => void) | null;
 		aclShareStatus?: Record<string, boolean>;

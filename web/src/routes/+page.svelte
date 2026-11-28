@@ -3819,9 +3819,11 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			shareGroupId={shareTarget.share_group_id}
 			onToggleGroupShare={async () => {
 				if (!shareTarget) return null;
-				const updated = await toggleHistoryForShare(shareTarget);
+				const target = shareTarget;
+				const updated = await toggleHistoryForShare(target);
 				if (!updated) return null;
-				shareTarget = updated;
+				// The route answers with the marks only; the work keeps its other fields.
+				if (shareTarget?.id === target.id) shareTarget = { ...shareTarget, ...updated };
 				if (updated.id) groupShareStatus = { ...groupShareStatus, [updated.id]: updated.for_share === true };
 				return updated.for_share === true;
 			}}

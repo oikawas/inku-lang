@@ -184,11 +184,14 @@ def test_mark_writer_preserves_real_sqlalchemy_access_state_and_order(
         session.commit()
 
     writer = history.HistoryMarkWriter(sessions, actors.__getitem__, _project)
+    # A mark route answers with the marks only (11-28 review D5, author ruling).
     assert writer.set_item_starred("owner", "item", True, " " + "x" * 241) == {
         "id": "item",
         "starred": True,
         "for_revision": False,
         "note": "x" * 240,
+        "for_share": False,
+        "share_group_id": None,
     }
     assert writer.set_item_starred("owner", "item", False, "   ")["note"] is None
     assert writer.set_item_starred("owner", "item", True, "keep")["note"] == "keep"
@@ -201,9 +204,13 @@ def test_mark_writer_preserves_real_sqlalchemy_access_state_and_order(
     assert writer.set_item_for_revision("owner", "missing", True) is None
 
     events: list[str] = []
-    row = SimpleNamespace(id="ordered", starred=0, for_revision=1, note="before")
+    row = SimpleNamespace(id="ordered", starred=0, for_revision=1, note="before", for_share=0, share_group_id=None)
 
     class Query:
+        def options(self, *options: object) -> "Query":
+            events.append("options")
+            return self
+
         def filter(self, *clauses: object) -> "Query":
             events.append("filter")
             return self
@@ -232,15 +239,15 @@ def test_mark_writer_preserves_real_sqlalchemy_access_state_and_order(
 
     monkeypatch.setattr(history.access, "_writable_by", lambda *arguments: events.append("writable") or True)
     ordered = history.HistoryMarkWriter(lambda: Session(), lambda _: {"id": "owner"}, lambda value: events.append("project") or {"id": value.id})
-    assert ordered.set_item_starred("owner", "ordered", True, "after") == {"id": "ordered"}
+    assert ordered.set_item_starred("owner", "ordered", True, "after") == {"id": "ordered", "starred": True, "note": "after", "for_revision": True, "for_share": False, "share_group_id": None}
     assert row.starred == 1 and row.for_revision == 1 and row.note == "after"
-    assert events == ["query", "writable", "filter", "first", "project", "commit"]
+    assert events == ["query", "options", "writable", "filter", "first", "commit"]
 
     events.clear()
-    row = SimpleNamespace(id="ordered", starred=1, for_revision=1, note="after")
-    assert ordered.set_item_for_revision("owner", "ordered", False) == {"id": "ordered"}
+    row = SimpleNamespace(id="ordered", starred=1, for_revision=1, note="after", for_share=0, share_group_id=None)
+    assert ordered.set_item_for_revision("owner", "ordered", False) == {"id": "ordered", "starred": True, "note": "after", "for_revision": False, "for_share": False, "share_group_id": None}
     assert row.starred == 1 and row.for_revision == 0 and row.note == "after"
-    assert events == ["query", "writable", "filter", "first", "project", "commit"]
+    assert events == ["query", "options", "writable", "filter", "first", "commit"]
 
     class FailingSession(Session):
         def commit(self) -> None:
@@ -259,7 +266,7 @@ def test_mark_writer_preserves_real_sqlalchemy_access_state_and_order(
         events.clear()
         with pytest.raises(RuntimeError, match="commit failure"):
             getattr(failing, method_name)(*arguments)
-        assert events == ["query", "writable", "filter", "first", "project", "commit"]
+        assert events == ["query", "options", "writable", "filter", "first", "commit"]
 
 
 def _api_item(user_id: str) -> dict:

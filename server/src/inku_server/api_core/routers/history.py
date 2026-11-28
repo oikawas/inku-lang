@@ -200,6 +200,17 @@ class CardExportBody(BaseModel):
     )
 
 
+class HistoryMarks(BaseModel):
+    """A work's marks, the answer of the routes that change one."""
+
+    id: str = Field(description="Id of the work.")
+    starred: bool = Field(description="Whether the work is starred.")
+    note: str | None = Field(default=None, description="The work's comment, up to 240 characters; absent when it has none.")
+    for_revision: bool = Field(description="Whether the work is marked for revision.")
+    for_share: bool = Field(description="Whether the work is open to a user group.")
+    share_group_id: str | None = Field(default=None, description="The user group the work is open to, kept while the share is off; absent when it has none.")
+
+
 class HistoryStarBody(BaseModel):
     starred: bool = Field(default=False, description="True to star the work, false to remove the star.")
     note: str | None = Field(
@@ -1279,7 +1290,7 @@ def api_history_restore(body: HistoryIdsBody, actor: dict = Depends(_current_use
 
 @router.patch(
     "/api/history/{item_id}/star",
-    response_model=HistoryItem,
+    response_model=HistoryMarks,
     response_model_exclude_none=True,
     summary="Set the star and note of a work",
 )
@@ -1287,49 +1298,49 @@ def api_history_star(
     item_id: Annotated[str, Path(description="Id of the work.")],
     body: HistoryStarBody,
     actor: dict = Depends(_current_user),
-) -> HistoryItem:
+) -> HistoryMarks:
     """Set or clear the star of one work and set its note.
 
-    Returns the updated work. Returns 404 when the work is not found or the
+    Returns the work's marks. Returns 404 when the work is not found or the
     caller may not write it.
     """
     item = _db.set_item_starred(actor["id"], item_id, body.starred, body.note)
     if not item:
         raise HTTPException(status_code=404, detail="history item not found")
-    return HistoryItem(**item)
+    return HistoryMarks(**item)
 
 
 @router.patch(
     "/api/history/{item_id}/for-revision",
-    response_model=HistoryItem,
+    response_model=HistoryMarks,
     response_model_exclude_none=True,
     summary="Set the for-revision mark of a work",
 )
 def api_history_for_revision(
     item_id: Annotated[str, Path(description="Id of the work.")], body: HistoryForRevisionBody, actor: dict = Depends(_current_user)
-) -> HistoryItem:
+) -> HistoryMarks:
     """Mark or unmark one work for revision.
 
-    Returns the updated work. Returns 404 when the work is not found for the caller.
+    Returns the work's marks. Returns 404 when the work is not found for the caller.
     """
     item = _db.set_item_for_revision(actor["id"], item_id, body.for_revision)
     if not item:
         raise HTTPException(status_code=404, detail="history item not found")
-    return HistoryItem(**item)
+    return HistoryMarks(**item)
 
 
 @router.patch(
     "/api/history/{item_id}/for-share",
-    response_model=HistoryItem,
+    response_model=HistoryMarks,
     response_model_exclude_none=True,
     summary="Set the share state of a work",
 )
 def api_history_for_share(
     item_id: Annotated[str, Path(description="Id of the work.")], body: HistoryForShareBody, actor: dict = Depends(_current_user)
-) -> HistoryItem:
+) -> HistoryMarks:
     """Open one work to a user group, or close it again.
 
-    Returns the updated work. Returns 404 when the work is not found or the
+    Returns the work's marks. Returns 404 when the work is not found or the
     caller may not change it, and 403 when the caller names a user group other
     than their own without administrator rights.
     """
@@ -1341,7 +1352,7 @@ def api_history_for_share(
         raise HTTPException(status_code=400, detail=str(error)) from error
     if not item:
         raise HTTPException(status_code=404, detail="history item not found")
-    return HistoryItem(**item)
+    return HistoryMarks(**item)
 
 
 @router.get("/api/history/{item_id}/acl", response_model=list[HistoryAclEntryOut], summary="List the guests of a work")

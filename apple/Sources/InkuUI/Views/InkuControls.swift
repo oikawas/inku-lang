@@ -168,12 +168,14 @@ private struct InkuStopButtonFace<Label: View>: View {
     var still: Double?
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.inkuTooltipsCovered) private var covered
     @State private var start = Date()
 
     var body: some View {
         if let still { face(at: still) }
         else {
-            DrawingMotionTimeline(schedule: .animation) { date in
+            // 30 frames a second as the mascots, still while covered (step 1c, A7): `.animation` drew every refresh.
+            DrawingMotionTimeline(schedule: .periodic(from: start, by: 1.0 / 30.0), paused: covered) { date in
                 face(at: date?.timeIntervalSince(start) ?? 0)
             }
         }
@@ -298,6 +300,8 @@ struct InkuPanelTab: View {
     var running = false
     var progress = ""
     let action: () -> Void
+    @Environment(\.inkuTooltipsCovered) private var covered
+    @State private var start = Date()
 
     var body: some View {
         Button(action: action) {
@@ -307,8 +311,10 @@ struct InkuPanelTab: View {
                     Text(progress).inkuFont(11).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
                 }
                 if running {
-                    TimelineView(.animation) { context in
-                        let phase = context.date.timeIntervalSinceReferenceDate
+                    // The running marks move 30 frames a second, and stop while covered or with drawing motion off
+                    // (step 1c, A7: a bare `.animation` timeline drew every refresh, covered or not).
+                    DrawingMotionTimeline(schedule: .periodic(from: start, by: 1.0 / 30.0), paused: covered) { date in
+                        let phase = date?.timeIntervalSinceReferenceDate ?? 0
                         let pulse = (1 + cos(phase * 2 * .pi)) / 2
                         Circle().fill(Color.accentColor).frame(width: 6, height: 6)
                             .scaleEffect(0.7 + 0.3 * pulse)
@@ -323,9 +329,10 @@ struct InkuPanelTab: View {
             .background(running ? Color.accentColor.opacity(0.08) : Color.clear)
             .overlay(alignment: .bottom) {
                 if running {
-                    TimelineView(.animation) { context in
+                    DrawingMotionTimeline(schedule: .periodic(from: start, by: 1.0 / 30.0), paused: covered) { date in
                         GeometryReader { geometry in
-                            let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.1) / 1.1
+                            // Still, the light rests at the middle of the tab.
+                            let phase = date.map { $0.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.1) / 1.1 } ?? 0.5
                             LinearGradient(colors: [.clear, .accentColor, .clear], startPoint: .leading, endPoint: .trailing)
                                 .frame(width: geometry.size.width * 1.8)
                                 .offset(x: geometry.size.width * (1 - 2.8 * phase))

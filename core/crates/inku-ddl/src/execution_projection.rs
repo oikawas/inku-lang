@@ -234,6 +234,10 @@ pub(crate) fn project_compilation_for_execution(
     let projection_ordinals = owners.source_semantic_ordinals();
 
     let projected_bytes = canonical_ast_bytes(&projected_ast);
+    // Whether the tree changed after `projected_bytes` (only when an expansion
+    // failed and its sentences were left out); otherwise those bytes are the
+    // projection's own.
+    let mut reprojected = false;
     let seed_bytes = semantic
         .canonical_bytes
         .as_deref()
@@ -359,6 +363,7 @@ pub(crate) fn project_compilation_for_execution(
                 .collect();
             projected_ast = filtered;
             projected_ast.complete = true;
+            reprojected = true;
             omitted_binding_indices = omitted_bindings(&projected_ast, &binding);
             owners = match semantic_macro_execution_owners_for_projection(
                 &projected_ast,
@@ -413,7 +418,11 @@ pub(crate) fn project_compilation_for_execution(
         Ok(value) => value,
         Err(_) => return ExecutionProjectionResult::Stopped(stopped_diagnostics(compilation)),
     };
-    let projection_bytes = canonical_ast_bytes(&projected_ast);
+    let projection_bytes = if reprojected {
+        canonical_ast_bytes(&projected_ast)
+    } else {
+        projected_bytes
+    };
     let projection = ExecutionProjection {
         semantic_document: projected_ast,
         expanded_invocations: std::mem::take(&mut expansion.expanded),

@@ -444,7 +444,11 @@ pub fn geometry_resolution_policy_canonical_bytes() -> &'static [u8] {
 }
 
 pub fn geometry_resolution_policy_digest() -> String {
-    hex_lower(&Sha256::digest(geometry_resolution_policy_canonical_bytes()))
+    // The policy's bytes are fixed, so their digest is worked out once.
+    static DIGEST: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    DIGEST
+        .get_or_init(|| hex_lower(&Sha256::digest(geometry_resolution_policy_canonical_bytes())))
+        .clone()
 }
 
 fn hex_lower(bytes: &[u8]) -> String {

@@ -1358,6 +1358,15 @@ pub(super) fn catalog_answer(value: &Value) -> Value {
 
 /// Standard base64, as the host sends the stream's bytes.
 pub(super) fn base64_decode(text: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(text.trim_end_matches('=').len() * 3 / 4);
+    base64_decode_into(text, |bytes| out.extend_from_slice(bytes))?;
+    Some(out)
+}
+
+/// The same decoding, handing each decoded run (one to three bytes) to
+/// `sink` instead of collecting it. `None` for the input `base64_decode`
+/// refuses.
+pub(super) fn base64_decode_into(text: &str, mut sink: impl FnMut(&[u8])) -> Option<()> {
     let value = |byte: u8| -> Option<u32> {
         Some(match byte {
             b'A'..=b'Z' => byte - b'A',
@@ -1372,7 +1381,6 @@ pub(super) fn base64_decode(text: &str) -> Option<Vec<u8>> {
     if !text.len().is_multiple_of(4) || text.len() - bytes.len() > 2 {
         return None;
     }
-    let mut out = Vec::with_capacity(bytes.len() * 3 / 4);
     for chunk in bytes.chunks(4) {
         let mut acc = 0u32;
         for (index, byte) in chunk.iter().enumerate() {
@@ -1384,16 +1392,38 @@ pub(super) fn base64_decode(text: &str) -> Option<Vec<u8>> {
             2 => 1,
             _ => return None,
         };
-        for index in 0..produced {
-            out.push((acc >> (16 - 8 * index)) as u8);
-        }
+        let triple = [(acc >> 16) as u8, (acc >> 8) as u8, acc as u8];
+        sink(&triple[..produced]);
     }
-    Some(out)
+    Some(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn base64_decoding_into_a_sink_answers_as_collecting() {
+        for (text, expected) in [
+            ("TWFu", Some(&b"Man"[..])),
+            ("TWE=", Some(&b"Ma"[..])),
+            ("TQ==", Some(&b"M"[..])),
+            ("aW5rdQ==", Some(&b"inku"[..])),
+            ("TQ=", None),
+            ("T===", None),
+            ("TQ=Q", None),
+            ("T!==", None),
+            ("TWFuT", None),
+        ] {
+            assert_eq!(base64_decode(text).as_deref(), expected, "{text}");
+            let mut seen = Vec::new();
+            let done = base64_decode_into(text, |run| seen.extend_from_slice(run));
+            assert_eq!(done.is_some(), expected.is_some(), "{text}");
+            if let Some(bytes) = expected {
+                assert_eq!(seen, bytes, "{text}");
+            }
+        }
+    }
 
     #[test]
     fn stream_refusal_has_safe_report_and_event_position() {

@@ -11,11 +11,10 @@ use crate::{
     MarkerId, NormalizedDdlDocument, RemainingRoleKind, SemanticAssociationResult, SemanticEntity,
     SemanticIssueCausalProvenance, SemanticPreviousReference, SemanticRelationKind, SemanticTerm,
     SemanticUpstreamCausalRelation, SourceOccurrence, SourceSpan, associate_semantic_entities,
-    associate_semantic_entities_with_macro_binding,
     attachment::collect_coordination_marker_evidence,
     semantic_association::{
         causal_provenance, diagnostic_causes_between, project_semantic_term, semantic_entity_value,
-        semantic_identity_value, sentence_region_index,
+        semantic_identity_value,
     },
 };
 
@@ -327,7 +326,7 @@ pub fn associate_semantic_instructions(
     document: &NormalizedDdlDocument,
 ) -> Result<SemanticInstructionAssociationResult, ClauseStreamError> {
     let association = associate_semantic_entities(document)?;
-    Ok(build_semantic_instructions(document, association))
+    Ok(build_semantic_instructions(document, association, true))
 }
 
 /// Associate instructions from one caller-owned accepted I-581 result without rerunning it.
@@ -335,9 +334,22 @@ pub fn associate_semantic_instructions_with_macro_binding(
     document: &NormalizedDdlDocument,
     macro_parameter_binding: MacroParameterBindingResult,
 ) -> SemanticInstructionAssociationResult {
-    let association =
-        associate_semantic_entities_with_macro_binding(document, macro_parameter_binding);
-    build_semantic_instructions(document, association)
+    instructions_with_macro_binding(document, macro_parameter_binding, true)
+}
+
+/// [`associate_semantic_instructions_with_macro_binding`], writing the canonical
+/// bytes of this stage and the entity stage only when `emit_canonical`.
+pub(crate) fn instructions_with_macro_binding(
+    document: &NormalizedDdlDocument,
+    macro_parameter_binding: MacroParameterBindingResult,
+    emit_canonical: bool,
+) -> SemanticInstructionAssociationResult {
+    let association = crate::semantic_association::entities_with_macro_binding(
+        document,
+        macro_parameter_binding,
+        emit_canonical,
+    );
+    build_semantic_instructions(document, association, emit_canonical)
 }
 
 pub(crate) fn fill_phrase_ranges(
@@ -617,6 +629,7 @@ fn associate_fill_targets(
 fn build_semantic_instructions(
     document: &NormalizedDdlDocument,
     association: SemanticAssociationResult,
+    emit_canonical: bool,
 ) -> SemanticInstructionAssociationResult {
     let mut actions = Vec::new();
     let mut positions = Vec::new();
@@ -1055,7 +1068,7 @@ fn build_semantic_instructions(
             && relation_issues.is_empty()
             && coordination_issues.is_empty(),
     };
-    let canonical_bytes = ast.complete.then(|| canonical_ast_bytes(&ast));
+    let canonical_bytes = (emit_canonical && ast.complete).then(|| canonical_ast_bytes(&ast));
 
     SemanticInstructionAssociationResult {
         schema_id: SEMANTIC_INSTRUCTION_ASSOCIATION_SCHEMA_ID,
@@ -1147,6 +1160,8 @@ fn collect_coordinated_head_groups(
         }
     }
 
+    let sentence_ends =
+        crate::semantic_association::sentence_end_positions(&association.clause_stream);
     for marker in coordination_evidence {
         let left = entities
             .iter()
@@ -1166,7 +1181,8 @@ fn collect_coordinated_head_groups(
                     && marker.source.end_byte <= source.span.start_byte
             })
             .min_by_key(|(_, entity)| entity.head.source().span.start_byte);
-        let occurrence = coordination_marker_occurrence(document, association, marker);
+        let occurrence =
+            coordination_marker_occurrence(document, association, &sentence_ends, marker);
         let member_instruction_indices = left
             .iter()
             .map(|(index, _)| *index)
@@ -1212,7 +1228,14 @@ fn collect_coordinated_head_groups(
                 candidate_instruction_indices: Vec::new(),
                 markers: repeated
                     .iter()
-                    .map(|marker| coordination_marker_occurrence(document, association, marker))
+                    .map(|marker| {
+                        coordination_marker_occurrence(
+                            document,
+                            association,
+                            &sentence_ends,
+                            marker,
+                        )
+                    })
                     .collect(),
                 continuation_markers: Vec::new(),
                 predicates: Vec::new(),
@@ -1413,6 +1436,7 @@ fn assign_ambiguous_boundary_predicates(
 fn coordination_marker_occurrence(
     document: &NormalizedDdlDocument,
     association: &SemanticAssociationResult,
+    sentence_ends: &[usize],
     marker: &CoordinationMarkerEvidence,
 ) -> SourceOccurrence {
     let atom_index = association.clause_stream.clauses[marker.clause_index]
@@ -1424,7 +1448,10 @@ fn coordination_marker_occurrence(
         span: marker.source,
         surface: document.source()[marker.source.start_byte..marker.source.end_byte].to_owned(),
         language: document.language(),
-        region_index: sentence_region_index(&association.clause_stream, marker.source),
+        region_index: crate::semantic_association::indexed_sentence_region(
+            sentence_ends,
+            marker.source,
+        ),
         clause_index: marker.clause_index,
         atom_index,
     }
@@ -2854,10 +2881,9 @@ fn attachment_marker_at(
 ) -> Option<AttachmentMarkerKind> {
     association
         .clause_topology
-        .attachment_markers
-        .iter()
-        .find(|marker| marker.clause_index == clause_index && marker.span.start_byte == start_byte)
-        .map(|marker| marker.marker)
+        .marker_at
+        .get(&(clause_index, start_byte))
+        .copied()
 }
 
 fn select_relation(

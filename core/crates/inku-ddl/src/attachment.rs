@@ -1,5 +1,7 @@
 //! Meaning-neutral JA/EN attachment-marker evidence over the accepted clause stream.
 
+use std::collections::BTreeMap;
+
 use crate::{
     ClauseAtom, ClauseStreamError, EnglishNounPhraseEvidenceResult, MarkerCapability, MarkerId,
     NormalizedDdlDocument, ResolvedInstructionLanguage, SourceSpan,
@@ -152,8 +154,28 @@ pub fn collect_attachment_evidence(
     let source = document.source();
     let mut evidence = Vec::new();
     let mut diagnostics = Vec::new();
+    // Noun-phrase evidence and diagnostic indices per clause, ascending.
+    let mut evidence_by_clause = BTreeMap::<usize, Vec<usize>>::new();
+    for (index, candidate) in noun_phrase.evidence.iter().enumerate() {
+        evidence_by_clause
+            .entry(candidate.clause_index)
+            .or_default()
+            .push(index);
+    }
+    let mut diagnostics_by_clause = BTreeMap::<usize, Vec<usize>>::new();
+    for (index, diagnostic) in noun_phrase.diagnostics.iter().enumerate() {
+        diagnostics_by_clause
+            .entry(diagnostic.clause_index)
+            .or_default()
+            .push(index);
+    }
+    let no_indices = Vec::new();
 
     for (clause_index, clause) in noun_phrase.clause_stream.clauses.iter().enumerate() {
+        let clause_evidence = evidence_by_clause.get(&clause_index).unwrap_or(&no_indices);
+        let clause_diagnostics = diagnostics_by_clause
+            .get(&clause_index)
+            .unwrap_or(&no_indices);
         for atom in &clause.atoms {
             let ClauseAtom::GrammarMarker { marker_id, span } = atom else {
                 continue;
@@ -215,22 +237,22 @@ pub fn collect_attachment_evidence(
                 right_atom_spans,
                 left_noun_phrase_evidence_indices: noun_phrase_evidence_indices(
                     &noun_phrase,
-                    clause_index,
+                    clause_evidence,
                     left_context_span,
                 ),
                 right_noun_phrase_evidence_indices: noun_phrase_evidence_indices(
                     &noun_phrase,
-                    clause_index,
+                    clause_evidence,
                     right_context_span,
                 ),
                 left_noun_phrase_diagnostic_indices: noun_phrase_diagnostic_indices(
                     &noun_phrase,
-                    clause_index,
+                    clause_diagnostics,
                     left_context_span,
                 ),
                 right_noun_phrase_diagnostic_indices: noun_phrase_diagnostic_indices(
                     &noun_phrase,
-                    clause_index,
+                    clause_diagnostics,
                     right_context_span,
                 ),
             });
@@ -302,41 +324,41 @@ pub(crate) const fn marker_from_id(marker_id: MarkerId) -> Option<AttachmentMark
 
 fn noun_phrase_evidence_indices(
     noun_phrase: &EnglishNounPhraseEvidenceResult,
-    clause_index: usize,
+    clause_evidence: &[usize],
     context_span: Option<SourceSpan>,
 ) -> Vec<usize> {
     let Some(context_span) = context_span else {
         return Vec::new();
     };
-    noun_phrase
-        .evidence
+    clause_evidence
         .iter()
-        .enumerate()
-        .filter(|(_, candidate)| {
-            candidate.clause_index == clause_index
-                && contains(context_span, candidate.candidate_region_span)
+        .copied()
+        .filter(|&index| {
+            contains(
+                context_span,
+                noun_phrase.evidence[index].candidate_region_span,
+            )
         })
-        .map(|(index, _)| index)
         .collect()
 }
 
 fn noun_phrase_diagnostic_indices(
     noun_phrase: &EnglishNounPhraseEvidenceResult,
-    clause_index: usize,
+    clause_diagnostics: &[usize],
     context_span: Option<SourceSpan>,
 ) -> Vec<usize> {
     let Some(context_span) = context_span else {
         return Vec::new();
     };
-    noun_phrase
-        .diagnostics
+    clause_diagnostics
         .iter()
-        .enumerate()
-        .filter(|(_, diagnostic)| {
-            diagnostic.clause_index == clause_index
-                && contains(context_span, diagnostic.candidate_region_span)
+        .copied()
+        .filter(|&index| {
+            contains(
+                context_span,
+                noun_phrase.diagnostics[index].candidate_region_span,
+            )
         })
-        .map(|(index, _)| index)
         .collect()
 }
 

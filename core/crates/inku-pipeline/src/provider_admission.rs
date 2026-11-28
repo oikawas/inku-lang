@@ -389,8 +389,25 @@ fn wide_integer_response(input: &[u8]) -> Option<Vec<u8>> {
     Some(format!(r#"{{"decision":"estimate","input_tokens":{value}}}"#).into_bytes())
 }
 
+fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
+    haystack
+        .windows(needle.len())
+        .any(|window| window == needle)
+}
+
+// `wide_integer_response` answers only for an action spelled "preflight" or
+// "estimate". Without a backslash a JSON string is its raw bytes, so when
+// neither word appears (and no escape could spell one) it cannot answer.
+fn may_hold_wide_integer(input: &[u8]) -> bool {
+    input.contains(&b'\\')
+        || contains_bytes(input, b"preflight")
+        || contains_bytes(input, b"estimate")
+}
+
 pub fn provider_admission_json(input: &[u8]) -> Vec<u8> {
-    if let Some(answer) = wide_integer_response(input) {
+    if may_hold_wide_integer(input)
+        && let Some(answer) = wide_integer_response(input)
+    {
         return answer;
     }
     let result = serde_json::from_slice::<Value>(input)
@@ -435,6 +452,17 @@ mod tests {
             answer["reason"],
             "request exceeds the configured input-token budget"
         );
+    }
+    #[test]
+    fn escaped_action_spelling_keeps_the_wide_integer_answer() {
+        let request =
+            br#"{"action":"preflight","limits":{"tpm":1},"input_tokens":20291418481080506777}"#;
+        assert_eq!(
+            provider_admission_json(request),
+            br#"{"decision":"reject","reason":"request exceeds the configured input-token budget"}"#
+        );
+        let request = br#"{"action":"limits","limits":{"rpm":1,"tpm":3}}"#;
+        assert!(!may_hold_wide_integer(request));
     }
     #[test]
     fn matches_shared_admission_cases() {

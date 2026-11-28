@@ -1761,6 +1761,9 @@ fn last_color_index(color_indices: &[usize]) -> usize {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct ClauseTopologyEvidence {
     pub attachment_markers: Vec<AttachmentMarkerEvidence>,
+    /// The first marker at each (clause, start byte), as a search of
+    /// `attachment_markers` in order finds it.
+    pub marker_at: BTreeMap<(usize, usize), AttachmentMarkerKind>,
     pub determiner_starts: BTreeSet<usize>,
     pub english_determiner_phrases: Vec<EnglishDeterminerPhraseEvidence>,
 }
@@ -1777,8 +1780,15 @@ pub(crate) struct EnglishDeterminerPhraseEvidence {
 
 impl ClauseTopologyEvidence {
     pub(crate) fn from_attachment(attachment: &AttachmentEvidenceResult) -> Self {
+        let mut marker_at = BTreeMap::new();
+        for marker in &attachment.evidence {
+            marker_at
+                .entry((marker.clause_index, marker.span.start_byte))
+                .or_insert(marker.marker);
+        }
         Self {
             attachment_markers: attachment.evidence.clone(),
+            marker_at,
             determiner_starts: attachment
                 .noun_phrase
                 .evidence
@@ -2264,6 +2274,7 @@ pub fn associate_semantic_entities(
         claimed_sequence_colors,
         claimed_sequence_values,
         claimed_sequence_quantities,
+        true,
     ))
 }
 
@@ -2271,6 +2282,17 @@ pub fn associate_semantic_entities(
 pub fn associate_semantic_entities_with_macro_binding(
     document: &NormalizedDdlDocument,
     macro_parameter_binding: MacroParameterBindingResult,
+) -> SemanticAssociationResult {
+    entities_with_macro_binding(document, macro_parameter_binding, true)
+}
+
+/// [`associate_semantic_entities_with_macro_binding`], writing this stage's
+/// canonical bytes only when `emit_canonical` (a compile reads only the
+/// document stage's bytes, so it passes `false`).
+pub(crate) fn entities_with_macro_binding(
+    document: &NormalizedDdlDocument,
+    macro_parameter_binding: MacroParameterBindingResult,
+    emit_canonical: bool,
 ) -> SemanticAssociationResult {
     let attachment_evidence = &macro_parameter_binding
         .macro_resolution
@@ -2317,6 +2339,7 @@ pub fn associate_semantic_entities_with_macro_binding(
         claimed_sequence_colors,
         claimed_sequence_values,
         claimed_sequence_quantities,
+        emit_canonical,
     )
 }
 
@@ -2366,6 +2389,7 @@ fn build_semantic_entities(
     claimed_sequence_colors: BTreeSet<usize>,
     claimed_sequence_values: BTreeSet<usize>,
     claimed_sequence_quantities: BTreeSet<usize>,
+    emit_canonical: bool,
 ) -> SemanticAssociationResult {
     let mut regions = BTreeMap::<usize, AssociationRegion>::new();
     let mut issues = Vec::new();
@@ -2788,22 +2812,23 @@ fn build_semantic_entities(
     attach_association_causal_provenance(&clause_stream, &entities, &mut issues);
 
     let mut sequences = Vec::new();
+    // The first entity whose head starts at each byte, as `position` finds it;
+    // the entities do not change while the sequences are placed.
+    let mut entity_at_head = BTreeMap::<usize, usize>::new();
+    for (index, entity) in entities.iter().enumerate() {
+        entity_at_head
+            .entry(entity.head.source().span.start_byte)
+            .or_insert(index);
+    }
     for mut pending in pending_sequences {
-        if let Some(target_entity_index) = entities
-            .iter()
-            .position(|entity| entity.head.source().span.start_byte == pending.target_head_start)
-        {
+        if let Some(target_entity_index) = entity_at_head.get(&pending.target_head_start).copied() {
             if !pending.unit_head_starts.is_empty() {
                 let mut units = Vec::new();
                 let mut valid = true;
                 for starts in &pending.unit_head_starts {
                     let indices = starts
                         .iter()
-                        .filter_map(|start| {
-                            entities
-                                .iter()
-                                .position(|entity| entity.head.source().span.start_byte == *start)
-                        })
+                        .filter_map(|start| entity_at_head.get(start).copied())
                         .collect::<Vec<_>>();
                     if indices.len() != starts.len() {
                         valid = false;
@@ -2878,7 +2903,7 @@ fn build_semantic_entities(
         sequences,
         complete: issues.is_empty() && sequence_issues.is_empty(),
     };
-    let canonical_bytes = ast.complete.then(|| canonical_ast_bytes(&ast));
+    let canonical_bytes = (emit_canonical && ast.complete).then(|| canonical_ast_bytes(&ast));
 
     SemanticAssociationResult {
         schema_id: SEMANTIC_ENTITY_ASSOCIATION_SCHEMA_ID,
@@ -3222,6 +3247,8 @@ fn append_macro_ownership(
     issues: &mut Vec<SemanticAssociationIssue>,
     owned_occurrence_count: &mut usize,
 ) {
+    let sentence_ends = sentence_end_positions(clause_stream);
+    let sentence_ends = sentence_ends.as_slice();
     for complete in &binding.complete {
         let resolved = binding
             .macro_resolution
@@ -3234,7 +3261,7 @@ fn append_macro_ownership(
         );
         let head = SemanticHead::MacroInvocation(semantic_macro_head(
             document,
-            clause_stream,
+            sentence_ends,
             resolved,
             complete,
         ));
@@ -3248,7 +3275,7 @@ fn append_macro_ownership(
             source: source_occurrence(
                 document,
                 diagnostic.span,
-                sentence_region_index(clause_stream, diagnostic.span),
+                indexed_sentence_region(sentence_ends, diagnostic.span),
                 diagnostic
                     .clause_index
                     .expect("accepted I-580 diagnostic retains its clause owner"),
@@ -3278,7 +3305,7 @@ fn append_macro_ownership(
             .resolved
             .get(diagnostic.invocation_index)
             .expect("accepted I-581 diagnostic references one resolved invocation");
-        let provenance = macro_invocation_provenance(document, clause_stream, resolved);
+        let provenance = macro_invocation_provenance(document, sentence_ends, resolved);
         *owned_occurrence_count += 1;
         issues.push(SemanticAssociationIssue {
             kind: SemanticAssociationIssueKind::MacroParameterBinding(diagnostic.kind),
@@ -3292,14 +3319,14 @@ fn append_macro_ownership(
 
 fn semantic_macro_head(
     document: &NormalizedDdlDocument,
-    clause_stream: &ClauseStream,
+    sentence_ends: &[usize],
     resolved: &crate::ResolvedMacroInvocation,
     complete: &crate::CompleteMacroParameterBinding,
 ) -> SemanticMacroInvocationHead {
     let mut parameters = complete
         .parameters
         .iter()
-        .map(|parameter| semantic_macro_parameter(document, clause_stream, parameter))
+        .map(|parameter| semantic_macro_parameter(document, sentence_ends, parameter))
         .collect::<Vec<_>>();
     parameters.sort_by(|left, right| left.name.cmp(&right.name));
     SemanticMacroInvocationHead {
@@ -3307,7 +3334,7 @@ fn semantic_macro_head(
         definition_version: resolved.definition_identity.version().to_owned(),
         definition_digest: resolved.definition_identity.full_digest_hex().to_owned(),
         lock: resolved.lock.clone(),
-        provenance: macro_invocation_provenance(document, clause_stream, resolved),
+        provenance: macro_invocation_provenance(document, sentence_ends, resolved),
         parameters,
         object_aspect: resolved.object_aspect,
     }
@@ -3315,14 +3342,14 @@ fn semantic_macro_head(
 
 fn macro_invocation_provenance(
     document: &NormalizedDdlDocument,
-    clause_stream: &ClauseStream,
+    sentence_ends: &[usize],
     resolved: &crate::ResolvedMacroInvocation,
 ) -> SemanticMacroInvocationProvenance {
     SemanticMacroInvocationProvenance {
         source: source_occurrence(
             document,
             resolved.span,
-            sentence_region_index(clause_stream, resolved.span),
+            indexed_sentence_region(sentence_ends, resolved.span),
             resolved.clause_index,
             resolved.atom_index,
         ),
@@ -3333,7 +3360,7 @@ fn macro_invocation_provenance(
 
 fn semantic_macro_parameter(
     document: &NormalizedDdlDocument,
-    clause_stream: &ClauseStream,
+    sentence_ends: &[usize],
     parameter: &MacroParameterBinding,
 ) -> SemanticMacroParameterBinding {
     debug_assert_eq!(
@@ -3363,7 +3390,7 @@ fn semantic_macro_parameter(
         provenance: source_occurrence(
             document,
             parameter.source_span,
-            sentence_region_index(clause_stream, parameter.source_span),
+            indexed_sentence_region(sentence_ends, parameter.source_span),
             parameter.source_fact_clause_index,
             parameter.source_fact_atom_index,
         ),
@@ -5291,6 +5318,7 @@ mod tests {
             BTreeSet::new(),
             BTreeSet::new(),
             BTreeSet::new(),
+            true,
         );
 
         assert!(result.explicit_previous_references.is_empty());

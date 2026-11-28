@@ -27,7 +27,7 @@ use crate::description_laws::{
 };
 use crate::image_ddl::{
     ImageDdlCheck, REVIEW_DRAWING_MEDIA_TYPE, check_image_document, image_ddl_source,
-    parse_image_ddl_response, review_drawing_size, salvage_image_document, validate_image,
+    parse_image_ddl_response, review_drawing_size, salvage_image_document_with, validate_image,
     with_image_ddl_feedback,
 };
 use crate::prompts::{LlmPrompt, LlmStage, PromptImage};
@@ -569,10 +569,11 @@ impl PipelineSnapshot {
         if check.drawable {
             return Ok(Some(candidate.clone()));
         }
-        let Ok(Some((salvaged, dropped))) = salvage_image_document(
+        let Ok(Some((salvaged, dropped))) = salvage_image_document_with(
             &candidate.document()?,
             &self.config.definitions,
             &self.config.compiler,
+            check.stopping.as_deref(),
         ) else {
             return Ok(None);
         };

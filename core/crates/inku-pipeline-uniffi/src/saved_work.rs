@@ -1540,14 +1540,18 @@ fn history_id_search(request: &Map<String, Value>) -> Check<Value> {
     let length = term.chars().count();
     let uuid_prefix = (1..=36).contains(&length) && uuid_fragment(&lower, 0);
     let uuid_suffix = (1..=36).contains(&length) && uuid_fragment(&lower, 36 - length.min(36));
-    let native = |pattern: &str| {
-        regex::Regex::new(pattern)
-            .expect("static pattern")
-            .is_match(&lower)
-    };
-    let native_exact = native("^(?:[0-9a-f]{32}|[0-9a-f]{64})_[0-9]+$");
-    let native_prefix = native("^[0-9a-f]{1,64}(?:_[0-9]*)?$");
-    let native_suffix = native("^[0-9a-f]{0,64}_[0-9]+$");
+    static NATIVE_EXACT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new("^(?:[0-9a-f]{32}|[0-9a-f]{64})_[0-9]+$").expect("static pattern")
+    });
+    static NATIVE_PREFIX: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new("^[0-9a-f]{1,64}(?:_[0-9]*)?$").expect("static pattern")
+    });
+    static NATIVE_SUFFIX: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new("^[0-9a-f]{0,64}_[0-9]+$").expect("static pattern")
+    });
+    let native_exact = NATIVE_EXACT.is_match(&lower);
+    let native_prefix = NATIVE_PREFIX.is_match(&lower);
+    let native_suffix = NATIVE_SUFFIX.is_match(&lower);
     Ok(json!({
         "outcome": "ok",
         "exact": (length == 36 && uuid_prefix) || native_exact,

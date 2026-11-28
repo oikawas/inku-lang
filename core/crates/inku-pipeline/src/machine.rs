@@ -1601,7 +1601,9 @@ impl PipelineSnapshot {
         self.stage1_fallback_plan = None;
         self.composition = None;
         self.laws = None;
-        self.colors = None;
+        if let Some(pending) = self.colors.take() {
+            ColorsContext::forget(&pending.printed, &pending.handoff);
+        }
         self.image_fallback = None;
         let payload = json!({
             "variation_id": self.variation_id,
@@ -2924,6 +2926,7 @@ impl PipelineSnapshot {
         }
         self.action = None;
         let pending = self.colors.take().ok_or(ProtocolError::InternalInvariant)?;
+        ColorsContext::forget(&pending.printed, &pending.handoff);
         // The color laws name their layers in their values (2026-10-21); the
         // event keeps the main layer's field, empty, and names the ground the
         // colors chose (null when they kept it).
@@ -3042,6 +3045,7 @@ impl PipelineSnapshot {
     ) -> Result<(), ProtocolError> {
         self.action = None;
         let pending = self.colors.take().ok_or(ProtocolError::InternalInvariant)?;
+        ColorsContext::forget(&pending.printed, &pending.handoff);
         if self.description_ddl.is_some() {
             return self.description_colors_fallback(pending.document, payload, events);
         }

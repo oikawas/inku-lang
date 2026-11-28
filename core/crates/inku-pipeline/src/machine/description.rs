@@ -717,7 +717,9 @@ impl PipelineSnapshot {
             return self.colors_fallback(json!({"failure": "compile"}), events);
         }
         self.action = None;
-        self.colors = None;
+        if let Some(pending) = self.colors.take() {
+            crate::colors::ColorsContext::forget(&pending.printed, &pending.handoff);
+        }
         self.event(
             events,
             "colors_chosen",

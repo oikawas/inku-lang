@@ -980,6 +980,12 @@ fn touching(layers: &[usize], colorable: &[usize], now: &Drawing) -> Vec<(usize,
 /// a Server runs a few at once.
 const KEPT_COLORS_CONTEXTS: usize = 4;
 
+/// How long a context stays after it was last used. A stage forgets its own
+/// context when it ends (the author's decision of 2026-11-28); this drops one
+/// left by a run that stopped in the middle, which on a Server holds another
+/// person's description.
+const KEPT_COLORS_FOR: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+
 /// The whole input a colors context was built from, owned.
 struct ColorsKey {
     score: Score,
@@ -1021,7 +1027,8 @@ impl ColorsKey {
     }
 }
 
-type KeptColorsContexts = std::sync::Mutex<Vec<(ColorsKey, Option<ColorsContext>)>>;
+type KeptColorsContexts =
+    std::sync::Mutex<Vec<(ColorsKey, Option<ColorsContext>, std::time::Instant)>>;
 
 fn colors_contexts() -> &'static KeptColorsContexts {
     static KEPT: std::sync::OnceLock<KeptColorsContexts> = std::sync::OnceLock::new();
@@ -1065,14 +1072,16 @@ impl ColorsContext {
     #[must_use]
     pub fn new(input: ColorsInput<'_>) -> Option<Self> {
         let cache = colors_contexts();
-        if let Some(found) = cache
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .iter()
-            .find(|(key, _)| key.is(&input))
-            .map(|(_, context)| context.clone())
         {
-            return found;
+            let mut kept = cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let now = std::time::Instant::now();
+            kept.retain(|(_, _, used)| now.duration_since(*used) < KEPT_COLORS_FOR);
+            if let Some((_, context, used)) = kept.iter_mut().find(|(key, _, _)| key.is(&input)) {
+                *used = now;
+                return context.clone();
+            }
         }
         let context = Self::build(input);
         let mut kept = cache
@@ -1081,13 +1090,36 @@ impl ColorsContext {
         if kept.len() >= KEPT_COLORS_CONTEXTS {
             kept.remove(0);
         }
-        kept.push((ColorsKey::of(&input), context.clone()));
+        kept.push((
+            ColorsKey::of(&input),
+            context.clone(),
+            std::time::Instant::now(),
+        ));
         context
+    }
+
+    /// Forget the contexts a colors stage built, when the stage ends: the
+    /// kept ones of its printed plan and handoff. Forgetting changes no
+    /// answer; a later stage of the same input builds its context again.
+    pub(crate) fn forget(printed: &PrintedPlan, handoff: &LawsHandoff) {
+        colors_contexts()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .retain(|(key, _, _)| !(key.printed == *printed && key.handoff == *handoff));
     }
 
     #[cfg(test)]
     pub(crate) fn build_for_test(input: ColorsInput<'_>) -> Option<Self> {
         Self::build(input)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn kept_for_test(input: ColorsInput<'_>) -> bool {
+        colors_contexts()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .any(|(key, _, _)| key.is(&input))
     }
 
     fn build(input: ColorsInput<'_>) -> Option<Self> {

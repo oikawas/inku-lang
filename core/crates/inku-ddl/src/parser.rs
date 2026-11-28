@@ -631,7 +631,8 @@ fn candidates_at_with_locked_macro_boundary(
     language: ResolvedInstructionLanguage,
 ) -> Vec<Candidate> {
     let source = document.source();
-    let mut candidates = candidates_at(edition, source, start_byte, language, true);
+    // With the boundary required the memo is not used, so this is the same work.
+    let mut candidates = candidates_at_uncached(edition, source, start_byte, language, true);
     if document.macro_locks().is_empty() {
         return candidates;
     }
@@ -699,7 +700,7 @@ fn candidates_at_with_locked_macro_boundary(
             }
         }
     }
-    for candidate in candidates_at(edition, source, start_byte, language, false) {
+    for candidate in candidates_at(edition, source, start_byte, language, false).iter() {
         let followed_by_locked_macro = (document.legacy_names_for_migration()
             || source[candidate.end_byte..].starts_with(['{', '｛']))
             && matches!(
@@ -707,9 +708,9 @@ fn candidates_at_with_locked_macro_boundary(
                 Some(QualifiedMacroMatch::ExactLock { .. })
                     | Some(QualifiedMacroMatch::AmbiguousLocks { .. })
             );
-        let already_present = candidates.iter().any(|existing| existing == &candidate);
+        let already_present = candidates.iter().any(|existing| existing == candidate);
         if !already_present && (followed_by_locked_macro || preceded_by_locked_macro()) {
-            candidates.push(candidate);
+            candidates.push(candidate.clone());
         }
     }
     candidates
@@ -961,7 +962,7 @@ fn asset_word_candidates(
 
 #[derive(Default)]
 struct ParseMemo {
-    candidates: HashMap<(usize, &'static str), Vec<Candidate>>,
+    candidates: HashMap<(usize, &'static str), Rc<[Candidate]>>,
     relative_heads: HashMap<(usize, &'static str), bool>,
     /// The languages whose relative-scale heads were all evaluated, last first.
     relative_heads_filled: Vec<&'static str>,
@@ -1169,7 +1170,7 @@ fn candidates_at(
     start_byte: usize,
     language: ResolvedInstructionLanguage,
     require_boundary: bool,
-) -> Vec<Candidate> {
+) -> Rc<[Candidate]> {
     let memo = if require_boundary {
         None
     } else {
@@ -1183,12 +1184,13 @@ fn candidates_at(
     }) {
         return cached;
     }
-    let candidates =
-        candidates_at_uncached(edition, source, start_byte, language, require_boundary);
+    // Shared, not copied: a position's candidates are read many times a parse.
+    let candidates: Rc<[Candidate]> =
+        candidates_at_uncached(edition, source, start_byte, language, require_boundary).into();
     if let Some(memo) = memo {
         memo.borrow_mut()
             .candidates
-            .insert((start_byte, language.as_str()), candidates.clone());
+            .insert((start_byte, language.as_str()), Rc::clone(&candidates));
     }
     candidates
 }
@@ -2081,8 +2083,9 @@ fn has_relative_scale_head_context_uncached(
             }
             continue;
         }
-        let next = candidates_at(edition, source, cursor, language, false)
-            .into_iter()
+        let next = candidates_at(edition, source, cursor, language, false);
+        let next = next
+            .iter()
             .filter(|candidate| match &candidate.delivery {
                 CandidateDelivery::Token(
                     NeutralTokenKind::GrammarMarker(_) | NeutralTokenKind::FunctionWord,

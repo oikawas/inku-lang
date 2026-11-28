@@ -236,6 +236,107 @@ fn coordination_and_continuation_predicate_overlap_fails_closed() {
     }
 }
 
+const ARBITRATION_LIMITS: inku_ddl::MacroExpansionLimits = inku_ddl::MacroExpansionLimits {
+    max_invocations: 8,
+    max_depth: 8,
+    max_evaluation_steps: 64,
+    max_nodes_per_invocation: 32,
+    max_total_nodes: 64,
+};
+
+/// Summary of the coordination and continuation arbitration of a document and
+/// of its compile: the ownership-conflict issues, group edge actions, the
+/// lock state, and the compile's conflict and diagnostic counts.
+fn arbitration_summary(language: ResolvedInstructionLanguage, source: &str) -> String {
+    let document = NormalizedDdlDocument::new(source, language, Vec::new()).unwrap();
+    let result = associate_semantic_document(&document).unwrap();
+    let compilation = inku_ddl::compile_typed_ddl(
+        NormalizedDdlDocument::new(source, language, Vec::new()).unwrap(),
+        &[],
+        Some(23),
+        ARBITRATION_LIMITS,
+    );
+    let lock_state = compilation.compiler_lock.as_ref().map(|lock| lock.state);
+    format!(
+        "complete={} canonical={} instructions={} coordination={:?} continuation={:?} edges={:?} lock={:?} conflicts={} blocking={}",
+        result.ast.complete,
+        result.canonical_bytes.is_some(),
+        result.ast.instructions.len(),
+        result
+            .instruction_association
+            .coordination_issues
+            .iter()
+            .map(|issue| (
+                issue.kind.as_str().to_owned(),
+                issue.member_instruction_indices.clone(),
+                issue.predicates.len()
+            ))
+            .collect::<Vec<_>>(),
+        result
+            .continuation_issues
+            .iter()
+            .map(|issue| issue.kind.as_str().to_owned())
+            .collect::<Vec<_>>(),
+        result
+            .ast
+            .group_predicates
+            .iter()
+            .map(|edge| (
+                edge.group_index,
+                edge.action.as_ref().map(|term| term.identity.id.clone()),
+                edge.position.is_some()
+            ))
+            .collect::<Vec<_>>(),
+        lock_state,
+        compilation.conflicts.len(),
+        compilation.blocking_diagnostics.len()
+    )
+}
+
+#[test]
+fn coordination_arbitration_is_unchanged_when_a_fill_group_follows_a_plain_group() {
+    // Expected values were recorded before the continuation lookup was built
+    // once for the whole arbitration.
+    let en_conflict = r#"("coordination_continuation_ownership_conflict", [1, 2], 1)"#;
+    for (language, source, instructions, expected) in [
+        (
+            ResolvedInstructionLanguage::En,
+            "line. place the line and a circle. fill with red circles and blue points.",
+            5,
+            format!(
+                "complete=false canonical=false instructions=5 coordination=[{en_conflict}] continuation=[] edges=[(1, Some(\"fill\"), false)] lock=Some(BlockedConflict) conflicts=1 blocking=0"
+            ),
+        ),
+        (
+            ResolvedInstructionLanguage::En,
+            "line. place the line and a circle. fill a circle with red points and blue squares.",
+            6,
+            format!(
+                "complete=false canonical=false instructions=6 coordination=[{en_conflict}] continuation=[] edges=[(1, Some(\"fill\"), false)] lock=Some(BlockedConflict) conflicts=1 blocking=0"
+            ),
+        ),
+        (
+            ResolvedInstructionLanguage::Ja,
+            "線。線と円を置く。赤い円と青い点で埋める。",
+            5,
+            "complete=true canonical=true instructions=5 coordination=[] continuation=[] edges=[(0, Some(\"place\"), false), (1, Some(\"fill\"), false)] lock=Some(CanonicalReady) conflicts=0 blocking=0".to_owned(),
+        ),
+        (
+            ResolvedInstructionLanguage::Ja,
+            "線。線と円を置く。円を赤い点と青い四角で埋める。",
+            6,
+            "complete=true canonical=true instructions=6 coordination=[] continuation=[] edges=[(0, Some(\"place\"), false), (1, Some(\"fill\"), false)] lock=Some(CanonicalReady) conflicts=0 blocking=0".to_owned(),
+        ),
+    ] {
+        let summary = arbitration_summary(language, source);
+        assert!(
+            summary.contains(&format!("instructions={instructions}")),
+            "{source}: {summary}"
+        );
+        assert_eq!(summary, expected, "{source}");
+    }
+}
+
 #[test]
 fn coordinated_definite_imperative_object_is_blocked_without_prior_target() {
     for (source, expected_instruction_count, expected_continuation_markers) in [

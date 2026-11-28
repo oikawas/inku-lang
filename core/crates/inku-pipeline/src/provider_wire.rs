@@ -895,7 +895,7 @@ impl Built {
                     ("url", string(&url)),
                     (
                         "body",
-                        string(&dumps(&object(vec![(
+                        Value::String(dumps(&object(vec![(
                             "generateContentRequest",
                             Value::Object(request),
                         )]))),
@@ -903,7 +903,7 @@ impl Built {
                 ]),
             ));
         }
-        members.push(("body", string(&dumps(&self.body))));
+        members.push(("body", Value::String(dumps(&self.body))));
         object(members)
     }
 }
@@ -935,19 +935,25 @@ fn prompt_images<'a>(request: &'a Value, prompt: &Value) -> Result<Vec<&'a str>,
     }
     for (url, image) in sent.iter().zip(named) {
         let (media, data) = image_parts(url)?;
-        let bytes = chatgpt::base64_decode(data)
-            .ok_or_else(|| Refusal::invalid("images must be base64"))?;
+        use sha2::{Digest, Sha256};
+        let mut hasher = Sha256::new();
+        let mut size = 0usize;
+        chatgpt::base64_decode_into(data, |bytes| {
+            hasher.update(bytes);
+            size += bytes.len();
+        })
+        .ok_or_else(|| Refusal::invalid("images must be base64"))?;
         let length = match get(image, "byte_len") {
             Some(Value::Integer(digits)) => digits.parse::<usize>().ok(),
             _ => None,
         };
-        use sha2::{Digest, Sha256};
-        let digest: String = Sha256::digest(&bytes)
+        let digest: String = hasher
+            .finalize()
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect();
         if as_str(get(image, "media_type")) != Some(media)
-            || length != Some(bytes.len())
+            || length != Some(size)
             || as_str(get(image, "sha256")) != Some(digest.as_str())
         {
             return Err(Refusal::invalid("images do not match the prompt"));
@@ -2099,20 +2105,12 @@ fn answer(request: &Value, gated: bool) -> Result<Value, Refusal> {
     };
     match named {
         Ok(Some(named)) => {
-            let Value::Object(members) = request else {
+            if !matches!(request, Value::Object(_)) {
                 return Err(Refusal::invalid("the request is not a JSON object"));
-            };
-            let renamed = members
-                .iter()
-                .map(|(name, item)| {
-                    if name == "action" {
-                        (name.clone(), Value::String(named.clone()))
-                    } else {
-                        (name.clone(), item.clone())
-                    }
-                })
-                .collect();
-            return answer(&Value::Object(renamed), false);
+            }
+            // The same request under the inside name: only `action` differs,
+            // so it is passed, not copied into a renamed request.
+            return answer_as(request, &named);
         }
         Ok(None) => {}
         Err(sign_in::Refused::UnknownAction) => return Err(Refusal::invalid("action is unknown")),
@@ -2123,6 +2121,12 @@ fn answer(request: &Value, gated: bool) -> Result<Value, Refusal> {
             });
         }
     }
+    answer_as(request, action)
+}
+
+/// `request` answered as the inside action `action` (its own `action` member
+/// is not read again).
+fn answer_as(request: &Value, action: &str) -> Result<Value, Refusal> {
     let model =
         || as_str(get(request, "model")).ok_or_else(|| Refusal::invalid("model must be a string"));
     match action {
@@ -2332,7 +2336,23 @@ fn answer(request: &Value, gated: bool) -> Result<Value, Refusal> {
                 ]
                 .contains(&action) =>
         {
-            let bytes = dumps(request);
+            // This part reads the whole request, `action` included, so it
+            // sees the request under the inside name.
+            let bytes = match request {
+                Value::Object(members) => dumps(&Value::Object(
+                    members
+                        .iter()
+                        .map(|(name, item)| {
+                            if name == "action" {
+                                (name.clone(), Value::String(action.to_owned()))
+                            } else {
+                                (name.clone(), item.clone())
+                            }
+                        })
+                        .collect(),
+                )),
+                _ => dumps(request),
+            };
             let response = match serde_json::from_str::<serde_json::Value>(&bytes) {
                 Ok(inside) if inside["schema"] == "inku.model-catalog-request.v1" => {
                     crate::model_catalog::model_catalog_inside(&inside, bytes.as_bytes())
@@ -2511,6 +2531,57 @@ mod tests {
         let mut unknown = rows[0].clone();
         unknown["service"] = serde_json::json!("claude");
         assert_eq!(reason(public(&unknown)), "unknown_sign_in_service");
+    }
+
+    #[test]
+    fn a_renamed_stream_and_a_bad_image_answer_as_the_inside_names_do() {
+        let wire = "ZGF0YTogeyJ0eXBlIjoicmVzcG9uc2UuY3JlYXRlZCJ9Cgo=";
+        let request = |action: &str| {
+            serde_json::to_vec(&serde_json::json!({
+                "action": action, "service": "chatgpt", "mode": "text",
+                "wire_base64": wire, "status": 200, "limit": 65536,
+            }))
+            .unwrap()
+        };
+        assert_eq!(
+            provider_wire_json(&request("sign_in_stream")),
+            provider_wire_inside(&request("chatgpt_stream"))
+        );
+        let prompt = serde_json::json!({
+            "system": "s", "message": "m", "action_name": "write_image_ddl",
+            "response_schema": {"type": "object"},
+            "images": [{"media_type": "image/png", "width": 1, "height": 1,
+                "sha256": "20fe1bd201cd900bdbffeaec0b42e40b51cbf6b37ae5fbeaddd83aab9a221837",
+                "byte_len": 3}],
+        });
+        let answer = |image: &str| -> serde_json::Value {
+            serde_json::from_slice(&provider_wire_json(
+                &serde_json::to_vec(&serde_json::json!({
+                    "action": "pipeline_request", "model": "m", "max_tokens": 1024,
+                    "connection": {"id": "x", "kind": "anthropic", "base_url": "https://api.anthropic.com"},
+                    "prompt": prompt, "images": [image],
+                }))
+                .unwrap(),
+            ))
+            .unwrap()
+        };
+        assert_eq!(answer("data:image/png;base64,TWFu")["outcome"], "ok");
+        for (image, detail) in [
+            ("data:image/png;base64,TWF", "images must be base64"),
+            ("data:image/png;base64,T===", "images must be base64"),
+            (
+                "data:image/png;base64,TWE=",
+                "images do not match the prompt",
+            ),
+            (
+                "data:image/png;base64,TWFv",
+                "images do not match the prompt",
+            ),
+        ] {
+            let refused = answer(image);
+            assert_eq!(refused["outcome"], "refused", "{image}");
+            assert_eq!(refused["detail"], detail, "{image}");
+        }
     }
 
     fn cases() -> serde_json::Value {

@@ -340,6 +340,10 @@ fn object_words_read_as_a_layer_through_laws_and_colors() {
         format!("{:?}", crate::colors::ColorsContext::new(input)),
         format!("{:?}", crate::colors::ColorsContext::build_for_test(input))
     );
+    // The stage's end forgets it (the author's decision of 2026-11-28).
+    assert!(crate::colors::ColorsContext::kept_for_test(input));
+    crate::colors::ColorsContext::forget(&printed, &handoff);
+    assert!(!crate::colors::ColorsContext::kept_for_test(input));
     let colors = colors.expect("object color context");
     let prompt = crate::colors::build_colors_prompt(
         "舟",

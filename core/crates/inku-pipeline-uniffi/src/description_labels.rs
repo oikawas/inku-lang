@@ -95,7 +95,8 @@ pub fn pipeline_description(text: &str) -> String {
         at = end;
     }
     kept.push_str(&text[at..]);
-    let spaces = regex(r"[ \t　]{2,}");
+    static SPACES: LazyLock<Regex> = LazyLock::new(|| regex(r"[ \t　]{2,}"));
+    let spaces = &*SPACES;
     kept.split('\n')
         .map(|line| {
             spaces

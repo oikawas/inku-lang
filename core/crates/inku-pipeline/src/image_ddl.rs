@@ -628,6 +628,11 @@ pub struct ImageDdlCheck {
     pub instructions: usize,
     /// Whether anything is drawn: an instruction, or a ground.
     pub drawable: bool,
+    /// The lines `stopping_lines` named for this document, when the check
+    /// computed them (an unspanned stop), so a salvage need not compile them
+    /// again. Not part of the answer.
+    #[serde(skip)]
+    pub(crate) stopping: Option<Vec<(String, String)>>,
 }
 
 /// Failures of the image functions that compile or draw a candidate.
@@ -741,6 +746,7 @@ pub(crate) fn check_image_document_with_compilation(
             problems.push(problem);
         }
     };
+    let mut stopping = None;
     if let Some(reason) = unspanned_stop {
         // A stop names no sentence (2026-10-24 probe: one sentence with a
         // surface word as its head stopped a whole work), so the lines that
@@ -752,9 +758,13 @@ pub(crate) fn check_image_document_with_compilation(
                 kind: reason,
             });
         }
-        for (line, kind) in lines {
-            add(ImageDdlProblem { line, kind });
+        for (line, kind) in &lines {
+            add(ImageDdlProblem {
+                line: line.clone(),
+                kind: kind.clone(),
+            });
         }
+        stopping = Some(lines);
     }
     for (span, kind) in found {
         add(ImageDdlProblem {
@@ -771,6 +781,7 @@ pub(crate) fn check_image_document_with_compilation(
         problems,
         instructions,
         drawable: instructions > 0 || ground,
+        stopping,
     })
 }
 
@@ -797,10 +808,22 @@ pub fn salvage_image_document(
     definitions: &[MacroDefinition],
     compiler: &CompilerOptions,
 ) -> Result<Option<(NormalizedDdlDocument, Vec<String>)>, ImageDdlError> {
-    let dropped = stopping_lines(document, definitions, compiler)?
-        .into_iter()
-        .map(|(line, _)| line)
-        .collect::<Vec<_>>();
+    salvage_image_document_with(document, definitions, compiler, None)
+}
+
+/// [`salvage_image_document`] with the stopping lines a check of the same
+/// document already named (`ImageDdlCheck::stopping`), when it has them.
+pub(crate) fn salvage_image_document_with(
+    document: &NormalizedDdlDocument,
+    definitions: &[MacroDefinition],
+    compiler: &CompilerOptions,
+    known: Option<&[(String, String)]>,
+) -> Result<Option<(NormalizedDdlDocument, Vec<String>)>, ImageDdlError> {
+    let named = match known {
+        Some(lines) => lines.to_vec(),
+        None => stopping_lines(document, definitions, compiler)?,
+    };
+    let dropped = named.into_iter().map(|(line, _)| line).collect::<Vec<_>>();
     if dropped.is_empty() {
         return Ok(None);
     }
@@ -1296,6 +1319,34 @@ pub(crate) mod tests {
             check.problems
         );
         assert_eq!(salvage_image_ddl(&source, ja, &compiler).unwrap(), None);
+    }
+
+    #[test]
+    fn a_salvage_given_the_checks_stopping_lines_answers_as_one_that_finds_them() {
+        let ja = ResolvedInstructionLanguage::Ja;
+        let headless = "画面の横0.0〜0.3、縦0.0〜1.0の範囲に、直径0.05の黒の薄い粒を30個散らす。";
+        let source = image_ddl_source(
+            &format!("画面の横0.3、縦0.7の位置に、直径0.1の黄の塗りの円を1個置く。\n{headless}"),
+            w003(),
+            ja,
+        );
+        let compiler = a4_compiler();
+        let document = NormalizedDdlDocument::new(source, ja, Vec::new()).unwrap();
+        let check = check_image_document(&document, &[], &compiler).unwrap();
+        assert_eq!(
+            salvage_image_document(&document, &[], &compiler).unwrap(),
+            salvage_image_document_with(&document, &[], &compiler, check.stopping.as_deref())
+                .unwrap()
+        );
+        // Lines the check named are used as given: the salvage drops them
+        // without compiling the document's lines again.
+        let given = vec![(headless.to_owned(), "stop".to_owned())];
+        let (salvaged, dropped) =
+            salvage_image_document_with(&document, &[], &compiler, Some(&given))
+                .unwrap()
+                .unwrap();
+        assert_eq!(dropped, [headless]);
+        assert!(!salvaged.source().contains(headless));
     }
 
     #[test]

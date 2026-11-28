@@ -2374,6 +2374,24 @@ impl<'a> ExplicitScoreLoweringResult<'a> {
         self.score.as_ref()
     }
 
+    /// The Score, its anchor and instruction origins and the diagnostics,
+    /// moved out for a caller that keeps nothing else of the result.
+    pub(crate) fn into_score_parts(
+        self,
+    ) -> (
+        Option<Score>,
+        Vec<ScoreAnchorOrigin>,
+        Vec<ScoreInstructionOrigin>,
+        Vec<ScoreLoweringDiagnostic>,
+    ) {
+        (
+            self.score,
+            self.anchor_origins,
+            self.instruction_origins,
+            self.diagnostics,
+        )
+    }
+
     pub fn instruction_origins(&self) -> &[ScoreInstructionOrigin] {
         &self.instruction_origins
     }
@@ -3120,6 +3138,22 @@ fn lower_verified_stage15_shared<'a>(
                 }),
         )
         .collect();
+    // Gates for the per-instruction searches below. A fill group is only
+    // removed from the list inside the loop, so a stale entry can only let the
+    // exact search run and find nothing.
+    let coordinated_members: BTreeSet<usize> = document
+        .coordinated_head_groups
+        .iter()
+        .flat_map(|group| group.member_instruction_indices.iter().copied())
+        .collect();
+    let fill_first_sources: BTreeSet<usize> = supported_fill_groups
+        .iter()
+        .filter_map(|(_, sources, _)| sources.first().copied())
+        .collect();
+    let fill_last_sources: BTreeSet<usize> = supported_fill_groups
+        .iter()
+        .filter_map(|(_, sources, _)| sources.last().copied())
+        .collect();
     for (projected_index, instruction) in document.instructions.iter().enumerate() {
         // An inline region operand supplies geometry; it is not an extra drawing.
         if inline_region_operands.contains(&projected_index) {
@@ -3151,9 +3185,10 @@ fn lower_verified_stage15_shared<'a>(
         let transform_start = transform_groups
             .as_ref()
             .map_or(score_transform_groups.len(), |groups| groups.len());
-        if let Some((group_index, _, _)) = supported_fill_groups
-            .iter()
-            .find(|(_, sources, _)| sources.first() == Some(&instruction_index))
+        if fill_first_sources.contains(&instruction_index)
+            && let Some((group_index, _, _)) = supported_fill_groups
+                .iter()
+                .find(|(_, sources, _)| sources.first() == Some(&instruction_index))
         {
             fill_checkpoints.insert(*group_index, (body_start, anchor_start, transform_start));
         }
@@ -3554,9 +3589,7 @@ fn lower_verified_stage15_shared<'a>(
                     body_caller = instruction.clone();
                     body_caller.action = None;
                     let implicit_repetition = group_members.contains_key(&projected_index)
-                        && !document.coordinated_head_groups.iter().any(|group| {
-                            group.member_instruction_indices.contains(&projected_index)
-                        });
+                        && !coordinated_members.contains(&projected_index);
                     if !implicit_repetition {
                         body_caller.position = None;
                     }
@@ -3642,9 +3675,10 @@ fn lower_verified_stage15_shared<'a>(
                 count_was_omitted: quantity.is_none(),
             });
         }
-        if let Some(group_slot) = supported_fill_groups
-            .iter()
-            .position(|(_, sources, _)| sources.last() == Some(&instruction_index))
+        if fill_last_sources.contains(&instruction_index)
+            && let Some(group_slot) = supported_fill_groups
+                .iter()
+                .position(|(_, sources, _)| sources.last() == Some(&instruction_index))
         {
             let (group_index, sources, prepared) = supported_fill_groups.remove(group_slot);
             let checkpoint = fill_checkpoints

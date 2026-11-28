@@ -181,6 +181,21 @@ pub fn associate_semantic_document_with_macro_binding(
     build_semantic_document(document, instruction_association)
 }
 
+/// [`associate_semantic_document_with_macro_binding`] for a compile, which reads
+/// only the document stage's canonical bytes: the entity and instruction
+/// stages do not write theirs, which would serialize the whole tree twice more.
+pub(crate) fn associate_semantic_document_for_compile(
+    document: &NormalizedDdlDocument,
+    macro_parameter_binding: MacroParameterBindingResult,
+) -> SemanticDocumentResult {
+    let instruction_association = crate::semantic_instruction::instructions_with_macro_binding(
+        document,
+        macro_parameter_binding,
+        false,
+    );
+    build_semantic_document(document, instruction_association)
+}
+
 fn build_semantic_document(
     document: &NormalizedDdlDocument,
     mut instruction_association: SemanticInstructionAssociationResult,
@@ -629,6 +644,10 @@ fn arbitrate_coordination_continuation_claims(
 ) -> usize {
     let mut conflicts = Vec::new();
     let mut owned_continuation_occurrences = 0;
+    // Arbitration only clears the action or position of a non-fill edge (a fill
+    // group's members always own their head), so the fill heads read by the
+    // lookup are the same at every point of this loop.
+    let lookup = ContinuationLookup::new(association);
 
     for (group_index, group) in association.ast.coordinated_head_groups.iter().enumerate() {
         let Some(edge_index) = association
@@ -644,13 +663,19 @@ fn arbitrate_coordination_continuation_claims(
             continue;
         }
 
+        let group_members = group
+            .member_instruction_indices
+            .iter()
+            .copied()
+            .collect::<BTreeSet<_>>();
         let mut continuation_markers = Vec::new();
         let mut candidate_instruction_indices = Vec::new();
         for &member_index in &group.member_instruction_indices {
             let mut claimant = association.ast.instructions[member_index].clone();
             claimant.action = edge.action.clone();
             claimant.position = edge.position.clone();
-            let Some(admission) = continuation_marker(document, association, &claimant, true, None)
+            let Some(admission) =
+                continuation_marker(document, association, &claimant, true, Some(&lookup))
             else {
                 continue;
             };
@@ -664,7 +689,7 @@ fn arbitrate_coordination_continuation_claims(
                 .enumerate()
                 .take(member_index)
                 .filter(|(candidate_index, candidate)| {
-                    !group.member_instruction_indices.contains(candidate_index)
+                    !group_members.contains(candidate_index)
                         && same_head_identity(&candidate.entity.head, &claimant.entity.head)
                 })
                 .map(|(candidate_index, _)| candidate_index)

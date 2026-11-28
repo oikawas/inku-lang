@@ -365,6 +365,15 @@ pub(crate) fn points_list(points: &[Point]) -> String {
 }
 
 fn escape_attribute(value: &str, output: &mut String) {
+    // The escaped characters are ASCII, which never occurs inside a multi-byte
+    // UTF-8 character; a value without them (most path data) is written whole.
+    if !value
+        .bytes()
+        .any(|byte| matches!(byte, b'&' | b'<' | b'>' | b'"' | b'\''))
+    {
+        output.push_str(value);
+        return;
+    }
     for character in value.chars() {
         match character {
             '&' => output.push_str("&amp;"),
@@ -378,6 +387,10 @@ fn escape_attribute(value: &str, output: &mut String) {
 }
 
 fn escape_text(value: &str, output: &mut String) {
+    if !value.bytes().any(|byte| matches!(byte, b'&' | b'<' | b'>')) {
+        output.push_str(value);
+        return;
+    }
     for character in value.chars() {
         match character {
             '&' => output.push_str("&amp;"),
@@ -391,6 +404,39 @@ fn escape_text(value: &str, output: &mut String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The escape writes the bytes the character-by-character escape wrote,
+    /// with and without the escaped characters, among multi-byte ones.
+    #[test]
+    fn escaping_matches_the_character_by_character_form() {
+        let by_character = |value: &str, attribute: bool| {
+            let mut output = String::new();
+            for character in value.chars() {
+                match character {
+                    '&' => output.push_str("&amp;"),
+                    '<' => output.push_str("&lt;"),
+                    '>' => output.push_str("&gt;"),
+                    '"' if attribute => output.push_str("&quot;"),
+                    '\'' if attribute => output.push_str("&apos;"),
+                    _ => output.push(character),
+                }
+            }
+            output
+        };
+        for value in [
+            "",
+            "M 1 2 L 3.5 -4 Z",
+            "あい🖌",
+            "a&b\"c'd<e>f",
+            "墨&\"筆'<🖌>",
+        ] {
+            let (mut attribute, mut text) = (String::new(), String::new());
+            escape_attribute(value, &mut attribute);
+            escape_text(value, &mut text);
+            assert_eq!(attribute, by_character(value, true));
+            assert_eq!(text, by_character(value, false));
+        }
+    }
 
     fn exact(value: f64) -> String {
         let mut output = String::new();

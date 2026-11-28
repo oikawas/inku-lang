@@ -379,7 +379,7 @@ fn provider_order(input: &[u8]) -> Vec<String> {
     };
     providers.iter().map(|(name, _)| name.clone()).collect()
 }
-fn info() -> Value {
+fn info() -> &'static Value {
     static INFO: OnceLock<Value> = OnceLock::new();
     INFO.get_or_init(|| {
     let source = catalog();
@@ -408,12 +408,12 @@ fn info() -> Value {
         "defaults":defaults, "stored_label_keys":STORED.into_iter().collect::<std::collections::BTreeMap<_, _>>(),
         "measurement_keys":MEASUREMENTS, "assessment_keys":ASSESSMENT})
 
-    }).clone()
+    })
 }
 
 fn provider_definitions(host: &str) -> Vec<Value> {
     let mut definitions = provider_definitions_source().clone();
-    let defaults = info()["defaults"].clone();
+    let defaults = &info()["defaults"];
     definitions.retain(|provider| host != "android" || provider["id"] != "ollama");
     for provider in &mut definitions {
         let id = provider["id"].as_str().expect("provider id").to_owned();
@@ -1071,7 +1071,7 @@ pub fn model_catalog_json(input: &[u8]) -> Vec<u8> {
 pub(crate) fn model_catalog_inside(request: &Value, input: &[u8]) -> Vec<u8> {
     let source = catalog();
     let result = match request.get("action").and_then(Value::as_str) {
-        Some("catalog") => info(),
+        Some("catalog") => info().clone(),
         Some("provider_metadata") => {
             json!({"recommendation":&provider_settings::METADATA[4..9], "measurement":&provider_settings::METADATA[11..15],
             "metadata":&provider_settings::METADATA[..17], "catalog":provider_settings::METADATA})

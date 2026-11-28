@@ -307,25 +307,23 @@ fn execute_compilation(
     } else {
         ScoreLoweringOutcome::Complete
     };
+    // Nothing else of `lowered` is read, so its parts are moved, not copied.
+    let stopped = outcome == ScoreLoweringOutcome::Stopped;
+    let (score, anchor_origins, instruction_origins, downstream_diagnostics) =
+        lowered.into_score_parts();
     CompilerExecutionResult {
         compilation,
         error_policy,
         outcome,
-        score: (outcome != ScoreLoweringOutcome::Stopped)
-            .then(|| lowered.score().cloned())
-            .flatten(),
-        anchor_origins: if outcome == ScoreLoweringOutcome::Stopped {
+        score: if stopped { None } else { score },
+        anchor_origins: if stopped { Vec::new() } else { anchor_origins },
+        instruction_origins: if stopped {
             Vec::new()
         } else {
-            lowered.anchor_origins().to_vec()
-        },
-        instruction_origins: if outcome == ScoreLoweringOutcome::Stopped {
-            Vec::new()
-        } else {
-            lowered.instruction_origins().to_vec()
+            instruction_origins
         },
         upstream_diagnostics: prepared.upstream_diagnostics,
-        downstream_diagnostics: lowered.diagnostics().to_vec(),
+        downstream_diagnostics,
         execution_pre_expansion_digest,
         effective_stage15_digest,
     }
@@ -448,17 +446,18 @@ fn execute_compilation_with_resources(
         compilation,
         error_policy,
         outcome,
-        score: (outcome != ScoreLoweringOutcome::Stopped).then(|| materialized.score.clone()),
+        // `materialized` is not read after this, so its fields are moved.
+        score: (outcome != ScoreLoweringOutcome::Stopped).then_some(materialized.score),
         demand: Some(demand),
         anchor_origins: if outcome == ScoreLoweringOutcome::Stopped {
             Vec::new()
         } else {
-            materialized.anchor_origins.clone()
+            materialized.anchor_origins
         },
         instruction_origins: if outcome == ScoreLoweringOutcome::Stopped {
             Vec::new()
         } else {
-            materialized.instruction_origins.clone()
+            materialized.instruction_origins
         },
         upstream_diagnostics: prepared.upstream_diagnostics,
         downstream_diagnostics,

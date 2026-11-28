@@ -242,14 +242,17 @@ fn encode_output(
             "run_progress": run_progress, "provider_attempt": provider_attempt,
         },
     });
-    // The snapshot's size as the tree prints it, which is the size of the
-    // struct's bytes (only the order of keys differs), counted without
-    // allocating them a second time.
-    if serialized_len(&result["payload"]["result"]["snapshot"])? > limits.max_snapshot_bytes {
-        return Err(ProtocolError::SchemaViolation);
-    }
     let bytes = serde_json::to_vec(&result).map_err(|_| ProtocolError::InternalInvariant)?;
     if bytes.len() > limits.max_output_bytes {
+        return Err(ProtocolError::SchemaViolation);
+    }
+    // The snapshot is a part of the whole, so it fits whenever the whole does.
+    // Only a whole longer than the snapshot's limit needs the snapshot's size,
+    // as the tree prints it (the size of the struct's bytes, only the order of
+    // keys differs), counted without allocating them a second time.
+    if bytes.len() > limits.max_snapshot_bytes
+        && serialized_len(&result["payload"]["result"]["snapshot"])? > limits.max_snapshot_bytes
+    {
         return Err(ProtocolError::SchemaViolation);
     }
     Ok((bytes, svg))
@@ -370,6 +373,36 @@ mod tests {
         let mut restored: serde_json::Value = serde_json::from_slice(&bounded).unwrap();
         restored["payload"]["result"]["rendered"]["svg"] = json!(svg.unwrap());
         assert_eq!(serde_json::to_vec(&restored).unwrap(), full);
+    }
+
+    #[test]
+    fn the_snapshot_and_output_limits_cut_at_the_same_edges_as_counting_both() {
+        let input = start_input();
+        let output = pending_output(&input);
+        let base = output.snapshot.config.envelope_limits;
+        let (bytes, _) = encode_output(output.clone(), "start".into(), base, false).unwrap();
+        let snapshot = serde_json::to_vec(&output.snapshot).unwrap().len();
+        assert!(snapshot < bytes.len());
+        let with = |snapshot_limit: usize, output_limit: usize| {
+            let mut limits = base;
+            limits.max_snapshot_bytes = snapshot_limit;
+            limits.max_output_bytes = output_limit;
+            encode_output(output.clone(), "start".into(), limits, false).map(|(sent, _)| sent)
+        };
+        // At the snapshot's own size, below it, and with the whole's size as
+        // the snapshot limit (the snapshot cannot be larger than the whole).
+        assert_eq!(with(snapshot, bytes.len()).unwrap(), bytes);
+        assert!(matches!(
+            with(snapshot - 1, bytes.len()),
+            Err(ProtocolError::SchemaViolation)
+        ));
+        assert_eq!(with(bytes.len(), bytes.len()).unwrap(), bytes);
+        assert_eq!(with(usize::MAX, bytes.len()).unwrap(), bytes);
+        assert!(matches!(
+            with(snapshot, bytes.len() - 1),
+            Err(ProtocolError::SchemaViolation)
+        ));
+        assert!(matches!(with(0, 0), Err(ProtocolError::SchemaViolation)));
     }
 
     #[test]

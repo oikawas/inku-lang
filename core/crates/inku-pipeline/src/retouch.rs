@@ -226,6 +226,30 @@ fn moved(range: &Range<usize>, edits: &[Edit]) -> Option<Range<usize>> {
     Some(start..end)
 }
 
+/// The canonical compilation of `source` that [`retouch_over`] reads first,
+/// for a caller that retouches one source several times.
+pub(crate) fn canonical_before(
+    source: &str,
+    language: ResolvedInstructionLanguage,
+    definitions: &[MacroDefinition],
+    limits: MacroExpansionLimits,
+) -> Option<inku_ddl::TypedDdlCompilation> {
+    canonical(source, language, definitions, limits)
+}
+
+/// [`retouch`] over the compilation [`canonical_before`] made of the same
+/// `source`, language, definitions and limits.
+pub(crate) fn retouch_over(
+    before: &Option<inku_ddl::TypedDdlCompilation>,
+    source: &str,
+    language: ResolvedInstructionLanguage,
+    definitions: &[MacroDefinition],
+    limits: MacroExpansionLimits,
+    asked: &BTreeMap<usize, String>,
+) -> Retouch {
+    retouch_with_edits_over(before, source, language, definitions, limits, asked).0
+}
+
 fn retouch_with_edits(
     source: &str,
     language: ResolvedInstructionLanguage,
@@ -233,8 +257,20 @@ fn retouch_with_edits(
     limits: MacroExpansionLimits,
     asked: &BTreeMap<usize, String>,
 ) -> (Retouch, Vec<Edit>) {
+    let before = canonical(source, language, definitions, limits);
+    retouch_with_edits_over(&before, source, language, definitions, limits, asked)
+}
+
+fn retouch_with_edits_over(
+    before: &Option<inku_ddl::TypedDdlCompilation>,
+    source: &str,
+    language: ResolvedInstructionLanguage,
+    definitions: &[MacroDefinition],
+    limits: MacroExpansionLimits,
+    asked: &BTreeMap<usize, String>,
+) -> (Retouch, Vec<Edit>) {
     let unchanged = |reason| (Retouch::Unchanged { reason }, Vec::new());
-    let Some(compilation) = canonical(source, language, definitions, limits) else {
+    let Some(compilation) = before.as_ref() else {
         return unchanged("not_canonical");
     };
     let Some(semantic) = compilation.semantic_document.as_ref() else {

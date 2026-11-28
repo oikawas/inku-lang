@@ -21,8 +21,7 @@ use crate::{
     SemanticDocumentAst, SemanticDocumentIssueKind, SemanticDocumentResult, SemanticHead,
     SemanticInstruction, SemanticInstructionIssueKind, SemanticInstructionOccurrenceRole,
     SemanticIssueCausalProvenance, SemanticMacroInvocationHead, SemanticMacroParameterValue,
-    SemanticRelationIssueKind, SemanticTerm, SourceOccurrence, SourceSpan,
-    associate_semantic_document_with_macro_binding, derive_macro_seed,
+    SemanticRelationIssueKind, SemanticTerm, SourceOccurrence, SourceSpan, derive_macro_seed,
     geometry_resolution_policy_digest,
     macro_expansion::{
         MacroExpansionExecutionOwner, MacroExpansionSelection,
@@ -577,8 +576,10 @@ pub fn compile_typed_ddl(
     if let Some(kind) = projection_integrity_failure_kind(clause_stream) {
         return integrity_failure(document, kind);
     }
-    let mut semantic_document =
-        associate_semantic_document_with_macro_binding(&document, parameter_binding);
+    let mut semantic_document = crate::semantic_document::associate_semantic_document_for_compile(
+        &document,
+        parameter_binding,
+    );
     let mut projection = project_deliveries(&document, &semantic_document);
     let canonical_ready = semantic_document.canonical_bytes.is_some();
     if !canonical_ready
@@ -862,8 +863,8 @@ fn project_deliveries(
         .background_candidates
         .iter()
         .flat_map(crate::SemanticBackground::sources)
-        .map(|source| source.span)
-        .collect::<Vec<_>>();
+        .map(|source| span_key(source.span))
+        .collect::<BTreeSet<_>>();
     let background_clause_spans = semantic_document
         .instruction_association
         .association
@@ -995,26 +996,27 @@ fn project_deliveries(
     {
         add_syntax(&mut projection, marker.span, "continuation_subject_marker");
     }
-    let mut restored_failed_heads = Vec::new();
+    let mut restored_failed_heads = BTreeSet::new();
+    // The first instruction of each head span, as the linear `find` returned.
+    let mut first_instruction_by_head = BTreeMap::new();
+    for instruction in &semantic_document.instruction_association.ast.instructions {
+        first_instruction_by_head
+            .entry(span_key(instruction.entity.head.source().span))
+            .or_insert(instruction);
+    }
     for issue in &semantic_document.continuation_issues {
-        let head_span = issue.instruction.entity.head.source().span;
+        let head_span = span_key(issue.instruction.entity.head.source().span);
         if restored_failed_heads.contains(&head_span) {
             continue;
         }
-        if let Some(instruction) = semantic_document
-            .instruction_association
-            .ast
-            .instructions
-            .iter()
-            .find(|instruction| instruction.entity.head.source().span == head_span)
-        {
+        if let Some(instruction) = first_instruction_by_head.get(&head_span).copied() {
             project_instruction_excluding_claims(
                 instruction,
                 &exclusive_continuation_claims,
                 &semantic_document.continuation_issues,
                 &mut projection,
             );
-            restored_failed_heads.push(head_span);
+            restored_failed_heads.insert(head_span);
         } else {
             add_blocking_with_members(
                 &mut projection,
@@ -1048,7 +1050,7 @@ fn project_deliveries(
         .continuations
         .iter()
         .flat_map(|edge| &edge.consumed_upstream_spans)
-        .copied()
+        .map(|span| span_key(*span))
         .chain(
             exclusive_continuation_claims
                 .values()
@@ -1057,9 +1059,9 @@ fn project_deliveries(
                         && exclusive_claim_owner(group, &semantic_document.continuation_issues)
                             .is_some()
                 })
-                .map(|group| group.claim_span),
+                .map(|group| span_key(group.claim_span)),
         )
-        .collect::<Vec<_>>();
+        .collect::<BTreeSet<_>>();
 
     let association = &semantic_document.instruction_association.association;
     for issue in &association.sequence_issues {
@@ -1093,7 +1095,7 @@ fn project_deliveries(
             && issue
                 .occurrences
                 .iter()
-                .all(|occurrence| background_spans.contains(&occurrence.source().span))
+                .all(|occurrence| background_spans.contains(&span_key(occurrence.source().span)))
         {
             continue;
         }
@@ -1166,8 +1168,8 @@ fn project_deliveries(
             }
             SemanticAssociationIssueKind::AmbiguousEntityOwnership => {
                 for occurrence in issue.occurrences.iter().filter(|occurrence| {
-                    !consumed_continuation_spans.contains(&occurrence.source().span)
-                        && !background_spans.contains(&occurrence.source().span)
+                    !consumed_continuation_spans.contains(&span_key(occurrence.source().span))
+                        && !background_spans.contains(&span_key(occurrence.source().span))
                         && !span_is_in_clause(occurrence.source().span, &patchable_clause_spans)
                         && !span_is_in_clause(
                             occurrence.source().span,
@@ -1241,7 +1243,7 @@ fn project_deliveries(
     for issue in &semantic_document.instruction_association.issues {
         if !issue.occurrences.is_empty()
             && issue.occurrences.iter().all(|occurrence| {
-                background_spans.contains(&occurrence.term.provenance.source.span)
+                background_spans.contains(&span_key(occurrence.term.provenance.source.span))
             })
         {
             continue;
@@ -1278,8 +1280,10 @@ fn project_deliveries(
             | SemanticInstructionIssueKind::AmbiguousLayoutDirectionOwnership
             | SemanticInstructionIssueKind::AmbiguousPositionOwnership => {
                 for occurrence in issue.occurrences.iter().filter(|occurrence| {
-                    !consumed_continuation_spans.contains(&occurrence.term.provenance.source.span)
-                        && !background_spans.contains(&occurrence.term.provenance.source.span)
+                    !consumed_continuation_spans
+                        .contains(&span_key(occurrence.term.provenance.source.span))
+                        && !background_spans
+                            .contains(&span_key(occurrence.term.provenance.source.span))
                         && !span_is_in_clause(
                             occurrence.term.provenance.source.span,
                             &patchable_clause_spans,
@@ -1690,6 +1694,10 @@ const fn neutral_diagnostic_kind_key(kind: NeutralDiagnosticKind) -> &'static st
     }
 }
 
+fn span_key(span: SourceSpan) -> (usize, usize) {
+    (span.start_byte, span.end_byte)
+}
+
 fn project_continuation_issues(
     issues: &[SemanticContinuationIssue],
     deferred_clause_spans: &[SourceSpan],
@@ -1700,7 +1708,7 @@ fn project_continuation_issues(
         .values()
         .filter(|group| group.issue_indices.len() > 1)
         .flat_map(|group| group.issue_indices.iter().copied())
-        .collect::<Vec<_>>();
+        .collect::<BTreeSet<_>>();
     let mut groups = BTreeMap::<(usize, usize), ContinuationIssueProjection>::new();
     for (issue_index, issue) in issues.iter().enumerate() {
         if exclusive_issue_indices.contains(&issue_index)
@@ -4540,7 +4548,8 @@ mod execution_owner_join_tests {
         )
         .unwrap();
         let binding = bind_macro_parameters(&document, std::slice::from_ref(&definition)).unwrap();
-        let semantic = associate_semantic_document_with_macro_binding(&document, binding.clone());
+        let semantic =
+            crate::associate_semantic_document_with_macro_binding(&document, binding.clone());
         assert!(semantic.ast.complete);
         assert!(semantic_macro_execution_owners(&semantic.ast, &binding).is_ok());
 
@@ -4616,7 +4625,8 @@ mod execution_owner_join_tests {
             NormalizedDdlDocument::new("｛Center｝", ResolvedInstructionLanguage::En, vec![lock])
                 .unwrap();
         let binding = bind_macro_parameters(&document, std::slice::from_ref(&definition)).unwrap();
-        let semantic = associate_semantic_document_with_macro_binding(&document, binding.clone());
+        let semantic =
+            crate::associate_semantic_document_with_macro_binding(&document, binding.clone());
         assert!(semantic.ast.complete);
 
         let accepted = semantic_macro_execution_owners(&semantic.ast, &binding).unwrap();

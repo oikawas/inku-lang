@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 const SCHEMA: &str = "inku.plugin-diagnostics.v1";
-const MAX_INPUT_BYTES: usize = 4 * 1024 * 1024;
+pub(crate) const MAX_INPUT_BYTES: usize = 4 * 1024 * 1024;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -31,7 +31,7 @@ struct Input {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct PluginName {
+pub(crate) struct PluginName {
     name: String,
     qualified_name: String,
     enabled: bool,
@@ -342,23 +342,41 @@ fn run(input_bytes: &[u8]) -> Result<Output, ()> {
         return Err(());
     }
     let input: Input = serde_json::from_slice(input_bytes).map_err(|_| ())?;
-    let mut plugins = explain(
-        &input.source,
-        &input.upstream_diagnostics,
-        &input.enabled,
-        &input.disabled,
-        &input.plugin_names,
-    );
-    plugins.extend(explain_bracketed(
-        &input.source,
-        &input.upstream_diagnostics,
-        &input.plugin_names,
-    ));
-    plugins.sort_by_key(|p| p.start_byte);
     Ok(Output {
         schema: SCHEMA,
-        plugins,
+        plugins: explain_all(
+            &input.source,
+            &input.upstream_diagnostics,
+            &input.enabled,
+            &input.disabled,
+            &input.plugin_names,
+        ),
     })
+}
+
+/// Every explanation of `source`, in the order the answer lists them: what
+/// `explain_plugin_diagnostics` computes once its input is read.
+pub(crate) fn explain_all(
+    source: &str,
+    upstream_diagnostics: &[Value],
+    enabled: &[String],
+    disabled: &[String],
+    plugin_names: &[PluginName],
+) -> Vec<PluginDiagnostic> {
+    let mut plugins = explain(
+        source,
+        upstream_diagnostics,
+        enabled,
+        disabled,
+        plugin_names,
+    );
+    plugins.extend(explain_bracketed(
+        source,
+        upstream_diagnostics,
+        plugin_names,
+    ));
+    plugins.sort_by_key(|p| p.start_byte);
+    plugins
 }
 
 /// Explain withheld plugin sentences from a delivery's upstream diagnostics.

@@ -31,9 +31,10 @@ fn default_language() -> ResolvedInstructionLanguage {
     ResolvedInstructionLanguage::En
 }
 
-#[derive(Deserialize)]
+/// A bundled package: its words with their notes, and each word prepared once.
 struct BundledPackage {
     words: Vec<BundledEntry>,
+    prepared: Vec<Prepared>,
 }
 
 #[derive(Deserialize)]
@@ -95,10 +96,104 @@ struct CatalogDiagnostic {
     findings: Vec<DefinitionFinding>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 struct DefinitionFinding {
     code: String,
     path: String,
+}
+
+/// What one definition's text alone decides: its parse, identity, names and
+/// canonical form. The same text always gives the same value, so the bundled
+/// words keep theirs between calls.
+#[derive(Clone)]
+enum Prepared {
+    Ready(Box<Ready>),
+    Invalid(Vec<DefinitionFinding>),
+}
+
+#[derive(Clone)]
+struct Ready {
+    qualified_name: String,
+    aliases: Vec<String>,
+    visible: Vec<String>,
+    is_v2: bool,
+    version: String,
+    digest: String,
+    canonical: Result<serde_json::Value, ()>,
+}
+
+fn prepare(definition_json: &str) -> Prepared {
+    let definition = match MacroDefinition::from_json(definition_json) {
+        Ok(definition) => definition,
+        Err(error) => {
+            return Prepared::Invalid(vec![DefinitionFinding {
+                code: error.code().to_owned(),
+                path: format!("{}:{}:{}", error.path(), error.line(), error.column()),
+            }]);
+        }
+    };
+    let identity = match definition.identity() {
+        Ok(identity) => identity,
+        Err(validation) => {
+            return Prepared::Invalid(
+                validation
+                    .diagnostics()
+                    .iter()
+                    .map(|finding| DefinitionFinding {
+                        code: finding.code().to_owned(),
+                        path: finding.path().to_owned(),
+                    })
+                    .collect(),
+            );
+        }
+    };
+    let aliases = definition.alias_qualified_names();
+    let visible = if let Some(v2) = &definition.plugin_v2 {
+        v2.names
+            .ja
+            .iter()
+            .chain(&v2.names.en)
+            .map(|name| inku_ddl::plugin_names::normalize_plugin_name(name))
+            .collect::<Vec<_>>()
+    } else {
+        let (ja, en) =
+            inku_ddl::plugin_names::v1_plugin_names(&definition.heading, &definition.aliases);
+        ja.into_iter()
+            .chain(en)
+            .map(|name| inku_ddl::plugin_names::normalize_plugin_name(&name))
+            .collect::<Vec<_>>()
+    };
+    Prepared::Ready(Box::new(Ready {
+        qualified_name: identity.qualified_name().to_owned(),
+        aliases,
+        visible,
+        is_v2: definition.plugin_v2.is_some(),
+        version: identity.version().to_owned(),
+        digest: identity.full_digest_hex().to_owned(),
+        canonical: serde_json::from_slice(identity.canonical_json_bytes()).map_err(|_| ()),
+    }))
+}
+
+fn bundled_nature_leaves() -> Option<&'static BundledPackage> {
+    static PACKAGE: std::sync::OnceLock<Option<BundledPackage>> = std::sync::OnceLock::new();
+    PACKAGE
+        .get_or_init(|| {
+            #[derive(Deserialize)]
+            struct Raw {
+                words: Vec<BundledEntry>,
+            }
+            let raw: Raw = serde_json::from_str(NATURE_LEAVES_V2_JSON).ok()?;
+            let prepared = raw
+                .words
+                .iter()
+                .map(|entry| prepare(&entry.definition.to_string()))
+                .collect();
+            Some(BundledPackage {
+                words: raw.words,
+                prepared,
+            })
+        })
+        .as_ref()
 }
 
 fn omitted(
@@ -122,7 +217,7 @@ fn resolve(input_bytes: &[u8]) -> Result<CatalogOutput, ()> {
     if input_bytes.len() > MAX_INPUT_BYTES {
         return Err(());
     }
-    let mut input: CatalogInput = serde_json::from_slice(input_bytes).map_err(|_| ())?;
+    let input: CatalogInput = serde_json::from_slice(input_bytes).map_err(|_| ())?;
     if input.maximum_entries == 0 {
         return Err(());
     }
@@ -135,16 +230,17 @@ fn resolve(input_bytes: &[u8]) -> Result<CatalogOutput, ()> {
 
     // Explicit installation definitions precede bundled editions. Both travel
     // through the same parser, validation, identity and resource boundary.
+    let mut candidates: Vec<(String, std::borrow::Cow<'static, Prepared>, String)> = Vec::new();
+    for candidate in input.canonical {
+        candidates.push((
+            candidate.source_id,
+            std::borrow::Cow::Owned(prepare(&candidate.definition_json)),
+            candidate.summary,
+        ));
+    }
     for package_id in input.bundled_packages {
-        let package: &BundledPackage = match package_id.as_str() {
-            "Nature.leaves" => {
-                static PACKAGE: std::sync::OnceLock<Option<BundledPackage>> =
-                    std::sync::OnceLock::new();
-                PACKAGE
-                    .get_or_init(|| serde_json::from_str(NATURE_LEAVES_V2_JSON).ok())
-                    .as_ref()
-                    .ok_or(())?
-            }
+        let package: &'static BundledPackage = match package_id.as_str() {
+            "Nature.leaves" => bundled_nature_leaves().ok_or(())?,
             _ => {
                 diagnostics.push(omitted(
                     package_id,
@@ -156,73 +252,36 @@ fn resolve(input_bytes: &[u8]) -> Result<CatalogOutput, ()> {
                 continue;
             }
         };
-        for entry in &package.words {
-            input.canonical.push(CanonicalCandidate {
-                source_id: format!("bundled:{package_id}"),
-                definition_json: entry.definition.to_string(),
-                summary: match input.language {
+        for (entry, prepared) in package.words.iter().zip(&package.prepared) {
+            candidates.push((
+                format!("bundled:{package_id}"),
+                std::borrow::Cow::Borrowed(prepared),
+                match input.language {
                     ResolvedInstructionLanguage::Ja => entry.note_ja.clone(),
                     ResolvedInstructionLanguage::En => entry.note_en.clone(),
                 },
-            });
+            ));
         }
     }
 
-    for candidate in input.canonical {
-        let definition = match MacroDefinition::from_json(&candidate.definition_json) {
-            Ok(definition) => definition,
-            Err(error) => {
+    for (source_id, prepared, summary) in candidates {
+        let ready = match prepared.as_ref() {
+            Prepared::Ready(ready) => ready,
+            Prepared::Invalid(findings) => {
                 diagnostics.push(omitted(
-                    candidate.source_id,
+                    source_id,
                     None,
                     "invalid_canonical_definition",
                     vec![],
-                    vec![DefinitionFinding {
-                        code: error.code().to_owned(),
-                        path: format!("{}:{}:{}", error.path(), error.line(), error.column()),
-                    }],
+                    findings.clone(),
                 ));
                 continue;
             }
         };
-        let identity = match definition.identity() {
-            Ok(identity) => identity,
-            Err(validation) => {
-                diagnostics.push(omitted(
-                    candidate.source_id,
-                    None,
-                    "invalid_canonical_definition",
-                    vec![],
-                    validation
-                        .diagnostics()
-                        .iter()
-                        .map(|finding| DefinitionFinding {
-                            code: finding.code().to_owned(),
-                            path: finding.path().to_owned(),
-                        })
-                        .collect(),
-                ));
-                continue;
-            }
-        };
-        let qualified_name = identity.qualified_name().to_owned();
-        let aliases = definition.alias_qualified_names();
-        let visible = if let Some(v2) = &definition.plugin_v2 {
-            v2.names
-                .ja
-                .iter()
-                .chain(&v2.names.en)
-                .map(|name| inku_ddl::plugin_names::normalize_plugin_name(name))
-                .collect::<Vec<_>>()
-        } else {
-            let (ja, en) =
-                inku_ddl::plugin_names::v1_plugin_names(&definition.heading, &definition.aliases);
-            ja.into_iter()
-                .chain(en)
-                .map(|name| inku_ddl::plugin_names::normalize_plugin_name(&name))
-                .collect::<Vec<_>>()
-        };
-        let conflict = if definition.plugin_v2.is_some() {
+        let qualified_name = ready.qualified_name.clone();
+        let aliases = ready.aliases.clone();
+        let visible = &ready.visible;
+        let conflict = if ready.is_v2 {
             visible.iter().any(|name| plugin_names.contains(name))
         } else {
             visible.iter().any(|name| v2_names.contains(name))
@@ -236,7 +295,7 @@ fn resolve(input_bytes: &[u8]) -> Result<CatalogOutput, ()> {
             || !names.insert(qualified_name.clone())
         {
             diagnostics.push(omitted(
-                candidate.source_id,
+                source_id,
                 Some(qualified_name),
                 "duplicate_qualified_name",
                 vec![],
@@ -246,7 +305,7 @@ fn resolve(input_bytes: &[u8]) -> Result<CatalogOutput, ()> {
         }
         if entries.len() == input.maximum_entries {
             diagnostics.push(omitted(
-                candidate.source_id,
+                source_id,
                 Some(qualified_name),
                 "catalog_entry_limit",
                 vec![],
@@ -256,21 +315,21 @@ fn resolve(input_bytes: &[u8]) -> Result<CatalogOutput, ()> {
         }
         names.extend(aliases.iter().cloned());
         plugin_names.extend(visible.iter().cloned());
-        if definition.plugin_v2.is_some() {
-            v2_names.extend(visible);
+        if ready.is_v2 {
+            v2_names.extend(visible.iter().cloned());
         }
-        let version = identity.version().to_owned();
-        let digest = identity.full_digest_hex().to_owned();
-        let canonical = serde_json::from_slice(identity.canonical_json_bytes()).map_err(|_| ())?;
+        let version = ready.version.clone();
+        let digest = ready.digest.clone();
+        let canonical = ready.canonical.clone()?;
         locks.push(DefinitionLock {
             qualified_name: qualified_name.clone(),
             version: version.clone(),
             digest: digest.clone(),
         });
         entries.push(CatalogEntry {
-            source_id: candidate.source_id,
+            source_id,
             definition: canonical,
-            summary: candidate.summary,
+            summary,
             qualified_name,
             aliases,
             version,
@@ -343,6 +402,78 @@ pub fn resolve_macro_catalog(input_bytes: Vec<u8>) -> Vec<u8> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    fn sha256_hex(bytes: &[u8]) -> String {
+        use sha2::{Digest, Sha256};
+        Sha256::digest(bytes)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    }
+
+    /// The answers' bytes (length and SHA-256), recorded before the bundled
+    /// words were prepared once: ja and en, with and without the bundle, with
+    /// definitions of the host's own that clash with it, a limit that cuts the
+    /// bundle, an unknown package, a legacy entry and unreadable definitions.
+    /// The same input is asked twice: a cache hit answers as a miss did.
+    #[test]
+    fn answers_keep_their_bytes_whatever_the_bundle_cache_holds() {
+        let v1 = |namespace: &str, heading: &str, aliases: &[&str]| {
+            json!({"schema":"inku.macro-definition.v1","namespace":namespace,"heading":heading,"aliases":aliases,"version":"1.0.0","parameters":{},"components":{},"body":[]}).to_string()
+        };
+        let first_bundled: serde_json::Value = serde_json::from_str(NATURE_LEAVES_V2_JSON).unwrap();
+        let mut clash = first_bundled["words"][0]["definition"].clone();
+        clash["version"] = json!("2.0.0");
+        let mut renamed = first_bundled["words"][2]["definition"].clone();
+        renamed["id"] = json!("RenamedOne");
+        let inputs = [
+            json!({"maximum_entries":64,"bundled_packages":["Nature.leaves"],"language":"ja"}),
+            json!({"maximum_entries":64,"bundled_packages":["Nature.leaves"],"language":"en"}),
+            json!({"maximum_entries":64,"bundled_packages":["Nature.leaves","Nature.leaves"]}),
+            json!({"maximum_entries":64,"language":"ja","canonical":[
+                {"source_id":"one","definition_json":v1("Nature","YoungLeaves",&["若葉"]),"summary":"a"},
+                {"source_id":"two","definition_json":v1("Garden","若葉",&[]),"summary":"b"},
+                {"source_id":"bad","definition_json":"{","summary":"c"}]}),
+            json!({"maximum_entries":3,"bundled_packages":["Nature.leaves"],"language":"en","canonical":[
+                {"source_id":"installation","definition_json":clash.to_string(),"summary":"Custom"},
+                {"source_id":"renamed","definition_json":renamed.to_string(),"summary":"Renamed"}]}),
+            json!({"maximum_entries":2,"bundled_packages":["Nature.leaves"],"language":"ja","canonical":[
+                {"source_id":"installation","definition_json":v1("Example","Quiet",&[]),"summary":"q"}]}),
+            json!({"maximum_entries":9,"bundled_packages":["Nowhere","Nature.leaves"],"language":"en",
+                "legacy":[{"source_id":"bundled:Nature.leaves","qualified_name":"Nature.YoungLeaves"},
+                          {"source_id":"old.md","qualified_name":"Nature.若葉"}]}),
+        ];
+        let expected = [
+            (EXPECTED_LEN[0], EXPECTED_SHA[0]),
+            (EXPECTED_LEN[1], EXPECTED_SHA[1]),
+            (EXPECTED_LEN[2], EXPECTED_SHA[2]),
+            (EXPECTED_LEN[3], EXPECTED_SHA[3]),
+            (EXPECTED_LEN[4], EXPECTED_SHA[4]),
+            (EXPECTED_LEN[5], EXPECTED_SHA[5]),
+            (EXPECTED_LEN[6], EXPECTED_SHA[6]),
+        ];
+        for _ in 0..2 {
+            for (index, input) in inputs.iter().enumerate() {
+                let answer = resolve_macro_catalog(serde_json::to_vec(input).unwrap());
+                assert_eq!(
+                    (answer.len(), sha256_hex(&answer).as_str()),
+                    expected[index],
+                    "input {index}"
+                );
+            }
+        }
+    }
+
+    const EXPECTED_LEN: [usize; 7] = [47915, 47773, 48928, 1201, 19505, 9204, 48101];
+    const EXPECTED_SHA: [&str; 7] = [
+        "ffcdaddaa277e2c9177b533bf421941af231a6b91e88847017ea978871df3cbb",
+        "d4ddfd19de97fe9a9d231fb1aa1d9a68ec564c9a6743d16b260bba1726d87574",
+        "57d1670af48989835443ab715c61bd3d8e32ad23d9100102c6ea95d9e529f5a2",
+        "4846ebe783565f28d76d51858197d80332d6ce7bf308acfcc58742293a24d72f",
+        "8d081540d26f011280df016fe70bf20048f5ec4c7d02efcc1cba9975ab10c2d2",
+        "2c84da30b9fcb8876b9a539406ca9148db826031051b3b941b535cb2f40d3335",
+        "23d567a48085712fbadc78f59e36bbb7d5e6fb8e73cb84382bc3bc280cd8d0f7",
+    ];
 
     #[test]
     fn v2_name_conflicts_with_v1_but_two_v1_generated_names_can_coexist() {

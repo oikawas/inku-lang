@@ -9,6 +9,8 @@
 //! no sentence number, stays out of the canonical semantic bytes and adds no
 //! diagnostic, and a DDL draws the same Score with or without its titles.
 
+use std::collections::{HashMap, hash_map::Entry};
+
 use crate::{ResolvedInstructionLanguage, SemanticInstruction, SourceSpan};
 
 /// The bracket pairs of a title line. Each name leaves out its own pair's
@@ -150,22 +152,29 @@ pub(crate) fn instruction_chunks(
     instructions: &[SemanticInstruction],
 ) -> Vec<DdlChunk> {
     let mut chunks: Vec<DdlChunk> = Vec::new();
+    let mut chunk_by_name: HashMap<&str, usize> = HashMap::new();
     for (index, instruction) in instructions.iter().enumerate() {
         let head = instruction.entity.head.source().span.start_byte;
-        let Some(title) = titles
-            .iter()
-            .take_while(|title| title.span.end_byte <= head)
-            .last()
+        // `titles` is the source-ordered output of `ddl_title_lines`, so
+        // their ends ascend and the last title ending before the head is the
+        // one before the partition point.
+        let before = titles.partition_point(|title| title.span.end_byte <= head);
+        let Some(title) = before
+            .checked_sub(1)
+            .map(|last| &titles[last])
             .filter(|title| !title.name.is_empty())
         else {
             continue;
         };
-        match chunks.iter_mut().find(|chunk| chunk.name == title.name) {
-            Some(chunk) => chunk.instruction_indices.push(index),
-            None => chunks.push(DdlChunk {
-                name: title.name.clone(),
-                instruction_indices: vec![index],
-            }),
+        match chunk_by_name.entry(title.name.as_str()) {
+            Entry::Occupied(slot) => chunks[*slot.get()].instruction_indices.push(index),
+            Entry::Vacant(slot) => {
+                slot.insert(chunks.len());
+                chunks.push(DdlChunk {
+                    name: title.name.clone(),
+                    instruction_indices: vec![index],
+                });
+            }
         }
     }
     chunks
@@ -205,7 +214,15 @@ pub fn score_instruction_chunks(
         return None;
     }
     let semantic = result.compilation().semantic_document.as_ref()?;
-    let chunks = &semantic.ast.chunks;
+    // The first chunk that holds each instruction, as the linear `find` took.
+    let mut chunk_of_instruction: HashMap<usize, &str> = HashMap::new();
+    for chunk in &semantic.ast.chunks {
+        for &index in &chunk.instruction_indices {
+            chunk_of_instruction
+                .entry(index)
+                .or_insert(chunk.name.as_str());
+        }
+    }
     Some(
         origins
             .iter()
@@ -219,10 +236,9 @@ pub fn score_instruction_chunks(
                         ..
                     } => *source_instruction_index,
                 };
-                chunks
-                    .iter()
-                    .find(|chunk| chunk.instruction_indices.contains(&index))
-                    .map(|chunk| chunk.name.clone())
+                chunk_of_instruction
+                    .get(&index)
+                    .map(|name| (*name).to_owned())
             })
             .collect(),
     )
@@ -316,6 +332,24 @@ mod tests {
             ),
             "Aspect ratio 1:1.\n\n\"moon\"\nx\n\n\"\"\ny"
         );
+    }
+
+    #[test]
+    fn a_name_used_again_after_other_chunks_goes_on_with_its_first_chunk() {
+        let source = "\"a\"\nplace a circle.\n\"b\"\nplace a line.\n\"\"\nplace a square.\n\"a\"\nplace a point.";
+        let document =
+            crate::NormalizedDdlDocument::new(source, ResolvedInstructionLanguage::En, Vec::new())
+                .unwrap();
+        let result = crate::associate_semantic_document(&document).unwrap();
+        let chunks = result
+            .ast
+            .chunks
+            .iter()
+            .map(|chunk| (chunk.name.as_str(), chunk.instruction_indices.clone()))
+            .collect::<Vec<_>>();
+        assert_eq!(result.ast.instructions.len(), 4);
+        // Instruction 2 follows the empty title, so it belongs to no chunk.
+        assert_eq!(chunks, [("a", vec![0, 3]), ("b", vec![1])]);
     }
 
     #[test]

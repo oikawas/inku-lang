@@ -4,13 +4,14 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use crate::accepted_fills;
-use crate::arrangement::{ArrangedCopy, ArrangementRequest, expand_arrangement};
+use crate::arrangement::{ArrangementRequest, expand_arrangement};
 use crate::checked_performance::{
     CheckedPerformanceError, CheckedPerformanceWithResourcesError,
     resolve_checked_performance_with_resources_and_omissions,
     resolve_checked_performance_with_wild,
 };
 use crate::determinism::hash01;
+use crate::effects::MarkEffects;
 use crate::fills::{is_noncomputer_solid_fill, solid_mottle_filter, solid_mottle_filter_id};
 use crate::ground::render_ground;
 use crate::layers::render_presence_layer;
@@ -614,19 +615,21 @@ fn paint_object_body(
             oil_fill_pass_limit,
             effects: body_entry.effects,
         };
-        let expanded = if instruction.arrangement.is_some() {
-            expand_arrangement(ArrangementRequest {
-                instruction,
-                placement_seed: Some(copy_seed),
-                performance_seed: Some(copy_seed),
-                canvas: Some(canvas),
-            })
-        } else {
-            vec![ArrangedCopy {
-                instruction: instruction.clone(),
-                effects: body_entry.effects,
-            }]
-        };
+        // An instruction without an arrangement is drawn as it is, borrowed.
+        let expanded: Vec<(std::borrow::Cow<'_, Instruction>, MarkEffects)> =
+            if instruction.arrangement.is_some() {
+                expand_arrangement(ArrangementRequest {
+                    instruction,
+                    placement_seed: Some(copy_seed),
+                    performance_seed: Some(copy_seed),
+                    canvas: Some(canvas),
+                })
+                .into_iter()
+                .map(|copy| (std::borrow::Cow::Owned(copy.instruction), copy.effects))
+                .collect()
+            } else {
+                vec![(std::borrow::Cow::Borrowed(instruction), body_entry.effects)]
+            };
         let geometry = MarkGeometry::of(instruction)?;
         check_mark_extent(geometry, instruction, context)?;
         if expanded.len() == 1
@@ -666,13 +669,13 @@ fn paint_object_body(
             }
         }
         for (body_mark_index, copy) in expanded.iter().enumerate() {
-            let instruction = &copy.instruction;
+            let instruction: &Instruction = &copy.0;
             let geometry = MarkGeometry::of(instruction)?;
             let context = MarkContext {
                 mark_index: mark_base
                     .checked_add(body_mark_index)
                     .ok_or(RenderError::InvalidScore("object mark index overflow"))?,
-                effects: copy.effects,
+                effects: copy.1,
                 instruction_seed_override: Some(context.instruction_seed_override.unwrap_or_else(
                     || crate::determinism::instruction_seed(instruction, context.render_seed),
                 )),
@@ -963,7 +966,6 @@ fn render_impl(
     if let Some(frame) = fitted_canvas(&request.score, paper) {
         request.options.canvas = frame;
     }
-    let source_score = request.score.clone();
     let profile = request.options.svg_profile;
     let assignment = work_color_assignment(
         &request.options.resolved_color_map,
@@ -1141,19 +1143,21 @@ fn render_impl(
         let instruction_transform = performed.transform;
         let fill_scope = performed.fill_scope_index;
         let line_centerline = performed.line_centerline.as_deref();
-        let expanded = if instruction.arrangement.is_some() {
-            expand_arrangement(ArrangementRequest {
-                instruction,
-                placement_seed,
-                performance_seed: request.options.render_seed,
-                canvas: Some(request.options.canvas),
-            })
-        } else {
-            vec![ArrangedCopy {
-                instruction: instruction.clone(),
-                effects: performed.effects,
-            }]
-        };
+        // An instruction without an arrangement is drawn as it is, borrowed.
+        let expanded: Vec<(std::borrow::Cow<'_, Instruction>, MarkEffects)> =
+            if instruction.arrangement.is_some() {
+                expand_arrangement(ArrangementRequest {
+                    instruction,
+                    placement_seed,
+                    performance_seed: request.options.render_seed,
+                    canvas: Some(request.options.canvas),
+                })
+                .into_iter()
+                .map(|copy| (std::borrow::Cow::Owned(copy.instruction), copy.effects))
+                .collect()
+            } else {
+                vec![(std::borrow::Cow::Borrowed(instruction), performed.effects)]
+            };
         let mut instruction_group = Element::new("g");
         if structured {
             instruction_group.set_attr("id", instruction_id(instruction, instruction_index));
@@ -1224,7 +1228,7 @@ fn render_impl(
             }
         }
         for (mark_index, copy) in expanded.iter().enumerate() {
-            let single = &copy.instruction;
+            let single: &Instruction = &copy.0;
             if let Some(template) = object_templates.get(&performed.original_instruction_index) {
                 let mut body_diagnostics = Vec::new();
                 let body = paint_object_body(
@@ -1280,7 +1284,7 @@ fn render_impl(
                 support,
                 geometry_transform: instruction_transform.in_pixels(request.options.canvas.unit()),
                 oil_fill_pass_limit,
-                effects: copy.effects,
+                effects: copy.1,
             };
             check_mark_extent(geometry, single, context)?;
             allowance.add_mark();
@@ -1378,9 +1382,13 @@ fn render_impl(
         }
         if let Some(execution) = &mut performance.execution {
             execution.diagnostics.extend(diagnostics);
-            execution
-                .rendered_instruction_indices
-                .retain(|index| !omitted.contains(index));
+            // `omitted` is the ascending keys of a `BTreeMap`, so it is searched
+            // by halves.
+            if !omitted.is_empty() {
+                execution
+                    .rendered_instruction_indices
+                    .retain(|index| omitted.binary_search(index).is_err());
+            }
         }
     }
     let is_print = ground
@@ -1441,14 +1449,17 @@ fn render_impl(
     let ground = ground
         .as_ref()
         .and_then(|ground| render_ground(ground, paper, &background, request.options.render_seed));
+    // The ground's group and definitions are moved into the document, not copied.
+    let (ground_definitions, ground_group) = match ground {
+        Some(ground) => (ground.definitions, Some(ground.group)),
+        None => (Vec::new(), None),
+    };
     let mut document = Document::new(paper);
     for definition in material_definitions {
         document.push_definition(definition);
     }
-    if let Some(ground) = &ground {
-        for definition in &ground.definitions {
-            document.push_definition(definition.clone());
-        }
+    for definition in ground_definitions {
+        document.push_definition(definition);
     }
     for definition in surface_definitions {
         document.push_definition(definition);
@@ -1476,8 +1487,8 @@ fn render_impl(
         let mut background_layer = Element::new("g").attr("id", "layer_00_background");
         background_layer.push(background_rect(paper, &background));
         artboard.push(background_layer);
-        if let Some(ground) = ground.as_ref() {
-            artboard.push(ground.group.clone());
+        if let Some(group) = ground_group {
+            artboard.push(group);
         }
         artboard.push(on_paper(content, request.options.canvas));
         let mut presence_content = Element::new("g").attr("id", "layer_20_presence");
@@ -1488,8 +1499,8 @@ fn render_impl(
         document.push(artboard);
     } else {
         document.push(background_rect(paper, &background));
-        if let Some(ground) = ground {
-            document.push(ground.group);
+        if let Some(group) = ground_group {
+            document.push(group);
         }
         if let Some(presence) = presence {
             content.push(presence);
@@ -1510,7 +1521,8 @@ fn render_impl(
             instruction_index: first_non_finite,
         });
     }
-    let mut metadata = build_render_metadata(&source_score, profile);
+    // `request.score` is not changed while drawing, so it is read in place.
+    let mut metadata = build_render_metadata(&request.score, profile);
     metadata.render_warnings = invalid_colors
         .into_iter()
         .map(|name| crate::types::RenderWarning::InvalidColor { name })
@@ -1561,7 +1573,7 @@ fn render_impl(
             performance
                 .execution
                 .get_or_insert_with(|| inku_score::ScoreExecutionSummary {
-                    input_score_digest: inku_score::canonical_score_digest(&source_score)
+                    input_score_digest: inku_score::canonical_score_digest(&request.score)
                         .expect("validated Score canonicalization"),
                     diagnostics: Vec::new(),
                     rendered_instruction_indices,

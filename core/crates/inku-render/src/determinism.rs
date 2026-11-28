@@ -182,7 +182,19 @@ pub fn periodic_value_noise_1d(x: f64, seed: Seed, period: i64) -> f64 {
 /// Seed-derived phase that preserves an integer-frequency periodic seam.
 #[must_use]
 pub fn wave_phase(seed: Seed) -> f64 {
-    hash01(0, seed, "wave-phase") * std::f64::consts::TAU
+    // A wave line asks this for every point it samples with one seed; the
+    // phase depends on the seed alone, so the last one is kept per thread.
+    thread_local! {
+        static LAST: std::cell::Cell<Option<(Seed, f64)>> = const { std::cell::Cell::new(None) };
+    }
+    LAST.with(|last| match last.get() {
+        Some((kept, phase)) if kept == seed => phase,
+        _ => {
+            let phase = hash01(0, seed, "wave-phase") * std::f64::consts::TAU;
+            last.set(Some((seed, phase)));
+            phase
+        }
+    })
 }
 
 #[derive(Clone, Copy)]

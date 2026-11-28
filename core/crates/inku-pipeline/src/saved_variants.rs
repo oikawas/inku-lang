@@ -23,7 +23,9 @@ use sha2::{Digest, Sha256};
 
 use crate::identity::python_strip;
 use crate::laws_record::LawsLayerRecord;
-use crate::retouch::{Retouch, readable_tools, retouch, retouch_with_record, tools};
+use crate::retouch::{
+    Retouch, canonical_before, readable_tools, retouch, retouch_over, retouch_with_record, tools,
+};
 
 pub const SAVED_VARIANTS_SCHEMA_ID: &str = "inku.saved-variants.v1";
 
@@ -318,10 +320,49 @@ impl TouchWork<'_> {
 
     /// The Score's tool for each sentence whose tool can change.
     fn drawn(&self) -> Result<BTreeMap<usize, String>, Refusal> {
+        self.drawn_over(None)
+    }
+
+    /// The canonical compilation of the work's source, to read the work once
+    /// for several retouches.
+    fn before(&self) -> Result<Option<inku_ddl::TypedDdlCompilation>, Refusal> {
+        Ok(canonical_before(
+            self.source,
+            self.config.language,
+            &self.config.definitions,
+            self.limits()?,
+        ))
+    }
+
+    fn retouch_over(
+        &self,
+        before: &Option<inku_ddl::TypedDdlCompilation>,
+        asked: &BTreeMap<usize, String>,
+    ) -> Result<Retouch, Refusal> {
+        Ok(retouch_over(
+            before,
+            self.source,
+            self.config.language,
+            &self.config.definitions,
+            self.limits()?,
+            asked,
+        ))
+    }
+
+    /// [`drawn`], reading `before` (this work's [`before`]) when it is given
+    /// as `Some`; `None` compiles the source as `drawn` always did.
+    fn drawn_over(
+        &self,
+        before: Option<&Option<inku_ddl::TypedDdlCompilation>>,
+    ) -> Result<BTreeMap<usize, String>, Refusal> {
         if !self.score.is_object() {
             return Err(refuse("no_score", "saved work has no Score to redraw"));
         }
-        match self.retouch(&BTreeMap::new())? {
+        let read = match before {
+            Some(before) => self.retouch_over(before, &BTreeMap::new())?,
+            None => self.retouch(&BTreeMap::new())?,
+        };
+        match read {
             Retouch::Read { sentences } => {
                 let indices: Vec<usize> = sentences.iter().map(|sentence| sentence.index).collect();
                 Ok(drawn_tools(self.score, &indices))
@@ -351,10 +392,15 @@ fn tool_labels() -> Value {
 
 fn tool_plan(work: &TouchWork<'_>, mode: &str, seed: u64) -> Result<Value, Refusal> {
     check_mode(mode)?;
-    let drawn = work.drawn()?;
+    if !work.score.is_object() {
+        return Err(refuse("no_score", "saved work has no Score to redraw"));
+    }
+    // Every option retouches the same source: read it once.
+    let before = work.before()?;
+    let drawn = work.drawn_over(Some(&before))?;
     let mut entries = Vec::new();
     for asked in tool_options(&drawn, mode, seed) {
-        if let Retouch::Retouched { source, .. } = work.retouch(&asked)? {
+        if let Retouch::Retouched { source, .. } = work.retouch_over(&before, &asked)? {
             entries.push(json!({
                 "tools": keyed(&asked),
                 "changes": changes(&drawn, &asked),

@@ -24,37 +24,41 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Iterator
 
+from .saved_work import shipping_defaults, shipping_rule
+
+_SHIPPING = shipping_defaults()
+_LIMIT_DEFAULTS = _SHIPPING["limits"]["defaults"]
 
 @dataclass(frozen=True)
 class Limits:
     """The bounds on how much a single work may ask to be drawn."""
 
     # How many marks may actually be drawn.
-    max_expanded_primitives: int = 400  # per work
-    max_expanded_per_instruction: int = 240  # per instruction
+    max_expanded_primitives: int = _LIMIT_DEFAULTS["max_expanded_primitives"]  # per work
+    max_expanded_per_instruction: int = _LIMIT_DEFAULTS["max_expanded_per_instruction"]  # per instruction
 
     # How a stated number is honoured. Below the threshold the number the
     # description asked for is drawn as stated; above it the group is shown as a
     # band, because a reader cannot count that many by eye.
-    literal_count_threshold: int = 240
-    represented_count_min: int = 80
-    represented_count_max: int = 120
+    literal_count_threshold: int = _LIMIT_DEFAULTS["literal_count_threshold"]
+    represented_count_min: int = _LIMIT_DEFAULTS["represented_count_min"]
+    represented_count_max: int = _LIMIT_DEFAULTS["represented_count_max"]
 
     # The ceiling applied when a numeral is read OUT OF THE DESCRIPTION.
     # "1500 lines" in a clause becomes 1000; a literal grid request may reach 2000.
-    ddl_count_max: int = 1000
-    ddl_count_max_grid: int = 2000
+    ddl_count_max: int = _LIMIT_DEFAULTS["ddl_count_max"]
+    ddl_count_max_grid: int = _LIMIT_DEFAULTS["ddl_count_max_grid"]
 
     # The only bound validated on Stage 2's own output. The `le=2000` field bound
     # and the `_clamp_count` validator in schema.py are LAYOUT-BLIND: a scatter
     # arrangement declaring 1500 passes today. The "1-1000 for normal layouts"
     # line in the prompt is guidance to the model, not a checked bound.
-    schema_count_max: int = 2000
+    schema_count_max: int = _LIMIT_DEFAULTS["schema_count_max"]
 
     # The instruction list had no bound at all: schema.py declares a bare
     # `list[Instruction]`. Production has never exceeded 27 (p50=4, p90=7,
     # p99=18), so 64 leaves every real work untouched and stops only a runaway.
-    max_instructions: int = 64
+    max_instructions: int = _LIMIT_DEFAULTS["max_instructions"]
 
 
 DEFAULT_LIMITS = Limits()
@@ -62,21 +66,13 @@ DEFAULT_LIMITS = Limits()
 # Output safety is installation policy, not a mark budget recorded on a work.
 SVG_MIB = 1024 * 1024
 SVG_LIMIT_FIELD = "max_generated_svg_mib"
-SVG_LIMIT_DEFAULT_MIB = 12
-SVG_LIMIT_MIN_MIB = 1
-SVG_LIMIT_MAX_MIB = 32
+SVG_LIMIT_DEFAULT_MIB = _SHIPPING["svg"]["default_mib"]
+SVG_LIMIT_MIN_MIB = _SHIPPING["svg"]["min_mib"]
+SVG_LIMIT_MAX_MIB = _SHIPPING["svg"]["max_mib"]
 
 
 def normalize_svg_limit_mib(value: object) -> int:
-    if isinstance(value, bool):
-        return SVG_LIMIT_DEFAULT_MIB
-    try:
-        number = int(value)  # type: ignore[arg-type]
-        if isinstance(value, float) and value != number:
-            return SVG_LIMIT_DEFAULT_MIB
-    except (TypeError, ValueError, OverflowError):
-        return SVG_LIMIT_DEFAULT_MIB
-    return min(SVG_LIMIT_MAX_MIB, max(SVG_LIMIT_MIN_MIB, number))
+    return shipping_rule({"action": "normalize_svg_limit", "mode": "round", "value": value})["mib"]
 
 
 def normalize_render_limit_settings(settings: object) -> dict[str, int]:
@@ -109,19 +105,8 @@ LIMIT_FIELD_NAMES: tuple[str, ...] = tuple(
 #   safety      typo and runaway guards. Nothing here improves a drawing; they
 #               only stop a pasted phone number. An installation should be able
 #               to leave the whole family alone.
-LIMIT_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    (
-        "capability",
-        ("max_expanded_primitives", "max_expanded_per_instruction"),
-    ),
-    (
-        "legibility",
-        ("literal_count_threshold", "represented_count_min", "represented_count_max"),
-    ),
-    (
-        "safety",
-        ("max_instructions", "ddl_count_max", "ddl_count_max_grid", "schema_count_max"),
-    ),
+LIMIT_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = tuple(
+    (group["group"], tuple(group["fields"])) for group in _SHIPPING["limits"]["groups"]
 )
 
 # How much ink one cluster holds. This is the quantity the legibility family
@@ -173,15 +158,7 @@ BYTES_PER_MARK: dict[str, int] = {"chalk": 896, "painting_knife": 8_664}
 # cost (measured at 4.2 ms per mark on the development Mac), so a pasted phone
 # number would hang a request rather than produce a work. 100000 is ~250x the
 # largest default and cannot bind any real adjustment.
-LIMIT_ABSOLUTE_MAX = 100000
-
-
-def _positive_int(value: object, fallback: int) -> int:
-    try:
-        number = int(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        return fallback
-    return min(max(number, 1), LIMIT_ABSOLUTE_MAX)
+LIMIT_ABSOLUTE_MAX = _SHIPPING["limits"]["absolute_maximum"]
 
 
 def normalize_limits(settings: object) -> dict[str, int]:
@@ -191,25 +168,7 @@ def normalize_limits(settings: object) -> dict[str, int]:
     stored and returned -- so the panel can show what actually took effect
     instead of what was typed.
     """
-    clean = {name: getattr(DEFAULT_LIMITS, name) for name in LIMIT_FIELD_NAMES}
-    if isinstance(settings, dict):
-        for name in LIMIT_FIELD_NAMES:
-            if name in settings:
-                clean[name] = _positive_int(settings[name], clean[name])
-
-    # A group is shown as a band because it is too large to count by eye, so the
-    # band cannot start above where counting stops.
-    clean["represented_count_max"] = min(
-        clean["represented_count_max"], clean["literal_count_threshold"]
-    )
-    clean["represented_count_min"] = min(
-        clean["represented_count_min"], clean["represented_count_max"]
-    )
-    # One instruction cannot be allowed more marks than the whole work.
-    clean["max_expanded_per_instruction"] = min(
-        clean["max_expanded_per_instruction"], clean["max_expanded_primitives"]
-    )
-    return clean
+    return shipping_rule({"action": "normalize_limits", "mode": "round", "settings": settings})["limits"]
 
 
 def limits_from_settings(settings: object) -> Limits:

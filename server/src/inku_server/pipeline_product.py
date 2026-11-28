@@ -21,6 +21,7 @@ from .pipeline_settings import PipelineSettings, select_canvas
 from .persistence.variation_authority import VariationAuthorityStore
 from .provider_observation import ProviderObservationStore
 from .provider_wire import answer_budget
+from .saved_work import shipping_defaults
 
 
 _logger = logging.getLogger(__name__)
@@ -143,7 +144,7 @@ class RunOptions(BaseModel):
     # to draw with a sketch. A sketch text the author edited is used as it
     # stands, without a request.
     sketch: Literal["off", "on"] | None = None
-    sketch_text: str | None = Field(default=None, max_length=100_000)
+    sketch_text: str | None = Field(default=None, max_length=shipping_defaults()["input"]["max_characters"])
     # Name a new work from its description before drawing it (2026-11-28):
     # the author's setting `auto_title`, which the client sends. A child is
     # never named; it takes its parent's title.

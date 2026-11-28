@@ -61,6 +61,24 @@ def test_reading_budgets_follow_custom_stage1_environment(monkeypatch):
         "catalog_retry", "stage1_retry", "hole_retry", "sketch_retry", "composition_retry", "laws_retry", "colors_retry"))
 
 
+def test_shipping_defaults_apply_all_environment_overrides(monkeypatch):
+    for name, value in {
+        "INKU_LLM_RETRY_ATTEMPTS": "7", "INKU_LLM_RETRY_BASE_DELAY": "0.5",
+        "INKU_LLM_REQUEST_TIMEOUT_SECONDS": "30", "INKU_LLM_STAGE1_ATTEMPT_TIMEOUT_SECONDS": "200.5",
+        "INKU_LLM_STAGE1_TOTAL_TIMEOUT_SECONDS": "400", "INKU_IMAGE_DDL_MAX_TOKENS": "4096",
+    }.items():
+        monkeypatch.setenv(name, value)
+    manifest = default_manifest(PipelineBinding())
+    assert manifest["pipeline"]["catalog_retry"] == {
+        "max_attempts": 7, "attempt_timeout_ms": "30000", "total_timeout_ms": "30000", "retry_delay_ms": "500"}
+    assert manifest["pipeline"]["stage1_retry"] == {
+        "max_attempts": 7, "attempt_timeout_ms": "200500", "total_timeout_ms": "400000", "retry_delay_ms": "500"}
+    assert manifest["provider"]["image_max_tokens"] == 4096
+    monkeypatch.setenv("INKU_LLM_RETRY_ATTEMPTS", "not-a-number")
+    with pytest.raises(ValueError):
+        default_manifest(PipelineBinding())
+
+
 def test_developer_retry_opt_in_does_not_change_the_normal_default():
     config = {
         name: {"max_attempts": 4}

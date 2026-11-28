@@ -13,6 +13,7 @@ from typing import Callable
 
 from .limits import normalize_limits
 from .pipeline_candidate import CandidateHostError, PipelineBinding
+from .saved_work import shipping_defaults
 
 
 def select_canvas(config: dict, registry: dict | None, format_id: str) -> dict:
@@ -60,12 +61,7 @@ class PipelineSettings:
         compiler = config["compiler"]
         # Only the four existing settings are translated. The six additional
         # structural dimensions must be supplied explicitly by the manifest.
-        mapping = {
-            "primitive_marks": "max_expanded_primitives",
-            "maximum_per_template_primitive_marks": "max_expanded_per_instruction",
-            "maximum_resolved_count": "schema_count_max",
-            "object_templates": "max_instructions",
-        }
+        mapping = shipping_defaults()["limits"]["budget_mapping"]
         for budget in (compiler["hard_resource_policy"]["budget"], compiler["operational_resource_budget"]):
             maximum = budget["maximum"]
             for field in ("logical_objects", "template_nodes", "anchor_instances", "transform_instances", "placement_instances", "fill_instances"):

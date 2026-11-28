@@ -10,6 +10,7 @@ import pytest
 
 from inku_server import db
 from inku_server.persistence import settings
+from inku_server.limits import normalize_render_limit_settings
 
 
 def _store_or_skip():
@@ -17,6 +18,16 @@ def _store_or_skip():
     if store is None:
         pytest.skip("render-limit settings store is intentionally absent during fail-first")
     return store
+
+
+def test_render_limits_use_core_rounding_for_saved_values():
+    rounded = normalize_render_limit_settings({
+        "max_instructions": "1_000", "max_generated_svg_mib": "1_0",
+        "max_expanded_primitives": 50, "max_expanded_per_instruction": 100,
+    })
+    assert rounded["max_instructions"] == 64
+    assert rounded["max_generated_svg_mib"] == 12
+    assert rounded["max_expanded_per_instruction"] == 50
 
 
 def test_settings_owns_render_limit_storage_and_db_delegates(

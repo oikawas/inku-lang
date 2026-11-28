@@ -858,6 +858,10 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+## v2.15.433 (2026-11-29 / Build 1509)
+
+- The Server now obtains provider effect information from the shared core, and Web generation information follows it.
+
 ## v2.15.432 (2026-11-29 / Build 1508)
 
 - The Server now obtains derivation kinds, description locks, and shipping defaults from the shared core.

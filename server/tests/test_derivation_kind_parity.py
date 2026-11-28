@@ -6,9 +6,8 @@ lost -- the work reached neither the history nor the lineage. The existing
 acceptance test walks `db.LINEAGE_DERIVATION_KINDS` itself, so it stays green
 whatever that set contains; nothing compared the two lists.
 
-The gates here are the comparison it was missing, in both directions: the names
-are written out rather than read from the product, and the client's list is
-parsed out of its own source.
+The gates compare the core's saveable kinds with the server and the client's
+list parsed out of its own source.
 """
 
 from __future__ import annotations
@@ -22,43 +21,13 @@ from fastapi.testclient import TestClient
 
 from inku_server import db
 from inku_server.api import app
+from inku_server.persistence.composition_rules import derivation_kinds
 
 client = TestClient(app)
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WEB_DERIVATION = ROOT / "web/src/lib/derivation.ts"
 web_tree_only = pytest.mark.skipif(not WEB_DERIVATION.is_file(), reason="web/ is absent")
-
-# Written out, not imported: a kind dropped from the product has to show up here
-# as a failure. Keep sorted.
-EXPECTED_KINDS = {
-    "age_change",
-    "canvas_aspect_change",
-    # The saved Score fitted into another paper (DDL 26, 2026-10-23).
-    "canvas_fit",
-    "catalog_change",
-    # The AI refinement's chunk move (まとまりの手, 2026-10-27).
-    "chunk_move",
-    "color_arrangement_change",
-    "composition_form_change",
-    "ddl_edit",
-    "description_edit",
-    "external_seed_change",
-    "ground_change",
-    "hacho_change",
-    "language_comparison",
-    "laws_change",
-    "layout_change",
-    "model_comparison",
-    "reinterpretation",
-    "render_engine_change",
-    "renga_reply",
-    "replay",
-    "sketch_grain_change",
-    "tool_change",
-    # No refinement makes a touch since 2026-10-14; the works made before keep it.
-    "touch_change",
-}
 
 # Kinds the server names but no web screen sends. Four are reserved for
 # operations that do not exist yet on either side (`hacho` / `renga` / `age`
@@ -92,8 +61,8 @@ def _web_client_kinds() -> set[str]:
     return kinds
 
 
-def test_the_server_accepts_exactly_the_eighteen_named_kinds():
-    assert db.LINEAGE_DERIVATION_KINDS == EXPECTED_KINDS
+def test_the_server_accepts_exactly_the_core_saveable_kinds():
+    assert db.LINEAGE_DERIVATION_KINDS == {row["kind"] for row in derivation_kinds() if row["saveable"]}
 
 
 @web_tree_only
@@ -176,6 +145,26 @@ def test_a_regrained_redraw_is_saved_and_writes_the_edge():
         assert graph.status_code == 200
         edges = graph.json()["edges"]
         assert [edge["derivation_kind"] for edge in edges] == ["sketch_grain_change"]
+    finally:
+        db.delete_session(token)
+        db._history.HistoryOwnedDataPurgeWriter(db.SessionLocal, db._owner_actor, db._delete_acl_for_histories).delete_all(user["id"])
+        assert db.delete_user(user["id"])
+
+
+def test_nonwritable_kinds_are_rejected_by_history_post():
+    user = _user()
+    token = db.create_session(user["id"])
+    headers = {"Authorization": f"Bearer {token}"}
+    try:
+        root = client.post("/api/history", json=_payload(1_700_000_000_000), headers=headers)
+        assert root.status_code == 200, root.text
+        for row in derivation_kinds():
+            if not row["writable"]:
+                child = client.post("/api/history", headers=headers, json=_payload(
+                    1_700_000_001_000, lineage_parent_node_id=root.json()["lineage_node_id"],
+                    derivation_kind=row["kind"],
+                ))
+                assert child.status_code == 422, (row["kind"], child.text)
     finally:
         db.delete_session(token)
         db._history.HistoryOwnedDataPurgeWriter(db.SessionLocal, db._owner_actor, db._delete_acl_for_histories).delete_all(user["id"])

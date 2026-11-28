@@ -23,6 +23,7 @@ from ... import db as _db
 from ... import thumbs_db as _thumbs_db
 from ..common import DESCRIPTION_LOCKED_DETAIL, _unexpected_http_error, _APP_VERSION, _build_number
 from ...persistence.description_lock import DESCRIPTION_READING_KINDS
+from ...persistence.history import WRITABLE_DERIVATION_KINDS
 from ...persistence.schema import LineageNodeRow
 from ...persistence.variation_authority import LAWS_RECORD_KEYS
 from ..deps import _current_user
@@ -937,6 +938,8 @@ def api_history_post(
     is locked or a replay preview has changed, and 422 when the score or the
     replay request is invalid. An unexpected rendering failure returns 500.
     """
+    if body.lineage_parent_node_id and body.derivation_kind not in WRITABLE_DERIVATION_KINDS:
+        raise HTTPException(status_code=422, detail="invalid lineage derivation kind")
     replay_link = None
     # A sender never names a laws record: the Server writes them only on the edges
     # of the children it draws from their parent (color arrangement, support,
@@ -945,6 +948,8 @@ def api_history_post(
     if any(key in body.derivation_metadata for key in LAWS_RECORD_KEYS):
         body = body.model_copy(update={"derivation_metadata": {
             key: value for key, value in body.derivation_metadata.items() if key not in LAWS_RECORD_KEYS}})
+    # This copies records at save time; carries_laws_record selects which edges
+    # may be read later and therefore is a different set.
     if body.derivation_kind in ("layout_change", "catalog_change") and body.lineage_parent_node_id:
         # "Change the layout" keeps the layers the laws placed, and the screen saves
         # its child as drawn: the child keeps its parent's records, so that the

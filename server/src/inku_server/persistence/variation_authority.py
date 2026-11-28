@@ -26,6 +26,7 @@ from sqlalchemy import (
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 
+from .composition_rules import kinds_with
 from .schema import (
     Base,
     HistoryRow,
@@ -46,10 +47,7 @@ COMMIT_ACTION_TAG = "commit_visible_normalized_ddl"
 # Server writes these edges' metadata itself, so only they are read for it. A
 # layout child and a catalog change child are saved as the screen drew them, and
 # the Server writes their records (the catalog change from 2026-10-21).
-LAWS_RECORD_DERIVATIONS = frozenset(
-    {"color_arrangement_change", "ground_change", "tool_change", "canvas_fit", "replay", "layout_change",
-     "catalog_change"}
-)
+LAWS_RECORD_DERIVATIONS = kinds_with("carries_laws_record")
 # The laws records a work keeps: the layers the laws placed, and the composed
 # document and answer they were applied by, from which the AI refinement's laws
 # move applies other laws (2026-10-20).

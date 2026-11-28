@@ -76,6 +76,20 @@ def upload(client, payload, owner="owner", plan=False):
                        files={"file": ("works.inkupack", payload, "application/x-ndjson")})
 
 
+def test_import_keeps_legacy_derivation_kinds(harness):
+    factory, _, client, _, _ = harness
+    rows = [json.loads(line) for line in (FIXTURES / "workpack-refinement.inkupack").read_bytes().splitlines()]
+    edges = [row for row in rows if row.get("kind") == "lineage_edge"]
+    assert len(edges) == 2
+    for edge, kind in zip(edges, ("variation", "age_change"), strict=True):
+        edge["derivation_kind"] = kind
+    payload = b"\n".join(json.dumps(row, ensure_ascii=False).encode() for row in rows) + b"\n"
+    response = upload(client, payload)
+    assert response.status_code == 200, response.text
+    with factory() as session:
+        assert {edge.derivation_kind for edge in session.query(LineageEdgeRow)} == {"variation", "age_change"}
+
+
 def test_refinement_preview_and_import_preserve_records_and_legacy_fork(harness):
     factory, store, client, starts, thumbnails = harness
     data = (FIXTURES / "workpack-refinement.inkupack").read_bytes()

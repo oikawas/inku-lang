@@ -27,20 +27,13 @@ from __future__ import annotations
 from collections.abc import Iterable
 from sqlalchemy import tuple_
 
+from .composition_rules import ask, kinds_with
 from .ddl_source import LEGACY_EXPANDED_ORIGIN
 from .schema import HistoryRow, LineageNodeRow, PipelineHistoryLinkRow, VariationAuthorityRow
 
 # Derivations that draw from the description again. A child made this way
 # follows its words, whatever its parent was.
-DESCRIPTION_READING_KINDS = frozenset({
-    "reinterpretation",
-    "description_edit",
-    "sketch_grain_change",
-    "model_comparison",
-    "language_comparison",
-    "canvas_aspect_change",
-    "composition_form_change",
-})
+DESCRIPTION_READING_KINDS = kinds_with("reads_description")
 
 
 def replay_ddls(session, ancestry) -> dict[str, str]:
@@ -84,41 +77,25 @@ def locked_history_ids(session, history_ids: Iterable[str], *, ancestry=None, li
         }
     ])
 
-    def same_ddl(child: str, parent: str) -> bool | None:
-        child_ddl = ddl_of_history.get(history_of_node.get(child) or "")
-        parent_ddl = ddl_of_history.get(history_of_node.get(parent) or "")
-        if not child_ddl or not parent_ddl:
-            return None
-        return child_ddl == parent_ddl
-
-    def locked(node_id: str) -> bool:
-        seen: set[str] = set()
-        current: str | None = node_id
-        while current is not None and current not in seen:
-            seen.add(current)
-            edge = edge_of_child.get(current)
-            if edge is not None and edge[1] == "replay":
-                same = same_ddl(current, edge[0])
-                if same is False:
-                    return False
-                if same is True:
-                    current = edge[0]
-                    continue
-            if history_of_node.get(current) in ddl_authoritative:
-                return True
-            if edge is None:
-                return False
-            parent, kind = edge
-            if kind == "ddl_edit":
-                return True
-            if kind in DESCRIPTION_READING_KINDS:
-                return False
-            current = parent
-        return False
-
-    return {history_id for history_id, node_id in node_of_history.items() if locked(node_id)} | {
-        history_id for history_id in starts if history_id not in node_of_history and history_id in ddl_authoritative
+    request = {
+        "action": "description_lock",
+        "complete": True,
+        "starts": [
+            {"history_id": history_id, "node_id": node_of_history.get(history_id),
+             "variation_authority": "ddl_authoritative" if history_id in ddl_authoritative else None}
+            for history_id in starts
+        ],
+        "nodes": [
+            {"node_id": node_id, "history_id": history_id,
+             "parent_node_id": edge_of_child[node_id][0] if node_id in edge_of_child else None,
+             "derivation_kind": edge_of_child[node_id][1] if node_id in edge_of_child else None,
+             "ddl": ddl_of_history.get(history_id or ""),
+             "variation_authority": "ddl_authoritative" if history_id in ddl_authoritative else None}
+            for node_id, history_id in history_of_node.items()
+        ],
     }
+    answers = ask(request)["locked"]
+    return {history_id for history_id, value in answers.items() if value is True}
 
 
 def _ddl_of_histories(session, history_ids: list[str | None]) -> dict[str, str]:

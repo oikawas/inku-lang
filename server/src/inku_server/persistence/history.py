@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import defer, load_only
 
 from . import access
+from .composition_rules import kinds_with
 from .schema import (
     CoerceTraceCatalogRow,
     HistoryAclRow,
@@ -43,43 +44,8 @@ from .variation_authority import (
 )
 
 
-LINEAGE_DERIVATION_KINDS = {
-    "touch_change",
-    "layout_change",
-    "catalog_change",
-    "color_arrangement_change",
-    "ground_change",
-    "tool_change",
-    "reinterpretation",
-    "model_comparison",
-    "language_comparison",
-    "ddl_edit",
-    "description_edit",
-    "replay",
-    "render_engine_change",
-    "age_change",
-    "hacho_change",
-    "renga_reply",
-    "external_seed_change",
-    "canvas_aspect_change",
-    "composition_form_change",
-    # The saved Score fitted into another paper (はめ込み, 2026-10-23). It reads
-    # no description, so a description-locked parent's child stays locked.
-    "canvas_fit",
-    # Sketching (Stage 0.5, v2.10). Fires when the grain differs from the parent's,
-    # which includes switching the layer on or off (the grain is fine, coarse
-    # or absent). The web client has sent this since v2.9.37; until v2.11.3 the
-    # server did not know the name and the whole save was lost ([I-137]).
-    "sketch_grain_change",
-    # The AI refinement's laws move: the laws stage again on the parent's saved
-    # DDL (2026-10-21). The AI refinement was removed on 2026-11-13; the kind
-    # stays for the children it saved. Nothing saves it now.
-    "laws_change",
-    # The AI refinement's chunk move (まとまりの手, 2026-10-27): one move on
-    # one chunk of the parent's titled DDL. Kept, as laws_change is, for the
-    # children saved before 2026-11-13.
-    "chunk_move",
-}
+LINEAGE_DERIVATION_KINDS = kinds_with("saveable")
+WRITABLE_DERIVATION_KINDS = kinds_with("writable")
 
 _projection_options_cache: ContextVar[dict | None] = ContextVar("history_projection_options", default=None)
 

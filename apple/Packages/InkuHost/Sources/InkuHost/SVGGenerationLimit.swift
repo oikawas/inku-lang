@@ -2,8 +2,14 @@ import Foundation
 
 /// Generation admission is separate from compile identity and consumer envelopes.
 public enum SVGGenerationLimit {
-    public static let recommendedMiB = 12
-    public static let range = 1...32
+    public static let recommendedMiB = Int(PipelineDefaults.value["svg"]["default_mib"].number!)!
+    public static let range = Int(PipelineDefaults.value["svg"]["min_mib"].number!)!...Int(PipelineDefaults.value["svg"]["max_mib"].number!)!
+
+    static func normalized(_ value: ExactJSON) throws -> Int {
+        let result = try PipelineDefaults.call(.object(["action": .string("normalize_svg_limit"), "mode": .string("round"), "value": value]))
+        guard let number = result["mib"].number.flatMap(Int.init) else { throw HostError("invalid_svg_limit") }
+        return number
+    }
 
     public static func bytes(_ miB: Int?) throws -> UInt64 {
         let value = miB ?? recommendedMiB

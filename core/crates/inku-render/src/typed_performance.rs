@@ -1429,7 +1429,7 @@ fn translate_instruction_to(
     result
 }
 
-#[allow(dead_code)]
+#[cfg(test)]
 fn instance_seed(
     owner: &inku_score::ScoreSourceOwner,
     context: &[u64],

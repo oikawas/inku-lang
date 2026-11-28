@@ -2613,21 +2613,14 @@ impl Score {
         Ok(())
     }
 
-    /// Reject descriptors introduced after the declared Score edition or with
-    /// geometry that belongs to an open arc.
-    /// Whether a relation needs Score 0.20.0: a joint relation, or a
-    /// connection whose instruction target is a closed shape.
-    #[must_use]
-    pub fn uses_joint_relations(&self) -> bool {
-        instructions_use_joint_relations(&self.instructions)
-    }
-
     /// Whether an instruction draws a free line (Score 0.21.0).
     #[must_use]
     pub fn uses_free_line(&self) -> bool {
         instructions_use_free_line(&self.instructions)
     }
 
+    /// Reject descriptors introduced after the declared Score edition or with
+    /// geometry that belongs to an open arc.
     pub fn validate_schema_edition(&self) -> Result<(), &'static str> {
         self.validate_compact_score_0_10()?;
         if !self.object_templates.is_empty() && !self.edition_at_least(ScoreEdition::V0_23) {

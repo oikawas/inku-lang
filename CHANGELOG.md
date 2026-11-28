@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Server, Web and CLI: entry points nothing calls and fields nothing reads are gone. `POST /api/settings/models/validate` is removed. `include_thinking`, which the Server never read (`thinking` was always null), leaves the Server's request fields, Web's "Show thinking" and the CLI's `--include-thinking`; an old request that sends it has it dropped as an unknown field. The Google sign-in switch (`google_enabled`, `INKU_AUTH_GOOGLE_ENABLED`, the CLI's `--google-auth`) and the code that linked external identities are removed: nothing signed in through them, they were only stored. `PUT /api/auth/config` accepts and drops an old `google_enabled`. The `external_identities` table stays. Functions and constants inside the Server that only had their definitions are removed, and the list of Score versions the replay handles is read from the schema.
-
 - Swift's drawing defaults show "Not set" for a model this device cannot choose, as Android does; an unpublished ChatGPT model was shown by name. The model rows of the composition-and-laws and redraw dialogs also read "Not set" for such a model, so the held paint buttons have a visible reason. On iPad and Mac, the refinement dialogs show failures above the options, where the empty placeholder no longer hides them.
 
 - Swift copies the models published by the ChatGPT connection into the settings at start. Until now the model pickers, on iPad for example, offered no ChatGPT model before the ChatGPT settings screen was opened. For an old work without saved conditions, "Another composition" is held with the same reason as the other redraws, and its dialog shows that reason instead of staying at "Checking the original work's settings".
@@ -844,6 +842,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.415 (2026-11-28 / Build 1491)
+
+- Server, Web and CLI: entry points nothing calls and fields nothing reads are gone. `POST /api/settings/models/validate` is removed. `include_thinking`, which the Server never read (`thinking` was always null), leaves the Server's request fields, Web's "Show thinking" and the CLI's `--include-thinking`; an old request that sends it has it dropped as an unknown field. The Google sign-in switch (`google_enabled`, `INKU_AUTH_GOOGLE_ENABLED`, the CLI's `--google-auth`) and the code that linked external identities are removed: nothing signed in through them, they were only stored. `PUT /api/auth/config` accepts and drops an old `google_enabled`. The `external_identities` table stays. Functions and constants inside the Server that only had their definitions are removed, and the list of Score versions the replay handles is read from the schema.
 
 ## v2.15.414 (2026-11-28 / Build 1490)
 

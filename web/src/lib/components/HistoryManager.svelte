@@ -23,61 +23,24 @@
 	import HistoryDescription from '$lib/components/HistoryDescription.svelte';
 	import { libraryArrowDestination, libraryPageTargetIndex } from '$lib/features/library/arrow-navigation';
 	import { LINEAGE_CHUNK_SIZE, visibleLineageCount } from '$lib/features/library/lineage-pagination';
-	import { groupedDisplayMode, type HistoryDisplayMode } from '$lib/historyManagerState.svelte';
+	import { groupedDisplayMode, type HistoryDisplayMode, type HistoryItem as StoredHistoryItem } from '$lib/historyManagerState.svelte';
 	import { descriptionColumns, workComposition } from '$lib/features/library/description-columns';
 	import CompositionFigure from '$lib/features/composition-record/CompositionFigure.svelte';
 	import { formName, lawName } from '$lib/features/composition-record/composition-names';
 	import { derivationKindLabel } from '$lib/derivation';
 
-	type HistoryItem = {
-		// Set only when the work is somebody else's, reached through a group
-		// scope or an explicit grant. Absent for one's own.
-		shared?: boolean;
-		has_acl_shares?: boolean;
-		id?: string;
-		input: string;
-		image_ddl?: Record<string, unknown> | null;
-		image_provenance?: string | null;
-		source_text?: string | null;
-		display_label?: string | null;
-		lineage_generation?: number | null;
-		ddl: string | null;
-		thinking?: string | null;
-		score: { instructions: unknown[] };
-		svg: string;
-		svg_bytes?: number;
-		at: number;
-		elapsed_ms?: number;
-		stage1_model?: string | null;
-		stage2_model?: string | null;
-		tokens_in?: number | null;
-		tokens_out?: number | null;
-		catalog_id?: string | null;
-		render_hash?: string | null;
-		render_hash_short?: string | null;
-		render_build_number?: string | null;
-		render_engine_id?: string | null;
-		render_engine_version?: string | null;
-		render_color_catalog_id?: string | null;
-		render_color_catalog_name?: string | null;
-		render_color_catalog_sub?: string | null;
-		render_canvas_aspect_id?: string | null;
-		render_canvas_aspect?: string | null;
-		render_canvas_aspect_ratio?: number | null;
-		variation_amplitude?: string | null;
-		variation_seed?: number | string | null;
-		render_seed?: number | string | null;
-		composition_seed?: number | string | null;
-	interpretation_seed?: string | null;
-	lineage_node_id?: string | null;
-	lineage_root_node_id?: string | null;
-		trashed?: boolean;
-		starred?: boolean;
-		for_revision?: boolean;
-		for_share?: boolean;
-		share_group_id?: string | null;
-	note?: string | null;
-	};
+	// The fields the library reads, from the one HistoryItem (11-28 review F,
+	// W2-09). `shared` is set only when the work is somebody else's, reached
+	// through a group scope or an explicit grant.
+	type HistoryItem = Pick<StoredHistoryItem,
+		'shared' | 'has_acl_shares' | 'id' | 'input' | 'image_ddl' | 'image_provenance' | 'source_text'
+		| 'display_label' | 'lineage_generation' | 'ddl' | 'thinking' | 'score' | 'svg' | 'svg_bytes' | 'at'
+		| 'elapsed_ms' | 'stage1_model' | 'stage2_model' | 'tokens_in' | 'tokens_out' | 'catalog_id' | 'render_hash'
+		| 'render_hash_short' | 'render_build_number' | 'render_engine_id' | 'render_engine_version'
+		| 'render_color_catalog_id' | 'render_color_catalog_name' | 'render_color_catalog_sub'
+		| 'render_canvas_aspect_id' | 'render_canvas_aspect' | 'render_canvas_aspect_ratio' | 'variation_amplitude'
+		| 'variation_seed' | 'render_seed' | 'composition_seed' | 'interpretation_seed' | 'lineage_node_id'
+		| 'lineage_root_node_id' | 'trashed' | 'starred' | 'for_revision' | 'for_share' | 'share_group_id' | 'note'>;
 
 	type LineageHistoryGroup = { root_node_id: string; representative: HistoryItem; item_count: number; starred_count: number; for_revision_count: number; latest_at: number };
 	type ApiFetch = (path: string, init?: RequestInit) => Promise<Response>;

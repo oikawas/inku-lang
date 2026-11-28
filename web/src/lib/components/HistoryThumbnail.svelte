@@ -4,16 +4,11 @@
 	import { composeFallbackReason, hasFallbackMark } from '$lib/composeFallback';
 	import { svgImage } from '$lib/svgImage';
 	import { thumbnailSvgQueue } from '$lib/features/library/svg-queue';
-	type HistoryItem = {
-		id?: string;
-		svg: string;
-		at: number;
-		render_hash?: string | null;
-		// v1.98: Why Stage 1 used its fallback. null means ordinary interpretation.
-		interpret_fallback?: string | null;
-		// Stage 2's. 'none' is not a mark -- see lib/composeFallback.ts.
-		compose_fallback?: string | null;
-	};
+	import type { HistoryItem as StoredHistoryItem } from '$lib/historyManagerState.svelte';
+	// The fields this card reads, from the one HistoryItem (11-28 review F,
+	// W2-09). interpret_fallback and compose_fallback are why Stage 1 and Stage 2
+	// used their fallbacks; see lib/composeFallback.ts.
+	type HistoryItem = Pick<StoredHistoryItem, 'id' | 'svg' | 'at' | 'render_hash' | 'interpret_fallback' | 'compose_fallback'>;
 
 	type Size = 'strip' | 'manager' | 'mini';
 

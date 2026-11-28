@@ -8,34 +8,14 @@
 	import { textSizeSettings } from '$lib/features/appearance/text-size.svelte';
 	import { groupDigits } from '$lib/formatNumber';
 
-	type HistoryItem = {
-		id?: string;
-		input: string;
-		source_text?: string | null;
-		image_provenance?: string | null;
-		ddl: string | null;
-		thinking?: string | null;
-		score: { instructions: unknown[] };
-		svg: string;
-		/** The work's own weight, sent by the server: `svg` is empty here. */
-		svg_bytes?: number;
-		at: number;
-		elapsed_ms?: number;
-		stage1_model?: string | null;
-		stage2_model?: string | null;
-		tokens_in?: number | null;
-		tokens_out?: number | null;
-		catalog_id?: string | null;
-		render_engine_id?: string | null;
-		render_engine_version?: string | null;
-		lineage_generation?: number | null;
-		tenkei?: string | null;
-		lineage_state?: 'active' | 'tombstone' | null;
-		trashed?: boolean;
-		starred?: boolean;
-	note?: string | null;
-		description_locked?: boolean;
-	};
+	import type { HistoryItem as StoredHistoryItem } from '$lib/historyManagerState.svelte';
+	// The fields the strip reads, from the one HistoryItem (11-28 review F,
+	// W2-09). `svg` is empty here; `svg_bytes` is the work's own weight.
+	type HistoryItem = Pick<StoredHistoryItem,
+		'id' | 'input' | 'source_text' | 'image_provenance' | 'ddl' | 'thinking' | 'score' | 'svg' | 'svg_bytes'
+		| 'at' | 'elapsed_ms' | 'stage1_model' | 'stage2_model' | 'tokens_in' | 'tokens_out' | 'catalog_id'
+		| 'render_engine_id' | 'render_engine_version' | 'lineage_generation' | 'tenkei' | 'lineage_state'
+		| 'trashed' | 'starred' | 'note' | 'description_locked'>;
 
 	type Props = {
 		historyItems: HistoryItem[];

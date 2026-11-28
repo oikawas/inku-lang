@@ -240,7 +240,7 @@ class LineageWiringReferenceTest {
 
     @Test
     fun aNewVariationEdgeIsRejectedWhileTheOldKindRemainsReadable() {
-        assertTrue(app.inku.mobile.data.model.DerivationKindRegistry.KINDS.contains("variation"))
+        assertTrue(app.inku.mobile.data.model.DerivationKindRegistry.allKinds.contains("variation"))
         val message = rejection {
             plan(
                 nodeId = "n", historyId = "h", at = 1L,

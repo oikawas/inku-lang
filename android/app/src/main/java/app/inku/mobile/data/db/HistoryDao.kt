@@ -101,7 +101,7 @@ interface HistoryDao {
     suspend fun deleteRow(id: String)
 
     /** Each work's DDL and its origin, for the description lock's replay test. */
-    @Query("SELECT id AS historyId, normalized_ddl AS ddl, ddl_source_origin AS ddlSourceOrigin FROM history_items WHERE id IN (:ids)")
+    @Query("SELECT h.id AS historyId, h.normalized_ddl AS ddl, h.ddl_source_origin AS ddlSourceOrigin, p.render_metadata_json AS metadata FROM history_items h LEFT JOIN history_payloads p ON p.id = h.id WHERE h.id IN (:ids)")
     suspend fun lockDdlOfHistories(ids: Collection<String>): List<DescriptionLock.HistoryDdl>
 }
 

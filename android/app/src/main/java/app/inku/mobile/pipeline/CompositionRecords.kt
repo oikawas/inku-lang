@@ -37,13 +37,8 @@ data class WorkCompositionRecord(
 }
 
 object CompositionRecords {
-    /** A Score replay carries a copied authoring record; it is not this child's own execution. */
-    val COPIED_KINDS: Set<String> = setOf(
-        "replay", "tool_change", "ground_change", "catalog_change", "color_arrangement_change", "canvas_fit",
-    )
-
     fun ownRecord(context: JSONObject?, derivationKind: String?): JSONObject? {
-        if (derivationKind in COPIED_KINDS) return null
+        if (app.inku.mobile.data.model.DerivationKindRegistry.copiesComposition(derivationKind)) return null
         return context?.optJSONObject("description_ddl")?.optJSONObject("composition")
     }
 

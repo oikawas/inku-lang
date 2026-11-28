@@ -221,7 +221,7 @@ class SubmitDerivationKindTest {
         )
         assertTrue(
             "every kind must be in DerivationKindRegistry.KINDS, got $returned",
-            DerivationKindRegistry.KINDS.containsAll(returned),
+            DerivationKindRegistry.allKinds.containsAll(returned),
         )
     }
 }

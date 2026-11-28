@@ -224,7 +224,7 @@ class RefinementPlanTest {
     /** Every active kind is one the server registers. */
     @Test
     fun t5_theFourKindsAreTheServersOwn() {
-        val registered = app.inku.mobile.data.model.DerivationKindRegistry.KINDS
+        val registered = app.inku.mobile.data.model.DerivationKindRegistry.allKinds
         RefinementElement.entries.forEach { element ->
             assertTrue("${element.derivationKind} is a server kind", registered.contains(element.derivationKind))
         }

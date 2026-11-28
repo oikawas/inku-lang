@@ -105,8 +105,13 @@ async function persistModelInspectionSelection(models: string[]) {
 }
 
 $effect(() => {
+	// The list is empty until it arrives and while the user changes; pruning
+	// then would save an empty selection over the stored one (11-28 review A5).
+	if (modelInspectionChoices.length === 0) return;
 	const available = new Set(modelInspectionChoices.map((choice) => choice.id));
-	const next = modelInspectionSelectedModels.filter((id) => available.has(id) && !isModelInspectionChoiceBlocked(id)).slice(0, 4);
+	// The open work's own model stays selected: it is only not offered for
+	// this work (drawableModels), and the next work may compare with it.
+	const next = modelInspectionSelectedModels.filter((id) => available.has(id)).slice(0, 4);
 	if (next.join("\n") !== modelInspectionSelectedModels.join("\n")) {
 		modelInspectionSelectedModels = next;
 		void persistModelInspectionSelection(next);
@@ -121,11 +126,13 @@ function toggleModelInspectionModel(modelId: string) {
 		void persistModelInspectionSelection(next);
 		return;
 	}
-	if (modelInspectionSelectedModels.length >= 4) {
+	// A pick the open work blocks gives its place to the author's new one.
+	const kept = modelInspectionSelectedModels.filter((id) => !isModelInspectionChoiceBlocked(id));
+	if (kept.length >= 4) {
 		modelInspectionStatus = t().modelCompareMaxSelected;
 		return;
 	}
-	const next = [...modelInspectionSelectedModels, modelId];
+	const next = [...kept, modelId];
 	modelInspectionSelectedModels = next;
 	if (modelInspectionFailedModels[modelId]) {
 		const { [modelId]: _failed, ...rest } = modelInspectionFailedModels;
@@ -137,7 +144,7 @@ function toggleModelInspectionModel(modelId: string) {
 
 /** The picked models the work can be drawn with, in the order picked. */
 function drawableModels(): string[] {
-	return modelInspectionSelectedModels.slice(0, 4).filter((model) => !isModelInspectionChoiceBlocked(model));
+	return modelInspectionSelectedModels.filter((model) => !isModelInspectionChoiceBlocked(model)).slice(0, 4);
 }
 
 /** Mark the models that failed to draw, so their choices say so. */

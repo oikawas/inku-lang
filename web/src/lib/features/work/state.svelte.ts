@@ -805,6 +805,8 @@ export function createWorkState(deps: WorkStateDeps) {
 
 	// ── Timer ───────────────────────────────────────────────
 	function startTimer() {
+		// A second start must not leave the first interval running (11-28 review B7).
+		stopTimer();
 		_timerStart = Date.now();
 		liveMs = 0;
 		_timerHandle = setInterval(() => {

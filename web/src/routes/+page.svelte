@@ -71,6 +71,7 @@
 	import { describeApiErrorDetail } from '$lib/apiError';
 	import { modelReadiness } from '$lib/model-readiness';
 	import { createApiFetch } from '$lib/transport/api-fetch';
+	import { registerPageApiFetch } from '$lib/transport/page-api-fetch';
 	import { createSessionState, type UserItem, type UserModelSettings } from '$lib/features/session/state.svelte';
 	import { createWorkState } from '$lib/features/work/state.svelte';
 	import { createSettingsController } from '$lib/features/settings/state.svelte';
@@ -534,6 +535,8 @@
 	const apiFetch = createApiFetch({ onUnauthorized: () => session.expireAfterUnauthorized() });
 	// The description meter asks the Server for a description's sounds and syllables.
 	registerMeterTransport(apiFetch);
+	// Parts that are not handed apiFetch reach it here, so their 401 signs out too.
+	registerPageApiFetch(apiFetch);
 	const session = createSessionState({
 		apiFetch,
 		describeApiError,
@@ -1150,11 +1153,17 @@
 		catalogOpen = false;
 	}
 
+	// Raised on sign-out: an answer asked for by the previous account is dropped
+	// (11-28 review B7), so the next account never starts with its catalogs.
+	let accountEpoch = 0;
+
 	async function loadColorCatalogs() {
+		const epoch = accountEpoch;
 		try {
 			const r = await apiFetch('/api/color-catalogs', { cache: 'no-store' });
 			if (!r.ok) throw new Error(`HTTP ${r.status}`);
 			const data = await r.json() as ColorCatalogsResponse;
+			if (epoch !== accountEpoch) return;
 			if (!Array.isArray(data.catalogs) || data.catalogs.length === 0) throw new Error('empty color catalog list');
 			colorCatalogs = data.catalogs;
 			defaultCatalogId = data.default_catalog_id || 'default';
@@ -1282,6 +1291,7 @@
 		const id = thingWork?.id, ddl = thingWork?.ddl;
 		if (!id || !ddl || !thingAnswer) { thingLinks.clear(); return; }
 		if (describePanelSettings.compositionOpen) thingLinks.load(apiFetch, id, ddl);
+		else thingLinks.retain(id, ddl);
 	});
 	const pointedThing = $derived(thingLinks.active === null ? null
 		: (thingAnswer?.things ?? []).find((thing) => thing.thing === thingLinks.active) ?? null);
@@ -1296,10 +1306,13 @@
 	}
 	let ddlViewer = $state<DdlViewer | null>(null);
 	async function loadCompositionRanges(): Promise<void> {
+		const epoch = accountEpoch;
 		compositionRanges = [];
 		try {
 			const response = await apiFetch('/api/composition/ranges', { cache: 'no-store' });
-			if (response.ok) compositionRanges = readCompositionRanges(await response.json());
+			if (!response.ok) return;
+			const ranges = readCompositionRanges(await response.json());
+			if (epoch === accountEpoch) compositionRanges = ranges;
 		} catch {
 			// Older servers retain the ordinary, complete DDL display.
 		}
@@ -1316,10 +1329,12 @@
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 			return await response.json() as SaijikiPayload;
 		};
+		const epoch = accountEpoch;
 		try {
 			// Both languages: highlighting matches the DDL's own language, which
 			// follows instruction_lang and need not agree with the UI language.
 			const [ja, en] = await Promise.all([fetchSaijiki('ja'), fetchSaijiki('en')]);
+			if (epoch !== accountEpoch) return;
 			if (Array.isArray(ja.bundles)) hydrateSaijikiBundles(ja.bundles);
 			hydrateSaijiki(
 				ja.categories.map((c) => ({ key: c.key, label: c.name_ja, en: c.name_en, bundle: c.bundle, words: c.words, ids: c.ids, facets: c.facets, descriptions: c.descriptions }))
@@ -1329,6 +1344,7 @@
 			);
 			pluginEntries = ja.plugins ?? [];
 		} catch (error) {
+			if (epoch !== accountEpoch) return;
 			// keep the bundled saijiki snapshot; only plugin words are cleared
 			pluginEntries = [];
 			console.warn("failed to load saijiki vocabulary", error);
@@ -1413,6 +1429,7 @@
 	}
 
 	function resetAfterSignedOut(): void {
+		accountEpoch += 1;
 		pendingModelSettings = null;
 		if (settings.opened && settings.mode === 'model') settings.close();
 		work.resetDrawDefaultsOwner();
@@ -1558,7 +1575,7 @@
 			ensureSvg: ensureIterationSvg,
 			composeFallbackFor: (item) => item.compose_fallback
 				?? (typeof item.compose_fallback_used === 'boolean' ? composeFallbackValue(item) : null),
-			refreshCountedUser: async () => { await session.refreshCurrentUserSettings(); },
+			refreshCountedUser: async () => { await session.refreshGenerationCount(); },
 			activeHistoryId: () => work.displayedHistoryItem?.id ?? work.result?.history_id ?? historyItems[historyCursor]?.id ?? null,
 			currentOffset: () => historyOffset,
 			fetchOffset: async (offset, fetchOptions) => {

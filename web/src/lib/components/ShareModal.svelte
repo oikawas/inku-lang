@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte';
+	import { pageApiFetch } from '$lib/transport/page-api-fetch';
 
 	// One work's guest list. The permission groups decide a default scope --
 	// what an admin or a leader reaches without being named -- and this is the
@@ -57,8 +58,7 @@
 	async function loadPeers() {
 		if (users.length > 0) return;   // a manager already has the whole directory
 		try {
-			const response = await fetch('/api/auth/me/group-peers', {
-				credentials: 'include',
+			const response = await pageApiFetch('/api/auth/me/group-peers', {
 				cache: 'no-store',
 			});
 			if (!response.ok) return;   // falls back to the id field; not worth an error
@@ -75,8 +75,7 @@
 		loading = true;
 		error = null;
 		try {
-			const response = await fetch(`/api/history/${encodeURIComponent(itemId)}/acl`, {
-				credentials: 'include',
+			const response = await pageApiFetch(`/api/history/${encodeURIComponent(itemId)}/acl`, {
 				cache: 'no-store',
 			});
 			if (!response.ok) throw new Error(String(response.status));
@@ -93,9 +92,8 @@
 		saving = true;
 		error = null;
 		try {
-			const response = await fetch(`/api/history/${encodeURIComponent(itemId)}/acl`, {
+			const response = await pageApiFetch(`/api/history/${encodeURIComponent(itemId)}/acl`, {
 				method: 'PUT',
-				credentials: 'include',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
 					entries: next.map((e) => ({

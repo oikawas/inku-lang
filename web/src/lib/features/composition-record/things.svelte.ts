@@ -29,6 +29,14 @@ export class ThingLinks {
 			.then((units) => { if (this.requests.current(token)) this.units = units; });
 	}
 
+	/**
+	 * The section is folded: what is loaded stays only while the work is the
+	 * same, so a box of the previous work never points at this one (11-28 review B5).
+	 */
+	retain(workId: string, ddl: string): void {
+		if (this.key !== null && this.key !== `${workId}\n${ddl}`) this.clear();
+	}
+
 	/** Nothing to join: no saved work, or the section is folded. */
 	clear(): void {
 		this.requests.reset();

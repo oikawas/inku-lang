@@ -2,6 +2,7 @@
 	import { aiMoveOf, chunkMoveText, sharePercent, type AiMoveRecord } from '$lib/features/history/ai-move';
 	import { hashDigest, hashSchemeLabel } from '$lib/hashIdentity';
 	import { onMount, tick, untrack } from 'svelte';
+	import { pageApiFetch } from '$lib/transport/page-api-fetch';
 	import type { HistoryItem } from '$lib/historyManagerState.svelte';
 	import HistoryThumbnail from './HistoryThumbnail.svelte';
 	import SavedWorkExportMenu from './SavedWorkExportMenu.svelte';
@@ -385,20 +386,29 @@ async function saveNodeNote(node: LineageNode): Promise<void> {
 		await onOpenNode(node);
 	}
 
+	// Each colophon read has a number; an answer is written only while it is
+	// the latest read and its work is still the focus (11-28 review B1). The
+	// panel owns no AbortController: its draws live in WorkEditDialog.
+	let okugakiRequest = 0;
+
 	async function loadOkugaki(force = false): Promise<void> {
 		const nodeId = graph?.focus_node_id;
 		if (!nodeId || (!force && okugakiLoadedTarget === nodeId)) return;
+		const request = ++okugakiRequest;
 		okugakiLoading = true;
 		okugakiError = null;
 		try {
-			const response = await fetch(`/api/lineage/${encodeURIComponent(nodeId)}/colophon`, { credentials: 'include', cache: 'no-store' });
+			const response = await pageApiFetch(`/api/lineage/${encodeURIComponent(nodeId)}/colophon`, { cache: 'no-store' });
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
-			okugakiItems = await response.json();
+			const items = await response.json();
+			if (request !== okugakiRequest || graph?.focus_node_id !== nodeId) return;
+			okugakiItems = items;
 			okugakiLoadedTarget = nodeId;
 		} catch (cause) {
+			if (request !== okugakiRequest) return;
 			okugakiError = cause instanceof Error ? cause.message : String(cause);
 		} finally {
-			okugakiLoading = false;
+			if (request === okugakiRequest) okugakiLoading = false;
 		}
 	}
 
@@ -422,16 +432,17 @@ async function saveNodeNote(node: LineageNode): Promise<void> {
 		okugakiGenerating = true;
 		okugakiError = null;
 		try {
-			const response = await fetch(`/api/lineage/${encodeURIComponent(nodeId)}/colophon`, {
-				method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': createIdempotencyKey() },
+			const response = await pageApiFetch(`/api/lineage/${encodeURIComponent(nodeId)}/colophon`, {
+				method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': createIdempotencyKey() },
 				body: JSON.stringify({ model: selectedOkugakiModel.trim(), language: isJapanese ? 'ja' : 'en', save: true })
 			});
 			if (!response.ok) {
 				const payload = await response.json().catch(() => null) as { detail?: string } | null;
 				throw new Error(payload?.detail || `HTTP ${response.status}`);
 			}
-			okugakiItems = [...okugakiItems, await response.json()];
-			okugakiLoadedTarget = nodeId;
+			const item = await response.json();
+			// The colophon is saved either way; show it only on the work it was written for.
+			if (graph?.focus_node_id === nodeId && okugakiLoadedTarget === nodeId) okugakiItems = [...okugakiItems, item];
 		} catch (cause) {
 			okugakiError = cause instanceof Error ? cause.message : String(cause);
 		} finally {
@@ -441,7 +452,7 @@ async function saveNodeNote(node: LineageNode): Promise<void> {
 
 	async function deleteOkugaki(item: OkugakiItem): Promise<void> {
 		if (!item.id || !confirm(t().okugakiDeleteConfirm)) return;
-		const response = await fetch(`/api/colophon/${encodeURIComponent(item.id)}`, { method: 'DELETE', credentials: 'include' });
+		const response = await pageApiFetch(`/api/colophon/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
 		if (response.ok) okugakiItems = okugakiItems.filter((entry) => entry.id !== item.id);
 		else okugakiError = (await response.text()) || `HTTP ${response.status}`;
 	}

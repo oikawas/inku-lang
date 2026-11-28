@@ -189,6 +189,26 @@ export class SessionState {
 		}
 	}
 
+	/**
+	 * Read the drawing count a save just raised, and take only that.
+	 *
+	 * Applying the whole answer after every save put back settings the author
+	 * changed while the save was on its way (11-28 review B6).
+	 */
+	async refreshGenerationCount(): Promise<void> {
+		const owner = this.currentUser?.id;
+		if (!owner) return;
+		try {
+			const response = await this.deps.apiFetch('/api/auth/me', { cache: 'no-store' });
+			if (!response.ok) return;
+			const actor = await response.json() as UserItem;
+			if (actor.id !== owner || this.currentUser?.id !== owner) return;
+			if (typeof actor.image_generation_count === 'number') this.updateGenerationCount(actor.image_generation_count);
+		} catch {
+			// The count is shown again on the next save or sign-in.
+		}
+	}
+
 	async loadCurrentUser(): Promise<void> {
 		let response: Response | null = null;
 		try {

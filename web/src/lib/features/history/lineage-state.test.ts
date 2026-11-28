@@ -260,3 +260,22 @@ test('T-272: named history projections update only the matching lineage node', (
 	assert.equal(history?.share_group_id, 'group-a');
 	assert.equal(state.graph?.nodes[1]?.history, null);
 });
+
+test('a branch or overview read is aborted by the next read (11-28 review B4)', async () => {
+	const { apiFetch, requests } = deferredTransport();
+	const state = new LineageQueryState(apiFetch);
+	const base = state.load('a');
+	requests[0].resolve(jsonResponse(graph('a', ['a', 'b'])));
+	await base;
+	const branch = state.loadBranch('b');
+	const overview = state.loadOverview('a');
+	assert.equal(requests[1].init?.signal?.aborted, true);
+	const focus = state.load('c');
+	assert.equal(requests[2].init?.signal?.aborted, true);
+	requests[1].resolve(jsonResponse(graph('b')));
+	requests[2].resolve(jsonResponse(graph('a')));
+	requests[3].resolve(jsonResponse(graph('c')));
+	await Promise.all([branch, overview, focus]);
+	assert.equal(state.graph?.focus_node_id, 'c');
+	assert.equal(state.error, null);
+});

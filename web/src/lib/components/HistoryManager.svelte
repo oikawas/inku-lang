@@ -488,6 +488,9 @@
 		if (!active) return;
 		const requestId = ++lineageRequestId;
 		lineageGroupController?.abort();
+		// The members of the page being replaced are not wanted either; a typed
+		// search letter used to leave up to eight of them running (11-28 review B4).
+		for (const member of lineageMemberControllers.values()) member.abort();
 		const controller = new AbortController();
 		lineageGroupController = controller;
 		lineageGroupLoading = true;
@@ -653,7 +656,11 @@
 
 	function latestLineagePage(): void {
 		lineageStartOffset = 0;
-		lineageGroupPage = 0;
+		if (lineageGroupPage !== 0) {
+			// Its effect fetches the start; fetching here too sent the page twice.
+			lineageGroupPage = 0;
+			return;
+		}
 		void fetchLineageGroups();
 	}
 

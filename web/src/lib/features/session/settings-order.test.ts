@@ -39,3 +39,21 @@ test('an older settings answer cannot overwrite a newer one', async () => {
 	assert.equal(session.themeSaving, false);
 	assert.equal(session.tooltipsSaving, false);
 });
+
+test('a save reads back only the drawing count, not every setting (11-28 review B6)', async () => {
+	const pending: Array<(response: Response) => void> = [];
+	const session = new SessionState({
+		apiFetch: () => new Promise((resolve) => pending.push(resolve)),
+		describeApiError: () => 'error', applyModelSettings: () => { throw new Error('settings re-applied'); }, afterAuthenticated: async () => {},
+		afterSignedOut: () => {}, refreshUserAdministration: async () => {}, onVisibilityChanged: () => {}
+	});
+	const actor = { id: 'u', username: 'u', email: 'u@example.test', permission_groups: [], permission_group_labels: [],
+		group_id: null, group_name: null, image_generation_count: 3, at: 1, ui_theme: 'dark' as const, tooltips_enabled: true };
+	session.currentUser = { ...actor, tooltips_enabled: false };
+	const refresh = session.refreshGenerationCount();
+	// The answer was read before the author's change reached the Server.
+	pending[0](Response.json({ ...actor, image_generation_count: 4 }));
+	await refresh;
+	assert.equal(session.currentUser?.image_generation_count, 4);
+	assert.equal(session.currentUser?.tooltips_enabled, false);
+});

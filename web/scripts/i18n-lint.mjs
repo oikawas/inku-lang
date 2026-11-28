@@ -289,4 +289,7 @@ console.log(
 	`${warnings.length} warnings, ${errors.length} errors`
 );
 console.log('rules and rationale: src/lib/i18n/GLOSSARY.md');
-process.exit(errors.length ? 1 : 0);
+// Not process.exit(): writes to a pipe are asynchronous, and exiting at once
+// dropped the tail of a long report (I-241 lost its findings behind 1,469
+// "no product file reads" lines when the test run was busy, 11-28).
+process.exitCode = errors.length ? 1 : 0;

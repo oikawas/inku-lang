@@ -8,11 +8,6 @@ import { getCanvasAspectOption, type CanvasAspectId } from '$lib/plugins/system/
 export type CanvasRatio = { width: number; height: number };
 
 const MAX_UNITS = 10_000;
-const DECLARATION = /^\s*(?:画面比|aspect\s+ratio)\s*([0-9０-９]{1,5})\s*[:：]\s*([0-9０-９]{1,5})\s*$/i;
-
-function units(text: string): number {
-	return Number(text.replace(/[０-９]/g, (digit) => String(digit.charCodeAt(0) - 0xff10)));
-}
 
 /** A positive ratio in lowest terms, or null when a term is out of range. */
 export function reducedCanvasRatio(width: number, height: number): CanvasRatio | null {
@@ -21,18 +16,6 @@ export function reducedCanvasRatio(width: number, height: number): CanvasRatio |
 	let [a, b] = [width, height];
 	while (b !== 0) [a, b] = [b, a % b];
 	return { width: width / a, height: height / a };
-}
-
-/** The ratio of the DDL's first whole declaration sentence, or null. */
-export function declaredCanvasRatio(ddl: string | null | undefined): CanvasRatio | null {
-	for (const sentence of (ddl ?? '').split(/[。.！!？?\n]/)) {
-		const match = DECLARATION.exec(sentence);
-		if (match) {
-			const ratio = reducedCanvasRatio(units(match[1]), units(match[2]));
-			if (ratio) return ratio;
-		}
-	}
-	return null;
 }
 
 /** The registry ratio of a canvas format. */

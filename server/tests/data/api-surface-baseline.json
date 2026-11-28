@@ -1,7 +1,7 @@
 {
-  "endpoint_count": 158,
-  "operation_count": 158,
-  "schema_count": 226,
+  "endpoint_count": 159,
+  "operation_count": 159,
+  "schema_count": 229,
   "operations": [
     {
       "path": "/api/admin/unread-words",
@@ -381,6 +381,20 @@
       "requestBody": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/DdlExportMigrationRequest\"}}},\"required\":true}",
       "responses": {
         "200": "{\"content\":{\"application/json\":{\"schema\":{\"additionalProperties\":true,\"title\":\"Response Migrate Ddl Export Api Ddl Export Migrate V2 Post\",\"type\":\"object\"}}},\"description\":\"Successful Response\"}",
+        "422": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/HTTPValidationError\"}}},\"description\":\"Validation Error\"}"
+      }
+    },
+    {
+      "path": "/api/ddl/declared-canvas-ratio",
+      "method": "POST",
+      "operationId": "declared_canvas_ratio_api_ddl_declared_canvas_ratio_post",
+      "params": [
+        "cookie:inku_session:opt",
+        "header:authorization:opt"
+      ],
+      "requestBody": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/DeclaredCanvasRatioRequest\"}}},\"required\":true}",
+      "responses": {
+        "200": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/DeclaredCanvasRatioResponse\"}}},\"description\":\"Successful Response\"}",
         "422": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/HTTPValidationError\"}}},\"description\":\"Validation Error\"}"
       }
     },
@@ -2392,6 +2406,9 @@
     "DbWriteLockBody": "{\"properties\":{\"locked\":{\"description\":\"True refuses every POST, PUT, PATCH and DELETE request with 503, whether or not it writes; this switch, sign-in and sign-out still pass\",\"title\":\"Locked\",\"type\":\"boolean\"}},\"required\":[\"locked\"],\"title\":\"DbWriteLockBody\",\"type\":\"object\"}",
     "DbWriteLockStatus": "{\"properties\":{\"locked\":{\"description\":\"DB への書き込みを伴う要求をすべて断る（管理者の切り替えだけは通す）\",\"title\":\"Locked\",\"type\":\"boolean\"}},\"required\":[\"locked\"],\"title\":\"DbWriteLockStatus\",\"type\":\"object\"}",
     "DdlExportMigrationRequest": "{\"properties\":{\"ddl\":{\"description\":\"The DDL text of the export to migrate.\",\"maxLength\":100000,\"title\":\"Ddl\",\"type\":\"string\"},\"language\":{\"description\":\"Language of the export's document: ja or en.\",\"enum\":[\"ja\",\"en\"],\"title\":\"Language\",\"type\":\"string\"},\"plugins\":{\"description\":\"Plugins the export carries, at most 64. Each item is an object with a definition object and an optional note string (omitted means an empty note). The whole list is at most 2,000,000 bytes of JSON. Omitted means none.\",\"items\":{\"additionalProperties\":true,\"type\":\"object\"},\"maxItems\":64,\"title\":\"Plugins\",\"type\":\"array\"},\"saijiki\":{\"default\":\"inku.saijiki.v2\",\"description\":\"Saijiki edition used for the migration: inku.saijiki.v2 or inku.saijiki.v3. Omitted means inku.saijiki.v2.\",\"enum\":[\"inku.saijiki.v2\",\"inku.saijiki.v3\"],\"title\":\"Saijiki\",\"type\":\"string\"}},\"required\":[\"ddl\",\"language\"],\"title\":\"DdlExportMigrationRequest\",\"type\":\"object\"}",
+    "DeclaredCanvasRatioRequest": "{\"properties\":{\"language\":{\"description\":\"The DDL language; auto resolves the source with Japanese as the fallback.\",\"enum\":[\"ja\",\"en\",\"auto\"],\"title\":\"Language\",\"type\":\"string\"},\"source\":{\"description\":\"DDL source to inspect.\",\"maxLength\":100000,\"title\":\"Source\",\"type\":\"string\"}},\"required\":[\"source\",\"language\"],\"title\":\"DeclaredCanvasRatioRequest\",\"type\":\"object\"}",
+    "DeclaredCanvasRatioResponse": "{\"properties\":{\"declared\":{\"anyOf\":[{\"$ref\":\"#/components/schemas/DeclaredCanvasRatioValue\"},{\"type\":\"null\"}],\"description\":\"The first declared ratio, or null when absent.\"}},\"required\":[\"declared\"],\"title\":\"DeclaredCanvasRatioResponse\",\"type\":\"object\"}",
+    "DeclaredCanvasRatioValue": "{\"properties\":{\"height_units\":{\"description\":\"Reduced height term.\",\"minimum\":1.0,\"title\":\"Height Units\",\"type\":\"integer\"},\"width_units\":{\"description\":\"Reduced width term.\",\"minimum\":1.0,\"title\":\"Width Units\",\"type\":\"integer\"}},\"required\":[\"width_units\",\"height_units\"],\"title\":\"DeclaredCanvasRatioValue\",\"type\":\"object\"}",
     "DemoInstructionBody": "{\"properties\":{\"instruction_lang\":{\"default\":\"auto\",\"description\":\"Language of the instruction: ja, en, or auto. With auto, the language is read from seed_phrase, falling back to ui_lang. Any other value is refused with 422.\",\"title\":\"Instruction Lang\",\"type\":\"string\"},\"model\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"description\":\"Model to ask for the instruction. When omitted, the Stage 1 default model is used. A model not offered to the caller is refused with 403.\",\"title\":\"Model\"},\"seed_phrase\":{\"description\":\"The phrase the demo instruction is written from. Required, 1 to 1000 characters.\",\"maxLength\":1000,\"minLength\":1,\"title\":\"Seed Phrase\",\"type\":\"string\"},\"ui_lang\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"description\":\"The viewer's interface language, such as ja or en. It is the fallback when auto cannot tell the language from seed_phrase. Unsupported values fall back to ja.\",\"title\":\"Ui Lang\"}},\"required\":[\"seed_phrase\"],\"title\":\"DemoInstructionBody\",\"type\":\"object\"}",
     "DemoInstructionResponse": "{\"properties\":{\"instruction\":{\"description\":\"The generated demo instruction text, with surrounding quotation marks removed.\",\"title\":\"Instruction\",\"type\":\"string\"}},\"required\":[\"instruction\"],\"title\":\"DemoInstructionResponse\",\"type\":\"object\"}",
     "DemoSettingsBody": "{\"properties\":{\"interval_seconds\":{\"default\":30,\"description\":\"Seconds between demo runs, from 1 to 3600. Defaults to 30.\",\"maximum\":3600.0,\"minimum\":1.0,\"title\":\"Interval Seconds\",\"type\":\"integer\"},\"prompt_model\":{\"default\":\"google/gemma-4-31b-it\",\"description\":\"Prompt model used by demo runs. If the value carries a provider prefix, that prefix is used as the provider.\",\"minLength\":1,\"title\":\"Prompt Model\",\"type\":\"string\"},\"prompt_provider\":{\"default\":\"nvidia\",\"description\":\"Provider of the prompt model used by demo runs, such as `nvidia`. Must not be blank.\",\"minLength\":1,\"title\":\"Prompt Provider\",\"type\":\"string\"},\"save_db\":{\"default\":false,\"description\":\"Whether demo runs save their results to the database. Defaults to false.\",\"title\":\"Save Db\",\"type\":\"boolean\"},\"save_files\":{\"default\":false,\"description\":\"Whether demo runs save their result files. Defaults to false.\",\"title\":\"Save Files\",\"type\":\"boolean\"},\"seed_phrase\":{\"default\":\"日本の四季を感じさせる文章を40語以内で生成\",\"description\":\"Seed text that the demo prompt is built from, 1 to 1,000 characters.\",\"maxLength\":1000,\"minLength\":1,\"title\":\"Seed Phrase\",\"type\":\"string\"},\"timeout_seconds\":{\"default\":3600,\"description\":\"Time limit in seconds for a demo run, from 60 to 86400. Defaults to 3600.\",\"maximum\":86400.0,\"minimum\":60.0,\"title\":\"Timeout Seconds\",\"type\":\"integer\"}},\"title\":\"DemoSettingsBody\",\"type\":\"object\"}",
@@ -2564,5 +2581,5 @@
     "WorkPackImportResponse": "{\"properties\":{\"count\":{\"description\":\"Number of works the import added; the length of ids.\",\"title\":\"Count\",\"type\":\"integer\"},\"ids\":{\"description\":\"Ids of the works the import added.\",\"items\":{\"type\":\"string\"},\"title\":\"Ids\",\"type\":\"array\"}},\"required\":[\"ids\",\"count\"],\"title\":\"WorkPackImportResponse\",\"type\":\"object\"}",
     "WorkPackPlanResponse": "{\"properties\":{\"annotations\":{\"description\":\"Number of notes on works that the import would add.\",\"title\":\"Annotations\",\"type\":\"integer\"},\"colophons\":{\"description\":\"Number of colophons on lineage nodes that the import would add.\",\"title\":\"Colophons\",\"type\":\"integer\"},\"edges\":{\"description\":\"Number of lineage edges, the links from a parent node to a child node, that the import would add.\",\"title\":\"Edges\",\"type\":\"integer\"},\"nodes\":{\"description\":\"Number of lineage nodes the import would add.\",\"title\":\"Nodes\",\"type\":\"integer\"},\"refinements\":{\"description\":\"Number of refinements that the import would add.\",\"title\":\"Refinements\",\"type\":\"integer\"},\"skipped\":{\"description\":\"Number of works in the pack that the import would skip.\",\"title\":\"Skipped\",\"type\":\"integer\"},\"titles\":{\"description\":\"The start of the input text of the first five works the import would add, up to 100 characters each.\",\"items\":{\"type\":\"string\"},\"title\":\"Titles\",\"type\":\"array\"},\"works\":{\"description\":\"Number of works the import would add.\",\"title\":\"Works\",\"type\":\"integer\"}},\"required\":[\"works\",\"skipped\",\"nodes\",\"edges\",\"annotations\",\"colophons\",\"refinements\",\"titles\"],\"title\":\"WorkPackPlanResponse\",\"type\":\"object\"}"
   },
-  "digest": "ba7c4c8cfaf3d82dd6339fb4a4f222948712b67c9c9ef158ad32f9b6ce83698e"
+  "digest": "2258c940aede84da3ee1baca6728566d328f6052ab25e99276945ce36dae6597"
 }

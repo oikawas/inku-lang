@@ -128,7 +128,8 @@ PUBLIC = {  # every entry needs a reason
 #   the Server's work pack import; the count was not moved with them.
 #   -1 for POST /api/settings/models/validate, which nothing called (11-28 review C4).
 #   +1 for PATCH /api/history/{item_id}/title, the work title (2026-11-28).
-EXPECTED_ROUTE_COUNT = 158
+#   +1 for POST /api/ddl/declared-canvas-ratio, a core-backed read of DDL.
+EXPECTED_ROUTE_COUNT = 159
 
 
 def _guard_names(dependant, seen=None) -> set[str]:

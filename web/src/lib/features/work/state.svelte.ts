@@ -21,7 +21,9 @@ import { batchSettings } from '$lib/features/batch/settings.svelte';
 import { wildOverride } from '$lib/features/wild/render';
 import type { NumberedLine } from '$lib/features/batch/resume';
 import { getCanvasAspectOption, type CanvasAspectId } from '$lib/plugins/system/canvas-aspect';
-import { canvasRatioLabel, canvasRatioOfAspect, declaredCanvasRatio, sameCanvasRatio, type CanvasRatio } from '$lib/canvas-ratio';
+import { canvasRatioLabel, canvasRatioOfAspect, sameCanvasRatio, type CanvasRatio } from '$lib/canvas-ratio';
+import { readDeclaredCanvasRatio } from '$lib/canvas-ratio-api';
+import { instructionLangOf, resolveInstructionLang } from '$lib/instructionLang';
 import type { HistoryItem } from '$lib/historyManagerState.svelte';
 import type { ReplayComparison } from '$lib/features/history/replay';
 import type { SessionState } from '$lib/features/session/state.svelte';
@@ -1193,9 +1195,20 @@ export function createWorkState(deps: WorkStateDeps) {
 		const recordedWild = displayedHistoryItem?.render_wild ?? result?.render_wild ?? false;
 		const parentAspectId = canvasAspectDerivation?.fromAspectId
 			?? displayedHistoryItem?.render_canvas_aspect_id ?? result?.render_canvas_aspect_id ?? null;
-		const declared = declaredCanvasRatio(ddl);
-		const fitBasis = declared ?? (unedited && parentAspectId ? canvasRatioOfAspect(parentAspectId) : null);
 		const imageOrigin = !!(displayedHistoryItem?.image_ddl ?? result?.image_ddl ?? pipelineView?.image_ddl);
+		const savedLanguage = displayedHistoryItem?.instruction_lang_resolved ?? result?.instruction_lang_resolved;
+		const ddlLanguage = unedited && parentWorkId
+			? savedLanguage === 'ja' || savedLanguage === 'en' ? savedLanguage : 'auto'
+			: resolveInstructionLang(ddl, instructionLangOf(getLang()));
+		let declared: CanvasRatio | null;
+		try {
+			declared = imageOrigin ? null : await readDeclaredCanvasRatio(
+				apiFetch, ddl, ddlLanguage, describeApiError);
+		} catch (cause) {
+			reloadError = cause instanceof Error ? cause.message : String(cause);
+			return;
+		}
+		const fitBasis = declared ?? (unedited && parentAspectId ? canvasRatioOfAspect(parentAspectId) : null);
 		const fitChoice = imageOrigin ? 'fit' : await chooseCanvasFit(fitBasis, paperId);
 		if (fitChoice === null) return;
 		if (fitChoice === 'fit' && unedited && replayParentNodeId && parentWorkId) {

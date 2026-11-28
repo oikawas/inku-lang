@@ -53,6 +53,40 @@ const uploaded = (id: string) => ({ image_id: id, thumbnail: 'data:image/jpeg;ba
 
 const beforeReview = '画面比2:1。\n背景を黄で埋める。';
 const afterReview = '画面比2:1。\n背景を赤で埋める。';
+
+test('chooseCanvasFit asks only when the declared ratio differs', async () => {
+	let questions = 0;
+	const work = imageWork(async () => { throw new Error('no request expected'); }, {
+		requestConfirmation: (confirmation) => { questions++; confirmation.run(); }
+	});
+	assert.equal(await work.chooseCanvasFit(null, 'square'), 'stretch');
+	assert.equal(await work.chooseCanvasFit({ width: 1, height: 1 }, 'square'), 'stretch');
+	assert.equal(await work.chooseCanvasFit({ width: 16, height: 9 }, 'square'), 'fit');
+	assert.equal(questions, 1);
+});
+
+for (const [savedLanguage, expectedLanguage, edited] of [
+	['en', 'en', false], [null, 'auto', false], ['en', 'ja', true]
+] as const) {
+	test(`replay resolves the DDL language for saved=${savedLanguage} edited=${edited}`, async () => {
+		const source = 'Aspect ratio 16:9. 海。';
+		const calls: Array<Record<string, unknown>> = [];
+		const work = imageWork(async (path, init) => {
+			if (path === '/api/ddl/declared-canvas-ratio') {
+				calls.push(JSON.parse(String(init?.body)));
+				return Response.json({ declared: null });
+			}
+			return Response.json({ detail: 'stop after ratio' }, { status: 400 });
+		}, { ensureVisibleLineageParentId: async () => 'node' });
+		work.inputMode = 'single';
+		work.displayedHistoryItem = { id: 'saved', input: '', at: 1, svg: '<svg/>', score: { instructions: [] },
+			ddl: source, lineage_node_id: 'node', instruction_lang_resolved: savedLanguage };
+		work.ddl = source;
+		work.ddlGeneratedBaseline = edited ? 'other' : source;
+		await work.replay({ ddlEdit: edited });
+		assert.deepEqual(calls, [{ source, language: expectedLanguage }]);
+	});
+}
 test('the next drawing names the displayed parent unless detached', () => {
 	const work = imageWork(async () => { throw new Error('no request expected'); });
 	work.displayedHistoryItem = { ...recordedImage(), lineage_node_id: 'parent-node' };
@@ -120,6 +154,10 @@ for (const wild of [false, true]) {
 	test(`new instructions use the current tab's stroke limit (${wild})`, async () => {
 		const requests: Array<Record<string, unknown>> = [];
 		const work = imageWork(async (path, init) => {
+			if (path === '/api/ddl/declared-canvas-ratio') {
+				assert.deepEqual(JSON.parse(String(init?.body)), { source: '円を置く。', language: 'ja' });
+				return Response.json({ declared: null });
+			}
 			assert.equal(path, '/api/pipeline/variations');
 			requests.push(JSON.parse(String(init?.body)));
 			return Response.json({ detail: 'captured before provider' }, { status: 400 });

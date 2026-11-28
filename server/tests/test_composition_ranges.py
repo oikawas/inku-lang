@@ -56,3 +56,27 @@ def test_an_older_binding_returns_an_empty_table(monkeypatch):
         response = client.get("/api/composition/ranges")
     assert response.status_code == 200, response.text
     assert response.json() == {"schema": "inku.composition-ranges.v1", "ranges": []}
+
+
+def test_declared_canvas_ratio_uses_core_and_document_language(monkeypatch):
+    monkeypatch.setattr(render._db, "single_user_mode_enabled", lambda: False)
+    app = _app()
+    with TestClient(app) as client:
+        path = "/api/ddl/declared-canvas-ratio"
+        assert client.post(path, json={"source": "画面比16:9。", "language": "ja"}).status_code == 401
+        app.dependency_overrides[_current_user] = lambda: {"id": "author"}
+        for source, language, expected in [
+            ("画面比 ３２：１８。海。", "ja", {"width_units": 16, "height_units": 9}),
+            ("Aspect ratio 4:3. Sea.", "en", {"width_units": 4, "height_units": 3}),
+            ("Aspect ratio 16:9. 海。", "en", {"width_units": 16, "height_units": 9}),
+            ("Aspect ratio 16:9. 海。", "ja", None),
+            ("画面比\u008516:9。", "ja", {"width_units": 16, "height_units": 9}),
+            ("画面比\ufeff16:9。", "ja", None),
+            ("Aspect ratio 16:9. 海。", "auto", None),
+            ("Aspect ratio 16:9. Sea.", "auto", {"width_units": 16, "height_units": 9}),
+            ("海。", "ja", None),
+        ]:
+            response = client.post(path, json={"source": source, "language": language})
+            assert response.status_code == 200, response.text
+            assert response.json() == {"declared": expected}
+        assert client.post(path, json={"source": "sea", "language": "fr"}).status_code == 422

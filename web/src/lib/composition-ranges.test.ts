@@ -145,7 +145,9 @@ test('the existing replay action reserves one drawing before awaiting its saved 
 		const effectiveCanvasAspectId = () => 'square', startTimer = () => {}, stopTimer = () => {};
 		const currentOptions = () => ({ wild: 'off' }), wildOverride = (enabled) => ({ wild: enabled });
 		// A DDL without a ratio to go by is drawn without the fit question (DDL 26).
-		const declaredCanvasRatio = () => null, canvasRatioOfAspect = () => null;
+		const readDeclaredCanvasRatio = async () => null, canvasRatioOfAspect = () => null;
+		const apiFetch = async () => ({}), getLang = () => 'en', describeApiError = () => '';
+		const instructionLangOf = (lang) => lang, resolveInstructionLang = (_ddl, lang) => lang;
 		const chooseCanvasFit = async () => 'stretch', drawFittedSavedWork = async () => {};
 		const deps = { history: () => ({ clearSelection() {} }) }, t = () => ({ stageStructuring: () => '' });
 		${functions.join('\n')}

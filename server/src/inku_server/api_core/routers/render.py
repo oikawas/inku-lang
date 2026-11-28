@@ -85,6 +85,31 @@ def composition_ranges() -> CompositionRanges:
     return _pipeline_compat.composition_ranges()
 
 
+class DeclaredCanvasRatioRequest(BaseModel):
+    source: str = Field(max_length=100_000, description="DDL source to inspect.")
+    language: Literal["ja", "en", "auto"] = Field(
+        description="The DDL language; auto resolves the source with Japanese as the fallback.")
+
+
+class DeclaredCanvasRatioValue(BaseModel):
+    width_units: int = Field(ge=1, description="Reduced width term.")
+    height_units: int = Field(ge=1, description="Reduced height term.")
+
+
+class DeclaredCanvasRatioResponse(BaseModel):
+    declared: DeclaredCanvasRatioValue | None = Field(description="The first declared ratio, or null when absent.")
+
+
+@router.post("/api/ddl/declared-canvas-ratio", response_model=DeclaredCanvasRatioResponse,
+             summary="Read the declared canvas ratio")
+def declared_canvas_ratio(body: DeclaredCanvasRatioRequest) -> dict:
+    """Read the first canvas ratio declaration in the DDL's language without drawing. Requires a signed-in user."""
+    from ...persistence.composition_rules import ask
+
+    language = _resolve_instruction_lang(body.source, body.language)
+    return ask({"action": "declared_canvas_ratio", "source": body.source, "language": language})
+
+
 _LIMITS_FIELD_DESCRIPTION = (
     "Draw under these limits instead of the installation's settings. Missing keys "
     "keep their default, and each value is capped at today's setting -- a request "

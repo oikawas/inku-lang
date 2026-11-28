@@ -104,7 +104,7 @@
 		type CanvasAspectOption,
 		type CanvasFormatRegistryResponse,
 	} from '$lib/plugins/system/canvas-aspect';
-	import { declaredCanvasRatio } from '$lib/canvas-ratio';
+	import { readDeclaredCanvasRatio } from '$lib/canvas-ratio-api';
 	import {
 		type HistoryItem,
 		type Score
@@ -1899,7 +1899,8 @@ async function drawLineageDdlEdit(node: LineageNode, editedDdl: string, signal?:
 	const sourceText = node.history.source_text ?? node.history.input ?? '';
 	// An edited DDL that declares another ratio than the work's paper (DDL 26).
 	const paperId = lineageCanvasAspectId(node);
-	const fit = node.history.image_ddl ? 'fit' : await work.chooseCanvasFit(declaredCanvasRatio(nextDdl), paperId);
+	const fit = node.history.image_ddl ? 'fit' : await work.chooseCanvasFit(
+		await readDeclaredCanvasRatio(apiFetch, nextDdl, resolveInstructionLang(nextDdl, instructionLangOf(getLang())), describeApiError, signal), paperId);
 	if (fit === null) return false;
 	if (!(await work.selectHistoryAuthority(node.history.id, node.history.pipeline_variation_id, signal))) return true;
 	const view = await work.authorDdl(nextDdl, {
@@ -1925,7 +1926,8 @@ async function drawNewDdl(rawDdl: string, signal?: AbortSignal, importedPlugins?
 	// A DDL without a declaration is given the paper's; one written for
 	// another ratio is fitted into the paper or drawn to it (DDL 26).
 	const paperId = effectiveCanvasAspectId();
-	const fit = await work.chooseCanvasFit(declaredCanvasRatio(nextDdl), paperId);
+	const fit = await work.chooseCanvasFit(
+		await readDeclaredCanvasRatio(apiFetch, nextDdl, resolveInstructionLang(nextDdl, instructionLangOf(getLang())), describeApiError, signal), paperId);
 	if (fit === null) return false;
 	work.beginNewAuthoring();
 	await work.authorDdl(nextDdl, {

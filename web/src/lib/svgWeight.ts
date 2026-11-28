@@ -41,7 +41,21 @@ export type SvgWeight = {
  * page can be showing several copies of the same drawing side by side.
  */
 export function svgByteLength(svg: string): number {
-	return new TextEncoder().encode(svg).length;
+	// The UTF-8 length counted in place: encoding made a copy of the whole SVG
+	// each time, twice when the drawer was open (11-28 review E6). A lone
+	// surrogate counts 3, as TextEncoder writes it as U+FFFD.
+	let bytes = 0;
+	for (let i = 0; i < svg.length; i += 1) {
+		const code = svg.charCodeAt(i);
+		if (code < 0x80) bytes += 1;
+		else if (code < 0x800) bytes += 2;
+		else if (code >= 0xd800 && code <= 0xdbff && i + 1 < svg.length
+			&& (svg.charCodeAt(i + 1) & 0xfc00) === 0xdc00) {
+			bytes += 4;
+			i += 1;
+		} else bytes += 3;
+	}
+	return bytes;
 }
 
 export function measureSvgWeight(svg: string): SvgWeight {

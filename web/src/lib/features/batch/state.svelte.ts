@@ -709,7 +709,10 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 			publishFailureReport();
 			if (!interrupted && isCurrent() && !(retrying && snapshot.pending.some((line) =>
 				!paintLines.some((item) => item.line === line.line)))) this.interruptedSnapshot = null;
-			await this.refreshResume();
+			// With a lease the record still says running until it is finished
+			// below, which reads it again; this read was thrown away (11-28
+			// review E6).
+			if (!lease) await this.refreshResume();
 		} finally {
 			if (lease) {
 				const unfinishedBeforeRetry = retrying && snapshot.pending.some((line) =>

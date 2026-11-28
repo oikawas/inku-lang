@@ -32,6 +32,7 @@ function harness(responder: (path: string, init?: RequestInit) => Promise<Respon
 	let focusedLineageNodeId: string | null = 'node-1';
 
 	const manager = {
+		open: true,
 		starredOnly: false,
 		forRevisionOnly: false,
 		forShareOnly: false,
@@ -198,6 +199,21 @@ test('T-288: bulk lifecycle mutations keep endpoint, refresh, and displayed-work
 		assert.ok(h.projections.includes(item.expectedProjection), item.path);
 		assert.deepEqual(h.refreshes.slice(0, 4), ['strip:0:', 'trash', 'manager', 'lineage:node-1']);
 	}
+});
+
+test('a closed library is not read again after a change; it reads when it opens (11-28 review E6)', async () => {
+	const h = harness(async () => new Response(null, { status: 204 }));
+	h.manager.open = false;
+	await h.mutations.postIds('/api/history/trash', ['work-1']);
+	assert.deepEqual(h.refreshes.slice(0, 3), ['strip:0:', 'trash', 'lineage:node-1']);
+	assert.ok(!h.refreshes.includes('manager'));
+
+	const marked = harness(async () => jsonResponse(work({ starred: false })));
+	marked.manager.open = false;
+	marked.browsing.starredOnly = true;
+	marked.manager.starredOnly = true;
+	await marked.mutations.toggleStar(work({ starred: true }));
+	assert.deepEqual(marked.refreshes, ['strip:0:work-1']);
 });
 
 test('T-288: removing the displayed work reseats the canvas on the refreshed strip', async () => {

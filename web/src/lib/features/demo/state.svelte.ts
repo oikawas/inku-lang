@@ -12,6 +12,9 @@ import type {
 
 class DemoInstructionAdmissionError extends Error {}
 
+/** The longest wait before the demo tries a failed cycle again. */
+export const DEMO_RETRY_MAX_MS = 30_000;
+
 type DemoSavedWork = {
 	id: string;
 	at: number;
@@ -86,6 +89,10 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 	private runIdentity = 0;
 	private settingsRevision = 0;
 	private settingsSave = 0;
+	// The settings the server last answered or was last sent. A run saves the
+	// settings at the head of every cycle; an unchanged set is not sent again
+	// (11-28 review E6: a PUT every 30 s, every second at the shortest).
+	private savedSettingsJson: string | null = null;
 	private activeRefreshAfterRun: (() => Promise<void>) | null = null;
 
 	constructor(deps: DemoStateDependencies) {
@@ -127,6 +134,7 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 			await loadModelReferences([{action: 'split_ref', ref: saved.prompt_model || DEFAULT_DEMO_SETTINGS.prompt_model}]);
 			if (revision !== this.settingsRevision || !this.deps.signedIn()) return;
 			this.settings = this.normalizeSettings(saved);
+			this.savedSettingsJson = JSON.stringify(this.settings);
 			this.settingsLoaded = true;
 		} catch (cause) {
 			if (revision !== this.settingsRevision) return;
@@ -152,6 +160,9 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 		const next = this.normalizeSettings(settings);
 		this.settings = next;
 		if (!this.deps.signedIn() || !this.settingsLoaded) return;
+		const nextJson = JSON.stringify(next);
+		if (nextJson === this.savedSettingsJson) return;
+		this.savedSettingsJson = nextJson;
 		try {
 			const response = await this.deps.apiFetch('/api/auth/me/demo-settings', {
 				method: 'PUT',
@@ -163,7 +174,10 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 			await loadModelReferences([{action: 'split_ref', ref: saved.prompt_model || DEFAULT_DEMO_SETTINGS.prompt_model}]);
 			if (revision !== this.settingsRevision || save !== this.settingsSave || !this.deps.signedIn()) return;
 			this.settings = this.normalizeSettings(saved);
+			this.savedSettingsJson = JSON.stringify(this.settings);
 		} catch (cause) {
+			// Unknown what the server holds now: the next save sends again.
+			if (save === this.settingsSave) this.savedSettingsJson = null;
 			this.warn('failed to save demo settings', cause);
 		}
 	}
@@ -192,6 +206,7 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 	resetForSignedOut(): void {
 		this.settingsRevision++;
 		this.settings = { ...DEFAULT_DEMO_SETTINGS };
+		this.savedSettingsJson = null;
 		this.settingsLoaded = false;
 	}
 
@@ -214,6 +229,10 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 		this.resetRunProjection();
 		this.running = true;
 		const timeoutAt = this.now() + this.normalizeSettings(this.settings).timeout_seconds * 1000;
+		// Failures in a row: the retry waits 1, 2, 4 ... up to 30 seconds. It
+		// retried every second until the run's time ran out, up to 24 hours
+		// (11-28 review E6).
+		let failures = 0;
 
 		while (this.isCurrent(runId) && this.now() < timeoutAt) {
 			const startedAt = this.now();
@@ -248,6 +267,7 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 				if (!this.isCurrent(runId)) break;
 
 				this.adoptResult(result);
+				failures = 0;
 				options.onLatestResult(result, prompt);
 				if (settings.save_db) {
 					await options.refreshAfterServerSave();
@@ -268,8 +288,13 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 				this.currentStartedAt = null;
 				this.error = cause instanceof Error ? cause.message : String(cause);
 				if (cause instanceof DemoInstructionAdmissionError) break;
-				const retryDelayMs = Math.min(1000, Math.max(0, timeoutAt - this.now()));
-				if (retryDelayMs > 0) await this.sleep(retryDelayMs);
+				failures += 1;
+				const backoffMs = Math.min(DEMO_RETRY_MAX_MS, 1000 * 2 ** Math.min(failures - 1, 5));
+				const retryAt = this.now() + Math.min(backoffMs, Math.max(0, timeoutAt - this.now()));
+				// One second at a time, so Stop does not wait out the backoff.
+				while (this.isCurrent(runId) && this.now() < retryAt) {
+					await this.sleep(Math.min(1000, retryAt - this.now()));
+				}
 			}
 		}
 

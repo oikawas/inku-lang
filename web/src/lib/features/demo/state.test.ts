@@ -424,3 +424,68 @@ test('a settings response arriving after sign-out cannot restore the previous ac
 	assert.equal(state.settingsLoaded, false);
 	assert.notEqual(state.settings.prompt_model, 'legacy-model');
 });
+
+test('a run does not send unchanged settings again each cycle (11-28 review E6)', async () => {
+	let now = 0;
+	const puts: unknown[] = [];
+	let painted = 0;
+	const state = new DemoState({
+		apiFetch: async (path, init) => {
+			if (path === '/api/demo/instruction') return jsonResponse({ instruction: 'prompt' });
+			if (init?.method === 'PUT') {
+				const body = JSON.parse(String(init.body));
+				puts.push(body);
+				return jsonResponse(body);
+			}
+			return jsonResponse({ ...state.settings, interval_seconds: 1 });
+		},
+		signedIn: () => true,
+		instructionLang: () => 'en',
+		uiLang: () => 'en',
+		describeApiError: (_detail, status) => `HTTP ${status}`,
+		now: () => now,
+		sleep: async (ms) => { now += ms; },
+	});
+	await state.loadSettings();
+	await state.start(runOptions({
+		paintInstruction: async () => {
+			painted += 1;
+			if (painted === 3) state.stop();
+			return paintedResult();
+		},
+	}));
+	assert.equal(painted, 3);
+	assert.equal(puts.length, 0, 'the loaded settings are not sent back');
+
+	await state.saveSettings({ ...state.settings, seed_phrase: 'another seed' });
+	await state.saveSettings({ ...state.settings });
+	assert.equal(puts.length, 1, 'a change is sent once');
+});
+
+test('a failing demo waits longer after each failure, up to 30 seconds (11-28 review E6)', async () => {
+	let now = 0;
+	const sleeps: number[] = [];
+	let asked = 0;
+	const state = new DemoState({
+		apiFetch: async () => {
+			asked += 1;
+			if (asked === 8) state.stop();
+			return jsonResponse({ detail: 'busy' }, 503);
+		},
+		signedIn: () => false,
+		instructionLang: () => 'en',
+		uiLang: () => 'en',
+		describeApiError: (_detail, status) => `HTTP ${status}`,
+		now: () => now,
+		sleep: async (ms) => { sleeps.push(ms); now += ms; },
+	});
+	state.settings = { ...state.settings, timeout_seconds: 3600 };
+	const askedAt: number[] = [];
+	const fetchBefore = state['deps'].apiFetch;
+	state['deps'].apiFetch = async (path: string, init?: RequestInit) => { askedAt.push(now); return fetchBefore(path, init); };
+	await state.start(runOptions());
+	// Each wait is slept a second at a time, so Stop is answered at once.
+	assert.ok(sleeps.every((ms) => ms <= 1000));
+	const gaps = askedAt.slice(1).map((at, i) => at - askedAt[i]);
+	assert.deepEqual(gaps, [1000, 2000, 4000, 8000, 16000, 30000, 30000]);
+});

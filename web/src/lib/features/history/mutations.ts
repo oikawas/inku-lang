@@ -30,6 +30,8 @@ export class HistoryMutationError extends Error {
 }
 
 type HistoryMutationManager = {
+	/** Whether the library is showing; a closed one reads again when it opens. */
+	open: boolean;
 	starredOnly: boolean;
 	forRevisionOnly: boolean;
 	forShareOnly: boolean;
@@ -122,7 +124,7 @@ export class HistoryMutations {
 				if (!updated.starred) this.deps.browsing.clearStarredFilter();
 				refreshes.push(this.deps.browsing.fetchOffset(0, { anchorId: updated.id }));
 			}
-			if (this.deps.browsing.manager.starredOnly) {
+			if (this.deps.browsing.manager.open && this.deps.browsing.manager.starredOnly) {
 				refreshes.push(this.deps.browsing.manager.fetch());
 			}
 			if (refreshes.length > 0) await Promise.all(refreshes);
@@ -176,7 +178,7 @@ export class HistoryMutations {
 				if (!updated.for_revision) this.deps.browsing.clearForRevisionFilter();
 				refreshes.push(this.deps.browsing.fetchOffset(0, { anchorId: updated.id }));
 			}
-			if (this.deps.browsing.manager.forRevisionOnly) {
+			if (this.deps.browsing.manager.open && this.deps.browsing.manager.forRevisionOnly) {
 				refreshes.push(this.deps.browsing.manager.fetch());
 			}
 			if (refreshes.length > 0) await Promise.all(refreshes);
@@ -212,7 +214,7 @@ export class HistoryMutations {
 				if (!updated.for_share) this.deps.browsing.clearForShareFilter();
 				refreshes.push(this.deps.browsing.fetchOffset(0, { anchorId: updated.id }));
 			}
-			if (this.deps.browsing.manager.forShareOnly) {
+			if (this.deps.browsing.manager.open && this.deps.browsing.manager.forShareOnly) {
 				refreshes.push(this.deps.browsing.manager.fetch());
 			}
 			if (refreshes.length > 0) await Promise.all(refreshes);
@@ -260,10 +262,12 @@ export class HistoryMutations {
 		}
 
 		this.deps.browsing.manager.selectedIds = [];
+		// A closed library is read again when it opens (`openWith`); reading it
+		// here too was thrown away (11-28 review E6).
 		await Promise.all([
 			this.deps.browsing.fetchOffset(this.deps.browsing.offset),
 			this.deps.browsing.fetchTrashPage(),
-			this.deps.browsing.manager.fetch()
+			...(this.deps.browsing.manager.open ? [this.deps.browsing.manager.fetch()] : [])
 		]);
 		const focusedNodeId = this.deps.focusedLineageNodeId();
 		if (focusedNodeId) await this.deps.reloadLineage(focusedNodeId);

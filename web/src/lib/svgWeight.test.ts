@@ -191,3 +191,10 @@ test('T-71  and the drawer shows that measurement, not a second one of its own',
 	assert.doesNotMatch(PANEL, /new TextEncoder\(/);
 	assert.equal(svgByteLength('<svg>絵</svg>'), measureSvgWeight('<svg>絵</svg>').bytes);
 });
+
+test('the byte length is the UTF-8 length TextEncoder gives, without encoding (11-28 review E6)', () => {
+	const samples = ['', '<svg/>', 'あい', 'é', '😀<path d="M0 0"/>', 'a\ud800b', '\udc00', 'x\ud83d', 'é'.repeat(1000)];
+	for (const sample of samples) {
+		assert.equal(svgByteLength(sample), new TextEncoder().encode(sample).length, JSON.stringify(sample));
+	}
+});

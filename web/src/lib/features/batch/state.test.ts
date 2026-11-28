@@ -891,3 +891,28 @@ test('a dismissed lease stays hidden after refresh and a new batch remains eligi
 		else Reflect.deleteProperty(globalThis, 'localStorage');
 	}
 });
+
+test('a leased run reads the batch record once when it ends (11-28 review E6)', async () => {
+	let reads = 0;
+	const state = new BatchState({
+		apiFetch: async (path, init) => {
+			if (path === '/api/pipeline/batches' && init?.method === 'POST') return jsonResponse({ lease: 'lease-1' });
+			if (path.startsWith('/api/pipeline/batches/')) return jsonResponse({ ok: true });
+			if (path === '/api/pipeline/batches') {
+				reads += 1;
+				return jsonResponse({ batches: [] });
+			}
+			if (path.startsWith('/api/history')) return jsonResponse({ items: [] });
+			if (path === '/api/pipeline/activity') return jsonResponse({ executions: [] });
+			throw new Error(`unexpected ${path}`);
+		},
+		signedIn: () => true, paintable: (text) => !!text.trim(), setFailureReport: () => {},
+	});
+	state.input = 'first\nsecond';
+	await state.run({
+		canvasAspectId: 'square', maxRetries: 0,
+		paintLine: async (_text, options) => result(options.batchLineNumber ?? 1),
+		onLatestResult: () => {}, refreshAfterServerSave: async () => {}, refreshAfterRun: async () => {},
+	});
+	assert.equal(reads, 1);
+});

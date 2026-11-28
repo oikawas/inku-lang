@@ -143,6 +143,21 @@ export class SessionState {
 		return true;
 	}
 
+	/** PATCH the caller's own settings and read the account back; a refusal throws with its detail.
+	 *  Five setters wrote these lines each (11-28 review F, W2-10). */
+	private async patchMySettings(body: Record<string, unknown>): Promise<UserItem> {
+		const response = await this.deps.apiFetch('/api/auth/me/settings', {
+			method: 'PATCH',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(body)
+		});
+		if (!response.ok) {
+			const data = await response.json().catch(() => ({})) as { detail?: unknown };
+			throw new Error(this.deps.describeApiError(data.detail, response.status));
+		}
+		return await response.json() as UserItem;
+	}
+
 	updateGenerationCount(count: number): void {
 		if (this.currentUser) this.currentUser = { ...this.currentUser, image_generation_count: count };
 	}
@@ -379,16 +394,7 @@ export class SessionState {
 		};
 		downloadFolderSettings.applyUser(this.currentUser);
 		try {
-			const response = await this.deps.apiFetch('/api/auth/me/settings', {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify(body)
-			});
-			if (!response.ok) {
-				const data = await response.json().catch(() => ({})) as { detail?: unknown };
-				throw new Error(this.deps.describeApiError(data.detail, response.status));
-			}
-			const actor = await response.json() as UserItem;
+			const actor = await this.patchMySettings(body);
 			if (this.acceptSettingsUpdate(token, actor)) downloadFolderSettings.applyUser(actor);
 		} catch (cause) {
 			if (this.currentUser?.id === previous.id) {
@@ -418,16 +424,7 @@ export class SessionState {
 		this.darkMode = nextDarkMode;
 		this.currentUser = { ...this.currentUser, ui_theme: nextDarkMode ? 'dark' : 'light' };
 		try {
-			const response = await this.deps.apiFetch('/api/auth/me/settings', {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ ui_theme: nextDarkMode ? 'dark' : 'light' })
-			});
-			if (!response.ok) {
-				const data = await response.json().catch(() => ({})) as { detail?: unknown };
-				throw new Error(this.deps.describeApiError(data.detail, response.status));
-			}
-			const actor = await response.json() as UserItem;
+			const actor = await this.patchMySettings({ ui_theme: nextDarkMode ? 'dark' : 'light' });
 			if (this.acceptSettingsUpdate(token, actor)) {
 				this.applyUserTheme(actor);
 				this.applyDownloadFolderSettings(actor);
@@ -453,16 +450,7 @@ export class SessionState {
 		this.currentUser = { ...this.currentUser, ui_mode: nextMode, ui_custom: normalizedCustom };
 		this.deps.onVisibilityChanged(resolveUiVisibility(nextMode, normalizedCustom));
 		try {
-			const response = await this.deps.apiFetch('/api/auth/me/settings', {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ ui_mode: nextMode, ui_custom: normalizedCustom })
-			});
-			if (!response.ok) {
-				const data = await response.json().catch(() => ({})) as { detail?: unknown };
-				throw new Error(this.deps.describeApiError(data.detail, response.status));
-			}
-			const actor = await response.json() as UserItem;
+			const actor = await this.patchMySettings({ ui_mode: nextMode, ui_custom: normalizedCustom });
 			const savedCustom = normalizeUiCustom(actor.ui_custom);
 			const customMatches = UI_VISIBILITY_KEYS.every((key) => savedCustom[key] === normalizedCustom[key]);
 			if (actor.ui_mode !== nextMode || !customMatches) throw new Error('UI mode settings were not persisted by the server');
@@ -489,16 +477,7 @@ export class SessionState {
 		this.historyStripFieldsSaveError = false;
 		this.currentUser = { ...this.currentUser, history_strip_fields: next };
 		try {
-			const response = await this.deps.apiFetch('/api/auth/me/settings', {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ history_strip_fields: next })
-			});
-			if (!response.ok) {
-				const data = await response.json().catch(() => ({})) as { detail?: unknown };
-				throw new Error(this.deps.describeApiError(data.detail, response.status));
-			}
-			const actor = await response.json() as UserItem;
+			const actor = await this.patchMySettings({ history_strip_fields: next });
 			const saved = normalizeHistoryStripFields(actor.history_strip_fields);
 			if (saved.length !== next.length || saved.some((field, index) => field !== next[index])) {
 				throw new Error('history strip fields were not persisted by the server');
@@ -520,16 +499,7 @@ export class SessionState {
 		this.tooltipsSaving = true;
 		this.currentUser = { ...this.currentUser, tooltips_enabled: enabled };
 		try {
-			const response = await this.deps.apiFetch('/api/auth/me/settings', {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ tooltips_enabled: enabled })
-			});
-			if (!response.ok) {
-				const data = await response.json().catch(() => ({})) as { detail?: unknown };
-				throw new Error(this.deps.describeApiError(data.detail, response.status));
-			}
-			const actor = await response.json() as UserItem;
+			const actor = await this.patchMySettings({ tooltips_enabled: enabled });
 			if (actor.tooltips_enabled !== enabled) throw new Error('Tooltip settings were not persisted by the server');
 			this.acceptSettingsUpdate(token, actor);
 		} catch (cause) {

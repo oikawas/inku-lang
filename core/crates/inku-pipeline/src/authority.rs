@@ -158,11 +158,6 @@ impl VariationAuthorityState {
         )
     }
 
-    /// Propose committing a description edit while description remains authoritative.
-    pub fn propose_description_edit(&self, expected_revision: u64) -> AuthorityTransitionOutcome {
-        self.propose_description_write(AuthorityAction::CommitDescriptionEdit, expected_revision)
-    }
-
     /// Propose committing visible DDL produced by an explicit Stage 1 regeneration.
     pub fn propose_stage1_result_commit(
         &self,
@@ -282,7 +277,6 @@ impl std::error::Error for AuthorityStateValidationError {}
 #[serde(rename_all = "snake_case")]
 pub enum AuthorityAction {
     CommitUserDdlMutation,
-    CommitDescriptionEdit,
     CommitStage1Result,
 }
 
@@ -441,11 +435,11 @@ mod tests {
             }
         ));
 
-        let description = undo.next_state.propose_description_edit(2);
+        let description = undo.next_state.propose_stage1_result_commit(2);
         assert!(matches!(
             description.result,
             AuthorityTransitionResult::Forbidden {
-                action: AuthorityAction::CommitDescriptionEdit,
+                action: AuthorityAction::CommitStage1Result,
                 authority: AuthoringAuthority::DdlAuthoritative,
                 revision: 2
             }

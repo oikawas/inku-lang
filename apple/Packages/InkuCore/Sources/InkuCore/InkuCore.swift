@@ -380,11 +380,6 @@ public enum InkuCore {
         InkuCoreBindings.renderSaved(inputBytes: input)
     }
 
-    public static func renderCompiledSvgLimited(_ input: Data, maxSvgBytes: UInt64) -> (json: Data, svg: String?) {
-        let output = InkuCoreBindings.renderCompiledSvgLimited(inputBytes: input, maxSvgBytes: maxSvgBytes)
-        return (output.jsonBytes, output.svg)
-    }
-
     public static func renderSavedSvgLimited(_ input: Data, maxSvgBytes: UInt64) -> (json: Data, svg: String?) {
         let output = InkuCoreBindings.renderSavedSvgLimited(inputBytes: input, maxSvgBytes: maxSvgBytes)
         return (output.jsonBytes, output.svg)

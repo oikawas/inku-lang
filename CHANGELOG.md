@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- The `reasoning.effort: high` that v2.15.412 added to the ChatGPT plan's drawing requests is removed; the plan answers at its default, medium, again. Over the same 10 descriptions drawn again, the thinking output grew two to three times, but the items read, the things composed, the share of thin marks and the drawn area hardly moved, while a work's median time rose from 145 to 298 seconds and more sends were retried (draw session, 2026-11-28).
+
 - Swift's drawing defaults show "Not set" for a model this device cannot choose, as Android does; an unpublished ChatGPT model was shown by name. The model rows of the composition-and-laws and redraw dialogs also read "Not set" for such a model, so the held paint buttons have a visible reason. On iPad and Mac, the refinement dialogs show failures above the options, where the empty placeholder no longer hides them.
 
 - Swift copies the models published by the ChatGPT connection into the settings at start. Until now the model pickers, on iPad for example, offered no ChatGPT model before the ChatGPT settings screen was opened. For an old work without saved conditions, "Another composition" is held with the same reason as the other redraws, and its dialog shows that reason instead of staying at "Checking the original work's settings".

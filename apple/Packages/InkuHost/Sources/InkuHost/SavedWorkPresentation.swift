@@ -42,21 +42,22 @@ public struct SavedWorkPresentation: Sendable {
 
 enum SavedPresentation {
     /// Server `_SYSTEM_PROMPT_STAGES`: the actions the prompt tab shows, in the order a work calls them.
-    static let promptStages = [("select_description_catalog", "catalog_reading"), ("select_description_catalog", "catalog"), ("read_description", "reading"), ("compose_description", "description_composition"),
-                               ("write_description_ddl", "description_ddl"), ("review_description_ddl", "description_review"),
-                               ("select_image_catalog", "image_catalog"), ("write_image_ddl", "image_ddl"),
-                               ("review_image_ddl", "image_review"), ("generate_sketch", "sketch"), ("generate_normalized_ddl", "stage1"),
-                               ("read_composition", "composition"), ("choose_laws", "laws"), ("choose_colors", "colors"),
-                               ("complete_visible_ddl_holes", "stage2")]
+    static let promptStages: [(String, String)] = {
+        let actions = ["select_description_catalog", "select_description_catalog", "read_description", "compose_description",
+                       "write_description_ddl", "review_description_ddl", "select_image_catalog", "write_image_ddl",
+                       "review_image_ddl", "generate_sketch", "generate_title", "generate_normalized_ddl",
+                       "read_composition", "choose_laws", "choose_colors", "complete_visible_ddl_holes"]
+        return actions.enumerated().compactMap { index, action in
+            let promptID = index == 0 ? "inku.description-color-reading-prompt.v1" : nil
+            return ProviderWire.effectInfo(tag: action, promptID: promptID)?["prompt_stage"].string.map { (action, $0) }
+        }
+    }()
     /// A work saved before 2026-10-13 kept Stage 1 and Stage 2 only.
     static let earlierPromptStages = ["stage1", "stage2"]
 
     static func promptStage(for record: ExactJSON) -> String? {
         guard let action = record["action"].string else { return nil }
-        if action == "select_description_catalog" {
-            return record["prompt"]["prompt_id"].string == "inku.description-color-reading-prompt.v1" ? "catalog_reading" : "catalog"
-        }
-        return promptStages.first { $0.0 == action }?.1
+        return ProviderWire.effectInfo(tag: action, promptID: record["prompt"]["prompt_id"].string)?["prompt_stage"].string
     }
 
     static func replay(context: ExactJSON, rendered: ExactJSON) throws -> ExactJSON {

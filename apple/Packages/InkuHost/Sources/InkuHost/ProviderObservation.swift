@@ -31,18 +31,10 @@ public struct ProviderActionIdentity: Codable, Sendable, Hashable {
 
 public enum ProviderObservationStage: String, Codable, Sendable {
     // Server `provider_stage_record`: the reading, the laws and the colors use Stage 1's model and are timed apart from it.
-    case stage1, composition, laws, colors, stage2, image, read_and_draw
+    case stage1, sketch, catalog, title, composition, laws, colors, stage2, image, read_and_draw
     public init?(action: String) {
-        switch action {
-        case "read_description", "compose_description", "write_description_ddl", "review_description_ddl": self = .read_and_draw
-        case "read_composition": self = .composition
-        case "choose_laws": self = .laws
-        case "choose_colors": self = .colors
-        case "select_image_catalog", "write_image_ddl", "review_image_ddl": self = .image
-        case "complete_visible_ddl_holes": self = .stage2
-        case "generate_sketch", "select_description_catalog", "generate_normalized_ddl": self = .stage1
-        default: return nil
-        }
+        guard let stage = ProviderWire.effectInfo(tag: action)?["stage"].string else { return nil }
+        self.init(rawValue: stage)
     }
 }
 
@@ -72,6 +64,9 @@ public struct ProviderAttemptMetric: Codable, Sendable, Equatable {
     public let identity: ProviderActionIdentity
     public let action: String
     public let stage: ProviderObservationStage
+    public var displayStage: ProviderObservationStage {
+        stage == .stage1 ? (ProviderObservationStage(action: action) ?? stage) : stage
+    }
     public let requestedModelReference: String
     public var providerID: String?
     public var model: String?

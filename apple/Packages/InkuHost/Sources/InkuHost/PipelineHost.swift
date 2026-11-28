@@ -1153,8 +1153,7 @@ private actor ExecutionDriver {
                         try await advance(.object(["tag": .string("effect_result"), "result": result]))
                         try emitProgress(progress, view: makeView()); await gate.unlock()
                     } catch { await gate.unlock(); throw error }
-                } else if ["generate_sketch", "select_description_catalog", "generate_normalized_ddl", "read_composition",
-                           "choose_laws", "choose_colors", "complete_visible_ddl_holes", "select_image_catalog", "write_image_ddl", "review_image_ddl", "read_description", "compose_description", "write_description_ddl", "review_description_ddl"].contains(tag) {
+                } else if ProviderWire.providerEffectTags.contains(tag) {
                     if !allowProvider {
                         restored = true; driving = false
                         do {

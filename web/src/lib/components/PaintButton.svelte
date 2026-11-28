@@ -1,19 +1,15 @@
 <script lang="ts">
 	type Props = {
 		disabled?: boolean;
-		/** The ▶ mark. Off for buttons that repeat a drawing rather than start one. */
-		icon?: boolean;
-		/** Full panel width (the main paint button) or shrink to the label. */
-		block?: boolean;
 		onclick: () => void | Promise<void>;
 		children: import('svelte').Snippet;
 	};
 
-	let { disabled = false, icon = true, block = true, onclick, children }: Props = $props();
+	let { disabled = false, onclick, children }: Props = $props();
 </script>
 
-<button class="paint-btn" class:block {onclick} {disabled}>
-	{#if icon}<span class="paint-icon" aria-hidden="true">▶</span>{/if}
+<button class="paint-btn block" {onclick} {disabled}>
+	<span class="paint-icon" aria-hidden="true">▶</span>
 	<span>{@render children()}</span>
 </button>
 

@@ -6,7 +6,6 @@
 	type Props = {
 		catalogs: ColorCatalog[];
 		selectedCatalog: string;
-		currentCatalog: ColorCatalog;
 		onSelectCatalog: (id: string) => void;
 		onCancel: () => void;
 		onConfirm: () => void;
@@ -15,7 +14,6 @@
 
 	let {
 		selectedCatalog,
-		currentCatalog: _currentCatalog,
 		catalogs,
 		onSelectCatalog,
 		onCancel,

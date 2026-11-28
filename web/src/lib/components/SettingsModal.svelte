@@ -82,7 +82,6 @@
 		onUpdateExportTemplate: (id: string, patch: Partial<ExportTemplate>) => boolean | Promise<boolean>;
 		onRemoveExportTemplate: (id: string) => boolean | Promise<boolean>;
 		onConfirmModelSelection: () => void;
-		onOpenModelSelection: () => void;
 	};
 
 	let {
@@ -134,7 +133,6 @@
 		onUpdateExportTemplate,
 		onRemoveExportTemplate,
 		onConfirmModelSelection,
-		onOpenModelSelection,
 	}: Props = $props();
 
 	const settingsMode = $derived(settings.mode);

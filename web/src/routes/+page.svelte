@@ -15,7 +15,6 @@
 	import { stableCompletionWork } from '$lib/features/ddl-editor/completion-range-states';
 	import { ddlWorkKey } from '$lib/features/ddl-editor/work-key';
 	import { pluginDisplayName } from '$lib/plugin-names';
-	import { limitNotesToShow } from '$lib/limitNotes';
 	import { hydrateSaijiki, hydrateSaijikiEn, hydrateSaijikiBundles, type SaijikiBundle } from '$lib/saijiki';
 	import { SURFACE_PREVIEWS, HANDLING_PREVIEWS, FINENESS_PREVIEWS, UNDERLAYER_PREVIEWS, localizePreview, shapeSvg, type PreviewEntry } from '$lib/saijiki-surface';
 	import { instructionLangOf, resolveInstructionLang, type ResolvedInstructionLang } from '$lib/instructionLang';
@@ -33,11 +32,9 @@
 	import type { LineageNode } from '$lib/features/history/types';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import { holeCompletionIssues } from '$lib/features/pipeline/hole-completion';
-	import { DEFAULT_SKETCH_MODE, normalizeSketchGrain, normalizeSketchState, sketchGrainLabel, sketchModeLabel, sketchModeOf, sketchStateNote, type SketchMode, type SketchState } from '$lib/sketch';
+	import { normalizeSketchGrain, sketchGrainLabel, sketchModeLabel, sketchModeOf, sketchStateNote, type SketchMode } from '$lib/sketch';
 	import { readingStateNote } from '$lib/draw-route';
-	import { composeFallbackReason, composeFallbackState, composeFallbackValue } from '$lib/composeFallback';
-	import { needsFallbackRefineConfirm, rememberFallbackRefineConfirm, type FallbackRefineParent } from '$lib/fallbackRefineGate';
-	import { submitDerivationKind as submitDerivationKindOf, type DerivationKind } from '$lib/derivation';
+	import { composeFallbackValue } from '$lib/composeFallback';
 	import DdlViewer from '$lib/components/DdlViewer.svelte';
 	import { readCompositionRanges, type CompositionRange, type RangePreview } from '$lib/composition-ranges';
 	import HistoryStrip from '$lib/components/HistoryStrip.svelte';
@@ -50,24 +47,13 @@
 	import { pipelineAttentionReason } from '$lib/features/pipeline/attention';
 	import RunStatus from '$lib/components/RunStatus.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
-	import { toggleHistoryStripField, type HistoryStripField } from '$lib/historyStripFields';
-	import {
-		modelDisplayName,
-		modelShortName,
-		modelStripName,
-		qualifiedModelRef,
-		splitModelReference,
-		type Provider,
-		type ProviderGroup,
-		type ModelLabel,
-		type ModelOption
-	} from '$lib/models';
+	import { toggleHistoryStripField } from '$lib/historyStripFields';
+	import { modelDisplayName, modelShortName, modelStripName, qualifiedModelRef, splitModelReference, type Provider, type ProviderGroup, type ModelLabel } from '$lib/models';
 	import { setModelLabelTable } from '$lib/modelMeta';
 	import { clearChatGPTReferences, clearModelReferences, configureModelReferences, disableModelReferences, loadModelReferences, refreshModelReferences, type ReferenceQuery } from '$lib/modelReferences';
 	import { t, getLang, initLang } from '$lib/i18n/index.svelte';
 	import { initMascot } from '$lib/mascot.svelte';
 	import { FALLBACK_CATALOG, catalogById, catalogNameplate, type ColorCatalog, type ColorCatalogsResponse } from '$lib/colors';
-	import { createElapsed } from '$lib/elapsed.svelte';
 	import { describeApiErrorDetail } from '$lib/apiError';
 	import { modelReadiness } from '$lib/model-readiness';
 	import { createApiFetch } from '$lib/transport/api-fetch';
@@ -89,19 +75,13 @@
 	import { bindColorCatalogFallback } from '$lib/features/color-catalog/render';
 	import { AUTO_CATALOG_ID, bindColorCatalogRenderState, colorCatalogOverride, resolveCatalogId } from '$lib/features/color-catalog/render';
 	import { renderSettingsPayload } from '$lib/features/render-payload';
-	import {
-		runCurrentWork,
-		type InstructionLang,
-		type PaintOptions,
-		type PaintResult
-	} from '$lib/features/run/current-work';
+	import { type PaintResult } from '$lib/features/run/current-work';
 	import { loadPersistedSettings } from '$lib/features/persisted-settings';
 	import { applyUserSettings, collectUserSettings } from '$lib/features/user-settings';
-	import { batchSettings } from '$lib/features/batch/settings.svelte';
 	import { BatchState } from '$lib/features/batch/state.svelte';
 	import { DemoState } from '$lib/features/demo/state.svelte';
 	import { demoInstructionModelGroups } from '$lib/demo';
-	import { resumedComposition, resumedWild, type BatchRunConditions, type NumberedLine } from '$lib/features/batch/resume';
+	import { resumedComposition, resumedWild, type BatchRunConditions } from '$lib/features/batch/resume';
 	import { loadBatchSavedWork } from '$lib/features/batch/saved-work';
 	import { LEGACY_WILD_DEFAULT_KEY, type DrawDefaults, type DrawOptions, type DrawTab, type RecordedDrawOptions } from '$lib/features/draw-options';
 	import { bindWildRenderState, wildOverride } from '$lib/features/wild/render';
@@ -134,12 +114,7 @@
 	} from '$lib/features/history/browsing-state.svelte';
 	import { HistoryMutationError, HistoryMutations, type HistoryBulkMutationPath } from '$lib/features/history/mutations';
 	import { saveHistoryItem, type SaveHistoryOptions } from '$lib/features/history/save';
-	import {
-		replayHistoryItem as replaySavedHistoryItem,
-		saveReplayComparison,
-		type ReplayComparison,
-		type ReplaySource
-	} from '$lib/features/history/replay';
+	import { replayHistoryItem as replaySavedHistoryItem, saveReplayComparison, type ReplaySource } from '$lib/features/history/replay';
 	import { projectHistoryCurrentWork } from '$lib/features/history/current-work';
 	import {
 		focusSavedLineageChild,
@@ -148,10 +123,6 @@
 	import { hashDigest } from '$lib/hashIdentity';
 	import { setThumbnailHidpi } from '$lib/thumbnailSource';
 
-	const PROVIDER_STAGE1_KEY = 'inku-provider-stage1';
-	const MODEL_STAGE1_KEY    = 'inku-model-stage1';
-	const PROVIDER_STAGE2_KEY = 'inku-provider-stage2';
-	const MODEL_STAGE2_KEY    = 'inku-model-stage2';
 	// Injected by vite.config from web/APP_VERSION, the single source shared with
 	// the server (/api/info) and the CLI. Never write the version here again.
 	const APP_VERSION = __APP_VERSION__;
@@ -208,8 +179,6 @@
 	let ddlDialogReturnFocus = $state<HTMLElement | null>(null);
 	let ddlDialogDrawing = $state(false);
 	let ddlDialogError = $state<string | null>(null);
-	// DDL-authored (standalone) artworks carry the display_label marker 'DDL'.
-	const DDL_ORIGIN_LABEL = 'DDL';
 	let appInfoOpen = $state(false);
 	let noticesOpen = $state(false);
 	let noticeState = $state<NoticeState>(EMPTY_NOTICE_STATE);
@@ -601,7 +570,6 @@
 	});
 	bindWildRenderState(() => work.drawOptions.wild === 'on');
 	bindColorCatalogRenderState(() => work.tabCatalogSelection());
-	const currentCatalog = $derived(catalogById(colorCatalogs, resolveCatalogId(work.tabCatalogSelection())) ?? colorCatalogs[0] ?? FALLBACK_CATALOG);
 	function clearPersonalModelCatalogs(): void {
 		clearChatGPTReferences();
 		availableModelCatalog = availableModelCatalog.filter((group) => group.id !== 'chatgpt');
@@ -2596,7 +2564,6 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		return notes.length ? t().colorCatalogNote(plate.name, notes) : plate.name;
 	});
 	const currentCanvasAspect = $derived(getCanvasAspectOption(effectiveCanvasAspectId()));
-	const nextCanvasName = $derived(currentCanvasAspect.label);
 	const displayCanvasAspect = $derived(svgAspect(work.result?.svg) ?? currentCanvasAspect);
 	const statusCanvasName = $derived.by(() => {
 		const canvasId = work.displayedHistoryItem?.render_canvas_aspect_id ?? work.displayedHistoryItem?.render_canvas_aspect ?? work.displayedHistoryItem?.score?.canvas ?? work.result?.render_canvas_aspect_id ?? work.result?.render_canvas_aspect ?? work.result?.score?.canvas ?? null;
@@ -2860,10 +2827,6 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		initLang();
 		initMascot();
 		try {
-			const p1 = localStorage.getItem(PROVIDER_STAGE1_KEY) as Provider | null; if (p1) stage1Provider = p1;
-			const m1 = localStorage.getItem(MODEL_STAGE1_KEY); if (m1) stage1Model = m1;
-			const p2 = localStorage.getItem(PROVIDER_STAGE2_KEY) as Provider | null; if (p2) stage2Provider = p2;
-			const m2 = localStorage.getItem(MODEL_STAGE2_KEY); if (m2) stage2Model = m2;
 			settings.restoreDetail();
 			loadPersistedSettings();
 		} catch {}
@@ -3641,7 +3604,6 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			onLogin={() => session.login()}
 			onLogout={() => session.logout()}
 			onConfirmModelSelection={confirmModelSelection}
-			onOpenModelSelection={() => openModelSelection()}
 			onAddExportTemplate={addExportTemplate}
 			onUpdateExportTemplate={updateExportTemplate}
 			onRemoveExportTemplate={removeExportTemplate}
@@ -3757,7 +3719,6 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			imageInput={work.inputMode === 'image'}
 			catalogs={colorCatalogs}
 			selectedCatalog={work.tabCatalogSelection()}
-			{currentCatalog}
 			onSelectCatalog={setSelectedCatalog}
 			onCancel={cancelCatalogSelection}
 			onConfirm={confirmCatalogSelection}

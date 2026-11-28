@@ -39,7 +39,6 @@
 		progress?: PaintProgressEvent | null;
 		tokensIn?: number | null;
 		tokensOut?: number | null;
-		stopLabel?: string;
 		/** A short line under the stop button (batches say they can be resumed). */
 		stopNote?: string | null;
 		onStop?: (() => void) | null;
@@ -59,7 +58,6 @@
 		progress = null,
 		tokensIn = null,
 		tokensOut = null,
-		stopLabel,
 		stopNote = null,
 		onStop = null,
 		children
@@ -133,10 +131,10 @@
 	{#if children}<div class="run-extra">{@render children()}</div>{/if}
 	{#if onStop && stopNote}
 		<div class="run-stop">
-			<StopButton onclick={onStop}>{stopLabel ?? t().stopBtn}</StopButton>
+			<StopButton onclick={onStop}>{t().stopBtn}</StopButton>
 			<span class="run-stop-note">{stopNote}</span>
 		</div>
-	{:else if onStop}<StopButton onclick={onStop}>{stopLabel ?? t().stopBtn}</StopButton>{/if}
+	{:else if onStop}<StopButton onclick={onStop}>{t().stopBtn}</StopButton>{/if}
 </div>
 
 <style>

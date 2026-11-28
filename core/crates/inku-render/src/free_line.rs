@@ -550,13 +550,9 @@ fn box_distance(point: Point, obstacle: &Obstacle) -> f64 {
 /// The room at a point is its distance to the nearer of the paper's edges and
 /// the obstacles, capped at 0.2 short sides. The last 30% of the path weighs
 /// twice: where a line ends is what it opens into.
-fn room(points: &[Point], sheet: Sheet, obstacles: &[Obstacle]) -> (f64, f64) {
-    let short = sheet.width.min(sheet.height);
-    let samples = resample(points, 63);
-    // A deliberately generous margin keeps boundary and rounding cases on the
-    // original distance path. A box farther than twice the cap on either axis
-    // cannot affect either the capped room or the crowding threshold.
-    let bounds = samples.iter().fold(
+/// The box around the samples, `[min_x, min_y, max_x, max_y]`.
+fn sample_bounds(samples: &[Point]) -> [f64; 4] {
+    samples.iter().fold(
         [
             f64::INFINITY,
             f64::INFINITY,
@@ -571,27 +567,48 @@ fn room(points: &[Point], sheet: Sheet, obstacles: &[Obstacle]) -> (f64, f64) {
                 bottom.max(point.y),
             ]
         },
-    );
-    let margin = 2.0 * (0.2 * short);
-    let finite_samples = samples
+    )
+}
+
+/// How far from a box of samples an obstacle can still matter: a box farther
+/// than twice the cap on either axis cannot affect either the capped room or
+/// the crowding threshold. Deliberately generous, so boundary and rounding
+/// cases stay on the original distance path.
+fn near_margin(sheet: Sheet) -> f64 {
+    2.0 * (0.2 * sheet.width.min(sheet.height))
+}
+
+/// Whether the box of samples and the margin can be compared with an obstacle
+/// at all; when not, every obstacle is kept.
+fn bounds_are_comparable(samples: &[Point], bounds: &[f64; 4], margin: f64) -> bool {
+    samples
         .iter()
-        .all(|point| point.x.is_finite() && point.y.is_finite());
+        .all(|point| point.x.is_finite() && point.y.is_finite())
+        && margin.is_finite()
+        && margin >= 0.0
+        && bounds.iter().all(|x| x.is_finite())
+}
+
+/// Whether an obstacle is within `margin` of `bounds` (a non-finite obstacle
+/// is always kept). Only meaningful when the bounds are comparable.
+fn kept_near(obstacle: &Obstacle, bounds: &[f64; 4], margin: f64) -> bool {
+    if !obstacle.iter().all(|x| x.is_finite()) {
+        return true;
+    }
+    !(obstacle[0] - bounds[2] > margin
+        || bounds[0] - obstacle[2] > margin
+        || obstacle[1] - bounds[3] > margin
+        || bounds[1] - obstacle[3] > margin)
+}
+
+fn room_of_samples(samples: &[Point], sheet: Sheet, obstacles: &[Obstacle]) -> (f64, f64) {
+    let short = sheet.width.min(sheet.height);
+    let bounds = sample_bounds(samples);
+    let margin = near_margin(sheet);
+    let comparable = bounds_are_comparable(samples, &bounds, margin);
     let nearby = obstacles
         .iter()
-        .filter(|obstacle| {
-            if !finite_samples
-                || !margin.is_finite()
-                || margin < 0.0
-                || !bounds.iter().all(|x| x.is_finite())
-                || !obstacle.iter().all(|x| x.is_finite())
-            {
-                return true;
-            }
-            !(obstacle[0] - bounds[2] > margin
-                || bounds[0] - obstacle[2] > margin
-                || obstacle[1] - bounds[3] > margin
-                || bounds[1] - obstacle[3] > margin)
-        })
+        .filter(|obstacle| !comparable || kept_near(obstacle, &bounds, margin))
         .collect::<Vec<_>>();
     let (mut total, mut weights, mut crowded) = (0.0, 0.0, 0usize);
     for (index, point) in samples.iter().enumerate() {
@@ -671,8 +688,9 @@ fn choose_sides(
     obstacles: &[Obstacle],
 ) -> Sides {
     let count = bend_count(phrase);
-    let mut best: Option<(f64, usize, Phrase, (f64, f64))> = None;
-    let mut coin = (0.0, 0.0);
+    // First every surviving candidate and its samples, then the obstacles that
+    // can matter to any of them once, then each candidate's room.
+    let mut candidates: Vec<(usize, Phrase, Vec<Point>)> = Vec::new();
     for index in 0..SIDE_CANDIDATES {
         let candidate = if index == 0 {
             phrase.clone()
@@ -685,7 +703,46 @@ fn choose_sides(
             continue;
         }
         let (unit_points, _) = trace(&candidate, &check_segments(&candidate));
-        let measured = room(&onto_chord(&unit_points, start, end), sheet, obstacles);
+        let samples = resample(&onto_chord(&unit_points, start, end), 63);
+        candidates.push((index, candidate, samples));
+    }
+    // A candidate's box lies inside the union of the boxes, so what stays near
+    // the union stays near every candidate; `room_of_samples` filters again
+    // by its own box, in the same order. Unless every candidate and the margin
+    // are comparable, each candidate keeps all the obstacles, as it did.
+    let margin = near_margin(sheet);
+    let mut union = [
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    ];
+    let mut reducible = true;
+    for (_, _, samples) in &candidates {
+        let bounds = sample_bounds(samples);
+        reducible &= bounds_are_comparable(samples, &bounds, margin);
+        union = [
+            union[0].min(bounds[0]),
+            union[1].min(bounds[1]),
+            union[2].max(bounds[2]),
+            union[3].max(bounds[3]),
+        ];
+    }
+    let reduced: Vec<Obstacle>;
+    let obstacles = if reducible && !obstacles.is_empty() {
+        reduced = obstacles
+            .iter()
+            .filter(|obstacle| kept_near(obstacle, &union, margin))
+            .copied()
+            .collect();
+        &reduced[..]
+    } else {
+        obstacles
+    };
+    let mut best: Option<(f64, usize, Phrase, (f64, f64))> = None;
+    let mut coin = (0.0, 0.0);
+    for (index, candidate, samples) in candidates {
+        let measured = room_of_samples(&samples, sheet, obstacles);
         if index == 0 {
             coin = measured;
         }
@@ -887,6 +944,167 @@ mod tests {
                 expected
             );
         }
+    }
+
+    /// `room` as it was before the sides were chosen in two stages (RND-29).
+    fn room_before(points: &[Point], sheet: Sheet, obstacles: &[Obstacle]) -> (f64, f64) {
+        let short = sheet.width.min(sheet.height);
+        let samples = resample(points, 63);
+        let bounds = samples.iter().fold(
+            [
+                f64::INFINITY,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+                f64::NEG_INFINITY,
+            ],
+            |[left, top, right, bottom], point| {
+                [
+                    left.min(point.x),
+                    top.min(point.y),
+                    right.max(point.x),
+                    bottom.max(point.y),
+                ]
+            },
+        );
+        let margin = 2.0 * (0.2 * short);
+        let finite_samples = samples
+            .iter()
+            .all(|point| point.x.is_finite() && point.y.is_finite());
+        let nearby = obstacles
+            .iter()
+            .filter(|obstacle| {
+                if !finite_samples
+                    || !margin.is_finite()
+                    || margin < 0.0
+                    || !bounds.iter().all(|x| x.is_finite())
+                    || !obstacle.iter().all(|x| x.is_finite())
+                {
+                    return true;
+                }
+                !(obstacle[0] - bounds[2] > margin
+                    || bounds[0] - obstacle[2] > margin
+                    || obstacle[1] - bounds[3] > margin
+                    || bounds[1] - obstacle[3] > margin)
+            })
+            .collect::<Vec<_>>();
+        let (mut total, mut weights, mut crowded) = (0.0, 0.0, 0usize);
+        for (index, point) in samples.iter().enumerate() {
+            let edge = point
+                .x
+                .min(sheet.width - point.x)
+                .min(point.y)
+                .min(sheet.height - point.y);
+            let mut space = edge;
+            for obstacle in &nearby {
+                space = space.min(box_distance(*point, obstacle));
+            }
+            if space < 0.05 * short {
+                crowded += 1;
+            }
+            let weight = if index as f64 / 63.0 >= 0.7 { 2.0 } else { 1.0 };
+            total += weight * space.min(0.2 * short);
+            weights += weight;
+        }
+        (total / weights, crowded as f64 / samples.len() as f64)
+    }
+
+    /// `choose_sides` as it was before (RND-29): every candidate measured
+    /// against every obstacle. Returns the index, the chosen and the coin's room.
+    fn choose_sides_before(
+        phrase: &Phrase,
+        seed: Seed,
+        start: Point,
+        end: Point,
+        sheet: Sheet,
+        obstacles: &[Obstacle],
+    ) -> (usize, (f64, f64), (f64, f64)) {
+        let count = bend_count(phrase);
+        let mut best: Option<(f64, usize, Phrase, (f64, f64))> = None;
+        let mut coin = (0.0, 0.0);
+        for index in 0..SIDE_CANDIDATES {
+            let candidate = if index == 0 {
+                phrase.clone()
+            } else {
+                let mut draw = Draw::new(seed, format!("{SIDES_LABEL}-{index}"));
+                let signs: Vec<f64> = (0..count).map(|_| draw.sign()).collect();
+                with_signs(phrase, &signs)
+            };
+            if index > 0 && phrase_violation(&candidate).is_some() {
+                continue;
+            }
+            let (unit_points, _) = trace(&candidate, &check_segments(&candidate));
+            let measured = room_before(&onto_chord(&unit_points, start, end), sheet, obstacles);
+            if index == 0 {
+                coin = measured;
+            }
+            if best.as_ref().is_none_or(|(score, ..)| measured.0 > *score) {
+                best = Some((measured.0, index, candidate, measured));
+            }
+        }
+        let (_, index, _, chosen) = best.expect("the coin's phrase is always a candidate");
+        (index, chosen, coin)
+    }
+
+    #[test]
+    fn two_stage_side_choice_matches_the_one_stage_choice_over_a_thousand_seeds() {
+        let sheet = Sheet {
+            width: 1000.0,
+            height: 800.0,
+        };
+        let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut next = |low: f64, high: f64| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            low + (state >> 11) as f64 / (1u64 << 53) as f64 * (high - low)
+        };
+        let mut moved = 0;
+        for seed in 0..1000i128 {
+            let build = if seed % 2 == 0 {
+                Build::Geometric
+            } else {
+                Build::Mixed
+            };
+            let built = build_phrase(seed, build);
+            let (start, end) = (
+                Point::new(next(100.0, 400.0), next(100.0, 700.0)),
+                Point::new(next(500.0, 900.0), next(100.0, 700.0)),
+            );
+            let mut obstacles: Vec<Obstacle> = Vec::new();
+            for _ in 0..(seed % 40) {
+                let (x, y) = (next(-3000.0, 4000.0), next(-3000.0, 4000.0));
+                let (w, h) = (next(1.0, 400.0), next(1.0, 400.0));
+                obstacles.push([x, y, x + w, y + h]);
+            }
+            for _ in 0..(seed % 10) {
+                // Near the chord, so the choice is decided by them.
+                let (x, y) = (next(150.0, 800.0), next(100.0, 700.0));
+                obstacles.push([x, y, x + next(10.0, 120.0), y + next(10.0, 120.0)]);
+            }
+            match seed % 7 {
+                0 => obstacles.push([f64::NAN, 0.0, 10.0, 10.0]),
+                1 => obstacles.push([0.0, 0.0, f64::INFINITY, 10.0]),
+                2 => obstacles.insert(0, [f64::NEG_INFINITY, f64::NEG_INFINITY, 5.0, 5.0]),
+                _ => {}
+            }
+            // A start that is not finite makes every sample not finite.
+            let start = if seed % 53 == 0 {
+                Point::new(f64::NAN, start.y)
+            } else {
+                start
+            };
+            let after = choose_sides(&built.phrase, seed, start, end, sheet, &obstacles);
+            let (index, chosen, coin) =
+                choose_sides_before(&built.phrase, seed, start, end, sheet, &obstacles);
+            let same = |a: (f64, f64), b: (f64, f64)| {
+                a.0.to_bits() == b.0.to_bits() && a.1.to_bits() == b.1.to_bits()
+            };
+            assert_eq!(after.index, index, "seed {seed}");
+            assert!(same(after.chosen, chosen), "seed {seed}");
+            assert!(same(after.coin, coin), "seed {seed}");
+            moved += usize::from(index != 0);
+        }
+        assert!(moved > 0, "some choices must leave the coin's side");
     }
 
     #[test]

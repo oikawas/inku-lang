@@ -2014,10 +2014,11 @@ mod tests {
                     let record = state.description_ddl.as_ref().unwrap();
                     let context = state.description_context(record).unwrap();
                     let original =
-                        crate::description_composition::build_description_composition_prompt(
+                        crate::description_composition::build_description_composition_prompt_fixed(
                             &context,
                             language,
                             state.config.prompt_limits,
+                            crate::description_composition::FixedComposition::default(),
                         )
                         .unwrap();
                     let original_line = original
@@ -2786,10 +2787,11 @@ mod tests {
         let context = empty
             .description_context(empty.description_record().unwrap())
             .unwrap();
-        let original = crate::description_composition::build_description_composition_prompt(
+        let original = crate::description_composition::build_description_composition_prompt_fixed(
             &context,
             empty.config.language,
             empty.config.prompt_limits,
+            crate::description_composition::FixedComposition::default(),
         )
         .unwrap();
         let actual: crate::prompts::LlmPrompt =

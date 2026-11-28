@@ -250,22 +250,6 @@ pub(crate) fn law_things(law: &str, value: &Value) -> Vec<(u64, Takes)> {
 
 // --- the request ---------------------------------------------------------------------------------
 
-/// Build the `compose_description` request: the description, its reading when
-/// the run has one, the paper, the palette and the work's limits. The system
-/// text and the schema are the same for every work.
-pub fn build_description_composition_prompt(
-    context: &DescriptionDdlContext<'_>,
-    language: ResolvedInstructionLanguage,
-    limits: PromptLimits,
-) -> Result<LlmPrompt, PromptError> {
-    build_description_composition_prompt_fixed(
-        context,
-        language,
-        limits,
-        FixedComposition::default(),
-    )
-}
-
 /// The rules' line that starts with `head`, as the system text has it.
 fn rule_line(system: &str, head: &str) -> String {
     system
@@ -285,7 +269,10 @@ pub(crate) struct FixedComposition<'a> {
     pub thesis: Option<&'a str>,
 }
 
-/// Build the same request with what the author fixed.
+/// Build the `compose_description` request: the description, its reading when
+/// the run has one, the paper, the palette and the work's limits, with what the
+/// author fixed (nothing fixed is `FixedComposition::default()`). The system
+/// text and the schema are the same for every work.
 pub(crate) fn build_description_composition_prompt_fixed(
     context: &DescriptionDdlContext<'_>,
     language: ResolvedInstructionLanguage,
@@ -683,25 +670,6 @@ fn adapted(value: &Value) -> Value {
 /// most for a thing, a card's thing taking no other placement, row or card,
 /// and B6's and B7's rules. `Err` gives every problem found, or the first one
 /// when the schema is broken.
-pub fn check_composition(
-    response_text: &str,
-    description: &str,
-    reading: Option<&DescriptionReading>,
-    language: ResolvedInstructionLanguage,
-    limits: PromptLimits,
-    words: &[CompositionPluginWord],
-) -> Result<CompositionAnswer, Vec<CompositionProblem>> {
-    check_composition_fixed(
-        response_text,
-        description,
-        reading,
-        language,
-        limits,
-        words,
-        FixedComposition::default(),
-    )
-}
-
 pub(crate) fn check_composition_fixed(
     response_text: &str,
     description: &str,
@@ -2343,13 +2311,14 @@ mod tests {
             })
         };
         let check = |value: &Value| {
-            check_composition(
+            check_composition_fixed(
                 &value.to_string(),
                 "舟と若葉",
                 None,
                 ResolvedInstructionLanguage::Ja,
                 crate::focused_flow::config().prompt_limits,
                 &words,
+                FixedComposition::default(),
             )
         };
         let b1 = json!({"targets":[{"thing":1,"at":"point_ul"}]});

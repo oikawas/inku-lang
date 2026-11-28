@@ -98,6 +98,7 @@ enum SavedPresentation {
         let stages = promptStages.filter { entry in
             (hasImage || !entry.1.hasPrefix("image_")) && (entry.1 != "catalog" || (!hasImage && hasCatalogChoice))
                 && (entry.1 != "catalog_reading" || (!hasImage && hasCatalogReading))
+                && (entry.1 != "title" || records.contains { promptStage(for: $0) == "title" })
                 && (hasReadAndDraw || !["reading", "description_composition", "description_ddl", "description_review"].contains(entry.1))
         }
         let metadata = rendered["metadata"]

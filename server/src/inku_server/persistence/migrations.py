@@ -89,14 +89,21 @@ _V6_MANIFEST = (*_IMAGE_MANIFEST, "lineage-only-to-normal-v1")
 _V6_CHECKSUM = hashlib.sha256(
     json.dumps(_V6_MANIFEST, separators=(",", ":")).encode("utf-8")
 ).hexdigest()
-MIGRATION_VERSION = 7
-MIGRATION_NAME = "draw_options_history"
-_MIGRATION_MANIFEST = (*_V6_MANIFEST, "draw-options-request-columns-v1")
+_V7_VERSION = 7
+_V7_NAME = "draw_options_history"
+_V7_MANIFEST = (*_V6_MANIFEST, "draw-options-request-columns-v1")
+_V7_CHECKSUM = hashlib.sha256(
+    json.dumps(_V7_MANIFEST, separators=(",", ":")).encode("utf-8")
+).hexdigest()
+MIGRATION_VERSION = 8
+MIGRATION_NAME = "work_title_history"
+_MIGRATION_MANIFEST = (*_V7_MANIFEST, "work-title-column-v1")
 MIGRATION_CHECKSUM = hashlib.sha256(
     json.dumps(_MIGRATION_MANIFEST, separators=(",", ":")).encode("utf-8")
 ).hexdigest()
 IMAGE_HISTORY_COLUMNS = ("image_provenance", "image_ddl")
 DRAW_OPTIONS_HISTORY_COLUMNS = ("draw_route", "sketch_requested", "composition_requested")
+TITLE_HISTORY_COLUMNS = ("title",)
 
 _REGISTRY_DDL = """
 CREATE TABLE schema_migrations (
@@ -372,11 +379,21 @@ def _require_draw_options_history_schema(connection: Connection) -> None:
             raise MigrationStateError("draw options fields must be nullable VARCHAR without a default")
 
 
+def _require_title_history_schema(connection: Connection) -> None:
+    columns = {row[1]: row for row in connection.exec_driver_sql("PRAGMA table_info(history)")}
+    if not set(TITLE_HISTORY_COLUMNS) <= columns.keys():
+        raise MigrationStateError("registry and work title history schema disagree")
+    for name in TITLE_HISTORY_COLUMNS:
+        if columns[name][3] or columns[name][2].upper() != "TEXT" or columns[name][4] is not None:
+            raise MigrationStateError("the work title must be nullable TEXT without a default")
+
+
 def _verify_registry(connection: Connection) -> str:
     rows = connection.exec_driver_sql(
         "SELECT version, name, checksum FROM schema_migrations ORDER BY version"
     ).fetchall()
     current = [(MIGRATION_VERSION, MIGRATION_NAME, MIGRATION_CHECKSUM)]
+    v7 = [(_V7_VERSION, _V7_NAME, _V7_CHECKSUM)]
     v6 = [(_V6_VERSION, _V6_NAME, _V6_CHECKSUM)]
     image = [(IMAGE_VERSION, IMAGE_NAME, IMAGE_CHECKSUM)]
     single_ddl = [(SINGLE_DDL_VERSION, SINGLE_DDL_NAME, SINGLE_DDL_CHECKSUM)]
@@ -390,8 +407,11 @@ def _verify_registry(connection: Connection) -> str:
     ]
     v1 = [(_V1_MIGRATION_VERSION, _V1_MIGRATION_NAME, _V1_MIGRATION_CHECKSUM)]
     prefixes = ([], single_ddl, v3, v3 + single_ddl)
-    if any(rows == prefix + suffix + prior + current for prefix in prefixes for suffix in ([], image) for prior in ([], v6)):
+    if any(rows == prefix + suffix + prior + before + current for prefix in prefixes for suffix in ([], image)
+           for prior in ([], v6) for before in ([], v7)):
         return "current"
+    if any(rows == prefix + suffix + prior + v7 for prefix in prefixes for suffix in ([], image) for prior in ([], v6)):
+        return "v7"
     if any(rows == prefix + suffix + v6 for prefix in prefixes for suffix in ([], image)):
         return "v6"
     if any(rows == prefix + image for prefix in prefixes):
@@ -491,14 +511,20 @@ def _upgrade_history(*, engine: Engine, database_path: Path | None,
                     connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} TEXT")
             _require_image_history_schema(connection)
             works = nodes = 0
-            if previous_state != "v6":
+            if previous_state not in ("v6", "v7"):
                 works = connection.exec_driver_sql("UPDATE history SET history_visibility = 'normal' WHERE history_visibility = 'lineage_only'").rowcount
                 nodes = connection.exec_driver_sql("UPDATE lineage_nodes SET state = 'active' WHERE state = 'lineage_only'").rowcount
             columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(history)")}
-            if set(DRAW_OPTIONS_HISTORY_COLUMNS) & columns:
-                raise MigrationStateError("older registry contains draw options history columns")
-            for name in DRAW_OPTIONS_HISTORY_COLUMNS:
-                connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} VARCHAR")
+            if previous_state != "v7":
+                if set(DRAW_OPTIONS_HISTORY_COLUMNS) & columns:
+                    raise MigrationStateError("older registry contains draw options history columns")
+                for name in DRAW_OPTIONS_HISTORY_COLUMNS:
+                    connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} VARCHAR")
+            _require_draw_options_history_schema(connection)
+            if set(TITLE_HISTORY_COLUMNS) & columns:
+                raise MigrationStateError("older registry contains the work title column")
+            for name in TITLE_HISTORY_COLUMNS:
+                connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} TEXT")
             require_integrity(connection)
             _record_baseline(connection)
             connection.commit()
@@ -533,6 +559,7 @@ def ensure_current_schema(
                 _require_single_ddl_schema(connection)
                 _require_image_history_schema(connection)
                 _require_draw_options_history_schema(connection)
+                _require_title_history_schema(connection)
                 require_integrity(connection)
                 _record_baseline(connection)
                 connection.commit()
@@ -550,10 +577,11 @@ def ensure_current_schema(
                 _require_single_ddl_schema(connection)
                 _require_image_history_schema(connection)
                 _require_draw_options_history_schema(connection)
+                _require_title_history_schema(connection)
                 return MigrationOutcome(
                     mode="current", fts_enabled=state == "complete"
                 )
-            if registry_state in ("single_ddl", "image", "v6"):
+            if registry_state in ("single_ddl", "image", "v6", "v7"):
                 _require_single_ddl_schema(connection)
                 return _upgrade_history(engine=engine, database_path=database_path,
                                         fts_enabled=state == "complete", previous_state=registry_state)

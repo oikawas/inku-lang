@@ -63,14 +63,17 @@ def _engine(path: Path):
     return create_engine(f"sqlite:///{path}", future=True)
 
 
-def _create_history_schema(connection, *, current=False) -> None:
+def _create_history_schema(connection, *, current=False, v7=False) -> None:
     connection.exec_driver_sql(_HISTORY_DDL)
     connection.exec_driver_sql("ALTER TABLE history ADD COLUMN ddl_source_origin TEXT")
     connection.exec_driver_sql("ALTER TABLE history ADD COLUMN image_provenance TEXT")
     connection.exec_driver_sql("ALTER TABLE history ADD COLUMN image_ddl TEXT")
-    if current:
+    if current or v7:
         for name in migrations.DRAW_OPTIONS_HISTORY_COLUMNS:
             connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} VARCHAR")
+    if current:
+        for name in migrations.TITLE_HISTORY_COLUMNS:
+            connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} TEXT")
 
 
 def _no_op(_connection) -> None:
@@ -86,10 +89,10 @@ def _registry_row(engine) -> tuple[int, str, str]:
 
 
 @pytest.mark.parametrize("with_indexes", [True, False])
-def test_v7_startup_preserves_existing_schema_with_or_without_listing_indexes(tmp_path, with_indexes):
+def test_v8_startup_preserves_existing_schema_with_or_without_listing_indexes(tmp_path, with_indexes):
     from inku_server.persistence.schema import Base
 
-    path = tmp_path / "v7.db"
+    path = tmp_path / "v8.db"
     engine = _engine(path)
     indexes = {
         "history": {
@@ -121,13 +124,38 @@ def test_v7_startup_preserves_existing_schema_with_or_without_listing_indexes(tm
             "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name"
         ).all()
         registry = connection.exec_driver_sql("SELECT * FROM schema_migrations").all()
-    assert _registry_row(engine)[0] == 7
+    assert _registry_row(engine)[0] == 8
     assert start().mode == "current"
     with engine.connect() as connection:
         assert connection.exec_driver_sql(
             "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name"
         ).all() == before
         assert connection.exec_driver_sql("SELECT * FROM schema_migrations").all() == registry
+    engine.dispose()
+
+
+def test_a_v7_database_gains_the_work_title_and_keeps_its_works(tmp_path):
+    path = tmp_path / "v7.db"
+    engine = _engine(path)
+    with engine.begin() as connection:
+        _create_history_schema(connection, v7=True)
+        connection.exec_driver_sql("ALTER TABLE history ADD COLUMN history_visibility TEXT NOT NULL DEFAULT 'normal'")
+        connection.exec_driver_sql("INSERT INTO history(id, input, score, svg) VALUES ('kept', '灯台', '{}', '<svg/>')")
+        connection.exec_driver_sql(migrations._REGISTRY_DDL)
+        connection.execute(text("INSERT INTO schema_migrations VALUES (:version, :name, :checksum, 1)"),
+                           {"version": migrations._V7_VERSION, "name": migrations._V7_NAME,
+                            "checksum": migrations._V7_CHECKSUM})
+
+    def run():
+        return ensure_current_schema(engine=engine, database_path=path, create_schema=_no_op, seed_fresh=_no_op)
+
+    outcome = run()
+    assert outcome.mode == "registered_upgrade"
+    assert outcome.snapshot is not None and outcome.snapshot.path.exists()
+    assert run().mode == "current"
+    with sqlite3.connect(path) as current:
+        assert current.execute("SELECT input, title FROM history WHERE id='kept'").fetchone() == ("灯台", None)
+        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")] == [7, 8]
     engine.dispose()
 
 

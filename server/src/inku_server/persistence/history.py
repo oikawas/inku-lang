@@ -36,6 +36,7 @@ from .description_lock import (
     replay_ddls,
 )
 from .ddl_source import LEGACY_EXPANDED_ORIGIN
+from .work_title import stored_title
 from .variation_authority import (
     VariationAuthorityAdapterError,
     history_link_records,
@@ -885,6 +886,31 @@ class HistoryMarkWriter:
 
 
 @dataclass(frozen=True)
+class HistoryTitleWriter:
+    """Write a work's title (2026-11-28), apart from its marks."""
+
+    session_factory: Callable[[], object]
+    actor_of_fn: Callable[[str], dict]
+
+    def set_item_title(self, user_id: str, item_id: str, title: str | None) -> dict | None:
+        """Write a work's title, already kept by the rule; ``None`` removes it."""
+        actor = self.actor_of_fn(user_id)
+        with self.session_factory() as session:
+            row = (
+                session.query(HistoryRow)
+                .options(load_only(HistoryRow.id, HistoryRow.user_id, HistoryRow.title))
+                .filter(access._writable_by(actor, HistoryRow.user_id, HistoryRow.id), HistoryRow.id == item_id)
+                .first()
+            )
+            if not row:
+                return None
+            row.title = title
+            result = {"id": row.id, "title": row.title}
+            session.commit()
+            return result
+
+
+@dataclass(frozen=True)
 class HistoryTrashStateWriter:
     """Move history rows between the active listing and the trash."""
 
@@ -1553,6 +1579,7 @@ class HistoryWriter:
             # writing the group here would make "closed" and "open to my own group"
             # look the same in the table.
             render_hash=render_hash, trashed=0, starred=0, for_revision=0, for_share=0, note=item.get("note"),
+            title=stored_title(item.get("title")),
             score_pre_coerce=json.dumps(item.get("score_pre_coerce"), ensure_ascii=False) if item.get("score_pre_coerce") is not None else None,
             coerce_trace_version=item.get("coerce_trace_version"), coerce_catalog_digest=item.get("coerce_catalog_digest"),
             coerce_trace=json.dumps(item.get("coerce_trace"), ensure_ascii=False) if item.get("coerce_trace") is not None else None,
@@ -1599,6 +1626,12 @@ class HistoryWriter:
                             row.image_provenance = parent_work.image_provenance
                         if row.image_ddl is None:
                             row.image_ddl = parent_work.image_ddl
+                # A child takes its parent's title (2026-11-28, the author's
+                # choice) unless its writer named one.
+                if parent_history_id and "title" not in item:
+                    parent_work = session.get(HistoryRow, parent_history_id)
+                    if parent_work is not None:
+                        row.title = parent_work.title
             row.idempotency_key = idempotency_key
             # SQLite foreign-key enforcement requires the new child node to exist
             # before its edge is inserted. Both writes remain in one transaction.
@@ -1715,6 +1748,7 @@ def row_to_dict(
         "for_share":    bool(row.for_share),
         "share_group_id": row.share_group_id,
     "note":         row.note,
+    "title":        row.title,
     "source_text": row.source_text if row.source_text is not None else row.input,
     "display_label": row.display_label,
     "batch_line_number": row.batch_line_number,

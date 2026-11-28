@@ -18,6 +18,7 @@ from ...limits import limits_as_dict
 from ...saved_score_compat import coerce_saved_score
 from ...schema import Score
 from ...sketch import SketchDetail, normalize_sketch_grain, sketch_state_of
+from ...persistence.work_title import WorkTitleError, normalize_title
 from ... import db as _db
 from ... import thumbs_db as _thumbs_db
 from ..common import DESCRIPTION_LOCKED_DETAIL, _unexpected_http_error, _APP_VERSION, _build_number
@@ -223,6 +224,19 @@ class HistoryForRevisionBody(BaseModel):
         default=False,
         description="True to mark the work for revision, false to clear the mark.",
     )
+
+
+class HistoryTitleBody(BaseModel):
+    title: str | None = Field(
+        description="The work's title: one line of 1 to 100 characters once the outer spaces are trimmed. An empty string or null removes it."
+    )
+
+
+class HistoryTitle(BaseModel):
+    """A work's title, the answer of the route that sets it."""
+
+    id: str = Field(description="Id of the work.")
+    title: str | None = Field(default=None, description="The work's title; absent when it has none.")
 
 
 class HistoryForShareBody(BaseModel):
@@ -1327,6 +1341,31 @@ def api_history_for_revision(
     if not item:
         raise HTTPException(status_code=404, detail="history item not found")
     return HistoryMarks(**item)
+
+
+@router.patch(
+    "/api/history/{item_id}/title",
+    response_model=HistoryTitle,
+    response_model_exclude_none=True,
+    summary="Set the title of a work",
+)
+def api_history_title(
+    item_id: Annotated[str, Path(description="Id of the work.")], body: HistoryTitleBody, actor: dict = Depends(_current_user)
+) -> HistoryTitle:
+    """Set or remove one work's title.
+
+    Returns the work's title. Returns 422 with `title_too_long` or
+    `title_control_character` when the rule refuses the title, and 404 when
+    the work is not found or the caller may not write it.
+    """
+    try:
+        title = normalize_title(body.title)
+    except WorkTitleError as exc:
+        raise HTTPException(status_code=422, detail=f"title_{exc.code}") from exc
+    item = _db.set_item_title(actor["id"], item_id, title)
+    if not item:
+        raise HTTPException(status_code=404, detail="history item not found")
+    return HistoryTitle(**item)
 
 
 @router.patch(

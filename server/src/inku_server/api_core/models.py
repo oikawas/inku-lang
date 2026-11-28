@@ -589,6 +589,10 @@ class HistoryItem(HistoryPostBody):
         description="The identifier of the user group the work is shared with. Null when it is not shared.",
     )
     note: str | None = Field(default=None, description="The owner's free-text note on the work. Null when there is none.")
+    title: str | None = Field(
+        default=None,
+        description="The work's title, one line of up to 100 characters. Null when it has none. A child takes its parent's title when it is saved.",
+    )
     description_hash: str | None = Field(
         default=None, description="A hash of the description the work was made from, used to find works with the same description.",
     )

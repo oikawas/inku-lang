@@ -144,6 +144,10 @@ class RunOptions(BaseModel):
     # stands, without a request.
     sketch: Literal["off", "on"] | None = None
     sketch_text: str | None = Field(default=None, max_length=100_000)
+    # Name a new work from its description before drawing it (2026-11-28):
+    # the author's setting `auto_title`, which the client sends. A child is
+    # never named; it takes its parent's title.
+    auto_title: StrictBool | None = None
     # How a description is drawn (SPEC §12.6.7): the stages (the default) or
     # read and draw. Left out, a child takes its parent's.
     route: Literal["stages", "read_and_draw"] | None = None
@@ -206,6 +210,14 @@ def sketch_result(record: dict | None) -> dict:
     if state == "not_needed":
         return {"sketch_text": None, "sketch_grain": None, "sketch_state": "not_needed"}
     return {"sketch_text": None, "sketch_grain": None, "sketch_state": "fallback"}
+
+
+def title_result(record: dict | None) -> dict:
+    """The automatic title, when this run wrote one. Without the key, a child
+    takes its parent's title when it is saved."""
+    if record and record.get("state") == "generated" and record.get("text"):
+        return {"title": record["text"]}
+    return {}
 
 
 def reading_result(record: dict) -> dict:
@@ -288,13 +300,14 @@ _SYSTEM_PROMPT_STAGES = {
     "compose_description": "description_composition",
     "write_description_ddl": "description_ddl",
     "review_description_ddl": "description_review",
+    "generate_title": "title",
 }
 _SYSTEM_PROMPT_STAGE_NAMES = ["catalog_reading", *_SYSTEM_PROMPT_STAGES.values()]
 # The stages whose message the tab shows as sent too (2026-10-13): no other
 # view shows what the sketch, the composition reading, the laws stage, the
 # color stage and read and draw's reading were given.
 _MESSAGE_STAGES = {"sketch", "composition", "laws", "colors", "reading", "description_composition",
-                   "catalog", "catalog_reading", "image_catalog", "image_ddl", "image_review"}
+                   "catalog", "catalog_reading", "image_catalog", "image_ddl", "image_review", "title"}
 # The stages an execution saved before 2026-10-13 kept.
 _EARLIER_STAGES = ["stage1", "stage2"]
 
@@ -728,6 +741,7 @@ class ProductPipelineEffects:
             "elapsed_stage1_ms": metrics.get("stage1", 0), "elapsed_stage2_ms": metrics.get("stage2", 0),
             "elapsed_total_ms": sum(metrics.values()), **usage_result(context.get("provider_usage") or {}), "thinking": None,
             **sketch_result(snapshot.get("sketch")),
+            **title_result(snapshot.get("title")),
             "ddl_version": DDL_VERSION, "ddl_engine_version": DDL_ENGINE_VERSION,
             "render_build_number": _build_number(), "render_engine_id": render_metadata["render_engine_id"],
             "render_engine_version": render_metadata["render_engine_version"], "catalog_id": catalog_id,

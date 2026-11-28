@@ -131,7 +131,7 @@ def export_workpack_view(session_factory, actor: dict, ids: list[str], *, app_ve
             for item_id in chunk:
                 work = loaded[item_id]
                 write("history", {name: getattr(work, name) for name in _HISTORY_FIELDS
-                                  if name not in {"draw_route", "sketch_requested", "composition_requested", "catalog_mode"}
+                                  if name not in {"draw_route", "sketch_requested", "composition_requested", "catalog_mode", "title"}
                                   or getattr(work, name) is not None})
                 annotations.append({"history_id": work.id, "note": work.note, "for_revision": work.for_revision})
                 if (record := export_refinement(work, linked.get(work.id))) is not None:

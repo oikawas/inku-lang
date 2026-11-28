@@ -120,7 +120,11 @@ def test_export_matches_legacy_fixture_bytes(pack_db, monkeypatch):
         annotated.note = " \t" + annotated.note + "\n "
     data = export_workpack(factory, {"id": "owner", "permission_groups": []},
                            ["work-0", "work-1", "work-2"], app_version="test", build=1)
-    assert hashlib.sha256(data).hexdigest() == "aa0c6918c9252d46ebf8cf3b823d65df6c1f3788f3917f287652621578522eb7"
+    # Only the producer's schema version moved (v8 added the work title, which
+    # an untitled work does not write): put back 7, the bytes are the fixture's.
+    assert data.count(b'"schema_version":8') == 1
+    before_title = data.replace(b'"schema_version":8', b'"schema_version":7', 1)
+    assert hashlib.sha256(before_title).hexdigest() == "aa0c6918c9252d46ebf8cf3b823d65df6c1f3788f3917f287652621578522eb7"
 
 
 def test_limits_and_nonfinite_values_are_refused(pack_db, monkeypatch):

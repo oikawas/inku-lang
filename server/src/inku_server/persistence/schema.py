@@ -133,6 +133,10 @@ class HistoryRow(Base):
     for_share      = Column(Integer, nullable=False, default=0)
     share_group_id = Column(String, ForeignKey("user_groups.id"), nullable=True)
     note         = Column(Text,       nullable=True)
+    # The work's title (2026-11-28): the author's, or written from the
+    # description when automatic titles are on. NULL is no title. A child
+    # takes its parent's title when it is saved.
+    title        = Column(Text,       nullable=True)
     source_text = Column(Text, nullable=True)
     display_label = Column(String, nullable=True)
     batch_line_number = Column(Integer, nullable=True)

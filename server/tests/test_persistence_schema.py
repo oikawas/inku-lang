@@ -72,7 +72,8 @@ EXPECTED_TABLE_NAMES = {
     *AUTHORING_TABLE_NAMES,
 }
 # Registry v7 adds recorded drawing options; fresh databases also include the listing indexes.
-SINGLE_DDL_SCHEMA_SHA256 = "3867f273ceb19c18ca3da80b29d2436a7c262e7a0626435734b0046c6a721f18"
+# Registry v8 adds the work title (2026-11-28).
+SINGLE_DDL_SCHEMA_SHA256 = "79018b6b1213fc0cc84a5e76772efdea8c4ee584dce39d396e27401d8fee03fd"
 
 
 def _compiled_schema_payload(base, *, excluded_tables: set[str] | None = None) -> bytes:

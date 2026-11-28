@@ -1929,6 +1929,10 @@ def set_item_for_revision(user_id: str, item_id: str, for_revision: bool) -> dic
     )
 
 
+def set_item_title(user_id: str, item_id: str, title: str | None) -> dict | None:
+    return _history.HistoryTitleWriter(SessionLocal, _actor_of).set_item_title(user_id, item_id, title)
+
+
 def set_item_for_share(
     user_id: str, item_id: str, for_share: bool, share_group_id: str | None = None
 ) -> dict | None:

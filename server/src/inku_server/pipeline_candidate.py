@@ -56,6 +56,7 @@ _ACTION_STAGES = {
     "write_image_ddl": "image",
     "review_image_ddl": "image",
     "generate_sketch": "sketch",
+    "generate_title": "title",
     "select_description_catalog": "catalog",
     "generate_normalized_ddl": "stage1",
     "read_composition": "composition",

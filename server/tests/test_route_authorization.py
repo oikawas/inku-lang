@@ -127,7 +127,8 @@ PUBLIC = {  # every entry needs a reason
 #   +2 for POST /api/history/import-workpack and POST /api/history/import-workpack/plan,
 #   the Server's work pack import; the count was not moved with them.
 #   -1 for POST /api/settings/models/validate, which nothing called (11-28 review C4).
-EXPECTED_ROUTE_COUNT = 157
+#   +1 for PATCH /api/history/{item_id}/title, the work title (2026-11-28).
+EXPECTED_ROUTE_COUNT = 158
 
 
 def _guard_names(dependant, seen=None) -> set[str]:

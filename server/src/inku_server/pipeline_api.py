@@ -630,6 +630,10 @@ class PipelineService:
             sketch = context.get("sketch_request") or {"mode": "off"}
             if kind == "description" and sketch["mode"] != "off":
                 authoring["sketch"] = sketch
+            # Only a new work from a description is named; a child takes its
+            # parent's title when it is saved (2026-11-28).
+            if kind == "description" and parent is None and source_work is None and (options or {}).get("auto_title") is True:
+                authoring["auto_title"] = True
             run.start_new(authoring)
             if image is not None:
                 self._images.consume(owner, image_id)

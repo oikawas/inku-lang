@@ -429,6 +429,7 @@ def test_root_save_maps_every_history_field_and_creates_root_and_catalog(
         "for_share": 0,
         "share_group_id": None,
         "note": "note",
+        "title": None,
         "source_text": "input text",
         "display_label": "label",
         "batch_line_number": 4,

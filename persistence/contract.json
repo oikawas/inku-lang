@@ -78,7 +78,8 @@
         {"name": "sketch_requested", "affinity": "INTEGER", "nullable": true, "classification": "optional_common", "encoding": "boolean_0_1"},
         {"name": "composition_requested", "affinity": "INTEGER", "nullable": true, "classification": "optional_common", "encoding": "boolean_0_1"},
         {"name": "catalog_mode", "affinity": "TEXT", "nullable": true, "classification": "optional_common", "encoding": "text"},
-        {"name": "lineage_node_id", "affinity": "TEXT", "nullable": true, "classification": "required_common", "encoding": "text"}
+        {"name": "lineage_node_id", "affinity": "TEXT", "nullable": true, "classification": "required_common", "encoding": "text"},
+        {"name": "title", "affinity": "TEXT", "nullable": true, "classification": "optional_common", "encoding": "utf8_text"}
       ],
       "constraints": {
         "primary_key": ["id"],
@@ -142,7 +143,7 @@
             "starred": {"column": "starred"}, "trashed": {"column": "trashed"}, "history_visibility": {"column": "history_visibility"},
             "draw_route": {"column": "draw_route"}, "sketch_requested": {"column": "sketch_requested", "adapter_encoding": "text_boolean_1_0"},
             "composition_requested": {"column": "composition_requested", "adapter_encoding": "text_boolean_1_0"}, "catalog_mode": {"column": "catalog_mode"},
-            "lineage_node_id": {"column": "lineage_node_id"}
+            "lineage_node_id": {"column": "lineage_node_id"}, "title": {"column": "title"}
           }
         },
         "lineage_nodes": {"model": "LineageNodeRow", "table": "lineage_nodes", "fields": {"id": {"column": "id"}, "history_id": {"column": "history_id"}, "state": {"column": "state"}, "description_hash": {"column": "description_hash"}, "render_hash": {"column": "render_hash"}, "at": {"column": "at"}, "deleted_at": {"column": "deleted_at"}, "root_node_id": {"column": "root_node_id"}}},

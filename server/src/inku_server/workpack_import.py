@@ -6,6 +6,7 @@ from uuid import NAMESPACE_URL, uuid5
 from .persistence.schema import HistoryRow, LineageEdgeRow, LineageNodeRow, OkugakiRow
 from .workpack_export import MAX_PACK, _EDGE_FIELDS, _HISTORY_FIELDS, _NODE_FIELDS
 from .workpack_saved_work import configured_render_defaults, import_work
+from .persistence.work_title import stored_title
 
 _MAX_LINE = 64 * 1024 * 1024
 _MODELS = {"history": HistoryRow, "lineage_node": LineageNodeRow,
@@ -144,6 +145,8 @@ def import_workpack(session_factory, owner, pack):
             item = rows["history", key]
             work = HistoryRow(user_id=owner, **{name: item.get(name) for name in _HISTORY_FIELDS})
             work.elapsed_ms = item.get("elapsed_ms") or 0
+            # Another host's title is kept when the rule accepts it.
+            work.title = stored_title(work.title)
             if work.render_wild is not None:
                 work.render_wild = str(work.render_wild)
             if key in annotations:

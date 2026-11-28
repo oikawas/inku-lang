@@ -47,7 +47,8 @@ CREATE TABLE history (
     sketch_requested INTEGER,
     composition_requested INTEGER,
     catalog_mode TEXT,
-    lineage_node_id TEXT UNIQUE
+    lineage_node_id TEXT UNIQUE,
+    title TEXT
 );
 CREATE INDEX index_history_render_hash ON history (render_hash);
 

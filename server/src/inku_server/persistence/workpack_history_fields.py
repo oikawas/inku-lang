@@ -48,4 +48,5 @@ HISTORY_FIELDS = (
     "composition_requested",
     "catalog_mode",
     "lineage_node_id",
+    "title",
 )

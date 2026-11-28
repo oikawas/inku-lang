@@ -40,6 +40,8 @@ def provider_stage_record(tag: str) -> str:
         return "laws"
     if tag == "choose_colors":
         return "colors"
+    if tag == "generate_title":
+        return "title"
     if tag in provider_wire.READ_AND_DRAW_EFFECTS:
         return "read_and_draw"
     if tag in provider_wire.IMAGE_EFFECTS:
@@ -113,6 +115,7 @@ class SingleAttemptProvider:
         cut_read: dict | None = None
         tags = {
             "generate_sketch": "sketch_generated",
+            "generate_title": "title_generated",
             "select_description_catalog": "description_catalog_selected",
             "generate_normalized_ddl": "normalized_ddl_generated",
             "read_composition": "composition_read",

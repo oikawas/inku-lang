@@ -146,7 +146,7 @@ class AndroidWorkPipeline(
         val ids = work.map { it.qualifiedName }.toSet()
         val names = pluginNameEntries(work, true) + pluginNameEntries(bundled.filterNot { it.qualifiedName in ids }, enabled)
         val input = JSONObject().put("source", source).put("language", language).put("definitions", definitions)
-            .put("summaries", summaries).put("locks", locks).put("compiler", JSONObject.NULL)
+            .put("summaries", summaries).put("locks", locks).put("compiler", config?.optJSONObject("compiler") ?: JSONObject.NULL)
             .put("enabled", JSONArray(ids.toList())).put("disabled", JSONArray(if (enabled) emptyList<String>() else bundled.map { it.qualifiedName }.filterNot { it in ids }))
             .put("plugin_names", JSONArray(names))
         return JSONObject(NativePipelineBridge.pluginCalls(input.toString().toByteArray()).decodeToString())

@@ -110,7 +110,6 @@
 		copiedPrompt: 'sketch' | 'stage1' | 'composition' | 'laws' | 'colors' | 'reading' | 'stage2' | 'score' | null;
 		scoreJsonText: string;
 		scoreJsonLines: string[];
-		scoreJsonHighlighted: string;
 		scoreJsonSeparatorLine: number | null;
 		onClose: () => void;
 		onSaveNote: HistoryMutations['saveNote'];
@@ -151,7 +150,6 @@
 		copiedPrompt,
 		scoreJsonText,
 		scoreJsonLines,
-		scoreJsonHighlighted,
 		scoreJsonSeparatorLine,
 		onClose,
 		onSaveNote,
@@ -651,7 +649,6 @@
 				{copiedPrompt}
 				{scoreJsonText}
 				{scoreJsonLines}
-				{scoreJsonHighlighted}
 				{scoreJsonSeparatorLine}
 				{onCopyPromptText}
 			/>

@@ -2746,8 +2746,6 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	});
 	const scoreJsonText = $derived(scoreJsonPayload ? JSON.stringify(scoreJsonPayload, null, 2) : '');
 	const scoreJsonLines = $derived(scoreJsonText ? scoreJsonText.split('\n') : []);
-	const scoreJsonHighlightedLines = $derived(scoreJsonLines.map(highlightJsonLine));
-	const scoreJsonHighlighted = $derived(scoreJsonHighlightedLines.join('\n'));
 	const scoreJsonSeparatorLine = $derived.by(() => {
 		const index = scoreJsonLines.findIndex((line) => line.startsWith('  "score"'));
 		return index >= 0 ? index : null;
@@ -2764,19 +2762,6 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			.replaceAll('&', '&amp;')
 			.replaceAll('<', '&lt;')
 			.replaceAll('>', '&gt;');
-	}
-
-	function highlightJsonLine(line: string) {
-		return escapeHtml(line).replace(
-			/("(?:\\u[\da-fA-F]{4}|\\[^u]|[^\\"])*"(\s*:)?|\btrue\b|\bfalse\b|\bnull\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g,
-			(match, _token, keySuffix) => {
-				if (keySuffix) return `<span class="json-key">${match}</span>`;
-				if (match.startsWith('"')) return `<span class="json-string">${match}</span>`;
-				if (match === 'true' || match === 'false') return `<span class="json-bool">${match}</span>`;
-				if (match === 'null') return `<span class="json-null">${match}</span>`;
-				return `<span class="json-number">${match}</span>`;
-			}
-		);
 	}
 
 	function handleCanvasKeydown(event: KeyboardEvent) {
@@ -3309,7 +3294,6 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 				{copiedPrompt}
 				{scoreJsonText}
 				{scoreJsonLines}
-				{scoreJsonHighlighted}
 				{scoreJsonSeparatorLine}
 				{statusStage1Model}
 				{statusStage2Model}

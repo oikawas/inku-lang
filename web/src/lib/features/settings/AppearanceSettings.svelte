@@ -5,6 +5,12 @@
 	import { batchSettings, BATCH_RETRY_MAX, BATCH_RETRY_MIN } from '$lib/features/batch/settings.svelte';
 	import { captionSettings } from '$lib/features/canvas/caption-settings.svelte';
 	import { generationInfoSettings } from '$lib/features/canvas/generation-info-settings.svelte';
+	import { scoreJsonSettings } from '$lib/features/canvas/score-json-settings.svelte';
+	import {
+		SCORE_JSON_LINE_LIMIT_MAX,
+		SCORE_JSON_LINE_LIMIT_MIN,
+		SCORE_JSON_LINE_LIMIT_STEP
+	} from '$lib/features/canvas/score-json';
 	import { textSizeSettings } from '$lib/features/appearance/text-size.svelte';
 	import { UI_VISIBILITY_KEYS, resolveUiVisibility, type UiCustomVisibility, type UiMode, type UiVisibilityKey } from '$lib/uiMode';
 	import { canAddHistoryStripField, HISTORY_STRIP_FIELDS, type HistoryStripField } from '$lib/historyStripFields';
@@ -195,6 +201,18 @@
 						<span>{t().generationInfoTokensDetail}</span>
 					</label>
 				</div>
+			</div>
+			<div class="popover-group">
+				<div class="popover-group-label">{t().scoreJsonLimitLabel}</div>
+				<div class="db-test-result">{t().scoreJsonLimitDescription}</div>
+				<NumberStepper
+					label={t().scoreJsonLimitLabel}
+					min={SCORE_JSON_LINE_LIMIT_MIN}
+					max={SCORE_JSON_LINE_LIMIT_MAX}
+					step={SCORE_JSON_LINE_LIMIT_STEP}
+					value={scoreJsonSettings.lineLimit}
+					onChange={(value) => scoreJsonSettings.setLineLimit(value)}
+				/>
 			</div>
 			<div class="popover-group">
 				<div class="popover-group-label">{t().settingsMascotLabel}</div>

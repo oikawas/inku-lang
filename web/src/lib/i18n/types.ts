@@ -985,6 +985,9 @@ export interface LangPack {
 	generationInfoTokensDescription: string;
 	generationInfoTokensTotal: string;
 	generationInfoTokensDetail: string;
+	scoreJsonLimitLabel: string;
+	scoreJsonLimitDescription: string;
+	scoreJsonShowRest: (count: number) => string;
 	settingsTabServerMisc: string;
 	settingsTabLogs: string;
 	settingsTabLimits: string;

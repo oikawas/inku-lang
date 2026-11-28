@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte';
 	import type { PromptStage, SentSystemPrompt, SystemPromptsState } from '$lib/features/canvas/system-prompts';
+	import { highlightJsonLine, shownScoreJsonLineCount } from '$lib/features/canvas/score-json';
+	import { scoreJsonSettings } from '$lib/features/canvas/score-json-settings.svelte';
 
 	type CopyKind = 'sketch' | 'stage1' | 'composition' | 'laws' | 'colors' | 'reading' | 'stage2' | 'score';
 	type Props = {
@@ -19,7 +21,6 @@
 		copiedPrompt: CopyKind | null;
 		scoreJsonText: string;
 		scoreJsonLines: string[];
-		scoreJsonHighlighted: string;
 		scoreJsonSeparatorLine: number | null;
 		onCopyPromptText: (kind: CopyKind, text: string | null | undefined) => void | Promise<void>;
 	};
@@ -35,12 +36,18 @@
 		copiedPrompt,
 		scoreJsonText,
 		scoreJsonLines,
-		scoreJsonHighlighted,
 		scoreJsonSeparatorLine,
 		onCopyPromptText,
 	}: Props = $props();
 
-	const scoreJsonHighlightedLines = $derived(scoreJsonHighlighted ? scoreJsonHighlighted.split('\n') : []);
+	// Only the lines shown are colored and built (11-28 review E4). "Show all"
+	// holds for the JSON it was pressed on; another work starts at the limit.
+	let shownAllFor = $state<string | null>(null);
+	const scoreJsonShownCount = $derived(
+		shownScoreJsonLineCount(scoreJsonLines.length, scoreJsonSettings.lineLimit, shownAllFor === scoreJsonText)
+	);
+	const scoreJsonHighlightedLines = $derived(scoreJsonLines.slice(0, scoreJsonShownCount).map(highlightJsonLine));
+	const scoreJsonHiddenCount = $derived(scoreJsonLines.length - scoreJsonShownCount);
 
 	let sketchSystemExpanded = $state(false);
 	let stage1SystemExpanded = $state(false);
@@ -259,7 +266,7 @@
 		</div>
 		<div class="score-view" bind:this={scrollEl}>
 			<div class="score-line-nums" aria-hidden="true">
-				{#each scoreJsonLines as _, i (i)}
+				{#each scoreJsonHighlightedLines as _, i (i)}
 					<div class="score-line-num" class:section-start={scoreJsonSeparatorLine === i}>{i + 1}</div>
 				{/each}
 			</div>
@@ -267,6 +274,11 @@
 				{#each scoreJsonHighlightedLines as line, i (i)}
 					<span class="score-code-line" class:section-start={scoreJsonSeparatorLine === i}>{@html line || '&nbsp;'}</span>
 				{/each}
+				{#if scoreJsonHiddenCount > 0}
+					<button type="button" class="score-show-rest" onclick={() => (shownAllFor = scoreJsonText)}>
+						{t().scoreJsonShowRest(scoreJsonHiddenCount)}
+					</button>
+				{/if}
 			</div>
 		</div>
 	</div>
@@ -469,6 +481,19 @@
 	.score-code-line {
 		display: block;
 		white-space: pre;
+	}
+	.score-show-rest {
+		margin-top: 8px;
+		padding: 4px 10px;
+		border: 1px solid var(--border2);
+		border-radius: 6px;
+		background: var(--bg2);
+		color: var(--fg);
+		font: inherit;
+		cursor: pointer;
+	}
+	.score-show-rest:hover {
+		background: var(--panel);
 	}
 	.score-pre :global(.json-key) { color: #5b3f99; font-weight: 600; }
 	.score-pre :global(.json-string) { color: #0f6b2f; }

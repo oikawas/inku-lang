@@ -85,7 +85,6 @@
 		copiedPrompt: 'sketch' | 'stage1' | 'composition' | 'laws' | 'colors' | 'reading' | 'stage2' | 'score' | null;
 		scoreJsonText: string;
 		scoreJsonLines: string[];
-		scoreJsonHighlighted: string;
 		scoreJsonSeparatorLine: number | null;
 		statusStage1Model: string;
 		statusStage2Model: string;
@@ -234,7 +233,6 @@
 		copiedPrompt,
 		scoreJsonText,
 		scoreJsonLines,
-		scoreJsonHighlighted,
 		scoreJsonSeparatorLine,
 		statusStage1Model,
 		statusStage2Model,
@@ -1045,7 +1043,6 @@
 		{copiedPrompt}
 		{scoreJsonText}
 		{scoreJsonLines}
-		{scoreJsonHighlighted}
 		{scoreJsonSeparatorLine}
 		onClose={closeGenerationInfo}
 		{onSaveNote}

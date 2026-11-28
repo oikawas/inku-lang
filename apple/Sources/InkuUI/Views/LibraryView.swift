@@ -101,7 +101,6 @@ struct LibraryView: View {
     @State private var phoneOrderQuery: LibraryQuery?
     @State private var phoneOrderOffset = 0
     @State private var phoneOrderTotal = 0
-    @State private var phoneOpening = UUID()
     @State private var phoneShareInProgress = false
     @State private var phoneInformationWork: SavedWork?
     @State private var phoneRefineWork: SavedWork?
@@ -129,7 +128,7 @@ struct LibraryView: View {
         }
         return library.isGrouped
             ? library.groups.flatMap { library.groupMembers[$0.id]?.map(\.id) ?? [$0.representative.id] }
-            : library.works.map(\.id)
+            : library.workIDs
     }
     /// Web `lineageGroupPageSize` (HistoryManager.svelte:326).
     private static let lineageGroupPageSize = 8
@@ -842,16 +841,17 @@ struct LibraryView: View {
             ScrollView {
                 phoneScrollMarker
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) {
-                    ForEach(library.works, id: \.id) { work in
-                        phoneTile(work).id(work.id)
-                    }
+                    Section {
+                        ForEach(library.works, id: \.id) { work in
+                            phoneTile(work).id(work.id)
+                        }
+                    } footer: { moreWorksFooter }
                 }
-                moreWorksFooter
             }
             .phoneLibraryScrollTracking(enabled: true, atTop: $phoneScrollAtTop, touch: phoneScrollTouch, onPull: showPhoneSearch)
             .onChange(of: phoneScrollToTopRevision) { _, _ in proxy.scrollTo("phone-library-top", anchor: .top) }
             .onChange(of: library.focusRequest?.visit, initial: true) { _, _ in scrollPhoneToFocusedWork(proxy) }
-            .onChange(of: library.works.map(\.id), initial: true) { _, _ in scrollPhoneToFocusedWork(proxy) }
+            .onChange(of: library.workIDsRevision, initial: true) { _, _ in scrollPhoneToFocusedWork(proxy) }
         }
     }
 
@@ -862,17 +862,18 @@ struct LibraryView: View {
             ScrollView {
                 phoneScrollMarker
                 LazyVStack(spacing: 0) {
-                    ForEach(library.works, id: \.id) { work in
-                        phoneRow(work).id(work.id)
-                        Divider().padding(.leading, 80)
-                    }
+                    Section {
+                        ForEach(library.works, id: \.id) { work in
+                            phoneRow(work).id(work.id)
+                            Divider().padding(.leading, 80)
+                        }
+                    } footer: { moreWorksFooter }
                 }
-                moreWorksFooter
             }
             .phoneLibraryScrollTracking(enabled: true, atTop: $phoneScrollAtTop, touch: phoneScrollTouch, onPull: showPhoneSearch)
             .onChange(of: phoneScrollToTopRevision) { _, _ in proxy.scrollTo("phone-library-top", anchor: .top) }
             .onChange(of: library.focusRequest?.visit, initial: true) { _, _ in scrollPhoneToFocusedWork(proxy) }
-            .onChange(of: library.works.map(\.id), initial: true) { _, _ in scrollPhoneToFocusedWork(proxy) }
+            .onChange(of: library.workIDsRevision, initial: true) { _, _ in scrollPhoneToFocusedWork(proxy) }
         }
     }
 
@@ -922,52 +923,26 @@ struct LibraryView: View {
         }
     }
 
+    /// The row takes values read here, so SwiftUI rebuilds it only when what it shows changed (`PhoneLibraryRow`).
     private func phoneRow(_ work: SavedWork) -> some View {
         let selected = library.selectedIDs.contains(work.id)
-        let annotation = library.annotation(for: work.id)
-        return Button {
-            if phoneSelecting { library.toggleSelection(work.id) } else { openWork(work) }
-        } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Color.clear.frame(width: 56, height: 56)
-                    .overlay { ArtworkThumbnail(work: work, thumbnails: model.thumbnails, fills: true) }
-                    .clipShape(RoundedRectangle(cornerRadius: 4))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(model.workPresentationTitle(work)).inkuFont(15).fixedSize(horizontal: false, vertical: true).foregroundStyle(.primary)
-                    ViewThatFits(in: .horizontal) {
-                        phoneWorkSummary(work, annotation: annotation).fixedSize(horizontal: true, vertical: false)
-                        phoneWorkSummary(work, annotation: annotation, vertical: true)
-                    }
-                    .inkuFont(12).foregroundStyle(.secondary)
-                    LibraryModelLinesView(work: work, display: display, naming: naming)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if phoneSelecting || selected {
-                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                        .inkuFont(20).foregroundStyle(selected ? Color.accentColor : .secondary)
-                }
-            }
-            .padding(.vertical, 8).padding(.horizontal, 12)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(model.isBrowsingLocked)
-        .contextMenu { workMenu(work) }
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        return PhoneLibraryRow(
+            work: work, thumbnails: model.thumbnails, display: display, title: model.workPresentationTitle(work),
+            date: Date(timeIntervalSince1970: Double(work.at) / 1000).formatted(date: .numeric, time: .shortened),
+            modelLines: modelLines.lines(for: work, providers: providers, stageProvider: model.stageDefaultProviderID,
+                                         language: display.preferences.language),
+            selected: selected, selecting: phoneSelecting,
+            forRevision: library.annotation(for: work.id).forRevision,
+            locked: model.isBrowsingLocked,
+            onTap: { if phoneSelecting { library.toggleSelection(work.id) } else { openWork(work) } },
+            menu: phoneMenu(work, selected: selected))
+            .equatable()
     }
 
-    private func phoneWorkSummary(_ work: SavedWork, annotation: LibraryAnnotation, vertical: Bool = false) -> some View {
-        let layout = vertical ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3)) : AnyLayout(HStackLayout(spacing: 6))
-        return layout {
-            Text(Date(timeIntervalSince1970: Double(work.at) / 1000).formatted(date: .numeric, time: .shortened))
-            HStack(spacing: 6) {
-                if work.starred { Image(systemName: "star.fill").foregroundStyle(Color.yellow) }
-                if annotation.forRevision { Image(systemName: "pencil.circle.fill") }
-            }
-        }
-    }
-
-    /// Read the next works while this row is on screen; again after each read, as long as it stays in view.
+    /// Read the next works while this row is on screen; again after each read, as long as it stays in view. It is the
+    /// footer of the lazy grid or stack, so it is made only as the end comes near (SWIFT_SPEC.ja.md: 「スクロールで終わりに近づく
+    /// と次の120件を足す」). Outside them it was made with the scroll view, and an 825-work library either read no more
+    /// at the end or read every work at once (step 1a, A2, on the simulator).
     @ViewBuilder private var moreWorksFooter: some View {
         if library.continuous && library.works.count < library.total {
             ProgressView()
@@ -978,16 +953,14 @@ struct LibraryView: View {
 
     /// The tile takes values read here, so SwiftUI rebuilds it only when what it shows changed (`PhoneLibraryTile`).
     private func phoneTile(_ work: SavedWork) -> some View {
-        PhoneLibraryTile(
+        let selected = library.selectedIDs.contains(work.id)
+        return PhoneLibraryTile(
             work: work, thumbnails: model.thumbnails, title: model.workPresentationTitle(work),
-            selected: library.selectedIDs.contains(work.id),
+            selected: selected,
             forRevision: library.annotation(for: work.id).forRevision,
             locked: model.isBrowsingLocked,
-            menuState: PhoneLibraryTileMenuState(writingDisabled: writingDisabled, mutating: library.mutating,
-                                                 sharing: phoneShareInProgress, language: display.preferences.language,
-                                                 textScale: display.preferences.textScale),
             onTap: { if phoneSelecting { library.toggleSelection(work.id) } else { openWork(work) } },
-            menu: { workMenu(work) })
+            menu: phoneMenu(work, selected: selected))
             .equatable()
     }
 
@@ -1414,25 +1387,19 @@ struct LibraryView: View {
         guard !model.isBrowsingLocked else { return }
         guard phoneLayout else { preview.show(work); return }
         phoneViewerControls = true
-        let token = UUID(), query = library.filter, ids = visibleIDs
-        phoneOpening = token
-        guard library.continuous && !library.isGrouped else {
+        let ids = visibleIDs
+        // The continuous timeline's works are the query's first works in its order, so the viewer opens on them at
+        // once and reads the rest from there as it is sent past the last (`movePhoneViewer`), instead of reading up
+        // to 1000 ids before it opens (step 1a, A9).
+        if library.continuous && !library.isGrouped {
+            phoneOrderQuery = library.filter
+            phoneOrderOffset = ids.count
+            phoneOrderTotal = library.total
+        } else {
             phoneOrderQuery = nil
-            phoneOrder = PhoneViewingOrder(ids: ids, currentID: work.id)
-            preview.show(work)
-            return
         }
-        Task { @MainActor in
-            do {
-                let page = try await PhoneViewingPageReader(query: query).page(database: model.auxiliaryDatabase(), offset: 0, limit: min(1000, max(ids.count, LibraryModel.continuousChunk)))
-                guard phoneOpening == token, library.filter == query, !model.isBrowsingLocked else { return }
-                phoneOrderQuery = query
-                phoneOrderOffset = page.items.count
-                phoneOrderTotal = page.total
-                phoneOrder = PhoneViewingOrder(ids: page.items.map(\.id), currentID: work.id)
-                preview.show(work)
-            } catch { model.errorText = error.localizedDescription }
-        }
+        phoneOrder = PhoneViewingOrder(ids: ids, currentID: work.id)
+        preview.show(work)
     }
 
     /// Web `openThumbnail` (HistoryManager.svelte:638): one click previews and a double click opens the work, in the
@@ -1495,49 +1462,32 @@ struct LibraryView: View {
         }
     }
 
+    /// On the iPhone only the menu's values are made here; its buttons are built in `PhoneWorkMenu`'s own body, not in
+    /// the body of every tile and row that scrolls into view (step 1a, 2026-11-28: the Build 437 trace had a third of
+    /// `PhoneLibraryTile.body` in this menu).
     @ViewBuilder private func workMenu(_ work: SavedWork) -> some View {
         if phoneLayout {
-            if !work.trashed {
-                Button(display.localized("制作で開く"), systemImage: "pencil") { openInWorkTab(work) }
-                    .disabled(model.isBrowsingLocked || writingDisabled)
-                Button(display.label("共有", "Share"), systemImage: "square.and.arrow.up") { sharePhoneWork(work) }
-                    .disabled(phoneShareInProgress)
-                Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), systemImage: "star") {
-                    Task { await library.toggleStar(work) }
-                }.disabled(library.mutating)
-                Button(display.webCopy("historyPreviewRefine", "推敲する"), systemImage: "pencil") { phoneRefineWork = work }
-                    .disabled(writingDisabled || model.isBrowsingLocked)
-                if work.lineageNodeID != nil {
-                    Button(display.localized("系譜"), systemImage: "point.3.connected.trianglepath.dotted") { openLineage(work) }
-                        .disabled(model.isBrowsingLocked || writingDisabled)
-                }
-                Button(display.webCopy("historyPreviewDetails", "作品情報"), systemImage: "info.circle") {
-                    Task { if let full = try? await library.fullWork(id: work.id) { phoneInformationWork = full } }
-                }.disabled(model.isBrowsingLocked)
-                Divider()
-            }
-            Button(display.localized(library.selectedIDs.contains(work.id) ? "チェックを外す" : "複数選択に追加"), systemImage: "checkmark.square") {
-                library.toggleSelection(work.id)
-            }.disabled(library.mutating || model.isBrowsingLocked)
-            if !work.trashed {
-                Button(display.localized("推敲の印"), systemImage: "pencil.circle") { Task { await library.toggleRevision(work) } }
-                    .disabled(library.mutating || writingDisabled)
-                Button(display.label("作品 UUID をコピー", "Copy work UUID"), systemImage: "doc.on.doc") { library.copyHash(work.id) }
-                SavedWorkExportMenu(model: model, count: 1, includesWorkPack: true) { action in performWorkAction(work, action) }.disabled(writingDisabled)
-            }
-            Divider()
-            if work.trashed {
-                Button(display.localized("戻す"), systemImage: "arrow.uturn.backward") { Task { await library.restore(ids: [work.id]) } }
-                    .disabled(library.mutating || writingDisabled)
-                Button(display.localized("完全に削除"), role: .destructive) { deletion = LibraryDeletion(ids: [work.id]) }
-                    .disabled(library.mutating || writingDisabled)
-            } else {
-                Button(display.localized("ごみ箱へ"), role: .destructive) { deletion = LibraryDeletion(ids: [work.id], movesToTrash: true) }
-                    .disabled(library.mutating || writingDisabled)
-            }
+            phoneMenu(work, selected: library.selectedIDs.contains(work.id))
         } else {
             LibraryWorkMenu(model: model, work: work, writingDisabled: writingDisabled, actions: menuActions)
         }
+    }
+
+    private var phoneMenuState: PhoneLibraryTileMenuState {
+        PhoneLibraryTileMenuState(writingDisabled: writingDisabled, mutating: library.mutating, sharing: phoneShareInProgress,
+                                  language: display.preferences.language, textScale: display.preferences.textScale)
+    }
+
+    private func phoneMenu(_ work: SavedWork, selected: Bool) -> PhoneWorkMenu {
+        PhoneWorkMenu(model: model, work: work, selected: selected, locked: model.isBrowsingLocked, state: phoneMenuState,
+                      actions: phoneMenuActions)
+    }
+
+    private var phoneMenuActions: PhoneWorkMenuActions {
+        PhoneWorkMenuActions(
+            openInWorkTab: openInWorkTab, share: sharePhoneWork, refine: { phoneRefineWork = $0 }, openLineage: openLineage,
+            information: { work in Task { if let full = try? await library.fullWork(id: work.id) { phoneInformationWork = full } } },
+            perform: performWorkAction, delete: { deletion = $0 })
     }
 
     private var menuActions: LibraryWorkMenuActions {
@@ -2255,7 +2205,8 @@ private struct LibraryGridCard: View, Equatable {
     }
 }
 
-/// What the iPhone tile's long-press menu reads besides the work and its selection; the menu is built with the tile.
+/// What the iPhone's long-press menu reads besides the work and its selection; the tile and the row compare it, so a
+/// change here gives them a new menu.
 private struct PhoneLibraryTileMenuState: Equatable {
     let writingDisabled: Bool
     let mutating: Bool
@@ -2264,25 +2215,159 @@ private struct PhoneLibraryTileMenuState: Equatable {
     let textScale: Double
 }
 
+/// What the iPhone's long-press menu does that the library view owns (its sheets, the deletion alert, opening).
+private struct PhoneWorkMenuActions {
+    let openInWorkTab: (SavedWork) -> Void
+    let share: (SavedWork) -> Void
+    let refine: (SavedWork) -> Void
+    let openLineage: (SavedWork) -> Void
+    let information: (SavedWork) -> Void
+    let perform: (SavedWork, String) -> Void
+    let delete: (LibraryDeletion) -> Void
+}
+
+/// The long-press menu of an iPhone tile or list row. Its items are the same as before step 1a; they are built here,
+/// in this view's body, so a tile or a row scrolling into view makes only this value.
+@MainActor
+private struct PhoneWorkMenu: View {
+    let model: AppModel
+    let work: SavedWork
+    let selected: Bool
+    let locked: Bool
+    let state: PhoneLibraryTileMenuState
+    let actions: PhoneWorkMenuActions
+    private var library: LibraryModel { model.library }
+    private var display: DisplaySettings { model.display }
+
+    var body: some View {
+        let _ = LibraryPerformanceProbe.menuBody()
+        if !work.trashed {
+            Button(display.localized("制作で開く"), systemImage: "pencil") { actions.openInWorkTab(work) }
+                .disabled(locked || state.writingDisabled)
+            Button(display.label("共有", "Share"), systemImage: "square.and.arrow.up") { actions.share(work) }
+                .disabled(state.sharing)
+            Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), systemImage: "star") {
+                Task { await library.toggleStar(work) }
+            }.disabled(state.mutating)
+            Button(display.webCopy("historyPreviewRefine", "推敲する"), systemImage: "pencil") { actions.refine(work) }
+                .disabled(state.writingDisabled || locked)
+            if work.lineageNodeID != nil {
+                Button(display.localized("系譜"), systemImage: "point.3.connected.trianglepath.dotted") { actions.openLineage(work) }
+                    .disabled(locked || state.writingDisabled)
+            }
+            Button(display.webCopy("historyPreviewDetails", "作品情報"), systemImage: "info.circle") { actions.information(work) }
+                .disabled(locked)
+            Divider()
+        }
+        Button(display.localized(selected ? "チェックを外す" : "複数選択に追加"), systemImage: "checkmark.square") {
+            library.toggleSelection(work.id)
+        }.disabled(state.mutating || locked)
+        if !work.trashed {
+            Button(display.localized("推敲の印"), systemImage: "pencil.circle") { Task { await library.toggleRevision(work) } }
+                .disabled(state.mutating || state.writingDisabled)
+            Button(display.label("作品 UUID をコピー", "Copy work UUID"), systemImage: "doc.on.doc") { library.copyHash(work.id) }
+            SavedWorkExportMenu(model: model, count: 1, includesWorkPack: true) { action in actions.perform(work, action) }
+                .disabled(state.writingDisabled)
+        }
+        Divider()
+        if work.trashed {
+            Button(display.localized("戻す"), systemImage: "arrow.uturn.backward") { Task { await library.restore(ids: [work.id]) } }
+                .disabled(state.mutating || state.writingDisabled)
+            Button(display.localized("完全に削除"), role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id])) }
+                .disabled(state.mutating || state.writingDisabled)
+        } else {
+            Button(display.localized("ごみ箱へ"), role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id], movesToTrash: true)) }
+                .disabled(state.mutating || state.writingDisabled)
+        }
+    }
+}
+
+/// One row of the iPhone's list: the picture beside its title, date and models. Like `PhoneLibraryTile` it is given
+/// values and compares them (step 1a, 2026-11-28), so a change elsewhere in the library rebuilds no row and no menu.
+@MainActor
+private struct PhoneLibraryRow: View, Equatable {
+    let work: SavedWork
+    let thumbnails: ArtworkThumbnails
+    let display: DisplaySettings
+    let title: String
+    let date: String
+    let modelLines: [ModelNaming.Line]
+    let selected: Bool
+    let selecting: Bool
+    let forRevision: Bool
+    let locked: Bool
+    let onTap: () -> Void
+    /// Made by the library view, so the row's body reads no library state; its items are built in the menu's body.
+    let menu: PhoneWorkMenu
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.work == rhs.work && lhs.thumbnails === rhs.thumbnails && lhs.display === rhs.display && lhs.title == rhs.title
+            && lhs.date == rhs.date && lhs.modelLines == rhs.modelLines && lhs.selected == rhs.selected
+            && lhs.selecting == rhs.selecting && lhs.forRevision == rhs.forRevision && lhs.locked == rhs.locked
+            && lhs.menu.state == rhs.menu.state
+    }
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(alignment: .top, spacing: 12) {
+                Color.clear.frame(width: 56, height: 56)
+                    .overlay { ArtworkThumbnail(work: work, thumbnails: thumbnails, fills: true) }
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).inkuFont(15).fixedSize(horizontal: false, vertical: true).foregroundStyle(.primary)
+                    ViewThatFits(in: .horizontal) {
+                        summary(vertical: false).fixedSize(horizontal: true, vertical: false)
+                        summary(vertical: true)
+                    }
+                    .inkuFont(12).foregroundStyle(.secondary)
+                    LibraryModelLinesView(lines: modelLines, display: display)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if selecting || selected {
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                        .inkuFont(20).foregroundStyle(selected ? Color.accentColor : .secondary)
+                }
+            }
+            .padding(.vertical, 8).padding(.horizontal, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(locked)
+        .contextMenu { menu }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func summary(vertical: Bool) -> some View {
+        let layout = vertical ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3)) : AnyLayout(HStackLayout(spacing: 6))
+        return layout {
+            Text(date)
+            HStack(spacing: 6) {
+                if work.starred { Image(systemName: "star.fill").foregroundStyle(Color.yellow) }
+                if forRevision { Image(systemName: "pencil.circle.fill") }
+            }
+        }
+    }
+}
+
 /// One square tile of the iPhone library (2026-11-13, as in Photos): the picture fills it, the star and revision marks
 /// at its foot, the check when selected. Like `LibraryGridCard` it is given values and compares them, so a change
 /// elsewhere in the library (the search row, the top of the scroll) rebuilds no tile and no menu; the device trace of
 /// 2026-11-28 had every visible tile and its menu built again, a frame late each time.
 @MainActor
-private struct PhoneLibraryTile<Menu: View>: View, Equatable {
+private struct PhoneLibraryTile: View, Equatable {
     let work: SavedWork
     let thumbnails: ArtworkThumbnails
     let title: String
     let selected: Bool
     let forRevision: Bool
     let locked: Bool
-    let menuState: PhoneLibraryTileMenuState
     let onTap: () -> Void
-    @ViewBuilder let menu: () -> Menu
+    /// Made by the library view, so the tile's body reads no library state; its items are built in the menu's body.
+    let menu: PhoneWorkMenu
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.work == rhs.work && lhs.thumbnails === rhs.thumbnails && lhs.title == rhs.title && lhs.selected == rhs.selected
-            && lhs.forRevision == rhs.forRevision && lhs.locked == rhs.locked && lhs.menuState == rhs.menuState
+            && lhs.forRevision == rhs.forRevision && lhs.locked == rhs.locked && lhs.menu.state == rhs.menu.state
     }
 
     var body: some View {
@@ -2297,11 +2382,15 @@ private struct PhoneLibraryTile<Menu: View>: View, Equatable {
                         if forRevision { Image(systemName: "pencil.circle.fill") }
                     }
                     .inkuFont(11).foregroundStyle(.white).shadow(radius: 1.5).padding(4)
+                    // One flattened picture with its shadow, not a shadow Core Animation draws offscreen each frame
+                    // (step 1a: the Build 437 trace had a hitch of 4 offscreen passes). The padding keeps the shadow in.
+                    .drawingGroup()
                 }
                 .overlay(alignment: .topTrailing) {
                     if selected {
                         Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.multicolor)
                             .inkuFont(18).shadow(radius: 1.5).padding(4)
+                            .drawingGroup()
                     }
                 }
                 .overlay { if selected { Rectangle().fill(.white.opacity(0.2)) } }
@@ -2309,7 +2398,7 @@ private struct PhoneLibraryTile<Menu: View>: View, Equatable {
         }
         .buttonStyle(.plain)
         .disabled(locked)
-        .contextMenu { menu() }
+        .contextMenu { menu }
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

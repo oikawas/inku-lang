@@ -136,7 +136,16 @@ public final class LibraryModel {
     /// grouping or layout applies it again.
     @ObservationIgnored public var focusedVisit = -1
     public var selectedIDs: Set<String> = []
-    public private(set) var works: [SavedWork] = []
+    public private(set) var works: [SavedWork] = [] {
+        didSet {
+            let ids = works.map(\.id)
+            if ids != workIDs { workIDs = ids; workIDsRevision &+= 1 }
+        }
+    }
+    /// The ids of `works`, made once when the works change, not by every body that reads them (step 1a, A5); the
+    /// revision changes with them, for a view to watch without comparing the whole list.
+    public private(set) var workIDs: [String] = []
+    public private(set) var workIDsRevision = 0
     public private(set) var annotations: [String: LibraryAnnotation] = [:]
     /// Marks and notes of the works in the lineage snapshots, apart from the listed page's: a page turn replaces
     /// `annotations`, and the lineage still shows its own works.

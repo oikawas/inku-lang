@@ -1017,7 +1017,6 @@ public final class AppModel {
             if request.captureProviderIO == nil {
                 request.captureProviderIO = developerModeEnabled && display.preferences.captureProviderIO == true
             }
-            if request.models.includeThinking == nil { request.models.includeThinking = display.preferences.includeThinking }
             if request.captureProviderIO == true, !developerModeEnabled {
                 throw HostError("developer_provider_observations_not_available")
             }

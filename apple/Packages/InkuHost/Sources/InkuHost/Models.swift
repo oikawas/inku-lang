@@ -50,13 +50,11 @@ public struct ModelSelection: Codable, Sendable, Equatable {
     public var stage2Model: String
     public var stage1MaxTokens: Int
     public var holeMaxTokens: Int
-    /// Compatibility display preference; the current Server does not request reasoning.
-    public var includeThinking: Bool?
-    public init(stage1Model: String = "", stage2Model: String = "", stage1MaxTokens: Int = 2048, holeMaxTokens: Int = 2048,
-                includeThinking: Bool? = nil) {
+    /// "Show thinking" (`includeThinking`) is gone (the author, 2026-11-28, with Web, Server, CLI and Android). A saved
+    /// selection that still carries it decodes as before; the key is ignored.
+    public init(stage1Model: String = "", stage2Model: String = "", stage1MaxTokens: Int = 2048, holeMaxTokens: Int = 2048) {
         self.stage1Model = stage1Model; self.stage2Model = stage2Model
         self.stage1MaxTokens = stage1MaxTokens; self.holeMaxTokens = holeMaxTokens
-        self.includeThinking = includeThinking
     }
 
     /// Current Server: Stage 1 wins for a description; a DDL-only entry names Stage 2.

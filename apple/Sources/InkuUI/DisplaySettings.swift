@@ -68,7 +68,6 @@ public struct DisplayPreferences: Codable, Sendable, Equatable {
     public var saveResultLog = false
     /// Older preference files omit this field. Capture always starts disabled.
     public var captureProviderIO: Bool?
-    public var includeThinking: Bool?
     /// Next-work conditions (Web `color_catalog_id` with its `auto` sentinel, `plugin_storage[canvas-aspect].selected`,
     /// `inku-wild`). A catalog or paper that no longer exists falls back to the default when read.
     public var nextCatalogID: String?

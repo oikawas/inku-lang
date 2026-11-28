@@ -15,7 +15,6 @@ struct BatchModelPickerView: View {
     @State private var draftReference = ""
     @State private var selectionError: String?
     @State private var committing = false
-    @State private var draftThinking = false
 
     private var groups: [ProviderSettings] {
         // Core `provider_groups`: the sign-in connection first, then the saved order.
@@ -89,9 +88,6 @@ struct BatchModelPickerView: View {
                                 }
                             }
                         }
-                        if !singlePurposeSelection, selectedPurpose == "llm", draftReference.contains("qwen3") {
-                            Toggle(model.display.localized("思考を表示"), isOn: $draftThinking).disabled(cannotSelect)
-                        }
                     }.padding(16)
                 }
                 .frame(height: 440)
@@ -119,7 +115,6 @@ struct BatchModelPickerView: View {
             guard !Task.isCancelled else { return }
             if settings == nil {
                 draftReference = initialReference ?? model.nextBatchDrawingModelReference
-                draftThinking = model.display.preferences.includeThinking ?? false
             }
             else if !SettingsModel.isRegisteredModelAvailable(draftReference, purpose: purpose, settings: current) { draftReference = "" }
             settings = current
@@ -159,8 +154,6 @@ struct BatchModelPickerView: View {
             else {
                 try await model.selectSharedDrawingModel(draftReference)
                 guard model.nextBatchDrawingModelReference == draftReference else { throw HostError("drawing_model_not_available") }
-                model.display.preferences.includeThinking = draftThinking
-                if model.display.saveError != nil { throw HostError("interface_settings_save_failed") }
             }
             dismiss()
         } catch { selectionError = error.localizedDescription }

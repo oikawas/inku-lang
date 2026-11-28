@@ -6,6 +6,7 @@ core のレビューの step 1（作者の 15:26 の裁定、描画セッショ�
 
 - 「配置を変える」（物の置き場）：辺の種類を `layout_change`、metadata を `{"place": {title, thing, at_from, at}}` にした（SPEC §12.6.3）。`place` は core の `chunk_moves` の action `place` の答えをそのまま使い、metadata は core の構図の決まり（`composition_rules_json` の action `metadata`）に作らせる。親の描画の種と構図の種を引き継ぐ（Swift と同じ）。前は `chunk_move`・`{chunk, at}` で書き、Android の表に無い種類なので保存で断られていた。
 - 「構図と法則を変える」：metadata を core が作る鍵にした。法則を変える時 `{main_law_from, main_law_to, form}`、型だけの時 `{form_from, form_to}`。from は親の作品自身の構図の答え（`description_ddl.composition.answer`、Server と同じ）。親の記述が指示書で固定されていれば、送る前に core が断る。
+- 置き場（`place`）と物の箱（`work_boxes`）は、Swift と同じ入力で core に問う：作品自身の構図の記録（辺が写しの種類でなければ `description_ddl.composition`）、無ければ core の `walk` が名指す祖先の記録、作品の辺の種類、保存時の config。前は記録を渡さず（`work_boxes` は保存の文脈に無い最上位の `composition` を読んでいた）、`place.thing` が null になっていた。系譜の札の `layout_change` は「配置」（macOS・Web と同じ）。
 - 派生の種類の表と、記述を読み直す種類（`DescriptionLock`）に `composition_form_change` を足した（Server と同じ 7 種）。札は「構図と法則」。
 - JNI に `compositionRules` を足した（`inku-render-android` の口だけで、core の中身は変えない）。
 - `sketch_retry`・`composition_retry`・`laws_retry`・`colors_retry` を Stage 1 の予算で書く（Server の `pipeline_defaults.py` と同じ）。

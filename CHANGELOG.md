@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Core: `composition_rules` now includes `rereads_unchanged` in `derivation_kinds`. It is true only for `composition_form_change` and `model_comparison`, which redraw even when the description's words are unchanged; hosts can use it to refuse those operations on description-locked works.
+
 - Swift's stop button and the running marks of the Create screen's input tabs now move at 30 frames a second, as the mascots do. They drew on every screen refresh, and the tab's two marks kept moving while the screen was covered or with drawing motion off; now they hold still then (the stop button as before, the tab's light at the middle).
 
 - Swift no longer empties the ChatGPT model list when reading the publication fails. Since the start-up copy of 11-28, one failed read at launch emptied the list and drawing stopped. Like the Server, a failed read now changes nothing, and the next model list reads it again; only signing out (not signed in) clears the list.

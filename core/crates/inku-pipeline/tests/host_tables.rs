@@ -79,6 +79,25 @@ fn fixtures_agree_with_the_core() {
     assert!(count > 0);
 }
 
+#[test]
+fn only_two_derivations_reread_unchanged_descriptions() {
+    let table = payload(
+        "composition_rules",
+        ask("composition_rules", &json!({"action": "derivation_kinds"})),
+    );
+    let kinds = table["kinds"].as_array().expect("kinds");
+    let mut rereading = std::collections::BTreeSet::new();
+    for kind in kinds {
+        if kind["rereads_unchanged"].as_bool().expect("boolean") {
+            rereading.insert(kind["kind"].as_str().expect("kind"));
+        }
+    }
+    assert_eq!(
+        rereading,
+        ["composition_form_change", "model_comparison"].into()
+    );
+}
+
 /// Every effect the core knows answers, and `effect_list` is those answers.
 #[test]
 fn effect_list_holds_every_effect_once() {

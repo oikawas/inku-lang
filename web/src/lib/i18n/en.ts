@@ -4,7 +4,7 @@ import { groupDigits } from '../formatNumber';
 export const en: LangPack = {
 	settingsDbMaintenance: 'Database maintenance',
 	settingsDbRetention: 'Execution record retention (days)',
-	settingsDbRetentionHint: 'Leave blank to keep records indefinitely. Saving a number deletes older finished execution records; works and lineage remain.',
+	settingsDbRetentionHint: 'Leave blank to keep records indefinitely. Saving a number deletes older finished execution records at once and then once a day; works and lineage remain.',
 	settingsDbRetentionInvalid: 'Enter 1–36500 days or leave the field blank.',
 	settingsDbRetentionConfirm: 'Delete finished execution records older than this period?',
 	settingsDbRetentionSave: 'Save retention',

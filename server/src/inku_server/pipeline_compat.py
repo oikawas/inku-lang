@@ -358,9 +358,7 @@ def _start_batch_guarded(service, owner: str, data: dict, start: Callable[[], di
     run_id = data.get("batch_run_id")
     if not run_id:
         raise HTTPException(422, "batch_id_required")
-    from .persistence.batch_runs import BatchRuns
-    with service._lock:
-        BatchRuns(service.store.engine).require(owner, run_id, lease)
+    with service.batch_line_start(owner, run_id, lease):
         return start()
 
 

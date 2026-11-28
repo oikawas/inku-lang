@@ -83,6 +83,58 @@ def test_oversized_fresh_svg_is_refused_before_transcript_projection_or_save(mon
     assert run.view()["rendered"] is None
 
 
+def test_a_render_waits_for_its_turn_without_holding_the_run(monkeypatch):
+    """The account's turn can take 30 seconds; the run stays readable meanwhile (11-28 review A7)."""
+    import threading
+    from contextlib import contextmanager
+
+    run, _saved = _run(monkeypatch, "ab")
+    waiting, turn = threading.Event(), threading.Event()
+
+    @contextmanager
+    def capacity(_owner):
+        waiting.set()
+        assert turn.wait(5)
+        yield
+    monkeypatch.setattr(rendering, "_render_capacity", capacity)
+    drawing = threading.Thread(target=lambda: run.command({"tag": "render"}))
+    drawing.start()
+    try:
+        assert waiting.wait(5)
+        assert run._lock.acquire(timeout=1), "the render held the run's lock while it waited"
+        run._lock.release()
+        assert run.snapshot()["sequence"] == "1"
+    finally:
+        turn.set()
+        drawing.join(5)
+    assert run.snapshot()["sequence"] == "2"
+
+
+def test_a_full_server_retry_wakes_when_a_slot_is_released(monkeypatch):
+    """The retry waits for a released slot instead of polling (11-28 review A7)."""
+    import threading
+    import time
+    from inku_server.api_core import state
+    from inku_server.pipeline_api import _wait_for_render_capacity
+
+    slots = state._RenderCapacity(1)
+    monkeypatch.setattr(state, "_render_slots", slots)
+    assert slots.acquire()
+    tries = []
+
+    def render():
+        tries.append(time.monotonic())
+        if not slots.acquire():
+            raise HTTPException(503, "render capacity is full")
+        slots.release()
+        return "drawn"
+
+    threading.Timer(0.3, slots.release).start()
+    assert _wait_for_render_capacity(render) == "drawn"
+    # One refused try, then one after the release: no 0.1 second polling.
+    assert len(tries) == 2
+
+
 def test_byte_boundary_multibyte_and_production_units():
     assert limits.SVG_LIMIT_DEFAULT_MIB * limits.SVG_MIB == 12_582_912
     assert limits.SVG_LIMIT_MIN_MIB * limits.SVG_MIB == 1_048_576
@@ -114,6 +166,9 @@ def test_settings_partial_update_range_reset_and_no_work_limit_identity(monkeypa
         def write(self, _key, value):
             self.value = value
             return value
+
+        def update(self, key, change):
+            return self.write(key, change(self.read(key)))
 
     memory = MemorySettings()
     store = RenderLimitSettingsStore(memory, limits.normalize_render_limit_settings)

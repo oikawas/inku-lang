@@ -44,11 +44,42 @@ def test_discard_protects_reachable_variations(tmp_path, protection) -> None:
     service.store, service._lock, service._starting = store, threading.RLock(), 0
     service._runs, service._jobs = {}, {}
     if protection in {"busy", "parent_of_running"}:
-        run = SimpleNamespace(busy=protection == "busy", context={"parent": {"kind": "variation", "id": "variation-1"}} if protection == "parent_of_running" else {}, snapshot=lambda: {"variation_id": "child" if protection == "parent_of_running" else "variation-1"})
+        # The discard reads the state without the run's lock (11-28 review A9):
+        # a drawing run holds that lock until its drawing ends.
+        run = SimpleNamespace(busy=protection == "busy", context={"parent": {"kind": "variation", "id": "variation-1"}} if protection == "parent_of_running" else {},
+                              _snapshot={"variation_id": "child" if protection == "parent_of_running" else "variation-1"},
+                              snapshot=lambda: pytest.fail("the discard took the run's lock"))
         service._runs[("owner", "exec")] = run
     result = service.discard_variation("owner", "variation-1", "2" if protection == "revision_moved" else None)
     assert result == {"outcome": "kept", "reason": protection}
     assert store.read("owner", "variation-1") is not None
+
+
+def test_discard_detaches_the_backup_when_the_write_lock_is_not_granted(tmp_path) -> None:
+    """A refused BEGIN IMMEDIATE must not return a connection with the backup attached (11-28 review A3)."""
+    import sqlite3
+
+    path = tmp_path / "detach.db"
+    engine = create_engine(f"sqlite:///{path}", connect_args={"timeout": 0.1})
+    store = VariationAuthorityStore(engine, now_ms=lambda: 100)
+    store.install_schema()
+    from inku_server.persistence.schema import ProviderObservationRow
+    ProviderObservationRow.__table__.create(engine)
+    store.commit_effect("owner", _action(action_digit="1", source="circle", expected_revision="0", next_revision="1"), create_if_missing=True)
+    backup = tmp_path / "backup.db"
+    with sqlite3.connect(path) as source, sqlite3.connect(backup) as target:
+        source.backup(target)
+    holder = sqlite3.connect(path, timeout=0.1, isolation_level=None)
+    holder.execute("BEGIN IMMEDIATE")
+    try:
+        with pytest.raises(Exception, match="locked"):
+            store.discard_unlinked_draft("owner", "variation-1", backup_path=str(backup))
+    finally:
+        holder.execute("ROLLBACK")
+        holder.close()
+    # The pooled connection is used again; a leftover attachment would refuse this.
+    assert store.discard_unlinked_draft("owner", "variation-1", backup_path=str(backup)) == {"outcome": "discarded"}
+    engine.dispose()
 
 
 def _core_digest(

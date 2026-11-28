@@ -79,3 +79,85 @@ def test_retention_default_keeps_everything_and_prunes_only_old_idle(tmp_path, m
         assert session.get(HistoryRow, "work") and session.get(PipelineHistoryLinkRow, ("u", "work"))
         assert set(session.scalars(select(ProviderObservationRow.execution_id))) == {"old-busy"}
     engine.dispose()
+
+
+def _retention_db(tmp_path, monkeypatch):
+    path = tmp_path / "retention.db"
+    engine = create_engine(f"sqlite:///{path}")
+    Base.metadata.create_all(engine)
+    monkeypatch.setattr(db, "engine", engine)
+    monkeypatch.setattr(db, "SessionLocal", sessionmaker(bind=engine))
+    monkeypatch.setattr(db, "database_write_block_reason", lambda: None)
+    return engine
+
+
+def _execution_row(name, action, updated, created):
+    data = json.dumps({"snapshot": {"action": action}}).encode()
+    return PipelineCandidateExecutionRow(owner_id="u", execution_id=name, variation_id="v", sequence="0",
+        state_bytes=data, state_digest=hashlib.sha256(data).hexdigest(), created_at=created, updated_at=updated)
+
+
+def _observation_row(execution_id, at):
+    return ProviderObservationRow(owner_id="u", execution_id=execution_id, action_id="a", request_digest="d",
+        action_tag="action", stage="stage1", provider_id="p", model="m", attempt=1, timeout_ms=1,
+        request_body="{}", outcome="completed", capture_complete=False, created_at=at, updated_at=at)
+
+
+def test_retention_keeps_old_observations_of_a_new_run_in_progress(tmp_path, monkeypatch):
+    """A run started long ago and still working keeps what it asked (11-28 review A2)."""
+    engine = _retention_db(tmp_path, monkeypatch)
+    old = db._now_ms() - 3 * 86400000
+    with db.SessionLocal.begin() as session:
+        session.add_all([_execution_row("new-busy", {"tag": "work"}, db._now_ms(), old),
+                         _execution_row("new-idle", None, db._now_ms(), old),
+                         _observation_row("new-busy", old), _observation_row("new-idle", old),
+                         _observation_row("gone", old)])
+    assert db.prune_execution_records(1) == {"executions": 0, "observations": 2}
+    with db.SessionLocal() as session:
+        assert set(session.scalars(select(ProviderObservationRow.execution_id))) == {"new-busy"}
+    engine.dispose()
+
+
+def test_retention_leaves_a_record_that_changed_after_it_was_read(tmp_path, monkeypatch):
+    """The lock is taken per chunk; a record saved since the candidates were read is kept."""
+    engine = _retention_db(tmp_path, monkeypatch)
+    old = db._now_ms() - 3 * 86400000
+    with db.SessionLocal.begin() as session:
+        session.add_all([_execution_row("moved", None, old, old), _execution_row("still", None, old, old)])
+    real_idle = db._execution_is_idle
+
+    def idle_then_saved(state, digest):
+        # A save lands between the read without the lock and the delete.
+        with engine.begin() as connection:
+            connection.execute(PipelineCandidateExecutionRow.__table__.update().where(
+                PipelineCandidateExecutionRow.execution_id == "moved").values(updated_at=db._now_ms()))
+        return real_idle(state, digest)
+    monkeypatch.setattr(db, "_execution_is_idle", idle_then_saved)
+    assert db.prune_execution_records(1) == {"executions": 1, "observations": 0}
+    with db.SessionLocal() as session:
+        assert set(session.scalars(select(PipelineCandidateExecutionRow.execution_id))) == {"moved"}
+    engine.dispose()
+
+
+def test_retention_applies_once_a_day_after_it_was_saved(tmp_path, monkeypatch):
+    """The retention keeps working after the day it was saved (author ruling, 2026-11-28)."""
+    engine = _retention_db(tmp_path, monkeypatch)
+    clock = [10 * 86400000]
+    monkeypatch.setattr(db, "_now_ms", lambda: clock[0])
+    assert db.prune_expired_execution_records() is None  # retention off
+    db.update_execution_retention(1)
+    with db.SessionLocal.begin() as session:
+        session.add(_execution_row("ages", None, clock[0], clock[0]))
+    clock[0] += 2 * 86400000  # past the retention, and a day after the prune the save did
+    assert db.prune_expired_execution_records() == {"executions": 1, "observations": 0}
+    with db.SessionLocal.begin() as session:
+        session.add(_execution_row("next", None, clock[0] - 2 * 86400000, clock[0]))
+    clock[0] += 3600000
+    assert db.prune_expired_execution_records() is None  # pruned an hour ago
+    clock[0] += 86400000
+    assert db.prune_expired_execution_records() == {"executions": 1, "observations": 0}
+    assert db.database_maintenance_settings() == {"retention_days": 1}
+    db.update_execution_retention(None)
+    clock[0] += 2 * 86400000
+    assert db.prune_expired_execution_records() is None
+    engine.dispose()

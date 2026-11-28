@@ -743,13 +743,15 @@ class VariationAuthorityStore:
         mine = (variation_authority.c.owner_id == owner_id,
                 variation_authority.c.variation_id == variation_id)
         with self.engine.connect() as connection:
-            if backup_path is not None:
-                connection.exec_driver_sql("ATTACH DATABASE ? AS cleanup_backup", (backup_path,))
-            if connection.dialect.name == "sqlite":
-                connection.exec_driver_sql("BEGIN IMMEDIATE")
-            else:
-                connection.begin()
+            attached = False
             try:
+                if backup_path is not None:
+                    connection.exec_driver_sql("ATTACH DATABASE ? AS cleanup_backup", (backup_path,))
+                    attached = True
+                if connection.dialect.name == "sqlite":
+                    connection.exec_driver_sql("BEGIN IMMEDIATE")
+                else:
+                    connection.begin()
                 row = connection.execute(select(variation_authority).where(*mine)).mappings().one_or_none()
                 if row is None:
                     return {"outcome": "absent"}
@@ -804,7 +806,9 @@ class VariationAuthorityStore:
             finally:
                 if connection.in_transaction():
                     connection.rollback()
-                if backup_path is not None:
+                if attached:
+                    # A pooled connection that kept the backup attached would
+                    # refuse the next cleanup's ATTACH ("already in use").
                     connection.exec_driver_sql("DETACH DATABASE cleanup_backup")
 
     def install_schema(self) -> None:

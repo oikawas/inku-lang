@@ -938,6 +938,41 @@ def test_score_canvas_accepts_future_plugin_id():
 
     assert score.canvas == "future-plugin-canvas"
 
+def test_fetch_models_keeps_a_settings_change_made_while_it_fetched(monkeypatch, request):
+    """The list takes a while to fetch; another administrator's change meanwhile stays (11-28 review A6)."""
+    from inku_server.model_settings import update_model_settings as merge_model_settings
+
+    request.addfinalizer(lambda: db.update_model_settings(default_model_settings()))
+    suffix = uuid.uuid4().hex[:8]
+    group = db.add_user_group(f"fetch-race-{suffix}")
+    admin = db.add_user(
+        username=f"fetch-race-admin-{suffix}",
+        email=f"fetch-race-admin-{suffix}@example.test",
+        password="password-123",
+        permission_groups=["admins"],
+        group_id=group["id"],
+    )
+    admin_headers, admin_token = _auth_headers(admin)
+
+    def fetch(provider_id, settings):
+        db.update_model_settings(merge_model_settings(db.get_model_settings(), {
+            "providers": {"openai": {"memo": "changed while fetching"}},
+        }))
+        return [{"id": "google/gemma-4-31b-it", "label": "google/gemma-4-31b-it"}]
+
+    monkeypatch.setattr(settings_routes, "_fetch_provider_model_list", fetch)
+    try:
+        r = client.post("/api/settings/models/nvidia/fetch-models", headers=admin_headers)
+        assert r.status_code == 200
+        assert db.get_model_settings()["providers"]["openai"]["memo"] == "changed while fetching"
+        nvidia = db.get_model_settings()["providers"]["nvidia"]
+        assert "google/gemma-4-31b-it" in {model["id"] for model in nvidia["models"]}
+    finally:
+        db.delete_session(admin_token)
+        db.delete_user(admin["id"])
+        db.delete_user_group(group["id"])
+
+
 def test_retired_models_are_marked_eol_in_the_catalog():
     from inku_server.model_settings import default_model_settings
 
@@ -1707,6 +1742,37 @@ def test_db_backup_scheduler_loop_asks_the_due_check_each_tick(monkeypatch):
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(api_module._db_backup_scheduler_loop())
     assert calls == [0, 1]
+
+
+def test_db_backup_scheduler_waits_after_start_and_backs_off_after_failures(monkeypatch):
+    """A failing copy is not retried every minute: each try copies the whole database (11-28 review A8)."""
+    outcomes = [OSError("disk went away"), OSError("disk went away"), None, OSError("disk went away")]
+    calls: list[int] = []
+
+    def due_check():
+        calls.append(len(calls))
+        outcome = outcomes[len(calls) - 1]
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    pruned: list[int] = []
+    monkeypatch.setattr(api_module._db, "ensure_scheduled_db_backup", due_check)
+    monkeypatch.setattr(api_module._db, "prune_expired_execution_records", lambda: pruned.append(1))
+    sleeps: list[float] = []
+
+    async def record(seconds: float) -> None:
+        sleeps.append(seconds)
+        if len(calls) >= len(outcomes):
+            raise asyncio.CancelledError
+    monkeypatch.setattr(api_module.asyncio, "sleep", record)
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(api_module._db_backup_scheduler_loop())
+    assert sleeps == [180, 300, 600, 60, 300]
+    # The retention rides on every tick, whether the copy worked or not.
+    assert len(pruned) == len(outcomes)
+    assert api_module._db_backup_retry_seconds(10) == 3600
 
 
 def test_db_backup_scheduler_loop_survives_a_failing_backup(monkeypatch, caplog):

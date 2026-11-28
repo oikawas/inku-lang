@@ -83,6 +83,10 @@ class _AppSettings:
         self.calls.append(("write", key, value))
         return value if self.write_result is None else self.write_result
 
+    def update(self, key: str, change) -> object:
+        # The real store reads and writes under one write lock.
+        return self.write(key, change(self.read(key)))
+
 
 def test_render_limit_store_normalizes_every_read() -> None:
     store_type = _store_or_skip()

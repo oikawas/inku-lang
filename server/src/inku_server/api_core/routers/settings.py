@@ -64,7 +64,7 @@ def api_update_execution_retention(body: ExecutionRetentionBody) -> ExecutionRet
     """Save how many days idle execution records are kept after their last update, and return the setting.
 
     Idle records not updated for more than this many days are deleted at once, together with
-    provider observations of that age. Records of a run still in progress, and their
+    provider observations of that age, and again once a day while a number is saved. Records of a run still in progress, and their
     observations, are kept. Send null to keep them indefinitely;
     deleting is then not done. Values outside 1 to 36500 are refused with 422 by request validation.
     Only an administrator may call it.
@@ -823,7 +823,9 @@ def api_settings_fetch_provider_models(
                              today=datetime.now(timezone.utc).date().isoformat())
     models = refreshed["models"]
     enabled_models = refreshed["enabled_models"]
-    saved = _db.update_model_settings(update_model_settings(current, {
+    # The list took a while to fetch; lay it over the settings as they are now,
+    # so another administrator's change made meanwhile is kept.
+    saved = _db.change_model_settings(lambda latest: update_model_settings(latest, {
         "providers": {
             provider_id: {
                 "models": models,

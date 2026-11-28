@@ -4,7 +4,7 @@ import { groupDigits } from '../formatNumber';
 export const ja: LangPack = {
 	settingsDbMaintenance: 'データベースの管理',
 	settingsDbRetention: '実行の記録の保存期間（日）',
-	settingsDbRetentionHint: '空欄は無期限です。日数を保存すると、期間を過ぎた完了済みの実行記録を削除します。作品と系譜は消しません。',
+	settingsDbRetentionHint: '空欄は無期限です。日数を保存すると、期間を過ぎた完了済みの実行記録をその場で削除し、その後も日に 1 回削除します。作品と系譜は消しません。',
 	settingsDbRetentionInvalid: '1〜36500日を入力するか、空欄にしてください。',
 	settingsDbRetentionConfirm: '期間を過ぎた完了済みの実行記録を削除します。よろしいですか？',
 	settingsDbRetentionSave: '保存期間を保存',

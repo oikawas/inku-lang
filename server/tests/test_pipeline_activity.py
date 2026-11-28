@@ -81,3 +81,72 @@ def test_activity_observes_running_batch_and_enforces_scope(tmp_path, monkeypatc
         release.set()
         service.close()
         engine.dispose()
+
+
+def test_batch_line_prepares_outside_the_lock_and_fences_a_resume(tmp_path, monkeypatch):
+    """A batch line's start waits for its preparation without the service lock,
+    and a resume during that wait still sees the line (11-28 review A1)."""
+    from inku_server.persistence import batch_runs
+
+    config = runpy.run_path(str(Path(__file__).with_name("test_pipeline_candidate.py")))["_fixture_config"]()
+    engine = create_engine(f"sqlite:///{tmp_path / 'batch-line.db'}")
+    store = VariationAuthorityStore(engine)
+    store.install_schema()
+    AppSettingRow.__table__.create(engine)
+    clock = [1000.0]
+    monkeypatch.setattr(batch_runs.time, "time", lambda: clock[0])
+    preparing, release = threading.Event(), threading.Event()
+
+    def prepare(_owner, _kind, _text, options, _source):
+        preparing.set()
+        assert release.wait(5)
+        return config, {"host_options": options}
+
+    def provider(action):
+        return {"tag": "normalized_ddl_generated", "identity": action["identity"],
+                "response": json.dumps({"normalized_ddl": "place one black circle at center."}), "elapsed_ms": "1"}
+
+    service = PipelineService(PipelineBinding(), store, config_for=lambda *_: config,
+        provider_for=lambda _: provider, render_for=None, max_workers=1, max_effect_steps=16,
+        max_retained_runs=4, prepare_for=prepare)
+    app = FastAPI()
+    def actor(x_owner: str = Header(...)):
+        return {"id": x_owner}
+    app.include_router(pipeline_router(service, actor))
+    alice = {"X-Owner": "alice"}
+    plan = {"run_id": "batch-1", "kind": "web", "total": 2, "prompt": "first\nsecond", "conditions": {}}
+    thread = None
+    try:
+        with TestClient(app) as client:
+            lease = client.post("/api/pipeline/batches", headers=alice, json=plan).json()["lease"]
+            answer = {}
+
+            def start_line():
+                answer["response"] = client.post("/api/pipeline/variations", headers=alice, json={
+                    "kind": "description", "text": "One quiet black circle",
+                    "options": {"batch_run_id": "batch-1", "batch_lease": lease, "batch_line_number": 1},
+                })
+
+            thread = threading.Thread(target=start_line)
+            thread.start()
+            assert preparing.wait(5)
+            # Nobody else waits behind the line's preparation.
+            assert service._lock.acquire(timeout=1)
+            service._lock.release()
+            assert client.get("/api/pipeline/activity", headers={"X-Owner": "bob"}).status_code == 200
+            # The lease lapses while the line prepares; the line still fences a resume.
+            clock[0] += 91
+            assert service.active_batch_ids("alice") == {"batch-1"}
+            assert service.active_batch_ids("bob") == set()
+            resumed = client.post("/api/pipeline/batches", headers=alice, json=plan)
+            assert (resumed.status_code, resumed.json()["detail"]) == (409, "batch_still_active")
+            release.set()
+            thread.join(5)
+            assert answer["response"].status_code == 200, answer["response"].text
+            assert service._starting_batches == {}
+    finally:
+        release.set()
+        if thread is not None:
+            thread.join(5)
+        service.close()
+        engine.dispose()

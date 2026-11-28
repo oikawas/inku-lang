@@ -135,6 +135,9 @@ class BackupService:
     now_ms: Callable[[], int]
     read_setting: Callable[[str], dict | None]
     write_setting: Callable[[str, dict], dict]
+    # Reads and writes one setting under the write lock; without it a change
+    # is a plain read followed by a write.
+    update_setting: Callable[[str, Callable[[dict | None], dict]], dict] | None = None
 
     def normalize_settings(self, settings: dict | None) -> dict:
         clean = dict(DB_BACKUP_DEFAULT_SETTINGS)
@@ -187,6 +190,16 @@ class BackupService:
     def get_settings(self) -> dict:
         return self.normalize_settings(self.read_setting(DB_BACKUP_SETTINGS_KEY))
 
+    def change_settings(self, change: Callable[[dict], None]) -> dict:
+        """Change the settings as stored now, so a concurrent change is kept."""
+        def apply(stored: dict | None) -> dict:
+            current = self.normalize_settings(stored)
+            change(current)
+            return self.normalize_settings(current)
+        if self.update_setting is None:
+            return self.write_setting(DB_BACKUP_SETTINGS_KEY, apply(self.read_setting(DB_BACKUP_SETTINGS_KEY)))
+        return self.update_setting(DB_BACKUP_SETTINGS_KEY, apply)
+
     def update_settings(
         self,
         interval_days: int,
@@ -196,19 +209,18 @@ class BackupService:
         cleanup_unlinked_drafts: bool | None = None,
         cleanup_grace_days: int | None = None,
     ) -> dict:
-        current = self.get_settings()
-        current["interval_days"] = interval_days
-        current["max_generations"] = max_generations
-        if backup_hour is not None:
-            current["backup_hour"] = backup_hour
-        if backup_minute is not None:
-            current["backup_minute"] = backup_minute
-        if cleanup_unlinked_drafts is not None:
-            current["cleanup_unlinked_drafts"] = cleanup_unlinked_drafts
-        if cleanup_grace_days is not None:
-            current["cleanup_grace_days"] = cleanup_grace_days
-        clean = self.normalize_settings(current)
-        return self.write_setting(DB_BACKUP_SETTINGS_KEY, clean)
+        def change(current: dict) -> None:
+            current["interval_days"] = interval_days
+            current["max_generations"] = max_generations
+            if backup_hour is not None:
+                current["backup_hour"] = backup_hour
+            if backup_minute is not None:
+                current["backup_minute"] = backup_minute
+            if cleanup_unlinked_drafts is not None:
+                current["cleanup_unlinked_drafts"] = cleanup_unlinked_drafts
+            if cleanup_grace_days is not None:
+                current["cleanup_grace_days"] = cleanup_grace_days
+        return self.change_settings(change)
 
     def backup_file(self, kind: str, at_ms: int) -> Path:
         timestamp = datetime.fromtimestamp(at_ms / 1000).strftime("%Y%m%d-%H%M%S")
@@ -239,10 +251,14 @@ class BackupService:
         kind = "manual" if manual else "auto"
         path = self.backup_file(kind, at_ms)
         self.copy_sqlite_database(path)
-        settings = self.get_settings()
         if not manual:
-            settings["last_auto_backup_at"] = at_ms
-            self.write_setting(DB_BACKUP_SETTINGS_KEY, settings)
+            try:
+                settings = self.change_settings(lambda current: current.update(last_auto_backup_at=at_ms))
+            except Exception:
+                # Without the time the copy is due again at once; drop this
+                # one so retries do not pile copies past the generation limit.
+                path.unlink(missing_ok=True)
+                raise
             self.prune_auto_backups(settings["max_generations"])
         return {
             "path": str(path),

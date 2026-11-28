@@ -74,12 +74,19 @@ def test_concurrency_limit_rejects_when_capacity_is_occupied() -> None:
     async def health() -> dict[str, bool]:
         return {"ok": True}
 
+    @inner.get("/api/version")
+    async def version() -> dict[str, bool]:
+        return {"ok": True}
+
     limited = ConcurrencyLimitMiddleware(inner, max_requests=1)
     assert limited._slots.acquire(blocking=False)
     try:
-        response = TestClient(limited).get("/health")
+        client = TestClient(limited)
+        response = client.get("/api/version")
         assert response.status_code == 503
         assert response.headers["retry-after"] == "1"
+        # The liveness check answers even when every slot is held.
+        assert client.get("/health").status_code == 200
     finally:
         limited._slots.release()
 

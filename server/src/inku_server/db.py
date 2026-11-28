@@ -8,6 +8,7 @@ import secrets
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from contextlib import nullcontext
 from pathlib import Path
 
@@ -754,6 +755,10 @@ def _write_app_setting(key: str, value: dict) -> dict:
     return _app_settings_store().write(key, value)
 
 
+def _update_app_setting(key: str, change: Callable[[dict | None], dict]) -> dict:
+    return _app_settings_store().update(key, change)
+
+
 def _backup_service() -> _BackupService:
     return _BackupService(
         backup_dir=_DB_BACKUP_DIR,
@@ -762,6 +767,7 @@ def _backup_service() -> _BackupService:
         now_ms=_now_ms,
         read_setting=_read_app_setting,
         write_setting=_write_app_setting,
+        update_setting=_update_app_setting,
     )
 
 
@@ -931,6 +937,11 @@ def update_model_settings(settings: dict) -> dict:
     return _model_settings_store().update(settings)
 
 
+def change_model_settings(change: Callable[[dict], dict]) -> dict:
+    """Change the model settings as stored now; see ModelSettingsStore.change."""
+    return _model_settings_store().change(change)
+
+
 _AUTH_SETTINGS_KEY = _settings.AUTH_SETTINGS_KEY
 _AUTH_DEFAULT_SETTINGS = _settings.AUTH_DEFAULT_SETTINGS
 
@@ -969,8 +980,32 @@ def create_db_backup(*, manual: bool = False) -> dict:
     return result
 
 
+def _unlinked_draft_candidates(cutoff: int) -> list[tuple[str, str]]:
+    """Variations the cleanup may remove: no saved work, no child, nothing recent.
+
+    One query without the service lock. ``discard_unlinked_draft`` checks all of
+    this again under the write lock, so a variation that changed since is kept;
+    the query only spares the lock for the many that are plainly kept.
+    """
+    from sqlalchemy import exists
+    from sqlalchemy.orm import aliased
+    from .persistence.schema import (
+        PipelineCandidateExecutionRow as Execution,
+        PipelineHistoryLinkRow as Link,
+        VariationAuthorityRow as Variation,
+    )
+    child = aliased(Variation)
+    with SessionLocal() as session:
+        return [tuple(row) for row in session.query(Variation.owner_id, Variation.variation_id).filter(
+            Variation.updated_at < cutoff,
+            ~exists().where(Link.owner_id == Variation.owner_id, Link.variation_id == Variation.variation_id),
+            ~exists().where(child.owner_id == Variation.owner_id, child.parent_variation_id == Variation.variation_id),
+            ~exists().where(Execution.owner_id == Variation.owner_id, Execution.variation_id == Variation.variation_id,
+                            Execution.updated_at >= cutoff),
+        ).all()]
+
+
 def _cleanup_after_db_backup(backup: dict) -> None:
-    from .persistence.backup import DB_BACKUP_SETTINGS_KEY
     from .persistence.schema import VariationAuthorityRow
     from .pipeline_runtime import get_service
 
@@ -988,25 +1023,32 @@ def _cleanup_after_db_backup(backup: dict) -> None:
         service = get_service()
         cutoff = min(backup["at"], _now_ms() - settings["cleanup_grace_days"] * 86400000)
         with SessionLocal() as session:
-            remaining = {(owner, variation) for owner, variation in session.query(
-                VariationAuthorityRow.owner_id, VariationAuthorityRow.variation_id).all()}
-        while remaining:
-            deleted = set()
-            for owner, variation in remaining:
+            total = session.query(VariationAuthorityRow).count()
+        gone, kept = 0, set()
+        # Removing a child can free its parent, so ask again until a round
+        # removes nothing.
+        while True:
+            removed = 0
+            for owner, variation in _unlinked_draft_candidates(cutoff):
+                if (owner, variation) in kept:
+                    continue
                 outcome = service.discard_variation(owner, variation, before_ms=cutoff, backup_path=backup["path"])
                 if outcome["outcome"] in {"discarded", "absent"}:
-                    deleted.add((owner, variation))
+                    gone += 1
+                    removed += 1
                     result["deleted"] += outcome["outcome"] == "discarded"
-            if not deleted:
+                else:
+                    kept.add((owner, variation))
+            if not removed:
                 break
-            remaining -= deleted
-        result["kept"] = len(remaining)
+        result["kept"] = max(0, total - gone)
     except Exception:
         result["skipped"] = True
         _logger.exception("unlinked draft cleanup skipped after backup")
     try:
-        settings["last_cleanup"] = result
-        _write_app_setting(DB_BACKUP_SETTINGS_KEY, settings)
+        # Only the result is written: the settings read above are minutes old,
+        # and an administrator may have changed them meanwhile.
+        _backup_service().change_settings(lambda current: current.update(last_cleanup=result))
     except Exception:
         _logger.exception("could not record backup cleanup result")
 
@@ -1044,63 +1086,135 @@ def require_background_write() -> None:
 
 
 def database_maintenance_settings() -> dict:
-    stored = _app_settings_store().read("execution_retention") or {}
+    stored = _app_settings_store().read(_EXECUTION_RETENTION_KEY) or {}
     days = stored.get("retention_days")
     return {"retention_days": days if type(days) is int and 1 <= days <= 36500 else None}
+
+
+_EXECUTION_RETENTION_KEY = "execution_retention"
+_RETENTION_PRUNE_INTERVAL_MS = 86400000
+_RETENTION_PRUNE_CHUNK = 200
 
 
 def update_execution_retention(days: int | None) -> dict:
     if days is not None and (type(days) is not int or not 1 <= days <= 36500):
         raise ValueError("retention days must be between 1 and 36500 or null")
-    settings = _app_settings_store().write("execution_retention", {"retention_days": days})
+    settings = _app_settings_store().write(_EXECUTION_RETENTION_KEY, {"retention_days": days})
     if days is not None:
         prune_execution_records(days)
+        _record_retention_prune(days)
     return settings
 
 
+def _record_retention_prune(days: int) -> None:
+    def change(stored: dict | None) -> dict:
+        stored = dict(stored or {})
+        # A change of the setting meanwhile is kept; only the time is added.
+        stored.setdefault("retention_days", days)
+        stored["last_pruned_at"] = _now_ms()
+        return stored
+    _app_settings_store().update(_EXECUTION_RETENTION_KEY, change)
+
+
+def prune_expired_execution_records() -> dict | None:
+    """Apply the retention once a day; None when it is off or not due yet.
+
+    The backup scheduler's minute tick calls this, so the retention keeps
+    working after the day it was saved (11-28 author ruling).
+    """
+    stored = _app_settings_store().read(_EXECUTION_RETENTION_KEY) or {}
+    days = database_maintenance_settings()["retention_days"]
+    if days is None or database_write_block_reason() is not None:
+        return None
+    last = stored.get("last_pruned_at")
+    if type(last) is int and 0 <= _now_ms() - last < _RETENTION_PRUNE_INTERVAL_MS:
+        return None
+    counts = prune_execution_records(days)
+    _record_retention_prune(days)
+    return counts
+
+
+def _execution_is_idle(state: bytes, digest: str) -> bool:
+    import hashlib
+    try:
+        if hashlib.sha256(state).hexdigest() != digest:
+            return False
+        snapshot = json.loads(state)["snapshot"]
+    except (ValueError, TypeError, KeyError):
+        return False
+    return isinstance(snapshot, dict) and "action" in snapshot and snapshot["action"] is None
+
+
 def prune_execution_records(days: int | None) -> dict:
+    """Delete idle execution records and provider observations older than ``days``.
+
+    The candidates are chosen without the write lock, reading a record's state
+    only when it decides something. The lock is then taken once per small chunk,
+    and a record whose digest or time moved since it was read is left alone, so
+    a save waiting behind the prune waits for one chunk, not for the whole table.
+    """
     if days is None:
         return {"executions": 0, "observations": 0}
     if type(days) is not int or not 1 <= days <= 36500:
         raise ValueError("invalid retention days")
-    import hashlib
     from sqlalchemy import delete, select, tuple_
     from .persistence.schema import PipelineCandidateExecutionRow as Execution, ProviderObservationRow as Observation
     require_background_write()
     cutoff = _now_ms() - days * 86400000
     counts = {"executions": 0, "observations": 0}
     with engine.connect() as connection:
-        connection.exec_driver_sql("BEGIN IMMEDIATE")
-        try:
-            rows = connection.execute(select(Execution.owner_id, Execution.execution_id, Execution.state_bytes,
-                                             Execution.state_digest, Execution.updated_at)).all()
-            busy, deletable = set(), []
-            for owner, execution, state, digest, updated in rows:
-                try:
-                    if hashlib.sha256(state).hexdigest() != digest:
-                        raise ValueError("state digest mismatch")
-                    snapshot = json.loads(state)["snapshot"]
-                    idle = isinstance(snapshot, dict) and "action" in snapshot and snapshot["action"] is None
-                except (ValueError, TypeError, KeyError):
-                    idle = False
-                if not idle:
-                    busy.add((owner, execution))
-                elif updated < cutoff:
-                    deletable.append((owner, execution))
-            observations = connection.execute(select(Observation.owner_id, Observation.execution_id,
-                Observation.action_id, Observation.request_digest).where(Observation.updated_at < cutoff)).all()
-            for owner, execution, action, digest in observations:
-                if (owner, execution) not in busy:
+        old = set(connection.execute(select(Execution.owner_id, Execution.execution_id)
+                                     .where(Execution.updated_at < cutoff)).all())
+        observed = set(connection.execute(select(Observation.owner_id, Observation.execution_id)
+                                          .where(Observation.updated_at < cutoff).distinct()).all())
+    keys = sorted(old | observed)
+    # The state decides: an execution in progress keeps its old observations
+    # even when the execution itself is new. Each chunk is read and released
+    # before its states are parsed, so no read stays open across the prune.
+    seen: dict[tuple[str, str], tuple[str, int, bool]] = {}
+    for start in range(0, len(keys), _RETENTION_PRUNE_CHUNK):
+        chunk = keys[start:start + _RETENTION_PRUNE_CHUNK]
+        with engine.connect() as connection:
+            rows = connection.execute(select(
+                Execution.owner_id, Execution.execution_id, Execution.state_bytes,
+                Execution.state_digest, Execution.updated_at).where(
+                tuple_(Execution.owner_id, Execution.execution_id).in_(chunk))).all()
+        for owner, execution, state, digest, updated in rows:
+            seen[(owner, execution)] = (digest, updated, _execution_is_idle(state, digest))
+    for start in range(0, len(keys), _RETENTION_PRUNE_CHUNK):
+        chunk = keys[start:start + _RETENTION_PRUNE_CHUNK]
+        require_background_write()
+        with engine.connect() as connection:
+            connection.exec_driver_sql("BEGIN IMMEDIATE")
+            try:
+                now = {(owner, execution): (digest, updated) for owner, execution, digest, updated in connection.execute(
+                    select(Execution.owner_id, Execution.execution_id, Execution.state_digest, Execution.updated_at)
+                    .where(tuple_(Execution.owner_id, Execution.execution_id).in_(chunk)))}
+                quiet, expired = [], []
+                for key in chunk:
+                    before = seen.get(key)
+                    if before is None:
+                        # An observation whose execution is gone; keep it if one appeared since.
+                        if key not in now:
+                            quiet.append(key)
+                        continue
+                    digest, updated, idle = before
+                    if not idle or now.get(key) != (digest, updated):
+                        continue
+                    quiet.append(key)
+                    if updated < cutoff:
+                        expired.append(key)
+                if quiet:
                     counts["observations"] += connection.execute(delete(Observation).where(
-                        Observation.owner_id == owner, Observation.execution_id == execution,
-                        Observation.action_id == action, Observation.request_digest == digest)).rowcount
-            for start in range(0, len(deletable), 400):
-                counts["executions"] += connection.execute(delete(Execution).where(
-                    tuple_(Execution.owner_id, Execution.execution_id).in_(deletable[start:start + 400]))).rowcount
-            connection.commit()
-        except Exception:
-            connection.rollback()
-            raise
+                        tuple_(Observation.owner_id, Observation.execution_id).in_(quiet),
+                        Observation.updated_at < cutoff)).rowcount
+                if expired:
+                    counts["executions"] += connection.execute(delete(Execution).where(
+                        tuple_(Execution.owner_id, Execution.execution_id).in_(expired))).rowcount
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
     return counts
 
 

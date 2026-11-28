@@ -65,6 +65,30 @@ def _wait_for_render_capacity(render: Callable[[], object]):
             state._render_slots.wait_for_free(min(1.0, remaining))
 
 
+def _context_without_result_svg(context: dict, rendered: dict | None) -> dict:
+    """The context as saved: the projected result without the SVG `rendered` holds.
+
+    Every save wrote the drawing twice, once in `rendered` and once in the
+    result projected from it (11-28 review D2). The result's SVG is always the
+    rendered one (`save_result`), so only that copy is kept.
+    """
+    result = context.get("result")
+    if not isinstance(result, dict) or not isinstance(rendered, dict) or "svg" not in result:
+        return context
+    svg = result["svg"]
+    if svg is not rendered.get("svg") and svg != rendered.get("svg"):
+        return context
+    return {**context, "result": {key: value for key, value in result.items() if key != "svg"}}
+
+
+def _context_with_result_svg(context: dict, rendered: dict | None) -> dict:
+    """Put the result's SVG back from `rendered` when the save left it out."""
+    result = context.get("result")
+    if isinstance(result, dict) and "svg" not in result and isinstance(rendered, dict) and "svg" in rendered:
+        return {**context, "result": {**result, "svg": rendered["svg"]}}
+    return context
+
+
 def _drawn_description(text: str) -> str:
     """The description every model stage reads: the author's labels cut away.
 
@@ -428,7 +452,7 @@ class PipelineService:
                 if digest != host_context.get("render_digest"):
                     host_context["result"] = self.project_result(owner, snapshot, host_context, rendered)
                     host_context["render_digest"] = digest
-            state_bytes = _OwnedExecutionState(snapshot, host_context, rendered)
+            state_bytes = _OwnedExecutionState(snapshot, _context_without_result_svg(host_context, rendered), rendered)
             if previous is None:
                 self.store.create_execution(owner, snapshot["execution_id"], snapshot["variation_id"], snapshot["sequence"], state_bytes)
             else:
@@ -776,7 +800,7 @@ class PipelineService:
         if record is None:
             raise HTTPException(404, "variation_not_found")
         saved = json.loads(record.state_bytes)
-        candidate = self._host(owner, saved["snapshot"]["config"], saved["context"])
+        candidate = self._host(owner, saved["snapshot"]["config"], _context_with_result_svg(saved["context"], saved["rendered"]))
         candidate.restore(saved["snapshot"], rendered=saved["rendered"])
         candidate.context["execution_id"] = execution_id
         with self._lock:
@@ -994,7 +1018,7 @@ class PipelineService:
                 if saved["snapshot"].get("action") is not None:
                     run = self.execution(owner, execution_id)
                 else:
-                    run = self._host(owner, saved["snapshot"]["config"], saved["context"])
+                    run = self._host(owner, saved["snapshot"]["config"], _context_with_result_svg(saved["context"], saved["rendered"]))
                     run.restore(saved["snapshot"], rendered=saved["rendered"])
         reconcile = getattr(run, "reconcile_host_failure", None)
         if reconcile is not None:

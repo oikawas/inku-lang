@@ -1182,12 +1182,18 @@ class VariationAuthorityStore:
             raise ExecutionSnapshotConflict(
                 None if existing is None else existing.sequence
             ) from exc
-        record = self.read_execution(owner_id, execution_id)
-        if record is None:
-            raise VariationAuthorityAdapterError(
-                "execution insert was not durable"
-            )
-        return record
+        # The row was just written in this transaction; build the record from
+        # the written values instead of reading it back and hashing the state
+        # again on every save (11-28 review D3).
+        return PipelineExecutionRecord(
+            execution_id=execution_id,
+            variation_id=variation_id,
+            sequence=sequence,
+            state_bytes=state_bytes,
+            state_digest=state_digest,
+            created_at=now,
+            updated_at=now,
+        )
 
     def read_execution(
         self,
@@ -1334,8 +1340,13 @@ class VariationAuthorityStore:
                     state_digest=state_digest,
                     updated_at=now,
                 )
+                .returning(
+                    pipeline_candidate_executions.c.variation_id,
+                    pipeline_candidate_executions.c.created_at,
+                )
             )
-            if changed.rowcount != 1:
+            written = changed.first()
+            if written is None:
                 actual = connection.execute(
                     select(pipeline_candidate_executions.c.sequence).where(
                         and_(
@@ -1349,12 +1360,15 @@ class VariationAuthorityStore:
                 raise ExecutionSnapshotConflict(
                     None if actual is None else str(actual)
                 )
-        record = self.read_execution(owner_id, execution_id)
-        if record is None:
-            raise VariationAuthorityAdapterError(
-                "execution update was not durable"
-            )
-        return record
+        return PipelineExecutionRecord(
+            execution_id=execution_id,
+            variation_id=str(written.variation_id),
+            sequence=next_sequence,
+            state_bytes=state_bytes,
+            state_digest=state_digest,
+            created_at=int(written.created_at),
+            updated_at=now,
+        )
 
     def commit_effect(
         self,

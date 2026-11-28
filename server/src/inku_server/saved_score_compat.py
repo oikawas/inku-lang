@@ -29,10 +29,11 @@ _MISSING = object()
 
 def _change_count(before: list[Instruction], after: list[Instruction]) -> int:
     return sum(
-        left is _MISSING
+        left is not right
+        and (left is _MISSING
         or right is _MISSING
         or left.model_dump(mode="json", by_alias=True)
-        != right.model_dump(mode="json", by_alias=True)
+        != right.model_dump(mode="json", by_alias=True))
         for left, right in zip_longest(before, after, fillvalue=_MISSING)
     )
 
@@ -44,16 +45,19 @@ def _record_branch(
     before: list[Instruction],
     after: list[Instruction],
 ) -> None:
+    # Only a trace reads the count. A redraw passes none, and counting dumped
+    # every instruction twice per branch for nothing (11-28 review D5).
+    if trace is None:
+        return
     changed = _change_count(before, after)
     branch_report[branch] = changed
-    if trace is not None:
-        trace.record_branch(
-            branch,
-            [item.model_dump(mode="json", by_alias=True) for item in before],
-            [item.model_dump(mode="json", by_alias=True) for item in after],
-            change_count=changed,
-            path="/instructions",
-        )
+    trace.record_branch(
+        branch,
+        [item.model_dump(mode="json", by_alias=True) for item in before],
+        [item.model_dump(mode="json", by_alias=True) for item in after],
+        change_count=changed,
+        path="/instructions",
+    )
 
 
 def _with_structural_defaults(ins: Instruction) -> Instruction:

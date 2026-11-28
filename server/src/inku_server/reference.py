@@ -74,7 +74,9 @@ def _app_version() -> str | None:
         return None
 
 
+@lru_cache(maxsize=1)
 def _git_short_hash() -> str | None:
+    """The checkout's commit, asked of git once per process (11-28 review D8)."""
     try:
         result = subprocess.run(
             ["git", "rev-parse", "--short", "HEAD"],

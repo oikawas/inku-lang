@@ -789,13 +789,20 @@ def api_history_svg(
             etag = _artwork_etag(render_hash, "display")
             if request.headers["if-none-match"] == etag:
                 return Response(status_code=304, headers={"ETag": etag, "Cache-Control": _THUMB_CACHE_CONTROL})
-    items = _db.get_items(actor["id"], [item_id])
-    if not items:
-        raise HTTPException(status_code=404, detail="history item not found")
-    item = items[0]
-    score = item.get("score") or {}
     if svg_profile == "display":
-        svg = item.get("svg", "")
+        # The saved SVG and its validator are all the display profile returns.
+        item = _db.readable_history_fields(actor["id"], item_id, ("svg", "render_hash"))
+        if not item:
+            raise HTTPException(status_code=404, detail="history item not found")
+        score = {}
+    else:
+        items = _db.get_items(actor["id"], [item_id])
+        if not items:
+            raise HTTPException(status_code=404, detail="history item not found")
+        item = items[0]
+        score = item.get("score") or {}
+    if svg_profile == "display":
+        svg = item.get("svg") or ""
     elif score.get("version") in _COMPACT_SCORE_VERSIONS:
         # The plain render below cannot carry a compact Score's resource
         # policy, and the core refuses such a Score without one
@@ -1080,9 +1087,7 @@ def api_history_post(
         coerce_observability = None
         render_metadata = {
             **{key: value for key, value in replayed.items() if key not in {"score", "svg", "catalog_id", "derivation_metadata", "ddl"}},
-            **{key: body.model_dump()[key] for key in (
-                "instruction_lang_requested", "instruction_lang_resolved", "ui_lang",
-            )},
+            **body.model_dump(include={"instruction_lang_requested", "instruction_lang_resolved", "ui_lang"}),
         }
     elif isinstance(body.score, dict) and body.score.get("version") in _COMPACT_SCORE_VERSIONS:
         # A compact Score (0.10 and later, every work the app makes now) is

@@ -541,6 +541,15 @@ def get_lineage_branch(user_id: str, target_node_id: str) -> dict | None:
     ).get_lineage_branch(user_id, target_node_id)
 
 
+def lineage_node_readable(user_id: str, node_id: str) -> bool:
+    """Whether the caller may read one lineage node."""
+    return _lineage.LineageStore(
+        session_factory=SessionLocal,
+        actor_of_fn=_actor_of,
+        row_to_dict_fn=_row_to_dict,
+    ).lineage_node_readable(user_id, node_id)
+
+
 def _okugaki_to_dict(row: OkugakiRow) -> dict:
     return _okugaki.okugaki_to_dict(row)
 
@@ -1952,6 +1961,13 @@ def readable_history_render_hash(user_id: str, item_id: str) -> str | None:
     return _history.HistoryItemReader(
         SessionLocal, _actor_of, _rows_to_dicts_with_lineage,
     ).readable_render_hash(user_id, item_id)
+
+
+def readable_history_fields(user_id: str, item_id: str, fields: tuple[str, ...]) -> dict | None:
+    """A few columns of one readable active work, or None."""
+    return _history.HistoryItemReader(
+        SessionLocal, _actor_of, _rows_to_dicts_with_lineage,
+    ).readable_fields(user_id, item_id, fields)
 
 
 def can_read_history_item(user_id: str, item_id: str, *, actor: dict | None = None) -> bool:

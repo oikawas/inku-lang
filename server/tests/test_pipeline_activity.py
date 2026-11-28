@@ -150,3 +150,19 @@ def test_batch_line_prepares_outside_the_lock_and_fences_a_resume(tmp_path, monk
             thread.join(5)
         service.close()
         engine.dispose()
+
+
+def test_a_save_keeps_the_drawing_once_and_a_restore_puts_it_back():
+    """The result's SVG is the rendered one; the save keeps one copy (11-28 review D2)."""
+    from inku_server.pipeline_api import _context_with_result_svg, _context_without_result_svg
+
+    rendered = {"svg": "<svg>drawn</svg>", "metadata": {}}
+    context = {"result": {"svg": rendered["svg"], "ddl": "circle"}, "parent": None}
+    saved = json.loads(json.dumps(_context_without_result_svg(context, rendered)))
+    assert "svg" not in saved["result"] and context["result"]["svg"] == "<svg>drawn</svg>"
+    assert _context_with_result_svg(saved, rendered) == context
+    # A result drawn from something else, or a save from before, is kept as it is.
+    other = {"result": {"svg": "<svg>other</svg>"}}
+    assert _context_without_result_svg(other, rendered) is other
+    assert _context_with_result_svg(context, rendered) is context
+    assert _context_without_result_svg({"parent": None}, None) == {"parent": None}

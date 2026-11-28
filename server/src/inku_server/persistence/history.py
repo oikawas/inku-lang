@@ -773,6 +773,21 @@ class HistoryItemReader:
             ).first()
             return row[0] if row else None
 
+    def readable_fields(self, user_id: str, item_id: str, fields: tuple[str, ...]) -> dict | None:
+        """Read a few columns of one active work, with the access rule of get_items.
+
+        A route that needs one or two values used to load the whole work,
+        score, SVG and lineage included (11-28 review D5).
+        """
+        actor = self.actor_of_fn(user_id)
+        with self.session_factory() as session:
+            row = session.query(*(getattr(HistoryRow, name) for name in fields)).filter(
+                access._readable_by(actor, HistoryRow.user_id, HistoryRow.id),
+                HistoryRow.id == item_id,
+                HistoryRow.trashed == 0,
+            ).first()
+            return dict(zip(fields, row)) if row else None
+
 
 @dataclass(frozen=True)
 class HistoryMarkWriter:

@@ -175,6 +175,7 @@ def test_persistence_lineage_owns_exact_imports_and_db_keeps_eight_facades() -> 
         "_lineage_generations",
         "get_lineage",
         "get_lineage_branch",
+        "lineage_node_readable",
     )
     store_tree = next(
         node
@@ -208,6 +209,7 @@ def test_db_facades_keep_exact_signatures_and_resolve_dependencies_at_call_time(
             "_lineage_generations",
             "get_lineage",
             "get_lineage_branch",
+            "lineage_node_readable",
         )
     }
     assert {name: str(signature) for name, signature in signatures.items()} == {
@@ -218,6 +220,7 @@ def test_db_facades_keep_exact_signatures_and_resolve_dependencies_at_call_time(
         "_lineage_generations": "(session, actor: 'dict', node_ids: 'list[str]') -> 'dict[str, int]'",
         "get_lineage": "(user_id: 'str', focus_node_id: 'str', descendant_depth: 'int' = 2, node_limit: 'int' = 200, include_svg: 'bool' = True) -> 'dict | None'",
         "get_lineage_branch": "(user_id: 'str', target_node_id: 'str') -> 'dict | None'",
+        "lineage_node_readable": "(user_id: 'str', node_id: 'str') -> 'bool'",
     }
 
     dependencies = {
@@ -254,7 +257,8 @@ def test_db_facades_keep_exact_signatures_and_resolve_dependencies_at_call_time(
     assert db._lineage_generations(session, actor, ["node"]) == "_lineage_generations"
     assert db.get_lineage("user", "focus", 4, 5) == "get_lineage"
     assert db.get_lineage_branch("user", "target") == "get_lineage_branch"
-    assert initializations == [dependencies] * 7
+    assert db.lineage_node_readable("user", "target") == "lineage_node_readable"
+    assert initializations == [dependencies] * 8
     assert [name for name, _, _ in calls] == list(signatures)
     assert calls[5] == ("get_lineage", ("user", "focus", 4, 5, True), {})
     assert db.get_lineage("user", "focus", include_svg=False) == "get_lineage"

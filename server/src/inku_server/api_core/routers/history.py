@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, File, Header, HTTPException, Path, Query
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from ...animation_export import build_animation, build_layer_animation
 from ...card_export import build_card
-from ...workpack_export import MAX_PACK, export_workpack
+from ...workpack_export import MAX_PACK, export_workpack_view
 from ...workpack_import import import_workpack, plan_workpack, read_workpack
 from ...limits import limits_as_dict
 from ...saved_score_compat import coerce_saved_score
@@ -62,7 +62,7 @@ def api_history_export_workpack(body: WorkPackExportBody, actor: dict = Depends(
     the pack would exceed 256 MiB.
     """
     try:
-        payload = export_workpack(_db.SessionLocal, actor, body.ids, app_version=_APP_VERSION, build=int(_build_number() or 0))
+        payload = export_workpack_view(_db.SessionLocal, actor, body.ids, app_version=_APP_VERSION, build=int(_build_number() or 0))
     except LookupError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
     except ValueError as error:

@@ -49,6 +49,23 @@ def pack_db():
     engine.dispose()
 
 
+def test_the_pack_is_the_same_read_a_work_at_a_time_and_without_a_copy(pack_db, monkeypatch):
+    """11-28 review D7: works are read a few at a time and the header goes in front."""
+    from inku_server import workpack_export
+
+    factory, _ = pack_db
+    actor = {"id": "owner", "permission_groups": []}
+    ids = ["work-2", "work-0", "work-1"]
+    monkeypatch.setattr(workpack_export.time, "time", lambda: 1795800000.0)
+    whole = export_workpack(factory, actor, ids, app_version="test", build=1)
+    monkeypatch.setattr(workpack_export, "_WORK_CHUNK", 1)
+    view = workpack_export.export_workpack_view(factory, actor, ids, app_version="test", build=1)
+    assert isinstance(view, memoryview) and bytes(view) == whole
+    # A header longer than the room in front is still written in front.
+    monkeypatch.setattr(workpack_export, "_HEADER_ROOM", 8)
+    assert bytes(workpack_export.export_workpack_view(factory, actor, ids, app_version="test", build=1)) == whole
+
+
 def test_fixture_records_and_rejections(pack_db):
     factory, fixture = pack_db
     actor = {"id": "owner", "permission_groups": []}

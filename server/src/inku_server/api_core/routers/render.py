@@ -254,6 +254,7 @@ class PaintRequest(BaseModel):
     history_at: int | None = Field(default=None, description="履歴保存時刻")
     history_source_text: str | None = Field(default=None, description="作者が書いたラベルなしの履歴本文")
     history_display_label: str | None = Field(default=None, description="バッチ番号やdemoなどの表示ラベル")
+    auto_title: bool = Field(default=False, description="True to give a new work a title written from its description before it is drawn (the author's setting auto_title). Ignored for a drawing with a lineage parent, which takes its parent's title.")
     batch_line_number: int | None = Field(default=None, description="Line number of this drawing in a batch run, recorded with the history row. None when not part of a batch.")
     batch_run_id: str | None = Field(default=None, description="Identifier of the batch run this drawing belongs to. None when not part of a batch.")
     batch_lease: str | None = Field(default=None, max_length=200, description="Lease for the client batch.")

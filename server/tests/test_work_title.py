@@ -159,6 +159,27 @@ def test_a_child_takes_its_parents_title_and_is_not_named_again(host):
     assert _saved_title(child_done["result"]["history_id"]) == "紫の妹"
 
 
+def test_a_drawing_that_names_a_lineage_parent_is_not_named(host):
+    client, service, sent, _ = host
+    body = {"kind": "description", "text": POEM,
+            "options": {"stage1_model": "openai:fixture-text", "route": "read_and_draw", "save_artifacts": False,
+                        "auto_title": True, "lineage_parent_node_id": "a-parent-node"}}
+    started = client.post("/api/pipeline/variations", json=body, headers={"x-owner": "owner"})
+    assert started.status_code == 200, started.text
+    deadline = time.monotonic() + 10
+    while service.execution("owner", started.json()["execution_id"]).view()["busy"]:
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+    assert sent and "generate_title" not in [entry["tag"] for entry in sent]
+
+
+def test_the_paint_route_passes_the_setting_on():
+    from inku_server.pipeline_compat import _options
+
+    assert _options({"description": POEM, "auto_title": True}, save_history=True)["auto_title"] is True
+    assert "auto_title" not in _options({"description": POEM, "auto_title": False}, save_history=True)
+
+
 def test_the_title_rule_is_the_cores():
     assert normalize_title("  灯台の夜　") == "灯台の夜"
     assert normalize_title("   ") is None

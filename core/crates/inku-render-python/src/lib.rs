@@ -787,18 +787,6 @@ fn pipeline_work_title(text: &str) -> PyResult<String> {
     catch_python_panic(|| Ok(inku_pipeline_uniffi::work_title(text.to_owned())))
 }
 
-/// The labels' ranges as `[[start, end, kind], ...]` JSON, in Unicode scalar
-/// offsets (Python's string indices): a host takes a read-and-draw run's
-/// source labels from the `comment` ranges.
-#[pyfunction]
-fn pipeline_description_label_spans(text: &str) -> PyResult<String> {
-    catch_python_panic(|| {
-        Ok(inku_pipeline_uniffi::description_label_spans(
-            text.to_owned(),
-        ))
-    })
-}
-
 /// The library's "by description" key (`dg1:…`), or "" when the description
 /// has nothing left once labels and whitespace are removed.
 #[pyfunction]
@@ -1097,7 +1085,6 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
         pipeline_description_without_labels,
         module
     )?)?;
-    module.add_function(wrap_pyfunction!(pipeline_description_label_spans, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_description_group_key, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_work_title, module)?)?;
     module.add_function(wrap_pyfunction!(

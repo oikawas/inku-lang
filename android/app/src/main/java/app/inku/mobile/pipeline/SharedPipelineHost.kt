@@ -120,7 +120,7 @@ class SharedPipelineHost(
             context = request.context,
             hostContextJson = JSONObject(request.hostContextJson)
                 .put("system_prompts", JSONObject())
-                .put("system_prompt_stages", JSONArray(SYSTEM_PROMPT_STAGES))
+                .put("system_prompt_stages", JSONArray(app.inku.mobile.llm.SharedProviderWire.promptStages()))
                 .toString(),
             fresh = true,
             renderedJson = output.renderedJson,
@@ -528,10 +528,8 @@ class SharedPipelineHost(
     private fun recordSentPrompt(session: Session, action: JSONObject) {
         val tag = action.requiredString("tag")
         val prompt = action.optJSONObject("payload")?.optJSONObject("prompt") ?: return
-        val stage = if (tag == "select_description_catalog" &&
-            prompt.optString("prompt_id") == "inku.description-color-reading-prompt.v1") "catalog_reading"
-        else DESCRIPTION_PROMPT_STAGES[tag] ?: ACTION_STAGES[tag] ?: return
-        if (stage !in SYSTEM_PROMPT_STAGES) return
+        val stage = app.inku.mobile.llm.SharedProviderWire.effectInfo(tag, prompt.optString("prompt_id")).optString("prompt_stage")
+            .takeIf { it.isNotEmpty() && it != "null" } ?: return
         // A malformed or older action must not turn a completed model call into
         // a pipeline failure merely because its observational record is absent.
         val required = listOf("system", "prompt_id", "prompt_digest", "instruction_language")
@@ -549,7 +547,7 @@ class SharedPipelineHost(
         val context = JSONObject(session.hostContextJson)
         val prompts = context.optJSONObject("system_prompts") ?: JSONObject()
         if (context.optJSONArray("system_prompt_stages") == null) {
-            context.put("system_prompt_stages", JSONArray(listOf("sketch", "stage1", "composition", "stage2")))
+            context.put("system_prompt_stages", JSONArray(app.inku.mobile.llm.SharedProviderWire.promptStages()))
         }
         session.hostContextJson = context.put("system_prompts", prompts.put(stage, record)).toString()
     }
@@ -559,7 +557,8 @@ class SharedPipelineHost(
      * (`pipeline_product.py` `perform`): a success clears the failure.
      */
     private fun recordProviderResult(session: Session, action: JSONObject, result: JSONObject) {
-        val stage = ACTION_STAGES[action.requiredString("tag")] ?: return
+        val stage = app.inku.mobile.llm.SharedProviderWire.effectInfo(action.requiredString("tag")).optString("stage")
+            .takeIf { it.isNotEmpty() && it != "null" } ?: return
         val elapsed = result.optString("elapsed_ms").toLongOrNull() ?: 0L
         session.metrics = session.metrics + (stage to (session.metrics[stage] ?: 0L) + elapsed)
         recordOutputLimit(session, stage, cut = result.has("read"), reduced = action.optString("thinking") == "reduced")
@@ -1049,32 +1048,6 @@ class SharedPipelineHost(
         val TERMINAL_PHASES = setOf("completed", "needs_user_edit", "failed", "cancelled")
         /** The phases web reads as a stop with a reason (`attention.ts`). */
         val STOPPED_PHASES = setOf("needs_user_edit", "failed")
-        /** The server's `_ACTION_STAGES` (`pipeline_candidate.py`). */
-        val ACTION_STAGES = mapOf(
-            "generate_sketch" to "sketch",
-            "select_description_catalog" to "catalog",
-            "generate_normalized_ddl" to "stage1",
-            "read_composition" to "composition",
-            "choose_laws" to "laws",
-            "choose_colors" to "colors",
-            "complete_visible_ddl_holes" to "stage2",
-            // The image stages are timed apart from Stage 1 (server `provider_stage_record`).
-            "select_image_catalog" to "image",
-            "write_image_ddl" to "image",
-            "review_image_ddl" to "image",
-            "read_description" to "read_and_draw",
-            "compose_description" to "read_and_draw",
-            "write_description_ddl" to "read_and_draw",
-            "review_description_ddl" to "read_and_draw",
-        )
-        val DESCRIPTION_PROMPT_STAGES = mapOf(
-            "read_description" to "reading",
-            "compose_description" to "description_composition",
-            "write_description_ddl" to "description_ddl",
-            "review_description_ddl" to "description_review",
-        )
-        /** The server's `_SYSTEM_PROMPT_STAGES` (`pipeline_product.py`), in the order a work calls them. */
-        val SYSTEM_PROMPT_STAGES = listOf("catalog_reading", "catalog", "sketch", "stage1", "composition", "laws", "colors", "stage2", "reading", "description_composition", "description_ddl", "description_review")
         /** The server's `_MESSAGE_STAGES`: the stages whose sent message is kept too. */
         val MESSAGE_STAGES = setOf("catalog_reading", "catalog", "sketch", "composition", "laws", "colors", "reading", "description_composition", "description_ddl", "description_review")
     }

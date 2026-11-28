@@ -52,23 +52,8 @@ class SingleAttemptModelEffectProvider(
     ): String {
         val action = JSONObject(actionJson)
         val tag = action.requiredString("tag")
-        val resultTag = when (tag) {
-            "generate_sketch" -> "sketch_generated"
-            "select_description_catalog" -> "description_catalog_selected"
-            "generate_normalized_ddl" -> "normalized_ddl_generated"
-            "read_composition" -> "composition_read"
-            "choose_laws" -> "laws_chosen"
-            "choose_colors" -> "colors_chosen"
-            "complete_visible_ddl_holes" -> "visible_ddl_hole_patch_generated"
-            "select_image_catalog" -> "image_catalog_selected"
-            "write_image_ddl" -> "image_ddl_written"
-            "review_image_ddl" -> "image_ddl_reviewed"
-            "read_description" -> "description_read"
-            "compose_description" -> "description_composed"
-            "write_description_ddl" -> "description_ddl_written"
-            "review_description_ddl" -> "description_ddl_reviewed"
-            else -> throw PipelineHostException("unsupported_provider_effect")
-        }
+        val resultTag = app.inku.mobile.llm.SharedProviderWire.effectInfo(tag).optString("result_tag")
+            .takeIf { it.isNotEmpty() && it != "null" } ?: throw PipelineHostException("unsupported_provider_effect")
         val identity = action.requiredObject("identity")
         val prompt = action.requiredObject("payload").requiredObject("prompt")
         val timeoutMs = action.requiredCanonicalLong("timeout_ms")

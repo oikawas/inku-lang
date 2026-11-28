@@ -27,7 +27,7 @@ class WorkPackTest {
 
     @Test fun fixtureImportsUseTheProductionMapping() = runBlocking {
         val directory = File(requireNotNull(System.getProperty("inku.workPackFixtures")))
-        for (name in listOf("workpack-minimal.inkupack", "workpack-refinement.inkupack")) {
+        for (name in listOf("workpack-minimal.inkupack", "workpack-refinement.inkupack", "variation")) {
             val cache = java.nio.file.Files.createTempDirectory("inku-workpack-import").toFile()
             val works = mutableListOf<HistoryItemEntity>()
             val nodes = mutableListOf<LineageNodeEntity>()
@@ -42,10 +42,14 @@ class WorkPackTest {
                 override suspend fun link(item: PipelineHistoryLinkEntity) { links.add(item) }
             }
             try {
-                directory.resolve(name).inputStream().use { input -> WorkPackReader.read(input, cache).use { pack ->
+                val input = if (name == "variation") directory.resolve("workpack-minimal.inkupack").readText()
+                    .replace("\"derivation_kind\":\"replay\"", "\"derivation_kind\":\"variation\"").byteInputStream()
+                else directory.resolve(name).inputStream()
+                input.use { WorkPackReader.read(it, cache).use { pack ->
                     val plan = pack.plan(JSONArray(), JSONObject(), JSONObject())
                     assertEquals(3, applyWorkPack(pack, plan, sink).size)
                     assertEquals(3, works.size); assertEquals(3, nodes.size); assertEquals(2, edges.size)
+                    if (name == "variation") assertTrue(edges.any { it.derivationKind == "variation" })
                     assertNull(works.first().renderHash); assertNull(works.first().colorCatalogId)
                     assertNull(works.first().canvasAspect)
                     val history = workPackHistory(works.first(), nodes.single { it.id == works.first().lineageNodeId })

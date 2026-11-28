@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Server: less is read. The colophon list checks that its node is readable instead of building the branch with every work's SVG. An execution's saved state keeps the drawing once, in `rendered`, and a restore puts it back into the result; a save no longer reads the row it just wrote and hashes it again. A work's lineage route and its display SVG read the columns they return, not the whole work. A saved Score drawn again no longer counts changes nothing records. A description start checks its one model once instead of twice (one ChatGPT check fewer). The build number stamped on a work is the one the process started with, so during a deploy the old code no longer stamps the new number. `/api/reference` asks git once.
-
 - Swift's drawing defaults show "Not set" for a model this device cannot choose, as Android does; an unpublished ChatGPT model was shown by name. The model rows of the composition-and-laws and redraw dialogs also read "Not set" for such a model, so the held paint buttons have a visible reason. On iPad and Mac, the refinement dialogs show failures above the options, where the empty placeholder no longer hides them.
 
 - Swift copies the models published by the ChatGPT connection into the settings at start. Until now the model pickers, on iPad for example, offered no ChatGPT model before the ChatGPT settings screen was opened. For an old work without saved conditions, "Another composition" is held with the same reason as the other redraws, and its dialog shows that reason instead of staying at "Checking the original work's settings".
@@ -844,6 +842,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.417 (2026-11-28 / Build 1493)
+
+- Server: less is read. The colophon list checks that its node is readable instead of building the branch with every work's SVG. An execution's saved state keeps the drawing once, in `rendered`, and a restore puts it back into the result; a save no longer reads the row it just wrote and hashes it again. A work's lineage route and its display SVG read the columns they return, not the whole work. A saved Score drawn again no longer counts changes nothing records. A description start checks its one model once instead of twice (one ChatGPT check fewer). The build number stamped on a work is the one the process started with, so during a deploy the old code no longer stamps the new number. `/api/reference` asks git once.
 
 ## v2.15.416 (2026-11-28 / Build 1492)
 

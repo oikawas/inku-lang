@@ -121,6 +121,8 @@ export type PipelineOptions = {
 	lineage_parent_node_id?: string;
 	derivation_kind?: string;
 	derivation_metadata?: Record<string, unknown>;
+	/** Name a new work from its description first (the author's setting, 2026-11-28). */
+	auto_title?: boolean;
 	count_generation?: boolean;
 };
 

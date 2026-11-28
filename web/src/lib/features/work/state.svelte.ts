@@ -333,6 +333,9 @@ export function createWorkState(deps: WorkStateDeps) {
 			derivation_kind: options.derivationKind ?? undefined,
 			derivation_metadata: options.derivationMetadata,
 			...(options.importedPlugins?.length ? { imported_plugins: options.importedPlugins } : {}),
+			// The author's automatic title (2026-11-28). The Server names only a
+			// new work from a description; a child takes its parent's title.
+			...(autoTitleSettings.enabled && !options.lineageParentNodeId ? { auto_title: true } : {}),
 			count_generation: options.countGeneration ?? true,
 		};
 	}

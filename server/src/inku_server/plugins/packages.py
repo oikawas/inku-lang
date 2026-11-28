@@ -332,9 +332,17 @@ class PluginPackageManager:
                 for path in custom.iterdir():
                     if path.name.split("@")[0].removesuffix(PREVIEW_SUFFIX) in keep:
                         shutil.copy2(path, staging / "custom" / path.name)
+            # The old package is moved aside before the new one takes its name,
+            # and removed only after: deleting it first lost the package when
+            # the process stopped in between (11-28 review F, S3-26).
+            retired = self.directory / f".retired-{package.id}"
+            if retired.exists():
+                shutil.rmtree(retired)
             if target.exists():
-                shutil.rmtree(target)
+                target.rename(retired)
             staging.rename(target)
+            if retired.exists():
+                shutil.rmtree(retired)
             self._signature = None
 
     def delete(self, package_id: str) -> None:

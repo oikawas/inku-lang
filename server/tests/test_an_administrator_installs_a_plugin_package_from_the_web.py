@@ -210,6 +210,10 @@ def test_install_replace_disable_enable_and_delete(admin, reader, package_direct
     assert installed.json()["id"] == "Sky.night"
     assert client.post("/api/plugins/packages", headers=admin, json=body).status_code == 409
     assert client.post("/api/plugins/packages", headers=admin, json={**body, "replace": True}).status_code == 200
+    # The old package is moved aside and removed after the new one is in place
+    # (11-28 review F); neither the staging nor the old copy is left behind.
+    assert sorted(path.name for path in package_directory.iterdir() if path.name.startswith(".")
+                  and path.is_dir()) == []
     entries = client.get("/api/saijiki", headers=reader).json()["plugins"]
     word = next(entry for entry in entries if entry["qualified_name"] == "Sky.Stars")
     assert word["surface_ja"] == ["星"] and word["word_kind"] == "object"

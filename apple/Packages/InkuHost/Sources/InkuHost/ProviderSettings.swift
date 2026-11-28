@@ -200,16 +200,19 @@ public actor ProviderSettingsStore {
                             seconds: info.st_mtimespec.tv_sec, nanoseconds: info.st_mtimespec.tv_nsec)
     }
     public init(url: URL) { self.url = url }
-    private func readRaw() throws -> HostSettings {
-        guard FileManager.default.fileExists(atPath: url.path) else { return .init() }
-        let settings = try JSONDecoder().decode(HostSettings.self, from: Data(contentsOf: url))
-        _ = try SVGGenerationLimit.bytes(settings.svgLimitMiB)
-        return settings
+    private func readRaw() throws -> (HostSettings, Bool) {
+        guard FileManager.default.fileExists(atPath: url.path) else { return (.init(), false) }
+        var raw = try ExactJSON(data: Data(contentsOf: url))
+        guard raw.object != nil else { throw HostError("invalid_provider_settings") }
+        let original = raw["svgLimitMiB"]
+        let normalized = try SVGGenerationLimit.normalized(original)
+        raw["svgLimitMiB"] = .integer(normalized)
+        return (try JSONDecoder().decode(HostSettings.self, from: raw.data), original != .integer(normalized))
     }
     public func load() throws -> HostSettings {
-        let before = try readRaw()
+        let (before, repairedSVG) = try readRaw()
         let settings = try ProviderCoreSettings.normalize(before)
-        if settings != before { try write(settings) }
+        if repairedSVG || settings != before { try write(settings) }
         cachedSVGLimitBytes = try SVGGenerationLimit.bytes(settings.svgLimitMiB)
         cachedFileIdentity = fileIdentity()
         return settings
@@ -219,7 +222,7 @@ public actor ProviderSettingsStore {
         try settings.providers.forEach { try $0.validate() }
         _ = try SVGGenerationLimit.bytes(settings.svgLimitMiB)
         guard Set(settings.providers.map(\.id)).count == settings.providers.count else { throw HostError("duplicate_provider") }
-        let before = try readRaw()
+        let (before, _) = try readRaw()
         let normalized = try ProviderCoreSettings.update(before, to: settings)
         try write(normalized)
         cachedSVGLimitBytes = try SVGGenerationLimit.bytes(normalized.svgLimitMiB)

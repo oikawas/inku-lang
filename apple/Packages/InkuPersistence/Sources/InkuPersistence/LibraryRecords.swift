@@ -1,5 +1,18 @@
 import Foundation
 
+public struct DescriptionLockStoredNode: Sendable {
+    public let node: LineageNode
+    public let edge: LineageEdge?
+    public let work: SavedWork?
+    public let context: Data?
+}
+
+public struct DescriptionLockStoredBatch: Sendable {
+    public let starts: [String: SavedWork]
+    public let nodes: [String: DescriptionLockStoredNode]
+    public let unlinkedContexts: [String: Data]
+}
+
 public struct CompositionStoredNode: Sendable {
     public let node: LineageNode
     public let edge: LineageEdge?

@@ -27,8 +27,8 @@ public struct ProviderObservationView: View {
                 if metrics.isEmpty {
                     Text(model.display.localized("記録なし")).foregroundStyle(.secondary)
                 }
-                ForEach([ProviderObservationStage.stage1, .composition, .stage2], id: \.rawValue) { stage in
-                    let attempts = metrics.filter { $0.stage == stage }
+                ForEach([ProviderObservationStage.sketch, .title, .catalog, .stage1, .composition, .laws, .colors, .stage2, .image, .read_and_draw], id: \.rawValue) { stage in
+                    let attempts = metrics.filter { $0.displayStage == stage }
                     if !attempts.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(model.display.localized(title(stage))).inkuFont(12, weight: .semibold)
@@ -155,7 +155,7 @@ public struct ProviderObservationView: View {
 
     private func title(_ stage: ProviderObservationStage) -> String {
         switch stage {
-        case .stage1: "解釈"; case .composition: "構図の読み"; case .laws: "法則の段"; case .colors: "配色の段"; case .stage2: "指示書の補完"; case .image: "画像"; case .read_and_draw: "言葉で描く"
+        case .stage1: "解釈"; case .sketch: "写生"; case .catalog: "色カタログ"; case .title: "題名"; case .composition: "構図の読み"; case .laws: "法則の段"; case .colors: "配色の段"; case .stage2: "指示書の補完"; case .image: "画像"; case .read_and_draw: "言葉で描く"
         }
     }
     private func outcome(_ outcome: ProviderAttemptOutcome) -> String {

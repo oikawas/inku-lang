@@ -69,8 +69,8 @@ public final class AuxiliaryModel {
         catch { errorText = error.localizedDescription; return }
         if let work {
             do {
-                let context = try await app.savedConfiguration(workID: work.id)
-                sourceIsLocked = context.authority == "ddl_authoritative"
+                _ = try await app.savedConfiguration(workID: work.id)
+                sourceIsLocked = try await app.descriptionLocked(workID: work.id)
             } catch {
                 sourceIsLocked = true
                 errorText = "保存された制作状態を取得できません。記述を読み直す操作は使えません。"

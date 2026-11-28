@@ -82,8 +82,8 @@ public final class ComparisonModel {
         inheritWild = false; wildOverride = work.renderWild ?? false
         original = work
         do {
-            let context = try await app.savedConfiguration(workID: work.id)
-            sourceIsLocked = context.authority == "ddl_authoritative"
+            _ = try await app.savedConfiguration(workID: work.id)
+            sourceIsLocked = try await app.descriptionLocked(workID: work.id)
             contextAvailable = true
             let settings = await app.nextGenerationSettings()
             modelProviders = ProviderCoreSettings.orderedBySignIn(settings.providers).filter { !SettingsModel.batchModels(for: $0).isEmpty }

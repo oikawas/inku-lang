@@ -4,10 +4,8 @@ import InkuPersistence
 
 /// A Score replay carries a copied authoring record; it is not this child's own execution.
 public enum CompositionRecords {
-    private static let copiedKinds: Set<String> = ["replay", "tool_change", "ground_change", "catalog_change", "color_arrangement_change", "canvas_fit"]
-
     public static func ownRecord(descriptionDDL: Data?, derivationKind: String?) throws -> ExactJSON? {
-        guard !copiedKinds.contains(derivationKind ?? ""), let descriptionDDL else { return nil }
+        guard !CoreDerivations.copiesComposition(derivationKind), let descriptionDDL else { return nil }
         let composition = try ExactJSON(data: descriptionDDL)["composition"]
         return composition.object == nil ? nil : composition
     }

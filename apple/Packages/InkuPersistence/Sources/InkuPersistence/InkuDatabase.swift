@@ -377,6 +377,32 @@ public actor InkuDatabase {
         }
     }
 
+    /// One snapshot for a page and all of its shared ancestors.
+    public func descriptionLockNodes(workIDs: [String]) throws -> DescriptionLockStoredBatch {
+        try queue.read { db in
+            var starts: [String: SavedWork] = [:], nodes: [String: DescriptionLockStoredNode] = [:]
+            var unlinked: [String: Data] = [:], missing = Set<String>()
+            for workID in Set(workIDs) {
+                guard let work = try SavedWork.fetchOne(db, key: workID) else { continue }
+                starts[workID] = work
+                guard let start = work.lineageNodeID else {
+                    unlinked[workID] = try Self.performanceContext(workID: workID, in: db)
+                    continue
+                }
+                var current: String? = start, seen = Set<String>()
+                while let id = current, seen.insert(id).inserted, nodes[id] == nil, !missing.contains(id) {
+                    guard let node = try LineageNode.fetchOne(db, key: id) else { missing.insert(id); break }
+                    let edge = try LineageEdge.fetchOne(db, sql: "SELECT * FROM lineage_edges WHERE child_node_id = ?", arguments: [id])
+                    let parentWork = try node.historyID.flatMap { try SavedWork.fetchOne(db, key: $0) }
+                    let context = try node.historyID.flatMap { try Self.performanceContext(workID: $0, in: db) }
+                    nodes[id] = DescriptionLockStoredNode(node: node, edge: edge, work: parentWork, context: context)
+                    current = edge?.parentNodeID
+                }
+            }
+            return DescriptionLockStoredBatch(starts: starts, nodes: nodes, unlinkedContexts: unlinked)
+        }
+    }
+
     /// A page's ancestry and authoring records from one read snapshot, sharing common ancestors.
     public func compositionNodes(starts: [String], unlinkedWorkIDs: [String]) throws -> (nodes: [String: CompositionStoredNode], unlinked: [String: Data]) {
         try queue.read { db in

@@ -61,8 +61,8 @@ public final class CompositionFormModel {
         }
         original = work
         do {
-            let context = try await app.savedConfiguration(workID: work.id)
-            sourceIsLocked = context.authority == "ddl_authoritative"
+            _ = try await app.savedConfiguration(workID: work.id)
+            sourceIsLocked = try await app.descriptionLocked(workID: work.id)
             let shown = try? await app.compositionRecord(work: work)
             currentComposition = shown?.own ?? shown?.inherited
             let answer = (shown?.own ?? shown?.inherited)?["answer"]

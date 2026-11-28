@@ -97,13 +97,11 @@ public actor PipelineHost {
             request.inheritedImageDDL = imageDDL
             request.imageProvenance = parent.imageProvenance
         }
-        // Server `fork_linked_history`/`fork_description`: a work its edited DDL holds refuses a description that
-        // rewords it (`_refuse_if_locked`), while its own description starts a new child (the description fork).
+        // A locked work allows its unchanged description except for the two rereading forks.
         try CompositionForm.validate(request)
         if !request.authoring.isDirect, let parentID = request.parentWorkID,
-           try await savedAuthoringContext(workID: parentID).authority == "ddl_authoritative" {
-            // Server `fork_*`: a composition-form child reads the description again even when its words are the same.
-            if request.derivationKind == CompositionForm.derivationKind { throw HostError("description_source_locked") }
+           try await descriptionLocked(workID: parentID) {
+            if DescriptionLabels.alwaysRereads(request.derivationKind) { throw HostError("description_source_locked") }
             guard let parent = try await database.work(id: parentID),
                   try !DescriptionLabels.rewords(request.description, parent.effectiveSourceText) else {
                 throw HostError("description_source_locked")
@@ -134,7 +132,7 @@ public actor PipelineHost {
     public func perform(executionID: String, command: PipelineCommand, parentWorkID: String? = nil, derivationKind: String? = nil,
                         derivationMetadata: Data? = nil,
                         progress: @escaping PipelineProgressHandler = { _ in }) async throws -> PipelineView {
-        guard derivationKind != "variation" else { throw HostError("variation_retired") }
+        if let derivationKind { try CoreDerivations.requireWritable(derivationKind) }
         let driver = try await acquireExecution(executionID)
         defer { releaseExecution(executionID) }
         return try await withTaskCancellationHandler {
@@ -428,10 +426,7 @@ public actor PipelineHost {
     public func makeSavedScoreReplayPlan(workID: String, renderSeed: String? = nil, wild: Bool? = nil,
                                         options replayOptions: ReplayOptions? = nil, compositionSeed: String? = nil,
                                         derivationKind: String = "replay", derivationMetadata: Data? = nil) async throws -> SavedScoreReplayPlan {
-        guard derivationKind != "variation" else {
-            throw HostError("variation_retired")
-        }
-        guard derivationKind != "touch_change" else { throw HostError("touch_refinement_retired") }
+        try CoreDerivations.requireWritable(derivationKind)
         let source = try await restoreSavedWork(workID: workID)
         let context = try await savedPerformanceContext(workID: workID)
         guard let parentNodeID = source.lineageNodeID,
@@ -837,12 +832,12 @@ private func compositionMetadataForSaving(_ candidate: StoredCandidate, database
     let parent: SavedWork?
     if let historyID = parentNode?.historyID { parent = try await database.work(id: historyID) } else { parent = nil }
     let reader = PipelineHost(database: database)
-    let context: SavedAuthoringContext?
     let record: CompositionRecordSnapshot?
+    let locked: Bool
     if let parent {
-        context = try? await reader.savedAuthoringContext(workID: parent.id)
+        locked = try await reader.descriptionLocked(workID: parent.id)
         record = try? await reader.compositionRecord(work: parent)
-    } else { context = nil; record = nil }
+    } else { locked = true; record = nil }
     let composition = record?.own ?? record?.inherited
     let requestedParent = settings["lineage_parent_node_id"].string
     settings["save_history"] = .bool(false)
@@ -853,7 +848,7 @@ private func compositionMetadataForSaving(_ candidate: StoredCandidate, database
         "fork_kind": edge.derivationKind == "layout_change" ? .string("variation_ddl_fork") : .null,
         "candidate": .object(["ready": .bool(true), "parent_matches": .bool(candidate.node.id == edge.childNodeID && requestedParent == edge.parentNodeID),
             "history_found": .bool(parent != nil && parent?.trashed == false && parentNode?.state == "active"),
-            "description_locked": .bool(context?.authority == "ddl_authoritative"),
+            "description_locked": .bool(locked),
             "requested_parent_node_id": requestedParent.map(ExactJSON.string) ?? .null])
     ])
     let result = try ExactJSON(data: InkuCore.compositionRules(input.data))
@@ -1153,8 +1148,7 @@ private actor ExecutionDriver {
                         try await advance(.object(["tag": .string("effect_result"), "result": result]))
                         try emitProgress(progress, view: makeView()); await gate.unlock()
                     } catch { await gate.unlock(); throw error }
-                } else if ["generate_sketch", "select_description_catalog", "generate_normalized_ddl", "read_composition",
-                           "choose_laws", "choose_colors", "complete_visible_ddl_holes", "select_image_catalog", "write_image_ddl", "review_image_ddl", "read_description", "compose_description", "write_description_ddl", "review_description_ddl"].contains(tag) {
+                } else if ProviderWire.providerEffectTags.contains(tag) {
                     if !allowProvider {
                         restored = true; driving = false
                         do {

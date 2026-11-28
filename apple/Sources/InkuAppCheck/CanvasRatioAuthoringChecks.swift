@@ -19,7 +19,7 @@ func runCanvasRatioAuthoringChecks() async throws {
     let host = PipelineHost(database: db, transport: transport)
     guard let square = app.canvases.first(where: { $0.widthRatio == $0.heightRatio }),
           let paper = app.canvases.first(where: { $0.widthRatio != $0.heightRatio }),
-          app.saijiki.count == 16,
+          app.saijiki.count == 17,
           !app.saijiki.contains(where: { $0.id == "gamen" }), app.saijiki.last?.id == "aida",
           let grounds = app.saijiki.first(where: { $0.id == "ji" }), grounds.words.count == 8,
           let ratioWord = grounds.words.last, ratioWord.id == "ji:画面比", ratioWord.referenceOnly,
@@ -29,9 +29,9 @@ func runCanvasRatioAuthoringChecks() async throws {
           app.productReference?.versions["ddlEngine"]?.isEmpty == false else {
         throw CheckFailure.message("Canvas fit setup: categories=\(app.saijiki.map(\.id)); papers=\(app.canvases.map { "\($0.id):\($0.widthRatio):\($0.heightRatio)" }); versions=\(app.productReference?.versions ?? [:]); error=\(app.errorText ?? "none")")
     }
-    guard CanvasRatio.declared(in: "画面比６：４。円を置く。") == CanvasRatio(width: 3, height: 2),
-          CanvasRatio.declared(in: "Aspect ratio 0:2.") == nil,
-          CanvasRatio.declared(in: "Aspect ratio 10001:2.") == nil else {
+    guard CoreCanvasRatio.declared(in: "画面比６：４。円を置く。", language: "ja") == CanvasRatio(width: 3, height: 2),
+          CoreCanvasRatio.declared(in: "Aspect ratio 0:2.", language: "en") == nil,
+          CoreCanvasRatio.declared(in: "Aspect ratio 10001:2.", language: "en") == nil else {
         throw CheckFailure.message("Canvas fit: screen-side declaration reading")
     }
     let answers = CanvasFitAnswers()
@@ -48,7 +48,7 @@ func runCanvasRatioAuthoringChecks() async throws {
     }
     answers.questions = []
     guard await app.drawNewDDL(body), let parent = app.selectedWork,
-          CanvasRatio.declared(in: parent.ddl ?? "") == CanvasRatio(width: 1, height: 1), answers.questions.isEmpty else {
+          CoreCanvasRatio.declared(in: parent.ddl ?? "", language: "en") == CanvasRatio(width: 1, height: 1), answers.questions.isEmpty else {
         throw CheckFailure.message("Canvas fit: a new direct DDL did not gain the paper declaration: \(app.errorText ?? app.status)")
     }
     let parentContext = try await app.savedConfiguration(workID: parent.id)
@@ -107,7 +107,7 @@ func runCanvasRatioAuthoringChecks() async throws {
     }
     let containedConfig = try ExactJSON(data: await app.savedConfiguration(workID: contained.id).configuration)
     guard containedConfig["compiler"]["host"]["canvas_fit"].string == "contain",
-          CanvasRatio.declared(in: contained.ddl ?? "") == CanvasRatio(width: 3, height: 2) else {
+          CoreCanvasRatio.declared(in: contained.ddl ?? "", language: "en") == CanvasRatio(width: 3, height: 2) else {
         throw CheckFailure.message("Canvas fit: contain was not sent or the author's declaration was replaced")
     }
     answers.choice = .paper
@@ -126,7 +126,7 @@ func runCanvasRatioAuthoringChecks() async throws {
     oldRequest.declareCanvas = nil
     let oldView = try await host.generate(oldRequest)
     guard let oldID = oldView.savedWorkID, let legacy = try await db.work(id: oldID),
-          CanvasRatio.declared(in: legacy.ddl ?? "") == nil else { throw CheckFailure.message("Canvas fit: legacy setup") }
+          CoreCanvasRatio.declared(in: legacy.ddl ?? "", language: "en") == nil else { throw CheckFailure.message("Canvas fit: legacy setup") }
     let legacyScore = try ExactJSON(data: Data(legacy.score.utf8))
     do {
         _ = try SavedVariants.response(.object(["action": .string("fit_render"), "score": legacyScore,
@@ -144,11 +144,11 @@ func runCanvasRatioAuthoringChecks() async throws {
     }
     answers.questions = []
     guard await app.drawEditedDDL(work: legacy, source: body + "\nPlace one blue square."),
-          let legacyEdit = app.selectedWork, CanvasRatio.declared(in: legacyEdit.ddl ?? "") == nil, answers.questions.isEmpty,
+          let legacyEdit = app.selectedWork, CoreCanvasRatio.declared(in: legacyEdit.ddl ?? "", language: "en") == nil, answers.questions.isEmpty,
           await transport.calls == 0 else {
         throw CheckFailure.message("Canvas fit: legacy/no-ratio edit gained a declaration, asked, or called a provider")
     }
-    print("Canvas fit PASS: new-root declaration and authored ratio; editable/new cancellation keeps drafts and history; contain versus draw-to-paper; saved fit_render child has core Score/metadata, same DDL/version/seeds/authority/laws and unchanged parent; saved child replays; same_ratio/no_recorded_ratio; legacy edits do not declare; reference-only ratio last in grounds, 16 categories; provider=0. Isolated SQLite only.")
+    print("Canvas fit PASS: new-root declaration and authored ratio; editable/new cancellation keeps drafts and history; contain versus draw-to-paper; saved fit_render child has core Score/metadata, same DDL/version/seeds/authority/laws and unchanged parent; saved child replays; same_ratio/no_recorded_ratio; legacy edits do not declare; reference-only ratio last in grounds, 17 categories; provider=0. Isolated SQLite only.")
 }
 
 @MainActor private final class CanvasFitAnswers {

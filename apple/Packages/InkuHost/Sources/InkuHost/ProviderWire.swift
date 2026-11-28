@@ -18,6 +18,18 @@ public enum ProviderWire {
         return value
     }
 
+    public static func effectInfo(tag: String, promptID: String? = nil) -> ExactJSON? {
+        var input: ExactJSON = .object(["action": .string("effect_info"), "tag": .string(tag)])
+        if let promptID { input["prompt_id"] = .string(promptID) }
+        guard let answer = try? evaluate(input.data), answer["outcome"].string == "ok" else { return nil }
+        return answer
+    }
+
+    static let providerEffectTags: Set<String> = {
+        guard let answer = try? evaluate(ExactJSON.object(["action": .string("effect_list")]).data) else { return [] }
+        return Set((answer["effects"].array ?? []).filter { $0["kind"].string == "provider" }.compactMap { $0["tag"].string })
+    }()
+
     /// The core's answer class of a pipeline effect (`stage1`, `stage2` or
     /// `written_ddl`) and its `max_tokens` (2026-11-27; each host chose the
     /// number itself before, and the copies drifted).

@@ -84,14 +84,7 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
         let effect = parsed.effect
         let identity = try effect.requiredObject("identity")
         let tag = try effect.requiredString("tag")
-        let results = ["generate_sketch": "sketch_generated", "select_description_catalog": "description_catalog_selected",
-                       "generate_normalized_ddl": "normalized_ddl_generated", "read_composition": "composition_read",
-                       "choose_laws": "laws_chosen", "choose_colors": "colors_chosen",
-                       "complete_visible_ddl_holes": "visible_ddl_hole_patch_generated", "select_image_catalog": "image_catalog_selected",
-                       "write_image_ddl": "image_ddl_written", "review_image_ddl": "image_ddl_reviewed",
-                       "read_description": "description_read", "compose_description": "description_composed",
-                       "write_description_ddl": "description_ddl_written", "review_description_ddl": "description_ddl_reviewed"]
-        guard let resultTag = results[tag],
+        guard let resultTag = ProviderWire.effectInfo(tag: tag)?["result_tag"].string,
               let timeoutMS = UInt64(try effect.requiredString("timeout_ms")),
               timeoutMS <= UInt64.max / 1_000_000 else { throw HostError("pipeline_schema_violation") }
         let began = ContinuousClock.now

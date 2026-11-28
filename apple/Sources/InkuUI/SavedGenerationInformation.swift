@@ -88,12 +88,13 @@ struct SavedGenerationInformation: Sendable {
     static func outputLimitText(metrics: [ProviderAttemptMetric], japanese: Bool) -> String? {
         let order: [(ProviderObservationStage, String, String)] = [
             (.read_and_draw, "言葉で描く", "In words"), (.image, "画像から書く", "Written from a picture"),
-            (.stage1, "型を埋める・写生・色カタログ", "Fill the plan, sketch from life and color catalog"),
+            (.sketch, "写生", "Sketch"), (.title, "題名", "Title"), (.catalog, "色カタログ", "Color catalog"),
+            (.stage1, "型を埋める", "Fill the plan"),
             (.composition, "構図の読み", "Composition reading"), (.laws, "法則", "Laws"),
             (.colors, "配色", "Colors"), (.stage2, "補完", "Completion"),
         ]
         let rows = order.compactMap { stage, ja, en -> String? in
-            let sends = metrics.filter { $0.stage == stage }
+            let sends = metrics.filter { $0.displayStage == stage }
             let cuts = sends.filter { $0.outputLimitCut == true }.count
             guard cuts > 0 else { return nil }
             let reduced = sends.filter { $0.thinking == "reduced" }.count

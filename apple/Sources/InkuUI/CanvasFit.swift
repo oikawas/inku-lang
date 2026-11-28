@@ -1,4 +1,6 @@
 import Foundation
+import InkuCore
+import InkuHost
 import SwiftUI
 
 /// Display-side reading only. Core owns declaration validation and the composition it describes.
@@ -14,19 +16,15 @@ public struct CanvasRatio: Equatable, Sendable {
         self.width = width / a; self.height = height / a
     }
 
-    public static func declared(in source: String) -> Self? {
-        guard let expression = try? NSRegularExpression(
-            pattern: #"^\s*(?:画面比|aspect\s+ratio)\s*([0-9０-９]{1,5})\s*[:：]\s*([0-9０-９]{1,5})\s*$"#,
-            options: [.caseInsensitive]) else { return nil }
-        for sentence in source.components(separatedBy: CharacterSet(charactersIn: "。.！!？?\n")) {
-            let text = sentence as NSString
-            guard let match = expression.firstMatch(in: sentence, range: NSRange(location: 0, length: text.length)) else { continue }
-            func units(_ index: Int) -> Int? {
-                Int(text.substring(with: match.range(at: index)).applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? "")
-            }
-            if let width = units(1), let height = units(2), let ratio = Self(width: width, height: height) { return ratio }
-        }
-        return nil
+}
+
+public enum CoreCanvasRatio {
+    public static func declared(in source: String, language: String) -> CanvasRatio? {
+        let request: ExactJSON = .object(["action": .string("declared_canvas_ratio"), "source": .string(source), "language": .string(language)])
+        guard let answer = try? ExactJSON(data: InkuCore.compositionRules(request.data)), answer["outcome"].string == "ok",
+              let width = answer["result"]["declared"]["width_units"].number.flatMap(Int.init),
+              let height = answer["result"]["declared"]["height_units"].number.flatMap(Int.init) else { return nil }
+        return CanvasRatio(width: width, height: height)
     }
 }
 

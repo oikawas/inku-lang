@@ -4,6 +4,29 @@ import InkuPersistence
 @testable import InkuHost
 
 final class SVGGenerationLimitChecks: XCTestCase, @unchecked Sendable {
+    func testStoredValuesAreRepairedAndWrittenBack() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("inku-svg-repair-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("providers.json")
+        let initial = try ExactJSON(data: JSONEncoder().encode(HostSettings()))
+        let examples: [(ExactJSON, Int)] = [(.integer(0), 1), (.integer(33), 32), (.integer(-1), 1), (.string("bad"), 12), (.null, 12)]
+        for (input, expected) in examples {
+            var raw = initial
+            raw["svgLimitMiB"] = input
+            try raw.data.write(to: url)
+            let store = ProviderSettingsStore(url: url)
+            let settings = try await store.load()
+            XCTAssertEqual(settings.svgLimitMiB, expected)
+            let saved = try ExactJSON(data: Data(contentsOf: url))
+            XCTAssertEqual(saved["svgLimitMiB"], .integer(expected))
+        }
+        try initial.data.write(to: url)
+        let missing = try await ProviderSettingsStore(url: url).load()
+        XCTAssertEqual(missing.svgLimitMiB, 12)
+        XCTAssertEqual(try ExactJSON(data: Data(contentsOf: url))["svgLimitMiB"], .integer(12))
+    }
+
     // Failure: a captured request keeps an old limit, invalid edits overwrite it, or character/JSON size replaces UTF-8 body bytes.
     func testLiveSavedSettingAndUTF8BodyBoundary() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("inku-svg-limit-\(UUID().uuidString)")

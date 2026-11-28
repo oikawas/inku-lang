@@ -5,6 +5,10 @@ import InkuCore
 /// The author's leading numbers and bracketed comments are painted grey in the editors, left out of the meter,
 /// and a description made only of them cannot be drawn. Offsets are UTF-16, as in the Web and in NSTextView.
 public enum DescriptionLabels {
+    /// Server `_REREADING_FORKS`: these always reread even when the words are unchanged.
+    public static func alwaysRereads(_ derivationKind: String) -> Bool {
+        derivationKind == "composition_form_change" || derivationKind == "model_comparison"
+    }
     public enum Kind: String, Sendable, Equatable { case number, comment }
 
     public struct Span: Sendable, Equatable {

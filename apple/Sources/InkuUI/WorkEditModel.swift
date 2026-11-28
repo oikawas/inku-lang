@@ -46,7 +46,7 @@ public final class WorkEditModel {
             let context = try await app.savedConfiguration(workID: work.id)
             try Task.checkCancellation()
             guard ["description_authoritative", "ddl_authoritative"].contains(context.authority) else { throw HostError("saved_authoring_context_unavailable") }
-            sourceIsLocked = context.authority != "description_authoritative"
+            sourceIsLocked = try await app.descriptionLocked(workID: work.id)
             if sourceIsLocked { errorText = "DDL を編集した作品は記述を読み直しません。色・配置・タッチ・変奏を元の DDL から描けます。" }
             initialized = true
         } catch is CancellationError { }

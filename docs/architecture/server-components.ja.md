@@ -146,7 +146,7 @@ flowchart TD
 flowchart LR
     PYBIND["inku-render-python\nCPython: render + pipeline_*"]
     JNI["inku-render-android\nJNI: render + raster + pipeline"]
-    UNIFFI["inku-pipeline-uniffi\nbyte facade\nstep / canvas / palette / Macro catalog\nStage 1 projection / render_saved\nsaved_variants / chunk_moves / provider_wire / display"]
+    UNIFFI["inku-pipeline-uniffi\nbyte facade\nstep / canvas / palette / Macro catalog\nrender_saved\nsaved_variants / chunk_moves / provider_wire / display"]
     PIPE["inku-pipeline\nmachine / protocol / authority\nprompts / core_boundary / hole_completion / replay\ncomposition / laws / colors / image_ddl / provider_wire\nsaved_variants / chunk_moves / identity"]
     DDL["inku-ddl\ntyped compiler / Stage 1.5 / Plan / materializer\n下絵 / visible patch / 画面比の宣言 / 歳時記asset"]
     DISPLAY["inku-display\nSkiaの画面表示（skia featureは任意）"]

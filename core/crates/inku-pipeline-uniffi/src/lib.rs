@@ -667,18 +667,6 @@ pub fn canvas_registry() -> String {
     format!(r#"{{"registry":{registry},"digest":"{digest}"}}"#)
 }
 
-/// Project the shared Stage 1 grammar and vocabulary before a host has an authoring input.
-#[uniffi::export]
-pub fn stage1_system_projection(language_code: String) -> String {
-    let language = if language_code == "en" {
-        inku_ddl::ResolvedInstructionLanguage::En
-    } else {
-        inku_ddl::ResolvedInstructionLanguage::Ja
-    };
-    inku_pipeline::prompts::stage1_system_projection(language)
-        .expect("static Stage 1 projection is valid")
-}
-
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PaletteInput {

@@ -1,4 +1,3 @@
-use inku_render::contact::{contact_fragments, quantize_contact_length, resample_by_length};
 use inku_render::determinism::{
     hash_to_unit, hash01, instruction_seed, periodic_value_noise_1d, value_noise_1d, wave_phase,
 };
@@ -147,13 +146,10 @@ fn python_ties_to_even_controls_discrete_counts_and_quantization() {
     assert_eq!(segment_count(172.5, canvas), 34);
     assert_eq!(stroke_sample_count(331.632_653_061_224_5, canvas), 32);
     assert_eq!(stroke_sample_count(341.836_734_693_877_53, canvas), 34);
-    close(quantize_contact_length(1.234_567_5), 1.234_568);
-    close(quantize_contact_length(1.234_568_5), 1.234_568);
-    close(quantize_contact_length(-1.234_567_5), -1.234_568);
 }
 
 #[test]
-fn representative_geometry_and_contact_are_stable() {
+fn representative_geometry_is_stable() {
     close(ellipse_perimeter(3.0, 2.0), 15.865_439_589_251_233);
     close(ellipse_perimeter(-3.0, 2.0), 15.865_439_589_251_233);
     assert_eq!(ellipse_perimeter(0.0, 0.0), 0.0);
@@ -164,19 +160,4 @@ fn representative_geometry_and_contact_are_stable() {
     let polygon = polygon_points((0.0, 0.0).into(), 1.0, 5, 0.0);
     assert_eq!(polygon.len(), 5);
     close(polygon[1].x, 0.951_056_516_295_153_5);
-
-    let walk = resample_by_length(&[(0.0, 0.0).into(), (3.0, 0.0).into()], 1.0, false);
-    assert_eq!(walk.len(), 4);
-    close(walk[2].x, 2.0);
-
-    let fragments = contact_fragments(
-        &[(0.0, 0.0).into(), (12.0, 0.0).into()],
-        0.5,
-        3.0,
-        17,
-        false,
-    );
-    assert_eq!(fragments.len(), 2);
-    close(fragments[0].points[0].x, 2.667_718_123_070_342_6);
-    close(fragments[0].weight, 0.858_541_580_624_464_5);
 }

@@ -15,7 +15,6 @@ pub(crate) mod arrangement_performance;
 pub mod checked_performance;
 pub mod cloudform;
 pub mod compat_clip;
-pub mod contact;
 pub mod determinism;
 pub mod effects;
 pub mod fill_geometry;

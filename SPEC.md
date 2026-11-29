@@ -4781,8 +4781,10 @@ both are validated before either engine is created. Rejection of a non-SQLite
 URL never falls through to a new empty default database. Server
 SQLAlchemy/SQLite, Android Room/SQLite, and Swift GRDB/SQLite each own a
 physical schema mapped to the same version 2 logical contract. This does not mean
-sharing one database file, table names, or column layout. Swift starts at physical
-schema version 1 and does not reuse the Server or Room schema version.
+sharing one database file, table names, or column layout. Swift's physical schema
+version is defined by `hosts.swift.schema_version` in
+[`persistence/contract.json`](persistence/contract.json); it does not reuse the
+Server or Room schema version.
 Canonical logical meaning and host mappings
 live in [`persistence/README.md`](persistence/README.md) and
 [`persistence/contract.json`](persistence/contract.json). Server-only

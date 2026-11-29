@@ -1,5 +1,13 @@
 # inku Swift 実装仕様
 
+## 2026-11-26 保存した作品の文脈と DB v13
+
+step 2c では保存した作品の文脈を共通 core の `inku.saved-work-context.v1` へ移す。DB v12 の保存文脈を検査し、effect の ACK と取り込んだ作品の文脈を共通 core の形へ書き直す。断りがあれば移行を拒否し、報告を残す。完了した移行は `migration-v13.sql` と識別子 `swift-v13-saved-work-context` に記録する。Swift の現行物理 schema の版は [`persistence/contract.json`](../persistence/contract.json) の `hosts.swift.schema_version` を正とする。後の節の v10 を現行とする記述は当時の記録である。
+
+## 2026-11-26 取り込んだ作品の描き方の記録と DB v12
+
+作品パックから取り込んだ作品の推敲の文脈は、作品 ID ごとに `imported_performance_contexts` に保存する。作品の削除時は対応する記録も削除する。移行は `migration-v12.sql` と識別子 `swift-v12-imported-performance-contexts` に記録する。
+
 ## 2026-11-24 系譜の世代
 
 系譜の世代と木の最大世代は共有 core で数える。根を第 1 世代とし、祖先をたどって輪に当たった所で止める。iPhone・iPad・Mac の制作画面の入口は「系譜 最大-今」と表示し、ツールチップで二つの数字を説明する。独立作品と未保存の作品は「系譜 1-1」、作品が無い時は「系譜」と表示する。

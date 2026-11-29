@@ -1,5 +1,13 @@
 # inku Swift Implementation Specification
 
+## 2026-11-26 Saved work contexts and DB v13
+
+Step 2c migrates saved work contexts to the shared core's `inku.saved-work-context.v1` format. It checks saved contexts in DB v12 and rewrites effect ACK and imported-work contexts into the shared core format. If any records are refused, the migration is refused and a report is retained. The completed migration is recorded by `migration-v13.sql` and the identifier `swift-v13-saved-work-context`. The current Swift physical schema version is defined by `hosts.swift.schema_version` in [`persistence/contract.json`](../persistence/contract.json). Later statements that describe v10 as current are historical.
+
+## 2026-11-26 Imported work performance contexts and DB v12
+
+Refinement contexts for works imported from work packs are stored by work ID in `imported_performance_contexts`. Deleting a work also removes its associated record. The migration is recorded by `migration-v12.sql` and the identifier `swift-v12-imported-performance-contexts`.
+
 ## 2026-11-24 Lineage generations
 
 The shared core counts lineage generations and the maximum generation of each tree. The root is generation 1, and the count stops when following ancestors encounters a cycle. The workspace tab on iPhone, iPad, and Mac shows the maximum and current generations as “Lineage 3-2”, with a tooltip explaining both numbers. Standalone and unsaved works show “Lineage 1-1”. With no work, the tab shows “Lineage”.

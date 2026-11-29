@@ -46,6 +46,14 @@ const LIMIT_GROUPS: [(&str, &[&str]); 3] = [
 ];
 /// A typo guard, not a tuning bound.
 const LIMIT_ABSOLUTE_MAX: i128 = 100_000;
+/// SVG bytes per mark, used by the settings panel to estimate drawing size.
+///
+/// Measured on the development Mac on 2026-10-31 with render engine 95:
+/// 400 black horizontal lines of length 0.035 in a 20 by 20 grid, Score 0.24.0,
+/// a 1000px square canvas, display profile and seed 1; SVG bytes divided by 400.
+/// Chalk and painting knife were the lightest and heaviest of eleven touches.
+/// This is a unit conversion, not a bound; drawing code does not read it.
+const BYTES_PER_MARK: [(&str, i64); 2] = [("chalk", 896), ("painting_knife", 8664)];
 /// How a set of limits is rounded, in the order the rules apply: the `target`
 /// may not exceed the `ceiling`.
 const LIMIT_CEILINGS: [(&str, &str); 3] = [
@@ -261,6 +269,7 @@ fn pipeline_defaults(request: &Map<String, Value>) -> Result<Value, Refused> {
         },
         "limits": {
             "defaults": defaults,
+            "bytes_per_mark": BYTES_PER_MARK.into_iter().map(|(name, value)| (name.to_owned(), json!(value))).collect::<Map<_, Value>>(),
             "groups": groups,
             "absolute_maximum": LIMIT_ABSOLUTE_MAX,
             "normalization": normalization,

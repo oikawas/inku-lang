@@ -14,6 +14,7 @@
         "colors": {"max_attempts": 4, "attempt_timeout_ms": "300000", "total_timeout_ms": "540000", "retry_delay_ms": "2000"}
       },
       "limits": {
+        "bytes_per_mark": {"chalk": 896, "painting_knife": 8664},
         "defaults": {"max_expanded_primitives": 400, "max_expanded_per_instruction": 240, "literal_count_threshold": 240, "represented_count_min": 80, "represented_count_max": 120, "ddl_count_max": 1000, "ddl_count_max_grid": 2000, "schema_count_max": 2000, "max_instructions": 64},
         "groups": [
           {"group": "capability", "fields": ["max_expanded_primitives", "max_expanded_per_instruction"]},

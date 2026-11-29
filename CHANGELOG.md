@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Core: `pipeline_defaults` now includes `limits.bytes_per_mark` for the chalk and painting-knife SVG size estimates shown in drawing limit settings.
+
 - Android: removed the unused `descriptionLabelSpans` JNI entry; the shared core's source-label function remains.
 
 - Android: removed the unused `retouch` JNI entry; the shared core function remains.

@@ -504,7 +504,7 @@ Anthropicの対象Claudeモデルは、通常描画とVisionを含むrequestで�
 
 作者の決定により、推敲の「言葉でタッチを変える」を削除した。同日の読み取り削除後、推敲の要素は色カタログ・配置の2つ。語の入力欄、語を種にする計画、専用の文言を持たない。保存した選択が旧`touch`・`reading`・`variation`なら配置を表示し、旧設定の記録自体は削除しない。
 
-新しい描画要求と実行のoptionsには`seed_text`を載せず、coreの`render_seed_from_text`を呼ばない。保存済み作品の再描画は保存した`render_seed`を使う。過去の`seed_text`は作品の生成情報と保存記録に残し、保存済み`touch_change`の系譜とタッチ/Touchラベルも保持する。Roomの欄・schema・migrationを変更しない。この削除時点ではAndroidにAI自動推敲の画面・実行入口・Vision助言の`enabled_kinds`はなかった。
+新しい描画要求と実行のoptionsには`seed_text`を載せず、語からseedを作らない。保存済み作品の再描画は保存した`render_seed`を使う。過去の`seed_text`は作品の生成情報と保存記録に残し、保存済み`touch_change`の系譜とタッチ/Touchラベルも保持する。Roomの欄・schema・migrationを変更しない。この削除時点ではAndroidにAI自動推敲の画面・実行入口・Vision助言の`enabled_kinds`はなかった。
 
 ## 2026-10-14 読み取り推敲の削除
 

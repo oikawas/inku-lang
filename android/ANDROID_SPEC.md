@@ -505,7 +505,7 @@ Saving redraws from the parent and the chosen tools, recording `tool_change` and
 
 At the author's decision, refinement no longer changes touch with words. After reading was removed on the same day, its two elements are color catalog and layout. The words field, word-seed plan and dedicated messages are removed. A saved `touch`, `reading` or `variation` selection displays layout without deleting the old setting.
 
-New drawing requests and execution options omit `seed_text`, and do not call the core's `render_seed_from_text`. Saved works replay with their stored `render_seed`. Historical `seed_text` remains in generation information and saved records; saved `touch_change` lineage edges and their Touch label remain readable. Room columns, schema and migrations are unchanged. At the time of this removal, Android had no autonomous-refinement screen, execution entry point or Vision-advice `enabled_kinds`.
+New drawing requests and execution options omit `seed_text` and do not derive a seed from words. Saved works replay with their stored `render_seed`. Historical `seed_text` remains in generation information and saved records; saved `touch_change` lineage edges and their Touch label remain readable. Room columns, schema and migrations are unchanged. At the time of this removal, Android had no autonomous-refinement screen, execution entry point or Vision-advice `enabled_kinds`.
 
 ## 2026-10-14 Remove reading refinement
 

@@ -23,7 +23,6 @@ object NativePipelineBridge : SharedPipelineBinding {
     external fun chunkMoves(inputBytes: ByteArray): ByteArray
     /** The core's composition rules (`composition_rules_json`): the metadata a refinement edge records. */
     external fun compositionRules(inputBytes: ByteArray): ByteArray
-    external override fun retouch(inputBytes: ByteArray): ByteArray
     external override fun savedVariants(inputBytes: ByteArray): ByteArray
     external override fun providerWire(inputBytes: ByteArray): ByteArray
     external override fun imageInputPolicy(): String
@@ -34,7 +33,6 @@ object NativePipelineBridge : SharedPipelineBinding {
     external override fun runProgress(snapshotBytes: ByteArray): ByteArray
     external override fun pipelineDescription(text: String): String
     external override fun descriptionHash(text: String): String
-    external override fun descriptionLabelSpans(text: String): String
     external override fun descriptionSourceLabels(text: String): String
     external fun ddlTitleLines(text: String): String
     external fun withoutDdlTitleLines(text: String): String
@@ -42,7 +40,6 @@ object NativePipelineBridge : SharedPipelineBinding {
     external override fun canonicalJson(valueJson: String): String?
     external override fun resolveInstructionLanguage(text: String, requested: String?, fallback: String): String?
     external override fun normalizeInstructionLanguage(value: String?, default: String): String?
-    external override fun renderSeedFromText(seedText: String): String?
 
     /**
      * The experimental 3D viewer's input for one saved work (Web `snapshot()`):

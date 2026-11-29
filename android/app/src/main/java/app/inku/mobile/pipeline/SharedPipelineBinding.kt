@@ -20,10 +20,6 @@ interface SharedPipelineBinding {
     fun recompose(inputBytes: ByteArray): ByteArray =
         """{"error":"unavailable"}""".encodeToByteArray()
 
-    /** Read changeable touches and write verified tool words into the saved instructions. */
-    fun retouch(inputBytes: ByteArray): ByteArray =
-        """{"error":"unavailable"}""".encodeToByteArray()
-
     /** Saved-work changes are owned by the shared core. */
     fun savedVariants(inputBytes: ByteArray): ByteArray =
         """{"error":"unavailable"}""".encodeToByteArray()
@@ -75,7 +71,6 @@ interface SharedPipelineBinding {
         throw PipelineHostException("binding_description_labels_unavailable")
 
     fun descriptionHash(text: String): String = NativePipelineBridge.descriptionHash(text)
-    fun descriptionLabelSpans(text: String): String = NativePipelineBridge.descriptionLabelSpans(text)
     fun descriptionSourceLabels(text: String): String = NativePipelineBridge.descriptionSourceLabels(text)
     fun renderHash(itemJson: String): String? = NativePipelineBridge.renderHash(itemJson)
     fun canonicalJson(valueJson: String): String? = NativePipelineBridge.canonicalJson(valueJson)
@@ -84,11 +79,4 @@ interface SharedPipelineBinding {
     fun normalizeInstructionLanguage(value: String?, default: String): String? =
         NativePipelineBridge.normalizeInstructionLanguage(value, default)
 
-    /**
-     * A word-touch seed as `{"render_seed": "<decimal>", "seed_text": "<normalized>"}`,
-     * or null when the words carry no seed. A binding without it refuses rather
-     * than deriving a different seed in Kotlin.
-     */
-    fun renderSeedFromText(seedText: String): String? =
-        throw PipelineHostException("binding_text_seed_unavailable")
 }

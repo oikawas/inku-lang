@@ -651,7 +651,7 @@ class SharedPipelineHostTest {
 
     @Test
     fun drawingRequestsUseTheirRenderSeedWithoutSendingRetiredSeedInputs() = runBlocking {
-        val binding = ScriptedBinding().apply { wordSeed = { error("retired word seed must not be called") } }
+        val binding = ScriptedBinding()
         val store = MemoryExecutionStore()
         val pipeline = AndroidWorkPipeline(
             binding = binding,
@@ -680,7 +680,7 @@ class SharedPipelineHostTest {
 
     @Test
     fun aSavedWorkWithSeedWordsReplaysItsStoredSeedWithoutDerivingTheWords() = runBlocking {
-        val delegate = ScriptedBinding().apply { wordSeed = { error("retired word seed must not be called") } }
+        val delegate = ScriptedBinding()
         val renderInputs = mutableListOf<JSONObject>()
         val binding = object : SharedPipelineBinding by delegate {
             override fun renderSaved(inputBytes: ByteArray): ByteArray {
@@ -1435,12 +1435,6 @@ class SharedPipelineHostTest {
         val inputs = mutableListOf<JSONObject>()
         /** The shared label cut, scripted; the rule itself is tested in Rust. */
         var labelCut: (String) -> String = { it }
-        /** The shared word seed, scripted: words become seed 123 and their text stripped as Python strips it. */
-        var wordSeed: (String) -> String? = { words ->
-            words.trim { it.isWhitespace() || it == '\u0085' }.takeIf(String::isNotEmpty)?.let {
-                JSONObject().put("render_seed", "123").put("seed_text", it).toString()
-            }
-        }
         /** A known-hole run whose Score is delivered while it waits, as the core delivers one. */
         var holeDelivers = false
         var retryStage1Once = false
@@ -1454,7 +1448,6 @@ class SharedPipelineHostTest {
             return completionStatesResponse?.encodeToByteArray() ?: super.completionRangeStates(inputBytes)
         }
         override fun pipelineDescription(text: String) = labelCut(text)
-        override fun renderSeedFromText(seedText: String) = wordSeed(seedText)
         val recompositionRequests = mutableListOf<JSONObject>()
         var recompositionResponse: JSONObject? = null
         override fun versionReport() = """{"binding_version":"1.1.0","protocol_version":"1.0.0"}"""

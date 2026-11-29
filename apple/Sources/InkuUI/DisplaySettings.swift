@@ -1,5 +1,6 @@
 import Foundation
 import InkuExport
+import InkuHost
 import Observation
 import SwiftUI
 
@@ -95,7 +96,12 @@ public struct DisplayPreferences: Codable, Sendable, Equatable {
 
     /// Web `normalizeHistoryStripFields`: the declared order, whichever order the boxes were ticked, at most three.
     public var historyStripFields: [String] {
-        Array(["generation", "model", "engine", "size"].filter { historyFields.contains($0) }.prefix(3))
+        let mapping = ["engine": "engine_version", "size": "bytes"]
+        let reverse = ["engine_version": "engine", "bytes": "size"]
+        let values = historyFields.map { ExactJSON.string(mapping[$0] ?? $0) }
+        guard let answer = try? PipelineDefaults.call(.object(["action": .string("normalize_history_strip_fields"), "value": .array(values)])),
+              let fields = answer["fields"].array else { preconditionFailure("Core history fields unavailable") }
+        return fields.compactMap(\.string).map { reverse[$0] ?? $0 }
     }
 
     public var textScale: Double { [0.9, 1, 1.1, 1.2, 1.3][min(4, max(0, textSizeStep))] }
@@ -122,6 +128,9 @@ public struct DisplayPreferences: Codable, Sendable, Equatable {
             throw CocoaError(.coderReadCorrupt)
         }
         var value = try TolerantPreferences.decode(Self.self, from: data, defaults: Self())
+        if raw.keys.contains("exportTemplates") {
+            value.exportTemplates = ExportTemplate.normalizedRaw(try ExactJSON(data: data)["exportTemplates"])
+        }
         if value.auxiliaryVisionModelReference == nil {
             value.auxiliaryVisionModelReference = value.visionModelReference
         }

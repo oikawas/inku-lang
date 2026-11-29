@@ -197,7 +197,7 @@ private actor BatchJournalStore {
     func loadHistory() throws -> [String] {
         let historyURL = url.deletingLastPathComponent().appendingPathComponent("batch-prompt-history.json")
         guard FileManager.default.fileExists(atPath: historyURL.path) else { return [] }
-        return try JSONDecoder().decode([String].self, from: Data(contentsOf: historyURL))
+        return BatchPromptHistory.normalizedRaw(try ExactJSON(data: Data(contentsOf: historyURL)))
     }
     func saveHistory(_ prompts: [String]) throws {
         let historyURL = url.deletingLastPathComponent().appendingPathComponent("batch-prompt-history.json")
@@ -205,32 +205,49 @@ private actor BatchJournalStore {
     }
 }
 
-private enum BatchPromptHistory {
+enum BatchPromptHistory {
     static func normalized(_ values: [String]) -> [String] {
-        var seen = Set<String>()
-        var result: [String] = []
-        for value in values {
-            let text = BatchInputLines.normalizedText(value.trimmingCharacters(in: .whitespacesAndNewlines))
-            guard !text.isEmpty, text.utf16.count <= 20_000, seen.insert(text).inserted else { continue }
-            result.append(text)
-            if result.count == 50 { break }
-        }
-        return result
+        normalizedRaw(.array(values.map(ExactJSON.string)))
+    }
+    static func normalizedRaw(_ value: ExactJSON) -> [String] {
+        // Match the batch editor's line boundaries before passing its history to core.
+        let items: ExactJSON = value.array.map { .array($0.map { item in
+            guard let text = item.string else { return item }
+            return .string(BatchInputLines.normalizedText(text.trimmingCharacters(in: .whitespacesAndNewlines)))
+        }) } ?? value
+        guard let answer = try? PipelineDefaults.call(.object(["action": .string("normalize_batch_prompt_history"),
+                                                               "mode": .string("round"), "items": items])),
+              let result = answer["items"].array else { preconditionFailure("Core batch prompt history unavailable") }
+        return result.compactMap(\.string)
     }
 }
 
 private struct DemoPreferences: Codable {
-    var seedPhrase = "日本の四季を感じさせる文章を40語以内で生成"
+    var seedPhrase = PipelineDefaults.settings["demo_settings"]["seed_phrase"].string!
     var model = ""
-    var interval = 30
-    var duration = 3600
-    var saveWorks = false
-    var saveFiles = false
+    var interval = Int(PipelineDefaults.settings["demo_settings"]["interval_seconds"].number!)!
+    var duration = Int(PipelineDefaults.settings["demo_settings"]["timeout_seconds"].number!)!
+    var saveWorks = PipelineDefaults.settings["demo_settings"]["save_db"] == .bool(true)
+    var saveFiles = PipelineDefaults.settings["demo_settings"]["save_files"] == .bool(true)
+}
+
+enum CoreDemoSettings {
+    static func normalize(_ source: ExactJSON) throws -> ExactJSON {
+        let keys = ["seedPhrase": "seed_phrase", "interval": "interval_seconds", "duration": "timeout_seconds",
+                    "saveWorks": "save_db", "saveFiles": "save_files"]
+        var settings: [String: ExactJSON] = [:]
+        for (swift, core) in keys where source[swift] != .null { settings[core] = source[swift] }
+        return try PipelineDefaults.call(.object(["action": .string("normalize_demo_settings"), "mode": .string("round"),
+                                                  "settings": .object(settings)]))["settings"]
+    }
 }
 
 public enum DemoIntervalPolicy {
     public static func acceptsUIEdit(_ value: Int) -> Bool { (1...999).contains(value) }
-    public static func acceptsStoredValue(_ value: Int) -> Bool { (1...3600).contains(value) }
+    public static func acceptsStoredValue(_ value: Int) -> Bool {
+        let limits = PipelineDefaults.settings["limits"]["demo_settings"]["interval_seconds"]
+        return (Int(limits["min"].number!)!...Int(limits["max"].number!)!).contains(value)
+    }
 }
 
 /// Requests are pinned before the first row. A restart never resends an ambiguous row.
@@ -272,7 +289,7 @@ public final class AutomationModel {
         paintableBatchCount = paintable.count
     }
     public var batchSketchMode = "off"
-    public var demoSeedPhrase = "日本の四季を感じさせる文章を40語以内で生成" { didSet { persistDemoPreferences() } }
+    public var demoSeedPhrase = DemoPreferences().seedPhrase { didSet { persistDemoPreferences() } }
     /// The saved choice survives while its provider is temporarily unusable; only the shown value falls back.
     public var demoModel: String {
         get { demoSavedModelAvailable ? demoSavedModel : demoStage1Model }
@@ -280,10 +297,10 @@ public final class AutomationModel {
     }
     private var demoSavedModel = "" { didSet { persistDemoPreferences() } }
     private var demoSavedModelAvailable = true
-    public var demoInterval = 30 { didSet { persistDemoPreferences() } }
-    public var demoDuration = 3600 { didSet { persistDemoPreferences() } }
-    public var demoSaveWorks = false { didSet { persistDemoPreferences() } }
-    public var demoSaveFiles = false { didSet { persistDemoPreferences() } }
+    public var demoInterval = DemoPreferences().interval { didSet { persistDemoPreferences() } }
+    public var demoDuration = DemoPreferences().duration { didSet { persistDemoPreferences() } }
+    public var demoSaveWorks = DemoPreferences().saveWorks { didSet { persistDemoPreferences() } }
+    public var demoSaveFiles = DemoPreferences().saveFiles { didSet { persistDemoPreferences() } }
     public var demoStage1Model = ""
     public var demoStage2Model = ""
     public var demoSketchMode = "off"
@@ -374,12 +391,15 @@ public final class AutomationModel {
         let preferencesURL = directory.appendingPathComponent("demo-settings.json")
         do {
             if FileManager.default.fileExists(atPath: preferencesURL.path) {
-                let saved = try TolerantPreferences.decode(DemoPreferences.self, from: Data(contentsOf: preferencesURL),
+                let data = try Data(contentsOf: preferencesURL)
+                let saved = try TolerantPreferences.decode(DemoPreferences.self, from: data,
                                                            defaults: DemoPreferences())
-                demoSeedPhrase = saved.seedPhrase; demoSavedModel = saved.model
-                guard DemoIntervalPolicy.acceptsStoredValue(saved.interval) else { throw HostError("invalid_demo_interval") }
-                demoInterval = saved.interval; demoDuration = min(86400, max(60, saved.duration))
-                demoSaveWorks = saved.saveWorks; demoSaveFiles = saved.saveFiles
+                let normalized = try CoreDemoSettings.normalize(ExactJSON(data: data))
+                demoSeedPhrase = try normalized.requiredString("seed_phrase"); demoSavedModel = saved.model
+                guard let interval = normalized["interval_seconds"].number.flatMap(Int.init),
+                      let duration = normalized["timeout_seconds"].number.flatMap(Int.init) else { throw HostError("invalid_demo_interval") }
+                demoInterval = interval; demoDuration = duration
+                demoSaveWorks = normalized["save_db"] == .bool(true); demoSaveFiles = normalized["save_files"] == .bool(true)
             }
         } catch {
             TolerantPreferences.setAside(preferencesURL)
@@ -406,7 +426,7 @@ public final class AutomationModel {
                 if canResume { status = "前回のバッチを再開できます。生成条件は開始時のままです。" }
             }
         } catch { errorText = "バッチの記録を読み込めませんでした: \(error.localizedDescription)" }
-        do { batchPromptHistory = BatchPromptHistory.normalized(try await store.loadHistory()) }
+        do { batchPromptHistory = try await store.loadHistory() }
         catch { historyErrorText = "バッチ記述履歴を読み込めませんでした。" }
     }
 
@@ -649,7 +669,8 @@ public final class AutomationModel {
             // Web demo state.svelte.ts normalizeSettings: 1...3600 seconds.
             guard DemoIntervalPolicy.acceptsStoredValue(demoInterval) else { throw HostError("invalid_demo_interval") }
             let interval = demoInterval
-            let duration = min(86400, max(60, demoDuration))
+            let normalized = try CoreDemoSettings.normalize(.object(["duration": .integer(demoDuration)]))
+            guard let duration = normalized["timeout_seconds"].number.flatMap(Int.init) else { throw HostError("invalid_demo_interval") }
             let saveWorks = demoSaveWorks
             let saveFiles = demoSaveFiles
             let randomizeSeed = app.seedText.isEmpty
@@ -769,9 +790,12 @@ public final class AutomationModel {
         demoPreferencesTask = nil
         guard let demoPreferencesURL else { return }
         do {
-            guard DemoIntervalPolicy.acceptsStoredValue(demoInterval) else { throw HostError("invalid_demo_interval") }
-            let saved = DemoPreferences(seedPhrase: demoSeedPhrase, model: demoSavedModel, interval: demoInterval,
-                duration: demoDuration, saveWorks: demoSaveWorks, saveFiles: demoSaveFiles)
+            let value = try CoreDemoSettings.normalize(.object(["seedPhrase": .string(demoSeedPhrase), "interval": .integer(demoInterval),
+                "duration": .integer(demoDuration), "saveWorks": .bool(demoSaveWorks), "saveFiles": .bool(demoSaveFiles)]))
+            guard let interval = value["interval_seconds"].number.flatMap(Int.init),
+                  let duration = value["timeout_seconds"].number.flatMap(Int.init) else { throw HostError("invalid_demo_interval") }
+            let saved = DemoPreferences(seedPhrase: try value.requiredString("seed_phrase"), model: demoSavedModel, interval: interval,
+                duration: duration, saveWorks: value["save_db"] == .bool(true), saveFiles: value["save_files"] == .bool(true))
             try JSONEncoder().encode(saved).write(to: demoPreferencesURL, options: .atomic)
         } catch { errorText = "デモの設定を保存できませんでした。" }
     }

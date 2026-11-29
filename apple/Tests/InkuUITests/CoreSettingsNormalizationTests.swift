@@ -13,7 +13,7 @@ final class CoreSettingsNormalizationTests: XCTestCase {
         XCTAssertEqual(result.map(\.pixelHeight), [64, 12000])
     }
 
-    func testBatchEditorLineRulesPrecedeCoreHistoryNormalization() {
+    func testCoreBatchHistoryNormalizesEditorLineBreaks() {
         let input = [" a\u{0085}b ", "a\u{2028}b", "a\u{2029}b", "a\r\nb"]
         XCTAssertEqual(BatchPromptHistory.normalized(input), ["a\nb"])
         XCTAssertEqual(BatchPromptHistory.normalizedRaw(.array([.string(" a\u{2028}b "), .integer(3), .string("a\nb")])), ["a\nb"])

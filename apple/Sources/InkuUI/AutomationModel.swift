@@ -210,13 +210,8 @@ enum BatchPromptHistory {
         normalizedRaw(.array(values.map(ExactJSON.string)))
     }
     static func normalizedRaw(_ value: ExactJSON) -> [String] {
-        // Match the batch editor's line boundaries before passing its history to core.
-        let items: ExactJSON = value.array.map { .array($0.map { item in
-            guard let text = item.string else { return item }
-            return .string(BatchInputLines.normalizedText(text.trimmingCharacters(in: .whitespacesAndNewlines)))
-        }) } ?? value
         guard let answer = try? PipelineDefaults.call(.object(["action": .string("normalize_batch_prompt_history"),
-                                                               "mode": .string("round"), "items": items])),
+                                                               "mode": .string("round"), "items": value])),
               let result = answer["items"].array else { preconditionFailure("Core batch prompt history unavailable") }
         return result.compactMap(\.string)
     }

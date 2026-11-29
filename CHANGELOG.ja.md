@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- Android：使われなくなった `retouch` の JNI 入口を外しました。共通 core の機能は残します。
+
 - core：使われなくなった語から描画 seed を作る `render_seed_from_text` と UniFFI・Python・JNI の入口を外しました。
 
 - core：使われなくなった UniFFI の `render_compiled_svg_limited` を外しました。コンパイルと描画をまとめた入口は残します。

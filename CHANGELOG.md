@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Core: `saved_work` now provides defaults and normalization for export templates, batch history, demo settings and history strip fields. Invalid values can be refused or rounded while valid entries are retained. Hosts have not switched to these actions yet.
-
 - Android: removed the unused `descriptionLabelSpans` JNI entry; the shared core's source-label function remains.
 
 - Android: removed the unused `retouch` JNI entry; the shared core function remains.
@@ -867,6 +865,12 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.435 (2026-11-29 / Build 1511)
+
+- Server and Web now use shared core defaults and normalization for export templates, batch history, demo settings and history strip fields.
+- Core `saved_work` can refuse invalid values or round them while retaining valid entries.
+- The unused Python `render_seed_from_text` entry was removed.
 
 ## v2.15.434 (2026-11-29 / Build 1510)
 

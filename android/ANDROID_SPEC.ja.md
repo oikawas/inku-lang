@@ -2,7 +2,7 @@
 
 ## 2026-11-28 「配置を変える」「構図と法則を変える」の保存を決まりに揃え、4 つの再試行の予算を書く
 
-core のレビューの step 1（作者の 15:26 の裁定、描画セッション-claude の依頼）。
+core のレビューの step 1（作者の 15:26 の裁定）。
 
 - 「配置を変える」（物の置き場）：辺の種類を `layout_change`、metadata を `{"place": {title, thing, at_from, at}}` にした（SPEC §12.6.3）。`place` は core の `chunk_moves` の action `place` の答えをそのまま使い、metadata は core の構図の決まり（`composition_rules_json` の action `metadata`）に作らせる。親の描画の種と構図の種を引き継ぐ（Swift と同じ）。前は `chunk_move`・`{chunk, at}` で書き、Android の表に無い種類なので保存で断られていた。
 - 「構図と法則を変える」：metadata を core が作る鍵にした。法則を変える時 `{main_law_from, main_law_to, form}`、型だけの時 `{form_from, form_to}`。from は親の作品自身の構図の答え（`description_ddl.composition.answer`、Server と同じ）。親の記述が指示書で固定されていれば、送る前に core が断る。
@@ -355,7 +355,7 @@ DDLの「描く」、保存作品のDDL編集、新しいDDLでは、宣言し�
 
 ## 2026-10-21 「記述から描く」の法則の段・配色の段
 
-描画セッション-claudeの依頼（作者の「現行描画エンジンへの対応」）で、Serverの「記述から描く」と同じく、構図の読みの後に法則の段（`choose_laws`、root `SPEC.ja.md` §12.6.4）と配色の段（`choose_colors`、§12.6.5）を通す。2つの段の頼む文、答えの確かめ、送り直し、退きは共通coreが持ち、Androidはhostの側だけを持つ。
+作者の「現行描画エンジンへの対応」により、Serverの「記述から描く」と同じく、構図の読みの後に法則の段（`choose_laws`、root `SPEC.ja.md` §12.6.4）と配色の段（`choose_colors`、§12.6.5）を通す。2つの段の頼む文、答えの確かめ、送り直し、退きは共通coreが持ち、Androidはhostの側だけを持つ。
 
 - 設定：新しい作品の設定に`laws`（空）と`colors`（その実行のrender seedを10進の文字列で）を足す（Serverの`default_manifest`）。構図を読む設定のときだけ足すので、端末の中で動くモデルには2つの段を頼まない。保存した作品から走る実行は保存した設定のまま走り、`colors`があればseedだけをその実行のものにする。2つの段の無い古い作品の子には足さない。
 - 絵具の名前：設定に`colors`があるときは、各カタログの解決済みのpaletteに`paints`を足す。観測した絵具のカタログでの名前を観測の順に並べ、指示の言語がjaなら日本語名、そうでなければ英語名、カタログに無い絵具はnull（Serverの`_paint_names`）。
@@ -377,7 +377,7 @@ DDLの「描く」、保存作品のDDL編集、新しいDDLでは、宣言し�
 
 ## 2026-10-20 作品編集メニューの「取り合わせ」
 
-Serverセッション-claudeの依頼で、Webの「取り合わせ」（root `SPEC.ja.md` §7.8）をAndroidにも入れた。作者の判断で、決まりが共通coreに入るまで見送っていた。計画は`android-task/juxtapose-20261019`。候補の一文の集め方、頼む文、答えの確かめ、一文の足し方は、共通coreの`inku.juxtaposition.v1`（`inku-pipeline/src/juxtaposition.rs`）が持つ。Androidは、候補の元になる作品を決め、作品の画をVisionへ送り、子を描く。
+Webの「取り合わせ」（root `SPEC.ja.md` §7.8）をAndroidにも入れた。作者の判断で、決まりが共通coreに入るまで見送っていた。候補の一文の集め方、頼む文、答えの確かめ、一文の足し方は、共通coreの`inku.juxtaposition.v1`（`inku-pipeline/src/juxtaposition.rs`）が持つ。Androidは、候補の元になる作品を決め、作品の画をVisionへ送り、子を描く。
 
 - メニュー：作品編集メニューの「モデルを変える」の後に「取り合わせ」を置く。記述が空の作品（DDLから直接描いた作品）では出さない。DDLをもとに描く作品（記述固定）では押せず、理由を下に出す。理由の文はWebの`descriptionLockedReason`と同じ意味で、記述から作り直す道として、Webの記述タブの代わりに同じメニューの「記述を変える」を名指す。固定はメニューを開いたときに読み、読み終わるまでは押せない。
 - 候補の元：端末の作品のうち、ごみ箱にあるもの、系譜だけに残るもの、記述が空のもの、`[demo] `で始まるもの、記述固定のもの、今の作品を除く。ラベル（行頭の番号と角括弧の注記）は共通の`pipelineDescription`で除く。Androidには表示の札とコメントの欄が無いので、Serverの「DDL」の札は空の記述で、「[demo]」の札は入力の頭で見分け、「test data」のコメントは見ない。系譜の根から今の作品までの記述と、系譜の辺に記録した一文（`juxtaposition.sentence`）も渡し、coreが除く。上限は400（Serverの初期値）で、設定は置かない。種は要求ごとの64 bitの乱数を10進の文字列で渡す。
@@ -390,7 +390,7 @@ Serverセッション-claudeの依頼で、Webの「取り合わせ」（root `S
 
 ## 2026-10-18 自律推敲のランダムの方式を廃止
 
-作者の判断（作者はサイコロを勝手に振る機能を望まない）により、作品の「AIに自律推敲させる」からランダムの方式を外した。正本はroot `SPEC.ja.md`の「自律推敲の方式」。Serverセッション-claudeの依頼で、Webの`cc0972a71`に合わせた。2026-10-17の節の「ランダムまたはVision」はこの節で置き換わる。
+作者の判断（作者はサイコロを勝手に振る機能を望まない）により、作品の「AIに自律推敲させる」からランダムの方式を外した。正本はroot `SPEC.ja.md`の「自律推敲の方式」。Webの`cc0972a71`に合わせた。2026-10-17の節の「ランダムまたはVision」はこの節で置き換わる。
 
 - 方式の選択は出さない。Visionのモデルの選択と方向性の欄は、いつも出す。開始にはVisionのモデルを選ぶ必要がある。
 - 各世代の種類は、Visionの助言の`suggested_kind`で決める。許可されていない要素は、許可した要素の先頭に戻す。乱数で選ぶ道は無い。
@@ -399,7 +399,7 @@ Serverセッション-claudeの依頼で、Webの「取り合わせ」（root `S
 
 ## 2026-10-18 作品の3D表示（実験）
 
-作者の依頼により、WebとmacOSの作品の3D表示（実験）をAndroidにも入れた。凍結した計画は`android-task/ddl3d-20261018`。形を描くのはWebと同じビューアの配布物（Three.js・Worker・WASM）で、Androidは作り直さず、WebViewで開いて作品を渡すつなぎだけを持つ。正本は`experiments/ddl-3d/README.md`と、やり取りの決まり`inku.ddl3d.v1`。
+作者の依頼により、WebとmacOSの作品の3D表示（実験）をAndroidにも入れた。形を描くのはWebと同じビューアの配布物（Three.js・Worker・WASM）で、Androidは作り直さず、WebViewで開いて作品を渡すつなぎだけを持つ。正本は`experiments/ddl-3d/README.md`と、やり取りの決まり`inku.ddl3d.v1`。
 
 - 配布物：Gradleの`syncDdl3dViewer`が、buildのたびにWebの登録`web/src/lib/features/experimental-3d/installation.json`を読む。登録された`web/static/experimental/ddl-3d/<build>/`を、変えずに生成のassets（`ddl3d/`）へ写し、登録と共有の親ページも一緒に写す。Gitに写しは入らない。Webが登録を変えれば、次のbuildに入る。`viewerUrl`が空なら登録だけを写し、3Dの切替は出さない。JVM試験は、写しがWebの配布物とファイルごとに一致することを確かめる。
 - 親ページ：ビューアは「親が同じoriginの別の窓」であることを確かめる。そのため`experiments/ddl-3d/host/`の親ページを挟む。このページはネイティブに依らず、AppleとAndroidで同じものを使う。WebViewは`https://appassets.androidplatform.net/`で親ページと登録されたbuildのファイルだけを返す（ほかは404で、ネットワークへは出ない）。メッセージはmountごとのMessagePortでJSONの文字列として送る。待ち時間15秒はネイティブ側に置く。
@@ -1837,7 +1837,7 @@ Android 版の LiteRT-LM 実行は、比較再現性と調査容易性を優先�
 - LiteRT-LM Stage 2 では、Gemma が `0. 0`、`0. 01`、`50 0` のように JSON 数値の内部へ空白を混入させることがあるため、Stage 2 system prompt に数値内部空白の禁止例を明記する。
 - Stage 2 JSON 取り込み側では、strict parse、JSON object substring parse、LiteRT-LM 数値空白補修後 parse の順に試行する。さらに `org.json` が壊れた数値を文字列として受けた場合も、key と文字列 value を trim し、数値に見える文字列だけを `Int` / `Long` / `Double` へ正規化する。key 内の改行・空白崩れは schema 互換の snake_case へ正規化する。
 - これらのログは performance investigation 用であり、履歴 JSON、Score、SVG、render metadata の server/web 互換形式を変更しない。
-- `engine_init_ms`、`stage1_ms`、`stage2_ms`、`render_ms`、`model_id`、`prompt_chars` は adb logcat から収集し、必要に応じて `no-git-sync/perf-logs/` に保存する。`no-git-sync` 配下の計測ログは git 管理対象外とする。
+- `engine_init_ms`、`stage1_ms`、`stage2_ms`、`render_ms`、`model_id`、`prompt_chars` は adb logcat から収集し、必要に応じて Git で管理しない場所に保存する。計測ログは commit しない。
 
 2026-05-10 時点の Pixel 9 実機計測では、同一指示文、`ink_season`、`pixel9_landscape_safe`、GPU backend、MTP 有効で以下を確認した。
 
@@ -2868,7 +2868,7 @@ DB を握っているものは何も無い。
 **T-2 を server 側に置いたのは、pytest が毎周の受け入れで必ず走るのに対し、
 Gradle は `android/` に差分がある周にしか走らないからである。**
 **Kotlin のソースを pytest から読む前例は 4 本ある。** `android/` の不在で skip する
-（pentala に `android/` は無い）。
+（配備した server には `android/` が無い）。
 
 ### 本番アプリは DB を閉じない
 

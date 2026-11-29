@@ -2,7 +2,7 @@
 
 ## 2026-11-28 "Change placement" and "Change composition & laws" save as the rules say; four retry budgets are written
 
-Step 1 of the core review (the author's 15:26 ruling, requested by the drawing session).
+Step 1 of the core review (the author's 15:26 ruling).
 
 - "Change placement" (a thing's place): the edge is `layout_change` with metadata `{"place": {title, thing, at_from, at}}` (SPEC §12.6.3). The `place` is the answer of the core's `chunk_moves` action `place` as it is, and the metadata is written by the core's composition rules (`composition_rules_json`, action `metadata`). The parent's render and composition seeds are kept, as on Swift. Before, it wrote `chunk_move` with `{chunk, at}`, a kind Android's table lacks, so the save was refused.
 - "Change composition & laws": the metadata uses the core's keys: `{main_law_from, main_law_to, form}` when the main law changes, `{form_from, form_to}` when only the form does. The "from" values are the parent's own composition answer (`description_ddl.composition.answer`), as on the Server. A parent whose description is held by its DDL is refused by the core before anything is sent.
@@ -356,7 +356,7 @@ Autonomous refinement in the work menu uses the same `inku.autonomous-refine.v1`
 
 ## 2026-10-21 The laws stage and the color stage of drawing from a description
 
-At the Draw Claude session's request (the author's "support the current drawing engine"), drawing from a description now passes, after the composition reading, through the laws stage (`choose_laws`, root `SPEC.md` §12.6.4) and the color stage (`choose_colors`, §12.6.5), as on Server. The shared core owns the two stages' prompts, answer checks, re-requests and fallbacks; Android owns only the host side.
+Following the author's "support the current drawing engine", drawing from a description now passes, after the composition reading, through the laws stage (`choose_laws`, root `SPEC.md` §12.6.4) and the color stage (`choose_colors`, §12.6.5), as on Server. The shared core owns the two stages' prompts, answer checks, re-requests and fallbacks; Android owns only the host side.
 
 - Configuration: a new work's configuration gains `laws` (empty) and `colors` (the run's render seed as a decimal string), as Server's `default_manifest`. They are added only when the configuration reads the composition, so an on-device model is never asked for them. A run from a saved work keeps its saved configuration; when it has `colors`, only the seed becomes the run's. A child of an older work without the stages does not gain them.
 - Paint names: when the configuration has `colors`, each color catalog's resolved `palette` gains `paints`: the catalog's names of the observed paints in their order, Japanese when the instruction language is ja and English otherwise, null for a paint the catalog does not name (Server's `_paint_names`).
@@ -378,7 +378,7 @@ At the author's instruction, as in Server's model administration, each connectio
 
 ## 2026-10-20 Juxtapose in the work-editing menu
 
-At Serverセッション-claude's request, Web's Juxtapose (root `SPEC.md` §7.8) now reaches Android. It waited, by the author's decision, until its rules were in the shared core (plan `android-task/juxtapose-20261019`). Which sentences are offered, the prompt, how an answer is checked and how the chosen sentence is joined belong to the core's `inku.juxtaposition.v1` (`inku-pipeline/src/juxtaposition.rs`). Android decides which works lend a sentence, sends the work's image to Vision and draws the child.
+Web's Juxtapose (root `SPEC.md` §7.8) now reaches Android. It waited, by the author's decision, until its rules were in the shared core. Which sentences are offered, the prompt, how an answer is checked and how the chosen sentence is joined belong to the core's `inku.juxtaposition.v1` (`inku-pipeline/src/juxtaposition.rs`). Android decides which works lend a sentence, sends the work's image to Vision and draws the child.
 
 - Menu: Juxtapose follows Change model in the work-editing menu. A work with an empty description (drawn straight from DDL) does not show it. A work drawn from its DDL (description-locked) shows it disabled with the reason below. The reason says what Web's `descriptionLockedReason` says, and names this menu's Change the description, in place of Web's Describe tab, as the way to start again from the description; the lock is read when the menu opens, and the entry stays disabled until it is known.
 - Sources: the device's works, leaving out those in the trash, those kept only in a lineage, those with an empty description, those starting with `[demo] `, description-locked ones and the work itself. Labels (a leading number and a bracketed note) are removed by the shared `pipelineDescription`. Android keeps no display label or comment, so Server's "DDL" label is the empty description, its "[demo]" label is the input's prefix, and no "test data" comment is read. The lineage's descriptions from its root to the work and the sentences its edges record (`juxtaposition.sentence`) go along for the core to leave out. At most 400 (Server's default) are offered, with no setting. The seed is a fresh 64-bit random number per request, sent as a decimal string.
@@ -391,7 +391,7 @@ At Serverセッション-claude's request, Web's Juxtapose (root `SPEC.md` §7.8
 
 ## 2026-10-18 Random autonomous refinement retired
 
-By the author's decision (no feature that rolls the dice on its own), a work's "Autonomous refinement" no longer offers the random method. The source of truth is "Autonomous refinement methods" in the root `SPEC.md`; this follows Web's `cc0972a71` at Serverセッション-claude's request and supersedes "random or Vision" in the 2026-10-17 section.
+By the author's decision (no feature that rolls the dice on its own), a work's "Autonomous refinement" no longer offers the random method. The source of truth is "Autonomous refinement methods" in the root `SPEC.md`; this follows Web's `cc0972a71` and supersedes "random or Vision" in the 2026-10-17 section.
 
 - No method is offered. The Vision model and the direction are always shown, and starting needs a Vision model.
 - Each generation's element is Vision's `suggested_kind`; an element that is not allowed falls back to the first allowed one. Nothing draws it at random.
@@ -400,7 +400,7 @@ By the author's decision (no feature that rolls the dice on its own), a work's "
 
 ## 2026-10-18 Experimental 3D view of a work
 
-At the author's request the experimental 3D view of Web and macOS now reaches Android (frozen plan `android-task/ddl3d-20261018`). The shapes are drawn by Web's viewer build (Three.js, Worker, WASM); Android does not rebuild it and only connects it in a WebView. The sources of truth are `experiments/ddl-3d/README.md` and its protocol `inku.ddl3d.v1`.
+At the author's request the experimental 3D view of Web and macOS now reaches Android. The shapes are drawn by Web's viewer build (Three.js, Worker, WASM); Android does not rebuild it and only connects it in a WebView. The sources of truth are `experiments/ddl-3d/README.md` and its protocol `inku.ddl3d.v1`.
 
 - Distribution: on every build the Gradle task `syncDdl3dViewer` reads Web's registration `web/src/lib/features/experimental-3d/installation.json` and copies the registered `web/static/experimental/ddl-3d/<build>/` unchanged into generated assets (`ddl3d/`), with the registration and the shared parent page. No copy is committed; a new Web registration arrives with the next build. With an empty `viewerUrl` only the registration is copied and no 3D switch is shown. A JVM test compares the copy with Web's build file by file.
 - Parent page: the viewer requires a same-origin parent window, so the native-neutral parent page in `experiments/ddl-3d/host/`, shared by Apple and Android, sits between them. The WebView serves only that page and the registered build's files under `https://appassets.androidplatform.net/` (anything else is a 404; nothing goes to the network). Messages travel as JSON text on one MessagePort per mount. The 15-second deadline is native.
@@ -2172,9 +2172,8 @@ explicitly to improve benchmark reproducibility and investigation quality.
 - These logs are for performance investigation only. They must not change the
   server/web-compatible history JSON, Score, SVG, or render metadata formats.
 - `engine_init_ms`, `stage1_ms`, `stage2_ms`, `render_ms`, `model_id`, and
-  `prompt_chars` are collected from adb logcat and may be saved under
-  `no-git-sync/perf-logs/` when needed. Performance logs under `no-git-sync`
-  are not tracked by git.
+  `prompt_chars` are collected from adb logcat and may be saved outside the
+  repository when needed. Performance logs are not committed.
 
 As of 2026-05-10, Pixel 9 device measurements with the same prompt,
 `ink_season`, `pixel9_landscape_safe`, GPU backend, and MTP enabled show:

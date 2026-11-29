@@ -678,12 +678,21 @@ func fixture(_ authoring: GenerationAuthoring) throws -> GenerationRequest {
         "hard_resource_policy": .object(["identity": .string("apple.host-check.v1"), "budget": budget]), "operational_resource_budget": budget,
     ])
     let retry: ExactJSON = .object(["max_attempts": .integer(1), "attempt_timeout_ms": .string("120000"), "total_timeout_ms": .string("120000"), "retry_delay_ms": .string("0")])
-    let config: ExactJSON = .object([
+    var config: ExactJSON = .object([
         "envelope_limits": .object(["max_input_bytes": .integer(16 * 1024 * 1024), "max_snapshot_bytes": .integer(32 * 1024 * 1024), "max_output_bytes": .integer(64 * 1024 * 1024)]),
         "language": .string("en"), "compiler": compiler, "definitions": .array([]), "macro_summaries": .array([]), "catalogs": .array([]),
         "prompt_limits": .object(["max_catalog_entries": .integer(64), "max_summary_bytes": .integer(8192), "max_catalog_serialized_bytes": .integer(1048576), "max_source_bytes": .integer(400000), "max_response_bytes": .integer(1048576)]),
         "catalog_retry": retry, "stage1_retry": retry, "hole_retry": retry,
     ])
+    if case .image = authoring {
+        let input: ExactJSON = .object(["action": .string("pipeline_manifest"), "kind": .string("image"),
+            "language": .string("en"), "canvas_format_id": .string("square"),
+            "catalog": .object(["id": .string("default"), "mode": .string("fixed")]),
+            "render_seed": .string("42"), "composition_read": .bool(true),
+            "route": .string("stages"), "reads_images": .bool(false)])
+        let manifest = try ExactJSON(data: InkuCore.savedWork(input.data))
+        config["image"] = manifest["config"]["image"]
+    }
     let options: ExactJSON = .object(["resolved_color_map": .object([:]), "catalog_id": .string("default"), "canvas": .object(["width": .integer(128), "height": .integer(128)]), "canvas_aspect_id": .string("square"), "svg_profile": .string("display"), "render_seed": .string(seed), "composition_seed": .string(seed), "wild": .bool(false), "error_policy": .string("omit_and_continue")])
     let clip: ExactJSON = .object(["tolerance_pixels": .number("0.1"), "max_nodes": .string("50000"), "max_path_elements": .string("200000"), "max_flattened_points": .string("200000"), "max_work": .string("10000000"), "max_output_vertices": .string("200000")])
     return GenerationRequest(authoring: authoring, configuration: config.data, renderOptions: options.data, clipPolicy: clip.data)

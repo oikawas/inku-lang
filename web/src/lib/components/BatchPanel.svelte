@@ -8,6 +8,7 @@
 	import RunStatus from './RunStatus.svelte';
 	import BatchRunSummary from './BatchRunSummary.svelte';
 	import { tokenCount } from '$lib/runProgress';
+	import { displayBatchLineNumbers } from '$lib/features/batch/batch-lines';
 	import type { ProviderAttemptCount } from '$lib/paintStream';
 
 	type BatchFailure = {
@@ -146,7 +147,7 @@
 	let selectedHistoryPrompt = $state('');
 	let historyMenuOpen = $state(false);
 	let historyMenuWrapEl = $state<HTMLDivElement | null>(null);
-	const displayLineNumbersText = $derived(batchInput.trim() ? lineNumbersText : t().batchPlaceholder.split('\n').map((_, i) => String(i + 1)).join('\n'));
+	const displayLineNumbersText = $derived(displayBatchLineNumbers(batchInput, lineNumbersText, t().batchPlaceholder));
 	function normalizePrompt(text: string): string {
 		return text.trim().replace(/\r\n/g, '\n');
 	}

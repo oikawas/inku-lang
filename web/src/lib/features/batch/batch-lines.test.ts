@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { batchLines, trimBatchWhitespace } from './batch-lines.ts';
+import { batchLines, displayBatchLineNumbers, trimBatchWhitespace } from './batch-lines.ts';
 
 const fixture = JSON.parse(readFileSync(new URL(
 	'../../../../../core/crates/inku-pipeline/tests/fixtures/batch-lines.json', import.meta.url), 'utf8')) as {
@@ -28,4 +28,11 @@ test('Rust whitespace is removed while the byte-order mark is retained', () => {
 		{ line: 1, text: '\ufeff雪' }, { line: 2, text: '海' },
 		{ line: 3, text: '山' }, { line: 4, text: '空' },
 	]);
+});
+
+test('only empty input uses the placeholder gutter', () => {
+	const placeholder = 'one\ntwo\nthree';
+	assert.equal(displayBatchLineNumbers('', '1', placeholder), '1\n2\n3');
+	assert.equal(displayBatchLineNumbers('\u2028', '1\n2', placeholder), '1\n2');
+	assert.equal(displayBatchLineNumbers(' ', '1', placeholder), '1');
 });

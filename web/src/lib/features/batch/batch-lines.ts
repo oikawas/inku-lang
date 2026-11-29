@@ -15,6 +15,11 @@ export function trimBatchWhitespace(text: string): string {
 	return text.replace(EDGE_WHITESPACE, '');
 }
 
+/** The placeholder's gutter appears only while the input itself is empty. */
+export function displayBatchLineNumbers(input: string, numbers: string, placeholder: string): string {
+	return input.length > 0 ? numbers : placeholder.split('\n').map((_, index) => String(index + 1)).join('\n');
+}
+
 export function batchLines(text: string): BatchLines;
 export function batchLines(text: unknown): BatchLines | RefusedBatchLines;
 export function batchLines(text: unknown): BatchLines | RefusedBatchLines {

@@ -59,11 +59,44 @@ test('chooseCanvasFit asks only when the declared ratio differs', async () => {
 	const work = imageWork(async () => { throw new Error('no request expected'); }, {
 		requestConfirmation: (confirmation) => { questions++; confirmation.run(); }
 	});
-	assert.equal(await work.chooseCanvasFit(null, 'square'), 'stretch');
-	assert.equal(await work.chooseCanvasFit({ width: 1, height: 1 }, 'square'), 'stretch');
+	assert.equal(await work.chooseCanvasFit(null, 'square'), 'inherit');
+	assert.equal(await work.chooseCanvasFit({ width: 1, height: 1 }, 'square'), 'inherit');
 	assert.equal(await work.chooseCanvasFit({ width: 16, height: 9 }, 'square'), 'fit');
 	assert.equal(questions, 1);
 });
+
+for (const [declared, choice, expected] of [
+	[null, null, undefined],
+	[{ width_units: 1, height_units: 1 }, null, undefined],
+	[{ width_units: 16, height_units: 9 }, 'stretch', 'none'],
+	[{ width_units: 16, height_units: 9 }, 'fit', 'contain'],
+] as const) {
+	test(`replay sends the canvas fit choice: ${expected ?? 'inherit'}`, async () => {
+		const requests: Array<Record<string, unknown>> = [];
+		let questions = 0;
+		const work = imageWork(async (path, init) => {
+			if (path === '/api/ddl/declared-canvas-ratio') return Response.json({ declared });
+			assert.equal(path, '/api/pipeline/variations');
+			requests.push(JSON.parse(String(init?.body)));
+			return Response.json({ detail: 'captured before provider' }, { status: 400 });
+		}, {
+			ensureVisibleLineageParentId: async () => null,
+			requestConfirmation: (confirmation) => {
+				questions++;
+				if (choice === 'stretch') confirmation.secondaryRun?.();
+				else confirmation.run();
+			},
+		});
+		work.inputMode = 'single';
+		work.ddl = '円を置く。';
+		await work.replay({ ddlEdit: true });
+		assert.equal(questions, choice === null ? 0 : 1);
+		assert.equal(requests.length, 1);
+		const options = requests[0].options as Record<string, unknown>;
+		assert.equal(options.canvas_fit, expected);
+		assert.equal('canvas_fit' in options, expected !== undefined);
+	});
+}
 
 for (const [savedLanguage, expectedLanguage, edited] of [
 	['en', 'en', false], [null, 'auto', false], ['en', 'ja', true]

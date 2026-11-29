@@ -122,9 +122,8 @@ class RunOptions(BaseModel):
     catalog_id: str | None = None
     catalog_mode: Literal["fixed", "auto", "random"] | None = None
     canvas_aspect: str | None = None
-    # The user's choice to fit a DDL that declares another ratio into the
-    # paper (DDL engine 70). A child of a fitted work keeps it.
-    canvas_fit: Literal["contain"] | None = None
+    # A child inherits a fitted parent's setting when omitted; "none" clears it.
+    canvas_fit: Literal["contain", "none"] | None = None
     render_seed: int | str | None = None
     composition_seed: int | str | None = None
     wild: bool | None = None

@@ -1,5 +1,10 @@
+from copy import deepcopy
+
+import pytest
+
 from inku_server.pipeline_candidate import PipelineBinding
 from inku_server.pipeline_defaults import default_manifest
+from inku_server.pipeline_product import ProductPipelineEffects, RunOptions
 from inku_server.pipeline_settings import PipelineSettings
 
 
@@ -15,3 +20,32 @@ def test_custom_manifest_render_values_are_preserved(monkeypatch):
     assert result["options"]["canvas"] == {"width": 800, "height": 800}
     assert result["options"]["custom_option"] == "configured"
     assert result["clip"]["max_iterations"] == 73
+
+
+def test_run_options_advertise_both_canvas_fit_values():
+    field = RunOptions.model_json_schema()["properties"]["canvas_fit"]
+    assert field["anyOf"][0]["enum"] == ["contain", "none"]
+
+
+@pytest.mark.parametrize(("requested", "expected"), [
+    ("none", None), (None, "contain"), ("contain", "contain"),
+])
+def test_child_can_clear_or_inherit_parent_canvas_fit(monkeypatch, requested, expected):
+    from inku_server import db
+    from inku_server.api_core import common
+    from inku_server.model_settings import normalize_model_settings
+
+    monkeypatch.setattr(common, "_model_offered_to", lambda *args, **kwargs: True)
+    monkeypatch.setattr(db, "get_model_settings", lambda: normalize_model_settings({}))
+    monkeypatch.setattr(db, "get_user", lambda *args, **kwargs: None)
+    binding = PipelineBinding()
+    manifest = default_manifest(binding)
+    parent = deepcopy(manifest["pipeline"])
+    parent["compiler"]["host"]["canvas_fit"] = "contain"
+    options = {"catalog_mode": "auto", "render_seed": 71, "stage1_model": "openai:fixture"}
+    if requested is not None:
+        options["canvas_fit"] = requested
+    config, _ = ProductPipelineEffects(binding, manifest).prepare(
+        "author", "direct_ddl", "赤い円を置く。", options, {"saved_config": parent, "metadata": {}})
+    assert config["compiler"]["host"].get("canvas_fit") == expected
+    assert all(entry["resolved"].get("canvas_fit") == expected for entry in config["catalogs"])

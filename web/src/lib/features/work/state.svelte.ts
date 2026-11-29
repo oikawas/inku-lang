@@ -1248,7 +1248,8 @@ export function createWorkState(deps: WorkStateDeps) {
 			const view = await authorDdl(ddl, {
 				sourceText: replayInput,
 				canvasAspectId: paperId,
-				...(fitChoice === 'fit' ? { canvasFit: 'contain' as const } : {}),
+				...(fitChoice === 'fit' ? { canvasFit: 'contain' as const }
+					: fitChoice === 'stretch' ? { canvasFit: 'none' as const } : {}),
 				lineageParentNodeId: replayParentNodeId,
 				derivationKind: replayKind,
 				derivationMetadata: replayDerivationMetadata,
@@ -1274,9 +1275,9 @@ export function createWorkState(deps: WorkStateDeps) {
 	/** How a DDL written for another ratio is drawn on this paper (DDL 26):
 	 *  fitted into it, drawn to it as before, or not drawn (null). A DDL with
 	 *  no ratio to go by, or with the paper's, is drawn without asking. */
-	function chooseCanvasFit(basis: CanvasRatio | null, paperId: CanvasAspectId): Promise<'fit' | 'stretch' | null> {
+	function chooseCanvasFit(basis: CanvasRatio | null, paperId: CanvasAspectId): Promise<'fit' | 'stretch' | 'inherit' | null> {
 		const paper = canvasRatioOfAspect(paperId);
-		if (!basis || !paper || sameCanvasRatio(basis, paper)) return Promise.resolve('stretch');
+		if (!basis || !paper || sameCanvasRatio(basis, paper)) return Promise.resolve('inherit');
 		const option = getCanvasAspectOption(paperId);
 		return new Promise((resolve) => {
 			deps.requestConfirmation({

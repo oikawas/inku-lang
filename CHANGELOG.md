@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Web and Server: when redrawing a fitted work, choosing to draw to the paper in the ratio prompt now clears the child's fit. When no prompt is needed, the child inherits its parent's setting.
+
 - Core: `pipeline_manifest` accepts `canvas_fit: "none"` to clear a parent's inherited fit; omitting the choice still inherits the parent's value.
 
 - Core: `pipeline_defaults` now includes `limits.bytes_per_mark` for the chalk and painting-knife SVG size estimates shown in drawing limit settings.

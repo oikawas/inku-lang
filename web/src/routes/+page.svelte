@@ -1900,7 +1900,8 @@ async function drawLineageDdlEdit(node: LineageNode, editedDdl: string, signal?:
 	const view = await work.authorDdl(nextDdl, {
 		sourceText,
 		canvasAspectId: paperId,
-		...(fit === 'fit' ? { canvasFit: 'contain' as const } : {}),
+		...(fit === 'fit' ? { canvasFit: 'contain' as const }
+			: fit === 'stretch' ? { canvasFit: 'none' as const } : {}),
 		lineageParentNodeId: node.id,
 		derivationKind: 'ddl_edit',
 		derivationMetadata: { edited_from_history_id: node.history.id ?? null },
@@ -1926,7 +1927,8 @@ async function drawNewDdl(rawDdl: string, signal?: AbortSignal, importedPlugins?
 	work.beginNewAuthoring();
 	await work.authorDdl(nextDdl, {
 		canvasAspectId: paperId,
-		...(fit === 'fit' ? { canvasFit: 'contain' as const } : {}),
+		...(fit === 'fit' ? { canvasFit: 'contain' as const }
+			: fit === 'stretch' ? { canvasFit: 'none' as const } : {}),
 		displayLabel: 'DDL',
 		...(importedPlugins?.length ? { importedPlugins } : {}),
 	}, signal);

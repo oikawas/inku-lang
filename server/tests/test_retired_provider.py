@@ -30,7 +30,7 @@ _STORED_OVMS = {
     "id": "ovms",
     "label": "Intel OVMS",
     "kind": "openai_compatible",
-    "base_url": "http://192.168.0.89:18000/v3",
+    "base_url": "http://192.0.2.89:18000/v3",
     "active": True,
     "models": [
         {"id": "gemma3-4b-api", "label": "Google Gemma 3 4B Instruct"},
@@ -54,7 +54,7 @@ def test_a_retired_id_is_not_a_builtin_one():
 def test_a_stored_retired_provider_is_dropped_whatever_version_wrote_it(stored_catalog_version):
     """The drop must not depend on MODEL_CONFIG_VERSION moving.
 
-    pentala's stored copy said 2.2.0, and an installation that has already been
+    A development server's stored copy said 2.2.0, and an installation that has already been
     re-read once would say the current version. Neither may keep ovms, so the
     version is varied here rather than assumed.
     """

@@ -21,7 +21,6 @@
 
 含まれないもの:
 
-- `no-git-sync/`
 - `server/reference/`（版ごとに凍結した開発用参照コーパス）
 - `.env` / `.env.local`
 - APIキー、ローカルユーザー情報、ローカルサーバー情報

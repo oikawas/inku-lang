@@ -1126,7 +1126,7 @@ def api_settings_update_log_retention(
         raise HTTPException(status_code=400, detail=str(e)) from e
     # Apply it now. The screen used to end here with a file for the operator to
     # copy, which meant the stored policy and the running one could disagree
-    # forever -- and on pentala they did, for months.
+    # forever -- and on a development server they did, for months.
     _logging_setup.configure_logging(log_settings)
     return _log_retention_status(log_settings)
 

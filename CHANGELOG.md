@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Core: `saved_work` now provides defaults and normalization for export templates, batch history, demo settings and history strip fields. Invalid values can be refused or rounded while valid entries are retained. Hosts have not switched to these actions yet.
+
 - Android: removed the unused `descriptionLabelSpans` JNI entry; the shared core's source-label function remains.
 
 - Android: removed the unused `retouch` JNI entry; the shared core function remains.

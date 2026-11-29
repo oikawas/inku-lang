@@ -93,7 +93,7 @@ pub struct Refused {
     pub reason: String,
 }
 
-fn refused(code: &'static str, reason: impl Into<String>) -> Refused {
+pub(crate) fn refused(code: &'static str, reason: impl Into<String>) -> Refused {
     Refused {
         code,
         reason: reason.into(),
@@ -107,7 +107,7 @@ pub fn answer(action: &str, request: &Map<String, Value>) -> Option<Result<Value
         "pipeline_defaults" => pipeline_defaults(request),
         "normalize_limits" => normalize_limits_action(request),
         "normalize_svg_limit" => normalize_svg_limit_action(request),
-        _ => return None,
+        _ => return crate::settings_rules::answer(action, request),
     })
 }
 
@@ -297,7 +297,7 @@ fn pipeline_defaults(request: &Map<String, Value>) -> Result<Value, Refused> {
 // Rounding
 
 /// Python's `int(value)` of a decoded JSON value, or `None` where it raises.
-fn python_int(value: &Value) -> Option<i128> {
+pub(crate) fn python_int(value: &Value) -> Option<i128> {
     match value {
         Value::Bool(flag) => Some(i128::from(*flag)),
         Value::Number(number) => number
@@ -316,12 +316,12 @@ fn python_int(value: &Value) -> Option<i128> {
 }
 
 #[derive(Clone, Copy, Eq, PartialEq)]
-enum Mode {
+pub(crate) enum Mode {
     Round,
     Refuse,
 }
 
-fn mode_of(request: &Map<String, Value>) -> Result<Mode, Refused> {
+pub(crate) fn mode_of(request: &Map<String, Value>) -> Result<Mode, Refused> {
     match request.get("mode").and_then(Value::as_str) {
         Some("round") => Ok(Mode::Round),
         Some("refuse") => Ok(Mode::Refuse),

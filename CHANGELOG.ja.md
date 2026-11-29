@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- core：`saved_work` に書き出しテンプレート・バッチ履歴・デモ設定・履歴帯の欄の正規化と既定値を足しました。不正値を断る mode と、項目を保ちながら丸める mode を使えます。各 host の呼び替えはまだです。
+
 - Android：使われなくなった `descriptionLabelSpans` の JNI 入口を外しました。共通 core の出典の札の機能は残します。
 
 - Android：使われなくなった `retouch` の JNI 入口を外しました。共通 core の機能は残します。

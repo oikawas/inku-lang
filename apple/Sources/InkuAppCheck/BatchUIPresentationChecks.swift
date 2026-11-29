@@ -41,7 +41,12 @@ import InkuUI
           app.inputMode == "ddl", app.sketchMode == "supplied", app.catalogMode == "auto" else {
         throw CheckFailure.message("Batch sketch/auto choice adopted or modified Creation conditions")
     }
-    app.catalogMode = "random"
+    // Batch options are independent of the Creation tab's supplied sketch and auto catalog.
+    app.activeDrawTab = "batch_text"
+    app.selectNextDrawingModel("check:pinned")
+    app.selectDrawRoute("stages")
+    app.catalogMode = "fixed"; app.catalogID = catalog.id; app.canvasID = canvas.id
+    app.sketchMode = "off"; app.wild = false
     let batch = AutomationModel()
     await batch.connect(app: app)
     let original = "\r\n  A red circle above black dots scattered at the bottom  \r\n\r\nA second red circle above black dots\r\n"
@@ -130,7 +135,7 @@ import InkuUI
           !app.isBusy, !recovered.isOccupied else {
         throw CheckFailure.message("Resume repainted a success, adopted next conditions, lost observation or invented usage: \(app.errorText ?? recovered.status)")
     }
-    print("Batch UI passed: unregistered model rejected; description-only batch ignores Creation DDL/supplied sketch/random; explicit on/auto captured without changing Creation; CRLF rows 2/4; frozen model/catalog/paper/wild; row4 keeps row2 observation; history restores editor only; old journal resumes failed row with original conditions; missing usage stays unknown. Real shared Rust, temporary SQLite and offline provider mock only.")
+    print("Batch UI passed: unregistered model rejected; batch has its own fixed catalog and sketch settings; explicit on/auto captured without changing Creation; CRLF rows 2/4; frozen model/catalog/paper/wild; row4 keeps row2 observation; history restores editor only; old journal resumes failed row with original conditions; missing usage stays unknown. Real shared Rust, temporary SQLite and offline provider mock only.")
 }
 
 private actor BatchUIPresentationProvider: ProviderTransport {
@@ -163,6 +168,9 @@ private actor BatchUIPresentationProvider: ProviderTransport {
             response = Self.plan; resultTag = "normalized_ddl_generated"
         case "read_composition":
             completedFirstReading = true; response = Self.reading; resultTag = "composition_read"
+        case "choose_laws", "choose_colors":
+            return ExactJSON.object(["tag": .string("provider_failed"), "identity": input["identity"],
+                "failure": .string("provider_rejected"), "elapsed_ms": .string("1")]).data
         default: throw HostError("unexpected_batch_ui_provider_action")
         }
         return ExactJSON.object(["tag": .string(resultTag), "identity": input["identity"],

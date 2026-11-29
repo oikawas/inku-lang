@@ -1306,7 +1306,7 @@ public final class AppModel {
         }
         // A locked work accepts unchanged words except for the two rereading forks.
         if parentWorkID != nil && mode == "description" && sourceLocked,
-           try (DescriptionLabels.alwaysRereads(derivationKind) || parentWorkID != selectedWorkID
+           try (CoreDerivations.rereadsUnchanged(derivationKind) || parentWorkID != selectedWorkID
             || DescriptionLabels.rewords(description ?? descriptionText, selectedWork?.effectiveSourceText ?? "")) {
             throw HostError("description_source_locked")
         }
@@ -1743,7 +1743,7 @@ public final class AppModel {
         let config = try ExactJSON(data: saved.configuration)
         let options = try ExactJSON(data: saved.renderOptions)
         let held = try await descriptionLocked(workID: work.id)
-        let reading = DescriptionLabels.alwaysRereads(kind)
+        let reading = CoreDerivations.rereadsUnchanged(kind)
         if held && reading { throw HostError("description_source_locked") }
         let language = work.instructionLangResolved ?? config["language"].string ?? instructionLanguage(for: work.effectiveSourceText)
         guard let renderSeed = work.renderSeed ?? options["render_seed"].string ?? options["render_seed"].number,

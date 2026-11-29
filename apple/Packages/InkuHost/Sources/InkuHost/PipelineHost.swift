@@ -101,7 +101,7 @@ public actor PipelineHost {
         try CompositionForm.validate(request)
         if !request.authoring.isDirect, let parentID = request.parentWorkID,
            try await descriptionLocked(workID: parentID) {
-            if DescriptionLabels.alwaysRereads(request.derivationKind) { throw HostError("description_source_locked") }
+            if CoreDerivations.rereadsUnchanged(request.derivationKind) { throw HostError("description_source_locked") }
             guard let parent = try await database.work(id: parentID),
                   try !DescriptionLabels.rewords(request.description, parent.effectiveSourceText) else {
                 throw HostError("description_source_locked")

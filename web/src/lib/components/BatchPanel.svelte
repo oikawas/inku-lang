@@ -8,7 +8,7 @@
 	import RunStatus from './RunStatus.svelte';
 	import BatchRunSummary from './BatchRunSummary.svelte';
 	import { tokenCount } from '$lib/runProgress';
-	import { displayBatchLineNumbers } from '$lib/features/batch/batch-lines';
+	import { displayBatchLineNumbers, normalizeBatchLineBreaks } from '$lib/features/batch/batch-lines';
 	import type { ProviderAttemptCount } from '$lib/paintStream';
 
 	type BatchFailure = {
@@ -158,11 +158,25 @@
 		void onRememberBatchPrompt(prompt);
 	}
 
+	function handleBatchInput(event: Event): void {
+		const input = event.currentTarget as HTMLTextAreaElement;
+		const original = input.value;
+		const normalized = normalizeBatchLineBreaks(original);
+		if (normalized !== original) {
+			const start = normalizeBatchLineBreaks(original.slice(0, input.selectionStart)).length;
+			const end = normalizeBatchLineBreaks(original.slice(0, input.selectionEnd)).length;
+			const direction = input.selectionDirection;
+			input.value = normalized;
+			input.setSelectionRange(start, end, direction ?? 'none');
+		}
+		batchInput = normalized;
+	}
+
 	function restoreHistoryPrompt(prompt: string) {
 		historyMenuOpen = false;
 		if (!prompt || batchRunning || batchResuming) return;
 		selectedHistoryPrompt = prompt;
-		batchInput = prompt;
+		batchInput = normalizeBatchLineBreaks(prompt);
 	}
 
 	/** What a stored batch is called in the picker: its first line. */
@@ -223,6 +237,7 @@
 				class="batch-ta"
 				bind:this={batchTextareaEl}
 				bind:value={batchInput}
+				oninput={handleBatchInput}
 				disabled={batchResuming}
 				rows="5"
 				spellcheck="false"

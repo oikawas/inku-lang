@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Web: the batch input converts NEL, line separators and paragraph separators to line feeds so visible lines match their numbers, including when pasting or restoring history.
+
 - Android: removed the unused `descriptionLabelSpans` JNI entry; the shared core's source-label function remains.
 
 - Android: removed the unused `retouch` JNI entry; the shared core function remains.

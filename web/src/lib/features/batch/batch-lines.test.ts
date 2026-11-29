@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { batchLines, displayBatchLineNumbers, trimBatchWhitespace } from './batch-lines.ts';
+import { batchLines, displayBatchLineNumbers, normalizeBatchLineBreaks, trimBatchWhitespace } from './batch-lines.ts';
 
 const fixture = JSON.parse(readFileSync(new URL(
 	'../../../../../core/crates/inku-pipeline/tests/fixtures/batch-lines.json', import.meta.url), 'utf8')) as {
@@ -35,4 +35,10 @@ test('only empty input uses the placeholder gutter', () => {
 	assert.equal(displayBatchLineNumbers('', '1', placeholder), '1\n2\n3');
 	assert.equal(displayBatchLineNumbers('\u2028', '1\n2', placeholder), '1\n2');
 	assert.equal(displayBatchLineNumbers(' ', '1', placeholder), '1');
+});
+
+test('input line-break normalization matches the core, including CRLF', () => {
+	assert.equal(normalizeBatchLineBreaks('一\u0085二\u2028三\u2029四\r\n五\r六\n七'),
+		'一\n二\n三\n四\n五\n六\n七');
+	assert.equal(normalizeBatchLineBreaks(' 🖌️\ufeff雪 '), ' 🖌️\ufeff雪 ');
 });

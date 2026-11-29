@@ -20,13 +20,18 @@ export function displayBatchLineNumbers(input: string, numbers: string, placehol
 	return input.length > 0 ? numbers : placeholder.split('\n').map((_, index) => String(index + 1)).join('\n');
 }
 
+/** Fold the core's physical line separators into line feeds. */
+export function normalizeBatchLineBreaks(text: string): string {
+	return text.replace(/\r\n|[\r\u0085\u2028\u2029]/g, '\n');
+}
+
 export function batchLines(text: string): BatchLines;
 export function batchLines(text: unknown): BatchLines | RefusedBatchLines;
 export function batchLines(text: unknown): BatchLines | RefusedBatchLines {
 	if (typeof text !== 'string') {
 		return { outcome: 'refused', code: 'invalid', reason: 'text must be a string' };
 	}
-	const normalized = text.replace(/\r\n|[\r\u0085\u2028\u2029]/g, '\n');
+	const normalized = normalizeBatchLineBreaks(text);
 	return {
 		outcome: 'ok',
 		text: normalized,

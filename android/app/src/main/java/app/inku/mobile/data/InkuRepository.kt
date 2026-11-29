@@ -751,11 +751,11 @@ class InkuRepository(
         .associate { it.key.removePrefix(modelObservationPrefix) to ModelCatalogObservation.read(it.valueJson) }
 
     suspend fun ensureDefaultExportTemplates() {
-        // The built-in 4320px row is retired with the 2160px ceiling (the
-        // author, 2026-10-06). Only the built-in row goes: a template the
-        // author made has its own id and is left as it is.
-        database.exportTemplateDao().deleteBuiltin("png-4320")
-        defaultExportTemplates().forEach { template ->
+        val defaults = ExportTemplateDefaults.load(System.currentTimeMillis())
+        // The author set the 2160px ceiling on 2026-10-06 and reaffirmed it
+        // on 2026-11-29. Only excluded built-in rows are removed.
+        defaults.excludedIds.forEach { database.exportTemplateDao().deleteBuiltin(it) }
+        defaults.templates.forEach { template ->
             database.exportTemplateDao().upsert(template)
         }
     }
@@ -1852,17 +1852,6 @@ class InkuRepository(
 
     private data class ThumbnailInfo(val path: String, val width: Int, val height: Int)
 
-    private fun defaultExportTemplates(): List<ExportTemplateEntity> {
-        val now = System.currentTimeMillis()
-        return listOf(
-            // The description is left empty for the builtin rows: it is derived from
-            // the height, so the screen composes it in the reader's language
-            // (`exportTemplateDescription`). A row written in one language at
-            // first launch would keep that language for good.
-            ExportTemplateEntity("png-1080", "PNG 1080px", "", 1080, 0, true, now),
-            ExportTemplateEntity("png-2160", "PNG 2160px", "", 2160, 1, true, now),
-        )
-    }
 }
 
 internal fun refinementColorSnapshot(parent: RefinementParent, plan: RefinementPlan) =

@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- core：`pipeline_manifest` の `canvas_fit` に `none` を指定すると、親から引き継いだはめ込みを解除できます。指定が無い時は今までどおり親の値を引き継ぎます。
+
 - core：`pipeline_defaults` の `limits.bytes_per_mark` に、描画上限の設定画面で SVG 容量の目安に使うチョークとペインティングナイフの値を足しました。
 
 - Android：使われなくなった `descriptionLabelSpans` の JNI 入口を外しました。共通 core の出典の札の機能は残します。

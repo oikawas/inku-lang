@@ -171,7 +171,7 @@ fn manifest(request: Request) -> Result<Value, Refused> {
     if request
         .canvas_fit
         .as_deref()
-        .is_some_and(|fit| fit != "contain")
+        .is_some_and(|fit| !["contain", "none"].contains(&fit))
     {
         return Err(invalid("canvas_fit"));
     }
@@ -372,8 +372,14 @@ fn manifest(request: Request) -> Result<Value, Refused> {
                 use_paints,
             )?,
         );
-        if let Some(fit) = &request.canvas_fit {
-            new_host.insert("canvas_fit".into(), json!(fit));
+        match request.canvas_fit.as_deref() {
+            Some("none") => {
+                new_host.remove("canvas_fit");
+            }
+            Some("contain") => {
+                new_host.insert("canvas_fit".into(), json!("contain"));
+            }
+            _ => {}
         }
         color_maps.insert(id.to_owned(), catalog["render_color_map"].clone());
         resolved.insert(id.to_owned(), Value::Object(new_host));

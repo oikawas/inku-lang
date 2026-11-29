@@ -1000,9 +1000,7 @@ private actor ExecutionDriver {
     func start(progress: PipelineProgressHandler) async throws -> PipelineView {
         try await gate.lockCancellable(); defer { Task { await gate.unlock() } }
         guard let request = initialRequest else { throw HostError("execution_already_started") }
-        var config = try ExactJSON(data: request.configuration)
-        if case .image = request.authoring { config["image"] = .object(["review": .bool(true)]) }
-        if request.drawRoute == "read_and_draw" { config["description_ddl"] = .object(["review": .bool(request.descriptionReview == true), "colors": .bool(true)]) }
+        let config = try ExactJSON(data: request.configuration)
         let payload: ExactJSON = .object(["tag": .string("start"), "variation_id": .string(newID()), "authoring_nonce": .string(newID()),
                                          "config": config,
                                          "authority": .object(["protocol_version": .string("inku.variation-authority.v1"), "revision": .string("0"),
@@ -1223,7 +1221,7 @@ private actor ExecutionDriver {
                                     onBytes: { count in progress(.transportBytes(executionID: id, count: count)) },
                                     onDiagnostic: { diagnostic in progress(.providerDiagnostic(executionID: id, diagnostic: diagnostic)) })
                             }
-                            let reference = tag == "complete_visible_ddl_holes" ? models.stage2Model : models.stage1Model
+                            let reference = ProviderWire.modelReference(tag: tag, models: models)
                             if PersonalPlanRoutingTransport.isPersonal(reference, providers: providers,
                                 defaultProvider: ProviderModelReference.split(models.stage1Model, providers: providers)?.providerID ?? ProviderModelReference.stageDefaultProviderID) { throw HostError("chatgpt_transport_unavailable") }
                             return try await transport.perform(action: bytes, models: models, providers: providers, credentials: credentials,
@@ -1270,7 +1268,7 @@ private actor ExecutionDriver {
                 && state.providerObservations?.contains(where: { $0.metric.identity == identity && $0.metric.outcome == .requestSaved }) == true
             if !cancelledFinal { try Task.checkCancellation() }
             guard cancelledFinal || (snapshot["action"] == action && state.pendingProviderAction == action.data) else { throw CancellationError() }
-            let reference = action["tag"].string == "complete_visible_ddl_holes" ? state.models.stage2Model : state.models.stage1Model
+            let reference = ProviderWire.modelReference(tag: action["tag"].string ?? "", models: state.models)
             guard observation.metric.identity == identity, observation.metric.action == action["tag"].string,
                   ProviderObservationStage(action: observation.metric.action) == observation.metric.stage,
                   observation.metric.requestedModelReference == reference,
@@ -1396,7 +1394,7 @@ private actor ExecutionDriver {
         }
         if clearProvider {
             next.pendingProviderAction = nil
-            if ["read_description", "compose_description", "write_description_ddl", "review_description_ddl"].contains(current?["action"]["tag"].string ?? ""),
+            if ProviderWire.effectInfo(tag: current?["action"]["tag"].string ?? "")?["stage"].string == "read_and_draw",
                let elapsed = (payload["result"]["elapsed_ms"].string ?? payload["result"]["elapsed_ms"].number).flatMap(UInt64.init) {
                 let sum = (next.readAndDrawElapsedMS ?? 0).addingReportingOverflow(elapsed)
                 next.readAndDrawElapsedMS = sum.overflow ? UInt64.max : sum.partialValue
@@ -1439,7 +1437,7 @@ private actor ExecutionDriver {
     }
 
     private func renderOptionsForDelivery() throws -> ExactJSON {
-        var options = try ExactJSON(data: state.renderOptions)
+        let options = try ExactJSON(data: state.renderOptions)
         let compiler = snapshot["delivery"]["compiler_options"].object != nil
             ? try snapshot["delivery"].requiredObject("compiler_options")
             : try snapshot["config"].requiredObject("compiler")
@@ -1447,16 +1445,14 @@ private actor ExecutionDriver {
         // Auto catalog selection changes the resolved compiler host. Its palette stays authoritative.
         let catalog = try host.requiredString("resolved_catalog_id")
         if options["catalog_id"].string != catalog {
-            guard let bytes = state.renderColorMaps[catalog] else { throw HostError("resolved_catalog_render_map_required") }
-            let map = try ExactJSON(data: bytes)
-            guard map.object != nil else { throw HostError("resolved_catalog_render_map_required") }
-            options["resolved_color_map"] = map
+            guard let bytes = state.renderColorMaps[catalog], (try? ExactJSON(data: bytes).object) != nil else {
+                throw HostError("resolved_catalog_render_map_required")
+            }
         }
-        options["catalog_id"] = .string(catalog)
-        options["canvas_aspect_id"] = host["canvas_format_id"]
-        options["composition_seed"] = compiler["composition_seed"]
-        options["error_policy"] = compiler["error_policy"]
-        return options
+        let maps = try state.renderColorMaps.mapValues { try ExactJSON(data: $0) }
+        let result = try PipelineDefaults.call(.object(["action": .string("render_options"), "compiler_options": compiler,
+            "color_maps": .object(maps), "render": .object(["options": options, "clip": try ExactJSON(data: state.clipPolicy)])]))
+        return try result.requiredObject("options")
     }
 
     private func saveRendered(progress: PipelineProgressHandler) async throws {

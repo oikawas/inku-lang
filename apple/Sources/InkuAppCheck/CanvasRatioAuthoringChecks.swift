@@ -110,6 +110,12 @@ func runCanvasRatioAuthoringChecks() async throws {
           CoreCanvasRatio.declared(in: contained.ddl ?? "", language: "en") == CanvasRatio(width: 3, height: 2) else {
         throw CheckFailure.message("Canvas fit: contain was not sent or the author's declaration was replaced")
     }
+    answers.questions = []
+    guard await app.drawEditedDDL(work: contained, source: body + "\nPlace one blue square."),
+          let inherited = app.selectedWork, answers.questions.isEmpty,
+          try ExactJSON(data: await app.savedConfiguration(workID: inherited.id).configuration)["compiler"]["host"]["canvas_fit"].string == "contain" else {
+        throw CheckFailure.message("Canvas fit: an edit with no ratio question did not inherit contain")
+    }
     answers.choice = .paper
     let editedSource = declared.replacingOccurrences(of: "red", with: "blue")
     guard await app.drawEditedDDL(work: contained, source: editedSource), let stretched = app.selectedWork else {

@@ -73,7 +73,7 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
                          observation: ProviderObservationOptions, willSend: @escaping ProviderObservationHandler,
                          didFinish: @escaping ProviderObservationHandler, onBytes: @escaping @Sendable (Int) -> Void) async throws -> Data {
         let effect = parsed.effect
-        let reference = effect["tag"].string == "complete_visible_ddl_holes" ? models.stage2Model : models.stage1Model
+        let reference = ProviderWire.modelReference(tag: effect["tag"].string ?? "", models: models)
         let recorder = try ProviderAttemptRecorder(effect: effect, reference: reference, options: observation)
         return try await performAttempt(parsed: parsed, models: models, providers: providers, credentials: credentials,
                                         recorder: recorder, willSend: willSend, didFinish: didFinish, onBytes: onBytes)
@@ -89,7 +89,7 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
               timeoutMS <= UInt64.max / 1_000_000 else { throw HostError("pipeline_schema_violation") }
         let began = ContinuousClock.now
         let deadline = budget.now().addingTimeInterval(Double(timeoutMS) / 1000)
-        let modelReference = tag == "complete_visible_ddl_holes" ? models.stage2Model : models.stage1Model
+        let modelReference = ProviderWire.modelReference(tag: tag, models: models)
         // The core names each effect's answer class and the written DDL's budget;
         // Stage 1 and hole completion keep this host's settings, as the server's
         // manifest does (2026-11-27).

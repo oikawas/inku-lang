@@ -13,10 +13,7 @@ public struct ModelGuidanceCatalog: Decodable, Sendable {
     public static let bundled: ModelGuidanceCatalog? = try? loadBundled()
 
     public static func bundledManifestData() throws -> Data {
-        guard let url = Bundle.module.url(forResource: "server-defaults", withExtension: "json") else {
-            throw HostError("bundled_resources_unavailable")
-        }
-        return try Bootstrap.bytes(Bootstrap.coreDefaultsManifest(Data(contentsOf: url)))
+        PipelineDefaults.value.data
     }
 
     public static func loadBundled() throws -> ModelGuidanceCatalog {

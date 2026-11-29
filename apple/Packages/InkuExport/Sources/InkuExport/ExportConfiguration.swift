@@ -1,4 +1,5 @@
 import Foundation
+import InkuHost
 
 /// Local UI defaults are separate from saved artwork and captured export options.
 public struct ExportConfiguration: Codable, Sendable, Equatable {
@@ -23,8 +24,10 @@ public struct ExportConfiguration: Codable, Sendable, Equatable {
     public func normalized() -> Self {
         var value = self
         value.options = value.options.normalized()
-        if value.resolution != 0, !(64...12000).contains(value.resolution) { value.resolution = 1080 }
-        value.customHeight = min(12000, max(64, value.customHeight))
+        let limits = PipelineDefaults.settings["limits"]["export_templates"]["y_px"]
+        let minimum = Int(limits["min"].number!)!, maximum = Int(limits["max"].number!)!
+        if value.resolution != 0, !(minimum...maximum).contains(value.resolution) { value.resolution = 1080 }
+        value.customHeight = min(maximum, max(minimum, value.customHeight))
         value.options.pixelHeight = value.resolution == 0 ? value.customHeight : value.resolution
         if (value.destinationBookmark?.count ?? 0) > 65_536 { value.destinationBookmark = nil; value.destinationName = nil }
         return value
@@ -41,24 +44,20 @@ public struct ExportTemplate: Codable, Sendable, Equatable, Identifiable {
     }
     enum CodingKeys: String, CodingKey { case id, name, description; case pixelHeight = "y_px" }
     public static var defaults: [Self] {
-        [1080, 2160, 4320].map { Self(id: "png-\($0)", name: "PNG \($0)px", description: "PNG / Y軸 \($0)px", pixelHeight: $0) }
+        guard let templates = try? JSONDecoder().decode([Self].self, from: PipelineDefaults.settings["export_templates"].data) else {
+            preconditionFailure("Core export template defaults unavailable")
+        }
+        return templates
     }
     public static func normalized(_ templates: [Self]?) -> [Self] {
-        guard let templates else { return defaults }
-        if templates.count == 2, templates[0].id == "png-1024", templates[0].pixelHeight == 1024,
-           templates[1].id == "png-2048", templates[1].pixelHeight == 2048 { return defaults }
-        var result: [Self] = []; var seen = Set<String>()
-        for var template in templates {
-            guard (64...12000).contains(template.pixelHeight) else { continue }
-            template.id = String(template.id.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
-            if template.id.isEmpty { template.id = UUID().uuidString }
-            guard seen.insert(template.id).inserted else { continue }
-            template.name = String(template.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
-            if template.name.isEmpty { template.name = "PNG" }
-            template.description = String(template.description.trimmingCharacters(in: .whitespacesAndNewlines).prefix(240))
-            result.append(template)
-            if result.count == 20 { break }
+        let items = templates.flatMap { try? ExactJSON(data: JSONEncoder().encode($0)) } ?? .null
+        return normalizedRaw(items)
+    }
+    public static func normalizedRaw(_ items: ExactJSON) -> [Self] {
+        guard let answer = try? PipelineDefaults.call(.object(["action": .string("normalize_export_templates"), "mode": .string("round"), "items": items])),
+              let result = try? JSONDecoder().decode([Self].self, from: answer["items"].data) else {
+            preconditionFailure("Core export template normalization unavailable")
         }
-        return result.isEmpty ? defaults : result
+        return result
     }
 }

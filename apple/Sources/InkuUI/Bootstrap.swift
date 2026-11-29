@@ -1,5 +1,4 @@
 import Foundation
-import CryptoKit
 import InkuCore
 import InkuHost
 
@@ -100,7 +99,6 @@ public struct PluginWord: Identifiable, Sendable {
 
 // All stored bootstrap resources are immutable after construction.
 struct Bootstrap: @unchecked Sendable {
-    private let manifest: [String: Any]
     private let catalogRecords: [[String: Any]]
     private let registry: [String: Any]
     private let macroSources: [String: Any]
@@ -125,14 +123,19 @@ struct Bootstrap: @unchecked Sendable {
             }
             return try Data(contentsOf: url)
         }
-        manifest = try Self.coreDefaultsManifest(resource("server-defaults"))
         let reference = try JSONDecoder().decode(ProductReference.self, from: resource("ui-reference"))
         productReference = reference
-        guard reference.schema == "inku.apple-ui-reference.v1", let drawingLimits = manifest["drawing_limits"] else {
+        guard reference.schema == "inku.apple-ui-reference.v1", PipelineDefaults.value["limits"]["bytes_per_mark"].object != nil else {
             throw HostError("installation_defaults_invalid")
         }
-        drawingLimitDefinition = try JSONDecoder().decode(DrawingLimitDefinition.self, from: Self.bytes(drawingLimits))
-        guard let records = try JSONSerialization.jsonObject(with: resource("color-catalogs")) as? [[String: Any]] else {
+        let limits = PipelineDefaults.value["limits"]
+        let drawing: ExactJSON = .object(["defaults": limits["defaults"], "absoluteMaximum": limits["absolute_maximum"],
+            "budgetMapping": limits["budget_mapping"], "normalization": limits["normalization"],
+            "groups": .array((limits["groups"].array ?? []).map { .object(["id": $0["group"], "fields": $0["fields"]]) }),
+            "bytesPerMark": limits["bytes_per_mark"]])
+        drawingLimitDefinition = try JSONDecoder().decode(DrawingLimitDefinition.self, from: drawing.data)
+        let colorAnswer = try PipelineDefaults.call(.object(["action": .string("color_catalogs")]))
+        guard let records = try JSONSerialization.jsonObject(with: colorAnswer["catalogs"].data) as? [[String: Any]] else {
             throw HostError("color_catalogs_invalid")
         }
         catalogRecords = records
@@ -213,41 +216,13 @@ struct Bootstrap: @unchecked Sendable {
         pluginWords = bundled + installedPluginPackages.flatMap { $0.pluginWords() }
     }
 
-    static func coreDefaultsManifest(_ data: Data) throws -> [String: Any] {
-        var manifest = try ExactJSON(data: data)
-        let defaults = PipelineDefaults.value
-        let limits = defaults["limits"]
-        var drawing = manifest["drawing_limits"]
-        drawing["defaults"] = limits["defaults"]
-        drawing["absoluteMaximum"] = limits["absolute_maximum"]
-        drawing["budgetMapping"] = limits["budget_mapping"]
-        drawing["normalization"] = limits["normalization"]
-        drawing["groups"] = .array((limits["groups"].array ?? []).map { .object(["id": $0["group"], "fields": $0["fields"]]) })
-        manifest["drawing_limits"] = drawing
-        manifest["host_limits"] = defaults["host_limits"]
-        manifest["provider"] = defaults["answer_tokens"]
-        var render = manifest["render"]
-        render["clip"] = defaults["clip"]
-        manifest["render"] = render
-        var pipeline = manifest["pipeline"]
-        for (name, retry) in defaults["retry"].object ?? [:] { pipeline[name + "_retry"] = retry }
-        pipeline["envelope_limits"] = defaults["envelope_limits"]
-        pipeline["prompt_limits"] = defaults["prompt_limits"]
-        var compiler = pipeline["compiler"]
-        compiler["macro_expansion_limits"] = defaults["macro_expansion_limits"]
-        var maximum = limits["structural"].object ?? [:]
-        for (field, name) in limits["budget_mapping"].object ?? [:] {
-            if let key = name.string { maximum[field] = limits["defaults"][key] }
-        }
-        var hard = compiler["hard_resource_policy"]
-        var budget = hard["budget"]; budget["maximum"] = .object(maximum); hard["budget"] = budget
-        compiler["hard_resource_policy"] = hard
-        var operational = compiler["operational_resource_budget"]; operational["maximum"] = .object(maximum)
-        compiler["operational_resource_budget"] = operational
-        pipeline["compiler"] = compiler
-        manifest["pipeline"] = pipeline
-        return try Self.object(manifest.data)
-    }
+    static let defaultRender: ExactJSON = {
+        let request: ExactJSON = .object(["action": .string("pipeline_manifest"), "kind": .string("ddl"), "language": .string("en"),
+            "catalog": .object(["id": .string("default"), "mode": .string("fixed")]), "render_seed": .string("0"),
+            "composition_read": .bool(true), "route": .string("stages"), "reads_images": .bool(false)])
+        guard let output = try? PipelineDefaults.call(request), output["render"].object != nil else { preconditionFailure("Core render defaults unavailable") }
+        return output["render"]
+    }()
 
     var catalogs: [ColorCatalogOption] {
         catalogRecords.compactMap { item in
@@ -274,96 +249,29 @@ struct Bootstrap: @unchecked Sendable {
         }
     }
 
-    // Server color_catalogs.render_color_map_for_catalog uses the base map for
-    // fallbacks and every named palette entry for seeded work-color assignment.
-    // Keep names verbatim and later duplicate names authoritative, as on Server.
-    private static func renderColorMap(for record: [String: Any]) throws -> [String: String] {
-        guard var map = record["map"] as? [String: String],
-              let palette = record["palette"] as? [[String: Any]] else {
-            throw HostError("color_catalogs_invalid")
-        }
-        for color in palette {
-            guard let name = color["name"] as? String, let code = color["code"] as? String else {
-                throw HostError("color_catalogs_invalid")
-            }
-            map["palette:" + name] = code
-        }
-        return map
-    }
-
-    /// Server `_paint_names`: the catalog's names of the palette's observed paints, in their order; a paint the
-    /// catalog does not name is null.
-    static func withPaintNames(_ palette: Any?, record: [String: Any], language: String) -> Any? {
-        guard var palette = palette as? [String: Any] else { return palette }
-        let key = language == "ja" ? "name_ja" : "name"
-        var named: [String: String] = [:]
-        for entry in record["palette"] as? [[String: Any]] ?? [] {
-            guard let code = entry["code"] as? String else { continue }
-            let name = (entry[key] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? entry["name"] as? String
-            named[code.lowercased()] = name
-        }
-        palette["paints"] = (palette["observations"] as? [[String: Any]] ?? []).map { observation -> Any in
-            let rgb = (observation["concrete_rgb"] as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.intValue }
-            guard rgb.count == 3 else { return NSNull() }
-            return named[String(format: "#%02x%02x%02x", rgb[0], rgb[1], rgb[2])] ?? NSNull()
-        }
-        return palette
-    }
-
     struct BatchInvariant: Sendable {
-        let maps: [String: [String: String]]
-        let encodedMaps: [String: Data]
         let catalogs: [String: ExactJSON]
+        let settings: HostSettings
     }
 
     func batchInvariant(languages: Set<String>, settings: HostSettings) throws -> BatchInvariant {
-        var maps: [String: [String: String]] = [:]
-        var encoded: [String: Data] = [:]
-        for record in catalogRecords {
-            guard let id = record["id"] as? String else { throw HostError("color_catalogs_invalid") }
-            let map = try Self.renderColorMap(for: record)
-            maps[id] = map; encoded[id] = try Self.bytes(map)
-        }
         var catalogs: [String: ExactJSON] = [:]
         for language in languages { catalogs[language] = try macroCatalogValue(language: language, settings: settings) }
-        return BatchInvariant(maps: maps, encodedMaps: encoded, catalogs: catalogs)
+        return BatchInvariant(catalogs: catalogs, settings: settings)
     }
 
     func reseedBatchRequest(_ template: GenerationRequest, seed: String, language: String,
                             invariant: BatchInvariant) throws -> GenerationRequest {
         guard let parsed = UInt64(seed), String(parsed) == seed else { throw HostError("invalid_seed") }
-        var request = template
-        var options = try Self.object(request.renderOptions)
-        guard let selected = options["catalog_id"] as? String else { throw HostError("color_catalogs_invalid") }
-        options["render_seed"] = seed
-        request.renderOptions = try Self.bytes(options)
-        var config = try ExactJSON(data: request.configuration)
-        let host = config["compiler"]["host"]
-        let background = try Self.object(host.data)["background"] ?? "white"
-        let hasColors = config["colors"].object != nil
-        func palette(_ id: String) throws -> ExactJSON {
-            guard let map = invariant.maps[id], let record = catalogRecords.first(where: { $0["id"] as? String == id }) else {
-                throw HostError("color_catalogs_invalid")
-            }
-            let value = try Self.object(InkuCore.resolvePalette(Self.bytes([
-                "color_map": map, "catalog_id": id, "render_seed": seed, "background": background,
-            ])))
-            let named = hasColors ? Self.withPaintNames(value, record: record, language: language) ?? value : value
-            return try ExactJSON(data: Self.bytes(named))
-        }
-        config["compiler"]["host"]["palette"] = try palette(selected)
-        if hasColors { config["colors"]["render_seed"] = .string(seed) }
-        if template.catalogMode == "auto" {
-            config["catalog_seed"] = .string(seed)
-            guard var catalogs = config["catalogs"].array else { throw HostError("color_catalogs_invalid") }
-            for index in catalogs.indices {
-                guard let id = catalogs[index]["prompt"]["catalog_id"].string else { throw HostError("color_catalogs_invalid") }
-                catalogs[index]["resolved"]["palette"] = try palette(id)
-            }
-            config["catalogs"] = .array(catalogs)
-        }
-        request.configuration = config.data
-        return request
+        let options = try ExactJSON(data: template.renderOptions)
+        guard let selected = options["catalog_id"].string, let canvas = options["canvas_aspect_id"].string else { throw HostError("color_catalogs_invalid") }
+        let built = try request(inputMode: "description", source: "", description: template.description, language: language,
+            catalogID: selected, canvasID: canvas, seed: seed, wild: options["wild"].bool ?? false, settings: invariant.settings,
+            catalogMode: template.catalogMode ?? "fixed", batchInvariant: invariant, batchSelectedCatalog: selected,
+            route: template.drawRoute ?? "stages", readsImages: template.descriptionReview == true)
+        var result = template
+        result.configuration = built.configuration; result.renderOptions = built.renderOptions; result.renderColorMaps = built.renderColorMaps
+        return result
     }
 
     func request(inputMode: String, source: String, description: String, language: String,
@@ -373,7 +281,10 @@ struct Bootstrap: @unchecked Sendable {
                  variationAmplitude: String? = nil, variationSeed: String? = nil,
                  savedConfiguration: Data? = nil, importedPlugins: [ImportedMacroDefinition] = [],
                  compositionSeed: String? = nil, batchInvariant: BatchInvariant? = nil,
-                 batchSelectedCatalog: String? = nil) throws -> GenerationRequest {
+                 batchSelectedCatalog: String? = nil, route: String = "stages", readsImages: Bool = false,
+                 canvasFit: String? = nil, parentCompositionSeed: String? = nil,
+                 parentCatalogID: String? = nil, parentColorMap: Data? = nil,
+                 parentRenderOptions: Data? = nil, parentClipPolicy: Data? = nil) throws -> GenerationRequest {
         guard variationAmplitude == nil, variationSeed == nil else {
             throw HostError("variation_retired")
         }
@@ -383,129 +294,52 @@ struct Bootstrap: @unchecked Sendable {
             guard let id = batchSelectedCatalog ?? catalogs.filter({ $0.id != catalogID }).randomElement()?.id else { throw HostError("catalog_selection_unavailable") }
             selectedID = id
         } else { selectedID = catalogID }
-        let saved = try savedConfiguration.map(Self.object)
-        guard ["en", "ja"].contains(language),
-              ["fixed", "auto", "random"].contains(catalogMode),
-              let record = catalogRecords.first(where: { $0["id"] as? String == selectedID }),
-              let canvas = canvases.first(where: { $0.id == canvasID }),
-              let originalPipeline = saved ?? manifest["pipeline"] as? [String: Any],
-              let originalCompiler = originalPipeline["compiler"] as? [String: Any],
-              let originalHost = originalCompiler["host"] as? [String: Any],
-              let render = manifest["render"] as? [String: Any],
-              let defaults = render["options"] as? [String: Any],
-              let base = defaults["canvas"] as? [String: Any],
-              let baseHeight = base["height"] as? Double,
-              let clip = render["clip"] as? [String: Any],
-              let registryBody = registry["registry"] as? [String: Any] else {
+        let saved = try savedConfiguration.map { try ExactJSON(data: $0) }
+        guard ["en", "ja"].contains(language), ["fixed", "auto", "random"].contains(catalogMode) else {
             throw HostError("installation_defaults_invalid")
         }
-        let colorMap = try batchInvariant?.maps[selectedID] ?? Self.renderColorMap(for: record)
         let actualSeed = seed.isEmpty ? String(UInt64.random(in: 0...((UInt64(1) << 53) - 1))) : seed
         guard let parsedSeed = UInt64(actualSeed), String(parsedSeed) == actualSeed else { throw HostError("invalid_seed") }
         if let compositionSeed {
             guard let parsed = UInt64(compositionSeed), String(parsed) == compositionSeed else { throw HostError("invalid_composition_seed") }
         }
-        var config = originalPipeline
-        var compiler = originalCompiler
-        var host = originalHost
-        host["canvas_format_id"] = canvasID
-        host["canvas_format_registry_id"] = registryBody["schema"]
-        host["canvas_format_registry_digest"] = registry["digest"]
-        host["resolved_catalog_id"] = selectedID
-        host["catalog_mode"] = selectedID == "default" ? "default" : "explicit"
-        host["palette"] = try Self.object(InkuCore.resolvePalette(Self.bytes([
-            "color_map": colorMap, "catalog_id": selectedID, "render_seed": actualSeed,
-            "background": host["background"] ?? "white",
-        ])))
-        // Server `pipeline_product.py`: the color stage estimates the drawing with the seed the work is drawn with,
-        // and shows each of the nine colors by the paint it draws.
-        let colorStage = config["colors"] as? [String: Any]
-        if var colors = colorStage {
-            colors["render_seed"] = actualSeed
-            config["colors"] = colors
-            host["palette"] = Self.withPaintNames(host["palette"], record: record, language: language)
+        var plugins: ExactJSON = .object([:])
+        if let catalog = batchInvariant?.catalogs[language], let entries = catalog["entries"].array {
+            plugins["definitions"] = .array(entries.map { $0["definition"] })
+            plugins["macro_summaries"] = .array(entries.map { $0["summary"] })
+        } else {
+            try updatePluginDefinitions(in: &plugins, language: language, settings: settings,
+                                        importedPlugins: saved == nil && inputMode == "ddl" ? importedPlugins : [])
         }
-        compiler["host"] = host
-        compiler["composition_seed"] = compositionSeed.map { $0 as Any } ?? NSNull()
-        if saved == nil, let selectedLimits = settings.operationalLimits {
-            let bounds = try operationalLimitDefaults()
-            guard selectedLimits.allSatisfy({ key, value in bounds[key].map { value <= $0 } ?? false }) else { throw HostError("invalid_operational_limits") }
-            var budget = originalCompiler["operational_resource_budget"] as? [String: Any] ?? [:]
-            var maximum = budget["maximum"] as? [String: Any] ?? [:]
-            for (key, value) in selectedLimits { maximum[key] = value }
-            budget["maximum"] = maximum
-            compiler["operational_resource_budget"] = budget
+        let limits = drawingLimitDefinition.normalized(settings.drawingLimits).mapValues { ExactJSON.number(String($0)) }
+        var input: ExactJSON = .object(["action": .string("pipeline_manifest"), "kind": .string(inputMode), "language": .string(language),
+            "canvas_format_id": .string(canvasID), "catalog": .object(["id": .string(selectedID), "mode": .string(catalogMode == "auto" ? "auto" : "fixed")]),
+            "render_seed": .string(actualSeed), "composition_read": .bool(saved?["composition"]["read"].bool ?? true),
+            "route": .string(route), "reads_images": .bool(readsImages), "limits": .object(limits),
+            "definitions": plugins["definitions"], "macro_summaries": plugins["macro_summaries"]])
+        if let compositionSeed { input["composition_seed"] = .string(compositionSeed) }
+        if let fit = canvasFit ?? (inputMode == "image" ? "contain" : nil) { input["canvas_fit"] = .string(fit) }
+        if let saved {
+            let colorMap = try parentColorMap.map { try ExactJSON(data: $0) } ?? .null
+            input["parent"] = .object(["config": saved, "composition_seed": parentCompositionSeed.map(ExactJSON.string) ?? .null,
+                "catalog_id": parentCatalogID.map(ExactJSON.string) ?? .null, "color_map": colorMap])
         }
-        if saved == nil {
-            let limits = drawingLimitDefinition.normalized(settings.drawingLimits ?? [:])
-            var hardPolicy = compiler["hard_resource_policy"] as? [String: Any] ?? [:]
-            var hardBudget = hardPolicy["budget"] as? [String: Any] ?? [:]
-            var hardMaximum = hardBudget["maximum"] as? [String: Any] ?? [:]
-            var operational = compiler["operational_resource_budget"] as? [String: Any] ?? [:]
-            var operationalMaximum = operational["maximum"] as? [String: Any] ?? [:]
-            for (field, setting) in drawingLimitDefinition.budgetMapping {
-                hardMaximum[field] = limits[setting]
-                operationalMaximum[field] = limits[setting]
-            }
-            hardBudget["maximum"] = hardMaximum
-            hardPolicy["budget"] = hardBudget
-            let digest = SHA256.hash(data: try JSONSerialization.data(withJSONObject: hardBudget, options: [.sortedKeys, .withoutEscapingSlashes]))
-            hardPolicy["identity"] = "host-settings:" + digest.map { String(format: "%02x", $0) }.joined()
-            operational["maximum"] = operationalMaximum
-            compiler["hard_resource_policy"] = hardPolicy
-            compiler["operational_resource_budget"] = operational
-        }
-        compiler.removeValue(forKey: "stage15_variation")
-        config["language"] = language
-        config["compiler"] = compiler
-        config["catalogs"] = [] as [Any]
-        config.removeValue(forKey: "catalog_seed")
-        if catalogMode == "auto" {
-            config["catalog_seed"] = actualSeed
-            config["catalogs"] = try catalogRecords.map { record in
-                guard let id = record["id"] as? String,
-                      let name = record["name"] as? String else { throw HostError("color_catalogs_invalid") }
-                let map = try batchInvariant?.maps[id] ?? Self.renderColorMap(for: record)
-                var resolved = host
-                resolved["resolved_catalog_id"] = id
-                // Server marks the default candidate "default" only through the host it shares when default is chosen.
-                resolved["catalog_mode"] = id == "default" && selectedID == "default" ? "default" : "explicit"
-                resolved["palette"] = try Self.object(InkuCore.resolvePalette(Self.bytes([
-                    "color_map": map, "catalog_id": id, "render_seed": actualSeed, "background": host["background"] ?? "white",
-                ])))
-                if colorStage != nil { resolved["palette"] = Self.withPaintNames(resolved["palette"], record: record, language: language) }
-                return ["prompt": ["catalog_id": id, "label": name,
-                                    "description": record[language == "ja" ? "sub_ja" : "sub"] ?? ""], "resolved": resolved]
-            }
-        }
-        let width = Self.canvasWidth(height: baseHeight, canvas: canvas)
-        let options: [String: Any] = [
-            "resolved_color_map": colorMap, "catalog_id": selectedID,
-            "canvas": ["width": width, "height": baseHeight],
-            "canvas_aspect_id": canvasID, "svg_profile": "display",
-            "render_seed": actualSeed, "composition_seed": compositionSeed.map { $0 as Any } ?? NSNull(),
-            "wild": wild, "error_policy": compiler["error_policy"] ?? "omit_and_continue",
-        ]
+        let result = try PipelineDefaults.call(input)
+        let config = result["config"]
+        let maps = result["color_maps"]
+        var render = result["render"]
+        if let parentRenderOptions { render["options"] = try ExactJSON(data: parentRenderOptions) }
+        if let parentClipPolicy { render["clip"] = try ExactJSON(data: parentClipPolicy) }
+        guard let colorMaps = maps.object else { throw HostError("color_catalogs_invalid") }
+        let rendered = try PipelineDefaults.call(.object(["action": .string("render_options"), "compiler_options": config["compiler"],
+                                                          "color_maps": maps, "render": render]))
+        var options = rendered["options"]
+        options["render_seed"] = .string(actualSeed); options["wild"] = .bool(wild)
         let authoring: GenerationAuthoring = inputMode == "ddl"
             ? .directDDL(source) : .description(description, autoCatalog: catalogMode == "auto", sketch: sketch)
-        let colorMaps = try batchInvariant?.encodedMaps ?? Dictionary(uniqueKeysWithValues: catalogRecords.map { item -> (String, Data) in
-            guard let id = item["id"] as? String else { throw HostError("color_catalogs_invalid") }
-            let map = try Self.renderColorMap(for: item)
-            return (id, try Self.bytes(map))
-        })
-        var exactConfiguration = try ExactJSON(data: Self.bytes(config))
-        if saved == nil || inputMode == "description" {
-            if let catalog = batchInvariant?.catalogs[language], let entries = catalog["entries"].array {
-                exactConfiguration["definitions"] = .array(entries.map { $0["definition"] })
-                exactConfiguration["macro_summaries"] = .array(entries.map { $0["summary"] })
-            } else {
-                try updatePluginDefinitions(in: &exactConfiguration, language: language, settings: settings,
-                                            importedPlugins: saved == nil && inputMode == "ddl" ? importedPlugins : [])
-            }
-        }
-        var request = GenerationRequest(authoring: authoring, configuration: exactConfiguration.data,
-            renderOptions: try Self.bytes(options), clipPolicy: try Self.bytes(clip),
-            models: settings.models, providers: settings.providers, renderColorMaps: colorMaps,
+        var request = GenerationRequest(authoring: authoring, configuration: config.data,
+            renderOptions: options.data, clipPolicy: rendered["clip"].data,
+            models: settings.models, providers: settings.providers, renderColorMaps: colorMaps.mapValues(\.data),
             description: description, parentWorkID: parentWorkID,
             derivationKind: derivationKind,
             disabledPluginNames: pluginWords.filter {
@@ -553,29 +387,17 @@ struct Bootstrap: @unchecked Sendable {
         return output
     }
 
-    func operationalLimitDefaults() throws -> [String: UInt32] {
-        guard let pipeline = manifest["pipeline"] as? [String: Any], let compiler = pipeline["compiler"] as? [String: Any],
-              let policy = compiler["hard_resource_policy"] as? [String: Any], let budget = policy["budget"] as? [String: Any],
-              let maximum = budget["maximum"] as? [String: UInt32] else { throw HostError("installation_defaults_invalid") }
-        return maximum
-    }
-
     /// Every catalog's render color map, for the core to fill an imported work that left its map empty.
     func workPackColorMaps() throws -> Data {
         try Self.bytes(Dictionary(uniqueKeysWithValues: catalogRecords.map { item -> (String, [String: String]) in
             guard let id = item["id"] as? String else { throw HostError("color_catalogs_invalid") }
-            return (id, try Self.renderColorMap(for: item))
+            guard let map = item["render_color_map"] as? [String: String] else { throw HostError("color_catalogs_invalid") }
+            return (id, map)
         }))
     }
 
     func workPackRenderDefaults() throws -> Data {
-        guard let render = manifest["render"] as? [String: Any],
-              let options = render["options"] as? [String: Any],
-              let canvas = options["canvas"] as? [String: Any],
-              let height = canvas["height"], let clip = render["clip"] else {
-            throw HostError("installation_defaults_invalid")
-        }
-        return try Self.bytes(["canvas_height": height, "clip": clip])
+        return ExactJSON.object(["canvas_height": Self.defaultRender["options"]["canvas"]["height"], "clip": Self.defaultRender["clip"]]).data
     }
 
     func replayOptions(catalogID: String, canvasID: String) throws -> ReplayOptions {
@@ -583,11 +405,10 @@ struct Bootstrap: @unchecked Sendable {
               let canvas = canvases.first(where: { $0.id == canvasID }) else {
             throw HostError("replay_options_invalid")
         }
-        guard let render = manifest["render"] as? [String: Any], let defaults = render["options"] as? [String: Any],
-              let base = defaults["canvas"] as? [String: Any], let baseHeight = base["height"] as? Double else {
+        guard let baseHeight = Self.defaultRender["options"]["canvas"]["height"].number.flatMap(Double.init) else {
             throw HostError("installation_defaults_invalid")
         }
-        let map = try Self.renderColorMap(for: record)
+        guard let map = record["render_color_map"] as? [String: String] else { throw HostError("color_catalogs_invalid") }
         return ReplayOptions(catalogID: catalogID, colorMap: try Self.bytes(map), canvasID: canvasID,
             widthRatio: canvas.widthRatio, heightRatio: canvas.heightRatio,
             canvasWidth: Self.canvasWidth(height: baseHeight, canvas: canvas), canvasHeight: baseHeight)

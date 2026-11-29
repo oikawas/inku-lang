@@ -81,7 +81,7 @@ struct SavedScoreVariantView: View {
     }
     private var catalogName: String {
         let id = change.work.renderColorCatalogID ?? change.work.catalogID ?? ""
-        return model.catalogs.first { $0.id == id }?.name ?? id
+        return ColorCatalogDisplay.name(id: id) ?? id
     }
     private var currentGround: String {
         return (try? RefinementResources.grounds())?.first { $0.value == groundMaterial }?.name(language: model.display.preferences.language)

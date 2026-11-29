@@ -14,4 +14,11 @@ public enum PipelineDefaults {
         }
         return value
     }()
+
+    public static let settings: ExactJSON = {
+        guard let value = try? call(.object(["action": .string("settings_defaults")])) else {
+            preconditionFailure("Core settings defaults unavailable")
+        }
+        return value
+    }()
 }

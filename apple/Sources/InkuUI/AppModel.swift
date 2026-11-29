@@ -932,12 +932,6 @@ public final class AppModel {
             guard let drawingLimitDefinition else { throw HostError("installation_unavailable") }
             settings.drawingLimits = drawingLimitDefinition.normalized(limits)
         }
-        if let limits = settings.operationalLimits {
-            let maximum = try operationalLimitDefaults()
-            guard limits.allSatisfy({ key, value in maximum[key].map { value <= $0 } ?? false }) else {
-                throw HostError("invalid_operational_limits")
-            }
-        }
         _ = try bootstrap?.macroCatalogValue(language: instructionLanguage(for: currentInputText), settings: settings, importedPlugins: importedDDL?.plugins ?? [])
         settings = try await settingsStore.save(settings)
         let previousSettings = self.settings
@@ -948,17 +942,6 @@ public final class AppModel {
         if let bootstrap {
             pluginWords = bootstrap.pluginWords.filter { settings.plugins?.isEnabled($0.packageID ?? "") ?? true }
         }
-    }
-
-    public func operationalLimitDefaults() throws -> [String: UInt32] {
-        guard let bootstrap else { throw HostError("installation_unavailable") }
-        return try bootstrap.operationalLimitDefaults()
-    }
-
-    public func updateOperationalLimits(_ limits: [String: UInt32]?) async throws {
-        var changed = settings
-        changed.operationalLimits = limits
-        try await updateHostSettings(changed)
     }
 
     public func drawingLimits() throws -> [String: UInt32] {
@@ -1313,13 +1296,21 @@ public final class AppModel {
         let sketch: SketchRequest = sketchOverride
             ?? (sketchMode == "on" ? .on : sketchMode == "supplied" ? .supplied(sketchText) : .off)
         let savedConfig = parentWorkID == selectedWorkID && parentWorkID != nil ? selectedContext?.configuration : nil
+        let parent = parentWorkID == selectedWorkID ? selectedWork : nil
+        let route = mode == "description" ? drawRoute : "stages"
+        let review = route == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(nextGenerationHostSettings.models.stage1Model, purpose: "vision", settings: nextGenerationHostSettings)
         var request = try bootstrap.request(inputMode: mode, source: source ?? ddlText,
             description: description ?? descriptionText,
             language: instructionLanguage(for: mode == "ddl" ? source ?? ddlText : description ?? descriptionText), catalogID: catalogID,
             canvasID: canvasID, seed: seedText, wild: wildOverride ?? wild, settings: nextGenerationHostSettings,
             parentWorkID: parentWorkID, derivationKind: derivationKind, catalogMode: catalogModeOverride ?? catalogMode,
             sketch: sketch, savedConfiguration: savedConfig,
-            importedPlugins: mode == "ddl" && parentWorkID == nil ? importedDDL?.plugins ?? [] : [])
+            importedPlugins: mode == "ddl" && parentWorkID == nil ? importedDDL?.plugins ?? [] : [],
+            route: route, readsImages: review, parentCompositionSeed: parent?.compositionSeed,
+            parentCatalogID: parent?.renderColorCatalogID ?? parent?.catalogID,
+            parentColorMap: parent?.renderColorMap.map { Data($0.utf8) },
+            parentRenderOptions: parent == nil ? nil : selectedContext?.renderOptions,
+            parentClipPolicy: parent == nil ? nil : selectedContext?.clipPolicy)
         if mode == "description" { applyDescriptionRoute(&request, settings: nextGenerationHostSettings) }
         request.recordsDrawOptions = mode == "description" && parentWorkID == nil && derivationKind == "new" ? true : nil
         request.captureProviderIO = developerModeEnabled && display.preferences.captureProviderIO == true
@@ -1389,17 +1380,13 @@ public final class AppModel {
         guard SettingsModel.isRegisteredModelAvailable(vision, purpose: "vision", settings: settings) else { throw HostError("vision_model_not_available") }
         let selectedCanvasID = canvasID ?? options.canvasAspect
         let resolvedCanvasID = selectedCanvasID == "image" ? image.nearestFormatID : selectedCanvasID
-        var request = try bootstrap.request(inputMode: "description", source: "", description: "", language: instructionLanguage(for: ""),
+        var request = try bootstrap.request(inputMode: "image", source: "", description: "", language: instructionLanguage(for: ""),
             catalogID: options.catalog.id, canvasID: resolvedCanvasID, seed: seedText, wild: false,
             settings: nextGenerationHostSettings, parentWorkID: nil, derivationKind: "new",
             catalogMode: options.catalog.mode, sketch: .off)
         request.authoring = .image(input: image.authoringJSON, autoCatalog: options.catalog.mode == "auto")
         request.imageProvenance = provenance
         request.models.stage1Model = vision; request.models.stage2Model = vision
-        var config = try ExactJSON(data: request.configuration)
-        if var fields = config.object { fields.removeValue(forKey: "catalog_seed"); config = .object(fields) }
-        config["compiler"]["host"]["canvas_fit"] = .string("contain")
-        request.configuration = config.data
         return request
     }
 
@@ -1449,7 +1436,7 @@ public final class AppModel {
                         language: key.language, catalogID: chosenCatalog, canvasID: selectedCanvas, seed: actualSeed,
                         wild: useWild, settings: capturedSettings, catalogMode: mode,
                         sketch: sketchMode == "on" ? .on : .off, batchInvariant: invariant,
-                        batchSelectedCatalog: mode == "random" ? selected : nil)
+                        batchSelectedCatalog: mode == "random" ? selected : nil, route: route, readsImages: route == "read_and_draw" && review)
                     if route == "read_and_draw" {
                         request.drawRoute = route; request.descriptionComposition = composition; request.descriptionReview = review
                     }
@@ -1477,7 +1464,8 @@ public final class AppModel {
         var request = try bootstrap.request(inputMode: "description", source: "", description: description,
             language: instructionLanguage(for: description), catalogID: catalogID, canvasID: canvasID, seed: seedText, wild: false,
             settings: settings, parentWorkID: nil, derivationKind: "new",
-            catalogMode: catalogMode == "auto" ? "auto" : "fixed", sketch: sketchMode == "on" ? .on : .off)
+            catalogMode: catalogMode == "auto" ? "auto" : "fixed", sketch: sketchMode == "on" ? .on : .off,
+            route: drawRoute, readsImages: drawRoute == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(settings.models.stage1Model, purpose: "vision", settings: settings))
         applyDescriptionRoute(&request, settings: settings)
         return request
     }
@@ -1493,8 +1481,7 @@ public final class AppModel {
             var request = try bootstrap.request(inputMode: "ddl", source: source, description: "",
                 language: imported?.language ?? instructionLanguage(for: source), catalogID: catalogID, canvasID: paperID,
                 seed: seedText, wild: wild, settings: nextGenerationHostSettings, parentWorkID: nil, derivationKind: "new",
-                importedPlugins: imported?.plugins ?? [])
-            request.configuration = try configuration(request.configuration, canvasFit: fit, paperID: paperID)
+                importedPlugins: imported?.plugins ?? [], canvasFit: fit.manifestValue)
             request = try await pinPersonalPlanRequests([request])[0]
             return await runAutomation(request: request, singleInputMode: "ddl") != nil
         } catch { report(error); return false }
@@ -1508,7 +1495,7 @@ public final class AppModel {
         do {
             _ = try await checkedSavedAdjustmentParent(work)
             let saved = try await savedConfiguration(workID: work.id)
-            var options = try ExactJSON(data: saved.renderOptions)
+            let options = try ExactJSON(data: saved.renderOptions)
             let target = paperID ?? options["canvas_aspect_id"].string ?? work.renderCanvasAspectID ?? canvasID
             let unchanged = !forceEdit && source == work.ddl
                 && work.stage1Model == nextDrawingModelReference && work.stage2Model == nextDrawingModelReference
@@ -1516,21 +1503,16 @@ public final class AppModel {
                                              paperID: target, presentation: presentation)
             guard fit != .cancel, !isBusy else { return false }
             if fit == .contain, unchanged { return await drawFittedSavedWork(work, paperID: target) }
-            if let paperID, let bootstrap {
-                let paper = try bootstrap.replayOptions(catalogID: catalogID, canvasID: paperID)
-                options["canvas_aspect_id"] = .string(paper.canvasID)
-                options["canvas"] = .object(["width": .number(String(Int(paper.canvasWidth))), "height": .number(String(Int(paper.canvasHeight)))])
-            }
-            options["wild"] = .bool(work.renderWild ?? false)
-            guard let catalog = options["catalog_id"].string, options["resolved_color_map"].object != nil else {
+            guard let bootstrap, let catalog = work.renderColorCatalogID ?? work.catalogID ?? options["catalog_id"].string,
+                  let seed = work.renderSeed ?? options["render_seed"].string ?? options["render_seed"].number else {
                 throw HostError("saved_refinement_options_unavailable")
             }
-            let models = nextGenerationHostSettings.models
-            var request = GenerationRequest(authoring: .directDDL(source),
-                configuration: try configuration(saved.configuration, canvasFit: fit, paperID: target),
-                renderOptions: options.data, clipPolicy: saved.clipPolicy, models: models, providers: settings.providers,
-                renderColorMaps: [catalog: options["resolved_color_map"].data], description: work.effectiveSourceText,
-                parentWorkID: work.id, derivationKind: "ddl_edit")
+            var request = try bootstrap.request(inputMode: "ddl", source: source, description: work.effectiveSourceText,
+                language: work.instructionLangResolved ?? instructionLanguage(for: source), catalogID: catalog, canvasID: target,
+                seed: seed, wild: work.renderWild ?? false, settings: nextGenerationHostSettings, parentWorkID: work.id,
+                derivationKind: "ddl_edit", savedConfiguration: saved.configuration, canvasFit: fit.manifestValue,
+                parentCompositionSeed: work.compositionSeed, parentCatalogID: work.renderColorCatalogID ?? work.catalogID,
+                parentColorMap: work.renderColorMap.map { Data($0.utf8) }, parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy)
             request.completionRanges = saved.completionRanges
             request.lawsRecords = saved.lawsRecords
             request.inheritedImageDDL = saved.imageDDL
@@ -1588,7 +1570,6 @@ public final class AppModel {
         let saved = try await host.savedAuthoringContext(workID: source.id)
         try Task.checkCancellation()
         guard ["description_authoritative", "ddl_authoritative"].contains(saved.authority) else { throw HostError("saved_authoring_context_unavailable") }
-        let baseConfiguration = try ExactJSON(data: saved.configuration)
         let baseOptions = try ExactJSON(data: saved.renderOptions)
         guard baseOptions["catalog_id"].string != nil, baseOptions["resolved_color_map"].object != nil else {
             throw HostError("saved_refinement_options_unavailable")
@@ -1605,47 +1586,33 @@ public final class AppModel {
               let renderSeed = baseOptions["render_seed"].string ?? baseOptions["render_seed"].number else {
             throw HostError("saved_refinement_options_unavailable")
         }
-        let chosenCatalog = try bootstrap.request(inputMode: "ddl", source: ddl, description: description,
-            language: source.instructionLangResolved ?? "ja", catalogID: selected.catalog.id, canvasID: canvas,
-            seed: renderSeed, wild: wildOverride ?? source.renderWild ?? false, settings: drawing,
-            parentWorkID: source.id, derivationKind: kind, catalogMode: "fixed", savedConfiguration: saved.configuration)
-        let chosenConfiguration = try ExactJSON(data: chosenCatalog.configuration)
-        let chosenOptions = try ExactJSON(data: chosenCatalog.renderOptions)
         var requests: [GenerationRequest] = []
         var recompositions: [Recomposition?] = []
         for _ in 0..<count {
-            var configuration = baseConfiguration
-            var options = baseOptions
-            configuration["compiler"]["host"] = chosenConfiguration["compiler"]["host"]
-            options["catalog_id"] = chosenOptions["catalog_id"]
-            options["resolved_color_map"] = chosenOptions["resolved_color_map"]
-            configuration["catalogs"] = .array([])
-            configuration["compiler"]["stage15_variation"] = .null
-            options["wild"] = .bool(wildOverride ?? source.renderWild ?? baseOptions["wild"].bool ?? false)
-            options["svg_profile"] = .string("display")
             var metadata: ExactJSON = .object([:])
             var recomposition: Recomposition?
-            if kind == "layout_change" {
-                var seed: UInt64
-                repeat { seed = UInt64.random(in: 0...((UInt64(1) << 53) - 1)) } while usedSeeds.contains(seed)
-                usedSeeds.insert(seed)
-                configuration["compiler"]["composition_seed"] = .string(String(seed))
-                options["composition_seed"] = .string(String(seed))
-                // Server compose: the numeric ranges are chosen again with this option's exact configuration.
-                recomposition = Recomposition.choose(configuration: configuration, source: ddl, mode: recomposeMode, seed: String(seed),
-                                                     lawsRecords: saved.lawsRecords)
-                metadata = .object(["composition_seed": .number(String(seed)), "recompose_mode": .string(recomposeMode.rawValue)])
-            }
+            var seed: UInt64
+            repeat { seed = UInt64.random(in: 0...((UInt64(1) << 53) - 1)) } while usedSeeds.contains(seed)
+            usedSeeds.insert(seed)
+            var request = try bootstrap.request(inputMode: "ddl", source: ddl, description: description,
+                language: source.instructionLangResolved ?? "ja", catalogID: selected.catalog.id, canvasID: canvas,
+                seed: renderSeed, wild: wildOverride ?? source.renderWild ?? baseOptions["wild"].bool ?? false, settings: drawing,
+                parentWorkID: source.id, derivationKind: kind, catalogMode: "fixed", savedConfiguration: saved.configuration,
+                compositionSeed: String(seed), parentCompositionSeed: source.compositionSeed,
+                parentCatalogID: source.renderColorCatalogID ?? source.catalogID,
+                parentColorMap: source.renderColorMap.map { Data($0.utf8) }, parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy)
+            let configuration = try ExactJSON(data: request.configuration)
+            // Server compose: the numeric ranges are chosen again with this option's exact configuration.
+            recomposition = Recomposition.choose(configuration: configuration, source: ddl, mode: recomposeMode, seed: String(seed),
+                                                 lawsRecords: saved.lawsRecords)
+            metadata = .object(["composition_seed": .number(String(seed)), "recompose_mode": .string(recomposeMode.rawValue)])
             // A recomposed option is a new direct DDL from the saved work; unchanged ranges keep its document.
             let chosen = recomposition?.source
-            let authoring: GenerationAuthoring = .directDDL(chosen ?? ddl)
             let retains = chosen == nil
-            requests.append(GenerationRequest(authoring: authoring, configuration: configuration.data, renderOptions: options.data,
-                clipPolicy: saved.clipPolicy, models: models, providers: drawing.providers,
-                renderColorMaps: chosenCatalog.renderColorMaps, description: description,
-                parentWorkID: source.id, derivationKind: kind, saveHistory: false,
-                retainedDocument: retains ? document : nil, retainedAuthority: retains ? saved.authorityJSON : nil,
-                derivationMetadata: metadata.data))
+            request.authoring = .directDDL(chosen ?? ddl); request.models = models; request.saveHistory = false
+            request.retainedDocument = retains ? document : nil; request.retainedAuthority = retains ? saved.authorityJSON : nil
+            request.derivationMetadata = metadata.data
+            requests.append(request)
             recompositions.append(recomposition)
             // A redraw of the saved DDL keeps the parent's completion range and laws records (Server fork).
             requests[requests.count - 1].completionRanges = saved.completionRanges
@@ -1759,11 +1726,16 @@ public final class AppModel {
             ?? work.sketchState.map { !["off", "not_applicable"].contains($0) }
         let sketch: SketchRequest = work.sketchText.flatMap { $0.isEmpty ? nil : SketchRequest.supplied($0) }
             ?? ((formChange || (kind == "model_comparison" && savedSketch == true)) ? .on : .off)
+        let route = formChange ? "read_and_draw" : (kind == "model_comparison" ? (work.drawRoute ?? saved.drawRoute ?? "stages") : "stages")
+        let review = kind == "model_comparison" && config["description_ddl"]["review"].bool == true
         var request = try bootstrap.request(inputMode: reading ? "description" : "ddl", source: work.ddl ?? "", description: description,
             language: language, catalogID: chosenCatalog, canvasID: canvasID, seed: renderSeed, wild: wildOverride ?? work.renderWild ?? false,
             settings: nextGenerationHostSettings, parentWorkID: work.id, derivationKind: kind,
             catalogMode: reading && !formChange && kind != "model_comparison" ? self.catalogMode : "fixed", sketch: sketch,
-            savedConfiguration: saved.configuration)
+            savedConfiguration: saved.configuration, compositionSeed: kind == "layout_change" ? fresh : nil,
+            route: route, readsImages: review, parentCompositionSeed: work.compositionSeed,
+            parentCatalogID: work.renderColorCatalogID ?? work.catalogID, parentColorMap: work.renderColorMap.map { Data($0.utf8) },
+            parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy)
         if kind == "model_comparison" {
             request.recordsDrawOptions = true
             request.drawRoute = work.drawRoute ?? saved.drawRoute
@@ -1780,12 +1752,7 @@ public final class AppModel {
             request.compositionThesisSource = thesisSource
             request.compositionThesisPromptDigest = thesisPromptDigest
         }
-        var nextConfig = try ExactJSON(data: request.configuration)
-        var nextOptions = try ExactJSON(data: request.renderOptions)
-        let composition: ExactJSON = kind == "layout_change" ? .string(fresh) : config["compiler"]["composition_seed"]
-        nextConfig["compiler"]["composition_seed"] = composition
-        nextOptions["composition_seed"] = composition
-        request.configuration = nextConfig.data; request.renderOptions = nextOptions.data
+        let nextConfig = try ExactJSON(data: request.configuration)
         // Web composeLayoutGeneration: the AI process chooses the ranges again by principle.
         var recomposed: String?
         if kind == "layout_change", !reading, let ddl = work.ddl {
@@ -1838,29 +1805,10 @@ public final class AppModel {
         let selectedLanguage = instructionLanguage(for: text)
         guard ["ja", "en"].contains(selectedLanguage) else { throw HostError("invalid_instruction_language") }
         guard !text.isEmpty else { throw HostError("description_required") }
-        var configuration = try ExactJSON(data: saved.configuration)
         guard let bootstrap else { throw HostError("installation_unavailable") }
-        try bootstrap.updatePluginDefinitions(in: &configuration, language: selectedLanguage, settings: drawing)
-        var options = try ExactJSON(data: saved.renderOptions)
+        let options = try ExactJSON(data: saved.renderOptions)
         guard let canvas = options["canvas_aspect_id"].string,
               let seed = options["render_seed"].string ?? options["render_seed"].number else { throw HostError("saved_refinement_options_unavailable") }
-        let current = try bootstrap.request(inputMode: "description", source: "", description: text,
-            language: selectedLanguage, catalogID: chosen.catalog.id, canvasID: canvas, seed: seed,
-            wild: wildOverride ?? work.renderWild ?? false, settings: drawing, parentWorkID: work.id,
-            derivationKind: "description_edit", catalogMode: chosen.catalog.mode, sketch: .off,
-            savedConfiguration: saved.configuration)
-        let currentConfiguration = try ExactJSON(data: current.configuration)
-        let currentOptions = try ExactJSON(data: current.renderOptions)
-        configuration["compiler"]["host"] = currentConfiguration["compiler"]["host"]
-        configuration["catalogs"] = currentConfiguration["catalogs"]
-        configuration["catalog_seed"] = currentConfiguration["catalog_seed"]
-        options["catalog_id"] = currentOptions["catalog_id"]
-        options["resolved_color_map"] = currentOptions["resolved_color_map"]
-        configuration["language"] = .string(selectedLanguage)
-        // The Server applies Stage 1.5 only when this operation explicitly asks for it.
-        configuration["compiler"]["stage15_variation"] = .null
-        options["wild"] = .bool(wildOverride ?? work.renderWild ?? options["wild"].bool ?? false)
-        options["svg_profile"] = .string("display")
         let sketch: SketchRequest
         if mode == .sketch {
             guard ["off", "on"].contains(sketchMode) else { throw HostError("invalid_sketch_mode") }
@@ -1869,15 +1817,18 @@ public final class AppModel {
         } else if let prose = work.sketchText, !prose.isEmpty {
             sketch = text == work.effectiveSourceText.trimmingCharacters(in: .whitespacesAndNewlines) ? .supplied(prose) : .on
         } else { sketch = .off }
-        var request = GenerationRequest(authoring: .description(text, autoCatalog: chosen.catalog.mode == "auto", sketch: sketch),
-            configuration: configuration.data, renderOptions: options.data, clipPolicy: saved.clipPolicy,
-            models: drawing.models, providers: drawing.providers,
-            renderColorMaps: current.renderColorMaps, description: text,
-            parentWorkID: work.id, derivationKind: mode == .description ? "description_edit" : "sketch_grain_change",
-            derivationMetadata: ExactJSON.object(mode == .description
-                ? metadata.merging(["edited_from_history_id": .string(work.id)]) { _, edited in edited }
-                : ["edited_from_history_id": .string(work.id), "from_sketch_state": work.sketchState.map(ExactJSON.string) ?? .null,
-                   "to_sketch_mode": .string(sketchMode)]).data)
+        let review = chosen.route == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(drawing.models.stage1Model, purpose: "vision", settings: drawing)
+        var request = try bootstrap.request(inputMode: "description", source: "", description: text,
+            language: selectedLanguage, catalogID: chosen.catalog.id, canvasID: canvas, seed: seed,
+            wild: wildOverride ?? work.renderWild ?? options["wild"].bool ?? false, settings: drawing, parentWorkID: work.id,
+            derivationKind: mode == .description ? "description_edit" : "sketch_grain_change", catalogMode: chosen.catalog.mode,
+            sketch: sketch, savedConfiguration: saved.configuration, route: chosen.route, readsImages: review,
+            parentCompositionSeed: work.compositionSeed, parentCatalogID: work.renderColorCatalogID ?? work.catalogID,
+            parentColorMap: work.renderColorMap.map { Data($0.utf8) }, parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy)
+        request.derivationMetadata = ExactJSON.object(mode == .description
+            ? metadata.merging(["edited_from_history_id": .string(work.id)]) { _, edited in edited }
+            : ["edited_from_history_id": .string(work.id), "from_sketch_state": work.sketchState.map(ExactJSON.string) ?? .null,
+               "to_sketch_mode": .string(sketchMode)]).data
         try Task.checkCancellation()
         if chosen.route == "read_and_draw" {
             request.drawRoute = "read_and_draw"; request.descriptionComposition = chosen.composition == "on"
@@ -3066,7 +3017,8 @@ public final class AppModel {
         var request = try bootstrap.request(inputMode: "description", source: "", description: text,
             language: instructionLanguage(for: text), catalogID: options.catalog.id, canvasID: options.canvasAspect,
             seed: "", wild: options.wild == "on", settings: requestSettings, parentWorkID: nil,
-            derivationKind: "new", catalogMode: options.catalog.mode, sketch: options.sketch == "on" ? .on : .off)
+            derivationKind: "new", catalogMode: options.catalog.mode, sketch: options.sketch == "on" ? .on : .off,
+            route: options.route, readsImages: options.route == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: requestSettings))
         if options.route == "read_and_draw" {
             request.drawRoute = "read_and_draw"
             request.descriptionComposition = options.composition == "on"
@@ -3234,11 +3186,11 @@ extension AppModel {
     private func chooseCanvasFit(source: String, language: String? = nil, recordedWork: SavedWork? = nil, paperID: String,
                                  presentation: CanvasFitPresentation) async -> CanvasFitChoice {
         guard let paper = canvases.first(where: { $0.id == paperID }),
-              let target = CanvasRatio(width: Int(paper.widthRatio), height: Int(paper.heightRatio)) else { return .paper }
+              let target = CanvasRatio(width: Int(paper.widthRatio), height: Int(paper.heightRatio)) else { return .unchanged }
         let recorded = recordedWork.flatMap { work in
             canvases.first { $0.id == (work.renderCanvasAspectID ?? work.renderCanvasAspect) }
         }.flatMap { CanvasRatio(width: Int($0.widthRatio), height: Int($0.heightRatio)) }
-        guard let basis = CoreCanvasRatio.declared(in: source, language: language ?? instructionLanguage(for: source)) ?? recorded, basis != target else { return .paper }
+        guard let basis = CoreCanvasRatio.declared(in: source, language: language ?? instructionLanguage(for: source)) ?? recorded, basis != target else { return .unchanged }
         guard canvasFitQuestion == nil else { return .cancel }
         let question = CanvasFitQuestion(ratio: basis, paper: paper, presentation: presentation)
         if let handler = canvasFitChoiceHandler {
@@ -3260,16 +3212,6 @@ extension AppModel {
         canvasFitContinuation = nil
         canvasFitQuestion = nil
         continuation?.resume(returning: choice)
-    }
-
-    private func configuration(_ data: Data, canvasFit: CanvasFitChoice, paperID: String) throws -> Data {
-        var config = try ExactJSON(data: data)
-        var host = try config["compiler"].requiredObject("host").object ?? [:]
-        host.removeValue(forKey: "canvas_fit")
-        if canvasFit == .contain { host["canvas_fit"] = .string("contain") }
-        host["canvas_format_id"] = .string(paperID)
-        config["compiler"]["host"] = .object(host)
-        return config.data
     }
 
     private func drawFittedSavedWork(_ work: SavedWork, paperID: String) async -> Bool {

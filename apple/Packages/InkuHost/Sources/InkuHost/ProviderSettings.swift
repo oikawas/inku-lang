@@ -160,18 +160,16 @@ public actor KeychainCredentialStore: ProviderCredentialStore {
 public struct HostSettings: Codable, Sendable, Equatable {
     public var providers: [ProviderSettings]
     public var models: ModelSelection
-    public var operationalLimits: [String: UInt32]?
     public var plugins: PluginPreferences?
     public var drawingLimits: [String: UInt32]?
     public var svgLimitMiB: Int?
     public var providerDefaultsInstalled: Bool?
     /// Built-ins explicitly removed on this installation, kept inactive across normalization.
     public var inactiveBuiltinProviderIDs: [String]?
-    public init(providers: [ProviderSettings] = [], models: ModelSelection = .init(), operationalLimits: [String: UInt32]? = nil,
+    public init(providers: [ProviderSettings] = [], models: ModelSelection = .init(),
                 plugins: PluginPreferences? = nil, drawingLimits: [String: UInt32]? = nil,
                 providerDefaultsInstalled: Bool? = nil, svgLimitMiB: Int? = nil) {
         self.providers = providers; self.models = models
-        self.operationalLimits = operationalLimits
         self.plugins = plugins
         self.drawingLimits = drawingLimits
         self.svgLimitMiB = svgLimitMiB

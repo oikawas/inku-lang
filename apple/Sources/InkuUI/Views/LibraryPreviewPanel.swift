@@ -53,8 +53,8 @@ struct LibraryPreviewPanel: View {
                     fact(line.role == nil ? display.webCopy("historyModelHeader", "モデル")
                          : display.localized(line.role == .interpretation ? "解釈モデル" : "描画モデル"), line.full ?? display.localized("未記録"))
                 }
-                fact(display.webCopy("historyCatalogHeader", "色カタログ"), work.renderColorCatalogName
-                     ?? model.catalogs.first { $0.id == work.catalogID }?.name ?? work.catalogID ?? display.localized("未記録"))
+                fact(display.webCopy("historyCatalogHeader", "色カタログ"), ColorCatalogDisplay.name(id: work.renderColorCatalogID ?? work.catalogID, recorded: work.renderColorCatalogName)
+                     ?? display.localized("未記録"))
                 if let canvas = work.renderCanvasAspectID ?? work.renderCanvasAspect {
                     fact(display.webCopy("historyCanvasHeader", "キャンバス"), model.canvases.first { $0.id == canvas }?.label ?? canvas)
                 }

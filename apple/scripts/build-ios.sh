@@ -129,11 +129,6 @@ BUILD_FLOOR="$(tr -d '[:space:]' < "$APPLE/BUILD_NUMBER")"
 ALLOCATION="$(python3 "$APPLE/scripts/allocate-build-number.py" --floor "$BUILD_FLOOR" --version-floor "$VERSION_FLOOR")"
 read -r MARKETING_VERSION BUILD_NUMBER <<< "$ALLOCATION"
 
-# Normal builds use the reviewed, committed resource snapshot. Following a newer
-# Server checkout is an explicit source operation, independent of a rebuild.
-if [[ -n "${INKU_APPLE_REFERENCE_ROOT:-}" ]]; then
-    python3 "$APPLE/scripts/export-server-resources.py" --source-root "$INKU_APPLE_REFERENCE_ROOT"
-fi
 uv sync --project "$ROOT/server" --frozen
 python3 "$APPLE/scripts/prepare-meter-resources.py"
 # The Web's registered 3D viewer is not committed here: copy it unchanged, then compare every file with the Web's.

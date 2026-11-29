@@ -58,7 +58,7 @@ enum DrawPresentation {
         if mode == "auto" { return auto }
         if mode == "random" { return random }
         guard let id else { return missing }
-        return catalogs.first { $0.id == id }?.name ?? id
+        return catalogs.first { $0.id == id }?.name ?? ColorCatalogDisplay.name(id: id) ?? id
     }
 
     static func batchRow(activeID: String?, rows: [BatchRow], completed: Int, failed: Int) -> Int {

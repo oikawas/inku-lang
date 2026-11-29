@@ -21,8 +21,8 @@ func runModelSettingsUIChecks() async throws {
         requiresAPIKey: false, credentialID: "fixture-b", label: "Service B")
     let original = HostSettings(providers: [first, second, .personalPlan],
         models: .init(stage1Model: "model-ui-a:ready", stage2Model: "model-ui-a:ready", stage1MaxTokens: 4096, holeMaxTokens: 1024),
-        operationalLimits: try app.operationalLimitDefaults(), plugins: .init(disabledPackageIDs: ["fixture-package"]),
-        drawingLimits: try app.drawingLimits(), providerDefaultsInstalled: true)
+        plugins: .init(disabledPackageIDs: ["fixture-package"]),
+        drawingLimits: try app.drawingLimits(), providerDefaultsInstalled: true, svgLimitMiB: SVGGenerationLimit.recommendedMiB)
     try await app.updateHostSettings(original)
     // Core fills model arrays, switches and rate defaults in the saved representation.
     let normalizedOriginal = await app.hostSettings()

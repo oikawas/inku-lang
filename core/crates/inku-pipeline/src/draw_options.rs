@@ -675,7 +675,7 @@ mod tests {
         );
     }
 
-    /// swiftセッション-codex's probe (2026-11-05): a tab's model on a provider
+    /// Found on the macOS host (2026-11-05): a tab's model on a provider
     /// only the host knows fell back to the legacy setting's model.
     #[test]
     fn a_host_provider_keeps_its_tab_default() {

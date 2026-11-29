@@ -2882,7 +2882,7 @@ fn a_failed_reading_composes_from_the_default_reading() {
 /// A white circle on the white ground sends the plan back to Stage 1 once,
 /// keeping the candidate in case the returned request fails. The second plan
 /// settles and is read for composition; the kept candidate belongs to the
-/// returned request only (Pentala 2026-10-04: passing the reading failed with
+/// returned request only (observed 2026-10-04: passing the reading failed with
 /// invalid_state because the kept candidate outlived Stage 1).
 #[test]
 fn a_returned_stage1_settles_into_the_composition_reading() {

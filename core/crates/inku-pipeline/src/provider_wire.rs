@@ -1215,7 +1215,7 @@ fn pipeline_request<T: AsRef<str>>(
                     ])]),
                 ),
                 // Left to the model: claude-opus-5-5 refuses a forced tool
-                // (Pentala 2026-09-28). An answer given as text is read too.
+                // (observed 2026-09-28). An answer given as text is read too.
                 ("tool_choice", object(vec![("type", string("auto"))])),
             ])
             .then_member(

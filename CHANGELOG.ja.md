@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- core：`color_catalogs` の答えに色の鍵の参照順 `color_key_order` を足しました。
+
 - core：`saved_work` の `pipeline_manifest` に、host が決めた言語・紙・色カタログ・seed・上限などから描く設定を組む処理を足しました。保存した設定の予算や段を引き継ぎ、親のはめ込みも保ちます。各 host の呼び替えはまだです。
 
 - core：色カタログ13種と改名表を共通 core に置き、`saved_work` の `color_catalogs`・`color_catalog` から色見本と描画用の対応表を取得できるようにしました。各 host の呼び替えはまだです。

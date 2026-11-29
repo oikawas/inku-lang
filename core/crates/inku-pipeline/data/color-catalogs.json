@@ -1,6 +1,7 @@
 {
   "schema": "inku.color-catalogs.v1",
   "default_catalog_id": "default",
+  "color_key_order": ["white", "black", "gray", "red", "orange", "yellow", "green", "blue", "purple"],
   "swatch_key_order": [
     "red",
     "orange",

@@ -48,6 +48,7 @@ pub(crate) fn answer(action: &str, request: &Map<String, Value>) -> Option<Resul
             "outcome": "ok",
             "schema": data["schema"],
             "default_catalog_id": data["default_catalog_id"],
+            "color_key_order": data["color_key_order"],
             "swatch_key_order": order,
             "renamed_catalog_ids": data["renamed_catalog_ids"],
             "catalogs": catalogs

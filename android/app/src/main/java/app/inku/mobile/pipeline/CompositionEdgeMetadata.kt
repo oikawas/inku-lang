@@ -14,6 +14,7 @@ import org.json.JSONObject
  * shape of what the author chose.
  */
 object CompositionEdgeMetadata {
+    const val COMPOSITION_FORM_CHANGE = "composition_form_change"
 
     /**
      * @param settings what the author chose: `composition_form`,

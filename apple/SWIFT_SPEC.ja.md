@@ -1,5 +1,13 @@
 # inku Swift 実装仕様
 
+## 2026-11-26 保存した作品の文脈と DB v13
+
+step 2c では保存した作品の文脈を共通 core の `inku.saved-work-context.v1` へ移す。DB v12 の保存文脈を検査し、effect の ACK と取り込んだ作品の文脈を共通 core の形へ書き直す。断りがあれば移行を拒否し、報告を残す。完了した移行は `migration-v13.sql` と識別子 `swift-v13-saved-work-context` に記録する。Swift の現行物理 schema の版は [`persistence/contract.json`](../persistence/contract.json) の `hosts.swift.schema_version` を正とする。後の節の v10 を現行とする記述は当時の記録である。
+
+## 2026-11-26 取り込んだ作品の描き方の記録と DB v12
+
+作品パックから取り込んだ作品の推敲の文脈は、作品 ID ごとに `imported_performance_contexts` に保存する。作品の削除時は対応する記録も削除する。移行は `migration-v12.sql` と識別子 `swift-v12-imported-performance-contexts` に記録する。
+
 ## 2026-11-24 系譜の世代
 
 系譜の世代と木の最大世代は共有 core で数える。根を第 1 世代とし、祖先をたどって輪に当たった所で止める。iPhone・iPad・Mac の制作画面の入口は「系譜 最大-今」と表示し、ツールチップで二つの数字を説明する。独立作品と未保存の作品は「系譜 1-1」、作品が無い時は「系譜」と表示する。
@@ -48,7 +56,7 @@ binding／protocolの版は同梱Rust coreのversion report、描画層の版は
 
 ## 2026-11-15 構図と法則のアップデート
 
-作者の指示「構図と法則のアップデートをswiftに実装」（描画セッション-claude の依頼）。作者の答え：範囲は Web の全ての部分（名と左の欄・命題の行・候補の札・系譜の辺、物のつなぎと親の構図、記述ごと、構図と法則を変える・物の置き場・命題）。Server にだけあった決まりは共通coreへ移し、Swift はその入口（`composition_names`、`chunk_moves` の `work_boxes`・`place`、`composition_rules` の `walk`・`metadata`、`description_groups` の `group`、`composition_theses` の `request`・`retry`・`digest`）を呼ぶ。決まりを Swift に写さない。
+作者の指示「構図と法則のアップデートをswiftに実装」。作者の答え：範囲は Web の全ての部分（名と左の欄・命題の行・候補の札・系譜の辺、物のつなぎと親の構図、記述ごと、構図と法則を変える・物の置き場・命題）。Server にだけあった決まりは共通coreへ移し、Swift はその入口（`composition_names`、`chunk_moves` の `work_boxes`・`place`、`composition_rules` の `walk`・`metadata`、`description_groups` の `group`、`composition_theses` の `request`・`retry`・`digest`）を呼ぶ。決まりを Swift に写さない。
 
 - 名と図：画の型・法則・配色の法則・役・種類・置き場の名は、coreの名の表から引く（表に無い時は記号のまま）。画の型と法則の図 26 は、Web の `figures.ts` を `export-web-reference.mjs` で `composition-figures.json` に写し、前景の色で描く。
 - 左の欄：題は「表示中作品の写生・構図・指示書」。写生と指示書の間に「構図と法則」の節。畳むと命題（2 行まで）と画の型・主の法則、開くと命題・画の型・主の法則・法則・配色・理由・物の一覧。畳みの状態は表示の設定に保存する。直す入口（構図と法則を変える・配置を変える）は記録のある作品だけ。
@@ -163,7 +171,7 @@ iPhone のホーム、見る画面、制作画面、作品・生成情報、お�
 
 ## 2026-11-13 配置を変えた子の名
 
-作者の選択（2026-11-13「伝える」、描画セッション-claudeの依頼）。Web（product `3a90dea84`）と同じく、派生の種類`layout_change`の日本語の名を「構図」から「配置」に替えた（生成情報の詳細と系譜の札）。step 3から、この子は物を1つ別の置き場へ動かした子である。英語は"Layout"のまま（Localizable.stringsの鍵「配置」はほかの所で"Composition"と訳すので、生成情報では日英を直に書く）。Webが同じcommitで足した、配置を変えた子の「親の構図」に動かした物を今の置き場で出す表示（Serverの`composition_inherited.places`）は、macOSでは作っていない。
+作者の選択（2026-11-13「伝える」）。Web（product `3a90dea84`）と同じく、派生の種類`layout_change`の日本語の名を「構図」から「配置」に替えた（生成情報の詳細と系譜の札）。step 3から、この子は物を1つ別の置き場へ動かした子である。英語は"Layout"のまま（Localizable.stringsの鍵「配置」はほかの所で"Composition"と訳すので、生成情報では日英を直に書く）。Webが同じcommitで足した、配置を変えた子の「親の構図」に動かした物を今の置き場で出す表示（Serverの`composition_inherited.places`）は、macOSでは作っていない。
 
 ## 2026-11-13 iPhone のカメラ
 
@@ -183,10 +191,10 @@ iPhone のホーム、見る画面、制作画面、作品・生成情報、お�
 
 ## 2026-11-13 AI自動推敲プロセスと取り合わせの廃止
 
-作者の決定（2026-11-13「メニューについては10種類に削減」、選択UIで「3 つのアプリとも消す」）で、Web（product `a3a2ef002`）に続いてmacOS・iPadからも消した。描画セッション-claudeの依頼（step 0 の 0c）。
+作者の決定（2026-11-13「メニューについては10種類に削減」、選択UIで「3 つのアプリとも消す」）で、Web（product `a3a2ef002`）に続いてmacOS・iPadからも消した（step 0 の 0c）。
 
 - 作品編集メニューは3群・10項目（「色と質感」4、「形と指示書」2、「記述から描き直す」4）で、Webの`WorkActionMenu.svelte`と同じ並び。群「AIに任せる」と「AI自動推敲プロセス」（法則の手・取り合わせの手・まとまりの手）、「記述から描き直す」の「取り合わせ」を消した。
-- 消した物：自動推敲の実行と画面（`AutonomousRefinementModel`・`AutonomousRefinementView`）、取り合わせの窓（`JuxtaposeModel`・`JuxtaposeView`・`InkuHost.Juxtaposition`・`AuxiliaryProvider.juxtaposition`）、保存作品からの法則の手の要求（`makeSavedLawsRequest`・`GenerationRequest.savedLawsDirection`・pipelineの`saved_laws`）、まとまりの手の送信（`sendChunkPrompt`）、取り合わせの候補の読み出し、辺の記録の書き換え（`setLineageEdgeMetadata`）、UniFFIの`juxtaposition`・`autonomousRefine`・`chunkMoves`のSwiftの包み、奥書の窓に残っていた画像助言の道（`AuxiliaryMode.advice`・`requestAdvice`・`adoptAdvice`）、その確かめ（`--shared-autonomous-refine-only`・`--saved-laws-stages-only`・`--auxiliary-provenance-only`・`--chunk-move-only`・`--shared-juxtaposition-only`・`--juxtaposition-only`）。coreのexportは、この統合の後に描画セッションが消す（0d）。
+- 消した物：自動推敲の実行と画面（`AutonomousRefinementModel`・`AutonomousRefinementView`）、取り合わせの窓（`JuxtaposeModel`・`JuxtaposeView`・`InkuHost.Juxtaposition`・`AuxiliaryProvider.juxtaposition`）、保存作品からの法則の手の要求（`makeSavedLawsRequest`・`GenerationRequest.savedLawsDirection`・pipelineの`saved_laws`）、まとまりの手の送信（`sendChunkPrompt`）、取り合わせの候補の読み出し、辺の記録の書き換え（`setLineageEdgeMetadata`）、UniFFIの`juxtaposition`・`autonomousRefine`・`chunkMoves`のSwiftの包み、奥書の窓に残っていた画像助言の道（`AuxiliaryMode.advice`・`requestAdvice`・`adoptAdvice`）、その確かめ（`--shared-autonomous-refine-only`・`--saved-laws-stages-only`・`--auxiliary-provenance-only`・`--chunk-move-only`・`--shared-juxtaposition-only`・`--juxtaposition-only`）。coreのexportは、この統合の後に消す（0d）。
 - 残した物：古い作品の記録と読み手。系譜の詳細の「AIの手」の行（`ai_move`、`ChunkMoveText`）、派生の種類の札（`laws_change`・`chunk_move`）、記述固定の判定。`--lineage-migration-only`。
 - 端末の保存物は消さず、読まなくするだけ：実行の記録`<DB名>.autonomous-runs.json`と、`interface.json`の`autonomousRefine`（読み込んでも無視し、次に設定を書く時に落ちる）。
 - 吹き出しの照合はWebの185か所（取り合わせの`title=`が1つ減った）。奥書の窓から「元の作品は保持し、新しい子を系譜に保存します。」を外した（奥書は子を描かない。画像助言の名残）。
@@ -437,7 +445,7 @@ ChatGPTプラン設定では接続状態を再確認でき、接続解除とは�
 
 ## 2026-10-20 作品編集メニューの「取り合わせ」
 
-Webの「取り合わせ」（Build 1282。決まりはBuild 1294で共有coreへ移った）を入れた。Serverセッション-claudeの依頼で、作者の決定は「core機能を呼ぶ形にする」。
+Webの「取り合わせ」（Build 1282。決まりはBuild 1294で共有coreへ移った）を入れた。作者の決定は「core機能を呼ぶ形にする」。
 
 - 「記述から描き直す」の群の最後（「モデルを変える」の後）に置き、「LLM」のバッジを付ける。押せない条件と理由は「記述を変える」と同じ。開くだけでは送らず、描かない。
 - 決まりはUniFFIの`juxtaposition`（`inku.juxtaposition.v1`）に任せ、Swiftに写さない。候補を集める`gather`、頼む文の`prompt`、答えを確かめて足した後の記述を返す`check`を、Serverの`juxtaposition.py`と同じ順に呼ぶ。Swiftは候補の元を集め、画を作り、Visionへ送り、子を描く。
@@ -453,7 +461,7 @@ Webの「取り合わせ」（Build 1282。決まりはBuild 1294で共有core�
 
 ## 2026-10-18 3Dのつなぎを、Androidと共有の親ページとcoreの関数に切り替える
 
-作者の問い（部品の共通化）に答えた案のうち、案2と案3をAndroidセッション-claudeが作り（`d33f06739`）、Swiftを切り替えた。
+作者の問い（部品の共通化）に答えた案のうち、案2と案3をAndroidで作り（`d33f06739`）、Swiftを切り替えた。
 
 - 親ページ：`Ddl3DWebHost.swift`の文字列の親ページを消し、Androidと共有の`experiments/ddl-3d/host/`（host.html・host.js・host.css）を使う。ビューアと同じくbuildのときに`apple/Sources/InkuUI/Resources/ddl3d/host/`へ写し（Gitに入れない）、`inku-3d://viewer/host.html`で開く。写しの照合（buildの後の`--check --app`とリリースの検査）は、ビューアの10ファイルと親ページの3ファイルを、それぞれの正本と比べる。親ページの写しが無いappは3Dの切替を出さない。PNG・GLBの保存は、今のWKDownloadの道のまま（host.jsの`download`はAndroidの道）。
 - 入力：`Ddl3DInput.snapshot`は、保存作品の列から描画の付記のJSONオブジェクトを組み、共有coreの`ddl3d_snapshot`に渡す。Androidは保存された付記の原文を渡すが、Swiftの保存作品には原文が無いので、組むのはSwiftに残る。保存された指示書の本文が空でなければ要求の`ddl`に加え、解決された指示書の言語`instruction_lang_resolved`を付記に含める。`render_build_number`・`ddl_version`・`ddl_engine_version`の記録はないので渡さない。欄の選び方と並び、nullを落とすこと、種の安全な整数の検査、文字列の外の空白を除くこと、16 MiBの上限はcoreに任せ、断る理由はcoreの語を出す。
@@ -465,7 +473,7 @@ Web Build 1272（`60dfcf2db`）に合わせ、履歴帯のページ番号を、�
 
 ## 2026-10-18 ランダムな自動推敲の廃止と、作品編集メニューの群分け
 
-Web（`cc0972a71`、Build 1271。群分けは Build 1269・1270）に合わせた。作者の依頼を Serverセッション-claude から受けた。
+Web（`cc0972a71`、Build 1271。群分けは Build 1269・1270）に合わせた。
 
 - AI自動推敲プロセスの方式は「AI Visionによる自動推敲」だけにした。方式の選択（ランダム／AI Vision）を外し、Visionモデルの選択と方向性の欄は常に出す。ダイアログの冒頭には Web の `aiRefineVisionModeHint` を出す。世代の種類は Vision が返す `suggested_kind` だけで決め、乱数では選ばない（作者はサイコロを勝手に振る機能を望まない）。前に覚えた方式（`interface.json` の `aiRefine.visionMode`）は読み捨て、ほかの選択は保つ。前にランダムで作った世代の記録（`autonomous_refine_mode: random`）は読めるまま残す。色の世代で別の色カタログを無作為に選ぶ所は、Web と同じく残す。
 - 作品編集メニュー（作品ヘッダ、ライブラリ、系譜カードと詳細）は、軽い順に4つの群に分け、群ごとに見出しを置く。群の間の区切り線はメニューが引く。「色と質感」（色カタログ・配色・支持体・てざわり）、「形と指示書」（配置・指示書エディタ）、「記述から描き直す」（記述・写生なし／あり・モデル。2026-10-20に取り合わせを足した。上の節）、「AIに任せる」（AI自動推敲プロセス）の順とする。見出しは Web の `workActionGroup*` を引く。
@@ -483,7 +491,7 @@ Web（`cc0972a71`、Build 1271。群分けは Build 1269・1270）に合わせ�
 - 写しの無いbuild：Swift 6.4のSwiftPMは、`.copy`した道が無いと、警告の後でbuildを失敗させる（CpResource）。辞書の`description-meter`と同じ扱い（いつも`.copy`する）では、写しの無い`swift build`が通らない。そこで`Package.swift`は、`ddl3d/`があるときだけ資源に加える。写しの無い`swift build`・`swift run InkuAppCheck`はbuildでき、そのappは3Dの切替を出さない（`Ddl3DInstallation.registered`がnil）。SwiftPMのコマンドは読んだmanifestを`Package.swift`が変わるまで使い続けるので、写しの無いうちにbuildしたpackageは、後で写しても資源に入らない。Xcodeのbuildはそのときも読み直した（試しのpackageで確認）。build-macos.shは写した後にxcodebuildを走らせ、後の照合で確かめる。
 - AppCheck `--ddl3d-only`：appの資源でなく、ソースの木の写し（`apple/Sources/InkuUI/Resources/ddl3d/`）をその場で読む。写した後はbuildし直さずに走り、上のmanifestの読み残しにも左右されない。写しが無いとき、写しがWebの登録と違う版のときは、`python3 apple/scripts/sync-ddl3d-viewer.py`を名指して失敗する。Webの登録が空なら、確かめるものが無いとして失敗する。
 - 第三者の表示：第三者通知のJSON（`third-party-notices.json`）には、配布物の版の名前もnoticesの全文も入れない。「inkuについて」のライセンス一覧を開くと、appに入った写しの`THIRD_PARTY_NOTICES.txt`をその場で読み、「3D表示（実験）」の項に、前と同じ名前・版・ライセンス（見出しが名指すものとビューア自身のMIT）・注記・全文を出す（`Ddl3DViewerNotices`）。写しの無いappは配布物を含まないので、この項も群の見出しも出さない。Release添付の第三者通知には、`build-macos-notices.py --text`がWebの登録の配布物から同じ項を足す（release scriptは、その前に完成したappの写しをその登録とファイルごとに比べる）。
-- buildの手順の変化（swift-codexも同じ`apple/`と固定アプリを使う）：この変更を取り込むと、作業木にあった`ddl3d/`はGitが消す。build-macos.shは毎回写し直すので、appのbuildの手順は変わらない。`swift build`・`swift run InkuAppCheck`は写し無しで通るが、そのappに3Dは無い。`--ddl3d-only`の前には`python3 apple/scripts/sync-ddl3d-viewer.py`を走らせる。Webの登録が変わったときの写し直しのcommitと、第三者通知の作り直しは要らなくなった。
+- buildの手順の変化：この変更を取り込むと、作業木にあった`ddl3d/`はGitが消す。build-macos.shは毎回写し直すので、appのbuildの手順は変わらない。`swift build`・`swift run InkuAppCheck`は写し無しで通るが、そのappに3Dは無い。`--ddl3d-only`の前には`python3 apple/scripts/sync-ddl3d-viewer.py`を走らせる。Webの登録が変わったときの写し直しのcommitと、第三者通知の作り直しは要らなくなった。
 - 確認：`git ls-files apple/Sources/InkuUI/Resources/ddl3d`は11件から0件。`build-macos-notices.py`の作り直しで136部品・783,528 B（1,213,690 Bから430,162 B減）、`--check`は一致、JSONの中に配布物の版の名前は0件で、3Dの項を除いた前のJSONとバイトで同じ。`--text`のRelease添付は前とバイトで同じ（137部品）。写した後の`--ddl3d-only`は前と同じく通った（ready 236 ms、`rendered` 250 ms、digestの一致、9物体、17,058三角形。Scoreでない入力は`invalid_score_or_version`、保存作品の入力は14欄のうち11欄、SwiftUIの器も同じdigest）。そこで`Ddl3DViewerNotices`が写しから読んだ3Dの項は、前のJSONの項と名前・版・ライセンス・部品数（40）・全文（419,977 B、SHA-256）が同じ。`build-macos.sh Release --keep-running`は通り、xcodebuildの前の写しの照合と、後の完成appの写しの照合は、それぞれ10ファイルが一致した。完成appの配布物の10ファイルと登録は、今の固定アプリの中のものとSHA-256で同じで、完成appの第三者通知のJSONは作り直したものと同じ。写しの無い`swift build`は、作業木の写しを消すことになるので走らせていない（試しのpackageで、写しが無いときに資源を宣言しないbuildが通って`Bundle.module`が道を返さないことと、いつも`.copy`する形ではbuildが失敗することを見た）。ライセンスの画面と3Dの動きは、作者の画面での確認に残す。
 
 ## 2026-10-18 作品タブの3D表示（実験）
@@ -548,7 +556,7 @@ macOS の時系列サムネイルでは、カードにフォーカスして矢�
 
 ## 2026-10-17 ChatGPTプランの次の行動の表を共有coreへ移す
 
-ChatGPTプランの失敗で画面に出す次の行動（再試行・接続し直す・同意・設定・モデル・書き直す・使用量・調べる）と、パイプラインが自動で再試行するか（`provider_rejected`・`transport_unavailable`・`transport_timeout`）は、UniFFIの`provider_wire`の`sign_in_failure`（step 6 までは`chatgpt_failure`）が答える。表の正本は共有coreの[`provider_wire/chatgpt.rs`](../core/crates/inku-pipeline/src/provider_wire/chatgpt.rs)で、ServerとAndroidも同じ表を引く。Serverセッションの依頼（共通Rustの段5）による。
+ChatGPTプランの失敗で画面に出す次の行動（再試行・接続し直す・同意・設定・モデル・書き直す・使用量・調べる）と、パイプラインが自動で再試行するか（`provider_rejected`・`transport_unavailable`・`transport_timeout`）は、UniFFIの`provider_wire`の`sign_in_failure`（step 6 までは`chatgpt_failure`）が答える。表の正本は共有coreの[`provider_wire/chatgpt.rs`](../core/crates/inku-pipeline/src/provider_wire/chatgpt.rs)で、ServerとAndroidも同じ表を引く（共通Rustの段5）。
 
 - `ChatGPTPlanDiagnostic`の一時的な印の一覧と次の行動の表を消し、印と（coreが分類した失敗のときだけ）一時的かどうかを`sign_in_failure`へ渡す。表に無い印は`provider_rejected`と「調べる」。coreが流れやHTTPの失敗を自分で分類したときは、その答えの`failure`と`action`をそのまま使う。
 - 自動で再試行するかは、次の行動から作らず、表の`failure`を使う。「再試行」を出す印でも、`chatgpt_cancelled`などは`provider_rejected`のままで、パイプラインは自動で再試行しない。
@@ -558,7 +566,7 @@ ChatGPTプランの失敗で画面に出す次の行動（再試行・接続し�
 
 ## 2026-10-17 ChatGPTプランの本文と流れの読みを共有coreへ移す
 
-ChatGPTプランの描画とVisionの要求本文、SSEの流れの読み、HTTPの失敗の分類、モデル一覧の読みは、UniFFIの`provider_wire`（`inku.provider-wire.v1`）の`sign_in_request`・`sign_in_vision_request`・`sign_in_stream`・`sign_in_error`を呼ぶ（この節では`chatgpt_request`・`chatgpt_vision_request`・`chatgpt_limits`・`chatgpt_stream`・`chatgpt_error`・`chatgpt_catalog`。モデル一覧の読みは step 5 からcoreの手順の中にあり、step 6 で`chatgpt_catalog`は外から呼べなくなった）。正本は共有coreの[`provider_wire/chatgpt.rs`](../core/crates/inku-pipeline/src/provider_wire/chatgpt.rs)で、ServerとAndroidも同じ規則で読む。Serverセッションの依頼（共通Rustの段4）による。
+ChatGPTプランの描画とVisionの要求本文、SSEの流れの読み、HTTPの失敗の分類、モデル一覧の読みは、UniFFIの`provider_wire`（`inku.provider-wire.v1`）の`sign_in_request`・`sign_in_vision_request`・`sign_in_stream`・`sign_in_error`を呼ぶ（この節では`chatgpt_request`・`chatgpt_vision_request`・`chatgpt_limits`・`chatgpt_stream`・`chatgpt_error`・`chatgpt_catalog`。モデル一覧の読みは step 5 からcoreの手順の中にあり、step 6 で`chatgpt_catalog`は外から呼べなくなった）。正本は共有coreの[`provider_wire/chatgpt.rs`](../core/crates/inku-pipeline/src/provider_wire/chatgpt.rs)で、ServerとAndroidも同じ規則で読む（共通Rustの段4）。
 
 - Swiftの`ChatGPTResponseDecoder`を消し、受け手を[`ChatGPTWire.swift`](Packages/InkuHost/Sources/InkuHost/ChatGPTWire.swift)にした。描画の本文はeffectのpromptを元のJSONのまま渡し、coreの本文の文字列をそのまま送って観測記録にも書く。
 - 流れはこれまでどおり最後まで受けてから1回で読む。受けている間に守るのは、coreが返す流れ全体の上限（`wire_limit`）だけで、1つのeventと答えの上限はcoreが読むときに確かめる。最後の`response`は観測記録に渡す。道具の形の診断はcoreが返す形だけをログに書き、本文と引数は書かない。
@@ -925,7 +933,7 @@ macOS版を初めて配布するにあたり、画面・操作・保存した選
 - 非正方形の用紙は、Serverと同じく既定の高さ1000を保ち、幅を偶数丸めで出す（16:9は1778×1000）。新規の生成と再演奏の両方に適用する。
 - 指示書の言語はWebと同じく常に自動で、記述またはDDLの文字（日本語→英字→UI言語）で決める。言語の選択肢は置かない。
 - Personal ChatGPTの応答解析、HTTP sessionの寿命（要求ごと）、失敗の分類（応答過大、期限0）、rateの待ち方とGeminiのtoken計数の順序、Ollama Cloudの同時2本、model一覧の取得（ページ送り、新しいmodelは無効で登録、消えたmodelはEOLとして残す）、model参照の解決、Gemini schemaの`propertyOrdering`、自動配色の`catalog_mode`、デモの再試行と「筆致制限を外す」切、推敲助言と奥書の文脈JSON、失敗文言、PNGの撮影日時、DDL書出しの`exported_from`、描画警告の保存をServer／Webに合わせた。
-- 型の欄の並び：coreの型のJSONは欄を名前の順に書くので、hostは`propertyOrdering`を持つオブジェクトの`properties`をその順に書き直して送る（名の無い欄は後ろに名前の順、ほかの鍵と値は変えない）。Geminiだけでなく、OpenAI API（Responses）、OpenAI互換のtools、Ollama・mlxのresponse_format、Anthropicのinput_schema、Personal ChatGPTも同じに送る（描画セッションの依頼、作者の選択、2026-10-13）。今の`propertyOrdering`は構図の読みの型だけにあり、ほかの要求のバイトは変わらない。
+- 型の欄の並び：coreの型のJSONは欄を名前の順に書くので、hostは`propertyOrdering`を持つオブジェクトの`properties`をその順に書き直して送る（名の無い欄は後ろに名前の順、ほかの鍵と値は変えない）。Geminiだけでなく、OpenAI API（Responses）、OpenAI互換のtools、Ollama・mlxのresponse_format、Anthropicのinput_schema、Personal ChatGPTも同じに送る（作者の選択、2026-10-13）。今の`propertyOrdering`は構図の読みの型だけにあり、ほかの要求のバイトは変わらない。
 - Geminiのrate設定で欄が欠けた場合は、旧版が0（無制限）を欄の省略で保存していたため、無制限として読む扱いを残す。独自のproviderでkindがanthropic／geminiのものは、kindに合わせて送る。
 
 ### 版・署名・配布

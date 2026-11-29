@@ -633,7 +633,6 @@ pub fn score_version() -> String {
     inku_score::ScoreEdition::LATEST.as_str().to_owned()
 }
 
-
 /// Share the canonical registry with host settings and compatibility adapters.
 #[uniffi::export]
 pub fn canvas_registry() -> String {

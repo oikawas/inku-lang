@@ -13,7 +13,6 @@ fn sha256(payload: &[u8]) -> [u8; 32] {
     Sha256::digest(payload).into()
 }
 
-
 /// The `Display` text of one integer, written into a stack buffer.
 ///
 /// Seeded hashes are defined over decimal text. Writing the digits directly
@@ -397,7 +396,6 @@ pub fn instruction_seed(instruction: &Instruction, performance_seed: Option<Seed
 #[cfg(test)]
 mod tests {
     use super::*;
-
 
     #[test]
     fn streamed_seed_digest_hashes_the_formatted_text() {

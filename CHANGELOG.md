@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Android: removed the unused `descriptionLabelSpans` JNI entry; the shared core's source-label function remains.
+
 - Android: removed the unused `retouch` JNI entry; the shared core function remains.
 
 - Core: removed the unused `render_seed_from_text` function and its UniFFI, Python and JNI entries.

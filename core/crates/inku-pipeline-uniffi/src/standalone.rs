@@ -18,7 +18,6 @@ struct CompileInput {
     compiler: CompilerOptions,
 }
 
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationInput {

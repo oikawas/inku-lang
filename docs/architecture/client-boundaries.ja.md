@@ -35,7 +35,7 @@ flowchart TB
     MACOS_HOST --> GRDB
 ```
 
-Webはserver作品を操作する参照UI、CLIはserverの公開APIを測るclient、AndroidとmacOSは端末内で全段を動かすhostである。記述からSVGまでの意味の判断、保存作品の推敲の規則、providerへの要求本文と答えの読みは、Server・Android・macOSで同じ共有Rust coreが持ち、hostはprovider通信、保存、UIだけを持つ。AndroidとmacOSがserver APIを通常pipelineとして呼ぶ関係は無い。画像から書く作品（画像タブ）はServer・Web（とCLI）だけにある。
+Webはserver作品を操作する参照UI、CLIはserverの公開APIを測るclient、AndroidとmacOSは端末内で全段を動かすhostである。記述からSVGまでの意味の判断、保存作品の推敲の規則、providerへの要求本文と答えの読みは、Server・Android・macOSで同じ共有Rust coreが持ち、hostはprovider通信、保存、UIだけを持つ。AndroidとmacOSがserver APIを通常pipelineとして呼ぶ関係は無い。画像から書く作品は Server・Web・CLI と Android・Apple のアプリにある。
 
 ## Web内部
 
@@ -198,7 +198,7 @@ Stage 10では行数ではなく変更理由に沿って5つの高変更面を�
 - 保存済みScoreの再演は復元した資源policyの下で`renderSaved`を使う。端末専用の旧9:5形式だけ`AndroidRenderHost`（JNIの`render`）を使う。
 - engine identityとrenderer referenceは同梱Rust coreから取得し、Kotlinに版literalを持たない。
 - 通常の画面表示は共有`inku-display`のSkia（`AndroidDisplayRenderer`、`NativeDisplayBridge`）で、WebのChromeと同じ見え方にする。thumbnail、refinement、PNG exportは保存済み／現行SVGを`inku-svg-raster`でpixel化する。AndroidSVGとKotlin renderer fallbackは無い。
-- 記述からの実行は、Serverと同じく構図の読みの後に法則の段（`choose_laws`）と配色の段（`choose_colors`）を通す（2026-10-21から）。AI自動推敲（法則の手と取り合わせの手）は共有coreの`autonomous_refine`・`juxtaposition`で端末が進め、Server APIは呼ばない。まとまりの手（2026-10-27）はAndroidに無い（Server・Webのまとまりの手は、2026-11-13にAI自動推敲と一緒に外した）。
+- 記述からの実行は、Serverと同じく構図の読みの後に法則の段（`choose_laws`）と配色の段（`choose_colors`）を通す（2026-10-21から）。AI自動推敲と取り合わせは 2026-11-13 に全アプリから外した。古い作品の記録は読む。
 - 記述ハッシュ`dh1`、描画ハッシュ`rh3`、正準JSON、指示言語の正規化・判定は`NativePipelineBridge`（JNI）から共有coreを呼ぶ。Kotlinに同じ規則の写しは持たず、系譜の正準JSONも同じ入口を使う。
 - 保存作品のてざわり・支持体・配色の候補と差し替えは、JNIの`savedVariants`から共有coreの`inku.saved-variants.v1`へ委譲する。KotlinはJSONと大きな整数を保つ転送・保存を担い、規則の写しを持たない。配色の子はcoreの`{color_arrangement_index, catalog_id}`を保存する。
 - Kotlinが所有するのはUI、provider設定と通信、カメラ画像の前処理と端末内local LLM、host option、Room／history、coreへ渡すJSONの転送である。保存済みのハッシュを書き換える移行は行わない。旧KotlinのStage 1 / 1.5 / 2とScore coerceはretire済みで、runtime fallbackは無い。
@@ -206,10 +206,10 @@ Stage 10では行数ではなく変更理由に沿って5つの高変更面を�
 ## macOS境界
 
 - `apple/Sources/InkuMac/`（SwiftUI）→ `PipelineHost.swift`（`InkuHost`）→ UniFFI（XCFramework）→ 共有`inku-pipeline` / `inku-ddl` / `inku-render` / `inku-display` → GRDB（`InkuPersistence`）という端末内flow。Server APIは呼ばない。
-- 作品の同一性（`dh1`・`rh3`・正準JSON）、指示言語、記述ラベル、保存作品のてざわり・支持体・配色（`inku.saved-variants.v1`）、取り合わせ（`inku.juxtaposition.v1`）、AI自動推敲（`inku.autonomous-refine.v1`）、providerの要求本文とChatGPT でサインインの要求・SSE・失敗の分類（`inku.provider-wire.v1`）は、UniFFIで共有coreを呼ぶ。Swiftには同じ規則を写さない。
+- 作品の同一性（`dh1`・`rh3`・正準JSON）、指示言語、記述ラベル、保存作品のてざわり・支持体・配色（`inku.saved-variants.v1`）、providerの要求本文とChatGPT でサインインの要求・SSE・失敗の分類（`inku.provider-wire.v1`）は、UniFFIで共有coreを呼ぶ。Swiftには同じ規則を写さない。
 - 記述からの実行は、構図の読みの後に法則の段と配色の段を持つ（Serverの既定と同じ）。
 - 通常の画面表示は`inku-display`のSkia。拡大の窓はApple siliconで`inku-display-gpu`を別processとして起動し、標準入出力で窓の要求とpixelを受け渡す（GPU driverがそのprocessを終わらせてもアプリは落ちない。100%の画はCPUのまま）。
-- Swiftが所有するのはUI、provider設定と通信（URLSession・Keychain）、GRDBの保存、host option、OSのlifecycleである。macOSアプリの版（`apple/VERSION`・`apple/BUILD_NUMBER`）はServer／Webと別に採番する。iPad／iPhoneのアプリは未完了。
+- Swiftが所有するのはUI、provider設定と通信（URLSession・Keychain）、GRDBの保存、host option、OSのlifecycleである。macOSアプリの版（`apple/VERSION`・`apple/BUILD_NUMBER`）はServer／Webと別に採番する。iPad・iPhone にもアプリがある。
 
 ## i18nとUI token
 

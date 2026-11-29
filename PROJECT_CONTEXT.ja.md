@@ -66,7 +66,7 @@ API、認証、DB、共有pipelineのhost adapter、描画、系譜と旧作品�
 
 Webの画像タブはVisionのモデルで画像から直接DDLを書く。`POST /api/pipeline/images`で前処理した画像は所有者別のworkerメモリに置き、15分または実行終了で破棄する。比較用PNGも保存しない。`image_provenance`はコメントとして表示し、描画の記述とは別にする。`image_ddl`は画像の参照とDDLの経過だけを持つ。記録に`before_review`があれば、描画後に見比べ前の指示書を開き、既存のDDL編集で子作品を描ける。保存schema v5は、v4の確認済みbackupを作ってからnullableな2列を追加する。
 
-記述タブとバッチの`描き方`で「言葉で描く」を選ぶと、記述を語り手の目から読み、その目に映る景をDDLとして直接書き、描いた画を見て一度直す（SPEC §12.6.7。runの選択肢`route`）。構図の読み・法則・配色は通らない。写生ありが読みを通し、読みは写生の文として保存されて直せる。記録`description_ddl`は作品の保存済みの文脈に置き、DBの形は変えない。
+記述タブとバッチの`描き方`で「言葉で描く」を選ぶと、記述を語り手の目から読み、その目に映る景をDDLとして直接書き、描いた画を見て一度直す（SPEC §12.6.7。runの選択肢`route`）。構図と法則を選ぶと、記述から構図と法則を決め、書いて見直した後に配色を通す。写生ありが読みを通し、読みは写生の文として保存されて直せる。記録`description_ddl`は作品の保存済みの文脈に置き、DBの形は変えない。
 
 ## 守るべき設計契約
 
@@ -310,7 +310,7 @@ host CIでは代替しない）、
 **⑤ internal repository の運用スクリプト**（製品 repository 外で管理し、CI の入力にしない）。
 **手元の全走とは母集団が違う。**
 
-今後の実providerテスト・比較はPrimaryをChatGPT でサインイン / GPT-6-Luna（`chatgpt:gpt-6-luna`）、SecondaryをGemini API（Cloud）/ Gemma 4 31B IT（`gemini:gemma-4-31b-it`）、画像を読ませる試験のVisionをChatGPT でサインイン / GPT-6.1-Sol（`chatgpt:gpt-6.1-sol`）とGPT-6-Astra（`chatgpt:gpt-6-astra`）とし、NVIDIA NIMを候補・既定・fallback・Vision評価に使わない。モデルを明示し、接続失敗時は止める。[AI向けCLIテスト手順](manual/ja/cli-reference-for-ai.md)を参照。製品のNIM接続機能や、その通信形式をmockで検査する回帰テストは保持する。
+今後の実providerテスト・比較では、[AI向けCLIテスト手順のモデル表](manual/ja/cli-reference-for-ai.md)に従い、モデルを明示し、接続失敗時は止める。NVIDIA NIMを候補・既定・fallback・Vision評価に使わない。製品のNIM接続機能や、その通信形式をmockで検査する回帰テストは保持する。
 
 ### 残っている課題について
 

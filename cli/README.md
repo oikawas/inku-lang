@@ -48,7 +48,7 @@ Use `--save-history` with `paint` or `batch` when benchmark outputs should be
 available later through the regular server history UI/API:
 
 For future real-provider tests and comparisons, explicitly select Primary,
-Sign in with ChatGPT / GPT-6-Luna (`chatgpt:gpt-6-luna`), or Secondary, Gemini API
+Sign in with ChatGPT / GPT-6.2-Sol (`chatgpt:gpt-6.2-sol`), or Secondary, Gemini API
 (Cloud) / Gemma 4 31B IT (`gemini:gemma-4-31b-it`). Exclude NVIDIA NIM from
 targets, controls, fallbacks, and Vision evaluation. Stop if the chosen
 connection fails. The [AI testing reference](../manual/en/cli-reference-for-ai.md)
@@ -56,14 +56,14 @@ describes the procedure. The NIM-only `vision-review` and `review evaluate`
 commands remain product features; do not use them in these tests or comparisons.
 
 ```sh
-inku-cli paint "緑の弧を右上に置く" --stage1-model chatgpt:gpt-6-luna --save-history
+inku-cli paint "緑の弧を右上に置く" --stage1-model chatgpt:gpt-6.2-sol --save-history
 ```
 
 To render from already-normalized DDL, bypass Stage 1 and send the text directly
 through Stage 2/rendering:
 
 ```sh
-inku-cli paint "白い背景に黒い線を一本引く。" --input-mode ddl --stage1-model chatgpt:gpt-6-luna --save-history
+inku-cli paint "白い背景に黒い線を一本引く。" --input-mode ddl --stage1-model chatgpt:gpt-6.2-sol --save-history
 ```
 
 ## Draw from an image
@@ -78,7 +78,7 @@ is never sent to the models. Add `--save-history` to add the work to the
 server's history database; without it nothing is saved.
 
 ```sh
-inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨川で撮影" --vision-model chatgpt:gpt-6-luna --save-history -o ./out --png
+inku-cli paint --image photo.jpg --provenance "2026年10月 京都・鴨川で撮影" --vision-model chatgpt:gpt-6.1-sol --save-history -o ./out --png
 ```
 
 An image run takes no description, `--input-mode`, sketch (`--sketch`,

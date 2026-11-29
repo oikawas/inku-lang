@@ -92,8 +92,8 @@ v4 after making a verified backup.
 `Drawing` set to In words in the Describe and Batch tabs reads the
 description from the speaker's eye, writes what that eye sees as DDL directly,
 and corrects it once beside its drawing (SPEC §12.6.7; the run option `route`).
-The composition reading, the laws and the colors are not passed through. The
-sketch on passes through the reading, which is saved as the sketch text and can
+When composition and laws are selected, the run decides them from the description
+and applies colors after writing and review. The sketch on passes through the reading, which is saved as the sketch text and can
 be edited. The record `description_ddl` is kept in the work's saved context; the
 DB's shape is unchanged.
 
@@ -417,7 +417,7 @@ the complete suite remains a local gate;
 **(5) internal operational scripts**, which are maintained outside the product repository and are not CI inputs.
 **The population is not the same as a full local run.**
 
-Future real-provider tests and comparisons use Sign in with ChatGPT / GPT-6-Luna (`chatgpt:gpt-6-luna`) as Primary and Gemini API (Cloud) / Gemma 4 31B IT (`gemini:gemma-4-31b-it`) as Secondary, and Sign in with ChatGPT / GPT-6.1-Sol (`chatgpt:gpt-6.1-sol`) and GPT-6-Astra (`chatgpt:gpt-6-astra`) as the Vision models for tests that read pictures. Exclude NVIDIA NIM from candidates, defaults, fallbacks, and Vision evaluation. Select the model explicitly and stop on connection failure. See the [AI CLI testing procedure](manual/en/cli-reference-for-ai.md). Keep the product's NIM connection features and regression tests that check its wire format with mocks.
+For future real-provider tests and comparisons, follow the model table in the [AI CLI testing procedure](manual/en/cli-reference-for-ai.md), select the model explicitly, and stop on connection failure. Exclude NVIDIA NIM from candidates, defaults, fallbacks, and Vision evaluation. Keep the product's NIM connection features and regression tests that check its wire format with mocks.
 
 ### On open issues
 

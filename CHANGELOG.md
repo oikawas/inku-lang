@@ -10,6 +10,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Docs: aligned the README and PROJECT_CONTEXT vocabulary and line and arc descriptions with Saijiki v4 and the current specification.
 
+- Documentation: aligned the AI testing model table and examples with the current policy and corrected the description of drawing routes and app features.
+
 - Android: removed the unused `descriptionLabelSpans` JNI entry; the shared core's source-label function remains.
 
 - Android: removed the unused `retouch` JNI entry; the shared core function remains.

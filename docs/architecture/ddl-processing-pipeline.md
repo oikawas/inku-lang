@@ -4,9 +4,11 @@ The normal Server, Web, Android, and macOS paths use the same shared-Rust author
 
 ## Stages and owners
 
+For a description drawn In words, the order is sketch (optional), composition and laws (when selected), writing the instructions, review (optional), colors (when composition and laws are selected), compile and draw. The Stage 1, composition, laws and colors rows below principally describe the With a plan route. See SPEC §12.6.7.
+
 | Stage | Input → output | Contract | Owning module |
 |---|---|---|---|
-| Host input | Description, image (the Server/Web image tab), direct DDL, or the laws move from a saved work (Android and macOS; the Server removed it on 2026-11-13) → typed command | Only a description start, an image start and the laws move request model stages. The description reaches the core with leading numbers and bracketed comments cut, while the work keeps it as written (Server). Direct DDL is never sent back through prose | Server / Android / macOS pipeline host |
+| Host input | Description, image, or direct DDL → typed command | Description and image starts request model stages. The description reaches the core with leading numbers and bracketed comments cut, while the work keeps it as written (Server). Direct DDL is never sent back through prose | Server / Android / macOS pipeline host |
 | Authoring state machine | Snapshot + command/effect result → next snapshot + event + at most one effect | Deterministic. Provider transport and persistence leave core as typed effects; core decides retry, fallback, and authority transitions | `core/crates/inku-pipeline` |
 | Color catalog selection effect (optional) | Description + catalog candidates → catalog ID | Only for a description start with `catalog_mode=auto`. Failure or an exhausted budget falls back to `default`, records `auto_fallback_default`, and continues | `inku-pipeline` prompt/action; host provider adapter |
 | Sketch effect (optional) | Description → a supplement about place and light | Only when the author chooses it. It never rewrites the description; a failure continues as `fallback` with the description alone | `inku-pipeline` prompt/action; host provider adapter |

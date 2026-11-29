@@ -8,12 +8,13 @@
 
 | 用途 | 接続とモデル | 明示するモデル参照 |
 |---|---|---|
-| Primary | ChatGPT でサインイン / GPT-6-Luna | `chatgpt:gpt-6-luna` |
+| Primary | ChatGPT でサインイン / GPT-6.2-Sol | `chatgpt:gpt-6.2-sol` |
 | Secondary | Gemini API（Cloud）/ Gemma 4 31B IT | `gemini:gemma-4-31b-it` |
+| Quick | ChatGPT でサインイン / GPT-6.1-Terra | `chatgpt:gpt-6.1-terra` |
 | Vision | ChatGPT でサインイン / GPT-6.1-Sol | `chatgpt:gpt-6.1-sol` |
 | Vision | ChatGPT でサインイン / GPT-6-Astra | `chatgpt:gpt-6-astra` |
 
-Visionの2つは、画像を読ませる試験に使います（出力画像の確認にVisionを併用する場合など）。
+Visionの2つは、画像を読ませる試験にこの順で使います（出力画像の確認にVisionを併用する場合など）。GPT-6-Luna は作者が名指す時だけ使います。
 
 実行前に本人の接続・公開モデル・利用枠を確認します。ChatGPT でサインインの接続条件は[接続ガイド](../../docs/guide/chatgpt-plan.ja.md)に従います。SecondaryはGemini APIの接続であり、NIMの`google/`付きIDやローカルGemmaへ読み替えません。モデルを明示できない入口や接続失敗では実行を止め、NIMへ切り替えません。比較では同じ記述とseed等の条件を固定し、実際のprovider・モデル・結果を記録します。
 
@@ -38,7 +39,7 @@ uv run inku-cli me
 指示文（詞書）をもとに最初の作品を生成し、サーバーの履歴に保存します。
 
 ```sh
-uv run inku-cli paint "白い余白に、黒い太筆の波線を一本引く。" --stage1-model chatgpt:gpt-6-luna -o ./test_output --png --save-history
+uv run inku-cli paint "白い余白に、黒い太筆の波線を一本引く。" --stage1-model chatgpt:gpt-6.2-sol -o ./test_output --png --save-history
 ```
 `--stage1-model`は描画モデル（指示書を書く工程と補完に共通。引数の名は以前の`Stage 1`の名のまま）を指定します。Secondaryを試すときは`gemini:gemma-4-31b-it`を明示します。省略してサーバーや保存済みCLI設定の既定へ委ねません。
 
@@ -111,7 +112,7 @@ uv run inku-cli lineage show PARENT_ID
 | `--catalog-mode` | `fixed` | ユーザー設定 |
 
 ```sh
-uv run inku-cli paint "TEXT" --stage1-model chatgpt:gpt-6-luna --sketch --catalog-mode auto -o ./out --png
+uv run inku-cli paint "TEXT" --stage1-model chatgpt:gpt-6.2-sol --sketch --catalog-mode auto -o ./out --png
 ```
 
 変奏は廃止しました。旧強度・seedの旗を使わないでください。推敲は配置・色カタログの2操作です（タッチと読み取りは2026-10-14に削除）。保存済みの変奏情報は旧作品の記録として保持し、新規要求や保存には渡しません。pipelineの作品IDとScoreの揺らぎは別の契約で、変更しません。
@@ -138,7 +139,7 @@ uv run inku-cli paint "TEXT" --stage1-model chatgpt:gpt-6-luna --sketch --catalo
 * **`inspect <TEXT> --models <MODEL_A,MODEL_B,...> -o DIR [--png]`**
   * 同一の入力テキストに対して、指定した複数の LLM モデルを順に（並行ではなく）実行し、それぞれの DDL 解釈と描画ファイルをローカルに一括保存します。各モデルを、指示書を書く工程と補完の全てに使います。
   * どの LLM モデルが最も表現力に富む出力を生み出せるかを AI が検証・比較する際に使用します。
-  * 今後の比較対象は`--models chatgpt:gpt-6-luna,gemini:gemma-4-31b-it`です。NIMは含めません。
+  * 今後の比較対象は`--models chatgpt:gpt-6.2-sol,gemini:gemma-4-31b-it`です。NIMは含めません。
 
 ### 4. `review`
 * **`review evaluate <PNG_FILE> [--model M] [--prompt P]`**

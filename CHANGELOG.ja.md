@@ -10,6 +10,8 @@
 
 - 文書：README と PROJECT_CONTEXT の語彙と線・弧の説明を歳時記 v4 と現行仕様に合わせました。
 
+- 文書：AI テストのモデル表と例を現在の決まりに揃え、描画経路と各アプリの機能の説明を現行の仕様に合わせました。
+
 - Android：使われなくなった `descriptionLabelSpans` の JNI 入口を外しました。共通 core の出典の札の機能は残します。
 
 - Android：使われなくなった `retouch` の JNI 入口を外しました。共通 core の機能は残します。

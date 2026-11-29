@@ -83,10 +83,10 @@ canvases for portrait phones, and chooses the surrounding background from the
 rendered image background.  White-background images use the dark app
 background; black-background images use a light background.
 
-The Android history view intentionally differs from the server/web UI.  It uses
-an adaptive thumbnail grid (the column count follows the width, with a 152dp minimum cell width; two columns on a Pixel 9 held upright) and omits trash, list view, bulk selection, user
-management, DB administration, plugin administration, and server log controls
-because the Android package is single-user and mobile-first.
+The Android history view offers a fixed three-column thumbnail grid and a list,
+with trash, restore, permanent deletion and bulk selection. As a single-user
+device app it does not offer the Server's user management, DB administration,
+plugin administration or server log controls. See [ANDROID_SPEC](../../android/ANDROID_SPEC.md).
 
 Android SVG/PNG export follows the server/web `CanvasPanel` intent.  SVG export
 is a menu with display, editable, compatibility, and live profiles.  PNG export is a

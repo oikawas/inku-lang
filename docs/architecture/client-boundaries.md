@@ -35,7 +35,7 @@ flowchart TB
     MACOS_HOST --> GRDB
 ```
 
-Web is the reference UI for Server works. The CLI measures the public API. Android and macOS are hosts that run every stage on the device. The same shared Rust core makes every decision about meaning from the description to the SVG, owns the rules of saved-work refinements, and builds provider request bodies and reads their answers on the Server, Android and macOS alike; the hosts hold only provider transport, persistence, and UI. There is no ordinary Android or macOS path that calls the Server API as its pipeline. Works written from an image (the image tab) exist only on Server/Web (and the CLI).
+Web is the reference UI for Server works. The CLI measures the public API. Android and macOS are hosts that run every stage on the device. The same shared Rust core makes every decision about meaning from the description to the SVG, owns the rules of saved-work refinements, and builds provider request bodies and reads their answers on the Server, Android and macOS alike; the hosts hold only provider transport, persistence, and UI. There is no ordinary Android or macOS path that calls the Server API as its pipeline. Works written from an image are available on Server, Web, the CLI, Android and Apple apps.
 
 ## Web internals
 
@@ -198,7 +198,7 @@ The Settings aggregate in `features/settings/state.svelte.ts` constructs navigat
 - Replay of a saved Score uses `renderSaved` under the restored resource policy. Only the device-only legacy 9:5 format uses `AndroidRenderHost` (the JNI `render`).
 - Engine identity and renderer reference come from the packaged Rust core; Kotlin keeps no version literal.
 - Ordinary screen display uses Skia from the shared `inku-display` (`AndroidDisplayRenderer`, `NativeDisplayBridge`), so works look as they do in the Web's Chrome. Thumbnails, refinement, and PNG export rasterize saved/current SVG through `inku-svg-raster`. There is no AndroidSVG or Kotlin renderer fallback.
-- Description runs go through the laws stage (`choose_laws`) and the color stage (`choose_colors`) after the composition reading, as on the Server (since 2026-10-21). Autonomous refinement (laws moves and juxtaposition moves) runs on the device with the shared core's `autonomous_refine` and `juxtaposition`, without calling the Server API. Android has no chunk move (2026-10-27); the Server's and the Web's chunk move was removed with autonomous refinement on 2026-11-13.
+- Description runs go through the laws stage (`choose_laws`) and the color stage (`choose_colors`) after the composition reading, as on the Server (since 2026-10-21). Autonomous refinement and juxtaposition were removed from all apps on 2026-11-13. Old work records remain readable.
 - Description identity `dh1`, render identity `rh3`, canonical JSON, and instruction-language normalization/detection call the shared core through `NativePipelineBridge` (JNI). Kotlin holds no copy of these rules; lineage canonical JSON uses the same entry point.
 - Saved-work touch, ground and color-arrangement options and replacements delegate to shared-core `inku.saved-variants.v1` through JNI `savedVariants`. Kotlin transports and saves JSON with large integers intact and holds no rule copy. A color child saves the core's `{color_arrangement_index, catalog_id}`.
 - Kotlin owns the UI, provider settings and transport, camera image preparation and the on-device local LLM, host options, Room/history, and JSON transport to the core. No migration rewrites stored hashes. The old Kotlin Stage 1 / 1.5 / 2 and Score coerce are retired, with no runtime fallback.
@@ -206,10 +206,10 @@ The Settings aggregate in `features/settings/state.svelte.ts` constructs navigat
 ## macOS boundary
 
 - Flow: `apple/Sources/InkuMac/` (SwiftUI) → `PipelineHost.swift` (`InkuHost`) → UniFFI (an XCFramework) → shared `inku-pipeline` / `inku-ddl` / `inku-render` / `inku-display` → GRDB (`InkuPersistence`). It never calls the Server API.
-- Work identity (`dh1`, `rh3`, canonical JSON), instruction language, description labels, saved-work touches, ground and color arrangement (`inku.saved-variants.v1`), juxtaposition (`inku.juxtaposition.v1`), autonomous refinement (`inku.autonomous-refine.v1`), and provider request bodies with the Sign in with ChatGPT requests, SSE and failure classes (`inku.provider-wire.v1`) call the shared core through UniFFI. Swift copies none of these rules.
+- Work identity (`dh1`, `rh3`, canonical JSON), instruction language, description labels, saved-work touches, ground and color arrangement (`inku.saved-variants.v1`), and provider request bodies with the Sign in with ChatGPT requests, SSE and failure classes (`inku.provider-wire.v1`) call the shared core through UniFFI. Swift copies none of these rules.
 - Description runs carry the laws stage and the color stage after the composition reading (as the Server's default).
 - Ordinary screen display uses Skia from `inku-display`. On Apple silicon, zoomed windows start `inku-display-gpu` as a separate process and pass window requests and pixels through its standard input and output (a GPU driver that ends that process does not end the app; the 100% picture stays on the CPU).
-- Swift owns the UI, provider settings and transport (URLSession, Keychain), GRDB persistence, host options, and the OS lifecycle. The macOS app's version (`apple/VERSION`, `apple/BUILD_NUMBER`) is numbered apart from Server/Web. The iPad and iPhone apps are not finished.
+- Swift owns the UI, provider settings and transport (URLSession, Keychain), GRDB persistence, host options, and the OS lifecycle. The macOS app's version (`apple/VERSION`, `apple/BUILD_NUMBER`) is numbered apart from Server/Web. There are also iPad and iPhone apps.
 
 ## Language and UI sources
 

@@ -8,12 +8,13 @@ Future tests and comparisons that call a real provider use these models (two rou
 
 | Role | Connection and model | Explicit model reference |
 |---|---|---|
-| Primary | Sign in with ChatGPT / GPT-6-Luna | `chatgpt:gpt-6-luna` |
+| Primary | Sign in with ChatGPT / GPT-6.2-Sol | `chatgpt:gpt-6.2-sol` |
 | Secondary | Gemini API (Cloud) / Gemma 4 31B IT | `gemini:gemma-4-31b-it` |
+| Quick | Sign in with ChatGPT / GPT-6.1-Terra | `chatgpt:gpt-6.1-terra` |
 | Vision | Sign in with ChatGPT / GPT-6.1-Sol | `chatgpt:gpt-6.1-sol` |
 | Vision | Sign in with ChatGPT / GPT-6-Astra | `chatgpt:gpt-6-astra` |
 
-The two Vision models are for tests that read pictures, such as Vision-assisted inspection of the exported pictures.
+Use the two Vision models in this order for tests that read pictures, such as Vision-assisted inspection of exported pictures. Use GPT-6-Luna only when the author names it.
 
 Before running, confirm the person's connection, published models, and available allowance. Follow the [connection guide](../../docs/guide/chatgpt-plan.md) for Sign in with ChatGPT requirements. Secondary uses the Gemini API connection; do not substitute NIM's `google/`-prefixed ID or a local Gemma. Stop if an entry point cannot select the model explicitly or its connection fails; do not switch to NIM. Keep the description, seeds, and other comparison conditions fixed, and record the actual provider, model, and result.
 
@@ -38,7 +39,7 @@ uv run inku-cli me
 Paint the first work from a description (Shikishi text) and save it to the server history.
 
 ```sh
-uv run inku-cli paint "Draw one wave line with a thick black brush on white space." --stage1-model chatgpt:gpt-6-luna -o ./test_output --png --save-history
+uv run inku-cli paint "Draw one wave line with a thick black brush on white space." --stage1-model chatgpt:gpt-6.2-sol -o ./test_output --png --save-history
 ```
 `--stage1-model` selects the drawing model, shared by writing the instructions and completion (the option keeps its earlier `Stage 1` name). Explicitly use `gemini:gemma-4-31b-it` when testing Secondary. Do not omit the selector and inherit a server or saved CLI default.
 
@@ -111,7 +112,7 @@ Compare the exported PNGs under the same viewing conditions. Check the descripti
 | `--catalog-mode` | `fixed` | user setting |
 
 ```sh
-uv run inku-cli paint "TEXT" --stage1-model chatgpt:gpt-6-luna --sketch --catalog-mode auto -o ./out --png
+uv run inku-cli paint "TEXT" --stage1-model chatgpt:gpt-6.2-sol --sketch --catalog-mode auto -o ./out --png
 ```
 
 Variation is retired. Do not use the old amplitude or seed flags. Refinement has two operations: placement and color catalog (touch and reading were removed on 2026-10-14). Saved variation metadata remains a historical record and is never sent in new requests or saves. Pipeline work IDs and Score variation are separate contracts and are unchanged.
@@ -138,7 +139,7 @@ Variation is retired. Do not use the old amplitude or seed flags. Refinement has
 * **`inspect <TEXT> --models <MODEL_A,MODEL_B,...> -o DIR [--png]`**
   * Runs the LLM backends one after another (not in parallel) to inspect and compare DDL interpretations and drawings for the same input text. Each model serves every stage that writes the instructions and completion.
   * Use it to compare which LLM model produces the most expressive output.
-  * Future comparisons use `--models chatgpt:gpt-6-luna,gemini:gemma-4-31b-it`. Do not include NIM.
+  * Future comparisons use `--models chatgpt:gpt-6.2-sol,gemini:gemma-4-31b-it`. Do not include NIM.
 
 ### 4. `review`
 * **`review evaluate <PNG_FILE> [--model M] [--prompt P]`**

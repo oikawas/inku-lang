@@ -4,9 +4,11 @@
 
 ## 段階と所有者
 
+記述からの「言葉で描く」は、写生（任意）→ 構図と法則（選択時）→ 指示書を書く → 見直し（任意）→ 配色（構図と法則の選択時）→ コンパイル → 描画の順。以下の Stage 1・構図・法則・配色の行は主に「型で描く」の経路を示す。詳細は SPEC §12.6.7。
+
 | 段階 | 入力 → 出力 | 契約 | 所有module |
 |---|---|---|---|
-| Host入力 | 記述、画像（Server・Webの画像タブ）、direct DDL、保存作品からの法則の手（Android・macOS。Serverは2026-11-13に外した） → typed command | 記述起点と画像起点と法則の手だけLLM段を要求する。記述は行頭の連番と角括弧のコメントを切ってからcoreへ渡し、作品には書いたままを残す（Server）。Direct DDLは自然文へ戻さない | Server / Android / macOS pipeline host |
+| Host入力 | 記述、画像、direct DDL → typed command | 記述起点と画像起点はLLM段を要求する。記述は行頭の連番と角括弧のコメントを切ってからcoreへ渡し、作品には書いたままを残す（Server）。Direct DDLは自然文へ戻さない | Server / Android / macOS pipeline host |
 | Authoring state machine | snapshot + command/effect result → next snapshot + event + 最大1 effect | 決定的。provider transportと保存はtyped effectとして外出しし、再試行・fallback・authority遷移はcoreが決める | `core/crates/inku-pipeline` |
 | 色カタログ選択 effect（任意） | 記述 + カタログ候補 → カタログID | `catalog_mode=auto`の記述起点だけ。失敗・予算切れは`default`へ落とし`auto_fallback_default`を記録して続行する | `inku-pipeline` prompt/action; host provider adapter |
 | 写生 effect（任意） | 記述 → 場所と光の補足文 | 作者が「あり」を選んだときだけ。記述を書き換えず、失敗しても`fallback`として記述だけで続行する | `inku-pipeline` prompt/action; host provider adapter |

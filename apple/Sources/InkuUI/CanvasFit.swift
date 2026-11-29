@@ -28,7 +28,17 @@ public enum CoreCanvasRatio {
     }
 }
 
-public enum CanvasFitChoice: Sendable, Equatable { case contain, paper, cancel }
+public enum CanvasFitChoice: Sendable, Equatable {
+    case contain, paper, unchanged, cancel
+
+    var manifestValue: String? {
+        switch self {
+        case .contain: "contain"
+        case .paper: "none"
+        case .unchanged, .cancel: nil
+        }
+    }
+}
 public enum CanvasFitPresentation: Sendable, Equatable { case workspace, editor }
 
 public struct CanvasFitQuestion: Identifiable, Sendable {

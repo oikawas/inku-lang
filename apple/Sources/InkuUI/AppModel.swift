@@ -1481,7 +1481,7 @@ public final class AppModel {
             var request = try bootstrap.request(inputMode: "ddl", source: source, description: "",
                 language: imported?.language ?? instructionLanguage(for: source), catalogID: catalogID, canvasID: paperID,
                 seed: seedText, wild: wild, settings: nextGenerationHostSettings, parentWorkID: nil, derivationKind: "new",
-                importedPlugins: imported?.plugins ?? [], canvasFit: fit == .contain ? "contain" : "stretch")
+                importedPlugins: imported?.plugins ?? [], canvasFit: fit.manifestValue)
             request = try await pinPersonalPlanRequests([request])[0]
             return await runAutomation(request: request, singleInputMode: "ddl") != nil
         } catch { report(error); return false }
@@ -1510,7 +1510,7 @@ public final class AppModel {
             var request = try bootstrap.request(inputMode: "ddl", source: source, description: work.effectiveSourceText,
                 language: work.instructionLangResolved ?? instructionLanguage(for: source), catalogID: catalog, canvasID: target,
                 seed: seed, wild: work.renderWild ?? false, settings: nextGenerationHostSettings, parentWorkID: work.id,
-                derivationKind: "ddl_edit", savedConfiguration: saved.configuration, canvasFit: fit == .contain ? "contain" : "stretch",
+                derivationKind: "ddl_edit", savedConfiguration: saved.configuration, canvasFit: fit.manifestValue,
                 parentCompositionSeed: work.compositionSeed, parentCatalogID: work.renderColorCatalogID ?? work.catalogID,
                 parentColorMap: work.renderColorMap.map { Data($0.utf8) }, parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy)
             request.completionRanges = saved.completionRanges
@@ -3186,11 +3186,11 @@ extension AppModel {
     private func chooseCanvasFit(source: String, language: String? = nil, recordedWork: SavedWork? = nil, paperID: String,
                                  presentation: CanvasFitPresentation) async -> CanvasFitChoice {
         guard let paper = canvases.first(where: { $0.id == paperID }),
-              let target = CanvasRatio(width: Int(paper.widthRatio), height: Int(paper.heightRatio)) else { return .paper }
+              let target = CanvasRatio(width: Int(paper.widthRatio), height: Int(paper.heightRatio)) else { return .unchanged }
         let recorded = recordedWork.flatMap { work in
             canvases.first { $0.id == (work.renderCanvasAspectID ?? work.renderCanvasAspect) }
         }.flatMap { CanvasRatio(width: Int($0.widthRatio), height: Int($0.heightRatio)) }
-        guard let basis = CoreCanvasRatio.declared(in: source, language: language ?? instructionLanguage(for: source)) ?? recorded, basis != target else { return .paper }
+        guard let basis = CoreCanvasRatio.declared(in: source, language: language ?? instructionLanguage(for: source)) ?? recorded, basis != target else { return .unchanged }
         guard canvasFitQuestion == nil else { return .cancel }
         let question = CanvasFitQuestion(ratio: basis, paper: paper, presentation: presentation)
         if let handler = canvasFitChoiceHandler {

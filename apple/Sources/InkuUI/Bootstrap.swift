@@ -318,30 +318,14 @@ struct Bootstrap: @unchecked Sendable {
             "route": .string(route), "reads_images": .bool(readsImages), "limits": .object(limits),
             "definitions": plugins["definitions"], "macro_summaries": plugins["macro_summaries"]])
         if let compositionSeed { input["composition_seed"] = .string(compositionSeed) }
-        if let fit = canvasFit ?? (inputMode == "image" ? "contain" : nil), fit != "stretch" { input["canvas_fit"] = .string(fit) }
+        if let fit = canvasFit ?? (inputMode == "image" ? "contain" : nil) { input["canvas_fit"] = .string(fit) }
         if let saved {
             let colorMap = try parentColorMap.map { try ExactJSON(data: $0) } ?? .null
             input["parent"] = .object(["config": saved, "composition_seed": parentCompositionSeed.map(ExactJSON.string) ?? .null,
                 "catalog_id": parentCatalogID.map(ExactJSON.string) ?? .null, "color_map": colorMap])
         }
         let result = try PipelineDefaults.call(input)
-        var config = result["config"]
-        if canvasFit == "stretch" {
-            // Temporary until core accepts an explicit request not to fit the canvas.
-            func withoutFit(_ value: ExactJSON) -> ExactJSON {
-                guard var fields = value.object else { return value }
-                fields.removeValue(forKey: "canvas_fit")
-                return .object(fields)
-            }
-            config["compiler"]["host"] = withoutFit(config["compiler"]["host"])
-            if let catalogs = config["catalogs"].array {
-                config["catalogs"] = .array(catalogs.map { item in
-                    var next = item
-                    next["resolved"] = withoutFit(item["resolved"])
-                    return next
-                })
-            }
-        }
+        let config = result["config"]
         let maps = result["color_maps"]
         var render = result["render"]
         if let parentRenderOptions { render["options"] = try ExactJSON(data: parentRenderOptions) }

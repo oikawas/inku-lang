@@ -127,18 +127,22 @@ final class ManifestBaselineAuditTests: XCTestCase {
                     let paperChild = try bootstrap.request(inputMode: "ddl", source: "place a circle.", description: "a circle", language: "en",
                         catalogID: "default", canvasID: "square", seed: "42", wild: false, settings: settings,
                         parentWorkID: "parent", derivationKind: "ddl_edit", savedConfiguration: parent.data,
-                        canvasFit: "stretch", parentCompositionSeed: "9", parentCatalogID: "default", parentColorMap: options["resolved_color_map"].data)
+                        canvasFit: "none", parentCompositionSeed: "9", parentCatalogID: "default", parentColorMap: options["resolved_color_map"].data)
                     let currentPaper = try JSONSerialization.jsonObject(with: paperChild.configuration)
                     let paperDiff = differences(oldPaper, currentPaper, path: "")
                     print("MANIFEST_PAPER_AUDIT fork read=\(read): \(paperDiff.count) \(paperDiff.joined(separator: ", "))")
                     XCTAssertEqual(paperDiff, ["/compiler/composition_seed"])
+                    XCTAssertNil(try ExactJSON(data: paperChild.configuration)["compiler"]["host"].object?["canvas_fit"])
+                    let inheritedDiff = differences(oldPaper, a, path: "")
+                    print("MANIFEST_NO_QUESTION fork read=\(read): \(inheritedDiff.count) \(inheritedDiff.joined(separator: ", "))")
+                    XCTAssertEqual(inheritedDiff, ["/compiler/composition_seed", "/compiler/host/canvas_fit"])
                     let auto = try bootstrap.request(inputMode: "description", source: "", description: "a circle", language: "en",
                         catalogID: "default", canvasID: "square", seed: "42", wild: false, settings: settings,
                         parentWorkID: "parent", derivationKind: "description_edit", catalogMode: "auto", savedConfiguration: parent.data,
-                        canvasFit: "stretch", parentCompositionSeed: "9", parentCatalogID: "default", parentColorMap: options["resolved_color_map"].data)
+                        canvasFit: "none", parentCompositionSeed: "9", parentCatalogID: "default", parentColorMap: options["resolved_color_map"].data)
                     let autoConfig = try ExactJSON(data: auto.configuration)
-                    XCTAssertNil(autoConfig["compiler"]["host"]["canvas_fit"].string)
-                    XCTAssertTrue(try XCTUnwrap(autoConfig["catalogs"].array).allSatisfy { $0["resolved"]["canvas_fit"] == .null })
+                    XCTAssertNil(autoConfig["compiler"]["host"].object?["canvas_fit"])
+                    XCTAssertTrue(try XCTUnwrap(autoConfig["catalogs"].array).allSatisfy { $0["resolved"].object?["canvas_fit"] == nil })
                 }
             }
         }

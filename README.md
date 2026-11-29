@@ -292,26 +292,27 @@ draw one orange thick swaying line from horizontal 0.78, vertical 0.743 to horiz
 The vocabulary dictionary (called **Saijiki** in the apps) holds a carefully chosen set of words. In the apps, choosing a word shows a sample drawing and what the word does, so you can write without memorizing the vocabulary.
 
 <details>
-<summary>The vocabulary (v3, 16 categories)</summary>
+<summary>The vocabulary (v4, 16 categories and relations)</summary>
 
 | Category | Words |
 |---|---|
-| forms | circle, ellipse, triangle, square, line, arc, free line, point, cloudform |
-| angles | horizontal, vertical, diagonal, rising, falling, rotated |
-| touches | silverpoint, pencil, pen, chalk, oil pastel, gouache, watercolor, oil paint, painting knife, etching, computer |
-| continuity | solid, dashed, dotted, dash-dot |
-| surfaces | empty, flat, sweep, brushmarks, grain, stipple, hatch, crosshatch, aquatint |
-| handling | dense, temperate, faint |
-| fineness | fine-grained, coarse-grained, packed, sparse |
-| underlayer | underpainted |
+| forms | circle, ellipse, triangle, square, line, arc, free line, point, cloudform, polygon, semicircle, crescent |
+| angles | horizontal, vertical, diagonal, rising, falling, left-rising, left-falling, rotated |
+| touches | silverpoint, pencil, pen, chalk, oil pastel, gouache, watercolor, oil paint, painting knife, etching, digital |
+| continuity | solid, dashed, dotted |
+| surfaces | empty, flat, sweep, brushmarks, grain, stipple, hatch, crosshatch, mezzotint |
+| handling | dense, moderate, faint, bleeding |
+| fineness | fine-grained, coarse-grained, packed, sparse, underpainted |
+| widths | very thin, thin, thick, very thick |
+| sizes | very small, small, normal-sized, large, very large |
 | grounds | paper, washi, ink wash ground, charcoal ground, canvas, drawing paper, mezzotint |
 | colors | white, black, blue, red, green, gray, yellow, orange, purple |
-| movements | narrowly, broadly, loosely, tightly, swaying, undulating, bleeding |
-| places | top, bottom, center, left-edge, right-edge, top-edge, bottom-edge, start, end, partway, corner |
+| movements | narrowly, broadly, loosely, tightly, swaying, undulating |
+| places | top, bottom, center, left-edge, right-edge, top-edge, bottom-edge, corner |
 | motions | place, line-up, draw, scatter, fill, tile |
 | order | alternating, in order |
-| proportions | tall, wide, full-width, half-width, semicircle, waxing, waning, crescent |
-| relations | along, not touching, touching, cutting, between, connected, resting on, inside, overlaps, crossing, mirrored |
+| proportions | tall, wide, full-width, half-width |
+| relations | along, not touching, cutting, between, touching, connected, resting on, inside, overlaps, crossing, mirrored |
 
 Color names are drawn with the colors of the chosen color catalog. Plugin words (such as `{stars}`) are macros: they only expand into combinations of core words; they do not change the core vocabulary. → [PLUGIN.md](PLUGIN.md)
 

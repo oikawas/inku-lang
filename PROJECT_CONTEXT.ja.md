@@ -94,7 +94,7 @@ JSON Scoreのキーは英語で統一する。
 - 品質指標、類似度、Vision所見は監査の鏡であり、生成ゲートや「最良枝」の自動選択に接続しない。
 - 言語上のmacroはdomain別codeや個別文法を足さず、一つの汎用`MacroDefinition`形式で
   記述する。保存済みMacro定義と旧作品のScore／SVGは互換性を保ち、新作の意味は共有compilerが決定する。
-- 語彙の正本は共有Rustの`core/crates/inku-ddl/assets/saijiki-v3.json`である。共有Stage 1 promptはそのprojectionを使い、Serverの表示表・Web／Android歳時記・referenceも同じ語彙へ揃える。
+- 語彙の正本は共有Rustの`core/crates/inku-ddl/assets/saijiki-v4.json`である。共有Stage 1 promptはそのprojectionを使い、Serverの表示表・Web／Android歳時記・referenceも同じ語彙へ揃える。
 - 日本語と英語の挙動を揃え、英語だけの要件を追加しない。
 - **エンジンは後戻りしない**（SPEC.ja §15.8）。
 過去の描画エンジンをシステムとして保持せず、版を選び直す機構も作らない。
@@ -123,22 +123,21 @@ Render Engine・DDL・Score・アプリ・配布物の現在の値と上げる�
 
 ### 語彙
 
-正本は共有Rustの `core/crates/inku-ddl/assets/saijiki-v3.json` で、Serverの `schema.py` の Literal と saijiki テーブル（`saijiki.py`）はその投影である。
+正本は共有Rustの `core/crates/inku-ddl/assets/saijiki-v4.json` で、Serverの `schema.py` の Literal と saijiki テーブル（`saijiki.py`）はその投影である。
 
-- 図形 10 — `line` / `circle` / `ellipse` / `triangle` / `square` / `polygon` / `arc` / `point` / `cloudform` / `free_line`
-- 線種 4 — `solid` / `dashed` / `dotted` / `dash_dot`
-- 道具 11 — `silverpoint` / `pencil` / `pen` / `chalk` / `oil_pastel` / `gouache` / `watercolor` / `oil_paint` / `painting_knife` / `etching` / `computer`（歳時記 v3。保存済みScoreは、再演だけのために退いた6つの値 `rotring` / `crayon` / `brush_thin` / `brush_thick` / `burin` / `drypoint` も持つ）
-- 細さ 4 — `fine` / `extra_fine` / `thick` / `extra_thick`（道具から独立した太さの軸。太い側は Score 0.16.0 以上）
-- 色 9 — `white` / `black` / `blue` / `red` / `green` / `gray` / `yellow` / `orange` / `purple`
-- 面の質感 9・面の向き 5・地の素材 7
+- かたち 12 — `円` / `楕円` / `三角` / `四角` / `線` / `弧` / `自由線` / `点` / `雲形` / `多角形` / `半円` / `三日月`
+- つらなり 3 — `実線` / `破線` / `点線`
+- てざわり 11 — `銀筆` / `鉛筆` / `ペン` / `チョーク` / `オイルパステル` / `ガッシュ` / `水彩` / `油彩` / `ペインティングナイフ` / `エッチング` / `デジタル`
+- ふとさ 4 — `ごく細い` / `細い` / `太い` / `ごく太い`
+- いろ 9 — `白` / `黒` / `青` / `赤` / `緑` / `灰` / `黄` / `橙` / `紫`
+- おもて 9 — `空` / `塗り` / `刷き` / `刷毛目` / `粒` / `点描` / `平行線` / `交差線` / `メゾチント`
+- じ 7 — `紙` / `和紙` / `薄墨地` / `木炭地` / `カンバス` / `画用紙` / `メゾチント`
 
 共有assetは単一の情報源で、Stage 1 の語彙projection・プラグインの閉包マーカー・relation の固定句・web と Android の歳時記表示・reference §1 をそこから導出する。
 語彙の変更は共有assetとその検査（`core/crates/inku-ddl/tests/saijiki_asset.rs` など）を経由する。
 歳時記のカテゴリと語は共有assetが持ち、そのうち`おもて`が閉じた図形の内側の在り方を言う（ddl-engine 15）。
 つらなりが線の在り方を言うのと対になる軸で、語は状態の名詞であって動作ではない。
-面の指定が閉じていない命令に付いたときは、共有compiler／lowererが対応する閉図形へ届け、成立する先が無ければ診断付きで省略する。
-**ただし `粒` と `にじみ` の 2 語は例外で、線や弧の上にそのまま残る**（ddl-engine 20）——
-この 2 語は内側の在り方ではなく痕の走り方を言うので、線が内側の代わりに持てるものだからである。
+閉じていない線・弧では `粒` と `刷き` が痕の在り方として残り、ほかの面の質は診断付きで省略する。`にじみ` は独立したさばきの語である。
 
 ### パイプラインの各層
 
@@ -154,8 +153,7 @@ Androidのmain preview、thumbnail、PNG exportはcanonicalな保存済み／現
 macOSの作品域は、WebのChromeと同じ見え方にするため、表示専用の`inku-display`（Skia）で描く。Apple Siliconの拡大した窓は、別のプロセス（`inku-display-gpu`）がSkiaのGraphite（GPU）で描く。
 **名前で呼んだ支持体は筆の走り方を変える** —— 地の 7 種はそれぞれ吸い方と歯の強さを持ち、
 その値が筆の合成へ渡るので、同じ記述でも和紙とカンバスでは痕が違う形で出る。
-`面: 粒` と `面: にじみ` は線や弧に付いたとき、その 1 命令だけ紙を強く働かせる指示として読まれ（上限 3.0 倍）、
-面を持てない図形に落ちてきた面の語ではなくなる。
+線・弧に添えた `粒` はその痕の支持体の歯を上げ、`刷き` は紙の性質を変えず幅 3.0 倍の帯を作る（太い線・弧の扱いは SPEC §3.1）。
 面の質感（平行線・交差線）は行の両端を輪郭で切るので、それを持つ図形の中だけに残る。
 切るのは描く前の座標計算なので、フィルタを使わない profile でも同じ形に収まり、
 角度・間隔・濃さの傾きは切る前と 1 つも変わらない。

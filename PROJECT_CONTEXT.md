@@ -123,7 +123,7 @@ Never infer parentage from similarity, time, or matching hashes.
 - Metrics, similarity, and vision reviews are diagnostic mirrors, not generation gates or automatic best-branch selectors.
 - Language-level macros use one generic `MacroDefinition` format rather than domain-specific code
   or grammars. Saved Macro definitions and old Score/SVG artifacts retain compatibility; the shared compiler determines new-work meaning.
-- The shared Rust asset `core/crates/inku-ddl/assets/saijiki-v3.json` is the vocabulary authority. Shared Stage 1 prompts use its projection; the Server display table, Web/Android Saijiki, and reference follow the same vocabulary.
+- The shared Rust asset `core/crates/inku-ddl/assets/saijiki-v4.json` is the vocabulary authority. Shared Stage 1 prompts use its projection; the Server display table, Web/Android Saijiki, and reference follow the same vocabulary.
 - Japanese and English behavior must stay aligned.
 Do not introduce English-only requirements.
 - **The engine does not go backwards** (SPEC "Design Principles", principle 9).
@@ -154,15 +154,16 @@ The current values of Render Engine, DDL, Score, the application, and the distri
 
 ### Vocabulary
 
-The shared Rust asset `core/crates/inku-ddl/assets/saijiki-v3.json` is canonical; the Literals in
+The shared Rust asset `core/crates/inku-ddl/assets/saijiki-v4.json` is canonical; the Literals in
 the Server's `schema.py` and the saijiki table (`saijiki.py`) are projections of it.
 
-- 10 primitives — `line` / `circle` / `ellipse` / `triangle` / `square` / `polygon` / `arc` / `point` / `cloudform` / `free_line`
-- 4 line styles — `solid` / `dashed` / `dotted` / `dash_dot`
-- 11 tools — `silverpoint` / `pencil` / `pen` / `chalk` / `oil_pastel` / `gouache` / `watercolor` / `oil_paint` / `painting_knife` / `etching` / `computer` (Saijiki v3; saved Scores also keep the six retired values `rotring` / `crayon` / `brush_thin` / `brush_thick` / `burin` / `drypoint`, which only replay)
-- 4 thinness values — `fine` / `extra_fine` / `thick` / `extra_thick` (an axis independent of the tool; the thick side from Score 0.16.0)
-- 9 colors — `white` / `black` / `blue` / `red` / `green` / `gray` / `yellow` / `orange` / `purple`
-- 9 surface textures, 5 surface directions, 7 ground materials
+- forms 12 — `circle` / `ellipse` / `triangle` / `square` / `line` / `arc` / `free line` / `point` / `cloudform` / `polygon` / `semicircle` / `crescent`
+- continuity 3 — `solid` / `dashed` / `dotted`
+- touches 11 — `silverpoint` / `pencil` / `pen` / `chalk` / `oil pastel` / `gouache` / `watercolor` / `oil paint` / `painting knife` / `etching` / `digital`
+- widths 4 — `very thin` / `thin` / `thick` / `very thick`
+- colors 9 — `white` / `black` / `blue` / `red` / `green` / `gray` / `yellow` / `orange` / `purple`
+- surfaces 9 — `empty` / `flat` / `sweep` / `brushmarks` / `grain` / `stipple` / `hatch` / `crosshatch` / `mezzotint`
+- grounds 7 — `paper` / `washi` / `ink wash ground` / `charcoal ground` / `canvas` / `drawing paper` / `mezzotint`
 
 The shared asset is a single source: the Stage 1 vocabulary projection, plugin closure markers, relation
 phrases, the web and Android Saijiki displays, and reference §1 are all derived from it.
@@ -170,11 +171,7 @@ Vocabulary changes go through the shared asset and its checks (such as
 `core/crates/inku-ddl/tests/saijiki_asset.rs`).
 The shared asset holds the saijiki's categories and words, and among them `おもて` / surfaces says how the inside of a
 closed shape is (ddl-engine 15) — the counterpart to continuity, which says how a line is, with
-state nouns rather than actions. A surface attached to an instruction that encloses nothing is delivered
-by the shared compiler and lowerer to the corresponding closed shape, or omitted with a diagnostic where there is none. **The two words 粒 (grain)
-and にじみ (bleed) are the exception and stay on the line or arc they landed on** (ddl-engine 20):
-they say how the mark runs rather than how an inside is, which is what a line has instead of an
-inside.
+state nouns rather than actions. On lines and arcs, grain and sweep remain as ways the mark is made; other surface textures are omitted with a diagnostic. Bleed is an independent handling word.
 
 ### Pipeline layers
 
@@ -190,9 +187,7 @@ separate `inku-svg-raster` (`resvg`) crate. Pixels are derived presentation; SVG
 The macOS work area is drawn by the display-only `inku-display` (Skia) crate, so it looks as the Web does in Chrome. On Apple silicon, zoomed windows are drawn with Skia's Graphite (GPU) by a separate process (`inku-display-gpu`).
 **A sheet called by name changes how the brush runs**: each of the seven grounds carries its own
 absorbency and tooth, and those values reach the stroke synthesizer, so the same description leaves
-a different mark on washi than on canvas. `面: 粒` and `面: にじみ` on a line or an arc are read as
-that one instruction working the sheet harder (capped at 3.0x), rather than as a surface that landed
-on a shape with no inside.
+a different mark on washi than on canvas. Grain on a line or arc increases the support's tooth for that mark; sweep leaves the paper unchanged and makes a band 3.0 times the width (see SPEC §3.1 for thick lines and arcs).
 A surface texture (hatch, crosshatch) has each row clipped at its ends to the outline, so it stays
 inside the shape that carries it. The clipping happens in the coordinates before anything is drawn,
 so a profile that uses no filters keeps the same shape, and the angle, spacing, and density gradient

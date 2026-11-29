@@ -5,7 +5,8 @@
 //! `reads_images`. Optional canvas, fit and composition seed override a
 //! parent's values; optional limits, plugin definitions, summaries and
 //! installation overrides supply the remaining host decisions. `parent`
-//! holds an optional saved `config` and its recorded `composition_seed`.
+//! holds an optional saved `config`, `composition_seed`, and the
+//! `catalog_id` and `color_map` recorded when the parent was drawn.
 //! The answer carries `config`, `color_maps`, `catalog_id` and the initial
 //! `render` template. After delivery, `render_options` completes that
 //! template from the delivery's `compiler_options` and the `color_maps`,
@@ -33,6 +34,10 @@ struct Parent {
     config: Option<Value>,
     #[serde(default)]
     composition_seed: Option<String>,
+    #[serde(default)]
+    catalog_id: Option<String>,
+    #[serde(default)]
+    color_map: Option<BTreeMap<String, String>>,
 }
 
 #[derive(Deserialize)]
@@ -78,10 +83,6 @@ fn seed(value: &str, field: &str) -> Result<String, Refused> {
 fn call(action: &str, mut input: Map<String, Value>) -> Result<Value, Refused> {
     input.insert("action".into(), json!(action));
     crate::shipping_defaults::answer(action, &input).expect("known shared action")
-}
-
-fn color_catalog(id: &str) -> Result<Value, Refused> {
-    call("color_catalog", Map::from_iter([("id".into(), json!(id))]))
 }
 
 fn palette(
@@ -296,25 +297,45 @@ fn manifest(request: Request) -> Result<Value, Refused> {
         .as_deref()
         .or_else(|| host.get("resolved_catalog_id").and_then(Value::as_str))
         .unwrap_or("default");
-    let selected = color_catalog(catalog_id)?;
-    if !selected["renamed_from"].is_null() {
-        return Err(refused("unknown_color_catalog", catalog_id));
-    }
-    let selected_id = selected["catalog_id"]
-        .as_str()
-        .ok_or_else(|| invalid("catalog id"))?
-        .to_owned();
     let all = call("color_catalogs", Map::new())?;
-    let catalogs = all["catalogs"]
+    let current = all["catalogs"]
         .as_array()
         .ok_or_else(|| invalid("catalogs"))?;
+    let current_catalog = current.iter().find(|catalog| catalog["id"] == catalog_id);
+    let eligible_parent = request.catalog.mode == "fixed"
+        && request
+            .parent
+            .as_ref()
+            .is_some_and(|parent| parent.catalog_id.as_deref() == Some(catalog_id));
+    let (selected_id, snapshot) = if current_catalog.is_some() {
+        (catalog_id.to_owned(), None)
+    } else if eligible_parent {
+        match request
+            .parent
+            .as_ref()
+            .and_then(|parent| parent.color_map.as_ref())
+        {
+            Some(map) => (
+                catalog_id.to_owned(),
+                Some(json!({"id":catalog_id,"render_color_map":map,"palette":[]})),
+            ),
+            None => ("default".to_owned(), None),
+        }
+    } else {
+        return Err(refused("unknown_color_catalog", catalog_id));
+    };
+    let catalogs = if let Some(snapshot) = snapshot {
+        vec![snapshot]
+    } else {
+        current.clone()
+    };
     let background = host.get("background").cloned().unwrap_or(json!("white"));
     let use_paints = config.get("colors").is_some_and(|v| !v.is_null());
     let mut resolved = BTreeMap::new();
     let mut color_maps = Map::new();
     let registry_digest =
         inku_score::canvas_format_registry_digest().map_err(|_| invalid("canvas registry"))?;
-    for catalog in catalogs {
+    for catalog in &catalogs {
         let id = catalog["id"]
             .as_str()
             .ok_or_else(|| invalid("catalog id"))?;

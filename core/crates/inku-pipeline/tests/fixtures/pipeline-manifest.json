@@ -363,6 +363,255 @@
       },
       "outcome": "refused",
       "code": "unknown_color_catalog"
+    },
+{
+  "id": "retired-saved-config",
+  "parent_from": "description-fixed",
+  "parent_seed": "17",
+  "parent_catalog_id": "desert_mineral",
+  "parent_color_map": {
+    "white": "#fffdfa",
+    "black": "#131313",
+    "red": "#ae321f",
+    "blue": "#315397",
+    "palette:earth": "#9c6c42",
+    "palette:blue": "#4060af"
+  },
+  "request": {
+    "action": "pipeline_manifest",
+    "kind": "ddl",
+    "language": "en",
+    "canvas_format_id": null,
+    "catalog": {
+      "id": "desert_mineral",
+      "mode": "fixed"
+    },
+    "render_seed": "123",
+    "composition_read": true,
+    "route": "stages",
+    "reads_images": false
+  },
+  "at": {
+    "/catalog_id": "desert_mineral",
+    "/config/compiler/host/resolved_catalog_id": "desert_mineral",
+    "/config/compiler/composition_seed": "17",
+    "/color_maps/desert_mineral": {
+      "white": "#fffdfa",
+      "black": "#131313",
+      "red": "#ae321f",
+      "blue": "#315397",
+      "palette:earth": "#9c6c42",
+      "palette:blue": "#4060af"
+    },
+    "/config/compiler/host/palette/paints": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+},
+    {
+      "id": "retired-snapshot",
+  "request": {
+    "action": "pipeline_manifest",
+    "kind": "description",
+    "language": "ja",
+    "canvas_format_id": null,
+    "catalog": {
+      "id": "desert_mineral",
+      "mode": "fixed"
+    },
+    "render_seed": "123",
+    "composition_read": true,
+    "route": "stages",
+    "reads_images": false,
+    "parent": {
+      "config": null,
+      "composition_seed": null,
+      "catalog_id": "desert_mineral",
+      "color_map": {
+        "white": "#fffdfa",
+        "black": "#131313",
+        "red": "#ae321f",
+        "blue": "#315397",
+        "palette:earth": "#9c6c42",
+        "palette:blue": "#4060af"
+      }
     }
+  },
+  "at": {
+    "/catalog_id": "desert_mineral",
+    "/config/compiler/host/resolved_catalog_id": "desert_mineral",
+    "/color_maps/desert_mineral": {
+      "white": "#fffdfa",
+      "black": "#131313",
+      "red": "#ae321f",
+      "blue": "#315397",
+      "palette:earth": "#9c6c42",
+      "palette:blue": "#4060af"
+    },
+    "/config/compiler/host/palette/paints": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+},
+{
+      "id": "renamed-parent-snapshot",
+  "request": {
+    "action": "pipeline_manifest",
+    "kind": "description",
+    "language": "ja",
+    "canvas_format_id": null,
+    "catalog": {
+      "id": "egyptian",
+      "mode": "fixed"
+    },
+    "render_seed": "123",
+    "composition_read": true,
+    "route": "stages",
+    "reads_images": false,
+    "parent": {
+      "config": null,
+      "composition_seed": null,
+      "catalog_id": "egyptian",
+      "color_map": {
+        "white": "#fffdfa",
+        "black": "#131313",
+        "red": "#ae321f",
+        "blue": "#315397",
+        "palette:earth": "#9c6c42",
+        "palette:blue": "#4060af"
+      }
+    }
+  },
+  "at": {
+    "/catalog_id": "egyptian",
+    "/config/compiler/host/resolved_catalog_id": "egyptian",
+    "/color_maps/egyptian": {
+      "white": "#fffdfa",
+      "black": "#131313",
+      "red": "#ae321f",
+      "blue": "#315397",
+      "palette:earth": "#9c6c42",
+      "palette:blue": "#4060af"
+    },
+    "/config/compiler/host/palette/paints": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+},
+{
+  "id": "retired-no-snapshot",
+  "request": {
+    "action": "pipeline_manifest",
+    "kind": "description",
+    "language": "ja",
+    "canvas_format_id": null,
+    "catalog": {
+      "id": "desert_mineral",
+      "mode": "fixed"
+    },
+    "render_seed": "123",
+    "composition_read": true,
+    "route": "stages",
+    "reads_images": false,
+    "parent": {
+      "config": null,
+      "composition_seed": null,
+      "catalog_id": "desert_mineral",
+      "color_map": null
+    }
+  },
+  "at": {
+    "/catalog_id": "default",
+    "/config/compiler/host/resolved_catalog_id": "default"
+  }
+},
+{
+  "id": "retired-wrong-parent",
+  "request": {
+    "action": "pipeline_manifest",
+    "kind": "description",
+    "language": "ja",
+    "canvas_format_id": null,
+    "catalog": {
+      "id": "desert_mineral",
+      "mode": "fixed"
+    },
+    "render_seed": "123",
+    "composition_read": true,
+    "route": "stages",
+    "reads_images": false,
+    "parent": {
+      "config": null,
+      "composition_seed": null,
+      "catalog_id": "other",
+      "color_map": {
+        "white": "#fffdfa",
+        "black": "#131313",
+        "red": "#ae321f",
+        "blue": "#315397",
+        "palette:earth": "#9c6c42",
+        "palette:blue": "#4060af"
+      }
+    }
+  },
+  "outcome": "refused",
+  "code": "unknown_color_catalog"
+},
+{
+  "id": "retired-auto",
+  "request": {
+    "action": "pipeline_manifest",
+    "kind": "description",
+    "language": "ja",
+    "canvas_format_id": null,
+    "catalog": {
+      "id": "desert_mineral",
+      "mode": "auto"
+    },
+    "render_seed": "123",
+    "composition_read": true,
+    "route": "stages",
+    "reads_images": false,
+    "parent": {
+      "config": null,
+      "composition_seed": null,
+      "catalog_id": "desert_mineral",
+      "color_map": {
+        "white": "#fffdfa",
+        "black": "#131313",
+        "red": "#ae321f",
+        "blue": "#315397",
+        "palette:earth": "#9c6c42",
+        "palette:blue": "#4060af"
+      }
+    }
+  },
+  "outcome": "refused",
+  "code": "unknown_color_catalog"
+}
   ]
 }

@@ -8,10 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Web: batch input now follows the shared core's line breaks and whitespace rules. NEL, line separator and paragraph separator also count as breaks, keeping line numbers aligned with the lines drawn.
-
-- Core: `batch_lines` now normalizes and numbers physical batch-input lines. NEL, line separator and paragraph separator are treated as line breaks alongside CRLF, CR and LF; batch prompt history uses the same rule.
-
 - Android: removed the unused `descriptionLabelSpans` JNI entry; the shared core's source-label function remains.
 
 - Android: removed the unused `retouch` JNI entry; the shared core function remains.
@@ -869,6 +865,11 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.440 (2026-11-29 / Build 1516)
+
+- Web: batch input now follows the shared core's line breaks and whitespace rules. NEL, line separator and paragraph separator also count as breaks, keeping line numbers aligned with the lines drawn.
+- Core: `batch_lines` now normalizes and numbers physical batch-input lines. NEL, line separator and paragraph separator are treated as line breaks alongside CRLF, CR and LF; batch prompt history uses the same rule.
 
 ## v2.15.439 (2026-11-29 / Build 1515)
 

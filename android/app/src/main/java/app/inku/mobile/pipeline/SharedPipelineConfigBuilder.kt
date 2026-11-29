@@ -17,7 +17,7 @@ internal fun compositionForModel(modelId: String): JSONObject =
  * A paint the catalog does not name is null.
  */
 internal fun paintNames(catalog: ColorCatalog, palette: JSONObject, language: String): JSONArray {
-    val names = ColorCatalogs.paletteFor(catalog.id).entries.mapIndexed { index, (name, code) ->
+    val names = catalog.palette.entries.mapIndexed { index, (name, code) ->
         code.lowercase() to if (language == "ja") catalog.paletteNamesJa.getOrNull(index) ?: name else name
     }.toMap()
     val observations = palette.optJSONArray("observations") ?: JSONArray()

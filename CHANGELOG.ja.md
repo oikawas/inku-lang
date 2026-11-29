@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- core：`pipeline_defaults` の `limits.bytes_per_mark` に、描画上限の設定画面で SVG 容量の目安に使うチョークとペインティングナイフの値を足しました。
+
 - Android：使われなくなった `descriptionLabelSpans` の JNI 入口を外しました。共通 core の出典の札の機能は残します。
 
 - Android：使われなくなった `retouch` の JNI 入口を外しました。共通 core の機能は残します。

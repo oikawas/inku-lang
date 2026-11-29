@@ -51,6 +51,19 @@
       "at": {
         "/config/compiler/composition_seed": "9",
         "/config/compiler/host/canvas_fit": "contain",
+        "/config/catalogs/0/resolved/canvas_fit": "contain",
+        "/config/catalogs/1/resolved/canvas_fit": "contain",
+        "/config/catalogs/2/resolved/canvas_fit": "contain",
+        "/config/catalogs/3/resolved/canvas_fit": "contain",
+        "/config/catalogs/4/resolved/canvas_fit": "contain",
+        "/config/catalogs/5/resolved/canvas_fit": "contain",
+        "/config/catalogs/6/resolved/canvas_fit": "contain",
+        "/config/catalogs/7/resolved/canvas_fit": "contain",
+        "/config/catalogs/8/resolved/canvas_fit": "contain",
+        "/config/catalogs/9/resolved/canvas_fit": "contain",
+        "/config/catalogs/10/resolved/canvas_fit": "contain",
+        "/config/catalogs/11/resolved/canvas_fit": "contain",
+        "/config/catalogs/12/resolved/canvas_fit": "contain",
         "/config/catalog_seed": "42",
         "/config/description_ddl/review": true,
         "/config/catalogs/0/resolved/catalog_mode": "explicit",
@@ -73,6 +86,24 @@
         "/options/canvas/width":1618, "/options/resolved_color_map/blue":"#005bae",
         "/options/composition_seed":"9", "/options/error_policy":"omit_and_continue"},
       "map_lengths": {"/options/resolved_color_map":19}
+    },
+    {
+      "id": "render-with-custom-template",
+      "manifest_from": "description-auto",
+      "delivery_catalog_index": 9,
+      "request": {"action":"render_options","render":{"options":{"canvas":{"width":800,"height":800},
+        "svg_profile":"print","wild":true},"clip":{"max_nodes":"7"}}},
+      "at": {"/options/catalog_id":"sea_stone", "/options/canvas/width":1294,
+        "/options/canvas/height":800, "/options/svg_profile":"print", "/options/wild":true,
+        "/options/resolved_color_map/blue":"#005bae", "/clip/max_nodes":"7"}
+    },
+    {
+      "id": "render-template-round-even",
+      "manifest_from": "description-auto",
+      "delivery_catalog_index": 9,
+      "request": {"action":"render_options","render":{"options":{"canvas":{"width":250,"height":250},
+        "svg_profile":"display"},"clip":{}}},
+      "at": {"/options/canvas/width":404, "/options/canvas/height":250}
     },
     {
       "id": "render-without-map",

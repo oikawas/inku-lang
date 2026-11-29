@@ -8,6 +8,10 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Core: `pipeline_manifest` puts the requested canvas fit on every automatic color-catalog candidate. The Server currently loses that fit when a different candidate is selected during drawing; switching to the core entry will preserve it.
+
+- Core: `render_options` optionally accepts a host render template, retaining its height, SVG profile and clip while calculating the paper width.
+
 - Core: `pipeline_manifest` returns a render template, and `render_options` completes it from the delivery's compiler options and color maps so an automatically selected catalog supplies the rendering colors.
 
 - Core: `color_catalogs` now returns the reference order of color keys as `color_key_order`.

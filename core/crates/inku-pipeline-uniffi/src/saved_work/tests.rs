@@ -355,6 +355,7 @@ fn shipping_defaults_answer_through_the_entry() {
     for text in [
         include_str!("../../../inku-pipeline/tests/fixtures/shipping-defaults.json"),
         include_str!("../../../inku-pipeline/tests/fixtures/settings-rules.json"),
+        include_str!("../../../inku-pipeline/tests/fixtures/color-catalogs.json"),
     ] {
         let fixture: Value = serde_json::from_str(text).unwrap();
         for case in fixture["cases"].as_array().unwrap() {
@@ -369,6 +370,16 @@ fn shipping_defaults_answer_through_the_entry() {
             } else if let Some(at) = case.get("at") {
                 for (pointer, expected) in at.as_object().unwrap() {
                     assert_eq!(answer.pointer(pointer), Some(expected), "{id} {pointer}");
+                }
+                if let Some(lengths) = case.get("map_lengths") {
+                    for (pointer, expected) in lengths.as_object().unwrap() {
+                        let object = answer.pointer(pointer).and_then(Value::as_object).unwrap();
+                        assert_eq!(
+                            object.len() as u64,
+                            expected.as_u64().unwrap(),
+                            "{id} {pointer}"
+                        );
+                    }
                 }
             } else {
                 let mut answer = answer;

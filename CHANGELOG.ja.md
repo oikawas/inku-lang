@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- core：色カタログ13種と改名表を共通 core に置き、`saved_work` の `color_catalogs`・`color_catalog` から色見本と描画用の対応表を取得できるようにしました。各 host の呼び替えはまだです。
+
 - Android：使われなくなった `descriptionLabelSpans` の JNI 入口を外しました。共通 core の出典の札の機能は残します。
 
 - Android：使われなくなった `retouch` の JNI 入口を外しました。共通 core の機能は残します。

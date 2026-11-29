@@ -6,13 +6,14 @@ use inku_pipeline::composition_rules::composition_rules_json;
 use inku_pipeline::provider_wire::provider_wire_json;
 use serde_json::{Value, json};
 
-const FIXTURES: [&str; 6] = [
+const FIXTURES: [&str; 7] = [
     include_str!("fixtures/declared-canvas-ratio.json"),
     include_str!("fixtures/derivation-kinds.json"),
     include_str!("fixtures/description-lock.json"),
     include_str!("fixtures/effect-table.json"),
     include_str!("fixtures/shipping-defaults.json"),
     include_str!("fixtures/settings-rules.json"),
+    include_str!("fixtures/color-catalogs.json"),
 ];
 
 fn ask(entry: &str, request: &Value) -> Value {
@@ -73,6 +74,19 @@ fn fixtures_agree_with_the_core() {
                         Some(expected),
                         "{entry} {id} {pointer}"
                     );
+                }
+                if let Some(lengths) = case.get("map_lengths") {
+                    for (pointer, expected) in lengths.as_object().expect("map lengths") {
+                        let object = payload
+                            .pointer(pointer)
+                            .and_then(Value::as_object)
+                            .expect("map");
+                        assert_eq!(
+                            object.len() as u64,
+                            expected.as_u64().unwrap(),
+                            "{entry} {id} {pointer}"
+                        );
+                    }
                 }
             } else {
                 assert_eq!(payload(entry, answer), case["result"], "{entry} {id}");

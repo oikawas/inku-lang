@@ -16,6 +16,9 @@
 //! | `pipeline_defaults` | the shipping defaults of the retry budgets, limits and sizes (`inku_pipeline::shipping_defaults`) |
 //! | `normalize_limits` | the render limits rounded (`mode` `round`) or refused (`refuse`) |
 //! | `normalize_svg_limit` | the generated SVG limit in MiB, rounded or refused |
+//! | `settings_defaults` | export, demo and history settings defaults and limits |
+//! | `normalize_export_templates`, `normalize_batch_prompt_history`, `normalize_demo_settings` | normalize in `refuse` or `round` mode |
+//! | `normalize_history_strip_fields` | restore the allowed strip fields and their order |
 //!
 //! Everything a refinement, redraw or export reads is a common field. A host keeps
 //! only its own records in `host`, which the core does not read. The bytes are the

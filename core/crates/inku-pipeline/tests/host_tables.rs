@@ -6,12 +6,13 @@ use inku_pipeline::composition_rules::composition_rules_json;
 use inku_pipeline::provider_wire::provider_wire_json;
 use serde_json::{Value, json};
 
-const FIXTURES: [&str; 5] = [
+const FIXTURES: [&str; 6] = [
     include_str!("fixtures/declared-canvas-ratio.json"),
     include_str!("fixtures/derivation-kinds.json"),
     include_str!("fixtures/description-lock.json"),
     include_str!("fixtures/effect-table.json"),
     include_str!("fixtures/shipping-defaults.json"),
+    include_str!("fixtures/settings-rules.json"),
 ];
 
 fn ask(entry: &str, request: &Value) -> Value {
@@ -60,6 +61,9 @@ fn fixtures_agree_with_the_core() {
             if outcome == "refused" {
                 if let Some(code) = case.get("code") {
                     assert_eq!(&answer["code"], code, "{entry} {id}");
+                }
+                if let Some(reason) = case.get("reason") {
+                    assert_eq!(&answer["reason"], reason, "{entry} {id}");
                 }
             } else if let Some(at) = case.get("at") {
                 let payload = payload(entry, answer);

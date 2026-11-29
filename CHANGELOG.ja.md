@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- core：`saved_work` の `pipeline_manifest` に、host が決めた言語・紙・色カタログ・seed・上限などから描く設定を組む処理を足しました。保存した設定の予算や段を引き継ぎ、親のはめ込みも保ちます。各 host の呼び替えはまだです。
+
 - core：色カタログ13種と改名表を共通 core に置き、`saved_work` の `color_catalogs`・`color_catalog` から色見本と描画用の対応表を取得できるようにしました。各 host の呼び替えはまだです。
 
 - Android：使われなくなった `descriptionLabelSpans` の JNI 入口を外しました。共通 core の出典の札の機能は残します。

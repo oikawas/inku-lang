@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Core: the `saved_work` action `pipeline_manifest` builds drawing settings from host-selected language, paper, color catalog, seeds and limits. It retains saved budgets and stages and inherits the parent's canvas fit. Hosts have not switched to it yet.
+
 - Core: the 13 color catalogs and rename table are now available through `saved_work` actions `color_catalogs` and `color_catalog`, with swatches and render color maps. Hosts have not switched to these actions yet.
 
 - Android: removed the unused `descriptionLabelSpans` JNI entry; the shared core's source-label function remains.

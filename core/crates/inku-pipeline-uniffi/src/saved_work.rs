@@ -21,6 +21,7 @@
 //! | `normalize_history_strip_fields` | restore the allowed strip fields and their order |
 //! | `color_catalogs` | all catalogs, renames, swatches and render color maps |
 //! | `color_catalog` | resolve a current or renamed catalog ID |
+//! | `pipeline_manifest` | build a pipeline config and render options from host selections |
 //!
 //! Everything a refinement, redraw or export reads is a common field. A host keeps
 //! only its own records in `host`, which the core does not read. The bytes are the

@@ -1,0 +1,411 @@
+//! Assemble a pipeline configuration from host-selected inputs.
+//!
+//! The host selects `kind`, `language`, `catalog` (id and fixed/auto
+//! mode), decimal `render_seed`, `composition_read`, `route` and
+//! `reads_images`. Optional canvas, fit and composition seed override a
+//! parent's values; optional limits, plugin definitions, summaries and
+//! installation overrides supply the remaining host decisions. `parent`
+//! holds an optional saved `config` and its recorded `composition_seed`.
+//! The answer carries `config`, `color_maps`, `catalog_id` and `render`.
+use std::collections::BTreeMap;
+
+use serde::Deserialize;
+use serde_json::{Map, Value, json};
+use sha2::{Digest, Sha256};
+
+use crate::core_boundary::{ResolvedPaletteColorDto, ResolvedPaletteDto};
+use crate::shipping_defaults::{Refused, refused};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CatalogSelection {
+    id: Option<String>,
+    mode: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Parent {
+    #[serde(default)]
+    config: Option<Value>,
+    #[serde(default)]
+    composition_seed: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Request {
+    action: String,
+    kind: String,
+    language: String,
+    #[serde(default)]
+    canvas_format_id: Option<String>,
+    catalog: CatalogSelection,
+    render_seed: String,
+    #[serde(default)]
+    composition_seed: Option<String>,
+    #[serde(default)]
+    canvas_fit: Option<String>,
+    composition_read: bool,
+    #[serde(default)]
+    limits: Option<Map<String, Value>>,
+    #[serde(default)]
+    definitions: Vec<Value>,
+    #[serde(default)]
+    macro_summaries: Vec<String>,
+    route: String,
+    reads_images: bool,
+    #[serde(default)]
+    parent: Option<Parent>,
+    #[serde(default)]
+    overrides: Option<Map<String, Value>>,
+}
+
+fn invalid(reason: impl Into<String>) -> Refused {
+    refused("invalid", reason)
+}
+
+fn seed(value: &str, field: &str) -> Result<String, Refused> {
+    value
+        .parse::<u64>()
+        .map(|n| n.to_string())
+        .map_err(|_| invalid(field))
+}
+
+fn call(action: &str, mut input: Map<String, Value>) -> Result<Value, Refused> {
+    input.insert("action".into(), json!(action));
+    crate::shipping_defaults::answer(action, &input).expect("known shared action")
+}
+
+fn color_catalog(id: &str) -> Result<Value, Refused> {
+    call("color_catalog", Map::from_iter([("id".into(), json!(id))]))
+}
+
+fn palette(
+    catalog: &Value,
+    seed: &str,
+    background: &Value,
+    language: &str,
+    paints: bool,
+) -> Result<Value, Refused> {
+    let map: BTreeMap<String, String> = serde_json::from_value(catalog["render_color_map"].clone())
+        .map_err(|_| invalid("catalog map"))?;
+    let bg: inku_score::Color =
+        serde_json::from_value(background.clone()).map_err(|_| invalid("background"))?;
+    let number = seed.parse::<i128>().map_err(|_| invalid("render_seed"))?;
+    let id = catalog["id"]
+        .as_str()
+        .ok_or_else(|| invalid("catalog id"))?;
+    let context = inku_render::palette::work_palette_context(&map, Some(number), Some(id), bg)
+        .map_err(|_| invalid("palette"))?;
+    let dto = |color: inku_score::ResolvedPaletteColor| ResolvedPaletteColorDto {
+        abstract_color: color.abstract_color(),
+        concrete_rgb: color.concrete_rgb(),
+        oklch_lightness: color.oklch_lightness(),
+    };
+    let observations = context.observations().map(|colors| colors.map(dto));
+    let names = if paints {
+        let entries = catalog["palette"]
+            .as_array()
+            .ok_or_else(|| invalid("catalog palette"))?;
+        Some(
+            observations
+                .as_ref()
+                .ok_or_else(|| invalid("palette observations"))?
+                .iter()
+                .map(|color| {
+                    let [r, g, b] = color.concrete_rgb;
+                    let hex = format!("#{r:02x}{g:02x}{b:02x}");
+                    entries
+                        .iter()
+                        .rev()
+                        .find(|entry| {
+                            entry["code"]
+                                .as_str()
+                                .is_some_and(|code| code.eq_ignore_ascii_case(&hex))
+                        })
+                        .and_then(|entry| {
+                            let key = if language == "ja" { "name_ja" } else { "name" };
+                            entry[key]
+                                .as_str()
+                                .filter(|name| !name.is_empty())
+                                .or_else(|| entry["name"].as_str())
+                        })
+                        .map(str::to_owned)
+                })
+                .collect(),
+        )
+    } else {
+        None
+    };
+    serde_json::to_value(ResolvedPaletteDto {
+        background: dto(context.background()),
+        black: dto(context.black()),
+        white: dto(context.white()),
+        observations,
+        paints: names,
+    })
+    .map_err(|_| invalid("palette"))
+}
+
+fn manifest(request: Request) -> Result<Value, Refused> {
+    if request.action != "pipeline_manifest" {
+        return Err(invalid("action"));
+    }
+    if !["description", "ddl", "image"].contains(&request.kind.as_str()) {
+        return Err(invalid("kind"));
+    }
+    if !["ja", "en"].contains(&request.language.as_str()) {
+        return Err(invalid("language"));
+    }
+    if !["stages", "read_and_draw"].contains(&request.route.as_str()) {
+        return Err(invalid("route"));
+    }
+    if !["fixed", "auto"].contains(&request.catalog.mode.as_str()) {
+        return Err(invalid("catalog.mode"));
+    }
+    if request
+        .canvas_fit
+        .as_deref()
+        .is_some_and(|fit| fit != "contain")
+    {
+        return Err(invalid("canvas_fit"));
+    }
+    let render_seed = seed(&request.render_seed, "render_seed")?;
+    let composition_seed = request
+        .composition_seed
+        .as_ref()
+        .or_else(|| {
+            request
+                .parent
+                .as_ref()
+                .and_then(|p| p.composition_seed.as_ref())
+        })
+        .map(|s| seed(s, "composition_seed"))
+        .transpose()?;
+    let defaults = call(
+        "pipeline_defaults",
+        Map::from_iter([("overrides".into(), json!(request.overrides))]),
+    )?;
+    let saved = request.parent.as_ref().and_then(|p| p.config.as_ref());
+    if saved.is_some_and(|c| !c.is_object()) {
+        return Err(invalid("parent.config"));
+    }
+    let mut config = if let Some(saved) = saved {
+        saved.clone()
+    } else {
+        let mut maximum = defaults["limits"]["structural"]
+            .as_object()
+            .ok_or_else(|| invalid("structural defaults"))?
+            .clone();
+        let values = &defaults["limits"]["defaults"];
+        for (budget, field) in defaults["limits"]["budget_mapping"]
+            .as_object()
+            .ok_or_else(|| invalid("budget mapping"))?
+        {
+            let name = field.as_str().ok_or_else(|| invalid("budget mapping"))?;
+            let value = request
+                .limits
+                .as_ref()
+                .and_then(|m| m.get(name))
+                .unwrap_or(&values[name]);
+            if value.as_u64().is_none_or(|n| n == 0) {
+                return Err(invalid(format!("limits.{name}")));
+            }
+            maximum.insert(budget.clone(), value.clone());
+        }
+        let budget = json!({"maximum": maximum});
+        let canonical = serde_json::to_vec(&budget).map_err(|_| invalid("budget"))?;
+        let digest = Sha256::digest(canonical);
+        let identity = format!(
+            "host-settings:{}",
+            digest
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>()
+        );
+        let mut config = json!({
+            "envelope_limits": defaults["envelope_limits"], "language": request.language,
+            "compiler": {"host":{"canvas_format_id":"square","canvas_format_registry_id":inku_score::CANVAS_FORMAT_REGISTRY_ID,
+                "canvas_format_registry_digest":inku_score::canvas_format_registry_digest().map_err(|_| invalid("canvas registry"))?,
+                "resolved_catalog_id":"default","catalog_mode":"default","background":"white"},
+                "composition_seed":null, "macro_expansion_limits":defaults["macro_expansion_limits"],
+                "error_policy":"omit_and_continue", "hard_resource_policy":{"identity":identity,"budget":budget},
+                "operational_resource_budget":budget},
+            "definitions":[], "macro_summaries":[], "catalogs":[], "prompt_limits":defaults["prompt_limits"],
+            "composition":{"read":request.composition_read}
+        });
+        for stage in [
+            "catalog",
+            "stage1",
+            "hole",
+            "sketch",
+            "composition",
+            "laws",
+            "colors",
+        ] {
+            config[format!("{stage}_retry")] = defaults["retry"][stage].clone();
+        }
+        if request.composition_read {
+            config["laws"] = json!({});
+            config["colors"] = json!({});
+        }
+        config
+    };
+    config["language"] = json!(request.language);
+    if saved.is_none() || request.kind == "description" {
+        config["definitions"] = json!(request.definitions);
+        config["macro_summaries"] = json!(request.macro_summaries);
+    }
+    if let Some(composition) = config.get_mut("composition").and_then(Value::as_object_mut) {
+        composition.insert("read".into(), json!(request.composition_read));
+    }
+    if request.kind == "image" && config.get("image").is_none() {
+        config["image"] = json!({"review":true});
+    }
+    if request.kind == "description" && request.route == "read_and_draw" {
+        config["description_ddl"] = json!({"review":request.reads_images,"colors":true});
+    }
+    if let Some(colors) = config.get_mut("colors").and_then(Value::as_object_mut) {
+        colors.insert("render_seed".into(), json!(render_seed));
+    }
+    let compiler = config
+        .get_mut("compiler")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| invalid("parent.config.compiler"))?;
+    compiler.remove("stage15_variation");
+    compiler.insert("composition_seed".into(), json!(composition_seed));
+    let host = compiler
+        .get("host")
+        .and_then(Value::as_object)
+        .ok_or_else(|| invalid("parent.config.compiler.host"))?
+        .clone();
+    let canvas_id = request
+        .canvas_format_id
+        .as_deref()
+        .or_else(|| host.get("canvas_format_id").and_then(Value::as_str))
+        .unwrap_or("square");
+    let format = inku_score::lookup_canvas_format(canvas_id)
+        .map_err(|_| refused("unknown_canvas_format", canvas_id))?;
+    let catalog_id = request
+        .catalog
+        .id
+        .as_deref()
+        .or_else(|| host.get("resolved_catalog_id").and_then(Value::as_str))
+        .unwrap_or("default");
+    let selected = color_catalog(catalog_id)?;
+    if !selected["renamed_from"].is_null() {
+        return Err(refused("unknown_color_catalog", catalog_id));
+    }
+    let selected_id = selected["catalog_id"]
+        .as_str()
+        .ok_or_else(|| invalid("catalog id"))?
+        .to_owned();
+    let all = call("color_catalogs", Map::new())?;
+    let catalogs = all["catalogs"]
+        .as_array()
+        .ok_or_else(|| invalid("catalogs"))?;
+    let background = host.get("background").cloned().unwrap_or(json!("white"));
+    let use_paints = config.get("colors").is_some_and(|v| !v.is_null());
+    let mut resolved = BTreeMap::new();
+    let mut color_maps = Map::new();
+    let registry_digest =
+        inku_score::canvas_format_registry_digest().map_err(|_| invalid("canvas registry"))?;
+    for catalog in catalogs {
+        let id = catalog["id"]
+            .as_str()
+            .ok_or_else(|| invalid("catalog id"))?;
+        if request.catalog.mode != "auto" && id != selected_id {
+            continue;
+        }
+        let mut new_host = host.clone();
+        new_host.insert("canvas_format_id".into(), json!(canvas_id));
+        new_host.insert(
+            "canvas_format_registry_id".into(),
+            json!(inku_score::CANVAS_FORMAT_REGISTRY_ID),
+        );
+        new_host.insert(
+            "canvas_format_registry_digest".into(),
+            json!(registry_digest),
+        );
+        new_host.insert("resolved_catalog_id".into(), json!(id));
+        new_host.insert(
+            "catalog_mode".into(),
+            json!(if id == selected_id && id == "default" {
+                "default"
+            } else {
+                "explicit"
+            }),
+        );
+        new_host.insert("background".into(), background.clone());
+        new_host.insert(
+            "palette".into(),
+            palette(
+                catalog,
+                &render_seed,
+                &background,
+                &request.language,
+                use_paints,
+            )?,
+        );
+        if id == selected_id
+            && let Some(fit) = &request.canvas_fit
+        {
+            new_host.insert("canvas_fit".into(), json!(fit));
+        }
+        color_maps.insert(id.to_owned(), catalog["render_color_map"].clone());
+        resolved.insert(id.to_owned(), Value::Object(new_host));
+    }
+    config["compiler"]["host"] = resolved
+        .get(&selected_id)
+        .ok_or_else(|| invalid("selected catalog"))?
+        .clone();
+    config["catalogs"] = if request.catalog.mode == "auto" {
+        json!(
+            catalogs
+                .iter()
+                .map(|catalog| {
+                    let id = catalog["id"].as_str().expect("static catalog id");
+                    json!({"prompt":{"catalog_id":id,"label":catalog["name"],
+                "description":catalog[if request.language == "ja" {"sub_ja"} else {"sub"}]},
+                "resolved":resolved[id]})
+                })
+                .collect::<Vec<_>>()
+        )
+    } else {
+        json!([])
+    };
+    if request.catalog.mode == "auto" && request.kind == "description" {
+        config["catalog_seed"] = json!(render_seed);
+    } else {
+        config
+            .as_object_mut()
+            .expect("config object")
+            .remove("catalog_seed");
+    }
+    serde_json::from_value::<crate::machine::PipelineConfig>(config.clone())
+        .map_err(|error| invalid(format!("config: {error}")))?;
+    let numerator = u64::from(format.width_units) * 1000;
+    let denominator = u64::from(format.height_units);
+    let q = numerator / denominator;
+    let rem = numerator % denominator;
+    let width = q + u64::from(rem * 2 > denominator || (rem * 2 == denominator && q % 2 == 1));
+    let options = json!({"canvas":{"width":width,"height":1000},"svg_profile":"display",
+        "catalog_id":selected_id,"resolved_color_map":color_maps[&selected_id],"canvas_aspect_id":canvas_id,
+        "composition_seed":composition_seed,"error_policy":config["compiler"]["error_policy"]});
+    Ok(
+        json!({"outcome":"ok","config":config,"color_maps":color_maps,"catalog_id":selected_id,
+        "render":{"options":options,"clip":defaults["clip"]}}),
+    )
+}
+
+pub(crate) fn answer(action: &str, request: &Map<String, Value>) -> Option<Result<Value, Refused>> {
+    if action != "pipeline_manifest" {
+        return None;
+    }
+    Some(
+        serde_json::from_value::<Request>(Value::Object(request.clone()))
+            .map_err(|error| invalid(format!("request: {error}")))
+            .and_then(manifest),
+    )
+}

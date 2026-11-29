@@ -109,7 +109,8 @@ pub fn answer(action: &str, request: &Map<String, Value>) -> Option<Result<Value
         "normalize_svg_limit" => normalize_svg_limit_action(request),
         _ => {
             return crate::settings_rules::answer(action, request)
-                .or_else(|| crate::color_catalogs::answer(action, request));
+                .or_else(|| crate::color_catalogs::answer(action, request))
+                .or_else(|| crate::pipeline_manifest::answer(action, request));
         }
     })
 }

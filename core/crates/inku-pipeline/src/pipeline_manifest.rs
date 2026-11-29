@@ -6,7 +6,9 @@
 //! parent's values; optional limits, plugin definitions, summaries and
 //! installation overrides supply the remaining host decisions. `parent`
 //! holds an optional saved `config` and its recorded `composition_seed`.
-//! The answer carries `config`, `color_maps`, `catalog_id` and `render`.
+//! The answer carries `config`, `color_maps`, `catalog_id` and the initial
+//! `render` template. After delivery, `render_options` completes that
+//! template from the delivery's `compiler_options` and the `color_maps`.
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
@@ -285,7 +287,7 @@ fn manifest(request: Request) -> Result<Value, Refused> {
         .as_deref()
         .or_else(|| host.get("canvas_format_id").and_then(Value::as_str))
         .unwrap_or("square");
-    let format = inku_score::lookup_canvas_format(canvas_id)
+    inku_score::lookup_canvas_format(canvas_id)
         .map_err(|_| refused("unknown_canvas_format", canvas_id))?;
     let catalog_id = request
         .catalog
@@ -385,21 +387,60 @@ fn manifest(request: Request) -> Result<Value, Refused> {
     }
     serde_json::from_value::<crate::machine::PipelineConfig>(config.clone())
         .map_err(|error| invalid(format!("config: {error}")))?;
+    Ok(
+        json!({"outcome":"ok","config":config,"color_maps":color_maps,"catalog_id":selected_id,
+        "render":{"options":{"canvas":{"width":1000,"height":1000},"svg_profile":"display"},"clip":defaults["clip"]}}),
+    )
+}
+
+fn render_options(request: &Map<String, Value>) -> Result<Value, Refused> {
+    let compiler = request
+        .get("compiler_options")
+        .and_then(Value::as_object)
+        .ok_or_else(|| invalid("compiler_options"))?;
+    let host = compiler
+        .get("host")
+        .and_then(Value::as_object)
+        .ok_or_else(|| invalid("compiler_options.host"))?;
+    let canvas_id = host
+        .get("canvas_format_id")
+        .and_then(Value::as_str)
+        .ok_or_else(|| invalid("compiler_options.host.canvas_format_id"))?;
+    let catalog_id = host
+        .get("resolved_catalog_id")
+        .and_then(Value::as_str)
+        .ok_or_else(|| invalid("compiler_options.host.resolved_catalog_id"))?;
+    let composition_seed = compiler
+        .get("composition_seed")
+        .ok_or_else(|| invalid("compiler_options.composition_seed"))?;
+    let error_policy = compiler
+        .get("error_policy")
+        .ok_or_else(|| invalid("compiler_options.error_policy"))?;
+    let color_maps = request
+        .get("color_maps")
+        .and_then(Value::as_object)
+        .ok_or_else(|| invalid("color_maps"))?;
+    let format = inku_score::lookup_canvas_format(canvas_id)
+        .map_err(|_| refused("unknown_canvas_format", canvas_id))?;
     let numerator = u64::from(format.width_units) * 1000;
     let denominator = u64::from(format.height_units);
     let q = numerator / denominator;
     let rem = numerator % denominator;
     let width = q + u64::from(rem * 2 > denominator || (rem * 2 == denominator && q % 2 == 1));
-    let options = json!({"canvas":{"width":width,"height":1000},"svg_profile":"display",
-        "catalog_id":selected_id,"resolved_color_map":color_maps[&selected_id],"canvas_aspect_id":canvas_id,
-        "composition_seed":composition_seed,"error_policy":config["compiler"]["error_policy"]});
-    Ok(
-        json!({"outcome":"ok","config":config,"color_maps":color_maps,"catalog_id":selected_id,
-        "render":{"options":options,"clip":defaults["clip"]}}),
-    )
+    let mut options = json!({"canvas":{"width":width,"height":1000},"svg_profile":"display",
+        "catalog_id":catalog_id,"canvas_aspect_id":canvas_id,
+        "composition_seed":composition_seed,"error_policy":error_policy});
+    if let Some(map) = color_maps.get(catalog_id) {
+        options["resolved_color_map"] = map.clone();
+    }
+    let defaults = call("pipeline_defaults", Map::new())?;
+    Ok(json!({"outcome":"ok","options":options,"clip":defaults["clip"]}))
 }
 
 pub(crate) fn answer(action: &str, request: &Map<String, Value>) -> Option<Result<Value, Refused>> {
+    if action == "render_options" {
+        return Some(render_options(request));
+    }
     if action != "pipeline_manifest" {
         return None;
     }

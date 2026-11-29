@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- core：`pipeline_manifest` は描画前の render 雛形を返し、描画時の設定は delivery の compiler options と色の対応表から `render_options` で組みます。auto 選択で決まった色カタログを使うためです。
+
 - core：`color_catalogs` の答えに色の鍵の参照順 `color_key_order` を足しました。
 
 - core：`saved_work` の `pipeline_manifest` に、host が決めた言語・紙・色カタログ・seed・上限などから描く設定を組む処理を足しました。保存した設定の予算や段を引き継ぎ、親のはめ込みも保ちます。各 host の呼び替えはまだです。

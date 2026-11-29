@@ -22,8 +22,23 @@ fn shared_manifest_cases_are_valid_pipeline_configs() {
             request["parent"] =
                 json!({"config":parent_config, "composition_seed":case["parent_seed"]});
         }
+        if let Some(manifest_id) = case["manifest_from"].as_str() {
+            let manifest = &results[manifest_id];
+            let mut compiler = manifest["config"]["compiler"].clone();
+            let index = case["delivery_catalog_index"].as_u64().unwrap() as usize;
+            compiler["host"] = manifest["config"]["catalogs"][index]["resolved"].clone();
+            if case["invalid_canvas"] == true {
+                compiler["host"]["canvas_format_id"] = json!("unknown");
+            }
+            request["compiler_options"] = compiler;
+            request["color_maps"] = if case["empty_color_maps"] == true {
+                json!({})
+            } else {
+                manifest["color_maps"].clone()
+            };
+        }
         let map = request.as_object().unwrap();
-        let result = shipping_defaults::answer("pipeline_manifest", map)
+        let result = shipping_defaults::answer(map["action"].as_str().unwrap(), map)
             .unwrap()
             .unwrap_or_else(|e| json!({"outcome":"refused","code":e.code,"reason":e.reason}));
         if case["outcome"] == "refused" {
@@ -31,8 +46,10 @@ fn shared_manifest_cases_are_valid_pipeline_configs() {
             assert_eq!(result["code"], case["code"], "{id}: {result}");
         } else {
             assert_eq!(result["outcome"], "ok", "{id}: {result}");
-            serde_json::from_value::<PipelineConfig>(result["config"].clone())
-                .unwrap_or_else(|e| panic!("{id}: invalid PipelineConfig: {e}"));
+            if map["action"] == "pipeline_manifest" {
+                serde_json::from_value::<PipelineConfig>(result["config"].clone())
+                    .unwrap_or_else(|e| panic!("{id}: invalid PipelineConfig: {e}"));
+            }
             for (pointer, expected) in case["at"].as_object().unwrap() {
                 assert_eq!(result.pointer(pointer), Some(expected), "{id} {pointer}");
             }

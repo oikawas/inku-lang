@@ -55,7 +55,7 @@
         "/config/description_ddl/review": true,
         "/config/catalogs/0/resolved/catalog_mode": "explicit",
         "/config/catalogs/1/resolved/catalog_mode": "explicit",
-        "/render/options/canvas/width": 1618
+        "/render/options/canvas/width": 1000
       },
       "array_lengths": {
         "/config/catalogs": 13
@@ -63,6 +63,33 @@
       "map_lengths": {
         "/color_maps": 13
       }
+    },
+    {
+      "id": "render-after-auto-selection",
+      "manifest_from": "description-auto",
+      "delivery_catalog_index": 9,
+      "request": {"action":"render_options"},
+      "at": {"/options/catalog_id":"sea_stone", "/options/canvas_aspect_id":"golden",
+        "/options/canvas/width":1618, "/options/resolved_color_map/blue":"#005bae",
+        "/options/composition_seed":"9", "/options/error_policy":"omit_and_continue"},
+      "map_lengths": {"/options/resolved_color_map":19}
+    },
+    {
+      "id": "render-without-map",
+      "manifest_from": "description-auto",
+      "delivery_catalog_index": 9,
+      "empty_color_maps": true,
+      "request": {"action":"render_options"},
+      "at": {"/options/catalog_id":"sea_stone", "/options/canvas/width":1618},
+      "missing":["/options/resolved_color_map"]
+    },
+    {
+      "id": "render-unknown-canvas",
+      "manifest_from": "description-auto",
+      "delivery_catalog_index": 9,
+      "invalid_canvas":true,
+      "request": {"action":"render_options"},
+      "outcome":"refused", "code":"unknown_canvas_format"
     },
     {
       "id": "description-auto-default",

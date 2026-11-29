@@ -21,6 +21,10 @@ fn shared_manifest_cases_are_valid_pipeline_configs() {
             }
             request["parent"] =
                 json!({"config":parent_config, "composition_seed":case["parent_seed"]});
+            if let Some(catalog_id) = case.get("parent_catalog_id") {
+                request["parent"]["catalog_id"] = catalog_id.clone();
+                request["parent"]["color_map"] = case["parent_color_map"].clone();
+            }
         }
         if let Some(manifest_id) = case["manifest_from"].as_str() {
             let manifest = &results[manifest_id];

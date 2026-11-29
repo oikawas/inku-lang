@@ -413,4 +413,17 @@ fn pipeline_manifest_answers_through_saved_work() {
             "clip":{"max_nodes":"7"}}}));
     assert_eq!(custom["options"]["canvas"]["width"], 800);
     assert_eq!(custom["clip"]["max_nodes"], "7");
+    let retired = fixture["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["id"] == "retired-snapshot")
+        .unwrap();
+    let child = call(&retired["request"]);
+    assert_eq!(child["outcome"], "ok", "{child}");
+    assert_eq!(child["catalog_id"], "desert_mineral");
+    assert_eq!(
+        child["color_maps"]["desert_mineral"],
+        retired["request"]["parent"]["color_map"]
+    );
 }

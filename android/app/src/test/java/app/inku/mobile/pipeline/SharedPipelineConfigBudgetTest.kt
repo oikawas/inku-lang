@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 /**
@@ -24,8 +25,8 @@ class SharedPipelineConfigBudgetTest {
         fun config(request: SharedPipelineConfigRequest) = JSONObject(builder.build(request).configJson)
         assertEquals("18446744073709551615", config(base).getString("catalog_seed"))
         assertFalse(config(base.copy(catalogSelectionId = "default")).has("catalog_seed"))
-        assertFalse(config(base.copy(imageReview = true)).has("catalog_seed"))
-        assertFalse(config(base.copy(renderSeed = null)).has("catalog_seed"))
+        assertFalse(config(base.copy(imageReview = true, kind = "image")).has("catalog_seed"))
+        assertThrows(IllegalArgumentException::class.java) { config(base.copy(renderSeed = null)) }
     }
 
     private class RecordingBinding : SharedPipelineBinding {
@@ -58,7 +59,7 @@ class SharedPipelineConfigBudgetTest {
     fun theSketchCompositionLawsAndColorsRetriesHaveTheStage1Budget() {
         val config = JSONObject(
             SharedPipelineConfigBuilder(RecordingBinding()).build(
-                SharedPipelineConfigRequest("ja", "square", "default", bundledPluginsEnabled = false),
+                SharedPipelineConfigRequest("ja", "square", "default", renderSeed = 7L, bundledPluginsEnabled = false),
             ).configJson,
         )
         val stage1 = tree(config.getJSONObject("stage1_retry"))
@@ -71,7 +72,7 @@ class SharedPipelineConfigBudgetTest {
     fun aNewWorkIsCompiledUnderTheServerDefaultBudgetAndMacroRequest() {
         val binding = RecordingBinding()
         val prepared = SharedPipelineConfigBuilder(binding).build(
-            SharedPipelineConfigRequest("ja", "square", "default", bundledPluginsEnabled = false),
+            SharedPipelineConfigRequest("ja", "square", "default", renderSeed = 7L, bundledPluginsEnabled = false),
         )
         val compiler = JSONObject(prepared.configJson).getJSONObject("compiler")
         val policy = compiler.getJSONObject("hard_resource_policy")

@@ -214,7 +214,7 @@ class SharedPipelineHostTest {
             starred = false, trashed = false, elapsedMs = null, tokenMetadataJson = null, lineageNodeId = "saved-parent-node",
         )
         val config = SharedPipelineConfigBuilder(binding).build(
-            SharedPipelineConfigRequest("en", "square", "default", bundledPluginsEnabled = false),
+            SharedPipelineConfigRequest("en", "square", "default", renderSeed = 7L, bundledPluginsEnabled = false),
         )
         val forkContext = JSONObject()
             .put("config", JSONObject(config.configJson))
@@ -733,7 +733,7 @@ class SharedPipelineHostTest {
         val binding = ScriptedBinding()
         val builder = SharedPipelineConfigBuilder(binding)
         val parentConfig = builder.build(
-            SharedPipelineConfigRequest("en", "square", "default", bundledPluginsEnabled = false),
+            SharedPipelineConfigRequest("en", "square", "default", renderSeed = 7L, bundledPluginsEnabled = false),
         )
         val forkContext = JSONObject()
             .put("config", JSONObject(parentConfig.configJson))
@@ -909,7 +909,7 @@ class SharedPipelineHostTest {
         }
         val builder = SharedPipelineConfigBuilder(binding)
         val prepared = builder.build(
-            SharedPipelineConfigRequest("ja", "square", "default", bundledPluginsEnabled = false),
+            SharedPipelineConfigRequest("ja", "square", "default", renderSeed = 7L, bundledPluginsEnabled = false),
         )
         assertFalse(JSONObject(prepared.configJson).getJSONObject("compiler").has("stage15_variation"))
 
@@ -948,6 +948,29 @@ class SharedPipelineHostTest {
         val saved = executions.load(OWNER, first.executionId)!!.toString(Charsets.UTF_8)
         assertTrue(saved.contains("personal-registration"))
         assertFalse(saved.contains("access_token")); assertFalse(saved.contains("refresh_token"))
+    }
+
+    @Test
+    fun legacyWorkUsesItsRecordedLimitsWhenNoSavedConfigExists() = runBlocking {
+        val binding = ScriptedBinding()
+        val parent = HistoryItemEntity(
+            id = "legacy-limits", createdAt = 1, updatedAt = 2, originalInput = "old",
+            normalizedDdl = "place one circle.", scoreJson = "{}", displaySvg = "<svg/>",
+            stage1Model = null, stage2Model = null,
+            renderMetadataJson = """{"render_limits":{"max_expanded_primitives":123,"max_expanded_per_instruction":45,"schema_count_max":67,"max_instructions":8}}""",
+            renderHash = "hash", renderHashShort = "0000", colorCatalogId = "default", canvasAspect = "square",
+            starred = false, trashed = false, elapsedMs = null, tokenMetadataJson = null, compositionSeed = "9",
+        )
+        val pipeline = androidPipeline(binding, readHistory = { ManagedHistoryRead(parent, "legacy_unknown") })
+        val result = pipeline.composeFromDdl("place one circle.", describe("").copy(parentHistoryId = parent.id))
+        val compiler = binding.inputs.first().getJSONObject("config").getJSONObject("compiler")
+        val maximum = compiler.getJSONObject("operational_resource_budget").getJSONObject("maximum")
+        assertEquals(123, maximum.getInt("primitive_marks"))
+        assertEquals(45, maximum.getInt("maximum_per_template_primitive_marks"))
+        assertEquals(67, maximum.getInt("maximum_resolved_count"))
+        assertEquals(8, maximum.getInt("object_templates"))
+        assertEquals("9", compiler.getString("composition_seed"))
+        assertEquals("work", JSONObject(result.renderMetadataJson).getString("render_limits_source"))
     }
 
     @Test

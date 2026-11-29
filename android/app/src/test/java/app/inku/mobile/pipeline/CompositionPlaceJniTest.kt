@@ -30,7 +30,7 @@ class CompositionPlaceJniTest {
     private fun place(record: WorkCompositionRecord): JSONObject {
         val config = JSONObject(
             SharedPipelineConfigBuilder(NativePipelineBridge).build(
-                SharedPipelineConfigRequest("ja", "square", "default", bundledPluginsEnabled = false),
+                SharedPipelineConfigRequest("ja", "square", "default", renderSeed = 7L, bundledPluginsEnabled = false),
             ).configJson,
         )
         val request = CompositionRecords.placeRequest(config, ddl, record, "鰊漁の船", "center", JSONObject())

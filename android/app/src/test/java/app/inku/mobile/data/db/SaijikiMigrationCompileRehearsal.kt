@@ -45,7 +45,7 @@ internal fun compileMigratedRecords(host: HostSqlite, folder: File) = runBlockin
         }
         try {
             val prepared = if (saved == null) builder.build(SharedPipelineConfigRequest(
-                resolvedLanguage = language, canvasFormatId = canvas, catalogSelectionId = catalog,
+                resolvedLanguage = language, canvasFormatId = canvas, catalogSelectionId = catalog, renderSeed = 7L,
             )) else null
             val config = saved?.toString() ?: requireNotNull(prepared).configJson
             val configObject = JSONObject(config)
@@ -127,7 +127,7 @@ internal fun inspectOrphanLocks(host: HostSqlite, folder: File) {
             val document = JSONObject(c.getString(1))
             val language = document.optString("language", "ja")
             val available = catalogs.getOrPut(language) {
-                val prepared = builder.build(SharedPipelineConfigRequest(language, "square", "default"))
+                val prepared = builder.build(SharedPipelineConfigRequest(language, "square", "default", renderSeed = 7L))
                 val locks = JSONArray(prepared.macroLocksJson)
                 (0 until locks.length()).map { key(locks.getJSONObject(it)) }.toSet()
             }

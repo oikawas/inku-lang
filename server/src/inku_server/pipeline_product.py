@@ -448,11 +448,15 @@ class ProductPipelineEffects:
         seed = new_render_seed() if seed is None else int(seed)
         composition_seed = selected.get("composition_seed")
         catalogs = color_catalogs()
+        parent_catalog_id = metadata.get("render_color_catalog_id") or metadata.get("catalog_id")
+        parent_color_map = metadata.get("render_color_map")
+        if not isinstance(parent_color_map, dict) or not parent_color_map:
+            parent_color_map = None
         catalog_id = selected.get("catalog_id") or config["compiler"]["host"]["resolved_catalog_id"]
         mode = selected.get("catalog_mode") or "fixed"
         if mode == "random":
             catalog_id = secrets.choice([entry["id"] for entry in catalogs if entry["id"] != catalog_id])
-        if get_color_catalog(catalog_id) is None:
+        if get_color_catalog(catalog_id) is None and not (mode == "fixed" and catalog_id == parent_catalog_id):
             raise CandidateHostError("unknown_color_catalog")
         model_settings = db.get_model_settings()
         actor = db.get_user(owner, model_settings=model_settings)
@@ -550,12 +554,13 @@ class ProductPipelineEffects:
             "macro_summaries": core_parent.get("macro_summaries", []),
             "route": selected.get("route") or "stages",
             "reads_images": reads_images_for_config,
-            "parent": {"config": core_parent},
+            "parent": {"config": core_parent, "catalog_id": parent_catalog_id, "color_map": parent_color_map},
         })
         if answer.get("outcome") != "ok":
             raise CandidateHostError(answer.get("code", "invalid"))
         config = answer["config"]
         color_maps = answer["color_maps"]
+        selected["catalog_id"] = answer["catalog_id"]
         _apply_developer_options(config, options, developer_mode=_env_flag("INKU_DEVELOPER_MODE"))
         if options.get("developer_colors_stage") is True:
             config["colors"]["render_seed"] = str(seed)
@@ -565,6 +570,8 @@ class ProductPipelineEffects:
         # Present from the start, so a work whose stage never called a model
         # reads as "not sent" and one drawn before the record as "not recorded".
         return config, {"host_options": selected, "color_maps": color_maps, "macro_catalog": catalog_context,
+                        "parent_catalog_name": metadata.get("render_color_catalog_name"),
+                        "parent_catalog_sub": metadata.get("render_color_catalog_sub"),
                         "system_prompts": {}, "system_prompt_stages": list(_SYSTEM_PROMPT_STAGE_NAMES),
                         "render_limits_source": self.settings.limits_source(work, requested_limits),
                         "auto_catalog": kind in {"description", "image"} and mode == "auto",
@@ -697,6 +704,8 @@ class ProductPipelineEffects:
         compiler = snapshot["delivery"]["compiler_options"]
         catalog_id = compiler["host"]["resolved_catalog_id"]
         catalog = get_color_catalog(catalog_id)
+        catalog_name = catalog["name"] if catalog is not None else context.get("parent_catalog_name") or catalog_id
+        catalog_sub = catalog["sub"] if catalog is not None else context.get("parent_catalog_sub") or ""
         metrics = context.get("metrics", {})
         render_metadata = rendered["metadata"]
         registry = self.binding.canvas_registry
@@ -715,8 +724,8 @@ class ProductPipelineEffects:
             "ddl_version": DDL_VERSION, "ddl_engine_version": DDL_ENGINE_VERSION,
             "render_build_number": _build_number(), "render_engine_id": render_metadata["render_engine_id"],
             "render_engine_version": render_metadata["render_engine_version"], "catalog_id": catalog_id,
-            "render_color_catalog_id": catalog_id, "render_color_catalog_name": catalog["name"],
-            "render_color_catalog_sub": catalog["sub"], "render_color_map": performance["resolved_color_map"],
+            "render_color_catalog_id": catalog_id, "render_color_catalog_name": catalog_name,
+            "render_color_catalog_sub": catalog_sub, "render_color_map": performance["resolved_color_map"],
             "render_color_profile": dict(_SRGB_COLOR_PROFILE),
             "render_canvas_aspect": canvas["id"], "render_canvas_aspect_id": canvas["id"],
             "render_canvas_aspect_ratio": canvas["width_units"] / canvas["height_units"],

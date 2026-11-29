@@ -8,7 +8,9 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Core: children of works drawn with a retired color catalog can build their settings from the parent's color snapshot and original drawn ID; a parent without a snapshot falls back to the default catalog. Hosts have not switched to this path yet.
+- Server: works drawn with a retired color catalog can now be refined into children using the parent's recorded colors and original drawn ID. A parent without recorded colors uses the default catalog.
+
+- Core: children of works drawn with a retired color catalog can build their settings from the parent's color snapshot and original drawn ID; a parent without a snapshot falls back to the default catalog.
 
 - Android: removed the unused `descriptionLabelSpans` JNI entry; the shared core's source-label function remains.
 

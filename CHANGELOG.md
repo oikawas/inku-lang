@@ -8,18 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Core: `pipeline_manifest` puts the requested canvas fit on every automatic color-catalog candidate. The Server currently loses that fit when a different candidate is selected during drawing; switching to the core entry will preserve it.
-
-- Core: `render_options` optionally accepts a host render template, retaining its height, SVG profile and clip while calculating the paper width.
-
-- Core: `pipeline_manifest` returns a render template, and `render_options` completes it from the delivery's compiler options and color maps so an automatically selected catalog supplies the rendering colors.
-
-- Core: `color_catalogs` now returns the reference order of color keys as `color_key_order`.
-
-- Core: the `saved_work` action `pipeline_manifest` builds drawing settings from host-selected language, paper, color catalog, seeds and limits. It retains saved budgets and stages and inherits the parent's canvas fit. Hosts have not switched to it yet.
-
-- Core: the 13 color catalogs and rename table are now available through `saved_work` actions `color_catalogs` and `color_catalog`, with swatches and render color maps. Hosts have not switched to these actions yet.
-
 - Android: removed the unused `descriptionLabelSpans` JNI entry; the shared core's source-label function remains.
 
 - Android: removed the unused `retouch` JNI entry; the shared core function remains.
@@ -877,6 +865,11 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.436 (2026-11-29 / Build 1512)
+
+- Server now reads the 13 color catalogs and assembles drawing settings through the shared core. A requested canvas fit is retained when automatic selection chooses another catalog.
+- Core `saved_work` provides swatches, color-key order, render maps and a `pipeline_manifest` retaining budgets, stages and the parent's canvas fit. `render_options` combines a host render template with delivery settings.
 
 ## v2.15.435 (2026-11-29 / Build 1511)
 

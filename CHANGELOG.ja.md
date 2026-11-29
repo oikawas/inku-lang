@@ -8,18 +8,6 @@
 
 ## 未リリース
 
-- core：`pipeline_manifest` は指定したはめ込みを色カタログの auto 候補すべてに渡します。Server は今、描く途中に別のカタログが選ばれるとはめ込みが落ちますが、core の入口への呼び替え後は保持されます。
-
-- core：`render_options` が host の render 雛形を任意で受け、指定された高さ・SVG profile・clip などを引き継いで紙の幅を決めるようにしました。
-
-- core：`pipeline_manifest` は描画前の render 雛形を返し、描画時の設定は delivery の compiler options と色の対応表から `render_options` で組みます。auto 選択で決まった色カタログを使うためです。
-
-- core：`color_catalogs` の答えに色の鍵の参照順 `color_key_order` を足しました。
-
-- core：`saved_work` の `pipeline_manifest` に、host が決めた言語・紙・色カタログ・seed・上限などから描く設定を組む処理を足しました。保存した設定の予算や段を引き継ぎ、親のはめ込みも保ちます。各 host の呼び替えはまだです。
-
-- core：色カタログ13種と改名表を共通 core に置き、`saved_work` の `color_catalogs`・`color_catalog` から色見本と描画用の対応表を取得できるようにしました。各 host の呼び替えはまだです。
-
 - Android：使われなくなった `descriptionLabelSpans` の JNI 入口を外しました。共通 core の出典の札の機能は残します。
 
 - Android：使われなくなった `retouch` の JNI 入口を外しました。共通 core の機能は残します。
@@ -877,6 +865,11 @@ macOSの`dh1`・`rh3`と正準JSON、指示言語の判定、記述ラベルの�
 Anthropicの対象Claudeモデルは通常描画とVisionでも思考用8,192 tokenを出力枠に加え、pipeline応答が `max_tokens` で切れたときは内容が読めても拒否して診断を残す。
 
 保存作品からランダムまたはVisionの自律推敲を開始できる。世代数、色・配置の対象、Wildを指定し、直前の作品を親として各世代を保存する。途中の世代は系譜専用、最終世代は通常の作品一覧にも表示する。Visionは作品画像への限定された助言を使い、観察と次の方向を表示する。画像の送信はこの専用助言requestに限り、既存の接続・ChatGPTプランのsession pinを保つ。
+
+## v2.15.436（2026-11-29 / Build 1512）
+
+- Server は色カタログ13種と描く設定の組み立てを共通 core から読みます。auto で別のカタログが選ばれても指定したはめ込みを保ちます。
+- core の `saved_work` は色見本・色の鍵の参照順・描画用の対応表と、予算・段・親のはめ込みを引き継ぐ `pipeline_manifest` を返します。`render_options` は host の描画雛形と delivery の設定から描画時の設定を組みます。
 
 ## v2.15.435（2026-11-29 / Build 1511）
 

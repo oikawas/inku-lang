@@ -135,6 +135,16 @@ def test_catalog_seed_follows_only_description_auto(host, kind, mode, expected):
     assert config2.get("catalog_seed") == ("93" if expected else None)
 
 
+def test_prepare_keeps_parent_composition_read_false(host):
+    _, _, effects, _ = host
+    parent_config = default_manifest(effects.binding)["pipeline"]
+    parent_config["composition"]["read"] = False
+    parent = {"saved_config": parent_config, "metadata": {}}
+    config, _ = effects.prepare("owner", "direct_ddl", DDL,
+        {"stage1_model": "openai:fixture-vision", "render_seed": 71}, parent)
+    assert config["composition"]["read"] is False
+
+
 @pytest.mark.parametrize("method", ["model", "seed"])
 def test_real_core_catalog_reading_is_saved_and_not_inherited(host, method):
     from inku_server.api_core.deps import _current_user

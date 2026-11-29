@@ -6,15 +6,20 @@ from typing import Any
 
 from inku_server.saved_work import saved_work, shipping_rule
 
-# This is the order displayed in the reference documentation. Core's maps do
-# not currently carry a color-key order.
-COLOR_KEYS = (
-    "white", "black", "gray", "red", "orange", "yellow", "green", "blue", "purple",
-)
-
 _CATALOG_TABLE = shipping_rule({"action": "color_catalogs"})
+COLOR_KEYS: tuple[str, ...] = tuple(_CATALOG_TABLE["color_key_order"])
 DEFAULT_COLOR_CATALOG_ID: str = _CATALOG_TABLE["default_catalog_id"]
 SWATCH_KEY_ORDER: tuple[str, ...] = tuple(_CATALOG_TABLE["swatch_key_order"])
+# Catalogs that were renamed. Works saved before a rename still carry the old
+# id, and this table is the only thing that can read it back.
+#
+# It is a nameplate table, never a color one. The colors a work was drawn in
+# live in that work's own snapshot, and the id is also seed material for the
+# chromatic work-color assignment (renderer._WORK_COLOR_SEED_FIELDS), so
+# rewriting the id a work was DRAWN with would repaint it out of the very same
+# map -- measured 2026-08-09: 38-70% of seeds land on a different assignment
+# across these nine pairs. Hence the migration that uses this touches the
+# display column only, and this table is otherwise read at display time.
 RENAMED_COLOR_CATALOG_IDS: dict[str, str] = dict(_CATALOG_TABLE["renamed_catalog_ids"])
 
 # Preserve the existing public catalog shape and map order. The core table also

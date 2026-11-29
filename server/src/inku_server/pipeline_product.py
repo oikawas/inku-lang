@@ -21,7 +21,7 @@ from .pipeline_settings import PipelineSettings, select_canvas
 from .persistence.variation_authority import VariationAuthorityStore
 from .provider_observation import ProviderObservationStore
 from .provider_wire import answer_budget, provider_effect, provider_effect_tags
-from .saved_work import shipping_defaults
+from .saved_work import saved_work, shipping_defaults
 
 
 _logger = logging.getLogger(__name__)
@@ -57,18 +57,6 @@ def _apply_developer_options(config: dict, options: dict, *, developer_mode: boo
     # whose configuration has none, such as a child of a work saved before.
     if options.get("developer_colors_stage") is True:
         config["colors"] = {}
-
-
-def _paint_names(catalog: dict, palette: dict, language: str) -> list[str | None]:
-    """The catalog's names of the palette's observed paints, in their order.
-
-    The color stage shows each of the nine colors by the paint it draws; a
-    paint the catalog does not name is null.
-    """
-    key = "name_ja" if language == "ja" else "name"
-    named = {entry["code"].lower(): entry.get(key) or entry["name"] for entry in catalog["palette"]}
-    return [named.get("#{:02x}{:02x}{:02x}".format(*observation["concrete_rgb"]))
-            for observation in palette.get("observations") or []]
 
 
 def _safe_compiler_log_atom(value: object) -> str | None:
@@ -438,11 +426,9 @@ class ProductPipelineEffects:
         if "lineage_parent_node_id" not in options and ((work or {}).get("result") or {}).get("lineage_node_id"):
             selected["lineage_parent_node_id"] = work["result"]["lineage_node_id"]
         config = self.settings.config_for(owner, work, requested_limits)
-        if kind == "image":
-            config.setdefault("image", {"review": True})
-        _apply_developer_options(config, options, developer_mode=_env_flag("INKU_DEVELOPER_MODE"))
         # Images use the requested or UI language; their source note is not a language hint.
         language = _resolve_instruction_lang("" if kind == "image" else text, selected.get("instruction_lang") or "auto", ui_lang=selected.get("ui_lang"))
+        # Plugin summaries are selected in the work's instruction language.
         config["language"] = language
         # A run that keeps the work's DDL keeps the definitions it was drawn
         # with. A run that writes new DDL from the description offers the
@@ -460,15 +446,7 @@ class ProductPipelineEffects:
             config = select_canvas(config, self.binding.canvas_registry, selected["canvas_aspect"])
         seed = selected.get("render_seed")
         seed = new_render_seed() if seed is None else int(seed)
-        # The color stage estimates the drawing with the seed the work is drawn
-        # with, so that a scatter's marks lie where the picture puts them.
-        if "colors" in config:
-            config["colors"] = {**config["colors"], "render_seed": str(seed)}
         composition_seed = selected.get("composition_seed")
-        config["compiler"]["composition_seed"] = None if composition_seed is None else str(int(composition_seed))
-        # Remove the retired option only from this execution's copy; saved
-        # configurations and historical metadata remain untouched.
-        config["compiler"].pop("stage15_variation", None)
         catalogs = color_catalogs()
         catalog_id = selected.get("catalog_id") or config["compiler"]["host"]["resolved_catalog_id"]
         mode = selected.get("catalog_mode") or "fixed"
@@ -476,38 +454,6 @@ class ProductPipelineEffects:
             catalog_id = secrets.choice([entry["id"] for entry in catalogs if entry["id"] != catalog_id])
         if get_color_catalog(catalog_id) is None:
             raise CandidateHostError("unknown_color_catalog")
-        template_host = config["compiler"]["host"]
-        resolved = {}
-        color_maps = {}
-        if self.binding.resolve_palette is None:
-            raise CandidateHostError("binding_palette_unavailable")
-        for catalog in catalogs:
-            identity = catalog["id"]
-            if mode != "auto" and identity != catalog_id:
-                continue
-            color_map = render_color_map_for_catalog(identity)
-            color_maps[identity] = color_map
-            palette = json.loads(self.binding.resolve_palette(_bytes({
-                "color_map": color_map, "catalog_id": identity, "render_seed": str(seed),
-                "background": template_host["background"],
-            })))
-            if "error" in palette:
-                raise CandidateHostError(palette["error"])
-            if "colors" in config:
-                palette["paints"] = _paint_names(catalog, palette, language)
-            resolved[identity] = {**template_host, "resolved_catalog_id": identity, "catalog_mode": "explicit", "palette": palette}
-        config["compiler"]["host"] = resolved[catalog_id]
-        if catalog_id == "default":
-            config["compiler"]["host"]["catalog_mode"] = "default"
-        if selected.get("canvas_fit") is not None:
-            config["compiler"]["host"]["canvas_fit"] = selected["canvas_fit"]
-        config["catalogs"] = [{"prompt": {"catalog_id": entry["id"], "label": entry["name"],
-                                          "description": entry["sub_ja" if language == "ja" else "sub"]},
-                               "resolved": resolved[entry["id"]]} for entry in catalogs] if mode == "auto" else []
-        if mode == "auto" and kind == "description":
-            config["catalog_seed"] = str(seed)
-        else:
-            config.pop("catalog_seed", None)
         model_settings = db.get_model_settings()
         actor = db.get_user(owner, model_settings=model_settings)
         # One model draws both stages (2026-09-30, the author). A request that
@@ -555,6 +501,7 @@ class ProductPipelineEffects:
         from .chatgpt_store import ChatGPTError
         selected.pop("chatgpt_profile", None)
         selected.pop("chatgpt_generation", None)
+        reads_images_for_config = False
         try:
             if provider == "chatgpt":
                 from .chatgpt_provider import pin
@@ -569,11 +516,7 @@ class ProductPipelineEffects:
             if kind == "image" and not reads_images():
                 raise CandidateHostError("image_model_not_vision")
             if kind == "description" and selected.get("route") == "read_and_draw":
-                # The drawing is seen once only by a model that reads images;
-                # another's DDL is committed as written (PLAN-PRODUCT §12). A run
-                # with its composition and laws then chooses its colors before
-                # the commit (2026-10-26); the core asks no other run.
-                config["description_ddl"] = {"review": reads_images(), "colors": True}
+                reads_images_for_config = reads_images()
             # Both stages draw with the one resolved model, and the check is
             # given that resolution, so the stage does not change its answer:
             # asking once spares a second ChatGPT check (11-28 review D4).
@@ -586,6 +529,36 @@ class ProductPipelineEffects:
         except ChatGPTError as error:
             code = "chatgpt_transport_unavailable" if error.failure in {"transport_unavailable", "transport_timeout"} else error.code
             raise CandidateHostError(code) from None
+        # The core receives the already selected host values and the complete
+        # inherited policy. Server retains model, plugin and random selection.
+        core_parent = deepcopy(config)
+        if options.get("developer_colors_stage") is True:
+            core_parent["colors"] = {}
+        composition = core_parent.get("composition")
+        composition_read = composition.get("read", True) if isinstance(composition, dict) else True
+        answer = saved_work({
+            "action": "pipeline_manifest",
+            "kind": "ddl" if kind == "direct_ddl" else kind,
+            "language": language,
+            "canvas_format_id": core_parent["compiler"]["host"]["canvas_format_id"],
+            "catalog": {"id": catalog_id, "mode": "auto" if mode == "auto" else "fixed"},
+            "render_seed": str(seed),
+            "composition_seed": None if composition_seed is None else str(int(composition_seed)),
+            "canvas_fit": selected.get("canvas_fit"),
+            "composition_read": composition_read,
+            "definitions": core_parent.get("definitions", []),
+            "macro_summaries": core_parent.get("macro_summaries", []),
+            "route": selected.get("route") or "stages",
+            "reads_images": reads_images_for_config,
+            "parent": {"config": core_parent},
+        })
+        if answer.get("outcome") != "ok":
+            raise CandidateHostError(answer.get("code", "invalid"))
+        config = answer["config"]
+        color_maps = answer["color_maps"]
+        _apply_developer_options(config, options, developer_mode=_env_flag("INKU_DEVELOPER_MODE"))
+        if options.get("developer_colors_stage") is True:
+            config["colors"]["render_seed"] = str(seed)
         selected["developer_disable_llm_retries"] = options.get("developer_disable_llm_retries") is True
         selected["developer_capture_provider_io"] = options.get("developer_capture_provider_io") is True
         selected["developer_colors_stage"] = options.get("developer_colors_stage") is True

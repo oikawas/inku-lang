@@ -869,7 +869,7 @@ def test_a_compact_work_saves_through_the_shared_replay(monkeypatch):
     assert record["render_metadata"]["render_engine_version"] == "71"
 
 
-def test_prepare_reads_model_settings_once_and_resolves_only_selected_palette(tmp_path, monkeypatch):
+def test_prepare_reads_model_settings_once_and_core_selects_only_one_catalog(tmp_path, monkeypatch):
     from inku_server import db
     from inku_server.api_core import common
 
@@ -894,6 +894,6 @@ def test_prepare_reads_model_settings_once_and_resolves_only_selected_palette(tm
         "catalog_id": "default", "catalog_mode": "fixed", "stage1_model": "fixture:one",
     }, None)
     assert reads == [1]
-    assert palettes == ["default"]
+    assert palettes == []  # Palette resolution moved into the core.
     assert set(context["color_maps"]) == {"default"}
     engine.dispose()

@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from copy import deepcopy
 from typing import Callable
 
 from .limits import normalize_limits
 from .pipeline_candidate import CandidateHostError, PipelineBinding
-from .saved_work import shipping_defaults
+from .saved_work import saved_work, shipping_defaults
 
 
 def select_canvas(config: dict, registry: dict | None, format_id: str) -> dict:
@@ -67,9 +68,24 @@ class PipelineSettings:
             for field in ("logical_objects", "template_nodes", "anchor_instances", "transform_instances", "placement_instances", "fill_instances"):
                 if field not in maximum:
                     raise CandidateHostError("explicit_structural_budget_required")
-            maximum.update({field: limits[setting] for field, setting in mapping.items()})
-        policy_bytes = json.dumps(compiler["hard_resource_policy"]["budget"], sort_keys=True, separators=(",", ":")).encode()
-        compiler["hard_resource_policy"]["identity"] = "host-settings:" + hashlib.sha256(policy_bytes).hexdigest()
+        if not os.getenv("INKU_PIPELINE_CONFIG"):
+            answer = saved_work({
+                "action": "pipeline_manifest", "kind": "description", "language": "en",
+                "catalog": {"id": "default", "mode": "fixed"}, "render_seed": "0",
+                "composition_read": True, "route": "stages", "reads_images": False,
+                "limits": limits,
+            })
+            if answer.get("outcome") != "ok":
+                raise CandidateHostError(answer.get("code", "invalid"))
+            core_compiler = answer["config"]["compiler"]
+            compiler["hard_resource_policy"] = core_compiler["hard_resource_policy"]
+            compiler["operational_resource_budget"] = core_compiler["operational_resource_budget"]
+        else:
+            # An installation manifest may define structural ceilings itself.
+            for budget in (compiler["hard_resource_policy"]["budget"], compiler["operational_resource_budget"]):
+                budget["maximum"].update({field: limits[setting] for field, setting in mapping.items()})
+            policy_bytes = json.dumps(compiler["hard_resource_policy"]["budget"], sort_keys=True, separators=(",", ":")).encode()
+            compiler["hard_resource_policy"]["identity"] = "host-settings:" + hashlib.sha256(policy_bytes).hexdigest()
         metadata = (work or {}).get("metadata", {})
         selected = metadata.get("render_canvas_aspect_id") or metadata.get("render_canvas_aspect")
         if selected is None:
@@ -106,20 +122,32 @@ class PipelineSettings:
         return LIMITS_SOURCE_WORK if _saved_limits(work) is not None else LIMITS_SOURCE_WORK_UNRECORDED
 
     def render_for(self, snapshot: dict) -> dict:
-        render = deepcopy(self.manifest["render"])
         compiler = snapshot["delivery"]["compiler_options"]
-        host = compiler["host"]
-        options = render["options"]
-        options["catalog_id"] = host["resolved_catalog_id"]
-        if host["resolved_catalog_id"] in self.manifest.get("render_color_maps", {}):
-            options["resolved_color_map"] = deepcopy(self.manifest["render_color_maps"][host["resolved_catalog_id"]])
-        options["canvas_aspect_id"] = host["canvas_format_id"]
-        options["composition_seed"] = compiler["composition_seed"]
-        options["error_policy"] = compiler["error_policy"]
-        registry = self.binding.canvas_registry
-        if registry is None:
-            raise CandidateHostError("binding_canvas_registry_unavailable")
-        entry = next(item for item in registry["registry"]["formats"] if item["id"] == host["canvas_format_id"])
-        height = options["canvas"]["height"]
-        options["canvas"] = {"width": round(height * entry["width_units"] / entry["height_units"]), "height": height}
+        answer = saved_work({
+            "action": "render_options", "compiler_options": compiler,
+            "color_maps": self.manifest.get("render_color_maps", {}),
+        })
+        if answer.get("outcome") != "ok":
+            raise CandidateHostError(answer.get("code", "invalid"))
+        render = {"options": answer["options"], "clip": answer["clip"]}
+        if os.getenv("INKU_PIPELINE_CONFIG"):
+            # Installation-specific render fields remain authoritative.
+            configured = self.manifest["render"]
+            render.update({key: deepcopy(value) for key, value in configured.items()
+                           if key != "options"})
+            render["options"].update(deepcopy(configured["options"]))
+            host = compiler["host"]
+            options = render["options"]
+            options["catalog_id"] = host["resolved_catalog_id"]
+            options["canvas_aspect_id"] = host["canvas_format_id"]
+            options["composition_seed"] = compiler["composition_seed"]
+            options["error_policy"] = compiler["error_policy"]
+            if host["resolved_catalog_id"] in self.manifest.get("render_color_maps", {}):
+                options["resolved_color_map"] = deepcopy(self.manifest["render_color_maps"][host["resolved_catalog_id"]])
+            registry = self.binding.canvas_registry
+            if registry is None:
+                raise CandidateHostError("binding_canvas_registry_unavailable")
+            entry = next(item for item in registry["registry"]["formats"] if item["id"] == host["canvas_format_id"])
+            height = options["canvas"]["height"]
+            options["canvas"] = {"width": round(height * entry["width_units"] / entry["height_units"]), "height": height}
         return render

@@ -4,19 +4,15 @@ definitions the work was drawn with (2026-11-05, the author: a disabled plugin
 was written into a work drawn again from a selected work)."""
 
 from copy import deepcopy
-import json
-from types import SimpleNamespace
 
 
 def _effects(monkeypatch):
     from inku_server import db, pipeline_product
     from inku_server.api_core import common
+    from inku_server.pipeline_candidate import PipelineBinding
     from inku_server.pipeline_defaults import default_manifest
 
-    binding = SimpleNamespace(
-        canvas_registry={"registry": {"schema": "fixture", "formats": []}, "digest": "fixture"},
-        resolve_palette=lambda _request: json.dumps({"schema": "fixture-palette"}).encode(),
-    )
+    binding = PipelineBinding()
     manifest = default_manifest(binding)
     # prepare() passes the settings it already read (2026-11-06, D11).
     monkeypatch.setattr(db, "get_user", lambda _owner, **_settings: {"id": "author"})
@@ -25,16 +21,19 @@ def _effects(monkeypatch):
     monkeypatch.setattr(db, "get_model_settings", lambda: normalize_model_settings({}))
     monkeypatch.setattr(common, "_model_offered_to", lambda *_args, **_kwargs: True)
     enabled_now = {
-        "definitions": [{"namespace": "Sky", "id": "enabled"}],
-        "macro_summaries": [{"name": "enabled"}],
+        "definitions": [{"schema": "inku.macro-definition.v1", "namespace": "Sky", "heading": "enabled",
+                         "version": "1.0.0", "parameters": {}, "components": {}, "body": []}],
+        "macro_summaries": ["enabled"],
         "definition_locks": [{"definition": "Sky.enabled"}],
         "diagnostics": [],
     }
     monkeypatch.setattr(pipeline_product, "resolve_new_work_macro_catalog",
                         lambda _binding, _config, imported: deepcopy(enabled_now))
     saved = deepcopy(manifest["pipeline"])
-    saved["definitions"] = [{"namespace": "Water", "id": "disabled_now"}]
-    saved["macro_summaries"] = [{"name": "disabled_now"}]
+    saved["definitions"] = [{"schema": "inku.macro-definition.v1", "namespace": "Water",
+                             "heading": "disabled_now", "version": "1.0.0",
+                             "parameters": {}, "components": {}, "body": []}]
+    saved["macro_summaries"] = ["disabled_now"]
     work = {
         "saved_config": saved,
         "macro_catalog": {"definition_locks": [{"definition": "Water.disabled_now"}], "diagnostics": []},

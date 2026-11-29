@@ -16,10 +16,11 @@ type ConfirmAction = {
 		action: ConfirmAction;
 		onCancel: () => void;
 		onRun: () => void;
+		onSecondary: () => void;
 		focusOnOpen?: boolean;
 	};
 
-	let { action, onCancel, onRun, focusOnOpen = false }: Props = $props();
+	let { action, onCancel, onRun, onSecondary, focusOnOpen = false }: Props = $props();
 	let dialog = $state<HTMLDivElement>();
 	onMount(() => { if (focusOnOpen) dialog?.querySelector<HTMLButtonElement>('button')?.focus(); });
 	function handleKeydown(event: KeyboardEvent): void {
@@ -45,7 +46,7 @@ type ConfirmAction = {
 			{/if}
 			<button class={action.destructive ? 'danger-btn' : 'confirm-btn'} onclick={onRun}>{action.runLabel ?? (action.destructive ? t().deleteButton : t().confirmRun)}</button>
 			{#if action.secondaryRun}
-				<button class="paint-action" onclick={() => { const run = action.secondaryRun; onCancel(); run?.(); }}>{action.secondaryLabel ?? t().confirmRun}</button>
+				<button class="paint-action" onclick={onSecondary}>{action.secondaryLabel ?? t().confirmRun}</button>
 			{/if}
 		</div>
 	</div>

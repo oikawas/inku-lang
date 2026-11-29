@@ -1497,6 +1497,11 @@
 	const historyStripFiltered = $derived(history.filtered);
 	const trashTotal = $derived(history.trashTotal);
 	let confirmAction = $state<{ message: string; run: () => void; destructive?: boolean; runLabel?: string; secondaryLabel?: string; secondaryRun?: () => void; hideCancel?: boolean; cancelRun?: () => void; focusOnOpen?: boolean } | null>(null);
+	function runSecondaryConfirmation(): void {
+		const run = confirmAction?.secondaryRun;
+		confirmAction = null;
+		run?.();
+	}
 	function confirmDiscardEdits(run: () => void, cancelRun: () => void): void {
 		if (confirmAction) return;
 		confirmAction = { message: t().ddlDiscardMessage, runLabel: t().ddlDiscardConfirm, destructive: true, focusOnOpen: true, run, cancelRun };
@@ -3839,6 +3844,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		focusOnOpen={confirmAction.focusOnOpen ?? false}
 		onCancel={() => { const cancel = confirmAction?.cancelRun; confirmAction = null; cancel?.(); }}
 		onRun={() => { const run = confirmAction?.run; confirmAction = null; run?.(); }}
+		onSecondary={runSecondaryConfirmation}
 	/>
 {/if}
 {/if}

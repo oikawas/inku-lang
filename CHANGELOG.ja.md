@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- core：`pipeline_manifest` は指定したはめ込みを色カタログの auto 候補すべてに渡します。Server は今、描く途中に別のカタログが選ばれるとはめ込みが落ちますが、core の入口への呼び替え後は保持されます。
+
 - core：`render_options` が host の render 雛形を任意で受け、指定された高さ・SVG profile・clip などを引き継いで紙の幅を決めるようにしました。
 
 - core：`pipeline_manifest` は描画前の render 雛形を返し、描画時の設定は delivery の compiler options と色の対応表から `render_options` で組みます。auto 選択で決まった色カタログを使うためです。

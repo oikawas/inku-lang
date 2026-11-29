@@ -351,9 +351,7 @@ fn manifest(request: Request) -> Result<Value, Refused> {
                 use_paints,
             )?,
         );
-        if id == selected_id
-            && let Some(fit) = &request.canvas_fit
-        {
+        if let Some(fit) = &request.canvas_fit {
             new_host.insert("canvas_fit".into(), json!(fit));
         }
         color_maps.insert(id.to_owned(), catalog["render_color_map"].clone());

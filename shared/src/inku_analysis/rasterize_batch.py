@@ -3,13 +3,12 @@
     python -m inku_analysis.rasterize_batch SRC DST --width 1618 --workers 6
 
 **Why this lives in `shared/` and not in the CLI.** Four run directories under
-`cli/out2/` each carried their own copy of this -- `rasterize_one.py`,
-`rasterize_all.py`, `rasterize_full.py`, `rasterize_on_pentala.py` -- and all four
-called the same single line. Rasterizing is worth doing on the development
+`cli/out2/` each carried their own copy of this, and all four called the same
+single line. Rasterizing is worth doing on the development
 server, which is about eight times faster than the Mac, and that machine carries
 only what its two services need (ledger I-059): `cli/` is not synced there and
 the server image does not copy it. `inku-analysis` is a dependency of the server
-itself, so this module is importable on pentala and inside the image with no
+itself, so this module is importable on the development server and inside the image with no
 `sys.path` work at all.
 
 **One SVG per child process.** resvg panics take the interpreter with them

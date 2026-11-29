@@ -122,32 +122,12 @@ class PipelineSettings:
         return LIMITS_SOURCE_WORK if _saved_limits(work) is not None else LIMITS_SOURCE_WORK_UNRECORDED
 
     def render_for(self, snapshot: dict) -> dict:
-        compiler = snapshot["delivery"]["compiler_options"]
         answer = saved_work({
-            "action": "render_options", "compiler_options": compiler,
+            "action": "render_options",
+            "compiler_options": snapshot["delivery"]["compiler_options"],
             "color_maps": self.manifest.get("render_color_maps", {}),
+            "render": deepcopy(self.manifest["render"]),
         })
         if answer.get("outcome") != "ok":
             raise CandidateHostError(answer.get("code", "invalid"))
-        render = {"options": answer["options"], "clip": answer["clip"]}
-        if os.getenv("INKU_PIPELINE_CONFIG"):
-            # Installation-specific render fields remain authoritative.
-            configured = self.manifest["render"]
-            render.update({key: deepcopy(value) for key, value in configured.items()
-                           if key != "options"})
-            render["options"].update(deepcopy(configured["options"]))
-            host = compiler["host"]
-            options = render["options"]
-            options["catalog_id"] = host["resolved_catalog_id"]
-            options["canvas_aspect_id"] = host["canvas_format_id"]
-            options["composition_seed"] = compiler["composition_seed"]
-            options["error_policy"] = compiler["error_policy"]
-            if host["resolved_catalog_id"] in self.manifest.get("render_color_maps", {}):
-                options["resolved_color_map"] = deepcopy(self.manifest["render_color_maps"][host["resolved_catalog_id"]])
-            registry = self.binding.canvas_registry
-            if registry is None:
-                raise CandidateHostError("binding_canvas_registry_unavailable")
-            entry = next(item for item in registry["registry"]["formats"] if item["id"] == host["canvas_format_id"])
-            height = options["canvas"]["height"]
-            options["canvas"] = {"width": round(height * entry["width_units"] / entry["height_units"]), "height": height}
-        return render
+        return {key: value for key, value in answer.items() if key != "outcome"}

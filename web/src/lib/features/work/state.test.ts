@@ -76,11 +76,11 @@ for (const [declared, choice, expected] of [
 		let questions = 0;
 		const work = imageWork(async (path, init) => {
 			if (path === '/api/ddl/declared-canvas-ratio') return Response.json({ declared });
-			assert.equal(path, '/api/pipeline/variations');
+			assert.equal(path, '/api/pipeline/history/saved/fork');
 			requests.push(JSON.parse(String(init?.body)));
 			return Response.json({ detail: 'captured before provider' }, { status: 400 });
 		}, {
-			ensureVisibleLineageParentId: async () => null,
+			ensureVisibleLineageParentId: async () => 'parent-node',
 			requestConfirmation: (confirmation) => {
 				questions++;
 				if (choice === 'stretch') confirmation.secondaryRun?.();
@@ -89,6 +89,9 @@ for (const [declared, choice, expected] of [
 		});
 		work.inputMode = 'single';
 		work.ddl = '円を置く。';
+		work.displayedHistoryItem = { id: 'saved', input: '', at: 1, svg: '<svg/>',
+			score: { instructions: [] }, ddl: work.ddl, lineage_node_id: 'parent-node' };
+		await work.selectHistoryAuthority('saved', 'parent-variation');
 		await work.replay({ ddlEdit: true });
 		assert.equal(questions, choice === null ? 0 : 1);
 		assert.equal(requests.length, 1);

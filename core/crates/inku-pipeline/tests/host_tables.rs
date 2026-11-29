@@ -6,7 +6,7 @@ use inku_pipeline::composition_rules::composition_rules_json;
 use inku_pipeline::provider_wire::provider_wire_json;
 use serde_json::{Value, json};
 
-const FIXTURES: [&str; 7] = [
+const FIXTURES: [&str; 8] = [
     include_str!("fixtures/declared-canvas-ratio.json"),
     include_str!("fixtures/derivation-kinds.json"),
     include_str!("fixtures/description-lock.json"),
@@ -14,6 +14,7 @@ const FIXTURES: [&str; 7] = [
     include_str!("fixtures/shipping-defaults.json"),
     include_str!("fixtures/settings-rules.json"),
     include_str!("fixtures/color-catalogs.json"),
+    include_str!("fixtures/batch-lines.json"),
 ];
 
 fn ask(entry: &str, request: &Value) -> Value {

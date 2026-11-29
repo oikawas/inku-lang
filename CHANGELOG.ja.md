@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- core：一括入力の改行と物理行を `batch_lines` で共通化しました。CRLF・CR・LF に加え NEL・行区切り・段落区切りを改行として扱い、バッチ履歴も同じ規則で揃えます。
+
 - Android：使われなくなった `descriptionLabelSpans` の JNI 入口を外しました。共通 core の出典の札の機能は残します。
 
 - Android：使われなくなった `retouch` の JNI 入口を外しました。共通 core の機能は残します。

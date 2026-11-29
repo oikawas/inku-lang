@@ -162,7 +162,7 @@ fn batch_history(value: &Value, mode: Mode) -> Result<Value, Refused> {
                 "batch prompt history must contain strings",
             ));
         };
-        let text = text.trim().replace("\r\n", "\n").replace('\r', "\n");
+        let text = crate::batch_lines::normalize(text.trim());
         if text.is_empty() || seen.contains(&text) {
             continue;
         }

@@ -118,7 +118,8 @@ pub fn answer(action: &str, request: &Map<String, Value>) -> Option<Result<Value
         _ => {
             return crate::settings_rules::answer(action, request)
                 .or_else(|| crate::color_catalogs::answer(action, request))
-                .or_else(|| crate::pipeline_manifest::answer(action, request));
+                .or_else(|| crate::pipeline_manifest::answer(action, request))
+                .or_else(|| crate::batch_lines::answer(action, request));
         }
     })
 }

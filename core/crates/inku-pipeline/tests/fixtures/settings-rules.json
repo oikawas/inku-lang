@@ -272,6 +272,15 @@
       }
     },
     {
+      "id": "batch-unicode-breaks",
+      "request": {
+        "action": "normalize_batch_prompt_history",
+        "mode": "refuse",
+        "items": [" one\u0085two\u2028three\u2029four ", "one\ntwo\nthree\nfour", "next"]
+      },
+      "at": {"/items": ["one\ntwo\nthree\nfour", "next"]}
+    },
+    {
       "id": "batch-nonstring",
       "request": {
         "action": "normalize_batch_prompt_history",

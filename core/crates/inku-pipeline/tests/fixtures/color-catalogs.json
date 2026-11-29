@@ -1,0 +1,441 @@
+{
+  "schema": "inku.host-table-cases.v1",
+  "entry": "shipping_defaults",
+  "note": "Server catalog order, rename table, swatch example and 19-key maps.",
+  "cases": [
+    {
+      "id": "current-default",
+      "request": {
+        "action": "color_catalog",
+        "id": "default"
+      },
+      "at": {
+        "/catalog_id": "default",
+        "/renamed_from": null,
+        "/catalog/id": "default"
+      },
+      "map_lengths": {
+        "/render_color_map": 19,
+        "/catalog/render_color_map": 19
+      }
+    },
+    {
+      "id": "current-ink_season",
+      "request": {
+        "action": "color_catalog",
+        "id": "ink_season"
+      },
+      "at": {
+        "/catalog_id": "ink_season",
+        "/renamed_from": null,
+        "/catalog/id": "ink_season"
+      },
+      "map_lengths": {
+        "/render_color_map": 19,
+        "/catalog/render_color_map": 19
+      }
+    },
+    {
+      "id": "current-fresco_study",
+      "request": {
+        "action": "color_catalog",
+        "id": "fresco_study"
+      },
+      "at": {
+        "/catalog_id": "fresco_study",
+        "/renamed_from": null,
+        "/catalog/id": "fresco_study"
+      },
+      "map_lengths": {
+        "/render_color_map": 19,
+        "/catalog/render_color_map": 19
+      }
+    },
+    {
+      "id": "current-open_air_light",
+      "request": {
+        "action": "color_catalog",
+        "id": "open_air_light"
+      },
+      "at": {
+        "/catalog_id": "open_air_light",
+        "/renamed_from": null,
+        "/catalog/id": "open_air_light"
+      },
+      "map_lengths": {
+        "/render_color_map": 19,
+        "/catalog/render_color_map": 19
+      }
+    },
+    {
+      "id": "current-ink_porcelain",
+      "request": {
+        "action": "color_catalog",
+        "id": "ink_porcelain"
+      },
+      "at": {
+        "/catalog_id": "ink_porcelain",
+        "/renamed_from": null,
+        "/catalog/id": "ink_porcelain"
+      },
+      "map_lengths": {
+        "/render_color_map": 19,
+        "/catalog/render_color_map": 19
+      }
+    },
+    {
+      "id": "current-cool_material",
+      "request": {
+        "action": "color_catalog",
+        "id": "cool_material"
+      },
+      "at": {
+        "/catalog_id": "cool_material",
+        "/renamed_from": null,
+        "/catalog/id": "cool_material"
+      },
+      "map_lengths": {
+        "/render_color_map": 19,
+        "/catalog/render_color_map": 19
+      }
+    },
+    {
+      "id": "current-dye_earth",
+      "request": {
+        "action": "color_catalog",
+        "id": "dye_earth"
+      },
+      "at": {
+        "/catalog_id": "dye_earth",
+        "/renamed_from": null,
+        "/catalog/id": "dye_earth"
+      },
+      "map_lengths": {
+        "/render_color_map": 19,
+        "/catalog/render_color_map": 19
+      }
+    },
+    {
+      "id": "current-vivid_material",
+      "request": {
+        "action": "color_catalog",
+        "id": "vivid_material"
+      },
+      "at": {
+        "/catalog_id": "vivid_material",
+        "/renamed_from": null,
+        "/catalog/id": "vivid_material"
+      },
+      "map_lengths": {
+        "/render_color_map": 19,
+        "/catalog/render_color_map": 19
+      }
+    },
+    {
+      "id": "current-weathered_heritage",
+      "request": {
+        "action": "color_catalog",
+        "id": "weathered_heritage"
+      },
+      "at": {
+        "/catalog_id": "weathered_heritage",
+        "/renamed_from": null,
+        "/catalog/id": "weathered_heritage"
+      },
+      "map_lengths": {
+        "/render_color_map": 19,
+        "/catalog/render_color_map": 19
+      }
+    },
+    {
+      "id": "current-sea_stone",
+      "request": {
+        "action": "color_catalog",
+        "id": "sea_stone"
+      },
+      "at": {
+        "/catalog_id": "sea_stone",
+        "/renamed_from": null,
+        "/catalog/id": "sea_stone"
+      },
+      "map_lengths": {
+        "/render_color_map": 19,
+        "/catalog/render_color_map": 19
+      }
+    },
+    {
+      "id": "current-moss_bark",
+      "request": {
+        "action": "color_catalog",
+        "id": "moss_bark"
+      },
+      "at": {
+        "/catalog_id": "moss_bark",
+        "/renamed_from": null,
+        "/catalog/id": "moss_bark"
+      },
+      "map_lengths": {
+        "/render_color_map": 19,
+        "/catalog/render_color_map": 19
+      }
+    },
+    {
+      "id": "current-neon_plate",
+      "request": {
+        "action": "color_catalog",
+        "id": "neon_plate"
+      },
+      "at": {
+        "/catalog_id": "neon_plate",
+        "/renamed_from": null,
+        "/catalog/id": "neon_plate"
+      },
+      "map_lengths": {
+        "/render_color_map": 19,
+        "/catalog/render_color_map": 19
+      }
+    },
+    {
+      "id": "current-lantern_dew",
+      "request": {
+        "action": "color_catalog",
+        "id": "lantern_dew"
+      },
+      "at": {
+        "/catalog_id": "lantern_dew",
+        "/renamed_from": null,
+        "/catalog/id": "lantern_dew"
+      },
+      "map_lengths": {
+        "/render_color_map": 19,
+        "/catalog/render_color_map": 19
+      }
+    },
+    {
+      "id": "rename-japanese",
+      "request": {
+        "action": "color_catalog",
+        "id": "japanese"
+      },
+      "at": {
+        "/catalog_id": "ink_season",
+        "/renamed_from": "japanese",
+        "/catalog/id": "ink_season"
+      },
+      "map_lengths": {
+        "/render_color_map": 19
+      }
+    },
+    {
+      "id": "rename-mexican",
+      "request": {
+        "action": "color_catalog",
+        "id": "mexican"
+      },
+      "at": {
+        "/catalog_id": "vivid_material",
+        "/renamed_from": "mexican",
+        "/catalog/id": "vivid_material"
+      },
+      "map_lengths": {
+        "/render_color_map": 19
+      }
+    },
+    {
+      "id": "rename-indian",
+      "request": {
+        "action": "color_catalog",
+        "id": "indian"
+      },
+      "at": {
+        "/catalog_id": "dye_earth",
+        "/renamed_from": "indian",
+        "/catalog/id": "dye_earth"
+      },
+      "map_lengths": {
+        "/render_color_map": 19
+      }
+    },
+    {
+      "id": "rename-british",
+      "request": {
+        "action": "color_catalog",
+        "id": "british"
+      },
+      "at": {
+        "/catalog_id": "weathered_heritage",
+        "/renamed_from": "british",
+        "/catalog/id": "weathered_heritage"
+      },
+      "map_lengths": {
+        "/render_color_map": 19
+      }
+    },
+    {
+      "id": "rename-impressionism",
+      "request": {
+        "action": "color_catalog",
+        "id": "impressionism"
+      },
+      "at": {
+        "/catalog_id": "open_air_light",
+        "/renamed_from": "impressionism",
+        "/catalog/id": "open_air_light"
+      },
+      "map_lengths": {
+        "/render_color_map": 19
+      }
+    },
+    {
+      "id": "rename-greek",
+      "request": {
+        "action": "color_catalog",
+        "id": "greek"
+      },
+      "at": {
+        "/catalog_id": "sea_stone",
+        "/renamed_from": "greek",
+        "/catalog/id": "sea_stone"
+      },
+      "map_lengths": {
+        "/render_color_map": 19
+      }
+    },
+    {
+      "id": "rename-renaissance",
+      "request": {
+        "action": "color_catalog",
+        "id": "renaissance"
+      },
+      "at": {
+        "/catalog_id": "fresco_study",
+        "/renamed_from": "renaissance",
+        "/catalog/id": "fresco_study"
+      },
+      "map_lengths": {
+        "/render_color_map": 19
+      }
+    },
+    {
+      "id": "rename-nordic",
+      "request": {
+        "action": "color_catalog",
+        "id": "nordic"
+      },
+      "at": {
+        "/catalog_id": "cool_material",
+        "/renamed_from": "nordic",
+        "/catalog/id": "cool_material"
+      },
+      "map_lengths": {
+        "/render_color_map": 19
+      }
+    },
+    {
+      "id": "rename-chinese",
+      "request": {
+        "action": "color_catalog",
+        "id": "chinese"
+      },
+      "at": {
+        "/catalog_id": "ink_porcelain",
+        "/renamed_from": "chinese",
+        "/catalog/id": "ink_porcelain"
+      },
+      "map_lengths": {
+        "/render_color_map": 19
+      }
+    },
+    {
+      "id": "refused-egyptian",
+      "request": {
+        "action": "color_catalog",
+        "id": "egyptian"
+      },
+      "outcome": "refused",
+      "code": "unknown_color_catalog",
+      "reason": "egyptian"
+    },
+    {
+      "id": "refused-desert_mineral",
+      "request": {
+        "action": "color_catalog",
+        "id": "desert_mineral"
+      },
+      "outcome": "refused",
+      "code": "unknown_color_catalog",
+      "reason": "desert_mineral"
+    },
+    {
+      "id": "refused-unknown",
+      "request": {
+        "action": "color_catalog",
+        "id": "unknown"
+      },
+      "outcome": "refused",
+      "code": "unknown_color_catalog",
+      "reason": "unknown"
+    },
+    {
+      "id": "all",
+      "request": {
+        "action": "color_catalogs"
+      },
+      "at": {
+        "/default_catalog_id": "default",
+        "/swatch_key_order": [
+          "red",
+          "orange",
+          "yellow",
+          "green",
+          "blue",
+          "purple",
+          "black",
+          "gray",
+          "white"
+        ],
+        "/renamed_catalog_ids/egyptian": "desert_mineral",
+        "/catalogs/0/swatches": [
+          "#a2342a",
+          "#b9671e",
+          "#b8901f",
+          "#2f6b3a",
+          "#2c3e91",
+          "#6a4d94",
+          "#111111",
+          "#888888",
+          "#ffffff"
+        ],
+        "/catalogs/0/render_color_map/palette:Deep Red": "#7c2f26",
+        "/catalogs/0/id": "default",
+        "/catalogs/1/id": "ink_season",
+        "/catalogs/2/id": "fresco_study",
+        "/catalogs/3/id": "open_air_light",
+        "/catalogs/4/id": "ink_porcelain",
+        "/catalogs/5/id": "cool_material",
+        "/catalogs/6/id": "dye_earth",
+        "/catalogs/7/id": "vivid_material",
+        "/catalogs/8/id": "weathered_heritage",
+        "/catalogs/9/id": "sea_stone",
+        "/catalogs/10/id": "moss_bark",
+        "/catalogs/11/id": "neon_plate",
+        "/catalogs/12/id": "lantern_dew"
+      },
+      "map_lengths": {
+        "/catalogs/0/render_color_map": 19,
+        "/catalogs/1/render_color_map": 19,
+        "/catalogs/2/render_color_map": 19,
+        "/catalogs/3/render_color_map": 19,
+        "/catalogs/4/render_color_map": 19,
+        "/catalogs/5/render_color_map": 19,
+        "/catalogs/6/render_color_map": 19,
+        "/catalogs/7/render_color_map": 19,
+        "/catalogs/8/render_color_map": 19,
+        "/catalogs/9/render_color_map": 19,
+        "/catalogs/10/render_color_map": 19,
+        "/catalogs/11/render_color_map": 19,
+        "/catalogs/12/render_color_map": 19
+      }
+    }
+  ]
+}

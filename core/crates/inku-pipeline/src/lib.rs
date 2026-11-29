@@ -8,6 +8,7 @@ pub mod byte_envelope;
 pub mod catalog_reading;
 mod catalog_reading_text;
 pub mod chunk_moves;
+mod color_catalogs;
 pub mod colors;
 pub mod completion_ranges;
 pub mod composition;

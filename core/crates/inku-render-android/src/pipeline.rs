@@ -636,29 +636,6 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_normal
     })
 }
 
-/// A word-touch seed as Server derives it; null when the words carry no seed.
-#[unsafe(no_mangle)]
-#[allow(non_snake_case)]
-pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_renderSeedFromText(
-    env: JNIEnv<'_>,
-    _receiver: JObject<'_>,
-    seed_text: JString<'_>,
-) -> jstring {
-    jni_boundary(env, null_mut(), |env| {
-        let seed_text = java_string(env, seed_text)?;
-        match inku_pipeline_uniffi::render_seed_from_text(seed_text) {
-            None => Ok(null_mut()),
-            Some(seed) => new_java_string(
-                env,
-                &serde_json::json!({
-                    "render_seed": seed.render_seed,
-                    "seed_text": seed.seed_text,
-                })
-                .to_string(),
-            ),
-        }
-    })
-}
 
 #[cfg(test)]
 mod tests {

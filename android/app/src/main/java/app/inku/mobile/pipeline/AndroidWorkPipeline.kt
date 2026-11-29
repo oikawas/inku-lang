@@ -1194,7 +1194,7 @@ class AndroidWorkPipeline(
             request.uiLang ?: stored.resultOptions.optionalString("ui_lang"),
         )
         return language != JSONObject(stored.config.configJson).requiredString("language") ||
-            request.canvasFit.orEmpty() != JSONObject(stored.config.configJson).requiredObject("compiler")
+            request.canvasFit.takeUnless { it == "none" }.orEmpty() != JSONObject(stored.config.configJson).requiredObject("compiler")
                 .requiredObject("host").optString("canvas_fit") ||
             request.drawingModel != stored.models.stage1ModelId ||
             request.drawingModel != stored.models.stage2ModelId ||

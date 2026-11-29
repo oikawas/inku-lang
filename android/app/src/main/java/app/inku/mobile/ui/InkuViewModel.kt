@@ -3324,7 +3324,7 @@ class InkuViewModel @JvmOverloads constructor(
     fun answerCanvasFit(contain: Boolean) {
         val pending = pendingCanvasFitDraw ?: return
         cancelCanvasFit()
-        drawFromDdl(pending, contain)
+        drawFromDdl(pending, if (contain) "contain" else "none")
     }
 
     fun drawFromDdl() {
@@ -3348,16 +3348,16 @@ class InkuViewModel @JvmOverloads constructor(
             localState.value = localState.value.copy(canvasFitQuestion = question)
             return
         }
-        drawFromDdl(current, contain = false)
+        drawFromDdl(current, canvasFit = null)
     }
 
-    private fun drawFromDdl(current: InkuUiState, contain: Boolean) {
+    private fun drawFromDdl(current: InkuUiState, canvasFit: String?) {
         val ddl = current.ddl
         val returnToLineage = current.tab == AppTab.Lineage
         // An unsaved refinement preview must first materialize through the
         // ordinary parent path; it is not the selected saved work's Score.
         val fittedParent = lineageParent(current)?.takeIf {
-            contain && ddl == it.normalizedDdl && !(current.refinementOpen && current.refinementPreviewId != null)
+            canvasFit == "contain" && ddl == it.normalizedDdl && !(current.refinementOpen && current.refinementPreviewId != null)
         }
         val declared = ddlLineage(current)
         val runId = beginDrawingRun()
@@ -3385,7 +3385,7 @@ class InkuViewModel @JvmOverloads constructor(
                         // A DDL drawn from a work keeps that work's Wild; a new one takes the
                         // switch (web's `targetWild`, +page.svelte:2300).
                         renderWild = current.selectedHistory?.takeUnless { current.lineageDetached }?.drawnWild ?: current.renderWild,
-                        canvasFit = if (contain) "contain" else null,
+                        canvasFit = canvasFit,
                     )
                 }
             }.onSuccess { item ->

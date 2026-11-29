@@ -103,6 +103,18 @@ class PipelineManifestCoreTest {
         assertFalse(localConfig.has("colors"))
     }
 
+    @Test fun explicitNoneClearsParentCanvasFit() {
+        val builder = SharedPipelineConfigBuilder(NativePipelineBridge)
+        val request = SharedPipelineConfigRequest("en", "square", "default", renderSeed = 42,
+            bundledPluginsEnabled = false, kind = "ddl", canvasFit = "contain")
+        val parent = builder.build(request)
+        val parentHost = JSONObject(parent.configJson).getJSONObject("compiler").getJSONObject("host")
+        assertEquals("contain", parentHost.getString("canvas_fit"))
+        val child = builder.build(request.copy(parent = parent, canvasFit = "none"))
+        val host = JSONObject(child.configJson).getJSONObject("compiler").getJSONObject("host")
+        assertFalse(host.has("canvas_fit"))
+    }
+
     @Test fun retiredCatalogUsesParentRecordOrFallsBack() {
         val fixture = JSONObject(productFile("core/crates/inku-pipeline/tests/fixtures/pipeline-manifest.json").readText()).getJSONArray("cases")
         val row = (0 until fixture.length()).map(fixture::getJSONObject).first { it.getString("id") == "retired-snapshot" }

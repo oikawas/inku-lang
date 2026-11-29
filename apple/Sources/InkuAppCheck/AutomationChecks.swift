@@ -36,13 +36,15 @@ import InkuUI
 
     // Failure: a crash after sending a request automatically sent the ambiguous row again.
     let journalURL = directory.appendingPathComponent("batch-journal.json")
-    var object = try JSONSerialization.jsonObject(with: Data(contentsOf: journalURL)) as! [String: Any]
-    var rows = object["rows"] as! [[String: Any]]
-    rows[0]["state"] = "running"; object["rows"] = rows
-    try JSONSerialization.data(withJSONObject: object).write(to: journalURL, options: .atomic)
+    let object = try JSONSerialization.jsonObject(with: Data(contentsOf: journalURL)) as! [String: Any]
+    let journalID = object["id"] as! String
+    let rowURL = directory.appendingPathComponent("batch-journal-v2-\(journalID)/row-0.json")
+    var row = try JSONSerialization.jsonObject(with: Data(contentsOf: rowURL)) as! [String: Any]
+    row["state"] = "running"
+    try JSONSerialization.data(withJSONObject: row).write(to: rowURL, options: .atomic)
     let recovered = AutomationModel()
     await recovered.connect(app: app)
-    guard recovered.uncertainCount == 1, await transport.models.count == firstCallCount * 2 else { throw CheckFailure.message("Recovery resent an ambiguous request") }
+    guard recovered.uncertainCount == 1, await transport.models.count == firstCallCount * 2 else { throw CheckFailure.message("Recovery resent an ambiguous request: uncertain=\(recovered.uncertainCount), calls=\(await transport.models.count), expected=\(firstCallCount * 2)") }
     await recovered.resolveUncertain(id: recovered.rows[0].id, retry: false)
     guard recovered.rows[0].state == .skipped, !recovered.canResume,
           await transport.models.count == firstCallCount * 2 else { throw CheckFailure.message("Explicit skip invoked a model") }
@@ -70,10 +72,12 @@ import InkuUI
     }
     // The third row becomes one the batch never reached.
     let journalURL = directory.appendingPathComponent("batch-journal.json")
-    var object = try JSONSerialization.jsonObject(with: Data(contentsOf: journalURL)) as! [String: Any]
-    var rows = object["rows"] as! [[String: Any]]
-    rows[2]["state"] = "waiting"; rows[2]["error"] = nil; object["rows"] = rows
-    try JSONSerialization.data(withJSONObject: object).write(to: journalURL, options: .atomic)
+    let object = try JSONSerialization.jsonObject(with: Data(contentsOf: journalURL)) as! [String: Any]
+    let journalID = object["id"] as! String
+    let rowURL = directory.appendingPathComponent("batch-journal-v2-\(journalID)/row-2.json")
+    var row = try JSONSerialization.jsonObject(with: Data(contentsOf: rowURL)) as! [String: Any]
+    row["state"] = "waiting"; row["error"] = nil
+    try JSONSerialization.data(withJSONObject: row).write(to: rowURL, options: .atomic)
     let reopened = AutomationModel()
     await reopened.connect(app: app)
     try await app.updateHostSettings(HostSettings(providers: [provider], models: ModelSelection(stage1Model: "check:changed", stage2Model: "check:changed")))

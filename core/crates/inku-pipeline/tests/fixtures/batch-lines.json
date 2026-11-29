@@ -1,0 +1,152 @@
+{
+  "schema": "inku.host-table-cases.v1",
+  "entry": "shipping_defaults",
+  "cases": [
+    {
+      "id": "mixed-separators",
+      "request": {
+        "action": "batch_lines",
+        "text": " 一 \r\n二\r三\n四五 六 七"
+      },
+      "result": {
+        "text": " 一 \n二\n三\n四\n五\n六\n七",
+        "lines": [
+          {
+            "line": 1,
+            "text": "一"
+          },
+          {
+            "line": 2,
+            "text": "二"
+          },
+          {
+            "line": 3,
+            "text": "三"
+          },
+          {
+            "line": 4,
+            "text": "四"
+          },
+          {
+            "line": 5,
+            "text": "五"
+          },
+          {
+            "line": 6,
+            "text": "六"
+          },
+          {
+            "line": 7,
+            "text": "七"
+          }
+        ]
+      }
+    },
+    {
+      "id": "empty-and-trailing",
+      "request": {
+        "action": "batch_lines",
+        "text": "\r\n A \n\nＢ\r"
+      },
+      "result": {
+        "text": "\n A \n\nＢ\n",
+        "lines": [
+          {
+            "line": 1,
+            "text": ""
+          },
+          {
+            "line": 2,
+            "text": "A"
+          },
+          {
+            "line": 3,
+            "text": ""
+          },
+          {
+            "line": 4,
+            "text": "Ｂ"
+          },
+          {
+            "line": 5,
+            "text": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "unicode-space-and-unterminated",
+      "request": {
+        "action": "batch_lines",
+        "text": "　雪   海　"
+      },
+      "result": {
+        "text": "　雪 \n 海　",
+        "lines": [
+          {
+            "line": 1,
+            "text": "雪"
+          },
+          {
+            "line": 2,
+            "text": "海"
+          }
+        ]
+      }
+    },
+    {
+      "id": "empty",
+      "request": {
+        "action": "batch_lines",
+        "text": ""
+      },
+      "result": {
+        "text": "",
+        "lines": [
+          {
+            "line": 1,
+            "text": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "separator-only",
+      "request": {
+        "action": "batch_lines",
+        "text": "  "
+      },
+      "result": {
+        "text": "\n\n\n",
+        "lines": [
+          {
+            "line": 1,
+            "text": ""
+          },
+          {
+            "line": 2,
+            "text": ""
+          },
+          {
+            "line": 3,
+            "text": ""
+          },
+          {
+            "line": 4,
+            "text": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "non-string",
+      "request": {
+        "action": "batch_lines",
+        "text": 7
+      },
+      "outcome": "refused",
+      "code": "invalid",
+      "reason": "text must be a string"
+    }
+  ]
+}

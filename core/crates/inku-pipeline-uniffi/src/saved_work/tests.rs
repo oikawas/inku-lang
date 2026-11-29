@@ -356,6 +356,7 @@ fn shipping_defaults_answer_through_the_entry() {
         include_str!("../../../inku-pipeline/tests/fixtures/shipping-defaults.json"),
         include_str!("../../../inku-pipeline/tests/fixtures/settings-rules.json"),
         include_str!("../../../inku-pipeline/tests/fixtures/color-catalogs.json"),
+        include_str!("../../../inku-pipeline/tests/fixtures/batch-lines.json"),
     ] {
         let fixture: Value = serde_json::from_str(text).unwrap();
         for case in fixture["cases"].as_array().unwrap() {

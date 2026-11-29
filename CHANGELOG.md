@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Core: `batch_lines` now normalizes and numbers physical batch-input lines. NEL, line separator and paragraph separator are treated as line breaks alongside CRLF, CR and LF; batch prompt history uses the same rule.
+
 - Web: choosing to draw to the paper in the ratio confirmation now starts the drawing instead of canceling it.
 
 - Android: removed the unused `descriptionLabelSpans` JNI entry; the shared core's source-label function remains.

@@ -4,6 +4,7 @@
 
 pub mod appearance;
 pub mod authority;
+mod batch_lines;
 pub mod byte_envelope;
 pub mod catalog_reading;
 mod catalog_reading_text;

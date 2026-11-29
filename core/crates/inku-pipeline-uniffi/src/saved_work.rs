@@ -19,6 +19,7 @@
 //! | `settings_defaults` | export, demo and history settings defaults and limits |
 //! | `normalize_export_templates`, `normalize_batch_prompt_history`, `normalize_demo_settings` | normalize in `refuse` or `round` mode |
 //! | `normalize_history_strip_fields` | restore the allowed strip fields and their order |
+//! | `batch_lines` | normalize line breaks and return every numbered, trimmed physical line |
 //! | `color_catalogs` | all catalogs, renames, swatches and render color maps |
 //! | `color_catalog` | resolve a current or renamed catalog ID |
 //! | `pipeline_manifest` | build a pipeline config and render template from host selections |

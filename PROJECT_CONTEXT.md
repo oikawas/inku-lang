@@ -157,13 +157,13 @@ The current values of Render Engine, DDL, Score, the application, and the distri
 The shared Rust asset `core/crates/inku-ddl/assets/saijiki-v4.json` is canonical; the Literals in
 the Server's `schema.py` and the saijiki table (`saijiki.py`) are projections of it.
 
-- forms 12 — `circle` / `ellipse` / `triangle` / `square` / `line` / `arc` / `free line` / `point` / `cloudform` / `polygon` / `semicircle` / `crescent`
-- continuity 3 — `solid` / `dashed` / `dotted`
-- touches 11 — `silverpoint` / `pencil` / `pen` / `chalk` / `oil pastel` / `gouache` / `watercolor` / `oil paint` / `painting knife` / `etching` / `digital`
-- widths 4 — `very thin` / `thin` / `thick` / `very thick`
+- forms 12 — `circle` / `ellipse` / `triangle` / `square` / `line` / `arc` / `free_line` / `point` / `cloudform` / `polygon` / `semicircle` / `crescent`
+- continuity 3 — `solid` / `dashed` / `dotted` (`dash_dot` remains for saved Score compatibility)
+- touches 11 — `silverpoint` / `pencil` / `pen` / `chalk` / `oil_pastel` / `gouache` / `watercolor` / `oil_paint` / `painting_knife` / `etching` / `computer` (`computer` is displayed as digital; the retired `rotring` / `crayon` / `brush_thin` / `brush_thick` / `burin` / `drypoint` remain only for replaying saved Scores)
+- widths 4 — `extra_fine` / `fine` / `thick` / `extra_thick` (the thick values require Score 0.16.0 or later)
 - colors 9 — `white` / `black` / `blue` / `red` / `green` / `gray` / `yellow` / `orange` / `purple`
-- surfaces 9 — `empty` / `flat` / `sweep` / `brushmarks` / `grain` / `stipple` / `hatch` / `crosshatch` / `mezzotint`
-- grounds 7 — `paper` / `washi` / `ink wash ground` / `charcoal ground` / `canvas` / `drawing paper` / `mezzotint`
+- surfaces 9 — `none` / `solid` / `sweep` / `brushmarks` / `grain` / `stipple` / `hatch` / `crosshatch` / `aquatint` (`aquatint` is displayed as mezzotint)
+- grounds 7 — `paper` / `washi` / `ink_wash` / `charcoal_ground` / `canvas` / `drawing_paper` / `mezzotint`
 
 The shared asset is a single source: the Stage 1 vocabulary projection, plugin closure markers, relation
 phrases, the web and Android Saijiki displays, and reference §1 are all derived from it.

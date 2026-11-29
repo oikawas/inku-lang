@@ -125,13 +125,13 @@ Render Engine・DDL・Score・アプリ・配布物の現在の値と上げる�
 
 正本は共有Rustの `core/crates/inku-ddl/assets/saijiki-v4.json` で、Serverの `schema.py` の Literal と saijiki テーブル（`saijiki.py`）はその投影である。
 
-- かたち 12 — `円` / `楕円` / `三角` / `四角` / `線` / `弧` / `自由線` / `点` / `雲形` / `多角形` / `半円` / `三日月`
-- つらなり 3 — `実線` / `破線` / `点線`
-- てざわり 11 — `銀筆` / `鉛筆` / `ペン` / `チョーク` / `オイルパステル` / `ガッシュ` / `水彩` / `油彩` / `ペインティングナイフ` / `エッチング` / `デジタル`
-- ふとさ 4 — `ごく細い` / `細い` / `太い` / `ごく太い`
-- いろ 9 — `白` / `黒` / `青` / `赤` / `緑` / `灰` / `黄` / `橙` / `紫`
-- おもて 9 — `空` / `塗り` / `刷き` / `刷毛目` / `粒` / `点描` / `平行線` / `交差線` / `メゾチント`
-- じ 7 — `紙` / `和紙` / `薄墨地` / `木炭地` / `カンバス` / `画用紙` / `メゾチント`
+- かたち 12 — `circle` / `ellipse` / `triangle` / `square` / `line` / `arc` / `free_line` / `point` / `cloudform` / `polygon` / `semicircle` / `crescent`
+- つらなり 3 — `solid` / `dashed` / `dotted`（`dash_dot` は保存済み Score の互換用）
+- てざわり 11 — `silverpoint` / `pencil` / `pen` / `chalk` / `oil_pastel` / `gouache` / `watercolor` / `oil_paint` / `painting_knife` / `etching` / `computer`（`computer` の表示はデジタル。退いた `rotring` / `crayon` / `brush_thin` / `brush_thick` / `burin` / `drypoint` は保存済み Score の再演のためだけに残る）
+- ふとさ 4 — `extra_fine` / `fine` / `thick` / `extra_thick`（太い側は Score 0.16.0 以上）
+- いろ 9 — `white` / `black` / `blue` / `red` / `green` / `gray` / `yellow` / `orange` / `purple`
+- おもて 9 — `none` / `solid` / `sweep` / `brushmarks` / `grain` / `stipple` / `hatch` / `crosshatch` / `aquatint`（`aquatint` の表示はメゾチント）
+- じ 7 — `paper` / `washi` / `ink_wash` / `charcoal_ground` / `canvas` / `drawing_paper` / `mezzotint`
 
 共有assetは単一の情報源で、Stage 1 の語彙projection・プラグインの閉包マーカー・relation の固定句・web と Android の歳時記表示・reference §1 をそこから導出する。
 語彙の変更は共有assetとその検査（`core/crates/inku-ddl/tests/saijiki_asset.rs` など）を経由する。

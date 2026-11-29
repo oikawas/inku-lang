@@ -174,7 +174,7 @@ struct CreationWorkInfoView: View {
                     row("render seed", work.renderSeed, hint: "provenanceHintRenderSeed")
                     row(copy("provenanceLabelSeedText", "種テキスト"), work.seedText, hint: "provenanceHintSeedText")
                     row(copy("provenanceLabelWild", "筆致制限を外す"), work.renderWild.map { copy($0 ? "provenanceWildOn" : "provenanceWildOff", $0 ? "外した" : "外さない") }, hint: "provenanceHintWild")
-                    row(model.display.localized("色カタログ"), work.renderColorCatalogName ?? work.renderColorCatalogID ?? work.catalogID, hint: "provenanceHintCatalog")
+                    row(model.display.localized("色カタログ"), ColorCatalogDisplay.name(id: work.renderColorCatalogID ?? work.catalogID, recorded: work.renderColorCatalogName), hint: "provenanceHintCatalog")
                     if let data = information?.context?.catalogReading, let record = try? ExactJSON(data: data), record.object != nil {
                         let detail = CatalogReadingDetails(record, japanese: model.display.preferences.language != "en")
                         (inkuLabelValueLayout(phone: phone)) {

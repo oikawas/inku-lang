@@ -142,13 +142,13 @@ def main() -> None:
     macro_sources = {"maximum_entries": manifest["pipeline"]["prompt_limits"]["max_catalog_entries"],
                      "canonical": [], "legacy": [], "bundled_packages": ["Nature.leaves"]}
     saijiki = json.loads((ROOT / "core/crates/inku-ddl/assets/saijiki-v4.json").read_text(encoding="utf-8"))
-    for name, value in [("server-defaults.json", manifest), ("color-catalogs.json", catalogs),
+    for name, value in [("server-defaults.json", manifest),
                         ("macro-sources.json", macro_sources),
                         ("saijiki.json", saijiki)]:
         write_json(OUTPUT / name, value)
     if not arguments.skip_web_reference:
         subprocess.run(["node", str(DESTINATION_ROOT / "apple/scripts/export-web-reference.mjs"), "--source-root", str(ROOT)], check=True)
-    print(f"Generated Server defaults, {len(catalogs)} catalogs and canonical Saijiki.")
+    print("Generated Server defaults and canonical Saijiki.")
 
 
 if __name__ == "__main__":

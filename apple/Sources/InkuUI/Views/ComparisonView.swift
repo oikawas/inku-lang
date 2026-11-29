@@ -103,7 +103,7 @@ public struct ComparisonView: View {
     private var catalogControls: some View {
         let id = comparison.original?.renderColorCatalogID ?? comparison.original?.catalogID ?? ""
         return VStack(alignment: .leading, spacing: 6) {
-            Text(model.display.localized("いまの色カタログ") + ": " + (model.catalogs.first { $0.id == id }?.name ?? id)).inkuFont(12, weight: .semibold)
+            Text(model.display.localized("いまの色カタログ") + ": " + (ColorCatalogDisplay.name(id: id) ?? id)).inkuFont(12, weight: .semibold)
             Text(model.display.tooltip("保存済みの指示書を別の色カタログで描きます。配置とタッチは保ちます。", serverKey: "tooltipCanvasVaryColor"))
                 .inkuFont(12).foregroundStyle(.secondary)
         }

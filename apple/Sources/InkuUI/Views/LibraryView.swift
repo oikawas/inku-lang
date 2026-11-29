@@ -1139,8 +1139,8 @@ struct LibraryView: View {
                 LibraryModelLinesView(work: row.work, display: display, naming: naming)
             }.width(min: 130, ideal: 190)
             TableColumn(display.webCopy("historyCatalogHeader", fallback: "色カタログ")) { row in
-                Text(row.work.renderColorCatalogName ?? model.catalogs.first { $0.id == (row.work.renderColorCatalogID ?? row.work.catalogID) }?.name
-                     ?? row.work.renderColorCatalogID ?? row.work.catalogID ?? display.localized("未記録"))
+                Text(ColorCatalogDisplay.name(id: row.work.renderColorCatalogID ?? row.work.catalogID, recorded: row.work.renderColorCatalogName)
+                     ?? display.localized("未記録"))
                     .inkuFont(12).lineLimit(1)
             }.width(min: 70, ideal: 100)
             TableColumn(display.webCopy("historySvgSizeHeader", fallback: "SVGサイズ")) { row in

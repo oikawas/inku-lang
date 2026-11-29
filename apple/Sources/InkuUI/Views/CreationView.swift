@@ -1395,7 +1395,7 @@ struct CreationView: View {
             guard let object = raw as? [String: Any] else { return unavailable }
             if key == "catalog" {
                 let id = object["id"] as? String
-                let name = id.flatMap { chosen in model.catalogs.first(where: { $0.id == chosen })?.name ?? chosen } ?? unavailable
+                let name = ColorCatalogDisplay.name(id: id) ?? unavailable
                 let mode = object["mode"] as? String
                 let modeName = mode == "auto" ? display.webCopy("colorCatalogAuto", "記述から自動選択")
                     : mode == "fixed" ? display.webCopy("drawDefaultsFixed", "固定") : unavailable

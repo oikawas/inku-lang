@@ -132,7 +132,8 @@ struct Bootstrap: @unchecked Sendable {
             throw HostError("installation_defaults_invalid")
         }
         drawingLimitDefinition = try JSONDecoder().decode(DrawingLimitDefinition.self, from: Self.bytes(drawingLimits))
-        guard let records = try JSONSerialization.jsonObject(with: resource("color-catalogs")) as? [[String: Any]] else {
+        let colorAnswer = try PipelineDefaults.call(.object(["action": .string("color_catalogs")]))
+        guard let records = try JSONSerialization.jsonObject(with: colorAnswer["catalogs"].data) as? [[String: Any]] else {
             throw HostError("color_catalogs_invalid")
         }
         catalogRecords = records
@@ -274,23 +275,6 @@ struct Bootstrap: @unchecked Sendable {
         }
     }
 
-    // Server color_catalogs.render_color_map_for_catalog uses the base map for
-    // fallbacks and every named palette entry for seeded work-color assignment.
-    // Keep names verbatim and later duplicate names authoritative, as on Server.
-    private static func renderColorMap(for record: [String: Any]) throws -> [String: String] {
-        guard var map = record["map"] as? [String: String],
-              let palette = record["palette"] as? [[String: Any]] else {
-            throw HostError("color_catalogs_invalid")
-        }
-        for color in palette {
-            guard let name = color["name"] as? String, let code = color["code"] as? String else {
-                throw HostError("color_catalogs_invalid")
-            }
-            map["palette:" + name] = code
-        }
-        return map
-    }
-
     /// Server `_paint_names`: the catalog's names of the palette's observed paints, in their order; a paint the
     /// catalog does not name is null.
     static func withPaintNames(_ palette: Any?, record: [String: Any], language: String) -> Any? {
@@ -321,7 +305,7 @@ struct Bootstrap: @unchecked Sendable {
         var encoded: [String: Data] = [:]
         for record in catalogRecords {
             guard let id = record["id"] as? String else { throw HostError("color_catalogs_invalid") }
-            let map = try Self.renderColorMap(for: record)
+            guard let map = record["render_color_map"] as? [String: String] else { throw HostError("color_catalogs_invalid") }
             maps[id] = map; encoded[id] = try Self.bytes(map)
         }
         var catalogs: [String: ExactJSON] = [:]
@@ -399,7 +383,7 @@ struct Bootstrap: @unchecked Sendable {
               let registryBody = registry["registry"] as? [String: Any] else {
             throw HostError("installation_defaults_invalid")
         }
-        let colorMap = try batchInvariant?.maps[selectedID] ?? Self.renderColorMap(for: record)
+        guard let colorMap = batchInvariant?.maps[selectedID] ?? (record["render_color_map"] as? [String: String]) else { throw HostError("color_catalogs_invalid") }
         let actualSeed = seed.isEmpty ? String(UInt64.random(in: 0...((UInt64(1) << 53) - 1))) : seed
         guard let parsedSeed = UInt64(actualSeed), String(parsedSeed) == actualSeed else { throw HostError("invalid_seed") }
         if let compositionSeed {
@@ -465,7 +449,7 @@ struct Bootstrap: @unchecked Sendable {
             config["catalogs"] = try catalogRecords.map { record in
                 guard let id = record["id"] as? String,
                       let name = record["name"] as? String else { throw HostError("color_catalogs_invalid") }
-                let map = try batchInvariant?.maps[id] ?? Self.renderColorMap(for: record)
+                guard let map = batchInvariant?.maps[id] ?? (record["render_color_map"] as? [String: String]) else { throw HostError("color_catalogs_invalid") }
                 var resolved = host
                 resolved["resolved_catalog_id"] = id
                 // Server marks the default candidate "default" only through the host it shares when default is chosen.
@@ -490,7 +474,7 @@ struct Bootstrap: @unchecked Sendable {
             ? .directDDL(source) : .description(description, autoCatalog: catalogMode == "auto", sketch: sketch)
         let colorMaps = try batchInvariant?.encodedMaps ?? Dictionary(uniqueKeysWithValues: catalogRecords.map { item -> (String, Data) in
             guard let id = item["id"] as? String else { throw HostError("color_catalogs_invalid") }
-            let map = try Self.renderColorMap(for: item)
+            guard let map = item["render_color_map"] as? [String: String] else { throw HostError("color_catalogs_invalid") }
             return (id, try Self.bytes(map))
         })
         var exactConfiguration = try ExactJSON(data: Self.bytes(config))
@@ -564,7 +548,8 @@ struct Bootstrap: @unchecked Sendable {
     func workPackColorMaps() throws -> Data {
         try Self.bytes(Dictionary(uniqueKeysWithValues: catalogRecords.map { item -> (String, [String: String]) in
             guard let id = item["id"] as? String else { throw HostError("color_catalogs_invalid") }
-            return (id, try Self.renderColorMap(for: item))
+            guard let map = item["render_color_map"] as? [String: String] else { throw HostError("color_catalogs_invalid") }
+            return (id, map)
         }))
     }
 
@@ -587,7 +572,7 @@ struct Bootstrap: @unchecked Sendable {
               let base = defaults["canvas"] as? [String: Any], let baseHeight = base["height"] as? Double else {
             throw HostError("installation_defaults_invalid")
         }
-        let map = try Self.renderColorMap(for: record)
+        guard let map = record["render_color_map"] as? [String: String] else { throw HostError("color_catalogs_invalid") }
         return ReplayOptions(catalogID: catalogID, colorMap: try Self.bytes(map), canvasID: canvasID,
             widthRatio: canvas.widthRatio, heightRatio: canvas.heightRatio,
             canvasWidth: Self.canvasWidth(height: baseHeight, canvas: canvas), canvasHeight: baseHeight)

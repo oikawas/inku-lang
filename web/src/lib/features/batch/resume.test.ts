@@ -41,6 +41,15 @@ test('T-60  a line keeps the number the prompt gave it, blank lines included', (
 	// of the box rather than the second work.
 });
 
+test('resume keeps core line numbers and byte-order marks', () => {
+	const lines = numberedBatchLines('\ufeff雪\u0085 \u2028海\u2029山', paintable);
+	assert.deepEqual(lines, [
+		{ line: 1, input: '\ufeff雪' }, { line: 3, input: '海' }, { line: 4, input: '山' },
+	]);
+	assert.equal(batchStoppedPartWay(lines, { batch_line_number: 1, source_text: '\ufeff雪' }), true);
+	assert.equal(batchStoppedPartWay(lines, { batch_line_number: 1, input: '#1 \ufeff雪' }), true);
+});
+
 test('T-60  a run that reached the last line has nothing to resume', () => {
 	const finished = work(3, '青いクレヨンの線が波打つ');
 	assert.equal(batchStoppedPartWay(LINES, finished), false);

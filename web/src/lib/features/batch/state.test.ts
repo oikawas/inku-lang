@@ -56,6 +56,18 @@ function makeState(
 	return { state, reports };
 }
 
+test('batch line display and running text follow core separators and whitespace', () => {
+	const { state } = makeState();
+	state.input = '\ufeff雪\u0085 \u2028海\u2029山';
+	assert.deepEqual(state.lines, ['\ufeff雪', '', '海', '山']);
+	assert.equal(state.lineNumbersText, '1\n2\n3\n4');
+	assert.equal(state.nonEmpty, 3);
+	state.activeLine = 1;
+	assert.equal(state.runningLineText, '\ufeff雪');
+	state.activeLine = 3;
+	assert.equal(state.runningLineText, '海');
+});
+
 test('batch prompt history keeps the normalized answer returned by the Server', async () => {
 	let submitted: unknown;
 	const { state } = makeState(async (path, init) => {

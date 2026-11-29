@@ -3,6 +3,7 @@ import { randomId } from '../../randomId.ts';
 import { isConnectionFailure, ConnectionFailure } from '../../transport/connection-failure.ts';
 import type { PaintOptions, PaintResult } from '../run/current-work.ts';
 import type { BatchFailure, BatchFailureReport } from './failure-report.svelte.ts';
+import { batchLines } from './batch-lines.ts';
 import { startBatchLease, type BatchLeaseRecord } from './lease.ts';
 import { dismissBatchRun, isBatchRunDismissed } from './dismissed-runs.ts';
 import { dropFailedLine, planRetryRound } from './retry.ts';
@@ -193,7 +194,7 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 	}
 
 	get lines(): string[] {
-		return this.input.split('\n');
+		return batchLines(this.input).lines.map((line) => line.text);
 	}
 
 	get lineNumbersText(): string {
@@ -205,7 +206,7 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 	}
 
 	get runningLineText(): string {
-		return this.activeLine === null ? '' : (this.lines[this.activeLine - 1] ?? '').trim();
+		return this.activeLine === null ? '' : (this.lines[this.activeLine - 1] ?? '');
 	}
 
 	get canResume(): boolean {

@@ -7,6 +7,7 @@
 
 import type { CompositionMode, DrawRoute } from '../../draw-route.ts';
 import type { RecordedDrawOptions } from '../draw-options.ts';
+import { batchLines, trimBatchWhitespace } from './batch-lines.ts';
 
 /** One line of a batch prompt, numbered the way the run numbers it. */
 export type NumberedLine = {
@@ -40,7 +41,7 @@ export type BatchWork = {
 };
 
 /** The `#12 ` a batch run puts at the head of the description it stores. */
-const BATCH_HEADER = /^#\d+\s+/;
+const BATCH_HEADER = /^#\d+[\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/;
 
 /**
  * The lines a batch prompt paints, numbered as the run numbers them.
@@ -55,9 +56,8 @@ export function numberedBatchLines(
 	prompt: string,
 	isPaintable: (input: string) => boolean,
 ): NumberedLine[] {
-	return prompt
-		.split('\n')
-		.map((line, index) => ({ line: index + 1, input: line.trim() }))
+	return batchLines(prompt).lines
+		.map((line) => ({ line: line.line, input: line.text }))
 		.filter((item) => isPaintable(item.input));
 }
 
@@ -77,9 +77,9 @@ export function latestBatchWork<T extends BatchWork>(works: readonly T[]): T | n
  * only have the latter, hence the fallback.
  */
 export function batchWorkDescription(work: BatchWork): string {
-	const source = work.source_text?.trim();
+	const source = work.source_text == null ? '' : trimBatchWhitespace(work.source_text);
 	if (source) return source;
-	return (work.input ?? '').replace(BATCH_HEADER, '').trim();
+	return trimBatchWhitespace((work.input ?? '').replace(BATCH_HEADER, ''));
 }
 
 /**

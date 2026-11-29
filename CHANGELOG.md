@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Web: batch input now follows the shared core's line breaks and whitespace rules. NEL, line separator and paragraph separator also count as breaks, keeping line numbers aligned with the lines drawn.
+
 - Core: `batch_lines` now normalizes and numbers physical batch-input lines. NEL, line separator and paragraph separator are treated as line breaks alongside CRLF, CR and LF; batch prompt history uses the same rule.
 
 - Android: removed the unused `descriptionLabelSpans` JNI entry; the shared core's source-label function remains.

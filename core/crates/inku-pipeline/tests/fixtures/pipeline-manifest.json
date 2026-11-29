@@ -612,6 +612,106 @@
   },
   "outcome": "refused",
   "code": "unknown_color_catalog"
+},
+{
+  "id": "fork-clear-canvas-fit",
+  "parent_from": "description-auto",
+  "parent_seed": "77",
+  "request": {
+    "action": "pipeline_manifest",
+    "kind": "description",
+    "language": "en",
+    "canvas_format_id": null,
+    "catalog": {
+      "id": null,
+      "mode": "auto"
+    },
+    "render_seed": "123",
+    "composition_read": true,
+    "route": "stages",
+    "reads_images": false,
+    "canvas_fit": "none"
+  },
+  "at": {
+    "/config/compiler/host/resolved_catalog_id": "ink_season"
+  },
+  "missing": [
+    "/config/compiler/host/canvas_fit",
+    "/config/catalogs/0/resolved/canvas_fit",
+    "/config/catalogs/1/resolved/canvas_fit",
+    "/config/catalogs/2/resolved/canvas_fit",
+    "/config/catalogs/3/resolved/canvas_fit",
+    "/config/catalogs/4/resolved/canvas_fit",
+    "/config/catalogs/5/resolved/canvas_fit",
+    "/config/catalogs/6/resolved/canvas_fit",
+    "/config/catalogs/7/resolved/canvas_fit",
+    "/config/catalogs/8/resolved/canvas_fit",
+    "/config/catalogs/9/resolved/canvas_fit",
+    "/config/catalogs/10/resolved/canvas_fit",
+    "/config/catalogs/11/resolved/canvas_fit",
+    "/config/catalogs/12/resolved/canvas_fit"
+  ],
+  "array_lengths": {
+    "/config/catalogs": 13
+  }
+},
+{
+  "id": "fork-inherit-canvas-fit-auto",
+  "parent_from": "description-auto",
+  "parent_seed": "77",
+  "request": {
+    "action": "pipeline_manifest",
+    "kind": "description",
+    "language": "en",
+    "canvas_format_id": null,
+    "catalog": {
+      "id": null,
+      "mode": "auto"
+    },
+    "render_seed": "123",
+    "composition_read": true,
+    "route": "stages",
+    "reads_images": false
+  },
+  "at": {
+    "/config/compiler/host/canvas_fit": "contain",
+    "/config/catalogs/0/resolved/canvas_fit": "contain",
+    "/config/catalogs/1/resolved/canvas_fit": "contain",
+    "/config/catalogs/2/resolved/canvas_fit": "contain",
+    "/config/catalogs/3/resolved/canvas_fit": "contain",
+    "/config/catalogs/4/resolved/canvas_fit": "contain",
+    "/config/catalogs/5/resolved/canvas_fit": "contain",
+    "/config/catalogs/6/resolved/canvas_fit": "contain",
+    "/config/catalogs/7/resolved/canvas_fit": "contain",
+    "/config/catalogs/8/resolved/canvas_fit": "contain",
+    "/config/catalogs/9/resolved/canvas_fit": "contain",
+    "/config/catalogs/10/resolved/canvas_fit": "contain",
+    "/config/catalogs/11/resolved/canvas_fit": "contain",
+    "/config/catalogs/12/resolved/canvas_fit": "contain"
+  },
+  "array_lengths": {
+    "/config/catalogs": 13
+  }
+},
+{
+  "id": "invalid-canvas-fit",
+  "request": {
+    "action": "pipeline_manifest",
+    "kind": "description",
+    "language": "en",
+    "canvas_format_id": null,
+    "catalog": {
+      "id": "default",
+      "mode": "fixed"
+    },
+    "render_seed": "123",
+    "composition_read": true,
+    "route": "stages",
+    "reads_images": false,
+    "canvas_fit": "invalid"
+  },
+  "outcome": "refused",
+  "code": "invalid"
 }
   ]
 }

@@ -1,6 +1,7 @@
 package app.inku.mobile.pipeline
 
 import app.inku.mobile.data.db.productFile
+import app.inku.mobile.data.db.HistoryItemEntity
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -37,7 +38,9 @@ class PipelineManifestCoreTest {
                     parts.dropLast(1).forEach { target = target.getJSONObject(it) }
                     target.put(parts.last(), edits.get(path))
                 } }
-                input.put("parent", JSONObject().put("config", parent).put("composition_seed", row.opt("parent_seed") ?: JSONObject.NULL))
+                input.put("parent", JSONObject().put("config", parent).put("composition_seed", row.opt("parent_seed") ?: JSONObject.NULL)
+                    .put("catalog_id", row.opt("parent_catalog_id") ?: JSONObject.NULL)
+                    .put("color_map", row.opt("parent_color_map") ?: JSONObject.NULL))
             }
             if (row.has("manifest_from")) {
                 val manifest = results.getValue(row.getString("manifest_from"))
@@ -98,5 +101,44 @@ class PipelineManifestCoreTest {
         assertFalse(localConfig.getJSONObject("composition").getBoolean("read"))
         assertFalse(localConfig.has("laws"))
         assertFalse(localConfig.has("colors"))
+    }
+
+    @Test fun retiredCatalogUsesParentRecordOrFallsBack() {
+        val fixture = JSONObject(productFile("core/crates/inku-pipeline/tests/fixtures/pipeline-manifest.json").readText()).getJSONArray("cases")
+        val row = (0 until fixture.length()).map(fixture::getJSONObject).first { it.getString("id") == "retired-snapshot" }
+        val colors = row.getJSONObject("request").getJSONObject("parent").getJSONObject("color_map")
+        val map = colors.keys().asSequence().associateWith { colors.getString(it) }
+        val builder = SharedPipelineConfigBuilder(NativePipelineBridge)
+        val request = SharedPipelineConfigRequest("ja", "square", "desert_mineral", renderSeed = 123,
+            bundledPluginsEnabled = false, parentColorRecord = ParentColorRecord("desert_mineral", map, "desert_mineral"))
+        val withRecord = builder.build(request)
+        assertEquals("desert_mineral", withRecord.catalogId)
+        assertEquals(map, withRecord.renderColorMaps["desert_mineral"])
+        val withoutRecord = builder.build(request.copy(parentColorRecord = request.parentColorRecord!!.copy(colorMap = null)))
+        assertEquals("default", withoutRecord.catalogId)
+        val renamed = builder.build(request.copy(parentColorRecord = ParentColorRecord("egyptian", map, "desert_mineral")))
+        assertEquals("egyptian", renamed.catalogId)
+        val retiredDrawn = builder.build(request.copy(catalogSelectionId = "egyptian",
+            parentColorRecord = ParentColorRecord("desert_mineral", map, "egyptian")))
+        assertEquals("desert_mineral", retiredDrawn.catalogId)
+        assertEquals(map, retiredDrawn.renderColorMaps["desert_mineral"])
+        val bothCurrent = builder.build(request.copy(catalogSelectionId = "default",
+            parentColorRecord = ParentColorRecord("ink_season", map, "default")))
+        assertEquals("default", bothCurrent.catalogId)
+        assertThrows(PipelineHostException::class.java) {
+            builder.build(request.copy(parentColorRecord = ParentColorRecord("other", map, "different-label")))
+        }
+    }
+
+    @Test fun parentColorRecordUsesDrawnIdAndOnlyRecordedColors() {
+        val item = HistoryItemEntity(id = "x", createdAt = 0, updatedAt = 0, originalInput = "", normalizedDdl = null,
+            scoreJson = "{}", displaySvg = "", stage1Model = null, stage2Model = null,
+            renderMetadataJson = """{"render_color_catalog_id":"desert_mineral","catalog_id":"other","render_color_map":{"red":"#ae321f"}}""",
+            renderHash = null, renderHashShort = "", colorCatalogId = "label", canvasAspect = null,
+            starred = false, trashed = false, elapsedMs = null, tokenMetadataJson = null)
+        assertEquals(ParentColorRecord("desert_mineral", mapOf("red" to "#ae321f"), "label"), parentColorRecord(item))
+        assertEquals(ParentColorRecord("other", null, "label"), parentColorRecord(item.copy(renderMetadataJson = """{"catalog_id":"other","render_color_map":{}}""")))
+        assertEquals(ParentColorRecord("label", null, "label"), parentColorRecord(item.copy(renderMetadataJson = "{}")))
+        assertEquals(ParentColorRecord("default", null, "default"), parentColorRecord(item.copy(renderMetadataJson = "{}", colorCatalogId = null)))
     }
 }

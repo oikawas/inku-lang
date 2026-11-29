@@ -246,16 +246,6 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_compos
 
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
-pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_retouch(
-    env: JNIEnv<'_>,
-    _receiver: JObject<'_>,
-    input: JByteArray<'_>,
-) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::retouch)
-}
-
-#[unsafe(no_mangle)]
-#[allow(non_snake_case)]
 pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_savedVariants(
     env: JNIEnv<'_>,
     _receiver: JObject<'_>,
@@ -509,19 +499,6 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_pipeli
 
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
-pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_descriptionLabelSpans(
-    env: JNIEnv<'_>,
-    _receiver: JObject<'_>,
-    text: JString<'_>,
-) -> jstring {
-    jni_boundary(env, null_mut(), |env| {
-        let text = java_string(env, text)?;
-        new_java_string(env, &inku_pipeline_uniffi::description_label_spans(text))
-    })
-}
-
-#[unsafe(no_mangle)]
-#[allow(non_snake_case)]
 pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_ddlTitleLines(
     env: JNIEnv<'_>,
     _receiver: JObject<'_>,
@@ -633,30 +610,6 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_normal
             env,
             inku_pipeline_uniffi::normalize_instruction_language(value, default),
         )
-    })
-}
-
-/// A word-touch seed as Server derives it; null when the words carry no seed.
-#[unsafe(no_mangle)]
-#[allow(non_snake_case)]
-pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_renderSeedFromText(
-    env: JNIEnv<'_>,
-    _receiver: JObject<'_>,
-    seed_text: JString<'_>,
-) -> jstring {
-    jni_boundary(env, null_mut(), |env| {
-        let seed_text = java_string(env, seed_text)?;
-        match inku_pipeline_uniffi::render_seed_from_text(seed_text) {
-            None => Ok(null_mut()),
-            Some(seed) => new_java_string(
-                env,
-                &serde_json::json!({
-                    "render_seed": seed.render_seed,
-                    "seed_text": seed.seed_text,
-                })
-                .to_string(),
-            ),
-        }
     })
 }
 

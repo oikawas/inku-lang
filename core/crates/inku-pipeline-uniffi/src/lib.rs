@@ -45,7 +45,6 @@ pub use raster::{
 pub use saijiki_migration::{migrate_saijiki_v1, migrate_saijiki_v2, migrate_saijiki_v3};
 pub use standalone::{
     compile_and_render_svg_limited, compile_document, line_animation, line_animation_bytes,
-    render_compiled_svg_limited,
 };
 
 const BINDING_VERSION: &str = "1.1.0";
@@ -634,28 +633,6 @@ pub fn score_version() -> String {
     inku_score::ScoreEdition::LATEST.as_str().to_owned()
 }
 
-/// Exact word-touch identity, carried as decimal text across every host boundary.
-#[derive(uniffi::Record)]
-pub struct TextRenderSeed {
-    pub render_seed: String,
-    pub seed_text: String,
-}
-
-/// Derive a saved-Score performance seed without interpreting the words as DDL.
-#[uniffi::export]
-pub fn render_seed_from_text(seed_text: String) -> Option<TextRenderSeed> {
-    guarded_core_call(|| {
-        inku_render::determinism::render_seed_from_text(&seed_text).map(|(seed, normalized)| {
-            TextRenderSeed {
-                render_seed: seed.to_string(),
-                seed_text: normalized.to_owned(),
-            }
-        })
-    })
-    .ok()
-    .flatten()
-}
-
 /// Share the canonical registry with host settings and compatibility adapters.
 #[uniffi::export]
 pub fn canvas_registry() -> String {
@@ -926,7 +903,6 @@ mod tests {
             let outputs = [
                 step_svg_limited(vec![], vec![], limit),
                 render_saved_svg_limited(vec![], limit),
-                render_compiled_svg_limited(vec![], limit),
             ];
             for output in outputs {
                 assert!(output.svg.is_none());
@@ -934,10 +910,6 @@ mod tests {
                 assert_eq!(value["error"], "invalid_svg_limit");
             }
         }
-        let output = render_compiled_svg_limited(b"{".to_vec(), 32 << 20);
-        assert!(output.svg.is_none());
-        let value: serde_json::Value = serde_json::from_slice(&output.json_bytes).unwrap();
-        assert_eq!(value["error"], "invalid_render_input");
     }
 
     #[test]

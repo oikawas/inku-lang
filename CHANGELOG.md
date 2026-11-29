@@ -8,6 +8,14 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Android: removed the unused `descriptionLabelSpans` JNI entry; the shared core's source-label function remains.
+
+- Android: removed the unused `retouch` JNI entry; the shared core function remains.
+
+- Core: removed the unused `render_seed_from_text` function and its UniFFI, Python and JNI entries.
+
+- Core: removed the unused UniFFI `render_compiled_svg_limited` entry; the combined compile-and-render entry remains.
+
 - Swift's stop button and the running marks of the Create screen's input tabs now move at 30 frames a second, as the mascots do. They drew on every screen refresh, and the tab's two marks kept moving while the screen was covered or with drawing motion off; now they hold still then (the stop button as before, the tab's light at the middle).
 
 - Swift no longer empties the ChatGPT model list when reading the publication fails. Since the start-up copy of 11-28, one failed read at launch emptied the list and drawing stopped. Like the Server, a failed read now changes nothing, and the next model list reads it again; only signing out (not signed in) clears the list.

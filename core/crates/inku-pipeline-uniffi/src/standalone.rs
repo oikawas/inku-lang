@@ -3,7 +3,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use inku_pipeline::core_boundary::{
-    BoundaryError, CheckedDeliveryRender, ClipPolicy, CompiledDelivery, CompilerOptions,
+    BoundaryError, CheckedDeliveryRender, ClipPolicy, CompilerOptions,
 };
 use inku_pipeline::machine::{PipelineRenderOptions, VisibleDocument};
 use serde::Deserialize;
@@ -16,15 +16,6 @@ struct CompileInput {
     document: VisibleDocument,
     definitions: Vec<inku_ddl::MacroDefinition>,
     compiler: CompilerOptions,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RenderInput {
-    delivery: CompiledDelivery,
-    options: PipelineRenderOptions,
-    compiler: CompilerOptions,
-    clip: ClipPolicy,
 }
 
 #[derive(Deserialize)]
@@ -407,27 +398,14 @@ mod line_animation_tests {
     #[test]
     fn animation_compiles_the_source_and_reports_each_frame() {
         let mut input = animation_input();
-        // One call gives the bytes the two calls give (I-732).
-        let compile_input = serde_json::json!({"document": input["document"], "definitions": input["definitions"], "compiler": input["compiler"]});
-        let delivery = compile_document(serde_json::to_vec(&compile_input).unwrap());
-        let render_input = serde_json::json!({"delivery": serde_json::from_slice::<serde_json::Value>(&delivery).unwrap(), "options": input["options"], "compiler": input["compiler"], "clip": input["clip"]});
-        let two = render_compiled_svg_limited(serde_json::to_vec(&render_input).unwrap(), 32 << 20);
-        let mut one_input = compile_input.clone();
+        let mut one_input = serde_json::json!({"document": input["document"], "definitions": input["definitions"], "compiler": input["compiler"]});
         one_input["options"] = input["options"].clone();
         one_input["clip"] = input["clip"].clone();
         let one = compile_and_render_svg_limited(serde_json::to_vec(&one_input).unwrap(), 32 << 20);
-        let mut expected = b"{\"delivery\":".to_vec();
-        expected.extend_from_slice(&delivery);
-        expected.extend_from_slice(b",\"rendered\":");
-        expected.extend_from_slice(&two.json_bytes);
-        expected.push(b'}');
-        assert!(
-            two.svg.is_some(),
-            "{}",
-            String::from_utf8_lossy(&two.json_bytes)
-        );
-        assert_eq!(one.json_bytes, expected);
-        assert_eq!(one.svg, two.svg);
+        let rendered: serde_json::Value = serde_json::from_slice(&one.json_bytes).unwrap();
+        assert!(rendered["delivery"].is_object(), "{rendered}");
+        assert!(rendered["rendered"].is_object(), "{rendered}");
+        assert!(one.svg.is_some(), "{rendered}");
         let result: serde_json::Value =
             serde_json::from_slice(&line_animation(serde_json::to_vec(&input).unwrap())).unwrap();
         assert!(result.get("error").is_none(), "{result}");
@@ -614,11 +592,11 @@ struct CompileRenderInput {
     clip: ClipPolicy,
 }
 
-/// [`compile_document`] and then [`render_compiled_svg_limited`] in one call,
+/// Compiles a document and renders the delivery in one call,
 /// so the host does not read the delivery and hand it back (I-732,
 /// 2026-11-07). The input is the compile input with the render `options` and
 /// `clip`. The answer is `{"delivery": <the compiled delivery>, "rendered":
-/// <render_compiled_svg_limited's JSON>}` with the SVG apart, `"rendered":
+/// <render metadata>}` with the SVG apart, `"rendered":
 /// null` for a delivery without a Score, or the refusal either call gives.
 #[uniffi::export]
 pub fn compile_and_render_svg_limited(
@@ -692,41 +670,6 @@ pub fn compile_and_render_svg_limited(
             return refused(rendered);
         };
         (joined(&rendered), Some(svg)).into()
-    }))
-    .unwrap_or_else(|_| (refusal("internal_invariant", "the core panicked"), None).into())
-}
-
-/// Native replay keeps raw SVG outside the bounded metadata envelope.
-#[uniffi::export]
-pub fn render_compiled_svg_limited(
-    input_bytes: Vec<u8>,
-    max_svg_bytes: u64,
-) -> super::NativeSvgOutput {
-    let limit = match super::native_svg_limit(max_svg_bytes) {
-        Ok(limit) => limit,
-        Err(refusal) => return refusal,
-    };
-    catch_unwind(AssertUnwindSafe(|| {
-        let input: RenderInput = match parse(&input_bytes, "invalid_render_input") {
-            Ok(input) => input,
-            Err(bytes) => return (bytes, None).into(),
-        };
-        match inku_pipeline::core_boundary::render_delivery_with_svg_limit(
-            &input.delivery,
-            input.options.into(),
-            &input.compiler,
-            input.clip,
-            limit,
-        ) {
-            Ok(output) => {
-                super::separated_saved_output(output, super::MAX_SAVED_RENDER_METADATA_BYTES).into()
-            }
-            Err(error) => (
-                refusal(super::saved_render_error_code(&error), &error.to_string()),
-                None,
-            )
-                .into(),
-        }
     }))
     .unwrap_or_else(|_| (refusal("internal_invariant", "the core panicked"), None).into())
 }

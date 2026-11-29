@@ -180,6 +180,8 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 	private readonly deps: BatchStateDependencies;
 	private runIdentity = 0;
 	private resumeDiscovery = 0;
+	private promptHistoryEpoch = 0;
+	private promptHistoryWrites: Promise<void> = Promise.resolve();
 	private stopRequested = false;
 	private abortController: AbortController | null = null;
 	private interruptedSnapshot: InterruptedBatchSnapshot<TWork> | null = null;
@@ -239,6 +241,7 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 	}
 
 	clearPromptHistory(): void {
+		this.promptHistoryEpoch++;
 		this.resumeDiscovery += 1;
 		this.promptHistory = [];
 		this.resume = null;
@@ -280,11 +283,16 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 	}
 
 	async rememberPrompt(prompt: string): Promise<void> {
-		if (!this.deps.signedIn()) return;
-		const previous = this.promptHistory;
-		if (!prompt.trim()) return;
+		if (!this.deps.signedIn() || !prompt.trim()) return;
+		const epoch = this.promptHistoryEpoch;
+		const write = this.promptHistoryWrites.then(() => this.writePromptHistory(prompt, epoch));
+		this.promptHistoryWrites = write;
+		await write;
+	}
+
+	private async writePromptHistory(prompt: string, epoch: number): Promise<void> {
+		if (!this.deps.signedIn() || epoch !== this.promptHistoryEpoch) return;
 		const next = [prompt, ...this.promptHistory];
-		this.promptHistory = next;
 		try {
 			const response = await this.deps.apiFetch('/api/auth/me/batch-prompt-history', {
 				method: 'PUT',
@@ -296,11 +304,10 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 				throw new Error(this.deps.describeApiError?.(data.detail, response.status) ?? `HTTP ${response.status}`);
 			}
 			const data = await response.json() as { items?: unknown };
-			if (Array.isArray(data.items)) {
+			if (epoch === this.promptHistoryEpoch && this.deps.signedIn() && Array.isArray(data.items)) {
 				this.promptHistory = data.items as string[];
 			}
 		} catch (cause) {
-			this.promptHistory = previous;
 			this.warn('failed to update batch prompt history', cause);
 		}
 	}

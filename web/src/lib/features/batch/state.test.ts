@@ -69,6 +69,26 @@ test('batch prompt history keeps the normalized answer returned by the Server', 
 	assert.deepEqual(state.promptHistory, ['new', 'old']);
 });
 
+test('batch history saves in order using the preceding Server answer', async () => {
+	const bodies: Array<{ items: string[] }> = [];
+	let release: ((response: Response) => void) | undefined;
+	const { state } = makeState(async (_path, init) => {
+		bodies.push(JSON.parse(String(init?.body)));
+		if (bodies.length === 1) return new Promise<Response>((resolve) => { release = resolve; });
+		return jsonResponse({ items: ['second', 'first', 'old'] });
+	});
+	state.promptHistory = ['old'];
+	const first = state.rememberPrompt(' first ');
+	const second = state.rememberPrompt('second');
+	await Promise.resolve();
+	assert.deepEqual(state.promptHistory, ['old']);
+	assert.equal(bodies.length, 1);
+	release!(jsonResponse({ items: ['first', 'old'] }));
+	await Promise.all([first, second]);
+	assert.deepEqual(bodies[1], { items: ['second', 'first', 'old'] });
+	assert.deepEqual(state.promptHistory, ['second', 'first', 'old']);
+});
+
 test('batch reconciliation asks for the run in one filtered page', async () => {
 	const paths: string[] = [];
 	const { state } = makeState(async (path) => {

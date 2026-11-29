@@ -390,3 +390,21 @@ fn shipping_defaults_answer_through_the_entry() {
         }
     }
 }
+
+#[test]
+fn pipeline_manifest_answers_through_saved_work() {
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../../inku-pipeline/tests/fixtures/pipeline-manifest.json"
+    ))
+    .unwrap();
+    let answer = call(&fixture["cases"][0]["request"]);
+    assert_eq!(answer["outcome"], "ok", "{answer}");
+    let _: inku_pipeline::machine::PipelineConfig =
+        serde_json::from_value(answer["config"].clone()).unwrap();
+    assert_eq!(answer["catalog_id"], "default");
+    let rendered = call(&json!({"action":"render_options",
+        "compiler_options":answer["config"]["compiler"], "color_maps":answer["color_maps"]}));
+    assert_eq!(rendered["outcome"], "ok", "{rendered}");
+    assert_eq!(rendered["options"]["catalog_id"], "default");
+    assert_eq!(rendered["options"]["resolved_color_map"]["blue"], "#2c3e91");
+}

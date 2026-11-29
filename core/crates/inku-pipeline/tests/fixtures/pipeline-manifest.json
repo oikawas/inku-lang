@@ -1,0 +1,337 @@
+{
+  "schema": "inku.pipeline-manifest-cases.v1",
+  "cases": [
+    {
+      "id": "description-fixed",
+      "request": {
+        "action": "pipeline_manifest",
+        "kind": "description",
+        "language": "en",
+        "canvas_format_id": null,
+        "catalog": {
+          "id": "default",
+          "mode": "fixed"
+        },
+        "render_seed": "42",
+        "composition_read": true,
+        "route": "stages",
+        "reads_images": false
+      },
+      "at": {
+        "/config/language": "en",
+        "/config/compiler/host/canvas_format_id": "square",
+        "/config/compiler/host/catalog_mode": "default",
+        "/config/colors/render_seed": "42",
+        "/config/composition/read": true,
+        "/render/options/canvas/width": 1000
+      },
+      "missing": [
+        "/config/catalog_seed"
+      ]
+    },
+    {
+      "id": "description-auto",
+      "request": {
+        "action": "pipeline_manifest",
+        "kind": "description",
+        "language": "ja",
+        "canvas_format_id": "golden",
+        "catalog": {
+          "id": "ink_season",
+          "mode": "auto"
+        },
+        "render_seed": "42",
+        "composition_read": true,
+        "route": "read_and_draw",
+        "reads_images": true,
+        "canvas_fit": "contain",
+        "composition_seed": "9",
+        "macro_summaries": ["old"]
+      },
+      "at": {
+        "/config/compiler/composition_seed": "9",
+        "/config/compiler/host/canvas_fit": "contain",
+        "/config/catalog_seed": "42",
+        "/config/description_ddl/review": true,
+        "/config/catalogs/0/resolved/catalog_mode": "explicit",
+        "/config/catalogs/1/resolved/catalog_mode": "explicit",
+        "/render/options/canvas/width": 1000
+      },
+      "array_lengths": {
+        "/config/catalogs": 13
+      },
+      "map_lengths": {
+        "/color_maps": 13
+      }
+    },
+    {
+      "id": "render-after-auto-selection",
+      "manifest_from": "description-auto",
+      "delivery_catalog_index": 9,
+      "request": {"action":"render_options"},
+      "at": {"/options/catalog_id":"sea_stone", "/options/canvas_aspect_id":"golden",
+        "/options/canvas/width":1618, "/options/resolved_color_map/blue":"#005bae",
+        "/options/composition_seed":"9", "/options/error_policy":"omit_and_continue"},
+      "map_lengths": {"/options/resolved_color_map":19}
+    },
+    {
+      "id": "render-without-map",
+      "manifest_from": "description-auto",
+      "delivery_catalog_index": 9,
+      "empty_color_maps": true,
+      "request": {"action":"render_options"},
+      "at": {"/options/catalog_id":"sea_stone", "/options/canvas/width":1618},
+      "missing":["/options/resolved_color_map"]
+    },
+    {
+      "id": "render-unknown-canvas",
+      "manifest_from": "description-auto",
+      "delivery_catalog_index": 9,
+      "invalid_canvas":true,
+      "request": {"action":"render_options"},
+      "outcome":"refused", "code":"unknown_canvas_format"
+    },
+    {
+      "id": "description-auto-default",
+      "request": {
+        "action": "pipeline_manifest",
+        "kind": "description",
+        "language": "en",
+        "canvas_format_id": null,
+        "catalog": {
+          "id": "default",
+          "mode": "auto"
+        },
+        "render_seed": "42",
+        "composition_read": true,
+        "route": "stages",
+        "reads_images": false
+      },
+      "at": {
+        "/config/catalogs/0/resolved/catalog_mode": "default",
+        "/config/catalog_seed": "42"
+      },
+      "array_lengths": {
+        "/config/catalogs": 13
+      }
+    },
+    {
+      "id": "ddl-no-composition",
+      "request": {
+        "action": "pipeline_manifest",
+        "kind": "ddl",
+        "language": "en",
+        "canvas_format_id": null,
+        "catalog": {
+          "id": "sea_stone",
+          "mode": "auto"
+        },
+        "render_seed": "42",
+        "composition_read": false,
+        "route": "stages",
+        "reads_images": false
+      },
+      "at": {
+        "/config/composition/read": false
+      },
+      "missing": [
+        "/config/laws",
+        "/config/colors",
+        "/config/catalog_seed"
+      ],
+      "array_lengths": {
+        "/config/catalogs": 13
+      }
+    },
+    {
+      "id": "image",
+      "request": {
+        "action": "pipeline_manifest",
+        "kind": "image",
+        "language": "en",
+        "canvas_format_id": null,
+        "catalog": {
+          "id": "default",
+          "mode": "auto"
+        },
+        "render_seed": "42",
+        "composition_read": true,
+        "route": "stages",
+        "reads_images": false,
+        "canvas_fit": "contain"
+      },
+      "at": {
+        "/config/image/review": true,
+        "/config/compiler/host/canvas_fit": "contain"
+      },
+      "missing": [
+        "/config/catalog_seed"
+      ]
+    },
+    {
+      "id": "fork-ddl",
+      "parent_from": "description-auto",
+      "parent_seed": "77",
+      "request": {
+        "action": "pipeline_manifest",
+        "kind": "ddl",
+        "language": "en",
+        "canvas_format_id": null,
+        "catalog": {
+          "id": null,
+          "mode": "fixed"
+        },
+        "render_seed": "123",
+        "composition_read": false,
+        "route": "stages",
+        "reads_images": false
+      },
+      "at": {
+        "/config/composition/read": false,
+        "/config/compiler/composition_seed": "77",
+        "/config/compiler/host/canvas_format_id": "golden",
+        "/config/compiler/host/canvas_fit": "contain",
+        "/config/compiler/host/resolved_catalog_id": "ink_season",
+        "/config/colors/render_seed": "123",
+        "/config/macro_summaries/0": "old"
+      }
+    },
+    {
+      "id": "fork-override",
+      "parent_from": "description-auto",
+      "parent_seed": "77",
+      "request": {
+        "action": "pipeline_manifest",
+        "kind": "description",
+        "language": "en",
+        "canvas_format_id": null,
+        "catalog": {
+          "id": "sea_stone",
+          "mode": "fixed"
+        },
+        "render_seed": "42",
+        "composition_read": true,
+        "route": "stages",
+        "reads_images": false,
+        "composition_seed": "88",
+        "definitions": [],
+        "macro_summaries": [
+          "new"
+        ]
+      },
+      "at": {
+        "/config/compiler/composition_seed": "88",
+        "/config/macro_summaries/0": "new",
+        "/config/compiler/host/canvas_fit": "contain"
+      }
+    },
+    {
+      "id": "fork-no-colors",
+      "parent_from": "ddl-no-composition",
+      "parent_seed": "4",
+      "parent_edits": {"/compiler/host/background":"black"},
+      "request": {
+        "action":"pipeline_manifest", "kind":"description", "language":"en",
+        "canvas_format_id":null, "catalog":{"id":null,"mode":"fixed"}, "render_seed":"22",
+        "composition_read":true, "route":"stages", "reads_images":false
+      },
+      "at": {"/config/composition/read":true,"/config/compiler/host/background":"black",
+        "/config/compiler/composition_seed":"4"},
+      "missing":["/config/laws","/config/colors"]
+    },
+    {
+      "id": "fork-without-config",
+      "parent_seed": "71",
+      "request": {
+        "action": "pipeline_manifest",
+        "kind": "description",
+        "language": "en",
+        "canvas_format_id": null,
+        "catalog": {
+          "id": "default",
+          "mode": "fixed"
+        },
+        "render_seed": "42",
+        "composition_read": false,
+        "route": "stages",
+        "reads_images": false,
+        "parent": {
+          "config": null,
+          "composition_seed": "71"
+        },
+        "limits": {
+          "max_expanded_primitives": 123,
+          "max_expanded_per_instruction": 100,
+          "schema_count_max": 456,
+          "max_instructions": 30
+        }
+      },
+      "at": {
+        "/config/compiler/composition_seed": "71",
+        "/config/compiler/hard_resource_policy/budget/maximum/primitive_marks": 123,
+        "/config/compiler/hard_resource_policy/budget/maximum/object_templates": 30
+      },
+      "missing": [
+        "/config/colors",
+        "/config/laws"
+      ]
+    },
+    {
+      "id": "unknown-canvas",
+      "request": {
+        "action": "pipeline_manifest",
+        "kind": "description",
+        "language": "en",
+        "canvas_format_id": "not-real",
+        "catalog": {
+          "id": "default",
+          "mode": "fixed"
+        },
+        "render_seed": "42",
+        "composition_read": true,
+        "route": "stages",
+        "reads_images": false
+      },
+      "outcome": "refused",
+      "code": "unknown_canvas_format"
+    },
+    {
+      "id": "unknown-catalog",
+      "request": {
+        "action": "pipeline_manifest",
+        "kind": "description",
+        "language": "en",
+        "canvas_format_id": null,
+        "catalog": {
+          "id": "unknown",
+          "mode": "fixed"
+        },
+        "render_seed": "42",
+        "composition_read": true,
+        "route": "stages",
+        "reads_images": false
+      },
+      "outcome": "refused",
+      "code": "unknown_color_catalog"
+    },
+    {
+      "id": "renamed-catalog",
+      "request": {
+        "action": "pipeline_manifest",
+        "kind": "description",
+        "language": "en",
+        "canvas_format_id": null,
+        "catalog": {
+          "id": "japanese",
+          "mode": "fixed"
+        },
+        "render_seed": "42",
+        "composition_read": true,
+        "route": "stages",
+        "reads_images": false
+      },
+      "outcome": "refused",
+      "code": "unknown_color_catalog"
+    }
+  ]
+}

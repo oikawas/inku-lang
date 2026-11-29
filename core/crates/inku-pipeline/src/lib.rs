@@ -31,6 +31,7 @@ pub mod laws_record;
 pub mod lineage_generations;
 pub mod machine;
 pub mod model_catalog;
+mod pipeline_manifest;
 pub mod plugin_offer;
 pub mod prompts;
 pub mod protocol;

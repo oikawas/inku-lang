@@ -4,23 +4,33 @@ import XCTest
 @testable import InkuUI
 
 final class CorePipelineDefaultsTests: XCTestCase {
+    func testRetiredCatalogParentUsesSavedMapOrDefault() throws {
+        let bootstrap = try Bootstrap()
+        let settings = HostSettings()
+        let original = try bootstrap.request(inputMode: "description", source: "", description: "circle", language: "en",
+            catalogID: "default", canvasID: "square", seed: "41", wild: false, settings: settings)
+        var parent = try ExactJSON(data: original.configuration)
+        parent["compiler"]["host"]["resolved_catalog_id"] = .string("desert_mineral")
+        let recordedMap = try ExactJSON(data: original.renderOptions)["resolved_color_map"]
+        for saved in [true, false] {
+            let child = try bootstrap.request(inputMode: "ddl", source: "place a circle.", description: "circle", language: "en",
+                catalogID: "desert_mineral", canvasID: "square", seed: "42", wild: false, settings: settings,
+                parentWorkID: "parent", derivationKind: "ddl_edit", savedConfiguration: parent.data,
+                parentCatalogID: "desert_mineral", parentColorMap: saved ? recordedMap.data : nil)
+            let options = try ExactJSON(data: child.renderOptions)
+            XCTAssertEqual(options["catalog_id"].string, saved ? "desert_mineral" : "default")
+            if saved { XCTAssertEqual(options["resolved_color_map"], recordedMap) }
+        }
+    }
+
     func testTemplateConfigUsesCoreNumbers() throws {
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<3 { root.deleteLastPathComponent() }
         let url = root.appendingPathComponent("Sources/InkuUI/Resources/server-defaults.json")
-        let original = try ExactJSON(data: Data(contentsOf: url))
-        let updated = try ExactJSON(data: Bootstrap.bytes(Bootstrap.coreDefaultsManifest(Data(contentsOf: url))))
-        XCTAssertEqual(updated["pipeline"], original["pipeline"], "New-work pipeline config changed beyond the documented defaults")
-        XCTAssertEqual(updated["render"]["options"], original["render"]["options"])
-        let originalClip = try XCTUnwrap(try JSONSerialization.jsonObject(with: original["render"]["clip"].data) as? NSDictionary)
-        let updatedClip = try XCTUnwrap(try JSONSerialization.jsonObject(with: updated["render"]["clip"].data) as? NSDictionary)
-        XCTAssertEqual(updatedClip, originalClip)
-        XCTAssertEqual(updated["host_limits"], original["host_limits"])
-        XCTAssertEqual(updated["provider"]["image_max_tokens"], .integer(16384))
-        XCTAssertEqual(original["provider"]["image_max_tokens"], .integer(8192))
-        XCTAssertEqual(updated["provider"]["max_tokens"], original["provider"]["max_tokens"])
-        XCTAssertEqual(updated["provider"]["stage1_max_tokens"], original["provider"]["stage1_max_tokens"])
-        XCTAssertEqual(updated["provider"]["stage1_model"], .null)
-        XCTAssertEqual(updated["provider"]["stage2_model"], .null)
+        let retained = try ExactJSON(data: Data(contentsOf: url))
+        XCTAssertEqual(Set(retained.object?.keys ?? Dictionary<String, ExactJSON>().keys), ["drawing_limits"])
+        XCTAssertEqual(Set(retained["drawing_limits"].object?.keys ?? Dictionary<String, ExactJSON>().keys), ["bytesPerMark"])
+        XCTAssertEqual(PipelineDefaults.value["answer_tokens"]["image_max_tokens"], .integer(16384))
+        XCTAssertEqual(try Bootstrap().drawingLimitDefinition.bytesPerMark["chalk"], 896)
     }
 }

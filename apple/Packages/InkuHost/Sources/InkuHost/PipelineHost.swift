@@ -1000,9 +1000,7 @@ private actor ExecutionDriver {
     func start(progress: PipelineProgressHandler) async throws -> PipelineView {
         try await gate.lockCancellable(); defer { Task { await gate.unlock() } }
         guard let request = initialRequest else { throw HostError("execution_already_started") }
-        var config = try ExactJSON(data: request.configuration)
-        if case .image = request.authoring { config["image"] = .object(["review": .bool(true)]) }
-        if request.drawRoute == "read_and_draw" { config["description_ddl"] = .object(["review": .bool(request.descriptionReview == true), "colors": .bool(true)]) }
+        let config = try ExactJSON(data: request.configuration)
         let payload: ExactJSON = .object(["tag": .string("start"), "variation_id": .string(newID()), "authoring_nonce": .string(newID()),
                                          "config": config,
                                          "authority": .object(["protocol_version": .string("inku.variation-authority.v1"), "revision": .string("0"),
@@ -1439,7 +1437,7 @@ private actor ExecutionDriver {
     }
 
     private func renderOptionsForDelivery() throws -> ExactJSON {
-        var options = try ExactJSON(data: state.renderOptions)
+        let options = try ExactJSON(data: state.renderOptions)
         let compiler = snapshot["delivery"]["compiler_options"].object != nil
             ? try snapshot["delivery"].requiredObject("compiler_options")
             : try snapshot["config"].requiredObject("compiler")
@@ -1447,16 +1445,14 @@ private actor ExecutionDriver {
         // Auto catalog selection changes the resolved compiler host. Its palette stays authoritative.
         let catalog = try host.requiredString("resolved_catalog_id")
         if options["catalog_id"].string != catalog {
-            guard let bytes = state.renderColorMaps[catalog] else { throw HostError("resolved_catalog_render_map_required") }
-            let map = try ExactJSON(data: bytes)
-            guard map.object != nil else { throw HostError("resolved_catalog_render_map_required") }
-            options["resolved_color_map"] = map
+            guard let bytes = state.renderColorMaps[catalog], (try? ExactJSON(data: bytes).object) != nil else {
+                throw HostError("resolved_catalog_render_map_required")
+            }
         }
-        options["catalog_id"] = .string(catalog)
-        options["canvas_aspect_id"] = host["canvas_format_id"]
-        options["composition_seed"] = compiler["composition_seed"]
-        options["error_policy"] = compiler["error_policy"]
-        return options
+        let maps = try state.renderColorMaps.mapValues { try ExactJSON(data: $0) }
+        let result = try PipelineDefaults.call(.object(["action": .string("render_options"), "compiler_options": compiler,
+            "color_maps": .object(maps), "render": .object(["options": options, "clip": try ExactJSON(data: state.clipPolicy)])]))
+        return try result.requiredObject("options")
     }
 
     private func saveRendered(progress: PipelineProgressHandler) async throws {

@@ -41,7 +41,7 @@ func runProviderDefaultsChecks() async throws {
                                   requiresAPIKey: false, credentialID: "author-custom", label: "Author connection")
     let legacy = HostSettings(providers: [customOpenAI, custom, .personalPlan],
         models: .init(stage1Model: "custom:original", stage2Model: "custom:original", stage1MaxTokens: 4096, holeMaxTokens: 1024),
-        operationalLimits: ["max_input_chars": 1200], plugins: .init(disabledPackageIDs: ["author-package"]),
+        plugins: .init(disabledPackageIDs: ["author-package"]),
         drawingLimits: ["max_marks": 400])
     try FileManager.default.createDirectory(at: store.url.deletingLastPathComponent(), withIntermediateDirectories: true)
     try JSONEncoder().encode(legacy).write(to: store.url)

@@ -1,6 +1,6 @@
 # inku Project Context
 
-**Target version: v2.15.436 / Build 1512**
+**Target version: v2.15.437 / Build 1513**
 
 This is the starting point for developers and AI agents.
 It avoids reloading the full specification for every task.

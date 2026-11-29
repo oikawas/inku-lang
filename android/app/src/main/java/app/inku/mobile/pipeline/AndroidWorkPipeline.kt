@@ -15,6 +15,7 @@ import app.inku.mobile.data.lineage.LineagePlanner
 import app.inku.mobile.data.model.ColorCatalogs
 import app.inku.mobile.data.model.CanvasAspects
 import app.inku.mobile.data.model.cameraInputProvenance
+import app.inku.mobile.data.model.workDrawnCatalogId
 import app.inku.mobile.data.refinement.SeedFactory
 import app.inku.mobile.data.refinement.GroundVariants
 import app.inku.mobile.llm.ModelProvider
@@ -34,6 +35,17 @@ class PipelineInteractionRequired(val view: PipelineView) :
 
 internal fun replayWild(chosen: Boolean?, parent: app.inku.mobile.data.db.HistoryItemEntity?): Boolean =
     chosen ?: parent?.drawnWild ?: false
+
+internal fun parentColorRecord(item: HistoryItemEntity): ParentColorRecord {
+    val colors = runCatching { JSONObject(item.renderMetadataJson).optJSONObject("render_color_map") }.getOrNull()
+    return ParentColorRecord(
+        catalogId = workDrawnCatalogId(item.renderMetadataJson, item.colorCatalogId),
+        colorMap = colors?.takeIf { it.length() > 0 }?.let { map ->
+            map.keys().asSequence().associateWith { map.get(it).toString() }
+        },
+        labelCatalogId = item.renderingCatalogId,
+    )
+}
 
 /** App-facing coordinator. Rust owns all authoring and compilation decisions. */
 class AndroidWorkPipeline(
@@ -979,7 +991,8 @@ class AndroidWorkPipeline(
         val language = InstructionLanguages.resolveWithUiLang(drawn, requestedLang, uiLang)
         val config = when {
             inherited != null -> deriveSavedConfig(inherited.config, request, renderSeed, language, imageReview,
-                descriptionFlow, inherited.config.compositionSeed)
+                descriptionFlow, inherited.config.compositionSeed,
+                ParentColorRecord(inherited.config.catalogId, inherited.config.renderColorMaps[inherited.config.catalogId], inherited.config.catalogId))
             saved == null -> configBuilder.build(
                 SharedPipelineConfigRequest(
                     resolvedLanguage = language,
@@ -997,6 +1010,7 @@ class AndroidWorkPipeline(
                     route = if (descriptionFlow && request.readAndDraw) "read_and_draw" else "stages",
                     limits = parentMetadata?.optJSONObject("render_limits"),
                     parentCompositionSeed = history?.history?.compositionSeed?.let { runCatching { java.lang.Long.parseUnsignedLong(it) }.getOrNull() },
+                    parentColorRecord = history?.history?.let(::parentColorRecord),
                 ),
             )
             else -> {
@@ -1016,7 +1030,8 @@ class AndroidWorkPipeline(
                 )
                 if (preserveSavedConfig) parentConfig else {
                     val parentSeed = history?.history?.compositionSeed?.let { runCatching { java.lang.Long.parseUnsignedLong(it) }.getOrNull() }
-                    deriveSavedConfig(parentConfig, request, renderSeed, language, imageReview, descriptionFlow, parentSeed)
+                    deriveSavedConfig(parentConfig, request, renderSeed, language, imageReview, descriptionFlow, parentSeed,
+                        history?.history?.let(::parentColorRecord))
                 }
             }
         }
@@ -1099,9 +1114,8 @@ class AndroidWorkPipeline(
 
     /**
      * A fork's configuration from its parent's: the parent's compiler policy and
-     * plugins with this request's canvas, catalog, seeds and language. Colors
-     * come from today's catalogs, as the server resolves them for every fork
-     * (`pipeline_product.py`); only a replay keeps the work's own colors.
+     * plugins with this request's canvas, catalog, seeds and language. The core
+     * resolves retired catalogs using the parent's recorded colors.
      */
     private suspend fun deriveSavedConfig(
         saved: PreparedPipelineConfig,
@@ -1111,6 +1125,7 @@ class AndroidWorkPipeline(
         imageReview: Boolean?,
         descriptionFlow: Boolean,
         parentCompositionSeed: Long?,
+        parentColors: ParentColorRecord?,
     ): PreparedPipelineConfig = configBuilder.build(
         SharedPipelineConfigRequest(
             resolvedLanguage = language,
@@ -1127,6 +1142,7 @@ class AndroidWorkPipeline(
             route = if (descriptionFlow && request.readAndDraw) "read_and_draw" else "stages",
             parent = saved,
             parentCompositionSeed = parentCompositionSeed,
+            parentColorRecord = parentColors,
         ),
     )
     private suspend fun restoredRun(executionId: String): RestoredRun {
@@ -1344,6 +1360,7 @@ class AndroidWorkPipeline(
                 bundledPluginsEnabled = bundledPluginsEnabled(),
                 kind = "ddl",
                 limits = runCatching { JSONObject(item.renderMetadataJson).optJSONObject("render_limits") }.getOrNull(),
+                parentColorRecord = parentColorRecord(item),
             ),
         )
         return JSONObject(config.configJson)

@@ -894,6 +894,11 @@ class VariationAuthorityStore:
         }
         if "image_ddl" in metadata:
             metadata["image_ddl"] = json.loads(metadata["image_ddl"])
+        if "render_color_map" in metadata:
+            try:
+                metadata["render_color_map"] = json.loads(metadata["render_color_map"])
+            except (TypeError, ValueError):
+                metadata["render_color_map"] = None
         return LegacyHistoryRecord(
             history_id=str(row["id"]),
             description=str(row["input"] or ""),

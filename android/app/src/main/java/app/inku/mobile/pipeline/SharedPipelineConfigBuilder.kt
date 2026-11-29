@@ -1,6 +1,7 @@
 package app.inku.mobile.pipeline
 
 import app.inku.mobile.data.model.CatalogSelection
+import app.inku.mobile.data.model.ColorCatalogs
 import app.inku.mobile.llm.isLocalVisionModel
 import org.json.JSONArray
 import org.json.JSONObject
@@ -12,6 +13,12 @@ internal fun compositionForModel(modelId: String): JSONObject =
 data class ImportedPluginDefinition(
     val definitionJson: String,
     val summary: String,
+)
+
+data class ParentColorRecord(
+    val catalogId: String,
+    val colorMap: Map<String, String>?,
+    val labelCatalogId: String? = null,
 )
 
 data class SharedPipelineConfigRequest(
@@ -35,6 +42,7 @@ data class SharedPipelineConfigRequest(
     val limits: JSONObject? = null,
     val parent: PreparedPipelineConfig? = null,
     val parentCompositionSeed: Long? = null,
+    val parentColorRecord: ParentColorRecord? = null,
 )
 
 data class PreparedPipelineConfig(
@@ -82,12 +90,17 @@ class SharedPipelineConfigBuilder(
         val macroCatalog = if (replaceMacros) resolveMacros(request) else null
         val entries = macroCatalog?.requiredArray("entries")?.objects().orEmpty()
         val auto = request.catalogSelectionId == CatalogSelection.AUTO_ID
+        val colors = request.parentColorRecord
+        val requestedCatalog = if (!auto && colors != null && request.catalogSelectionId == colors.labelCatalogId &&
+            request.catalogSelectionId != colors.catalogId &&
+            ColorCatalogs.find(colors.catalogId) == null
+        ) colors.catalogId else request.catalogSelectionId
         val input = JSONObject()
             .put("action", "pipeline_manifest")
             .put("kind", request.kind)
             .put("language", request.resolvedLanguage)
             .put("canvas_format_id", request.canvasFormatId)
-            .put("catalog", JSONObject().put("id", if (auto) "default" else request.catalogSelectionId)
+            .put("catalog", JSONObject().put("id", if (auto) "default" else requestedCatalog)
                 .put("mode", if (auto) "auto" else "fixed"))
             .put("render_seed", java.lang.Long.toUnsignedString(seed))
             .put("composition_seed", request.compositionSeed.wireUnsignedOrNull())
@@ -98,9 +111,11 @@ class SharedPipelineConfigBuilder(
             .put("macro_summaries", JSONArray(entries.map { it.requiredString("summary") }))
             .put("route", request.route)
             .put("reads_images", request.descriptionReview == true)
-            .put("parent", if (parent != null || request.parentCompositionSeed != null) {
+            .put("parent", if (parent != null || request.parentCompositionSeed != null || request.parentColorRecord != null) {
                 JSONObject().put("config", parent?.let { JSONObject(it.configJson) } ?: JSONObject.NULL)
                     .put("composition_seed", request.parentCompositionSeed.wireUnsignedOrNull())
+                    .put("catalog_id", request.parentColorRecord?.catalogId ?: JSONObject.NULL)
+                    .put("color_map", request.parentColorRecord?.colorMap?.takeIf { it.isNotEmpty() }?.let { JSONObject(it) } ?: JSONObject.NULL)
             } else JSONObject.NULL)
         val answer = try {
             SavedWorkCore.call(input)

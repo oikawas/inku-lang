@@ -26,8 +26,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "InkuUI", dependencies: ["InkuCore", "InkuHost", "InkuPersistence", "InkuExport"],
-                resources: [.copy("Resources/server-defaults.json"),
-                            .copy("Resources/ui-reference.json"), .copy("Resources/third-party-notices.json"),
+                resources: [.copy("Resources/ui-reference.json"), .copy("Resources/third-party-notices.json"),
                             .copy("Resources/macro-sources.json"), .copy("Resources/saijiki.json"),
                             .copy("Resources/composition-figures.json"),
                             .process("Resources/Localization")] + (ddl3dCopied ? [.copy("Resources/ddl3d")] : [])),

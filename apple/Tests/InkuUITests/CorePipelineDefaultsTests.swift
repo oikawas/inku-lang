@@ -24,13 +24,9 @@ final class CorePipelineDefaultsTests: XCTestCase {
     }
 
     func testTemplateConfigUsesCoreNumbers() throws {
-        var root = URL(fileURLWithPath: #filePath)
-        for _ in 0..<3 { root.deleteLastPathComponent() }
-        let url = root.appendingPathComponent("Sources/InkuUI/Resources/server-defaults.json")
-        let retained = try ExactJSON(data: Data(contentsOf: url))
-        XCTAssertEqual(Set(retained.object?.keys ?? Dictionary<String, ExactJSON>().keys), ["drawing_limits"])
-        XCTAssertEqual(Set(retained["drawing_limits"].object?.keys ?? Dictionary<String, ExactJSON>().keys), ["bytesPerMark"])
         XCTAssertEqual(PipelineDefaults.value["answer_tokens"]["image_max_tokens"], .integer(16384))
-        XCTAssertEqual(try Bootstrap().drawingLimitDefinition.bytesPerMark["chalk"], 896)
+        let values = try Bootstrap().drawingLimitDefinition.bytesPerMark
+        XCTAssertEqual(values["chalk"], 896)
+        XCTAssertEqual(values["painting_knife"], 8664)
     }
 }

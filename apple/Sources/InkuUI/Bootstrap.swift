@@ -123,17 +123,16 @@ struct Bootstrap: @unchecked Sendable {
             }
             return try Data(contentsOf: url)
         }
-        let legacy = try ExactJSON(data: resource("server-defaults"))
         let reference = try JSONDecoder().decode(ProductReference.self, from: resource("ui-reference"))
         productReference = reference
-        guard reference.schema == "inku.apple-ui-reference.v1", legacy["drawing_limits"]["bytesPerMark"].object != nil else {
+        guard reference.schema == "inku.apple-ui-reference.v1", PipelineDefaults.value["limits"]["bytes_per_mark"].object != nil else {
             throw HostError("installation_defaults_invalid")
         }
         let limits = PipelineDefaults.value["limits"]
         let drawing: ExactJSON = .object(["defaults": limits["defaults"], "absoluteMaximum": limits["absolute_maximum"],
             "budgetMapping": limits["budget_mapping"], "normalization": limits["normalization"],
             "groups": .array((limits["groups"].array ?? []).map { .object(["id": $0["group"], "fields": $0["fields"]]) }),
-            "bytesPerMark": legacy["drawing_limits"]["bytesPerMark"]])
+            "bytesPerMark": limits["bytes_per_mark"]])
         drawingLimitDefinition = try JSONDecoder().decode(DrawingLimitDefinition.self, from: drawing.data)
         let colorAnswer = try PipelineDefaults.call(.object(["action": .string("color_catalogs")]))
         guard let records = try JSONSerialization.jsonObject(with: colorAnswer["catalogs"].data) as? [[String: Any]] else {

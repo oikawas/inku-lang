@@ -51,7 +51,7 @@ class ColorCatalogCoreTest {
         assertEquals("ink_season", ColorCatalogs.currentDisplayCatalog("japanese")?.id)
         for (id in listOf("japanese", "unknown")) {
             try {
-                builder.build(SharedPipelineConfigRequest("ja", "square", id, bundledPluginsEnabled = false))
+                builder.build(SharedPipelineConfigRequest("ja", "square", id, renderSeed = 7L, bundledPluginsEnabled = false))
                 fail("$id must be refused")
             } catch (error: PipelineHostException) {
                 assertEquals("unknown_color_catalog", error.message)

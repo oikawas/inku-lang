@@ -664,7 +664,8 @@ class AndroidWorkPipeline(
                 .getJSONObject("request")
         } else {
             JSONObject().put("request", JSONObject().put("score", score).put("options", options))
-                .put("hard_policy", hardPolicy).put("operational_budget", operationalBudget).put("clip", clipPolicy())
+                .put("hard_policy", hardPolicy).put("operational_budget", operationalBudget)
+                .put("clip", ShippingDefaults.values.getJSONObject("clip"))
         }
         val maxSvgBytes = if (generatedWork) readSvgLimitBytes() else SvgOutputLimit.CONSUMER_BYTES
         val native = binding.renderSavedSvgLimited(input.toString().encodeToByteArray(), maxSvgBytes)
@@ -977,7 +978,8 @@ class AndroidWorkPipeline(
         // The labels are gone before the language is read, and DDL is read as DDL.
         val language = InstructionLanguages.resolveWithUiLang(drawn, requestedLang, uiLang)
         val config = when {
-            inherited != null -> deriveSavedConfig(inherited.config, request, renderSeed, language, imageReview)
+            inherited != null -> deriveSavedConfig(inherited.config, request, renderSeed, language, imageReview,
+                descriptionFlow, inherited.config.compositionSeed)
             saved == null -> configBuilder.build(
                 SharedPipelineConfigRequest(
                     resolvedLanguage = language,
@@ -991,6 +993,10 @@ class AndroidWorkPipeline(
                     canvasFit = request.canvasFit,
                     imageReview = imageReview,
                     descriptionReview = request.descriptionReview.takeIf { descriptionFlow && request.readAndDraw },
+                    kind = if (imageReview != null) "image" else if (descriptionFlow) "description" else "ddl",
+                    route = if (descriptionFlow && request.readAndDraw) "read_and_draw" else "stages",
+                    limits = parentMetadata?.optJSONObject("render_limits"),
+                    parentCompositionSeed = history?.history?.compositionSeed?.let { runCatching { java.lang.Long.parseUnsignedLong(it) }.getOrNull() },
                 ),
             )
             else -> {
@@ -1009,17 +1015,12 @@ class AndroidWorkPipeline(
                     macroDiagnosticsJson = (macroCatalog.optJSONArray("diagnostics") ?: JSONArray()).toString(),
                 )
                 if (preserveSavedConfig) parentConfig else {
-                    val derived = deriveSavedConfig(parentConfig, request, renderSeed, language, imageReview)
-                    if (descriptionFlow) configBuilder.withCurrentMacros(derived, language, bundledPluginsEnabled(), request.importedPlugins)
-                    else derived
+                    val parentSeed = history?.history?.compositionSeed?.let { runCatching { java.lang.Long.parseUnsignedLong(it) }.getOrNull() }
+                    deriveSavedConfig(parentConfig, request, renderSeed, language, imageReview, descriptionFlow, parentSeed)
                 }
             }
         }
-        val effectiveConfig = if (descriptionFlow && request.readAndDraw) {
-            config.copy(configJson = JSONObject(config.configJson).put(
-                "description_ddl", JSONObject().put("review", request.descriptionReview).put("colors", true),
-            ).toString())
-        } else config
+        val effectiveConfig = config
         val resolvedLang = JSONObject(effectiveConfig.configJson).requiredString("language")
         val context = when {
             parentVariationId != null -> AuthoringContext(
@@ -1052,7 +1053,7 @@ class AndroidWorkPipeline(
                 instructionLangRequested = requestedLang,
                 instructionLangResolved = resolvedLang,
                 uiLang = uiLang,
-                renderLimitsSource = if (inherited != null || saved != null) "work" else "settings",
+                renderLimitsSource = if (inherited != null || saved != null || parentMetadata?.optJSONObject("render_limits") != null) "work" else "settings",
                 saveHistory = request.saveHistory,
                 sketch = PipelineSketchRequest.from(request.sketch),
                 route = "read_and_draw".takeIf { descriptionFlow && request.readAndDraw },
@@ -1102,106 +1103,32 @@ class AndroidWorkPipeline(
      * come from today's catalogs, as the server resolves them for every fork
      * (`pipeline_product.py`); only a replay keeps the work's own colors.
      */
-    private fun deriveSavedConfig(
+    private suspend fun deriveSavedConfig(
         saved: PreparedPipelineConfig,
         request: PaintRequest,
         renderSeed: Long,
         language: String,
         imageReview: Boolean?,
-    ): PreparedPipelineConfig {
-        val colorMaps = ColorCatalogs.all.associate { it.id to it.renderMap }
-        val config = JSONObject(saved.configJson)
-        val compiler = config.requiredObject("compiler")
-        // A new fork must not inherit a retired request from its saved parent.
-        // The original saved configuration remains untouched.
-        compiler.remove("stage15_variation")
-        val registryReport = JSONObject(binding.canvasRegistry())
-        val registry = registryReport.requiredObject("registry")
-        if (registry.requiredArray("formats").objects().none { it.requiredString("id") == request.canvasAspect }) {
-            throw PipelineHostException("unknown_canvas_format")
-        }
-        val auto = request.colorCatalogId == "auto"
-        if (auto && imageReview == null) config.put("catalog_seed", java.lang.Long.toUnsignedString(renderSeed))
-        else config.remove("catalog_seed")
-        val selectedCatalogId = if (auto) "default" else request.colorCatalogId
-        if (!colorMaps.containsKey(selectedCatalogId)) {
-            throw PipelineHostException("unknown_color_catalog")
-        }
-        fun resolvedHost(catalogId: String): JSONObject {
-            val colors = colorMaps[catalogId]
-                ?: throw PipelineHostException("unknown_color_catalog")
-            val paletteInput = JSONObject()
-                .put("color_map", JSONObject(colors))
-                .put("catalog_id", catalogId)
-                .put("render_seed", java.lang.Long.toUnsignedString(renderSeed))
-                .put("background", "white")
-            val palette = JSONObject(
-                binding.resolvePalette(paletteInput.toString().encodeToByteArray()).toString(Charsets.UTF_8),
-            )
-            if (palette.has("error")) throw PipelineHostException(palette.requiredString("error"))
-            if (config.has("colors")) palette.put("paints", paintNames(ColorCatalogs.get(catalogId), palette, language))
-            return JSONObject()
-                .put("canvas_format_id", request.canvasAspect)
-                .put("canvas_format_registry_id", registry.requiredString("schema"))
-                .put("canvas_format_registry_digest", registryReport.requiredString("digest"))
-                .put("resolved_catalog_id", catalogId)
-                .put("catalog_mode", if (catalogId == "default") "default" else "explicit")
-                .put("background", "white")
-                .put("palette", palette)
-                .also { host -> request.canvasFit?.let { host.put("canvas_fit", it) } }
-        }
-        // Old saved configurations keep composition absent. A new fork that
-        // changes the model retains composition but must respect the local limit.
-        if (config.has("composition")) {
-            config.put("composition", compositionForModel(request.drawingModel))
-        }
-        // The saved configuration decides whether the run has a color stage, as
-        // on the server; only its seed is this run's, which the drawing uses.
-        config.optJSONObject("colors")?.put("render_seed", java.lang.Long.toUnsignedString(renderSeed))
-        compiler
-            .put("host", resolvedHost(selectedCatalogId))
-            .put(
-                "composition_seed",
-                request.compositionSeed?.let(java.lang.Long::toUnsignedString)
-                    ?: compiler.opt("composition_seed")
-                    ?: JSONObject.NULL,
-            )
-        config.put("language", language)
-        config.put(
-            "catalogs",
-            if (!auto) {
-                JSONArray()
-            } else {
-                JSONArray().also { candidates ->
-                    ColorCatalogs.all.forEach { catalog ->
-                        candidates.put(
-                            JSONObject()
-                                .put(
-                                    "prompt",
-                                    JSONObject()
-                                        .put("catalog_id", catalog.id)
-                                        .put("label", catalog.name)
-                                        .put("description", if (language == "ja") catalog.subJa else catalog.sub),
-                                )
-                                .put("resolved", resolvedHost(catalog.id).put("catalog_mode", "explicit")),
-                        )
-                    }
-                }
-            },
-        )
-        return PreparedPipelineConfig(
-            configJson = config.toString(),
-            autoCatalog = auto,
+        descriptionFlow: Boolean,
+        parentCompositionSeed: Long?,
+    ): PreparedPipelineConfig = configBuilder.build(
+        SharedPipelineConfigRequest(
+            resolvedLanguage = language,
             canvasFormatId = request.canvasAspect,
-            catalogId = selectedCatalogId,
-            renderColorMaps = colorMaps,
-            compositionSeed = compiler.optionalUnsignedLong("composition_seed"),
-            errorPolicy = compiler.requiredString("error_policy"),
-            macroLocksJson = saved.macroLocksJson,
-            macroDiagnosticsJson = saved.macroDiagnosticsJson,
-        )
-    }
-
+            catalogSelectionId = request.colorCatalogId,
+            renderSeed = renderSeed,
+            compositionSeed = request.compositionSeed,
+            bundledPluginsEnabled = bundledPluginsEnabled(),
+            importedPlugins = request.importedPlugins,
+            drawingModelId = request.drawingModel,
+            canvasFit = request.canvasFit,
+            descriptionReview = request.descriptionReview,
+            kind = if (imageReview != null) "image" else if (descriptionFlow) "description" else "ddl",
+            route = if (descriptionFlow && request.readAndDraw) "read_and_draw" else "stages",
+            parent = saved,
+            parentCompositionSeed = parentCompositionSeed,
+        ),
+    )
     private suspend fun restoredRun(executionId: String): RestoredRun {
         val execution = host.executionContext(OWNER_ID, executionId)
         val context = JSONObject(execution.hostContextJson)
@@ -1325,15 +1252,6 @@ class AndroidWorkPipeline(
             .put("max_instructions", maximum.get("object_templates"))
     }
 
-    /** The server's render clip limits (`pipeline_defaults.py`). */
-    private fun clipPolicy() = JSONObject()
-        .put("tolerance_pixels", 0.1)
-        .put("max_nodes", "50000")
-        .put("max_path_elements", "200000")
-        .put("max_flattened_points", "200000")
-        .put("max_work", "10000000")
-        .put("max_output_vertices", "200000")
-
     // JavaScript-safe, as SPEC and the server's pipeline issue it (c2571ac6):
     // a work Android makes may be redrawn where its seed is a JavaScript number.
     private fun newRenderSeed(): Long = SeedFactory.newRenderSeed()
@@ -1422,8 +1340,10 @@ class AndroidWorkPipeline(
                 canvasFormatId = item.renderingCanvasAspect,
                 catalogSelectionId = item.renderingCatalogId,
                 renderSeed = newRenderSeed(),
-                compositionSeed = null,
+                compositionSeed = item.compositionSeed?.let { runCatching { java.lang.Long.parseUnsignedLong(it) }.getOrNull() },
                 bundledPluginsEnabled = bundledPluginsEnabled(),
+                kind = "ddl",
+                limits = runCatching { JSONObject(item.renderMetadataJson).optJSONObject("render_limits") }.getOrNull(),
             ),
         )
         return JSONObject(config.configJson)

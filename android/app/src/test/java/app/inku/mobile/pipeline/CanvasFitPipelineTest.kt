@@ -74,10 +74,10 @@ class CanvasFitPipelineTest {
         assertFalse(start.getJSONObject("authoring").getBoolean("declare_canvas"))
         assertEquals("contain", start.getJSONObject("config").getJSONObject("compiler").getJSONObject("host").getString("canvas_fit"))
         assertEquals("contain", JSONObject(fitted.scoreJson).getJSONObject("canvas").getString("fit"))
-        val stretched = fixture.pipeline.composeFromDdl(root.normalizedDdl, request().copy(parentHistoryId = "parent",
+        val inherited = fixture.pipeline.composeFromDdl(root.normalizedDdl, request().copy(parentHistoryId = "parent",
             executionId = fitted.pipelineView!!.executionId, canvasAspect = "vertical"))
-        assertFalse(fixture.starts.last().getJSONObject("config").getJSONObject("compiler").getJSONObject("host").has("canvas_fit"))
-        assertFalse(JSONObject(stretched.scoreJson).getJSONObject("canvas").has("fit"))
+        assertEquals("contain", fixture.starts.last().getJSONObject("config").getJSONObject("compiler").getJSONObject("host").getString("canvas_fit"))
+        assertEquals("contain", JSONObject(inherited.scoreJson).getJSONObject("canvas").getString("fit"))
     }
 
     @Test

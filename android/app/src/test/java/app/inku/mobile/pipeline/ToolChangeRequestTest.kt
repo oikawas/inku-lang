@@ -32,7 +32,7 @@ class ToolChangeRequestTest {
         }
         val config = SharedPipelineConfigBuilder(binding).build(SharedPipelineConfigRequest(
             resolvedLanguage = "en", canvasFormatId = "square", catalogSelectionId = "default",
-            compositionSeed = 77L, bundledPluginsEnabled = false,
+            renderSeed = 7L, compositionSeed = 77L, bundledPluginsEnabled = false,
         ))
         val score = """{"instructions":[{"weight":"pen","arrangement":{"resolved":{"owner":{"kind":"source_instruction","instruction_index":0}}}}]}"""
         val parent = HistoryItemEntity(

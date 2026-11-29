@@ -8,12 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Web and Server: when redrawing a fitted work, choosing to draw to the paper in the ratio prompt now clears the child's fit. When no prompt is needed, the child inherits its parent's setting.
-
-- Core: `pipeline_manifest` accepts `canvas_fit: "none"` to clear a parent's inherited fit; omitting the choice still inherits the parent's value.
-
-- Core: `pipeline_defaults` now includes `limits.bytes_per_mark` for the chalk and painting-knife SVG size estimates shown in drawing limit settings.
-
 - Android: removed the unused `descriptionLabelSpans` JNI entry; the shared core's source-label function remains.
 
 - Android: removed the unused `retouch` JNI entry; the shared core function remains.
@@ -871,6 +865,12 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.438 (2026-11-29 / Build 1514)
+
+- Web and Server: when redrawing a fitted work, choosing to draw to the paper in the ratio prompt now clears the child's fit. When no prompt is needed, the child inherits its parent's setting.
+- Core: `pipeline_manifest` accepts `canvas_fit: "none"` to clear a parent's inherited fit; omitting the choice still inherits the parent's value.
+- Core: `pipeline_defaults` now includes `limits.bytes_per_mark` for the chalk and painting-knife SVG size estimates shown in drawing limit settings.
 
 ## v2.15.437 (2026-11-29 / Build 1513)
 

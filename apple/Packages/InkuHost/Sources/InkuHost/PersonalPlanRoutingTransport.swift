@@ -29,7 +29,7 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
                         onBytes: @escaping @Sendable (Int) -> Void) async throws -> Data {
         let parsed = try ParsedProviderAction(action)
         let effect = parsed.effect
-        let reference = effect["tag"].string == "complete_visible_ddl_holes" ? models.stage2Model : models.stage1Model
+        let reference = ProviderWire.modelReference(tag: effect["tag"].string ?? "", models: models)
         guard try Self.personalModel(reference, providers: providers, defaultProvider: ProviderModelReference.split(models.stage1Model, providers: providers)?.providerID ?? ProviderModelReference.stageDefaultProviderID) == nil else {
             throw HostError("chatgpt_session_pin_required")
         }
@@ -43,7 +43,7 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
                                 didFinish: @escaping ProviderObservationHandler, onBytes: @escaping @Sendable (Int) -> Void) async throws -> Data {
         let parsed = try ParsedProviderAction(action)
         let effect = parsed.effect
-        let reference = effect["tag"].string == "complete_visible_ddl_holes" ? models.stage2Model : models.stage1Model
+        let reference = ProviderWire.modelReference(tag: effect["tag"].string ?? "", models: models)
         guard try Self.personalModel(reference, providers: providers, defaultProvider: ProviderModelReference.split(models.stage1Model, providers: providers)?.providerID ?? ProviderModelReference.stageDefaultProviderID) == nil else { throw HostError("chatgpt_session_pin_required") }
         if let fast = ordinary as? any ParsedProviderTransport {
             return try await fast.performObserved(parsed: parsed, models: models, providers: providers, credentials: credentials,
@@ -80,7 +80,7 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
                                         onDiagnostic: @escaping @Sendable (ChatGPTPlanDiagnostic) -> Void) async throws -> Data {
         let parsed = try ParsedProviderAction(action)
         let effect = parsed.effect
-        let reference = effect["tag"].string == "complete_visible_ddl_holes" ? models.stage2Model : models.stage1Model
+        let reference = ProviderWire.modelReference(tag: effect["tag"].string ?? "", models: models)
         guard let model = try Self.personalModel(reference, providers: providers, defaultProvider: ProviderModelReference.split(models.stage1Model, providers: providers)?.providerID ?? ProviderModelReference.stageDefaultProviderID) else {
             if let observation {
                 if let fast = ordinary as? any ParsedProviderTransport {

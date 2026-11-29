@@ -25,6 +25,10 @@ public enum ProviderWire {
         return answer
     }
 
+    static func modelReference(tag: String, models: ModelSelection) -> String {
+        effectInfo(tag: tag)?["stage"].string == "stage2" ? models.stage2Model : models.stage1Model
+    }
+
     static let providerEffectTags: Set<String> = {
         guard let answer = try? evaluate(ExactJSON.object(["action": .string("effect_list")]).data) else { return [] }
         return Set((answer["effects"].array ?? []).filter { $0["kind"].string == "provider" }.compactMap { $0["tag"].string })

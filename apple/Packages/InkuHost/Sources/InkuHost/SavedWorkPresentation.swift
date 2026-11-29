@@ -91,8 +91,8 @@ enum SavedPresentation {
         let records = try prompts.map { try ExactJSON(data: $0).array ?? [] } ?? []
         // Server records only the last actually requested prompt of each stage.
         let latest = promptStages.compactMap { _, stage in records.last { promptStage(for: $0) == stage } }
-        let hasImage = records.contains { ["select_image_catalog", "write_image_ddl", "review_image_ddl"].contains($0["action"].string ?? "") }
-        let hasReadAndDraw = records.contains { ["read_description", "compose_description", "write_description_ddl", "review_description_ddl"].contains($0["action"].string ?? "") }
+        let hasImage = records.contains { ProviderWire.effectInfo(tag: $0["action"].string ?? "")?["stage"].string == "image" }
+        let hasReadAndDraw = records.contains { ProviderWire.effectInfo(tag: $0["action"].string ?? "")?["stage"].string == "read_and_draw" }
         let hasCatalogChoice = records.contains { $0["action"].string == "select_description_catalog" }
         let hasCatalogReading = records.contains { promptStage(for: $0) == "catalog_reading" }
         let stages = promptStages.filter { entry in

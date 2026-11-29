@@ -1223,7 +1223,7 @@ private actor ExecutionDriver {
                                     onBytes: { count in progress(.transportBytes(executionID: id, count: count)) },
                                     onDiagnostic: { diagnostic in progress(.providerDiagnostic(executionID: id, diagnostic: diagnostic)) })
                             }
-                            let reference = tag == "complete_visible_ddl_holes" ? models.stage2Model : models.stage1Model
+                            let reference = ProviderWire.modelReference(tag: tag, models: models)
                             if PersonalPlanRoutingTransport.isPersonal(reference, providers: providers,
                                 defaultProvider: ProviderModelReference.split(models.stage1Model, providers: providers)?.providerID ?? ProviderModelReference.stageDefaultProviderID) { throw HostError("chatgpt_transport_unavailable") }
                             return try await transport.perform(action: bytes, models: models, providers: providers, credentials: credentials,
@@ -1270,7 +1270,7 @@ private actor ExecutionDriver {
                 && state.providerObservations?.contains(where: { $0.metric.identity == identity && $0.metric.outcome == .requestSaved }) == true
             if !cancelledFinal { try Task.checkCancellation() }
             guard cancelledFinal || (snapshot["action"] == action && state.pendingProviderAction == action.data) else { throw CancellationError() }
-            let reference = action["tag"].string == "complete_visible_ddl_holes" ? state.models.stage2Model : state.models.stage1Model
+            let reference = ProviderWire.modelReference(tag: action["tag"].string ?? "", models: state.models)
             guard observation.metric.identity == identity, observation.metric.action == action["tag"].string,
                   ProviderObservationStage(action: observation.metric.action) == observation.metric.stage,
                   observation.metric.requestedModelReference == reference,
@@ -1396,7 +1396,7 @@ private actor ExecutionDriver {
         }
         if clearProvider {
             next.pendingProviderAction = nil
-            if ["read_description", "compose_description", "write_description_ddl", "review_description_ddl"].contains(current?["action"]["tag"].string ?? ""),
+            if ProviderWire.effectInfo(tag: current?["action"]["tag"].string ?? "")?["stage"].string == "read_and_draw",
                let elapsed = (payload["result"]["elapsed_ms"].string ?? payload["result"]["elapsed_ms"].number).flatMap(UInt64.init) {
                 let sum = (next.readAndDrawElapsedMS ?? 0).addingReportingOverflow(elapsed)
                 next.readAndDrawElapsedMS = sum.overflow ? UInt64.max : sum.partialValue

@@ -8,7 +8,8 @@
 //! holds an optional saved `config` and its recorded `composition_seed`.
 //! The answer carries `config`, `color_maps`, `catalog_id` and the initial
 //! `render` template. After delivery, `render_options` completes that
-//! template from the delivery's `compiler_options` and the `color_maps`.
+//! template from the delivery's `compiler_options` and the `color_maps`,
+//! optionally using the host's `render` template.
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
@@ -422,19 +423,47 @@ fn render_options(request: &Map<String, Value>) -> Result<Value, Refused> {
         .ok_or_else(|| invalid("color_maps"))?;
     let format = inku_score::lookup_canvas_format(canvas_id)
         .map_err(|_| refused("unknown_canvas_format", canvas_id))?;
-    let numerator = u64::from(format.width_units) * 1000;
-    let denominator = u64::from(format.height_units);
-    let q = numerator / denominator;
-    let rem = numerator % denominator;
-    let width = q + u64::from(rem * 2 > denominator || (rem * 2 == denominator && q % 2 == 1));
-    let mut options = json!({"canvas":{"width":width,"height":1000},"svg_profile":"display",
-        "catalog_id":catalog_id,"canvas_aspect_id":canvas_id,
-        "composition_seed":composition_seed,"error_policy":error_policy});
-    if let Some(map) = color_maps.get(catalog_id) {
-        options["resolved_color_map"] = map.clone();
+    let mut render = match request.get("render") {
+        Some(render) => render.clone(),
+        None => {
+            let defaults = call("pipeline_defaults", Map::new())?;
+            json!({"options":{"canvas":{"width":1000,"height":1000},"svg_profile":"display"},
+                "clip":defaults["clip"]})
+        }
+    };
+    if !render.is_object() || render.get("clip").is_none() {
+        return Err(invalid("render"));
     }
-    let defaults = call("pipeline_defaults", Map::new())?;
-    Ok(json!({"outcome":"ok","options":options,"clip":defaults["clip"]}))
+    let options = render
+        .get_mut("options")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| invalid("render.options"))?;
+    let height = options
+        .get("canvas")
+        .and_then(Value::as_object)
+        .and_then(|canvas| canvas.get("height"))
+        .filter(|height| height.as_f64().is_some_and(f64::is_finite))
+        .ok_or_else(|| invalid("render.options.canvas.height"))?
+        .clone();
+    let raw_width = (height.as_f64().expect("checked height") * f64::from(format.width_units)
+        / f64::from(format.height_units))
+    .round_ties_even();
+    if !raw_width.is_finite() || raw_width < i64::MIN as f64 || raw_width >= -(i64::MIN as f64) {
+        return Err(invalid("render.options.canvas.width"));
+    }
+    options.insert(
+        "canvas".into(),
+        json!({"width":raw_width as i64,"height":height}),
+    );
+    options.insert("catalog_id".into(), json!(catalog_id));
+    options.insert("canvas_aspect_id".into(), json!(canvas_id));
+    options.insert("composition_seed".into(), composition_seed.clone());
+    options.insert("error_policy".into(), error_policy.clone());
+    if let Some(map) = color_maps.get(catalog_id) {
+        options.insert("resolved_color_map".into(), map.clone());
+    }
+    render["outcome"] = json!("ok");
+    Ok(render)
 }
 
 pub(crate) fn answer(action: &str, request: &Map<String, Value>) -> Option<Result<Value, Refused>> {

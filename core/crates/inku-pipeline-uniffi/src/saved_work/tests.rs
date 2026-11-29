@@ -407,4 +407,10 @@ fn pipeline_manifest_answers_through_saved_work() {
     assert_eq!(rendered["outcome"], "ok", "{rendered}");
     assert_eq!(rendered["options"]["catalog_id"], "default");
     assert_eq!(rendered["options"]["resolved_color_map"]["blue"], "#2c3e91");
+    let custom = call(&json!({"action":"render_options",
+        "compiler_options":answer["config"]["compiler"], "color_maps":answer["color_maps"],
+        "render":{"options":{"canvas":{"width":800,"height":800},"svg_profile":"display"},
+            "clip":{"max_nodes":"7"}}}));
+    assert_eq!(custom["options"]["canvas"]["width"], 800);
+    assert_eq!(custom["clip"]["max_nodes"], "7");
 }

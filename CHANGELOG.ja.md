@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- core：`render_options` が host の render 雛形を任意で受け、指定された高さ・SVG profile・clip などを引き継いで紙の幅を決めるようにしました。
+
 - core：`pipeline_manifest` は描画前の render 雛形を返し、描画時の設定は delivery の compiler options と色の対応表から `render_options` で組みます。auto 選択で決まった色カタログを使うためです。
 
 - core：`color_catalogs` の答えに色の鍵の参照順 `color_key_order` を足しました。

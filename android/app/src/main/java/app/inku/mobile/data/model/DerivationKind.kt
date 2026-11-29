@@ -17,5 +17,6 @@ object DerivationKindRegistry {
     val allKinds: List<String> get() = kinds.keys.sorted()
     val ALL_INFOS: List<DerivationKindInfo> get() = allKinds.map(::DerivationKindInfo)
     fun writable(kind: String?): Boolean = kind?.let { kinds[it]?.getBoolean("writable") } == true
+    fun rereadsUnchanged(kind: String?): Boolean = kind?.let { kinds[it]?.getBoolean("rereads_unchanged") } == true
     fun copiesComposition(kind: String?): Boolean = kind?.let { kinds[it]?.getBoolean("copies_composition_record") } == true
 }

@@ -81,9 +81,14 @@ internal fun WorkActionsBottomSheet(
     val strings = LocalStrings.current
     val parity = savedWorkParityStrings(LocalUiLanguage.current)
     val noDescription = item.originalInput.isBlank()
+    val descriptionLocked = state.historyDescriptionLocked == true && state.selectedHistory?.id == item.id
+    val compositionLocked = descriptionLocked && app.inku.mobile.data.model.DerivationKindRegistry.rereadsUnchanged(
+        app.inku.mobile.pipeline.CompositionEdgeMetadata.COMPOSITION_FORM_CHANGE)
+    val modelLocked = descriptionLocked && app.inku.mobile.data.model.DerivationKindRegistry.rereadsUnchanged(
+        app.inku.mobile.data.refinement.MODEL_COMPARISON_KIND)
     val descriptionLockReason = when {
         noDescription -> if (isEn) "This work was drawn without a text description." else "記述のない作品のため利用できません。"
-        state.historyDescriptionLocked == true && state.selectedHistory?.id == item.id ->
+        descriptionLocked ->
             if (isEn) "Instructions lead this work; editing description forks a new branch." else "指示書が主導の作品です（記述編集は別枝になります）。"
         else -> null
     }
@@ -193,24 +198,24 @@ internal fun WorkActionsBottomSheet(
             )
             ActionSheetRow(
                 title = if (isEn) "Change composition & laws" else "構図と法則を変える",
-                subtitle = if (noDescription) {
+                subtitle = if (compositionLocked) descriptionLockReason!! else if (noDescription) {
                     if (isEn) "Requires a text description." else "記述のない作品では利用できません。"
                 } else {
                     if (isEn) "Choose a picture form or main law and redraw" else "画の型や主の法則を指定して描き直す"
                 },
                 usesLlm = true,
-                locked = noDescription,
+                locked = noDescription || compositionLocked,
                 onClick = { viewModel.openCompositionFormSheet(item) },
             )
             ActionSheetRow(
                 title = strings.modelEditAction,
-                subtitle = if (noDescription) {
+                subtitle = if (modelLocked) descriptionLockReason!! else if (noDescription) {
                     if (isEn) "Requires a text description." else "記述のない作品では利用できません。"
                 } else {
                     if (isEn) "Compare up to 4 models side by side" else "最大4つのモデルで描き比べる"
                 },
                 usesLlm = true,
-                locked = noDescription,
+                locked = noDescription || modelLocked,
                 testTag = MODEL_ENTRY_TAG,
                 onClick = { viewModel.refineWork(item, RefinementSubview.Model) },
             )

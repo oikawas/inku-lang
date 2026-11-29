@@ -1823,8 +1823,22 @@ class InkuViewModel @JvmOverloads constructor(
 
     fun refineWork(item: HistoryItemEntity, subview: RefinementSubview) {
         if (state.value.isRunning) return
-        enterWorkContext(item)
-        openRefinement(item, subview)
+        if (subview != RefinementSubview.Model) {
+            enterWorkContext(item)
+            openRefinement(item, subview)
+            return
+        }
+        guardedScope.launch {
+            try {
+                requireModelComparisonAllowed { withContext(Dispatchers.IO) { repository.isDescriptionLocked(item) } }
+                if (state.value.isRunning) return@launch
+                enterWorkContext(item)
+                openRefinement(item, subview)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                localState.value = localState.value.copy(message = messageFor(error, strings(), strings().drawingContextUnreadable))
+            }
+        }
     }
 
     /** Open a remaining refinement on the same immutable saved-work target. */
@@ -1978,7 +1992,7 @@ class InkuViewModel @JvmOverloads constructor(
                     // parent held by its DDL before anything is sent.
                     val metadata = repository.compositionEdgeMetadata(
                         item,
-                        "composition_form_change",
+                        app.inku.mobile.pipeline.CompositionEdgeMetadata.COMPOSITION_FORM_CHANGE,
                         JSONObject().apply {
                             form?.let { put("composition_form", it) }
                             mainLaw?.let { put("composition_main_law", it) }
@@ -1993,7 +2007,7 @@ class InkuViewModel @JvmOverloads constructor(
                         autoRepair = true,
                         lineage = LineageDeclaration(
                             parentNodeId = item.lineageNodeId,
-                            derivationKind = "composition_form_change",
+                            derivationKind = app.inku.mobile.pipeline.CompositionEdgeMetadata.COMPOSITION_FORM_CHANGE,
                             derivationMetadata = metadata,
                         ),
                         instructionLang = InstructionLanguages.AUTO,
@@ -4160,6 +4174,9 @@ class InkuViewModel @JvmOverloads constructor(
                 }
             }
             runCatching {
+                if (current.refinementSubview == RefinementSubview.Model) {
+                    requireModelComparisonAllowed { withContext(Dispatchers.IO) { repository.isDescriptionLocked(parentItem) } }
+                }
                 // A four-layout round first preserves the chosen options from
                 // the preceding round. A failed save leaves that grid intact.
                 if (current.refinementSubview == RefinementSubview.Adjust &&

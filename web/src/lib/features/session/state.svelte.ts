@@ -116,7 +116,7 @@ export class SessionState {
 	}
 
 	get historyStripFields(): HistoryStripField[] {
-		return normalizeHistoryStripFields(this.currentUser?.history_strip_fields);
+		return this.currentUser?.history_strip_fields ?? normalizeHistoryStripFields(undefined);
 	}
 
 	get uiMode(): UiMode {
@@ -478,7 +478,7 @@ export class SessionState {
 		this.currentUser = { ...this.currentUser, history_strip_fields: next };
 		try {
 			const actor = await this.patchMySettings({ history_strip_fields: next });
-			const saved = normalizeHistoryStripFields(actor.history_strip_fields);
+			const saved = actor.history_strip_fields ?? normalizeHistoryStripFields(undefined);
 			if (saved.length !== next.length || saved.some((field, index) => field !== next[index])) {
 				throw new Error('history strip fields were not persisted by the server');
 			}

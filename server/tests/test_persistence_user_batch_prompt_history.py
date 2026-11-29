@@ -109,9 +109,12 @@ def test_batch_prompt_history_preserves_read_fallbacks() -> None:
     assert _build(missing).get("missing") == []
     assert missing.events == [("get", "user_accounts", "missing")]
 
-    for raw in ("broken", "{}", '["ok", 2]'):
+    for raw in ("broken", "{}"):
         session = _Session(SimpleNamespace(batch_prompt_history=raw))
         assert _build(session).get("u") == []
+
+    session = _Session(SimpleNamespace(batch_prompt_history='["ok", 2, " other "]'))
+    assert _build(session).get("u") == ["ok", "other"]
 
     session = _Session(SimpleNamespace(batch_prompt_history='["  one  ", "one", "two"]'))
     assert _build(session).get("u") == ["one", "two"]

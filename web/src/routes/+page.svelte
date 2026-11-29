@@ -62,7 +62,8 @@
 	import { createSessionState, type UserItem, type UserModelSettings } from '$lib/features/session/state.svelte';
 	import { createWorkState } from '$lib/features/work/state.svelte';
 	import { createSettingsController } from '$lib/features/settings/state.svelte';
-	import { DEFAULT_EXPORT_TEMPLATES, normalizeExportTemplates, type ExportTemplate } from '$lib/exportTemplates';
+	import { readExportTemplates, writeExportTemplates, type ExportTemplate } from '$lib/exportTemplates';
+	import { loadSettingsDefaults, loadedSettingsDefaults } from '$lib/settings-defaults';
 	// Persisted settings: one feature, one file.  Adding a setting must not send
 	// every branch back into this file -- see lib/features/*/settings.svelte.ts.
 	import { colorCatalogSettings } from '$lib/features/color-catalog/settings.svelte';
@@ -252,7 +253,7 @@
 	let currentDdlVersion = $state<string | null>(null);
 	let currentDdlEngineVersion = $state<string | null>(null);
 	let currentScoreVersion = $state<string | null>(null);
-	let exportTemplates = $state<ExportTemplate[]>(DEFAULT_EXPORT_TEMPLATES.map((item) => ({ ...item })));
+	let exportTemplates = $state<ExportTemplate[]>([]);
 	let exportTemplateStatus = $state<string | null>(null);
 
 	// DOM refs for outside-click handling
@@ -825,18 +826,15 @@
 
 	async function loadExportTemplates() {
 		if (!session.currentUser) {
-			exportTemplates = DEFAULT_EXPORT_TEMPLATES.map((item) => ({ ...item }));
+			exportTemplates = [];
 			exportTemplateStatus = null;
 			return;
 		}
 		try {
-			const r = await apiFetch('/api/auth/me/export-templates', { cache: 'no-store' });
-			if (!r.ok) throw new Error(`HTTP ${r.status}`);
-			const data = await r.json() as { templates?: unknown };
-			exportTemplates = normalizeExportTemplates(data.templates);
+			exportTemplates = await readExportTemplates(apiFetch);
 			exportTemplateStatus = null;
 		} catch (e) {
-			exportTemplates = DEFAULT_EXPORT_TEMPLATES.map((item) => ({ ...item }));
+			exportTemplates = loadedSettingsDefaults()?.export_templates.map((item) => ({ ...item })) ?? exportTemplates;
 			exportTemplateStatus = t().settingsExportTemplateSaveFailed;
 			console.warn('failed to load export templates', e);
 		}
@@ -845,7 +843,7 @@
 	let exportTemplatesSaving = false;
 	async function saveExportTemplates(nextTemplates: ExportTemplate[]): Promise<boolean> {
 		if (exportTemplatesSaving) return false;
-		const next = normalizeExportTemplates(nextTemplates);
+		const next = nextTemplates;
 		exportTemplateStatus = null;
 		if (!session.currentUser) {
 			exportTemplates = next;
@@ -853,17 +851,7 @@
 		}
 		exportTemplatesSaving = true;
 		try {
-			const r = await apiFetch('/api/auth/me/export-templates', {
-				method: 'PUT',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ templates: next })
-			});
-			if (!r.ok) {
-				const d = await r.json().catch(() => ({})) as { detail?: unknown };
-				throw new Error(describeApiError(d.detail, r.status));
-			}
-			const data = await r.json() as { templates?: unknown };
-			exportTemplates = normalizeExportTemplates(data.templates);
+			exportTemplates = await writeExportTemplates(apiFetch, next, describeApiError);
 			return true;
 		} catch (e) {
 			exportTemplateStatus = t().settingsExportTemplateSaveFailed;
@@ -1387,6 +1375,12 @@
 		// review E3: on 5173 the model list is 0.12 s and its references follow).
 		const historyLoaded = Promise.all([history.fetchOffset(0), history.fetchTrashPage()]);
 		historyLoaded.catch(() => {});
+		try {
+			const defaults = await loadSettingsDefaults(apiFetch);
+			demo.setDefaults(defaults.demo_settings);
+		} catch (error) {
+			console.warn('failed to load settings defaults', error);
+		}
 		await loadCanvasFormats();
 		await Promise.all([
 			loadAvailableModels(),
@@ -1417,7 +1411,7 @@
 		batch.clearPromptHistory();
 		demo.resetForSignedOut();
 		demoPromptModelCatalog = [];
-		exportTemplates = DEFAULT_EXPORT_TEMPLATES.map((item) => ({ ...item }));
+		exportTemplates = [];
 		exportTemplateStatus = null;
 		settings.resetForLoggedOut();
 		chatgptPlanAvailable = false;

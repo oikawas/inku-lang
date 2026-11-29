@@ -1,6 +1,6 @@
 {
-  "endpoint_count": 159,
-  "operation_count": 159,
+  "endpoint_count": 160,
+  "operation_count": 160,
   "schema_count": 229,
   "operations": [
     {
@@ -266,6 +266,20 @@
       "requestBody": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/UserSettingsBody\"}}},\"required\":true}",
       "responses": {
         "200": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/UserAccountItem\"}}},\"description\":\"Successful Response\"}",
+        "422": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/HTTPValidationError\"}}},\"description\":\"Validation Error\"}"
+      }
+    },
+    {
+      "path": "/api/auth/me/settings-defaults",
+      "method": "GET",
+      "operationId": "api_auth_me_settings_defaults_api_auth_me_settings_defaults_get",
+      "params": [
+        "cookie:inku_session:opt",
+        "header:authorization:opt"
+      ],
+      "requestBody": "null",
+      "responses": {
+        "200": "{\"content\":{\"application/json\":{\"schema\":{\"additionalProperties\":true,\"title\":\"Response Api Auth Me Settings Defaults Api Auth Me Settings Defaults Get\",\"type\":\"object\"}}},\"description\":\"Successful Response\"}",
         "422": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/HTTPValidationError\"}}},\"description\":\"Validation Error\"}"
       }
     },
@@ -2581,5 +2595,5 @@
     "WorkPackImportResponse": "{\"properties\":{\"count\":{\"description\":\"Number of works the import added; the length of ids.\",\"title\":\"Count\",\"type\":\"integer\"},\"ids\":{\"description\":\"Ids of the works the import added.\",\"items\":{\"type\":\"string\"},\"title\":\"Ids\",\"type\":\"array\"}},\"required\":[\"ids\",\"count\"],\"title\":\"WorkPackImportResponse\",\"type\":\"object\"}",
     "WorkPackPlanResponse": "{\"properties\":{\"annotations\":{\"description\":\"Number of notes on works that the import would add.\",\"title\":\"Annotations\",\"type\":\"integer\"},\"colophons\":{\"description\":\"Number of colophons on lineage nodes that the import would add.\",\"title\":\"Colophons\",\"type\":\"integer\"},\"edges\":{\"description\":\"Number of lineage edges, the links from a parent node to a child node, that the import would add.\",\"title\":\"Edges\",\"type\":\"integer\"},\"nodes\":{\"description\":\"Number of lineage nodes the import would add.\",\"title\":\"Nodes\",\"type\":\"integer\"},\"refinements\":{\"description\":\"Number of refinements that the import would add.\",\"title\":\"Refinements\",\"type\":\"integer\"},\"skipped\":{\"description\":\"Number of works in the pack that the import would skip.\",\"title\":\"Skipped\",\"type\":\"integer\"},\"titles\":{\"description\":\"The start of the input text of the first five works the import would add, up to 100 characters each.\",\"items\":{\"type\":\"string\"},\"title\":\"Titles\",\"type\":\"array\"},\"works\":{\"description\":\"Number of works the import would add.\",\"title\":\"Works\",\"type\":\"integer\"}},\"required\":[\"works\",\"skipped\",\"nodes\",\"edges\",\"annotations\",\"colophons\",\"refinements\",\"titles\"],\"title\":\"WorkPackPlanResponse\",\"type\":\"object\"}"
   },
-  "digest": "2258c940aede84da3ee1baca6728566d328f6052ab25e99276945ce36dae6597"
+  "digest": "ca66a2fb2ff60b5ca13b0877dc815f200a56607d90a9f3fcf035bf1bd8eb6ad9"
 }

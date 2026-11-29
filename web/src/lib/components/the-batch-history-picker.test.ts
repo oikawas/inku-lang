@@ -18,18 +18,10 @@ const SERVER_SETTINGS = readFileSync(
 	'utf8',
 );
 
-test('T-58  both ends of the batch history keep the same number of prompts', () => {
-	// The server cuts the list on the read and on the write, so the shorter of
-	// the two numbers is what the picker shows. Raising one alone changes
-	// nothing, and the failure is silent: the picker simply stays as it was.
-	const web = OWNER.match(/const BATCH_PROMPT_HISTORY_LIMIT = (\d+);/);
-	const server = SERVER_SETTINGS.match(/^BATCH_PROMPT_HISTORY_LIMIT = (\d+)$/m);
-	assert.ok(web, 'the web client no longer names a batch history limit');
-	assert.ok(server, 'the server no longer names a batch history limit');
-	// Written down here rather than compared to each other: two constants read
-	// from the same place agree with themselves whatever they say.
-	assert.equal(web[1], '50');
-	assert.equal(server[1], '50');
+test('T-58  the picker keeps the normalized history the server returns', () => {
+	assert.match(OWNER, /this\.promptHistory = data\.items as string\[\]/);
+	assert.doesNotMatch(OWNER, /normalizePromptHistory/);
+	assert.match(SERVER_SETTINGS, /BATCH_PROMPT_HISTORY_LIMIT = _SETTINGS_DEFAULTS/);
 });
 
 test('T-59  the picker is a bounded list, not a native dropdown', () => {

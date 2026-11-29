@@ -56,6 +56,19 @@ function makeState(
 	return { state, reports };
 }
 
+test('batch prompt history keeps the normalized answer returned by the Server', async () => {
+	let submitted: unknown;
+	const { state } = makeState(async (path, init) => {
+		assert.equal(path, '/api/auth/me/batch-prompt-history');
+		submitted = JSON.parse(String(init?.body));
+		return jsonResponse({ items: ['new', 'old'] });
+	});
+	state.promptHistory = ['old'];
+	await state.rememberPrompt('  new  ');
+	assert.deepEqual(submitted, { items: ['  new  ', 'old'] });
+	assert.deepEqual(state.promptHistory, ['new', 'old']);
+});
+
 test('batch reconciliation asks for the run in one filtered page', async () => {
 	const paths: string[] = [];
 	const { state } = makeState(async (path) => {
@@ -430,7 +443,7 @@ test('T-806: prompt history and resume are owned together without renumbering re
 	const { state } = makeState(async (path, init) => {
 		requests.push({ path, init });
 		if (path === '/api/auth/me/batch-prompt-history' && !init?.method) {
-			return jsonResponse({ items: [` ${prompt} `, prompt, '', 'older'] });
+			return jsonResponse({ items: [prompt, 'older'] });
 		}
 		if (path === '/api/auth/me/batch-prompt-history' && init?.method === 'PUT') {
 			return jsonResponse({ items: [prompt, 'older'] });

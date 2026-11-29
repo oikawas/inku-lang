@@ -169,3 +169,11 @@ def test_demo_settings_preserves_read_write_fallbacks_and_exceptions() -> None:
 
     with pytest.raises(RuntimeError, match="get failed"):
         _build(BrokenSession(None)).get("u")
+
+
+def test_demo_settings_read_keeps_valid_fields_when_another_is_bad() -> None:
+    row = SimpleNamespace(demo_settings=json.dumps({"seed_phrase": "雪", "interval_seconds": "bad", "save_db": True}))
+    result = _build(_Session(row)).get("u")
+    assert result["seed_phrase"] == "雪"
+    assert result["save_db"] is True
+    assert result["interval_seconds"] == settings.DEMO_DEFAULT_SETTINGS["interval_seconds"]

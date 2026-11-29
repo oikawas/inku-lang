@@ -1,6 +1,7 @@
 import { composeFallbackValue } from '../../composeFallback.ts';
-import { DEFAULT_DEMO_SETTINGS, demoInstructionModelGroups, type DemoSettings } from '../../demo.ts';
-import { qualifiedModelRef, splitModelReference, type ProviderGroup } from '../../models.ts';
+import { demoInstructionModelGroups, type DemoSettings } from '../../demo.ts';
+import { loadedSettingsDefaults } from '../../settings-defaults';
+import { qualifiedModelRef, type ProviderGroup } from '../../models.ts';
 import { loadModelReferences } from '../../modelReferences';
 import type { CanvasAspectId } from '../../plugins/system/canvas-aspect/index.ts';
 import type { ApiFetch } from '../../transport/api-fetch.ts';
@@ -63,7 +64,10 @@ export type DemoSaveOptions<TResult extends CurrentWorkResult> = {
  * so a stopped request cannot replace the next run or its Canvas projection.
  */
 export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
-	settings = $state<DemoSettings>({ ...DEFAULT_DEMO_SETTINGS });
+	settings = $state<DemoSettings>({ ...(loadedSettingsDefaults()?.demo_settings ?? {
+		save_db: false, save_files: false, prompt_provider: '', prompt_model: '', seed_phrase: '',
+		interval_seconds: 0, timeout_seconds: 0,
+	}) });
 	settingsLoaded = $state(false);
 	generatedPrompt = $state('');
 	generatedDdl = $state<string | null>(null);
@@ -99,6 +103,10 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 		this.deps = deps;
 	}
 
+	setDefaults(defaults: DemoSettings): void {
+		if (!this.settingsLoaded) this.settings = { ...defaults };
+	}
+
 	get canSaveCurrent(): boolean {
 		return this.latestResult !== null
 			&& this.generatedPrompt.length > 0
@@ -107,17 +115,19 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 	}
 
 	normalizeSettings(settings: DemoSettings): DemoSettings {
-		// Older rows kept the provider inside prompt_model. Normalize that legacy
-		// representation at the same boundary as current server responses.
-		const prompt = splitModelReference(settings.prompt_model || DEFAULT_DEMO_SETTINGS.prompt_model);
+		const defaults = loadedSettingsDefaults();
+		const fallback = defaults?.demo_settings ?? this.settings;
+		const bounds = defaults?.limits.demo_settings;
+		const interval = Math.round(settings.interval_seconds || fallback.interval_seconds);
+		const timeout = Math.round(settings.timeout_seconds || fallback.timeout_seconds);
 		return {
 			save_db: !!settings.save_db,
 			save_files: !!settings.save_files,
-			prompt_provider: prompt.provider ?? settings.prompt_provider ?? DEFAULT_DEMO_SETTINGS.prompt_provider,
-			prompt_model: prompt.model,
-			seed_phrase: settings.seed_phrase.trim() || DEFAULT_DEMO_SETTINGS.seed_phrase,
-			interval_seconds: Math.max(1, Math.min(3600, Math.round(settings.interval_seconds || 30))),
-			timeout_seconds: Math.max(60, Math.min(86400, Math.round(settings.timeout_seconds || 3600))),
+			prompt_provider: settings.prompt_provider || fallback.prompt_provider,
+			prompt_model: settings.prompt_model || fallback.prompt_model,
+			seed_phrase: settings.seed_phrase.trim() || fallback.seed_phrase,
+			interval_seconds: bounds ? Math.max(bounds.interval_seconds.min, Math.min(bounds.interval_seconds.max, interval)) : interval,
+			timeout_seconds: bounds ? Math.max(bounds.timeout_seconds.min, Math.min(bounds.timeout_seconds.max, timeout)) : timeout,
 		};
 	}
 
@@ -131,9 +141,9 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 			const response = await this.deps.apiFetch('/api/auth/me/demo-settings', { cache: 'no-store' });
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 			const saved = await response.json() as DemoSettings;
-			await loadModelReferences([{action: 'split_ref', ref: saved.prompt_model || DEFAULT_DEMO_SETTINGS.prompt_model}]);
+			await loadModelReferences([{action: 'split_ref', ref: saved.prompt_model}]);
 			if (revision !== this.settingsRevision || !this.deps.signedIn()) return;
-			this.settings = this.normalizeSettings(saved);
+			this.settings = saved;
 			this.savedSettingsJson = JSON.stringify(this.settings);
 			this.settingsLoaded = true;
 		} catch (cause) {
@@ -151,7 +161,7 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 		this.settings = this.normalizeSettings(settings);
 		if (!this.deps.signedIn() || !this.settingsLoaded) return;
 		try {
-			await loadModelReferences([{action: 'split_ref', ref: settings.prompt_model || DEFAULT_DEMO_SETTINGS.prompt_model}]);
+			await loadModelReferences([{action: 'split_ref', ref: settings.prompt_model || loadedSettingsDefaults()?.demo_settings.prompt_model || this.settings.prompt_model}]);
 		} catch (cause) {
 			this.warn('failed to resolve demo model', cause);
 			return;
@@ -171,9 +181,9 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 			});
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 			const saved = await response.json() as DemoSettings;
-			await loadModelReferences([{action: 'split_ref', ref: saved.prompt_model || DEFAULT_DEMO_SETTINGS.prompt_model}]);
+			await loadModelReferences([{action: 'split_ref', ref: saved.prompt_model}]);
 			if (revision !== this.settingsRevision || save !== this.settingsSave || !this.deps.signedIn()) return;
-			this.settings = this.normalizeSettings(saved);
+			this.settings = saved;
 			this.savedSettingsJson = JSON.stringify(this.settings);
 		} catch (cause) {
 			// Unknown what the server holds now: the next save sends again.
@@ -205,7 +215,7 @@ export class DemoState<TResult extends CurrentWorkResult = CurrentWorkResult> {
 
 	resetForSignedOut(): void {
 		this.settingsRevision++;
-		this.settings = { ...DEFAULT_DEMO_SETTINGS };
+		this.settings = { ...(loadedSettingsDefaults()?.demo_settings ?? this.settings) };
 		this.savedSettingsJson = null;
 		this.settingsLoaded = false;
 	}

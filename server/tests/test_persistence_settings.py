@@ -13,6 +13,24 @@ from inku_server import db
 from inku_server.persistence.schema import AppSettingRow
 
 
+def test_settings_defaults_endpoint_uses_the_core(monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from inku_server.api_core.deps import _current_user
+    from inku_server.api_core.routers import me
+    from inku_server.saved_work import saved_work
+
+    monkeypatch.setattr(me._db, "single_user_mode_enabled", lambda: False)
+    app = FastAPI()
+    app.include_router(me.router)
+    with TestClient(app) as client:
+        assert client.get("/api/auth/me/settings-defaults").status_code == 401
+        app.dependency_overrides[_current_user] = lambda: {"id": "author"}
+        response = client.get("/api/auth/me/settings-defaults")
+    assert response.status_code == 200
+    assert response.json() == saved_work({"action": "settings_defaults"})
+
+
 def _session_factory():
     engine = create_engine("sqlite://")
     AppSettingRow.__table__.create(engine)

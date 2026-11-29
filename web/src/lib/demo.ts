@@ -1,4 +1,4 @@
-import { DEFAULT_MODEL, DEFAULT_PROVIDER, type ProviderGroup } from '$lib/models';
+import { type ProviderGroup } from '$lib/models';
 
 export function demoInstructionModelGroups(groups: ProviderGroup[]): ProviderGroup[] {
 	return groups
@@ -17,14 +17,4 @@ export type DemoSettings = {
 	seed_phrase: string;
 	interval_seconds: number;
 	timeout_seconds: number;
-};
-
-export const DEFAULT_DEMO_SETTINGS: DemoSettings = {
-	save_db: false,
-	save_files: false,
-	prompt_provider: DEFAULT_PROVIDER,
-	prompt_model: DEFAULT_MODEL,
-	seed_phrase: '日本の四季を感じさせる文章を40語以内で生成',
-	interval_seconds: 30,
-	timeout_seconds: 3600,
 };

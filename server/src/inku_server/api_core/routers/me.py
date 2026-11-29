@@ -8,12 +8,16 @@ from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from ... import db as _db
+from ...persistence.settings import _SETTINGS_DEFAULTS
 from ..common import _unexpected_http_error, _unique_conflict
 from ..deps import _admin_user, _current_user, _session_token
 from ..models import UserAccountItem
 
 
 router = APIRouter(dependencies=[Depends(_current_user)])
+_TEMPLATE_LIMITS = _SETTINGS_DEFAULTS["limits"]["export_templates"]
+_DEMO_DEFAULTS = _SETTINGS_DEFAULTS["demo_settings"]
+_DEMO_LIMITS = _SETTINGS_DEFAULTS["limits"]["demo_settings"]
 
 
 class UserProfileUpdateBody(BaseModel):
@@ -107,19 +111,19 @@ class ExportTemplateItem(BaseModel):
     id: str = Field(
         ...,
         min_length=1,
-        max_length=80,
+        max_length=_TEMPLATE_LIMITS["id"],
         description="Template identifier, 1 to 80 characters. A repeated id in the same list is dropped.",
     )
-    name: str = Field(..., min_length=1, max_length=80, description="Display name, 1 to 80 characters.")
+    name: str = Field(..., min_length=1, max_length=_TEMPLATE_LIMITS["name"], description="Display name, 1 to 80 characters.")
     description: str = Field(
         default="",
-        max_length=240,
+        max_length=_TEMPLATE_LIMITS["description"],
         description="Optional note about the template, up to 240 characters. Defaults to an empty string.",
     )
     y_px: int = Field(
         ...,
-        ge=64,
-        le=12000,
+        ge=_TEMPLATE_LIMITS["y_px"]["min"],
+        le=_TEMPLATE_LIMITS["y_px"]["max"],
         description="Height of the exported image in pixels, from 64 to 12000.",
     )
 
@@ -152,36 +156,36 @@ class PluginValueBody(BaseModel):
 
 
 class DemoSettingsBody(BaseModel):
-    save_db: bool = Field(default=False, description="Whether demo runs save their results to the database. Defaults to false.")
-    save_files: bool = Field(default=False, description="Whether demo runs save their result files. Defaults to false.")
+    save_db: bool = Field(default=_DEMO_DEFAULTS["save_db"], description="Whether demo runs save their results to the database. Defaults to false.")
+    save_files: bool = Field(default=_DEMO_DEFAULTS["save_files"], description="Whether demo runs save their result files. Defaults to false.")
     prompt_provider: str = Field(
-        default="nvidia",
+        default=_DEMO_DEFAULTS["prompt_provider"],
         min_length=1,
         description="Provider of the prompt model used by demo runs, such as `nvidia`. Must not be blank.",
     )
     prompt_model: str = Field(
-        default="google/gemma-4-31b-it",
+        default=_DEMO_DEFAULTS["prompt_model"],
         min_length=1,
         description=(
             "Prompt model used by demo runs. If the value carries a provider prefix, that prefix is used as the provider."
         ),
     )
     seed_phrase: str = Field(
-        default="日本の四季を感じさせる文章を40語以内で生成",
+        default=_DEMO_DEFAULTS["seed_phrase"],
         min_length=1,
-        max_length=1000,
+        max_length=_DEMO_LIMITS["seed_phrase"],
         description="Seed text that the demo prompt is built from, 1 to 1,000 characters.",
     )
     interval_seconds: int = Field(
-        default=30,
-        ge=1,
-        le=3600,
+        default=_DEMO_DEFAULTS["interval_seconds"],
+        ge=_DEMO_LIMITS["interval_seconds"]["min"],
+        le=_DEMO_LIMITS["interval_seconds"]["max"],
         description="Seconds between demo runs, from 1 to 3600. Defaults to 30.",
     )
     timeout_seconds: int = Field(
-        default=3600,
-        ge=60,
-        le=86400,
+        default=_DEMO_DEFAULTS["timeout_seconds"],
+        ge=_DEMO_LIMITS["timeout_seconds"]["min"],
+        le=_DEMO_LIMITS["timeout_seconds"]["max"],
         description="Time limit in seconds for a demo run, from 60 to 86400. Defaults to 3600.",
     )
 
@@ -295,6 +299,12 @@ def api_auth_me_profile(
     if not user:
         raise HTTPException(status_code=404, detail="user not found")
     return UserAccountItem(**user)
+
+
+@router.get("/api/auth/me/settings-defaults", summary="Get shared settings defaults")
+def api_auth_me_settings_defaults() -> dict:
+    """Return the core's export, demo, history-strip defaults and limits for the signed-in user."""
+    return _SETTINGS_DEFAULTS
 
 
 @router.get(

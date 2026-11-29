@@ -19,8 +19,6 @@ import {
 
 // These limits match the server history boundary. Both reads and writes are
 // truncated there, so changing only the client does not expand the picker.
-export const BATCH_PROMPT_HISTORY_LIMIT = 50;
-export const BATCH_PROMPT_HISTORY_MAX_TEXT = 20_000;
 
 // Resume discovery asks two questions at different depths. Offering resume
 // needs only the newest numbered work; finding every missing line is deferred
@@ -274,9 +272,7 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 			const response = await this.deps.apiFetch('/api/auth/me/batch-prompt-history', { cache: 'no-store' });
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 			const data = await response.json() as { items?: unknown };
-			this.promptHistory = Array.isArray(data.items)
-				? this.normalizePromptHistory(data.items.filter((item): item is string => typeof item === 'string'))
-				: [];
+			this.promptHistory = Array.isArray(data.items) ? data.items as string[] : [];
 		} catch (cause) {
 			this.promptHistory = [];
 			this.warn('failed to load batch prompt history', cause);
@@ -286,8 +282,8 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 	async rememberPrompt(prompt: string): Promise<void> {
 		if (!this.deps.signedIn()) return;
 		const previous = this.promptHistory;
-		const next = this.normalizePromptHistory([prompt, ...this.promptHistory]);
-		if (next.length === previous.length && next.every((item, index) => item === previous[index])) return;
+		if (!prompt.trim()) return;
+		const next = [prompt, ...this.promptHistory];
 		this.promptHistory = next;
 		try {
 			const response = await this.deps.apiFetch('/api/auth/me/batch-prompt-history', {
@@ -301,9 +297,7 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 			}
 			const data = await response.json() as { items?: unknown };
 			if (Array.isArray(data.items)) {
-				this.promptHistory = this.normalizePromptHistory(
-					data.items.filter((item): item is string => typeof item === 'string'),
-				);
+				this.promptHistory = data.items as string[];
 			}
 		} catch (cause) {
 			this.promptHistory = previous;
@@ -816,19 +810,6 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 			pending: snapshot.pending,
 			source: 'session',
 		};
-	}
-
-	private normalizePromptHistory(items: string[]): string[] {
-		const normalized: string[] = [];
-		const seen = new Set<string>();
-		for (const item of items) {
-			const prompt = item.trim().replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-			if (!prompt || seen.has(prompt) || prompt.length > BATCH_PROMPT_HISTORY_MAX_TEXT) continue;
-			normalized.push(prompt);
-			seen.add(prompt);
-			if (normalized.length >= BATCH_PROMPT_HISTORY_LIMIT) break;
-		}
-		return normalized;
 	}
 
 	private async fetchWorksPage(offset: number, limit: number, runId: string | null = null): Promise<TWork[]> {

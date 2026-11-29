@@ -24,6 +24,17 @@ registerHooks({
 
 const { DemoState } = await import('./state.svelte.ts');
 const { demoInstructionModelGroups } = await import('../../demo.ts');
+const { installSettingsDefaults } = await import('../../settings-defaults.ts');
+installSettingsDefaults({
+	export_templates: [],
+	demo_settings: { save_db: false, save_files: false, prompt_provider: 'nvidia', prompt_model: 'google/gemma-4-31b-it',
+		seed_phrase: '日本の四季を感じさせる文章を40語以内で生成', interval_seconds: 30, timeout_seconds: 3600 },
+	history_strip_fields: ['generation', 'model'],
+	limits: { export_templates: { count: 20, id: 80, name: 80, description: 240, y_px: { min: 64, max: 12000 } },
+		batch_prompt_history: { count: 50, text: 20000 },
+		demo_settings: { seed_phrase: 1000, interval_seconds: { min: 1, max: 3600 }, timeout_seconds: { min: 60, max: 86400 } },
+		history_strip_fields: { count: 3, allowed: ['generation', 'model', 'engine_version', 'bytes'] } },
+});
 
 function paintedResult(): CurrentWorkResult {
 	return {
@@ -68,11 +79,11 @@ test('T-902: settings preserve legacy normalization, persistence, and catalog fa
 			requests.push({ path, init });
 			if (!init?.method) return jsonResponse({
 				...state.settings,
-				prompt_provider: 'ignored',
-				prompt_model: 'openai:legacy-model',
-				seed_phrase: '   ',
-				interval_seconds: 0,
-				timeout_seconds: 0,
+				prompt_provider: 'openai',
+				prompt_model: 'legacy-model',
+				seed_phrase: '日本の四季を感じさせる文章を40語以内で生成',
+				interval_seconds: 30,
+				timeout_seconds: 3600,
 			});
 			return jsonResponse(JSON.parse(String(init.body)));
 		},

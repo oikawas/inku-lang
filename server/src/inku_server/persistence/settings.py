@@ -13,6 +13,7 @@ from typing import Any, Callable
 from sqlalchemy.orm import Session
 
 from ..model_settings import update_user_model_settings
+from ..saved_work import saved_work
 from .schema import AppSettingRow, UserAccountRow, UserGroupRow
 
 LEGACY_CANVAS_STORAGE_KEY = "canvas-aspect"
@@ -45,48 +46,17 @@ UI_CUSTOM_KEYS = {
 # strip reads them in, so it is a list here rather than a set; at most
 # HISTORY_STRIP_FIELD_LIMIT of them, and an empty list is a choice, not an
 # absence. The web half of this pair is web/src/lib/historyStripFields.ts.
-HISTORY_STRIP_FIELDS = ("generation", "model", "engine_version", "bytes")
-HISTORY_STRIP_FIELD_LIMIT = 3
-HISTORY_STRIP_FIELDS_DEFAULT = ["generation", "model"]
-# How many past batch prompts a member keeps. Cut on the way in and on the way
-# out, so lowering it later drops the tail of what is already stored. The web
-# client holds the same number (BATCH_PROMPT_HISTORY_LIMIT in +page.svelte);
-# raising one without the other changes nothing, because the shorter of the two
-# is what reaches the picker.
-BATCH_PROMPT_HISTORY_LIMIT = 50
-BATCH_PROMPT_HISTORY_MAX_TEXT = 20_000
-DEMO_DEFAULT_SETTINGS = {
-    "save_db": False,
-    "save_files": False,
-    # v2.9.1: the provider is kept beside the model, as every stage does. The
-    # picker used to hand over a provider that was thrown away here.
-    "prompt_provider": "nvidia",
-    "prompt_model": "google/gemma-4-31b-it",
-    "seed_phrase": "日本の四季を感じさせる文章を40語以内で生成",
-    "interval_seconds": 30,
-    "timeout_seconds": 3600,
-}
-EXPORT_TEMPLATE_LIMIT = 20
-EXPORT_TEMPLATE_DEFAULTS = [
-    {
-        "id": "png-1080",
-        "name": "PNG 1080px",
-        "description": "PNG / Y軸 1080px",
-        "y_px": 1080,
-    },
-    {
-        "id": "png-2160",
-        "name": "PNG 2160px",
-        "description": "PNG / Y軸 2160px",
-        "y_px": 2160,
-    },
-    {
-        "id": "png-4320",
-        "name": "PNG 4320px",
-        "description": "PNG / Y軸 4320px",
-        "y_px": 4320,
-    },
-]
+_SETTINGS_DEFAULTS = saved_work({"action": "settings_defaults"})
+HISTORY_STRIP_FIELDS = tuple(_SETTINGS_DEFAULTS["limits"]["history_strip_fields"]["allowed"])
+HISTORY_STRIP_FIELD_LIMIT = _SETTINGS_DEFAULTS["limits"]["history_strip_fields"]["count"]
+HISTORY_STRIP_FIELDS_DEFAULT = _SETTINGS_DEFAULTS["history_strip_fields"]
+# The core bounds past batch prompts on both read and write; the picker uses
+# the normalized list the Server returns.
+BATCH_PROMPT_HISTORY_LIMIT = _SETTINGS_DEFAULTS["limits"]["batch_prompt_history"]["count"]
+BATCH_PROMPT_HISTORY_MAX_TEXT = _SETTINGS_DEFAULTS["limits"]["batch_prompt_history"]["text"]
+DEMO_DEFAULT_SETTINGS = _SETTINGS_DEFAULTS["demo_settings"]
+EXPORT_TEMPLATE_LIMIT = _SETTINGS_DEFAULTS["limits"]["export_templates"]["count"]
+EXPORT_TEMPLATE_DEFAULTS = _SETTINGS_DEFAULTS["export_templates"]
 PLUGIN_STORAGE_MAX_BYTES = 20_000
 OUTPUT_SAVE_SETTINGS_KEY = "output_save_settings"
 OUTPUT_SAVE_DEFAULT_SETTINGS = {
@@ -152,37 +122,44 @@ AUTH_DEFAULT_SETTINGS = {
 SINGLE_USER_SETTINGS_KEY = "single_user"
 
 
-def normalize_history_strip_fields(value) -> list[str]:
-    """Which facts the strip prints, as a list this API can hand to the page.
+_SETTINGS_ERRORS = {
+    "export_templates_not_list": "export templates must be a list",
+    "export_template_not_object": "export template must be an object",
+    "export_template_id_required": "export template id is required",
+    "export_template_name_required": "export template name is required",
+    "export_template_description_not_string": "export template description must be a string",
+    "export_template_y_px_not_integer": "export template y_px must be an integer",
+    "export_template_y_px_out_of_range": "export template y_px must be between 64 and 12000",
+    "batch_prompt_history_not_list": "batch prompt history must be a list",
+    "batch_prompt_history_not_string": "batch prompt history must contain strings",
+    "batch_prompt_history_too_long": "batch prompt history item is too long",
+    "demo_settings_not_object": "demo settings must be an object",
+    "demo_prompt_provider_required": "demo prompt provider is required",
+    "demo_prompt_model_required": "demo prompt model is required",
+    "demo_seed_phrase_not_string": "demo seed phrase must be a string",
+    "demo_seed_phrase_required": "demo seed phrase is required",
+    "demo_seed_phrase_too_long": "demo seed phrase is too long",
+    "demo_interval_not_integer": "demo interval must be an integer",
+    "demo_interval_out_of_range": "demo interval must be between 1 and 3600 seconds",
+    "demo_timeout_not_integer": "demo timeout must be an integer",
+    "demo_timeout_out_of_range": "demo timeout must be between 60 and 86400 seconds",
+}
 
-    Anything that is not a list is an absence and takes the default. A list is
-    taken at its word -- unknown names drop, repeats collapse, the declared
-    order is restored, and at most three survive -- so an empty list comes back
-    empty, which is how "print nothing under the picture" is stored at all.
-    """
-    if not isinstance(value, list):
-        return list(HISTORY_STRIP_FIELDS_DEFAULT)
-    chosen = {item for item in value if item in HISTORY_STRIP_FIELDS}
-    ordered = [field for field in HISTORY_STRIP_FIELDS if field in chosen]
-    return ordered[:HISTORY_STRIP_FIELD_LIMIT]
+
+def _settings_rule(action: str, **fields) -> dict:
+    answer = saved_work({"action": action, **fields})
+    if answer.get("outcome") != "ok":
+        raise ValueError(_SETTINGS_ERRORS.get(answer.get("code"), answer.get("reason", "invalid settings")))
+    return answer
 
 
-def normalize_batch_prompt_history(items: list[str]) -> list[str]:
-    normalized: list[str] = []
-    seen: set[str] = set()
-    for item in items:
-        if not isinstance(item, str):
-            raise ValueError("batch prompt history must contain strings")
-        prompt = item.strip().replace("\r\n", "\n").replace("\r", "\n")
-        if not prompt or prompt in seen:
-            continue
-        if len(prompt) > BATCH_PROMPT_HISTORY_MAX_TEXT:
-            raise ValueError("batch prompt history item is too long")
-        normalized.append(prompt)
-        seen.add(prompt)
-        if len(normalized) >= BATCH_PROMPT_HISTORY_LIMIT:
-            break
-    return normalized
+def normalize_history_strip_fields(value, *, mode: str = "refuse") -> list[str]:
+    """The ordered fields the core permits, with an empty list preserved."""
+    return _settings_rule("normalize_history_strip_fields", value=value)["fields"]
+
+
+def normalize_batch_prompt_history(items: list[str], *, mode: str = "refuse") -> list[str]:
+    return _settings_rule("normalize_batch_prompt_history", items=items, mode=mode)["items"]
 
 
 @dataclass(frozen=True)
@@ -200,12 +177,7 @@ class UserBatchPromptHistoryStore:
                 parsed = json.loads(row.batch_prompt_history or "[]")
             except json.JSONDecodeError:
                 return []
-            if not isinstance(parsed, list):
-                return []
-            try:
-                return normalize_batch_prompt_history(parsed)
-            except ValueError:
-                return []
+            return normalize_batch_prompt_history(parsed, mode="round")
 
     def update(self, user_id: str, items: list[str]) -> list[str] | None:
         prompts = normalize_batch_prompt_history(items)
@@ -218,24 +190,8 @@ class UserBatchPromptHistoryStore:
             return prompts
 
 
-def normalize_demo_settings(settings: dict) -> dict:
-    if not isinstance(settings, dict):
-        raise ValueError("demo settings must be an object")
-    clean = dict(DEMO_DEFAULT_SETTINGS)
-    if "save_db" in settings:
-        clean["save_db"] = bool(settings["save_db"])
-    if "save_files" in settings:
-        clean["save_files"] = bool(settings["save_files"])
-    if "prompt_provider" in settings:
-        provider = settings["prompt_provider"]
-        if not isinstance(provider, str) or not provider.strip():
-            raise ValueError("demo prompt provider is required")
-        clean["prompt_provider"] = provider.strip()
-    if "prompt_model" in settings:
-        model = settings["prompt_model"]
-        if not isinstance(model, str) or not model.strip():
-            raise ValueError("demo prompt model is required")
-        clean["prompt_model"] = model.strip()
+def normalize_demo_settings(settings: dict, *, mode: str = "refuse") -> dict:
+    clean = _settings_rule("normalize_demo_settings", settings=settings, mode=mode)["settings"]
     # Values stored before prompt_provider existed carry the provider inside
     # prompt_model. Read both shapes, write the pair.
     from ..model_settings import split_model_ref
@@ -244,32 +200,6 @@ def normalize_demo_settings(settings: dict) -> dict:
     if prompt_prefix:
         clean["prompt_provider"] = prompt_prefix
         clean["prompt_model"] = prompt_bare
-    if "seed_phrase" in settings:
-        phrase = settings["seed_phrase"]
-        if not isinstance(phrase, str):
-            raise ValueError("demo seed phrase must be a string")
-        phrase = phrase.strip()
-        if not phrase:
-            raise ValueError("demo seed phrase is required")
-        if len(phrase) > 1000:
-            raise ValueError("demo seed phrase is too long")
-        clean["seed_phrase"] = phrase
-    if "interval_seconds" in settings:
-        try:
-            interval = int(settings["interval_seconds"])
-        except (TypeError, ValueError) as exc:
-            raise ValueError("demo interval must be an integer") from exc
-        if interval < 1 or interval > 3600:
-            raise ValueError("demo interval must be between 1 and 3600 seconds")
-        clean["interval_seconds"] = interval
-    if "timeout_seconds" in settings:
-        try:
-            timeout = int(settings["timeout_seconds"])
-        except (TypeError, ValueError) as exc:
-            raise ValueError("demo timeout must be an integer") from exc
-        if timeout < 60 or timeout > 86400:
-            raise ValueError("demo timeout must be between 60 and 86400 seconds")
-        clean["timeout_seconds"] = timeout
     return clean
 
 
@@ -288,12 +218,7 @@ class UserDemoSettingsStore:
                 parsed = json.loads(row.demo_settings or "{}")
             except json.JSONDecodeError:
                 return dict(DEMO_DEFAULT_SETTINGS)
-            if not isinstance(parsed, dict):
-                return dict(DEMO_DEFAULT_SETTINGS)
-            try:
-                return normalize_demo_settings(parsed)
-            except ValueError:
-                return dict(DEMO_DEFAULT_SETTINGS)
+            return normalize_demo_settings(parsed, mode="round")
 
     def update(self, user_id: str, settings: dict) -> dict | None:
         clean = normalize_demo_settings(settings)
@@ -306,52 +231,8 @@ class UserDemoSettingsStore:
             return clean
 
 
-def normalize_export_templates(items: list[dict]) -> list[dict]:
-    if not isinstance(items, list):
-        raise ValueError("export templates must be a list")
-    if (
-        len(items) == 2
-        and items[0].get("id") == "png-1024"
-        and items[0].get("y_px") == 1024
-        and items[1].get("id") == "png-2048"
-        and items[1].get("y_px") == 2048
-    ):
-        return [dict(item) for item in EXPORT_TEMPLATE_DEFAULTS]
-    normalized: list[dict] = []
-    seen: set[str] = set()
-    for item in items:
-        if not isinstance(item, dict):
-            raise ValueError("export template must be an object")
-        template_id = item.get("id")
-        if not isinstance(template_id, str) or not template_id.strip():
-            raise ValueError("export template id is required")
-        template_id = template_id.strip()[:80]
-        if template_id in seen:
-            continue
-        name = item.get("name")
-        if not isinstance(name, str) or not name.strip():
-            raise ValueError("export template name is required")
-        description = item.get("description", "")
-        if not isinstance(description, str):
-            raise ValueError("export template description must be a string")
-        try:
-            y_px = int(item.get("y_px"))
-        except (TypeError, ValueError) as exc:
-            raise ValueError("export template y_px must be an integer") from exc
-        if y_px < 64 or y_px > 12000:
-            raise ValueError("export template y_px must be between 64 and 12000")
-        normalized.append(
-            {
-                "id": template_id,
-                "name": name.strip()[:80],
-                "description": description.strip()[:240],
-                "y_px": y_px,
-            }
-        )
-        seen.add(template_id)
-        if len(normalized) >= EXPORT_TEMPLATE_LIMIT:
-            break
-    return normalized or [dict(item) for item in EXPORT_TEMPLATE_DEFAULTS]
+def normalize_export_templates(items: list[dict], *, mode: str = "refuse") -> list[dict]:
+    return _settings_rule("normalize_export_templates", items=items, mode=mode)["items"]
 
 
 @dataclass(frozen=True)
@@ -369,12 +250,7 @@ class UserExportTemplateStore:
                 parsed = json.loads(row.export_templates or "[]")
             except json.JSONDecodeError:
                 return [dict(item) for item in EXPORT_TEMPLATE_DEFAULTS]
-            if not isinstance(parsed, list) or not parsed:
-                return [dict(item) for item in EXPORT_TEMPLATE_DEFAULTS]
-            try:
-                return normalize_export_templates(parsed)
-            except ValueError:
-                return [dict(item) for item in EXPORT_TEMPLATE_DEFAULTS]
+            return normalize_export_templates(parsed, mode="round")
 
     def update(self, user_id: str, items: list[dict]) -> list[dict] | None:
         clean = normalize_export_templates(items)

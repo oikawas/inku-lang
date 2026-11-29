@@ -1,0 +1,37 @@
+import type { DemoSettings } from './demo';
+import type { ExportTemplate } from './exportTemplates';
+
+export type SettingsDefaults = {
+	export_templates: ExportTemplate[];
+	demo_settings: DemoSettings;
+	history_strip_fields: string[];
+	limits: {
+		export_templates: { count: number; id: number; name: number; description: number; y_px: { min: number; max: number } };
+		batch_prompt_history: { count: number; text: number };
+		demo_settings: { seed_phrase: number; interval_seconds: { min: number; max: number }; timeout_seconds: { min: number; max: number } };
+		history_strip_fields: { count: number; allowed: string[] };
+	};
+};
+
+let current: SettingsDefaults | null = null;
+
+export function installSettingsDefaults(value: SettingsDefaults): void {
+	current = value;
+}
+
+export function settingsDefaults(): SettingsDefaults {
+	if (!current) throw new Error('settings_defaults_unavailable');
+	return current;
+}
+
+export function loadedSettingsDefaults(): SettingsDefaults | null {
+	return current;
+}
+
+export async function loadSettingsDefaults(apiFetch: (path: string, init?: RequestInit) => Promise<Response>): Promise<SettingsDefaults> {
+	const response = await apiFetch('/api/auth/me/settings-defaults', { cache: 'no-store' });
+	if (!response.ok) throw new Error(`HTTP ${response.status}`);
+	const defaults = await response.json() as SettingsDefaults;
+	installSettingsDefaults(defaults);
+	return defaults;
+}

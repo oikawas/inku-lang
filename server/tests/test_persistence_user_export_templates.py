@@ -171,3 +171,9 @@ def test_export_templates_preserves_read_write_fallbacks_and_exceptions() -> Non
 
     with pytest.raises(RuntimeError, match="get failed"):
         _build(BrokenSession(None)).get("u")
+
+
+def test_export_templates_read_keeps_valid_items_when_another_is_bad() -> None:
+    valid = {"id": "kept", "name": "Poster", "description": "", "y_px": 1200}
+    row = SimpleNamespace(export_templates=json.dumps([valid, {"id": "bad", "y_px": "oops"}]))
+    assert _build(_Session(row)).get("u") == [valid]

@@ -335,7 +335,32 @@
     {
       "text": "a\u001cb",
       "description": "a b",
+      "rewords": true
+    },
+    {
+      "text": "a\u001db",
+      "description": "a b",
+      "rewords": true
+    },
+    {
+      "text": "a\u001eb",
+      "description": "a b",
+      "rewords": true
+    },
+    {
+      "text": "a\u001fb",
+      "description": "a b",
+      "rewords": true
+    },
+    {
+      "text": "\ufeffa\ufeffb\ufeff",
+      "description": "a b",
       "rewords": false
+    },
+    {
+      "text": "a\u200bb\u180e\u2060",
+      "description": "a b",
+      "rewords": true
     },
     {
       "text": "［　］",

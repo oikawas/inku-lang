@@ -12,6 +12,15 @@ fn regex(pattern: &str) -> Regex {
     Regex::new(pattern).expect("static description label pattern")
 }
 
+/// The whitespace used for description input and lock comparisons.
+pub(crate) fn is_input_whitespace(character: char) -> bool {
+    character.is_whitespace() || character == '\u{feff}'
+}
+
+pub(crate) fn trim_input_whitespace(text: &str) -> &str {
+    text.trim_matches(is_input_whitespace)
+}
+
 /// The labels' byte ranges in `text`, each with its kind, in order.
 fn byte_spans(text: &str) -> Vec<(usize, usize, &'static str)> {
     static NUMBER: LazyLock<Regex> =
@@ -74,7 +83,7 @@ pub fn description_source_labels(text: &str) -> String {
 pub fn description_rewords(text: &str, description: &str) -> bool {
     fn words(value: &str) -> String {
         pipeline_description(value)
-            .split(inku_pipeline::identity::is_python_space)
+            .split(is_input_whitespace)
             .filter(|word| !word.is_empty())
             .collect::<Vec<_>>()
             .join(" ")

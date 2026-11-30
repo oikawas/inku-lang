@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
+	import { scheduleGroupSearch } from '$lib/features/library/group-search-delay';
 	import type { HistoryMarks } from '$lib/features/history/mutations';
 	import { copyText } from '$lib/clipboardText';
 	import WorkPackImport from './WorkPackImport.svelte';
@@ -222,6 +223,8 @@
 	let lineageIncludeId: string | null = null;
 	let focusedVisit = -1;
 	let lineageQueryKey = '';
+	let groupSearch = $state(trimBatchWhitespace(historySearch));
+	let groupSearchComposing = $state(false);
 	let lineageGroupLoading = $state(false);
 	let lineageLoadFailed = $state(false);
 	let expandedRootIds = $state<string[]>([]);
@@ -462,7 +465,7 @@
 		lineageGroupLoading = true;
 		lineageLoadFailed = false;
 		// A card draws from its thumbnail and a preview reads its one SVG when opened.
-		const params = new URLSearchParams({ offset: String(lineageStartOffset + lineageGroupPage * lineageGroupPageSize), limit: String(lineageGroupPageSize), q: trimBatchWhitespace(historySearch), include_svg: 'false' });
+		const params = new URLSearchParams({ offset: String(lineageStartOffset + lineageGroupPage * lineageGroupPageSize), limit: String(lineageGroupPageSize), q: groupSearch, include_svg: 'false' });
 		const anchor = focusRequest && focusRequest.visit !== lineageAnchorVisit ? focusRequest : null;
 		// A description's key is the Server's; the group that holds the anchor is the one it puts first.
 		const anchorRootId = byDescription ? null : focusRequest?.rootId ?? currentLineageRootId;
@@ -548,7 +551,7 @@
 		lineageMemberControllers.set(rootNodeId, controller);
 		// Thumbnails, like the listing: a whole lineage with every SVG in it could
 		// run to hundreds of megabytes. A preview reads its one SVG when opened.
-		const params = new URLSearchParams({ limit: '10000', q: trimBatchWhitespace(historySearch), include_svg: 'false' });
+		const params = new URLSearchParams({ limit: '10000', q: groupSearch, include_svg: 'false' });
 		if (historyManagerView === 'trash') params.set('trashed', 'true');
 		if (historyManagerStarredOnly) params.set('starred', 'true');
 		if (historyManagerForRevisionOnly) params.set('for_revision', 'true');
@@ -819,8 +822,23 @@
 	}
 
 	$effect(() => {
+		const query = trimBatchWhitespace(historySearch);
+		if (!groupSearchComposing && query === groupSearch) return;
+		return scheduleGroupSearch(query, groupSearchComposing, (next) => { groupSearch = next; });
+	});
+
+	$effect(() => {
 		if (!active || !groupedDisplayMode(historyDisplayMode)) return;
-		const queryKey = JSON.stringify([historyDisplayMode, historyManagerView, historySearch, historyManagerStarredOnly, historyManagerForRevisionOnly, historyManagerForShareOnly]);
+		if (groupSearchComposing || trimBatchWhitespace(historySearch) !== groupSearch) {
+			untrack(() => {
+				lineageRequestId += 1;
+				lineageGroupController?.abort();
+				for (const controller of lineageMemberControllers.values()) controller.abort();
+				lineageGroupLoading = false;
+			});
+			return;
+		}
+		const queryKey = JSON.stringify([historyDisplayMode, historyManagerView, groupSearch, historyManagerStarredOnly, historyManagerForRevisionOnly, historyManagerForShareOnly]);
 		if (lineageQueryKey && lineageQueryKey !== queryKey) {
 			lineageStartOffset = 0;
 			lineageIncludeId = null;
@@ -829,7 +847,7 @@
 		lineageQueryKey = queryKey;
 		// historyManagerTab is a dependency because the thumbnail tab asks the
 		// server for a different set (min_items=2) than the list tab does.
-		historyManagerView; historySearch; historyManagerStarredOnly; historyManagerForRevisionOnly; historyManagerForShareOnly; lineageGroupPage; managedHistoryTotal; trashTotal; historyManagerTab; focusRequest;
+		historyManagerView; groupSearch; historyManagerStarredOnly; historyManagerForRevisionOnly; historyManagerForShareOnly; lineageGroupPage; managedHistoryTotal; trashTotal; historyManagerTab; focusRequest;
 		void untrack(fetchLineageGroups);
 	});
 
@@ -1087,6 +1105,8 @@
 		<div class="history-search" role="search" aria-label={t().historySearchLabel}>
 			<div class="history-search-input" class:searching={!!trimBatchWhitespace(historySearch)}>
 				<input id="library-history-search" type="search" bind:this={searchInputEl} bind:value={historySearch}
+					oncompositionstart={() => { groupSearchComposing = true; }}
+					oncompositionend={() => { groupSearchComposing = false; }}
 					aria-label={t().historySearchLabel} placeholder={t().historySearchPlaceholder} title={t().historySearchHint} />
 				<button
 					class="history-search-clear"

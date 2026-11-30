@@ -959,7 +959,7 @@ class AndroidWorkPipeline(
         // Every layer reads the description without the author's labels; the
         // work keeps it as written (server `pipeline_api.py` `_drawn_description`).
         val drawn = if (descriptionFlow) binding.pipelineDescription(text) else text
-        if (descriptionFlow && text.isNotBlank() && drawn.isBlank()) {
+        if (descriptionFlow && app.inku.mobile.ui.hasDescription(text) && !app.inku.mobile.ui.hasDescription(drawn)) {
             throw InkuFailure { it.descriptionOnlyLabels }
         }
         val history = request.parentHistoryId?.let { historyId ->

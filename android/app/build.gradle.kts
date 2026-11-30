@@ -110,6 +110,7 @@ tasks.withType<Test>().configureEach {
     systemProperty("inku.providerAdmissionCases", rootProject.file("../server/tests/data/provider-admission-cases.json").absolutePath)
     systemProperty("inku.providerAdmissionSequence", rootProject.file("../server/tests/data/provider-admission-sequence.json").absolutePath)
     systemProperty("inku.identityCases", rootProject.file("../server/tests/data/identity-cases.json").absolutePath)
+    systemProperty("inku.batchLinesCases", rootProject.file("../core/crates/inku-pipeline/tests/fixtures/batch-lines.json").absolutePath)
     systemProperty("inku.instructionLanguageCases", rootProject.file("../server/tests/data/instruction-language-cases.json").absolutePath)
     systemProperty("inku.ddlTitleCases", rootProject.file("../server/tests/data/ddl-title-cases.json").absolutePath)
     systemProperty("inku.descriptionLabelCases", rootProject.file("../server/tests/data/description-label-cases.json").absolutePath)

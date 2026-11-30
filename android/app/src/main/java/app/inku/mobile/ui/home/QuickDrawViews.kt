@@ -144,7 +144,7 @@ internal fun QuickDrawSheet(
             }
             Button(
                 onClick = viewModel::startQuickDraw,
-                enabled = state.quickDrawText.isNotBlank() && !state.isRunning,
+                enabled = app.inku.mobile.ui.hasDescription(state.quickDrawText) && !state.isRunning,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = Dimens.buttonHeightLarge)

@@ -1,6 +1,80 @@
 use super::*;
 use std::path::PathBuf;
 
+#[test]
+fn shared_library_search_cases() {
+    let fixture: Value = serde_json::from_str(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../persistence/fixtures/library-search-cases.json"
+    )))
+    .unwrap();
+    for case in fixture["cases"].as_array().unwrap() {
+        let plan = call(&json!({"action":"library_search_plan", "query":case["query"]}));
+        assert_eq!(plan["outcome"], "ok");
+        assert_eq!(plan["case"], "unicode_lowercase");
+        assert_eq!(plan["match"], "contains_literal");
+        let query = plan["query"].as_str().unwrap();
+        let fields = plan["fields"].as_array().unwrap();
+        let mut ids: Vec<&str> = fixture["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|item| {
+                let searchable = fields
+                    .iter()
+                    .map(|field| item[field.as_str().unwrap()].as_str().unwrap_or(""))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+                    .to_lowercase();
+                let id = item["id"].as_str().unwrap().to_lowercase();
+                searchable.contains(query)
+                    || (plan["id_search"]["exact"] == true && id == query)
+                    || (plan["id_search"]["prefix"] == true && id.starts_with(query))
+                    || (plan["id_search"]["suffix"] == true && id.ends_with(query))
+            })
+            .map(|item| item["id"].as_str().unwrap())
+            .collect();
+        ids.sort_unstable();
+        assert_eq!(json!(ids), case["ids"], "query: {}", case["query"]);
+    }
+}
+
+#[test]
+fn shared_lineage_window_cases() {
+    let fixture: Value = serde_json::from_str(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../persistence/fixtures/lineage-window-cases.json"
+    )))
+    .unwrap();
+    for case in fixture["cases"].as_array().unwrap() {
+        let answer = call(
+            &json!({"action":"lineage_window", "focus":case["focus"], "edges":fixture["edges"],
+            "descendant_depth":case["descendant_depth"], "node_limit":case["node_limit"], "path_only":case["path_only"]}),
+        );
+        assert_eq!(answer["outcome"], "ok", "{}", case["name"]);
+        assert_eq!(answer["nodes"], case["nodes"], "{}", case["name"]);
+        let edge_ids: Vec<_> = answer["edges"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|edge| edge["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(json!(edge_ids), case["edge_ids"], "{}", case["name"]);
+        for edge in answer["edges"].as_array().unwrap() {
+            assert!(fixture["edges"].as_array().unwrap().contains(edge));
+        }
+        assert_eq!(answer["truncated"], case["truncated"], "{}", case["name"]);
+        assert_eq!(
+            answer["node_limit"],
+            case["node_limit"].as_i64().unwrap().clamp(1, 200)
+        );
+        assert_eq!(
+            answer["descendant_depth"],
+            case["descendant_depth"].as_i64().unwrap().clamp(0, 200)
+        );
+    }
+}
+
 /// The shared fixture: each `<name>.request.json` and the answer every host must give.
 /// `INKU_BLESS_SAVED_WORK=1` writes the answers; review them before committing.
 fn fixture_dir() -> PathBuf {

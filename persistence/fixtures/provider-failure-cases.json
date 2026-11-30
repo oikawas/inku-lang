@@ -1,0 +1,22 @@
+{
+  "cases": [
+    {"name":"cancelled","event":{"kind":"cancelled"},"expected":{"outcome":"cancelled"}},
+    {"name":"deadline rate wait","event":{"kind":"deadline","rate_wait":true},"expected":{"outcome":"failure","failure":"rate_limited"}},
+    {"name":"deadline transport","event":{"kind":"deadline","rate_wait":false},"expected":{"outcome":"failure","failure":"transport_timeout"}},
+    {"name":"timeout","event":{"kind":"timeout"},"expected":{"outcome":"failure","failure":"transport_timeout"}},
+    {"name":"transport","event":{"kind":"transport"},"expected":{"outcome":"failure","failure":"transport_unavailable"}},
+    {"name":"rate limit unavailable","event":{"kind":"rate_limit_unavailable"},"expected":{"outcome":"failure","failure":"rate_limited"}},
+    {"name":"budget rejected","event":{"kind":"budget_rejected"},"expected":{"outcome":"failure","failure":"rate_limited"}},
+    {"name":"accounting unavailable","event":{"kind":"accounting_unavailable"},"expected":{"outcome":"failure","failure":"transport_unavailable"}},
+    {"name":"malformed","event":{"kind":"malformed"},"expected":{"outcome":"failure","failure":"malformed_payload"}},
+    {"name":"configuration","event":{"kind":"configuration"},"expected":{"outcome":"failure","failure":"provider_rejected"}},
+    {"name":"observation failed","event":{"kind":"observation_failed"},"expected":{"outcome":"failure","failure":"provider_rejected"}},
+    {"name":"unexpected","event":{"kind":"unexpected"},"expected":{"outcome":"failure","failure":"transport_unavailable"}},
+    {"name":"HTTP 429","event":{"kind":"http","status":429,"format":"openai_chat","body":"{}"},"expected":{"outcome":"failure","failure":"rate_limited"}},
+    {"name":"HTTP 500","event":{"kind":"http","status":500,"format":"anthropic","body":"not JSON"},"expected":{"outcome":"failure","failure":"transport_unavailable"}},
+    {"name":"HTTP 400","event":{"kind":"http","status":400,"format":"gemini","body":"{}"},"expected":{"outcome":"failure","failure":"provider_rejected"}},
+    {"name":"HTTP redirect","event":{"kind":"http","status":302,"format":"openai_responses","body":""},"expected":{"outcome":"failure","failure":"provider_rejected"}},
+    {"name":"already classified","event":{"kind":"classified","failure":"semantic_violation"},"expected":{"outcome":"failure","failure":"semantic_violation"}},
+    {"name":"schema violation","event":{"kind":"classified","failure":"schema_violation"},"expected":{"outcome":"failure","failure":"schema_violation"}}
+  ]
+}

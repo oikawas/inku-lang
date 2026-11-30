@@ -177,6 +177,8 @@ fn dispatch(input: &[u8]) -> Check<Value> {
         "export_refinement" => export_refinement(&request),
         "import_work" => import_work(&request),
         "history_id_search" => history_id_search(&request),
+        "library_search_plan" => library_search_plan(&request),
+        "lineage_window" => crate::lineage_window::answer(&request).map_err(invalid),
         _ => match crate::shipping_defaults::answer(action, &request) {
             Some(answer) => answer.map_err(|refused| refuse(refused.code, refused.reason)),
             None => Err(invalid("action")),
@@ -1570,6 +1572,24 @@ fn history_id_search(request: &Map<String, Value>) -> Check<Value> {
         "exact": (length == 36 && uuid_prefix) || native_exact,
         "prefix": uuid_prefix || native_prefix,
         "suffix": uuid_suffix || native_suffix,
+    }))
+}
+
+fn library_search_plan(request: &Map<String, Value>) -> Check<Value> {
+    let query = text(request, "query")
+        .ok_or_else(|| invalid("query"))?
+        .trim()
+        .to_lowercase();
+    let mut id_request = Map::new();
+    id_request.insert("query".into(), Value::String(query.clone()));
+    let id = history_id_search(&id_request)?;
+    Ok(json!({
+        "outcome": "ok",
+        "fields": ["id", "description", "ddl", "render_hash", "render_hash_short", "stage1_model", "stage2_model", "color_catalog_id", "canvas_aspect", "annotation_note"],
+        "query": query,
+        "case": "unicode_lowercase",
+        "match": "contains_literal",
+        "id_search": {"exact": id["exact"], "prefix": id["prefix"], "suffix": id["suffix"]},
     }))
 }
 

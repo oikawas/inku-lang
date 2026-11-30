@@ -14,6 +14,7 @@ mod description_labels;
 #[cfg(not(target_os = "android"))]
 mod description_meter;
 pub mod input_whitespace;
+mod lineage_window;
 mod macro_catalog;
 mod pipeline_manifest;
 mod plugin_calls;

@@ -1,0 +1,20 @@
+{
+  "items": [
+    {"id":"abc12345","description":"朝の海","ddl":"線", "render_hash":"aabbccdd", "render_hash_short":"aabb", "stage1_model":"Claude", "stage2_model":"Gemini", "color_catalog_id":"sora", "canvas_aspect":"16:9", "annotation_note":"青い空"},
+    {"id":"def45678","description":"ＡＢＣ café", "ddl":"ΣΧΕΔΙΟ", "render_hash":"1122ffee", "render_hash_short":"1122", "stage1_model":"GPT", "stage2_model":"", "color_catalog_id":"ume", "canvas_aspect":"1:1", "annotation_note":"100%_完成"},
+    {"id":"bb-9000","description":"森", "ddl":"path", "render_hash":"0000beef", "render_hash_short":"0000", "stage1_model":"", "stage2_model":"", "color_catalog_id":"", "canvas_aspect":"3:2", "annotation_note":"手書き"}
+  ],
+  "cases": [
+    {"query":"", "ids":["abc12345","bb-9000","def45678"]},
+    {"query":" ａｂｃ ", "ids":["def45678"]},
+    {"query":"σχεδιο", "ids":["def45678"]},
+    {"query":"%", "ids":["def45678"]},
+    {"query":"_", "ids":["def45678"]},
+    {"query":"青い空", "ids":["abc12345"]},
+    {"query":"16:9", "ids":["abc12345"]},
+    {"query":"C123", "ids":["abc12345"]},
+    {"query":"beef", "ids":["bb-9000"]},
+    {"query":"GEMINI", "ids":["abc12345"]},
+    {"query":"見つからない", "ids":[]}
+  ]
+}

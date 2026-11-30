@@ -1,0 +1,19 @@
+{
+  "edges": [
+    {"id":"e1", "parent":"A", "child":"B"},
+    {"id":"e2", "parent":"B", "child":"C"},
+    {"id":"e3", "parent":"C", "child":"D"},
+    {"id":"e4", "parent":"C", "child":"E"},
+    {"id":"e5", "parent":"E", "child":"F"}
+  ],
+  "cases": [
+    {"name":"full window", "focus":"C", "descendant_depth":2, "node_limit":10, "path_only":false, "nodes":["A","B","C","D","E","F"], "edge_ids":["e1","e2","e3","e4","e5"], "truncated":false},
+    {"name":"depth cutoff", "focus":"C", "descendant_depth":1, "node_limit":10, "path_only":false, "nodes":["A","B","C","D","E"], "edge_ids":["e1","e2","e3","e4"], "truncated":true},
+    {"name":"zero depth", "focus":"C", "descendant_depth":0, "node_limit":10, "path_only":false, "nodes":["A","B","C"], "edge_ids":["e1","e2"], "truncated":false},
+    {"name":"ancestor limit", "focus":"C", "descendant_depth":2, "node_limit":2, "path_only":false, "nodes":["B","C"], "edge_ids":["e2"], "truncated":true},
+    {"name":"descendant id order", "focus":"C", "descendant_depth":2, "node_limit":4, "path_only":false, "nodes":["A","B","C","D"], "edge_ids":["e1","e2","e3"], "truncated":true},
+    {"name":"path ignores limit", "focus":"C", "descendant_depth":2, "node_limit":1, "path_only":true, "nodes":["A","B","C"], "edge_ids":["e1","e2"], "truncated":false},
+    {"name":"focus only clamped", "focus":"C", "descendant_depth":-2, "node_limit":0, "path_only":false, "nodes":["C"], "edge_ids":[], "truncated":true},
+    {"name":"isolated", "focus":"Z", "descendant_depth":999, "node_limit":999, "path_only":false, "nodes":["Z"], "edge_ids":[], "truncated":false}
+  ]
+}

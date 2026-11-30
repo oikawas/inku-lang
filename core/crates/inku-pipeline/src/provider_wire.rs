@@ -2169,6 +2169,76 @@ fn answer_as(request: &Value, action: &str) -> Result<Value, Refusal> {
     let model =
         || as_str(get(request, "model")).ok_or_else(|| Refusal::invalid("model must be a string"));
     match action {
+        "classify_attempt_failure" => {
+            let event = get(request, "event")
+                .filter(|event| as_object(Some(event)).is_some())
+                .ok_or_else(|| Refusal::invalid("event must be an object"))?;
+            let kind = as_str(get(event, "kind"))
+                .ok_or_else(|| Refusal::invalid("event kind must be a string"))?;
+            let failure = match kind {
+                "cancelled" => return Ok(object(vec![("outcome", string("cancelled"))])),
+                "deadline" => match get(event, "rate_wait") {
+                    Some(Value::Bool(true)) => "rate_limited",
+                    Some(Value::Bool(false)) => "transport_timeout",
+                    _ => return Err(Refusal::invalid("rate_wait must be a boolean")),
+                },
+                "timeout" => "transport_timeout",
+                "transport" | "accounting_unavailable" | "unexpected" => "transport_unavailable",
+                "rate_limit_unavailable" | "budget_rejected" => "rate_limited",
+                "malformed" => "malformed_payload",
+                "configuration" | "observation_failed" => "provider_rejected",
+                "classified" => {
+                    let failure = as_str(get(event, "failure"))
+                        .ok_or_else(|| Refusal::invalid("failure must be a string"))?;
+                    if ![
+                        "transport_unavailable",
+                        "transport_timeout",
+                        "rate_limited",
+                        "provider_rejected",
+                        "malformed_payload",
+                        "schema_violation",
+                        "semantic_violation",
+                    ]
+                    .contains(&failure)
+                    {
+                        return Err(Refusal::invalid("failure is unknown"));
+                    }
+                    failure
+                }
+                "http" => {
+                    let format = as_str(get(event, "format"))
+                        .filter(|format| {
+                            ["openai_responses", "openai_chat", "anthropic", "gemini"]
+                                .contains(format)
+                        })
+                        .ok_or_else(|| Refusal::invalid("format is unknown"))?;
+                    let status = match get(event, "status") {
+                        Some(Value::Integer(digits)) => digits
+                            .parse::<i64>()
+                            .map_err(|_| Refusal::invalid("status must be an integer"))?,
+                        _ => return Err(Refusal::invalid("status must be an integer")),
+                    };
+                    let body = as_str(get(event, "body"))
+                        .ok_or_else(|| Refusal::invalid("body must be a string"))?;
+                    if (200..300).contains(&status) {
+                        return Err(Refusal::invalid("http failure status must not be 2xx"));
+                    }
+                    let response = read_response(format, status, body, false);
+                    return Ok(object(vec![
+                        ("outcome", string("failure")),
+                        (
+                            "failure",
+                            get(&response, "failure").expect("HTTP failure").clone(),
+                        ),
+                    ]));
+                }
+                _ => return Err(Refusal::invalid("event kind is unknown")),
+            };
+            Ok(object(vec![
+                ("outcome", string("failure")),
+                ("failure", string(failure)),
+            ]))
+        }
         "answer_budget" => {
             let tag = as_str(get(request, "tag"))
                 .ok_or_else(|| Refusal::invalid("tag must be a string"))?;
@@ -2483,6 +2553,35 @@ fn entry(input: &[u8], gated: bool) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shared_provider_failure_cases() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../persistence/fixtures/provider-failure-cases.json"
+        )))
+        .unwrap();
+        for case in fixture["cases"].as_array().unwrap() {
+            let request =
+                serde_json::json!({"action":"classify_attempt_failure", "event":case["event"]});
+            let mut actual: serde_json::Value =
+                serde_json::from_slice(&provider_wire_json(&serde_json::to_vec(&request).unwrap()))
+                    .unwrap();
+            actual.as_object_mut().unwrap().remove("schema");
+            assert_eq!(actual, case["expected"], "{}", case["name"]);
+        }
+        for event in [
+            serde_json::json!({"kind":"classified","failure":"unknown"}),
+            serde_json::json!({"kind":"deadline"}),
+            serde_json::json!({"kind":"http","status":200,"format":"openai_chat","body":"{}"}),
+        ] {
+            let request = serde_json::json!({"action":"classify_attempt_failure", "event":event});
+            let actual: serde_json::Value =
+                serde_json::from_slice(&provider_wire_json(&serde_json::to_vec(&request).unwrap()))
+                    .unwrap();
+            assert_eq!(actual["outcome"], "refused", "{event}");
+        }
+    }
 
     /// Step 6: a host sends a sign-in action under its general name only. A
     /// shared row answers byte for byte as the same request does inside under

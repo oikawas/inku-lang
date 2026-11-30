@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import defer, load_only
 
 from . import access
+from .search import library_search_plan
 from .composition_rules import kinds_with
 from .schema import (
     CoerceTraceCatalogRow,
@@ -210,7 +211,7 @@ class HistoryLineageGroupReader:
             query = query.filter(HistoryRow.for_revision == 1)
         if for_share:
             query = query.filter(HistoryRow.for_share == 1)
-        search = query_text.strip()
+        search = library_search_plan(query_text)["query"]
         if search:
             query = query.filter(self.history_search_clause_fn(search))
         return query
@@ -401,7 +402,7 @@ class HistoryLineageGroupReader:
                 query = query.filter(HistoryRow.for_revision == 1)
             if for_share:
                 query = query.filter(HistoryRow.for_share == 1)
-            search = query_text.strip()
+            search = library_search_plan(query_text)["query"]
             if search:
                 query = query.filter(self.history_search_clause_fn(search))
             total: int = query.with_entities(func.count(HistoryRow.id)).scalar() or 0
@@ -1201,8 +1202,9 @@ class HistoryItemPositionReader:
                 visible = visible.filter(HistoryRow.for_share == 1)
             if batch_run_id is not None:
                 visible = visible.filter(access._owned_by(actor, HistoryRow.user_id), HistoryRow.batch_run_id == batch_run_id)
-            if query_text.strip():
-                visible = visible.filter(self.history_search_clause_fn(query_text.strip()))
+            search = library_search_plan(query_text)["query"]
+            if search:
+                visible = visible.filter(self.history_search_clause_fn(search))
             target = visible.filter(HistoryRow.id == item_id).first()
             if target is None:
                 return None

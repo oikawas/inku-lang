@@ -228,6 +228,28 @@ def test_a_running_model_call_is_numbered_and_given_a_deadline(tmp_path):
     engine.dispose()
 
 
+def test_unexpected_transport_exception_uses_core_retry_limit(monkeypatch, tmp_path):
+    from inku_server.pipeline_provider import ProviderOptions, SingleAttemptProvider
+
+    attempts = []
+    def unexpected(*_args, **_kwargs):
+        attempts.append(1)
+        raise RuntimeError("provider transport failed unexpectedly")
+    monkeypatch.setattr("inku_server.pipeline_provider.provider_for_model", unexpected)
+    engine = create_engine(f"sqlite:///{tmp_path / 'retry.db'}")
+    store = VariationAuthorityStore(engine)
+    store.install_schema()
+    provider = SingleAttemptProvider(ProviderOptions({}, "model", "model", 256, 8192))
+    run = CandidateExecution(PipelineBinding(), store, owner_id="acceptance", config=_fixture_config(), provider=provider)
+    run.start_new({"tag": "description", "description": "one circle", "auto_catalog": False})
+    run.run_effect()
+    assert run.view()["provider_attempt"]["attempt"] == 2
+    run.run_effect()
+    assert len(attempts) == 2
+    assert run.view().get("provider_attempt") is None
+    engine.dispose()
+
+
 def test_pipeline_view_and_stream_share_progress_from_fake_provider(tmp_path, monkeypatch):
     from types import SimpleNamespace
     from inku_server import pipeline_compat

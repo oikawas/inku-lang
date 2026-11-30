@@ -232,6 +232,8 @@ def test_lineage_api_hides_other_users_and_tombstone_content():
         owner_headers = {"Authorization": f"Bearer {first_token}"}
         response = client.get(f"/api/lineage/{child['lineage_node_id']}", headers=owner_headers)
         assert response.status_code == 200
+        limited = client.get(f"/api/lineage/{child['lineage_node_id']}?node_limit=1", headers=owner_headers)
+        assert limited.status_code == 200 and limited.json()["truncated"] is True
         tombstone = next(node for node in response.json()["nodes"] if node["id"] == root["lineage_node_id"])
         forbidden = {"history", "description_hash", "render_hash", "input", "ddl", "score", "svg"}
         assert forbidden.isdisjoint(tombstone)

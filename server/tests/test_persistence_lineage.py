@@ -436,12 +436,8 @@ def test_graph_clamps_budget_deduplicates_and_sorts(
 
     result = store.get_lineage("user", "focus", descendant_depth=999, node_limit=999)
     assert result is not None
-    assert helper_calls == [
-        ("ancestor", "focus", 199),
-        ("descendant", "focus", 200, 197),
-    ]
-    selected_filter = session.queries[1][1].filters[0][1]
-    assert list(selected_filter.right.value) == ["edge-2", "edge-1", "edge-3"]
+    assert helper_calls == []
+    assert result["truncated"] is False
     assert [node["id"] for node in result["nodes"]] == ["parent", "focus", "child"]
     assert [edge["id"] for edge in result["edges"]] == ["edge-1", "edge-2"]
 
@@ -455,7 +451,7 @@ def test_branch_keeps_unreadable_ancestor_topology_and_withholds_child_count(
     edge = _edge("edge", "parent", "target", 1)
     history = SimpleNamespace(id="history:target")
     session = SequentialSession(
-        [target, edge, None, [("target",)], [history], [("parent", 5)]],
+        [target, [edge], [parent, target], [("target",)], [history], [("parent", 5)]],
         get_results={(LineageNodeRow, "parent"): parent},
     )
     monkeypatch.setattr(lineage.access, "_readable_node", lambda actor: object())

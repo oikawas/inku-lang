@@ -17,25 +17,25 @@ cli = ["uniffi/cli"]
 display = ["dep:inku-display", "inku-display/skia"]
 
 [dependencies]
-inku-ddl = { path = "../inku-ddl" }
-inku-display = { path = "../inku-display", optional = true }
-inku-pipeline = { path = "../inku-pipeline" }
-inku-score = { path = "../inku-score" }
-inku-render = { path = "../inku-render" }
-inku-svg-raster = { path = "../inku-svg-raster" }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-uniffi = { version = "=0.32.0", default-features = false }
-regex = "=1.13.1"
-flate2 = "1"
-base64 = "0.23.1"
-png = "0.18"
-sha2 = "0.11"
+inku-ddl.workspace = true
+inku-display = { workspace = true, optional = true }
+inku-pipeline.workspace = true
+inku-score.workspace = true
+inku-render.workspace = true
+inku-svg-raster.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uniffi.workspace = true
+regex.workspace = true
+flate2.workspace = true
+base64.workspace = true
+png.workspace = true
+sha2.workspace = true
 
 # The dictionary meter is used by the Swift host, not Android's direct JNI.
 # This pinned Sudachi revision has no Android dynamic-plugin implementation.
 [target.'cfg(not(target_os = "android"))'.dependencies]
-sudachi = { git = "https://github.com/WorksApplications/sudachi.rs.git", rev = "5de0410b6edfd428fc510cc9763440772e9619d5" }
+sudachi.workspace = true
 
 [[bin]]
 name = "uniffi-bindgen"

@@ -1069,9 +1069,12 @@ pub fn model_catalog_json(input: &[u8]) -> Vec<u8> {
 /// The catalog's answer to a request that passed the entry's gate: the
 /// core's own procedures ask their parts here, under the inside names.
 pub(crate) fn model_catalog_inside(request: &Value, input: &[u8]) -> Vec<u8> {
+    if request.get("action").and_then(Value::as_str) == Some("catalog") {
+        static ANSWER: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+        return ANSWER.get_or_init(|| finish(info().clone())).clone();
+    }
     let source = catalog();
     let result = match request.get("action").and_then(Value::as_str) {
-        Some("catalog") => info().clone(),
         Some("provider_metadata") => {
             json!({"recommendation":&provider_settings::METADATA[4..9], "measurement":&provider_settings::METADATA[11..15],
             "metadata":&provider_settings::METADATA[..17], "catalog":provider_settings::METADATA})

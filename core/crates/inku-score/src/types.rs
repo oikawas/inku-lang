@@ -5,7 +5,7 @@
 //! schema and deliberately contain no Python or server-registry concepts.
 
 use std::{
-    collections::{BTreeMap, BTreeSet, HashSet},
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     fmt,
 };
 
@@ -2437,7 +2437,9 @@ impl Score {
     pub fn validate_placement_groups(&self) -> Result<(), &'static str> {
         let is_compact = self.uses_compact_resource_contract();
         let mut previous_end = 0;
-        for group in &self.placement_groups {
+        let mut prior_anchors = HashMap::new();
+        let mut prior_transforms = HashMap::new();
+        for (group_index, group) in self.placement_groups.iter().enumerate() {
             if group.cycle_members.is_some() && !self.edition_at_least(ScoreEdition::V0_14) {
                 return Err("cycle members require Score version 0.14.0");
             }
@@ -2555,26 +2557,20 @@ impl Score {
                     return Err("placement member counts must equal the resolved logical count");
                 }
             }
-            for prior in &self.placement_groups {
-                if std::ptr::eq(prior, group) {
-                    break;
-                }
-                if prior
-                    .members
-                    .iter()
-                    .flat_map(|member| &member.anchor_indices)
-                    .any(|anchor| anchors.contains(anchor))
-                {
+            let anchor_prior = anchors.iter().filter_map(|i| prior_anchors.get(i)).min();
+            let transform_prior = owned_transforms
+                .iter()
+                .filter_map(|i| prior_transforms.get(i))
+                .min();
+            match (anchor_prior, transform_prior) {
+                (Some(a), Some(t)) if a <= t => {
                     return Err("placement groups cannot share anchors");
                 }
-                if prior
-                    .members
-                    .iter()
-                    .flat_map(|member| &member.transform_group_indices)
-                    .any(|index| owned_transforms.contains(index))
-                {
+                (Some(_), Some(_)) | (None, Some(_)) => {
                     return Err("placement groups cannot share owned transforms");
                 }
+                (Some(_), None) => return Err("placement groups cannot share anchors"),
+                (None, None) => {}
             }
             let [x0, y0, x1, y1] = group.at.region;
             if ![x0, y0, x1, y1].into_iter().all(f64::is_finite) || x0 > x1 || y0 > y1 {
@@ -2608,6 +2604,12 @@ impl Score {
                         "an overlapping affine group must contain the placement group or fit one member",
                     );
                 }
+            }
+            for anchor in anchors {
+                prior_anchors.entry(anchor).or_insert(group_index);
+            }
+            for index in owned_transforms {
+                prior_transforms.entry(index).or_insert(group_index);
             }
         }
         Ok(())

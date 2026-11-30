@@ -967,7 +967,6 @@ struct ParseMemo {
     /// The languages whose relative-scale heads were all evaluated, last first.
     relative_heads_filled: Vec<&'static str>,
     left_ends: Option<Rc<LeftCandidateEnds>>,
-    normalized_lock_names: Option<Rc<Vec<Option<Vec<String>>>>>,
 }
 
 thread_local! {
@@ -1033,43 +1032,33 @@ pub(crate) fn qualified_macro_match(
     let source = document.source();
     if let Some((end_byte, name)) = bracketed_plugin_at(source, start_byte) {
         let normalized = crate::plugin_names::normalize_plugin_name(name);
-        let memo = PARSE_MEMO.with(|slot| slot.borrow().clone());
-        let cached = memo
-            .as_ref()
-            .and_then(|memo| memo.borrow().normalized_lock_names.clone());
-        let names = cached.unwrap_or_else(|| {
-            let names = Rc::new(
-                document
-                    .macro_locks()
-                    .iter()
-                    .map(|lock| {
-                        let (_, heading) = lock.qualified_name().split_once('.')?;
-                        let names = if lock.plugin_names().is_empty() {
-                            let aliases = lock
-                                .aliases()
-                                .iter()
-                                .filter_map(|alias| {
-                                    alias.split_once('.').map(|(_, name)| name.to_owned())
-                                })
-                                .collect::<Vec<_>>();
-                            let (ja, en) = crate::plugin_names::v1_plugin_names(heading, &aliases);
-                            ja.into_iter().chain(en).collect::<Vec<_>>()
-                        } else {
-                            lock.plugin_names().to_vec()
-                        };
-                        Some(
-                            names
-                                .iter()
-                                .map(|name| crate::plugin_names::normalize_plugin_name(name))
-                                .collect(),
-                        )
-                    })
-                    .collect::<Vec<_>>(),
-            );
-            if let Some(memo) = memo {
-                memo.borrow_mut().normalized_lock_names = Some(Rc::clone(&names));
-            }
-            names
+        let names = document.normalized_lock_names.0.get_or_init(|| {
+            document
+                .macro_locks()
+                .iter()
+                .map(|lock| {
+                    let (_, heading) = lock.qualified_name().split_once('.')?;
+                    let names = if lock.plugin_names().is_empty() {
+                        let aliases = lock
+                            .aliases()
+                            .iter()
+                            .filter_map(|alias| {
+                                alias.split_once('.').map(|(_, name)| name.to_owned())
+                            })
+                            .collect::<Vec<_>>();
+                        let (ja, en) = crate::plugin_names::v1_plugin_names(heading, &aliases);
+                        ja.into_iter().chain(en).collect::<Vec<_>>()
+                    } else {
+                        lock.plugin_names().to_vec()
+                    };
+                    Some(
+                        names
+                            .iter()
+                            .map(|name| crate::plugin_names::normalize_plugin_name(name))
+                            .collect(),
+                    )
+                })
+                .collect::<Vec<_>>()
         });
         let lock_indices: Vec<usize> = names
             .iter()
@@ -2757,6 +2746,10 @@ fn qualified_macro_end(source: &str, start_byte: usize) -> Option<usize> {
     {
         return None;
     }
+    // A qualified name must contain a dot; avoid scanning long plain words.
+    if !source[start_byte..].contains('.') {
+        return None;
+    }
     let mut end_byte = start_byte;
     for (offset, character) in source[start_byte..].char_indices() {
         if is_macro_segment_character(character) || character == '.' {
@@ -2981,6 +2974,49 @@ mod tests {
                 "{source}: {candidates:?}"
             );
         }
+    }
+    #[test]
+    fn qualified_scan_preserves_boundaries_with_and_without_dots() {
+        for (source, expected) in [
+            ("ordinaryword", None),
+            ("Nature.Leaf", Some(11)),
+            ("Nature.Leaf.", Some(11)),
+            ("Nature..Leaf", None),
+            ("Nature.葉、次", Some(10)),
+            ("Nature later.Leaf", None),
+            ("1Nature.Leaf", None),
+            ("Nature.", None),
+        ] {
+            assert_eq!(qualified_macro_end(source, 0), expected, "{source}");
+        }
+    }
+    #[test]
+    fn changed_lock_names_match_a_fresh_calculation() {
+        let package: serde_json::Value =
+            serde_json::from_str(crate::NATURE_LEAVES_V2_JSON).unwrap();
+        let definition: crate::MacroDefinition =
+            serde_json::from_value(package["words"][0]["definition"].clone()).unwrap();
+        let identity = definition.identity().unwrap();
+        let lock = crate::MacroLock::new(
+            identity.qualified_name(),
+            identity.version(),
+            format!("sha256:{}", identity.full_digest_hex()),
+        )
+        .unwrap();
+        let doc =
+            NormalizedDdlDocument::new("｛わかば｝", ResolvedInstructionLanguage::Ja, vec![lock])
+                .unwrap();
+        let guard = ParseMemoGuard::new();
+        assert!(matches!(
+            qualified_macro_match(&doc, 0),
+            Some(QualifiedMacroMatch::Unlocked { .. })
+        ));
+        let changed = doc.with_definition_names(&[definition]);
+        let cached = qualified_macro_match(&changed, 0);
+        drop(guard);
+        let fresh = qualified_macro_match(&changed, 0);
+        assert!(matches!(fresh, Some(QualifiedMacroMatch::ExactLock { .. })));
+        assert_eq!(cached, fresh);
     }
     #[test]
     fn bracketed_names_resolve_v1_locks_and_keep_invalid_pairs_unchanged() {

@@ -1,8 +1,9 @@
 //! Canonical MacroDefinition catalog boundary for host package discovery.
 
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeSet, VecDeque},
     panic::{AssertUnwindSafe, catch_unwind},
+    sync::{Arc, Mutex, OnceLock},
 };
 
 use inku_ddl::{
@@ -34,7 +35,7 @@ fn default_language() -> ResolvedInstructionLanguage {
 /// A bundled package: its words with their notes, and each word prepared once.
 struct BundledPackage {
     words: Vec<BundledEntry>,
-    prepared: Vec<Prepared>,
+    prepared: Vec<Arc<Prepared>>,
 }
 
 #[derive(Deserialize)]
@@ -174,6 +175,50 @@ fn prepare(definition_json: &str) -> Prepared {
     }))
 }
 
+/// Keep only a bounded number of small imported definitions. The raw bytes are
+/// part of the key as well as their digest, so collisions cannot change an answer.
+fn prepared_import(
+    source_id: &str,
+    language: ResolvedInstructionLanguage,
+    text: &str,
+) -> Arc<Prepared> {
+    use sha2::{Digest, Sha256};
+    const MAX_ENTRIES: usize = 64;
+    const MAX_KEY_BYTES: usize = 64 * 1024;
+    type Key = (String, String, [u8; 32], String);
+    type Cache = VecDeque<(Key, Arc<Prepared>)>;
+    static CACHE: OnceLock<Mutex<Cache>> = OnceLock::new();
+    if source_id.len().saturating_add(text.len()) > MAX_KEY_BYTES {
+        return Arc::new(prepare(text));
+    }
+    let key = (
+        source_id.to_owned(),
+        language.as_str().to_owned(),
+        Sha256::digest(text.as_bytes()).into(),
+        text.to_owned(),
+    );
+    let cache = CACHE.get_or_init(|| Mutex::new(VecDeque::new()));
+    if let Some(value) = cache
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .iter()
+        .find(|(found, _)| *found == key)
+        .map(|(_, value)| Arc::clone(value))
+    {
+        return value;
+    }
+    let value = Arc::new(prepare(text));
+    let mut cache = cache.lock().unwrap_or_else(|error| error.into_inner());
+    if let Some(existing) = cache.iter().find(|(found, _)| *found == key) {
+        return Arc::clone(&existing.1);
+    }
+    if cache.len() == MAX_ENTRIES {
+        cache.pop_front();
+    }
+    cache.push_back((key, Arc::clone(&value)));
+    value
+}
+
 fn bundled_nature_leaves() -> Option<&'static BundledPackage> {
     static PACKAGE: std::sync::OnceLock<Option<BundledPackage>> = std::sync::OnceLock::new();
     PACKAGE
@@ -186,7 +231,7 @@ fn bundled_nature_leaves() -> Option<&'static BundledPackage> {
             let prepared = raw
                 .words
                 .iter()
-                .map(|entry| prepare(&entry.definition.to_string()))
+                .map(|entry| Arc::new(prepare(&entry.definition.to_string())))
                 .collect();
             Some(BundledPackage {
                 words: raw.words,
@@ -230,11 +275,15 @@ fn resolve(input_bytes: &[u8]) -> Result<CatalogOutput, ()> {
 
     // Explicit installation definitions precede bundled editions. Both travel
     // through the same parser, validation, identity and resource boundary.
-    let mut candidates: Vec<(String, std::borrow::Cow<'static, Prepared>, String)> = Vec::new();
+    let mut candidates: Vec<(String, Arc<Prepared>, String)> = Vec::new();
     for candidate in input.canonical {
         candidates.push((
-            candidate.source_id,
-            std::borrow::Cow::Owned(prepare(&candidate.definition_json)),
+            candidate.source_id.clone(),
+            prepared_import(
+                &candidate.source_id,
+                input.language,
+                &candidate.definition_json,
+            ),
             candidate.summary,
         ));
     }
@@ -255,7 +304,7 @@ fn resolve(input_bytes: &[u8]) -> Result<CatalogOutput, ()> {
         for (entry, prepared) in package.words.iter().zip(&package.prepared) {
             candidates.push((
                 format!("bundled:{package_id}"),
-                std::borrow::Cow::Borrowed(prepared),
+                Arc::clone(prepared),
                 match input.language {
                     ResolvedInstructionLanguage::Ja => entry.note_ja.clone(),
                     ResolvedInstructionLanguage::En => entry.note_en.clone(),
@@ -409,6 +458,51 @@ mod tests {
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect()
+    }
+
+    #[test]
+    fn imported_outputs_baseline_four_cases() {
+        let definition = json!({"schema":"inku.macro-definition.v1","namespace":"Example","heading":"Quiet","aliases":[],"version":"1.0.0","parameters":{},"components":{},"body":[]}).to_string();
+        let expected = [
+            (
+                533,
+                "c98988437e83a3dbe7a95509d43f9279ddea71d408d81848b0b3c4231751a15f",
+            ),
+            (
+                48364,
+                "9b98e5a12e25dee9e2ccf516a75cf59164e0ce81b44744f143b9b4a92f9eb82d",
+            ),
+            (
+                533,
+                "c98988437e83a3dbe7a95509d43f9279ddea71d408d81848b0b3c4231751a15f",
+            ),
+            (
+                48222,
+                "640f46b5ea125a7f83f69f1c46eddc968fd22c163e77dfda5d3e95705cdbd36e",
+            ),
+        ];
+        let mut index = 0;
+        for language in ["ja", "en"] {
+            for bundled in [false, true] {
+                let packages = if bundled {
+                    vec!["Nature.leaves"]
+                } else {
+                    vec![]
+                };
+                let input = json!({"maximum_entries":64,"language":language,"bundled_packages":packages,
+                    "canonical":[{"source_id":"imported","definition_json":definition,"summary":"note"}]});
+                let answer = resolve_macro_catalog(serde_json::to_vec(&input).unwrap());
+                assert_eq!(
+                    (answer.len(), sha256_hex(&answer).as_str()),
+                    expected[index]
+                );
+                assert_eq!(
+                    answer,
+                    resolve_macro_catalog(serde_json::to_vec(&input).unwrap())
+                );
+                index += 1;
+            }
+        }
     }
 
     /// The answers' bytes (length and SHA-256), recorded before the bundled

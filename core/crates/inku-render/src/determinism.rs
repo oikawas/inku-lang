@@ -426,4 +426,19 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn oil_pastel_streams_match_hash01_bits() {
+        for seed in [i128::MIN, -1, 0, 123456789, i128::MAX] {
+            for salt in ["op-jx", "op-jy", "op-ja", "op-len", "op-bend", "op-order"] {
+                let stream = SaltedStream::new(seed, salt);
+                for index in [i64::MIN, -10001, -1, 0, 1, 10001, i64::MAX] {
+                    assert_eq!(
+                        stream.unit(index).to_bits(),
+                        hash01(index, seed, salt).to_bits()
+                    );
+                }
+            }
+        }
+    }
 }

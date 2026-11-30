@@ -1,6 +1,6 @@
 //! Source-preserving DDL document foundation.
 
-use std::fmt;
+use std::{fmt, sync::OnceLock};
 
 use crate::{
     MacroInvocation, ResolvedInstructionLanguage, validate_macro_definition_semantic_version,
@@ -97,7 +97,18 @@ pub struct NormalizedDdlDocument {
     language: ResolvedInstructionLanguage,
     macro_locks: Vec<MacroLock>,
     legacy_names_for_migration: bool,
+    pub(crate) normalized_lock_names: LockNamesCache,
 }
+
+// A cache is not part of document identity; clones may retain its valid value.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct LockNamesCache(pub(crate) OnceLock<Vec<Option<Vec<String>>>>);
+impl PartialEq for LockNamesCache {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+impl Eq for LockNamesCache {}
 
 impl NormalizedDdlDocument {
     /// Enable the retired qualified spelling solely to locate migration edits.
@@ -122,6 +133,7 @@ impl NormalizedDdlDocument {
         definitions: &[crate::MacroDefinition],
         identities: &[Result<crate::MacroDefinitionIdentity, crate::MacroDefinitionValidation>],
     ) -> Self {
+        self.normalized_lock_names.0.take();
         for lock in &mut self.macro_locks {
             let matches: Vec<_> = definitions
                 .iter()
@@ -173,6 +185,7 @@ impl NormalizedDdlDocument {
             language,
             macro_locks,
             legacy_names_for_migration: false,
+            normalized_lock_names: LockNamesCache::default(),
         })
     }
 
@@ -198,6 +211,7 @@ impl NormalizedDdlDocument {
             language: self.language,
             macro_locks: self.macro_locks.clone(),
             legacy_names_for_migration: self.legacy_names_for_migration,
+            normalized_lock_names: self.normalized_lock_names.clone(),
         }
     }
 }

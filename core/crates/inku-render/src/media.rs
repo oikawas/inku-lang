@@ -57,7 +57,7 @@ use std::cell::RefCell;
 
 use inku_score::math::DetFloat;
 
-use crate::determinism::hash01;
+use crate::determinism::{SaltedStream, hash01};
 use crate::materials::{bristle_tone, layered_pigment};
 use crate::svg::{Element, format_number};
 use crate::types::{Point, Seed, SurfaceIntensity, Weight};
@@ -2008,22 +2008,25 @@ fn oil_pastel_fill(
     let spacing = width * 0.85;
     let columns = ((x1 - x0) / spacing).ceil() as i64 + 2;
     let rows = ((y1 - y0) / spacing).ceil() as i64 + 2;
+    let [jx, jy, ja, len, bend_stream, order] =
+        ["op-jx", "op-jy", "op-ja", "op-len", "op-bend", "op-order"]
+            .map(|salt| SaltedStream::new(seed, salt));
     let mut marks = Vec::new();
     for row in -1..rows {
         for column in -1..columns {
             let i = row * 10_000 + column;
-            let cx = x0 + (column as f64 + 0.5 + (hash01(i, seed, "op-jx") - 0.5) * 0.9) * spacing;
-            let cy = y0 + (row as f64 + 0.5 + (hash01(i, seed, "op-jy") - 0.5) * 0.9) * spacing;
+            let cx = x0 + (column as f64 + 0.5 + (jx.unit(i) - 0.5) * 0.9) * spacing;
+            let cy = y0 + (row as f64 + 0.5 + (jy.unit(i) - 0.5) * 0.9) * spacing;
             let field = 0.55 * ((cx - x0) / size * 2.4 + phase_x).dsin()
                 + 0.45 * ((cy - y0) / size * 2.1 + phase_y).dcos();
-            let angle = base + field * 0.7 + (hash01(i, seed, "op-ja") - 0.5) * 0.35;
-            let length = width * (2.2 + 2.0 * hash01(i, seed, "op-len"));
-            let bend = (hash01(i, seed, "op-bend") - 0.5) * 0.5 * length;
+            let angle = base + field * 0.7 + (ja.unit(i) - 0.5) * 0.35;
+            let length = width * (2.2 + 2.0 * len.unit(i));
+            let bend = (bend_stream.unit(i) - 0.5) * 0.5 * length;
             let (sin, cos) = angle.dsin_cos();
             let a = Point::new(cx - cos * length * 0.5, cy - sin * length * 0.5);
             let b = Point::new(cx + cos * length * 0.5, cy + sin * length * 0.5);
             let control = Point::new(cx - sin * bend, cy + cos * bend);
-            marks.push((hash01(i, seed, "op-order"), a, control, b, i));
+            marks.push((order.unit(i), a, control, b, i));
         }
     }
     marks.sort_by(|p, q| p.0.total_cmp(&q.0));

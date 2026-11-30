@@ -15,7 +15,7 @@
 //! gives the same answer for the same plan, reading and seed.
 
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::{Add, Mul, Sub};
 use std::sync::OnceLock;
 
@@ -2209,6 +2209,37 @@ fn cover_overlap(a: &Footprint, b: &Footprint) -> f64 {
     }
 }
 
+/// Cache only a bounded table; unusually large works keep the direct calculation.
+fn pair_overlaps(layers: &[Vec<&Footprint>]) -> Option<HashMap<(usize, usize), f64>> {
+    const MAX_PAIRS: usize = 200_000;
+    let mut count = 0usize;
+    for i in 0..layers.len() {
+        for j in i + 1..layers.len() {
+            count = count.checked_add(layers[i].len().checked_mul(layers[j].len())?)?;
+            if count > MAX_PAIRS {
+                return None;
+            }
+        }
+    }
+    let mut table = HashMap::with_capacity(count);
+    for i in 0..layers.len() {
+        for j in i + 1..layers.len() {
+            for &a in &layers[i] {
+                for &b in &layers[j] {
+                    table.insert(
+                        (
+                            a as *const Footprint as usize,
+                            b as *const Footprint as usize,
+                        ),
+                        cover_overlap(a, b),
+                    );
+                }
+            }
+        }
+    }
+    Some(table)
+}
+
 /// The gap between two footprints' covers.
 fn cover_gap(a: &Footprint, b: &Footprint) -> f64 {
     match (a.cover.as_slice(), b.cover.as_slice()) {
@@ -2619,6 +2650,7 @@ struct Work<'a> {
     /// What each footprint gives the score, made on first use (after the
     /// footprints are final).
     facts: OnceLock<Vec<Vec<OnceLock<Vec<Facts>>>>>,
+    overlaps: OnceLock<Option<HashMap<(usize, usize), f64>>>,
 }
 
 /// A layer joined to a composed layer: the joint, the size of the range the
@@ -2795,6 +2827,7 @@ impl<'a> Work<'a> {
             joined: vec![Vec::new(); layers.len()],
             footprints: Vec::with_capacity(layers.len()),
             facts: OnceLock::new(),
+            overlaps: OnceLock::new(),
         };
         let table = regions();
         for (i, layer) in layers.iter().enumerate() {
@@ -2907,6 +2940,7 @@ impl<'a> Work<'a> {
             joined: keep.iter().map(|i| self.joined[*i].clone()).collect(),
             footprints: keep.iter().map(|i| self.footprints[*i].clone()).collect(),
             facts: OnceLock::new(),
+            overlaps: OnceLock::new(),
         }
     }
 
@@ -2914,6 +2948,7 @@ impl<'a> Work<'a> {
     /// only the ranges where its group lies on the canvas, when there is one,
     /// and is scored as the box of its extent grown by the layers joined to it.
     fn with_joined(mut self, joined: Vec<Vec<Joined>>) -> Self {
+        self.overlaps.take();
         let table = regions();
         for (i, group) in joined.iter().enumerate() {
             let options = std::mem::take(&mut self.options[i]);
@@ -3477,7 +3512,34 @@ impl<'a> Work<'a> {
                 if roles[i] == Role::Field || roles[j] == Role::Field {
                     continue;
                 }
-                let shared = cover_overlap(placed[i], placed[j]);
+                let shared = self
+                    .overlaps
+                    .get_or_init(|| {
+                        if self.combinations() <= 1 {
+                            return None;
+                        }
+                        let layers: Vec<Vec<&Footprint>> = self
+                            .options
+                            .iter()
+                            .enumerate()
+                            .map(|(layer, options)| {
+                                options
+                                    .iter()
+                                    .flat_map(|region| self.footprints[layer][*region].iter())
+                                    .collect()
+                            })
+                            .collect();
+                        pair_overlaps(&layers)
+                    })
+                    .as_ref()
+                    .and_then(|table| {
+                        table.get(&(
+                            placed[i] as *const Footprint as usize,
+                            placed[j] as *const Footprint as usize,
+                        ))
+                    })
+                    .copied()
+                    .unwrap_or_else(|| cover_overlap(placed[i], placed[j]));
                 if shared != 0.0 {
                     let smaller = facts[i].cover_area.min(facts[j].cover_area);
                     terms.add(Term::Overlap, 0.5 * shared / smaller);
@@ -4196,6 +4258,32 @@ pub fn composed_plan_with_joints(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn pair_overlap_table_keeps_direct_bits() {
+        use super::*;
+        let table = regions();
+        let a = Footprint::whole(table.all[0].rect);
+        let b = Footprint::whole(table.all[1].rect);
+        let c = Footprint {
+            extent: table.all[0].rect,
+            cover: vec![table.all[0].rect, table.all[1].rect],
+        };
+        let d = Footprint {
+            extent: table.all[1].rect,
+            cover: vec![table.all[1].rect, table.all[0].rect],
+        };
+        let layers = vec![vec![&a, &c], vec![&b, &d]];
+        let overlaps = pair_overlaps(&layers).unwrap();
+        for x in &layers[0] {
+            for y in &layers[1] {
+                let key = (
+                    *x as *const Footprint as usize,
+                    *y as *const Footprint as usize,
+                );
+                assert_eq!(overlaps[&key].to_bits(), cover_overlap(x, y).to_bits());
+            }
+        }
+    }
     use super::*;
 
     #[test]

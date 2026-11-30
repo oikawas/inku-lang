@@ -13,7 +13,7 @@ crate-type = ["cdylib"]
 path = "src/lib.rs"
 
 [dependencies]
-inku-pipeline-uniffi = { path = "../inku-pipeline-uniffi" }
+inku-app-logic.workspace = true
 inku-score.workspace = true
 inku-render.workspace = true
 inku-svg-raster.workspace = true

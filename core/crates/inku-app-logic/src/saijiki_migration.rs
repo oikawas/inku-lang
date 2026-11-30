@@ -328,7 +328,6 @@ fn migrate_bytes(retired: Retired, input_bytes: &[u8]) -> Vec<u8> {
 }
 
 /// Migrate one saved Saijiki v1 unit (a document and its definitions) to the current edition.
-#[uniffi::export]
 pub fn migrate_saijiki_v1(input_bytes: Vec<u8>) -> Vec<u8> {
     migrate_bytes(Retired::V1, &input_bytes)
 }
@@ -340,14 +339,12 @@ pub fn migrate_saijiki_v1(input_bytes: Vec<u8>) -> Vec<u8> {
 /// entries give each definition the digest its saved form is locked by (`old_digest`), and
 /// refuse a document whose lock names a supplied definition by another digest
 /// (`lock_digest_mismatch`).
-#[uniffi::export]
 pub fn migrate_saijiki_v2(input_bytes: Vec<u8>) -> Vec<u8> {
     migrate_bytes(Retired::V2, &input_bytes)
 }
 
 /// Migrate one saved Saijiki v3 unit (a document and its definitions) to the current edition
 /// (Saijiki v4, 2026-11-17). The output has the v2 entry's shape.
-#[uniffi::export]
 pub fn migrate_saijiki_v3(input_bytes: Vec<u8>) -> Vec<u8> {
     migrate_bytes(Retired::V3, &input_bytes)
 }

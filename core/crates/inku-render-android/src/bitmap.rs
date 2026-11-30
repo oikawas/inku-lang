@@ -23,18 +23,6 @@ impl<'a> From<&'a RasterOutput> for BitmapRaster<'a> {
     }
 }
 
-impl<'a> From<&'a inku_pipeline_uniffi::RasterFrame> for BitmapRaster<'a> {
-    fn from(output: &'a inku_pipeline_uniffi::RasterFrame) -> Self {
-        Self {
-            width: output.width,
-            height: output.height,
-            stride: output.stride,
-            pixel_format: &output.pixel_format,
-            pixels: &output.pixels,
-        }
-    }
-}
-
 fn copy_rgba_rows<'a>(
     output: impl Into<BitmapRaster<'a>>,
     destination: &mut [u8],
@@ -258,16 +246,6 @@ mod tests {
         };
         let mut destination = vec![42; 32];
         copy_rgba_rows(&raster, &mut destination, 16).expect("rows");
-        let frame = inku_pipeline_uniffi::RasterFrame {
-            width: raster.width,
-            height: raster.height,
-            stride: raster.stride,
-            pixel_format: raster.pixel_format.to_owned(),
-            pixels: raster.pixels.clone(),
-        };
-        let mut display_destination = vec![42; 32];
-        copy_rgba_rows(&frame, &mut display_destination, 16).expect("display rows");
-        assert_eq!(display_destination, destination);
         assert_eq!(
             destination,
             vec![

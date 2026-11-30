@@ -175,7 +175,7 @@ flowchart LR
     DISPLAY_GPU -->|"graphite feature"| DISPLAY
 ```
 
-10 crateのうち6つのhost非依存crate（`inku-score`、`inku-ddl`、`inku-pipeline`、`inku-render`、`inku-svg-raster`、`inku-display`）は`#![forbid(unsafe_code)]`で、残る4つ（`inku-pipeline-uniffi`、`inku-render-python`、`inku-render-android`、`inku-display-gpu`）は薄いadapterかhost用のprogramである。`inku-display`のSkiaは任意のfeatureで、AndroidとmacOSはUniFFIの`display` feature（Androidは`inku-render-android`経由）で取り込む。`inku-display-gpu`はmacOSが別processとして起動し、標準入出力で窓の要求とpixelを受け渡す。依存は一方向である。`inku-score`が最下層でScore型と資源authorityを持ち、`inku-ddl`と`inku-render`は互いに依存しない。`inku-pipeline`だけが両者を結び、compileしたdeliveryを同じcompiler optionでだけ演奏する。`inku-pipeline-uniffi`は所有したUTF-8 JSON byte bufferだけを受け渡すfacadeで、Python・JNI adapterはこの上に薄く載り、意味分岐を複製しない。panicはplatform例外ではなく安定した`internal_invariant` error envelopeへ閉じる。
+11 crateのうち7つのhost非依存crate（`inku-score`、`inku-ddl`、`inku-pipeline`、`inku-app-logic`、`inku-render`、`inku-svg-raster`、`inku-display`）は`#![forbid(unsafe_code)]`で、残る4つ（`inku-pipeline-uniffi`、`inku-render-python`、`inku-render-android`、`inku-display-gpu`）は薄いadapterかhost用のprogramである。`inku-display`のSkiaは任意のfeatureで、macOSはUniFFI、AndroidはJNIの`display` featureから取り込む。`inku-display-gpu`はmacOSが別processとして起動し、標準入出力で窓の要求とpixelを受け渡す。依存は一方向である。`inku-score`が最下層でScore型と資源authorityを持ち、`inku-ddl`と`inku-render`は互いに依存しない。`inku-pipeline`が両者を結び、`inku-app-logic`は生成の機械の外の共有アプリ規則を持つ。UniFFI・Python・JNIはこれらを呼ぶfacadeであり、意味分岐を複製しない。panicはplatform例外ではなく安定した`internal_invariant` error envelopeへ閉じる。
 
 ```mermaid
 flowchart LR

@@ -9,7 +9,7 @@ use sudachi::analysis::{Mode, Tokenize, stateless_tokenizer::StatelessTokenizer}
 use sudachi::config::Config;
 use sudachi::dic::dictionary::JapaneseDictionary;
 
-use inku_pipeline::input_whitespace::trim_input_whitespace;
+use crate::input_whitespace::trim_input_whitespace;
 
 use crate::description_labels::pipeline_description;
 
@@ -177,7 +177,6 @@ fn english(source: &str, directory: &str) -> Result<serde_json::Value, String> {
 }
 
 /// A missing dictionary is an explicit failure, never a character-count reading.
-#[uniffi::export]
 pub fn count_description_meter(
     text: String,
     language_code: String,

@@ -1,13 +1,16 @@
 //! Contract examples for the host-selected manifest.
 use std::collections::BTreeMap;
 
-use inku_pipeline::{machine::PipelineConfig, shipping_defaults};
+use inku_app_logic::shipping_defaults;
+use inku_pipeline::machine::PipelineConfig;
 use serde_json::{Value, json};
 
 #[test]
 fn shared_manifest_cases_are_valid_pipeline_configs() {
-    let fixture: Value =
-        serde_json::from_str(include_str!("fixtures/pipeline-manifest.json")).unwrap();
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../inku-pipeline/tests/fixtures/pipeline-manifest.json"
+    ))
+    .unwrap();
     let mut results = BTreeMap::<String, Value>::new();
     for case in fixture["cases"].as_array().unwrap() {
         let id = case["id"].as_str().unwrap();

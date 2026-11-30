@@ -4,12 +4,10 @@
 
 pub mod appearance;
 pub mod authority;
-mod batch_lines;
 pub mod byte_envelope;
 pub mod catalog_reading;
 mod catalog_reading_text;
 pub mod chunk_moves;
-mod color_catalogs;
 pub mod colors;
 pub mod completion_ranges;
 pub mod composition;
@@ -27,13 +25,11 @@ pub mod draw_options;
 mod hole_completion;
 pub mod identity;
 pub mod image_ddl;
-pub mod input_whitespace;
 pub mod laws;
 pub mod laws_record;
 pub mod lineage_generations;
 pub mod machine;
 pub mod model_catalog;
-mod pipeline_manifest;
 pub mod plugin_offer;
 pub mod prompts;
 pub mod protocol;
@@ -44,8 +40,6 @@ pub mod recompose;
 pub mod replay;
 pub mod retouch;
 pub mod saved_variants;
-mod settings_rules;
-pub mod shipping_defaults;
 pub mod work_title;
 pub mod workpack;
 

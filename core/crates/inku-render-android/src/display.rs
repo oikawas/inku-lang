@@ -3,15 +3,14 @@
 use std::ptr::null_mut;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use inku_pipeline_uniffi::{
-    DisplayComposite, DisplayFailure, DisplayLayout, DisplayRect, DisplayRegion, DisplayScene,
-    display_api_version, display_detail_region, display_layout, display_tiles,
-    prepare_display_scene,
+use inku_display::{
+    DisplayComposite, DisplayError, DisplayScene, RasterOptions, RasterRegionOptions,
 };
 use jni::JNIEnv;
 use jni::objects::{JObject, JString, JValue};
 use jni::sys::{jdouble, jint, jlong, jobject, jstring};
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 
 use crate::bitmap::bitmap_from_raster;
 use crate::handles::Handles;
@@ -30,27 +29,137 @@ fn table() -> &'static Mutex<Handles<Record>> {
     HANDLES.get_or_init(|| Mutex::new(Handles::default()))
 }
 
-fn failure(error: DisplayFailure) -> BindingError {
-    let (kind, code, message) = match error {
-        DisplayFailure::Unsupported { code, message } => ("unsupported", code, message),
-        DisplayFailure::Refused { code, message } => ("refused", code, message),
-        DisplayFailure::InternalInvariant => (
-            "internal_invariant",
-            "internal_invariant".into(),
-            "the display core panicked".into(),
-        ),
-    };
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct DisplayRegion {
+    full_width: u32,
+    full_height: u32,
+    x: u32,
+    y: u32,
+    width: u32,
+    height: u32,
+}
+impl From<DisplayRegion> for RasterRegionOptions {
+    fn from(r: DisplayRegion) -> Self {
+        Self {
+            full_width: r.full_width,
+            full_height: r.full_height,
+            x: r.x,
+            y: r.y,
+            width: r.width,
+            height: r.height,
+        }
+    }
+}
+impl From<RasterRegionOptions> for DisplayRegion {
+    fn from(r: RasterRegionOptions) -> Self {
+        Self {
+            full_width: r.full_width,
+            full_height: r.full_height,
+            x: r.x,
+            y: r.y,
+            width: r.width,
+            height: r.height,
+        }
+    }
+}
+#[derive(Deserialize)]
+struct DisplayRect {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+impl From<DisplayRect> for inku_display::geometry::Rect {
+    fn from(r: DisplayRect) -> Self {
+        Self {
+            x: r.x,
+            y: r.y,
+            width: r.width,
+            height: r.height,
+        }
+    }
+}
+#[derive(Serialize, Deserialize)]
+struct DisplayLayout {
+    coarse_side: u32,
+    tile_side: u32,
+    max_window_side: u32,
+    max_window_pixels: u64,
+    max_canvas_side: u32,
+}
+fn display_layout() -> DisplayLayout {
+    DisplayLayout {
+        coarse_side: inku_display::geometry::COARSE_SIDE,
+        tile_side: inku_display::geometry::TILE_SIDE,
+        max_window_side: inku_display::MAX_RASTER_DIMENSION,
+        max_window_pixels: inku_display::MAX_RASTER_PIXELS,
+        max_canvas_side: inku_display::geometry::MAX_CANVAS_SIDE,
+    }
+}
+fn display_tiles(window: DisplayRegion, side: u32) -> Vec<DisplayRegion> {
+    inku_display::geometry::tiles(window.into(), side)
+        .into_iter()
+        .map(Into::into)
+        .collect()
+}
+fn display_detail_region(
+    zoomed: DisplayRect,
+    visible: DisplayRect,
+    pixel_scale: f64,
+    limits: DisplayLayout,
+) -> Option<DisplayRegion> {
+    inku_display::geometry::detail_region(
+        zoomed.into(),
+        visible.into(),
+        pixel_scale,
+        inku_display::geometry::DetailLimits {
+            max_window_side: limits.max_window_side,
+            max_window_pixels: limits.max_window_pixels,
+            max_canvas_side: limits.max_canvas_side,
+        },
+    )
+    .map(Into::into)
+}
+fn display_failure(kind: &str, code: &str, message: &str) -> BindingError {
     BindingError {
         exception_class: "app/inku/mobile/render/NativeDisplayException",
         message: serde_json::json!({"kind": kind, "code": code, "message": message}).to_string(),
     }
 }
+fn failure(error: DisplayError) -> BindingError {
+    display_failure("refused", error.code(), &error.to_string())
+}
+fn prepare_failure(error: DisplayError) -> BindingError {
+    let kind = if matches!(
+        error,
+        DisplayError::EmptySvg
+            | DisplayError::Parse(_)
+            | DisplayError::Unsupported(_)
+            | DisplayError::SkiaLoad
+    ) {
+        "unsupported"
+    } else {
+        "refused"
+    };
+    display_failure(kind, error.code(), &error.to_string())
+}
+fn core_call<T>(
+    operation: impl FnOnce() -> Result<T, DisplayError>,
+    classify: fn(DisplayError) -> BindingError,
+) -> Result<T, BindingError> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(operation))
+        .map_err(|_| {
+            display_failure(
+                "internal_invariant",
+                "internal_invariant",
+                "the display core panicked",
+            )
+        })?
+        .map_err(classify)
+}
 
 fn refused(code: &str) -> BindingError {
-    failure(DisplayFailure::Refused {
-        code: code.into(),
-        message: code.into(),
-    })
+    display_failure("refused", code, code)
 }
 
 fn insert(record: Record) -> Result<i64, BindingError> {
@@ -102,7 +211,7 @@ pub extern "system" fn Java_app_inku_mobile_render_NativeDisplayBridge_apiVersio
     _receiver: JObject<'_>,
 ) -> jstring {
     jni_boundary(env, null_mut(), |env| {
-        new_java_string(env, &display_api_version())
+        new_java_string(env, inku_display::display_api_version())
     })
 }
 
@@ -129,12 +238,16 @@ pub extern "system" fn Java_app_inku_mobile_render_NativeDisplayBridge_prepare(
     svg: JString<'_>,
 ) -> jobject {
     jni_boundary(env, null_mut(), |env| {
-        let scene = prepare_display_scene(java_string(env, svg)?).map_err(failure)?;
+        let svg = java_string(env, svg)?;
+        let scene = Arc::new(core_call(
+            || inku_display::prepare_scene(&svg),
+            prepare_failure,
+        )?);
         let (width, height, source, picture) = (
             scene.intrinsic_width(),
             scene.intrinsic_height(),
-            scene.source_byte_count(),
-            scene.picture_byte_count(),
+            scene.source_bytes(),
+            scene.picture_bytes(),
         );
         let id = insert(Record::Scene(scene))?;
         let result = env
@@ -206,9 +319,12 @@ pub extern "system" fn Java_app_inku_mobile_render_NativeDisplayBridge_whole(
     height: jint,
 ) -> jstring {
     jni_boundary(env, null_mut(), |env| {
-        let region = scene(id)?
-            .whole(Some(dimension(width)?), Some(dimension(height)?))
-            .map_err(failure)?;
+        let options = RasterOptions {
+            target_width: Some(dimension(width)?),
+            target_height: Some(dimension(height)?),
+        };
+        let scene = scene(id)?;
+        let region = DisplayRegion::from(core_call(|| scene.whole(options), failure)?);
         new_java_string(
             env,
             &serde_json::to_string(&region).map_err(|e| BindingError::state(e.to_string()))?,
@@ -271,8 +387,12 @@ pub extern "system" fn Java_app_inku_mobile_render_NativeDisplayBridge_begin(
 ) -> jlong {
     jni_boundary(env, 0, |env| {
         let window = json(env, region)?;
+        let scene = scene(id)?;
         insert(Record::Composite {
-            composite: scene(id)?.composite(window).map_err(failure)?,
+            composite: Arc::new(core_call(
+                || DisplayComposite::new(scene, window.into()),
+                failure,
+            )?),
             window,
         })
     })
@@ -287,9 +407,9 @@ pub extern "system" fn Java_app_inku_mobile_render_NativeDisplayBridge_renderTil
     region: JString<'_>,
 ) {
     jni_boundary(env, (), |env| {
-        composite(id)?
-            .render_tile(json(env, region)?)
-            .map_err(failure)
+        let composite = composite(id)?;
+        let region = json::<DisplayRegion>(env, region)?;
+        core_call(|| composite.render_tile(region.into()), failure)
     })
 }
 
@@ -301,7 +421,8 @@ pub extern "system" fn Java_app_inku_mobile_render_NativeDisplayBridge_snapshot(
     id: jlong,
 ) -> jobject {
     jni_boundary(env, null_mut(), |env| {
-        bitmap_from_raster(env, composite(id)?.snapshot().map_err(failure)?.raster())
+        let composite = composite(id)?;
+        bitmap_from_raster(env, &core_call(|| composite.snapshot(), failure)?)
     })
 }
 
@@ -313,7 +434,8 @@ pub extern "system" fn Java_app_inku_mobile_render_NativeDisplayBridge_finish(
     id: jlong,
 ) -> jobject {
     jni_boundary(env, null_mut(), |env| {
-        bitmap_from_raster(env, composite(id)?.finish().map_err(failure)?.raster())
+        let composite = composite(id)?;
+        bitmap_from_raster(env, &core_call(|| composite.finish(), failure)?)
     })
 }
 
@@ -327,9 +449,12 @@ pub extern "system" fn Java_app_inku_mobile_render_NativeDisplayBridge_rasterize
     height: jint,
 ) -> jobject {
     jni_boundary(env, null_mut(), |env| {
-        let frame = scene(id)?
-            .rasterize(Some(dimension(width)?), Some(dimension(height)?))
-            .map_err(failure)?;
+        let scene = scene(id)?;
+        let options = RasterOptions {
+            target_width: Some(dimension(width)?),
+            target_height: Some(dimension(height)?),
+        };
+        let frame = core_call(|| scene.rasterize(options), failure)?;
         bitmap_from_raster(env, &frame)
     })
 }

@@ -5,7 +5,7 @@
 //! work and neither is drawn. Hosts that do not pass through Server (Android,
 //! the description meter) call this one copy.
 
-use inku_pipeline::input_whitespace::is_input_whitespace;
+use crate::input_whitespace::is_input_whitespace;
 use regex::Regex;
 use std::sync::LazyLock;
 

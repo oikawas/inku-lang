@@ -39,7 +39,7 @@ fn optional_jstring(env: &mut JNIEnv<'_>, value: Option<String>) -> Result<jstri
 
 fn native_svg_output(
     env: &mut JNIEnv<'_>,
-    output: inku_pipeline_uniffi::NativeSvgOutput,
+    output: inku_app_logic::NativeSvgOutput,
 ) -> Result<jobject, BindingError> {
     let json = env
         .byte_array_from_slice(&output.json_bytes)
@@ -75,7 +75,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_stepSv
     jni_boundary(env, null_mut(), |env| {
         let snapshot = read_bytes(env, snapshot)?;
         let input = read_bytes(env, input)?;
-        let output = inku_pipeline_uniffi::step_svg_limited(snapshot, input, max_svg_bytes as u64);
+        let output = inku_app_logic::step_svg_limited(snapshot, input, max_svg_bytes as u64);
         native_svg_output(env, output)
     })
 }
@@ -90,7 +90,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_render
 ) -> jobject {
     jni_boundary(env, null_mut(), |env| {
         let input = read_bytes(env, input)?;
-        let output = inku_pipeline_uniffi::render_saved_svg_limited(input, max_svg_bytes as u64);
+        let output = inku_app_logic::render_saved_svg_limited(input, max_svg_bytes as u64);
         native_svg_output(env, output)
     })
 }
@@ -102,7 +102,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_versio
     _receiver: JObject<'_>,
 ) -> jstring {
     jni_boundary(env, null_mut(), |env| {
-        new_java_string(env, &inku_pipeline_uniffi::version_report())
+        new_java_string(env, &inku_app_logic::version_report())
     })
 }
 
@@ -113,7 +113,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_canvas
     _receiver: JObject<'_>,
 ) -> jstring {
     jni_boundary(env, null_mut(), |env| {
-        new_java_string(env, &inku_pipeline_uniffi::canvas_registry())
+        new_java_string(env, &inku_app_logic::canvas_registry())
     })
 }
 
@@ -124,7 +124,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_compos
     _receiver: JObject<'_>,
 ) -> jstring {
     jni_boundary(env, null_mut(), |env| {
-        new_java_string(env, &inku_pipeline_uniffi::composition_ranges())
+        new_java_string(env, &inku_app_logic::composition_ranges())
     })
 }
 
@@ -139,7 +139,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_step(
     jni_boundary(env, null_mut(), |env| {
         let snapshot = read_bytes(env, snapshot)?;
         let input = read_bytes(env, input)?;
-        write_bytes(env, &inku_pipeline_uniffi::step(snapshot, input))
+        write_bytes(env, &inku_app_logic::step(snapshot, input))
     })
 }
 
@@ -161,7 +161,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_resolv
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::resolve_palette)
+    unary_bytes(env, input, inku_app_logic::resolve_palette)
 }
 
 #[unsafe(no_mangle)]
@@ -171,7 +171,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_resolv
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::resolve_macro_catalog)
+    unary_bytes(env, input, inku_app_logic::resolve_macro_catalog)
 }
 
 #[unsafe(no_mangle)]
@@ -181,7 +181,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_explai
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::explain_plugin_diagnostics)
+    unary_bytes(env, input, inku_app_logic::explain_plugin_diagnostics)
 }
 
 #[unsafe(no_mangle)]
@@ -191,7 +191,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_migrat
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::migrate_plugin_names)
+    unary_bytes(env, input, inku_app_logic::migrate_plugin_names)
 }
 
 #[unsafe(no_mangle)]
@@ -201,7 +201,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_plugin
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::plugin_package)
+    unary_bytes(env, input, inku_app_logic::plugin_package)
 }
 
 #[unsafe(no_mangle)]
@@ -211,7 +211,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_plugin
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::plugin_calls)
+    unary_bytes(env, input, inku_app_logic::plugin_calls)
 }
 
 #[unsafe(no_mangle)]
@@ -221,7 +221,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_recomp
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::recompose)
+    unary_bytes(env, input, inku_app_logic::recompose)
 }
 
 #[unsafe(no_mangle)]
@@ -231,7 +231,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_chunkM
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::chunk_moves)
+    unary_bytes(env, input, inku_app_logic::chunk_moves)
 }
 
 #[unsafe(no_mangle)]
@@ -241,7 +241,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_compos
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::composition_rules)
+    unary_bytes(env, input, inku_app_logic::composition_rules)
 }
 
 #[unsafe(no_mangle)]
@@ -251,7 +251,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_savedV
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::saved_variants)
+    unary_bytes(env, input, inku_app_logic::saved_variants)
 }
 
 #[unsafe(no_mangle)]
@@ -261,12 +261,12 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_modelC
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::model_catalog)
+    unary_bytes(env, input, inku_app_logic::model_catalog)
 }
 
-const LINEAGE_GENERATIONS: fn(Vec<u8>) -> Vec<u8> = inku_pipeline_uniffi::lineage_generations;
+const LINEAGE_GENERATIONS: fn(Vec<u8>) -> Vec<u8> = inku_app_logic::lineage_generations;
 
-const SAVED_WORK: fn(Vec<u8>) -> Vec<u8> = inku_pipeline_uniffi::saved_work;
+const SAVED_WORK: fn(Vec<u8>) -> Vec<u8> = inku_app_logic::saved_work;
 
 /// Work pack line validation (`persistence/workpack.md`); `line` excludes the newline.
 #[unsafe(no_mangle)]
@@ -282,7 +282,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_workpa
         let number = u64::try_from(line_number).unwrap_or(0);
         write_bytes(
             env,
-            &inku_pipeline_uniffi::workpack_read_line_bytes(&line, number),
+            &inku_app_logic::workpack_read_line_bytes(&line, number),
         )
     })
 }
@@ -295,7 +295,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_workpa
     _receiver: JObject<'_>,
     request: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, request, inku_pipeline_uniffi::workpack_plan)
+    unary_bytes(env, request, inku_app_logic::workpack_plan)
 }
 
 /// A canonical work pack line, as `{"line":"..."}` or the refusal or omit JSON.
@@ -308,10 +308,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_workpa
 ) -> jbyteArray {
     jni_boundary(env, null_mut(), |env| {
         let request = read_bytes(env, request)?;
-        write_bytes(
-            env,
-            &inku_pipeline_uniffi::workpack_encode_line_json(&request),
-        )
+        write_bytes(env, &inku_app_logic::workpack_encode_line_json(&request))
     })
 }
 
@@ -343,7 +340,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_provid
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::provider_admission)
+    unary_bytes(env, input, inku_app_logic::provider_admission)
 }
 
 #[unsafe(no_mangle)]
@@ -353,7 +350,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_provid
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::provider_wire)
+    unary_bytes(env, input, inku_app_logic::provider_wire)
 }
 
 /// How a host prepares the image a work is written from (`inku.image-input-policy.v1`).
@@ -364,7 +361,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_imageI
     _receiver: JObject<'_>,
 ) -> jstring {
     jni_boundary(env, null_mut(), |env| {
-        new_java_string(env, &inku_pipeline_uniffi::image_input_policy())
+        new_java_string(env, &inku_app_logic::image_input_policy())
     })
 }
 
@@ -376,7 +373,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_imageC
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::image_canvas)
+    unary_bytes(env, input, inku_app_logic::image_canvas)
 }
 
 /// The SVG of the written DDL a host shows beside the image (`draw_image_review`).
@@ -391,10 +388,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_imageR
     jni_boundary(env, null_mut(), |env| {
         let snapshot = read_bytes(env, snapshot)?;
         let request = read_bytes(env, request)?;
-        write_bytes(
-            env,
-            &inku_pipeline_uniffi::image_review_svg(snapshot, request),
-        )
+        write_bytes(env, &inku_app_logic::image_review_svg(snapshot, request))
     })
 }
 
@@ -405,7 +399,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_comple
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::completion_range_states)
+    unary_bytes(env, input, inku_app_logic::completion_range_states)
 }
 
 /// The experimental 3D viewer's input for one saved work.
@@ -416,7 +410,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_ddl3dS
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::ddl3d_snapshot)
+    unary_bytes(env, input, inku_app_logic::ddl3d_snapshot)
 }
 
 /// The one-time Saijiki v1 migration of one saved unit, for the startup migration.
@@ -427,7 +421,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_migrat
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::migrate_saijiki_v1)
+    unary_bytes(env, input, inku_app_logic::migrate_saijiki_v1)
 }
 
 /// The one-time Saijiki v2 migration of one saved unit (the touch reorganisation, 2026-10-31).
@@ -438,7 +432,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_migrat
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::migrate_saijiki_v2)
+    unary_bytes(env, input, inku_app_logic::migrate_saijiki_v2)
 }
 
 /// The one-time Saijiki v3 migration of one saved unit (Saijiki v4, 2026-11-17).
@@ -449,7 +443,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_migrat
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::migrate_saijiki_v3)
+    unary_bytes(env, input, inku_app_logic::migrate_saijiki_v3)
 }
 
 #[unsafe(no_mangle)]
@@ -459,7 +453,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_render
     _receiver: JObject<'_>,
     input: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, input, inku_pipeline_uniffi::render_saved)
+    unary_bytes(env, input, inku_app_logic::render_saved)
 }
 
 /// The provider attempt in flight for a stored snapshot, for the running row.
@@ -470,7 +464,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_provid
     _receiver: JObject<'_>,
     snapshot: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, snapshot, inku_pipeline_uniffi::provider_attempt)
+    unary_bytes(env, snapshot, inku_app_logic::provider_attempt)
 }
 
 #[unsafe(no_mangle)]
@@ -480,7 +474,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_runPro
     _receiver: JObject<'_>,
     snapshot: JByteArray<'_>,
 ) -> jbyteArray {
-    unary_bytes(env, snapshot, inku_pipeline_uniffi::run_progress)
+    unary_bytes(env, snapshot, inku_app_logic::run_progress)
 }
 
 /// The description every layer reads: Server's label cut, from the one shared copy.
@@ -493,7 +487,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_pipeli
 ) -> jstring {
     jni_boundary(env, null_mut(), |env| {
         let text = java_string(env, text)?;
-        new_java_string(env, &inku_pipeline_uniffi::pipeline_description(&text))
+        new_java_string(env, &inku_app_logic::pipeline_description(&text))
     })
 }
 
@@ -506,7 +500,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_ddlTit
 ) -> jstring {
     jni_boundary(env, null_mut(), |env| {
         let text = java_string(env, text)?;
-        new_java_string(env, &inku_pipeline_uniffi::ddl_title_lines(text))
+        new_java_string(env, &inku_app_logic::ddl_title_lines(text))
     })
 }
 
@@ -519,7 +513,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_withou
 ) -> jstring {
     jni_boundary(env, null_mut(), |env| {
         let text = java_string(env, text)?;
-        new_java_string(env, &inku_pipeline_uniffi::without_ddl_title_lines(text))
+        new_java_string(env, &inku_app_logic::without_ddl_title_lines(text))
     })
 }
 
@@ -532,7 +526,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_descri
 ) -> jstring {
     jni_boundary(env, null_mut(), |env| {
         let text = java_string(env, text)?;
-        new_java_string(env, &inku_pipeline_uniffi::description_source_labels(text))
+        new_java_string(env, &inku_app_logic::description_source_labels(text))
     })
 }
 
@@ -545,7 +539,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_descri
 ) -> jstring {
     jni_boundary(env, null_mut(), |env| {
         let text = java_string(env, text)?;
-        new_java_string(env, &inku_pipeline_uniffi::description_hash(text))
+        new_java_string(env, &inku_app_logic::description_hash(text))
     })
 }
 
@@ -558,7 +552,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_render
 ) -> jstring {
     jni_boundary(env, null_mut(), |env| {
         let item_json = java_string(env, item_json)?;
-        optional_jstring(env, inku_pipeline_uniffi::render_hash(item_json))
+        optional_jstring(env, inku_app_logic::render_hash(item_json))
     })
 }
 
@@ -571,7 +565,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_canoni
 ) -> jstring {
     jni_boundary(env, null_mut(), |env| {
         let value_json = java_string(env, value_json)?;
-        optional_jstring(env, inku_pipeline_uniffi::canonical_json(value_json))
+        optional_jstring(env, inku_app_logic::canonical_json(value_json))
     })
 }
 
@@ -590,7 +584,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_resolv
         let fallback = java_string(env, fallback)?;
         optional_jstring(
             env,
-            inku_pipeline_uniffi::resolve_instruction_language(text, requested, fallback),
+            inku_app_logic::resolve_instruction_language(text, requested, fallback),
         )
     })
 }
@@ -608,7 +602,7 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_normal
         let default = java_string(env, default)?;
         optional_jstring(
             env,
-            inku_pipeline_uniffi::normalize_instruction_language(value, default),
+            inku_app_logic::normalize_instruction_language(value, default),
         )
     })
 }
@@ -639,25 +633,23 @@ mod tests {
             .nth(2)
             .unwrap();
         let read: serde_json::Value = serde_json::from_slice(
-            &inku_pipeline_uniffi::workpack_read_line_bytes(line.as_bytes(), 3),
+            &inku_app_logic::workpack_read_line_bytes(line.as_bytes(), 3),
         )
         .unwrap();
         assert_eq!(read["outcome"], "record");
         let mut record: serde_json::Value = serde_json::from_str(line).unwrap();
         let kind = record.as_object_mut().unwrap().remove("kind").unwrap();
         let request = serde_json::json!({"kind": kind, "record": record});
-        let answer: serde_json::Value =
-            serde_json::from_slice(&inku_pipeline_uniffi::workpack_encode_line_json(
-                &serde_json::to_vec(&request).unwrap(),
-            ))
-            .unwrap();
-        let direct = inku_pipeline_uniffi::workpack_encode_line_bytes(
-            &serde_json::to_vec(&request).unwrap(),
-        );
+        let answer: serde_json::Value = serde_json::from_slice(
+            &inku_app_logic::workpack_encode_line_json(&serde_json::to_vec(&request).unwrap()),
+        )
+        .unwrap();
+        let direct =
+            inku_app_logic::workpack_encode_line_bytes(&serde_json::to_vec(&request).unwrap());
         let text = String::from_utf8(direct.line.unwrap()).unwrap();
         assert_eq!(answer, serde_json::json!({"line": text}));
         let omitted: serde_json::Value = serde_json::from_slice(
-            &inku_pipeline_uniffi::workpack_encode_line_json(
+            &inku_app_logic::workpack_encode_line_json(
                 br#"{"kind":"annotation","record":{"history_id":"a","note":null,"for_revision":0}}"#,
             ),
         )

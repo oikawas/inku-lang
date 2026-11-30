@@ -13,7 +13,7 @@
 //! | `export_refinement` | the work pack `refinement` record of a saved work |
 //! | `import_work` | the history columns, context and variation of an imported work; with the host's `color_maps`, an empty `render_color_map` from the work's catalog |
 //! | `history_id_search` | whether a search term is matched against work IDs |
-//! | `pipeline_defaults` | the shipping defaults of the retry budgets, limits and sizes (`inku_pipeline::shipping_defaults`) |
+//! | `pipeline_defaults` | the shipping defaults of the retry budgets, limits and sizes (`inku_app_logic::shipping_defaults`) |
 //! | `normalize_limits` | the render limits rounded (`mode` `round`) or refused (`refuse`) |
 //! | `normalize_svg_limit` | the generated SVG limit in MiB, rounded or refused |
 //! | `settings_defaults` | export, demo and history settings defaults and limits |
@@ -145,7 +145,6 @@ fn invalid(reason: impl Into<String>) -> Refusal {
 }
 
 /// The host entry: one JSON request in, one JSON answer out.
-#[uniffi::export]
 pub fn saved_work(input_bytes: Vec<u8>) -> Vec<u8> {
     saved_work_bytes(&input_bytes)
 }
@@ -178,7 +177,7 @@ fn dispatch(input: &[u8]) -> Check<Value> {
         "export_refinement" => export_refinement(&request),
         "import_work" => import_work(&request),
         "history_id_search" => history_id_search(&request),
-        _ => match inku_pipeline::shipping_defaults::answer(action, &request) {
+        _ => match crate::shipping_defaults::answer(action, &request) {
             Some(answer) => answer.map_err(|refused| refuse(refused.code, refused.reason)),
             None => Err(invalid("action")),
         },

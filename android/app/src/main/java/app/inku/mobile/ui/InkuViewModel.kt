@@ -1976,7 +1976,7 @@ class InkuViewModel @JvmOverloads constructor(
         if (state.value.isRunning) return
         val current = state.value
         val sourceText = sourceTextOf(item)
-        if (sourceText.isBlank()) return
+        if (!hasDescription(item.sourceText ?: item.originalInput)) return
         validateModelsForRun(current)?.let { error ->
             localState.value = localState.value.copy(message = error)
             return
@@ -2507,7 +2507,7 @@ class InkuViewModel @JvmOverloads constructor(
         val text = localState.value.quickDrawText
         localState.value = localState.value.copy(
             quickDrawSheetOpen = false,
-            prompt = if (text.isNotBlank()) text else localState.value.prompt,
+            prompt = if (hasDescription(text)) text else localState.value.prompt,
             composeMode = ComposeMode.Write,
         )
         openStudio()
@@ -2515,8 +2515,8 @@ class InkuViewModel @JvmOverloads constructor(
 
     fun startQuickDraw() {
         val current = state.value
-        val text = current.quickDrawText.trim()
-        if (text.isBlank()) return
+        val text = current.quickDrawText.trim(::isDescriptionSpace)
+        if (!hasDescription(text)) return
         if (current.refinementBusy) {
             localState.value = localState.value.copy(quickDrawFailure = REFINEMENT_IN_PROGRESS(strings()))
             return
@@ -2655,7 +2655,7 @@ class InkuViewModel @JvmOverloads constructor(
 
     private fun startSketchRedraw(item: HistoryItemEntity, mode: SketchMode, suppliedText: String?) {
         val description = sourceTextOf(item)
-        if (item.lineageNodeId.isNullOrEmpty() || description.isBlank()) return
+        if (item.lineageNodeId.isNullOrEmpty() || !hasDescription(item.sourceText ?: item.originalInput)) return
         val before = state.value
         if (before.isDrawing || before.refinementBusy) return
         applyHistorySelection(item, AppTab.Lineage)
@@ -3130,7 +3130,7 @@ class InkuViewModel @JvmOverloads constructor(
             localState.value = current.copy(message = strings().pipelineDdlAuthority)
             return
         }
-        if (current.prompt.isBlank()) {
+        if (!hasDescription(current.prompt)) {
             localState.value = current.copy(message = strings().promptEmpty)
             return
         }
@@ -3422,9 +3422,7 @@ class InkuViewModel @JvmOverloads constructor(
             localState.value = localState.value.copy(message = message)
             return
         }
-        val lines = current.batchText.lines()
-            .mapIndexed { index, line -> index + 1 to line.trim() }
-            .filter { it.second.isNotBlank() }
+        val lines = batchDrawableLines(current.batchText)
         if (lines.isEmpty()) {
             localState.value = current.copy(message = strings().batchEmpty)
             return
@@ -3434,7 +3432,7 @@ class InkuViewModel @JvmOverloads constructor(
             return
         }
         rememberBatchPrompt(current.batchText)
-        val snapshot = BatchSnapshot(current.batchText, lines.map { NumberedBatchLine(it.first, it.second) },
+        val snapshot = BatchSnapshot(current.batchText, lines,
             BatchConditions(current.selectedCatalogId, current.selectedCanvasAspect,
                 current.selectedModelId, current.selectedStage2ModelId, current.uiLanguage.code, current.renderWild,
                 current.drawRoute == DrawRoute.ReadAndDraw && !app.inku.mobile.llm.isLocalVisionModel(current.selectedModelId),
@@ -3590,9 +3588,7 @@ class InkuViewModel @JvmOverloads constructor(
     }
 
     private fun rememberBatchPrompt(prompt: String) {
-        val clean = prompt.trim().replace("\r\n", "\n")
-        if (clean.isBlank()) return
-        val next = (listOf(clean) + localState.value.batchPromptHistory.filterNot { it == clean }).take(10)
+        val next = normalizeBatchHistory(JSONArray(listOf(prompt) + localState.value.batchPromptHistory))
         localState.value = localState.value.copy(batchPromptHistory = next)
         persistSetting("batch_prompt_history", JSONObject().put("items", JSONArray(next)).toString())
     }
@@ -4960,7 +4956,7 @@ class InkuViewModel @JvmOverloads constructor(
         val mascotKind = settings[SETTING_KEY_MASCOT_KIND]?.let { JSONObject(it).optString("value", current.mascotKind) } ?: current.mascotKind
         val demoSeed = settings["demo_seed_phrase"]?.let { JSONObject(it).optString("value", current.demoSeed) } ?: current.demoSeed
         val demoInterval = settings["demo_interval_seconds"]?.let { JSONObject(it).optInt("value", current.demoIntervalSeconds) } ?: current.demoIntervalSeconds
-        val batchHistory = settings["batch_prompt_history"]?.let { parseStringArray(JSONObject(it).optJSONArray("items")) } ?: current.batchPromptHistory
+        val batchHistory = settings["batch_prompt_history"]?.let { normalizeBatchHistory(JSONObject(it).optJSONArray("items") ?: JSONArray()) } ?: current.batchPromptHistory
         val refinementElement = settings[SETTING_KEY_REFINEMENT_ELEMENT]
             ?.let { RefinementElement.byId(JSONObject(it).optString("value")) }
             ?: current.refinementElement
@@ -5037,13 +5033,6 @@ class InkuViewModel @JvmOverloads constructor(
                 }
             }
         }
-    }
-
-    private fun parseStringArray(array: JSONArray?): List<String> {
-        if (array == null) return emptyList()
-        return (0 until array.length()).mapNotNull { index ->
-            array.optString(index).trim().takeIf { it.isNotBlank() }
-        }.take(10)
     }
 
     /**

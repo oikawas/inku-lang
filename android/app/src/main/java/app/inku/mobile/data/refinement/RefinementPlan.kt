@@ -207,7 +207,7 @@ object RefinementPlanner {
      */
     fun requireSource(element: RefinementElement?, parent: RefinementParent) {
         val needsDescription = element != RefinementElement.Color && element != RefinementElement.Layout
-        if (needsDescription && parent.description.isBlank()) inkuError { it.refinementNeedsDescription }
+        if (needsDescription && !app.inku.mobile.ui.hasDescription(parent.description)) inkuError { it.refinementNeedsDescription }
         if (element != null && element != RefinementElement.Color && !DdlSource.hasBody(parent.ddl)) {
             inkuError { it.refinementNeedsDdl }
         }

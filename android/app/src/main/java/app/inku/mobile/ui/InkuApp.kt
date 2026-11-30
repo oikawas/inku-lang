@@ -3431,8 +3431,7 @@ private fun BatchPanel(
     modifier: Modifier = Modifier,
     onEditorFocusChanged: (Boolean) -> Unit = {},
 ) {
-    val lines = state.batchText.lines()
-    val nonEmpty = lines.count { it.trim().isNotBlank() }
+    val nonEmpty = remember(state.batchText) { batchDrawableLines(state.batchText).size }
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
@@ -3479,7 +3478,7 @@ private fun BatchPanel(
                     state.batchPromptHistory.forEach { prompt ->
                         // Two batches that open with the same line looked the
                         // same; the line count tells most of them apart.
-                        val lines = prompt.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+                        val lines = remember(prompt) { batchDrawableLines(prompt).map { it.input } }
                         MiniPill(
                             text = S.batchHistoryPill(lines.firstOrNull()?.take(22) ?: S.history, lines.size),
                             onClick = { viewModel.restoreBatchPrompt(prompt) },
@@ -3591,12 +3590,11 @@ private fun NumberedBatchTextField(
 }
 
 internal fun splitBatchEditorLines(value: String): List<String> {
-    if (value.isEmpty()) return listOf("")
-    return value.replace("\r\n", "\n").replace('\r', '\n').split('\n')
+    return normalizeBatchText(value).split('\n')
 }
 
 internal fun replaceBatchEditorLine(lines: List<String>, index: Int, edited: String): String {
-    val replacement = edited.replace("\r\n", "\n").replace('\r', '\n').split('\n')
+    val replacement = splitBatchEditorLines(edited)
     val next = lines.toMutableList()
     next.removeAt(index)
     next.addAll(index, replacement)

@@ -1092,7 +1092,7 @@ private fun LibraryBottomFooter(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = when {
                                     barState is QuickDrawBarState.Failed || barState is QuickDrawBarState.ModelUnavailable -> MaterialTheme.colorScheme.error
-                                    barState == QuickDrawBarState.Ready && state.quickDrawText.isBlank() -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    barState == QuickDrawBarState.Ready && !app.inku.mobile.ui.hasDescription(state.quickDrawText) -> MaterialTheme.colorScheme.onSurfaceVariant
                                     else -> MaterialTheme.colorScheme.onSurface
                                 },
                                 maxLines = 1,

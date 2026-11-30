@@ -80,7 +80,7 @@ internal fun WorkActionsBottomSheet(
     val isEn = LocalUiLanguage.current.isEnglish
     val strings = LocalStrings.current
     val parity = savedWorkParityStrings(LocalUiLanguage.current)
-    val noDescription = item.originalInput.isBlank()
+    val noDescription = !app.inku.mobile.ui.hasDescription(item.sourceText ?: item.originalInput)
     val descriptionLocked = state.historyDescriptionLocked == true && state.selectedHistory?.id == item.id
     val compositionLocked = descriptionLocked && app.inku.mobile.data.model.DerivationKindRegistry.rereadsUnchanged(
         app.inku.mobile.pipeline.CompositionEdgeMetadata.COMPOSITION_FORM_CHANGE)

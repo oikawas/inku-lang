@@ -35,7 +35,7 @@ public final class WorkEditModel {
 
     public var canDraw: Bool {
         initialized && !sourceIsLocked && !running && result == nil
-            && !(mode == .description ? draftText : work.effectiveSourceText).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !(mode == .description ? draftText : work.effectiveSourceText).trimmingCharacters(in: DescriptionLabels.descriptionWhitespace).isEmpty
     }
 
     public func initialize(app: AppModel) async {

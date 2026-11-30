@@ -24,4 +24,25 @@ final class BatchLinesFixtureTests: XCTestCase {
             }
         }
     }
+
+    func testDescriptionWhitespaceMatchesSharedFixture() throws {
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<6 { root.deleteLastPathComponent() }
+        let fixture = try ExactJSON(data: Data(contentsOf: root.appendingPathComponent("core/crates/inku-pipeline/tests/fixtures/batch-lines.json")))
+        let rows = try XCTUnwrap(fixture["cases"].array)
+        let row = try XCTUnwrap(rows.first { $0["id"].string == "whitespace-set-and-non-whitespace" })
+        let input = try XCTUnwrap(row["request"]["text"].string)
+        let lines = input.components(separatedBy: "\n")
+        let white = try XCTUnwrap(lines.first?.components(separatedBy: "雪").first)
+        let nonwhite = try XCTUnwrap(lines.last?.components(separatedBy: "雪").first)
+        for scalar in white.unicodeScalars {
+            XCTAssertTrue(DescriptionLabels.descriptionWhitespace.contains(scalar), "U+\(String(scalar.value, radix: 16))")
+            XCTAssertFalse(DescriptionLabels.hasDrawableText(String(scalar)), "U+\(String(scalar.value, radix: 16))")
+        }
+        for scalar in nonwhite.unicodeScalars {
+            XCTAssertFalse(DescriptionLabels.descriptionWhitespace.contains(scalar), "U+\(String(scalar.value, radix: 16))")
+            XCTAssertTrue(DescriptionLabels.hasDrawableText(String(scalar)), "U+\(String(scalar.value, radix: 16))")
+        }
+        XCTAssertTrue(DescriptionLabels.hasDrawableText(nonwhite + "雪" + nonwhite))
+    }
 }

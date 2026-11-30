@@ -5,6 +5,8 @@ import app.inku.mobile.data.db.LineageEdgeEntity
 import app.inku.mobile.data.db.LineageNodeEntity
 import org.json.JSONException
 import org.json.JSONObject
+import org.json.JSONArray
+import app.inku.mobile.pipeline.SavedWorkCore
 
 /**
  * One work in the graph.
@@ -83,25 +85,12 @@ data class LineageGraphResult(
     val edges: List<LineageGraphEdge>,
     val effectiveDescendantDepth: Int,
     val effectiveNodeLimit: Int,
+    val truncated: Boolean = false,
 )
 
 /**
- * Builds the lineage graph around one work.
- *
- * A one-for-one port of the server's `db.get_lineage` (`db.py:1069`), which is
- * the canonical source; the recursive SQL there is rewritten as walks over
- * lists, but every judgment -- how far to climb, how far to descend, what to
- * count, what to leave out, in which order to return it -- is the server's.
- *
- * The rows come in as lists rather than through a DAO, the way
- * [LineagePlanner.plan] takes its parent node: the decision stays free of the
- * database, so the same function answers for the device and for a baked table
- * of expectations.
- *
- * The lineage tables on the device carry no `user_id` -- one device is one user
- * -- so the server's "and it belongs to the same user" predicate has no
- * counterpart here and is dropped. Dropping it is not the same as writing it as
- * always-true: there is no such column to compare.
+ * Builds the lineage graph around one work. Core selects the window; Android
+ * attaches its stored node metadata and counts children over the full graph.
  */
 object LineageGraph {
 
@@ -124,8 +113,8 @@ object LineageGraph {
      * @param nodes every `lineage_nodes` row the graph may draw on. Ancestors
      *   are climbed and child counts are taken over what is handed in, so a
      *   caller that pre-filters changes the answer.
-     * @param edges likewise for `lineage_edges`. The generation walk and the
-     *   child counts read all of them, not only the ones this call selects.
+     * @param edges likewise for `lineage_edges`. Child counts use the full list;
+     *   generation JNI receives selected edges and omitted ancestors are counted locally.
      * @param histories the history rows by `history_id`.
      * @return null when the focus node is not among [nodes], which is the
      *   server's `if focus is None: return None` (`db.py:1078`).
@@ -137,47 +126,39 @@ object LineageGraph {
         histories: Map<String, HistoryItemEntity> = emptyMap(),
         descendantDepth: Int = DEFAULT_DESCENDANT_DEPTH,
         nodeLimit: Int = DEFAULT_NODE_LIMIT,
+        pathOnly: Boolean = false,
     ): LineageGraphResult? {
-        val depth = effectiveDescendantDepth(descendantDepth)
-        val limit = effectiveNodeLimit(nodeLimit)
-
         val nodeById = nodes.associateBy { it.id }
         val focus = nodeById[focusNodeId] ?: return null
-
-        // `uq_lineage_primary_parent` makes the child the unique key, so a child
-        // has at most one parent edge and climbing is a walk, not a search.
         val edgeByChild = edges.associateBy { it.childNodeId }
-        val edgesByParent = edges.groupBy { it.parentNodeId }
         val edgeById = edges.associateBy { it.id }
-
-        // db.py:1081-1088 -- ancestors first, then whatever budget survives.
-        val ancestorIds = ancestorEdgeIds(focus.id, edgeByChild, limit - 1)
-        val remaining = maxOf(0, limit - 1 - ancestorIds.size)
-        val descendantIds = descendantEdgeIds(focus.id, edgesByParent, depth, remaining)
-        // db.py:1089 -- `dict.fromkeys`: deduplicated, first occurrence wins.
-        val selectedEdgeIds = LinkedHashSet<String>().apply {
-            addAll(ancestorIds)
-            addAll(descendantIds)
-        }
-        val selectedEdges = selectedEdgeIds.mapNotNull { edgeById[it] }
-
-        // db.py:1101-1104 -- the focus is in even when no edge touches it.
-        val nodeIds = LinkedHashSet<String>().apply {
-            add(focus.id)
-            selectedEdges.forEach {
-                add(it.parentNodeId)
-                add(it.childNodeId)
-            }
-        }
-        // db.py:1106 -- an id with no row simply produces no node.
-        val selectedNodes = nodeIds.mapNotNull { nodeById[it] }
+        val wireEdges = JSONArray()
+        edges.forEach { wireEdges.put(JSONObject().put("id", it.id).put("parent", it.parentNodeId).put("child", it.childNodeId)) }
+        val window = SavedWorkCore.call(JSONObject().put("action", "lineage_window").put("focus", focus.id)
+            .put("edges", wireEdges).put("descendant_depth", descendantDepth).put("node_limit", nodeLimit).put("path_only", pathOnly))
+        val ids = window.getJSONArray("nodes")
+        val selectedIds = (0 until ids.length()).map { ids.getString(it) }.toSet()
+        val selectedNodes = (0 until ids.length()).mapNotNull { nodeById[ids.getString(it)] }
+        val selectedWireEdges = window.getJSONArray("edges")
+        val selectedEdges = (0 until selectedWireEdges.length()).map { edgeById.getValue(selectedWireEdges.getJSONObject(it).getString("id")) }
 
         // db.py:1119-1127 -- counted over every edge, not over the selected
         // ones: a node the limit truncated still reports all of its children.
         val childCounts = edges.groupingBy { it.parentNodeId }.eachCount()
-        // db.py:1128 -- likewise the generation, which climbs to the root even
-        // when the node limit stopped the graph two steps below it.
-        val generations = LineageGenerations.count(selectedNodes.map { it.id }, edges).generations
+        // Preserve absolute generation even when the window omits ancestors.
+        val relative = LineageGenerations.count(selectedNodes.map { it.id }, selectedEdges).generations
+        // The window may start below the true root. Count its omitted ancestors
+        // locally, without sending the entire graph to the generation action.
+        var cursor = selectedIds.firstOrNull { id -> edgeByChild[id]?.parentNodeId !in selectedIds }
+        var offset = 0
+        val visited = selectedIds.toMutableSet()
+        while (cursor != null) {
+            val parent = edgeByChild[cursor]?.parentNodeId ?: break
+            if (!visited.add(parent)) { offset = 0; break }
+            offset++
+            cursor = parent
+        }
+        val generations = relative.mapValues { it.value + offset }
 
         val payloads = selectedNodes.map { node ->
             val childCount = childCounts[node.id] ?: 0
@@ -210,74 +191,14 @@ object LineageGraph {
         // easy to drop and hard to notice.
         return LineageGraphResult(
             focusNodeId = focus.id,
-            nodes = payloads.sortedWith(compareBy({ it.at }, { it.id })),
+            nodes = if (pathOnly) payloads else payloads.sortedWith(compareBy({ it.at }, { it.id })),
             edges = selectedEdges
                 .sortedWith(compareBy({ it.at }, { it.id }))
                 .map { toGraphEdge(it) },
-            effectiveDescendantDepth = depth,
-            effectiveNodeLimit = limit,
+            effectiveDescendantDepth = window.getInt("descendant_depth"),
+            effectiveNodeLimit = window.getInt("node_limit"),
+            truncated = window.getBoolean("truncated"),
         )
-    }
-
-    /**
-     * `_ancestor_edge_ids` (`db.py:971`): climb from the focus towards the root,
-     * at most [limit] edges.
-     *
-     * The recursive CTE there is a `UNION`, which both deduplicates and stops a
-     * cycle from looping forever; the set of seen edges does the same here.
-     */
-    private fun ancestorEdgeIds(
-        focusNodeId: String,
-        edgeByChild: Map<String, LineageEdgeEntity>,
-        limit: Int,
-    ): List<String> {
-        if (limit <= 0) return emptyList()
-        val ids = mutableListOf<String>()
-        val seen = mutableSetOf<String>()
-        var current = focusNodeId
-        while (ids.size < limit) {
-            val edge = edgeByChild[current] ?: break
-            if (!seen.add(edge.id)) break
-            ids.add(edge.id)
-            current = edge.parentNodeId
-        }
-        return ids
-    }
-
-    /**
-     * `_descendant_edge_ids` (`db.py:995`): descend [depth] generations from the
-     * focus, then `ORDER BY depth ASC, id ASC LIMIT :limit`.
-     *
-     * The CTE is a `UNION ALL`, so nothing deduplicates and the depth bound is
-     * what terminates it; the same is true of the loop below. The ordering
-     * matters because it decides which edges survive the limit, not merely how
-     * they are printed.
-     */
-    private fun descendantEdgeIds(
-        focusNodeId: String,
-        edgesByParent: Map<String, List<LineageEdgeEntity>>,
-        depth: Int,
-        limit: Int,
-    ): List<String> {
-        if (depth <= 0 || limit <= 0) return emptyList()
-        val found = mutableListOf<Pair<Int, LineageEdgeEntity>>()
-        var frontier = listOf(focusNodeId)
-        var level = 1
-        while (level <= depth && frontier.isNotEmpty()) {
-            val next = mutableListOf<String>()
-            for (parent in frontier) {
-                for (edge in edgesByParent[parent].orEmpty()) {
-                    found.add(level to edge)
-                    next.add(edge.childNodeId)
-                }
-            }
-            frontier = next
-            level += 1
-        }
-        return found
-            .sortedWith(compareBy({ it.first }, { it.second.id }))
-            .map { it.second.id }
-            .take(limit)
     }
 
     /**

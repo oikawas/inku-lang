@@ -111,7 +111,7 @@ class SingleAttemptModelEffectProvider(
             val cause: Throwable = if (modelId.startsWith("chatgpt:")) {
                 app.inku.mobile.llm.chatGptTransport("timeout").apply { initCause(timeout) }
             } else timeout
-            failed(identity, "transport_timeout", cause, elapsedMs(started))
+            failed(identity, classifyProviderFailure(JSONObject().put("kind", "deadline").put("rate_wait", false)), cause, elapsedMs(started))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
@@ -119,7 +119,7 @@ class SingleAttemptModelEffectProvider(
             if (error is ModelProviderHttpException) {
                 Log.w(PROVIDER_LOG_TAG, providerHttpErrorLine(tag, modelId, error))
             }
-            failed(identity, failureCode(error), error, elapsedMs(started))
+            failed(identity, classifyProviderFailure(providerFailureEvent(error)), error, elapsedMs(started))
         } finally {
             runCatching { onReceived(null) }
         }
@@ -157,31 +157,36 @@ class SingleAttemptModelEffectProvider(
             .put("failure", failure)
             .put("elapsed_ms", elapsedMs.toString())
 
-    // The core's failure classes. It retries every one within its budget but
-    // `provider_rejected`, so only a refusal that would repeat maps there. An
-    // [InkuFailure] is a configuration the reader has to change (no key, no
-    // base URL, an http URL, a model not downloaded): sending again cannot help.
-    private fun failureCode(error: Throwable): String = when (error) {
-        is InkuFailure -> "provider_rejected"
-        is MalformedProviderResponseException -> "malformed_payload"
-        is ProviderOutputLimitException -> "malformed_payload"
-        is ProviderRateLimitWaitException -> "rate_limited"
-        is app.inku.mobile.llm.ProviderBudgetRejectedException -> "rate_limited"
-        is app.inku.mobile.llm.ChatGptException -> error.failure
-        is ModelProviderHttpException -> error.failure ?: when {
-            error.statusCode == 429 -> "rate_limited"
-            error.statusCode >= 500 -> "transport_unavailable"
-            else -> "provider_rejected"
-        }
-        is SocketTimeoutException -> "transport_timeout"
-        is JSONException -> "malformed_payload"
-        is IOException -> "transport_unavailable"
-        is IllegalArgumentException -> "provider_rejected"
-        else -> "transport_unavailable"
-    }
-
     private fun elapsedMs(started: Long): Long =
         ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(0L)
+}
+
+internal fun providerFailureEvent(error: Throwable): JSONObject {
+    val event = JSONObject()
+    when (error) {
+        is app.inku.mobile.llm.ChatGptException -> event.put("kind", "classified").put("failure", error.failure)
+        is ModelProviderHttpException -> if (error.failure != null) {
+            event.put("kind", "classified").put("failure", error.failure)
+        } else {
+            // Unclassified HTTP failures originate in the OpenAI-compatible token-count path.
+            event.put("kind", "http").put("status", error.statusCode).put("format", "openai_chat").put("body", error.retryBody)
+        }
+        is ProviderRateLimitWaitException -> event.put("kind", "rate_limit_unavailable")
+        is app.inku.mobile.llm.ProviderBudgetRejectedException -> event.put("kind", "budget_rejected")
+        is app.inku.mobile.llm.ProviderRateStateException -> event.put("kind", "accounting_unavailable")
+        is MalformedProviderResponseException, is ProviderOutputLimitException, is JSONException -> event.put("kind", "malformed")
+        is InkuFailure, is IllegalArgumentException -> event.put("kind", "configuration")
+        is SocketTimeoutException -> event.put("kind", "timeout")
+        is IOException -> event.put("kind", "transport")
+        else -> event.put("kind", "unexpected")
+    }
+    return event
+}
+
+internal fun classifyProviderFailure(event: JSONObject): String {
+    val answer = app.inku.mobile.llm.SharedProviderWire.call(JSONObject().put("action", "classify_attempt_failure").put("event", event))
+    check(answer.getString("outcome") == "failure") { "provider failure classification refused" }
+    return answer.getString("failure")
 }
 
 /**

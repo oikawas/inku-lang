@@ -12,6 +12,7 @@ import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -19,6 +20,21 @@ import org.junit.Test
 
 /** The failure class the core receives decides whether it retries (server `pipeline_provider.py`). */
 class ProviderFailureCodeTest {
+    @Test
+    fun cancellationIsRethrownWithoutAProviderFailure() = runBlocking {
+        val cancelled = CancellationException("stop")
+        val provider = object : ModelProvider {
+            override val providerId = "fixture"
+            override suspend fun generate(request: ModelRequest): ModelResponse = throw cancelled
+        }
+        try {
+            SingleAttemptModelEffectProvider(provider).perform(ACTION.toString(), MODELS)
+            org.junit.Assert.fail("cancellation was returned as a provider failure")
+        } catch (actual: CancellationException) {
+            assertEquals("stop", actual.message)
+        }
+    }
+
     @Test
     fun aChatCompletionWithNullContentIsMalformedNotTheTextNull() = runBlocking {
         val provider = OpenAiCompatibleProvider("nvidia", NVIDIA_URL, "test-key") { url ->

@@ -7746,11 +7746,10 @@ internal fun launchShareIntent(context: Context, payload: SharePayload) {
 }
 
 private fun filterHistoryItems(history: List<HistoryListItem>, state: InkuUiState): List<HistoryListItem> {
-    val query = state.historySearchQuery.trim().lowercase()
-    val idSearch = if (query.isNotBlank()) app.inku.mobile.data.db.HistoryIdSearch.forQuery(query) else null
+    val plan = app.inku.mobile.data.db.LibrarySearchPlan.forQuery(state.historySearchQuery)
     return history.filter { item ->
         (!state.historyStarredOnly || item.starred) &&
-            (query.isBlank() || item.searchText.contains(query) || idSearch?.matches(item.id, query) == true)
+            plan.matches(item)
     }
 }
 

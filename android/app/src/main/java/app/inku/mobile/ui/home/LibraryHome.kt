@@ -141,12 +141,11 @@ internal fun filterAndSortLibraryItems(
     sortOrder: HistorySortOrder,
     revisionOnly: Boolean = false,
 ): List<HistoryListItem> {
-    val query = searchQuery.trim().lowercase()
-    val idSearch = if (query.isNotBlank()) HistoryIdSearch.forQuery(query) else null
+    val plan = app.inku.mobile.data.db.LibrarySearchPlan.forQuery(searchQuery)
     val filtered = history.filter { item ->
         (!starredOnly || item.starred) &&
             (!revisionOnly || item.forRevision) &&
-            (query.isBlank() || item.searchText.contains(query) || idSearch?.matches(item.id, query) == true)
+            plan.matches(item)
     }
     return when (sortOrder) {
         HistorySortOrder.NewestFirst -> filtered

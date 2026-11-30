@@ -229,8 +229,7 @@ impl LlmStage {
 /// visible DDL and the image review's drawing).
 pub const LOCAL_EFFECTS: [&str; 2] = ["commit_visible_normalized_ddl", "draw_image_review"];
 
-/// Caller-supplied hard bounds. The shipping defaults belong only to the
-/// `shipping_defaults` module; the execution machine holds none.
+/// Caller-supplied hard bounds; the execution machine holds no shipping defaults.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PromptLimits {

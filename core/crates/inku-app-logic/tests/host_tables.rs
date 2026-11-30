@@ -7,14 +7,14 @@ use inku_pipeline::provider_wire::provider_wire_json;
 use serde_json::{Value, json};
 
 const FIXTURES: [&str; 8] = [
-    include_str!("fixtures/declared-canvas-ratio.json"),
-    include_str!("fixtures/derivation-kinds.json"),
-    include_str!("fixtures/description-lock.json"),
-    include_str!("fixtures/effect-table.json"),
-    include_str!("fixtures/shipping-defaults.json"),
-    include_str!("fixtures/settings-rules.json"),
-    include_str!("fixtures/color-catalogs.json"),
-    include_str!("fixtures/batch-lines.json"),
+    include_str!("../../inku-pipeline/tests/fixtures/declared-canvas-ratio.json"),
+    include_str!("../../inku-pipeline/tests/fixtures/derivation-kinds.json"),
+    include_str!("../../inku-pipeline/tests/fixtures/description-lock.json"),
+    include_str!("../../inku-pipeline/tests/fixtures/effect-table.json"),
+    include_str!("../../inku-pipeline/tests/fixtures/shipping-defaults.json"),
+    include_str!("../../inku-pipeline/tests/fixtures/settings-rules.json"),
+    include_str!("../../inku-pipeline/tests/fixtures/color-catalogs.json"),
+    include_str!("../../inku-pipeline/tests/fixtures/batch-lines.json"),
 ];
 
 fn ask(entry: &str, request: &Value) -> Value {
@@ -25,7 +25,7 @@ fn ask(entry: &str, request: &Value) -> Value {
         "shipping_defaults" => {
             let map = request.as_object().expect("request object");
             let action = map["action"].as_str().expect("action");
-            let answered = inku_pipeline::shipping_defaults::answer(action, map)
+            let answered = inku_app_logic::shipping_defaults::answer(action, map)
                 .expect("a shipping defaults action");
             return answered.unwrap_or_else(
                 |refused| json!({"outcome": "refused", "code": refused.code, "reason": refused.reason}),

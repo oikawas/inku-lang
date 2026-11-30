@@ -4,6 +4,7 @@ members = [
     "crates/inku-display",
     "crates/inku-display-gpu",
     "crates/inku-pipeline",
+    "crates/inku-app-logic",
     "crates/inku-pipeline-uniffi",
     "crates/inku-score",
     "crates/inku-render",
@@ -29,6 +30,7 @@ license = "MIT"
 
 [workspace.dependencies]
 inku-ddl = { path = "crates/inku-ddl" }
+inku-app-logic = { path = "crates/inku-app-logic" }
 inku-display = { path = "crates/inku-display" }
 inku-pipeline = { path = "crates/inku-pipeline" }
 inku-score = { path = "crates/inku-score" }

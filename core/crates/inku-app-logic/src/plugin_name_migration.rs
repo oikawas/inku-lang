@@ -5,7 +5,6 @@ use inku_ddl::{
 };
 use serde_json::{Value, json};
 
-#[uniffi::export]
 pub fn migrate_plugin_names(input_bytes: Vec<u8>) -> Vec<u8> {
     let result = std::panic::catch_unwind(|| run(&input_bytes))
         .ok()

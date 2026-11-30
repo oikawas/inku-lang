@@ -1,0 +1,25 @@
+[package]
+name = "inku-app-logic"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Shared application rules for all hosts, outside the generation machine"
+publish = false
+
+[dependencies]
+inku-ddl.workspace = true
+inku-pipeline.workspace = true
+inku-score.workspace = true
+inku-render.workspace = true
+inku-svg-raster.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+flate2.workspace = true
+base64.workspace = true
+png.workspace = true
+sha2.workspace = true
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+sudachi.workspace = true

@@ -380,7 +380,6 @@ pub(crate) fn explain_all(
 }
 
 /// Explain withheld plugin sentences from a delivery's upstream diagnostics.
-#[uniffi::export]
 pub fn explain_plugin_diagnostics(input_bytes: Vec<u8>) -> Vec<u8> {
     catch_unwind(AssertUnwindSafe(|| run(&input_bytes)))
         .ok()

@@ -17,8 +17,8 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::core_boundary::{ResolvedPaletteColorDto, ResolvedPaletteDto};
 use crate::shipping_defaults::{Refused, refused};
+use inku_pipeline::core_boundary::{ResolvedPaletteColorDto, ResolvedPaletteDto};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -411,7 +411,7 @@ fn manifest(request: Request) -> Result<Value, Refused> {
             .expect("config object")
             .remove("catalog_seed");
     }
-    serde_json::from_value::<crate::machine::PipelineConfig>(config.clone())
+    serde_json::from_value::<inku_pipeline::machine::PipelineConfig>(config.clone())
         .map_err(|error| invalid(format!("config: {error}")))?;
     Ok(
         json!({"outcome":"ok","config":config,"color_maps":color_maps,"catalog_id":selected_id,

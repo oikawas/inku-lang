@@ -36,8 +36,8 @@ fn main() {
     let manifest: Value =
         serde_json::from_str(&fs::read_to_string(&manifest_path).expect("read manifest"))
             .expect("parse manifest");
-    let registry: Value = serde_json::from_str(&inku_pipeline_uniffi::canvas_registry())
-        .expect("parse canvas registry");
+    let registry: Value =
+        serde_json::from_str(&inku_app_logic::canvas_registry()).expect("parse canvas registry");
     fs::create_dir_all(&out_dir).expect("create output directory");
 
     for name in &cases {

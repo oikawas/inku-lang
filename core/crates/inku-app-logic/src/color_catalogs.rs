@@ -5,7 +5,7 @@ use serde_json::{Map, Value, json};
 
 use crate::shipping_defaults::{Refused, refused};
 
-const DATA: &str = include_str!("../data/color-catalogs.json");
+const DATA: &str = include_str!("../../inku-pipeline/data/color-catalogs.json");
 
 fn table() -> &'static Value {
     static TABLE: OnceLock<Value> = OnceLock::new();

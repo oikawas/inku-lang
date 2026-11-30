@@ -1,980 +1,286 @@
-//! UniFFI adapter for the pipeline's owned JSON byte boundary.
-
-use std::panic::{AssertUnwindSafe, catch_unwind};
-
-use inku_pipeline::protocol::{ProtocolError, error_bytes};
-
-mod description_groups;
-mod description_labels;
-#[cfg(not(target_os = "android"))]
-mod description_meter;
+//! UniFFI bindings for the shared application rules and pipeline.
 #[cfg(feature = "display")]
 mod display;
-mod macro_catalog;
-mod plugin_calls;
-mod plugin_diagnostics;
-mod plugin_name_migration;
-mod plugin_package;
-mod plugin_picture;
 mod raster;
-mod saijiki_migration;
-mod saved_work;
-mod standalone;
-mod zip_reader;
-
-pub use saved_work::{SAVED_WORK_CONTEXT_SCHEMA, saved_work, saved_work_bytes};
-
-pub use description_labels::pipeline_description;
-#[cfg(not(target_os = "android"))]
-pub use description_meter::count_description_meter;
 #[cfg(feature = "display")]
 pub use display::{
     DisplayComposite, DisplayFailure, DisplayImage, DisplayLayout, DisplayRect, DisplayRegion,
     DisplayRewrites, DisplayScene, display_api_version, display_detail_region, display_layout,
     display_tiles, prepare_display_scene,
 };
-pub use macro_catalog::resolve_macro_catalog;
-pub use plugin_calls::plugin_calls;
-pub use plugin_diagnostics::explain_plugin_diagnostics;
-pub use plugin_name_migration::migrate_plugin_names;
-pub use plugin_package::plugin_package;
+pub use inku_app_logic::{
+    SAVED_WORK_CONTEXT_SCHEMA, ddl_title_lines, description_group_key, description_hash,
+    description_label_spans, description_rewords, description_source_labels,
+    description_without_labels, image_review_svg_bytes, line_animation_bytes, pipeline_description,
+    provider_attempt_bytes, render_saved_with_svg_limit, run_progress_bytes, saved_work_bytes,
+    step_bytes, step_with_svg_limit, without_ddl_title_lines, work_title,
+    workpack_encode_line_bytes, workpack_encode_line_json, workpack_read_line_bytes,
+};
 pub use raster::{
     RasterFailure, RasterFonts, RasterFrame, RasterScene, prepare_raster_fonts,
     prepare_raster_scene, raster_api_version, rasterize_svg,
 };
-pub use saijiki_migration::{migrate_saijiki_v1, migrate_saijiki_v2, migrate_saijiki_v3};
-pub use standalone::{
-    compile_and_render_svg_limited, compile_document, line_animation, line_animation_bytes,
-};
-
-const BINDING_VERSION: &str = "1.1.0";
-const PROTOCOL_VERSION: &str = "1.0.0";
-
 uniffi::setup_scaffolding!();
-
-/// An internal panic at the shared core boundary.
 #[derive(Debug, uniffi::Error)]
 pub enum CoreCallFailure {
     InternalInvariant,
 }
-
 impl std::fmt::Display for CoreCallFailure {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("the core call panicked")
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the core call panicked")
     }
 }
-
 impl std::error::Error for CoreCallFailure {}
-
-fn guarded_core_call<T>(operation: impl FnOnce() -> T) -> Result<T, CoreCallFailure> {
-    catch_unwind(AssertUnwindSafe(operation)).map_err(|_| CoreCallFailure::InternalInvariant)
-}
-
-/// Advance one pipeline execution using only owned byte envelopes.
-#[uniffi::export]
-pub fn step(snapshot_bytes: Vec<u8>, input_envelope_bytes: Vec<u8>) -> Vec<u8> {
-    step_bytes(&snapshot_bytes, &input_envelope_bytes)
-}
-
-/// [`step`] over borrowed bytes, for a binding that need not copy them.
-pub fn step_bytes(snapshot_bytes: &[u8], input_envelope_bytes: &[u8]) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::byte_envelope::step_owned(snapshot_bytes, input_envelope_bytes)
-    }))
-    .unwrap_or_else(|_| error_bytes(ProtocolError::InternalInvariant))
-}
-
-/// Rust helper for the Server's CPython binding; existing UniFFI/JNI calls stay unchanged.
-pub fn step_with_svg_limit(
-    snapshot_bytes: &[u8],
-    input_envelope_bytes: &[u8],
-    max_svg_bytes: usize,
-) -> (Vec<u8>, Option<String>) {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::byte_envelope::step_owned_with_svg_limit(
-            snapshot_bytes,
-            input_envelope_bytes,
-            max_svg_bytes,
-        )
-    }))
-    .unwrap_or_else(|_| (error_bytes(ProtocolError::InternalInvariant), None))
-}
-
-/// Native hosts receive raw SVG independently of bounded metadata JSON.
-/// Validate its UTF-8 size before adopting the returned snapshot or result.
 #[derive(uniffi::Record)]
 pub struct NativeSvgOutput {
     pub json_bytes: Vec<u8>,
     pub svg: Option<String>,
 }
-
-impl From<(Vec<u8>, Option<String>)> for NativeSvgOutput {
-    fn from((json_bytes, svg): (Vec<u8>, Option<String>)) -> Self {
-        Self { json_bytes, svg }
+impl From<inku_app_logic::NativeSvgOutput> for NativeSvgOutput {
+    fn from(value: inku_app_logic::NativeSvgOutput) -> Self {
+        Self {
+            json_bytes: value.json_bytes,
+            svg: value.svg,
+        }
     }
 }
-
-pub(crate) fn native_svg_limit(max_svg_bytes: u64) -> Result<usize, NativeSvgOutput> {
-    // A host uses its 1–32 MiB generation setting, or the separate consumer
-    // envelope when recreating a stored work's export profile.
-    if max_svg_bytes == 0 || max_svg_bytes > inku_svg_raster::MAX_SVG_BYTES as u64 {
-        return Err(NativeSvgOutput {
-            json_bytes: saved_render_refusal("invalid_svg_limit", "invalid SVG byte allowance"),
-            svg: None,
-        });
-    }
-    Ok(max_svg_bytes as usize)
+#[derive(uniffi::Record)]
+pub struct WorkpackLineOutput {
+    pub line: Option<Vec<u8>>,
+    pub error: Option<Vec<u8>>,
 }
-
-/// Advance without escaping the SVG into the output JSON envelope.
+impl From<inku_app_logic::WorkpackLineOutput> for WorkpackLineOutput {
+    fn from(value: inku_app_logic::WorkpackLineOutput) -> Self {
+        Self {
+            line: value.line,
+            error: value.error,
+        }
+    }
+}
+#[uniffi::export]
+pub fn step(snapshot_bytes: Vec<u8>, input_envelope_bytes: Vec<u8>) -> Vec<u8> {
+    inku_app_logic::step(snapshot_bytes, input_envelope_bytes)
+}
 #[uniffi::export]
 pub fn step_svg_limited(
     snapshot_bytes: Vec<u8>,
     input_envelope_bytes: Vec<u8>,
     max_svg_bytes: u64,
 ) -> NativeSvgOutput {
-    match native_svg_limit(max_svg_bytes) {
-        Ok(limit) => step_with_svg_limit(&snapshot_bytes, &input_envelope_bytes, limit).into(),
-        Err(refusal) => refusal,
-    }
+    inku_app_logic::step_svg_limited(snapshot_bytes, input_envelope_bytes, max_svg_bytes).into()
 }
-
-/// Report the provider attempt in flight for a stored snapshot, so a host can
-/// show retry progress. The binding version is unchanged: this only adds a call.
 #[uniffi::export]
 pub fn provider_attempt(snapshot_bytes: Vec<u8>) -> Vec<u8> {
-    provider_attempt_bytes(&snapshot_bytes)
+    inku_app_logic::provider_attempt(snapshot_bytes)
 }
-
-/// [`provider_attempt`] over borrowed bytes, for a binding that need not copy them.
-pub fn provider_attempt_bytes(snapshot_bytes: &[u8]) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::byte_envelope::provider_attempt_owned(snapshot_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"invalid_snapshot"}"#.to_vec())
-}
-
-/// Read structured run progress from the sealed snapshot.
 #[uniffi::export]
 pub fn run_progress(snapshot_bytes: Vec<u8>) -> Vec<u8> {
-    run_progress_bytes(&snapshot_bytes)
+    inku_app_logic::run_progress(snapshot_bytes)
 }
-
-/// [`run_progress`] over borrowed bytes, for a binding that need not copy them.
-pub fn run_progress_bytes(snapshot_bytes: &[u8]) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::byte_envelope::run_progress_owned(snapshot_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"invalid_snapshot"}"#.to_vec())
-}
-
-/// Another composition read from a work's visible instructions (draw-system05):
-/// the request names the pipeline configuration, the source, the mode
-/// (`principled` or `chance`), the seed and the work. The answer carries the
-/// schema `inku.composition-recompose.v1` and either the recomposed source with
-/// the moves or the reason the work stays as it is; an unreadable request is
-/// `{"error": "invalid_request"}` and a panic `{"error": "internal_invariant"}`.
-/// The binding version is unchanged: this only adds a call.
 #[uniffi::export]
 pub fn recompose(input_bytes: Vec<u8>) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::recompose::recompose_json(&input_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
+    inku_app_logic::recompose(input_bytes)
 }
-
-/// Another touch written into a work's visible instructions (the author,
-/// 2026-10-14): the request names the pipeline configuration, the source and the
-/// tool asked for each sentence by its instruction index. The answer carries the
-/// schema `inku.touch-change.v1`, the sentences whose tool can change, the tools,
-/// and the rewritten source or the reason the work stays as it is; an unreadable
-/// request is `{"error": "invalid_request"}` and a panic
-/// `{"error": "internal_invariant"}`. The binding version is unchanged: this only
-/// adds a call.
 #[uniffi::export]
 pub fn retouch(input_bytes: Vec<u8>) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::retouch::retouch_json(&input_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
+    inku_app_logic::retouch(input_bytes)
 }
-
-/// The states of a work's completion ranges for the instruction editors (A3):
-/// the request names the pipeline configuration, the editor's source and the
-/// work's record (`completion_ranges`, schema `inku.completion-ranges.v1`). The
-/// answer carries the schema `inku.completion-range-states.v1` and, for each
-/// range the record knows, its place in UTF-8 and UTF-16 offsets and its state
-/// (`completed`, `numbers_changed` or `words_changed`); an unreadable request is
-/// `{"error": "invalid_request"}` and a panic `{"error": "internal_invariant"}`.
-/// The binding version is unchanged: this only adds a call.
 #[uniffi::export]
 pub fn completion_range_states(input_bytes: Vec<u8>) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::completion_ranges::completion_range_states_json(&input_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
+    inku_app_logic::completion_range_states(input_bytes)
 }
-
-/// The ranges the composition writes by name (schema `inku.composition-ranges.v1`):
-/// the hosts fold a written range whose words and numbers are one of them, and
-/// rename numbers the author edits. The binding version is unchanged: this only
-/// adds a call.
 #[uniffi::export]
 pub fn composition_ranges() -> String {
-    inku_pipeline::recompose::composition_ranges_json()
+    inku_app_logic::composition_ranges()
 }
-
-/// Composition names and bilingual summaries.
 #[uniffi::export]
 pub fn composition_names() -> String {
-    inku_pipeline::composition_names::composition_names_json()
+    inku_app_logic::composition_names()
 }
-
-/// Composition ancestry and derivation metadata.
 #[uniffi::export]
 pub fn composition_rules(input_bytes: Vec<u8>) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::composition_rules::composition_rules_json(&input_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
+    inku_app_logic::composition_rules(input_bytes)
 }
-
-/// Group visible saved works by their descriptions.
 #[uniffi::export]
 pub fn description_groups(input_bytes: Vec<u8>) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        description_groups::description_groups_json(&input_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
+    inku_app_logic::description_groups(input_bytes)
 }
-
-/// Count ordered lineage generations and optional tree maxima.
 #[uniffi::export]
 pub fn lineage_generations(input_bytes: Vec<u8>) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::lineage_generations::lineage_generations(&input_bytes)
-    }))
-    .unwrap_or_else(|_| {
-        br#"{"outcome":"refused","code":"invalid","reason":"internal_invariant"}"#.to_vec()
-    })
+    inku_app_logic::lineage_generations(input_bytes)
 }
-
 #[uniffi::export]
 pub fn workpack_read_line(line: Vec<u8>, line_number: u64) -> Vec<u8> {
-    workpack_read_line_bytes(&line, line_number)
+    inku_app_logic::workpack_read_line(line, line_number)
 }
-
-pub fn workpack_read_line_bytes(line: &[u8], line_number: u64) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::workpack::read_line(line, line_number)
-    }))
-    .unwrap_or_else(|_| WORKPACK_INVARIANT.to_vec())
-}
-
-const WORKPACK_INVARIANT: &[u8] =
-    br#"{"outcome":"refused","code":"invalid","reason":"internal_invariant"}"#;
-
 #[uniffi::export]
 pub fn workpack_plan(request: Vec<u8>) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| inku_pipeline::workpack::plan(&request)))
-        .unwrap_or_else(|_| WORKPACK_INVARIANT.to_vec())
+    inku_app_logic::workpack_plan(request)
 }
-
-#[derive(uniffi::Record)]
-pub struct WorkpackLineOutput {
-    pub line: Option<Vec<u8>>,
-    pub error: Option<Vec<u8>>,
-}
-
 #[uniffi::export]
 pub fn workpack_encode_line(request: Vec<u8>) -> WorkpackLineOutput {
-    workpack_encode_line_bytes(&request)
+    inku_app_logic::workpack_encode_line(request).into()
 }
-
-pub fn workpack_encode_line_bytes(request: &[u8]) -> WorkpackLineOutput {
-    let (line, error) = catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::workpack::encode_line(request)
-    }))
-    .unwrap_or_else(|_| (None, Some(WORKPACK_INVARIANT.to_vec())));
-    WorkpackLineOutput { line, error }
-}
-
-/// One JSON answer for hosts without a two-channel record (Android's JNI):
-/// `{"line":"<canonical line text>"}`, or the refusal or omit JSON as it is.
-pub fn workpack_encode_line_json(request: &[u8]) -> Vec<u8> {
-    let WorkpackLineOutput { line, error } = workpack_encode_line_bytes(request);
-    match line {
-        Some(line) => match String::from_utf8(line) {
-            Ok(text) => serde_json::to_vec(&serde_json::json!({"line": text}))
-                .expect("a line answer serializes"),
-            Err(_) => WORKPACK_INVARIANT.to_vec(),
-        },
-        None => error.unwrap_or_else(|| WORKPACK_INVARIANT.to_vec()),
-    }
-}
-
-/// The refinements that change one part of a saved Score (touches, support,
-/// color arrangement): one JSON request with an `action`, one JSON answer
-/// (`inku.saved-variants.v1`). A panic answers `{"error": "internal_invariant"}`.
 #[uniffi::export]
 pub fn saved_variants(input_bytes: Vec<u8>) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::saved_variants::saved_variants_json(&input_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
+    inku_app_logic::saved_variants(input_bytes)
 }
-
-/// One JSON request and answer (`inku.chunk-moves.v1`) for the `units`,
-/// `boxes`, and `place` actions.
-/// A panic answers `{"error": "internal_invariant"}`.
 #[uniffi::export]
 pub fn chunk_moves(input_bytes: Vec<u8>) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::chunk_moves::chunk_moves_json(&input_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
+    inku_app_logic::chunk_moves(input_bytes)
 }
-
-/// The composition's theses to choose from (step 4 of the thesis handle,
-/// 2026-11-14): one JSON request with an `action` (`request`, `answer`), one
-/// JSON answer (`inku.composition-theses.v1`). The host sends the request and
-/// passes the answer back. The binding version is unchanged: this only adds a
-/// call. A panic answers `{"error": "internal_invariant"}`.
 #[uniffi::export]
 pub fn composition_theses(input_bytes: Vec<u8>) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::composition_theses::composition_theses_json(&input_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
+    inku_app_logic::composition_theses(input_bytes)
 }
-
-/// A provider request's bytes and what its answer says: one JSON request with
-/// an `action` (`pipeline_request`, `pipeline_response`, `text_request`,
-/// `text_response`), one JSON answer (`inku.provider-wire.v1`). The host adds
-/// the key under the header the answer names, sends, and passes the status and
-/// body back. A panic answers `{"error": "internal_invariant"}`.
 #[uniffi::export]
 pub fn provider_wire(input_bytes: Vec<u8>) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::provider_wire::provider_wire_json(&input_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
+    inku_app_logic::provider_wire(input_bytes)
 }
-
-/// Shared model catalog and selection decisions.
 #[uniffi::export]
 pub fn model_catalog(input_bytes: Vec<u8>) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::model_catalog::model_catalog_json(&input_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
+    inku_app_logic::model_catalog(input_bytes)
 }
-
-/// Host-independent provider admission decisions and state transitions.
 #[uniffi::export]
 pub fn provider_admission(input_bytes: Vec<u8>) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::provider_admission::provider_admission_json(&input_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
+    inku_app_logic::provider_admission(input_bytes)
 }
-
-/// How a host prepares the image a work is written from and the drawing it
-/// shows beside it (`inku.image-input-policy.v1`, 2026-10-24). The Server's
-/// CPython binding and Android's JNI call it, and macOS through UniFFI
-/// (2026-10-27, for its image tab). The binding version is unchanged: this only
-/// adds a call.
 #[uniffi::export]
 pub fn image_input_policy() -> String {
-    inku_pipeline::image_ddl::image_input_policy_json()
+    inku_app_logic::image_input_policy()
 }
-
-/// The canvas of an image a host is about to send: `{"original": [width,
-/// height]}` in, `inku.image-canvas.v1` (the size to send it at, the ratio its
-/// DDL declares, the nearest paper) or `{"error": "invalid_request"}` out. A
-/// panic answers `{"error": "internal_invariant"}`. Called as
-/// [`image_input_policy`] is.
 #[uniffi::export]
 pub fn image_canvas(input_bytes: Vec<u8>) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::image_ddl::image_canvas_json(&input_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
+    inku_app_logic::image_canvas(input_bytes)
 }
-
-/// The SVG a host makes the `draw_image_review` drawing from, for a stored
-/// snapshot waiting for it: `{"options", "clip", "max_svg_bytes"?}` in,
-/// `{"svg"}` or `{"error"}` out. A panic answers `{"error":
-/// "internal_invariant"}`. Called as [`image_input_policy`] is.
 #[uniffi::export]
 pub fn image_review_svg(snapshot_bytes: Vec<u8>, request_bytes: Vec<u8>) -> Vec<u8> {
-    image_review_svg_bytes(&snapshot_bytes, &request_bytes)
+    inku_app_logic::image_review_svg(snapshot_bytes, request_bytes)
 }
-
-/// [`image_review_svg`] over borrowed bytes, for a binding that need not copy them.
-pub fn image_review_svg_bytes(snapshot_bytes: &[u8], request_bytes: &[u8]) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::byte_envelope::image_review_svg_owned(snapshot_bytes, request_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
-}
-
-/// The experimental 3D viewer's input (`inku.ddl3d.v1`, Web `snapshot()`):
-/// `{"score": "<stored Score text>", "metadata": "<stored render metadata
-/// text>"}` in, `{"json": "<input>"}` or `{"error": "<reason>"}` out. A panic
-/// answers `{"error": "internal_invariant"}`.
 #[uniffi::export]
 pub fn ddl3d_snapshot(input_bytes: Vec<u8>) -> Vec<u8> {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::ddl3d::snapshot_json(&input_bytes)
-    }))
-    .unwrap_or_else(|_| br#"{"error":"internal_invariant"}"#.to_vec())
+    inku_app_logic::ddl3d_snapshot(input_bytes)
 }
-
-/// A description's identity `dh1`, as Server's `identity.description_hash`
-/// computes it. Every host asks this one copy so stored identities agree.
-pub fn description_hash(text: String) -> String {
-    inku_pipeline::identity::description_hash(&text)
-}
-
 #[uniffi::export(name = "description_hash")]
 pub fn description_hash_export(text: String) -> Result<String, CoreCallFailure> {
-    guarded_core_call(|| description_hash(text))
+    inku_app_logic::description_hash_export(text).map_err(|_| CoreCallFailure::InternalInvariant)
 }
-
-/// A history item's render identity `rh3`, or `None` when the item is not a
-/// JSON object Python's `json.loads` would read.
 #[uniffi::export]
 pub fn render_hash(item_json: String) -> Option<String> {
-    guarded_core_call(|| inku_pipeline::identity::render_hash(&item_json).ok())
-        .ok()
-        .flatten()
+    inku_app_logic::render_hash(item_json)
 }
-
-/// The canonical JSON Server hashes (`json.dumps(sort_keys=True,
-/// separators=(",", ":"), ensure_ascii=False)`), or `None` for invalid JSON.
 #[uniffi::export]
 pub fn canonical_json(value_json: String) -> Option<String> {
-    guarded_core_call(|| inku_pipeline::identity::canonical_json(&value_json).ok())
-        .ok()
-        .flatten()
+    inku_app_logic::canonical_json(value_json)
 }
-
-/// The instruction language (`"ja"` or `"en"`) for `text`, or `None` when the
-/// request or the fallback is not a supported code.
 #[uniffi::export]
 pub fn resolve_instruction_language(
     text: String,
     requested: Option<String>,
     fallback: String,
 ) -> Option<String> {
-    guarded_core_call(|| {
-        inku_ddl::resolve_instruction_language(&text, requested.as_deref(), &fallback)
-            .ok()
-            .map(|language| language.as_str().to_owned())
-    })
-    .ok()
-    .flatten()
+    inku_app_logic::resolve_instruction_language(text, requested, fallback)
 }
-
-/// A requested language code (`"auto"`, `"ja"` or `"en"`) normalized as
-/// Python's `(value or default).strip().lower()`, or `None` when unsupported.
 #[uniffi::export]
 pub fn normalize_instruction_language(
     value: Option<String>,
     default_language: String,
 ) -> Option<String> {
-    guarded_core_call(|| {
-        inku_ddl::normalize_instruction_language(value.as_deref(), &default_language)
-            .ok()
-            .map(|language| language.as_str().to_owned())
-    })
-    .ok()
-    .flatten()
+    inku_app_logic::normalize_instruction_language(value, default_language)
 }
-
-/// The description with its labels removed, as every layer reads it.
-pub fn description_without_labels(text: String) -> String {
-    description_labels::pipeline_description(&text)
-}
-
 #[uniffi::export(name = "description_without_labels")]
 pub fn description_without_labels_export(text: String) -> Result<String, CoreCallFailure> {
-    guarded_core_call(|| description_without_labels(text))
+    inku_app_logic::description_without_labels_export(text)
+        .map_err(|_| CoreCallFailure::InternalInvariant)
 }
-
-/// The title kept for `text`, as `{"title": "..."}` or `{"title": null}` (no
-/// title), or `{"error": "too_long" | "control_character"}` (2026-11-28).
-pub fn work_title(text: String) -> String {
-    match inku_pipeline::work_title::normalize_work_title(&text) {
-        Ok(title) => serde_json::json!({ "title": title }),
-        Err(error) => serde_json::json!({ "error": error }),
-    }
-    .to_string()
-}
-
 #[uniffi::export(name = "work_title")]
 pub fn work_title_export(text: String) -> Result<String, CoreCallFailure> {
-    guarded_core_call(|| work_title(text))
+    inku_app_logic::work_title_export(text).map_err(|_| CoreCallFailure::InternalInvariant)
 }
-
-/// The labels' ranges as `[[start, end, kind], ...]` JSON, in Unicode scalar offsets.
-pub fn description_label_spans(text: String) -> String {
-    description_labels::description_label_spans(&text)
-}
-
 #[uniffi::export(name = "description_label_spans")]
 pub fn description_label_spans_export(text: String) -> Result<String, CoreCallFailure> {
-    guarded_core_call(|| description_label_spans(text))
+    inku_app_logic::description_label_spans_export(text)
+        .map_err(|_| CoreCallFailure::InternalInvariant)
 }
-
-/// The library's "by description" key (`dg1:…`), or "" when nothing is left.
-pub fn description_group_key(text: String) -> String {
-    description_labels::description_group_key(&text)
-}
-
 #[uniffi::export(name = "description_group_key")]
 pub fn description_group_key_export(text: String) -> Result<String, CoreCallFailure> {
-    guarded_core_call(|| description_group_key(text))
+    inku_app_logic::description_group_key_export(text)
+        .map_err(|_| CoreCallFailure::InternalInvariant)
 }
-
-/// Title lines in Unicode scalar offsets, as JSON.
-pub fn ddl_title_lines(source: String) -> String {
-    let mut byte_cursor = 0;
-    let mut scalar_cursor = 0;
-    let titles: Vec<_> = inku_ddl::ddl_title_lines(&source)
-        .into_iter()
-        .map(|title| {
-            scalar_cursor += source[byte_cursor..title.span.start_byte].chars().count();
-            let start = scalar_cursor;
-            scalar_cursor += source[title.span.start_byte..title.span.end_byte]
-                .chars()
-                .count();
-            byte_cursor = title.span.end_byte;
-            serde_json::json!([start, scalar_cursor, title.name])
-        })
-        .collect();
-    serde_json::Value::Array(titles).to_string()
-}
-
 #[uniffi::export(name = "ddl_title_lines")]
 pub fn ddl_title_lines_export(source: String) -> Result<String, CoreCallFailure> {
-    guarded_core_call(|| ddl_title_lines(source))
+    inku_app_logic::ddl_title_lines_export(source).map_err(|_| CoreCallFailure::InternalInvariant)
 }
-
-/// The DDL source without its title lines.
-pub fn without_ddl_title_lines(source: String) -> String {
-    inku_ddl::without_ddl_title_lines(&source)
-}
-
 #[uniffi::export(name = "without_ddl_title_lines")]
 pub fn without_ddl_title_lines_export(source: String) -> Result<String, CoreCallFailure> {
-    guarded_core_call(|| without_ddl_title_lines(source))
+    inku_app_logic::without_ddl_title_lines_export(source)
+        .map_err(|_| CoreCallFailure::InternalInvariant)
 }
-
-/// Source comment contents as a JSON array.
-pub fn description_source_labels(text: String) -> String {
-    description_labels::description_source_labels(&text)
-}
-
 #[uniffi::export(name = "description_source_labels")]
 pub fn description_source_labels_export(text: String) -> Result<String, CoreCallFailure> {
-    guarded_core_call(|| description_source_labels(text))
+    inku_app_logic::description_source_labels_export(text)
+        .map_err(|_| CoreCallFailure::InternalInvariant)
 }
-
-/// Whether the words read by the pipeline differ.
-pub fn description_rewords(text: String, description: String) -> bool {
-    description_labels::description_rewords(&text, &description)
-}
-
 #[uniffi::export(name = "description_rewords")]
 pub fn description_rewords_export(
     text: String,
     description: String,
 ) -> Result<bool, CoreCallFailure> {
-    guarded_core_call(|| description_rewords(text, description))
+    inku_app_logic::description_rewords_export(text, description)
+        .map_err(|_| CoreCallFailure::InternalInvariant)
 }
-
-#[cfg(test)]
-mod shared_title_cases {
-    #[test]
-    fn title_lines_match_shared_cases() {
-        let table: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../../server/tests/data/ddl-title-cases.json"
-        ))
-        .expect("shared title cases");
-        let cases = table["cases"].as_array().expect("cases");
-        assert!(!cases.is_empty());
-        for case in cases {
-            let text = case["text"].as_str().unwrap().to_owned();
-            let lines: serde_json::Value =
-                serde_json::from_str(&super::ddl_title_lines(text.clone())).unwrap();
-            assert_eq!(lines, case["lines"], "{}", case["why"]);
-            assert_eq!(
-                super::without_ddl_title_lines(text),
-                case["without"].as_str().unwrap(),
-                "{}",
-                case["why"]
-            );
-        }
-    }
-}
-
-/// Report the fixed binding and byte-protocol versions as stable JSON.
 #[uniffi::export]
 pub fn version_report() -> String {
-    format!(r#"{{"binding_version":"{BINDING_VERSION}","protocol_version":"{PROTOCOL_VERSION}"}}"#)
+    inku_app_logic::version_report()
 }
-
-/// The newest Score version this core reads and writes (the Server's `/api/info` `score_version`).
-/// Kept out of `version_report`, which hosts compare whole.
 #[uniffi::export]
 pub fn score_version() -> String {
-    inku_score::ScoreEdition::LATEST.as_str().to_owned()
+    inku_app_logic::score_version()
 }
-
-/// Share the canonical registry with host settings and compatibility adapters.
 #[uniffi::export]
 pub fn canvas_registry() -> String {
-    let bytes = inku_score::canvas_format_registry_canonical_json_bytes()
-        .expect("static canvas registry serializes");
-    let registry = String::from_utf8(bytes).expect("canonical JSON is UTF-8");
-    let digest =
-        inku_score::canvas_format_registry_digest().expect("static canvas registry has a digest");
-    format!(r#"{{"registry":{registry},"digest":"{digest}"}}"#)
+    inku_app_logic::canvas_registry()
 }
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct PaletteInput {
-    color_map: std::collections::BTreeMap<String, String>,
-    catalog_id: String,
-    render_seed: Option<String>,
-    background: inku_score::Color,
-}
-
-/// Resolve host catalog data through the existing shared palette algorithm.
 #[uniffi::export]
 pub fn resolve_palette(input_bytes: Vec<u8>) -> Vec<u8> {
-    fn resolve(input_bytes: &[u8]) -> Option<Vec<u8>> {
-        if input_bytes.len() > 65_536 {
-            return None;
-        }
-        let input: PaletteInput = serde_json::from_slice(input_bytes).ok()?;
-        let seed = input
-            .render_seed
-            .map(|seed| seed.parse::<i128>())
-            .transpose()
-            .ok()?;
-        let palette = inku_render::palette::work_palette_context(
-            &input.color_map,
-            seed,
-            Some(&input.catalog_id),
-            input.background,
-        )
-        .ok()?;
-        let dto = |color: inku_score::ResolvedPaletteColor| {
-            inku_pipeline::core_boundary::ResolvedPaletteColorDto {
-                abstract_color: color.abstract_color(),
-                concrete_rgb: color.concrete_rgb(),
-                oklch_lightness: color.oklch_lightness(),
-            }
-        };
-        serde_json::to_vec(&inku_pipeline::core_boundary::ResolvedPaletteDto {
-            background: dto(palette.background()),
-            black: dto(palette.black()),
-            white: dto(palette.white()),
-            observations: palette.observations().map(|colors| colors.map(dto)),
-            paints: None,
-        })
-        .ok()
-    }
-    catch_unwind(AssertUnwindSafe(|| resolve(&input_bytes)))
-        .ok()
-        .flatten()
-        .unwrap_or_else(|| br#"{"error":"invalid_palette_input"}"#.to_vec())
+    inku_app_logic::resolve_palette(input_bytes)
 }
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SavedRenderInput {
-    request: inku_render::types::RenderRequest,
-    hard_policy: inku_score::HardResourcePolicy,
-    operational_budget: inku_score::OperationalResourceBudget,
-    clip: inku_pipeline::core_boundary::ClipPolicy,
-}
-
-const MAX_SAVED_RENDER_INPUT_BYTES: usize = 16 * 1024 * 1024;
-// Only the added Server transport caps metadata JSON; the old ABI is unchanged.
-const MAX_SAVED_RENDER_METADATA_BYTES: usize = 64 * 1024 * 1024;
-
-/// The stable code a host receives when the core does not draw a saved Score.
-///
-/// `invalid_saved_performance` stays the code for input the core cannot read
-/// or authorize, so hosts that knew only that code keep working.
-fn saved_render_error_code(error: &inku_pipeline::core_boundary::BoundaryError) -> &'static str {
-    use inku_pipeline::core_boundary::BoundaryError;
-    use inku_render::render::RenderError;
-    let BoundaryError::Render(error) = error else {
-        return "invalid_saved_performance";
-    };
-    match error {
-        RenderError::ResourceAuthority(_) => "resource_authority",
-        RenderError::CheckedPerformance(_) => "performance_stopped",
-        RenderError::Mark(_) | RenderError::InvalidCanvas | RenderError::InvalidScore(_) => {
-            "invalid_score"
-        }
-        RenderError::MarkTooLarge { .. } => "mark_too_large",
-        RenderError::OutputTooLarge { .. } => "output_too_large",
-        RenderError::NonFiniteSvg { .. } => "non_finite_value",
-    }
-}
-
-/// Replay a saved Score using independently authorized host resource limits.
-///
-/// A refusal is `{"error": code, "message": reason}`: the code is stable, and
-/// the message is the core's own reason, for logs. A panic becomes
-/// `internal_invariant`. The binding version is unchanged: this only adds codes.
 #[uniffi::export]
 pub fn render_saved(input_bytes: Vec<u8>) -> Vec<u8> {
-    fn refusal(code: &str, message: &str) -> Vec<u8> {
-        serde_json::to_vec(&serde_json::json!({ "error": code, "message": message }))
-            .expect("two strings serialize")
-    }
-    fn render(input_bytes: &[u8]) -> Vec<u8> {
-        if input_bytes.len() > MAX_SAVED_RENDER_INPUT_BYTES {
-            return refusal("invalid_saved_performance", "input is larger than 16 MiB");
-        }
-        let input: SavedRenderInput = match serde_json::from_slice(input_bytes) {
-            Ok(input) => input,
-            Err(error) => return refusal("invalid_saved_performance", &error.to_string()),
-        };
-        match inku_pipeline::core_boundary::render_saved_score(
-            input.request,
-            &input.hard_policy,
-            input.operational_budget,
-            input.clip,
-        ) {
-            Ok(output) => serde_json::to_vec(&output)
-                .unwrap_or_else(|error| refusal("invalid_saved_performance", &error.to_string())),
-            Err(error) => refusal(saved_render_error_code(&error), &error.to_string()),
-        }
-    }
-    catch_unwind(AssertUnwindSafe(|| render(&input_bytes)))
-        .unwrap_or_else(|_| refusal("internal_invariant", "the core panicked"))
+    inku_app_logic::render_saved(input_bytes)
 }
-
-fn saved_render_refusal(code: &str, message: &str) -> Vec<u8> {
-    serde_json::to_vec(&serde_json::json!({ "error": code, "message": message }))
-        .expect("two strings serialize")
-}
-
-fn separated_saved_output(
-    mut output: inku_render::types::RenderOutput,
-    max_metadata_bytes: usize,
-) -> (Vec<u8>, Option<String>) {
-    let svg = std::mem::take(&mut output.svg);
-    match serde_json::to_vec(&output) {
-        Ok(bytes) if bytes.len() <= max_metadata_bytes => (bytes, Some(svg)),
-        Ok(_) => (
-            saved_render_refusal(
-                "invalid_saved_performance",
-                "render metadata exceeds its byte limit",
-            ),
-            None,
-        ),
-        Err(error) => (
-            saved_render_refusal("invalid_saved_performance", &error.to_string()),
-            None,
-        ),
-    }
-}
-
-/// Server replay transport keeps raw SVG outside bounded non-SVG JSON.
-/// The runtime value raises only intermediate allowance; the host checks final bytes.
-pub fn render_saved_with_svg_limit(
-    input_bytes: Vec<u8>,
-    max_svg_bytes: usize,
-) -> (Vec<u8>, Option<String>) {
-    catch_unwind(AssertUnwindSafe(|| {
-        if input_bytes.len() > MAX_SAVED_RENDER_INPUT_BYTES {
-            return (
-                saved_render_refusal("invalid_saved_performance", "input is larger than 16 MiB"),
-                None,
-            );
-        }
-        let input: SavedRenderInput = match serde_json::from_slice(&input_bytes) {
-            Ok(input) => input,
-            Err(error) => {
-                return (
-                    saved_render_refusal("invalid_saved_performance", &error.to_string()),
-                    None,
-                );
-            }
-        };
-        match inku_pipeline::core_boundary::render_saved_score_with_svg_limit(
-            input.request,
-            &input.hard_policy,
-            input.operational_budget,
-            input.clip,
-            max_svg_bytes,
-        ) {
-            Ok(output) => separated_saved_output(output, MAX_SAVED_RENDER_METADATA_BYTES),
-            Err(error) => (
-                saved_render_refusal(saved_render_error_code(&error), &error.to_string()),
-                None,
-            ),
-        }
-    }))
-    .unwrap_or_else(|_| {
-        (
-            saved_render_refusal("internal_invariant", "the core panicked"),
-            None,
-        )
-    })
-}
-
-/// Replay through the same separated transport used by native pipeline steps.
 #[uniffi::export]
 pub fn render_saved_svg_limited(input_bytes: Vec<u8>, max_svg_bytes: u64) -> NativeSvgOutput {
-    match native_svg_limit(max_svg_bytes) {
-        Ok(limit) => render_saved_with_svg_limit(input_bytes, limit).into(),
-        Err(refusal) => refusal,
-    }
+    inku_app_logic::render_saved_svg_limited(input_bytes, max_svg_bytes).into()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn run_progress_refuses_unreadable_snapshot_at_binding_boundary() {
-        assert_eq!(
-            run_progress(b"invalid".to_vec()),
-            br#"{"error":"invalid_snapshot"}"#
-        );
-    }
-
-    fn small_saved_input() -> Vec<u8> {
-        let budget = inku_score::ResourceBudget {
-            maximum: inku_score::ResourceDemand {
-                primitive_marks: 400,
-                object_templates: 64,
-                ..inku_score::ResourceDemand::default()
-            },
-        };
-        serde_json::to_vec(&serde_json::json!({
-            "request": {
-                "score": {"version": "0.12.0", "instructions": [{"primitive": "circle",
-                    "center": [0.5, 0.5], "radius": 0.05}]},
-                "options": {"resolved_color_map": {}, "catalog_id": null,
-                    "canvas": {"width": 1000.0, "height": 1000.0},
-                    "canvas_aspect_id": "square", "svg_profile": "display",
-                    "render_seed": 7, "composition_seed": null, "wild": false},
-            },
-            "hard_policy": inku_score::HardResourcePolicy { identity: "test".to_owned(), budget },
-            "operational_budget": inku_score::OperationalResourceBudget(budget),
-            "clip": {"tolerance_pixels": 0.1, "max_nodes": "1000", "max_path_elements": "1000",
-                "max_flattened_points": "1000", "max_work": "1000", "max_output_vertices": "1000"},
-        }))
-        .unwrap()
-    }
-
-    #[test]
-    fn svg_limit_saved_transport_keeps_old_svg_and_metadata() {
-        let input = small_saved_input();
-        let old = render_saved(input.clone());
-        let old_value: serde_json::Value = serde_json::from_slice(&old).unwrap();
-        assert!(old_value.get("error").is_none(), "{old_value}");
-        let NativeSvgOutput {
-            json_bytes: bytes,
-            svg,
-        } = render_saved_svg_limited(input, 32 << 20);
-        let mut separated: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(separated["svg"], "");
-        assert_eq!(svg.as_deref(), old_value["svg"].as_str());
-        separated["svg"] = serde_json::json!(svg.unwrap());
-        assert_eq!(separated, old_value);
-    }
-
-    #[test]
-    fn svg_limit_native_entries_reject_unbounded_allowances_without_svg() {
-        for limit in [0, inku_svg_raster::MAX_SVG_BYTES as u64 + 1, u64::MAX] {
-            let outputs = [
-                step_svg_limited(vec![], vec![], limit),
-                render_saved_svg_limited(vec![], limit),
-            ];
-            for output in outputs {
-                assert!(output.svg.is_none());
-                let value: serde_json::Value = serde_json::from_slice(&output.json_bytes).unwrap();
-                assert_eq!(value["error"], "invalid_svg_limit");
-            }
-        }
-    }
-
-    #[test]
-    fn svg_limit_saved_metadata_cap_excludes_svg_and_still_refuses_metadata() {
-        let old = render_saved(small_saved_input());
-        let mut output: inku_render::types::RenderOutput = serde_json::from_slice(&old).unwrap();
-        let raw = "<svg data-x=\"\\\">\n墨\u{0000}</svg>".repeat(32);
-        output.svg = raw.clone();
-        let (bytes, svg) = separated_saved_output(output.clone(), MAX_SAVED_RENDER_METADATA_BYTES);
-        assert_eq!(svg.as_deref(), Some(raw.as_str()));
-        assert!(serde_json::to_vec(&output).unwrap().len() > bytes.len() + raw.len());
-        assert_eq!(
-            separated_saved_output(output.clone(), bytes.len()).1,
-            Some(raw)
-        );
-        let (error, svg) = separated_saved_output(output, bytes.len() - 1);
-        assert_eq!(svg, None);
-        assert_eq!(
-            serde_json::from_slice::<serde_json::Value>(&error).unwrap()["error"],
-            "invalid_saved_performance"
-        );
-        let (error, svg) = render_saved_with_svg_limit(b"{".to_vec(), 32 << 20);
-        assert_eq!(svg, None);
-        assert_eq!(
-            serde_json::from_slice::<serde_json::Value>(&error).unwrap()["error"],
-            "invalid_saved_performance"
-        );
-    }
-
-    #[test]
-    fn a_saved_render_refusal_names_its_reason() {
-        // One code for every refusal left the host unable to tell a mark too
-        // large from a budget exceeded or unreadable input.
-        let budget = inku_score::ResourceBudget {
-            maximum: inku_score::ResourceDemand {
-                primitive_marks: 400,
-                object_templates: 64,
-                ..inku_score::ResourceDemand::default()
-            },
-        };
-        let input = serde_json::json!({
-            "request": {
-                "score": {"version": "0.12.0", "instructions": [{"primitive": "circle",
-                    "center": [0.5, 0.5], "radius": 10, "surface": {"texture": "wash"}}]},
-                "options": {"resolved_color_map": {}, "catalog_id": null,
-                    "canvas": {"width": 1000.0, "height": 1000.0},
-                    "canvas_aspect_id": "square", "svg_profile": "display",
-                    "render_seed": 7, "composition_seed": null, "wild": false},
-            },
-            "hard_policy": inku_score::HardResourcePolicy { identity: "test".to_owned(), budget },
-            "operational_budget": inku_score::OperationalResourceBudget(budget),
-            "clip": {"tolerance_pixels": 0.1, "max_nodes": "1000", "max_path_elements": "1000",
-                "max_flattened_points": "1000", "max_work": "1000", "max_output_vertices": "1000"},
-        });
-        let refusal = |bytes: Vec<u8>| {
-            let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-            value["error"].as_str().unwrap_or("drawn").to_owned()
-        };
-        assert_eq!(
-            refusal(render_saved(serde_json::to_vec(&input).unwrap())),
-            "mark_too_large"
-        );
-        assert_eq!(
-            refusal(render_saved(b"{".to_vec())),
-            "invalid_saved_performance"
-        );
-    }
+macro_rules! bytes_exports { ($($name:ident),* $(,)?) => { $(#[uniffi::export] pub fn $name(input_bytes: Vec<u8>) -> Vec<u8> { inku_app_logic::$name(input_bytes) })* }; }
+bytes_exports!(
+    saved_work,
+    resolve_macro_catalog,
+    explain_plugin_diagnostics,
+    migrate_plugin_names,
+    plugin_package,
+    migrate_saijiki_v1,
+    migrate_saijiki_v2,
+    migrate_saijiki_v3,
+    line_animation,
+    compile_document
+);
+#[uniffi::export]
+pub fn plugin_calls(bytes: Vec<u8>) -> Vec<u8> {
+    inku_app_logic::plugin_calls(bytes)
+}
+#[uniffi::export]
+pub fn compile_and_render_svg_limited(input_bytes: Vec<u8>, max_svg_bytes: u64) -> NativeSvgOutput {
+    inku_app_logic::compile_and_render_svg_limited(input_bytes, max_svg_bytes).into()
+}
+#[cfg(not(target_os = "android"))]
+#[uniffi::export]
+pub fn count_description_meter(
+    text: String,
+    language_code: String,
+    dictionary_directory: String,
+) -> Vec<u8> {
+    inku_app_logic::count_description_meter(text, language_code, dictionary_directory)
 }

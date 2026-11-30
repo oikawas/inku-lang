@@ -2057,7 +2057,7 @@ const WRITTEN_DDL_ANSWER_TOKENS: i64 = 16384;
 /// effect with, before the thinking room `pipeline_request` adds, and the class
 /// a host's own setting for it is named by. Each host chose this itself until
 /// 2026-11-27, and the copies drifted.
-pub(crate) fn answer_budget(tag: &str) -> Option<(&'static str, i64)> {
+pub fn answer_budget(tag: &str) -> Option<(&'static str, i64)> {
     use crate::prompts::LlmStage;
     let stage: LlmStage = serde_json::from_value(serde_json::Value::String(tag.to_owned())).ok()?;
     Some(match stage {

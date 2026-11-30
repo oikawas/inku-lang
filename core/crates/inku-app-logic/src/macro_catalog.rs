@@ -435,7 +435,6 @@ fn resolve(input_bytes: &[u8]) -> Result<CatalogOutput, ()> {
 }
 
 /// Validate and identify host-discovered definitions without interpreting a package DSL.
-#[uniffi::export]
 pub fn resolve_macro_catalog(input_bytes: Vec<u8>) -> Vec<u8> {
     catch_unwind(AssertUnwindSafe(|| resolve(&input_bytes)))
         .ok()

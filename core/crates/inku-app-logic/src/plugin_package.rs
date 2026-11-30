@@ -663,7 +663,6 @@ fn bundled_nature() -> Value {
     json!({"outcome":"ok","text":inku_ddl::NATURE_LEAVES_V2_JSON,"pictures":pictures})
 }
 
-#[uniffi::export]
 pub fn plugin_package(input_bytes: Vec<u8>) -> Vec<u8> {
     let output = std::panic::catch_unwind(|| {
         let input: Value = serde_json::from_slice(&input_bytes).map_err(|_| ())?;

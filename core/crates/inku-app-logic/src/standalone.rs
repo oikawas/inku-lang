@@ -224,7 +224,6 @@ fn composed_frame(
 }
 
 /// Compile a saved visible document and return a frame for each Score instruction.
-#[uniffi::export]
 pub fn line_animation(input_bytes: Vec<u8>) -> Vec<u8> {
     line_animation_bytes(&input_bytes)
 }
@@ -560,7 +559,6 @@ fn parse<T: serde::de::DeserializeOwned>(bytes: &[u8], code: &str) -> Result<T, 
 }
 
 /// Compile a current VisibleDocument without changing source or choosing authority.
-#[uniffi::export]
 pub fn compile_document(input_bytes: Vec<u8>) -> Vec<u8> {
     owned_call(|| {
         let input: CompileInput = parse(&input_bytes, "invalid_compile_input")?;
@@ -598,7 +596,6 @@ struct CompileRenderInput {
 /// `clip`. The answer is `{"delivery": <the compiled delivery>, "rendered":
 /// <render metadata>}` with the SVG apart, `"rendered":
 /// null` for a delivery without a Score, or the refusal either call gives.
-#[uniffi::export]
 pub fn compile_and_render_svg_limited(
     input_bytes: Vec<u8>,
     max_svg_bytes: u64,

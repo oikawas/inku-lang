@@ -306,7 +306,6 @@ fn run(bytes: &[u8]) -> Result<Value, ()> {
     Ok(json!({"schema":"inku.plugin-calls.v1", "calls":calls, "entries":entries}))
 }
 
-#[uniffi::export]
 pub fn plugin_calls(bytes: Vec<u8>) -> Vec<u8> {
     std::panic::catch_unwind(|| run(&bytes))
         .ok()

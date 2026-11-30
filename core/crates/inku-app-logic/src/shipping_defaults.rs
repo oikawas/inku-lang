@@ -180,7 +180,7 @@ fn retry(max_attempts: i128, attempt_ms: i128, total_ms: i128, delay_ms: i128) -
 }
 
 fn budget_of(tag: &str) -> i64 {
-    crate::provider_wire::answer_budget(tag).map_or(0, |budget| budget.1)
+    inku_pipeline::provider_wire::answer_budget(tag).map_or(0, |budget| budget.1)
 }
 
 fn pipeline_defaults(request: &Map<String, Value>) -> Result<Value, Refused> {

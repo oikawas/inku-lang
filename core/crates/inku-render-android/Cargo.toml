@@ -14,10 +14,11 @@ path = "src/lib.rs"
 
 [features]
 default = []
-display = ["inku-pipeline-uniffi/display"]
+display = ["dep:inku-display", "inku-display/skia"]
 
 [dependencies]
-inku-pipeline-uniffi = { path = "../inku-pipeline-uniffi" }
+inku-app-logic.workspace = true
+inku-display = { workspace = true, optional = true }
 inku-render.workspace = true
 inku-svg-raster.workspace = true
 jni.workspace = true

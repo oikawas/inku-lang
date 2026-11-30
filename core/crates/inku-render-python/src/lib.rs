@@ -171,7 +171,7 @@ fn render_with_resources(
 /// Report the shared pipeline binding and byte-protocol versions.
 #[pyfunction]
 fn pipeline_version_report() -> PyResult<String> {
-    catch_python_panic(|| Ok(inku_pipeline_uniffi::version_report()))
+    catch_python_panic(|| Ok(inku_app_logic::version_report()))
 }
 
 /// Produce line animation frames through the same byte boundary as UniFFI.
@@ -183,7 +183,7 @@ fn pipeline_line_animation<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes();
-            let output = py.detach(|| inku_pipeline_uniffi::line_animation_bytes(input));
+            let output = py.detach(|| inku_app_logic::line_animation_bytes(input));
             PyBytes::new(py, &output)
         })
     })
@@ -192,7 +192,7 @@ fn pipeline_line_animation<'py>(
 /// Share the canonical canvas registry with the Python host.
 #[pyfunction]
 fn pipeline_canvas_registry() -> PyResult<String> {
-    catch_python_panic(|| Ok(inku_pipeline_uniffi::canvas_registry()))
+    catch_python_panic(|| Ok(inku_app_logic::canvas_registry()))
 }
 
 /// Advance one pipeline execution through the same owned byte boundary as Android.
@@ -206,7 +206,7 @@ fn pipeline_step<'py>(
         Ok({
             let snapshot = snapshot_bytes.as_bytes();
             let input_envelope = input_envelope_bytes.as_bytes();
-            let output = py.detach(|| inku_pipeline_uniffi::step_bytes(snapshot, input_envelope));
+            let output = py.detach(|| inku_app_logic::step_bytes(snapshot, input_envelope));
             PyBytes::new(py, &output)
         })
     })
@@ -224,9 +224,8 @@ fn pipeline_step_with_svg_limit<'py>(
         Ok({
             let snapshot = snapshot_bytes.as_bytes();
             let input = input_bytes.as_bytes();
-            let (output, svg) = py.detach(|| {
-                inku_pipeline_uniffi::step_with_svg_limit(snapshot, input, max_svg_bytes)
-            });
+            let (output, svg) =
+                py.detach(|| inku_app_logic::step_with_svg_limit(snapshot, input, max_svg_bytes));
             (PyBytes::new(py, &output), svg)
         })
     })
@@ -241,7 +240,7 @@ fn pipeline_provider_attempt<'py>(
     catch_python_panic(|| {
         Ok({
             let snapshot = snapshot_bytes.as_bytes();
-            let output = py.detach(|| inku_pipeline_uniffi::provider_attempt_bytes(snapshot));
+            let output = py.detach(|| inku_app_logic::provider_attempt_bytes(snapshot));
             PyBytes::new(py, &output)
         })
     })
@@ -256,7 +255,7 @@ fn pipeline_run_progress<'py>(
     catch_python_panic(|| {
         Ok({
             let snapshot = snapshot_bytes.as_bytes();
-            let output = py.detach(|| inku_pipeline_uniffi::run_progress_bytes(snapshot));
+            let output = py.detach(|| inku_app_logic::run_progress_bytes(snapshot));
             PyBytes::new(py, &output)
         })
     })
@@ -270,7 +269,7 @@ fn pipeline_resolve_palette<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::resolve_palette(input));
+            let output = py.detach(|| inku_app_logic::resolve_palette(input));
             PyBytes::new(py, &output)
         })
     })
@@ -284,7 +283,7 @@ fn pipeline_resolve_macro_catalog<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::resolve_macro_catalog(input));
+            let output = py.detach(|| inku_app_logic::resolve_macro_catalog(input));
             PyBytes::new(py, &output)
         })
     })
@@ -298,7 +297,7 @@ fn pipeline_migrate_plugin_names<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::migrate_plugin_names(input));
+            let output = py.detach(|| inku_app_logic::migrate_plugin_names(input));
             PyBytes::new(py, &output)
         })
     })
@@ -312,7 +311,7 @@ fn pipeline_explain_plugin_diagnostics<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::explain_plugin_diagnostics(input));
+            let output = py.detach(|| inku_app_logic::explain_plugin_diagnostics(input));
             PyBytes::new(py, &output)
         })
     })
@@ -326,7 +325,7 @@ fn pipeline_plugin_calls<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::plugin_calls(input));
+            let output = py.detach(|| inku_app_logic::plugin_calls(input));
             PyBytes::new(py, &output)
         })
     })
@@ -340,7 +339,7 @@ fn pipeline_render_saved<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::render_saved(input));
+            let output = py.detach(|| inku_app_logic::render_saved(input));
             PyBytes::new(py, &output)
         })
     })
@@ -355,8 +354,8 @@ fn pipeline_render_saved_with_svg_limit<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let (output, svg) = py
-                .detach(|| inku_pipeline_uniffi::render_saved_with_svg_limit(input, max_svg_bytes));
+            let (output, svg) =
+                py.detach(|| inku_app_logic::render_saved_with_svg_limit(input, max_svg_bytes));
             (PyBytes::new(py, &output), svg)
         })
     })
@@ -371,7 +370,7 @@ fn pipeline_migrate_saijiki_v1<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::migrate_saijiki_v1(input));
+            let output = py.detach(|| inku_app_logic::migrate_saijiki_v1(input));
             PyBytes::new(py, &output)
         })
     })
@@ -387,7 +386,7 @@ fn pipeline_migrate_saijiki_v2<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::migrate_saijiki_v2(input));
+            let output = py.detach(|| inku_app_logic::migrate_saijiki_v2(input));
             PyBytes::new(py, &output)
         })
     })
@@ -403,7 +402,7 @@ fn pipeline_migrate_saijiki_v3<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::migrate_saijiki_v3(input));
+            let output = py.detach(|| inku_app_logic::migrate_saijiki_v3(input));
             PyBytes::new(py, &output)
         })
     })
@@ -418,7 +417,7 @@ fn pipeline_recompose<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::recompose(input));
+            let output = py.detach(|| inku_app_logic::recompose(input));
             PyBytes::new(py, &output)
         })
     })
@@ -433,7 +432,7 @@ fn pipeline_retouch<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::retouch(input));
+            let output = py.detach(|| inku_app_logic::retouch(input));
             PyBytes::new(py, &output)
         })
     })
@@ -442,7 +441,7 @@ fn pipeline_retouch<'py>(
 /// The ranges the composition writes by name, for the host's display (draw-system05).
 #[pyfunction]
 fn pipeline_composition_ranges() -> PyResult<String> {
-    catch_python_panic(|| Ok(inku_pipeline_uniffi::composition_ranges()))
+    catch_python_panic(|| Ok(inku_app_logic::composition_ranges()))
 }
 
 /// The states of a work's completion ranges, for the instruction editor (A3).
@@ -454,7 +453,7 @@ fn pipeline_completion_range_states<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::completion_range_states(input));
+            let output = py.detach(|| inku_app_logic::completion_range_states(input));
             PyBytes::new(py, &output)
         })
     })
@@ -469,7 +468,7 @@ fn pipeline_saved_variants<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::saved_variants(input));
+            let output = py.detach(|| inku_app_logic::saved_variants(input));
             PyBytes::new(py, &output)
         })
     })
@@ -484,7 +483,7 @@ fn pipeline_chunk_moves<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::chunk_moves(input));
+            let output = py.detach(|| inku_app_logic::chunk_moves(input));
             PyBytes::new(py, &output)
         })
     })
@@ -498,7 +497,7 @@ fn pipeline_composition_rules<'py>(
 ) -> PyResult<Bound<'py, PyBytes>> {
     catch_python_panic(|| {
         let input = input_bytes.as_bytes().to_vec();
-        let output = py.detach(|| inku_pipeline_uniffi::composition_rules(input));
+        let output = py.detach(|| inku_app_logic::composition_rules(input));
         Ok(PyBytes::new(py, &output))
     })
 }
@@ -511,7 +510,7 @@ fn pipeline_description_groups<'py>(
 ) -> PyResult<Bound<'py, PyBytes>> {
     catch_python_panic(|| {
         let input = input_bytes.as_bytes().to_vec();
-        let output = py.detach(|| inku_pipeline_uniffi::description_groups(input));
+        let output = py.detach(|| inku_app_logic::description_groups(input));
         Ok(PyBytes::new(py, &output))
     })
 }
@@ -523,7 +522,7 @@ fn pipeline_lineage_generations<'py>(
 ) -> PyResult<Bound<'py, PyBytes>> {
     catch_python_panic(|| {
         let input = input_bytes.as_bytes().to_vec();
-        let output = py.detach(|| inku_pipeline_uniffi::lineage_generations(input));
+        let output = py.detach(|| inku_app_logic::lineage_generations(input));
         Ok(PyBytes::new(py, &output))
     })
 }
@@ -536,7 +535,7 @@ fn pipeline_saved_work<'py>(
 ) -> PyResult<Bound<'py, PyBytes>> {
     catch_python_panic(|| {
         let input = input_bytes.as_bytes().to_vec();
-        let output = py.detach(|| inku_pipeline_uniffi::saved_work(input));
+        let output = py.detach(|| inku_app_logic::saved_work(input));
         Ok(PyBytes::new(py, &output))
     })
 }
@@ -549,8 +548,7 @@ fn pipeline_workpack_read_line<'py>(
 ) -> PyResult<Bound<'py, PyBytes>> {
     catch_python_panic(|| {
         let line = line.as_bytes();
-        let output =
-            py.detach(|| inku_pipeline_uniffi::workpack_read_line_bytes(line, line_number));
+        let output = py.detach(|| inku_app_logic::workpack_read_line_bytes(line, line_number));
         Ok(PyBytes::new(py, &output))
     })
 }
@@ -562,7 +560,7 @@ fn pipeline_workpack_plan<'py>(
 ) -> PyResult<Bound<'py, PyBytes>> {
     catch_python_panic(|| {
         let request = request.as_bytes().to_vec();
-        let output = py.detach(|| inku_pipeline_uniffi::workpack_plan(request));
+        let output = py.detach(|| inku_app_logic::workpack_plan(request));
         Ok(PyBytes::new(py, &output))
     })
 }
@@ -574,7 +572,7 @@ fn pipeline_workpack_encode_line<'py>(
 ) -> PyResult<Bound<'py, PyDict>> {
     catch_python_panic(|| {
         let request = request.as_bytes();
-        let output = py.detach(|| inku_pipeline_uniffi::workpack_encode_line_bytes(request));
+        let output = py.detach(|| inku_app_logic::workpack_encode_line_bytes(request));
         let record = PyDict::new(py);
         record.set_item(
             "line",
@@ -597,7 +595,7 @@ fn pipeline_composition_theses<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::composition_theses(input));
+            let output = py.detach(|| inku_app_logic::composition_theses(input));
             PyBytes::new(py, &output)
         })
     })
@@ -609,7 +607,7 @@ fn pipeline_plugin_package(py: Python<'_>, input_bytes: &Bound<'_, PyBytes>) -> 
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::plugin_package(input));
+            let output = py.detach(|| inku_app_logic::plugin_package(input));
             String::from_utf8(output).expect("plugin package output is UTF-8 JSON")
         })
     })
@@ -624,7 +622,7 @@ fn pipeline_provider_wire<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::provider_wire(input));
+            let output = py.detach(|| inku_app_logic::provider_wire(input));
             PyBytes::new(py, &output)
         })
     })
@@ -638,7 +636,7 @@ fn pipeline_model_catalog<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::model_catalog(input));
+            let output = py.detach(|| inku_app_logic::model_catalog(input));
             PyBytes::new(py, &output)
         })
     })
@@ -652,7 +650,7 @@ fn pipeline_provider_admission<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::provider_admission(input));
+            let output = py.detach(|| inku_app_logic::provider_admission(input));
             PyBytes::new(py, &output)
         })
     })
@@ -661,7 +659,7 @@ fn pipeline_provider_admission<'py>(
 /// How a host prepares the image a work is written from (`inku.image-input-policy.v1`).
 #[pyfunction]
 fn pipeline_image_input_policy() -> PyResult<String> {
-    catch_python_panic(|| Ok(inku_pipeline_uniffi::image_input_policy()))
+    catch_python_panic(|| Ok(inku_app_logic::image_input_policy()))
 }
 
 /// The size to send an image at, the ratio its DDL declares and the nearest paper.
@@ -673,7 +671,7 @@ fn pipeline_image_canvas<'py>(
     catch_python_panic(|| {
         Ok({
             let input = input_bytes.as_bytes().to_vec();
-            let output = py.detach(|| inku_pipeline_uniffi::image_canvas(input));
+            let output = py.detach(|| inku_app_logic::image_canvas(input));
             PyBytes::new(py, &output)
         })
     })
@@ -690,8 +688,7 @@ fn pipeline_image_review_svg<'py>(
         Ok({
             let snapshot = snapshot_bytes.as_bytes();
             let request = request_bytes.as_bytes();
-            let output =
-                py.detach(|| inku_pipeline_uniffi::image_review_svg_bytes(snapshot, request));
+            let output = py.detach(|| inku_app_logic::image_review_svg_bytes(snapshot, request));
             PyBytes::new(py, &output)
         })
     })
@@ -700,19 +697,19 @@ fn pipeline_image_review_svg<'py>(
 /// A description's identity `dh1` (`identity.description_hash`), from the shared core.
 #[pyfunction]
 fn pipeline_description_hash(text: &str) -> PyResult<String> {
-    catch_python_panic(|| Ok(inku_pipeline_uniffi::description_hash(text.to_owned())))
+    catch_python_panic(|| Ok(inku_app_logic::description_hash(text.to_owned())))
 }
 
 /// A history item's render identity `rh3`, or `None` when the item JSON is not an object.
 #[pyfunction]
 fn pipeline_render_hash(item_json: &str) -> PyResult<Option<String>> {
-    catch_python_panic(|| Ok(inku_pipeline_uniffi::render_hash(item_json.to_owned())))
+    catch_python_panic(|| Ok(inku_app_logic::render_hash(item_json.to_owned())))
 }
 
 /// The canonical JSON Server hashes, or `None` when the text is not JSON.
 #[pyfunction]
 fn pipeline_canonical_json(value_json: &str) -> PyResult<Option<String>> {
-    catch_python_panic(|| Ok(inku_pipeline_uniffi::canonical_json(value_json.to_owned())))
+    catch_python_panic(|| Ok(inku_app_logic::canonical_json(value_json.to_owned())))
 }
 
 /// The instruction language for `text`, or `None` for an unsupported request or fallback.
@@ -725,7 +722,7 @@ fn pipeline_resolve_instruction_language(
 ) -> PyResult<Option<String>> {
     catch_python_panic(|| {
         Ok({
-            inku_pipeline_uniffi::resolve_instruction_language(
+            inku_app_logic::resolve_instruction_language(
                 text.to_owned(),
                 requested.map(str::to_owned),
                 fallback.to_owned(),
@@ -743,7 +740,7 @@ fn pipeline_normalize_instruction_language(
 ) -> PyResult<Option<String>> {
     catch_python_panic(|| {
         Ok({
-            inku_pipeline_uniffi::normalize_instruction_language(
+            inku_app_logic::normalize_instruction_language(
                 value.map(str::to_owned),
                 default.to_owned(),
             )
@@ -754,40 +751,32 @@ fn pipeline_normalize_instruction_language(
 /// The description with its labels removed, as every layer reads it.
 #[pyfunction]
 fn pipeline_description_without_labels(text: &str) -> PyResult<String> {
-    catch_python_panic(|| {
-        Ok(inku_pipeline_uniffi::description_without_labels(
-            text.to_owned(),
-        ))
-    })
+    catch_python_panic(|| Ok(inku_app_logic::description_without_labels(text.to_owned())))
 }
 
 /// The title kept for `text` as JSON: `{"title": "..."}`, `{"title": null}`
 /// (no title), or `{"error": "too_long" | "control_character"}`.
 #[pyfunction]
 fn pipeline_work_title(text: &str) -> PyResult<String> {
-    catch_python_panic(|| Ok(inku_pipeline_uniffi::work_title(text.to_owned())))
+    catch_python_panic(|| Ok(inku_app_logic::work_title(text.to_owned())))
 }
 
 /// The library's "by description" key (`dg1:…`), or "" when the description
 /// has nothing left once labels and whitespace are removed.
 #[pyfunction]
 fn pipeline_description_group_key(text: &str) -> PyResult<String> {
-    catch_python_panic(|| Ok(inku_pipeline_uniffi::description_group_key(text.to_owned())))
+    catch_python_panic(|| Ok(inku_app_logic::description_group_key(text.to_owned())))
 }
 
 #[pyfunction]
 fn pipeline_description_source_labels(text: &str) -> PyResult<String> {
-    catch_python_panic(|| {
-        Ok(inku_pipeline_uniffi::description_source_labels(
-            text.to_owned(),
-        ))
-    })
+    catch_python_panic(|| Ok(inku_app_logic::description_source_labels(text.to_owned())))
 }
 
 #[pyfunction]
 fn pipeline_description_rewords(text: &str, description: &str) -> PyResult<bool> {
     catch_python_panic(|| {
-        Ok(inku_pipeline_uniffi::description_rewords(
+        Ok(inku_app_logic::description_rewords(
             text.to_owned(),
             description.to_owned(),
         ))

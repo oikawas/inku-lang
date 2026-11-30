@@ -28,6 +28,8 @@ class BatchInputTest {
                 val nonSpace = raw[1].replace("雪", "")
                 for (c in space) assertFalse("U+${c.code.toString(16)}", hasDescription(c.toString()))
                 for (c in nonSpace) assertTrue("U+${c.code.toString(16)}", hasDescription(c.toString()))
+                assertEquals("雪", trimDescription(raw[0]))
+                assertEquals(raw[1], trimDescription(raw[1]))
                 assertFalse(hasDescription(space + "\n\r\u0085\u2028\u2029"))
                 assertTrue(hasDescription("\u001c"))
             }

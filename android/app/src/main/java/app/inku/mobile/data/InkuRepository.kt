@@ -3,6 +3,7 @@ package app.inku.mobile.data
 import app.inku.mobile.data.db.deletePermanently
 import app.inku.mobile.data.db.insert
 import app.inku.mobile.ui.export.PngExportSize
+import app.inku.mobile.ui.trimDescription
 import app.inku.mobile.ui.i18n.inkuError
 import android.content.Context
 import android.graphics.Bitmap
@@ -1012,12 +1013,12 @@ class InkuRepository(
 
     suspend fun paint(description: String, catalogId: String, canvasAspect: String, stage1ModelId: String, stage2ModelId: String, autoRepair: Boolean = true, historyInput: String? = null, litertStage1PromptOptimization: Boolean = false, lineage: LineageDeclaration = LineageDeclaration(), historyVisibility: String? = null, seeds: PaintSeeds = PaintSeeds(), instructionLang: String? = null, uiLang: String? = null, sourceText: String? = null, sketch: SketchInput = SketchInput(), parentHistoryId: String? = null, inputProvenance: CameraInputProvenance? = null, renderWild: Boolean? = null, readAndDraw: Boolean = false, descriptionComposition: Boolean = false, compositionForm: String? = null, compositionMainLaw: String? = null, descriptionReview: Boolean = false, onPerformanceSaved: suspend () -> Unit = {}): HistoryItemEntity {
         val started = System.currentTimeMillis()
-        val stage1Text = description
+        val stage1Text = trimDescription(description)
         val result = withContext(PerformanceSaveObserver(onPerformanceSaved)) {
             pipeline.paint(
                 PaintRequest(
                     description = stage1Text,
-                    originalText = description,
+                    originalText = stage1Text,
                     stage1Model = stage1ModelId,
                     stage2Model = stage2ModelId,
                     colorCatalogId = catalogId,
@@ -1041,15 +1042,15 @@ class InkuRepository(
             )
         }
         val model = drawingModelOf(stage1ModelId, stage2ModelId)
-        return saveResult(result, catalogId, canvasAspect, model, model, System.currentTimeMillis() - started, historyInput, lineage, historyVisibility, sourceText, inputProvenance).also { onPerformanceSaved() }
+        return saveResult(result, catalogId, canvasAspect, model, model, System.currentTimeMillis() - started, historyInput, lineage, historyVisibility, sourceText?.let(::trimDescription), inputProvenance).also { onPerformanceSaved() }
     }
 
     suspend fun interpret(description: String, catalogId: String, canvasAspect: String, stage1ModelId: String, stage2ModelId: String, autoRepair: Boolean = true, litertStage1PromptOptimization: Boolean = false, instructionLang: String? = null, uiLang: String? = null, sketch: SketchInput = SketchInput(), inputProvenance: CameraInputProvenance? = null, renderWild: Boolean? = null): InterpretResult {
-        val stage1Text = description
+        val stage1Text = trimDescription(description)
         return pipeline.interpret(
             PaintRequest(
                 description = stage1Text,
-                originalText = description,
+                originalText = stage1Text,
                 stage1Model = stage1ModelId,
                 stage2Model = stage2ModelId,
                 colorCatalogId = catalogId,
@@ -1180,7 +1181,7 @@ class InkuRepository(
         renderWildOverride: Boolean? = null,
     ): Pair<RefinementPlan, PaintResult> {
         val item = savedVariantParent(parent.historyId)
-        val savedParent = RefinementParent.of(item, (item.sourceText ?: item.originalInput).trim())
+        val savedParent = RefinementParent.of(item, trimDescription(item.sourceText ?: item.originalInput))
         require(savedParent.seeds.renderSeed != null) { "saved work has no performance seed to preserve its drawing" }
         val colors = savedColorSnapshot(item)
         val arranged = SavedColorArrangements.fromSaved(item.displaySvg, colors.colorMap, item.id)
@@ -1207,7 +1208,7 @@ class InkuRepository(
         renderWildOverride: Boolean? = null,
     ): Pair<RefinementPlan, PaintResult> {
         val item = savedVariantParent(parent.historyId)
-        val savedParent = RefinementParent.of(item, (item.sourceText ?: item.originalInput).trim())
+        val savedParent = RefinementParent.of(item, trimDescription(item.sourceText ?: item.originalInput))
         require(savedParent.seeds.renderSeed != null) { "saved work has no performance seed to preserve its drawing" }
         val changed = GroundVariants.render(savedParent.scoreJson, savedParent.ddl, material, item.instructionLangResolved)
         val plan = RefinementPlan(
@@ -1445,7 +1446,7 @@ class InkuRepository(
     ): HistoryItemEntity {
         val item = getHistoryById(parentItem.id)?.takeUnless { it.trashed }
             ?: error("tool parent was not found")
-        val parent = RefinementParent.of(item, (item.sourceText ?: item.originalInput).trim())
+        val parent = RefinementParent.of(item, trimDescription(item.sourceText ?: item.originalInput))
         val source = pipeline.toolChangeSource(parent.ddl, parent.scoreJson, refinementRequest(parent, toolChangePlan(parent)))
         val fresh = option.copy(source = source)
         val (plan, result) = renderToolChangeCandidate(parent, fresh) ?: error("touch change could not be verified")

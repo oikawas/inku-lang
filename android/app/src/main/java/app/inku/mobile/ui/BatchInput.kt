@@ -13,6 +13,8 @@ internal fun isDescriptionSpace(c: Char): Boolean = c in '\u0009'..'\u000d' ||
 
 internal fun hasDescription(text: String): Boolean = text.any { !isDescriptionSpace(it) }
 
+internal fun trimDescription(text: String): String = text.trim(::isDescriptionSpace)
+
 internal fun normalizeBatchText(text: String): String =
     SavedWorkCore.call(JSONObject().put("action", "batch_lines").put("text", text)).getString("text")
 

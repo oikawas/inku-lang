@@ -18,6 +18,7 @@ import type { RenderOverrides } from '../render-payload.ts';
 import type { Recomposition } from '../canvas/recomposition.ts';
 import type { ProviderUsage } from '../canvas/generation-info-tokens.ts';
 import { pipelineViewFromErrorDetail, type PipelineView } from '../pipeline/api.ts';
+import { trimBatchWhitespace } from '../batch/batch-lines.ts';
 
 export type InstructionLang = 'auto' | 'ja' | 'en';
 
@@ -201,8 +202,9 @@ export async function runCurrentWork(
 	defaults: CurrentWorkDefaults,
 	capabilities: CurrentWorkCapabilities
 ): Promise<CurrentWorkResult> {
+	text = trimBatchWhitespace(text);
 	capabilities.setActiveRunTokens(null, null);
-	const historyInput = options.historyInput ?? text;
+	const historyInput = trimBatchWhitespace(options.historyInput ?? text);
 	// These are effective model ids, not raw form fields. The request, run
 	// status, and saved work therefore name the same models.
 	const resolvedStage1Model = options.stage1Model ?? defaults.stage1Model;
@@ -241,7 +243,7 @@ export async function runCurrentWork(
 				save_artifacts: options.saveArtifacts ?? true,
 				count_generation: options.countGeneration ?? true,
 				history_input: historyInput,
-				history_source_text: options.sourceText ?? text,
+				history_source_text: trimBatchWhitespace(options.sourceText ?? text),
 				history_display_label: options.displayLabel ?? null,
 				batch_line_number: options.batchLineNumber ?? null,
 				batch_run_id: options.batchRunId ?? null,

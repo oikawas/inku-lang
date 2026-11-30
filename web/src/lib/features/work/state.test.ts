@@ -616,3 +616,16 @@ test('a pipeline error while preparing a drawing is described for the author', a
 	await work.submit();
 	assert.equal(work.error, 'translated failure');
 });
+
+test('description authoring sends core-trimmed text and compares sketch sources by that rule', async () => {
+	let sent: Record<string, unknown> | null = null;
+	const work = imageWork(async (_path, init) => {
+		sent = JSON.parse(String(init?.body));
+		return Response.json({ detail: 'captured' }, { status: 400 });
+	});
+	work.adoptSketch('sketch', null, '\u0085雪\ufeff');
+	assert.equal(work.sketchTextFor('\ufeff雪\u0085'), 'sketch');
+	assert.equal(work.sketchTextFor('\u200b雪'), null);
+	await assert.rejects(work.authorDescription('\u0085\ufeff雪\u200b\ufeff', { sketchMode: 'off' }));
+	assert.equal(sent?.text, '雪\u200b');
+});

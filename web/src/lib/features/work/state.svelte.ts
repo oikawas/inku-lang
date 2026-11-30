@@ -255,7 +255,7 @@ export function createWorkState(deps: WorkStateDeps) {
 	 *  screen (model comparison): holding the prose fixed is what
 	 *  makes those a comparison of models rather than of two different texts. */
 	function sketchTextFor(text: string): string | null {
-		return sketchText && sketchSource !== null && sketchSource.trim() === text.trim()
+		return sketchText && sketchSource !== null && trimBatchWhitespace(sketchSource) === trimBatchWhitespace(text)
 			? sketchText
 			: null;
 	}
@@ -693,7 +693,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		// An edited sketch for this very description is drawn as it stands.
 		const mode = options.sketchMode ?? currentOptions().sketch;
 		const edited = options.sketchText ?? (mode === 'off' ? null : sketchTextFor(text));
-		return finishPipeline(() => pipelineController.fromDescription(text, pipelineOptions({ ...options, ...(edited ? { sketchText: edited } : {}) }), signal));
+		return finishPipeline(() => pipelineController.fromDescription(trimBatchWhitespace(text), pipelineOptions({ ...options, ...(edited ? { sketchText: edited } : {}) }), signal));
 	}
 
 	async function authorDdl(source: string, options: PaintOptions = {}, signal?: AbortSignal): Promise<PipelineView> {
@@ -973,7 +973,7 @@ export function createWorkState(deps: WorkStateDeps) {
 		const canvasAspectDerivation = pendingCanvasAspectDerivation;
 		const submitParentNodeId = nextDrawParentNodeId();
 		const submitSource = displayedHistoryItem?.source_text ?? displayedHistoryItem?.input ?? input;
-		const submitTextChanged = input.trim() !== submitSource.trim();
+		const submitTextChanged = trimBatchWhitespace(input) !== trimBatchWhitespace(submitSource);
 		// Sketching (Stage 0.5). The grain edge fires only when the grain differs from
 		// the parent's, exactly as description_edit fires only when the text does;
 		// one edge, one cause, so a changed description stays a description edit.
@@ -1313,7 +1313,7 @@ export function createWorkState(deps: WorkStateDeps) {
 			derivation_kind: 'canvas_fit', derivation_metadata: derivationMetadata,
 		} as PaintResult;
 		result = fitted;
-		const source = input.trim();
+		const source = trimBatchWhitespace(input);
 		const saved = await deps.pushHistory({
 			...fitted,
 			input: source, ddl: ddl ?? '', score: fitted.score, svg: fitted.svg, at: Date.now(),

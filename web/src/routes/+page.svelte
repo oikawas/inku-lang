@@ -2396,12 +2396,12 @@ async function ensureLineageParentId(): Promise<string | null> {
 	if (existing || !work.result || !work.ddl || !work.result.lineage_parent_node_id || !work.result.derivation_kind) return existing;
 	const saved = await pushHistory({
 		...work.result,
-		input: work.input.trim(), ddl: work.ddl, score: work.result.score, svg: work.result.svg, at: Date.now(),
+		input: trimBatchWhitespace(work.input), ddl: work.ddl, score: work.result.score, svg: work.result.svg, at: Date.now(),
 		elapsed_ms: work.result.elapsed_total_ms ?? 0,
 		tokens_in: (work.result.tokens_in_stage1 ?? 0) + (work.result.tokens_in_stage2 ?? 0) || null,
 		tokens_out: (work.result.tokens_out_stage1 ?? 0) + (work.result.tokens_out_stage2 ?? 0) || null,
 	}, {
-		sourceText: work.input.trim(), selectSaved: true,
+		sourceText: trimBatchWhitespace(work.input), selectSaved: true,
 		lineageParentNodeId: work.result.lineage_parent_node_id,
 		derivationKind: work.result.derivation_kind,
 		derivationMetadata: work.result.derivation_metadata ?? {},

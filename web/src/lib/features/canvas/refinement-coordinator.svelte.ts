@@ -1,4 +1,5 @@
 import { getLang, t } from '$lib/i18n/index.svelte';
+import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
 import { colorCatalogOverride } from '$lib/features/color-catalog/render';
 import { renderSettingsPayload, type RenderOverrides } from '$lib/features/render-payload';
 import { wildOverride } from '$lib/features/wild/render';
@@ -117,9 +118,9 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 		const shown = work.displayedHistoryItem;
 		if (shown?.id && shown.id === refinementWorkId()) {
 			const saved = projectHistoryCurrentWork(shown);
-			return { source: saved.sourceText.trim(), ddl: saved.ddl, thinking: saved.thinking, sketchText: saved.sketchText };
+			return { source: trimBatchWhitespace(saved.sourceText), ddl: saved.ddl, thinking: saved.thinking, sketchText: saved.sketchText };
 		}
-		const source = work.input.trim();
+		const source = trimBatchWhitespace(work.input);
 		return { source, ddl: work.ddl ?? '', thinking: work.thinking, sketchText: work.sketchTextFor(source) };
 	}
 

@@ -46,16 +46,16 @@ test('T-259: one current-work run owns the paint request and preserves caller ov
 	let attachments = 0;
 
 	const result = await runCurrentWork(
-		'a red circle',
+		'\u0085\ufeffa red circle\u200b\ufeff',
 		{
-			historyInput: 'original words',
+			historyInput: '\u0085original words\ufeff',
 			saveHistory: false,
 			saveArtifacts: false,
 			countGeneration: false,
 			canvasAspectId: 'vertical',
 			renderSeed: 17,
 			compositionSeed: 19,
-			sourceText: 'source words',
+			sourceText: '\ufeffsource words\u0085',
 			displayLabel: 'line 2',
 			batchLineNumber: 2,
 			batchRunId: 'batch-1',
@@ -97,7 +97,7 @@ test('T-259: one current-work run owns the paint request and preserves caller ov
 	assert.equal(calls[0]?.init?.signal, controller.signal);
 	const body = JSON.parse(String(calls[0]?.init?.body)) as Record<string, unknown>;
 	assert.deepEqual(body, {
-		description: 'a red circle',
+		description: 'a red circle\u200b',
 		sketch: true,
 		sketch_text: 'observed prose',
 		stage1_model: 'provider/one',

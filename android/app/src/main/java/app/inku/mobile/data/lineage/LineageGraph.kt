@@ -114,7 +114,7 @@ object LineageGraph {
      *   are climbed and child counts are taken over what is handed in, so a
      *   caller that pre-filters changes the answer.
      * @param edges likewise for `lineage_edges`. Child counts use the full list;
-     *   generation JNI receives selected edges and omitted ancestors are counted locally.
+     *   generation JNI receives selected edges plus their ancestor paths.
      * @param histories the history rows by `history_id`.
      * @return null when the focus node is not among [nodes], which is the
      *   server's `if focus is None: return None` (`db.py:1078`).
@@ -145,20 +145,10 @@ object LineageGraph {
         // db.py:1119-1127 -- counted over every edge, not over the selected
         // ones: a node the limit truncated still reports all of its children.
         val childCounts = edges.groupingBy { it.parentNodeId }.eachCount()
-        // Preserve absolute generation even when the window omits ancestors.
-        val relative = LineageGenerations.count(selectedNodes.map { it.id }, selectedEdges).generations
-        // The window may start below the true root. Count its omitted ancestors
-        // locally, without sending the entire graph to the generation action.
-        var cursor = selectedIds.firstOrNull { id -> edgeByChild[id]?.parentNodeId !in selectedIds }
-        var offset = 0
-        val visited = selectedIds.toMutableSet()
-        while (cursor != null) {
-            val parent = edgeByChild[cursor]?.parentNodeId ?: break
-            if (!visited.add(parent)) { offset = 0; break }
-            offset++
-            cursor = parent
-        }
-        val generations = relative.mapValues { it.value + offset }
+        // Pass the window and only its missing ancestor paths to core, which
+        // remains responsible for the absolute generation rule.
+        val generationEdges = generationEdgesForWindow(selectedIds, selectedEdges, edgeByChild)
+        val generations = LineageGenerations.count(selectedNodes.map { it.id }, generationEdges).generations
 
         val payloads = selectedNodes.map { node ->
             val childCount = childCounts[node.id] ?: 0
@@ -219,4 +209,23 @@ object LineageGraph {
         },
         at = edge.at,
     )
+}
+
+internal fun generationEdgesForWindow(
+    selectedIds: Set<String>,
+    selectedEdges: List<LineageEdgeEntity>,
+    edgeByChild: Map<String, LineageEdgeEntity>,
+): Collection<LineageEdgeEntity> {
+    val needed = selectedEdges.associateByTo(linkedMapOf()) { it.id }
+    val windowChildren = selectedEdges.mapTo(mutableSetOf()) { it.childNodeId }
+    for (root in selectedIds - windowChildren) {
+        var cursor = root
+        val visited = mutableSetOf<String>()
+        while (visited.add(cursor)) {
+            val edge = edgeByChild[cursor] ?: break
+            if (needed.putIfAbsent(edge.id, edge) != null) break
+            cursor = edge.parentNodeId
+        }
+    }
+    return needed.values
 }

@@ -20,6 +20,63 @@ pub const TILE_SIDE: u32 = 512;
 /// position in `f32` is still finer than 1/100 pixel.
 pub const MAX_CANVAS_SIDE: u32 = 120_000;
 
+/// Display layout and limits shared by host adapters.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Layout {
+    pub coarse_side: u32,
+    pub tile_side: u32,
+    pub max_window_side: u32,
+    pub max_window_pixels: u64,
+    pub max_canvas_side: u32,
+}
+
+pub fn layout() -> Layout {
+    Layout {
+        coarse_side: COARSE_SIDE,
+        tile_side: TILE_SIDE,
+        max_window_side: MAX_RASTER_DIMENSION,
+        max_window_pixels: MAX_RASTER_PIXELS,
+        max_canvas_side: MAX_CANVAS_SIDE,
+    }
+}
+
+/// Adapt the shared tile calculation to a host's region type.
+pub fn display_tiles<T: Into<RasterRegionOptions> + From<RasterRegionOptions>>(
+    window: T,
+    side: u32,
+) -> Vec<T> {
+    tiles(window.into(), side)
+        .into_iter()
+        .map(T::from)
+        .collect()
+}
+
+/// Adapt density limiting and outward rounding to a host's boundary types.
+pub fn display_detail_region<R, L, O>(
+    zoomed: R,
+    visible: R,
+    pixel_scale: f64,
+    limits: L,
+) -> Option<O>
+where
+    R: Into<Rect>,
+    L: Into<Layout>,
+    O: From<RasterRegionOptions>,
+{
+    let limits = limits.into();
+    detail_region(
+        zoomed.into(),
+        visible.into(),
+        pixel_scale,
+        DetailLimits {
+            max_window_side: limits.max_window_side,
+            max_window_pixels: limits.max_window_pixels,
+            max_canvas_side: limits.max_canvas_side,
+        },
+    )
+    .map(O::from)
+}
+
 /// Host rectangles in the same screen units (points or pixels). The host owns
 /// fitting, gestures and rotation; the core owns density limits and rounding.
 #[derive(Clone, Copy, Debug)]

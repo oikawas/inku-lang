@@ -88,19 +88,10 @@ struct DisplayLayout {
     max_canvas_side: u32,
 }
 fn display_layout() -> DisplayLayout {
-    DisplayLayout {
-        coarse_side: inku_display::geometry::COARSE_SIDE,
-        tile_side: inku_display::geometry::TILE_SIDE,
-        max_window_side: inku_display::MAX_RASTER_DIMENSION,
-        max_window_pixels: inku_display::MAX_RASTER_PIXELS,
-        max_canvas_side: inku_display::geometry::MAX_CANVAS_SIDE,
-    }
+    inku_display::geometry::layout().into()
 }
 fn display_tiles(window: DisplayRegion, side: u32) -> Vec<DisplayRegion> {
-    inku_display::geometry::tiles(window.into(), side)
-        .into_iter()
-        .map(Into::into)
-        .collect()
+    inku_display::geometry::display_tiles(window, side)
 }
 fn display_detail_region(
     zoomed: DisplayRect,
@@ -108,18 +99,32 @@ fn display_detail_region(
     pixel_scale: f64,
     limits: DisplayLayout,
 ) -> Option<DisplayRegion> {
-    inku_display::geometry::detail_region(
-        zoomed.into(),
-        visible.into(),
-        pixel_scale,
-        inku_display::geometry::DetailLimits {
-            max_window_side: limits.max_window_side,
-            max_window_pixels: limits.max_window_pixels,
-            max_canvas_side: limits.max_canvas_side,
-        },
-    )
-    .map(Into::into)
+    inku_display::geometry::display_detail_region(zoomed, visible, pixel_scale, limits)
 }
+impl From<inku_display::geometry::Layout> for DisplayLayout {
+    fn from(layout: inku_display::geometry::Layout) -> Self {
+        Self {
+            coarse_side: layout.coarse_side,
+            tile_side: layout.tile_side,
+            max_window_side: layout.max_window_side,
+            max_window_pixels: layout.max_window_pixels,
+            max_canvas_side: layout.max_canvas_side,
+        }
+    }
+}
+
+impl From<DisplayLayout> for inku_display::geometry::Layout {
+    fn from(layout: DisplayLayout) -> Self {
+        Self {
+            coarse_side: layout.coarse_side,
+            tile_side: layout.tile_side,
+            max_window_side: layout.max_window_side,
+            max_window_pixels: layout.max_window_pixels,
+            max_canvas_side: layout.max_canvas_side,
+        }
+    }
+}
+
 fn display_failure(kind: &str, code: &str, message: &str) -> BindingError {
     BindingError {
         exception_class: "app/inku/mobile/render/NativeDisplayException",
@@ -130,16 +135,9 @@ fn failure(error: DisplayError) -> BindingError {
     display_failure("refused", error.code(), &error.to_string())
 }
 fn prepare_failure(error: DisplayError) -> BindingError {
-    let kind = if matches!(
-        error,
-        DisplayError::EmptySvg
-            | DisplayError::Parse(_)
-            | DisplayError::Unsupported(_)
-            | DisplayError::SkiaLoad
-    ) {
-        "unsupported"
-    } else {
-        "refused"
+    let kind = match error.preparation_kind() {
+        inku_display::PreparationFailureKind::Unsupported => "unsupported",
+        inku_display::PreparationFailureKind::Refused => "refused",
     };
     display_failure(kind, error.code(), &error.to_string())
 }

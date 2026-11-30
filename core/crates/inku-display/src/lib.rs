@@ -76,7 +76,24 @@ pub enum DisplayError {
     CompositeFinished,
 }
 
+/// Whether preparation falls back to another renderer or refuses the request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PreparationFailureKind {
+    Unsupported,
+    Refused,
+}
+
 impl DisplayError {
+    /// Classify failures while preparing a scene. Later operations are refused.
+    pub fn preparation_kind(&self) -> PreparationFailureKind {
+        match self {
+            Self::EmptySvg | Self::Parse(_) | Self::Unsupported(_) | Self::SkiaLoad => {
+                PreparationFailureKind::Unsupported
+            }
+            _ => PreparationFailureKind::Refused,
+        }
+    }
+
     /// Stable code for the host's diagnostics.
     pub fn code(&self) -> &'static str {
         match self {
@@ -212,4 +229,48 @@ fn intrinsic_size(root: roxmltree::Node<'_, '_>) -> Result<(f64, f64), DisplayEr
 #[must_use]
 pub const fn display_api_version() -> &'static str {
     DISPLAY_API_VERSION
+}
+
+#[cfg(test)]
+mod preparation_tests {
+    use super::{DisplayError, PreparationFailureKind, Unsupported};
+
+    #[test]
+    fn only_unsupported_preparation_failures_fall_back() {
+        let unsupported = [
+            DisplayError::EmptySvg,
+            DisplayError::Parse("bad SVG".into()),
+            DisplayError::Unsupported(Unsupported::new("element", "not supported")),
+            DisplayError::SkiaLoad,
+        ];
+        let refused = [
+            DisplayError::SvgTooLarge {
+                actual: 2,
+                maximum: 1,
+            },
+            DisplayError::InvalidIntrinsicSize,
+            DisplayError::MissingTargetDimension,
+            DisplayError::InvalidTargetDimension,
+            DisplayError::TargetDimensionTooLarge {
+                actual: 2,
+                maximum: 1,
+            },
+            DisplayError::DerivedDimensionTooLarge,
+            DisplayError::PixelCountTooLarge {
+                actual: 2,
+                maximum: 1,
+            },
+            DisplayError::AllocationFailed,
+            DisplayError::CompositeFinished,
+        ];
+        for error in unsupported {
+            assert_eq!(
+                error.preparation_kind(),
+                PreparationFailureKind::Unsupported
+            );
+        }
+        for error in refused {
+            assert_eq!(error.preparation_kind(), PreparationFailureKind::Refused);
+        }
+    }
 }

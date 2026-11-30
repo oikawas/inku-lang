@@ -256,21 +256,12 @@ pub fn prepare_display_scene(svg: String) -> Result<Arc<DisplayScene>, DisplayFa
 /// The tiles covering a window, nearest to its centre first.
 #[uniffi::export]
 pub fn display_tiles(window: DisplayRegion, side: u32) -> Vec<DisplayRegion> {
-    inku_display::geometry::tiles(window.into(), side)
-        .into_iter()
-        .map(DisplayRegion::from)
-        .collect()
+    inku_display::geometry::display_tiles(window, side)
 }
 
 #[uniffi::export]
 pub fn display_layout() -> DisplayLayout {
-    DisplayLayout {
-        coarse_side: inku_display::geometry::COARSE_SIDE,
-        tile_side: inku_display::geometry::TILE_SIDE,
-        max_window_side: inku_display::MAX_RASTER_DIMENSION,
-        max_window_pixels: inku_display::MAX_RASTER_PIXELS,
-        max_canvas_side: inku_display::geometry::MAX_CANVAS_SIDE,
-    }
+    inku_display::geometry::layout().into()
 }
 
 #[uniffi::export]
@@ -287,17 +278,7 @@ pub fn display_detail_region(
     pixel_scale: f64,
     limits: DisplayLayout,
 ) -> Option<DisplayRegion> {
-    inku_display::geometry::detail_region(
-        zoomed.into(),
-        visible.into(),
-        pixel_scale,
-        inku_display::geometry::DetailLimits {
-            max_window_side: limits.max_window_side,
-            max_window_pixels: limits.max_window_pixels,
-            max_canvas_side: limits.max_canvas_side,
-        },
-    )
-    .map(DisplayRegion::from)
+    inku_display::geometry::display_detail_region(zoomed, visible, pixel_scale, limits)
 }
 
 fn guarded<T>(operation: impl FnOnce() -> Result<T, DisplayFailure>) -> Result<T, DisplayFailure> {
@@ -312,15 +293,36 @@ fn refused(error: DisplayError) -> DisplayFailure {
 }
 
 fn classified(error: DisplayError) -> DisplayFailure {
-    match error {
-        DisplayError::EmptySvg
-        | DisplayError::Parse(_)
-        | DisplayError::Unsupported(_)
-        | DisplayError::SkiaLoad => DisplayFailure::Unsupported {
+    match error.preparation_kind() {
+        inku_display::PreparationFailureKind::Unsupported => DisplayFailure::Unsupported {
             code: error.code().to_owned(),
             message: error.to_string(),
         },
-        _ => refused(error),
+        inku_display::PreparationFailureKind::Refused => refused(error),
+    }
+}
+
+impl From<inku_display::geometry::Layout> for DisplayLayout {
+    fn from(layout: inku_display::geometry::Layout) -> Self {
+        Self {
+            coarse_side: layout.coarse_side,
+            tile_side: layout.tile_side,
+            max_window_side: layout.max_window_side,
+            max_window_pixels: layout.max_window_pixels,
+            max_canvas_side: layout.max_canvas_side,
+        }
+    }
+}
+
+impl From<DisplayLayout> for inku_display::geometry::Layout {
+    fn from(layout: DisplayLayout) -> Self {
+        Self {
+            coarse_side: layout.coarse_side,
+            tile_side: layout.tile_side,
+            max_window_side: layout.max_window_side,
+            max_window_pixels: layout.max_window_pixels,
+            max_canvas_side: layout.max_canvas_side,
+        }
     }
 }
 

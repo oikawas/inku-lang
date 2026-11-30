@@ -3014,7 +3014,10 @@ mod tests {
         let changed = doc.with_definition_names(&[definition]);
         let cached = qualified_macro_match(&changed, 0);
         drop(guard);
-        let fresh = qualified_macro_match(&changed, 0);
+        let mut uncached = changed.clone();
+        uncached.normalized_lock_names.0.take();
+        assert!(uncached.normalized_lock_names.0.get().is_none());
+        let fresh = qualified_macro_match(&uncached, 0);
         assert!(matches!(fresh, Some(QualifiedMacroMatch::ExactLock { .. })));
         assert_eq!(cached, fresh);
     }

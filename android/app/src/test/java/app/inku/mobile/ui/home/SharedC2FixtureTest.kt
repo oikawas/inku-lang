@@ -6,6 +6,7 @@ import app.inku.mobile.data.db.LibrarySearchPlan
 import app.inku.mobile.data.db.LineageEdgeEntity
 import app.inku.mobile.data.db.LineageNodeEntity
 import app.inku.mobile.data.lineage.LineageGraph
+import app.inku.mobile.data.lineage.generationEdgesForWindow
 import app.inku.mobile.llm.SharedProviderWire
 import app.inku.mobile.pipeline.classifyProviderFailure
 import app.inku.mobile.pipeline.providerFailureEvent
@@ -102,5 +103,19 @@ class SharedC2FixtureTest {
         val missingNode = requireNotNull(LineageGraph.build("C", nodes.filter { it.id != "B" }, edges,
             histories = mapOf("C" to item), nodeLimit = 2))
         assertEquals(3, (missingNode.nodes.single() as app.inku.mobile.data.lineage.LineageGraphNode.Work).history?.lineageGeneration)
+    }
+
+    @Test fun generationInputIncludesOnlyWindowAndAncestorPath() {
+        val edges = listOf(
+            LineageEdgeEntity("ab", "A", "B", "test"),
+            LineageEdgeEntity("bc", "B", "C", "test"),
+            LineageEdgeEntity("cd", "C", "D", "test"),
+            LineageEdgeEntity("bx", "B", "X", "test"),
+        )
+        val selected = generationEdgesForWindow(setOf("C", "D"), listOf(edges[2]), edges.associateBy { it.childNodeId })
+        assertEquals(setOf("ab", "bc", "cd"), selected.map { it.id }.toSet())
+        val cycle = listOf(LineageEdgeEntity("ab", "A", "B", "test"), LineageEdgeEntity("ba", "B", "A", "test"))
+        assertEquals(setOf("ab", "ba"), generationEdgesForWindow(setOf("A", "B"), listOf(cycle[0]),
+            cycle.associateBy { it.childNodeId }).map { it.id }.toSet())
     }
 }

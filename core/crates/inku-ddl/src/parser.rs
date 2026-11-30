@@ -967,6 +967,8 @@ struct ParseMemo {
     /// The languages whose relative-scale heads were all evaluated, last first.
     relative_heads_filled: Vec<&'static str>,
     left_ends: Option<Rc<LeftCandidateEnds>>,
+    /// A dot-free macro-character run, valid only for this source during this parse.
+    dotless_macro_run: Option<(usize, usize, usize, usize)>,
 }
 
 thread_local! {
@@ -2746,19 +2748,32 @@ fn qualified_macro_end(source: &str, start_byte: usize) -> Option<usize> {
     {
         return None;
     }
-    // A qualified name must contain a dot; avoid scanning long plain words.
-    if !source[start_byte..].contains('.') {
+    let memo = PARSE_MEMO.with(|slot| slot.borrow().clone());
+    let source_key = (source.as_ptr() as usize, source.len());
+    if memo.as_ref().is_some_and(|memo| {
+        memo.borrow()
+            .dotless_macro_run
+            .is_some_and(|(ptr, len, start, end)| {
+                (ptr, len) == source_key && start <= start_byte && start_byte < end
+            })
+    }) {
         return None;
     }
     let mut end_byte = start_byte;
+    let mut dot = false;
     for (offset, character) in source[start_byte..].char_indices() {
         if is_macro_segment_character(character) || character == '.' {
+            dot |= character == '.';
             end_byte = start_byte + offset + character.len_utf8();
         } else {
             break;
         }
     }
-    if end_byte == start_byte {
+    if !dot {
+        if let Some(memo) = memo {
+            memo.borrow_mut().dotless_macro_run =
+                Some((source_key.0, source_key.1, start_byte, end_byte));
+        }
         return None;
     }
     // A single sentence-final period is a clause boundary, not an empty
@@ -2989,6 +3004,29 @@ mod tests {
         ] {
             assert_eq!(qualified_macro_end(source, 0), expected, "{source}");
         }
+    }
+    #[test]
+    fn dotless_run_is_scoped_to_the_word_and_current_parse() {
+        let text = "longword other words Nature.Leaf tail.";
+        let guard = ParseMemoGuard::new();
+        assert_eq!(qualified_macro_end(text, 0), None);
+        assert_eq!(qualified_macro_end(text, 4), None);
+        let run =
+            PARSE_MEMO.with(|slot| slot.borrow().as_ref().unwrap().borrow().dotless_macro_run);
+        assert_eq!(run.map(|(_, _, start, end)| (start, end)), Some((0, 8)));
+        assert_eq!(qualified_macro_end(text, 9), None);
+        let at = text.find("Nature").unwrap();
+        assert_eq!(
+            qualified_macro_end(text, at),
+            Some(at + "Nature.Leaf".len())
+        );
+        let other = "Nature.Leaf";
+        assert_eq!(qualified_macro_end(other, 0), Some(other.len()));
+        drop(guard);
+        assert_eq!(
+            qualified_macro_end(text, at),
+            Some(at + "Nature.Leaf".len())
+        );
     }
     #[test]
     fn changed_lock_names_match_a_fresh_calculation() {

@@ -1,7 +1,7 @@
 {
  "schema": "inku.macos-third-party-notices.v1",
  "inputs": {
-  "core/Cargo.lock": "aaeee142cec5174d5fa6d023a81b95586073d89f33a3c9d2945c4761b6a5deb4",
+  "core/Cargo.lock": "686b577295d99327faa4b859201a55bf4ff9d4d689f4d2b2675bce3249d8d1ea",
   "apple/Package.resolved": "23397c5afe667533ac1394c1e35f27136e80cb6a872ad93e6a789727d9162acb"
  },
  "components": [
@@ -1018,6 +1018,20 @@
     {
      "label": "LICENSE-MIT",
      "text": "ecc269ef87fd38a1"
+    }
+   ]
+  },
+  {
+   "group": "rust",
+   "name": "inku-app-logic",
+   "version": "0.1.0",
+   "license": "MIT",
+   "source": "https://github.com/oikawas/inku-lang",
+   "note": "From this repository, core/crates/inku-app-logic.",
+   "texts": [
+    {
+     "label": "LICENSE",
+     "text": "e4eb0f25fa522c57"
     }
    ]
   },

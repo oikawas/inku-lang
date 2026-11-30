@@ -187,17 +187,23 @@ def rehearse_history_ddl(run_root: Path, relative_database: Path, source_commit:
         raise RuntimeError("canonical history artifacts changed")
     environment = dict(os.environ, INKU_DB_URL=f"sqlite:///{path}",
                        INKU_THUMBS_DB_URL="sqlite:///:memory:", INKU_DB_BACKUP_SCHEDULER="0")
+    first_start = None
     for _ in range(2):
         subprocess.run([sys.executable, "-c", "from inku_server import db; db.init_db()"],
                        env=environment, check=True, capture_output=True)
         current = inspect_database(path, expect_version=3, source_commit=source_commit)
-        if (current["status"] != "already_current" or current["target_registry"] != report["target_registry"]
-                or current["target_fingerprint"] != report["target_fingerprint"]
+        if (current["status"] != "already_current"
                 or current["selection_digest"] != report["selection_digest"]
                 or current["rows"] != report["rows"] or current["classifications"] != report["classifications"]
                 or not all(value is True for value in current["verification"].values())
                 or _history_evidence(path) != before):
             raise RuntimeError("startup changed or failed current schema identity")
+        # The first startup can legitimately apply later registered migrations.
+        # The second must leave that resulting registry and schema unchanged.
+        identity = (current["target_registry"], current["target_fingerprint"])
+        if first_start is not None and identity != first_start:
+            raise RuntimeError("repeated startup changed current schema identity")
+        first_start = identity
     result = {"ok": True, "migration": "history-ddl", "source_commit": source_commit,
               "sqlite_version": sqlite3.sqlite_version, "startup_count": 2,
               "migration_report": str(report_path), "candidate_copy_retained": True,

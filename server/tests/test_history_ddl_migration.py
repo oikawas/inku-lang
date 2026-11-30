@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import sqlite3
 from pathlib import Path
@@ -16,6 +17,27 @@ from inku_server.persistence import legacy_v3_schema as legacy
 from inku_server.persistence import migrations
 
 SOURCE_SHA = "566716f25fa146b332d0efe9b83b8a0fbcaf7caf"
+
+
+def test_rehearsal_allows_registered_upgrades_on_first_start(tmp_path):
+    root = tmp_path / 'isolated'
+    root.mkdir()
+    (root / '.inku-persistence-rehearsal').write_text('I-706 history-ddl isolated copy\n')
+    path = root / 'candidate.db'
+    _source(path)
+    with create_engine(f'sqlite:///{path}').connect() as connection:
+        fingerprint = migrations.schema_fingerprint(connection)
+    (root / 'snapshot.json').write_text(json.dumps({'source_fingerprint': fingerprint}))
+    script = Path(__file__).parents[1] / 'scripts/rehearse_persistence_migration.py'
+    spec = importlib.util.spec_from_file_location('rehearse_persistence_migration', script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    result = module.rehearse_history_ddl(root, Path('candidate.db'), SOURCE_SHA)
+    assert result['ok'] and result['startup_count'] == 2
+    with sqlite3.connect(path) as connection:
+        assert connection.execute('SELECT max(version) FROM schema_migrations').fetchone()[0] == 10
+        assert connection.execute('SELECT count(*) FROM history_search').fetchone()[0] == 5
+        assert connection.execute("SELECT count(*) FROM sqlite_master WHERE name='history_fts'").fetchone()[0] == 0
 
 
 def _source(path: Path) -> None:

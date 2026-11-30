@@ -1576,10 +1576,10 @@ fn history_id_search(request: &Map<String, Value>) -> Check<Value> {
 }
 
 fn library_search_plan(request: &Map<String, Value>) -> Check<Value> {
-    let query = text(request, "query")
-        .ok_or_else(|| invalid("query"))?
-        .trim()
-        .to_lowercase();
+    let query = crate::input_whitespace::trim_input_whitespace(
+        text(request, "query").ok_or_else(|| invalid("query"))?,
+    )
+    .to_lowercase();
     let mut id_request = Map::new();
     id_request.insert("query".into(), Value::String(query.clone()));
     let id = history_id_search(&id_request)?;

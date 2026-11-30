@@ -54,5 +54,10 @@ def test_search_fixture_through_sqlite(tmp_path):
             rows, total = service.list_items("reader", query_text=case["query"])
             assert sorted(row["id"] for row in rows) == case["ids"], case["query"]
             assert total == len(case["ids"])
+        with sessions.begin() as session:
+            session.add(HistoryRow(id="different-source", user_id="reader", at=3,
+                input="original phrase", source_text="edited phrase", score="{}", svg=""))
+        assert [row["id"] for row in service.list_items("reader", query_text="original phrase")[0]] == ["different-source"]
+        assert service.list_items("reader", query_text="edited phrase")[1] == 0
     finally:
         engine.dispose()

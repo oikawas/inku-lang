@@ -294,6 +294,8 @@ pub struct Stage1Context {
 pub struct MacroPromptEntry<'a> {
     pub definition: &'a MacroDefinition,
     pub localized_summary: &'a str,
+    pub identity:
+        &'a Result<inku_ddl::MacroDefinitionIdentity, inku_ddl::MacroDefinitionValidation>,
 }
 
 /// One image a request is sent with, named by the SHA-256 of the exact bytes
@@ -1964,8 +1966,8 @@ pub(crate) fn project_macro_catalog(
         )?;
         let identity =
             entry
-                .definition
-                .identity()
+                .identity
+                .as_ref()
                 .map_err(|_| PromptError::InvalidMacroDefinition {
                     qualified_name: entry
                         .definition
@@ -2547,6 +2549,7 @@ mod tests {
         };
         let entry = [MacroPromptEntry {
             definition: &definition,
+            identity: &definition.identity(),
             localized_summary: "若葉を上半分へ置く。",
         }];
         let ja = build_stage1_prompt(
@@ -2638,6 +2641,7 @@ mod tests {
             &context,
             &[MacroPromptEntry {
                 definition: &definition,
+                identity: &definition.identity(),
                 localized_summary: "若葉を上半分へ散らす。",
             }],
             LIMITS,
@@ -2677,6 +2681,7 @@ mod tests {
             &context,
             &[MacroPromptEntry {
                 definition: &definition,
+                identity: &definition.identity(),
                 localized_summary: "若葉を上半分へ散らす。",
             }],
             LIMITS,
@@ -2803,6 +2808,7 @@ mod tests {
             &context,
             &[MacroPromptEntry {
                 definition: &definition,
+                identity: &definition.identity(),
                 localized_summary: "A bounded mark macro.",
             }],
             LIMITS,

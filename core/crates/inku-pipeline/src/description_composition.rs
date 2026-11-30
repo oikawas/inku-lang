@@ -2385,6 +2385,7 @@ mod tests {
                 .unwrap();
         let catalog = [MacroPromptEntry {
             definition: &definition,
+            identity: &definition.identity(),
             localized_summary: "Young leaves.",
         }];
         let limits = crate::focused_flow::config().prompt_limits;

@@ -384,6 +384,7 @@ mod tests {
         let summary = "Scatter fallen leaves widely and unevenly to both sides of a drift from upper left to lower right, gently gathering near the edge.";
         let entry = MacroPromptEntry {
             definition: &definition,
+            identity: &definition.identity(),
             localized_summary: summary,
         };
         let line = offer_line(&entry, ResolvedInstructionLanguage::En);
@@ -402,6 +403,7 @@ mod tests {
         let japanese = "若".repeat(101);
         let entry = MacroPromptEntry {
             definition: &definition,
+            identity: &definition.identity(),
             localized_summary: &japanese,
         };
         let line = offer_line(&entry, ResolvedInstructionLanguage::Ja);
@@ -416,6 +418,7 @@ mod tests {
 
         let entry = MacroPromptEntry {
             definition: &definition,
+            identity: &definition.identity(),
             localized_summary: "A short sentence. Another sentence.",
         };
         let line = offer_line(&entry, ResolvedInstructionLanguage::En);
@@ -437,8 +440,11 @@ mod tests {
         let mut moon = leaves.clone();
         moon.heading = "FullMoon".into();
         moon.aliases = vec!["満月".into()];
-        let catalog = [&leaves, &rain, &moon].map(|definition| MacroPromptEntry {
-            definition,
+        let definitions = [&leaves, &rain, &moon];
+        let identities = definitions.map(|definition| definition.identity());
+        let catalog: [_; 3] = std::array::from_fn(|index| MacroPromptEntry {
+            definition: definitions[index],
+            identity: &identities[index],
             localized_summary: "",
         });
         let result = offer_plugins(
@@ -503,6 +509,7 @@ mod tests {
             MacroDefinition::from_json(&asset["entries"][0]["definition"].to_string()).unwrap();
         let catalog = [MacroPromptEntry {
             definition: &definition,
+            identity: &definition.identity(),
             localized_summary: "若葉を描く。二文目。",
         }];
         let limits = crate::focused_flow::config().prompt_limits;

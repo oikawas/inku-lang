@@ -659,6 +659,7 @@ mod tests {
         assert_eq!(plugins[0].primary_color.as_deref(), Some("green"));
         let entry = crate::prompts::MacroPromptEntry {
             definition: &definition,
+            identity: &definition.identity(),
             localized_summary: "舟。",
         };
         assert!(

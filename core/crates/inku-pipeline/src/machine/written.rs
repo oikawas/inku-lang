@@ -23,7 +23,8 @@ use crate::description_ddl::{
     with_composed_description_ddl_feedback, with_description_ddl_feedback,
 };
 use crate::description_laws::{
-    CardGround, ThingDocument, ThingProblem, ThingSentence, build_cards, measure, thing_problems,
+    CardGround, ThingDocument, ThingProblem, ThingSentence, build_cards_with_locks, measure,
+    thing_problems,
 };
 use crate::image_ddl::{
     ImageDdlCheck, REVIEW_DRAWING_MEDIA_TYPE, check_image_document, image_ddl_source,
@@ -239,11 +240,15 @@ impl PipelineSnapshot {
             .as_ref()
             .ok_or(ProtocolError::InternalInvariant)?;
         let (_, sentences) = self.thing_sentences(&candidate.source);
-        let doc = ThingDocument::new_with_definitions(
+        let doc = ThingDocument::new_with_locks(
             &sentences,
             self.config.language,
             self.paper_units()?,
             &self.config.definitions,
+            crate::description_laws::locks_of_with_identities(
+                &self.config.definitions,
+                self.identities.of(&self.config.definitions),
+            ),
         );
         let records = measure(&mut doc.clone(), answer, true);
         Ok(thing_problems(&doc, &records, answer, self.config.language))
@@ -312,11 +317,15 @@ impl PipelineSnapshot {
             problem_checks.insert(source, result);
             result
         };
-        let doc = ThingDocument::new_with_definitions(
+        let doc = ThingDocument::new_with_locks(
             &sentences,
             language,
             units,
             &self.config.definitions,
+            crate::description_laws::locks_of_with_identities(
+                &self.config.definitions,
+                self.identities.of(&self.config.definitions),
+            ),
         );
         let written = measure(&mut doc.clone(), &answer, false);
         let mut fitted = doc.clone();
@@ -347,13 +356,18 @@ impl PipelineSnapshot {
                 .score()
                 .cloned()
         };
-        let (carded, mut cards) = build_cards(
+        let card_locks = crate::description_laws::locks_of_with_identities(
+            &self.config.definitions,
+            self.identities.of(&self.config.definitions),
+        );
+        let (carded, mut cards) = build_cards_with_locks(
             &current,
             &head,
             &answer,
             &ground,
             language,
             &self.config.definitions,
+            card_locks.as_deref(),
             &compile,
         );
         if cards.iter().any(|card| card.built) {
@@ -369,11 +383,15 @@ impl PipelineSnapshot {
             }
         }
         let after = measure(
-            &mut ThingDocument::new_with_definitions(
+            &mut ThingDocument::new_with_locks(
                 &current,
                 language,
                 units,
                 &self.config.definitions,
+                crate::description_laws::locks_of_with_identities(
+                    &self.config.definitions,
+                    self.identities.of(&self.config.definitions),
+                ),
             ),
             &answer,
             false,

@@ -1759,9 +1759,11 @@ impl PipelineSnapshot {
             .definitions
             .iter()
             .zip(&self.config.macro_summaries)
-            .map(|(definition, summary)| MacroPromptEntry {
+            .zip(self.identities.of(&self.config.definitions))
+            .map(|((definition, summary), identity)| MacroPromptEntry {
                 definition,
                 localized_summary: summary,
+                identity,
             })
             .collect();
         let offer = crate::plugin_offer::offer_plugins(
@@ -2035,9 +2037,11 @@ impl PipelineSnapshot {
             .definitions
             .iter()
             .zip(&self.config.macro_summaries)
-            .map(|(definition, summary)| MacroPromptEntry {
+            .zip(self.identities.of(&self.config.definitions))
+            .map(|((definition, summary), identity)| MacroPromptEntry {
                 definition,
                 localized_summary: summary.as_str(),
+                identity,
             })
             .collect::<Vec<_>>();
         let context = Stage1Context {

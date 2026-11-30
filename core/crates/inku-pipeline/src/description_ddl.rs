@@ -1451,6 +1451,7 @@ mod tests {
             let baseline = build_description_ddl_prompt(&context, language, limits()).unwrap();
             let catalog = [crate::prompts::MacroPromptEntry {
                 definition: &definition,
+                identity: &definition.identity(),
                 localized_summary: summary,
             }];
             let (prompt, offer) = crate::plugin_offer::with_plugin_offer(

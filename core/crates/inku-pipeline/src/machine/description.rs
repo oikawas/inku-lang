@@ -539,10 +539,14 @@ impl PipelineSnapshot {
             .definitions
             .iter()
             .zip(&self.config.macro_summaries)
-            .map(|(definition, summary)| crate::prompts::MacroPromptEntry {
-                definition,
-                localized_summary: summary,
-            })
+            .zip(self.identities.of(&self.config.definitions))
+            .map(
+                |((definition, summary), identity)| crate::prompts::MacroPromptEntry {
+                    definition,
+                    localized_summary: summary,
+                    identity,
+                },
+            )
             .collect()
     }
 

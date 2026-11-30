@@ -157,6 +157,7 @@ pub(crate) fn parse(line: &str, language: ResolvedInstructionLanguage) -> Option
     parse_with_definitions(line, language, &[])
 }
 
+#[cfg(test)]
 pub(crate) fn parse_with_definitions(
     line: &str,
     language: ResolvedInstructionLanguage,
@@ -170,8 +171,8 @@ pub(crate) fn parse_with_definitions(
     )
 }
 
-/// [`parse_with_definitions`] with the definitions' locks made once by the
-/// caller ([`locks_of`]; `None` when one of them has no identity).
+/// Read with the definitions' locks made once by the caller
+/// ([`locks_of`]; `None` when one of them has no identity).
 pub(crate) fn parse_with_locks(
     line: &str,
     language: ResolvedInstructionLanguage,
@@ -235,10 +236,22 @@ pub(crate) fn locked_document(
 /// The locks of `definitions` in their order, or `None` when one of them has
 /// no identity (then no sentence is read with them).
 pub(crate) fn locks_of(definitions: &[MacroDefinition]) -> Option<Vec<MacroLock>> {
+    let identities: Vec<_> = definitions.iter().map(MacroDefinition::identity).collect();
+    locks_of_with_identities(definitions, &identities)
+}
+
+pub(crate) fn locks_of_with_identities(
+    definitions: &[MacroDefinition],
+    identities: &[Result<inku_ddl::MacroDefinitionIdentity, inku_ddl::MacroDefinitionValidation>],
+) -> Option<Vec<MacroLock>> {
+    if definitions.len() != identities.len() {
+        return None;
+    }
     definitions
         .iter()
-        .map(|definition| {
-            let identity = definition.identity().ok()?;
+        .zip(identities)
+        .map(|(definition, identity)| {
+            let identity = identity.as_ref().ok()?;
             MacroLock::new(
                 identity.qualified_name(),
                 identity.version(),
@@ -539,6 +552,7 @@ pub struct ThingDocument {
     language: ResolvedInstructionLanguage,
     units: [f64; 2],
     definitions: Vec<MacroDefinition>,
+    locks: Option<Vec<MacroLock>>,
 }
 
 impl ThingDocument {
@@ -558,16 +572,28 @@ impl ThingDocument {
         units: [f64; 2],
         definitions: &[MacroDefinition],
     ) -> Self {
+        let locks = locks_of(definitions);
+        Self::new_with_locks(sentences, language, units, definitions, locks)
+    }
+
+    pub(crate) fn new_with_locks(
+        sentences: &[ThingSentence],
+        language: ResolvedInstructionLanguage,
+        units: [f64; 2],
+        definitions: &[MacroDefinition],
+        locks: Option<Vec<MacroLock>>,
+    ) -> Self {
         Self {
             lines: sentences.iter().map(|item| item.text.clone()).collect(),
             things: sentences.iter().map(|item| item.thing).collect(),
             parsed: sentences
                 .iter()
-                .map(|item| parse_with_definitions(&item.text, language, definitions))
+                .map(|item| parse_with_locks(&item.text, language, definitions, locks.as_deref()))
                 .collect(),
             language,
             units,
             definitions: definitions.to_vec(),
+            locks,
         }
     }
 
@@ -665,8 +691,12 @@ impl ThingDocument {
     fn rewrite(&mut self, new: Vec<(usize, String)>) -> bool {
         let mut read = Vec::new();
         for (index, line) in new {
-            let Some(numbers) = parse_with_definitions(&line, self.language, &self.definitions)
-            else {
+            let Some(numbers) = parse_with_locks(
+                &line,
+                self.language,
+                &self.definitions,
+                self.locks.as_deref(),
+            ) else {
                 return false;
             };
             if !inside(sentence_box(&numbers, self.units)) {
@@ -1733,8 +1763,9 @@ fn plan_of(
     source: &str,
     language: ResolvedInstructionLanguage,
     definitions: &[MacroDefinition],
+    locks: Option<&[MacroLock]>,
 ) -> Option<(ComposedPlan, Vec<usize>, Vec<bool>)> {
-    let document = locked_document(source, language, definitions)?;
+    let document = NormalizedDdlDocument::new(source, language, locks?.to_vec()).ok()?;
     let compilation = compile_typed_ddl(document, definitions, None, LIMITS);
     let ast = &compilation.semantic_document.as_ref()?.ast;
     let starts: Vec<usize> = std::iter::once(0)
@@ -1844,6 +1875,33 @@ pub fn build_cards(
     definitions: &[MacroDefinition],
     compile: &dyn Fn(&str) -> Option<Score>,
 ) -> (Vec<ThingSentence>, Vec<CardRecord>) {
+    let locks = locks_of(definitions);
+    build_cards_with_locks(
+        sentences,
+        head,
+        answer,
+        ground,
+        language,
+        definitions,
+        locks.as_deref(),
+        compile,
+    )
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "card construction takes the shared locks along with its context"
+)]
+pub(crate) fn build_cards_with_locks(
+    sentences: &[ThingSentence],
+    head: &str,
+    answer: &CompositionAnswer,
+    ground: &CardGround<'_>,
+    language: ResolvedInstructionLanguage,
+    definitions: &[MacroDefinition],
+    locks: Option<&[MacroLock]>,
+    compile: &dyn Fn(&str) -> Option<Score>,
+) -> (Vec<ThingSentence>, Vec<CardRecord>) {
     let mut sentences = sentences.to_vec();
     let mut records = Vec::new();
     for (law, value) in answer.chosen() {
@@ -1868,6 +1926,7 @@ pub fn build_cards(
             ground,
             language,
             definitions,
+            locks,
             compile,
         ) {
             Ok(built) => {
@@ -1904,13 +1963,15 @@ fn build_card(
     ground: &CardGround<'_>,
     language: ResolvedInstructionLanguage,
     definitions: &[MacroDefinition],
+    locks: Option<&[MacroLock]>,
     compile: &dyn Fn(&str) -> Option<Score>,
 ) -> Result<Vec<ThingSentence>, String> {
     let source = std::iter::once(head.to_owned())
         .chain(sentences.iter().map(|item| item.text.clone()))
         .collect::<Vec<_>>()
         .join("\n");
-    let (composed, lines, read) = plan_of(&source, language, definitions).ok_or("unreadable")?;
+    let (composed, lines, read) =
+        plan_of(&source, language, definitions, locks).ok_or("unreadable")?;
     // The source's line of each layer, as an index of `sentences`.
     let sentence_of: Vec<Option<usize>> = lines.iter().map(|line| line.checked_sub(1)).collect();
     let layers_of = |thing: u64| -> Vec<usize> {

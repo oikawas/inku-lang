@@ -330,7 +330,7 @@ def api_history_get(
             actor["id"], anchor_id, trashed=trashed, starred=starred,
             for_revision=for_revision, for_share=for_share,
             actor=actor,
-            **({"query_text": q} if q.strip() else {}),
+            **({"query_text": q} if q else {}),
             **({"batch_run_id": batch_run_id} if batch_run_id is not None else {}),
         )
         if position is not None:

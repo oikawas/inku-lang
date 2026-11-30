@@ -6,7 +6,7 @@ import inspect
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
 
 from inku_server import db
@@ -311,7 +311,7 @@ def test_db_facade_resolves_every_replaceable_dependency_at_call_time(
     assert second_sql_calls == [("actor-2", "owner-2", "history-2")]
 
 
-def test_quote_hash_clause_and_fts_selection_behavior_remains_exact() -> None:
+def test_search_uses_literal_unicode_matching_instead_of_incomplete_fts() -> None:
     assert search._fts_match_query('quiet "circle"') == '"quiet ""circle"""'
 
     bare_hash = "a" * 64
@@ -322,28 +322,29 @@ def test_quote_hash_clause_and_fts_selection_behavior_remains_exact() -> None:
 
     normal = search._history_search_clause("needle")
     normal_sql = _sql(normal)
-    for field in ("history.input", "history.ddl", "history.stage1_model", "history.stage2_model", "history.catalog_id"):
+    for field in ("history.input", "history.ddl", "history.stage1_model", "history.stage2_model", "history.catalog_id", "history.note", "history.render_canvas_aspect", "history.id", "history.render_hash"):
         assert field in normal_sql
-    assert "history.render_hash" not in normal_sql
-    assert set(normal.compile().params.values()) == {"%needle%"}
+    assert "inku_unicode_lower" in normal_sql and "instr(" in normal_sql
+    assert "needle" in normal.compile().params.values()
 
     suffix = search._history_search_clause("A1b2")
     assert "history.render_hash" in _sql(suffix)
-    assert set(suffix.compile().params.values()) == {"%A1b2%", "%A1b2", "A1b2%", "%:A1b2%"}
+    assert "a1b2" in suffix.compile().params.values()
 
     assert not _service(fts_enabled=True, dialect_name="sqlite").use_history_fts("abc")
-    assert _service(fts_enabled=True, dialect_name="sqlite").use_history_fts("quiet")
+    assert not _service(fts_enabled=True, dialect_name="sqlite").use_history_fts("quiet")
     assert not _service(fts_enabled=False, dialect_name="sqlite").use_history_fts("abc")
     assert not _service(fts_enabled=True, dialect_name="postgresql").use_history_fts("abc")
     assert not _service(fts_enabled=True, dialect_name="sqlite").use_history_fts("ab")
     assert not _service(fts_enabled=True, dialect_name="sqlite").use_history_fts("A1b2")
     assert not _service(fts_enabled=True, dialect_name="sqlite").use_history_fts("rh3:abcde")
     assert not _service(fts_enabled=True, dialect_name="sqlite").use_history_fts("12345678-")
-    assert _service(fts_enabled=True, dialect_name="sqlite").use_history_fts("1234-5678")
+    assert not _service(fts_enabled=True, dialect_name="sqlite").use_history_fts("1234-5678")
 
 
 def test_identifier_edges_find_sqlite_history_without_losing_text_or_visibility(tmp_path) -> None:
     engine = create_engine(f"sqlite:///{tmp_path / 'search.sqlite3'}")
+    event.listen(engine, "connect", lambda connection, _: connection.create_function("inku_unicode_lower", 1, lambda value: (value or "").lower()))
     HistoryRow.__table__.create(engine)
     sessions = sessionmaker(bind=engine)
     digest = "abcde" + "0" * 55 + "a1b2"
@@ -376,7 +377,7 @@ def test_identifier_edges_find_sqlite_history_without_losing_text_or_visibility(
             (digest, set(ids[:3])), ("rh3:" + digest, {ids[0]}), ("a1b2", set(ids[:3])),
             (ids[0], {ids[0]}), (ids[0].upper(), {ids[0]}), ("12345678", set(ids[:3])),
             ("12345678-", set(ids[:3])), ("12345678-1234-4", set(ids[:3])), ("1", {*ids[:3], text_id}),
-            ("000002", {ids[1]}), ("8000-000000000003", {ids[2]}), ("1234-4000", set()),
+            ("000002", {ids[1]}), ("8000-000000000003", {ids[2]}), ("1234-4000", set(ids[:3])),
             ("cabed", {text_id}), ("quiet", set(ids[:3])), ("draw shapes", set(ids[:3])),
             ("model-blue", set(ids[:3])), ("artist", set(ids[:3])), ("sea_stone", set(ids[:3])),
         )
@@ -579,4 +580,4 @@ def test_orm_listing_preserves_visibility_filters_search_page_and_hydration() ->
     assert any("history.for_share" in clause for clause in filters)
     search_filters = [clause for clause in query.filter_calls[-1] if "history.input" in _sql(clause)]
     assert len(search_filters) == 1
-    assert set(search_filters[0].compile().params.values()) == {"%needle%"}
+    assert "needle" in search_filters[0].compile().params.values()

@@ -14,6 +14,12 @@ from .ancestry import max_generations_by_root
 from .schema import HistoryRow, LineageEdgeRow, LineageNodeRow
 
 
+def _lineage_window(focus: str, edges: list[dict], descendant_depth: int, node_limit: int, path_only: bool = False) -> dict:
+    from ..saved_work import shipping_rule
+    return shipping_rule({"action": "lineage_window", "focus": focus, "edges": edges,
+                          "descendant_depth": descendant_depth, "node_limit": node_limit, "path_only": path_only})
+
+
 @dataclass(frozen=True)
 class HistoryIdentityLineageBackfill:
     """Repair legacy history identity fields and lineage roots."""
@@ -277,26 +283,13 @@ class LineageStore:
             if focus is None:
                 return None
 
-            ancestor_ids = self._ancestor_edge_ids(session, actor, focus.id, node_limit - 1)
-            remaining = max(0, node_limit - 1 - len(ancestor_ids))
-            descendant_ids = self._descendant_edge_ids(
-                session,
-                actor,
-                focus.id,
-                descendant_depth,
-                remaining,
-            )
-            selected_edge_ids = list(dict.fromkeys([*ancestor_ids, *descendant_ids]))
-            selected_edges = (
-                session.query(LineageEdgeRow)
-                .filter(
-                    access._readable_edge(actor),
-                    LineageEdgeRow.id.in_(selected_edge_ids),
-                )
-                .all()
-                if selected_edge_ids
-                else []
-            )
+            readable_edges = session.query(LineageEdgeRow).filter(access._readable_edge(actor)).all()
+            window = _lineage_window(focus.id, [
+                {"id": edge.id, "parent": edge.parent_node_id, "child": edge.child_node_id}
+                for edge in readable_edges
+            ], descendant_depth, node_limit)
+            selected_edge_ids = {edge["id"] for edge in window["edges"]}
+            selected_edges = [edge for edge in readable_edges if edge.id in selected_edge_ids]
             edges = {edge.id: edge for edge in selected_edges}
             node_ids = {focus.id}
             for edge in selected_edges:
@@ -351,6 +344,7 @@ class LineageStore:
             ]
             return {
                 "focus_node_id": focus.id,
+                "truncated": window["truncated"],
                 "nodes": sorted(node_payloads, key=lambda item: (item["at"], item["id"])),
                 "edges": [
                     self._lineage_edge_to_dict(edge)
@@ -368,29 +362,16 @@ class LineageStore:
             ).first()
             if target is None:
                 return None
-            reversed_nodes = [target]
-            reversed_edges: list[LineageEdgeRow] = []
-            seen = {target.id}
-            current = target
-            while True:
-                edge = session.query(LineageEdgeRow).filter(
-                    access._readable_edge(actor),
-                    LineageEdgeRow.child_node_id == current.id,
-                ).first()
-                if edge is None or edge.parent_node_id in seen:
-                    break
-                # Walk into the parent whether or not it can be read: the branch is
-                # the path from the root, and stopping at the first unreadable
-                # ancestor would silently shorten it.
-                parent = session.get(LineageNodeRow, edge.parent_node_id)
-                if parent is None:
-                    break
-                reversed_edges.append(edge)
-                reversed_nodes.append(parent)
-                seen.add(parent.id)
-                current = parent
-            nodes = list(reversed(reversed_nodes))
-            edges = list(reversed(reversed_edges))
+            readable_edges = session.query(LineageEdgeRow).filter(access._readable_edge(actor)).all()
+            window = _lineage_window(target.id, [
+                {"id": edge.id, "parent": edge.parent_node_id, "child": edge.child_node_id}
+                for edge in readable_edges
+            ], 0, 200, path_only=True)
+            edge_by_id = {edge.id: edge for edge in readable_edges}
+            edges_by_child = {edge_by_id[edge["id"]].child_node_id: edge_by_id[edge["id"]] for edge in window["edges"]}
+            edges = [edges_by_child[node_id] for node_id in window["nodes"][1:] if node_id in edges_by_child]
+            node_by_id = {node.id: node for node in session.query(LineageNodeRow).filter(LineageNodeRow.id.in_(window["nodes"])).all()}
+            nodes = [node_by_id[node_id] for node_id in window["nodes"] if node_id in node_by_id]
             node_ids = [node.id for node in nodes]
             readable_ids = {
                 node_id for node_id, in
@@ -425,6 +406,7 @@ class LineageStore:
             ]
             return {
                 "target_node_id": target.id,
+                "truncated": window["truncated"],
                 "nodes": payload_nodes,
                 "edges": [self._lineage_edge_to_dict(edge) for edge in edges],
             }

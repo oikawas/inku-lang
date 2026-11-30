@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Server and Web align Library search with the shared core: notes, canvas aspects and parts of work IDs can be found; Unicode case is ignored and `%` and `_` are literal. Lineage responses now include `truncated` when the window omits nodes. A cancelled drawing ends without a provider result, and unexpected send failures follow the core's retry policy.
+
 - Documentation and tests: removed internal host names, addresses and obsolete private paths from public material. The test address now uses a documentation example.
 
 - Docs: aligned the README and PROJECT_CONTEXT vocabulary and line and arc descriptions with Saijiki v4 and the current specification.

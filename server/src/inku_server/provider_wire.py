@@ -67,6 +67,11 @@ def _ask(action: str, **fields: Any) -> dict:
     return answer
 
 
+def classify_attempt_failure(event: dict) -> dict:
+    """Classify a single transport event with the shared retry policy."""
+    return _ask("classify_attempt_failure", event=event)
+
+
 def _sign_in(action: str, **fields: Any) -> dict:
     # The core takes Sign in with ChatGPT's wire only as `sign_in_<action>` with its service (step 6).
     return _ask("sign_in_" + action, service="chatgpt", **fields)

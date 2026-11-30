@@ -88,6 +88,7 @@ def create_sqlite_engine(
 
     @event.listens_for(engine, "connect")
     def configure_sqlite_connection(dbapi_connection, _connection_record) -> None:
+        dbapi_connection.create_function("inku_unicode_lower", 1, lambda value: value.lower() if value is not None else "", deterministic=True)
         cursor = dbapi_connection.cursor()
         try:
             if pragmas.foreign_keys:

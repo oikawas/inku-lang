@@ -86,7 +86,6 @@ def test_save_that_read_execution_before_discard_rolls_back_and_returns_404(tmp_
     from sqlalchemy import func
     from sqlalchemy.orm import sessionmaker
     from inku_server import db
-    from inku_server.persistence import variation_authority as authority
     from inku_server.persistence.schema import PipelineHistoryLinkRow
     from inku_server.pipeline_api import SaveCompositionFormBody
     import inku_render
@@ -909,6 +908,58 @@ def test_drain_stops_after_an_effect_is_cancelled():
     finally:
         retire_execution(run.owner_id, "cancel-run")
         service.close()
+
+
+def test_cancelled_provider_finishes_the_real_execution_without_failure(monkeypatch, tmp_path):
+    import asyncio
+    import threading
+    import httpx
+    from inku_server import db
+    from inku_server.chatgpt_runtime import begin_execution, cancel_execution, execution_cancel, retire_execution
+    from inku_server.pipeline_candidate import CandidateExecution
+    from inku_server.pipeline_provider import ProviderOptions, SingleAttemptProvider
+
+    monkeypatch.setattr(db, "require_background_write", lambda: None)
+    monkeypatch.setattr("inku_server.pipeline_provider.provider_for_model", lambda *args, **kwargs: ("fixture", "model"))
+    monkeypatch.setattr("inku_server.pipeline_provider.connection_for", lambda *args: {
+        "id": "fixture", "kind": "openai_compatible", "base_url": "https://provider.invalid/v1",
+        "api_key": "test-only", "requires_api_key": True,
+    })
+    started = threading.Event()
+    async def request(_request):
+        started.set()
+        await asyncio.sleep(10)
+        return httpx.Response(200)
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'cancel.db'}")
+    store = VariationAuthorityStore(engine)
+    store.install_schema()
+    run = CandidateExecution(PipelineBinding(), store, owner_id="cancel-owner", config=_fixture_config(), provider=lambda _: None)
+    run.start_new({"tag": "description", "description": "a circle", "auto_catalog": False})
+    execution_id = run.view()["execution_id"]
+    begin_execution(run.owner_id, execution_id)
+    run.provider = SingleAttemptProvider(ProviderOptions({}, "model", "model", 256, 8192,
+        execution_cancel=execution_cancel(run.owner_id, execution_id)), transport=httpx.MockTransport(request))
+    service = PipelineService(None, None, config_for=None, provider_for=None, render_for=None,
+                              max_workers=1, max_effect_steps=4, max_retained_runs=1)
+    worker = threading.Thread(target=service._drain, args=(run,))
+    worker.start()
+    try:
+        assert started.wait(2)
+        cancel_execution(run.owner_id, execution_id)
+        worker.join(2)
+        assert not worker.is_alive()
+        assert run.view()["busy"] is False
+        assert run.view()["phase"]["tag"] == "cancelled"
+        assert run.snapshot()["action"] is None
+        assert "host_failure" not in run.context
+        assert store.inventory().candidate_variations == 0
+    finally:
+        cancel_execution(run.owner_id, execution_id)
+        worker.join(2)
+        retire_execution(run.owner_id, execution_id)
+        service.close()
+        engine.dispose()
 
 
 def test_logout_only_cancels_chatgpt_runs():

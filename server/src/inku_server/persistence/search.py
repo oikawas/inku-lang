@@ -6,7 +6,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from sqlalchemy import LargeBinary, func, or_, text
+from sqlalchemy import LargeBinary, func, literal, or_, text
 from sqlalchemy.orm import defer
 
 from .schema import HistoryRow
@@ -35,6 +35,11 @@ def _history_id_matches(search: str) -> dict:
     if answer.get("outcome") != "ok":
         raise ValueError("history ID search refused")
     return answer
+
+
+def library_search_plan(search: str) -> dict:
+    from ..saved_work import shipping_rule
+    return shipping_rule({"action": "library_search_plan", "query": search})
 
 
 def _is_history_id_prefix_search(search: str) -> bool:
@@ -73,24 +78,26 @@ def _is_render_hash_suffix_search(search: str) -> bool:
 
 
 def _history_search_clause(search: str):
-    pattern = f"%{search}%"
-    clauses = [
-        HistoryRow.input.ilike(pattern),
-        HistoryRow.ddl.ilike(pattern),
-        HistoryRow.stage1_model.ilike(pattern),
-        HistoryRow.stage2_model.ilike(pattern),
-        HistoryRow.catalog_id.ilike(pattern),
-    ]
-    if _is_render_hash_suffix_search(search):
-        clauses.append(HistoryRow.render_hash.ilike(f"%{search}"))
-    if _is_render_hash_prefix_search(search):
-        clauses.append(HistoryRow.render_hash.ilike(f"{search}%"))
-        if ":" not in search:
-            # The digest begins after a version delimiter, or at the start of
-            # an unversioned legacy hash. Neither is indexed by text FTS.
-            clauses.append(HistoryRow.render_hash.ilike(f"%:{search}%"))
-    clauses.extend(_history_id_edge_clauses(search))
-    return or_(*clauses)
+    plan = library_search_plan(search)
+    columns = {
+        "id": HistoryRow.id,
+        "description": func.coalesce(HistoryRow.source_text, HistoryRow.input),
+        "ddl": HistoryRow.ddl,
+        "render_hash": HistoryRow.render_hash,
+        "render_hash_short": func.substr(HistoryRow.render_hash, -4),
+        "stage1_model": HistoryRow.stage1_model,
+        "stage2_model": HistoryRow.stage2_model,
+        "color_catalog_id": HistoryRow.catalog_id,
+        "canvas_aspect": func.coalesce(HistoryRow.render_canvas_aspect_id, HistoryRow.render_canvas_aspect),
+        "annotation_note": HistoryRow.note,
+    }
+    fields = [func.coalesce(columns[name], "") for name in plan["fields"]]
+    combined = fields[0]
+    for field in fields[1:]:
+        combined = combined + literal("\n") + field
+    # instr treats '%' and '_' literally; lower the whole text so Unicode's
+    # context-sensitive lowercase (such as final sigma) agrees with core.
+    return func.instr(func.inku_unicode_lower(combined), plan["query"]) > 0
 
 
 def _canvas_history_search_clause(search: str):
@@ -110,15 +117,8 @@ def _canvas_history_search_clause(search: str):
 
 
 def _use_history_fts(search: str, *, fts_enabled: bool, dialect_name: str) -> bool:
-    return (
-        fts_enabled
-        and dialect_name == "sqlite"
-        and len(search) >= 3
-        and not _is_render_hash_suffix_search(search)
-        and not _is_render_hash_prefix_search(search)
-        and not _is_history_id_prefix_search(search)
-        and not _is_history_id_suffix_search(search)
-    )
+    # The existing FTS index omits fields and does not implement Unicode lower.
+    return False
 
 
 @dataclass(frozen=True)
@@ -277,7 +277,7 @@ class HistorySearchService:
                 query = query.filter(HistoryRow.for_share == 1)
             if batch_run_id is not None:
                 query = query.filter(_owned_by(actor, HistoryRow.user_id), HistoryRow.batch_run_id == batch_run_id)
-            search = query_text.strip()
+            search = library_search_plan(query_text)["query"] if not canvas_search else query_text.strip()
             if search and not canvas_search and self.use_history_fts(search):
                 arguments = (
                     session,

@@ -2683,7 +2683,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	}
 
 	$effect(() => {
-		const q = historyManager.search.trim();
+		const q = trimBatchWhitespace(historyManager.search);
 		if (!historyManager.open) return;
 		historyManager.view;
 		const handle = setTimeout(() => {

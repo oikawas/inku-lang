@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
 	import type { HistoryMarks } from '$lib/features/history/mutations';
 	import { copyText } from '$lib/clipboardText';
 	import WorkPackImport from './WorkPackImport.svelte';
@@ -461,7 +462,7 @@
 		lineageGroupLoading = true;
 		lineageLoadFailed = false;
 		// A card draws from its thumbnail and a preview reads its one SVG when opened.
-		const params = new URLSearchParams({ offset: String(lineageStartOffset + lineageGroupPage * lineageGroupPageSize), limit: String(lineageGroupPageSize), q: historySearch.trim(), include_svg: 'false' });
+		const params = new URLSearchParams({ offset: String(lineageStartOffset + lineageGroupPage * lineageGroupPageSize), limit: String(lineageGroupPageSize), q: trimBatchWhitespace(historySearch), include_svg: 'false' });
 		const anchor = focusRequest && focusRequest.visit !== lineageAnchorVisit ? focusRequest : null;
 		// A description's key is the Server's; the group that holds the anchor is the one it puts first.
 		const anchorRootId = byDescription ? null : focusRequest?.rootId ?? currentLineageRootId;
@@ -547,7 +548,7 @@
 		lineageMemberControllers.set(rootNodeId, controller);
 		// Thumbnails, like the listing: a whole lineage with every SVG in it could
 		// run to hundreds of megabytes. A preview reads its one SVG when opened.
-		const params = new URLSearchParams({ limit: '10000', q: historySearch.trim(), include_svg: 'false' });
+		const params = new URLSearchParams({ limit: '10000', q: trimBatchWhitespace(historySearch), include_svg: 'false' });
 		if (historyManagerView === 'trash') params.set('trashed', 'true');
 		if (historyManagerStarredOnly) params.set('starred', 'true');
 		if (historyManagerForRevisionOnly) params.set('for_revision', 'true');
@@ -963,9 +964,9 @@
 			<div class="history-manager-pager">
 				<!-- A search left in the box from an earlier visit narrowed the library
 				     with nothing to say so; the author placed this left of 最新 (2026-10-27). -->
-				{#if historySearch.trim()}
+				{#if trimBatchWhitespace(historySearch)}
 					<button class="history-search-active" type="button" title={t().historySearchClear}
-						onclick={() => { historySearch = ''; }}>{t().historySearchActive(historySearch.trim())} ×</button>
+						onclick={() => { historySearch = ''; }}>{t().historySearchActive(trimBatchWhitespace(historySearch))} ×</button>
 				{/if}
 				{#if groupedDisplayMode(historyDisplayMode)}
 					<Tooltip placement="bottom-left" text={t().tooltipHistoryLatestPage}>
@@ -1084,7 +1085,7 @@
 		</div>
 		<!-- Drawn like the history strip's search, which searches differently. -->
 		<div class="history-search" role="search" aria-label={t().historySearchLabel}>
-			<div class="history-search-input" class:searching={!!historySearch.trim()}>
+			<div class="history-search-input" class:searching={!!trimBatchWhitespace(historySearch)}>
 				<input id="library-history-search" type="search" bind:this={searchInputEl} bind:value={historySearch}
 					aria-label={t().historySearchLabel} placeholder={t().historySearchPlaceholder} title={t().historySearchHint} />
 				<button

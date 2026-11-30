@@ -55,10 +55,18 @@ def test_api_send_is_cancelled_without_waiting_for_provider(monkeypatch):
         thread.join(1)
         assert not thread.is_alive()
         assert time.monotonic() - before < 1
-        assert result[0]["tag"] == "provider_failed"
+        assert result == [None]
     finally:
         cancelled.set()
         thread.join(2)
+
+
+def test_unexpected_provider_error_is_classified_for_core_retry(monkeypatch):
+    def unexpected(*_args, **_kwargs):
+        raise RuntimeError("unexpected detail")
+    monkeypatch.setattr("inku_server.pipeline_provider.provider_for_model", unexpected)
+    result = SingleAttemptProvider(ProviderOptions({}, "m", "m", 256, 8192))(_action())
+    assert result["failure"] == "transport_unavailable"
 
 
 def test_single_attempt_preserves_core_prompt_and_reports_rate_limit_and_deadline(monkeypatch):

@@ -1,6 +1,7 @@
 import type { PipelineHistoryDiagnostics } from '$lib/features/pipeline/diagnostics';
 import type { DescriptionDdlRecord } from '$lib/draw-route';
 import type { ProviderUsage } from '$lib/features/canvas/generation-info-tokens';
+import { trimBatchWhitespace } from './features/batch/batch-lines.ts';
 
 export const HISTORY_MANAGER_DEFAULT_PAGE_SIZE = 24;
 
@@ -309,7 +310,7 @@ export class HistoryManagerState {
 			void this.fetch({
 				view: this.view,
 				page: this.page,
-				search: this.search.trim(),
+				search: trimBatchWhitespace(this.search),
 				starredOnly: this.starredOnly,
 				forRevisionOnly: this.forRevisionOnly,
 				forShareOnly: this.forShareOnly,
@@ -361,7 +362,7 @@ export class HistoryManagerState {
 		this.inFlight = [];
 		this.positioning = true;
 		this.loading = true;
-		const params = new URLSearchParams({ anchor_id: anchorId, offset: String(this.offset), limit: '1', q: this.search.trim(), include_svg: 'false' });
+		const params = new URLSearchParams({ anchor_id: anchorId, offset: String(this.offset), limit: '1', q: trimBatchWhitespace(this.search), include_svg: 'false' });
 		if (this.starredOnly) params.set('starred', 'true');
 		if (this.forRevisionOnly) params.set('for_revision', 'true');
 		if (this.forShareOnly) params.set('for_share', 'true');
@@ -394,7 +395,7 @@ export class HistoryManagerState {
 		if (groupedDisplayMode(this.displayMode)) return;
 		const view = options.view ?? this.view;
 		const page = options.page ?? this.page;
-		const search = options.search ?? this.search.trim();
+		const search = trimBatchWhitespace(options.search ?? this.search);
 		const starredOnly = options.starredOnly ?? this.starredOnly;
 		const forRevisionOnly = options.forRevisionOnly ?? this.forRevisionOnly;
 		const forShareOnly = options.forShareOnly ?? this.forShareOnly;
@@ -415,7 +416,7 @@ export class HistoryManagerState {
 			return;
 		}
 		const isCurrent = () => this.displayMode === 'chronological' && request.id === this.requestId && offset === this.startOffset + this.page * this.pageSize
-			&& view === this.view && search === this.search.trim() && starredOnly === this.starredOnly
+			&& view === this.view && search === trimBatchWhitespace(this.search) && starredOnly === this.starredOnly
 			&& forRevisionOnly === this.forRevisionOnly && forShareOnly === this.forShareOnly;
 		this.inFlight.push(request);
 		this.pendingRequests += 1;
@@ -462,7 +463,7 @@ export class HistoryManagerState {
 				this.page = fallbackPage;
 				if (
 					this.view === view &&
-					this.search.trim() === search &&
+					trimBatchWhitespace(this.search) === search &&
 					this.starredOnly === starredOnly
 					&& this.forRevisionOnly === forRevisionOnly
 					&& this.forShareOnly === forShareOnly
@@ -484,7 +485,7 @@ export class HistoryManagerState {
 		void this.fetch({
 			view: this.view,
 			page: this.page,
-			search: this.search.trim(),
+			search: trimBatchWhitespace(this.search),
 			starredOnly: this.starredOnly,
 			forRevisionOnly: this.forRevisionOnly,
 			forShareOnly: this.forShareOnly,
@@ -632,7 +633,7 @@ export class HistoryManagerState {
 			this.view,
 			this.page,
 			nextPageSize,
-			this.search.trim(),
+			trimBatchWhitespace(this.search),
 			this.starredOnly,
 			this.forRevisionOnly,
 			this.forShareOnly,
@@ -645,7 +646,7 @@ export class HistoryManagerState {
 		// arrives once per opening with the query the manager already has. That is
 		// not a search, and answering it would cost a whole page of history for
 		// works already in hand -- which is what reopening the manager used to do.
-		const next = search.trim();
+		const next = trimBatchWhitespace(search);
 		// +page reports the empty bound value while the dynamically imported
 		// manager is still mounting. It is not a user search, and must not turn
 		// the fresh strip into a guessed-page request before the grid measures.

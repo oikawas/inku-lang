@@ -91,12 +91,14 @@ class SingleAttemptProvider:
         self.on_bytes = on_bytes
         self.failure_detail: str | None = None
 
-    def __call__(self, action: dict) -> dict:
+    def __call__(self, action: dict) -> dict | None:
         self.failure_detail = None
         self.chatgpt_failure_detail = None
         self._observation_request_saved = False
         self._observation_truncated = False
         self._refusal: dict[str, Any] = {}
+        self._response_format = "openai_chat"
+        self._failure_body = ""
         self._target: tuple[str, str] = ("", "")
         # What this send used, as the response reported it; None when it reported nothing.
         self.usage: dict | None = None
@@ -165,27 +167,30 @@ class SingleAttemptProvider:
                         return await guarded(self._request(connection, model, action, action["payload"]["prompt"], remaining), check, started + timeout)
                     response = asyncio.run(cancellable_request())
         except _ExecutionCancelled:
-            failure = "transport_unavailable"
+            assert provider_wire.classify_attempt_failure({"kind": "cancelled"})["outcome"] == "cancelled"
+            return None
         except ChatGPTError as error:
-            failure = error.failure
+            failure = provider_wire.classify_attempt_failure({"kind": "classified", "failure": error.failure})["failure"]
             self.chatgpt_failure_detail = {"code": error.code, "action": error.action,
                                           "request_id": getattr(error, "request_id", None), "param": getattr(error, "param", None),
                                           "status": getattr(error, "status", None), "reported": None, "event_count": 0, "last_event": None,
                                           **(error.diagnostic or {})}
             self._observation_truncated |= error.code in {"chatgpt_response_incomplete", "chatgpt_response_too_large", "chatgpt_cancelled"}
         except (TimeoutError, httpx.TimeoutException):
-            failure = "rate_limited" if self.failure_detail == "rate_limit_wait" else "transport_timeout"
+            if self.options.execution_cancel is not None and self.options.execution_cancel.is_set():
+                provider_wire.classify_attempt_failure({"kind": "cancelled"})
+                return None
+            failure = provider_wire.classify_attempt_failure({"kind": "deadline", "rate_wait": self.failure_detail == "rate_limit_wait"})["failure"]
         except RateLimitUnavailable:
             self.failure_detail = "rate_limit_wait"
-            failure = "rate_limited"
+            failure = provider_wire.classify_attempt_failure({"kind": "rate_limit_unavailable"})["failure"]
         except RateAccountingUnavailable:
             _logger.warning("provider_rate_accounting_unavailable provider=%s", self._target[0])
-            failure = "transport_unavailable"
+            failure = provider_wire.classify_attempt_failure({"kind": "accounting_unavailable"})["failure"]
         except httpx.HTTPStatusError as error:
             status = error.response.status_code
-            failure = "rate_limited" if status == 429 else (
-                "transport_unavailable" if status >= 500 else "provider_rejected"
-            )
+            failure = provider_wire.classify_attempt_failure({"kind": "http", "status": status,
+                "format": self._response_format, "body": self._failure_body})["failure"]
             # The pipeline records only the failure class; this line is where the
             # provider's own reason survives (a 400 for a field, a 403 for access).
             _logger.warning("provider_http_error %s", json.dumps({
@@ -193,19 +198,22 @@ class SingleAttemptProvider:
                 "status": status, **self._refusal,
             }, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
         except httpx.TransportError:
-            failure = "transport_unavailable"
+            failure = provider_wire.classify_attempt_failure({"kind": "transport"})["failure"]
         except ProviderOutputCut as cut:
             # The core's reading goes back to the core, which names the failure.
-            failure = "malformed_payload"
+            failure = provider_wire.classify_attempt_failure({"kind": "malformed"})["failure"]
             cut_read = cut.read
         except (json.JSONDecodeError, KeyError, IndexError, TypeError):
-            failure = "malformed_payload"
+            failure = provider_wire.classify_attempt_failure({"kind": "malformed"})["failure"]
         except ProviderObservationError:
             self.failure_detail = "observation_incomplete"
             self._observation_truncated = True
-            failure = "provider_rejected"
+            failure = provider_wire.classify_attempt_failure({"kind": "observation_failed"})["failure"]
         except ValueError:
-            failure = "provider_rejected"
+            failure = provider_wire.classify_attempt_failure({"kind": "configuration"})["failure"]
+        except Exception as error:
+            _logger.warning("provider_unexpected_error type=%s", type(error).__name__)
+            failure = provider_wire.classify_attempt_failure({"kind": "unexpected"})["failure"]
         if chatgpt_usage:
             self.usage = chatgpt_usage[-1]
         elapsed_int = max(0, int((time.monotonic() - started) * 1000))
@@ -216,7 +224,7 @@ class SingleAttemptProvider:
                               capture_complete=not self._observation_truncated)
             except ProviderObservationError:
                 self.failure_detail = "observation_incomplete"
-                failure = "provider_rejected"
+                failure = provider_wire.classify_attempt_failure({"kind": "observation_failed"})["failure"]
         elapsed = str(elapsed_int)
         if failure is not None:
             failed = {"tag": "provider_failed", "identity": identity, "failure": failure, "elapsed_ms": elapsed}
@@ -236,6 +244,7 @@ class SingleAttemptProvider:
         # The core's thinking mark of a retry, relayed as it set it (2026-11-27).
         built = provider_wire.pipeline_request(connection, model, prompt, self.options.max_tokens, images=self.images,
                                                thinking=action.get("thinking"))
+        self._response_format = built["format"]
         url = built["url"]
         headers = provider_wire.headers(built, connection.get("api_key") or "")
         kind = connection["kind"]
@@ -327,6 +336,7 @@ class SingleAttemptProvider:
             if read.get("input_tokens") is not None:
                 input_used = read["input_tokens"]
         except httpx.HTTPStatusError as error:
+            self._failure_body = refused_raw.decode("utf-8", errors="replace")
             if budget is not None and error.response.status_code == 429:
                 budget.cool_down(str(connection["id"]), retry_after_seconds(
                     error.response.headers, refused_raw, now=budget.clock(),

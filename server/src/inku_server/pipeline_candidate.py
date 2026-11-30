@@ -454,6 +454,8 @@ class CandidateExecution:
                 if self._snapshot["action"] != action:
                     return None
             result = self.provider(action)
+            if result is None:
+                return None
             with self._lock:
                 if self._snapshot["action"] != action:
                     return None

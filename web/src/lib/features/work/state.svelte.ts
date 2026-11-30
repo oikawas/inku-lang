@@ -1,4 +1,5 @@
 import { pipelineDescription } from '$lib/description-labels';
+import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
 import { hasDdlBody } from '$lib/ddl-source';
 import { randomId } from '$lib/randomId';
 import { limitNotesToShow } from '$lib/limitNotes';
@@ -733,7 +734,7 @@ export function createWorkState(deps: WorkStateDeps) {
 	});
 	const ddlEditedAfterGeneration = $derived(inputMode === 'single' && ddl !== null && ddlGeneratedBaseline !== null && ddl !== ddlGeneratedBaseline);
 	const canSubmit = $derived(
-		inputMode === 'single' ? !!pipelineDescription(input).trim() : inputMode === 'batch' ? batch.nonEmpty > 0 : false
+		inputMode === 'single' ? !!trimBatchWhitespace(pipelineDescription(input)) : inputMode === 'batch' ? batch.nonEmpty > 0 : false
 	);
 	const interpretFallbackReason = $derived(interpretReason(displayedHistoryItem, result));
 	const composeFallbackRaw = $derived(

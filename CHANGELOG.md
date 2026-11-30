@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Web now follows the shared core's whitespace rule for batch lines and history and for deciding whether a description can be drawn. It removes U+FEFF at the edges and treats a description containing only NEL as empty.
+
 - Documentation and tests: removed internal host names, addresses and obsolete private paths from public material. The test address now uses a documentation example.
 
 - Docs: aligned the README and PROJECT_CONTEXT vocabulary and line and arc descriptions with Saijiki v4 and the current specification.

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import SketchSelect from './SketchSelect.svelte';
@@ -77,7 +78,7 @@
 	}
 
 	async function draw(): Promise<void> {
-		if (drawing || (mode === 'description' && !draft.trim())) return;
+		if (drawing || (mode === 'description' && !trimBatchWhitespace(draft))) return;
 		drawing = true;
 		error = null;
 		controller = new AbortController();
@@ -128,7 +129,7 @@
 				<span class="sketch-current">{t().workEditParentGrain}: {node.history?.sketch_text ? (isJapanese ? 'あり' : 'With sketch') : (sketchStateNote(normalizeSketchState(node.history?.sketch_state), isJapanese) || (isJapanese ? 'なし' : 'None'))}</span>
 			{/if}
 			<button type="button" onclick={close}>{t().pipelineCancel}</button>
-			<button type="button" class="work-edit-draw" disabled={mode === 'description' && !draft.trim()} onclick={draw}>{t().submitBtn}</button>
+			<button type="button" class="work-edit-draw" disabled={mode === 'description' && !trimBatchWhitespace(draft)} onclick={draw}>{t().submitBtn}</button>
 		{/if}
 	</footer>
 </dialog>

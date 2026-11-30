@@ -18,14 +18,14 @@ for (const example of fixture.cases) {
 	});
 }
 
-test('Rust whitespace is removed while the byte-order mark is retained', () => {
+test('core whitespace and the byte-order mark are removed', () => {
 	const rustWhitespace = '\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680'
 		+ '\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a'
 		+ '\u2028\u2029\u202f\u205f\u3000';
 	assert.equal(trimBatchWhitespace(rustWhitespace + '雪' + rustWhitespace), '雪');
-	assert.equal(trimBatchWhitespace(' \ufeff雪\ufeff '), '\ufeff雪\ufeff');
+	assert.equal(trimBatchWhitespace(' \ufeff雪\ufeff '), '雪');
 	assert.deepEqual(batchLines('\ufeff雪\u0085海\u2028山\u2029空').lines, [
-		{ line: 1, text: '\ufeff雪' }, { line: 2, text: '海' },
+		{ line: 1, text: '雪' }, { line: 2, text: '海' },
 		{ line: 3, text: '山' }, { line: 4, text: '空' },
 	]);
 });

@@ -15,6 +15,7 @@ import { test } from 'node:test';
 
 import { describeApiErrorDetail } from '../lib/apiError.ts';
 import { pipelineDescription } from '../lib/description-labels.ts';
+import { trimBatchWhitespace } from '../lib/features/batch/batch-lines.ts';
 import { en } from '../lib/i18n/en.ts';
 import { ja } from '../lib/i18n/ja.ts';
 
@@ -24,20 +25,20 @@ const batchOwner = fs.readFileSync(path.join(here, '../lib/features/batch/state.
 const workOwner = fs.readFileSync(path.join(here, '../lib/features/work/state.svelte.ts'), 'utf8');
 
 /** The single-mode gate, as the page writes it. */
-const canSubmitSingle = (input: string) => !!pipelineDescription(input).trim();
+const canSubmitSingle = (input: string) => !!trimBatchWhitespace(pipelineDescription(input));
 
 /** The batch line filter, as the page writes it. */
 const batchNonEmpty = (batchInput: string) =>
-	batchInput.split('\n').filter((l) => pipelineDescription(l).trim()).length;
+	batchInput.split('\n').filter((l) => trimBatchWhitespace(pipelineDescription(l))).length;
 
 test('a description that is only labels cannot be sent', () => {
-	for (const only of ['[note]', '1. ', '［疎  紀友則 / 古今和歌集（春下）］', '12) ', '３．']) {
+	for (const only of ['[note]', '1. ', '［疎  紀友則 / 古今和歌集（春下）］', '12) ', '３．', '\u0085\ufeff']) {
 		assert.equal(canSubmitSingle(only), false, only);
 	}
 });
 
 test('a description that keeps a body can be sent', () => {
-	for (const real of ['[note] 水面に光', '1. 水面に光', '水面に光', '［疎］ 花の散るらむ']) {
+	for (const real of ['[note] 水面に光', '1. 水面に光', '水面に光', '［疎］ 花の散るらむ', '\u200b', '\u180e', '\u2060']) {
 		assert.equal(canSubmitSingle(real), true, real);
 	}
 });
@@ -54,10 +55,10 @@ test('the page gates on the cut text, not on the raw text', () => {
 	// The perturbation this catches: canSubmit going back to `!!input.trim()`.
 	const gate = workOwner.slice(workOwner.indexOf('const canSubmit'));
 	const body = gate.slice(0, gate.indexOf(');'));
-	assert.match(body, /pipelineDescription\(input\)\.trim\(\)/);
+	assert.match(body, /trimBatchWhitespace\(pipelineDescription\(input\)\)/);
 	assert.doesNotMatch(body, /!!input\.trim\(\)/);
 
-	assert.match(page, /paintable: \(text\) => !!pipelineDescription\(text\)\.trim\(\)/);
+	assert.match(page, /paintable: \(text\) => !!trimBatchWhitespace\(pipelineDescription\(text\)\)/);
 	assert.match(batchOwner, /numberedBatchLines\(this\.input, this\.deps\.paintable\)\.length/);
 
 	// The rule is imported, never re-typed: the server owns it and the editor's
@@ -69,7 +70,7 @@ test('the batch run paints the same lines the counter counted', () => {
 	// A counter and a runner that disagree would show "2 lines" and send 3, one
 	// of which the server now refuses with a 400.
 	assert.match(batchOwner, /const lines = numberedBatchLines\(this\.input, this\.deps\.paintable\)/);
-	assert.match(page, /paintable: \(text\) => !!pipelineDescription\(text\)\.trim\(\)/);
+	assert.match(page, /paintable: \(text\) => !!trimBatchWhitespace\(pipelineDescription\(text\)\)/);
 });
 
 test('the server tells the page which refusal this is', () => {

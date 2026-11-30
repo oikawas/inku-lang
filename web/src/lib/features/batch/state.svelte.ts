@@ -3,7 +3,7 @@ import { randomId } from '../../randomId.ts';
 import { isConnectionFailure, ConnectionFailure } from '../../transport/connection-failure.ts';
 import type { PaintOptions, PaintResult } from '../run/current-work.ts';
 import type { BatchFailure, BatchFailureReport } from './failure-report.svelte.ts';
-import { batchLines } from './batch-lines.ts';
+import { batchLines, trimBatchWhitespace } from './batch-lines.ts';
 import { startBatchLease, type BatchLeaseRecord } from './lease.ts';
 import { dismissBatchRun, isBatchRunDismissed } from './dismissed-runs.ts';
 import { dropFailedLine, planRetryRound } from './retry.ts';
@@ -284,7 +284,7 @@ export class BatchState<TResult extends BatchLineResult = BatchLineResult, TWork
 	}
 
 	async rememberPrompt(prompt: string): Promise<void> {
-		if (!this.deps.signedIn() || !prompt.trim()) return;
+		if (!this.deps.signedIn() || !trimBatchWhitespace(prompt)) return;
 		const epoch = this.promptHistoryEpoch;
 		const write = this.promptHistoryWrites.then(() => this.writePromptHistory(prompt, epoch));
 		this.promptHistoryWrites = write;

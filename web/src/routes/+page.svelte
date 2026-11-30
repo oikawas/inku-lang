@@ -10,6 +10,7 @@
 	import { copyText } from '$lib/clipboardText';
 	import ThirdPartyNoticesDialog from '$lib/components/ThirdPartyNoticesDialog.svelte';
 	import { pipelineDescription } from '$lib/description-labels';
+	import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
 	import { highlightDDL } from '$lib/highlight';
 	import type { ImportedPlugin } from '$lib/features/ddl-editor/ddl-import';
 	import type { CompletionRangeWork } from '$lib/features/ddl-editor/completion-range-states';
@@ -525,7 +526,7 @@
 	const batch = new BatchState<BatchPaintResult, Iteration>({
 		apiFetch,
 		signedIn: () => session.currentUser !== null,
-		paintable: (text) => !!pipelineDescription(text).trim(),
+		paintable: (text) => !!trimBatchWhitespace(pipelineDescription(text)),
 		setFailureReport: batchFailureReportStore.set,
 		getFailureReport: () => batchFailureReportStore.report,
 		retryUnavailableMessage: () => t().batchRetryUnavailable,
@@ -1818,7 +1819,7 @@ async function showNewLineageChild(historyId: string | null | undefined, nodeId:
 }
 
 async function drawLineageDescriptionEdit(node: LineageNode, text: string, signal?: AbortSignal, wild?: boolean | null, model?: string): Promise<void> {
-	const sourceText = text.trim();
+	const sourceText = trimBatchWhitespace(text);
 	if (!sourceText || !node.history?.id) return;
 	// Ask before the words are carried into a child (contract § stage 4).
 	if (!(await work.confirmFallbackRefine(node.history))) return;
@@ -1865,7 +1866,7 @@ async function drawLineageSketchGrain(node: LineageNode, mode: SketchMode, signa
 	// Ask before the words are carried into a child (contract § stage 4).
 	if (!(await work.confirmFallbackRefine(node.history))) return;
 	const sourceText = node.history.source_text ?? node.history.input ?? '';
-	if (!sourceText.trim()) return;
+	if (!trimBatchWhitespace(sourceText)) return;
 	const rendered = await work.paintOne(sourceText, {
 		sourceText,
 		stage1Model: model, stage2Model: model,

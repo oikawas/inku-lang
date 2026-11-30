@@ -7,9 +7,8 @@ export type BatchLines = {
 
 type RefusedBatchLines = { outcome: 'refused'; code: 'invalid'; reason: string };
 
-// Rust char::is_whitespace uses Unicode White_Space, which includes NEL and
-// excludes the byte-order mark. JavaScript's trim() has the opposite behavior.
-const EDGE_WHITESPACE = /^[\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$/g;
+// Core uses Unicode White_Space plus U+FEFF; JavaScript's trim omits NEL.
+const EDGE_WHITESPACE = /^[\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+|[\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+$/g;
 
 export function trimBatchWhitespace(text: string): string {
 	return text.replace(EDGE_WHITESPACE, '');

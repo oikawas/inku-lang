@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
 	import { placeIn } from '$lib/place-in';
 	import type { Snippet } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
@@ -149,7 +150,7 @@
 	let historyMenuWrapEl = $state<HTMLDivElement | null>(null);
 	const displayLineNumbersText = $derived(displayBatchLineNumbers(batchInput, lineNumbersText, t().batchPlaceholder));
 	function normalizePrompt(text: string): string {
-		return text.trim().replace(/\r\n/g, '\n');
+		return trimBatchWhitespace(text).replace(/\r\n/g, '\n');
 	}
 
 	function rememberCurrentPrompt() {

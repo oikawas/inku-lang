@@ -10,6 +10,11 @@ pub(crate) fn normalize(text: &str) -> String {
         .replace(['\r', '\u{0085}', '\u{2028}', '\u{2029}'], "\n")
 }
 
+/// Trim Unicode White_Space and U+FEFF from the edges of batch text.
+pub(crate) fn trim(text: &str) -> &str {
+    text.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
+}
+
 pub(crate) fn answer(action: &str, request: &Map<String, Value>) -> Option<Result<Value, Refused>> {
     if action != "batch_lines" {
         return None;
@@ -23,7 +28,7 @@ pub(crate) fn answer(action: &str, request: &Map<String, Value>) -> Option<Resul
         let lines: Vec<Value> = text
             .split('\n')
             .enumerate()
-            .map(|(index, line)| json!({"line":index + 1,"text":line.trim()}))
+            .map(|(index, line)| json!({"line":index + 1,"text":trim(line)}))
             .collect();
         Ok(json!({"outcome":"ok","text":text,"lines":lines}))
     })())

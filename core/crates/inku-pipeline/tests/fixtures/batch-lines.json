@@ -139,6 +139,22 @@
       }
     },
     {
+      "id": "feff-edges-and-empty-line",
+      "request": {"action": "batch_lines", "text": "\ufeff　雪　\ufeff\n\ufeff\n\ufeff海\ufeff"},
+      "result": {
+        "text": "\ufeff　雪　\ufeff\n\ufeff\n\ufeff海\ufeff",
+        "lines": [{"line": 1, "text": "雪"}, {"line": 2, "text": ""}, {"line": 3, "text": "海"}]
+      }
+    },
+    {
+      "id": "whitespace-set-and-non-whitespace",
+      "request": {"action": "batch_lines", "text": "\u0009\u000b\u000c\u0020\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000\ufeff雪\u0009\u000b\u000c\u0020\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000\ufeff\n\u200b\u180e\u2060雪\u200b\u180e\u2060"},
+      "result": {
+        "text": "\u0009\u000b\u000c\u0020\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000\ufeff雪\u0009\u000b\u000c\u0020\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000\ufeff\n\u200b\u180e\u2060雪\u200b\u180e\u2060",
+        "lines": [{"line": 1, "text": "雪"}, {"line": 2, "text": "\u200b\u180e\u2060雪\u200b\u180e\u2060"}]
+      }
+    },
+    {
       "id": "non-string",
       "request": {
         "action": "batch_lines",

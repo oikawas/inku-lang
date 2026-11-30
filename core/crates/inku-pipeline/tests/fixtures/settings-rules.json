@@ -272,6 +272,11 @@
       }
     },
     {
+      "id": "batch-feff-trim-and-deduplicate",
+      "request": {"action": "normalize_batch_prompt_history", "mode": "refuse", "items": ["\ufeff　one\ufeff", "one", "\ufeff", "\ufeff two\r\nthree \ufeff", "two\nthree", "\u200b\u180e\u2060"]},
+      "at": {"/items": ["one", "two\nthree", "\u200b\u180e\u2060"]}
+    },
+    {
       "id": "batch-unicode-breaks",
       "request": {
         "action": "normalize_batch_prompt_history",

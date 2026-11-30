@@ -9,7 +9,7 @@ final class BatchLinesFixtureTests: XCTestCase {
         for _ in 0..<6 { root.deleteLastPathComponent() }
         let fixture = try ExactJSON(data: Data(contentsOf: root.appendingPathComponent("core/crates/inku-pipeline/tests/fixtures/batch-lines.json")))
         let rows = try XCTUnwrap(fixture["cases"].array)
-        XCTAssertEqual(rows.count, 6)
+        XCTAssertEqual(rows.count, 8)
         for row in rows {
             let id = row["id"].string ?? ""
             let answer = try ExactJSON(data: InkuCore.savedWork(row["request"].data))

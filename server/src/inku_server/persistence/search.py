@@ -81,7 +81,7 @@ def _history_search_clause(search: str):
     plan = library_search_plan(search)
     columns = {
         "id": HistoryRow.id,
-        "description": func.coalesce(HistoryRow.source_text, HistoryRow.input),
+        "description": HistoryRow.input,
         "ddl": HistoryRow.ddl,
         "render_hash": HistoryRow.render_hash,
         "render_hash_short": func.substr(HistoryRow.render_hash, -4),

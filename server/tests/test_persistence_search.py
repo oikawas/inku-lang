@@ -344,7 +344,10 @@ def test_search_uses_literal_unicode_matching_instead_of_incomplete_fts() -> Non
 
 def test_identifier_edges_find_sqlite_history_without_losing_text_or_visibility(tmp_path) -> None:
     engine = create_engine(f"sqlite:///{tmp_path / 'search.sqlite3'}")
-    event.listen(engine, "connect", lambda connection, _: connection.create_function("inku_unicode_lower", 1, lambda value: (value or "").lower()))
+    def unicode_functions(connection, _):
+        connection.create_function("inku_unicode_lower", 1, lambda value: (value or "").lower())
+        connection.create_function("inku_unicode_upper", 1, lambda value: (value or "").upper())
+    event.listen(engine, "connect", unicode_functions)
     HistoryRow.__table__.create(engine)
     sessions = sessionmaker(bind=engine)
     digest = "abcde" + "0" * 55 + "a1b2"

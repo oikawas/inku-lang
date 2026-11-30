@@ -79,19 +79,18 @@ def _is_render_hash_suffix_search(search: str) -> bool:
 
 def _history_search_clause(search: str):
     plan = library_search_plan(search)
-    columns = {
-        "id": HistoryRow.id,
-        "description": HistoryRow.input,
-        "ddl": HistoryRow.ddl,
-        "render_hash": HistoryRow.render_hash,
-        "render_hash_short": func.substr(HistoryRow.render_hash, -4),
-        "stage1_model": HistoryRow.stage1_model,
-        "stage2_model": HistoryRow.stage2_model,
-        "color_catalog_id": HistoryRow.catalog_id,
-        "canvas_aspect": func.coalesce(HistoryRow.render_canvas_aspect_id, HistoryRow.render_canvas_aspect),
-        "annotation_note": HistoryRow.note,
-    }
-    fields = [func.coalesce(columns[name], "") for name in plan["fields"]]
+    records = {"history": HistoryRow.__table__.columns, "annotation": {"note": HistoryRow.note}}
+    fields = []
+    for field in plan["fields"]:
+        record = records[field["record"]]
+        keys = [record.get(key) for key in field["keys"]]
+        value = func.coalesce(*(column if column is not None else literal(None) for column in keys), "")
+        transform = field.get("transform")
+        if transform == "last_4_uppercase":
+            value = func.inku_unicode_upper(func.substr(value, -4))
+        elif transform is not None:
+            raise ValueError(f"unknown library search transform: {transform}")
+        fields.append(value)
     combined = fields[0]
     for field in fields[1:]:
         combined = combined + literal("\n") + field

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Server now resolves Library search fields using the saved-work and annotation keys specified by the shared core.
+
 - Server and Web align Library search with the shared core: notes, canvas aspects and parts of work IDs can be found; Unicode case is ignored and `%` and `_` are literal. Lineage responses now include `truncated` when the window omits nodes. A cancelled drawing ends without a provider result, and unexpected send failures follow the core's retry policy.
 
 - Documentation and tests: removed internal host names, addresses and obsolete private paths from public material. The test address now uses a documentation example.

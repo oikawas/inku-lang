@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Server now follows the shared core's edge whitespace rule when checking descriptions, preparing composition candidates, and counting morae and syllables.
+
 - Web now uses the shared core's whitespace rule at the edges of descriptions sent for individual drawings and refinements, and when comparing descriptions.
 
 - Documentation and tests: removed internal host names, addresses and obsolete private paths from public material. The test address now uses a documentation example.

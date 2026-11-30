@@ -18,6 +18,7 @@ from ...limits import limits_as_dict
 from ...saved_score_compat import coerce_saved_score
 from ...schema import Score
 from ...sketch import SketchDetail, normalize_sketch_grain, sketch_state_of
+from ...description_whitespace import trim_description_whitespace
 from ...persistence.work_title import WorkTitleError, normalize_title
 from ... import db as _db
 from ... import thumbs_db as _thumbs_db
@@ -894,7 +895,7 @@ def _derived_sketch_state(body: HistoryPostBody) -> str:
     return sketch_state_of(
         detail,
         requested=False,
-        has_description=bool((body.input or "").strip()),
+        has_description=bool(trim_description_whitespace(body.input or "")),
     )
 
 

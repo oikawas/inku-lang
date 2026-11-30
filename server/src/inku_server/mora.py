@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 
 from .description_labels import pipeline_description
+from .description_whitespace import trim_description_whitespace
 
 # A kanji the dictionary cannot read is counted as the sounds a kanji most
 # often has; the total then errs by about one per unread kanji, not by two.
@@ -101,7 +102,7 @@ def _phrase_mora(phrase: str, unread: list[str]) -> int:
 
 def count_mora(text: str | None) -> MoraCount:
     """The sounds of a description, in total and phrase by phrase."""
-    source = pipeline_description(text).strip()
+    source = trim_description_whitespace(pipeline_description(text))
     result = MoraCount()
     for phrase in _PHRASE_BREAK.split(source):
         if not phrase:

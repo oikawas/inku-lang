@@ -964,20 +964,61 @@ public actor InkuDatabase {
         var arguments: StatementArguments = [query.trashed]
         if query.starred { clauses.append("h.starred = 1") }
         if query.forRevision { clauses.append("coalesce(a.for_revision, 0) = 1") }
+        if query.canvasSearch {
+            // Canvas navigation retains its original ID/hash lookup contract.
+            let search = query.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let request = try? JSONSerialization.data(withJSONObject: ["action": "history_id_search", "query": search])
+            let response = request.flatMap { try? JSONSerialization.jsonObject(with: InkuCore.savedWork($0)) as? [String: Any] }
+            if !search.isEmpty {
+                if response?["exact"] as? Bool == true {
+                    clauses.append("lower(h.id) = lower(?)"); arguments += [search]
+                } else {
+                    let literal = search.replacingOccurrences(of: "/", with: "//")
+                        .replacingOccurrences(of: "%", with: "/%").replacingOccurrences(of: "_", with: "/_")
+                    var fields = ["coalesce(h.source_text, h.input) LIKE ? ESCAPE '/'"]
+                    arguments += ["%\(literal)%"]
+                    if response?["prefix"] as? Bool == true {
+                        fields.append("h.id LIKE ? ESCAPE '/'"); arguments += ["\(literal)%"]
+                    }
+                    if response?["suffix"] as? Bool == true {
+                        fields.append("h.id LIKE ? ESCAPE '/'"); arguments += ["%\(literal)"]
+                    }
+                    for column in ["h.render_hash", "h.description_hash"] {
+                        fields += ["\(column) LIKE ? ESCAPE '/'", "\(column) LIKE ? ESCAPE '/'"]
+                        arguments += ["\(literal)%", "%\(literal)"]
+                        if !search.contains(":") {
+                            fields.append("\(column) LIKE ? ESCAPE '/'"); arguments += ["%:\(literal)%"]
+                        }
+                    }
+                    clauses.append("(" + fields.joined(separator: " OR ") + ")")
+                }
+            }
+            return (clauses.joined(separator: " AND "), arguments)
+        }
         let request = try JSONSerialization.data(withJSONObject: ["action": "library_search_plan", "query": query.text])
         guard let plan = try JSONSerialization.jsonObject(with: InkuCore.savedWork(request)) as? [String: Any],
               plan["outcome"] as? String == "ok", let search = plan["query"] as? String,
-              let fields = plan["fields"] as? [String], plan["case"] as? String == "unicode_lowercase",
+              let fields = plan["fields"] as? [[String: Any]], plan["missing_field"] as? String == "empty_string",
+              plan["case"] as? String == "unicode_lowercase",
               plan["match"] as? String == "contains_literal" else { throw PersistenceError.invalidRecord("library_search_plan") }
         if !search.isEmpty {
-            let columns = ["id": "h.id", "description": "coalesce(h.source_text, h.input)", "ddl": "h.ddl",
-                "render_hash": "h.render_hash", "render_hash_short": "substr(h.render_hash, -4)",
-                "stage1_model": "h.stage1_model", "stage2_model": "h.stage2_model",
-                "color_catalog_id": "coalesce(h.render_color_catalog_id, h.catalog_id)",
-                "canvas_aspect": "coalesce(h.render_canvas_aspect, h.render_canvas_aspect_id)", "annotation_note": "a.note"]
+            let columns = ["history.id": "h.id", "history.input": "h.input", "history.ddl": "h.ddl",
+                "history.render_hash": "h.render_hash", "history.stage1_model": "h.stage1_model",
+                "history.stage2_model": "h.stage2_model", "history.catalog_id": "h.catalog_id",
+                "history.render_canvas_aspect": "h.render_canvas_aspect", "annotation.note": "a.note"]
             let parts = try fields.map { field -> String in
-                guard let column = columns[field] else { throw PersistenceError.invalidRecord("library_search_field") }
-                return "coalesce(\(column), '')"
+                guard let name = field["name"] as? String, !name.isEmpty,
+                      let record = field["record"] as? String, let keys = field["keys"] as? [String], !keys.isEmpty else {
+                    throw PersistenceError.invalidRecord("library_search_field")
+                }
+                let values = try keys.map { key -> String in
+                    guard let column = columns[record + "." + key] else { throw PersistenceError.invalidRecord("library_search_field") }
+                    return column
+                }
+                let value = "coalesce(" + (values + ["''"]).joined(separator: ", ") + ")"
+                guard let transform = field["transform"] else { return value }
+                guard transform as? String == "last_4_uppercase" else { throw PersistenceError.invalidRecord("library_search_transform") }
+                return "upper(substr(\(value), -4))"
             }
             guard !parts.isEmpty else { throw PersistenceError.invalidRecord("library_search_field") }
             clauses.append("instr(inku_unicode_lower(" + parts.joined(separator: " || char(10) || ") + "), ?) > 0")

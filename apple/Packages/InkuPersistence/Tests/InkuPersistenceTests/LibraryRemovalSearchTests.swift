@@ -56,6 +56,7 @@ struct LibraryRemovalSearchTests {
         for (id, text, at) in [(uuid, "A quiet blue field", Int64(1)), (native, "Another drawing", Int64(2)),
                                (legacyNative, "Legacy drawing", Int64(3))] {
             try await db.save(SavedWork(id: id, at: at, input: text, score: "{}", svg: "<svg/>", renderHash: id == uuid ? hash : nil,
+                                       descriptionHash: id == uuid ? "dh1:1234abcd" : nil,
                                        lineageNodeID: "node-" + id), node: LineageNode(id: "node-" + id, historyID: id, at: at))
         }
         for query in ["quiet blue", "rh3:abcdef", "ABCDEF", "CDEF", hash, String(hash.dropFirst(4)), uuid, "A1B2C3D4-111", "a1b2"] {
@@ -76,6 +77,9 @@ struct LibraryRemovalSearchTests {
             #expect(try await db.libraryPage(query: LibraryQuery(text: query, canvasSearch: true)).items.map(\.id) == [native])
         }
         #expect(try await db.libraryPage(query: LibraryQuery(text: "222222_6", canvasSearch: true)).items.map(\.id) == [legacyNative])
+        for query in ["dh1:1234", "1234", "ABCD"] {
+            #expect(try await db.libraryPage(query: LibraryQuery(text: query, canvasSearch: true)).items.map(\.id) == [uuid])
+        }
         #expect(try await db.libraryPage(query: LibraryQuery(text: "zz-not-present")).total == 0)
         #expect(try await db.list().count == 3)
     }

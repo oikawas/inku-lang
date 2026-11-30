@@ -16,24 +16,26 @@ struct SharedLibraryFixturesTests {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("inku-library-fixture-\(UUID())")
         defer { try? FileManager.default.removeItem(at: directory) }
         let db = try InkuDatabase(url: directory.appendingPathComponent("works.sqlite"))
-        for row in try #require(data["items"] as? [[String: String]]) {
-            let id = try #require(row["id"])
+        for item in try #require(data["items"] as? [[String: Any]]) {
+            let row = try #require(item["history"] as? [String: Any])
+            let annotation = try #require(item["annotation"] as? [String: Any])
+            let id = try #require(row["id"] as? String)
             let nodeID = "node-" + id
-            let work = SavedWork(id: id, at: 1, input: row["description"] ?? "", score: "{}", svg: "<svg/>",
-                ddl: row["ddl"], stage1Model: row["stage1_model"], stage2Model: row["stage2_model"],
-                catalogID: row["color_catalog_id"], renderCanvasAspect: row["canvas_aspect"],
-                renderHash: row["render_hash"], lineageNodeID: nodeID)
+            let work = SavedWork(id: id, at: 1, input: row["input"] as? String ?? "", score: "{}", svg: "<svg/>",
+                sourceText: row["source_text"] as? String, ddl: row["ddl"] as? String,
+                stage1Model: row["stage1_model"] as? String, stage2Model: row["stage2_model"] as? String,
+                catalogID: row["catalog_id"] as? String, renderColorCatalogID: row["render_color_catalog_id"] as? String,
+                renderCanvasAspect: row["render_canvas_aspect"] as? String, renderCanvasAspectID: row["render_canvas_aspect_id"] as? String,
+                renderHash: row["render_hash"] as? String, lineageNodeID: nodeID)
             try await db.save(work, node: LineageNode(id: nodeID, historyID: id, at: 1, rootNodeID: nodeID))
-            try await db.setAnnotation(id: id, note: row["annotation_note"])
+            try await db.setAnnotation(id: id, note: annotation["note"] as? String)
         }
         for row in try #require(data["cases"] as? [[String: Any]]) {
             let query = try #require(row["query"] as? String)
             let ids = try #require(row["ids"] as? [String])
-            for canvas in [false, true] {
-                let page = try await db.libraryPage(query: LibraryQuery(text: query, canvasSearch: canvas))
-                #expect(page.items.map(\.id).sorted() == ids.sorted(), Comment(rawValue: "query=\(query) canvas=\(canvas)"))
-                #expect(page.total == ids.count)
-            }
+            let page = try await db.libraryPage(query: LibraryQuery(text: query))
+            #expect(page.items.map(\.id).sorted() == ids.sorted(), Comment(rawValue: "query=\(query)"))
+            #expect(page.total == ids.count)
         }
     }
 

@@ -16,6 +16,10 @@ import app.inku.mobile.R
 import app.inku.mobile.pipeline.RunProgress
 import app.inku.mobile.ui.InkuUiState
 import app.inku.mobile.ui.SettingsPane
+import app.inku.mobile.ui.hasDescription
+import app.inku.mobile.ui.isDescriptionSpace
+import app.inku.mobile.ui.normalizeBatchText
+import app.inku.mobile.ui.trimDescription
 import app.inku.mobile.ui.i18n.InkuStrings
 
 internal sealed interface QuickDrawBarState {
@@ -52,10 +56,10 @@ internal data class DescriptionMeter(
 )
 
 internal fun countDescriptionMeter(text: String): DescriptionMeter {
-    val trimmed = text.trim()
+    val trimmed = trimDescription(text)
     if (trimmed.isEmpty()) return DescriptionMeter(0, 0)
-    val characters = trimmed.count { !it.isWhitespace() }
-    val lines = trimmed.lines().count { it.isNotBlank() }
+    val characters = trimmed.codePoints().filter { it > 0xffff || !isDescriptionSpace(it.toChar()) }.count().toInt()
+    val lines = normalizeBatchText(trimmed).split('\n').count(::hasDescription)
     return DescriptionMeter(characters = characters, lines = lines)
 }
 

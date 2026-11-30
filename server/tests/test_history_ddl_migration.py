@@ -115,6 +115,7 @@ def test_old_database_and_mismatched_current_physical_schema_cannot_start(tmp_pa
     with pytest.raises(migrations.MigrationStateError, match="manual history DDL"):
         migrations.ensure_current_schema(**options)
     with engine.begin() as connection:
+        connection.exec_driver_sql("DELETE FROM schema_migrations")
         connection.exec_driver_sql("INSERT INTO schema_migrations VALUES(?,?,?,1)",
                                    (migrations.MIGRATION_VERSION, migrations.MIGRATION_NAME, migrations.MIGRATION_CHECKSUM))
     with pytest.raises(migrations.MigrationStateError, match="physical schema"):

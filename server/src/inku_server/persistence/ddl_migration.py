@@ -119,7 +119,7 @@ def _protected(connection, *, exclude_ddl: bool) -> dict:
     evidence = {}
     for (table,) in connection.exec_driver_sql(
         "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' "
-        "AND name NOT LIKE 'history_fts%' AND name <> 'schema_migrations' ORDER BY name"
+        "AND name NOT LIKE 'history_fts%' AND name NOT LIKE 'history_search%' AND name <> 'schema_migrations' ORDER BY name"
     ):
         info = list(connection.exec_driver_sql(f"PRAGMA table_info({_name(table)})"))
         columns = [row[1] for row in info if not (
@@ -185,7 +185,7 @@ def inspect_database(path: Path, *, expect_version: int = 3, expected_fingerprin
         with engine.connect() as connection:
             connection.exec_driver_sql("PRAGMA query_only=ON")
             state = _verify_registry(connection)
-            current = state in {"current", "single_ddl"}
+            current = state in {"current", "v9", "v8", "v7", "v6", "image", "single_ddl"}
             if current:
                 _require_single_ddl_schema(connection)
                 require_integrity(connection)

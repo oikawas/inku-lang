@@ -258,7 +258,7 @@
   "legacy_server_fingerprint": {
     "algorithm": "sha256-canonical-sqlite-master-v1",
     "object_types": ["table", "index", "trigger", "view"],
-    "exclude_name_prefixes": ["sqlite_", "history_fts"],
+    "exclude_name_prefixes": ["sqlite_", "history_fts", "history_search"],
     "normalization": "lower object type, preserve names, collapse SQL whitespace, sort by type/name/table, canonical JSON UTF-8"
   }
 }

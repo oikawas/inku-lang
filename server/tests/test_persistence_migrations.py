@@ -41,7 +41,10 @@ CREATE TABLE history (
     svg TEXT NOT NULL DEFAULT '',
     stage1_model TEXT,
     stage2_model TEXT,
-    catalog_id TEXT
+    catalog_id TEXT,
+    render_hash TEXT,
+    render_canvas_aspect TEXT,
+    note TEXT
 )
 """
 _REHEARSAL_SCRIPT = Path(__file__).parents[1] / "scripts" / "rehearse_persistence_migration.py"
@@ -124,7 +127,7 @@ def test_v8_startup_preserves_existing_schema_with_or_without_listing_indexes(tm
             "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name"
         ).all()
         registry = connection.exec_driver_sql("SELECT * FROM schema_migrations").all()
-    assert _registry_row(engine)[0] == 8
+    assert _registry_row(engine)[0] == 10
     assert start().mode == "current"
     with engine.connect() as connection:
         assert connection.exec_driver_sql(
@@ -155,7 +158,50 @@ def test_a_v7_database_gains_the_work_title_and_keeps_its_works(tmp_path):
     assert run().mode == "current"
     with sqlite3.connect(path) as current:
         assert current.execute("SELECT input, title FROM history WHERE id='kept'").fetchone() == ("灯台", None)
-        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")] == [7, 8]
+        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")] == [7, 8, 9, 10]
+    engine.dispose()
+
+
+def test_v8_to_v10_removes_fts_and_reconciles_or_rolls_back(tmp_path, monkeypatch):
+    from inku_server.persistence import history_search_index
+
+    path = tmp_path / 'v8.db'
+    engine = _engine(path)
+    with engine.begin() as connection:
+        _create_history_schema(connection, current=True)
+        connection.exec_driver_sql("INSERT INTO history(id,input,score,svg) VALUES ('work','Hello','{}','')")
+        connection.exec_driver_sql(migrations._REGISTRY_DDL)
+        migrations._record_baseline(connection, migrations._V8_VERSION, migrations._V8_NAME, migrations._V8_CHECKSUM)
+        assert migrations.install_history_fts(connection, rebuild=True)
+
+    def run():
+        return ensure_current_schema(engine=engine, database_path=path, create_schema=_no_op, seed_fresh=_no_op)
+
+    original = history_search_index.shipping_rule
+    def fail_text(request):
+        if request['action'] == 'library_search_text':
+            raise RuntimeError('cannot build search text')
+        return original(request)
+    monkeypatch.setattr(history_search_index, 'shipping_rule', fail_text)
+    with pytest.raises(migrations.MigrationExecutionError):
+        run()
+    with engine.connect() as connection:
+        assert connection.exec_driver_sql('SELECT max(version) FROM schema_migrations').scalar_one() == 8
+        assert migrations.history_fts_state(connection) == 'complete'
+        assert 'history_search' not in migrations._user_tables(connection)
+    monkeypatch.setattr(history_search_index, 'shipping_rule', original)
+    assert run().mode == 'registered_upgrade'
+    with engine.begin() as connection:
+        assert migrations.history_fts_state(connection) == 'absent'
+        assert connection.exec_driver_sql('SELECT count(*) FROM history_search').scalar_one() == 1
+        connection.exec_driver_sql('DELETE FROM history_search')
+    monkeypatch.setattr(history_search_index, 'shipping_rule', fail_text)
+    with pytest.raises(RuntimeError, match='cannot build search text'):
+        run()
+    monkeypatch.setattr(history_search_index, 'shipping_rule', original)
+    assert run().mode == 'current'
+    with engine.connect() as connection:
+        assert history_search_index.stale_ids(connection) == []
     engine.dispose()
 
 

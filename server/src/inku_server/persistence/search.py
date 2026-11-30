@@ -6,7 +6,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from sqlalchemy import LargeBinary, func, literal, or_, text
+from sqlalchemy import LargeBinary, column as sql_column, func, or_, select, table, text
 from sqlalchemy.orm import defer
 
 from .schema import HistoryRow
@@ -79,24 +79,8 @@ def _is_render_hash_suffix_search(search: str) -> bool:
 
 def _history_search_clause(search: str):
     plan = library_search_plan(search)
-    records = {"history": HistoryRow.__table__.columns, "annotation": {"note": HistoryRow.note}}
-    fields = []
-    for field in plan["fields"]:
-        record = records[field["record"]]
-        keys = [record.get(key) for key in field["keys"]]
-        value = func.coalesce(*(column if column is not None else literal(None) for column in keys), "")
-        transform = field.get("transform")
-        if transform == "last_4_uppercase":
-            value = func.inku_unicode_upper(func.substr(value, -4))
-        elif transform is not None:
-            raise ValueError(f"unknown library search transform: {transform}")
-        fields.append(value)
-    combined = fields[0]
-    for field in fields[1:]:
-        combined = combined + literal("\n") + field
-    # instr treats '%' and '_' literally; lower the whole text so Unicode's
-    # context-sensitive lowercase (such as final sigma) agrees with core.
-    return func.instr(func.inku_unicode_lower(combined), plan["query"]) > 0
+    cached = table("history_search", sql_column("history_id"), sql_column("text"))
+    return HistoryRow.id.in_(select(cached.c.history_id).where(func.instr(cached.c.text, plan["query"]) > 0))
 
 
 def _canvas_history_search_clause(search: str):
@@ -277,6 +261,9 @@ class HistorySearchService:
             if batch_run_id is not None:
                 query = query.filter(_owned_by(actor, HistoryRow.user_id), HistoryRow.batch_run_id == batch_run_id)
             search = library_search_plan(query_text)["query"] if not canvas_search else query_text.strip()
+            if search and not canvas_search:
+                from .history_search_index import repair_before_search
+                repair_before_search(session)
             if search and not canvas_search and self.use_history_fts(search):
                 arguments = (
                     session,

@@ -21,10 +21,39 @@ def test_restore_safety_backup_does_not_run_cleanup(tmp_path, monkeypatch):
     backup = service.create_backup(manual=True)
     monkeypatch.setattr(db, "_backup_service", lambda: service)
     monkeypatch.setattr(db, "_cleanup_after_db_backup", lambda _backup: pytest.fail("cleanup during restore"))
+    monkeypatch.setattr(db._history_search_index, "reconcile", lambda _connection: 0)
     # The safety copy must have a distinct timestamp.
     object.__setattr__(service, "now_ms", lambda: 1_700_000_002_000)
     result = db.restore_db_backup("manual", Path(backup["path"]).name)
     assert result["restored"] == Path(backup["path"]).name
+
+
+def test_restore_rebuilds_invalidated_search_rows(tmp_path, monkeypatch):
+    from sqlalchemy import create_engine
+    from inku_server import db
+    from inku_server.persistence import history_search_index
+    from inku_server.persistence.schema import HistoryRow
+
+    live = tmp_path / 'live.db'
+    engine = create_engine(f'sqlite:///{live}')
+    HistoryRow.__table__.create(engine)
+    with engine.begin() as connection:
+        history_search_index.install_schema(connection)
+        connection.execute(HistoryRow.__table__.insert().values(id='one', user_id='owner', at=1,
+                                                                input='Restored', score='{}', svg=''))
+        assert history_search_index.stale_ids(connection) == ['one']
+    clock = [1_700_000_000_000]
+    service = BackupService(backup_dir=tmp_path / 'backups', dialect_name='sqlite', database_path=lambda: live,
+                            now_ms=lambda: clock[0], read_setting=lambda _: None, write_setting=lambda *_: None)
+    name = Path(service.create_backup(manual=True)['path']).name
+    clock[0] += 2000
+    monkeypatch.setattr(db, 'engine', engine)
+    monkeypatch.setattr(db, '_backup_service', lambda: service)
+    db.restore_db_backup('manual', name)
+    with engine.connect() as connection:
+        assert history_search_index.stale_ids(connection) == []
+        assert 'restored' in connection.exec_driver_sql('SELECT text FROM history_search').scalar_one()
+    engine.dispose()
 
 
 def _service(tmp_path: Path, clock: list[int]) -> BackupService:

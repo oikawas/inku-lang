@@ -95,12 +95,20 @@ _V7_MANIFEST = (*_V6_MANIFEST, "draw-options-request-columns-v1")
 _V7_CHECKSUM = hashlib.sha256(
     json.dumps(_V7_MANIFEST, separators=(",", ":")).encode("utf-8")
 ).hexdigest()
-MIGRATION_VERSION = 8
-MIGRATION_NAME = "work_title_history"
-_MIGRATION_MANIFEST = (*_V7_MANIFEST, "work-title-column-v1")
-MIGRATION_CHECKSUM = hashlib.sha256(
-    json.dumps(_MIGRATION_MANIFEST, separators=(",", ":")).encode("utf-8")
+_V8_VERSION = 8
+_V8_NAME = "work_title_history"
+_V8_MANIFEST = (*_V7_MANIFEST, "work-title-column-v1")
+_V8_CHECKSUM = hashlib.sha256(
+    json.dumps(_V8_MANIFEST, separators=(",", ":")).encode("utf-8")
 ).hexdigest()
+_V9_VERSION = 9
+_V9_NAME = "history_search_text"
+_V9_MANIFEST = (*_V8_MANIFEST, "versioned-history-search-text-v1")
+_V9_CHECKSUM = hashlib.sha256(json.dumps(_V9_MANIFEST, separators=(",", ":")).encode("utf-8")).hexdigest()
+MIGRATION_VERSION = 10
+MIGRATION_NAME = "remove_legacy_history_fts"
+_MIGRATION_MANIFEST = (*_V9_MANIFEST, "remove-legacy-history-fts-v1")
+MIGRATION_CHECKSUM = hashlib.sha256(json.dumps(_MIGRATION_MANIFEST, separators=(",", ":")).encode("utf-8")).hexdigest()
 IMAGE_HISTORY_COLUMNS = ("image_provenance", "image_ddl")
 DRAW_OPTIONS_HISTORY_COLUMNS = ("draw_route", "sketch_requested", "composition_requested")
 TITLE_HISTORY_COLUMNS = ("title",)
@@ -113,7 +121,7 @@ CREATE TABLE schema_migrations (
     applied_at INTEGER NOT NULL
 )
 """
-_EXCLUDED_PREFIXES = ("sqlite_", "history_fts")
+_EXCLUDED_PREFIXES = ("sqlite_", "history_fts", "history_search")
 PRODUCTION_STAGE0_FINGERPRINT = "ae5bc3143a1e18c5b6b6f0aeb90254bacd009c052e58b7283f68f81c7f906b6f"
 RELEASE_COMPOSE_STAGE0_FINGERPRINT = (
     "00182358802ef2a7b522dfff3263eae850d676eb7fc90d10bd0c27d23275de6c"
@@ -337,16 +345,17 @@ def _create_registry(connection: Connection) -> None:
     connection.exec_driver_sql(_REGISTRY_DDL)
 
 
-def _record_baseline(connection: Connection) -> None:
+def _record_baseline(connection: Connection, version: int = MIGRATION_VERSION,
+                     name: str = MIGRATION_NAME, checksum: str = MIGRATION_CHECKSUM) -> None:
     connection.execute(
         text(
             "INSERT INTO schema_migrations(version, name, checksum, applied_at) "
             "VALUES (:version, :name, :checksum, :applied_at)"
         ),
         {
-            "version": MIGRATION_VERSION,
-            "name": MIGRATION_NAME,
-            "checksum": MIGRATION_CHECKSUM,
+            "version": version,
+            "name": name,
+            "checksum": checksum,
             "applied_at": int(time.time() * 1000),
         },
     )
@@ -393,6 +402,8 @@ def _verify_registry(connection: Connection) -> str:
         "SELECT version, name, checksum FROM schema_migrations ORDER BY version"
     ).fetchall()
     current = [(MIGRATION_VERSION, MIGRATION_NAME, MIGRATION_CHECKSUM)]
+    v9 = [(_V9_VERSION, _V9_NAME, _V9_CHECKSUM)]
+    v8 = [(_V8_VERSION, _V8_NAME, _V8_CHECKSUM)]
     v7 = [(_V7_VERSION, _V7_NAME, _V7_CHECKSUM)]
     v6 = [(_V6_VERSION, _V6_NAME, _V6_CHECKSUM)]
     image = [(IMAGE_VERSION, IMAGE_NAME, IMAGE_CHECKSUM)]
@@ -407,9 +418,14 @@ def _verify_registry(connection: Connection) -> str:
     ]
     v1 = [(_V1_MIGRATION_VERSION, _V1_MIGRATION_NAME, _V1_MIGRATION_CHECKSUM)]
     prefixes = ([], single_ddl, v3, v3 + single_ddl)
-    if any(rows == prefix + suffix + prior + before + current for prefix in prefixes for suffix in ([], image)
-           for prior in ([], v6) for before in ([], v7)):
+    older = [prefix + suffix + prior + before for prefix in prefixes for suffix in ([], image)
+             for prior in ([], v6) for before in ([], v7)]
+    if rows in (current, v9 + current) or any(rows == base + v8 + v9 + current for base in older):
         return "current"
+    if rows == v9 or any(rows == base + v8 + v9 for base in older):
+        return "v9"
+    if any(rows == base + v8 for base in older):
+        return "v8"
     if any(rows == prefix + suffix + prior + v7 for prefix in prefixes for suffix in ([], image) for prior in ([], v6)):
         return "v7"
     if any(rows == prefix + suffix + v6 for prefix in prefixes for suffix in ([], image)):
@@ -491,6 +507,29 @@ def _begin_immediate(connection: Connection) -> None:
     connection.exec_driver_sql("BEGIN IMMEDIATE")
 
 
+def _require_history_search_schema(connection: Connection) -> None:
+    columns = {row[1]: row for row in connection.exec_driver_sql("PRAGMA table_info(history_search)")}
+    if set(columns) != {"id", "history_id", "rule_version", "text"}:
+        raise MigrationStateError("registry and history search schema disagree")
+    if columns["id"][5] != 1 or any(not columns[name][3] for name in ("history_id", "rule_version", "text")):
+        raise MigrationStateError("invalid history search column constraints")
+    unique = any(row[2] and [col[2] for col in connection.exec_driver_sql(f'PRAGMA index_info("{row[1]}")')] == ["history_id"]
+                 for row in connection.exec_driver_sql("PRAGMA index_list(history_search)"))
+    triggers = {row[0] for row in connection.exec_driver_sql("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='history' AND name LIKE 'history_search_invalidate_%'")}
+    if not unique or triggers != {"history_search_invalidate_update", "history_search_invalidate_delete"}:
+        raise MigrationStateError("invalid history search indexes or triggers")
+
+
+def _remove_history_fts(connection: Connection) -> None:
+    state = history_fts_state(connection)
+    if state == "partial":
+        raise MigrationStateError("history FTS objects are internally inconsistent")
+    if state == "complete":
+        for name in sorted(_FTS_TRIGGERS):
+            connection.exec_driver_sql(f'DROP TRIGGER "{name}"')
+        connection.exec_driver_sql("DROP TABLE history_fts")
+
+
 def _upgrade_history(*, engine: Engine, database_path: Path | None,
                      fts_enabled: bool, previous_state: str) -> MigrationOutcome:
     if database_path is None:
@@ -511,27 +550,40 @@ def _upgrade_history(*, engine: Engine, database_path: Path | None,
                     connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} TEXT")
             _require_image_history_schema(connection)
             works = nodes = 0
-            if previous_state not in ("v6", "v7"):
+            if previous_state not in ("v6", "v7", "v8", "v9"):
                 works = connection.exec_driver_sql("UPDATE history SET history_visibility = 'normal' WHERE history_visibility = 'lineage_only'").rowcount
                 nodes = connection.exec_driver_sql("UPDATE lineage_nodes SET state = 'active' WHERE state = 'lineage_only'").rowcount
             columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(history)")}
-            if previous_state != "v7":
+            if previous_state not in ("v7", "v8", "v9"):
                 if set(DRAW_OPTIONS_HISTORY_COLUMNS) & columns:
                     raise MigrationStateError("older registry contains draw options history columns")
                 for name in DRAW_OPTIONS_HISTORY_COLUMNS:
                     connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} VARCHAR")
             _require_draw_options_history_schema(connection)
-            if set(TITLE_HISTORY_COLUMNS) & columns:
-                raise MigrationStateError("older registry contains the work title column")
-            for name in TITLE_HISTORY_COLUMNS:
-                connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} TEXT")
+            if previous_state not in ("v8", "v9"):
+                if set(TITLE_HISTORY_COLUMNS) & columns:
+                    raise MigrationStateError("older registry contains the work title column")
+                for name in TITLE_HISTORY_COLUMNS:
+                    connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} TEXT")
+                _record_baseline(connection, _V8_VERSION, _V8_NAME, _V8_CHECKSUM)
+            _require_title_history_schema(connection)
+            from . import history_search_index
+            if previous_state != "v9":
+                history_search_index.install_schema(connection)
+                history_search_index.reconcile(connection)
+                _record_baseline(connection, _V9_VERSION, _V9_NAME, _V9_CHECKSUM)
+            else:
+                _require_history_search_schema(connection)
+                history_search_index.refresh_update_trigger(connection)
+                history_search_index.reconcile(connection)
+            _remove_history_fts(connection)
             require_integrity(connection)
             _record_baseline(connection)
             connection.commit()
         except Exception as exc:
             connection.rollback()
             raise MigrationExecutionError(snapshot) from exc
-    return MigrationOutcome(mode="registered_upgrade", fts_enabled=fts_enabled,
+    return MigrationOutcome(mode="registered_upgrade", fts_enabled=False,
                             fingerprint_name=previous_state, snapshot=snapshot,
                             normalized_works=works, normalized_nodes=nodes)
 
@@ -555,18 +607,21 @@ def ensure_current_schema(
                 create_schema(connection)
                 _create_registry(connection)
                 seed_fresh(connection)
-                fts_enabled = install_history_fts(connection, rebuild=False)
+                from . import history_search_index
+                history_search_index.install_schema(connection)
+                history_search_index.reconcile(connection)
                 _require_single_ddl_schema(connection)
                 _require_image_history_schema(connection)
                 _require_draw_options_history_schema(connection)
                 _require_title_history_schema(connection)
+                _require_history_search_schema(connection)
                 require_integrity(connection)
                 _record_baseline(connection)
                 connection.commit()
             except Exception:
                 connection.rollback()
                 raise
-            return MigrationOutcome(mode="fresh", fts_enabled=fts_enabled)
+            return MigrationOutcome(mode="fresh", fts_enabled=False)
 
         if "schema_migrations" in tables:
             registry_state = _verify_registry(connection)
@@ -574,14 +629,21 @@ def ensure_current_schema(
             if state == "partial":
                 raise MigrationStateError("history FTS objects are internally inconsistent")
             if registry_state == "current":
+                from . import history_search_index
                 _require_single_ddl_schema(connection)
                 _require_image_history_schema(connection)
                 _require_draw_options_history_schema(connection)
                 _require_title_history_schema(connection)
+                _require_history_search_schema(connection)
+                history_search_index.refresh_update_trigger(connection)
+                if state != "absent":
+                    raise MigrationStateError("legacy history FTS remains after v10")
+                history_search_index.reconcile(connection)
+                connection.commit()
                 return MigrationOutcome(
-                    mode="current", fts_enabled=state == "complete"
+                    mode="current", fts_enabled=False
                 )
-            if registry_state in ("single_ddl", "image", "v6", "v7"):
+            if registry_state in ("single_ddl", "image", "v6", "v7", "v8", "v9"):
                 _require_single_ddl_schema(connection)
                 return _upgrade_history(engine=engine, database_path=database_path,
                                         fts_enabled=state == "complete", previous_state=registry_state)

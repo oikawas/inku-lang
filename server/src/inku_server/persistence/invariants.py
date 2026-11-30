@@ -87,7 +87,7 @@ def capture_invariants(connection: Connection) -> InvariantEvidence:
         for row in connection.exec_driver_sql(
             "SELECT name FROM sqlite_master "
             "WHERE type='table' AND name NOT LIKE 'sqlite_%' "
-            "AND name NOT LIKE 'history_fts%' AND name <> 'schema_migrations' "
+            "AND name NOT LIKE 'history_fts%' AND name NOT LIKE 'history_search%' AND name <> 'schema_migrations' "
             "ORDER BY name"
         )
     ]

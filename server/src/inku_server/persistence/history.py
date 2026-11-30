@@ -213,6 +213,8 @@ class HistoryLineageGroupReader:
             query = query.filter(HistoryRow.for_share == 1)
         search = library_search_plan(query_text)["query"]
         if search:
+            from .history_search_index import repair_before_search
+            repair_before_search(session)
             query = query.filter(self.history_search_clause_fn(search))
         return query
 
@@ -404,6 +406,8 @@ class HistoryLineageGroupReader:
                 query = query.filter(HistoryRow.for_share == 1)
             search = library_search_plan(query_text)["query"]
             if search:
+                from .history_search_index import repair_before_search
+                repair_before_search(session)
                 query = query.filter(self.history_search_clause_fn(search))
             total: int = query.with_entities(func.count(HistoryRow.id)).scalar() or 0
             page = query.options(defer(HistoryRow.score_pre_coerce), defer(HistoryRow.coerce_trace)).order_by(HistoryRow.at.desc(), HistoryRow.id.asc()).offset(offset).limit(limit)
@@ -1204,6 +1208,8 @@ class HistoryItemPositionReader:
                 visible = visible.filter(access._owned_by(actor, HistoryRow.user_id), HistoryRow.batch_run_id == batch_run_id)
             search = library_search_plan(query_text)["query"]
             if search:
+                from .history_search_index import repair_before_search
+                repair_before_search(session)
                 visible = visible.filter(self.history_search_clause_fn(search))
             target = visible.filter(HistoryRow.id == item_id).first()
             if target is None:

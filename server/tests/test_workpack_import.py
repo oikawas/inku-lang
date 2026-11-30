@@ -12,6 +12,7 @@ from sqlalchemy.orm import sessionmaker
 from inku_server.api_core.deps import _current_user
 from inku_server.api_core.routers import history
 from inku_server.persistence.schema import Base, HistoryRow, LineageEdgeRow, LineageNodeRow, PipelineHistoryLinkRow
+from inku_server.persistence import history_search_index
 from inku_server.persistence.variation_authority import VariationAuthorityStore
 from inku_server.pipeline_api import PipelineService, pipeline_router
 from inku_server.pipeline_candidate import PipelineBinding
@@ -33,6 +34,9 @@ def harness(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{tmp_path / 'works.db'}")
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
+    with engine.begin() as connection:
+        history_search_index.install_schema(connection)
+    history_search_index.register_session_hooks(factory)
     store = VariationAuthorityStore(engine)
     service = PipelineService(
         SimpleNamespace(canvas_registry={"registry": {"formats": []}}), store,
@@ -103,6 +107,10 @@ def test_refinement_preview_and_import_preserve_records_and_legacy_fork(harness)
     answer = upload(client, data)
     assert answer.status_code == 200, answer.text
     assert answer.json() == {"ids": ["work-0", "work-1", "work-2"], "count": 3}
+    with factory() as session:
+        connection = session.connection()
+        assert connection.exec_driver_sql("SELECT count(*) FROM history_search").scalar_one() == 3
+        assert history_search_index.stale_ids(connection) == []
     assert [item["id"] for item in thumbnails] == answer.json()["ids"]
     record = next(row for row in map(json.loads, data.splitlines())
                   if row.get("kind") == "refinement" and row["history_id"] == "work-1")

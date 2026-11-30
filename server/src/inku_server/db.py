@@ -67,6 +67,7 @@ from .persistence.schema import (
 )
 from .persistence.migrations import MigrationExecutionError, ensure_current_schema, install_history_fts
 from .persistence import search as _history_search
+from .persistence import history_search_index as _history_search_index
 from .persistence.search import HistorySearchService as _HistorySearchService
 from .persistence.settings import AppSettingsStore
 
@@ -79,6 +80,7 @@ engine = create_sqlite_engine(
 )
 
 SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
+_history_search_index.register_session_hooks(SessionLocal)
 _logger = logging.getLogger(__name__)
 _HISTORY_FTS_ENABLED = False
 LINEAGE_DERIVATION_KINDS = _history.LINEAGE_DERIVATION_KINDS
@@ -1185,7 +1187,11 @@ def restore_db_backup(kind: str, name: str) -> dict:
         raise ValueError("Another DB restore is in progress")
     _db_restoring.set()
     try:
-        return _backup_service().restore_backup(kind, name)
+        result = _backup_service().restore_backup(kind, name)
+        engine.dispose()
+        with engine.begin() as connection:
+            _history_search_index.reconcile(connection)
+        return result
     finally:
         engine.dispose()
         _settings.invalidate_model_cache()

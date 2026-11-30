@@ -12,6 +12,7 @@ from sqlalchemy.orm import sessionmaker
 from inku_server import db
 from inku_server.persistence import history
 from inku_server.persistence import search
+from inku_server.persistence import history_search_index
 from inku_server.persistence.schema import HistoryRow
 
 
@@ -322,13 +323,11 @@ def test_search_uses_literal_unicode_matching_instead_of_incomplete_fts() -> Non
 
     normal = search._history_search_clause("needle")
     normal_sql = _sql(normal)
-    for field in ("history.input", "history.ddl", "history.stage1_model", "history.stage2_model", "history.catalog_id", "history.note", "history.render_canvas_aspect", "history.id", "history.render_hash"):
-        assert field in normal_sql
-    assert "inku_unicode_lower" in normal_sql and "instr(" in normal_sql
+    assert "history_search.text" in normal_sql and "instr(" in normal_sql
     assert "needle" in normal.compile().params.values()
 
     suffix = search._history_search_clause("A1b2")
-    assert "history.render_hash" in _sql(suffix)
+    assert "history_search.text" in _sql(suffix)
     assert "a1b2" in suffix.compile().params.values()
 
     assert not _service(fts_enabled=True, dialect_name="sqlite").use_history_fts("abc")
@@ -350,6 +349,9 @@ def test_identifier_edges_find_sqlite_history_without_losing_text_or_visibility(
     event.listen(engine, "connect", unicode_functions)
     HistoryRow.__table__.create(engine)
     sessions = sessionmaker(bind=engine)
+    with engine.begin() as connection:
+        history_search_index.install_schema(connection)
+    history_search_index.register_session_hooks(sessions)
     digest = "abcde" + "0" * 55 + "a1b2"
     ids = [f"12345678-1234-4000-8000-{number:012d}" for number in range(1, 5)]
     text_id = "beef1234-1111-4000-8000-000000000001"
@@ -526,7 +528,8 @@ def test_fts_execution_preserves_visibility_filters_order_and_hydration() -> Non
     assert hydrated == []
 
 
-def test_orm_listing_preserves_visibility_filters_search_page_and_hydration() -> None:
+def test_orm_listing_preserves_visibility_filters_search_page_and_hydration(monkeypatch) -> None:
+    monkeypatch.setattr(history_search_index, "repair_before_search", lambda _session: None)
     rows = [SimpleNamespace(id="a"), SimpleNamespace(id="b")]
     query = _OrmQuery(rows, total=5)
     session = _OrmSession(query)
@@ -581,6 +584,6 @@ def test_orm_listing_preserves_visibility_filters_search_page_and_hydration() ->
     assert any("history.starred" in clause for clause in filters)
     assert any("history.for_revision" in clause for clause in filters)
     assert any("history.for_share" in clause for clause in filters)
-    search_filters = [clause for clause in query.filter_calls[-1] if "history.input" in _sql(clause)]
+    search_filters = [clause for clause in query.filter_calls[-1] if "history_search.text" in _sql(clause)]
     assert len(search_filters) == 1
     assert "needle" in search_filters[0].compile().params.values()

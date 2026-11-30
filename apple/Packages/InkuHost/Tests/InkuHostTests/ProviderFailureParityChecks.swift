@@ -50,6 +50,17 @@ final class ProviderFailureParityChecks: XCTestCase, @unchecked Sendable {
     }
     override func tearDownWithError() throws { try? FileManager.default.removeItem(at: folder) }
 
+    func testSharedFailureFixtureThroughHostClassifier() throws {
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<6 { root.deleteLastPathComponent() }
+        let fixture = try ExactJSON(data: Data(contentsOf: root.appendingPathComponent("persistence/fixtures/provider-failure-cases.json")))
+        for row in try XCTUnwrap(fixture["cases"].array) {
+            let failure = try ProviderWire.classifyAttemptFailure(row["event"])
+            XCTAssertEqual(failure, row["expected"]["failure"].string, row["name"].string ?? "")
+            XCTAssertEqual(failure == nil ? "cancelled" : "failure", row["expected"]["outcome"].string, row["name"].string ?? "")
+        }
+    }
+
     private static func action(_ id: String, timeout: String) -> Data {
         ExactJSON.object(["tag": .string("read_composition"), "identity": .object(["action_id": .string(id), "attempt": .integer(1), "request_digest": .string("d-" + id)]),
             "timeout_ms": .string(timeout), "payload": .object(["prompt": .object(["system": .string("s"), "message": .string("m"),

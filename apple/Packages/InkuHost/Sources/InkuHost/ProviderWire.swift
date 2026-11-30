@@ -18,6 +18,15 @@ public enum ProviderWire {
         return value
     }
 
+    static func classifyAttemptFailure(_ event: ExactJSON) throws -> String? {
+        let result = try evaluate(ExactJSON.object(["action": .string("classify_attempt_failure"), "event": event]).data)
+        if result["outcome"].string == "cancelled" { return nil }
+        guard result["outcome"].string == "failure", let failure = result["failure"].string else {
+            throw HostError("pipeline_schema_violation")
+        }
+        return failure
+    }
+
     public static func effectInfo(tag: String, promptID: String? = nil) -> ExactJSON? {
         var input: ExactJSON = .object(["action": .string("effect_info"), "tag": .string(tag)])
         if let promptID { input["prompt_id"] = .string(promptID) }

@@ -27,7 +27,7 @@ struct CreationCanvasControls: View {
     @State private var starTargetID: String?
     @State private var starredOverride: Bool?
 
-    private var caption: String { work?.effectiveSourceText.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" }
+    private var caption: String { work?.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace) ?? "" }
     private var verticalCaptionAvailable: Bool { CanvasInteraction.supportsVerticalCaption(caption) }
     private var starred: Bool {
         guard let work else { return false }

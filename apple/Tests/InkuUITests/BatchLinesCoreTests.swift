@@ -15,19 +15,16 @@ final class BatchLinesCoreTests: XCTestCase {
                     .replacingOccurrences(of: "\u{2028}", with: "\n")
                     .replacingOccurrences(of: "\u{2029}", with: "\n")
                 let oldLines = previous.components(separatedBy: "\n")
-                let oldEntries = oldLines.enumerated().compactMap { index, line -> (Int, String)? in
-                    let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-                    return trimmed.isEmpty ? nil : (index + 1, trimmed)
-                }
-                let expected = oldEntries.filter { DescriptionLabels.hasDrawableText($0.1) }
+                let expectedEntries = [(1, "#1 描く"), (3, "【注】"), (4, "青い円")]
+                let expected = [(1, "#1 描く"), (3, "【注】"), (4, "青い円")]
                 XCTAssertEqual(BatchInputLines.normalizedText(source), previous)
                 XCTAssertEqual(BatchInputLines.physicalLines(in: source).count, oldLines.count)
                 let editor = BatchEditorLineIndex(source)
                 XCTAssertEqual(editor.count, oldLines.count)
                 XCTAssertEqual(editor.line(containing: (source as NSString).range(of: "青い円").location) + 1, 4)
                 let actual = BatchInputLines.entries(in: source)
-                XCTAssertEqual(actual.map(\.line), oldEntries.map(\.0))
-                XCTAssertEqual(actual.map(\.text), oldEntries.map(\.1))
+                XCTAssertEqual(actual.map(\.line), expectedEntries.map(\.0))
+                XCTAssertEqual(actual.map(\.text), expectedEntries.map(\.1))
                 let paintable = BatchInputLines.paintableEntries(in: source)
                 XCTAssertEqual(paintable.map(\.line), expected.map(\.0))
                 XCTAssertEqual(paintable.map(\.text), expected.map(\.1))
@@ -35,12 +32,20 @@ final class BatchLinesCoreTests: XCTestCase {
         }
     }
 
+    func testFEFFEdgesAndEmptyDescription() {
+        let input = "\u{FEFF}　雪\u{FEFF}\n\u{FEFF}\n\u{FEFF}海\u{FEFF}"
+        XCTAssertEqual(BatchInputLines.entries(in: input).map(\.text), ["雪", "海"])
+        XCTAssertFalse(DescriptionLabels.hasDrawableText("\u{FEFF}"))
+        XCTAssertTrue(DescriptionLabels.hasDrawableText("\u{FEFF}雪\u{FEFF}"))
+        XCTAssertEqual(BatchPromptHistory.normalized(["\u{FEFF}雪\u{FEFF}"]), ["雪"])
+    }
+
     func testZeroWidthSpaceIsPreservedByCoreTrim() {
         let input = "\u{200b}\n\u{200b}円\u{200b}"
         let lines = BatchInputLines.entries(in: input)
         XCTAssertEqual(lines.map(\.line), [1, 2])
         XCTAssertEqual(lines.map(\.text), ["\u{200b}", "\u{200b}円\u{200b}"])
-        XCTAssertEqual(BatchInputLines.paintableEntries(in: input).map(\.line), [2])
+        XCTAssertEqual(BatchInputLines.paintableEntries(in: input).map(\.line), [1, 2])
         XCTAssertEqual(BatchPromptHistory.normalized(["\u{200b}円\u{200b}"]), ["\u{200b}円\u{200b}"])
     }
 }

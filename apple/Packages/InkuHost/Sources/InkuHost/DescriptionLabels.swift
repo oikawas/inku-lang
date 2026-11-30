@@ -5,6 +5,10 @@ import InkuCore
 /// The author's leading numbers and bracketed comments are painted grey in the editors, left out of the meter,
 /// and a description made only of them cannot be drawn. Offsets are UTF-16, as in the Web and in NSTextView.
 public enum DescriptionLabels {
+    /// Unicode White_Space plus U+FEFF, matching core's batch whitespace.
+    public static let descriptionWhitespace = CharacterSet.whitespacesAndNewlines
+        .subtracting(CharacterSet(charactersIn: "\u{200B}"))
+        .union(CharacterSet(charactersIn: "\u{FEFF}"))
     public enum Kind: String, Sendable, Equatable { case number, comment }
 
     public struct Span: Sendable, Equatable {
@@ -39,7 +43,7 @@ public enum DescriptionLabels {
 
     /// Web `canSubmit` (state.svelte.ts:363): a description is drawable when something is left to read.
     public static func hasDrawableText(_ text: String) -> Bool {
-        !((try? pipelineDescription(text)) ?? text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !((try? pipelineDescription(text)) ?? text).trimmingCharacters(in: descriptionWhitespace).isEmpty
     }
 
     /// Server `_rewords` (pipeline_api.py:59-64): whether the words read differ, labels and spacing aside.

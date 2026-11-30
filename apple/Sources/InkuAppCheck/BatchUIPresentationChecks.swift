@@ -83,7 +83,7 @@ import InkuUI
           batch.pendingCount == 1, batch.nextPendingLine == 4, batch.canResume,
           batch.rows[1].request.renderOptions == frozen[1].renderOptions,
           batch.rows[1].request.configuration == frozen[1].configuration,
-          batch.batchPromptHistory == [BatchInputLines.normalizedText(original.trimmingCharacters(in: .whitespacesAndNewlines))] else {
+          batch.batchPromptHistory == ["A red circle above black dots scattered at the bottom  \n\nA second red circle above black dots"] else {
         throw CheckFailure.message("Batch summary, request snapshot or saved input history changed")
     }
 

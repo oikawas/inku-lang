@@ -407,7 +407,7 @@ import SwiftUI
             return display.label("画像", "Image") + (provenance.isEmpty ? "" : " · " + provenance)
         }
         let source = work.effectiveSourceText
-        if !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return source }
+        if !source.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace).isEmpty { return source }
         // Without its title lines (DDL 27), which draw nothing.
         if let ddl = work.ddl.map(DdlTitles.withoutTitleLines), !ddl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return ddl }
         return work.id

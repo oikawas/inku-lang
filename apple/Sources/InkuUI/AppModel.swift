@@ -1804,7 +1804,7 @@ public final class AppModel {
         let text = (mode == .description ? description : work.effectiveSourceText).trimmingCharacters(in: .whitespacesAndNewlines)
         let selectedLanguage = instructionLanguage(for: text)
         guard ["ja", "en"].contains(selectedLanguage) else { throw HostError("invalid_instruction_language") }
-        guard !text.isEmpty else { throw HostError("description_required") }
+        guard !text.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace).isEmpty else { throw HostError("description_required") }
         guard let bootstrap else { throw HostError("installation_unavailable") }
         let options = try ExactJSON(data: saved.renderOptions)
         guard let canvas = options["canvas_aspect_id"].string,
@@ -1859,7 +1859,7 @@ public final class AppModel {
         try Task.checkCancellation()
         guard ["description_authoritative", "ddl_authoritative"].contains(context.authority) else { throw HostError("saved_authoring_context_unavailable") }
         guard try await !descriptionLocked(workID: work.id) else { throw HostError("description_source_locked") }
-        guard !work.effectiveSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw HostError("description_required") }
+        guard !work.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace).isEmpty else { throw HostError("description_required") }
         return context
     }
 

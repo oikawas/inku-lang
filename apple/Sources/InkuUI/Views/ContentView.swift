@@ -1068,7 +1068,7 @@ public struct ContentView: View {
                     .inkuTooltip(display.tooltip(starred ? "スターを外す" : "スターを付ける", serverKey: starred ? "starOn" : "starOff"))
                 Button { display.preferences.captionVisible.toggle() } label: { Image(systemName: "text.bubble") }
                     .buttonStyle(InkuGhostButtonStyle(active: display.preferences.captionVisible))
-                    .disabled(presentationWork?.effectiveSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false)
+                    .disabled(presentationWork?.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace).isEmpty != false)
                     .accessibilityLabel(display.webCopy("canvasCaptionToggle", "詞書の表示"))
                     .inkuTooltip(display.tooltip("詞書の表示", serverKey: "canvasCaptionToggle"))
                 Button(display.localized("表示を終了")) { exitPresentation() }.keyboardShortcut(.escape, modifiers: [])

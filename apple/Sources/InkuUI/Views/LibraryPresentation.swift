@@ -5,12 +5,12 @@ import SwiftUI
 /// Library labels are projections of saved facts, never replacements for source text.
 enum LibraryWorkPresentation {
     static func usesDDLTitle(_ work: SavedWork) -> Bool {
-        work.effectiveSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        work.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace).isEmpty
             && !(work.ddl ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     static func title(_ work: SavedWork, untitled: String) -> String {
-        if !work.effectiveSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if !work.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace).isEmpty {
             return work.effectiveSourceText
         }
         // A title line (DDL 27), or an empty 「」 that ends a chunk, names no work.

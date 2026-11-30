@@ -99,6 +99,18 @@ func runWorkEditChecks(nativeFixtureURL: URL? = nil) async throws {
     guard case .description(_, false, .supplied(let prose)) = unchanged.authoring, prose == parent.sketchText else {
         throw CheckFailure.message("Unchanged description did not preserve its saved sketch prose")
     }
+    let edgedUnchanged = try await reopened.makeSavedWorkEditRequest(work: parent, mode: .description,
+        description: "\u{FEFF}　" + parent.effectiveSourceText + "　\u{FEFF}")
+    guard case .description(let unchangedText, false, .supplied(let prose)) = edgedUnchanged.authoring,
+          unchangedText == parent.effectiveSourceText, edgedUnchanged.description == unchangedText, prose == parent.sketchText else {
+        throw CheckFailure.message("Description edge whitespace changed the saved sketch comparison")
+    }
+    let edgedChanged = try await reopened.makeSavedWorkEditRequest(work: parent, mode: .description,
+        description: "\u{FEFF} \u{200B}snow\u{200B} \u{FEFF}")
+    guard case .description("\u{200B}snow\u{200B}", false, .on) = edgedChanged.authoring,
+          edgedChanged.description == "\u{200B}snow\u{200B}" else {
+        throw CheckFailure.message("Saved edit did not trim description edges using core whitespace")
+    }
     let edit = WorkEditModel(work: parent, mode: .description)
     reopened.display.preferences.defaultWild = true
     await edit.initialize(app: reopened)

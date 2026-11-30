@@ -335,6 +335,7 @@ struct Bootstrap: @unchecked Sendable {
                                                           "color_maps": maps, "render": render]))
         var options = rendered["options"]
         options["render_seed"] = .string(actualSeed); options["wild"] = .bool(wild)
+        let description = description.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace)
         let authoring: GenerationAuthoring = inputMode == "ddl"
             ? .directDDL(source) : .description(description, autoCatalog: catalogMode == "auto", sketch: sketch)
         var request = GenerationRequest(authoring: authoring, configuration: config.data,

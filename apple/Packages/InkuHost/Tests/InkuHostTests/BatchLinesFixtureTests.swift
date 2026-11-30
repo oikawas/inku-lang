@@ -45,4 +45,10 @@ final class BatchLinesFixtureTests: XCTestCase {
         }
         XCTAssertTrue(DescriptionLabels.hasDrawableText(nonwhite + "雪" + nonwhite))
     }
+
+    func testRewordsUsesDescriptionEdgeWhitespace() throws {
+        XCTAssertFalse(try DescriptionLabels.rewords("\u{FEFF} 雪 \u{FEFF}", "雪"))
+        XCTAssertTrue(try DescriptionLabels.rewords("\u{200B}雪\u{200B}", "雪"))
+        XCTAssertFalse(try DescriptionLabels.rewords("\u{200B}雪\u{200B}", "\u{FEFF}\u{200B}雪\u{200B}\u{FEFF}"))
+    }
 }

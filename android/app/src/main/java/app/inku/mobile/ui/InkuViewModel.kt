@@ -112,7 +112,11 @@ const val DemoHistoryInputPrefix = "[demo] "
 
 /** The prose that determines a history row's parent description. */
 internal fun sourceTextOf(item: HistoryItemEntity): String =
-    (item.sourceText ?: item.originalInput).trim()
+    trimDescription(item.sourceText ?: item.originalInput)
+
+/** Compare the prose actually used for drawing, choosing source_text when present. */
+internal fun descriptionChanged(prompt: String, parent: HistoryItemEntity): Boolean =
+    trimDescription(prompt) != sourceTextOf(parent)
 
 const val SETTING_KEY_MASCOT_KIND = "mascot_kind"
 const val SETTING_KEY_UI_LANGUAGE = "ui_lang"
@@ -2515,7 +2519,7 @@ class InkuViewModel @JvmOverloads constructor(
 
     fun startQuickDraw() {
         val current = state.value
-        val text = current.quickDrawText.trim(::isDescriptionSpace)
+        val text = trimDescription(current.quickDrawText)
         if (!hasDescription(text)) return
         if (current.refinementBusy) {
             localState.value = localState.value.copy(quickDrawFailure = REFINEMENT_IN_PROGRESS(strings()))
@@ -3109,18 +3113,6 @@ class InkuViewModel @JvmOverloads constructor(
                 ddlEdited = current.ddlEditedAfterGeneration,
             )
         }
-
-    /**
-     * Whether the description differs from the one its parent was painted from.
-     *
-     * Like the server and web, this is a single choice: `source_text` when it
-     * exists, otherwise `original_input`. No second interpretation is applied
-     * to either value.
-     */
-    private fun descriptionChanged(prompt: String, parent: HistoryItemEntity): Boolean {
-        val text = prompt.trim()
-        return text != sourceTextOf(parent)
-    }
 
     private fun runSubmit(current: InkuUiState, cameraProvenance: CameraInputProvenance? = null, sketchRedraw: Boolean = false,
                           suppliedSketchText: String? = null) {

@@ -1,8 +1,8 @@
 {
   "items": [
-    {"id":"abc12345","description":"朝の海","ddl":"線", "render_hash":"aabbccdd", "render_hash_short":"aabb", "stage1_model":"Claude", "stage2_model":"Gemini", "color_catalog_id":"sora", "canvas_aspect":"16:9", "annotation_note":"青い空"},
-    {"id":"def45678","description":"ＡＢＣ café ΟΔΟΣ", "ddl":"ΣΧΕΔΙΟ", "render_hash":"1122ffee", "render_hash_short":"1122", "stage1_model":"GPT", "stage2_model":"", "color_catalog_id":"ume", "canvas_aspect":"1:1", "annotation_note":"100%_完成"},
-    {"id":"bb-9000","description":"森", "ddl":"path", "render_hash":"0000beef", "render_hash_short":"0000", "stage1_model":"", "stage2_model":"", "color_catalog_id":"", "canvas_aspect":"3:2", "annotation_note":"手書き"}
+    {"history":{"id":"abc12345","input":"朝の海","source_text":"元文だけの語","ddl":"線","render_hash":"aabbccdd","stage1_model":"Claude","stage2_model":"Gemini","catalog_id":"sora","render_color_catalog_id":"描画色だけの語","render_canvas_aspect":"16:9","render_canvas_aspect_id":"画面比idだけの語"},"annotation":{"history_id":"abc12345","note":"青い空"}},
+    {"history":{"id":"def45678","input":"ＡＢＣ café ΟΔΟΣ","source_text":"別の文","ddl":"ΣΧΕΔΙΟ","render_hash":"1122ffee","stage1_model":"GPT","stage2_model":"","catalog_id":"ume","render_color_catalog_id":"別色","render_canvas_aspect":"1:1","render_canvas_aspect_id":"square_id"},"annotation":{"history_id":"def45678","note":"100%_完成"}},
+    {"history":{"id":"bb-9000","input":"森","source_text":"fallback禁止文","ddl":"path","render_hash":"0000beef","stage1_model":null,"stage2_model":null,"catalog_id":null,"render_color_catalog_id":"fallback禁止色","render_canvas_aspect":null,"render_canvas_aspect_id":"fallback禁止比"},"annotation":{"history_id":"bb-9000","note":"手書き"}}
   ],
   "cases": [
     {"query":"", "ids":["abc12345","bb-9000","def45678"]},
@@ -19,6 +19,12 @@
     {"query":"C123", "ids":["abc12345"]},
     {"query":"beef", "ids":["bb-9000"]},
     {"query":"GEMINI", "ids":["abc12345"]},
-    {"query":"見つからない", "ids":[]}
+    {"query":"見つからない", "ids":[]},
+    {"query":"元文だけの語", "ids":[]},
+    {"query":"描画色だけの語", "ids":[]},
+    {"query":"画面比idだけの語", "ids":[]},
+    {"query":"fallback禁止", "ids":[]},
+    {"query":"sora", "ids":["abc12345"]},
+    {"query":"ume", "ids":["def45678"]}
   ]
 }

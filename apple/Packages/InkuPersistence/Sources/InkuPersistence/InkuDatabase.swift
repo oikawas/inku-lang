@@ -145,6 +145,11 @@ public actor InkuDatabase {
         var configuration = Configuration()
         configuration.foreignKeysEnabled = true
         configuration.busyMode = .timeout(5)
+        configuration.prepareDatabase { db in
+            db.add(function: DatabaseFunction("inku_unicode_lower", argumentCount: 1, pure: true) { values in
+                String.fromDatabaseValue(values[0])?.lowercased(with: Locale(identifier: "en_US_POSIX"))
+            })
+        }
         self.queue = try DatabaseQueue(path: self.url.path, configuration: configuration)
         if !exists {
             try queue.write { db in
@@ -506,7 +511,7 @@ public actor InkuDatabase {
                             offset: Int = 0, rootNodeID: String? = nil, includeSVG: Bool = true) throws -> LibraryPage {
         try Self.validatePage(limit: limit, offset: offset)
         return try queue.read { db in
-            var filter = Self.libraryFilter(query)
+            var filter = try Self.libraryFilter(query)
             if let rootNodeID {
                 guard let root = try LineageNode.fetchOne(db, key: rootNodeID),
                       (root.rootNodeID ?? root.id) == rootNodeID else {
@@ -530,7 +535,7 @@ public actor InkuDatabase {
     /// Zero-based position under the exact library predicate and ordering.
     public func libraryIndex(id: String, query: LibraryQuery = LibraryQuery()) throws -> Int? {
         try queue.read { db in
-            let filter = Self.libraryFilter(query)
+            let filter = try Self.libraryFilter(query)
             let comparison = query.order == .newest ? ">" : "<"
             return try Int.fetchOne(db, sql: """
                 WITH target AS (
@@ -586,7 +591,7 @@ public actor InkuDatabase {
         try Self.validatePage(limit: limit, offset: offset)
         guard minimumItemCount >= 1 else { throw PersistenceError.invalidRecord("invalid group size") }
         return try queue.read { db in
-            let filter = Self.libraryFilter(query)
+            let filter = try Self.libraryFilter(query)
             // One read, so the anchor's place and the page it begins cannot disagree.
             let anchor = try anchorWorkID.flatMap {
                 try Self.groupPosition(of: $0, filter: filter, order: query.order, minimumItemCount: minimumItemCount, in: db)
@@ -899,43 +904,33 @@ public actor InkuDatabase {
 
     public func lineage(focusNodeID: String, descendantDepth: Int = 2,
                         nodeLimit: Int = 200, pathOnly: Bool = false) throws -> LineageGraph? {
-        let depth = min(200, max(0, descendantDepth))
-        let limit = min(200, max(1, nodeLimit))
         return try queue.read { db in
             guard try LineageNode.fetchOne(db, key: focusNodeID) != nil else { return nil }
-            var selectedEdges: [LineageEdge] = []
-            var selectedIDs: Set<String> = [focusNodeID]
-            var current = focusNodeID
-            var ancestorIDs = [focusNodeID]
-            var truncated = false
-            while let edge = try LineageEdge.fetchOne(db, sql: "SELECT * FROM lineage_edges WHERE child_node_id = ?",
-                                                     arguments: [current]) {
-                guard !selectedIDs.contains(edge.parentNodeID) else { break }
-                guard pathOnly || selectedIDs.count < limit else { truncated = true; break }
-                selectedEdges.append(edge); selectedIDs.insert(edge.parentNodeID)
-                ancestorIDs.append(edge.parentNodeID); current = edge.parentNodeID
+            let edges = try LineageEdge.fetchAll(db, sql: """
+                WITH RECURSIVE component(id) AS (
+                    SELECT ?
+                    UNION SELECT e.parent_node_id FROM lineage_edges e JOIN component c ON e.child_node_id = c.id
+                    UNION SELECT e.child_node_id FROM lineage_edges e JOIN component c ON e.parent_node_id = c.id
+                )
+                SELECT e.* FROM lineage_edges e JOIN component c ON e.parent_node_id = c.id
+                """, arguments: [focusNodeID])
+            let request: [String: Any] = ["action": "lineage_window", "focus": focusNodeID,
+                "edges": edges.map { ["id": $0.id, "parent": $0.parentNodeID, "child": $0.childNodeID] },
+                "descendant_depth": descendantDepth, "node_limit": nodeLimit, "path_only": pathOnly]
+            let bytes = try JSONSerialization.data(withJSONObject: request)
+            guard let answer = try JSONSerialization.jsonObject(with: InkuCore.savedWork(bytes)) as? [String: Any],
+                  answer["outcome"] as? String == "ok", let orderedIDs = answer["nodes"] as? [String],
+                  let selected = answer["edges"] as? [[String: Any]], let truncated = answer["truncated"] as? Bool else {
+                throw PersistenceError.invalidRecord("lineage_window")
             }
-            if !pathOnly {
-                var frontier = [focusNodeID]
-                for level in 0..<depth {
-                    var next: [String] = []
-                    let edges = try frontier.flatMap { parent in
-                        try LineageEdge.fetchAll(db, sql: "SELECT * FROM lineage_edges WHERE parent_node_id = ? ORDER BY id ASC",
-                                                 arguments: [parent])
-                    }.sorted { $0.id < $1.id }
-                    for edge in edges where !selectedIDs.contains(edge.childNodeID) {
-                        guard selectedIDs.count < limit else { truncated = true; break }
-                        selectedEdges.append(edge); selectedIDs.insert(edge.childNodeID); next.append(edge.childNodeID)
-                    }
-                    frontier = next
-                    if frontier.isEmpty { break }
-                    if level == depth - 1 {
-                        for id in frontier where try Int.fetchOne(db, sql: "SELECT count(*) FROM lineage_edges WHERE parent_node_id = ?",
-                                                                  arguments: [id]) ?? 0 > 0 { truncated = true }
-                    }
+            let edgesByID = Dictionary(uniqueKeysWithValues: edges.map { ($0.id, $0) })
+            let selectedEdges = try selected.map { row -> LineageEdge in
+                guard let id = row["id"] as? String, let edge = edgesByID[id],
+                      row["parent"] as? String == edge.parentNodeID, row["child"] as? String == edge.childNodeID else {
+                    throw PersistenceError.invalidRecord("lineage_window_edge")
                 }
+                return edge
             }
-            let orderedIDs = pathOnly ? ancestorIDs.reversed().map { $0 } : selectedIDs.sorted()
             let generations = try Self.projectLineageGenerations(nodeIDs: [focusNodeID] + orderedIDs, in: db).generations
             let items = try orderedIDs.map { id -> LineageItem in
                 guard let node = try LineageNode.fetchOne(db, key: id), let generation = generations[id] else {
@@ -964,59 +959,29 @@ public actor InkuDatabase {
         guard (1...1000).contains(limit), offset >= 0 else { throw PersistenceError.invalidRecord("invalid page") }
     }
 
-    private static func libraryFilter(_ query: LibraryQuery) -> (sql: String, arguments: StatementArguments) {
+    private static func libraryFilter(_ query: LibraryQuery) throws -> (sql: String, arguments: StatementArguments) {
         var clauses = ["h.history_visibility = 'normal'", "h.trashed = ?"]
         var arguments: StatementArguments = [query.trashed]
         if query.starred { clauses.append("h.starred = 1") }
         if query.forRevision { clauses.append("coalesce(a.for_revision, 0) = 1") }
-        let search = query.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let request = try? JSONSerialization.data(withJSONObject: ["action": "history_id_search", "query": search])
-        let response = request.flatMap { try? JSONSerialization.jsonObject(with: InkuCore.savedWork($0)) as? [String: Any] }
-        if !search.isEmpty && query.canvasSearch {
-            if response?["exact"] as? Bool == true {
-                clauses.append("lower(h.id) = lower(?)"); arguments += [search]
-            } else {
-                let literal = search.replacingOccurrences(of: "/", with: "//")
-                    .replacingOccurrences(of: "%", with: "/%").replacingOccurrences(of: "_", with: "/_")
-                var fields = ["coalesce(h.source_text, h.input) LIKE ? ESCAPE '/'"]
-                arguments += ["%\(literal)%"]
-                if response?["prefix"] as? Bool == true {
-                    fields.append("h.id LIKE ? ESCAPE '/'"); arguments += ["\(literal)%"]
-                }
-                if response?["suffix"] as? Bool == true {
-                    fields.append("h.id LIKE ? ESCAPE '/'"); arguments += ["%\(literal)"]
-                }
-                for column in ["h.render_hash", "h.description_hash"] {
-                    fields += ["\(column) LIKE ? ESCAPE '/'", "\(column) LIKE ? ESCAPE '/'"]
-                    arguments += ["\(literal)%", "%\(literal)"]
-                    if !search.contains(":") {
-                        fields.append("\(column) LIKE ? ESCAPE '/'"); arguments += ["%:\(literal)%"]
-                    }
-                }
-                clauses.append("(" + fields.joined(separator: " OR ") + ")")
+        let request = try JSONSerialization.data(withJSONObject: ["action": "library_search_plan", "query": query.text])
+        guard let plan = try JSONSerialization.jsonObject(with: InkuCore.savedWork(request)) as? [String: Any],
+              plan["outcome"] as? String == "ok", let search = plan["query"] as? String,
+              let fields = plan["fields"] as? [String], plan["case"] as? String == "unicode_lowercase",
+              plan["match"] as? String == "contains_literal" else { throw PersistenceError.invalidRecord("library_search_plan") }
+        if !search.isEmpty {
+            let columns = ["id": "h.id", "description": "coalesce(h.source_text, h.input)", "ddl": "h.ddl",
+                "render_hash": "h.render_hash", "render_hash_short": "substr(h.render_hash, -4)",
+                "stage1_model": "h.stage1_model", "stage2_model": "h.stage2_model",
+                "color_catalog_id": "coalesce(h.render_color_catalog_id, h.catalog_id)",
+                "canvas_aspect": "coalesce(h.render_canvas_aspect, h.render_canvas_aspect_id)", "annotation_note": "a.note"]
+            let parts = try fields.map { field -> String in
+                guard let column = columns[field] else { throw PersistenceError.invalidRecord("library_search_field") }
+                return "coalesce(\(column), '')"
             }
-        } else if !search.isEmpty {
-            var searchClauses = ["h.input LIKE ?", "h.ddl LIKE ?", "h.stage1_model LIKE ?", "h.stage2_model LIKE ?", "h.catalog_id LIKE ?"]
-            for _ in searchClauses { arguments += ["%\(search)%"] }
-            let shortHash = search.utf8.count == 4 && search.utf8.allSatisfy {
-                (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0)
-            }
-            let wholeHash = search.range(of: "^(?:[a-z0-9]+:)?[0-9a-f]{64}$", options: [.regularExpression, .caseInsensitive]) != nil
-            if shortHash || wholeHash { searchClauses.append("h.render_hash LIKE ?"); arguments += ["%\(search)"] }
-            // Server persistence/search.py: hashes accept their whole spelling, digest prefix, or chip suffix.
-            if search.range(of: "^(?:[a-z0-9]+:)?[0-9a-f]{1,64}$", options: [.regularExpression, .caseInsensitive]) != nil {
-                searchClauses.append("h.render_hash LIKE ?"); arguments += ["\(search)%"]
-                if !search.contains(":") { searchClauses.append("h.render_hash LIKE ?"); arguments += ["%:\(search)%"] }
-            }
-            let literalID = search.replacingOccurrences(of: "/", with: "//")
-                .replacingOccurrences(of: "%", with: "/%").replacingOccurrences(of: "_", with: "/_")
-            if response?["prefix"] as? Bool == true {
-                searchClauses.append("h.id LIKE ? ESCAPE '/'"); arguments += ["\(literalID)%"]
-            }
-            if response?["suffix"] as? Bool == true {
-                searchClauses.append("h.id LIKE ? ESCAPE '/'"); arguments += ["%\(literalID)"]
-            }
-            clauses.append("(" + searchClauses.joined(separator: " OR ") + ")")
+            guard !parts.isEmpty else { throw PersistenceError.invalidRecord("library_search_field") }
+            clauses.append("instr(inku_unicode_lower(" + parts.joined(separator: " || char(10) || ") + "), ?) > 0")
+            arguments += [search]
         }
         return (clauses.joined(separator: " AND "), arguments)
     }

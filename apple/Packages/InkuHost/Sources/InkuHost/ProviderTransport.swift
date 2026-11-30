@@ -98,6 +98,7 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
             : answerBudget.budgetClass == "written_ddl" ? answerBudget.maxTokens : models.stage1MaxTokens
         var failure: String?
         var response: String?
+        var failureFormat = "openai_chat"
         // The core's reading of an answer cut at the output limit, relayed back
         // to the core with the failure (2026-11-27).
         var cutRead: ExactJSON?
@@ -112,6 +113,7 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
             let key = try await credentials.key(for: provider.credentialID)
             recorder?.addSecrets(key.map { [$0] } ?? [])
             let wire = try ProviderWire.prepare(parsed: parsed, provider: provider, model: model, maxTokens: maxTokens, key: key)
+            failureFormat = wire.format
             var request = wire.request
             request.timeoutInterval = Double(timeoutMS) / 1000
             let boundedRequest = request
@@ -199,6 +201,9 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
             response = try ProviderWire.answer(read)
         } catch let error as ProviderObservationFailure { throw error }
         catch is CancellationError {
+            guard try ProviderWire.classifyAttemptFailure(.object(["kind": .string("cancelled")])) == nil else {
+                throw HostError("pipeline_schema_violation")
+            }
             try await recorder?.finish(failure: nil, cancelled: true, callback: didFinish)
             throw CancellationError()
         }
@@ -208,31 +213,38 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
             // A deadline reached while waiting for admission is Server's rate_limit_wait.
             let waiting = rateWait.value
             recorder?.setOperation(waiting ? .admission : nil)
-            failure = waiting ? "rate_limited" : "transport_timeout"
+            failure = try ProviderWire.classifyAttemptFailure(.object(["kind": .string("deadline"), "rate_wait": .bool(waiting)]))
             recorder?.recordFailure(HostError(failure!))
         }
         catch let error as HTTPFailure {
             recorder?.recordFailure(error, httpStatus: error.status, httpBody: error.body)
-            failure = try ProviderWire.readResponse(error.body ?? Data(), format: "openai_chat", status: error.status).requiredString("failure")
+            failure = try ProviderWire.classifyAttemptFailure(.object(["kind": .string("http"), "status": .integer(error.status),
+                "format": .string(failureFormat), "body": .string(String(decoding: error.body ?? Data(), as: UTF8.self))]))
         } catch let error as URLError {
             if error.code == .cancelled && Task.isCancelled {
+                guard try ProviderWire.classifyAttemptFailure(.object(["kind": .string("cancelled")])) == nil else {
+                    throw HostError("pipeline_schema_violation")
+                }
                 try await recorder?.finish(failure: nil, cancelled: true, callback: didFinish)
                 throw CancellationError()
             }
             recorder?.recordFailure(error)
-            failure = error.code == .timedOut ? "transport_timeout" : "transport_unavailable"
+            failure = try ProviderWire.classifyAttemptFailure(.object(["kind": .string(error.code == .timedOut ? "timeout" : "transport")]))
         } catch let error as HostError {
             recorder?.recordFailure(error)
+            let event: ExactJSON
             switch error.code {
-            case "transport_timeout", "rate_limited", "transport_unavailable": failure = error.code
-            case "malformed_payload", "invalid_json", "duplicate_json_key": failure = "malformed_payload"
-            default: failure = "provider_rejected"
+            case "transport_timeout", "rate_limited", "transport_unavailable":
+                event = .object(["kind": .string("classified"), "failure": .string(error.code)])
+            case "malformed_payload", "invalid_json", "duplicate_json_key": event = .object(["kind": .string("malformed")])
+            default: event = .object(["kind": .string("configuration")])
             }
+            failure = try ProviderWire.classifyAttemptFailure(event)
         } catch {
             // What remains are rate-ledger failures (database, legacy import), which Server reports as
             // RateAccountingUnavailable -> transport_unavailable.
             recorder?.recordFailure(error)
-            failure = "transport_unavailable"
+            failure = try ProviderWire.classifyAttemptFailure(.object(["kind": .string("unexpected")]))
         }
         let elapsed = began.duration(to: .now)
         let parts = elapsed.components

@@ -1,6 +1,6 @@
 use super::*;
 
-fn limits(value: &Value, id: &str) -> Value {
+pub(super) fn limits(value: &Value, id: &str) -> Value {
     let defaults = if id == "gemini" {
         [30, 16000, 14400]
     } else {

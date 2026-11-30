@@ -7,6 +7,7 @@ mod chatgpt_auth_policy;
 mod chatgpt_policy;
 mod model_refresh;
 mod provider_settings;
+mod routing;
 pub(crate) mod sign_in;
 mod sign_in_flow;
 mod sign_in_transfer;
@@ -1075,6 +1076,9 @@ pub(crate) fn model_catalog_inside(request: &Value, input: &[u8]) -> Vec<u8> {
     }
     let source = catalog();
     let result = match request.get("action").and_then(Value::as_str) {
+        Some("send_target" | "model_choices" | "initial_model_selection" | "url_valid") => {
+            routing::run(request)
+        }
         Some("provider_metadata") => {
             json!({"recommendation":&provider_settings::METADATA[4..9], "measurement":&provider_settings::METADATA[11..15],
             "metadata":&provider_settings::METADATA[..17], "catalog":provider_settings::METADATA})

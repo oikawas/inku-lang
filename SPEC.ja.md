@@ -1100,6 +1100,14 @@ Continuationはreintroduced head、subject marker / determiner、predicateの正
 
 ### 12.5 描画とVisionのモデル
 
+共有 core の `model_catalog` は既存の口に `send_target`・`model_choices`・`initial_model_selection`・`url_valid` を追加する。`send_target` と `model_choices` の `host` は `server`・`swift`・`android`、`stage` は `stage1`・`stage2`・`vision`。`operation` は `pipeline`（`effect` に core の provider effect tag）・`vision_advice`・`okugaki`・`demo`・`camera`・`camera_observation`・`model_inspection`（`inspection_kind` は `text`／`image`）。用途は core が操作と effect から決める。Android の `camera` は写真から描く道で、選ぶモデルに LLM と Vision の両用途を要求する。`camera_observation` はそれとは別の写真の観察で、プランは使わない。プランはデモでは Server のみ、画像のモデル検査では Android のみ使用できる。Android は奥書を持たず、モデル比較の描画は pipeline として扱う。host は API key の有無だけを `keys` の provider ID ごとの真偽値として渡し、鍵そのものを渡さない。
+
+`providers` は ID をキーとする object で、各行は任意の `id`（指定時はキーと同じ）・`label`・`kind`・`base_url`・`default_base_url`・`active`・`requires_api_key`・`rate_limits`・`models`・`enabled_models` を持つ。`models` は少なくとも `id` を持つ object の配列で、用途や評価も持てる。`enabled_models` は model ID から真偽値への object。鍵要否が無い組み込みは定義の値、利用者追加は false とする。同時実行の上限は既存の `provider_concurrency` と同じ組み込み定義から取り、定義がなければ 0 とする。未導入や退役の prefix と sign-in の名も参照の分割では認識するが、bare 名の所有に sign-in を入れない。`user_settings` の段別 `*_provider`・`*_model` は曖昧または未指定の参照の落ち先。`sign_in` は本人の `connected`・`eligible`、固定した `owner`・`profile_id`・`generation`、現在の `active_owner`・`active_profile_id`・`active_generation`、本人の公開 `models`（各 `id`・`enabled`・`purposes`）を渡す。core は固定値と現在値の一致を確かめる。host は本人確認と保存を受け持つ。
+
+`rate_limits` の欄は `rpm`・`tpm`・`rpd`。`sign_in.eligible` は host が接続のモード・scope・本人の利用資格を確かめた結果で、無い場合も利用不可とする。`model_choices` の `language` は省略時 `en`、または `ja`／`en` で、sign-in 群の表示名に使う。
+
+`send_target` は provider・model・purpose・connection（id・kind・api_profile・base_url・requires_api_key・rate_limits・max_concurrency）・`offered`・`available`・`reason` を返し、実際に止めるかは host が決める。無効な URL の base_url は返さない。`model_choices` は provider ID をキーとする `groups` と sign-in 群の優先順 `sign_in_first` を返し、通常 provider 群の順番は決めない。`initial_model_selection` は Android の端末モデル、Swift・Server の配布物の既定を返し、従来の `user_defaults` は変えない。`url_valid` は userinfo・query・fragment だけを断る共通検査で、URL 構文と OS ごとの scheme・ネットワーク制限は host が検査する。
+
 モデル一覧と送信の道を結ぶとき、共有coreはAnthropicのURLの末尾の`/v1`、Geminiの末尾の`/v1beta`または`/v1`を一つ外す。保存されたURLは変えない。
 
 ChatGPT でサインインの公開、認可と登録の決まりは共有coreが持つ。HTTP、ブラウザとcallbackの入出力、署名の検証、認証情報の保存とlockはホストが担当する。

@@ -15,6 +15,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, computed_field, field_validator
 
 from ... import db as _db
+from ...description_whitespace import trim_description_whitespace
 from ... import pipeline_compat as _pipeline_compat
 from ...limits import limits_as_dict
 import secrets
@@ -251,7 +252,7 @@ class InterpretRequest(BaseModel):
     @field_validator("description")
     @classmethod
     def _validate_description_not_blank(cls, v: str) -> str:
-        if not v.strip():
+        if not trim_description_whitespace(v):
             raise ValueError("description cannot be blank")
         return v
 
@@ -262,7 +263,7 @@ class PaintRequest(BaseModel):
     @field_validator("description")
     @classmethod
     def _validate_description_not_blank(cls, v: str) -> str:
-        if not v.strip():
+        if not trim_description_whitespace(v):
             raise ValueError("description cannot be blank")
         return v
     stage1_input: str | None = Field(default=None, max_length=100_000, description="Stage 1 が実際に読む文字列 (記述に文脈を注入したもの)。省略時は description")

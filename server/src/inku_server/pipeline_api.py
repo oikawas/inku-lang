@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .description_labels import pipeline_description, source_labels
+from .description_whitespace import trim_description_whitespace
 from .pipeline_candidate import CandidateExecution, CandidateHostError, PipelineBinding
 from .pipeline_settings import select_canvas
 from .persistence.composition_rules import kinds_with
@@ -98,7 +99,7 @@ def _drawn_description(text: str) -> str:
     but labels would hand the core an empty prompt, so it is refused here.
     """
     drawn = pipeline_description(text)
-    if text.strip() and not drawn.strip():
+    if trim_description_whitespace(text) and not trim_description_whitespace(drawn):
         raise HTTPException(400, _LABEL_ONLY_DESCRIPTION)
     return drawn
 

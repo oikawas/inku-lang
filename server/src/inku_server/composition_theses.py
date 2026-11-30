@@ -18,6 +18,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from .description_labels import pipeline_description
+from .description_whitespace import trim_description_whitespace
 from .pipeline_candidate import CandidateHostError
 from .typed_send import SendStopped, send_typed, typed_request_digest
 
@@ -56,7 +57,7 @@ def propose_theses(owner: str, item: dict, model: str) -> dict:
     from .pipeline_runtime import get_service
     from .chatgpt_runtime import retire_execution
 
-    description = pipeline_description(item.get("source_text") or item.get("input") or "").strip()
+    description = trim_description_whitespace(pipeline_description(item.get("source_text") or item.get("input") or ""))
     record = item.get("description_ddl") or {}
     if not description or not record:
         # Only a read-and-draw work keeps the record a thesis is drawn with.

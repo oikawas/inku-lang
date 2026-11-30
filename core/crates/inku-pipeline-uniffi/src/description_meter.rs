@@ -9,7 +9,7 @@ use sudachi::analysis::{Mode, Tokenize, stateless_tokenizer::StatelessTokenizer}
 use sudachi::config::Config;
 use sudachi::dic::dictionary::JapaneseDictionary;
 
-use crate::description_labels::pipeline_description;
+use crate::description_labels::{pipeline_description, trim_input_whitespace};
 
 type JapaneseCache = Option<(String, Arc<JapaneseDictionary>)>;
 type EnglishCache = Option<(String, Arc<HashMap<String, usize>>)>;
@@ -153,7 +153,10 @@ fn english(source: &str, directory: &str) -> Result<serde_json::Value, String> {
     let dictionary = english_dictionary(directory)?;
     let mut lines = Vec::new();
     let mut unknown = Vec::new();
-    for line in source.split('\n').filter(|line| !line.trim().is_empty()) {
+    for line in source
+        .split('\n')
+        .filter(|line| !trim_input_whitespace(line).is_empty())
+    {
         let mut count = 0;
         for word in ENGLISH_WORDS.find_iter(line).map(|word| word.as_str()) {
             count += match dictionary.get(&word.to_lowercase()) {
@@ -184,8 +187,8 @@ pub fn count_description_meter(
         }
         let source = pipeline_description(&text);
         match language_code.as_str() {
-            "ja" => japanese(source.trim(), &dictionary_directory),
-            "en" => english(source.trim(), &dictionary_directory),
+            "ja" => japanese(trim_input_whitespace(&source), &dictionary_directory),
+            "en" => english(trim_input_whitespace(&source), &dictionary_directory),
             _ => Err("meter_language_invalid".to_owned()),
         }
     }))
@@ -231,6 +234,15 @@ mod tests {
         assert_eq!(
             count("zzqvblat", "en"),
             serde_json::json!({"syllables":1,"lines":[1],"unknown":["zzqvblat"]})
+        );
+        assert_eq!(count("\u{feff}古池や\u{feff}", "ja"), count("古池や", "ja"));
+        assert_eq!(
+            count("hello\n\u{feff}\nhello", "en"),
+            serde_json::json!({"syllables":4,"lines":[2,2],"unknown":[]})
+        );
+        assert_eq!(
+            count("\u{1c}\u{1d}\nhello\n\u{1e}\u{1f}", "en"),
+            serde_json::json!({"syllables":2,"lines":[0,2,0],"unknown":[]})
         );
         assert_eq!(kana_mora(&katakana("きゃっとラーメン")), 7);
         let missing = count_description_meter(

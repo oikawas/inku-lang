@@ -24,6 +24,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from .description_labels import pipeline_description
+from .description_whitespace import trim_description_whitespace
 
 _DICTIONARY = Path(__file__).parent / "cmudict" / "cmudict.dict"
 _WORD = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)*")
@@ -75,10 +76,10 @@ def _line_syllables(line: str, unknown: list[str]) -> int:
 
 def count_syllables(text: str | None) -> SyllableCount:
     """The syllables of a description, in total and line by line."""
-    source = pipeline_description(text).strip()
+    source = trim_description_whitespace(pipeline_description(text))
     result = SyllableCount()
     for line in source.split("\n"):
-        if not line.strip():
+        if not trim_description_whitespace(line):
             continue
         syllables = _line_syllables(line, result.unknown)
         result.lines.append(syllables)

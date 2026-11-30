@@ -26,6 +26,11 @@ import InkuUI
 
     // A picker choice must reach the same fresh request that batch and demo capture.
     app.selectNextDrawingModel(chosen)
+    let edged = try app.requestForCurrentInput(description: "\u{FEFF}　\u{200B}雪\u{200B}　\u{FEFF}")
+    guard case .description("\u{200B}雪\u{200B}", _, _) = edged.authoring,
+          edged.description == "\u{200B}雪\u{200B}" else {
+        throw CheckFailure.message("Single drawing did not trim description edges using core whitespace")
+    }
     let captured = try app.requestForCurrentInput()
     let authoritative = await app.hostSettings()
     guard case .description = captured.authoring,

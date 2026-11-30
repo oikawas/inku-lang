@@ -94,6 +94,15 @@ import InkuPersistence
         XCTAssertTrue(frames.contains { !$0.lines.isEmpty })
     }
 
+    func testPhoneRequestTrimsDescriptionWithCoreWhitespace() async throws {
+        let (app, root) = try await configuredDrawingApp(transport: PhoneDrawFixture())
+        defer { try? FileManager.default.removeItem(at: root) }
+        let request = try app.requestForPhoneDescription("\u{FEFF}　\u{200B}snow\u{200B}　\u{FEFF}")
+        guard case .description(let text, _, _) = request.authoring else { return XCTFail("Expected description request") }
+        XCTAssertEqual(text, "\u{200B}snow\u{200B}")
+        XCTAssertEqual(request.description, text)
+    }
+
     func testFailedPhoneDrawingKeepsTheDescription() async throws {
         let (app, root) = try await configuredDrawingApp(transport: PhoneDrawFixture(fails: true))
         defer { try? FileManager.default.removeItem(at: root) }

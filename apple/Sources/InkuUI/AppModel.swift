@@ -1577,7 +1577,7 @@ public final class AppModel {
         guard let document = saved.document, let ddl = source.ddl, !ddl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw HostError("saved_document_unavailable")
         }
-        let description = source.effectiveSourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let description = source.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace)
         var models = drawing.models
         models.stage2Model = modelReference ?? drawing.models.stage2Model
         if let modelReference { try validateAdjustmentModel(modelReference, providers: drawing.providers) }
@@ -1801,10 +1801,10 @@ public final class AppModel {
         let chosen = currentDrawOptions
         guard drawingSettings != nil || hasNextDrawingModel else { throw HostError("model_reference_missing") }
         let saved = try await savedWorkEditContext(work)
-        let text = (mode == .description ? description : work.effectiveSourceText).trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = (mode == .description ? description : work.effectiveSourceText).trimmingCharacters(in: DescriptionLabels.descriptionWhitespace)
         let selectedLanguage = instructionLanguage(for: text)
         guard ["ja", "en"].contains(selectedLanguage) else { throw HostError("invalid_instruction_language") }
-        guard !text.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace).isEmpty else { throw HostError("description_required") }
+        guard !text.isEmpty else { throw HostError("description_required") }
         guard let bootstrap else { throw HostError("installation_unavailable") }
         let options = try ExactJSON(data: saved.renderOptions)
         guard let canvas = options["canvas_aspect_id"].string,
@@ -1815,7 +1815,7 @@ public final class AppModel {
             // Explicitly asking for the layer runs it anew; it never replays saved prose.
             sketch = sketchMode == "on" ? .on : .off
         } else if let prose = work.sketchText, !prose.isEmpty {
-            sketch = text == work.effectiveSourceText.trimmingCharacters(in: .whitespacesAndNewlines) ? .supplied(prose) : .on
+            sketch = text == work.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace) ? .supplied(prose) : .on
         } else { sketch = .off }
         let review = chosen.route == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(drawing.models.stage1Model, purpose: "vision", settings: drawing)
         var request = try bootstrap.request(inputMode: "description", source: "", description: text,

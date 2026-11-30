@@ -8,6 +8,16 @@ fn shared_library_search_cases() {
         "/../../../persistence/fixtures/library-search-cases.json"
     )))
     .unwrap();
+    let reference_plan = call(&json!({"action":"library_search_plan", "query":""}));
+    for item in fixture["items"].as_array().unwrap() {
+        let answer = call(
+            &json!({"action":"library_search_text", "history":item["history"], "annotation":item["annotation"]}),
+        );
+        assert_eq!(answer["outcome"], "ok");
+        assert_eq!(answer["text"], item["text"], "{}", item["history"]["id"]);
+        assert_eq!(answer["rule_version"], item["rule_version"]);
+        assert_eq!(answer["rule_version"], reference_plan["rule_version"]);
+    }
     for case in fixture["cases"].as_array().unwrap() {
         let plan = call(&json!({"action":"library_search_plan", "query":case["query"]}));
         assert_eq!(plan["outcome"], "ok");
@@ -30,39 +40,12 @@ fn shared_library_search_cases() {
             ])
         );
         let query = plan["query"].as_str().unwrap();
-        let fields = plan["fields"].as_array().unwrap();
         let mut ids: Vec<&str> = fixture["items"]
             .as_array()
             .unwrap()
             .iter()
             .filter(|item| {
-                let searchable = fields
-                    .iter()
-                    .map(|field| {
-                        let record = &item[field["record"].as_str().unwrap()];
-                        let text = field["keys"]
-                            .as_array()
-                            .unwrap()
-                            .iter()
-                            .find_map(|key| record[key.as_str().unwrap()].as_str())
-                            .unwrap_or("");
-                        match field.get("transform").and_then(Value::as_str) {
-                            None => text.to_owned(),
-                            Some("last_4_uppercase") => text
-                                .chars()
-                                .rev()
-                                .take(4)
-                                .collect::<Vec<_>>()
-                                .into_iter()
-                                .rev()
-                                .collect::<String>()
-                                .to_uppercase(),
-                            Some(other) => panic!("unknown transform: {other}"),
-                        }
-                    })
-                    .collect::<Vec<_>>()
-                    .join("\n")
-                    .to_lowercase();
+                let searchable = item["text"].as_str().unwrap();
                 let id = item["history"]["id"].as_str().unwrap().to_lowercase();
                 searchable.contains(query)
                     || (plan["id_search"]["exact"] == true && id == query)
@@ -74,6 +57,35 @@ fn shared_library_search_cases() {
         ids.sort_unstable();
         assert_eq!(json!(ids), case["ids"], "query: {}", case["query"]);
     }
+}
+
+#[test]
+fn search_text_empty_fields_and_rule_changes() {
+    let answer = call(&json!({"action":"library_search_text", "history":{"id":"A"}}));
+    assert_eq!(answer["text"], "a\n\n\n\n\n\n\n\n\n");
+    let invalid = call(&json!({"action":"library_search_text", "history":{"id":7}}));
+    assert_eq!(invalid["outcome"], "refused");
+    let fields = library_search_fields();
+    let original = library_search_rule_version(&fields, (17, 0, 0));
+    let mut changed_key = fields.clone();
+    changed_key[0]["keys"][0] = json!("other");
+    assert_ne!(
+        original,
+        library_search_rule_version(&changed_key, (17, 0, 0))
+    );
+    let mut reordered = fields.clone();
+    reordered.as_array_mut().unwrap().swap(0, 1);
+    assert_ne!(
+        original,
+        library_search_rule_version(&reordered, (17, 0, 0))
+    );
+    let mut changed_transform = fields.clone();
+    changed_transform[4]["transform"] = json!("other");
+    assert_ne!(
+        original,
+        library_search_rule_version(&changed_transform, (17, 0, 0))
+    );
+    assert_ne!(original, library_search_rule_version(&fields, (18, 0, 0)));
 }
 
 #[test]

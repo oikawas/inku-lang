@@ -178,6 +178,7 @@ fn dispatch(input: &[u8]) -> Check<Value> {
         "import_work" => import_work(&request),
         "history_id_search" => history_id_search(&request),
         "library_search_plan" => library_search_plan(&request),
+        "library_search_text" => library_search_text(&request),
         "lineage_window" => crate::lineage_window::answer(&request).map_err(invalid),
         _ => match crate::shipping_defaults::answer(action, &request) {
             Some(answer) => answer.map_err(|refused| refuse(refused.code, refused.reason)),
@@ -1575,6 +1576,40 @@ fn history_id_search(request: &Map<String, Value>) -> Check<Value> {
     }))
 }
 
+/// The one ordered definition read by both the plan and the text action.
+fn library_search_fields() -> Value {
+    json!([
+        {"name":"id", "record":"history", "keys":["id"]},
+        {"name":"description", "record":"history", "keys":["input"]},
+        {"name":"ddl", "record":"history", "keys":["ddl"]},
+        {"name":"render_hash", "record":"history", "keys":["render_hash"]},
+        {"name":"render_hash_short", "record":"history", "keys":["render_hash"], "transform":"last_4_uppercase"},
+        {"name":"stage1_model", "record":"history", "keys":["stage1_model"]},
+        {"name":"stage2_model", "record":"history", "keys":["stage2_model"]},
+        {"name":"color_catalog_id", "record":"history", "keys":["catalog_id"]},
+        {"name":"canvas_aspect", "record":"history", "keys":["render_canvas_aspect"]},
+        {"name":"annotation_note", "record":"annotation", "keys":["note"]}
+    ])
+}
+
+fn library_search_rule_version(fields: &Value, unicode: (u8, u8, u8)) -> String {
+    let rule = json!({
+        "fields": fields,
+        "missing_field": "empty_string",
+        "join": "\n",
+        "case": "unicode_lowercase",
+        "unicode_version": [unicode.0, unicode.1, unicode.2]
+    });
+    let encoded = serde_json::to_vec(&rule).expect("search rule serializes");
+    format!(
+        "library-search-v1:unicode-{}.{}.{}:sha256:{}",
+        unicode.0,
+        unicode.1,
+        unicode.2,
+        sha256_hex(&encoded)
+    )
+}
+
 fn library_search_plan(request: &Map<String, Value>) -> Check<Value> {
     let query = crate::input_whitespace::trim_input_whitespace(
         text(request, "query").ok_or_else(|| invalid("query"))?,
@@ -1583,26 +1618,67 @@ fn library_search_plan(request: &Map<String, Value>) -> Check<Value> {
     let mut id_request = Map::new();
     id_request.insert("query".into(), Value::String(query.clone()));
     let id = history_id_search(&id_request)?;
+    let fields = library_search_fields();
+    let rule_version = library_search_rule_version(&fields, char::UNICODE_VERSION);
     Ok(json!({
         "outcome": "ok",
-        "fields": [
-            {"name":"id", "record":"history", "keys":["id"]},
-            {"name":"description", "record":"history", "keys":["input"]},
-            {"name":"ddl", "record":"history", "keys":["ddl"]},
-            {"name":"render_hash", "record":"history", "keys":["render_hash"]},
-            {"name":"render_hash_short", "record":"history", "keys":["render_hash"], "transform":"last_4_uppercase"},
-            {"name":"stage1_model", "record":"history", "keys":["stage1_model"]},
-            {"name":"stage2_model", "record":"history", "keys":["stage2_model"]},
-            {"name":"color_catalog_id", "record":"history", "keys":["catalog_id"]},
-            {"name":"canvas_aspect", "record":"history", "keys":["render_canvas_aspect"]},
-            {"name":"annotation_note", "record":"annotation", "keys":["note"]}
-        ],
+        "fields": fields,
         "missing_field": "empty_string",
+        "rule_version": rule_version,
         "query": query,
         "case": "unicode_lowercase",
         "match": "contains_literal",
         "id_search": {"exact": id["exact"], "prefix": id["prefix"], "suffix": id["suffix"]},
     }))
+}
+
+fn library_search_text(request: &Map<String, Value>) -> Check<Value> {
+    let history = object(field(request, "history")?, "history")?;
+    let annotation = match request.get("annotation") {
+        None | Some(Value::Null) => None,
+        Some(value) => Some(object(value, "annotation")?),
+    };
+    let fields = library_search_fields();
+    let mut values = Vec::new();
+    for descriptor in fields.as_array().expect("search fields are an array") {
+        let record = match descriptor["record"].as_str().expect("record name") {
+            "history" => Some(history),
+            "annotation" => annotation,
+            _ => unreachable!("unknown search record"),
+        };
+        let mut value = "";
+        for key in descriptor["keys"]
+            .as_array()
+            .expect("search keys are an array")
+        {
+            match record.and_then(|record| record.get(key.as_str().expect("search key"))) {
+                None | Some(Value::Null) => continue,
+                Some(Value::String(text)) => {
+                    value = text;
+                    break;
+                }
+                Some(_) => return Err(invalid("search field must be a string or null")),
+            }
+        }
+        let value = match descriptor.get("transform").and_then(Value::as_str) {
+            None => value.to_owned(),
+            Some("last_4_uppercase") => value
+                .chars()
+                .rev()
+                .take(4)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect::<String>()
+                .to_uppercase(),
+            Some(_) => unreachable!("unknown search transform"),
+        };
+        values.push(value);
+    }
+    Ok(
+        json!({"outcome":"ok", "text":values.join("\n").to_lowercase(),
+        "rule_version":library_search_rule_version(&fields, char::UNICODE_VERSION)}),
+    )
 }
 
 #[cfg(test)]

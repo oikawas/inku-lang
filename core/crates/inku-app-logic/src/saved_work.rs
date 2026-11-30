@@ -1585,7 +1585,19 @@ fn library_search_plan(request: &Map<String, Value>) -> Check<Value> {
     let id = history_id_search(&id_request)?;
     Ok(json!({
         "outcome": "ok",
-        "fields": ["id", "description", "ddl", "render_hash", "render_hash_short", "stage1_model", "stage2_model", "color_catalog_id", "canvas_aspect", "annotation_note"],
+        "fields": [
+            {"name":"id", "record":"history", "keys":["id"]},
+            {"name":"description", "record":"history", "keys":["input"]},
+            {"name":"ddl", "record":"history", "keys":["ddl"]},
+            {"name":"render_hash", "record":"history", "keys":["render_hash"]},
+            {"name":"render_hash_short", "record":"history", "keys":["render_hash"], "transform":"last_4_uppercase"},
+            {"name":"stage1_model", "record":"history", "keys":["stage1_model"]},
+            {"name":"stage2_model", "record":"history", "keys":["stage2_model"]},
+            {"name":"color_catalog_id", "record":"history", "keys":["catalog_id"]},
+            {"name":"canvas_aspect", "record":"history", "keys":["render_canvas_aspect"]},
+            {"name":"annotation_note", "record":"annotation", "keys":["note"]}
+        ],
+        "missing_field": "empty_string",
         "query": query,
         "case": "unicode_lowercase",
         "match": "contains_literal",

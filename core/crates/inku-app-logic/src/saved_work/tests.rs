@@ -13,6 +13,22 @@ fn shared_library_search_cases() {
         assert_eq!(plan["outcome"], "ok");
         assert_eq!(plan["case"], "unicode_lowercase");
         assert_eq!(plan["match"], "contains_literal");
+        assert_eq!(plan["missing_field"], "empty_string");
+        assert_eq!(
+            plan["fields"],
+            json!([
+                {"name":"id", "record":"history", "keys":["id"]},
+                {"name":"description", "record":"history", "keys":["input"]},
+                {"name":"ddl", "record":"history", "keys":["ddl"]},
+                {"name":"render_hash", "record":"history", "keys":["render_hash"]},
+                {"name":"render_hash_short", "record":"history", "keys":["render_hash"], "transform":"last_4_uppercase"},
+                {"name":"stage1_model", "record":"history", "keys":["stage1_model"]},
+                {"name":"stage2_model", "record":"history", "keys":["stage2_model"]},
+                {"name":"color_catalog_id", "record":"history", "keys":["catalog_id"]},
+                {"name":"canvas_aspect", "record":"history", "keys":["render_canvas_aspect"]},
+                {"name":"annotation_note", "record":"annotation", "keys":["note"]}
+            ])
+        );
         let query = plan["query"].as_str().unwrap();
         let fields = plan["fields"].as_array().unwrap();
         let mut ids: Vec<&str> = fixture["items"]
@@ -22,17 +38,38 @@ fn shared_library_search_cases() {
             .filter(|item| {
                 let searchable = fields
                     .iter()
-                    .map(|field| item[field.as_str().unwrap()].as_str().unwrap_or(""))
+                    .map(|field| {
+                        let record = &item[field["record"].as_str().unwrap()];
+                        let text = field["keys"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .find_map(|key| record[key.as_str().unwrap()].as_str())
+                            .unwrap_or("");
+                        match field.get("transform").and_then(Value::as_str) {
+                            None => text.to_owned(),
+                            Some("last_4_uppercase") => text
+                                .chars()
+                                .rev()
+                                .take(4)
+                                .collect::<Vec<_>>()
+                                .into_iter()
+                                .rev()
+                                .collect::<String>()
+                                .to_uppercase(),
+                            Some(other) => panic!("unknown transform: {other}"),
+                        }
+                    })
                     .collect::<Vec<_>>()
                     .join("\n")
                     .to_lowercase();
-                let id = item["id"].as_str().unwrap().to_lowercase();
+                let id = item["history"]["id"].as_str().unwrap().to_lowercase();
                 searchable.contains(query)
                     || (plan["id_search"]["exact"] == true && id == query)
                     || (plan["id_search"]["prefix"] == true && id.starts_with(query))
                     || (plan["id_search"]["suffix"] == true && id.ends_with(query))
             })
-            .map(|item| item["id"].as_str().unwrap())
+            .map(|item| item["history"]["id"].as_str().unwrap())
             .collect();
         ids.sort_unstable();
         assert_eq!(json!(ids), case["ids"], "query: {}", case["query"]);

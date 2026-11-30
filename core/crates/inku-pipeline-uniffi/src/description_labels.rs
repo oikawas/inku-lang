@@ -5,20 +5,12 @@
 //! work and neither is drawn. Hosts that do not pass through Server (Android,
 //! the description meter) call this one copy.
 
+use inku_pipeline::input_whitespace::is_input_whitespace;
 use regex::Regex;
 use std::sync::LazyLock;
 
 fn regex(pattern: &str) -> Regex {
     Regex::new(pattern).expect("static description label pattern")
-}
-
-/// The whitespace used for description input and lock comparisons.
-pub(crate) fn is_input_whitespace(character: char) -> bool {
-    character.is_whitespace() || character == '\u{feff}'
-}
-
-pub(crate) fn trim_input_whitespace(text: &str) -> &str {
-    text.trim_matches(is_input_whitespace)
 }
 
 /// The labels' byte ranges in `text`, each with its kind, in order.

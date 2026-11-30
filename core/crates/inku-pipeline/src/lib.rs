@@ -27,6 +27,7 @@ pub mod draw_options;
 mod hole_completion;
 pub mod identity;
 pub mod image_ddl;
+pub mod input_whitespace;
 pub mod laws;
 pub mod laws_record;
 pub mod lineage_generations;

@@ -9,7 +9,9 @@ use sudachi::analysis::{Mode, Tokenize, stateless_tokenizer::StatelessTokenizer}
 use sudachi::config::Config;
 use sudachi::dic::dictionary::JapaneseDictionary;
 
-use crate::description_labels::{pipeline_description, trim_input_whitespace};
+use inku_pipeline::input_whitespace::trim_input_whitespace;
+
+use crate::description_labels::pipeline_description;
 
 type JapaneseCache = Option<(String, Arc<JapaneseDictionary>)>;
 type EnglishCache = Option<(String, Arc<HashMap<String, usize>>)>;

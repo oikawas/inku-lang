@@ -386,7 +386,7 @@ pub extern "system" fn Java_app_inku_mobile_render_NativeDisplayBridge_begin(
     region: JString<'_>,
 ) -> jlong {
     jni_boundary(env, 0, |env| {
-        let window = json(env, region)?;
+        let window: DisplayRegion = json(env, region)?;
         let scene = scene(id)?;
         insert(Record::Composite {
             composite: Arc::new(core_call(

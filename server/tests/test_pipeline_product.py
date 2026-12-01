@@ -401,6 +401,18 @@ def test_unsaved_success_exposes_compiler_delivery_and_logs_safe_projection(
         },
     }
 
+    # This log-projection test deliberately uses an incomplete synthetic snapshot.
+    # The core boundary is covered separately with complete shared fixtures.
+    effects.manifest = {"render": {"clip": {}}}
+    context["performance_options"]["canvas"] = {"width": 1, "height": 1}
+    def project(_store, *, snapshot, **_kwargs):
+        delivery = snapshot["delivery"]
+        diagnostics = {key: delivery[key] for key in (
+            "upstream_diagnostics", "downstream_diagnostics", "resource_omissions", "relation_omissions")}
+        diagnostics.update(render_diagnostics=render_diagnostics, resource_execution=resource_execution,
+                           plugin_diagnostics=[])
+        return {"row_facts": {"compiler_outcome": delivery["outcome"], "pipeline_diagnostics": diagnostics}}
+    monkeypatch.setattr(VariationAuthorityStore, "build_history_context", project)
     with caplog.at_level("INFO", logger="inku_server.pipeline_product"):
         result = effects.save_result("author", snapshot, context, rendered)
 

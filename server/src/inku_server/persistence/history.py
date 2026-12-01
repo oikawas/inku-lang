@@ -1473,7 +1473,7 @@ class HistoryWriter:
     canvas_aspect_ratio_for_aspect_fn: Callable[[str], float]
     canonical_json_fn: Callable[[dict], str]
 
-    def add_item(self, item: dict, *, session=None, actor=None) -> dict:
+    def add_item(self, item: dict, *, session=None, actor=None, row_facts=None) -> dict:
         canvas_aspect_id = item.get("render_canvas_aspect_id") or item.get("render_canvas_aspect")
         if canvas_aspect_id is not None:
             canvas_aspect_id = self.normalize_canvas_aspect_id_fn(canvas_aspect_id)
@@ -1483,11 +1483,11 @@ class HistoryWriter:
                 "render_canvas_aspect_ratio",
                 self.canvas_aspect_ratio_for_aspect_fn(canvas_aspect_id),
             )
-        render_hash = self.render_hash_for_item_fn(item)
+        render_hash = row_facts["render_hash"] if row_facts is not None else self.render_hash_for_item_fn(item)
         source_text = item.get("source_text")
         if source_text is None:
             source_text = item.get("input", "")
-        desc_hash = self.description_hash_fn(source_text)
+        desc_hash = row_facts["description_hash"] if row_facts is not None else self.description_hash_fn(source_text)
         parent_node_id = item.get("lineage_parent_node_id")
         derivation_kind = item.get("derivation_kind")
         derivation_metadata = item.get("derivation_metadata") or {}

@@ -649,7 +649,7 @@ def _read_saved_context(row: Mapping[str, Any]) -> tuple[dict[str, Any], dict[st
     for key in _OPTIONAL_HOST_CONTEXT_KEYS:
         if key in host:
             projected[key] = host[key]
-    return projected, shared.get("diagnostics")
+    return projected, answer.get("diagnostics")
 
 
 def history_link_records(
@@ -1015,22 +1015,8 @@ class VariationAuthorityStore:
             **candidate_counts,
         )
 
-    def link_history(
-        self,
-        owner_id: str,
-        history_id: str,
-        variation_id: str,
-        revision: str,
-        ddl_digest: str,
-        *,
-        snapshot: Mapping[str, Any],
-        context: Mapping[str, Any],
-        pipeline_diagnostics: Mapping[str, Any],
-        render: Mapping[str, Any] | None = None,
-        parent_context: bytes | None = None,
-        connection=None,
-    ) -> None:
-        revision, _ = _decimal_u64(revision, "history revision")
+    def build_history_context(self, *, snapshot, context, pipeline_diagnostics, render=None,
+                              parent_context=None, row_input=None):
         from ..saved_work import saved_work
         if parent_context is not None:
             changes = {"diagnostics": dict(pipeline_diagnostics)}
@@ -1053,12 +1039,41 @@ class VariationAuthorityStore:
             if shared_snapshot.get("image_ddl") is None and context.get("image_ddl") is not None:
                 shared_snapshot["image_ddl"] = context["image_ddl"]
             request = {"action": "build", "snapshot": shared_snapshot, "render": dict(render),
-                       "diagnostics": dict(pipeline_diagnostics), "host": host}
+                       "host": host}
+            if pipeline_diagnostics is not None:
+                request["diagnostics"] = dict(pipeline_diagnostics)
             if context.get("image_provenance") is not None:
                 request["image_provenance"] = context["image_provenance"]
+        if row_input is not None:
+            request["row_input"] = row_input
         answer = saved_work(request)
         if answer.get("outcome") != "ok":
             raise VariationAuthorityAdapterError(f"saved work context refused: {answer.get('code')}: {answer.get('reason')}")
+        return answer
+
+    def link_history(
+        self,
+        owner_id: str,
+        history_id: str,
+        variation_id: str,
+        revision: str,
+        ddl_digest: str,
+        *,
+        snapshot: Mapping[str, Any],
+        context: Mapping[str, Any],
+        pipeline_diagnostics: Mapping[str, Any],
+        render: Mapping[str, Any] | None = None,
+        parent_context: bytes | None = None,
+        built_context: Mapping[str, Any] | None = None,
+        connection=None,
+    ) -> None:
+        revision, _ = _decimal_u64(revision, "history revision")
+        if built_context is not None:
+            answer = built_context
+        else:
+            answer = self.build_history_context(snapshot=snapshot, context=context,
+                                                pipeline_diagnostics=pipeline_diagnostics,
+                                                render=render, parent_context=parent_context)
         if (answer["variation_id"], answer["revision"], answer["ddl_digest"]) != (variation_id, revision, ddl_digest):
             raise VariationAuthorityAdapterError("saved work context identity mismatch")
         context_bytes, context_digest = answer["bytes"].encode("utf-8"), answer["digest"]

@@ -39,6 +39,25 @@ _RECORD_OPTIONS = frozenset({
     "request_idempotency_key",
 })
 
+
+def _edit_decision(old_config, new_config, old_options, new_options, old_source, new_source):
+    from .saved_work import saved_work
+    request = {"action": "edit_decision", "old_config": old_config, "new_config": new_config,
+               "old_options": {"runtime": {}}, "new_options": {"runtime": {}},
+               "old_source": old_source, "new_source": new_source}
+    probe = saved_work(request)
+    if probe.get("outcome") != "ok":
+        raise CandidateHostError("edit_decision_refused")
+    runtime_keys = set(probe["runtime_keys"])
+    def split(options):
+        return {"runtime": {key: value for key, value in options.items() if key in runtime_keys},
+                "record": {key: value for key, value in options.items() if key in _RECORD_OPTIONS}}
+    request.update(old_options=split(old_options), new_options=split(new_options))
+    answer = saved_work(request)
+    if answer.get("outcome") != "ok":
+        raise CandidateHostError("edit_decision_refused")
+    return answer["decision"]
+
 _LABEL_ONLY_DESCRIPTION = "description is only labels"
 # How far a description fork walks up past variations stopped before their
 # first save to find the parent it names (2026-10-13).
@@ -566,9 +585,26 @@ class PipelineService:
               options: dict | None = None, prepared: tuple[dict, dict] | None = None,
               image_id: str | None = None, batch_lease: str | None = None) -> dict:
         """Start from a description, direct DDL or transient image."""
+        if source_work and source_work.get("plugin_context_bytes"):
+            from .saved_work import saved_work
+            derivation = (options or {}).get("derivation_kind") or ("description_edit" if kind == "description" else "ddl_edit")
+            inherited = saved_work({"action": "read", "bytes": source_work["plugin_context_bytes"].decode("utf-8"),
+                                    "derivation_kind": derivation, "history": source_work.get("metadata") or {}})
+            if inherited.get("outcome") != "ok":
+                raise CandidateHostError("linked_history_context_unavailable")
+            facts = inherited["inherit"]
+            source_work = dict(source_work)
+            source_work["core_inherit"] = facts
+            for key in ("completion_ranges", "laws_layers", "laws_basis", "image_ddl", "image_provenance"):
+                source_work.pop(key, None)
+                if facts.get(key) is not None:
+                    source_work[key] = facts[key]
+            source_work["saved_config"] = facts["config"]
         description = text if kind == "description" else (source_work or {}).get("description", "")
         drawn = "" if kind == "image" else (_drawn_description(text) if kind == "description" else text)
         context = {"description": description, "committed_description": description, "parent": parent, "derivation_kind": "new"}
+        if source_work and source_work.get("core_inherit") is not None:
+            context["core_inherit"] = source_work["core_inherit"]
         if batch_lease is not None:
             context["batch_lease"] = batch_lease
         if kind == "image":
@@ -685,12 +721,8 @@ class PipelineService:
         config, resolved = prepared
         selected_options = resolved.get("host_options", {})
         old_options = source_work["host_options"]
-        def runtime_options(options):
-            return {key: value for key, value in options.items() if key not in _RECORD_OPTIONS}
-
-        same_settings = config == run.config and runtime_options(selected_options) == runtime_options(old_options)
-        changed_source = previous["document"] is not None and previous["document"]["source"] != body.source
-        if same_settings and (changed_source or selected_options == old_options):
+        old_source = previous["document"]["source"] if previous["document"] is not None else None
+        if _edit_decision(run.config, config, old_options, selected_options, old_source, body.source) == "commit":
             run.command({
                 "tag": "commit_user_ddl", "expected_revision": body.expected_revision,
                 "source": body.source,
@@ -1187,7 +1219,7 @@ class PipelineService:
             raise CandidateHostError("linked_history_context_unavailable") from error
         if linked is None:
             raise HTTPException(404, "pipeline_history_not_found")
-        source_work = linked_source_work(linked)
+        source_work = linked_source_work(linked, "description_edit" if body.kind == "description" else "ddl_edit")
         if body.kind == "description" and (_rewords(body.text, source_work["description"]) or _rereads(body.options)):
             _refuse_if_locked(history_id)
         return self.start(
@@ -1252,20 +1284,23 @@ class PipelineService:
         return result
 
 
-def linked_source_work(linked) -> dict:
-    """The saved work a fork of a managed history starts from: its exact
-    history, with the config and host context frozen when it was drawn."""
+def linked_source_work(linked, derivation_kind="ddl_edit") -> dict:
+    """Ask core which records a child inherits from this saved work."""
+    from .saved_work import saved_work
     history = asdict(linked.history)
+    metadata = history.get("metadata") or {}
+    answer = saved_work({"action": "read", "bytes": linked.fork_context_bytes.decode("utf-8"),
+                         "derivation_kind": derivation_kind, "history": metadata})
+    if answer.get("outcome") != "ok":
+        raise CandidateHostError("linked_history_context_unavailable")
+    inherit = answer["inherit"]
     return {
-        **history,
-        "saved_config": linked.saved_config,
+        **history, "saved_config": inherit["config"],
         "plugin_context_bytes": linked.fork_context_bytes,
-        "host_options": linked.host_options,
-        "macro_catalog": linked.macro_catalog,
-        **({"completion_ranges": linked.completion_ranges} if linked.completion_ranges is not None else {}),
-        **({"laws_layers": linked.laws_layers} if linked.laws_layers is not None else {}),
-        **({"laws_basis": linked.laws_basis} if linked.laws_basis is not None else {}),
-        "result": {"lineage_node_id": history["metadata"].get("lineage_node_id")},
+        "host_options": linked.host_options, "macro_catalog": linked.macro_catalog,
+        **{key: inherit[key] for key in ("completion_ranges", "laws_layers", "laws_basis", "image_ddl", "image_provenance")
+           if inherit.get(key) is not None},
+        "result": {"lineage_node_id": metadata.get("lineage_node_id")},
     }
 
 

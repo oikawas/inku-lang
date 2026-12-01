@@ -192,8 +192,10 @@
       "view": {
         "can_cancel": false,
         "can_resume": null,
+        "display_provider_failure": null,
         "hole_completion_issues": null,
         "log_closed": true,
+        "message_key": null,
         "needs": [
           "svg_refusal"
         ],
@@ -209,12 +211,14 @@
         "reason": null,
         "reason_stage": null,
         "running": false,
+        "show_provider_cause": null,
         "sketch": {
           "state": "off",
           "text": null
         },
         "snapshot_phase": "failed",
         "snapshot_reason": "stage1_failed",
+        "stage": null,
         "svg_refusal": null
       }
     },

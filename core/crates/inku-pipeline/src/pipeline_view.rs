@@ -52,6 +52,7 @@ pub fn project(snapshot: &PipelineSnapshot, facts: &HostFacts) -> (Value, Value)
         None
     };
     let stage = reason.and_then(stopped_stage);
+    let image_failure = reason.and_then(message_key).is_some();
     let failure = facts.provider_failure.as_ref().filter(|failure| {
         stage.is_some() && failure["stage"].as_str() == stage && failure["failure"].is_string()
     });
@@ -100,22 +101,22 @@ pub fn project(snapshot: &PipelineSnapshot, facts: &HostFacts) -> (Value, Value)
         ) || (tag == "awaiting_llm" && action_tag == Some("complete_visible_ddl_holes")));
     let render_needed = render_possible && facts.has_rendered == Some(false);
     let mut next_needs = Vec::new();
-    if !svg_refused && facts.send_mark != Some(true) {
-        if !svg_known {
-            next_needs.push("svg_refusal");
-        }
-        if render_possible && facts.has_rendered.is_none() {
-            next_needs.push("has_rendered");
-        }
-        if provider.is_some() && facts.send_mark.is_none() {
-            next_needs.push("send_mark");
-        }
-        if !required_images.is_empty() && facts.image_sha256_present.is_none() {
-            next_needs.push("image_sha256_present");
-        }
+    if !svg_known {
+        next_needs.push("svg_refusal");
+    }
+    if render_possible && facts.has_rendered.is_none() {
+        next_needs.push("has_rendered");
+    }
+    if provider.is_some() && facts.send_mark.is_none() {
+        next_needs.push("send_mark");
+    }
+    if !required_images.is_empty() && facts.image_sha256_present.is_none() {
+        next_needs.push("image_sha256_present");
     }
     let kind = if provider.is_some() && facts.send_mark == Some(true) {
         "cancel_interrupted_send"
+    } else if svg_refused {
+        "stopped"
     } else if !next_needs.is_empty() {
         "host_facts_required"
     } else if render_needed {
@@ -163,10 +164,11 @@ pub fn project(snapshot: &PipelineSnapshot, facts: &HostFacts) -> (Value, Value)
     if !svg_known {
         view_needs.push("svg_refusal");
     }
-    if tag == "completed" && facts.saved_revision.is_none() {
+    if tag == "completed" && !svg_refused && facts.saved_revision.is_none() {
         view_needs.push("saved_revision");
     }
     if stopped
+        && !svg_refused
         && phase["reason"].as_str().and_then(stopped_stage).is_some()
         && facts.provider_failure.is_none()
     {
@@ -175,14 +177,18 @@ pub fn project(snapshot: &PipelineSnapshot, facts: &HostFacts) -> (Value, Value)
     let view = json!({"needs":view_needs,
         "phase":if svg_refused {Some("failed")} else if svg_known || tag == "failed" {Some(tag)} else {None},
         "snapshot_phase":tag,"snapshot_reason":if stopped {phase["reason"].as_str()} else {None},
+        "stage":provider.map(|stage| stage.observation_stage()),
         "running":if svg_known {Some(action.is_some() && !failed)} else if action.is_none() {Some(false)} else {None},
         "can_cancel":if terminal {Some(false)} else if svg_known {Some(!failed)} else {None},
         "log_closed":if matches!(tag, "completed" | "failed" | "cancelled") || svg_refused {Some(true)} else if svg_known {Some(false)} else {None},
         "can_resume": if svg_refused {Some(true)} else if !svg_known {None} else if tag == "score_ready" {Some(true)} else if tag == "completed" {facts.saved_revision.map(|saved| !saved)} else {Some(false)},
         "reason":reason,"reason_stage":stage,"provider_failure":failure,"provider_observation":facts.provider_failure,
-        "proposal":proposal,"hole_completion_issues":if svg_refused {None} else if svg_known {Some(completion_issues(&phase, snapshot.hole_completion_check.as_ref()))} else {None},
+        "message_key":reason.map(|reason| message_key(reason).unwrap_or(reason)),
+        "display_provider_failure":if image_failure {None} else {failure},
+        "show_provider_cause":if image_failure {Some(false)} else if !svg_known || (stage.is_some() && facts.provider_failure.is_none()) {None} else {Some(failure.is_some())},
+        "proposal":proposal,"hole_completion_issues":if svg_refused {Some(Vec::new())} else if svg_known {Some(completion_issues(&phase, snapshot.hole_completion_check.as_ref()))} else {None},
         "sketch":sketch,"svg_refusal":facts.svg_refusal});
-    let next = json!({"needs":next_needs,"kind":kind,"action":action_tag,"render_before_effect":if render_possible {facts.has_rendered.map(|rendered| !rendered)} else if svg_known {Some(false)} else {None},
+    let next = json!({"needs":next_needs,"kind":kind,"action":action_tag,"render_before_effect":if !svg_known {None} else if render_possible {facts.has_rendered.map(|rendered| !rendered)} else {Some(false)},
         "render_required_if_not_present":if svg_known {Some(render_possible)} else {None},
         "send_mark":if provider.is_some() {facts.send_mark} else {None},
         "cancel_interrupted_send":if provider.is_some() {facts.send_mark} else {None},
@@ -200,6 +206,10 @@ fn stopped_stage(reason: &str) -> Option<&'static str> {
         "image_ddl_failed" | "image_ddl_undrawable" => Some("image"),
         _ => None,
     }
+}
+
+fn message_key(reason: &str) -> Option<&'static str> {
+    matches!(reason, "image_ddl_failed" | "image_ddl_undrawable").then_some("imageDdlFailed")
 }
 
 /// Issues retain the core's complete source text; each host decides how to persist it.
@@ -251,6 +261,12 @@ mod tests {
                     Some(stage),
                     "{}",
                     case["id"]
+                );
+            }
+            if let Some(expected) = case["expected_message_key"].as_str() {
+                assert_eq!(
+                    message_key(case["phase"]["reason"].as_str().unwrap()),
+                    Some(expected)
                 );
             }
             if !case["issues"].is_null() {

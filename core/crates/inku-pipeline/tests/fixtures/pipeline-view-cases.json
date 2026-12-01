@@ -65,7 +65,8 @@
         "tag": "failed",
         "reason": "image_ddl_failed"
       },
-      "expected_stage": "image"
+      "expected_stage": "image",
+      "expected_message_key": "imageDdlFailed"
     },
     {
       "id": "image_ddl_undrawable",
@@ -73,7 +74,8 @@
         "tag": "failed",
         "reason": "image_ddl_undrawable"
       },
-      "expected_stage": "image"
+      "expected_stage": "image",
+      "expected_message_key": "imageDdlFailed"
     }
   ]
 }

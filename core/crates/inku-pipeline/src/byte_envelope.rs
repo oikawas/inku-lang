@@ -208,7 +208,15 @@ fn step_impl(
         serde_json::from_value(input).map_err(|_| ProtocolError::SchemaViolation)?;
     let message_id = input.message_id.clone();
     let prior_document = snapshot.as_ref().map(|value| value.document.clone());
-    let prior_action = snapshot.as_ref().and_then(|value| value.action.clone());
+    let prior_action = snapshot
+        .as_ref()
+        .and_then(|value| value.action.as_ref())
+        .and_then(|action| {
+            crate::prompts::LlmStage::ALL
+                .into_iter()
+                .find(|stage| stage.action_name() == action.tag)
+                .map(|stage| (stage, action.identity.attempt))
+        });
     let output = match max_svg_bytes {
         Some(maximum) => advance_with_svg_limit(snapshot, input, maximum),
         None => advance(snapshot, input),
@@ -222,10 +230,7 @@ fn step_impl(
                     crate::machine::PipelinePhase::Failed { .. }
                 )
         });
-    let failure = prior_action.as_ref().and_then(|action| {
-        let stage = crate::prompts::LlmStage::ALL
-            .into_iter()
-            .find(|stage| stage.action_name() == action.tag)?;
+    let failure = prior_action.and_then(|(stage, attempt)| {
         let event = output
             .events
             .iter()
@@ -233,7 +238,7 @@ fn step_impl(
             .find(|event| event.tag == "failed")?;
         let reason = event.payload["reason"].as_str()?;
         Some(json!({"stage":stage.observation_stage(),"failure":reason,
-            "attempt":action.identity.attempt,"detail":event.payload["detail"]}))
+            "attempt":attempt,"detail":event.payload["detail"]}))
     });
     let facts = crate::pipeline_view::HostFacts {
         has_rendered: output.rendered.as_ref().map(|_| true),

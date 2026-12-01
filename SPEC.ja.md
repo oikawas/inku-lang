@@ -1383,6 +1383,21 @@ Serverは、写生、型を埋める工程（作品計画）、構図の読み�
 
 保存済みsnapshotの読み取り`run_progress`（Pythonでは`pipeline_run_progress`）は、実行中のproviderまたはhost effectを`current`、終わった段を順序付きの`finished`として返す。各段はaction・outcome（`ready`／`fallback`／`retried`）と構造化されたfactsを持ち、文やtoken数は含まない。実行が終わるか作者の操作を待つとき`current`はnull。読めないsnapshotは`invalid_snapshot`。完了記録を持たない古いsnapshotからは、記録されていない過去の段を推測しない。最後の描画は同期的な`Render`入力であり、保存された待機effectはない。各stepの出力（`step_result`のpayload）も、そのstepが封じたsnapshotの`run_progress`と`provider_attempt`を同名の欄として持つ（2026-11-07、I-732）。hostは出力を受けた後にsnapshotを読み戻して別の呼び出しを重ねない。単独の`run_progress`・`pipeline_run_progress`と`provider_attempt`・`pipeline_provider_attempt`は、保存済みsnapshotを読むために残り、値は同じである。
 
+各 step の `step_result` の payload は、既存の `result`・`run_progress`・`provider_attempt` のほかに `view`・`next`・`render_invalidated` を持つ。`view` は段、稼働・取り消し・記録・再開の状態、停止理由と原因、承認案、通らなかった穴と写生の結果を返す。`next` は送信・中断送信の取り消し・commit・画像レビューの描画・演奏・作者待ち・終了・停止を区別し、必要な画像の SHA-256 と commit の内容を示す。`render_invalidated` は前の演奏をこの step が無効にするかを示し、失敗した作品でも無効にする。穴の原文は全文を返し、Server は保存の時だけ自分の上限を適用する。画像からの DDL 書き込みが `image_ddl_failed` または `image_ddl_undrawable` の時の `message_key` は `imageDdlFailed`、`show_provider_cause` は false である。provider の失敗事実は保持できるが、その専用文には付けない。
+
+保存済み snapshot は既存の `saved_work` JSON の `pipeline_view` action で読み直す。入力の `snapshot` は snapshot の JSON object または JSON の文字列、`host_facts` は下表の object である。欄の省略・null は不明であり、host が保存していないことを知っている場合の false とは区別する。`svg_refusal` と `provider_failure` は、不在が確定なら false、存在するなら object、不明なら省略または null とする。拒否 object は限度など host が持つ情報を保つ。失敗 object は `stage`・`failure` と任意の `attempt`・`detail` などを持ち、停止した段と一致する時だけ通常の原因表示に使う。
+
+| `host_facts` の欄と型 | host での読み替え |
+|---|---|
+| `send_mark`: boolean | 送信開始済みの印。Swift の `pendingProviderAction` の有無。Android・Server は移行後の保存印。印ありなら取り消しを求める |
+| `svg_refusal`: false または object | Swift の `svgFailure` と上限、Android の `svg_output_failure` と上限、Server の `svg_refusal`。旧 `svg_too_large` は `svg_output_too_large` の理由として読む |
+| `has_rendered`: boolean | 現在の snapshot の有効な画が手元にあるか。Swift の `rendered`、Android の `rendered_json`、Server の保存した rendered |
+| `image_sha256_present`: 文字列配列 | 必要な画像のうち host が持つ SHA-256。配列なしは不明、空配列は画像なし。無い画像の取り消しは host が行う |
+| `saved_revision`: boolean | 現在の execution・revision の作品が保存済みか |
+| `provider_failure`: false または object | Swift の当該実行の失敗イベントと観測、Android・Server の `provider_failure`。不在が確定なら false |
+
+step は host facts を入力に取らない。host の事実が不明な時、`view.needs` または `next.needs` は必要な欄の名を列挙する。次の動作の決定に必要な事実が不明なら、`next.kind` は `host_facts_required` とする。別の事実が不明でも次の動作を決められる時は、その動作を返し不明な欄を `needs` に残す。特に送信印が不明なら送信してよいと答えない。復元・再表示と穴の補完前の安全な演奏の判断では host が `pipeline_view` に事実を渡す。同じ snapshot と同じ事実では両方の確定済みの欄は一致する。
+
 Androidはinku serverを介さず、Kotlin hostからproviderと共有Rust JNIへ接続する。通常の記述、直接DDL、batch／demo、推敲とカメラの送出は同じ共有pipelineを使用する。カメラ画像の前処理と端末内local LLMはhostに残し、得られた記述を正規入口へ渡す（記述生成モデルにDDLを書かせる「DDL直接」モードは2026-09-25に廃止した）。カメラの非画像provenanceは補完承認や再開をまたいで保持する。写生は作者が選んだときだけ共有pipelineの`generate_sketch`で呼び、旧写生文を元記述の代わりに挿入しない。可視patchは通常描画画面に現在のDDLと変更案を示して承認を受ける。iOS接続は今回のAndroid接続に含めず、別途保留する。
 
 Room v10からv11へ既存作品を保持して移行し、origin／authority／sourceの原子保存、action ACK、opaque execution、履歴revisionの不変contextを追加する。同じexecutionの保存再開は同じ演奏の履歴を重複作成しない。保存済みScoreの再演奏も元の短いDDLと当該revisionのauthorityを保持し、独立して保存した資源予算で検証する。新作用紙のIDと整数比は共有Rustの11形式を正本とする。Android専用だった`pixel9_landscape_safe`は端末の表示余白へ移し、旧作品の9:5比率と保存画像は保持する。旧端末設定からの新作用紙選択は既定の`square`とし、9:5を16:9へ別名化しない。

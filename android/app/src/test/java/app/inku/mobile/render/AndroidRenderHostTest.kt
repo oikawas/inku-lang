@@ -3,12 +3,17 @@ package app.inku.mobile.render
 import app.inku.mobile.data.model.WorkColorSnapshot
 import app.inku.mobile.data.model.installCanvasRegistryForJvmTest
 import app.inku.mobile.pipeline.RenderRequest
+import app.inku.mobile.ui.i18n.InkuFailure
+import app.inku.mobile.ui.i18n.InkuStringsJa
 import java.math.BigInteger
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 
@@ -16,6 +21,42 @@ class AndroidRenderHostTest {
     @Before
     fun installCanvasRegistry() {
         installCanvasRegistryForJvmTest()
+    }
+
+    @Test
+    fun jniLimitRefusalMapsCoreJsonAndPreservesOtherFailures() {
+        val bridge = CapturingRenderBridge()
+        val host = AndroidRenderHost(bridge)
+        for (code in listOf("svg_output_too_large", "output_too_large")) {
+            for (measured in listOf("final", "intermediate")) {
+                bridge.renderFailure = IllegalStateException(
+                    JSONObject().put("error", code).put("limit_bytes", SvgOutputLimit.BYTES_PER_MIB)
+                        .put("measured", measured).put("message", "core refused").toString(),
+                )
+                try {
+                    host.render(request(maxSvgBytes = SvgOutputLimit.BYTES_PER_MIB))
+                    fail("generation refusal expected")
+                } catch (failure: InkuFailure) {
+                    assertEquals("svg_output_too_large", failure.detail)
+                    assertEquals(InkuStringsJa.svgOutputTooLarge(1), failure.message)
+                }
+                try {
+                    host.render(request(maxSvgBytes = SvgOutputLimit.CONSUMER_BYTES))
+                    fail("saved render refusal expected")
+                } catch (failure: InkuFailure) {
+                    assertNull(failure.detail)
+                    assertEquals(InkuStringsJa.savedRenderRefused(code), failure.message)
+                }
+            }
+        }
+        val unrelated = IllegalStateException("native Rust panic at JNI boundary")
+        bridge.renderFailure = unrelated
+        try {
+            host.render(request())
+            fail("unrelated failure expected")
+        } catch (failure: IllegalStateException) {
+            assertSame(unrelated, failure)
+        }
     }
 
     @Test
@@ -137,6 +178,7 @@ class AndroidRenderHostTest {
         compositionSeed: Long? = null,
         wild: Boolean? = null,
         workColorSnapshot: WorkColorSnapshot? = null,
+        maxSvgBytes: Long = SvgOutputLimit.DEFAULT_BYTES,
     ) = RenderRequest(
         scoreJson = scoreJson,
         colorCatalogId = "default",
@@ -146,6 +188,7 @@ class AndroidRenderHostTest {
         compositionSeed = compositionSeed,
         wild = wild,
         workColorSnapshot = workColorSnapshot,
+        maxSvgBytes = maxSvgBytes,
     )
 
     companion object {
@@ -157,6 +200,7 @@ class AndroidRenderHostTest {
 private class CapturingRenderBridge : RenderBridge {
     var lastRenderRequestJson: String = ""
     var lastRasterOptionsJson: String = ""
+    var renderFailure: IllegalStateException? = null
 
     override fun coreApiVersion(): String = EXPECTED_CORE_API_VERSION
     override fun rasterApiVersion(): String = EXPECTED_RASTER_API_VERSION
@@ -165,6 +209,7 @@ private class CapturingRenderBridge : RenderBridge {
     override fun rendererReferenceJson(): String = "{}"
 
     override fun render(requestJson: String): NativeRenderOutput {
+        renderFailure?.let { throw it }
         lastRenderRequestJson = requestJson
         return NativeRenderOutput(
             svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>",

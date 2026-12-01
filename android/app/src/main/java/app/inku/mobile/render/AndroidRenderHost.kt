@@ -62,8 +62,15 @@ class AndroidRenderHost(
             .put("options", options)
             .toString()
 
-        val native = bridge.renderWithSvgLimit(requestJson, request.maxSvgBytes)
-        SvgOutputLimit.requireSvg(native.svg, request.maxSvgBytes, request.maxSvgBytes != SvgOutputLimit.CONSUMER_BYTES)
+        val native = try {
+            bridge.renderWithSvgLimit(requestJson, request.maxSvgBytes)
+        } catch (failure: IllegalStateException) {
+            val code = runCatching { JSONObject(failure.message ?: "").optString("error") }.getOrNull()
+            if (code == "svg_output_too_large" || code == "output_too_large") {
+                throw SvgOutputLimit.renderRefusal(code, request.maxSvgBytes, request.maxSvgBytes != SvgOutputLimit.CONSUMER_BYTES)
+            }
+            throw failure
+        }
         require(native.svg.startsWith("<svg")) { "Rust renderer returned a non-SVG payload" }
         val metadata = JSONObject(native.metadataJson)
         val engineId = bridge.renderEngineId()

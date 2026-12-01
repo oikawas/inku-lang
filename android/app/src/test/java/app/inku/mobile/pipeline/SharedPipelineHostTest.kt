@@ -414,9 +414,15 @@ class SharedPipelineHostTest {
         assertFalse(JSONObject(executions.load(OWNER, ready.executionId)!!.toString(Charsets.UTF_8)).has("svg_refusal"))
 
         val exportAllowances = mutableListOf<Long>()
+        var exportError: String? = null
         val exportBinding = object : SharedPipelineBinding by ScriptedBinding() {
             override fun renderSavedSvgLimited(inputBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput {
                 exportAllowances += maxSvgBytes
+                val error = exportError ?: if (maxSvgBytes < svg.toByteArray().size) "svg_output_too_large" else null
+                if (error != null) return NativeSvgOutput(
+                    JSONObject().put("error", error).put("limit_bytes", maxSvgBytes).put("measured", "final")
+                        .put("message", "core refused").toString().encodeToByteArray(), null,
+                )
                 return NativeSvgOutput("""{"svg":"","metadata":{}}""".encodeToByteArray(), svg)
             }
         }
@@ -431,6 +437,16 @@ class SharedPipelineHostTest {
             assertEquals("svg_output_too_large", failure.detail)
         }
         assertEquals(app.inku.mobile.render.SvgOutputLimit.BYTES_PER_MIB, exportAllowances.last())
+        for (code in listOf("svg_output_too_large", "output_too_large")) {
+            exportError = code
+            try {
+                pipeline.renderExportSvg(work.scoreJson, describe(""), "editable")
+                fail("a saved render refusal must come from core")
+            } catch (failure: app.inku.mobile.ui.i18n.InkuFailure) {
+                assertNull(failure.detail)
+                assertEquals(app.inku.mobile.ui.i18n.InkuStringsJa.savedRenderRefused(code), failure.message)
+            }
+        }
     }
 
     @Test

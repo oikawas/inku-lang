@@ -56,6 +56,46 @@ fn has_ddl_body(text: &str) -> bool {
     })
 }
 
+#[cfg(test)]
+mod ddl_body_contract_tests {
+    use super::has_ddl_body;
+    use std::collections::HashSet;
+
+    #[test]
+    fn whitespace_matches_persistence_contract_for_every_unicode_scalar() {
+        let contract: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../persistence/contract.json")).unwrap();
+        let whitespace: HashSet<u32> = contract["ddl_body_whitespace_codepoints"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| u32::try_from(value.as_u64().unwrap()).unwrap())
+            .collect();
+        assert_eq!(
+            whitespace.len(),
+            contract["ddl_body_whitespace_codepoints"]
+                .as_array()
+                .unwrap()
+                .len()
+        );
+        assert!(
+            whitespace
+                .iter()
+                .all(|value| char::from_u32(*value).is_some())
+        );
+        for value in 0..=char::MAX as u32 {
+            if let Some(ch) = char::from_u32(value) {
+                let mut bytes = [0; 4];
+                assert_eq!(
+                    !has_ddl_body(ch.encode_utf8(&mut bytes)),
+                    whitespace.contains(&value),
+                    "U+{value:04X}"
+                );
+            }
+        }
+    }
+}
+
 fn ddl_origin(value: Option<&Value>) -> Result<Option<&str>, String> {
     match value {
         None | Some(Value::Null) => Ok(None),

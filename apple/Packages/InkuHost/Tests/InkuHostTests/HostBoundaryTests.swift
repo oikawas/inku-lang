@@ -533,6 +533,12 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         catch let error as HostError { XCTAssertEqual(error.code, "interrupted_execution_requires_cancel") }
         let calls = await transport.calls
         XCTAssertEqual(calls, 0)
+        await reopened.cancelInterruptedExecutionsAtStartup()
+        let log = try await reopened.drawingLog(executionID: waiting.executionID)
+        XCTAssertEqual(log?.phase, "cancelled")
+        XCTAssertTrue(log?.isTerminal == true)
+        let callsAfterStartup = await transport.calls
+        XCTAssertEqual(callsAfterStartup, 0)
     }
 
     // Failure: a restored paid request is resent, or its late answer revives a cancelled execution.

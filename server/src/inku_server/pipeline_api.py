@@ -669,6 +669,7 @@ class PipelineService:
         source_work = {
             **previous,
             "saved_config": deepcopy(run.config),
+            "plugin_snapshot_bytes": json.dumps({"snapshot": run.snapshot(), "context": context}, ensure_ascii=False).encode(),
             "host_options": context.get("host_options", {}),
             "macro_catalog": context.get("macro_catalog", {}),
         }
@@ -881,70 +882,42 @@ class PipelineService:
     def plugin_calls(self, owner: str, body: PluginCallsBody) -> dict:
         """Inspect a buffer with its work's catalog, without starting an execution."""
         from .api_core.common import _resolve_instruction_lang
-        from .macro_catalog import _installed_plugin_names, installed_plugin_name_entries, resolve_new_work_macro_catalog
+        from .macro_catalog import work_plugin_context
 
         native = getattr(self.binding, "plugin_calls", None)
         if native is None:
             raise HTTPException(503, "binding_plugin_calls_unavailable")
+        kind, stored = "new", None
         if body.history_id:
             linked = self.store.read_linked_history(owner, body.history_id)
             if linked is None:
                 legacy = self.store.read_legacy_history(owner, body.history_id)
                 if legacy is None:
                     raise HTTPException(404, "history_not_found")
-                config = self.config_for(owner, asdict(legacy))
-                catalog = resolve_new_work_macro_catalog(self.binding, config)
-                config = {**config, "definitions": catalog["definitions"], "macro_summaries": catalog["macro_summaries"]}
+                kind, stored = "legacy", json.dumps(asdict(legacy), ensure_ascii=False).encode()
             else:
-                config, catalog = linked.saved_config, linked.macro_catalog
+                kind, stored = "saved", linked.fork_context_bytes
         elif body.execution_id:
             with self._lock:
                 run = self._runs.get((owner, body.execution_id))
             if run is not None:
-                snapshot, context = run.snapshot(), run.context
+                stored = json.dumps({"snapshot": run.snapshot(), "context": run.context}, ensure_ascii=False, allow_nan=False).encode()
             else:
                 saved = self.store.read_execution(owner, body.execution_id)
                 if saved is None:
                     raise HTTPException(404, "variation_not_found")
-                stored = json.loads(saved.state_bytes)
-                snapshot, context = stored["snapshot"], stored["context"]
-            config, catalog = snapshot["config"], context.get("macro_catalog", {})
-            if (snapshot.get("document") or {}).get("macro_locks") is not None:
-                catalog = {**catalog, "definition_locks": snapshot["document"]["macro_locks"]}
-        else:
-            config = self.config_for(owner, None)
-            catalog = resolve_new_work_macro_catalog(self.binding, config)
-            config = {**config, "definitions": catalog["definitions"], "macro_summaries": catalog["macro_summaries"]}
-        locks = []
-        for lock in catalog.get("definition_locks", []):
-            lock = dict(lock)
-            if not lock["digest"].startswith("sha256:"):
-                lock["digest"] = "sha256:" + lock["digest"]
-            locks.append(lock)
-        # A saved definition can use an installed picture only if its lock
-        # still identifies the same content; otherwise the editor uses its
-        # neutral fallback rather than showing a different edition.
-        try:
-            picture_catalog = catalog if not (body.history_id or body.execution_id) else resolve_new_work_macro_catalog(self.binding, self.config_for(owner, None))
-        except CandidateHostError:
-            picture_catalog = {"definition_locks": []}
-        current_locks = {item["qualified_name"]: item["digest"].removeprefix("sha256:") for item in picture_catalog.get("definition_locks", [])}
+                stored = saved.state_bytes
+            kind = "execution"
+        language = body.language or _resolve_instruction_lang(body.source, "auto")
+        current = self.config_for(owner, None)
+        context = work_plugin_context(work_kind=kind, language=language, config=current, stored_bytes=stored)
         from urllib.parse import urlencode
-        pictures = {lock["qualified_name"]: "/api/saijiki/plugin-preview?" + urlencode({"name": lock["qualified_name"], "scale": "1"})
-                    for lock in locks if current_locks.get(lock["qualified_name"]) == lock["digest"].removeprefix("sha256:")}
-        enabled, disabled = _installed_plugin_names()
-        names = installed_plugin_name_entries()
-        work_ids = {lock["qualified_name"] for lock in locks}
-        for definition in config.get("definitions", []):
-            qualified = f"{definition.get('namespace', '')}.{definition.get('id') or definition.get('heading', '')}"
-            if qualified not in work_ids:
-                continue
-            enabled.append(qualified)
-            for name in (definition.get("names", {}).get("ja", []) + definition.get("names", {}).get("en", [])):
-                names.append({"name": name, "qualified_name": qualified, "enabled": True})
-        request = {"source": body.source, "language": body.language or _resolve_instruction_lang(body.source, "auto"),
-                   "definitions": config.get("definitions", []), "summaries": config.get("macro_summaries", []), "pictures": pictures, "locks": locks, "compiler": config.get("compiler"),
-                   "enabled": sorted(set(enabled)), "disabled": disabled, "plugin_names": names}
+        pictures = {name: "/api/saijiki/plugin-preview?" + urlencode({"name": name, "scale": "1"})
+                    for name, allowed in context["pictures_allowed"].items() if allowed}
+        request = {"source": body.source, "language": language, "definitions": context["definitions"],
+                   "summaries": context["summaries"], "pictures": pictures, "locks": context["locks"],
+                   "compiler": context["compiler"], "enabled": context["enabled"],
+                   "disabled": context["disabled"], "plugin_names": context["plugin_names"]}
         result = json.loads(native(json.dumps(request, ensure_ascii=False, allow_nan=False).encode()))
         if result.get("error"):
             raise HTTPException(422, result["error"])
@@ -1135,15 +1108,20 @@ class PipelineService:
         history = linked.history if linked is not None else self.store.read_legacy_history(owner, history_id)
         if history is None:
             raise HTTPException(404, "history_not_found")
-        config = linked.saved_config if linked is not None else {}
-        language = history.metadata.get("instruction_lang_resolved") or config.get("language") or "ja"
+        language = history.metadata.get("instruction_lang_resolved") or "ja"
+        from .macro_catalog import work_plugin_context
+        kind = "saved" if linked is not None else "legacy"
+        stored = linked.fork_context_bytes if linked is not None else json.dumps(asdict(history), ensure_ascii=False).encode()
+        context = work_plugin_context(work_kind=kind, language=str(language), config=self.config_for(owner, None),
+                                      stored_bytes=stored)
         return build_ddl_export(
-            history.source or "",
-            str(language),
-            config.get("definitions") or [],
-            config.get("macro_summaries") or [],
+            history.source,
+            context["language"],
+            context["definitions"],
+            context["summaries"],
             {"build_number": _build_number(), "render_engine_version": history.metadata.get("render_engine_version")},
-            locks=(linked.macro_catalog.get("definition_locks") or []) if linked is not None else [],
+            locks=context["locks"],
+            ddl_source_origin=history.metadata.get("ddl_source_origin"),
         )
 
     def fork_description(self, owner: str, variation_id: str, body: ForkDescriptionBody) -> dict:
@@ -1164,6 +1142,7 @@ class PipelineService:
                 raise HTTPException(409, DESCRIPTION_LOCKED)
         source_run = self.execution(owner, previous["execution_id"])
         source_work = {**previous, "saved_config": source_run.config,
+                       "plugin_snapshot_bytes": json.dumps({"snapshot": source_run.snapshot(), "context": source_run.context}, ensure_ascii=False).encode(),
                        "host_options": source_run.context.get("host_options", {}),
                        "macro_catalog": source_run.context.get("macro_catalog", {})}
         saved_id = (previous.get("result") or {}).get("history_id")
@@ -1272,6 +1251,7 @@ def linked_source_work(linked) -> dict:
     return {
         **history,
         "saved_config": linked.saved_config,
+        "plugin_context_bytes": linked.fork_context_bytes,
         "host_options": linked.host_options,
         "macro_catalog": linked.macro_catalog,
         **({"completion_ranges": linked.completion_ranges} if linked.completion_ranges is not None else {}),

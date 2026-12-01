@@ -245,7 +245,7 @@ def test_plugin_offers_are_frozen_and_read_with_the_history_context(saved_work, 
     assert records["plugin_offers"] == chunks
 
 
-def test_saved_editor_only_uses_the_installed_picture_for_the_same_lock(saved_work, monkeypatch):
+def test_saved_editor_uses_core_picture_decisions(saved_work, monkeypatch):
     from inku_server import macro_catalog
 
     store, snapshot = saved_work
@@ -253,10 +253,10 @@ def test_saved_editor_only_uses_the_installed_picture_for_the_same_lock(saved_wo
     def calls(encoded):
         requests.append(json.loads(encoded))
         return b'{"schema":"inku.plugin-calls.v1","calls":[],"entries":[]}'
-    monkeypatch.setattr(macro_catalog, "_installed_plugin_names", lambda: ([], []))
-    monkeypatch.setattr(macro_catalog, "installed_plugin_name_entries", lambda: [])
-    monkeypatch.setattr(macro_catalog, "resolve_new_work_macro_catalog", lambda *_: {"definitions": [], "macro_summaries": [], "definition_locks": [
-        {"qualified_name": "Sky.Stars", "digest": "aaa"}, {"qualified_name": "Sky.Moon", "digest": "new"}]})
+    monkeypatch.setattr(macro_catalog, "work_plugin_context", lambda **_kwargs: {
+        "definitions": [], "summaries": [], "locks": [], "compiler": None,
+        "enabled": [], "disabled": [], "plugin_names": [],
+        "pictures_allowed": {"Sky.Stars": True, "Sky.Moon": False}})
     service = make_service(store, SimpleNamespace(plugin_calls=calls))
     config = {"definitions": [], "macro_summaries": []}
     locks = [{"qualified_name": "Sky.Stars", "version": "1.0.0", "digest": "aaa"},
@@ -271,13 +271,6 @@ def test_saved_editor_only_uses_the_installed_picture_for_the_same_lock(saved_wo
         response = client.post("/api/pipeline/plugin-calls", headers={"x-owner": "owner"}, json={"source": "x", "execution_id": "run"})
         assert response.status_code == 200, response.text
         assert set(requests[0]["pictures"]) == {"Sky.Stars"}
-        from inku_server.pipeline_candidate import CandidateHostError
-        def unavailable(*_args):
-            raise CandidateHostError("invalid_macro_catalog_source")
-        service.config_for = unavailable
-        response = client.post("/api/pipeline/plugin-calls", headers={"x-owner": "owner"}, json={"source": "x", "execution_id": "run"})
-        assert response.status_code == 200, response.text
-        assert requests[-1]["pictures"] == {}
     service.close()
 
 

@@ -567,7 +567,9 @@ def test_description_fork_accepts_a_parent_without_a_result(tmp_path, monkeypatc
     service.store = SimpleNamespace(read=lambda *_args: {"authority": "present"})
     service.get = lambda *_args: {"execution_id": "old", "variation_id": "parent", "result": None,
         "authority": {"revision": "1", "authority": "description_authoritative"}, "description": "A line"}
-    service.execution = lambda *_args: SimpleNamespace(config=default_manifest(binding)["pipeline"], context={})
+    source_config = default_manifest(binding)["pipeline"]
+    service.execution = lambda *_args: SimpleNamespace(config=source_config, context={},
+                                                        snapshot=lambda: {"config": source_config})
     def start(owner, kind, text, **kwargs):
         _, context = effects.prepare(owner, kind, text,
             {"instruction_lang": "en", "stage1_model": "fixture:one"}, kwargs["source_work"])

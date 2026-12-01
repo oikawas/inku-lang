@@ -381,6 +381,8 @@ Render Engine は、`JSON Score + render options + server-owned color metadata` 
 
 共有 `saved_work` JSON の `work_plugin_context` は作品の `work_kind`（`new`・`legacy`・`saved`・`execution`）と、保存作品の `context_bytes` または実行中の `snapshot_bytes` を JSON 文字列のまま受ける。`legacy_bytes` は旧履歴の JSON、`manifest` は新規構成の入力、`packages` は導入済み package の `id` と `words`（各 `definition`・`summary`）、`disabled_packages`・`imported`・`language` は現在の設定である。`draw_kind` が `description` の場合は保存した config を親とし現在の定義に替える。それ以外は保存の定義・lock・compiler を使う。答えは definitions・summaries・locks・compiler・enabled・disabled・plugin_names・diagnostics と `pictures_allowed`（名前ごとの digest 一致）を返す。enabled は現在有効な語と、作品の lock が指す保存定義の和。`Nature.leaves` は同梱、目録上限の既定は64。画像の取得先やファイル読み書きは host が持つ。
 
+Server は保存 context と実行 snapshot を bytes のまま core に渡し、見本 URL は `pictures_allowed` の許す名前にだけ付ける。Web の DDL 取り込みはログイン中の `POST /api/ddl-export/import` にファイルの文字列を渡し、core の検証と移行の結果を使う。
+
 同じ口の `ddl_export` は `ddl`・`language`・`definitions`・`summaries`・`locks`・`exported_from` から、lock の名前と版に合う定義を重複なく選んだ `file` を返す。`ddl_import` は `text` と任意の既定 `language` を受け、DDL・plugins・names・移行数を返す。形式外の text はそのまま扱う。定義の検証で一件でも落ちた場合は全体を断り、空の note は取り込み時には空のまま保つ。新しい作品の目録が要約を必要とする時はその語の限定名を補う。既存の `plugin_calls` の入出力は変えない。
 
 `ddl_import` は旧 `inku.history_item` と旧二本文の `inku.ddl-export.v2` も読み、保存契約の固定 Unicode White_Space 集合で本文の有無を判定する。`ddl`（無ければ `normalized_ddl`）に本文があれば優先し、なければ本文のある `expanded_ddl` をそのまま選び、`ddl_source_origin: legacy_expanded` とする。両方に本文がなければ元の `ddl` の null・空文字・空白を保持し、既存の由来も保持する。選択は trim・改行変換・Unicode 正規化を行わない。`ddl_export` は null の DDL を保持し、由来が `legacy_expanded` の時だけ `ddl_source_origin` を書き、それ以外の値は拒否する。`work_plugin_context` は保存・実行中の config の `language`、旧履歴では履歴の解決済み言語または config の言語、新規作品では入力言語を返す。

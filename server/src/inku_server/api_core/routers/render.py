@@ -64,10 +64,24 @@ class DdlExportMigrationRequest(BaseModel):
     )
 
 
+class DdlImportRequest(BaseModel):
+    text: str = Field(max_length=4 * 1024 * 1024)
+    language: Literal["ja", "en"] | None = None
+
+
+@router.post("/api/ddl-export/import", summary="Validate and import a DDL file")
+def import_ddl_file(request: DdlImportRequest) -> dict:
+    from ...ddl_export import import_ddl
+    try:
+        return import_ddl(request.text, request.language)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
+
+
 @router.post("/api/ddl-export/migrate-v2", summary="Migrate a Saijiki v2 DDL export")
 def migrate_ddl_export(request: DdlExportMigrationRequest) -> dict:
     """Migrate a DDL export and return the migrated export. Each plugin needs a definition object; its note, when given, must be a string. Requires a signed-in user. Raises 422 when a plugin is invalid, when the plugins are larger than 2,000,000 bytes of JSON, or when the export cannot be migrated."""
-    from ...ddl_export import migrate_v2_export
+    from ...ddl_export import import_ddl
 
     if any(not isinstance(item.get("definition"), dict) or not isinstance(item.get("note", ""), str)
            for item in request.plugins):
@@ -75,7 +89,11 @@ def migrate_ddl_export(request: DdlExportMigrationRequest) -> dict:
     if len(json.dumps(request.plugins, ensure_ascii=False).encode("utf-8")) > 2_000_000:
         raise HTTPException(status_code=422, detail="invalid_export_definitions")
     try:
-        return migrate_v2_export(request.ddl, request.language, request.plugins, saijiki=request.saijiki)
+        answer = import_ddl(json.dumps({"schema": "inku.ddl-export.v2", "ddl": request.ddl,
+                                        "language": request.language, "plugins": request.plugins,
+                                        "saijiki": request.saijiki}, ensure_ascii=False), request.language)
+        return {"ddl": answer["ddl"], "plugins": answer["plugins"], "edits": answer["migrated_edits"],
+                "approximated_words": answer["approximated_words"]}
     except (ValueError, KeyError, TypeError) as exc:
         raise HTTPException(status_code=422, detail="saijiki_export_migration_refused") from exc
 

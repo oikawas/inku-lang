@@ -1,0 +1,14 @@
+{
+  "schema": "inku.plugin-work-host-catalog.v1",
+  "cases": [
+    {
+      "id": "imported-edition-shadows-bundled",
+      "input": {"bundle": "Nature.leaves", "word_index": 0, "version": "9.0.0", "note": "", "language": "en", "maximum_entries": 64},
+      "expected": {
+        "diagnostics": [{"source_id":"imported","qualified_name":"Nature.YoungLeaves","disposition":"used","reason":"imported_plugin_differs_from_installed","warnings":[],"findings":[]}],
+        "qualified_name": "Nature.YoungLeaves",
+        "summary": "Nature.YoungLeaves"
+      }
+    }
+  ]
+}

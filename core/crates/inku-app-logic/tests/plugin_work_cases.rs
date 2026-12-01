@@ -147,19 +147,23 @@ fn description_redraw_reresolves_but_direct_ddl_keeps_the_old_catalog() {
 
 #[test]
 fn imported_winner_reports_content_difference_and_duplicates_refuse() {
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../../../persistence/fixtures/plugin-work-host-catalog.json"
+    ))
+    .unwrap();
+    let case = &fixture["cases"][0];
     let (mut definition, _) = bundled_word();
-    definition["version"] = json!("9.0.0");
+    definition["version"] = case["input"]["version"].clone();
     let answer = ask(
         json!({"action":"work_plugin_context","work_kind":"new","language":"en","manifest":manifest(),
         "imported":[{"definition":definition,"note":""}]}),
     );
     assert_eq!(answer["outcome"], "ok", "{answer}");
-    assert!(
-        answer["diagnostics"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|d| d["reason"] == "imported_plugin_differs_from_installed")
+    assert_eq!(answer["diagnostics"], case["expected"]["diagnostics"]);
+    assert_eq!(answer["summaries"][0], case["expected"]["summary"]);
+    assert_eq!(
+        answer["locks"][0]["qualified_name"],
+        case["expected"]["qualified_name"]
     );
     let file = json!({"schema":"inku.ddl-export.v2","saijiki":"inku.saijiki.v4","ddl":"x",
         "plugins":[{"definition":definition},{"definition":definition}]});

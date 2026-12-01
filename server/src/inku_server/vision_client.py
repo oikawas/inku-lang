@@ -42,15 +42,17 @@ def vision_connection(provider: str, settings: dict[str, Any]) -> dict[str, Any]
         raise ChatGPTError("chatgpt_not_connected") from None
 
 
-def check_vision_access(connection: dict[str, Any], model_id: str) -> None:
+def check_vision_access(connection: dict[str, Any], model_id: str, *, settings: dict[str, Any]) -> None:
     """Even a cached reading belongs to the pinned owner's currently offered model."""
     if connection.get("kind") != "chatgpt_responses":
         return
-    from .chatgpt_runtime import check_session
-    from .chatgpt_models import offered, publication
-    profile = check_session(connection["owner_id"], connection["profile_id"], connection["generation"])
-    if not offered(publication(profile)["models"], model_id, "vision"):
-        raise ChatGPTError("chatgpt_model_not_offered")
+    from .model_settings import chatgpt_routing_context, chatgpt_routing_error, send_target
+    context = chatgpt_routing_context(connection["owner_id"], profile_id=connection["profile_id"],
+                                      generation=connection["generation"], refresh=False)
+    target = send_target(f"chatgpt:{model_id}", stage="vision", settings=settings,
+                         operation="okugaki", sign_in=context)
+    if not target["offered"]:
+        raise ChatGPTError(chatgpt_routing_error(target.get("reason")))
 
 
 def vision_text(connection: dict[str, Any], model_id: str, *, system: str, text: str, images: list[str],

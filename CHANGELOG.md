@@ -13,6 +13,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Server and Web now follow the shared core for model routing and listings. Connection URLs with userinfo, query strings, or fragments are rejected.
+
 - Server: the history DDL rehearsal now checks startup and restart after subsequent registered migrations.
 
 - Documentation and tests: removed internal host names, addresses and obsolete private paths from public material. The test address now uses a documentation example.

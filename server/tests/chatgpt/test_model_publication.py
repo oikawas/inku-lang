@@ -180,23 +180,30 @@ def test_old_catalog_purposes_do_not_override_unset_profile_choices():
 
 
 def test_chatgpt_model_admission_limits_operations_and_passes_the_runtime_profile_pin(monkeypatch):
-    from inku_server import chatgpt_provider
+    from inku_server import model_settings
     from inku_server.api_core.common import _model_offered_to
     from inku_server.model_settings import default_model_settings
 
     calls = []
-    monkeypatch.setattr(chatgpt_provider, "offered", lambda *args, **kwargs: calls.append((args, kwargs)) or True)
+    def context(owner, *, profile_id=None, generation=None):
+        calls.append((owner, profile_id, generation))
+        profile_id, generation = profile_id or "active", generation or 1
+        return {"connected": True, "eligible": True, "owner": owner, "active_owner": owner,
+                "profile_id": profile_id, "active_profile_id": profile_id, "generation": generation,
+                "active_generation": generation, "models": [{"id": "luna", "enabled": True, "purposes": ["llm", "vision"]}]}
+    monkeypatch.setattr(model_settings, "chatgpt_routing_context", context)
     settings = {**default_model_settings(), "chatgpt_profile_id": "fixture-profile", "chatgpt_generation": 7}
     assert _model_offered_to({"id": "owner"}, "chatgpt:luna", stage="stage1", purpose="vision", settings=settings, operation="vision")
-    assert calls == [(("owner", "luna"), {"purpose": "vision", "profile_id": "fixture-profile", "generation": 7})]
+    assert calls == [("owner", "fixture-profile", 7)]
     assert _model_offered_to({"id": "owner"}, "chatgpt:luna", stage="stage1", purpose="llm", settings=settings, operation="pipeline")
-    assert calls[-1][1]["purpose"] == "llm"
-    for operation, purpose in ((None, "vision"), ("pipeline", "vision"), ("vision", "llm"), ("demo", "llm")):
-        assert not _model_offered_to({"id": "owner"}, "chatgpt:luna", stage="stage1", purpose=purpose, settings=settings, operation=operation)
+    assert calls[-1] == ("owner", "fixture-profile", 7)
+    # Server deliberately permits demo instructions and image pipeline effects.
+    assert _model_offered_to({"id": "owner"}, "chatgpt:luna", stage="stage1", purpose="llm", settings=settings, operation="demo")
+    assert _model_offered_to({"id": "owner"}, "chatgpt:luna", stage="stage1", purpose="vision", settings=settings, operation="pipeline")
     assert not _model_offered_to(None, "chatgpt:luna", stage="stage1", purpose="vision", settings=settings, operation="vision")
-    assert len(calls) == 2
+    assert len(calls) == 4
     assert _model_offered_to({"id": "owner"}, "chatgpt:luna", stage="stage1", purpose="vision", settings=default_model_settings(), operation="vision")
-    assert calls[-1][1] == {"purpose": "vision", "profile_id": None, "generation": None}
+    assert calls[-1] == ("owner", None, None)
 
 
 def test_completed_function_with_assistant_message_is_accepted_without_using_text():

@@ -150,9 +150,21 @@ def model_provider_catalog(
     purpose: str | None = None,
 ) -> list[dict[str, Any]]:
     clean = normalize_model_settings(settings)
-    return core_catalog("provider_catalog", settings=clean, order=list(clean["providers"]),
+    rows = core_catalog("provider_catalog", settings=clean, order=list(clean["providers"]),
                         include_disabled=include_disabled, include_developer=include_developer,
                         purpose=purpose)["providers"]
+    if purpose is None:
+        return rows
+    providers, keys = routing_context(settings or {}, normalized_settings=clean)
+    result = core_catalog("model_choices", host="server", operation="vision_advice" if purpose == "vision" else "pipeline",
+                          effect="generate_normalized_ddl", stage="vision" if purpose == "vision" else "stage1",
+                          providers=providers, keys=keys, user_settings={}, sign_in={}, language="en")
+    chosen = {provider_id: {model["id"]: model for model in group["models"]}
+              for provider_id, group in result["groups"].items()}
+    return [{**row, "models": [{**model, "routing_available": chosen[row["id"]][model["id"]]["available"],
+                                "routing_reason": chosen[row["id"]][model["id"]]["reason"]}
+                               for model in row["models"] if model["id"] in chosen.get(row["id"], {})]}
+            for row in rows if row["id"] in chosen]
 
 
 def model_is_offered(
@@ -229,6 +241,68 @@ def _known_provider_ids(settings: dict[str, Any] | None) -> set[str]:
     return set(BUILTIN_PROVIDER_IDS) | RETIRED_PROVIDER_IDS | {"chatgpt"}
 
 
+def routing_context(settings: dict[str, Any], *, normalized_settings: dict[str, Any] | None = None) -> tuple[dict, dict]:
+    """Translate stored rows to the core contract; credentials never cross it."""
+    clean = normalized_settings if normalized_settings is not None else normalize_model_settings(settings)
+    allowed = ("id", "label", "kind", "active", "base_url", "default_base_url", "requires_api_key",
+               "models", "enabled_models", "rate_limits")
+    providers, keys = {}, {}
+    for provider_id, row in clean.get("providers", {}).items():
+        providers[provider_id] = {key: row[key] for key in allowed if key in row}
+        secret = decrypt_secret(str(row.get("api_key") or "")) or os.getenv(str(row.get("api_key_env") or ""), "")
+        keys[provider_id] = bool(secret)
+    return providers, keys
+
+
+def send_target(ref: str | None, *, stage: str, settings: dict[str, Any], operation: str = "pipeline",
+                effect: str = "generate_normalized_ddl", user_settings: dict | None = None,
+                sign_in: dict | None = None, normalized_settings: dict | None = None,
+                inspection_kind: str | None = None) -> dict:
+    providers, keys = routing_context(settings, normalized_settings=normalized_settings)
+    user = user_settings if user_settings is not None else normalize_user_model_settings(settings, providers=providers)
+    return core_catalog("send_target", host="server", operation=operation, effect=effect,
+                        inspection_kind=inspection_kind, stage=stage, ref=ref or "", providers=providers,
+                        keys=keys, user_settings=user, sign_in=sign_in or {})
+
+
+def chatgpt_routing_context(owner: str, *, profile_id: str | None = None, generation: int | None = None,
+                           refresh: bool = True, invalid_response: bool = False) -> dict:
+    """Gather the pinned publication and its current owner/session for core."""
+    import asyncio
+    import time
+    import httpx
+    from .chatgpt_provider import catalog, pin, transport_error
+
+    active_profile, active_generation = pin(owner)
+    profile_id = profile_id or active_profile
+    generation = generation if generation is not None else active_generation
+    models = []
+    if profile_id == active_profile and generation == active_generation:
+        try:
+            if refresh:
+                models = asyncio.run(catalog(owner, profile_id, generation, time.monotonic() + 15, _admission=True))
+            else:
+                from .chatgpt_models import saved_publication
+                models = saved_publication(owner, profile_id, generation)["models"]
+        except (TimeoutError, httpx.TimeoutException):
+            raise transport_error("timeout") from None
+        except (ValueError, KeyError, TypeError):
+            if invalid_response:
+                from .chatgpt_store import ChatGPTError
+                raise ChatGPTError("chatgpt_response_invalid") from None
+            raise transport_error("unavailable") from None
+        except httpx.HTTPError:
+            raise transport_error("unavailable") from None
+    return {"connected": True, "eligible": True, "owner": owner, "active_owner": owner,
+            "profile_id": profile_id, "active_profile_id": active_profile,
+            "generation": generation, "active_generation": active_generation, "models": models}
+
+
+def chatgpt_routing_error(reason: str | None) -> str:
+    """Keep the existing Server/UI error vocabulary for an unpublished model."""
+    return "chatgpt_model_not_offered" if reason in (None, "chatgpt_unpublished") else reason
+
+
 def split_model_ref(ref: str, settings: dict[str, Any] | None) -> tuple[str | None, str]:
     """Split "provider:model"; return (None, ref) when it is not qualified.
 
@@ -254,7 +328,8 @@ def qualify_model_ref(provider: str, ref: str, settings: dict[str, Any] | None) 
 
 def provider_for_model(model: str | None, *, stage: str, settings: dict[str, Any],
                        normalized_user: dict[str, Any] | None = None,
-                       normalized_settings: dict[str, Any] | None = None) -> tuple[str, str]:
+                       normalized_settings: dict[str, Any] | None = None,
+                       operation: str = "pipeline", effect: str = "generate_normalized_ddl") -> tuple[str, str]:
     """Resolve a model reference to (provider, model). Three rules, no guessing.
 
     1. explicit qualification wins
@@ -269,12 +344,10 @@ def provider_for_model(model: str | None, *, stage: str, settings: dict[str, Any
     stopped serving models, so an unresolvable reference looked like a working
     one.
     """
-    stage_key = "stage1" if stage == "stage1" else "stage2"
     defaults = normalized_user if normalized_user is not None else normalize_user_model_settings(settings)
     catalog = normalized_settings if normalized_settings is not None else normalize_model_settings(settings)
-    result = core_catalog("resolve_ref", ref=str(model or ""), providers=catalog["providers"],
-                          default_provider=str(defaults[f"{stage_key}_provider"]),
-                          default_model=str(defaults[f"{stage_key}_model"]))
+    result = send_target(model, stage=stage, settings=settings, user_settings=defaults, normalized_settings=catalog,
+                         operation=operation, effect=effect)
     return result["provider"], result["model"]
 
 
@@ -284,9 +357,10 @@ def provider_concurrency_limit(provider_id: str) -> int:
 
 def connection_for(provider_id: str, settings: dict[str, Any], *, normalized_settings: dict[str, Any] | None = None) -> dict[str, Any]:
     clean = normalized_settings if normalized_settings is not None else normalize_model_settings(settings)
-    answer = core_catalog("connection", provider=provider_id, settings=clean)
-    if "error" in answer:
-        raise ValueError(answer["error"])
+    answer = send_target(f"{provider_id}:_connection_probe", stage="stage1", settings=settings,
+                         normalized_settings=clean)
+    if answer.get("connection") is None or not answer["connection"].get("base_url"):
+        raise ValueError(answer.get("reason") or "provider_not_found")
     provider = clean["providers"][provider_id]
     answer["connection"]["api_key"] = decrypt_secret(str(provider.get("api_key") or "")) or os.getenv(str(provider["api_key_env"]), "")
     return answer["connection"]

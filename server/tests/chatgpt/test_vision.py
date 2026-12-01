@@ -217,6 +217,6 @@ def test_colophon_cache_is_profile_bound_and_cannot_bypass_withdrawal(personal, 
     assert okugaki._vision_chat(**kwargs, settings=another) == "visible facts"
     assert calls == ["fixture-a", "fixture-b"]
     change_profile(store, model_purposes={"sight": ["llm"]})
-    with pytest.raises(ChatGPTError, match="chatgpt_model_not_offered"):
+    with pytest.raises(ChatGPTError, match="chatgpt_session_changed"):
         okugaki._vision_chat(**kwargs, settings=pinned)
     assert calls == ["fixture-a", "fixture-b"]

@@ -3,6 +3,8 @@ export type Provider = string;
 export type ModelOption = {
 	id: string;
 	qualified_id?: string;
+	routing_available?: boolean;
+	routing_reason?: string | null;
 	label: string;
 	selection?: {
 		unselectable: boolean;
@@ -95,8 +97,6 @@ export function isSignInGroup(group: Pick<ProviderGroup, 'abbreviation'>): boole
 // The API supplies model-reference decisions from core.
 import { modelReference } from './modelReferences';
 
-export const DEFAULT_PROVIDER: Provider = 'nvidia';
-export const DEFAULT_MODEL = 'google/gemma-4-31b-it';
 export function qualifiedModelRef(provider: Provider, ref: string): string {
     if (!provider || !ref) return ref || '';
     return modelReference({action:'qualify_ref', provider, ref})?.ref ?? '';

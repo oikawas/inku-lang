@@ -15,6 +15,7 @@ export function modelReadiness(status: 'loading' | 'ready' | 'error', groups: Pr
 	}
 	if (!models.length) return {kind: admin ? 'no_models_admin' : 'no_models_user', action: admin ? 'settings' : null};
 	if (!chosen) return {kind: 'unavailable', action: 'choose'};
-	if (missingApiKey(chosen.group)) return {kind: admin ? 'missing_key_admin' : 'missing_key_user', action: admin ? 'settings' : models.some(({group, model}) => group.id !== chosen.group.id && !missingApiKey(group) && !isModelUnselectable(model) && (group.id !== 'chatgpt' || chatgptAvailable)) ? 'choose' : null, provider: chosen.group.id};
+	if (chosen.model.routing_reason === 'api_key_missing' || missingApiKey(chosen.group)) return {kind: admin ? 'missing_key_admin' : 'missing_key_user', action: admin ? 'settings' : models.some(({group, model}) => group.id !== chosen.group.id && model.routing_available !== false && !missingApiKey(group) && !isModelUnselectable(model) && (group.id !== 'chatgpt' || chatgptAvailable)) ? 'choose' : null, provider: chosen.group.id};
+	if (chosen.model.routing_available === false) return {kind: 'unavailable', action: 'choose'};
 	return null;
 }

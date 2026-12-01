@@ -134,11 +134,14 @@ def image_host(tmp_path, monkeypatch):
     monkeypatch.setattr(thumbnails, "submit_thumbnail_build", lambda _: None)
     admission = []
 
-    def offered(provider, model, settings, *, purpose, normalized_settings=None):
-        admission.append((provider, model, purpose))
-        return provider == "openai" and model == "fixture-vision" and purpose == "vision"
-
-    monkeypatch.setattr(model_settings, "model_is_offered", offered)
+    real_target = model_settings.send_target
+    def target(ref, **kwargs):
+        answer = real_target(ref, **kwargs)
+        if kwargs.get("operation") == "vision_advice":
+            admission.append((answer["provider"], answer["model"], "vision"))
+            answer["offered"] = answer["provider"] == "openai" and answer["model"] == "fixture-vision"
+        return answer
+    monkeypatch.setattr(model_settings, "send_target", target)
     with engine.begin() as connection:
         connection.execute(UserAccountRow.__table__.insert().values(
             id="owner", username="owner", email="owner@example.test", password_hash="unused", role="user", at=1,

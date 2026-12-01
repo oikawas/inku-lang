@@ -512,10 +512,11 @@ class ProductPipelineEffects:
                 model_settings = {**model_settings, "chatgpt_profile_id": selected["chatgpt_profile"],
                                   "chatgpt_generation": selected["chatgpt_generation"]}
             def reads_images() -> bool:
-                from .model_settings import model_is_offered
+                from .model_settings import send_target
                 return (_model_offered_to(actor, model, stage="stage1", purpose="vision", settings=model_settings,
                                           operation="vision", resolved=(provider, model_id), normalized_settings=model_settings) if provider == "chatgpt"
-                        else model_is_offered(provider, model_id, model_settings, purpose="vision", normalized_settings=model_settings))
+                        else send_target(model, stage="stage1", settings=model_settings, operation="vision_advice",
+                                         normalized_settings=model_settings, user_settings=user_models)["offered"])
             if kind == "image" and not reads_images():
                 raise CandidateHostError("image_model_not_vision")
             if kind == "description" and selected.get("route") == "read_and_draw":

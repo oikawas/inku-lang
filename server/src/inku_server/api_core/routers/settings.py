@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Path
-from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 from ...limits import (
     BYTES_PER_MARK,
     LIMIT_ABSOLUTE_MAX,
@@ -23,7 +23,7 @@ from ...limits import (
 from ...persistence.backup import BackupNotFoundError, BackupSchemaMismatchError, SQLiteSnapshotError
 from ...plugins import plugin_status_items
 from ...verified_model_catalog import core_catalog
-from ...model_settings import connection_for, model_provider_catalog, normalize_model_settings, provider_concurrency_limit, public_model_settings, update_model_settings
+from ...model_settings import connection_for, model_provider_catalog, normalize_model_settings, provider_concurrency_limit, public_model_settings, send_target, update_model_settings
 from ... import db as _db
 from ... import logging_setup as _logging_setup
 from ... import thumbs_db as _thumbs_db
@@ -415,6 +415,13 @@ class ProviderRateLimitsPatch(BaseModel):
 
 
 class ModelProviderPatch(BaseModel):
+    @field_validator("base_url", "default_base_url")
+    @classmethod
+    def validate_common_url(cls, value: str | None) -> str | None:
+        if value and not core_catalog("url_valid", url=value)["valid"]:
+            raise ValueError("URL must not contain userinfo, query, or fragment")
+        return value
+
     label: str | None = Field(
         default=None,
         description="Display name of the provider; omit to leave it unchanged",
@@ -769,8 +776,17 @@ def _apply_model_access(provider_id: str, settings: dict, models: list[dict]) ->
     base_url = str(conn["base_url"])
     api_key = str(conn.get("api_key") or "")
     asked = core_catalog("access_targets", models=models)["models"]
+    def inspect(model):
+        # Inspection happens before publication; never alter the publication
+        # settings supplied to the shared routing decision.
+        target = send_target(f"{provider_id}:{model['id']}", stage="stage1", settings=settings,
+                             operation="model_inspection", inspection_kind="text")
+        if target["provider"] != provider_id or target.get("reason") not in (None, "api_key_missing"):
+            raise ValueError("model inspection is unavailable")
+        # /api/show is public even when the account key is absent.
+        return _probe_model_access(base_url, api_key, target["model"])
     with ThreadPoolExecutor(max_workers=provider_concurrency_limit(provider_id) or 1) as pool:
-        answers = list(pool.map(lambda model: _probe_model_access(base_url, api_key, str(model["id"])), asked))
+        answers = list(pool.map(inspect, asked))
     models[:] = core_catalog("access_apply", models=models, answers=answers)["models"]
 
 

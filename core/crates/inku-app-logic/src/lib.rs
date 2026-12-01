@@ -25,6 +25,7 @@ mod plugin_package;
 mod plugin_picture;
 mod plugin_work;
 mod saijiki_migration;
+mod saved_row;
 mod saved_work;
 mod settings_rules;
 pub mod shipping_defaults;

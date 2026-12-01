@@ -1,0 +1,208 @@
+//! Facts shared by the hosts when a pipeline performance becomes a history row.
+use serde_json::{Value, json};
+
+fn usage_total(entries: &[&Value], key: &str) -> Value {
+    let mut seen = false;
+    let mut total = 0_i64;
+    let mut sent = false;
+    for entry in entries {
+        sent |= entry["sends"].as_i64().unwrap_or(0) > 0;
+        if let Some(n) = entry[key].as_i64() {
+            seen = true;
+            total += n;
+        }
+    }
+    if seen || !sent {
+        json!(total)
+    } else {
+        Value::Null
+    }
+}
+
+pub(crate) fn project(snapshot: &Value, input: &Value) -> Result<Value, String> {
+    let settings = &input["host_options"];
+    let performance = &input["performance_options"];
+    let metadata = &input["render_metadata"];
+    for (name, value) in [
+        ("host_options", settings),
+        ("performance_options", performance),
+        ("render_metadata", metadata),
+    ] {
+        if !value.is_object() {
+            return Err(name.into());
+        }
+    }
+    let delivery = &snapshot["delivery"];
+    let compiler = &delivery["compiler_options"];
+    let score = delivery
+        .get("score")
+        .filter(|v| v.is_object())
+        .ok_or("delivery.score")?;
+    let source = snapshot["document"]["source"]
+        .as_str()
+        .ok_or("document.source")?;
+    let catalog = compiler["host"]["resolved_catalog_id"]
+        .as_str()
+        .ok_or("resolved_catalog_id")?;
+    let canvas_id = performance["canvas_aspect_id"]
+        .as_str()
+        .ok_or("canvas_aspect_id")?;
+    let canvas = inku_score::CANVAS_FORMAT_REGISTRY
+        .iter()
+        .find(|entry| entry.id == canvas_id)
+        .ok_or("canvas_aspect_id")?;
+    let max = &compiler["operational_resource_budget"]["maximum"];
+    let limits = json!({"max_expanded_primitives":max["primitive_marks"],"max_expanded_per_instruction":max["maximum_per_template_primitive_marks"],"schema_count_max":max["maximum_resolved_count"],"max_instructions":max["object_templates"]});
+    let description = if input["input_kind"] == "image" {
+        ""
+    } else {
+        input["committed_description"].as_str().unwrap_or("")
+    };
+    let description_hash = inku_pipeline::identity::description_hash(description);
+    let render_item = json!({"score":score,"render_seed":settings["render_seed"],"render_wild":performance["wild"],"render_engine_id":metadata["render_engine_id"],"render_engine_version":metadata["render_engine_version"],"render_color_catalog_id":catalog,"catalog_id":catalog});
+    let render_hash = inku_pipeline::identity::render_hash(&render_item.to_string())
+        .map_err(|e| e.to_string())?;
+    let metrics = &input["metrics"];
+    let elapsed = |key: &str| metrics[key].as_i64().unwrap_or(0);
+    let usage = input["provider_usage"]
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
+    let all: Vec<&Value> = usage.values().collect();
+    let stage1: Vec<&Value> = usage
+        .iter()
+        .filter(|(name, _)| name.as_str() != "stage2")
+        .map(|(_, v)| v)
+        .collect();
+    let stage2: Vec<&Value> = usage
+        .iter()
+        .filter(|(name, _)| name.as_str() == "stage2")
+        .map(|(_, v)| v)
+        .collect();
+    let mut result = json!({
+      "ddl":source,"score":score,"input":description,"source_text":description,"description_hash":description_hash,
+      "stage1_model":settings["stage1_model"],"stage2_model":settings["stage2_model"],"catalog_mode":settings["catalog_mode"],
+      "catalog_id":catalog,"render_color_catalog_id":catalog,"render_color_map":performance["resolved_color_map"],
+      "render_color_profile":{"id":"srgb","name":"sRGB IEC61966-2.1","standard":"IEC 61966-2-1:1999"},
+      "render_canvas_aspect":canvas_id,"render_canvas_aspect_id":canvas_id,"render_canvas_aspect_ratio":canvas.ratio_f64(),
+      "render_seed":settings["render_seed"],"render_wild":performance["wild"],"composition_seed":compiler["composition_seed"],
+      "render_engine_id":metadata["render_engine_id"],"render_engine_version":metadata["render_engine_version"],
+      "variation_amplitude":compiler["stage15_variation"]["amplitude"],"variation_seed":compiler["stage15_variation"]["seed"],
+      "instruction_lang_requested":settings["instruction_lang"],"instruction_lang_resolved":settings["instruction_lang_resolved"],"ui_lang":settings["ui_lang"],
+      "render_limits":limits,"render_limits_source":input["render_limits_source"],
+      "elapsed_stage1_ms":elapsed("stage1")+elapsed("sketch")+elapsed("catalog"),"elapsed_stage2_ms":elapsed("stage2"),
+    });
+    let extra = json!({
+      "tokens_in":usage_total(&all,"input_tokens"),"tokens_out":usage_total(&all,"output_tokens"),
+      "tokens_in_stage1":usage_total(&stage1,"input_tokens"),"tokens_out_stage1":usage_total(&stage1,"output_tokens"),
+      "tokens_in_stage2":usage_total(&stage2,"input_tokens"),"tokens_out_stage2":usage_total(&stage2,"output_tokens"),
+      "provider_usage":if usage.is_empty(){Value::Null}else{json!(usage)},
+      "pipeline_variation_id":snapshot["variation_id"],"pipeline_revision":snapshot["authority"]["revision"],
+      "render_hash":render_hash,"render_hash_short":render_hash[render_hash.len()-4..].to_uppercase(),
+      "image_provenance":input["image_provenance"],"interpretation_seed":input["interpretation_seed"],"seed_text":input["seed_text"],
+      "compiler_outcome":delivery["outcome"]
+    });
+    result
+        .as_object_mut()
+        .expect("row object")
+        .extend(extra.as_object().expect("extra").clone());
+    let out = result.as_object_mut().expect("row object");
+    if snapshot["title"]["state"] == "generated"
+        && snapshot["title"]["text"]
+            .as_str()
+            .is_some_and(|s| !s.is_empty())
+    {
+        out.insert("title".into(), snapshot["title"]["text"].clone());
+    }
+    let reading = snapshot.get("description_ddl").filter(|v| !v.is_null());
+    let (sketch_state, sketch_text) = if let Some(reading) = reading {
+        match (
+            reading["reading_state"].as_str(),
+            reading["reading_text"].as_str(),
+        ) {
+            (Some("read" | "supplied"), Some(t)) if !t.is_empty() => ("supplemented", json!(t)),
+            (Some("fallback"), _) => ("fallback", Value::Null),
+            _ => ("off", Value::Null),
+        }
+    } else if let Some(sketch) = snapshot.get("sketch").filter(|v| !v.is_null()) {
+        match (sketch["state"].as_str(), sketch["text"].as_str()) {
+            (Some("supplemented" | "supplied"), Some(t)) if !t.is_empty() => {
+                ("supplemented", json!(t))
+            }
+            (Some("not_needed"), _) => ("not_needed", Value::Null),
+            _ => ("fallback", Value::Null),
+        }
+    } else {
+        ("off", Value::Null)
+    };
+    out.insert("sketch_state".into(), json!(sketch_state));
+    out.insert("sketch_text".into(), sketch_text);
+    out.insert("sketch_grain".into(), Value::Null);
+    for key in ["catalog_reading", "description_ddl", "image_ddl"] {
+        if let Some(value) = snapshot.get(key).filter(|v| !v.is_null()) {
+            out.insert(key.into(), value.clone());
+        }
+    }
+    if reading.is_some() {
+        out.insert(
+            "elapsed_read_and_draw_ms".into(),
+            json!(elapsed("read_and_draw")),
+        );
+    }
+    if out.contains_key("image_ddl") {
+        out.insert("elapsed_image_ms".into(), json!(elapsed("image")));
+    }
+    if input["input_kind"] == "description" {
+        let route = settings["route"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .unwrap_or("stages");
+        out.insert("draw_route".into(), json!(route));
+        out.insert(
+            "sketch_requested".into(),
+            json!(if input["sketch_request"]["mode"] == "off" {
+                "0"
+            } else {
+                "1"
+            }),
+        );
+        out.insert(
+            "composition_requested".into(),
+            json!(if route == "stages" || settings["composition"] == "on" {
+                "1"
+            } else {
+                "0"
+            }),
+        );
+    }
+    let mut options_record = Value::Object(out.clone());
+    options_record["render_wild"] = json!(if performance["wild"] == true {
+        "1"
+    } else {
+        "0"
+    });
+    out.insert(
+        "draw_options".into(),
+        inku_pipeline::draw_options::options_of_work(&options_record),
+    );
+    let parent = input["has_parent"].as_bool().unwrap_or(false);
+    let kind = settings["derivation_kind"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| {
+            if matches!(
+                input["derivation_kind"].as_str(),
+                Some("legacy_ddl_fork" | "variation_ddl_fork")
+            ) {
+                "ddl_edit".into()
+            } else {
+                "description_edit".into()
+            }
+        });
+    out.insert(
+        "derivation_kind".into(),
+        if parent { json!(kind) } else { Value::Null },
+    );
+    Ok(result)
+}

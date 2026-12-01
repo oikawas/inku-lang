@@ -503,7 +503,12 @@ fn build(request: &Map<String, Value>) -> Check<Value> {
             context.insert(name.into(), value.clone());
         }
     }
-    answer_context(Value::Object(context))
+    let mut answer = answer_context(Value::Object(context))?;
+    if let Some(input) = request.get("row_input") {
+        answer["row_facts"] =
+            crate::saved_row::project(&Value::Object(snapshot.clone()), input).map_err(invalid)?;
+    }
+    Ok(answer)
 }
 
 fn derive(request: &Map<String, Value>) -> Check<Value> {

@@ -1,5 +1,9 @@
 # inku Swift 実装仕様
 
+## 2026-12-01 モデルの送り先と一覧
+
+macOS と iOS は、段と操作に応じたモデルの送り先と使用可否を共通 core の `send_target`、モデル一覧を `model_choices` から得る。API キーは渡さず、キーの有無だけを渡す。設定やサインインの状態が変わった後は、その状態から送り先を求め直す。前置のない古い参照の落ち先も core の段別の既定に従う。モデル一覧のサービスカードの並びは従来どおり Swift が整える。取得したモデルの ID と名前は core の `model_rows` で読む。URL は core と OS の両方の条件を満たす必要があり、LAN の HTTP に対する ATS の許可は維持する。ChatGPT プランのデモ記述生成は使用できない。
+
 ## 2026-11-26 保存した作品の文脈と DB v13
 
 step 2c では保存した作品の文脈を共通 core の `inku.saved-work-context.v1` へ移す。DB v12 の保存文脈を検査し、effect の ACK と取り込んだ作品の文脈を共通 core の形へ書き直す。断りがあれば移行を拒否し、報告を残す。完了した移行は `migration-v13.sql` と識別子 `swift-v13-saved-work-context` に記録する。Swift の現行物理 schema の版は [`persistence/contract.json`](../persistence/contract.json) の `hosts.swift.schema_version` を正とする。後の節の v10 を現行とする記述は当時の記録である。

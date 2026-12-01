@@ -15,9 +15,7 @@ public struct ProviderModelInfo: Identifiable, Sendable {
 /// Editable service settings contain no readable credential value.
 @MainActor @Observable
 public final class SettingsModel {
-    public var host = HostSettings() {
-        didSet { if host != oldValue { publishedCache.removeAll() } }
-    }
+    public var host = HostSettings()
     public var selectedProviderID: String? {
         didSet {
             guard oldValue != selectedProviderID else { return }
@@ -32,6 +30,7 @@ public final class SettingsModel {
     public private(set) var status = ""
     public private(set) var credentialConfigured = false
     public private(set) var credentialStates: [String: Bool] = [:]
+    public var routingFacts = ProviderRoutingFacts()
     public var error: String?
     private var discoveredModelCatalog: [ProviderModelInfo] = []
     private var modelCatalogProvider: ProviderSettings?
@@ -39,7 +38,6 @@ public final class SettingsModel {
     @ObservationIgnored private var discovery: Task<[FetchedProviderModel], Error>?
     @ObservationIgnored private var discoveryID: UUID?
     @ObservationIgnored private var isSaving = false
-    @ObservationIgnored private var publishedCache: [(provider: ProviderSettings, purpose: String?, models: [ProviderModelSettings])] = []
     public init(credentials: any ProviderCredentialStore = KeychainCredentialStore()) { self.credentials = credentials }
 
     public var providerIndex: Int? { host.providers.firstIndex { $0.id == selectedProviderID && $0.kind != .chatGPTPlan } }
@@ -65,26 +63,20 @@ public final class SettingsModel {
     }
 
     public func publishedModels(for provider: ProviderSettings, purpose: String? = nil) -> [ProviderModelSettings] {
-        if let cached = publishedCache.first(where: { $0.provider == provider && $0.purpose == purpose }) { return cached.models }
-        let models = provider.kind == .chatGPTPlan ? catalogModels(for: provider) : ProviderCoreSettings.catalogModels(provider, purpose: purpose)
-        let published = models.filter { $0.isPublishable && (purpose.map($0.offers) ?? true) }
-        publishedCache.append((provider, purpose, published))
-        return published
+        if let purpose { return Self.registeredModels(for: provider, purpose: purpose, facts: routingFacts) }
+        let allowed = Set((Self.registeredModels(for: provider, purpose: "llm", facts: routingFacts)
+            + Self.registeredModels(for: provider, purpose: "vision", facts: routingFacts)).map(\.id))
+        return catalogModels(for: provider).filter { allowed.contains($0.id) }
     }
 
     public func isModelAvailable(_ reference: String) -> Bool {
-        Self.isModelAvailable(reference, settings: host)
+        Self.isModelAvailable(reference, settings: host, facts: routingFacts)
     }
 
-    public nonisolated static func isModelAvailable(_ reference: String, settings: HostSettings) -> Bool {
-        let stage = ProviderModelReference.split(settings.models.stage1Model, providers: settings.providers)?.providerID ?? ProviderModelReference.stageDefaultProviderID
-        let (providerID, modelID) = ProviderModelReference.resolve(reference, providers: settings.providers, defaultProvider: stage)
-        guard !modelID.isEmpty, let provider = settings.providers.first(where: { $0.id == providerID }) else { return false }
-        guard provider.kind == .chatGPTPlan || ProviderCoreSettings.isOffered(modelID, provider: provider, purpose: "llm") else { return false }
-        guard provider.enabledModels?[modelID] != false else { return false }
-        let models = provider.kind == .chatGPTPlan ? (provider.models ?? []) : ProviderCoreSettings.catalogModels(provider, purpose: "llm")
-        guard let model = models.first(where: { $0.id == modelID }) else { return false }
-        return model.isSelectable && model.offers("llm")
+    public nonisolated static func isModelAvailable(_ reference: String, settings: HostSettings, facts: ProviderRoutingFacts = .init()) -> Bool {
+        let target = try? ProviderModelReference.target(reference, providers: settings.providers, models: settings.models,
+                                                        keys: facts.keys, signIn: facts.signIn)
+        return target?["available"] as? Bool == true
     }
 
     /// Server `/api/models` lists the active ChatGPT profile's published models as the `chatgpt` drawing group.
@@ -108,29 +100,38 @@ public final class SettingsModel {
     }
 
     /// Batch pickers offer only registered, enabled LLM entries; saved custom references are not candidates.
-    public nonisolated static func batchModels(for provider: ProviderSettings) -> [ProviderModelSettings] {
-        registeredModels(for: provider, purpose: "llm")
+    public nonisolated static func batchModels(for provider: ProviderSettings, facts: ProviderRoutingFacts = .init()) -> [ProviderModelSettings] {
+        registeredModels(for: provider, purpose: "llm", facts: facts)
     }
 
-    public nonisolated static func registeredModels(for provider: ProviderSettings, purpose: String) -> [ProviderModelSettings] {
-        let models = provider.kind == .chatGPTPlan ? (provider.models ?? []) : ProviderCoreSettings.catalogModels(provider, purpose: purpose)
-        return models.filter { $0.offers(purpose) && provider.enabledModels?[$0.id] != false }
+    public nonisolated static func registeredModels(for provider: ProviderSettings, purpose: String, facts: ProviderRoutingFacts = .init()) -> [ProviderModelSettings] {
+        let answer = try? ProviderModelReference.choices(providers: [provider], models: .init(), purpose: purpose, facts: facts)
+        let groups = answer?["groups"] as? [String: [String: Any]] ?? [:]
+        let rows = groups[provider.id]?["models"] as? [[String: Any]] ?? []
+        let availableIDs = Set(rows.filter { $0["offered"] as? Bool == true }.compactMap { $0["id"] as? String })
+        let models = provider.kind == .chatGPTPlan ? (provider.models ?? []) : ProviderCoreSettings.catalogModels(provider, purpose: purpose, includeDisabled: true)
+        return models.filter { availableIDs.contains($0.id) }
     }
 
-    public nonisolated static func isRegisteredModelAvailable(_ reference: String, purpose: String, settings: HostSettings) -> Bool {
-        let stage = ProviderModelReference.split(settings.models.stage1Model, providers: settings.providers)?.providerID ?? ProviderModelReference.stageDefaultProviderID
-        let (providerID, modelID) = ProviderModelReference.resolve(reference, providers: settings.providers, defaultProvider: stage)
-        guard let provider = settings.providers.first(where: { $0.id == providerID }) else { return false }
-        guard provider.kind == .chatGPTPlan || ProviderCoreSettings.isOffered(modelID, provider: provider, purpose: purpose) else { return false }
-        return registeredModels(for: provider, purpose: purpose).contains { $0.id == modelID && $0.isSelectable }
+    public nonisolated static func isRegisteredModelAvailable(_ reference: String, purpose: String, settings: HostSettings, facts: ProviderRoutingFacts = .init()) -> Bool {
+        registeredModelTarget(reference, purpose: purpose, settings: settings, facts: facts)?["available"] as? Bool == true
     }
 
-    public nonisolated static func isBatchModelAvailable(_ reference: String, settings: HostSettings) -> Bool {
-        let stage = ProviderModelReference.split(settings.models.stage1Model, providers: settings.providers)?.providerID ?? ProviderModelReference.stageDefaultProviderID
-        let (providerID, modelID) = ProviderModelReference.resolve(reference, providers: settings.providers, defaultProvider: stage)
-        guard !modelID.isEmpty, let provider = settings.providers.first(where: { $0.id == providerID }) else { return false }
-        guard provider.kind == .chatGPTPlan || ProviderCoreSettings.isOffered(modelID, provider: provider, purpose: "llm") else { return false }
-        return batchModels(for: provider).contains { $0.id == modelID && $0.isSelectable }
+    nonisolated static func registeredModelTarget(_ reference: String, purpose: String, settings: HostSettings, facts: ProviderRoutingFacts) -> [String: Any]? {
+        let vision = purpose == "vision"
+        return try? ProviderModelReference.target(reference, providers: settings.providers, models: settings.models,
+            stage: vision ? "vision" : "stage1", effect: vision ? "write_image_ddl" : "generate_normalized_ddl",
+            keys: facts.keys, signIn: facts.signIn)
+    }
+
+    public nonisolated static func isBatchModelAvailable(_ reference: String, settings: HostSettings, facts: ProviderRoutingFacts = .init()) -> Bool {
+        isModelAvailable(reference, settings: settings, facts: facts)
+    }
+
+    public nonisolated static func isDemoModelAvailable(_ reference: String, stage: String = "stage1", settings: HostSettings, facts: ProviderRoutingFacts = .init()) -> Bool {
+        let target = try? ProviderModelReference.target(reference, providers: settings.providers, models: settings.models,
+            stage: stage, operation: "demo", keys: facts.keys, signIn: facts.signIn)
+        return target?["available"] as? Bool == true
     }
 
     public func availableModels(for provider: ProviderSettings, configuredReferences: [String] = [],
@@ -178,6 +179,7 @@ public final class SettingsModel {
 
     public func load(model: AppModel) async {
         host = await model.hostSettings()
+        routingFacts = model.routingFacts
         if !host.providers.contains(where: { $0.id == selectedProviderID }) { selectedProviderID = orderedProviders.first?.id }
         await inspectAllCredentials()
     }
@@ -190,6 +192,7 @@ public final class SettingsModel {
             for provider in providers { states[provider.id] = try await credentials.isConfigured(for: provider.credentialID) }
             guard providers == orderedProviders else { return }
             credentialStates = states
+            routingFacts.keys = states
             credentialConfigured = selectedProviderID.flatMap { states[$0] } ?? false
         } catch { self.error = "APIキーの状態を確認できません。" }
     }
@@ -201,6 +204,7 @@ public final class SettingsModel {
             let configured = try await credentials.isConfigured(for: provider.credentialID)
             guard selectedProvider?.id == provider.id, selectedProvider?.credentialID == provider.credentialID else { return }
             credentialStates[provider.id] = configured
+            routingFacts.keys[provider.id] = configured
             credentialConfigured = configured
         }
         catch { self.error = "APIキーの状態を確認できません。" }
@@ -264,6 +268,7 @@ public final class SettingsModel {
         selectedProviderID = id
         if !key.isEmpty {
             credentialStates[id] = true
+            routingFacts.keys[id] = true
             credentialConfigured = true
         } else {
             credentialStates.removeValue(forKey: id)
@@ -280,6 +285,7 @@ public final class SettingsModel {
             if settings.models.stage2Model.hasPrefix(providerID + ":") { settings.models.stage2Model = "" }
         }
         credentialStates.removeValue(forKey: providerID)
+        routingFacts.keys.removeValue(forKey: providerID)
         if selectedProviderID == providerID { selectedProviderID = orderedProviders.first?.id }
         status = "サービスを削除しました。"
     }
@@ -298,6 +304,7 @@ public final class SettingsModel {
         try await model.updateHostSettings(latest)
         host = await model.hostSettings()
         credentialStates[providerID] = true
+        routingFacts.keys[providerID] = true
         if selectedProviderID == providerID { credentialConfigured = true }
         status = "APIキーを保存しました。"
     }
@@ -309,8 +316,10 @@ public final class SettingsModel {
         let index = try Self.editableProviderIndex(providerID, in: latest)
         guard !model.isBusy else { throw HostError("settings_busy_or_unavailable") }
         try await credentials.setKey(nil, for: latest.providers[index].credentialID)
+        await model.refreshRoutingFacts()
         host = latest
         credentialStates[providerID] = false
+        routingFacts.keys[providerID] = false
         if selectedProviderID == providerID { credentialConfigured = false }
         status = "APIキーを削除しました。"
     }

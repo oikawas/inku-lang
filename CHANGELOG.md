@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Swift: model routing, availability and choices now follow the shared core, including per-stage defaults for older model references.
+
 - Android: Android now uses shared core decisions for drawing and image model targets and choices. It explains an unavailable model or connection before sending. Saved bare names published only by the plan are migrated to preserve their previous target. On-device model ordering and URL restrictions remain in place.
 
 - Server and Web now follow the shared core for model routing and listings. Connection URLs with userinfo, query strings, or fragments are rejected.

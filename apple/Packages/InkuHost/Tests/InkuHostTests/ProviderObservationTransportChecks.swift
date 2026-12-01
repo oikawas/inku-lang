@@ -14,7 +14,7 @@ final class ProviderObservationTransportChecks: XCTestCase, @unchecked Sendable 
         let connectionSink = ObservationSink(url: folder.appendingPathComponent("connection.json"))
         let connection = URLSessionProviderTransport(usageURL: folder.appendingPathComponent("connection-usage.json"),
             http: ObservationCannotConnectHTTP())
-        let local = ProviderSettings(id: "fixture", baseURL: URL(string: "http://127.0.0.1:1/private-path")!, requiresAPIKey: false)
+        let local = ProviderSettings(id: "fixture", baseURL: URL(string: "http://127.0.0.1:1/private-path")!, requiresAPIKey: false, models: [.init(id: "offered", purposes: ["llm", "vision"])])
         let failed = try ExactJSON(data: await connection.performObserved(action: action, models: models, providers: [local],
             credentials: ObservationCredentials(secret: nil), observation: .init(),
             willSend: { try await connectionSink.save($0) }, didFinish: { try await connectionSink.save($0) }, onBytes: { _ in }))
@@ -45,7 +45,7 @@ final class ProviderObservationTransportChecks: XCTestCase, @unchecked Sendable 
         let refusalSink = ObservationSink(url: folder.appendingPathComponent("refusal.json"))
         let refusal = URLSessionProviderTransport(usageURL: folder.appendingPathComponent("refusal-usage.json"),
             http: ObservationRefusalHTTP(body: refusalBody))
-        let remote = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid/private-api/v1")!)
+        let remote = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid/private-api/v1")!, models: [.init(id: "offered", purposes: ["llm", "vision"])])
         let rejected = try ExactJSON(data: await refusal.performObserved(action: action, models: models, providers: [remote],
             credentials: ObservationCredentials(secret: secret), observation: .init(),
             willSend: { try await refusalSink.save($0) }, didFinish: { try await refusalSink.save($0) }, onBytes: { _ in }))
@@ -81,7 +81,7 @@ final class ProviderObservationTransportChecks: XCTestCase, @unchecked Sendable 
         defer { try? FileManager.default.removeItem(at: folder) }
         let secret = "fixture-key-quote\"-slash\\-end"
         let action = Self.action(secret: secret)
-        let provider = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid/v1")!)
+        let provider = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid/v1")!, models: [.init(id: "offered", purposes: ["llm", "vision"])])
         let models = ModelSelection(stage1Model: "fixture:offered", stage2Model: "fixture:must-not-route", stage1MaxTokens: 777, holeMaxTokens: 333)
         let jsonSink = ObservationSink(url: folder.appendingPathComponent("json.json"))
         let jsonHTTP = ObservationJSONHTTP(recordURL: jsonSink.url, secret: secret)

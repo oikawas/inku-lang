@@ -19,7 +19,7 @@ struct BatchModelPickerView: View {
     private var groups: [ProviderSettings] {
         // Core `provider_groups`: the sign-in connection first, then the saved order.
         ProviderCoreSettings.orderedBySignIn(settings?.providers ?? [])
-            .filter { !SettingsModel.registeredModels(for: $0, purpose: selectedPurpose).isEmpty }
+            .filter { !SettingsModel.registeredModels(for: $0, purpose: selectedPurpose, facts: model.routingFacts).isEmpty }
     }
     private var selectedPurpose: String { purpose }
     private var selectedReference: String { draftReference }
@@ -38,7 +38,7 @@ struct BatchModelPickerView: View {
     private var cannotSelect: Bool { model.isBusy || !isEnabled || committing }
     private var canConfirm: Bool {
         guard !cannotSelect, let settings else { return false }
-        return SettingsModel.isRegisteredModelAvailable(draftReference, purpose: selectedPurpose, settings: settings)
+        return SettingsModel.isRegisteredModelAvailable(draftReference, purpose: selectedPurpose, settings: settings, facts: model.routingFacts)
     }
 
     var body: some View {
@@ -117,7 +117,7 @@ struct BatchModelPickerView: View {
             if settings == nil {
                 draftReference = initialReference ?? model.nextBatchDrawingModelReference
             }
-            else if !SettingsModel.isRegisteredModelAvailable(draftReference, purpose: purpose, settings: current) { draftReference = "" }
+            else if !SettingsModel.isRegisteredModelAvailable(draftReference, purpose: purpose, settings: current, facts: model.routingFacts) { draftReference = "" }
             settings = current
             selectionError = nil
         }
@@ -164,9 +164,10 @@ struct BatchModelPickerView: View {
         let reference = provider.id + ":" + entry.id
         let selected = reference == selectedReference
         let unrecommended = entry.isNotRecommended(for: selectedPurpose)
+        let readiness = Self.cardReadiness(entry: entry, provider: provider, purpose: selectedPurpose,
+                                           settings: settings, facts: model.routingFacts, display: model.display)
         return Button {
-            guard !cannotSelect, let settings,
-                  SettingsModel.isRegisteredModelAvailable(reference, purpose: selectedPurpose, settings: settings) else { return }
+            guard !cannotSelect, readiness.available else { return }
             draftReference = reference
             selectionError = nil
         } label: {
@@ -181,6 +182,10 @@ struct BatchModelPickerView: View {
                 if unrecommended {
                     Text(model.display.webCopy("modelNotRecommended", Self.notRecommended(language: model.display.preferences.language)))
                         .inkuFont(11, weight: .semibold).foregroundStyle(Color.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let reason = readiness.reason {
+                    Text(reason).inkuFont(11).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 ModelLabelsView(labels: entry.resolvedLabels, display: model.display, endOfLifeDate: entry.eolDate)
@@ -204,22 +209,36 @@ struct BatchModelPickerView: View {
             .contentShape(RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
-        .disabled(cannotSelect || !entry.isSelectable)
+        .disabled(cannotSelect || !readiness.available)
         // The red frame's tooltip is gone with the floats (author 2026-11-12); the card says "not recommended".
-        .opacity(entry.isSelectable ? 1 : 0.55)
+        .opacity(readiness.available ? 1 : 0.55)
         .accessibilityElement(children: .combine)
         .accessibilityValue(selected ? model.display.localized("選択中") : "")
         .accessibilityHint(metadataText(entry, provider: provider))
     }
 
+    static func cardReadiness(entry: ProviderModelSettings, provider: ProviderSettings, purpose: String,
+                              settings: HostSettings?, facts: ProviderRoutingFacts, display: DisplaySettings) -> (available: Bool, reason: String?) {
+        let target = settings.flatMap {
+            SettingsModel.registeredModelTarget(provider.id + ":" + entry.id, purpose: purpose, settings: $0, facts: facts)
+        }
+        guard entry.isSelectable, target?["available"] as? Bool == true else {
+            let message = target?["reason"] as? String == "api_key_missing"
+                ? display.webCopy("settingsModelApiKeyUnset", "APIキー未設定")
+                : display.localized("この操作は現在使用できません。")
+            return (false, message)
+        }
+        return (true, nil)
+    }
+
     private func sortedModels(for provider: ProviderSettings) -> [ProviderModelSettings] {
-        let models = SettingsModel.registeredModels(for: provider, purpose: selectedPurpose)
+        let models = SettingsModel.registeredModels(for: provider, purpose: selectedPurpose, facts: model.routingFacts)
         return ProviderModelOrdering.picker(models, purpose: selectedPurpose, chatGPT: provider.kind == .chatGPTPlan)
     }
 
     private func entry(for reference: String, purpose: String? = nil) -> (provider: ProviderSettings, model: ProviderModelSettings)? {
         for provider in settings?.providers ?? [] {
-            if let model = SettingsModel.registeredModels(for: provider, purpose: purpose ?? selectedPurpose).first(where: { provider.id + ":" + $0.id == reference }) {
+            if let model = SettingsModel.registeredModels(for: provider, purpose: purpose ?? selectedPurpose, facts: model.routingFacts).first(where: { provider.id + ":" + $0.id == reference }) {
                 return (provider, model)
             }
         }

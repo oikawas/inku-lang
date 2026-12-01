@@ -17,16 +17,6 @@ public enum ProviderCoreSettings {
 
     nonisolated(unsafe) public static let definitions: [[String: Any]] =
         (try? call("providers", ["host": "macos"])["providers"] as? [[String: Any]]) ?? []
-    nonisolated(unsafe) private static let catalogProviders: [String: [String: Any]] =
-        (try? JSONSerialization.jsonObject(with: SharedModelCatalog.catalogData) as? [String: Any])?["providers"] as? [String: [String: Any]] ?? [:]
-    private static func catalogRows(_ id: String) -> [[String: Any]] {
-        catalogProviders[id]?["models"] as? [[String: Any]] ?? []
-    }
-    private static func defaultRows(_ id: String) -> [[String: Any]] {
-        let defaults = (try? call("catalog"))?["defaults"] as? [String: [[String: Any]]] ?? [:]
-        return defaults[id] ?? []
-    }
-
     public static func model(_ row: [String: Any]) throws -> ProviderModelSettings {
         let names: [String: String] = ["recommendation_level":"recommendationLevel", "recommendation_llm":"recommendationLLM",
             "recommendation_vision":"recommendationVision", "recommendation_stage1":"recommendationStage1", "recommendation_stage2":"recommendationStage2",
@@ -46,43 +36,14 @@ public enum ProviderCoreSettings {
     }
 
     public static func providerRecord(_ provider: ProviderSettings, migrating: Bool = false) -> [String: Any] {
-        let rows = provider.models?.map(\.coreCatalogRecord) ?? defaultRows(provider.id)
-        let activeIDs = Set(rows.compactMap { row -> String? in
-            guard let id = row["id"] as? String, let value = try? model(row) else { return nil }
-            var evaluated = value
-            if migrating, provider.models != nil,
-               definitions.contains(where: { $0["id"] as? String == provider.id && $0["kind"] as? String == provider.kind.rawValue }),
-               let source = catalogRows(provider.id).first(where: { $0["id"] as? String == id }),
-               let internalRow = (try? call("internal", ["model": source]))?["model"] as? [String: Any],
-               var catalogModel = try? model(internalRow) {
-                // Before migration the UI overlaid catalog measurements while
-                // preserving the author's local access and purpose choices.
-                let allowed = value.allowedUnsupportedPurposes ?? []
-                let purposes = value.purposes.filter { !catalogModel.isNotRecommended(for: $0) || allowed.contains($0) }
-                catalogModel.purposes = purposes
-                catalogModel.allowedUnsupportedPurposes = allowed
-                catalogModel.eol = value.eol
-                catalogModel.requiresSubscription = value.requiresSubscription
-                evaluated = catalogModel
-            }
-            guard evaluated.isPublishable else { return nil }
-            return id
-        })
-        let definition = definitions.first { $0["id"] as? String == provider.id }
-        let definitionRows = definition?["models"] as? [[String: Any]] ?? []
-        let all = rows + catalogRows(provider.id) + definitionRows
-        var enabled: [String: Bool] = [:]
-        for row in all {
-            guard let id = row["id"] as? String, !id.isEmpty else { continue }
-            enabled[id] = activeIDs.contains(id) && provider.enabledModels?[id] != false
-        }
+        _ = migrating // The core owns catalog migration and selection decisions.
         let limits = provider.rateLimits
         var result: [String: Any] = ["id": provider.id, "label": provider.label ?? provider.id,
             "kind": provider.apiProfile == "mlx" ? "mlx" : provider.kind.rawValue,
             "base_url": provider.baseURL.absoluteString, "requires_api_key": provider.requiresAPIKey,
-            "api_key": "", "active": true, "models": rows, "enabled_models": enabled, "memo": provider.memo ?? ""]
-        result["default_base_url"] = definition?["default_base_url"] as? String ?? provider.baseURL.absoluteString
-        result["builtin"] = definition != nil
+            "active": true, "memo": provider.memo ?? ""]
+        if let models = provider.models { result["models"] = models.map(\.coreCatalogRecord) }
+        if let enabled = provider.enabledModels { result["enabled_models"] = enabled }
         var rate: [String: Int] = [:]
         if let value = limits?.requestsPerMinute { rate["rpm"] = value }
         if let value = limits?.tokensPerMinute { rate["tpm"] = value }
@@ -147,8 +108,11 @@ public enum ProviderCoreSettings {
     public static func connection(_ provider: ProviderSettings) throws -> ProviderSettings {
         guard provider.kind != .chatGPTPlan else { return provider }
         let response = try call("connection", ["provider": provider.id, "settings": ["providers": [provider.id: providerRecord(provider)]]])
-        guard let row = response["connection"] as? [String: Any], let kind = row["kind"] as? String,
-              let resolvedKind = ProviderKind(rawValue: kind), let base = row["base_url"] as? String,
+        return try connection(provider, target: response)
+    }
+    public static func connection(_ provider: ProviderSettings, target: [String: Any]) throws -> ProviderSettings {
+        guard let row = target["connection"] as? [String: Any], let kind = row["kind"] as? String,
+              let resolvedKind = ProviderKind(rawValue: kind == "mlx" ? "openai_compatible" : kind), let base = row["base_url"] as? String,
               let url = URL(string: base) else { throw HostError("provider_core_invalid") }
         var result = provider
         result.kind = resolvedKind; result.baseURL = url

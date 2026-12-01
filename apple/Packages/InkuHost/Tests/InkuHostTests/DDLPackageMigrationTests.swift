@@ -43,7 +43,7 @@ struct DDLPackageMigrationTests {
     @Test func importAdoptsRecoveredDefinitionsFromCoreAnswer() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let table = try ExactJSON(data: Data(contentsOf: root.appendingPathComponent("core/crates/inku-pipeline-uniffi/assets/nature-historical-definitions.json")))
+        let table = try ExactJSON(data: Data(contentsOf: root.appendingPathComponent("core/crates/inku-app-logic/assets/nature-historical-definitions.json")))
         let definitions = try #require(table["definitions"].array)
         let initial = try ExactJSON(data: InkuCore.migrateSaijikiV2(ExactJSON.object(["definitions": .array([definitions[14]])]).data))
         let identity = try #require(initial["definitions"].array?.first)

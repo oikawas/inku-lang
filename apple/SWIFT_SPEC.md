@@ -1,5 +1,9 @@
 # inku Swift Implementation Specification
 
+## 2026-12-01 Model routing and choices
+
+On macOS and iOS, the shared core's `send_target` determines the model target and availability for each stage and operation, and `model_choices` provides model choices. The host passes only whether an API key is present, never the key itself. It resolves the target again after settings or sign-in state changes. Older unqualified references fall back to the core's per-stage defaults. Swift retains its service-card ordering. The core's `model_rows` reads fetched model IDs and names. URLs must satisfy both the core and OS rules; the ATS allowance for LAN HTTP remains. The ChatGPT plan cannot generate demo descriptions.
+
 ## 2026-11-26 Saved work contexts and DB v13
 
 Step 2c migrates saved work contexts to the shared core's `inku.saved-work-context.v1` format. It checks saved contexts in DB v12 and rewrites effect ACK and imported-work contexts into the shared core format. If any records are refused, the migration is refused and a report is retained. The completed migration is recorded by `migration-v13.sql` and the identifier `swift-v13-saved-work-context`. The current Swift physical schema version is defined by `hosts.swift.schema_version` in [`persistence/contract.json`](../persistence/contract.json). Later statements that describe v10 as current are historical.

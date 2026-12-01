@@ -13,7 +13,8 @@ final class OpenAIResponsesTests: XCTestCase, @unchecked Sendable {
         ])]),
     ]).data
     private static let provider = ProviderSettings(id: "openai", baseURL: URL(string: "https://api.openai.com/v1")!,
-        requiresAPIKey: false, rateLimits: .init(requestsPerMinute: 0, tokensPerMinute: 0, requestsPerDay: 0))
+        requiresAPIKey: false, rateLimits: .init(requestsPerMinute: 0, tokensPerMinute: 0, requestsPerDay: 0),
+        models: [.init(id: "gpt-6.1-sol", purposes: ["llm", "vision"])])
     private static let arguments = #"{"ddl":"pond"}"#
     private static let call: ExactJSON = .object(["type": .string("function_call"), "name": .string(ProviderWire.responseName),
         "arguments": .string(arguments)])

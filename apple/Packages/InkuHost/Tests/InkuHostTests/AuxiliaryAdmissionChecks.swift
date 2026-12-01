@@ -17,7 +17,8 @@ final class AuxiliaryAdmissionChecks: XCTestCase, @unchecked Sendable {
             let gemini = mode != .unlimited
             let provider = ProviderSettings(id: "fixture-\(mode)", kind: gemini ? .gemini : .openAICompatible,
                 baseURL: URL(string: "https://fixture.invalid/v1")!, requiresAPIKey: false,
-                rateLimits: .init(requestsPerMinute: 0, tokensPerMinute: gemini ? 1000 : 0, requestsPerDay: mode == .success ? 1 : 0))
+                rateLimits: .init(requestsPerMinute: 0, tokensPerMinute: gemini ? 1000 : 0, requestsPerDay: mode == .success ? 1 : 0),
+                models: [.init(id: "fixture", purposes: ["llm", "vision"])])
             let http = AuxiliaryAdmissionHTTP(mode: mode, database: database, providerID: provider.id)
             let transport = URLSessionProviderTransport(usageURL: absent, http: http, database: database, environment: environment)
             do {

@@ -86,7 +86,7 @@ public final class ComparisonModel {
             sourceIsLocked = try await app.descriptionLocked(workID: work.id)
             contextAvailable = true
             let settings = await app.nextGenerationSettings()
-            modelProviders = ProviderCoreSettings.orderedBySignIn(settings.providers).filter { !SettingsModel.batchModels(for: $0).isEmpty }
+            modelProviders = ProviderCoreSettings.orderedBySignIn(settings.providers).filter { !SettingsModel.batchModels(for: $0, facts: app.routingFacts).isEmpty }
             selectedCatalogIDs = Set(app.catalogs.filter { $0.id != (work.renderColorCatalogID ?? work.catalogID) }.map(\.id))
             status = "元の作品の条件を固定しました。比較する配色またはモデルを選択してください。"
         } catch {
@@ -105,7 +105,7 @@ public final class ComparisonModel {
     public func isModelChoice(_ reference: String) -> Bool {
         reference != targetModelReference && reference != original?.stage2Model
             && modelProviders.contains { provider in
-                SettingsModel.batchModels(for: provider).contains { provider.id + ":" + $0.id == reference && $0.isSelectable }
+                SettingsModel.batchModels(for: provider, facts: cleanupApp?.routingFacts ?? .init()).contains { provider.id + ":" + $0.id == reference && $0.isSelectable }
             }
     }
 
@@ -143,7 +143,7 @@ public final class ComparisonModel {
             ? app.catalogs.filter { selectedCatalogIDs.contains($0.id) }.map { ($0.id, $0.name) }
             : modelReferences.map { reference in
                 let entry = modelProviders.lazy.flatMap { provider in
-                    SettingsModel.batchModels(for: provider).filter { provider.id + ":" + $0.id == reference }
+                    SettingsModel.batchModels(for: provider, facts: app.routingFacts).filter { provider.id + ":" + $0.id == reference }
                 }.first
                 return (reference, entry?.id ?? reference)
             }
@@ -154,7 +154,7 @@ public final class ComparisonModel {
         if comparisonKind == .model {
             let settings = await app.hostSettings()
             guard labels.count <= 4, labels.allSatisfy({ reference, _ in
-                reference != targetModelReference && SettingsModel.isBatchModelAvailable(reference, settings: settings)
+                reference != targetModelReference && SettingsModel.isBatchModelAvailable(reference, settings: settings, facts: app.routingFacts)
             }) else {
                 errorText = "使用中のLLMモデルを4件まで選択してください。"
                 return

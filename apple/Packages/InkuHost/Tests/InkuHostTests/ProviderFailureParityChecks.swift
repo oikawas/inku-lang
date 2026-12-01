@@ -75,7 +75,8 @@ final class ProviderFailureParityChecks: XCTestCase, @unchecked Sendable {
     // violation; Server returns provider_rejected and transport_timeout (measured with SingleAttemptProvider).
     func testOversizedAnswerAndZeroTimeoutFollowServer() async throws {
         let server = try await LoopbackHTTP([(200, #"{"choices":[{"message":{"content":""# + String(repeating: "x", count: 400) + #""}}]}"#)])
-        let provider = ProviderSettings(id: "local", baseURL: URL(string: "http://127.0.0.1:\(server.port)/v1")!, requiresAPIKey: false)
+        let provider = ProviderSettings(id: "local", baseURL: URL(string: "http://127.0.0.1:\(server.port)/v1")!, requiresAPIKey: false,
+                                        models: [.init(id: "m")])
         let transport = URLSessionProviderTransport(maximumResponseBytes: 64, usageURL: folder.appendingPathComponent("usage.json"), http: nil)
         let oversized = try await perform(transport, provider, id: "big")
         XCTAssertEqual(oversized["failure"].string, "provider_rejected")
@@ -92,7 +93,7 @@ final class ProviderFailureParityChecks: XCTestCase, @unchecked Sendable {
         let http = CountingHTTP()
         let transport = URLSessionProviderTransport(usageURL: folder.appendingPathComponent("usage.json"), http: http, database: database)
         let minute = ProviderSettings(id: "minute", baseURL: URL(string: "https://fixture.invalid/v1")!, requiresAPIKey: false,
-                                      rateLimits: .init(requestsPerMinute: 1, tokensPerMinute: 0, requestsPerDay: 0))
+                                      rateLimits: .init(requestsPerMinute: 1, tokensPerMinute: 0, requestsPerDay: 0), models: [.init(id: "m")])
         let first = try await perform(transport, minute, id: "first")
         XCTAssertEqual(first["tag"].string, "composition_read")
         let began = ContinuousClock.now
@@ -104,7 +105,7 @@ final class ProviderFailureParityChecks: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(generations, 1)
 
         let daily = ProviderSettings(id: "gemini-daily", kind: .gemini, baseURL: URL(string: "https://fixture.invalid")!, requiresAPIKey: false,
-                                     rateLimits: .init(requestsPerMinute: 0, tokensPerMinute: 1_000, requestsPerDay: 1))
+                                     rateLimits: .init(requestsPerMinute: 0, tokensPerMinute: 1_000, requestsPerDay: 1), models: [.init(id: "m")])
         let admitted = try await perform(transport, daily, id: "day-1")
         XCTAssertEqual(admitted["tag"].string, "composition_read")
         let refused = try await perform(transport, daily, id: "day-2")
@@ -121,7 +122,7 @@ final class ProviderFailureParityChecks: XCTestCase, @unchecked Sendable {
             let http = InFlightHTTP()
             let transport = URLSessionProviderTransport(usageURL: folder.appendingPathComponent(id + ".json"), http: http,
                 database: try InkuDatabase(url: folder.appendingPathComponent(id + ".sqlite")))
-            let provider = ProviderSettings(id: id, baseURL: URL(string: "https://fixture.invalid/v1")!, requiresAPIKey: false)
+            let provider = ProviderSettings(id: id, baseURL: URL(string: "https://fixture.invalid/v1")!, requiresAPIKey: false, models: [.init(id: "m")])
             async let a = perform(transport, provider, id: id + "-a")
             async let b = perform(transport, provider, id: id + "-b")
             async let c = perform(transport, provider, id: id + "-c")

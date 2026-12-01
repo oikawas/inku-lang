@@ -3,7 +3,7 @@ import Foundation
 import InkuPersistence
 
 public struct AuxiliaryPrompt: Sendable, Equatable {
-    public enum Purpose: Sendable { case demo, vision }
+    public enum Purpose: Sendable { case demo, vision, okugaki }
     public let system: String
     public let message: String
     public let images: [String]
@@ -150,14 +150,14 @@ public actor AuxiliaryProvider {
             let images = image.map { [Self.imageURL($0)] } ?? []
             let message = Self.generationMessage(request, language: language, hasImage: !images.isEmpty)
             let observation = try await cachedRead(prompt: AuxiliaryPrompt(system: Self.colophonSystem(language),
-                message: message, images: images, temperature: 0.35, maximumTokens: 260),
+                message: message, images: images, temperature: 0.35, maximumTokens: 260, purpose: .okugaki),
                 model: model, language: language, settings: settings, run: run)
             try Task.checkCancellation()
             observations.append(Self.firstPerson(observation, language: language))
         }
         let invariantPrompt = Self.invariantMessage(facts["invariants"], language: language)
         let conclusion = try await cachedRead(prompt: AuxiliaryPrompt(system: Self.colophonSystem(language),
-            message: invariantPrompt, temperature: 0.35, maximumTokens: 260), model: model,
+            message: invariantPrompt, temperature: 0.35, maximumTokens: 260, purpose: .okugaki), model: model,
             language: language, settings: settings, run: run)
         try Task.checkCancellation()
         let formatter = DateFormatter(); formatter.dateFormat = "yyyy-MM-dd"

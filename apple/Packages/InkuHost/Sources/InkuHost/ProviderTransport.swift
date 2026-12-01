@@ -107,10 +107,16 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
         do {
             // Server raises TimeoutError for a non-positive attempt timeout.
             guard timeoutMS > 0 else { throw HostError("transport_timeout") }
-            let defaultProvider = ProviderModelReference.split(models.stage1Model, providers: providers)?.providerID ?? ProviderModelReference.stageDefaultProviderID
-            let (provider, model) = try resolve(modelReference, providers: providers, defaultProvider: defaultProvider)
+            let stage = ProviderWire.effectInfo(tag: tag)?["stage"].string == "stage2" ? "stage2" : "stage1"
+            let target = try ProviderModelReference.target(modelReference, providers: providers, models: models, stage: stage, effect: tag)
+            guard let providerID = target["provider"] as? String, let model = target["model"] as? String,
+                  !model.isEmpty, let configured = providers.first(where: { $0.id == providerID }) else { throw HostError("provider_selection_required") }
+            let provider = try ProviderCoreSettings.connection(configured, target: target)
             recorder?.setEndpoint(provider.baseURL)
             let key = try await credentials.key(for: provider.credentialID)
+            let checked = try ProviderModelReference.target(modelReference, providers: providers, models: models, stage: stage,
+                effect: tag, keys: [providerID: key?.isEmpty == false])
+            guard checked["available"] as? Bool == true else { throw HostError(checked["reason"] as? String ?? "drawing_model_not_available") }
             recorder?.addSecrets(key.map { [$0] } ?? [])
             let wire = try ProviderWire.prepare(parsed: parsed, provider: provider, model: model, maxTokens: maxTokens, key: key)
             failureFormat = wire.format
@@ -307,19 +313,25 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
         return data
     }
 
-    private func resolve(_ reference: String, providers: [ProviderSettings], defaultProvider: String = ProviderModelReference.stageDefaultProviderID) throws -> (ProviderSettings, String) {
-        let (providerID, model) = ProviderModelReference.resolve(reference, providers: providers, defaultProvider: defaultProvider)
+    private func resolve(_ reference: String, settings: HostSettings, operation: String) throws -> (ProviderSettings, String) {
+        let result = try ProviderModelReference.target(reference, providers: settings.providers, models: settings.models,
+            stage: operation == "demo" ? "stage1" : "vision", operation: operation)
+        let providerID = result["provider"] as? String ?? "", model = result["model"] as? String ?? ""
+        let providers = settings.providers
         guard !model.isEmpty, let provider = providers.first(where: { $0.id == providerID }) else { throw HostError("provider_selection_required") }
-        return (try ProviderCoreSettings.connection(provider), model)
+        return (try ProviderCoreSettings.connection(provider, target: result), model)
     }
 
     /// Vision and other text routes share the provider's durable admission budget.
     public func performAuxiliary(prompt: AuxiliaryPrompt, modelReference: String, settings: HostSettings,
                                  credentials: any CredentialStore,
                                  onBytes: @escaping @Sendable (Int) -> Void) async throws -> String {
-        let defaultProvider = ProviderModelReference.split(settings.models.stage1Model, providers: settings.providers)?.providerID ?? ProviderModelReference.stageDefaultProviderID
-        let (provider, model) = try resolve(modelReference, providers: settings.providers, defaultProvider: defaultProvider)
+        let operation = prompt.purpose == .demo ? "demo" : prompt.purpose == .okugaki ? "okugaki" : "vision_advice"
+        let (provider, model) = try resolve(modelReference, settings: settings, operation: operation)
         let key = try await credentials.key(for: provider.credentialID)
+        let target = try ProviderModelReference.target(modelReference, providers: settings.providers, models: settings.models,
+            stage: operation == "demo" ? "stage1" : "vision", operation: operation, keys: [provider.id: key?.isEmpty == false])
+        guard target["available"] as? Bool == true else { throw HostError(target["reason"] as? String ?? "provider_selection_required") }
         let wire = try ProviderWire.prepareText(prompt: prompt, provider: provider, model: model, key: key)
         var request = wire.request; request.timeoutInterval = prompt.timeoutSeconds
         var tokenRequest = wire.countTokens; tokenRequest?.timeoutInterval = prompt.timeoutSeconds
@@ -381,7 +393,7 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
                 return result
             }
             try Task.checkCancellation()
-            if prompt.purpose == .vision {
+            if prompt.purpose != .demo {
                 ProviderOutputLimit.log(read, outputBudget: wire.outputBudget, provider: provider.id, model: model, action: "vision")
             }
             return try ProviderWire.answer(read)

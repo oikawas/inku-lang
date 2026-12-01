@@ -376,9 +376,9 @@ public final class AutomationModel {
     public func refreshDemoModels(app: AppModel) async {
         guard !isOccupied else { return }
         let settings = await app.hostSettings()
-        demoStage1Model = SettingsModel.isBatchModelAvailable(settings.models.stage1Model, settings: settings) ? settings.models.stage1Model : ""
-        demoStage2Model = SettingsModel.isBatchModelAvailable(settings.models.stage2Model, settings: settings) ? settings.models.stage2Model : ""
-        demoSavedModelAvailable = SettingsModel.isBatchModelAvailable(demoSavedModel, settings: settings)
+        demoStage1Model = SettingsModel.isDemoModelAvailable(settings.models.stage1Model, settings: settings, facts: app.routingFacts) ? settings.models.stage1Model : ""
+        demoStage2Model = SettingsModel.isDemoModelAvailable(settings.models.stage2Model, stage: "stage2", settings: settings, facts: app.routingFacts) ? settings.models.stage2Model : ""
+        demoSavedModelAvailable = SettingsModel.isDemoModelAvailable(demoSavedModel, settings: settings, facts: app.routingFacts)
     }
 
     public func connect(app: AppModel) async {
@@ -656,7 +656,7 @@ public final class AutomationModel {
             guard !demoSeedPhrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw HostError("empty_demo_seed_phrase") }
             let draft = try app.requestForDemoDescription(demoSeedPhrase, sketchMode: demoSketchMode)
             let settings = HostSettings(providers: draft.providers, models: draft.models)
-            guard SettingsModel.isBatchModelAvailable(demoModel, settings: settings) else { throw HostError("demo_model_not_available") }
+            guard SettingsModel.isDemoModelAvailable(demoModel, settings: settings, facts: app.routingFacts) else { throw HostError("demo_model_not_available") }
             let provider = try app.auxiliaryProvider()
             let seedPhrase = demoSeedPhrase
             let reference = demoModel

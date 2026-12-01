@@ -10,6 +10,54 @@ from .pipeline_candidate import CandidateHostError
 from .plugins import PLUGIN_PACKAGE_MANAGER
 
 
+def work_plugin_context(*, work_kind: str, language: str, config: Mapping[str, Any],
+                        stored_bytes: bytes | None = None, draw_kind: str | None = None,
+                        imported: Sequence[Mapping[str, Any]] = (), manifest_config: Mapping[str, Any] | None = None) -> dict:
+    """Supply host-owned package data and opaque work bytes to the shared decision."""
+    from .saved_work import saved_work
+
+    manager = PLUGIN_PACKAGE_MANAGER
+    packages = []
+    initial = manifest_config if manifest_config is not None else config
+    definitions = initial.get("definitions", [])
+    summaries = initial.get("macro_summaries", [])
+    if definitions:
+        if len(definitions) != len(summaries):
+            raise CandidateHostError("macro_catalog_summary_mismatch")
+        packages.append({"id": "manifest.definitions", "words": [
+            {"definition": definition, "summary": summary}
+            for definition, summary in zip(definitions, summaries, strict=True)
+        ]})
+    installed = manager.packages()
+    for package in installed:
+        packages.append({"id": package.id, "words": [
+            {"definition": word.definition, "summary": word.summary_for(language)} for word in package.words
+        ]})
+    disabled = [package.id for package in installed if not manager.is_enabled(package.id)]
+    if not manager.is_enabled("Nature.leaves"):
+        disabled.append("Nature.leaves")
+    manifest = {"kind": "description", "language": language, "catalog": {"id": "default", "mode": "fixed"},
+                "render_seed": str((config.get("colors") or {}).get("render_seed", "0")),
+                "composition_read": True, "route": "stages", "reads_images": False}
+    # Retain the server's selected limits and rendering policy. For saved and
+    # executing works core replaces this parent with the stored config.
+    if isinstance(config.get("compiler"), Mapping):
+        manifest["parent"] = {"config": dict(config)}
+    request = {"action": "work_plugin_context", "work_kind": work_kind, "language": language,
+               "packages": packages, "disabled_packages": disabled, "imported": list(imported),
+               "maximum_entries": (config.get("prompt_limits") or {}).get("max_catalog_entries", 64),
+               "manifest": manifest}
+    if draw_kind is not None:
+        request["draw_kind"] = draw_kind
+    if stored_bytes is not None:
+        field = {"saved": "context_bytes", "execution": "snapshot_bytes", "legacy": "legacy_bytes"}[work_kind]
+        request[field] = stored_bytes.decode("utf-8")
+    answer = saved_work(request)
+    if answer.get("outcome") != "ok":
+        raise CandidateHostError(answer.get("reason") or answer.get("code") or "invalid_macro_catalog_output")
+    return answer
+
+
 def _bytes(value: Mapping[str, Any]) -> bytes:
     return json.dumps(
         value,
@@ -19,105 +67,9 @@ def _bytes(value: Mapping[str, Any]) -> bytes:
     ).encode()
 
 
-def _canonical_candidates(
-    definitions: Sequence[object], summaries: Sequence[object]
-) -> list[dict[str, str]]:
-    if len(definitions) != len(summaries):
-        raise CandidateHostError("macro_catalog_summary_mismatch")
-    candidates = []
-    for index, (definition, summary) in enumerate(zip(definitions, summaries, strict=True)):
-        if not isinstance(definition, Mapping) or not isinstance(summary, str):
-            raise CandidateHostError("invalid_macro_catalog_source")
-        candidates.append(
-            {
-                "source_id": f"manifest:definitions[{index}]",
-                "definition_json": json.dumps(
-                    definition,
-                    ensure_ascii=False,
-                    allow_nan=False,
-                    separators=(",", ":"),
-                ),
-                "summary": summary,
-            }
-        )
-    return candidates
-
-
-def _installed_candidates() -> tuple[list[dict[str, str]], list[str]]:
-    return [], ["Nature.leaves"] if PLUGIN_PACKAGE_MANAGER.is_enabled("Nature.leaves") else []
-
-
-def _imported_candidates(imported: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
-    return [
-        {
-            "source_id": f"imported:{index}",
-            "definition_json": json.dumps(item["definition"], ensure_ascii=False, allow_nan=False, separators=(",", ":")),
-            # Stage 1 requires a summary; an export without one still names the plugin.
-            "summary": str(item.get("note") or "").strip()
-            or f"{item['definition'].get('namespace')}.{item['definition'].get('id') or item['definition'].get('heading')}",
-        }
-        for index, item in enumerate(imported)
-    ]
-
-
-def _resolve(binding: object, maximum_entries: int, canonical: list, legacy: list, bundled: list, language: str) -> dict:
-    output = json.loads(
-        binding.resolve_macro_catalog(
-            _bytes(
-                {
-                    "maximum_entries": maximum_entries,
-                    "canonical": canonical,
-                    "legacy": legacy,
-                    "bundled_packages": bundled,
-                    "language": language,
-                }
-            )
-        )
-    )
-    if output.get("schema") != "inku.macro-catalog-resolution.v1" or "error" in output:
-        raise CandidateHostError(output.get("error", "invalid_macro_catalog_output"))
-    if not all(isinstance(output.get(key), list) for key in ("entries", "locks", "diagnostics")):
-        raise CandidateHostError("invalid_macro_catalog_output")
-    return output
-
-
-def _with_imported(
-    binding: object, maximum_entries: int, installed: list, legacy: list, bundled: list, language: str,
-    imported: Sequence[Mapping[str, Any]],
-) -> dict:
-    """Resolve imported definitions ahead of the installed ones.
-
-    An imported definition wins its name for this work. The installed edition it
-    shadows is not an error: identical content is silent, a different one or a
-    name this server lacks is reported so the author knows which was used.
-    """
-    base = _resolve(binding, maximum_entries, installed, legacy, bundled, language)
-    installed_digests = {entry["qualified_name"]: entry["digest"] for entry in base["entries"]}
-    output = _resolve(binding, maximum_entries, _imported_candidates(imported) + installed, legacy, bundled, language)
-    imported_names = {
-        entry["qualified_name"]: entry["digest"]
-        for entry in output["entries"]
-        if str(entry.get("source_id", "")).startswith("imported:")
-    }
-    diagnostics = [
-        item for item in output["diagnostics"]
-        if not (item.get("reason") == "duplicate_qualified_name" and item.get("qualified_name") in imported_names
-                and not str(item.get("source_id", "")).startswith("imported:"))
-    ]
-    for name, digest in sorted(imported_names.items()):
-        if name not in installed_digests:
-            reason = "imported_plugin_not_installed"
-        elif installed_digests[name] != digest:
-            reason = "imported_plugin_differs_from_installed"
-        else:
-            continue
-        diagnostics.append({"source_id": "imported", "qualified_name": name, "disposition": "used",
-                            "reason": reason, "warnings": [], "findings": []})
-    return {**output, "diagnostics": diagnostics}
-
-
 def resolve_new_work_macro_catalog(
-    binding: object, pipeline_config: Mapping[str, Any], imported: Sequence[Mapping[str, Any]] = ()
+    binding: object, pipeline_config: Mapping[str, Any], imported: Sequence[Mapping[str, Any]] = (),
+    *, manifest_config: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Resolve current installed definitions for a new work only.
 
@@ -126,36 +78,19 @@ def resolve_new_work_macro_catalog(
     expansion is never interpreted or reactivated here.
     """
 
-    resolver = getattr(binding, "resolve_macro_catalog", None)
-    if resolver is None:
-        raise CandidateHostError("binding_macro_catalog_unavailable")
     prompt_limits = pipeline_config.get("prompt_limits")
     if not isinstance(prompt_limits, Mapping):
         raise CandidateHostError("invalid_macro_catalog_source")
     maximum_entries = prompt_limits.get("max_catalog_entries")
     if not isinstance(maximum_entries, int) or isinstance(maximum_entries, bool) or maximum_entries <= 0:
         raise CandidateHostError("invalid_macro_catalog_source")
-    definitions = pipeline_config.get("definitions", [])
-    summaries = pipeline_config.get("macro_summaries", [])
-    if not isinstance(definitions, Sequence) or isinstance(definitions, (str, bytes)):
-        raise CandidateHostError("invalid_macro_catalog_source")
-    if not isinstance(summaries, Sequence) or isinstance(summaries, (str, bytes)):
-        raise CandidateHostError("invalid_macro_catalog_source")
-    legacy, bundled_packages = _installed_candidates()
     language = pipeline_config.get("language", "en")
-    # The manifest's definitions first, then the packages an administrator
-    # installed from the Web; both ahead of the bundled editions.
-    installed = _canonical_candidates(definitions, summaries) + PLUGIN_PACKAGE_MANAGER.catalog_candidates(language)
-    if imported:
-        output = _with_imported(binding, maximum_entries, installed, legacy, bundled_packages, language, imported)
-    else:
-        output = _resolve(binding, maximum_entries, installed, legacy, bundled_packages, language)
-    entries, locks, diagnostics = output["entries"], output["locks"], output["diagnostics"]
+    output = work_plugin_context(work_kind="new", language=language, config=pipeline_config,
+                                 imported=imported, manifest_config=manifest_config)
     return {
-        "definitions": [entry["definition"] for entry in entries],
-        "macro_summaries": [entry["summary"] for entry in entries],
-        "definition_locks": locks,
-        "diagnostics": diagnostics,
+        "definitions": output["definitions"], "macro_summaries": output["summaries"],
+        "definition_locks": output["locks"], "diagnostics": output["diagnostics"],
+        "compiler": output["compiler"],
     }
 
 

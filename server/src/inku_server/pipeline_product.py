@@ -433,14 +433,30 @@ class ProductPipelineEffects:
         # with. A run that writes new DDL from the description offers the
         # plugins enabled now, as a new work does: a plugin switched off is not
         # written again into a work drawn from a selected one (2026-11-05).
-        if work and "saved_config" in work and kind != "description":
-            catalog_context = deepcopy(work.get("macro_catalog", {}))
+        from .macro_catalog import work_plugin_context
+        if work and "saved_config" in work:
+            if work.get("plugin_context_bytes"):
+                work_kind, stored = "saved", work["plugin_context_bytes"]
+            elif work.get("plugin_snapshot_bytes"):
+                work_kind, stored = "execution", work["plugin_snapshot_bytes"]
+            else:
+                work_kind = "saved"
+                stored = json.dumps({"config": work["saved_config"], "macro_catalog": work.get("macro_catalog", {})},
+                                    ensure_ascii=False).encode()
+            current = self.settings.config_for(owner, None, requested_limits)
+            catalog = work_plugin_context(work_kind=work_kind, language=language, config=config, stored_bytes=stored,
+                                          draw_kind="description" if kind == "description" else None,
+                                          manifest_config=current)
         else:
-            catalog = resolve_new_work_macro_catalog(self.binding, config, imported_plugins or ())
-            config["definitions"] = catalog["definitions"]
-            config["macro_summaries"] = catalog["macro_summaries"]
-            catalog_context = {"definition_locks": catalog["definition_locks"],
-                               "diagnostics": catalog["diagnostics"]}
+            catalog = work_plugin_context(work_kind="new", language=language, config=config,
+                                          imported=imported_plugins or ())
+        config["definitions"] = catalog["definitions"]
+        config["macro_summaries"] = catalog["summaries"]
+        config["compiler"] = catalog["compiler"]
+        # Server history records catalog digests without the algorithm prefix;
+        # the value and all decisions come from core.
+        stored_locks = [{**lock, "digest": lock["digest"].removeprefix("sha256:")} for lock in catalog["locks"]]
+        catalog_context = {"definition_locks": stored_locks, "diagnostics": catalog["diagnostics"]}
         if selected.get("canvas_aspect") is not None and not (kind == "image" and selected["canvas_aspect"] == "image"):
             config = select_canvas(config, self.binding.canvas_registry, selected["canvas_aspect"])
         seed = selected.get("render_seed")

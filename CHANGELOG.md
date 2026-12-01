@@ -10,6 +10,10 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Swift: model routing, availability and choices now follow the shared core, including per-stage defaults for older model references.
 
+- Server and Web: Redrawing from a selected work's description no longer offers disabled plugins in the new DDL. DDL import refuses the whole file if any plugin definition is invalid.
+
+- Web: DDL can now be imported from older work JSON, including v2 exports that contain only `expanded_ddl`.
+
 - Android: Android now uses shared core decisions for drawing and image model targets and choices. It explains an unavailable model or connection before sending. Saved bare names published only by the plan are migrated to preserve their previous target. On-device model ordering and URL restrictions remain in place.
 
 - Server: the history DDL rehearsal now checks startup and restart after subsequent registered migrations.

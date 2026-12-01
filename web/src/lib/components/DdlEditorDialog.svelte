@@ -35,7 +35,7 @@
 		pluginEntries?: PluginEntry[];
 		ranges?: CompositionRange[];
 		completionWork?: CompletionRangeWork | null;
-		apiFetch?: ApiFetch;
+		apiFetch: ApiFetch;
 		artworkUrl?: string | null;
 		/** Imported plugin definitions travel only with a new work. */
 		onDraw: (ddl: string, signal?: AbortSignal, importedPlugins?: ImportedPlugin[]) => void | Promise<void>;

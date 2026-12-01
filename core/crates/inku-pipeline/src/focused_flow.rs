@@ -2007,6 +2007,33 @@ fn started_direct_ddl(source: &str) -> PipelineSnapshot {
     started_direct_ddl_in(inku_ddl::ResolvedInstructionLanguage::En, source)
 }
 
+#[test]
+fn view_draws_safe_score_before_sending_for_holes() {
+    let state =
+        started_direct_ddl("Output: black background, quiet dream place a red circle at center.");
+    assert!(
+        state
+            .delivery
+            .as_ref()
+            .and_then(|d| d.score.as_ref())
+            .is_some()
+    );
+    let facts = crate::pipeline_view::HostFacts {
+        has_rendered: Some(false),
+        pending_provider_action: Some(false),
+        ..Default::default()
+    };
+    let (_, next) = crate::pipeline_view::project(&state, &facts);
+    assert_eq!(next["kind"], "render");
+    let drawn = crate::pipeline_view::HostFacts {
+        has_rendered: Some(true),
+        pending_provider_action: Some(false),
+        ..Default::default()
+    };
+    let (_, next) = crate::pipeline_view::project(&state, &drawn);
+    assert_eq!(next["kind"], "send");
+}
+
 fn started_direct_ddl_in(
     language: inku_ddl::ResolvedInstructionLanguage,
     source: &str,

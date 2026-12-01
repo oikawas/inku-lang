@@ -259,6 +259,19 @@ mod tests {
         pipeline_config
     }
 
+    #[test]
+    fn view_names_the_image_needed_by_a_real_pending_send() {
+        let state = start(image_config(false), false).snapshot;
+        let facts = crate::pipeline_view::HostFacts {
+            pending_provider_action: Some(false),
+            image_sha256_present: Some(Vec::new()),
+            ..Default::default()
+        };
+        let (_, next) = crate::pipeline_view::project(&state, &facts);
+        assert_eq!(next["required_image_sha256"], json!(["a".repeat(64)]));
+        assert_eq!(next["missing_image_sha256"], json!(["a".repeat(64)]));
+    }
+
     fn start(pipeline_config: PipelineConfig, auto_catalog: bool) -> StepOutput {
         run(
             None,

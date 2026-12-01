@@ -207,18 +207,73 @@ fn step_impl(
     let input: Envelope<PipelineInput> =
         serde_json::from_value(input).map_err(|_| ProtocolError::SchemaViolation)?;
     let message_id = input.message_id.clone();
+    let prior_document = snapshot.as_ref().map(|value| value.document.clone());
+    let prior_action = snapshot.as_ref().and_then(|value| value.action.clone());
     let output = match max_svg_bytes {
         Some(maximum) => advance_with_svg_limit(snapshot, input, maximum),
         None => advance(snapshot, input),
     }?;
-    encode_output(output, message_id, limits, max_svg_bytes.is_some())
+    let invalidated = output.rendered.is_none()
+        && prior_document.as_ref().is_some_and(|previous| {
+            previous != &output.snapshot.document
+                || output.snapshot.delivery.is_none()
+                || matches!(
+                    output.snapshot.phase,
+                    crate::machine::PipelinePhase::Failed { .. }
+                )
+        });
+    let failure = prior_action.as_ref().and_then(|action| {
+        let stage = crate::prompts::LlmStage::ALL
+            .into_iter()
+            .find(|stage| stage.action_name() == action.tag)?;
+        let event = output
+            .events
+            .iter()
+            .rev()
+            .find(|event| event.tag == "failed")?;
+        let reason = event.payload["reason"].as_str()?;
+        Some(json!({"stage":stage.observation_stage(),"failure":reason,
+            "attempt":action.identity.attempt,"detail":event.payload["detail"]}))
+    });
+    let facts = crate::pipeline_view::HostFacts {
+        has_rendered: output.rendered.as_ref().map(|_| true),
+        provider_failure: failure,
+        ..Default::default()
+    };
+    encode_output_with_view(
+        output,
+        message_id,
+        limits,
+        max_svg_bytes.is_some(),
+        invalidated,
+        &facts,
+    )
 }
 
+#[cfg(test)]
 fn encode_output(
+    output: StepOutput,
+    message_id: String,
+    limits: EnvelopeLimits,
+    separate_svg: bool,
+) -> Result<(Vec<u8>, Option<String>), ProtocolError> {
+    encode_output_with_view(
+        output,
+        message_id,
+        limits,
+        separate_svg,
+        false,
+        &Default::default(),
+    )
+}
+
+fn encode_output_with_view(
     mut output: StepOutput,
     message_id: String,
     limits: EnvelopeLimits,
     separate_svg: bool,
+    invalidated: bool,
+    facts: &crate::pipeline_view::HostFacts,
 ) -> Result<(Vec<u8>, Option<String>), ProtocolError> {
     let svg = if separate_svg {
         output
@@ -233,6 +288,7 @@ fn encode_output(
     // (I-732, 2026-11-07); the separate calls stay for stored snapshots.
     let run_progress = output.snapshot.sealed_run_progress();
     let provider_attempt = output.snapshot.sealed_provider_attempt();
+    let (view, next) = crate::pipeline_view::project(&output.snapshot, facts);
     let result = json!({
         "protocol": PROTOCOL_NAME, "version": PROTOCOL_VERSION, "kind": "output",
         "execution_id": output.snapshot.execution_id, "message_id": message_id,
@@ -240,6 +296,7 @@ fn encode_output(
         "payload": {
             "tag": "step_result", "version": 1, "result": output,
             "run_progress": run_progress, "provider_attempt": provider_attempt,
+            "view": view, "next": next, "render_invalidated": invalidated,
         },
     });
     let bytes = serde_json::to_vec(&result).map_err(|_| ProtocolError::InternalInvariant)?;

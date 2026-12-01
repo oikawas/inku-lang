@@ -90,9 +90,7 @@ class SharedPipelineConfigBudgetTest {
         )
         assertEquals(tree(budget), tree(policy.getJSONObject("budget")))
         assertEquals(tree(budget), tree(compiler.getJSONObject("operational_resource_budget")))
-        assertEquals(
-            tree(JSONObject("""{"maximum_entries":64,"bundled_packages":[],"language":"ja","canonical":[],"legacy":[]}""")),
-            tree(JSONObject(binding.macroInputs.single())),
-        )
+        assertEquals(0, JSONObject(prepared.configJson).getJSONArray("definitions").length())
+        assertEquals(0, JSONArray(prepared.macroLocksJson).length())
     }
 }

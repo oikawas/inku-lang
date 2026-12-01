@@ -92,6 +92,7 @@ data class PipelineExecutionContext(
     val renderedJson: String?,
     /** Model time per stage in ms, as the server's `metrics` (`sketch`, `catalog`, `stage1`, `composition`, `stage2`). */
     val metrics: Map<String, Long> = emptyMap(),
+    val opaqueSnapshotBytes: ByteArray? = null,
 )
 
 /**

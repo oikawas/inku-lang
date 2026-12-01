@@ -1,5 +1,12 @@
 # inku Android Implementation Notes
 
+## 2026-12-01 Shared work plugin context and DDL portability
+
+The core `work_plugin_context` decides definitions, locks, compiler, enabled and disabled names, import diagnostics, and picture eligibility for new, saved and running works, receiving saved context or execution snapshots without host interpretation. It also decides when a description redraw refreshes definitions, the catalog limit and bundled packages. Android retains input debounce, settings, database access and file I/O.
+
+The core `ddl_export` and `ddl_import` build and validate DDL files. One invalid definition rejects the entire import. An empty note remains empty at import and the core supplies a qualified name when building a new work's catalog. Legacy history JSON, old DDL fields, null and `legacy_expanded` provenance are preserved. Exports use Saijiki v4 and older editions migrate to v4 on import. The saved config language returned by core takes precedence when exporting; import notice names follow the DDL text's language.
+
+
 ## 2026-12-01 Shared model routing and choices
 
 The shared core `send_target` decides the target, publication, availability and whether a key is required; `model_choices` supplies drawing and Vision choices. Each send uses current settings and key presence and stops with a reason when unavailable. Secrets do not go to the core. Android retains its device model assets, ordering and HTTPS or loopback HTTP restriction, and also checks URLs with core `url_valid`. Drawing from a photo uses `camera`, photo observation uses `camera_observation`, and explicit key checks use `model_inspection` (text). Explicit inspection of unpublished models remains possible.

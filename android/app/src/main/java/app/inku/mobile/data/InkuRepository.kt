@@ -538,24 +538,24 @@ class InkuRepository(
      * The saved work as `inku.ddl-export.v2`, with its locked plugin definitions.
      */
     suspend fun ddlExportJson(item: HistoryItemEntity): String {
-        val context = readManagedHistory(AndroidWorkPipeline.OWNER_ID, item.id)
-            ?.forkContextJson
-            ?.let(::JSONObject)
-        val config = context?.optJSONObject("config")
-        val language = config?.optString("language")?.takeIf { it.isNotBlank() }
-            ?: item.instructionLangResolved
-            ?: "ja"
+        val contextBytes = readManagedHistory(AndroidWorkPipeline.OWNER_ID, item.id)?.forkContextJson
+        val fallbackLanguage = item.instructionLangResolved ?: "ja"
+        val context = contextBytes?.let { bytes ->
+            app.inku.mobile.pipeline.SharedPipelineConfigBuilder(app.inku.mobile.pipeline.NativePipelineBridge)
+                .workPluginContext("saved", fallbackLanguage, isBundledPluginPackageEnabled(), contextBytes = bytes)
+        }
+        val language = context?.getString("language") ?: fallbackLanguage
         val engineVersion = runCatching { JSONObject(item.renderMetadataJson).opt("render_engine_version") }.getOrNull()
         return DdlExport.build(
             source = item.normalizedDdl,
             language = language,
-            definitions = config?.optJSONArray("definitions"),
-            summaries = config?.optJSONArray("macro_summaries"),
+            definitions = context?.getJSONArray("definitions"),
+            summaries = context?.getJSONArray("summaries"),
             exportedFrom = JSONObject()
                 .put("build_number", BuildConfig.BUILD_NUMBER)
                 .put("render_engine_version", engineVersion ?: JSONObject.NULL),
             ddlSourceOrigin = item.ddlSourceOrigin,
-            locks = context?.optJSONObject("document")?.optJSONArray("macro_locks"),
+            locks = context?.getJSONArray("locks"),
         ).toString(2)
     }
 

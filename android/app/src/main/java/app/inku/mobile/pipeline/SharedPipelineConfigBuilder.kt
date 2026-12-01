@@ -55,6 +55,8 @@ data class PreparedPipelineConfig(
     val errorPolicy: String,
     val macroLocksJson: String,
     val macroDiagnosticsJson: String,
+    val pluginContextBytes: String? = null,
+    val pluginContextKind: String = "saved",
 )
 
 data class PipelineHostPolicy(
@@ -86,9 +88,6 @@ class SharedPipelineConfigBuilder(
         requireCompatibleBinding()
         val seed = requireNotNull(request.renderSeed) { "render seed is required" }
         val parent = request.parent
-        val replaceMacros = parent == null || request.kind == "description"
-        val macroCatalog = if (replaceMacros) resolveMacros(request) else null
-        val entries = macroCatalog?.requiredArray("entries")?.objects().orEmpty()
         val auto = request.catalogSelectionId == CatalogSelection.AUTO_ID
         val colors = request.parentColorRecord
         val requestedCatalog = if (!auto && colors != null && request.catalogSelectionId == colors.labelCatalogId &&
@@ -107,8 +106,8 @@ class SharedPipelineConfigBuilder(
             .put("canvas_fit", request.canvasFit ?: JSONObject.NULL)
             .put("composition_read", !isLocalVisionModel(request.drawingModelId))
             .put("limits", request.limits ?: ShippingDefaults.values.getJSONObject("limits").getJSONObject("defaults"))
-            .put("definitions", JSONArray(entries.map { it.requiredObject("definition") }))
-            .put("macro_summaries", JSONArray(entries.map { it.requiredString("summary") }))
+            .put("definitions", JSONArray())
+            .put("macro_summaries", JSONArray())
             .put("route", request.route)
             .put("reads_images", request.descriptionReview == true)
             .put("parent", if (parent != null || request.parentCompositionSeed != null || request.parentColorRecord != null) {
@@ -117,6 +116,18 @@ class SharedPipelineConfigBuilder(
                     .put("catalog_id", request.parentColorRecord?.catalogId ?: JSONObject.NULL)
                     .put("color_map", request.parentColorRecord?.colorMap?.takeIf { it.isNotEmpty() }?.let { JSONObject(it) } ?: JSONObject.NULL)
             } else JSONObject.NULL)
+        val parentBytes = parent?.let { it.pluginContextBytes ?: ("{\"config\":" + it.configJson +
+            ",\"macro_catalog\":{\"definition_locks\":" + it.macroLocksJson + "}}") }
+        val workKind = if (parent == null) "new" else parent.pluginContextKind
+        val pluginContext = try {
+            workPluginContext(workKind, request.resolvedLanguage, request.bundledPluginsEnabled,
+                request.importedPlugins, contextBytes = parentBytes.takeIf { workKind == "saved" },
+                snapshotBytes = parentBytes.takeIf { workKind == "execution" }, manifest = input, drawKind = request.kind)
+        } catch (error: SavedWorkException) {
+            throw PipelineHostException(error.code, error)
+        }
+        input.put("definitions", pluginContext.getJSONArray("definitions"))
+            .put("macro_summaries", pluginContext.getJSONArray("summaries"))
         val answer = try {
             SavedWorkCore.call(input)
         } catch (error: SavedWorkException) {
@@ -141,8 +152,8 @@ class SharedPipelineConfigBuilder(
             renderColorMaps = maps,
             compositionSeed = compiler.optionalUnsignedLong("composition_seed"),
             errorPolicy = compiler.requiredString("error_policy"),
-            macroLocksJson = macroCatalog?.requiredArray("locks")?.toString() ?: parent?.macroLocksJson ?: "[]",
-            macroDiagnosticsJson = macroCatalog?.requiredArray("diagnostics")?.toString() ?: parent?.macroDiagnosticsJson ?: "[]",
+            macroLocksJson = pluginContext.getJSONArray("locks").toString(),
+            macroDiagnosticsJson = pluginContext.getJSONArray("diagnostics").toString(),
         )
     }
     fun renderCommand(
@@ -206,6 +217,8 @@ class SharedPipelineConfigBuilder(
         renderColorMaps: Map<String, Map<String, String>>,
         macroLocksJson: String = "[]",
         macroDiagnosticsJson: String = "[]",
+        pluginContextBytes: String? = null,
+        pluginContextKind: String = "saved",
     ): PreparedPipelineConfig {
         requireCompatibleBinding()
         val config = JSONObject(configJson)
@@ -233,6 +246,8 @@ class SharedPipelineConfigBuilder(
             errorPolicy = compiler.requiredString("error_policy"),
             macroLocksJson = JSONArray(macroLocksJson).toString(),
             macroDiagnosticsJson = JSONArray(macroDiagnosticsJson).toString(),
+            pluginContextBytes = pluginContextBytes,
+            pluginContextKind = pluginContextKind,
         )
     }
 
@@ -247,128 +262,52 @@ class SharedPipelineConfigBuilder(
         }
     }
 
-    /**
-     * The macro catalog for a new work. Imported definitions go ahead of the
-     * installed ones and win their names, as the server's `_with_imported`
-     * does; a name this device lacks, or holds with other content, is reported.
-     */
-    private fun resolveMacros(request: SharedPipelineConfigRequest): JSONObject {
-        if (request.importedPlugins.isEmpty()) return resolveMacroCatalog(request, imported = emptyList())
-        val base = resolveMacroCatalog(request, imported = emptyList())
-        val installedDigests = base.requiredArray("entries").objects()
-            .associate { it.requiredString("qualified_name") to it.requiredString("digest") }
-        val output = resolveMacroCatalog(request, request.importedPlugins)
-        val importedNames = output.requiredArray("entries").objects()
-            .filter { it.optString("source_id").startsWith(IMPORTED_SOURCE) }
-            .associate { it.requiredString("qualified_name") to it.requiredString("digest") }
-        val diagnostics = JSONArray()
-        output.requiredArray("diagnostics").objects().forEach { item ->
-            val shadowed = item.optString("reason") == "duplicate_qualified_name" &&
-                item.optString("qualified_name") in importedNames &&
-                !item.optString("source_id").startsWith(IMPORTED_SOURCE)
-            if (!shadowed) diagnostics.put(item)
-        }
-        importedNames.toSortedMap().forEach { (name, digest) ->
-            val reason = when (installedDigests[name]) {
-                null -> "imported_plugin_not_installed"
-                digest -> return@forEach
-                else -> "imported_plugin_differs_from_installed"
-            }
-            diagnostics.put(
-                JSONObject()
-                    .put("source_id", "imported")
-                    .put("qualified_name", name)
-                    .put("disposition", "used")
-                    .put("reason", reason)
-                    .put("warnings", JSONArray())
-                    .put("findings", JSONArray()),
-            )
-        }
-        return output.put("diagnostics", diagnostics)
+    /** Send opaque work bytes and installation state to the shared context decision. */
+    internal fun workPluginContext(kind: String, language: String, enabled: Boolean,
+        imported: List<ImportedPluginDefinition> = emptyList(), contextBytes: String? = null,
+        snapshotBytes: String? = null, manifest: JSONObject? = null, drawKind: String? = null): JSONObject {
+        val request = JSONObject().put("action", "work_plugin_context").put("work_kind", kind)
+            .put("language", language).put("packages", JSONArray())
+            .put("disabled_packages", if (enabled) JSONArray() else JSONArray().put(BUNDLED_PLUGIN_PACKAGE))
+            .put("imported", JSONArray(imported.map { JSONObject().put("definition", JSONObject(it.definitionJson)).put("note", it.summary) }))
+        contextBytes?.let { request.put("context_bytes", it) }
+        snapshotBytes?.let { request.put("snapshot_bytes", it) }
+        drawKind?.let { request.put("draw_kind", it) }
+        if (kind == "new" || drawKind == "description") request.put("manifest", manifest ?: JSONObject()
+            .put("kind", "description").put("language", language)
+            .put("catalog", JSONObject().put("id", "default").put("mode", "fixed"))
+            .put("render_seed", "1").put("composition_read", true).put("route", "stages").put("reads_images", false))
+        return SavedWorkCore.call(request)
     }
 
-    /** Every name of the bundled package, including aliases, whatever its enabled state. */
-    internal fun bundledPluginWords(language: String): List<PluginWord> = bundledPluginEntries(language).objects().map {
-        pluginWord(it.requiredObject("definition"), it.requiredString("qualified_name"))
-    }
+    /** The package switch is Android state; definitions and names come from core. */
+    internal fun bundledPluginWords(language: String): List<PluginWord> =
+        wordsFromContext(workPluginContext("new", language, true), language)
 
-    /** The bundled package's definitions, resolved as if it were enabled. */
-    fun bundledPluginDefinitions(language: String): JSONArray {
-        return JSONArray().also { definitions ->
-            bundledPluginEntries(language).objects().forEach { definitions.put(it.requiredObject("definition")) }
-        }
-    }
+    fun bundledPluginDefinitions(language: String): JSONArray =
+        workPluginContext("new", language, true).getJSONArray("definitions")
 
-    private fun bundledPluginEntries(language: String): JSONArray {
-        val output = resolveMacroCatalog(
-            SharedPipelineConfigRequest(
-                resolvedLanguage = language,
-                canvasFormatId = "square",
-                catalogSelectionId = "default",
-            ),
-            imported = emptyList(),
-        )
-        return output.requiredArray("entries")
-    }
-
-    internal fun editorCatalog(language: String, enabled: Boolean, imported: List<ImportedPluginDefinition>): JSONObject =
-        resolveMacroCatalog(SharedPipelineConfigRequest(resolvedLanguage = language, canvasFormatId = "square",
-            catalogSelectionId = "default", bundledPluginsEnabled = enabled), imported)
-
-    /** Ask core for visible names, including names derived from a saved v1 definition. */
     internal fun wordsForDefinitions(definitions: JSONArray, language: String): List<PluginWord> {
-        val imported = (0 until definitions.length()).mapNotNull { definitions.optJSONObject(it) }
-            .map { ImportedPluginDefinition(it.toString(), "plugin") }
+        val imported = (0 until definitions.length()).map { definitions.getJSONObject(it) }
+            .map { ImportedPluginDefinition(it.toString(), "") }
         if (imported.isEmpty()) return emptyList()
-        val catalog = editorCatalog(language, false, imported)
-        val entries = catalog.requiredArray("entries").objects()
+        return wordsFromContext(workPluginContext("new", language, false, imported), language)
+    }
+
+    private fun wordsFromContext(context: JSONObject, language: String): List<PluginWord> {
         val input = JSONObject().put("source", "").put("language", language)
-            .put("definitions", JSONArray(entries.map { it.requiredObject("definition") }))
-            .put("locks", app.inku.mobile.data.db.SaijikiMigration.documentLocks(catalog.requiredArray("locks")))
-            .put("compiler", JSONObject.NULL)
-        val result = JSONObject(NativePipelineBridge.pluginCalls(input.toString().toByteArray()).decodeToString())
+            .put("definitions", context.getJSONArray("definitions")).put("summaries", context.getJSONArray("summaries"))
+            .put("locks", context.getJSONArray("locks")).put("compiler", context.get("compiler"))
+            .put("enabled", context.getJSONArray("enabled")).put("disabled", context.getJSONArray("disabled"))
+            .put("plugin_names", context.getJSONArray("plugin_names"))
+        val result = JSONObject(NativePipelineBridge.pluginCalls(input.toString().encodeToByteArray()).decodeToString())
         return (result.optJSONArray("entries") ?: JSONArray()).objects().map { entry ->
             fun names(key: String): List<String> {
                 val items = entry.optJSONArray(key) ?: JSONArray()
-                return (0 until items.length()).map { items.getString(it) }
+                return (0 until items.length()).map(items::getString)
             }
             PluginWord(entry.requiredString("qualified_name"), names("surface_ja"), names("surface_en"))
         }
-    }
-
-    private fun resolveMacroCatalog(
-        request: SharedPipelineConfigRequest,
-        imported: List<ImportedPluginDefinition>,
-    ): JSONObject {
-        val input = JSONObject()
-            .put("maximum_entries", 64)
-            .put(
-                "bundled_packages",
-                if (request.bundledPluginsEnabled) JSONArray().put(BUNDLED_PLUGIN_PACKAGE) else JSONArray(),
-            )
-            .put("language", request.resolvedLanguage)
-            .put(
-                "canonical",
-                JSONArray().also { output ->
-                    imported.forEachIndexed { index, candidate ->
-                        output.put(
-                            JSONObject()
-                                .put("source_id", "$IMPORTED_SOURCE$index")
-                                .put("definition_json", candidate.definitionJson)
-                                .put("summary", candidate.summary),
-                        )
-                    }
-                },
-            )
-            // No installed legacy macro is offered.
-            .put("legacy", JSONArray())
-        val output = JSONObject(
-            binding.resolveMacroCatalog(input.toString().encodeToByteArray()).toString(Charsets.UTF_8),
-        )
-        if (output.optString("schema") != MACRO_CATALOG_SCHEMA || output.has("error")) {
-            throw PipelineHostException("macro_catalog_resolution_failed")
-        }
-        return output
     }
 
     private fun Long?.wireUnsignedOrNull(): Any =
@@ -390,8 +329,6 @@ class SharedPipelineConfigBuilder(
     private companion object {
         const val BINDING_VERSION = "1.1.0"
         const val PROTOCOL_VERSION = "1.0.0"
-        const val MACRO_CATALOG_SCHEMA = "inku.macro-catalog-resolution.v1"
-        const val IMPORTED_SOURCE = "imported:"
 
     }
 }

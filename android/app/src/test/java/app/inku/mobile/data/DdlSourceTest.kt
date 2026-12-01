@@ -27,7 +27,7 @@ class DdlSourceTest {
         exported.put("ddl", "Draw a circle.")
         assertEquals("{young leaves}", DdlExport.parse(exported.toString()).names.single())
         exported.getJSONArray("plugins").getJSONObject(0).put("note", "")
-        assertEquals("young leaves", DdlExport.parse(exported.toString()).plugins.single().summary)
+        assertEquals("", DdlExport.parse(exported.toString()).plugins.single().summary)
         try { DdlExport.parse("""{"schema":"inku.ddl-export.v1","ddl":"x"}"""); fail("v1 must be refused") }
         catch (error: IllegalArgumentException) { assertEquals("ddl_export_requires_v2", error.message) }
     }

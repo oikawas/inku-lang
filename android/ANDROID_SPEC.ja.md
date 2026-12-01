@@ -1,5 +1,12 @@
 # inku Android 実装メモ
 
+## 2026-12-01 作品のプラグイン文脈と DDL の共有 core 化
+
+新規・保存・実行中作品のプラグインの定義、lock、compiler、有効・無効、名前、取り込み診断と見本可否は、保存 context または実行 snapshot をそのまま `work_plugin_context` に渡して決める。記述からやり直す時の定義の引き直しと目録の上限・同梱 package の決定も core が行う。端末の打鍵待ち、設定、データベースとファイルの入出力は Android に残す。
+
+DDL の書き出しと取り込みは `ddl_export`・`ddl_import` が組み立てと検証を行う。定義が一つでも壊れていれば全体を断る。空の note は取り込み時に空のままにし、新しい作品の目録で core が限定名を補う。旧 history JSON、旧 DDL 欄、null と `legacy_expanded` の由来を保持する。書き出しは歳時記 v4、旧版の取り込みは v4 に移す。保存作品の書き出し言語は core が返す保存 config の言語を優先し、通知名の言語は DDL 本文から判定する。
+
+
 ## 2026-12-01 モデルの送り先と一覧の共通化
 
 モデルの送り先、公開・利用可否、鍵の要否は共通 core の `send_target` で、描画・Vision の一覧は `model_choices` で決める。送信ごとに現在の設定と鍵の有無を渡し、使えない時は理由を示して送らない。鍵そのものは core に渡さない。Android の端末内モデル資産と一覧の並び、HTTPS または loopback HTTP の制限は引き続き Android が扱い、URL は core の `url_valid` も通す。カメラからの描画は `camera`、写真の観察は `camera_observation`、明示的な鍵の検査は `model_inspection`（text）で判定する。公開前モデルの明示検査は維持する。

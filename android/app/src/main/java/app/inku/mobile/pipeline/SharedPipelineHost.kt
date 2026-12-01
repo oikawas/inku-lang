@@ -281,6 +281,10 @@ class SharedPipelineHost(
     suspend fun snapshotJson(ownerId: String, executionId: String): String =
         withSession(ownerId, executionId) { session -> session.mutex.withLock { session.snapshot().toString() } }
 
+    /** Read the persisted snapshot without decoding its contents in the host. */
+    suspend fun pluginSnapshotBytes(ownerId: String, executionId: String): String =
+        withSession(ownerId, executionId) { session -> session.mutex.withLock { session.snapshotBytes.decodeToString() } }
+
     suspend fun executionContext(ownerId: String, executionId: String): PipelineExecutionContext = withSession(ownerId, executionId) { session ->
         session.mutex.withLock {
             val snapshot = session.snapshot()
@@ -292,6 +296,7 @@ class SharedPipelineHost(
                 hostContextJson = session.hostContextJson,
                 renderedJson = session.renderedJson,
                 metrics = session.metrics,
+                opaqueSnapshotBytes = session.snapshotBytes.copyOf(),
             )
         }
     }

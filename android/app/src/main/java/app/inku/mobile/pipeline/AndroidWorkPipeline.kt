@@ -136,31 +136,14 @@ class AndroidWorkPipeline(
     }
 
     suspend fun pluginEditorAnalysis(source: String, language: String, executionId: String?, historyId: String?, imported: List<ImportedPluginDefinition>): JSONObject {
-        val enabled = bundledPluginsEnabled()
-        val bundled = configBuilder.bundledPluginWords(language)
-        val execution = executionId?.let { host.executionContext(OWNER_ID, it) }
+        val execution = executionId?.let { host.pluginSnapshotBytes(OWNER_ID, it) }
         val history = if (execution == null) historyId?.let { readHistory(it) } else null
-        val context = execution?.hostContextJson?.let(::JSONObject) ?: history?.forkContextJson?.let(::JSONObject)
-        val config = execution?.configJson?.let(::JSONObject) ?: context?.optJSONObject("config")
-        val catalog = if (config == null) configBuilder.editorCatalog(language, enabled, imported) else null
-        val definitions = config?.optJSONArray("definitions") ?: JSONArray().also { result ->
-            val entries = catalog?.optJSONArray("entries") ?: JSONArray()
-            for (i in 0 until entries.length()) result.put(entries.getJSONObject(i).getJSONObject("definition"))
-        }
-        val summaries = config?.optJSONArray("macro_summaries") ?: JSONArray().also { result ->
-            val entries = catalog?.optJSONArray("entries") ?: JSONArray()
-            for (i in 0 until entries.length()) result.put(entries.getJSONObject(i).optString("summary"))
-        }
-        val locks = app.inku.mobile.data.db.SaijikiMigration.documentLocks(
-            context?.optJSONObject("document")?.optJSONArray("macro_locks")
-                ?: context?.optJSONObject("macro_catalog")?.optJSONArray("definition_locks") ?: catalog?.optJSONArray("locks"))
-        val work = configBuilder.wordsForDefinitions(definitions, language)
-        val ids = work.map { it.qualifiedName }.toSet()
-        val names = pluginNameEntries(work, true) + pluginNameEntries(bundled.filterNot { it.qualifiedName in ids }, enabled)
-        val input = JSONObject().put("source", source).put("language", language).put("definitions", definitions)
-            .put("summaries", summaries).put("locks", locks).put("compiler", config?.optJSONObject("compiler") ?: JSONObject.NULL)
-            .put("enabled", JSONArray(ids.toList())).put("disabled", JSONArray(if (enabled) emptyList<String>() else bundled.map { it.qualifiedName }.filterNot { it in ids }))
-            .put("plugin_names", JSONArray(names))
+        val kind = when { execution != null -> "execution"; history?.forkContextJson != null -> "saved"; else -> "new" }
+        val context = configBuilder.workPluginContext(kind, language, bundledPluginsEnabled(), imported,
+            contextBytes = history?.forkContextJson, snapshotBytes = execution)
+        val input = JSONObject().put("source", source).put("language", language)
+        listOf("definitions", "summaries", "locks", "compiler", "enabled", "disabled", "plugin_names")
+            .forEach { input.put(it, context.get(it)) }
         return JSONObject(NativePipelineBridge.pluginCalls(input.toString().toByteArray()).decodeToString())
     }
 
@@ -797,7 +780,8 @@ class AndroidWorkPipeline(
                 pluginDiagnostics(
                     ddl,
                     delivery.requiredArray("upstream_diagnostics"),
-                    JSONObject(execution.configJson),
+                    execution.opaqueSnapshotBytes?.decodeToString() ?: execution.snapshotJson,
+                    resultOptions.optString("instruction_lang_resolved", "ja"),
                 ),
             )
         // Kept with the work only when there are any, as the server keeps them.
@@ -1027,6 +1011,7 @@ class AndroidWorkPipeline(
                     renderColorMaps = colors,
                     macroLocksJson = saved.requiredObject("document").requiredArray("macro_locks").toString(),
                     macroDiagnosticsJson = (macroCatalog.optJSONArray("diagnostics") ?: JSONArray()).toString(),
+                    pluginContextBytes = history?.forkContextJson,
                 )
                 if (preserveSavedConfig) parentConfig else {
                     val parentSeed = history?.history?.compositionSeed?.let { runCatching { java.lang.Long.parseUnsignedLong(it) }.getOrNull() }
@@ -1154,6 +1139,7 @@ class AndroidWorkPipeline(
             renderColorMaps = context.requiredObject("color_maps").stringMaps(),
             macroLocksJson = macroCatalog.requiredArray("definition_locks").toString(),
             macroDiagnosticsJson = macroCatalog.requiredArray("diagnostics").toString(),
+            pluginContextBytes = host.pluginSnapshotBytes(OWNER_ID, executionId), pluginContextKind = "execution",
         )
         val hostOptions = context.requiredObject("host_options")
         return RestoredRun(
@@ -1215,25 +1201,15 @@ class AndroidWorkPipeline(
      * them. The work's own definitions count as enabled; the bundled package's
      * names are enabled or disabled with its switch.
      */
-    private suspend fun pluginDiagnostics(source: String, upstream: JSONArray, config: JSONObject): JSONArray {
+    private suspend fun pluginDiagnostics(source: String, upstream: JSONArray, snapshotBytes: String, language: String): JSONArray {
         if (upstream.length() == 0) return JSONArray()
-        val bundled = configBuilder.bundledPluginWords(config.optString("language", "ja"))
-        val definitions = config.optJSONArray("definitions") ?: JSONArray()
-        val work = configBuilder.wordsForDefinitions(definitions, config.optString("language", "ja"))
-        val enabledBundled = bundledPluginsEnabled()
-        val enabled = (work.map { it.qualifiedName } + if (enabledBundled) bundled.map { it.qualifiedName } else emptyList())
-            .toSortedSet()
-        val disabled = if (enabledBundled) emptyList() else bundled.map { it.qualifiedName }.filterNot { it in enabled }.sorted()
-        val input = JSONObject()
-            .put("source", source)
-            .put("upstream_diagnostics", upstream)
-            .put("enabled", JSONArray(enabled.toList()))
-            .put("disabled", JSONArray(disabled))
-            .put("plugin_names", JSONArray(pluginNameEntries(work, true) + pluginNameEntries(bundled, enabledBundled)))
+        val context = configBuilder.workPluginContext("execution", language, bundledPluginsEnabled(), snapshotBytes = snapshotBytes)
+        val input = JSONObject().put("source", source).put("upstream_diagnostics", upstream)
+            .put("enabled", context.getJSONArray("enabled")).put("disabled", context.getJSONArray("disabled"))
+            .put("plugin_names", context.getJSONArray("plugin_names"))
         val output = JSONObject(binding.explainPluginDiagnostics(input.toString().encodeToByteArray()).decodeToString())
         return output.optJSONArray("plugins")
-            ?.takeIf { output.optString("schema") == "inku.plugin-diagnostics.v1" }
-            ?: JSONArray()
+            ?.takeIf { output.optString("schema") == "inku.plugin-diagnostics.v1" } ?: JSONArray()
     }
 
     private fun pipelineDiagnostics(delivery: JSONObject, metadata: JSONObject) = JSONObject()

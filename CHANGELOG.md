@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Android: saved-work facts, inherited records, and decisions when editing an active instruction now follow the shared core. A DDL child of an image work retains its image label and input provenance; changes to plugin definitions or compiler policy create a child.
+
 - Server and Web: SVG size refusals in the shared pipeline now follow the shared core. The limit and the message remain the same.
 
 - Android: SVG size refusals now follow the shared core, retaining the refusal and its limit for resumption. The size-limit message remains unchanged.

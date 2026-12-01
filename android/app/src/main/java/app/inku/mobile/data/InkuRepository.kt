@@ -1033,6 +1033,8 @@ class InkuRepository(
                 PaintRequest(
                     description = stage1Text,
                     originalText = stage1Text,
+                    historyInput = historyInput,
+                    historySourceText = sourceText?.let(::trimDescription),
                     stage1Model = stage1ModelId,
                     stage2Model = stage2ModelId,
                     colorCatalogId = catalogId,
@@ -1508,6 +1510,7 @@ class InkuRepository(
 
     private suspend fun saveResult(result: PaintResult, catalogId: String, canvasAspect: String, stage1ModelId: String, stage2ModelId: String, elapsedMs: Long, historyInput: String? = null, lineage: LineageDeclaration = LineageDeclaration(), historyVisibility: String? = null, sourceText: String? = null, inputProvenance: CameraInputProvenance? = null, originalPhoto: File? = null, historyIdOverride: String? = null): HistoryItemEntity {
         val now = System.currentTimeMillis()
+        val rowFacts = result.rowFactsJson?.let(::JSONObject)
         // The server writes every one of these as a string
         // (`db.py:2090-2097`), including the numeric ones.
         val renderSeedText = result.renderSeed?.let { java.lang.Long.toUnsignedString(it) }
@@ -1521,7 +1524,8 @@ class InkuRepository(
             .toString()
         // The resolved catalog ID cannot say whether the run was requested as auto.
         // Resumed runs only pass that resolved ID here, so prefer their saved request mode.
-        val catalogMode = result.managedHistoryLink?.contextJson
+        val catalogMode = rowFacts?.optString("catalog_mode")?.takeIf { it.isNotBlank() && it != "null" }
+            ?: result.managedHistoryLink?.contextJson
             ?.let { JSONObject(it).optJSONObject("host_options")?.optString("catalog_mode") }
             ?.takeIf { it.isNotBlank() }
             ?: result.managedHistoryReplay?.hostOptionsJson
@@ -1543,7 +1547,7 @@ class InkuRepository(
         // description hash is taken from whichever it was (`db.py:2049-2051`).
         // Hashing `original_input` instead would give a batch line a different
         // identity from the same prose typed by hand.
-        val descriptionSource = sourceText ?: originalInput
+        val descriptionSource = rowFacts?.optString("source_text") ?: sourceText ?: originalInput
         val nodeId = newLineageId()
         // The server decides all of this before it creates any row, so a
         // rejected declaration leaves the history table untouched too.
@@ -1552,7 +1556,7 @@ class InkuRepository(
             edgeId = newLineageId(),
             historyId = historyId,
             at = now,
-            descriptionHash = pipeline.descriptionHash(descriptionSource),
+            descriptionHash = rowFacts?.optString("description_hash") ?: pipeline.descriptionHash(descriptionSource),
             renderHash = result.renderHash,
             historyVisibility = historyVisibility,
             declaration = lineage,
@@ -1569,8 +1573,8 @@ class InkuRepository(
             ddlSourceOrigin = result.ddlSourceOrigin,
             scoreJson = result.scoreJson,
             displaySvg = result.displaySvg,
-            stage1Model = stage1ModelId,
-            stage2Model = stage2ModelId,
+            stage1Model = rowFacts?.optString("stage1_model") ?: stage1ModelId,
+            stage2Model = rowFacts?.optString("stage2_model") ?: stage2ModelId,
             renderMetadataJson = renderMetadataJson,
             renderHash = result.renderHash,
             renderHashShort = result.renderHashShort,
@@ -1588,10 +1592,12 @@ class InkuRepository(
             renderSeed = renderSeedText,
             compositionSeed = result.compositionSeed?.toString(),
             interpretationSeed = result.interpretationSeed,
+            variationAmplitude = rowFacts?.opt("variation_amplitude")?.takeUnless { it === JSONObject.NULL }?.toString(),
+            variationSeed = rowFacts?.opt("variation_seed")?.takeUnless { it === JSONObject.NULL }?.toString(),
             seedText = result.seedText,
             instructionLangRequested = result.instructionLangRequested,
             instructionLangResolved = result.instructionLangResolved,
-            sourceText = sourceText,
+            sourceText = rowFacts?.optString("source_text") ?: sourceText,
             // 写生 (Stage 0.5), as the drawing reported it. The prose and the
             // grain are absent on a run whose layer fell back; the state is
             // written on every path, and it is the only trace that fallback

@@ -87,7 +87,7 @@ enum SavedPresentation {
 
     static func capture(delivery: ExactJSON, rendered: ExactJSON, prompts: Data?, events: Data,
                         configuration: ExactJSON, document: ExactJSON, disabledPluginNames: [String] = [],
-                        provenance: GenerationProvenance? = nil) throws -> ExactJSON {
+                        provenance: GenerationProvenance? = nil, rowDiagnostics: ExactJSON? = nil) throws -> ExactJSON {
         let records = try prompts.map { try ExactJSON(data: $0).array ?? [] } ?? []
         // Server records only the last actually requested prompt of each stage.
         let latest = promptStages.compactMap { _, stage in records.last { promptStage(for: $0) == stage } }
@@ -115,7 +115,13 @@ enum SavedPresentation {
         let pluginInput: ExactJSON = .object(["source": document["source"],
             "upstream_diagnostics": delivery["upstream_diagnostics"], "enabled": .array(names),
             "disabled": .array(disabledPluginNames.map(ExactJSON.string))])
-        diagnostics["plugin_diagnostics"] = try ExactJSON(data: InkuCore.explainPluginDiagnostics(pluginInput.data))
+        if let rowDiagnostics {
+            guard rowDiagnostics["plugin_diagnostics"].array != nil else { throw HostError("saved_row_facts_invalid") }
+            diagnostics = rowDiagnostics
+        } else {
+            let answer = try ExactJSON(data: InkuCore.explainPluginDiagnostics(pluginInput.data))
+            diagnostics["plugin_diagnostics"] = answer["plugins"]
+        }
         return .object(["schema": .string("inku.swift-saved-presentation.v1"),
             "prompts": .array(latest), "prompt_stages": .array(stages.map { .string($0.1) }), "delivery": delivery,
             // The work owns its saved SVG; presentation keeps render diagnostics only.

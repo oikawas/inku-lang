@@ -1,5 +1,83 @@
 //! Facts shared by the hosts when a pipeline performance becomes a history row.
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
+
+fn plugin_facts(snapshot: &Value, input: &Value, source: &str) -> Result<(Value, Value), String> {
+    let context = &input["plugin_context"];
+    let mut enabled: BTreeSet<String> = context["enabled"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect();
+    let disabled = context["disabled"].as_array().cloned().unwrap_or_default();
+    let mut names = context["plugin_names"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let mut work = Vec::new();
+    for definition in snapshot["config"]["definitions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        let Some(namespace) = definition["namespace"].as_str() else {
+            continue;
+        };
+        let Some(id) = definition["id"]
+            .as_str()
+            .filter(|v| !v.is_empty())
+            .or_else(|| definition["heading"].as_str())
+        else {
+            continue;
+        };
+        let qualified = format!("{namespace}.{id}");
+        if definition["schema"] == "inku.macro-definition.v2" {
+            for language in ["ja", "en"] {
+                for name in definition["names"][language]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                {
+                    let visible = inku_pipeline::plugin_offer::server_visible_plugin_name(name);
+                    work.push(json!({"name":visible,"qualified_name":qualified}));
+                    enabled.insert(qualified.clone());
+                    names.push(json!({"name":visible,"qualified_name":qualified,"enabled":true}));
+                }
+            }
+        } else {
+            let aliases = definition["aliases"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(|alias| format!("{namespace}.{alias}"));
+            for name in std::iter::once(qualified).chain(aliases) {
+                enabled.insert(name.clone());
+                work.push(json!(name));
+                names.push(json!({"name":name,"qualified_name":name,"enabled":true}));
+            }
+        }
+    }
+    let upstream = snapshot["delivery"]["upstream_diagnostics"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    if upstream.is_empty() {
+        return Ok((json!(work), json!([])));
+    }
+    let request = json!({"source":source,"upstream_diagnostics":upstream,"enabled":enabled,"disabled":disabled,"plugin_names":names});
+    let result = crate::plugin_diagnostics::explain_plugin_diagnostics(
+        serde_json::to_vec(&request).map_err(|_| "plugin diagnostic request")?,
+    );
+    let value: Value = serde_json::from_slice(&result).map_err(|_| "plugin diagnostic result")?;
+    if value["schema"] != "inku.plugin-diagnostics.v1" || !value["plugins"].is_array() {
+        return Err("plugin diagnostic result".into());
+    }
+    Ok((json!(work), value["plugins"].clone()))
+}
 
 fn usage_total(entries: &[&Value], key: &str) -> Value {
     let mut seen = false;
@@ -41,6 +119,7 @@ pub(crate) fn project(snapshot: &Value, input: &Value) -> Result<Value, String> 
     let source = snapshot["document"]["source"]
         .as_str()
         .ok_or("document.source")?;
+    let (work_plugins, plugin_diagnostics) = plugin_facts(snapshot, input, source)?;
     let catalog = compiler["host"]["resolved_catalog_id"]
         .as_str()
         .ok_or("resolved_catalog_id")?;
@@ -138,6 +217,19 @@ pub(crate) fn project(snapshot: &Value, input: &Value) -> Result<Value, String> 
     out.insert("sketch_state".into(), json!(sketch_state));
     out.insert("sketch_text".into(), sketch_text);
     out.insert("sketch_grain".into(), Value::Null);
+    out.insert("work_plugins".into(), work_plugins);
+    out.insert(
+        "pipeline_diagnostics".into(),
+        json!({
+            "upstream_diagnostics":delivery["upstream_diagnostics"],
+            "downstream_diagnostics":delivery["downstream_diagnostics"],
+            "resource_omissions":delivery["resource_omissions"],
+            "relation_omissions":delivery["relation_omissions"],
+            "render_diagnostics":metadata["execution"],
+            "resource_execution":metadata["resource_execution"],
+            "plugin_diagnostics":plugin_diagnostics
+        }),
+    );
     for key in ["catalog_reading", "description_ddl", "image_ddl"] {
         if let Some(value) = snapshot.get(key).filter(|v| !v.is_null()) {
             out.insert(key.into(), value.clone());

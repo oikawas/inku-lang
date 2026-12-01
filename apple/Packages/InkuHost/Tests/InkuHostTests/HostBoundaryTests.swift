@@ -5,6 +5,28 @@ import InkuPersistence
 @testable import InkuHost
 
 final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
+    func testPhoneSketchPendingDoesNotShowFailure() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-phone-sketch-pending-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let database = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
+        let transport = ImmediateProvider()
+        let host = PipelineHost(database: database, transport: transport, credentials: EmptyCredentials())
+        var request = try fixture(.description("a crane in a marsh", autoCatalog: false, sketch: .on))
+        request.noProviderEffects = true
+        let view = try await host.generate(request, onStarted: nil, phoneProcess: true)
+        let projection = try ExactJSON(data: XCTUnwrap(view.projectionJSON))
+        let material = try ExactJSON(data: XCTUnwrap(view.phoneProcessJSON))
+        XCTAssertEqual(projection["sketch"]["state"].string, "pending")
+        XCTAssertEqual(material["sketch_state"].string, "pending")
+        XCTAssertEqual(material["sketch"], ExactJSON.null)
+        XCTAssertNotEqual(material["sketch_state"].string, "fallback")
+        let saved = try PipelineProjection.savedSketch(projection)
+        XCTAssertNil(saved.state)
+        XCTAssertNil(saved.text)
+        let count = await transport.calls
+        XCTAssertEqual(count, 0)
+    }
+
     // Failure: reading step payloads changes the exact progress/attempt messages.
     func testI732StepReportsMatchBaselineBytes() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-i732-progress-\(UUID())")

@@ -3,6 +3,16 @@ import XCTest
 @testable import InkuHost
 
 final class PipelineViewFixtureTests: XCTestCase {
+    func testSavedSketchKeepsPendingSeparateFromFinishedResults() throws {
+        for state in ["pending", "fallback", "off", "not_needed", "supplemented"] {
+            let view: ExactJSON = .object(["sketch": .object([
+                "state": .string(state), "text": state == "supplemented" ? .string("a wide marsh") : .null
+            ])])
+            let saved = try PipelineProjection.savedSketch(view)
+            XCTAssertEqual(saved.state, state == "pending" ? nil : state)
+            XCTAssertEqual(saved.text, state == "supplemented" ? "a wide marsh" : nil)
+        }
+    }
     private func fixture(_ name: String) throws -> ExactJSON {
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<6 { root.deleteLastPathComponent() }

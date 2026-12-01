@@ -1599,10 +1599,8 @@ private actor ExecutionDriver {
 
     /// Current Server pipeline_product.sketch_result maps only this run's new result.
     /// Historical NULL/not_applicable metadata remains untouched in saved-work replay.
-    private func savedSketchResult() throws -> (text: String?, state: String) {
-        let sketch = try projection()["view"]["sketch"]
-        guard let state = sketch["state"].string else { throw HostError("pipeline_schema_violation") }
-        return (sketch["text"].string, state)
+    private func savedSketchResult() throws -> (text: String?, state: String?) {
+        try PipelineProjection.savedSketch(projection()["view"])
     }
 
     private func projection() throws -> ExactJSON {
@@ -1693,7 +1691,7 @@ private actor ExecutionDriver {
                             phaseReason: view["reason"].string,
                             projectionJSON: view.data,
                             renderInvalidated: stepProjection?["render_invalidated"].bool == true || state.svgFailure != nil,
-                            phoneProcessJSON: phoneProcessMaterial(),
+                            phoneProcessJSON: phoneProcessMaterial(sketch: view["sketch"]),
                             phoneAssemblyRequest: phase == "score_ready" ? phoneAssemblyRequest() : nil)
     }
 
@@ -1711,7 +1709,7 @@ private actor ExecutionDriver {
         let work = SavedWork(id: "", at: 0, input: "", score: snapshot["delivery"]["score"].text, svg: "")
         return try? PipelineHost.lineAnimationRequest(work: work, context: context, locks: document["macro_locks"].array ?? []).data
     }
-    private func phoneProcessMaterial() -> Data? {
+    private func phoneProcessMaterial(sketch: ExactJSON) -> Data? {
         guard phoneProcess else { return nil }
         let description = snapshot["description_ddl"]
         let composition = description["composition"].object != nil ? description["composition"] : snapshot["composition"]
@@ -1719,8 +1717,8 @@ private actor ExecutionDriver {
                      snapshot["colors"]["printed"]["plan"], snapshot["stage1_fallback_plan"]]
         let plan = plans.first { $0.object != nil } ?? .null
         return ExactJSON.object([
-            "sketch": snapshot["sketch"]["text"], "sketch_state": snapshot["sketch"]["state"],
-            "reading": description["reading_text"], "reading_state": description["reading_state"],
+            "sketch": sketch["text"], "sketch_state": sketch["state"],
+            "reading": sketch["text"], "reading_state": sketch["state"],
             "dropped": description["dropped_items"],
             "answer": composition["answer"], "targets": composition["targets"],
             "before_review": description["before_review"],

@@ -401,6 +401,8 @@ When DDL completion awaits approval, the creation panel shows the committed and 
 
 Drawing state, the next action and invalidation of the previous drawing follow the shared core step's `view`, `next` and `render_invalidated`. On restore, the host passes the saved snapshot and facts about the send mark, SVG refusal, local drawing and images, and saved revision to `pipeline_view`. A remaining send mark requires cancellation rather than resending. When `next` requests a drawing, the safe performance before completion is also drawn and saved before sending the completion request. An empty reading is saved with the core's state. The host retains the images and cancels if they are missing, displays local rendering progress and retains the existing SVG limit handling.
 
+The iPhone's sketch and reading display during drawing also uses `view.sketch`. `pending` means the result is undecided: it is not shown as a failure or written as a saved result. Once finished, the host saves the state and text returned by the core.
+
 ## 2026-10-29 Plugin v2 and saved-work migration
 
 Bundled leaves and editor reference diagnostics use the shared core. The Saijiki, completion, settings, and generation information show braced names. Portable DDL uses `inku.ddl-export.v2` and the work's locks; v1 files are refused. On startup, database migration v6 verifies a `.inku-before-v6-*.sqlite` snapshot before updating the saved DDL copies, leaves refused works intact, and writes a JSON report beside the database. Definitions, locks, Score, and SVG are retained. After v9 migration, compaction, and validation succeed, older pre-migration copies are removed.

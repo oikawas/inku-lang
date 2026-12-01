@@ -8,7 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Swift: drawing state and next actions now follow the shared core. A safe performance is drawn and saved before requesting DDL completion, and an empty description reading uses the shared `off` state.
+- Swift: drawing state and next actions now follow the shared core. A safe performance is drawn and saved before requesting DDL completion. On iPhone, this intermediate save does not finish the run, and a pending sketch remains undecided. An empty description reading uses the shared `off` state.
 
 - Android: work plugin context and DDL export and import now follow the shared core. Files with an invalid definition are rejected in full, and an empty note stays empty on import.
 

@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Server and Web: SVG size refusals in the shared pipeline now follow the shared core. The limit and the message remain the same.
-
 - Android: SVG size refusals now follow the shared core, retaining the refusal and its limit for resumption. The size-limit message remains unchanged.
 
 - Swift: pipeline SVG limit refusals now come from the shared core and retain whether the final size or intermediate budget was exceeded. The limit message is unchanged.
@@ -891,6 +889,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.450 (2026-12-01 / Build 1526)
+
+- Server and Web: SVG size refusals in the shared pipeline now follow the shared core. The limit and the message remain the same.
 
 ## v2.15.449 (2026-12-01 / Build 1525)
 

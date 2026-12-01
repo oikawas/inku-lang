@@ -1235,7 +1235,7 @@ class AndroidWorkPipeline(
         val effective = request.copy(renderSeed = request.renderSeed ?: stored.renderSeed,
             renderWild = request.renderWild ?: stored.wild,
             compositionSeed = request.compositionSeed ?: options.optionalUnsignedLong("composition_seed"))
-        val seed = effective.renderSeed ?: throw PipelineHostException("missing_render_seed")
+        val seed = effective.renderSeed ?: newRenderSeed()
         val newConfig = deriveSavedConfig(stored.config, effective, seed, language, null, false,
             stored.config.compositionSeed, ParentColorRecord(stored.config.catalogId,
                 stored.config.renderColorMaps[stored.config.catalogId], stored.config.catalogId))

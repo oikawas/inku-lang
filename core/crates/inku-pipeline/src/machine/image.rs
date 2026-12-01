@@ -911,6 +911,15 @@ mod tests {
         let head = &svg[..svg.find('>').unwrap()];
         assert!(head.contains("724") && head.contains("1024"), "{head}");
         assert_eq!(review_svg(&state, &render_request()), first);
+        let mut limited = render_request();
+        limited["max_svg_bytes"] = json!(svg.len());
+        assert_eq!(review_svg(&state, &limited), first);
+        limited["max_svg_bytes"] = json!(svg.len() - 1);
+        let refusal = review_svg(&state, &limited);
+        assert_eq!(refusal["error"], "svg_output_too_large");
+        assert_eq!(refusal["limit_bytes"], svg.len() - 1);
+        assert_eq!(refusal["measured"], "final");
+        assert!(refusal["message"].is_string() && refusal.get("svg").is_none());
         assert_eq!(
             review_svg(&started, &render_request()),
             json!({"error": "invalid_state"})

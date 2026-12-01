@@ -646,19 +646,17 @@ pub fn compile_and_render_svg_limited(
         if delivery.score.is_none() {
             return refused(joined(b"null"));
         }
-        let output = match inku_pipeline::core_boundary::render_delivery_with_svg_limit(
+        let result = inku_pipeline::core_boundary::render_delivery_with_svg_limit(
             &delivery,
             input.options.into(),
             &input.compiler,
             input.clip,
             limit,
-        ) {
+        );
+        let output = match inku_pipeline::core_boundary::finish_limited_render(result, limit) {
             Ok(output) => output,
             Err(error) => {
-                return refused(refusal(
-                    super::saved_render_error_code(&error),
-                    &error.to_string(),
-                ));
+                return refused(super::limited_render_refusal(&error));
             }
         };
         let (rendered, svg) =

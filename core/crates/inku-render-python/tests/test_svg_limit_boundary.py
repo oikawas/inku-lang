@@ -3,6 +3,7 @@
 import json
 
 import inku_render as native
+import pytest
 
 
 def _bytes(value):
@@ -141,8 +142,14 @@ def test_svg_limit_legacy_native_matches_old_metadata():
     payload = _bytes({"score": {"version": "0.9.0", "instructions": []}, "options": _options()}).decode()
     expected = native.render(payload)
     assert native.render_with_svg_limit(payload, 32 << 20) == expected
-    assert native.render_with_svg_limit(payload, 1) == expected
-    assert len(expected[0].encode()) > 1
+    size = len(expected[0].encode())
+    assert native.render_with_svg_limit(payload, size) == expected
+    with pytest.raises(ValueError) as error:
+        native.render_with_svg_limit(payload, size - 1)
+    refusal = json.loads(str(error.value))
+    assert refusal["error"] == "svg_output_too_large"
+    assert refusal["limit_bytes"] == size - 1
+    assert refusal["measured"] == "final"
 
 
 def test_svg_limit_pipeline_native_returns_raw_svg_and_unchanged_state():

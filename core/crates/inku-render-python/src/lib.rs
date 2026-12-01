@@ -114,7 +114,7 @@ fn render(py: Python<'_>, request_json: &str) -> PyResult<(String, String)> {
     })
 }
 
-/// Server-only allowance; final SVG byte acceptance belongs to the host validator.
+/// Render with a final SVG byte ceiling and an intermediate allowance.
 #[pyfunction]
 fn render_with_svg_limit(
     py: Python<'_>,
@@ -127,7 +127,13 @@ fn render_with_svg_limit(
                 PyValueError::new_err(format!("invalid render request: {error}"))
             })?;
             let output = inku_render::render::render_with_svg_limit(request, max_svg_bytes)
-                .map_err(|error| PyValueError::new_err(format!("render failed: {error}")))?;
+                .map_err(|error| {
+                    PyValueError::new_err(
+                        inku_render::render::svg_limit_refusal(&error)
+                            .map(|value| value.to_string())
+                            .unwrap_or_else(|| format!("render failed: {error}")),
+                    )
+                })?;
             let metadata = serde_json::to_string(&output.metadata).map_err(|error| {
                 PyValueError::new_err(format!("metadata serialization failed: {error}"))
             })?;

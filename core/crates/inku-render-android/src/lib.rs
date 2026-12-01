@@ -167,8 +167,7 @@ pub extern "system" fn Java_app_inku_mobile_render_NativeRenderBridge_render(
     render_java_request(env, request_json, None)
 }
 
-/// Render with the current host setting as an intermediate output allowance.
-/// The host validates final UTF-8 bytes before taking ownership of the result.
+/// Render with the current host setting as the final SVG ceiling and allowance.
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
 pub extern "system" fn Java_app_inku_mobile_render_NativeRenderBridge_renderWithSvgLimit(
@@ -195,7 +194,13 @@ fn render_java_request(
             Some(_) => return Err(BindingError::invalid("invalid SVG byte allowance")),
             None => inku_render::render::render(request),
         }
-        .map_err(|error| BindingError::state(format!("render failed: {error}")))?;
+        .map_err(|error| {
+            BindingError::state(
+                inku_render::render::svg_limit_refusal(&error)
+                    .map(|value| value.to_string())
+                    .unwrap_or_else(|| format!("render failed: {error}")),
+            )
+        })?;
         let metadata_json = serde_json::to_string(&output.metadata).map_err(|error| {
             BindingError::state(format!("metadata serialization failed: {error}"))
         })?;

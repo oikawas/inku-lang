@@ -4527,17 +4527,16 @@ fn finish_svg_limited_v2(
     max_svg_bytes: usize,
     intermediate: Option<usize>,
 ) -> Result<(StepOutput, Option<&'static str>), ProtocolError> {
-    let measured = if intermediate.is_some() {
-        Some("intermediate")
-    } else if output
-        .rendered
-        .as_ref()
-        .is_some_and(|rendered| rendered.svg.len() > max_svg_bytes)
-    {
-        Some("final")
-    } else {
-        None
-    };
+    let measured = intermediate.map(|_| "intermediate").or_else(|| {
+        output.rendered.as_ref().and_then(|rendered| {
+            match inku_render::render::check_svg_limit(&rendered.svg, max_svg_bytes) {
+                Err(inku_render::render::RenderError::SvgOutputTooLarge { measured, .. }) => {
+                    Some(measured)
+                }
+                _ => None,
+            }
+        })
+    });
     if measured.is_some() {
         let prior = prior.ok_or(ProtocolError::InternalInvariant)?;
         return Ok((

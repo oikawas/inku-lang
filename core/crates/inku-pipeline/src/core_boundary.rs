@@ -921,6 +921,22 @@ pub fn render_delivery_with_svg_limit(
     render_delivery_impl(delivery, options, compiler, clip, Some(max_svg_bytes), None)
 }
 
+/// Apply the final ceiling to a limited render without changing other errors.
+pub fn finish_limited_render(
+    result: Result<RenderOutput, BoundaryError>,
+    limit: usize,
+) -> Result<RenderOutput, BoundaryError> {
+    match result {
+        Ok(output) => {
+            inku_render::render::finish_svg_limit(Ok(output), limit).map_err(BoundaryError::Render)
+        }
+        Err(BoundaryError::Render(error)) => {
+            inku_render::render::finish_svg_limit(Err(error), limit).map_err(BoundaryError::Render)
+        }
+        Err(error) => Err(error),
+    }
+}
+
 pub fn render_delivery_instruction_prefix(
     delivery: &CompiledDelivery,
     options: RenderOptions,

@@ -149,7 +149,7 @@ pub fn image_review_svg_owned(snapshot_bytes: &[u8], request_bytes: &[u8]) -> Ve
     let answer =
         match snapshot.image_review_svg(request.options, request.clip, request.max_svg_bytes) {
             Ok(svg) => json!({ "svg": svg }),
-            Err(error) => json!({ "error": error }),
+            Err(error) => error.into_json(),
         };
     serde_json::to_vec(&answer).expect("a JSON value serializes")
 }

@@ -654,6 +654,7 @@ fn saved_render_error_code(error: &inku_pipeline::core_boundary::BoundaryError) 
         }
         RenderError::MarkTooLarge { .. } => "mark_too_large",
         RenderError::OutputTooLarge { .. } => "output_too_large",
+        RenderError::SvgOutputTooLarge { .. } => "svg_output_too_large",
         RenderError::NonFiniteSvg { .. } => "non_finite_value",
     }
 }
@@ -696,6 +697,15 @@ fn saved_render_refusal(code: &str, message: &str) -> Vec<u8> {
         .expect("two strings serialize")
 }
 
+fn limited_render_refusal(error: &inku_pipeline::core_boundary::BoundaryError) -> Vec<u8> {
+    if let inku_pipeline::core_boundary::BoundaryError::Render(render_error) = error {
+        if let Some(value) = inku_render::render::svg_limit_refusal(render_error) {
+            return serde_json::to_vec(&value).expect("SVG refusal serializes");
+        }
+    }
+    saved_render_refusal(saved_render_error_code(error), &error.to_string())
+}
+
 fn separated_saved_output(
     mut output: inku_render::types::RenderOutput,
     max_metadata_bytes: usize,
@@ -718,7 +728,7 @@ fn separated_saved_output(
 }
 
 /// Server replay transport keeps raw SVG outside bounded non-SVG JSON.
-/// The runtime value raises only intermediate allowance; the host checks final bytes.
+/// The runtime value sets the final ceiling and the minimum intermediate allowance.
 pub fn render_saved_with_svg_limit(
     input_bytes: Vec<u8>,
     max_svg_bytes: usize,
@@ -739,18 +749,16 @@ pub fn render_saved_with_svg_limit(
                 );
             }
         };
-        match inku_pipeline::core_boundary::render_saved_score_with_svg_limit(
+        let output = inku_pipeline::core_boundary::render_saved_score_with_svg_limit(
             input.request,
             &input.hard_policy,
             input.operational_budget,
             input.clip,
             max_svg_bytes,
-        ) {
+        );
+        match inku_pipeline::core_boundary::finish_limited_render(output, max_svg_bytes) {
             Ok(output) => separated_saved_output(output, MAX_SAVED_RENDER_METADATA_BYTES),
-            Err(error) => (
-                saved_render_refusal(saved_render_error_code(&error), &error.to_string()),
-                None,
-            ),
+            Err(error) => (limited_render_refusal(&error), None),
         }
     }))
     .unwrap_or_else(|_| {

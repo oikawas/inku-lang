@@ -70,6 +70,10 @@ pub enum RenderError {
     OutputTooLarge {
         allowed_bytes: usize,
     },
+    SvgOutputTooLarge {
+        limit_bytes: usize,
+        measured: &'static str,
+    },
 }
 
 impl fmt::Display for RenderError {
@@ -106,6 +110,13 @@ impl fmt::Display for RenderError {
             Self::OutputTooLarge { allowed_bytes } => write!(
                 formatter,
                 "drawn marks exceed the output allowance of {allowed_bytes} bytes"
+            ),
+            Self::SvgOutputTooLarge {
+                limit_bytes,
+                measured,
+            } => write!(
+                formatter,
+                "SVG output exceeds {limit_bytes} bytes ({measured})"
             ),
         }
     }
@@ -810,18 +821,60 @@ pub fn render(request: RenderRequest) -> Result<RenderOutput, RenderError> {
     render_with_allowance(request, OutputAllowance::default())
 }
 
-/// Render with a host's minimum intermediate output allowance.
-///
-/// The host checks the final SVG's UTF-8 bytes separately. This runtime value
-/// never changes the Score, render options, metadata or the default entry.
+/// Render with a host's final SVG ceiling and minimum intermediate allowance.
+/// This runtime value never changes the Score, options or metadata.
 pub fn render_with_svg_limit(
     request: RenderRequest,
     max_svg_bytes: usize,
 ) -> Result<RenderOutput, RenderError> {
-    render_with_allowance(
+    let result = render_with_allowance(
         request,
         OutputAllowance::default().with_minimum_base(max_svg_bytes),
-    )
+    );
+    finish_svg_limit(result, max_svg_bytes)
+}
+
+/// Apply the final UTF-8 ceiling and identify an intermediate budget refusal.
+pub fn finish_svg_limit(
+    result: Result<RenderOutput, RenderError>,
+    limit: usize,
+) -> Result<RenderOutput, RenderError> {
+    match result {
+        Ok(output) => {
+            check_svg_limit(&output.svg, limit)?;
+            Ok(output)
+        }
+        Err(RenderError::OutputTooLarge { .. }) => Err(RenderError::SvgOutputTooLarge {
+            limit_bytes: limit,
+            measured: "intermediate",
+        }),
+        other => other,
+    }
+}
+
+pub fn check_svg_limit(svg: &str, limit: usize) -> Result<(), RenderError> {
+    if svg.len() > limit {
+        Err(RenderError::SvgOutputTooLarge {
+            limit_bytes: limit,
+            measured: "final",
+        })
+    } else {
+        Ok(())
+    }
+}
+
+/// Structured refusal for limited binding entry points.
+pub fn svg_limit_refusal(error: &RenderError) -> Option<serde_json::Value> {
+    match error {
+        RenderError::SvgOutputTooLarge {
+            limit_bytes,
+            measured,
+        } => Some(serde_json::json!({
+            "error": "svg_output_too_large", "limit_bytes": limit_bytes,
+            "measured": measured, "message": error.to_string()
+        })),
+        _ => None,
+    }
 }
 
 fn render_with_allowance(
@@ -2077,11 +2130,32 @@ mod tests {
         .unwrap();
         let normal = render(request.clone()).unwrap();
         let raised = render_with_svg_limit(request.clone(), 32 << 20).unwrap();
-        let lower = render_with_svg_limit(request, 1).unwrap();
+        let exact = render_with_svg_limit(request.clone(), normal.svg.len()).unwrap();
         assert_eq!(normal, raised);
-        assert_eq!(normal, lower);
-        // The final host ceiling is not an early-render truncation rule.
-        assert!(lower.svg.len() > 1);
+        assert_eq!(normal, exact);
+        assert!(matches!(
+            render_with_svg_limit(request, 1),
+            Err(RenderError::SvgOutputTooLarge {
+                limit_bytes: 1,
+                measured: "final"
+            })
+        ));
+    }
+
+    #[test]
+    fn svg_limit_maps_intermediate_refusal_to_requested_limit() {
+        let error = finish_svg_limit(
+            Err(RenderError::OutputTooLarge {
+                allowed_bytes: 17_000_000,
+            }),
+            123,
+        )
+        .unwrap_err();
+        let value = svg_limit_refusal(&error).unwrap();
+        assert_eq!(value["error"], "svg_output_too_large");
+        assert_eq!(value["limit_bytes"], 123);
+        assert_eq!(value["measured"], "intermediate");
+        assert!(value["message"].is_string());
     }
 
     #[test]

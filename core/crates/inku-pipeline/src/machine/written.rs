@@ -34,6 +34,27 @@ use crate::image_ddl::{
 use crate::prompts::{LlmPrompt, LlmStage, PromptImage};
 use crate::protocol::{PipelineEvent, ProtocolError, ProviderFailure};
 
+pub enum ImageReviewError {
+    Protocol(ProtocolError),
+    Svg(inku_render::render::RenderError),
+}
+
+impl From<ProtocolError> for ImageReviewError {
+    fn from(error: ProtocolError) -> Self {
+        Self::Protocol(error)
+    }
+}
+
+impl ImageReviewError {
+    pub fn into_json(self) -> serde_json::Value {
+        match self {
+            Self::Protocol(error) => json!({"error": error}),
+            Self::Svg(error) => inku_render::render::svg_limit_refusal(&error)
+                .unwrap_or_else(|| json!({"error": ProtocolError::SemanticViolation})),
+        }
+    }
+}
+
 /// The effect that asks the host to draw the written DDL for the model to see.
 pub(super) const DRAW_IMAGE_REVIEW: &str = "draw_image_review";
 
@@ -802,11 +823,11 @@ impl PipelineSnapshot {
         mut options: PipelineRenderOptions,
         clip: SerializableClipPolicy,
         max_svg_bytes: Option<usize>,
-    ) -> Result<String, ProtocolError> {
+    ) -> Result<String, ImageReviewError> {
         self.validate()?;
         let (PipelinePhase::AwaitingImageReviewDrawing, Some(action)) = (&self.phase, &self.action)
         else {
-            return Err(ProtocolError::InvalidState);
+            return Err(ProtocolError::InvalidState.into());
         };
         let document: VisibleDocument = serde_json::from_value(action.payload["document"].clone())
             .map_err(|_| ProtocolError::InternalInvariant)?;
@@ -814,7 +835,7 @@ impl PipelineSnapshot {
             action.payload["width"].as_f64(),
             action.payload["height"].as_f64(),
         ) else {
-            return Err(ProtocolError::InternalInvariant);
+            return Err(ProtocolError::InternalInvariant.into());
         };
         let delivery = compile_committed(
             document.document()?,
@@ -825,13 +846,23 @@ impl PipelineSnapshot {
         options.canvas = PipelineRenderCanvas { width, height };
         options.canvas_aspect_id = self.config.compiler.host.canvas_format_id().to_owned();
         let compiler = &self.config.compiler;
-        match max_svg_bytes {
+        let result = match max_svg_bytes {
             Some(maximum) => {
                 render_delivery_with_svg_limit(&delivery, options.into(), compiler, clip, maximum)
             }
             None => render_delivery(&delivery, options.into(), compiler, clip),
-        }
-        .map(|output| output.svg)
-        .map_err(|_| ProtocolError::SemanticViolation)
+        };
+        let result = match max_svg_bytes {
+            Some(limit) => crate::core_boundary::finish_limited_render(result, limit),
+            None => result,
+        };
+        result
+            .map(|output| output.svg)
+            .map_err(|error| match error {
+                crate::core_boundary::BoundaryError::Render(
+                    error @ inku_render::render::RenderError::SvgOutputTooLarge { .. },
+                ) => ImageReviewError::Svg(error),
+                _ => ImageReviewError::Protocol(ProtocolError::SemanticViolation),
+            })
     }
 }

@@ -747,6 +747,8 @@ The same entry's `ddl_export` selects definitions matching the names and version
 
 `ddl_import` also reads legacy `inku.history_item` and two-text `inku.ddl-export.v2` records, using the persistence contract's fixed Unicode White_Space set to decide whether a body exists. A `ddl` with a body wins (`normalized_ddl` when the `ddl` key is absent); otherwise an `expanded_ddl` with a body is selected unchanged and marked `ddl_source_origin: legacy_expanded`. If neither has a body, the original null, empty, or whitespace `ddl` and its existing origin are retained. Selection does not trim, change line endings, or normalize Unicode. `ddl_export` retains a null DDL and writes `ddl_source_origin` only when it is `legacy_expanded`; other values are refused. `work_plugin_context` returns the saved or running config's `language`, the resolved history language or config language for a legacy work, and the input language for a new work.
 
+The imported words' `names` use the language automatically detected from the DDL body, falling back to the file language and then to the input fallback. Saijiki migration and the returned language continue to prefer the file language.
+
 ### 4.13 Canonical Names and Aliases
 
 A v2 definition has primary and alternate names in Japanese and English. A name may not match a core word or duplicate another name in the definition after normalization. V1 definitions remain only in saved-work locks. Their digests and saved-work locks remain unchanged. A bracketed name matching multiple locks receives `plugin_name_ambiguous`.

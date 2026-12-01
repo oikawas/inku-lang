@@ -297,11 +297,12 @@ fn ddl_import(request: &Map<String, Value>) -> ResultValue {
         return Err("ddl_export_invalid_plugin".into());
     }
     let mut names = Vec::new();
-    let lang = if language == "ja" {
-        inku_ddl::ResolvedInstructionLanguage::Ja
-    } else {
-        inku_ddl::ResolvedInstructionLanguage::En
-    };
+    let lang = inku_ddl::resolve_instruction_language(
+        ddl.as_deref().unwrap_or(""),
+        Some("auto"),
+        language,
+    )
+    .map_err(|_| "language")?;
     for item in &plugins {
         names.push(inku_pipeline::plugin_offer::primary_name(
             &definition(&item["definition"])?,

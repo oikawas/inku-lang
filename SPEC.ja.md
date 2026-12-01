@@ -385,6 +385,8 @@ Render Engine は、`JSON Score + render options + server-owned color metadata` 
 
 `ddl_import` は旧 `inku.history_item` と旧二本文の `inku.ddl-export.v2` も読み、保存契約の固定 Unicode White_Space 集合で本文の有無を判定する。`ddl`（無ければ `normalized_ddl`）に本文があれば優先し、なければ本文のある `expanded_ddl` をそのまま選び、`ddl_source_origin: legacy_expanded` とする。両方に本文がなければ元の `ddl` の null・空文字・空白を保持し、既存の由来も保持する。選択は trim・改行変換・Unicode 正規化を行わない。`ddl_export` は null の DDL を保持し、由来が `legacy_expanded` の時だけ `ddl_source_origin` を書き、それ以外の値は拒否する。`work_plugin_context` は保存・実行中の config の `language`、旧履歴では履歴の解決済み言語または config の言語、新規作品では入力言語を返す。
 
+取り込んだ語の `names` は DDL 本文の言語を自動判定し、判定できない場合はファイルの言語、さらに無ければ入力の既定言語を使う。歳時記の移行と言語の答えはファイルの言語を優先する。
+
 ### 4.13 正式名と別名
 
 v2 定義は日本語・英語それぞれの主の名と別名を持つ。名は基本語と一致できず、定義内で正規化後に重複できない。v1 の定義は保存済み作品の lock にだけ残る。v1 の digest と保存済み作品の lock は変えない。複数 lock に当たる括弧の名は `plugin_name_ambiguous` とする。

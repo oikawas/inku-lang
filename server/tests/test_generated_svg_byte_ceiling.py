@@ -56,11 +56,23 @@ class _Binding:
             "snapshot": snapshot, "events": [], "rendered": {"svg": self.svg, "metadata": {}},
         }}}).encode()
 
-    def step_with_svg_limit(self, snapshot_bytes, input_bytes, limit):
+    def saved_work(self, request_bytes):
+        request = json.loads(request_bytes)
+        snapshot_bytes = request['snapshot'].encode()
+        input_bytes = request['input'].encode()
+        limit = request['max_svg_bytes']
         self.limits.append(limit)
         result = json.loads(self.step(snapshot_bytes, input_bytes))
-        result["payload"]["result"]["rendered"]["svg"] = ""
-        return json.dumps(result).encode(), self.svg
+        if len(self.svg.encode('utf-8')) > limit:
+            result['payload']['svg_refusal'] = {'reason': 'svg_output_too_large', 'limit_bytes': limit, 'measured': 'final'}
+            result['payload']['result']['snapshot'] = json.loads(snapshot_bytes)
+            result['payload']['result']['rendered'] = None
+            svg = None
+        else:
+            result['payload']['svg_refusal'] = None
+            result['payload']['result']['rendered']['svg'] = ''
+            svg = self.svg
+        return json.dumps({'outcome': 'ok', 'envelope': result, 'svg': svg}).encode()
 
 
 def _run(monkeypatch, svg, *, context=None):
@@ -84,7 +96,7 @@ def test_oversized_fresh_svg_is_refused_before_transcript_projection_or_save(mon
     with pytest.raises(HTTPException) as refused:
         run.command({"tag": "render"})
     assert refused.value.status_code == 422
-    assert refused.value.detail["code"] == "generated_svg_too_large"
+    assert refused.value.detail["reason"] == "svg_output_too_large"
     assert refused.value.detail["limit_bytes"] == 5
     assert run.snapshot() == before
     assert run.transcript == []
@@ -212,7 +224,7 @@ def test_refusal_survives_restore_without_replacing_the_legal_core_state(tmp_pat
     context = {"result": {"svg": "<svg/>", "history_id": "legal-work"}}
     wrapper = {"snapshot": snapshot, "context": context, "rendered": legal}
     store.create_execution("author", "execution", "variation", "1", json.dumps(wrapper).encode())
-    detail = {"code": "generated_svg_too_large", "limit_bytes": limits.SVG_MIB, "limit_mib": 1}
+    detail = {"reason": "svg_output_too_large", "limit_bytes": limits.SVG_MIB, "measured": "final"}
     store.record_render_refusal("author", "execution", expected_sequence="1", detail=detail)
     stored = json.loads(store.read_execution("author", "execution").state_bytes)
     assert stored["snapshot"] == snapshot
@@ -228,6 +240,19 @@ def test_refusal_survives_restore_without_replacing_the_legal_core_state(tmp_pat
         store.record_render_refusal("another-owner", "execution", expected_sequence="1", detail=detail)
     with pytest.raises(ExecutionSnapshotConflict):
         store.record_render_refusal("author", "execution", expected_sequence="2", detail=detail)
+
+
+def test_intermediate_refusal_is_stored_without_rewriting_the_fact(tmp_path):
+    store = VariationAuthorityStore(create_engine(f"sqlite:///{tmp_path / 'intermediate.db'}"))
+    store.install_schema()
+    snapshot = _snapshot()
+    wrapper = {"snapshot": snapshot, "context": {}, "rendered": None}
+    store.create_execution("author", "execution", "variation", "1", json.dumps(wrapper).encode())
+    detail = {"reason": "svg_output_too_large", "limit_bytes": limits.SVG_MIB, "measured": "intermediate"}
+    store.record_render_refusal("author", "execution", expected_sequence="1", detail=detail)
+    stored = json.loads(store.read_execution("author", "execution").state_bytes)
+    assert stored["snapshot"] == snapshot
+    assert stored["context"]["svg_refusal"] == detail
 
 
 @pytest.mark.parametrize("common", ["_render_score_svg", "_render_with_metadata"])
@@ -270,7 +295,7 @@ def test_stored_display_is_exact_but_fresh_history_profile_is_checked(monkeypatc
 
 
 def test_stream_refusal_keeps_status_and_detail_and_has_no_done(monkeypatch):
-    detail = {"code": "generated_svg_too_large", "limit_mib": 1, "limit_bytes": limits.SVG_MIB}
+    detail = {"reason": "svg_output_too_large", "limit_bytes": limits.SVG_MIB, "measured": "final"}
 
     def events(*_):
         yield {"event": "stage1", "ddl": "a circle"}
@@ -291,7 +316,7 @@ def test_async_refusal_is_422_after_cache_eviction_and_restore(tmp_path):
     store = VariationAuthorityStore(create_engine(f"sqlite:///{tmp_path / 'async-refusal.db'}"))
     store.install_schema()
     snapshot = {**_snapshot(), "config": {}}
-    detail = {"code": "generated_svg_too_large", "limit_mib": 1, "limit_bytes": limits.SVG_MIB}
+    detail = {"reason": "svg_output_too_large", "limit_bytes": limits.SVG_MIB, "measured": "final"}
     wrapper = {"snapshot": snapshot, "context": {"result": {"svg": "<svg/>"}}, "rendered": {"svg": "<svg/>"}}
     store.create_execution("author", "execution", "variation", "1", json.dumps(wrapper).encode())
     store.record_render_refusal("author", "execution", expected_sequence="1", detail=detail)
@@ -347,7 +372,7 @@ def test_compact_replay_checks_before_hash_or_result_projection(monkeypatch):
 
 def test_missing_native_safety_capability_does_not_fall_back(monkeypatch):
     run, saved = _run(monkeypatch, "abc")
-    run.binding.step_with_svg_limit = None
+    run.binding.saved_work = None
     with pytest.raises(HTTPException) as refused:
         run.command({"tag": "render"})
     assert refused.value.status_code == 503

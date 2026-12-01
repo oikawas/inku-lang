@@ -16,10 +16,15 @@ test('expired uploads and failed image decoding tell the author how to select a 
 
 test('SVG save refusal names the actual configured ceiling in both languages', () => {
 	const detail = { code: 'generated_svg_too_large', limit_mib: 7, limit_bytes: 7 * 1024 * 1024 };
+	const coreDetail = { reason: 'svg_output_too_large', limit_bytes: 7 * 1024 * 1024, measured: 'final' };
+	const legacyDetail = { code: 'svg_too_large', limit_bytes: 7 * 1024 * 1024 };
 	assert.equal(describeApiErrorDetail(detail, 422, ja), 'SVGが設定上限（7 MiB）を超えたため、この作品は保存されませんでした。');
 	assert.equal(describeApiErrorDetail(detail, 422, en), 'The SVG exceeded the configured limit (7 MiB), so this work was not saved.');
 	assert.equal(describeApiErrorDetail({ ...detail, limit_mib: 32 }, 422, ja), ja.errorGeneratedSvgTooLarge(32));
 	for (const strings of [ja, en]) {
+		assert.equal(describeApiErrorDetail(coreDetail, 422, strings), strings.errorGeneratedSvgTooLarge(7));
+		assert.equal(describeApiErrorDetail({ ...coreDetail, measured: 'intermediate' }, 422, strings), strings.errorGeneratedSvgTooLarge(7));
+		assert.equal(describeApiErrorDetail(legacyDetail, 422, strings), strings.errorGeneratedSvgTooLarge(7));
 		assert.equal(describeApiErrorDetail({ code: 'svg_limit_binding_unavailable' }, 503, strings), strings.errorSvgLimitBindingUnavailable);
 		assert.equal(describeApiErrorDetail({ code: 'output_too_large' }, 422, strings), strings.errorScoreNotRenderable(strings.renderRefusalReason('output_too_large')));
 		assert.equal(describeApiErrorDetail('score is invalid: bad', 422, strings), strings.errorScoreInvalid('bad'));

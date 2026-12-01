@@ -2052,7 +2052,7 @@ Score 0.10の`arrangement.resolved`（recipe・anchor・domain）は群れの置
 
 Serverの「設定 → 制限値 → SVG出力」で、生成する1作品のSVG上限を1〜32 MiBの整数で設定する。既定・推奨は12 MiB。1 MiBは1,048,576 bytes、既定値は12,582,912 bytes、最大値は33,554,432 bytesである。設定は管理者が保存し、未設定の環境は12 MiBを使う。範囲外の整数は1または32へ補正され、既定値への復元は12へ戻る。小数・非数値・真偽値の更新は受け付けない。
 
-描画capacityを取得してSVG生成を始める直前に現在値を一度読み、同じ描画ではその値を使う。SVG文字列のUTF-8 byte数が上限と同じなら許可し、大きい場合だけHTTP 422の`generated_svg_too_large`で拒否する。応答の`limit_mib`と`limit_bytes`は実際に適用した値を示す。paint streamは既存のerror eventで同じstatusとdetailを返す。超過結果を成功本文・done・transcript・実行状態のSVG・履歴へ渡さず、その描画試行のartifact・thumbnail・生成数の副作用を止める。拒否の安全なdetailだけを残し、以前の合法な描画を今回の成功として返さない。以前の合法な履歴・中間描画は保持する。
+描画capacityを取得してSVG生成を始める直前に現在値を一度読み、同じ描画ではその値を使う。共有 pipeline は `step_svg_limited_v2` の拒否を HTTP 422 の `{reason: "svg_output_too_large", limit_bytes, measured}` として保存・返却する。最終 SVG が上限と同じなら許可し、上限を越える時、または中間描画予算を越える時に拒否する。それ以外の Server 描画経路は従来の `generated_svg_too_large` と `limit_mib`・`limit_bytes` を使う。paint streamは既存のerror eventで同じstatusとdetailを返す。超過結果を成功本文・done・transcript・実行状態のSVG・履歴へ渡さず、その描画試行のartifact・thumbnail・生成数の副作用を止める。拒否の安全なdetailだけを残し、以前の合法な描画を今回の成功として返さない。以前の合法な履歴・中間描画は保持する。
 
 墨の数の上限と独立したServerの出力安全設定であり、作品の`render_limits`・Score・resource policy・render identityには含めない。requestや保存作品の値で現在のSVG上限を上げられない。通常描画、バッチ、legacy/compact Scoreの再描画、editable/compat/liveの新規描画に同じ規則を適用する。保存済みdisplay SVGとidempotencyによる保存済み取得には遡及適用せず、既存のbyteをそのまま返す。許可されたSVG・metadata・seed・hashは変えない。切り詰め・圧縮・分割・自動再試行・墨数の自動削減は行わない。
 

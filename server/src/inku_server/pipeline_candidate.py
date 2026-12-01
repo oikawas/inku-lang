@@ -236,6 +236,7 @@ class PipelineBinding:
             version_report = module.pipeline_version_report
             self.step = module.pipeline_step
             self.step_with_svg_limit = getattr(module, "pipeline_step_with_svg_limit", None)
+            self.saved_work = module.pipeline_saved_work
             self.canvas_registry = json.loads(module.pipeline_canvas_registry())
             self.resolve_palette = module.pipeline_resolve_palette
             self.render_saved = module.pipeline_render_saved
@@ -345,7 +346,7 @@ class CandidateExecution:
                 raise CandidateHostError("execution_not_started")
             if self._pending_host_failure is not None:
                 raise CandidateHostError(self._pending_host_failure)
-            previous_context = self.context
+            previous_context = dict(self.context)
             if payload["tag"] == "cancel" and self.context.get("send_mark"):
                 self.context = {**self.context}
                 self.context.pop("send_mark", None)
@@ -359,8 +360,11 @@ class CandidateExecution:
             try:
                 with self._track_render() if payload["tag"] == "render" else nullcontext():
                     return self._advance(payload)
-            except Exception:
+            except Exception as error:
                 self.context = previous_context
+                refusal = getattr(error, "detail", None)
+                if isinstance(refusal, dict) and refusal.get("reason") == "svg_output_too_large":
+                    self.context["svg_refusal"] = refusal
                 raise
 
     def restore(self, snapshot: dict, *, rendered: dict | None = None) -> None:
@@ -622,28 +626,34 @@ class CandidateExecution:
         if payload.get("tag") == "render":
             from .api_core.rendering import (
                 _generated_svg_limit_bytes,
-                _svg_limit_binding_unavailable, _validate_generated_svg,
+                _svg_limit_binding_unavailable,
             )
-            render_step = getattr(self.binding, "step_with_svg_limit", None)
+            render_step = getattr(self.binding, "saved_work", None)
             if not callable(render_step):
                 raise _svg_limit_binding_unavailable()
             # command() holds the render capacity around the run's lock.
             svg_limit = _generated_svg_limit_bytes()
-            output_bytes, svg = render_step(snapshot_bytes, input_bytes, svg_limit)
-            if svg is not None:
+            answer = json.loads(render_step(_bytes({"action": "step_svg_limited_v2",
+                "snapshot": snapshot_bytes.decode(), "input": input_bytes.decode(), "max_svg_bytes": svg_limit})))
+            if answer.get("outcome") != "ok":
+                raise CandidateHostError(answer.get("reason") or "invalid_render_boundary")
+            output = answer["envelope"]
+            svg = answer["svg"]
+            refusal = output.get("payload", {}).get("svg_refusal")
+            if refusal is not None:
                 from fastapi import HTTPException
-                try:
-                    _validate_generated_svg(svg, svg_limit)
-                except HTTPException as error:
-                    self.context["svg_refusal"] = error.detail
-                    if self.on_render_refusal is not None:
-                        self.on_render_refusal(state, error.detail)
-                    raise
+                if self.on_render_refusal is not None:
+                    self.on_render_refusal(state, refusal)
+                self.context["svg_refusal"] = refusal
+                raise HTTPException(status_code=422, detail=refusal)
+            output_bytes = _bytes(output)
         else:
             output_bytes = self.binding.step(snapshot_bytes, input_bytes)
+            if len(output_bytes) > limits["max_output_bytes"]:
+                raise CandidateHostError("transport_size_limit")
+            output = json.loads(output_bytes)
         if len(output_bytes) > limits["max_output_bytes"]:
             raise CandidateHostError("transport_size_limit")
-        output = json.loads(output_bytes)
         if output["kind"] == "error":
             raise CandidateHostError(output["payload"]["code"])
         result = output["payload"]["result"]

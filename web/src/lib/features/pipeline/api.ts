@@ -132,7 +132,9 @@ export type PipelineOptions = {
 };
 
 export type PipelineErrorDetail = {
-	code: string;
+	code?: string;
+	reason?: string;
+	measured?: 'final' | 'intermediate';
 	limit_mib?: number;
 	limit_bytes?: number;
 	message?: string;
@@ -152,7 +154,7 @@ export class PipelineApiError extends Error {
 	readonly detail: PipelineErrorDetail;
 
 	constructor(status: number, detail: PipelineErrorDetail) {
-		super(detail.message ?? detail.code);
+		super(detail.message ?? detail.code ?? detail.reason);
 		this.name = 'PipelineApiError';
 		this.status = status;
 		this.detail = detail;

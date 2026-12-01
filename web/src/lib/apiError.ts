@@ -99,6 +99,10 @@ export function describeApiErrorDetail(detail: unknown, status: number, strings:
 	if (typeof detail === 'string' && detail) return detail;
 
 	const structured = object(detail);
+	if ((structured?.reason === 'svg_output_too_large' || structured?.code === 'svg_too_large')
+		&& typeof structured.limit_bytes === 'number' && Number.isFinite(structured.limit_bytes)) {
+		return strings.errorGeneratedSvgTooLarge(structured.limit_bytes / 1048576);
+	}
 	if (structured?.code === 'generated_svg_too_large' && typeof structured.limit_mib === 'number' && Number.isFinite(structured.limit_mib)) {
 		return strings.errorGeneratedSvgTooLarge(structured.limit_mib);
 	}

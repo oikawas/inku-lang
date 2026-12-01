@@ -1276,11 +1276,11 @@ class VariationAuthorityStore:
         from ..limits import SVG_MIB, SVG_LIMIT_MIN_MIB, SVG_LIMIT_MAX_MIB
 
         size = detail.get("limit_bytes")
-        if (detail.get("code") != "generated_svg_too_large" or type(size) is not int
+        if (detail.get("reason") != "svg_output_too_large" or type(size) is not int
                 or not SVG_LIMIT_MIN_MIB * SVG_MIB <= size <= SVG_LIMIT_MAX_MIB * SVG_MIB
-                or size % SVG_MIB or detail.get("limit_mib") != size / SVG_MIB):
+                or size % SVG_MIB or detail.get("measured") not in {"final", "intermediate"}):
             raise VariationAuthorityAdapterError("invalid SVG refusal detail")
-        safe = {"code": "generated_svg_too_large", "limit_bytes": size, "limit_mib": size // SVG_MIB}
+        safe = {"reason": "svg_output_too_large", "limit_bytes": size, "measured": detail["measured"]}
         expected_sequence, _ = _decimal_u64(expected_sequence, "expected execution sequence")
         with self.engine.begin() as connection:
             row = connection.execute(select(pipeline_candidate_executions).where(

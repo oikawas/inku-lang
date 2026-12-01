@@ -769,6 +769,8 @@ class PipelineService:
         except Exception as error:
             _logger.exception("pipeline_job_failed execution_id=%s", run.view()["execution_id"])
             detail = error.detail if isinstance(error, HTTPException) else None
+            if isinstance(detail, dict) and detail.get("reason") == "svg_output_too_large":
+                return
             code = detail.get("code") if isinstance(detail, dict) else getattr(error, "code", None)
             if not isinstance(code, str) or not code:
                 code = str(error) if isinstance(error, CandidateHostError) else "pipeline_effect_failed"

@@ -19,10 +19,10 @@ class CanvasFitPipelineTest {
         val starts = mutableListOf<JSONObject>()
         var commits = 0
         val binding = object : SharedPipelineBinding by NativePipelineBridge {
-            override fun stepSvgLimited(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput {
+            override fun stepSvgLimitedV2(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput {
                 val payload = JSONObject(inputEnvelopeBytes.decodeToString()).getJSONObject("payload")
                 if (payload.optString("tag") == "start") starts += payload
-                return NativePipelineBridge.stepSvgLimited(snapshotBytes, inputEnvelopeBytes, maxSvgBytes)
+                return NativePipelineBridge.stepSvgLimitedV2(snapshotBytes, inputEnvelopeBytes, maxSvgBytes)
             }
         }
         private val executions = mutableMapOf<String, ByteArray>()

@@ -157,10 +157,10 @@ class ImageDdlPipelineTest {
         val starts = mutableListOf<JSONObject>()
         val reviewSvgs = mutableListOf<String>()
         val binding = object : SharedPipelineBinding by NativePipelineBridge {
-            override fun stepSvgLimited(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput {
+            override fun stepSvgLimitedV2(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput {
                 val payload = JSONObject(inputEnvelopeBytes.decodeToString()).getJSONObject("payload")
                 if (payload.optString("tag") == "start") starts += payload
-                val result = NativePipelineBridge.stepSvgLimited(snapshotBytes, inputEnvelopeBytes, maxSvgBytes)
+                val result = NativePipelineBridge.stepSvgLimitedV2(snapshotBytes, inputEnvelopeBytes, maxSvgBytes)
                 currentPromptId = runCatching { JSONObject(result.jsonBytes.decodeToString())
                     .getJSONObject("payload").getJSONObject("result").getJSONObject("snapshot")
                     .getJSONObject("action").getJSONObject("payload").getJSONObject("prompt").getString("prompt_id") }.getOrNull()

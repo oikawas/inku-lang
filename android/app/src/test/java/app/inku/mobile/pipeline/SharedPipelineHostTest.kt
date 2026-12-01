@@ -323,10 +323,17 @@ class SharedPipelineHostTest {
         var svg = boundarySvg
         val allowances = mutableListOf<Long>()
         val binding = object : SharedPipelineBinding by scripted {
-            override fun stepSvgLimited(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput {
+            override fun stepSvgLimitedV2(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput {
                 allowances += maxSvgBytes
                 val output = JSONObject(scripted.step(snapshotBytes, inputEnvelopeBytes).toString(Charsets.UTF_8))
                 val rendered = output.getJSONObject("payload").getJSONObject("result").optJSONObject("rendered")
+                if (rendered != null && svg.toByteArray().size > maxSvgBytes) {
+                    val result = output.getJSONObject("payload").getJSONObject("result")
+                    result.put("snapshot", JSONObject(snapshotBytes.decodeToString())).put("events", JSONArray()).remove("rendered")
+                    output.getJSONObject("payload").put("svg_refusal", JSONObject().put("reason", "svg_output_too_large")
+                        .put("limit_bytes", maxSvgBytes).put("measured", "final"))
+                    return NativeSvgOutput(output.toString().encodeToByteArray(), null)
+                }
                 rendered?.put("svg", "")
                 return NativeSvgOutput(output.toString().encodeToByteArray(), if (rendered != null) svg else null)
             }
@@ -345,17 +352,27 @@ class SharedPipelineHostTest {
         val ready = host.start(startRequest(PipelineAuthoring.DirectDdl("place one circle.")))
         val success = host.command(OWNER, ready.executionId, render)
         assertEquals(boundarySvg, JSONObject(success.renderedJson!!).getString("svg"))
+        val beforeRefusal = host.snapshotJson(OWNER, ready.executionId)
         svg += "!"
         val refused = host.command(OWNER, ready.executionId, render)
         assertEquals("failed", refused.phaseTag)
         assertEquals("svg_output_too_large", refused.phaseReason)
         assertTrue(refused.terminal)
         assertFalse(refused.busy)
+        assertEquals(false, refused.coreCanCancel)
+        assertEquals(true, refused.coreCanResume)
+        assertEquals(true, refused.coreLogClosed)
+        assertFalse("the interrupted-send cancel button is not shown", refused.interruptedSend)
+        val display = app.inku.mobile.ui.pipelineStatusPresentation(InkuUiState(pipelineView = refused), app.inku.mobile.ui.i18n.InkuStringsJa)
+        assertTrue(display.canResume)
+        assertEquals(app.inku.mobile.ui.i18n.InkuStringsJa.svgOutputTooLarge(1), display.attentionText)
         assertNull(refused.renderedJson)
         assertEquals(1, refused.svgOutputLimitMiB)
         assertEquals(0, safeSaves)
         val stored = JSONObject(executions.load(OWNER, ready.executionId)!!.toString(Charsets.UTF_8))
-        assertTrue(stored.getBoolean("svg_output_failure"))
+        assertEquals("svg_output_too_large", stored.getJSONObject("svg_refusal").getString("reason"))
+        assertEquals("final", stored.getJSONObject("svg_refusal").getString("measured"))
+        assertEquals(beforeRefusal, newHost().snapshotJson(OWNER, ready.executionId))
         assertFalse(stored.has("rendered_json"))
         val calls = allowances.size
         val restored = newHost().restore(OWNER, ready.executionId)
@@ -363,6 +380,12 @@ class SharedPipelineHostTest {
         assertEquals(1, restored.svgOutputLimitMiB)
         assertNull(restored.renderedJson)
         assertEquals(calls, allowances.size)
+        executions.useLegacySvgFailure(OWNER, ready.executionId)
+        assertEquals("svg_output_too_large", newHost().restore(OWNER, ready.executionId).phaseReason)
+        val refusedAgain = newHost().command(OWNER, ready.executionId, render)
+        assertEquals("svg_output_too_large", refusedAgain.phaseReason)
+        assertEquals(false, refusedAgain.coreCanCancel)
+        assertFalse(refusedAgain.interruptedSend)
         limit *= 2
         assertEquals(1, newHost().restore(OWNER, ready.executionId).svgOutputLimitMiB)
         assertTrue(app.inku.mobile.ui.pipelineAttentionText("svg_output_too_large", null,
@@ -373,7 +396,7 @@ class SharedPipelineHostTest {
         assertEquals(limit, allowances.last())
         assertEquals(0, safeSaves)
         assertEquals(CONFIG.toString(), JSONObject(newHost().snapshotJson(OWNER, ready.executionId)).getJSONObject("config").toString())
-        assertFalse(JSONObject(executions.load(OWNER, ready.executionId)!!.toString(Charsets.UTF_8)).getBoolean("svg_output_failure"))
+        assertFalse(JSONObject(executions.load(OWNER, ready.executionId)!!.toString(Charsets.UTF_8)).has("svg_refusal"))
 
         val exportAllowances = mutableListOf<Long>()
         val exportBinding = object : SharedPipelineBinding by ScriptedBinding() {
@@ -405,6 +428,30 @@ class SharedPipelineHostTest {
         assertEquals(32, policy.storedMiB("""{"value":33554432}"""))
         listOf("{}", "broken", """{"value":33554433}""", """{"value":12582912.0}""", """{"value":"12582912"}""")
             .forEach { assertEquals(12, policy.storedMiB(it)) }
+    }
+
+    @Test
+    fun maxSizeSvgJsonPassesThroughHost() = runBlocking {
+        val scripted = ScriptedBinding()
+        val wire = object : SharedPipelineBinding by scripted {
+            override fun savedWork(inputBytes: ByteArray): ByteArray {
+                val req = JSONObject(inputBytes.decodeToString())
+                val snapshot = if (req.isNull("snapshot")) ByteArray(0) else req.getString("snapshot").encodeToByteArray()
+                val envelope = JSONObject(scripted.step(snapshot, req.getString("input").encodeToByteArray()).decodeToString())
+                val rendered = envelope.getJSONObject("payload").getJSONObject("result").optJSONObject("rendered")
+                val svg = if (rendered != null) "<svg>" + "x".repeat(32 * 1024 * 1024 - 11) + "</svg>" else null
+                return JSONObject().put("outcome", "ok").put("envelope", envelope).put("svg", svg ?: JSONObject.NULL)
+                    .toString().encodeToByteArray()
+            }
+            override fun stepSvgLimitedV2(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput {
+                return super<SharedPipelineBinding>.stepSvgLimitedV2(snapshotBytes, inputEnvelopeBytes, maxSvgBytes)
+            }
+        }
+        val store = MemoryExecutionStore()
+        val h = host(wire, RecordingEffectProvider(), RecordingCommitStore(), store)
+        val ready = h.start(startRequest(PipelineAuthoring.DirectDdl("place one circle.")))
+        val result = h.command(OWNER, ready.executionId, PipelineCommand.Render("{}", "{}"))
+        assertEquals(32 * 1024 * 1024, JSONObject(result.renderedJson!!).getString("svg").length)
     }
 
     @Test
@@ -1491,11 +1538,22 @@ class SharedPipelineHostTest {
             states[key] = current.first to state.toString().encodeToByteArray()
         }
 
+        fun useLegacySvgFailure(ownerId: String, executionId: String) {
+            val key = "$ownerId:$executionId"; val current = states.getValue(key)
+            val state = JSONObject(current.second.decodeToString())
+            val refusal = state.getJSONObject("svg_refusal")
+            state.remove("svg_refusal")
+            state.put("svg_output_failure", true).put("svg_output_failure_limit_bytes", refusal.getLong("limit_bytes"))
+            states[key] = current.first to state.toString().encodeToByteArray()
+        }
+
         override suspend fun load(ownerId: String, executionId: String): ByteArray? =
             states["$ownerId:$executionId"]?.second?.copyOf()
     }
 
     private class ScriptedBinding(private val uniqueExecutions: Boolean = false) : SharedPipelineBinding {
+        override fun stepSvgLimitedV2(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray, maxSvgBytes: Long) =
+            NativeSvgOutput(step(snapshotBytes, inputEnvelopeBytes), null)
         val inputs = mutableListOf<JSONObject>()
         /** The shared label cut, scripted; the rule itself is tested in Rust. */
         var labelCut: (String) -> String = { it }

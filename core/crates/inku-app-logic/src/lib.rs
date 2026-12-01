@@ -81,22 +81,6 @@ pub fn step_bytes(snapshot_bytes: &[u8], input_envelope_bytes: &[u8]) -> Vec<u8>
     .unwrap_or_else(|_| error_bytes(ProtocolError::InternalInvariant))
 }
 
-/// Rust helper for the Server's CPython binding; existing UniFFI/JNI calls stay unchanged.
-pub fn step_with_svg_limit(
-    snapshot_bytes: &[u8],
-    input_envelope_bytes: &[u8],
-    max_svg_bytes: usize,
-) -> (Vec<u8>, Option<String>) {
-    catch_unwind(AssertUnwindSafe(|| {
-        inku_pipeline::byte_envelope::step_owned_with_svg_limit(
-            snapshot_bytes,
-            input_envelope_bytes,
-            max_svg_bytes,
-        )
-    }))
-    .unwrap_or_else(|_| (error_bytes(ProtocolError::InternalInvariant), None))
-}
-
 /// Native hosts receive raw SVG independently of bounded metadata JSON.
 /// Validate its UTF-8 size before adopting the returned snapshot or result.
 #[derive(Debug)]
@@ -121,18 +105,6 @@ pub(crate) fn native_svg_limit(max_svg_bytes: u64) -> Result<usize, NativeSvgOut
         });
     }
     Ok(max_svg_bytes as usize)
-}
-
-/// Advance without escaping the SVG into the output JSON envelope.
-pub fn step_svg_limited(
-    snapshot_bytes: Vec<u8>,
-    input_envelope_bytes: Vec<u8>,
-    max_svg_bytes: u64,
-) -> NativeSvgOutput {
-    match native_svg_limit(max_svg_bytes) {
-        Ok(limit) => step_with_svg_limit(&snapshot_bytes, &input_envelope_bytes, limit).into(),
-        Err(refusal) => refusal,
-    }
 }
 
 /// Report the provider attempt in flight for a stored snapshot, so a host can
@@ -854,10 +826,7 @@ mod tests {
     #[test]
     fn svg_limit_native_entries_reject_unbounded_allowances_without_svg() {
         for limit in [0, inku_svg_raster::MAX_SVG_BYTES as u64 + 1, u64::MAX] {
-            let outputs = [
-                step_svg_limited(vec![], vec![], limit),
-                render_saved_svg_limited(vec![], limit),
-            ];
+            let outputs = [render_saved_svg_limited(vec![], limit)];
             for output in outputs {
                 assert!(output.svg.is_none());
                 let value: serde_json::Value = serde_json::from_slice(&output.json_bytes).unwrap();

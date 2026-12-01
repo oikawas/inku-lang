@@ -212,25 +212,6 @@ fn pipeline_step<'py>(
     })
 }
 
-/// Return bounded envelope JSON and any newly rendered SVG as separate values.
-#[pyfunction]
-fn pipeline_step_with_svg_limit<'py>(
-    py: Python<'py>,
-    snapshot_bytes: &Bound<'py, PyBytes>,
-    input_bytes: &Bound<'py, PyBytes>,
-    max_svg_bytes: usize,
-) -> PyResult<(Bound<'py, PyBytes>, Option<String>)> {
-    catch_python_panic(|| {
-        Ok({
-            let snapshot = snapshot_bytes.as_bytes();
-            let input = input_bytes.as_bytes();
-            let (output, svg) =
-                py.detach(|| inku_app_logic::step_with_svg_limit(snapshot, input, max_svg_bytes));
-            (PyBytes::new(py, &output), svg)
-        })
-    })
-}
-
 /// Report the provider attempt in flight for a stored pipeline snapshot.
 #[pyfunction]
 fn pipeline_provider_attempt<'py>(
@@ -1007,7 +988,6 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(pipeline_line_animation, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_canvas_registry, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_step, module)?)?;
-    module.add_function(wrap_pyfunction!(pipeline_step_with_svg_limit, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_provider_attempt, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_run_progress, module)?)?;
     module.add_function(wrap_pyfunction!(pipeline_resolve_palette, module)?)?;

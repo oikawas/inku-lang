@@ -235,7 +235,6 @@ class PipelineBinding:
             module = importlib.import_module("inku_render")
             version_report = module.pipeline_version_report
             self.step = module.pipeline_step
-            self.step_with_svg_limit = getattr(module, "pipeline_step_with_svg_limit", None)
             self.saved_work = module.pipeline_saved_work
             self.canvas_registry = json.loads(module.pipeline_canvas_registry())
             self.resolve_palette = module.pipeline_resolve_palette

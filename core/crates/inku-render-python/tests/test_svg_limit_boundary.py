@@ -98,9 +98,14 @@ def _envelope(snapshot, payload):
 def _step(snapshot, payload):
     input_bytes = _envelope(snapshot, payload)
     snapshot_bytes = _bytes(snapshot) if snapshot else b""
-    result_bytes, svg = native.pipeline_step_with_svg_limit(snapshot_bytes, input_bytes, 32 << 20)
-    result = json.loads(result_bytes)
+    answer = json.loads(native.pipeline_saved_work(_bytes({
+        "action": "step_svg_limited_v2", "snapshot": snapshot_bytes.decode() if snapshot_bytes else None,
+        "input": input_bytes.decode(), "max_svg_bytes": 32 << 20,
+    })))
+    assert answer["outcome"] == "ok", answer
+    result, svg = answer["envelope"], answer["svg"]
     assert result["kind"] == "output", result
+    assert result["payload"]["svg_refusal"] is None
     return result["payload"]["result"], svg, input_bytes
 
 
@@ -112,7 +117,7 @@ def _ready_snapshot():
             "protocol_version": "inku.variation-authority.v1", "revision": "0",
             "origin": "user_authored_ddl", "authority": "ddl_authoritative",
         },
-        "authoring": {"tag": "direct_ddl", "source": "Example.Circle."},
+        "authoring": {"tag": "direct_ddl", "source": "Place one red circle at center."},
     })
     assert svg is None
     assert json.loads(native.pipeline_step(b"", input_bytes))["payload"]["result"] == pending
@@ -149,8 +154,24 @@ def test_svg_limit_pipeline_native_returns_raw_svg_and_unchanged_state():
     assert svg == old["rendered"]["svg"]
     result["rendered"]["svg"] = svg
     assert result == old
-    error_bytes, svg = native.pipeline_step_with_svg_limit(b"", b"{", 32 << 20)
-    assert json.loads(error_bytes)["kind"] == "error" and svg is None
+    error = json.loads(native.pipeline_saved_work(_bytes({
+        "action": "step_svg_limited_v2", "snapshot": None, "input": "{", "max_svg_bytes": 32 << 20,
+    })))
+    assert error["outcome"] == "ok" and error["envelope"]["kind"] == "error" and error["svg"] is None
+    size = len(svg.encode("utf-8"))
+    for limit, refused in ((size, False), (size - 1, True)):
+        answer = json.loads(native.pipeline_saved_work(_bytes({
+            "action": "step_svg_limited_v2", "snapshot": _bytes(snapshot).decode(),
+            "input": input_bytes.decode(), "max_svg_bytes": limit,
+        })))
+        assert answer["outcome"] == "ok"
+        refusal = answer["envelope"]["payload"]["svg_refusal"]
+        if refused:
+            assert refusal == {"reason": "svg_output_too_large", "limit_bytes": limit, "measured": "final"}
+            assert answer["svg"] is None
+            assert answer["envelope"]["payload"]["result"]["snapshot"] == snapshot
+        else:
+            assert refusal is None and answer["svg"] == svg
 
 
 def test_svg_limit_saved_native_matches_old_metadata():

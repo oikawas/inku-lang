@@ -260,11 +260,6 @@ public enum InkuCore {
         InkuCoreBindings.displayTiles(window: window.binding, side: side).map(DisplayRegion.init)
     }
 
-    public static func stepSvgLimited(snapshot: Data, input: Data, maxSvgBytes: UInt64) -> (json: Data, svg: String?) {
-        let output = InkuCoreBindings.stepSvgLimited(snapshotBytes: snapshot, inputEnvelopeBytes: input, maxSvgBytes: maxSvgBytes)
-        return (output.jsonBytes, output.svg)
-    }
-
     public static func providerAttempt(snapshot: Data) -> Data {
         InkuCoreBindings.providerAttempt(snapshotBytes: snapshot)
     }

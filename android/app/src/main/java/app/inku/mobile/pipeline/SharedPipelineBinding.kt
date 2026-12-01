@@ -13,8 +13,6 @@ interface SharedPipelineBinding {
     fun resolvePalette(inputBytes: ByteArray): ByteArray
     fun resolveMacroCatalog(inputBytes: ByteArray): ByteArray
     fun renderSaved(inputBytes: ByteArray): ByteArray
-    fun stepSvgLimited(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput =
-        NativeSvgOutput(step(snapshotBytes, inputEnvelopeBytes), null)
     fun stepSvgLimitedV2(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput {
         val request = JSONObject().put("action", "step_svg_limited_v2")
             .put("snapshot", if (snapshotBytes.isEmpty()) JSONObject.NULL else snapshotBytes.decodeToString())

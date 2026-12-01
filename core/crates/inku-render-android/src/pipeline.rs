@@ -65,23 +65,6 @@ fn native_svg_output(
 
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
-pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_stepSvgLimited(
-    env: JNIEnv<'_>,
-    _receiver: JObject<'_>,
-    snapshot: JByteArray<'_>,
-    input: JByteArray<'_>,
-    max_svg_bytes: jlong,
-) -> jobject {
-    jni_boundary(env, null_mut(), |env| {
-        let snapshot = read_bytes(env, snapshot)?;
-        let input = read_bytes(env, input)?;
-        let output = inku_app_logic::step_svg_limited(snapshot, input, max_svg_bytes as u64);
-        native_svg_output(env, output)
-    })
-}
-
-#[unsafe(no_mangle)]
-#[allow(non_snake_case)]
 pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_renderSavedSvgLimited(
     env: JNIEnv<'_>,
     _receiver: JObject<'_>,

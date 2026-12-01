@@ -16,7 +16,6 @@ object NativePipelineBridge : SharedPipelineBinding {
     external override fun resolvePalette(inputBytes: ByteArray): ByteArray
     external override fun resolveMacroCatalog(inputBytes: ByteArray): ByteArray
     external override fun renderSaved(inputBytes: ByteArray): ByteArray
-    external override fun stepSvgLimited(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput
     external override fun renderSavedSvgLimited(inputBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput
     external override fun explainPluginDiagnostics(inputBytes: ByteArray): ByteArray
     external override fun recompose(inputBytes: ByteArray): ByteArray

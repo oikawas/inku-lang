@@ -191,8 +191,10 @@ def _wait_for(
 
 
 def test_hole_provider_runs_after_current_safe_render_is_persisted(monkeypatch) -> None:
+    from inku_server import db
     from inku_server.api_core import rendering
 
+    monkeypatch.setattr(db, "require_background_write", lambda: None)
     monkeypatch.setattr(rendering, "_generated_svg_limit_bytes", lambda: 12 * 1024 * 1024)
     order: list[str] = []
     record = {"schema": "inku.completion-ranges.v1", "ranges": [{"opaque": "kept"}]}
@@ -201,13 +203,20 @@ def test_hole_provider_runs_after_current_safe_render_is_persisted(monkeypatch) 
         canvas_registry = {"registry": {"formats": []}}
 
         @classmethod
-        def step_with_svg_limit(cls, snapshot_bytes, input_bytes, _limit):
-            result = json.loads(cls.step(snapshot_bytes, input_bytes))
-            rendered = result["payload"]["result"]["rendered"]
+        def saved_work(cls, request_bytes):
+            request = json.loads(request_bytes)
+            assert request["action"] == "step_svg_limited_v2"
+            snapshot = request["snapshot"]
+            snapshot_bytes = snapshot.encode() if isinstance(snapshot, str) else json.dumps(snapshot).encode()
+            input_value = request["input"]
+            input_bytes = input_value.encode() if isinstance(input_value, str) else json.dumps(input_value).encode()
+            envelope = json.loads(cls.step(snapshot_bytes, input_bytes))
+            rendered = envelope["payload"]["result"]["rendered"]
             svg = rendered["svg"] if rendered is not None else None
             if rendered is not None:
                 rendered["svg"] = ""
-            return json.dumps(result).encode(), svg
+            envelope["payload"]["svg_refusal"] = None
+            return json.dumps({"outcome": "ok", "envelope": envelope, "svg": svg}).encode()
 
         @staticmethod
         def step(snapshot_bytes: bytes, input_bytes: bytes) -> bytes:
@@ -257,6 +266,12 @@ def test_hole_provider_runs_after_current_safe_render_is_persisted(monkeypatch) 
                 {
                     "kind": "output",
                     "payload": {
+                        "render_invalidated": False,
+                        "view": {"needs": [], "running": snapshot["phase"]["tag"] == "awaiting_llm"},
+                        "next": {"needs": [], "required_image_sha256": [], "kind": (
+                            "wait_for_author" if snapshot["phase"]["tag"] != "awaiting_llm"
+                            else "send" if rendered is not None else "render"
+                        )},
                         "result": {
                             "snapshot": snapshot,
                             "events": [],
@@ -269,6 +284,9 @@ def test_hole_provider_runs_after_current_safe_render_is_persisted(monkeypatch) 
     class Store:
         def __init__(self):
             self.saved: list[dict] = []
+
+        def mark_provider_send(self, _owner, _execution_id, *, expected_sequence):
+            assert self.saved[-1]["snapshot"]["sequence"] == expected_sequence
 
         def create_execution(
             self, _owner, _execution_id, _variation_id, _sequence, state_bytes

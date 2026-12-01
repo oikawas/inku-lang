@@ -13,8 +13,8 @@ pub use inku_app_logic::{
     description_label_spans, description_rewords, description_source_labels,
     description_without_labels, image_review_svg_bytes, line_animation_bytes, pipeline_description,
     provider_attempt_bytes, render_saved_with_svg_limit, run_progress_bytes, saved_work_bytes,
-    step_bytes, step_with_svg_limit, without_ddl_title_lines, work_title,
-    workpack_encode_line_bytes, workpack_encode_line_json, workpack_read_line_bytes,
+    step_bytes, without_ddl_title_lines, work_title, workpack_encode_line_bytes,
+    workpack_encode_line_json, workpack_read_line_bytes,
 };
 pub use raster::{
     RasterFailure, RasterFonts, RasterFrame, RasterScene, prepare_raster_fonts,
@@ -60,14 +60,6 @@ impl From<inku_app_logic::WorkpackLineOutput> for WorkpackLineOutput {
 #[uniffi::export]
 pub fn step(snapshot_bytes: Vec<u8>, input_envelope_bytes: Vec<u8>) -> Vec<u8> {
     inku_app_logic::step(snapshot_bytes, input_envelope_bytes)
-}
-#[uniffi::export]
-pub fn step_svg_limited(
-    snapshot_bytes: Vec<u8>,
-    input_envelope_bytes: Vec<u8>,
-    max_svg_bytes: u64,
-) -> NativeSvgOutput {
-    inku_app_logic::step_svg_limited(snapshot_bytes, input_envelope_bytes, max_svg_bytes).into()
 }
 #[uniffi::export]
 pub fn provider_attempt(snapshot_bytes: Vec<u8>) -> Vec<u8> {

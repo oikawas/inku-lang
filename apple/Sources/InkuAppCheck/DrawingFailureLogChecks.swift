@@ -13,11 +13,14 @@ func runDrawingFailureLogChecks() async throws {
     let provider = DrawingFailureLogProvider()
     let app = AppModel(databaseURL: databaseURL, transport: provider)
     await app.initialize()
-    let service = ProviderSettings(id: "check", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false)
+    let service = ProviderSettings(id: "check", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
+                                   models: [ProviderModelSettings(id: "pinned")])
     try await app.updateHostSettings(HostSettings(providers: [service], models: ModelSelection(stage1Model: "check:pinned", stage2Model: "check:pinned")))
-    app.inputMode = "description"; app.descriptionText = "A red circle above black dots scattered at the bottom"
+    app.selectNextDrawingModel("check:pinned")
+    app.inputMode = "description"; app.drawRoute = "stages"; app.descriptionText = "A red circle above black dots scattered at the bottom"
     app.seedText = "42"; app.sketchMode = "off"; app.catalogMode = "fixed"
     let maintenance = LocalMaintenance(); maintenance.connect(app: app)
+    app.display.preferences.saveResultLog = true
     var terminal: DrawingLogRecord?
     app.onDrawingLog = { record in
         await maintenance.log(execution: record, enabled: true)
@@ -33,7 +36,7 @@ func runDrawingFailureLogChecks() async throws {
           failed.providerMetrics.allSatisfy({ $0.diagnostic?.errorCode == URLError.cannotConnectToHost.rawValue
               && $0.failure == "transport_unavailable" && $0.httpStatus == nil && !$0.sent }),
           failed.events.last?.tag == "failed", app.works.isEmpty else {
-        throw CheckFailure.message("Failed execution lost its description, terminal state, safe diagnostics or event history")
+        throw CheckFailure.message("Failed execution lost its description, terminal state, safe diagnostics or event history: logs=\(logs.count) phase=\(logs.first?.phase ?? "nil") reason=\(logs.first?.failureReason ?? "nil") stage=\(logs.first?.failureStage ?? "nil") metrics=\(logs.first?.providerMetrics.count ?? -1) works=\(app.works.count) error=\(app.errorText ?? "nil")")
     }
     let name = SHA256.hash(data: Data(failed.id.utf8)).map { String(format: "%02x", $0) }.joined() + ".json"
     let file = folder.appendingPathComponent("drawing-logs").appendingPathComponent(name)

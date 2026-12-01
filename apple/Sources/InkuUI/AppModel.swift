@@ -2808,7 +2808,7 @@ public final class AppModel {
             ddlText = ddl
         }
         if let svg = view.svg { currentSVG = svg }
-        else if view.phase == "failed" { currentSVG = "" }
+        else if view.renderInvalidated { currentSVG = "" }
         authoringRevision = view.revision
         authoringAuthority = view.authority
         authoringOrigin = view.origin

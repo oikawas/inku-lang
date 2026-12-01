@@ -13,8 +13,11 @@ enum DrawingFailureMessage {
         let events = (try? ExactJSON(data: view.eventsJSON).array) ?? []
         let failure = events.last { $0["tag"].string == "failed" }?["payload"]
         let action = failure?["stage"].string
-        let reason = failure?["reason"].string
-        if action == "write_image_ddl" || reason == "image_ddl_failed" || reason == "image_ddl_undrawable" {
+        let projection = view.projectionJSON.flatMap { try? ExactJSON(data: $0) }
+        let eventReason = failure?["reason"].string
+        let reason = projection == nil ? eventReason : (projection?["display_provider_failure"]["failure"].string
+            ?? (eventReason == "svg_too_large" ? eventReason : nil))
+        if projection?["message_key"].string == "imageDdlFailed" || (projection == nil && (action == "write_image_ddl" || reason == "image_ddl_failed" || reason == "image_ddl_undrawable")) {
             return english ? "Instructions could not be written from the image. Choose another model and paint again."
                 : "画像から指示書を書けませんでした。モデルを変えて、もう一度描いてください。"
         }
@@ -22,7 +25,7 @@ enum DrawingFailureMessage {
             return svgLimitText(limit, language: language)
         }
         // Metrics belong to this view's execution. A sketch/catalog failure must not explain a later DDL failure.
-        let finalMetric = action.flatMap { action in view.providerMetrics.last { $0.action == action } }
+        let finalMetric = projection?["show_provider_cause"].bool == false ? nil : action.flatMap { action in view.providerMetrics.last { $0.action == action } }
         // A completed final response can fail core validation; never borrow an earlier retry's network error.
         let metric = finalMetric.flatMap { metric in
             metric.outcome == .failed && reason != nil && metric.failure == reason ? metric : nil
@@ -31,12 +34,12 @@ enum DrawingFailureMessage {
             ?? (english ? "Drawing processing" : "描画処理")
         let diagnostic = metric?.diagnostic
 
-        let phaseReason = view.phaseReason.map { copy?("attentionReason." + $0, $0) ?? $0 }
+        let phaseReason = (projection?["message_key"].string ?? view.phaseReason).map { copy?("attentionReason." + $0, $0) ?? $0 }
             ?? action.flatMap { phaseReasons[$0] }.map { english ? $0.1 : $0.0 } ?? stage
         let attention = copy?("pipelineNeedsAttention", english ? "Review the result of this operation." : "処理の結果を確認してください。")
             ?? (english ? "Review the result of this operation." : "処理の結果を確認してください。")
         var web = attention + (english ? " Reason: " : " 理由: ") + phaseReason
-        let matchingStage = view.phaseReason.flatMap { reasonStages[$0] }.map { actions in
+        let matchingStage = projection?["show_provider_cause"].bool ?? view.phaseReason.flatMap { reasonStages[$0] }.map { actions in
             action.map { actions.contains($0) } ?? false
         } ?? false
         let credentials = reason == "provider_rejected" && diagnostic?.hostCode == "credentials_unavailable"

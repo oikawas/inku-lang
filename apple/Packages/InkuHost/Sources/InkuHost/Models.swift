@@ -216,6 +216,9 @@ public struct PipelineView: Sendable {
     public var completionIssues: [HoleCompletionIssue] = []
     public var actionTag: String? = nil
     public var phaseReason: String? = nil
+    /// Core's presentation decisions, including stop reason and cancellation availability.
+    public var projectionJSON: Data? = nil
+    public var renderInvalidated: Bool = false
     /// Decoded process material for the iPhone wait page. Never includes provider IO.
     public var phoneProcessJSON: Data? = nil
     /// Optional preview request derived from the final Score before saving the work.
@@ -253,17 +256,14 @@ public struct HoleCompletionIssue: Sendable, Equatable, Identifiable {
     public var id: String { holeID }
     public init(holeID: String, source: String, reason: String) { self.holeID = holeID; self.source = source; self.reason = reason }
 
-    /// Web `holeCompletionIssues`: only while a patch awaits approval, or when completion stopped the run.
-    public static func issues(snapshot: ExactJSON) -> [HoleCompletionIssue] {
-        let tag = snapshot["phase"]["tag"].string, reason = snapshot["phase"]["reason"].string
-        let stopped = (tag == "needs_user_edit" || tag == "failed")
-            && (reason == "hole_completion_failed" || reason == "hole_completion_context_limit")
-        guard tag == "awaiting_patch_approval" || stopped else { return [] }
-        return (snapshot["hole_completion_check"]["results"].array ?? []).compactMap { result in
-            guard ["rejected", "unresolved"].contains(result["status"].string ?? ""), let hole = result["hole_id"].string else { return nil }
-            return HoleCompletionIssue(holeID: hole, source: result["source"].string ?? "", reason: result["reason"].string ?? "unknown")
+    public static func issues(view: ExactJSON) -> [HoleCompletionIssue] {
+        (view["hole_completion_issues"].array ?? []).compactMap { item in
+            guard let hole = item["hole_id"].string, let source = item["source"].string,
+                  let reason = item["reason"].string else { return nil }
+            return HoleCompletionIssue(holeID: hole, source: source, reason: reason)
         }
     }
+
 }
 
 public struct PreparedCandidate: Identifiable, Sendable {

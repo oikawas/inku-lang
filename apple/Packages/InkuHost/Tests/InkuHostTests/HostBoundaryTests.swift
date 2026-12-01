@@ -492,6 +492,49 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(rows.count, 2)
     }
 
+    func testUnmarkedRestoredRequestCanSend() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-unmarked-resume-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let db = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
+        let transport = ImmediateProvider()
+        let host = PipelineHost(database: db, transport: transport, credentials: EmptyCredentials())
+        var request = try fixture(.description("a red circle", autoCatalog: false))
+        request.noProviderEffects = true
+        let waiting = try await host.generate(request)
+        let before = await transport.calls
+        XCTAssertEqual(before, 0)
+        let reopened = PipelineHost(database: db, transport: transport, credentials: EmptyCredentials())
+        let result = try await reopened.resume(executionID: waiting.executionID)
+        XCTAssertEqual(result.phase, "completed")
+        XCTAssertNotNil(result.savedWorkID)
+        let after = await transport.calls
+        XCTAssertEqual(after, 1)
+    }
+
+    func testUnknownRestoredSendMarkDoesNotSend() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-unknown-mark-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let db = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
+        let transport = ImmediateProvider()
+        let host = PipelineHost(database: db, transport: transport, credentials: EmptyCredentials())
+        var request = try fixture(.description("a red circle", autoCatalog: false))
+        request.noProviderEffects = true
+        let waiting = try await host.generate(request)
+        let loaded = try await db.loadExecution(id: waiting.executionID)
+        let stored = try XCTUnwrap(loaded)
+        var wrapper = try XCTUnwrap(JSONSerialization.jsonObject(with: stored.snapshot) as? [String: Any])
+        wrapper.removeValue(forKey: "sendMarkKnown")
+        _ = try await db.compareAndSwapExecution(id: waiting.executionID, expectedRevision: stored.revision,
+                                                  snapshot: JSONSerialization.data(withJSONObject: wrapper))
+        let reopened = PipelineHost(database: db, transport: transport, credentials: EmptyCredentials())
+        let restored = try await reopened.restore(executionID: waiting.executionID)
+        XCTAssertTrue(restored.interruptedProvider)
+        do { _ = try await reopened.resume(executionID: waiting.executionID); XCTFail("unknown mark sent") }
+        catch let error as HostError { XCTAssertEqual(error.code, "interrupted_execution_requires_cancel") }
+        let calls = await transport.calls
+        XCTAssertEqual(calls, 0)
+    }
+
     // Failure: a restored paid request is resent, or its late answer revives a cancelled execution.
     func testInterruptedCallAndLateResponseAreNotApplied() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-host-cancel-\(UUID().uuidString)")

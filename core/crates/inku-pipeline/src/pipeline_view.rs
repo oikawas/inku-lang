@@ -149,6 +149,7 @@ pub fn project(snapshot: &PipelineSnapshot, facts: &HostFacts) -> (Value, Value)
     } else if let Some(sketch) = &snapshot.sketch {
         let record = serde_json::to_value(sketch).expect("sketch serializes");
         match (record["state"].as_str(), record["text"].as_str()) {
+            (Some("pending"), _) => json!({"state":"pending","text":null}),
             (Some("supplemented" | "supplied"), Some(text)) if !text.is_empty() => {
                 json!({"state":"supplemented","text":text})
             }
@@ -247,6 +248,90 @@ fn completion_issues(phase: &Value, check: Option<&Value>) -> Vec<Value> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn sketch_view_keeps_pending_distinct_from_finished_results() {
+        use crate::authority::VariationAuthorityState;
+        use crate::focused_flow::{config, envelope, run};
+        use crate::machine::{
+            AuthoringInput, CompositionRequest, DescriptionRoute, PipelineInput, SketchRequest,
+        };
+        use crate::protocol::{DecimalU64, EffectResult, ProviderFailure};
+        let start = envelope(
+            None,
+            PipelineInput::Start {
+                variation_id: "sketch-view".into(),
+                authoring_nonce: "sketch-view".into(),
+                config: Box::new(config()),
+                authority: VariationAuthorityState::new_description(),
+                authoring: AuthoringInput::Description {
+                    description: "A crane stands alone".into(),
+                    auto_catalog: false,
+                    sketch: SketchRequest::On,
+                    route: DescriptionRoute::Stages,
+                    source_labels: Vec::new(),
+                    composition: CompositionRequest::Off,
+                    auto_title: false,
+                },
+            },
+        );
+        let pending = run(None, &start).snapshot;
+        assert_eq!(pending.action.as_ref().unwrap().tag, "generate_sketch");
+        assert_eq!(
+            project(&pending, &HostFacts::default()).0["sketch"],
+            json!({"state":"pending","text":null})
+        );
+        let mut wire = serde_json::to_value(&start).unwrap();
+        wire["payload"]["version"] = json!(1);
+        let step: Value = serde_json::from_slice(&crate::byte_envelope::step_owned(
+            &[],
+            &serde_json::to_vec(&wire).unwrap(),
+        ))
+        .unwrap();
+        assert_eq!(
+            step["payload"]["view"]["sketch"],
+            json!({"state":"pending","text":null})
+        );
+        for (response, expected) in [
+            (
+                json!({"sketch":"a wide marsh"}),
+                json!({"state":"supplemented","text":"a wide marsh"}),
+            ),
+            (
+                json!({"sketch":"  "}),
+                json!({"state":"not_needed","text":null}),
+            ),
+        ] {
+            let effect = PipelineInput::EffectResult {
+                result: EffectResult::SketchGenerated {
+                    identity: pending.action.as_ref().unwrap().identity.clone(),
+                    response: response.to_string(),
+                    elapsed_ms: DecimalU64::new(5),
+                },
+            };
+            let result = run(Some(&pending), &envelope(Some(&pending), effect)).snapshot;
+            assert_eq!(
+                project(&result, &HostFacts::default()).0["sketch"],
+                expected
+            );
+        }
+        let mut failed = pending;
+        for _ in 0..2 {
+            let effect = PipelineInput::EffectResult {
+                result: EffectResult::ProviderFailed {
+                    identity: failed.action.as_ref().unwrap().identity.clone(),
+                    failure: ProviderFailure::TransportUnavailable,
+                    elapsed_ms: DecimalU64::new(5),
+                    read: None,
+                },
+            };
+            failed = run(Some(&failed), &envelope(Some(&failed), effect)).snapshot;
+        }
+        assert_eq!(
+            project(&failed, &HostFacts::default()).0["sketch"],
+            json!({"state":"fallback","text":null})
+        );
+    }
 
     #[test]
     fn shared_cases_project_the_recorded_hole_and_stopped_stages() {

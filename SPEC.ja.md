@@ -1387,6 +1387,8 @@ Serverは、写生、型を埋める工程（作品計画）、構図の読み�
 
 各 step の `step_result` の payload は、既存の `result`・`run_progress`・`provider_attempt` のほかに `view`・`next`・`render_invalidated` を持つ。`view` は段、稼働・取り消し・記録・再開の状態、停止理由と原因、承認案、通らなかった穴と写生の結果を返す。`next` は送信・中断送信の取り消し・commit・画像レビューの描画・演奏・作者待ち・終了・停止を区別し、必要な画像の SHA-256 と commit の内容を示す。`render_invalidated` は前の演奏をこの step が無効にするかを示し、失敗した作品でも無効にする。穴の原文は全文を返し、Server は保存の時だけ自分の上限を適用する。画像からの DDL 書き込みが `image_ddl_failed` または `image_ddl_undrawable` の時の `message_key` は `imageDdlFailed`、`show_provider_cause` は false である。provider の失敗事実は保持できるが、その専用文には付けない。
 
+`view.sketch.state` は写生の実行前・送信中には `pending` を返す。`supplemented`・`not_needed`・`fallback`・`off` は確定した結果であり、未決定の写生を `fallback` として示さない。`text` は写生の文が確定したときだけ入る。
+
 保存済み snapshot は既存の `saved_work` JSON の `pipeline_view` action で読み直す。入力の `snapshot` は snapshot の JSON object または JSON の文字列、`host_facts` は下表の object である。欄の省略・null は不明であり、host が保存していないことを知っている場合の false とは区別する。`svg_refusal` と `provider_failure` は、不在が確定なら false、存在するなら object、不明なら省略または null とする。拒否 object は限度など host が持つ情報を保つ。失敗 object は `stage`・`failure` と任意の `attempt`・`detail` などを持ち、停止した段と一致する時だけ通常の原因表示に使う。
 
 | `host_facts` の欄と型 | host での読み替え |

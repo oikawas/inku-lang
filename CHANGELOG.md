@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Server and Web: An operation interrupted while sending asks to be cancelled when reopened rather than sending again. A failed run no longer retains the previous picture. Uncompleted passages show their full original text.
+
 - Android: work plugin context and DDL export and import now follow the shared core. Files with an invalid definition are rejected in full, and an empty note stays empty on import.
 
 - Swift: work plugin contexts and portable DDL import and export now follow the shared core. Diagnostics identify imported definitions that differ from installed definitions or are not installed. Older `inku.history_item` files and v2 packages containing only expanded DDL can also be imported; imported names are displayed in the DDL body's language.

@@ -25,6 +25,16 @@ from inku_server.pipeline_api import PipelineService
 from inku_server.pipeline_product import ProductPipelineEffects
 
 
+@pytest.fixture(autouse=True)
+def fake_view_for_svg_boundary(monkeypatch):
+    """SVG tests use a small fake snapshot rather than a core snapshot."""
+    def project(run):
+        refused = run.context.get('svg_refusal') is not None
+        return {'view': {'running': False, 'can_cancel': False, 'sketch': None},
+                'next': {'kind': 'stopped' if refused else 'render', 'missing_image_sha256': []}}
+    monkeypatch.setattr(CandidateExecution, '_projection', project)
+
+
 def _snapshot():
     return {
         "execution_id": "execution", "variation_id": "variation", "sequence": "1",
@@ -42,7 +52,7 @@ class _Binding:
     def step(self, snapshot_bytes, input_bytes):
         snapshot = json.loads(snapshot_bytes)
         snapshot["sequence"] = json.loads(input_bytes)["sequence"]
-        return json.dumps({"kind": "output", "payload": {"result": {
+        return json.dumps({"kind": "output", "payload": {"render_invalidated": False, "result": {
             "snapshot": snapshot, "events": [], "rendered": {"svg": self.svg, "metadata": {}},
         }}}).encode()
 

@@ -122,6 +122,8 @@ def test_compose_projects_opaque_score_and_never_approves_a_hole(monkeypatch) ->
                     "tag": "awaiting_patch_approval" if patch else "score_ready",
                     "proposal_digest": "proposal-1" if patch else None,
                 },
+                "view": {"proposal": {"proposal_digest": "proposal-1"} if patch else None},
+                "next": {"kind": "wait_for_author" if patch else "render"},
                 "busy": False,
                 "result": None,
             }

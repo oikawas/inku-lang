@@ -1303,6 +1303,32 @@ class VariationAuthorityStore:
             if changed.rowcount != 1:
                 raise ExecutionSnapshotConflict(expected_sequence)
 
+    def mark_provider_send(self, owner_id: str, execution_id: str, *, expected_sequence: str) -> None:
+        """Durably claim one provider attempt before any external send."""
+        expected_sequence, _ = _decimal_u64(expected_sequence, "expected execution sequence")
+        with self.engine.begin() as connection:
+            row = connection.execute(select(pipeline_candidate_executions).where(
+                pipeline_candidate_executions.c.owner_id == owner_id,
+                pipeline_candidate_executions.c.execution_id == execution_id,
+            )).mappings().one_or_none()
+            if row is None or row["sequence"] != expected_sequence:
+                raise ExecutionSnapshotConflict(None if row is None else row["sequence"])
+            wrapper = json.loads(row["state_bytes"])
+            if wrapper["context"].get("send_mark"):
+                raise ExecutionSnapshotConflict(expected_sequence)
+            wrapper["context"]["send_mark"] = True
+            state_bytes, digest = _validated_state_bytes(json.dumps(
+                wrapper, ensure_ascii=False, allow_nan=False, separators=(",", ":"),
+            ).encode())
+            changed = connection.execute(update(pipeline_candidate_executions).where(
+                pipeline_candidate_executions.c.owner_id == owner_id,
+                pipeline_candidate_executions.c.execution_id == execution_id,
+                pipeline_candidate_executions.c.sequence == expected_sequence,
+                pipeline_candidate_executions.c.state_digest == row["state_digest"],
+            ).values(state_bytes=state_bytes, state_digest=digest, updated_at=self.now_ms()))
+            if changed.rowcount != 1:
+                raise ExecutionSnapshotConflict(expected_sequence)
+
     def compare_and_set_execution(
         self,
         owner_id: str,

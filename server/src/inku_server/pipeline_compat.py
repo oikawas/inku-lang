@@ -85,10 +85,9 @@ def _wait(owner: str, view: dict, reader_left: Callable[[], bool] | None = None)
 
 
 def _interaction(view: dict) -> HTTPException:
-    phase = view.get("phase") or {}
     code = (
         "pipeline_patch_approval_required"
-        if phase.get("tag") == "awaiting_patch_approval"
+        if (view.get("view") or {}).get("proposal") is not None
         else "pipeline_author_action_required"
     )
     return HTTPException(
@@ -109,15 +108,13 @@ def _settled(owner: str, view: dict, *, perform: bool, reader_left: Callable[[],
     failure = view.get("provider_failure") or {}
     if failure.get("stage") == "host" and failure.get("failure"):
         raise HTTPException(503, {"code": failure["failure"], "message": "The authoring operation could not finish."})
-    if (view.get("phase") or {}).get("tag") == "awaiting_patch_approval":
+    if (view.get("view") or {}).get("proposal") is not None:
         raise _interaction(view)
     if not perform:
         if view.get("document") is None:
             raise _interaction(view)
         return view
-    if view.get("delivery") is None:
-        raise _interaction(view)
-    if view.get("result") is None:
+    if view.get("result") is None and (view.get("next") or {}).get("kind") == "render":
         view = _wait(owner, _service().command(owner, view["execution_id"], {"tag": "perform"}), reader_left)
     if view.get("result") is None:
         raise _interaction(view)
@@ -341,7 +338,7 @@ def draw_plugin_example(owner: str, ddl: str, language: str, imported: list[dict
             for item in delivery.get("resource_omissions") or ()
             if isinstance(item.get("cause"), dict) and item["cause"].get("reason") is not None
         )
-        if view.get("result") is None and delivery and delivery.get("outcome") != "stopped" and not reasons:
+        if view.get("result") is None and (view.get("next") or {}).get("kind") == "render" and not reasons:
             view = _wait(owner, service.command(owner, view["execution_id"], {"tag": "perform"}), None)
     except CandidateHostError as error:
         return ExampleDrawing(reasons=(str(error) or "example_not_drawn",))
@@ -350,7 +347,7 @@ def draw_plugin_example(owner: str, ddl: str, language: str, imported: list[dict
             _discard(owner, view)
     result = view.get("result") or {}
     if not reasons and not result:
-        reasons = (str((view.get("phase") or {}).get("reason") or "example_not_drawn"),)
+        reasons = (str((view.get("view") or {}).get("reason") or "example_not_drawn"),)
     marks = len((result.get("score") or {}).get("instructions") or ())
     return ExampleDrawing(svg=str(result.get("svg") or ""), marks=marks, reasons=reasons)
 
@@ -520,7 +517,7 @@ def paint_events(owner: str, data: dict[str, Any], idempotency_key: str | None) 
                 last_line = time.monotonic()
                 yield {"event": "wait", "elapsed_ms": int((last_line - started) * 1000)}
             view = service.wait_for_change(owner, view, _POLL_SECONDS)
-        if view.get("delivery") is not None and view.get("result") is None:
+        if (view.get("next") or {}).get("kind") == "render" and view.get("result") is None:
             latest = next((item for item in sent if item.startswith("progress:")), None)
             base = json.loads(latest.removeprefix("progress:")) if latest else None
             if base is not None:

@@ -167,6 +167,8 @@ export const ja: LangPack = {
 	pipelineDiagnostics: '描画の診断と省略した部分',
 	pipelineDiagnosticsUnavailable: 'この保存作品の描画診断を読み込めませんでした。作品はそのまま表示しています。',
 	pipelineNeedsAttention: '処理の結果を確認してください。',
+	pipelineInterruptedSend: '送信中に処理が中断されました。二重送信を避けるため、取り消してください。',
+	pipelineCancelInterruptedSend: '中断した処理を取り消す',
 	pipelineCompletionIssuesTitle: '補えなかった箇所',
 	ddlCompletionTag: '補完',
 	ddlCompletionNumbersTag: '数を直した',

@@ -16,6 +16,11 @@ function view(overrides: Partial<PipelineView> = {}): PipelineView {
 		busy: false,
 		rendered: null,
 		result: null,
+		view: { reason: null, message_key: null, reason_stage: null, show_provider_cause: false,
+			display_provider_failure: null, proposal: overrides.phase?.tag === 'awaiting_patch_approval' ? overrides.phase : null,
+			hole_completion_issues: [], can_cancel: true, running: !!overrides.busy },
+		next: { kind: overrides.delivery?.score ? 'render' : 'wait_for_author', cancel_interrupted_send: false,
+			render_required_if_not_present: !!overrides.delivery?.score },
 		...overrides,
 	};
 }

@@ -32,25 +32,14 @@ test('completion reasons use the specified plain words in both languages and kee
 
 test('completion issues show only uncompleted holes at a stop or approval and retain author source', async () => {
 	const { holeCompletionIssues } = await import('./hole-completion.ts');
-	const source = '<b>右寄り</b>に、青い円。\r\n線。';
-	const check = { results: [
-		{ hole_id: 'first', status: 'rejected' as const, reason: 'numeric_range_outside_words', source, proposal: 'model proposal' },
-		{ hole_id: 'second', status: 'unresolved' as const, reason: 'unsupported', source: '前の形の周り。' },
-		{ hole_id: 'third', status: 'validated' as const, reason: null, source: '通った文。' },
-	] };
-	const stopped = { phase: { tag: 'needs_user_edit', reason: 'hole_completion_failed' }, hole_completion_check: check };
-	const expected = [
-		{ holeId: 'first', source, reason: '数の範囲が、括弧の前の位置の語の範囲から外れた' },
-		{ holeId: 'second', source: '前の形の周り。', reason: '今の文法では書けないと答えた' },
-	];
-	assert.deepEqual(holeCompletionIssues(stopped, ja), expected);
-	assert.deepEqual(holeCompletionIssues({ ...stopped, phase: { tag: 'needs_user_edit', reason: 'hole_completion_context_limit' } }, ja), expected);
-	assert.deepEqual(holeCompletionIssues({ ...stopped, phase: { tag: 'awaiting_patch_approval' } }, ja), expected);
-	assert.deepEqual(holeCompletionIssues({ ...stopped, phase: { tag: 'awaiting_llm' } }, ja), []);
-	assert.deepEqual(holeCompletionIssues({ ...stopped, phase: { tag: 'needs_user_edit', reason: 'stage1_failed' } }, ja), []);
+	const fixture = JSON.parse(readFileSync(new URL('../../../../../core/crates/inku-pipeline/tests/fixtures/pipeline-view-cases.json', import.meta.url), 'utf8'));
+	const recorded = fixture.cases.find((entry: { id: string }) => entry.id === 'recorded-long-hole');
+	const view = { view: { hole_completion_issues: recorded.issues } } as Parameters<typeof holeCompletionIssues>[0];
+	const shown = holeCompletionIssues(view, ja);
+	assert.equal(shown[0].source, recorded.issues[0].source);
+	assert.ok(shown[0].source.length > 8192);
+	assert.equal(shown[0].reason, ja.pipelineCompletionReason(recorded.issues[0].reason));
 	assert.deepEqual(holeCompletionIssues(null, ja), []);
-	const legacy = { ...stopped, hole_completion_check: { results: [{ hole_id: 'old', status: 'rejected' as const, reason: 'future_reason', proposal: 'never substitute model text' }] } };
-	assert.deepEqual(holeCompletionIssues(legacy, en), [{ holeId: 'old', source: '', reason: 'Refused by the check (future_reason).' }]);
 	const component = readFileSync(new URL('../../components/PipelineStatus.svelte', import.meta.url), 'utf8');
 	assert.match(component, /\{#each completionIssues as issue/);
 	assert.match(component, /<pre>\{issue\.source\}<\/pre>/);

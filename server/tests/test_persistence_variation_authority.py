@@ -404,6 +404,7 @@ def test_legacy_description_fork_and_execution_resume_keep_provenance(
     host.restore({"authority": {"revision": "1"}, "action": residual_action})
     # Exercise host context selection and the real SQL CAS, not the Rust compiler.
     monkeypatch.setattr(host, "_advance", lambda payload: payload)
+    monkeypatch.setattr(host, "_projection", lambda: {"next": {"kind": "commit"}})
     acknowledgment = host.run_effect()
     assert acknowledgment["result"]["tag"] == "visible_normalized_ddl_committed"
     assert host.context["committed_description"] == edited_context.description

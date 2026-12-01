@@ -1,5 +1,5 @@
 import type { LangPack } from '$lib/i18n/types';
-import { pipelineAttentionReason, pipelineAttentionText, type PipelineProviderFailure } from './features/pipeline/attention';
+import { pipelineAttentionText, type PipelineProviderFailure } from './features/pipeline/attention';
 
 type ProviderFailure = {
 	code: 'model_gone' | 'provider_auth' | 'provider_rate_limit' | 'provider_error';
@@ -42,12 +42,13 @@ function pipelineActionMessage(detail: JsonObject, strings: LangPack): string | 
 		&& detail.code !== 'pipeline_patch_approval_required'
 	) return null;
 	const view = object(detail.current_view);
-	const phase = object(view?.phase);
-	const reason = pipelineAttentionReason(phase);
+	const projection = object(view?.view);
+	const reason = typeof projection?.reason === 'string' ? projection.reason : null;
 	if (reason) {
-		return pipelineAttentionText(reason, object(view?.provider_failure) as PipelineProviderFailure | null, strings);
+		if (projection?.message_key === 'imageDdlFailed') return strings.imageDdlFailed;
+		return pipelineAttentionText(reason, object(projection?.display_provider_failure) as PipelineProviderFailure | null, strings);
 	}
-	if (phase?.tag === 'awaiting_patch_approval' || detail.code === 'pipeline_patch_approval_required') {
+	if (projection?.proposal || detail.code === 'pipeline_patch_approval_required') {
 		return strings.pipelinePatchHint;
 	}
 	return typeof detail.message === 'string' && detail.message

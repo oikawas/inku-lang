@@ -3,6 +3,7 @@
 import json
 import logging
 import time
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import create_engine
@@ -16,6 +17,21 @@ from inku_server.pipeline_candidate import (
     _pipeline_failures,
     _sync_hole_completion_check,
 )
+
+
+@pytest.fixture(autouse=True)
+def fake_binding_projection(monkeypatch):
+    """Logging-only fake steps supply decisions; real bindings use core."""
+    from inku_server import db
+    monkeypatch.setattr(db, 'require_background_write', lambda: None)
+    original = CandidateExecution._projection
+    def project(run):
+        if isinstance(run.binding, PipelineBinding):
+            return original(run)
+        action = (run._snapshot or {}).get('action')
+        return {'view': {'running': bool(action), 'can_cancel': bool(action)},
+                'next': {'kind': 'send' if action else 'stopped'}}
+    monkeypatch.setattr(CandidateExecution, '_projection', project)
 
 
 def _fixture_config() -> dict:
@@ -181,6 +197,8 @@ def test_real_binding_commits_source_and_authority_before_automatic_hole_request
     assert locked["authority"]["authority"] == "ddl_authoritative"
     assert locked["authority"]["revision"] == "2"
     assert locked["authority"]["origin"] == "stage1_generated"
+    # Core asks for the safe performance before the completion request.
+    run._rendered = {"svg": "<svg/>"}
     run.run_effect()  # No CompleteHoles command: core issued it after the save ACK.
     assert [action["tag"] for action in calls] == ["generate_normalized_ddl", "complete_visible_ddl_holes"]
     assert run.view()["phase"]["tag"] == "needs_user_edit"
@@ -323,7 +341,7 @@ def test_snapshot_reports_are_reused_but_host_progress_and_deadlines_stay_live(m
                 "phase": {"tag": "awaiting_llm"}, "delivery": None,
                 "action": {"tag": "generate_normalized_ddl", "identity": {"attempt": 1}},
             }
-            payload = {"result": {"snapshot": state, "rendered": None, "events": []}}
+            payload = {"result": {"snapshot": state, "rendered": None, "events": []}, "render_invalidated": False}
             if mode != "old_wheel":
                 payload.update(provider_attempt=self.attempt(), run_progress=self.progress(state))
             return json.dumps({"kind": "output", "payload": payload}).encode()
@@ -428,6 +446,7 @@ def test_core_failures_are_persisted_and_logged_once_per_transition(caplog):
                 {
                     "kind": "output",
                     "payload": {
+                        "render_invalidated": False,
                         "result": {
                             "snapshot": snapshot,
                             "events": events,
@@ -452,7 +471,7 @@ def test_core_failures_are_persisted_and_logged_once_per_transition(caplog):
 
     run = CandidateExecution(
         FixtureBinding(),
-        object(),
+        SimpleNamespace(mark_provider_send=lambda *_args, **_kwargs: None),
         owner_id="acceptance",
         config=_fixture_config(),
         provider=provider,
@@ -518,7 +537,7 @@ def test_reading_fallback_is_logged_once_without_provider_text(caplog):
                             "delivery": None, "action": {"tag": "read_description", "delay_ms": "0",
                             "identity": {"attempt": 2, "action_id": "action-1"}}}
                 events = []
-            return json.dumps({"kind": "output", "payload": {"result": {
+            return json.dumps({"kind": "output", "payload": {"render_invalidated": False, "result": {
                 "snapshot": snapshot, "events": events, "rendered": None}}}).encode()
 
     def provider(action):
@@ -583,6 +602,7 @@ def test_matching_safe_provider_detail_is_persisted_and_logged(caplog, failure, 
             return json.dumps({
                 "kind": "output",
                 "payload": {
+                    "render_invalidated": False,
                     "result": {
                         "snapshot": snapshot,
                         "events": events,
@@ -614,7 +634,7 @@ def test_matching_safe_provider_detail_is_persisted_and_logged(caplog, failure, 
 
     run = CandidateExecution(
         FixtureBinding(),
-        object(),
+        SimpleNamespace(mark_provider_send=lambda *_args, **_kwargs: None),
         owner_id="acceptance",
         config=_fixture_config(),
         provider=provider,

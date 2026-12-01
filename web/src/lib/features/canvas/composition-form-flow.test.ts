@@ -24,6 +24,7 @@ test('four composition-form forks retain the parent settings and only selected e
 	let sequence = 0;
 	const view = (id: number, done = false) => ({ execution_id: `e${id}`, variation_id: `v${id}`, authority: { revision: '1' },
 		description: 'poem', document: null, phase: { tag: done ? 'completed' : 'score_ready' }, busy: false,
+		next: { kind: done ? 'finished' : 'render', render_required_if_not_present: !done, cancel_interrupted_send: false },
 		delivery: { score: { instructions: [] } }, rendered: null,
 		result: done ? { ddl: 'line', svg: '<svg/>', score: { instructions: [] }, thinking: null } : null });
 	const apiFetch = async (path: string, init?: RequestInit) => {

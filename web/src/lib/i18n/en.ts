@@ -167,6 +167,8 @@ export const en: LangPack = {
 	pipelineDiagnostics: 'Drawing diagnostics and omitted parts',
 	pipelineDiagnosticsUnavailable: 'The drawing diagnostics for this saved work could not be read. The work is still shown.',
 	pipelineNeedsAttention: 'Review the result of this operation.',
+	pipelineInterruptedSend: 'The operation was interrupted during a send. Cancel it to avoid sending twice.',
+	pipelineCancelInterruptedSend: 'Cancel interrupted operation',
 	pipelineCompletionIssuesTitle: 'Gaps that could not be completed',
 	ddlCompletionTag: 'completion',
 	ddlCompletionNumbersTag: 'numbers edited',

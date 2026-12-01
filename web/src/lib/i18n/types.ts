@@ -134,6 +134,8 @@ export interface LangPack {
 	pipelineDiagnostics: string;
 	pipelineDiagnosticsUnavailable: string;
 	pipelineNeedsAttention: string;
+	pipelineInterruptedSend: string;
+	pipelineCancelInterruptedSend: string;
 	pipelineCompletionIssuesTitle: string;
 	ddlCompletionTag: string;
 	ddlCompletionNumbersTag: string;

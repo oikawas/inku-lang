@@ -14,10 +14,13 @@
 		diagnosticsUnavailable: boolean;
 		busy: boolean;
 		reason: string | null;
+		messageKey?: string | null;
 		providerFailure?: PipelineProviderFailure | null;
 		// The subscriber's usage page, from the Server's sign-in services.
 		usageUrl?: string | null;
 		completionIssues?: HoleCompletionIssue[];
+		interruptedSend?: boolean;
+		onCancelInterrupted: () => void;
 		onApprove: () => void | Promise<void>;
 		onDecline: () => void | Promise<void>;
 	};
@@ -30,13 +33,23 @@
 		diagnosticsUnavailable,
 		busy,
 		reason,
+		messageKey = null,
 		providerFailure = null,
 		usageUrl = null,
 		completionIssues = [],
+		interruptedSend = false,
+		onCancelInterrupted,
 		onApprove,
 		onDecline,
 	}: Props = $props();
 </script>
+
+{#if interruptedSend}
+	<section class="pipeline-notice" role="status">
+		<p>{t().pipelineInterruptedSend}</p>
+		<button type="button" onclick={onCancelInterrupted}>{t().pipelineCancelInterruptedSend}</button>
+	</section>
+{/if}
 
 {#if patch}
 	<section class="pipeline-notice" aria-labelledby="pipeline-patch-title">
@@ -96,7 +109,7 @@
 {/if}
 
 {#if reason}
-	<p class="pipeline-attention" role="status">{pipelineAttentionText(reason, providerFailure, t())}</p>
+	<p class="pipeline-attention" role="status">{messageKey === 'imageDdlFailed' ? t().imageDdlFailed : pipelineAttentionText(reason, providerFailure, t())}</p>
 	{#if providerFailure?.chatgpt?.action === 'usage' && usageUrl}
 		<a href={usageUrl} target="_blank" rel="noopener noreferrer">{t().chatgptManageUsage}</a>
 	{/if}

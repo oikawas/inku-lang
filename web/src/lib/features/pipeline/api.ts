@@ -50,6 +50,11 @@ export type PipelineHoleCompletionCheck = {
 };
 
 export type PipelineView = {
+	view?: { reason: string | null; message_key: string | null; reason_stage: string | null;
+		show_provider_cause: boolean | null; display_provider_failure: PipelineView['provider_failure'] | null;
+		proposal: PipelinePhase | null; hole_completion_issues: { hole_id: string; source: string; reason: string }[] | null;
+		can_cancel: boolean | null; running: boolean | null };
+	next?: { kind: string; cancel_interrupted_send: boolean | null; render_required_if_not_present: boolean | null };
 	plugin_offers?: import('../canvas/plugin-offers').PluginOfferRecord[];
 	image_ddl?: Record<string, unknown> | null;
 	/** How the description is drawn; absent on a view from before the route. */
@@ -312,5 +317,5 @@ export function pipelineDiagnostics(
 }
 
 export function pipelinePatch(view: PipelineView | null): PipelinePhase | null {
-	return view?.phase.tag === 'awaiting_patch_approval' ? view.phase : null;
+	return view?.view?.proposal ?? null;
 }

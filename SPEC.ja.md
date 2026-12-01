@@ -1404,6 +1404,8 @@ Serverは、写生、型を埋める工程（作品計画）、構図の読み�
 
 step は host facts を入力に取らない。host の事実が不明な時、`view.needs` または `next.needs` は必要な欄の名を列挙する。次の動作の決定に必要な事実が不明なら、`next.kind` は `host_facts_required` とする。別の事実が不明でも次の動作を決められる時は、その動作を返し不明な欄を `needs` に残す。特に送信印が不明なら送信してよいと答えない。復元・再表示と穴の補完前の安全な演奏の判断では host が `pipeline_view` に事実を渡す。同じ snapshot と同じ事実では両方の確定済みの欄は一致する。
 
+Server は provider へ送る前に、その execution の保存 context に送信印を原子的に書く。応答を適用する step と同時に印を消し、途中で Server が止まれば開き直しても送らず Web に取り消しを求める。印のない旧 execution は印なしとして読む。Server の実行 API は core の `view` と `next` も返し、Web は中断・承認・次の描画と通らなかった穴の表示に使う。穴の原文は全文を表示し、context に保存する控えだけ 8,192 文字に制限する。
+
 Androidはinku serverを介さず、Kotlin hostからproviderと共有Rust JNIへ接続する。通常の記述、直接DDL、batch／demo、推敲とカメラの送出は同じ共有pipelineを使用する。カメラ画像の前処理と端末内local LLMはhostに残し、得られた記述を正規入口へ渡す（記述生成モデルにDDLを書かせる「DDL直接」モードは2026-09-25に廃止した）。カメラの非画像provenanceは補完承認や再開をまたいで保持する。写生は作者が選んだときだけ共有pipelineの`generate_sketch`で呼び、旧写生文を元記述の代わりに挿入しない。可視patchは通常描画画面に現在のDDLと変更案を示して承認を受ける。iOS接続は今回のAndroid接続に含めず、別途保留する。
 
 Room v10からv11へ既存作品を保持して移行し、origin／authority／sourceの原子保存、action ACK、opaque execution、履歴revisionの不変contextを追加する。同じexecutionの保存再開は同じ演奏の履歴を重複作成しない。保存済みScoreの再演奏も元の短いDDLと当該revisionのauthorityを保持し、独立して保存した資源予算で検証する。新作用紙のIDと整数比は共有Rustの11形式を正本とする。Android専用だった`pixel9_landscape_safe`は端末の表示余白へ移し、旧作品の9:5比率と保存画像は保持する。旧端末設定からの新作用紙選択は既定の`square`とし、9:5を16:9へ別名化しない。

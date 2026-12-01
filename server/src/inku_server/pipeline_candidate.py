@@ -346,6 +346,9 @@ class CandidateExecution:
             if self._pending_host_failure is not None:
                 raise CandidateHostError(self._pending_host_failure)
             previous_context = self.context
+            if payload["tag"] == "cancel" and self.context.get("send_mark"):
+                self.context = {**self.context}
+                self.context.pop("send_mark", None)
             if context_updates:
                 self.context = {**self.context, **json.loads(_bytes(context_updates))}
             if payload["tag"] == "generate_from_description":
@@ -372,8 +375,25 @@ class CandidateExecution:
 
     def cancel_if_busy(self) -> None:
         with self._lock:
-            if self._snapshot is not None and self._snapshot.get("action") is not None:
+            if self._snapshot is not None and self._projection()["view"]["can_cancel"]:
                 self.command({"tag": "cancel"})
+
+    def _projection(self) -> dict:
+        from .saved_work import saved_work
+        step_view = self._snapshot_reports.get("view")
+        step_next = self._snapshot_reports.get("next")
+        if step_view is not None and step_next is not None and not step_view["needs"] and not step_next["needs"]:
+            return {"view": step_view, "next": step_next}
+        facts = {"svg_refusal": self.context.get("svg_refusal") or False,
+                 "send_mark": bool(self.context.get("send_mark")) and not self._provider_in_flight,
+                 "has_rendered": self._rendered is not None,
+                 "image_sha256_present": list(self.image_data),
+                 "provider_failure": self.context.get("provider_failure") or False,
+                 "saved_revision": bool((self.context.get("result") or {}).get("history_id"))}
+        answer = saved_work({"action": "pipeline_view", "snapshot": self._snapshot, "host_facts": facts})
+        if answer.get("outcome") != "ok":
+            raise CandidateHostError("pipeline_view_invalid")
+        return answer
 
     def fail_without_persist(self, reason: str) -> None:
         """Stop a resident run without writing while database writes are blocked."""
@@ -401,7 +421,10 @@ class CandidateExecution:
     @property
     def busy(self) -> bool:
         snapshot = self._snapshot
-        return snapshot is not None and snapshot.get("action") is not None and self._pending_host_failure is None
+        if snapshot is None or self._pending_host_failure is not None:
+            return False
+        projected = self._projection()
+        return bool(projected["view"]["running"]) and projected["next"]["kind"] != "cancel_interrupted_send"
 
     def wait_for_change(self, sequence: str, timeout: float) -> None:
         with self._changed:
@@ -413,12 +436,15 @@ class CandidateExecution:
     def run_effect(self) -> dict | None:
         """Execute the current effect once. No effect means author input is next."""
         with self._lock:
-            if self._snapshot is None or self._snapshot["action"] is None:
+            if self._snapshot is None:
+                return None
+            next_step = self._projection()["next"]
+            if next_step["kind"] not in {"send", "draw_image_review", "commit"}:
                 return None
             if self._provider_in_flight:
                 raise CandidateHostError("provider_effect_in_flight")
             action = json.loads(_bytes(self._snapshot["action"]))
-            if action["tag"] == "commit_visible_normalized_ddl":
+            if next_step["kind"] == "commit":
                 context = None
                 if self.context:
                     generated = action["payload"]["reason"] in {
@@ -453,13 +479,26 @@ class CandidateExecution:
             with self._lock:
                 if self._snapshot["action"] != action:
                     return None
+                if next_step["kind"] == "send":
+                    if self.save_snapshot is not None:
+                        from . import db
+                        db.require_background_write()
+                        self.store.mark_provider_send(self.owner_id, self._snapshot["execution_id"],
+                                                      expected_sequence=self._snapshot["sequence"])
+                    self.context["send_mark"] = True
             result = self.provider(action)
             if result is None:
                 return None
             with self._lock:
                 if self._snapshot["action"] != action:
                     return None
-                return self._advance({"tag": "effect_result", "result": result})
+                marked = self.context.pop("send_mark", None)
+                try:
+                    return self._advance({"tag": "effect_result", "result": result})
+                except Exception:
+                    if marked:
+                        self.context["send_mark"] = marked
+                    raise
         finally:
             with self._lock:
                 self._provider_in_flight = False
@@ -472,13 +511,15 @@ class CandidateExecution:
             if self._snapshot is None:
                 raise CandidateHostError("execution_not_started")
             state = self._snapshot
+            projection = self._projection()
             result = {key: state[key] for key in (
                 "execution_id", "variation_id", "sequence", "authority", "document", "phase", "delivery"
             )}
             result.update({"description": self.context.get("description", ""),
                            "parent": self.context.get("parent"),
-                           "busy": state["action"] is not None,
-                           "sketch": state.get("sketch"),
+                           "busy": self.busy,
+                           "view": projection["view"], "next": projection["next"],
+                           "sketch": projection["view"].get("sketch"),
                            "image_ddl": state.get("image_ddl") or self.context.get("image_ddl"),
                            "image_provenance": self.context.get("image_provenance"),
                            "route": self.context.get("host_options", {}).get("route") or "stages",
@@ -502,6 +543,9 @@ class CandidateExecution:
                 code = self.context["host_failure"]
                 result["phase"] = {"tag": "failed", "reason": code}
                 result["provider_failure"] = {"failure": code, "stage": "host", "attempt": 0}
+                # Database/host failures are outside the core state machine.
+                result["view"] = {**result["view"], "phase": "failed", "reason": code,
+                                  "message_key": code, "display_provider_failure": None}
                 if self._pending_host_failure is not None:
                     result["busy"] = False
             if self.context.get("image_failure") is not None:
@@ -535,7 +579,7 @@ class CandidateExecution:
         began the attempt; an attempt it has not begun has none.
         """
         action = state["action"]
-        if action is None or provider_effect(action["tag"]) is None:
+        if action is None or self._projection()["next"]["kind"] not in {"send", "cancel_interrupted_send", "render"}:
             return None
         attempt = self._snapshot_report("provider_attempt", state)
         if attempt is None:
@@ -613,14 +657,13 @@ class CandidateExecution:
             self.context.pop("svg_refusal", None)
         elif svg_limit is not None and rendered is not None:
             raise CandidateHostError("invalid_render_boundary")
-        if state and (next_snapshot["document"] != state["document"]
-                      or next_snapshot["delivery"] != state["delivery"]):
+        if output["payload"]["render_invalidated"]:
             self.context.pop("svg_refusal", None)
         if self.transcript is not None:
             self.transcript.append({"input": envelope, "output": output})
         # A committed edit invalidates the previous performance. Keep it only
         # when the same acknowledged source and Score remain active.
-        if rendered is None and state and next_snapshot["document"] == state["document"] and next_snapshot["delivery"] is not None:
+        if rendered is None and not output["payload"]["render_invalidated"]:
             rendered = self._rendered
         for diagnostic in _pipeline_fallbacks(state, envelope, result):
             _logger.warning("pipeline_fallback %s", json.dumps({
@@ -685,7 +728,7 @@ class CandidateExecution:
             self.save_snapshot(state, next_snapshot, self.context, rendered)
         self._snapshot = next_snapshot
         self._snapshot_reports = {
-            key: output["payload"][key] for key in ("run_progress", "provider_attempt")
+            key: output["payload"][key] for key in ("run_progress", "provider_attempt", "view", "next")
             if key in output["payload"]
         }
         self._rendered = rendered

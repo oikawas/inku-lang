@@ -46,7 +46,6 @@
 	import CanvasAspectPlugin from '$lib/components/CanvasAspectPlugin.svelte';
 	import SketchSelect from '$lib/components/SketchSelect.svelte';
 	import PipelineStatus from '$lib/components/PipelineStatus.svelte';
-	import { pipelineAttentionReason } from '$lib/features/pipeline/attention';
 	import RunStatus from '$lib/components/RunStatus.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
 	import { toggleHistoryStripField } from '$lib/historyStripFields';
@@ -3056,8 +3055,11 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 						diagnostics={work.pipelineDiagnostics}
 						diagnosticsUnavailable={work.pipelineDiagnosticsUnavailable}
 						busy={work.pipelineBusy}
-						reason={pipelineAttentionReason(work.pipelineView?.phase)}
-						providerFailure={work.pipelineView?.provider_failure ?? null}
+						reason={work.pipelineView?.view?.reason ?? null}
+						messageKey={work.pipelineView?.view?.message_key ?? null}
+						providerFailure={work.pipelineView?.view?.display_provider_failure ?? null}
+						interruptedSend={work.pipelineView?.next?.kind === 'cancel_interrupted_send'}
+						onCancelInterrupted={work.cancelPipelineRun}
 						usageUrl={chatgptUsageUrl}
 						completionIssues={holeCompletionIssues(work.pipelineView, t())}
 						onApprove={work.approvePipelinePatch}

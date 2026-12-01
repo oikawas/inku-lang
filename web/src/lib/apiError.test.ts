@@ -33,6 +33,7 @@ test('a failed pipeline action uses its saved phase instead of inventing a provi
 		message: 'pipeline author action required',
 		current_view: {
 			phase: { tag: 'failed', reason: 'stage1_failed' },
+			view: { reason: 'stage1_failed', display_provider_failure: null },
 			document: null,
 			delivery: null,
 			result: null,
@@ -51,6 +52,8 @@ test('a stage whose every model call timed out says so, and how often it tried',
 		current_view: {
 			phase: { tag: 'failed', reason: 'stage1_failed' },
 			provider_failure: { failure: 'transport_timeout', stage, attempt: 4, elapsed_ms: 300000 },
+			view: { reason: 'stage1_failed', display_provider_failure: stage === 'stage1'
+				? { failure: 'transport_timeout', stage, attempt: 4, elapsed_ms: 300000 } : null },
 		},
 	}, 409, ja);
 

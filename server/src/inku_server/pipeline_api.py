@@ -422,12 +422,15 @@ class PipelineService:
 
     def _host(self, owner: str, config: dict, context: dict) -> CandidateExecution:
         def provider(action):
-            if action["tag"] == "draw_image_review":
+            next_step = run._projection()["next"]
+            if next_step["kind"] == "draw_image_review":
                 return self._image_review(run, action)
-            references = (action.get("payload", {}).get("prompt") or {}).get("images") or []
+            if next_step["kind"] != "send":
+                return None
+            references = next_step["required_image_sha256"]
             if references:
                 try:
-                    images = [run.image_data[reference["sha256"]] for reference in references]
+                    images = [run.image_data[digest] for digest in references]
                 except KeyError:
                     self._stop_missing_image(run)
                     return None
@@ -784,22 +787,29 @@ class PipelineService:
             from . import db
             db.require_background_write()
             view = run.view()
+            next_step = view["next"]
+            if next_step["kind"] == "cancel_interrupted_send":
+                return
             if not view["busy"]:
                 run.image_data.clear()
                 return
-            snapshot = run.snapshot()
-            action = snapshot.get("action") or {}
-            delivery = snapshot.get("delivery") or {}
-            if (
-                action.get("tag") == "complete_visible_ddl_holes"
-                and delivery.get("score") is not None
-                and view["rendered"] is None
-            ):
+            if next_step.get("missing_image_sha256"):
+                self._stop_missing_image(run)
+                return
+            if next_step["kind"] == "host_facts_required":
+                raise CandidateHostError("pipeline_host_facts_required")
+            if next_step["kind"] not in {"send", "draw_image_review", "commit", "render"}:
+                run.image_data.clear()
+                return
+            if next_step["kind"] == "render":
                 payload = self._render_payload(run, {"tag": "perform"})
                 if payload is not None:
                     # Persist the acknowledged source's safe performance before
                     # bounded provider I/O can fail or produce a declined patch.
                     _wait_for_render_capacity(lambda: run.command(payload))
+                else:
+                    raise CandidateHostError("pipeline_render_unavailable")
+                continue
             run.run_effect()
             from .chatgpt_runtime import execution_cancel
             if execution_cancel(run.owner_id, view["execution_id"]).is_set():
@@ -842,11 +852,7 @@ class PipelineService:
                 self._runs.move_to_end(key)
                 registered = False
         if registered:
-            snapshot = saved["snapshot"]
-            if (snapshot.get("image_ddl") is not None
-                    and (snapshot.get("action") or {}).get("tag") in {
-                        "select_image_catalog", "write_image_ddl", "draw_image_review", "review_image_ddl",
-                    }):
+            if run.view()["next"].get("missing_image_sha256"):
                 self._stop_missing_image(run)
             with self._lock:
                 self._schedule(key, run)

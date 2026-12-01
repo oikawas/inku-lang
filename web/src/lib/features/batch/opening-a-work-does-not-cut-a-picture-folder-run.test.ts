@@ -39,6 +39,8 @@ function view(n: number, tag: string, extra: Record<string, unknown> = {}) {
 	return {
 		execution_id: `e${n}`, variation_id: `v${n}`, authority: {}, description: '', document: null,
 		phase: { tag }, delivery: null, busy: false, rendered: null, result: null, image_provenance: `p${n}`,
+		next: { kind: tag === 'score_ready' ? 'render' : 'wait_for_author',
+			render_required_if_not_present: tag === 'score_ready', cancel_interrupted_send: false },
 		...extra,
 	};
 }

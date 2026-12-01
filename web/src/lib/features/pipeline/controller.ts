@@ -185,9 +185,7 @@ export class PipelineController {
 
 	async approvePatch(signal?: AbortSignal): Promise<PipelineView> {
 		const active = this.requiredView();
-		const proposalDigest = active.phase.tag === 'awaiting_patch_approval'
-			? active.phase.proposal_digest
-			: undefined;
+		const proposalDigest = active.view?.proposal?.proposal_digest;
 		if (!proposalDigest) throw new Error('patch_proposal_missing');
 		return this.run(() => this.api.command(active, {
 			tag: 'approve_patch',
@@ -198,9 +196,7 @@ export class PipelineController {
 
 	async declinePatch(signal?: AbortSignal): Promise<PipelineView> {
 		const active = this.requiredView();
-		const proposalDigest = active.phase.tag === 'awaiting_patch_approval'
-			? active.phase.proposal_digest
-			: undefined;
+		const proposalDigest = active.view?.proposal?.proposal_digest;
 		if (!proposalDigest) throw new Error('patch_proposal_missing');
 		return this.run(() => this.api.command(active, {
 			tag: 'decline_patch',
@@ -320,9 +316,8 @@ export class PipelineController {
 			}
 			if (
 				autoPerform
-				&& next.delivery?.score
+				&& next.next?.kind === 'render'
 				&& !next.result
-				&& next.phase.tag !== 'awaiting_patch_approval'
 			) {
 				// The synchronous perform request does not answer until rendering and
 				// saving finish, so expose its local work while awaiting that reply.

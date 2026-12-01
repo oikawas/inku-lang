@@ -161,7 +161,7 @@ fn sign_in_state(
     }
 }
 
-fn send_target(request: &Value) -> Value {
+fn send_target(request: &Value, inspection_ignores_publication: bool) -> Value {
     let (purpose, plan_allowed) = match operation(request) {
         Ok(v) => v,
         Err(e) => return refused(e),
@@ -277,7 +277,9 @@ fn send_target(request: &Value) -> Value {
             )));
     let reason = if !row.is_object() || row["active"] == false {
         Some("provider_not_found")
-    } else if !offered {
+    } else if !offered
+        && !(inspection_ignores_publication && request["operation"] == "model_inspection")
+    {
         Some("model_not_offered")
     } else if requires_key && request["keys"][provider] != true {
         Some("api_key_missing")
@@ -349,7 +351,7 @@ fn model_choices(request: &Value) -> Value {
             }
             let mut query = request.clone();
             query["ref"] = json!(format!("{id}:{model_id}"));
-            let target = send_target(&query);
+            let target = send_target(&query, false);
             let blocked = model["selection"]["unselectable"] == true;
             let reason = if blocked {
                 json!("model_unselectable")
@@ -372,7 +374,7 @@ fn model_choices(request: &Value) -> Value {
             };
             let mut query = request.clone();
             query["ref"] = json!(format!("chatgpt:{id}"));
-            let target = send_target(&query);
+            let target = send_target(&query, false);
             models.push(json!({"id":id,"label":id,"ref":format!("chatgpt:{id}"),"offered":target["offered"],"available":target["available"],"reason":target["reason"]}));
         }
         groups.insert("chatgpt".into(), json!({"id":"chatgpt","label":sign_in::label(sign_in::chatgpt(), language),"models":models}));
@@ -383,7 +385,7 @@ fn model_choices(request: &Value) -> Value {
 
 pub(super) fn run(request: &Value) -> Value {
     match request["action"].as_str().unwrap_or("") {
-        "send_target" => send_target(request),
+        "send_target" => send_target(request, true),
         "model_choices" => model_choices(request),
         "url_valid" => match request["url"].as_str() {
             Some(url) => json!({"valid":url_valid(url)}),

@@ -1821,6 +1821,8 @@ The shared core adds `send_target`, `model_choices`, `initial_model_selection`, 
 
 `rate_limits` has `rpm`, `tpm`, and `rpd` fields. `sign_in.eligible` is the host's result after checking connection mode, scope, and the owner's eligibility; an absent value is unavailable too. `model_choices` accepts `language` `ja` or `en`, defaulting to `en`, for the sign-in group label.
 
+For an ordinary provider, `send_target` with `operation: model_inspection` does not refuse an inspection because the model is unpublished. `offered` still reports publication, and failures of the key, provider, and connection settings still apply. The `model_choices` decision is unchanged.
+
 `send_target` returns provider, model, purpose, connection (id, kind, api_profile, base_url, requires_api_key, rate_limits, max_concurrency), `offered`, `available`, and `reason`; the host decides whether to stop. An invalid URL's base_url is not returned. `model_choices` returns `groups` keyed by provider ID and the priority order of sign-in groups in `sign_in_first`; it does not decide the order of ordinary provider groups. `initial_model_selection` returns the local Android model or the release defaults for Swift and Server, without changing `user_defaults`. `url_valid` only rejects userinfo, query, and fragment as the shared check; URL syntax and each OS's scheme and network restrictions remain with the host.
 
 When joining model-list and send paths, the shared core removes one trailing `/v1` from an Anthropic base URL, or one trailing `/v1beta` or `/v1` from a Gemini base URL; the saved URL is unchanged.

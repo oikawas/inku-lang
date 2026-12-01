@@ -1106,6 +1106,8 @@ Continuationはreintroduced head、subject marker / determiner、predicateの正
 
 `rate_limits` の欄は `rpm`・`tpm`・`rpd`。`sign_in.eligible` は host が接続のモード・scope・本人の利用資格を確かめた結果で、無い場合も利用不可とする。`model_choices` の `language` は省略時 `en`、または `ja`／`en` で、sign-in 群の表示名に使う。
 
+通常 provider の `send_target` は `operation: model_inspection` のとき、モデルが公開されていなくても検査を拒まない。`offered` は公開の状態をそのまま返し、鍵・provider・接続設定の失敗は引き続き返す。`model_choices` の判断は変えない。
+
 `send_target` は provider・model・purpose・connection（id・kind・api_profile・base_url・requires_api_key・rate_limits・max_concurrency）・`offered`・`available`・`reason` を返し、実際に止めるかは host が決める。無効な URL の base_url は返さない。`model_choices` は provider ID をキーとする `groups` と sign-in 群の優先順 `sign_in_first` を返し、通常 provider 群の順番は決めない。`initial_model_selection` は Android の端末モデル、Swift・Server の配布物の既定を返し、従来の `user_defaults` は変えない。`url_valid` は userinfo・query・fragment だけを断る共通検査で、URL 構文と OS ごとの scheme・ネットワーク制限は host が検査する。
 
 モデル一覧と送信の道を結ぶとき、共有coreはAnthropicのURLの末尾の`/v1`、Geminiの末尾の`/v1beta`または`/v1`を一つ外す。保存されたURLは変えない。

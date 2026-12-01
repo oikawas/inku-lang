@@ -37,8 +37,9 @@ struct PluginCall: Sendable, Equatable {
     let exampleEnglish: String?
     let suggestion: String?
     let candidates: [String]
+    let pictureAllowed: Bool
 
-    init?(_ value: ExactJSON, source: String, entries: [ExactJSON] = []) {
+    init?(_ value: ExactJSON, source: String, entries: [ExactJSON] = [], picturesAllowed: [String: Bool] = [:]) {
         guard let start = value["start_utf16"].number.flatMap(Int.init),
               let end = value["end_utf16"].number.flatMap(Int.init),
               start >= 0, end > start, end <= (source as NSString).length,
@@ -49,6 +50,7 @@ struct PluginCall: Sendable, Equatable {
         self.status = status
         let id = value["qualified_name"].string
         qualifiedName = id
+        pictureAllowed = id.flatMap { picturesAllowed[$0] } == true
         let entry = entries.first { $0["qualified_name"].string == id }
         writtenJapanese = entry?["written_ja"].string
         writtenEnglish = entry?["written_en"].string

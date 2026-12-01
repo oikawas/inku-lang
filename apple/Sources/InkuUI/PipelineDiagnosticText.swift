@@ -42,11 +42,19 @@ import InkuHost
         }
         let name = reason(value)
         let fallback = display.label("理由: \(name)。", "Reason: \(name).")
-        let reasonText = display.webCopy("diagnosticReason." + name, fallback)
+        let reasonText: String
+        switch name {
+        case "imported_plugin_not_installed":
+            reasonText = display.label("取り込んだ定義はこの機器に導入されていません。", "The imported definition is not installed on this device.")
+        case "imported_plugin_differs_from_installed":
+            reasonText = display.label("取り込んだ定義は導入済みの定義と異なります。", "The imported definition differs from the installed definition.")
+        default: reasonText = display.webCopy("diagnosticReason." + name, fallback)
+        }
         if channel == "catalog" {
             let id = value["qualified_name"].string
             let word = pluginWords.first { $0.id == id }
-            return (word.map { $0.displayName(language: display.preferences.language == "en" ? "en" : "ja") + ": " } ?? "") + reasonText
+            let label = word.map { $0.displayName(language: display.preferences.language == "en" ? "en" : "ja") } ?? id
+            return label.map { $0 + ": " + reasonText } ?? reasonText
         }
         var parts: [String] = []
         let span = value["span"].object != nil ? value["span"] : (value["owner"]["spans"].array?.first ?? .null)

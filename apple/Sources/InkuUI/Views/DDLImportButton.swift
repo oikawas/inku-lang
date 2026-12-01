@@ -14,7 +14,7 @@ enum DDLImportErrorText {
         case "ddl_export_without_ddl": return display.localized("このDDL packageには指示書がありません。")
         case "ddl_export_requires_v2": return display.label("元の作品から v2 で書き出し直してください。", "Export the original work again in v2 format.")
         case "ddl_export_too_many_plugins": return display.localized("持ち込めるプラグイン定義は64件までです。")
-        case "ddl_export_invalid", "ddl_export_invalid_plugin", "imported_macro_catalog_incomplete": return display.localized("プラグイン定義を確認できませんでした。元の作品からもう一度書き出してください。")
+        case "ddl_export_invalid", "ddl_export_invalid_plugin", "imported_macro_catalog_incomplete", "edition_unknown", "migration_refused": return display.localized("プラグイン定義を確認できませんでした。元の作品からもう一度書き出してください。")
         case "authoring_busy", "ddl_import_busy_or_unavailable": return display.localized("描画の準備が完了してから読み込んでください。")
         case "ddl_import_context_changed": return display.localized("読み込み中に制作内容が変わったため、取り込みを中止しました。もう一度ファイルを選択してください。")
         default: return display.localizedFormat("DDLファイルを読み込めませんでした: %@", failure.localizedDescription)

@@ -275,7 +275,7 @@ public final class AppModel {
     @ObservationIgnored private var workActionReadsInFlight: Set<String> = []
     @ObservationIgnored private var workActionReadWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var workActionReadToken = UUID()
-    @ObservationIgnored private var pluginWorkContexts: [String: SavedAuthoringContext] = [:]
+    @ObservationIgnored private var pluginWorkContexts: [String: Data] = [:]
     public let library = LibraryModel(includeListSVG: false)
     public let display = DisplaySettings()
     public let descriptionMeter = DescriptionMeterModel()
@@ -356,57 +356,35 @@ public final class AppModel {
     func pluginCalls(source: String, workID: String? = nil) async -> [PluginCall] {
         guard let bootstrap else { return [] }
         let language = instructionLanguage(for: source)
-        let disabledPackages = settings.plugins?.disabledPackageIDs ?? []
-        let disabledWords = bootstrap.pluginWords.filter { $0.packageID.map(disabledPackages.contains) ?? false }
-        let disabledIDs = disabledWords.map(\.id) + Array(disabledPackages)
-        let names: [ExactJSON] = bootstrap.pluginWords.flatMap { word in
-            (word.japanese + word.english).map { name in
-                .object(["name": .string(name), "qualified_name": .string(word.id),
-                         "enabled": .bool(!(word.packageID.map(disabledPackages.contains) ?? false))])
-            }
-        }
-        let config: ExactJSON
-        let locks: ExactJSON
-        let workContext: SavedAuthoringContext?
-        if let workID, let host {
-            if let cached = pluginWorkContexts[workID] {
-                workContext = cached
-            } else {
+        let kind: String
+        let stored: Data?
+        if workID == nil, currentView != nil, let executionID = currentExecutionID, let host {
+            kind = "execution"
+            stored = try? await host.pluginExecutionSnapshotBytes(executionID: executionID)
+        } else if let id = workID ?? selectedWorkID, let host {
+            kind = "saved"
+            if let cached = pluginWorkContexts[id] { stored = cached }
+            else {
                 let token = workActionReadToken
-                let loaded = try? await host.savedAuthoringContext(workID: workID)
+                let loaded = try? await host.pluginSavedContextBytes(workID: id)
                 guard token == workActionReadToken, !Task.isCancelled else { return [] }
-                if let loaded { pluginWorkContexts[workID] = loaded }
-                workContext = loaded
+                if let loaded { pluginWorkContexts[id] = loaded }
+                stored = loaded
             }
-        } else { workContext = selectedContext }
-        let current = workID == nil ? currentView : nil
-        if let configData = current?.configurationJSON ?? workContext?.configuration,
-           let documentData = current?.documentJSON ?? workContext?.document,
-           let savedConfig = try? ExactJSON(data: configData), let document = try? ExactJSON(data: documentData) {
-            config = savedConfig
-            locks = document["macro_locks"].array == nil ? .array([]) : document["macro_locks"]
-        } else {
-            guard let catalog = try? bootstrap.macroCatalogValue(language: language, settings: settings, importedPlugins: importedDDL?.plugins ?? []) else { return [] }
-            let entries = catalog["entries"].array ?? []
-            config = .object(["definitions": .array(entries.map { $0["definition"] }), "macro_summaries": .array(entries.map { $0["summary"] })])
-            locks = catalog["locks"]
-        }
-        let normalizedLocks = (locks.array ?? []).map { value -> ExactJSON in
-            var value = value
-            if let digest = value["digest"].string, !digest.hasPrefix("sha256:") { value["digest"] = .string("sha256:" + digest) }
-            return value
-        }
-        let enabled = normalizedLocks.compactMap { $0["qualified_name"].string }
+        } else { kind = "new"; stored = nil }
+        guard kind == "new" || stored != nil,
+              let context = try? bootstrap.pluginWorkContext(language: language, settings: settings, kind: kind,
+                                                              bytes: stored, importedPlugins: importedDDL?.plugins ?? []) else { return [] }
         let request: ExactJSON = .object(["source": .string(source), "language": .string(language),
-            "definitions": config["definitions"].array == nil ? .array([]) : config["definitions"],
-            "summaries": config["macro_summaries"].array == nil ? .array([]) : config["macro_summaries"],
-            "locks": .array(normalizedLocks), "compiler": config["compiler"], "enabled": .array(enabled.map { .string($0) }),
-            "disabled": .array(disabledIDs.map { .string($0) }), "plugin_names": .array(names)])
+            "definitions": context["definitions"], "summaries": context["summaries"], "locks": context["locks"],
+            "compiler": context["compiler"], "enabled": context["enabled"], "disabled": context["disabled"],
+            "plugin_names": context["plugin_names"]])
         let bytes = request.data
         let answer = await Task.detached { InkuCore.pluginCalls(bytes) }.value
         guard !Task.isCancelled, let result = try? ExactJSON(data: answer), result["schema"].string == "inku.plugin-calls.v1" else { return [] }
         let entries = result["entries"].array ?? []
-        return (result["calls"].array ?? []).compactMap { PluginCall($0, source: source, entries: entries) }
+        let pictures = (context["pictures_allowed"].object ?? [:]).compactMapValues(\.bool)
+        return (result["calls"].array ?? []).compactMap { PluginCall($0, source: source, entries: entries, picturesAllowed: pictures) }
     }
     public var displayedWork: SavedWork? { previewWork ?? selectedWork }
     public var isPreview: Bool { previewWork != nil }
@@ -1277,10 +1255,13 @@ public final class AppModel {
     public func applyDDLImport(_ value: DDLPackageImport) throws {
         guard !isBusy, let bootstrap else { throw HostError("ddl_import_busy_or_unavailable") }
         let language = value.language ?? instructionLanguage(for: value.source)
-        _ = try bootstrap.macroCatalogValue(language: language, settings: settings, importedPlugins: value.plugins)
+        let catalog = try bootstrap.macroCatalogValue(language: language, settings: settings, importedPlugins: value.plugins)
         clearWorkOutput()
         importedDDL = value; importedMacroNames = value.names
         inputMode = "ddl"; ddlText = value.source
+        if !(catalog["diagnostics"].array ?? []).isEmpty {
+            diagnosticsJSON = ExactJSON.object(["catalog_diagnostics": catalog["diagnostics"]]).prettyText
+        }
         status = "DDLを読み込みました。生成して保存できます。"
         if let count = value.migratedEdits {
             status += " " + display.webCopyFormat("ddlImportMigrated", "旧い歳時記から %@ 箇所を書き換えました。", count)
@@ -2439,10 +2420,17 @@ public final class AppModel {
             var locks: [ExactJSON] = []
             var lineRequest: ExactJSON?
             do {
-                let context = try await host.savedAuthoringContext(workID: work.id)
-                value = try ExactJSON(data: context.configuration)
-                if let document = context.document { locks = try ExactJSON(data: document)["macro_locks"].array ?? [] }
-                if lineAnimation { lineRequest = try PipelineHost.lineAnimationRequest(work: work, context: context, locks: locks) }
+                if requiresPluginDefinitions {
+                    guard let bootstrap else { throw HostError("saved_export_plugin_context_unavailable") }
+                    let bytes = try await host.pluginSavedContextBytes(workID: work.id)
+                    value = try bootstrap.pluginWorkContext(language: work.instructionLangResolved ?? "ja", settings: settings, kind: "saved", bytes: bytes)
+                    locks = value["locks"].array ?? []
+                }
+                if lineAnimation {
+                    let context = try await host.savedAuthoringContext(workID: work.id)
+                    let animationLocks = try context.document.map { try ExactJSON(data: $0)["macro_locks"].array ?? [] } ?? []
+                    lineRequest = try PipelineHost.lineAnimationRequest(work: work, context: context, locks: animationLocks)
+                }
             }
             catch {
                 if profile != "display" || requiresPluginDefinitions || lineAnimation { throw HostError("saved_export_plugin_context_unavailable") }
@@ -2451,8 +2439,8 @@ public final class AppModel {
             if profile != "display" { profiles[profile] = try await host.exportSVG(workID: work.id, profile: profile) }
             guard !isBusy, restorationRevision == exportRevision else { throw HostError("saved_export_work_changed") }
             sources.append(ExportSource(work: work, profiles: profiles,
-                pluginDefinitions: value["definitions"].array ?? [], pluginSummaries: value["macro_summaries"].array?.compactMap(\.string) ?? [], pluginLocks: locks,
-                language: value["language"].string, lineAnimationRequest: lineRequest))
+                pluginDefinitions: value["definitions"].array ?? [], pluginSummaries: value["summaries"].array?.compactMap(\.string) ?? [], pluginLocks: locks,
+                language: work.instructionLangResolved, lineAnimationRequest: lineRequest))
         }
         return sources
     }

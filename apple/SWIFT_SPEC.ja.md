@@ -4,6 +4,10 @@
 
 macOS と iOS は、段と操作に応じたモデルの送り先と使用可否を共通 core の `send_target`、モデル一覧を `model_choices` から得る。API キーは渡さず、キーの有無だけを渡す。設定やサインインの状態が変わった後は、その状態から送り先を求め直す。前置のない古い参照の落ち先も core の段別の既定に従う。モデル一覧のサービスカードの並びは従来どおり Swift が整える。取得したモデルの ID と名前は core の `model_rows` で読む。URL は core と OS の両方の条件を満たす必要があり、LAN の HTTP に対する ATS の許可は維持する。ChatGPT プランのデモ記述生成は使用できない。
 
+## 2026-12-01 作品のプラグイン文脈と DDL
+
+新しい作品、保存作品、実行中の作品で使うプラグインの定義・lock・有効無効・診断と見本の可否を、共通 core の `work_plugin_context` から得る。保存作品と実行中の文脈は保存された bytes のまま渡す。導入された package の読み取りと見本画像の置き場は Swift が扱う。取り込んだ定義が導入済みの定義と異なる場合や未導入の場合は診断に示す。DDL の書き出しと取り込みは共通 core の `ddl_export`・`ddl_import` で組み立てと検証を行う。壊れた定義を一つでも含む取り込みは全体を拒否する。書き出す歳時記は v4、版のないもの・v2・v3 の取り込みは v4 に移行する。
+
 ## 2026-11-26 保存した作品の文脈と DB v13
 
 step 2c では保存した作品の文脈を共通 core の `inku.saved-work-context.v1` へ移す。DB v12 の保存文脈を検査し、effect の ACK と取り込んだ作品の文脈を共通 core の形へ書き直す。断りがあれば移行を拒否し、報告を残す。完了した移行は `migration-v13.sql` と識別子 `swift-v13-saved-work-context` に記録する。Swift の現行物理 schema の版は [`persistence/contract.json`](../persistence/contract.json) の `hosts.swift.schema_version` を正とする。後の節の v10 を現行とする記述は当時の記録である。

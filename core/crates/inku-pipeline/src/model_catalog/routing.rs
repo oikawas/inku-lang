@@ -106,6 +106,9 @@ fn providers(request: &Value) -> Result<Value, &'static str> {
     for (id, row) in rows {
         let mut row = row.clone();
         row["id"] = json!(id);
+        if let Some(models) = row.get("models").filter(|models| !models.is_null()) {
+            row["models"] = json!(normalize_models(models));
+        }
         if row["active"].is_null() {
             row.as_object_mut().unwrap().remove("active");
         }

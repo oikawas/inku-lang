@@ -1,10 +1,5 @@
 # inku Changelog
 
-## Android: model routing and choices
-
-Android now uses shared core decisions for drawing and image model targets and choices. It explains an unavailable model or connection before sending. Saved bare names published only by the plan are migrated to preserve their previous target. On-device model ordering and URL restrictions remain in place.
-
-
 **Public English release notes** — See [SPEC.md](SPEC.md) for the current English specification and [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the short developer entry point.
 
 This file records changes chronologically. If a historical note conflicts with the current specification, the current specification wins. The more detailed canonical history is maintained in Japanese in [CHANGELOG.ja.md](CHANGELOG.ja.md).
@@ -12,6 +7,8 @@ This file records changes chronologically. If a historical note conflicts with t
 **This file retains the history from v2.5.0 (2026-07-25, render engine 12) onward.** Past records follow the recent ones in a collapsible section of this same document; expand it when needed. Viewers without collapse support show the full text. Earlier history is in the [v1.72–v2.4 archive](docs/history/changelog-v1.72-v2.4.md) and the [v0.1–v1.71 archive](docs/history/changelog-v0.1-v1.71.md).
 
 ## Unreleased
+
+- Android: Android now uses shared core decisions for drawing and image model targets and choices. It explains an unavailable model or connection before sending. Saved bare names published only by the plan are migrated to preserve their previous target. On-device model ordering and URL restrictions remain in place.
 
 - Server and Web now follow the shared core for model routing and listings. Connection URLs with userinfo, query strings, or fragments are rejected.
 

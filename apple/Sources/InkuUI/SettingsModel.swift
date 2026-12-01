@@ -114,11 +114,14 @@ public final class SettingsModel {
     }
 
     public nonisolated static func isRegisteredModelAvailable(_ reference: String, purpose: String, settings: HostSettings, facts: ProviderRoutingFacts = .init()) -> Bool {
+        registeredModelTarget(reference, purpose: purpose, settings: settings, facts: facts)?["available"] as? Bool == true
+    }
+
+    nonisolated static func registeredModelTarget(_ reference: String, purpose: String, settings: HostSettings, facts: ProviderRoutingFacts) -> [String: Any]? {
         let vision = purpose == "vision"
-        let target = try? ProviderModelReference.target(reference, providers: settings.providers, models: settings.models,
+        return try? ProviderModelReference.target(reference, providers: settings.providers, models: settings.models,
             stage: vision ? "vision" : "stage1", effect: vision ? "write_image_ddl" : "generate_normalized_ddl",
             keys: facts.keys, signIn: facts.signIn)
-        return target?["available"] as? Bool == true
     }
 
     public nonisolated static func isBatchModelAvailable(_ reference: String, settings: HostSettings, facts: ProviderRoutingFacts = .init()) -> Bool {

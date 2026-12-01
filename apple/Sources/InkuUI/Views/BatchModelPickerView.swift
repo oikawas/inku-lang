@@ -164,9 +164,10 @@ struct BatchModelPickerView: View {
         let reference = provider.id + ":" + entry.id
         let selected = reference == selectedReference
         let unrecommended = entry.isNotRecommended(for: selectedPurpose)
+        let readiness = Self.cardReadiness(entry: entry, provider: provider, purpose: selectedPurpose,
+                                           settings: settings, facts: model.routingFacts, display: model.display)
         return Button {
-            guard !cannotSelect, let settings,
-                  SettingsModel.isRegisteredModelAvailable(reference, purpose: selectedPurpose, settings: settings, facts: model.routingFacts) else { return }
+            guard !cannotSelect, readiness.available else { return }
             draftReference = reference
             selectionError = nil
         } label: {
@@ -181,6 +182,10 @@ struct BatchModelPickerView: View {
                 if unrecommended {
                     Text(model.display.webCopy("modelNotRecommended", Self.notRecommended(language: model.display.preferences.language)))
                         .inkuFont(11, weight: .semibold).foregroundStyle(Color.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let reason = readiness.reason {
+                    Text(reason).inkuFont(11).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 ModelLabelsView(labels: entry.resolvedLabels, display: model.display, endOfLifeDate: entry.eolDate)
@@ -204,12 +209,26 @@ struct BatchModelPickerView: View {
             .contentShape(RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
-        .disabled(cannotSelect || !entry.isSelectable)
+        .disabled(cannotSelect || !readiness.available)
         // The red frame's tooltip is gone with the floats (author 2026-11-12); the card says "not recommended".
-        .opacity(entry.isSelectable ? 1 : 0.55)
+        .opacity(readiness.available ? 1 : 0.55)
         .accessibilityElement(children: .combine)
         .accessibilityValue(selected ? model.display.localized("選択中") : "")
         .accessibilityHint(metadataText(entry, provider: provider))
+    }
+
+    static func cardReadiness(entry: ProviderModelSettings, provider: ProviderSettings, purpose: String,
+                              settings: HostSettings?, facts: ProviderRoutingFacts, display: DisplaySettings) -> (available: Bool, reason: String?) {
+        let target = settings.flatMap {
+            SettingsModel.registeredModelTarget(provider.id + ":" + entry.id, purpose: purpose, settings: $0, facts: facts)
+        }
+        guard entry.isSelectable, target?["available"] as? Bool == true else {
+            let message = target?["reason"] as? String == "api_key_missing"
+                ? display.webCopy("settingsModelApiKeyUnset", "APIキー未設定")
+                : display.localized("この操作は現在使用できません。")
+            return (false, message)
+        }
+        return (true, nil)
     }
 
     private func sortedModels(for provider: ProviderSettings) -> [ProviderModelSettings] {

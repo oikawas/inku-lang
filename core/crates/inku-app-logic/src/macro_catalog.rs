@@ -13,6 +13,8 @@ use serde::{Deserialize, Serialize};
 
 const CATALOG_RESOLUTION_SCHEMA: &str = "inku.macro-catalog-resolution.v1";
 const MAX_INPUT_BYTES: usize = 4 * 1024 * 1024;
+const NATURE_LEAVES: &str = "Nature.leaves";
+pub(crate) const BUNDLED_PACKAGE_IDS: &[&str] = &[NATURE_LEAVES];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -289,7 +291,7 @@ fn resolve(input_bytes: &[u8]) -> Result<CatalogOutput, ()> {
     }
     for package_id in input.bundled_packages {
         let package: &'static BundledPackage = match package_id.as_str() {
-            "Nature.leaves" => bundled_nature_leaves().ok_or(())?,
+            NATURE_LEAVES => bundled_nature_leaves().ok_or(())?,
             _ => {
                 diagnostics.push(omitted(
                     package_id,

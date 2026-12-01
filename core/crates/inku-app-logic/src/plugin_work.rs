@@ -80,18 +80,27 @@ fn ddl_import(request: &Map<String, Value>) -> ResultValue {
     if text.len() > 4 * 1024 * 1024 {
         return Err("ddl_import_too_large".into());
     }
+    let plain = || {
+        let language = request
+            .get("language")
+            .and_then(Value::as_str)
+            .filter(|s| ["ja", "en"].contains(s))
+            .unwrap_or_else(|| {
+                inku_ddl::resolve_instruction_language(text, Some("auto"), "ja")
+                    .map(|language| language.as_str())
+                    .unwrap_or("ja")
+            });
+        json!({"outcome":"ok","ddl":text,"language":language,"plugins":[],"names":[],"migrated_edits":null,
+            "approximated_words":[],"approximated_definition_reference_count":0})
+    };
     let Ok(file) = serde_json::from_str::<Value>(text) else {
-        return Ok(
-            json!({"outcome":"ok","ddl":text,"plugins":[],"names":[],"migrated_edits":null}),
-        );
+        return Ok(plain());
     };
     if file["schema"] == "inku.ddl-export.v1" {
         return Err("ddl_export_requires_v2".into());
     }
     if file["schema"] != "inku.ddl-export.v2" {
-        return Ok(
-            json!({"outcome":"ok","ddl":text,"plugins":[],"names":[],"migrated_edits":null}),
-        );
+        return Ok(plain());
     }
     let mut ddl = file["ddl"]
         .as_str()
@@ -277,8 +286,10 @@ fn work_plugin_context(request: &Map<String, Value>) -> ResultValue {
             canonical.push(json!({"source_id":format!("{id}:{index}"),"definition_json":item["definition"].to_string(),"summary":item["summary"].as_str().unwrap_or("")}));
         }
     }
-    if !disabled.contains("Nature.leaves") && !bundled.iter().any(|v| v == "Nature.leaves") {
-        bundled.push(json!("Nature.leaves"));
+    for id in crate::macro_catalog::BUNDLED_PACKAGE_IDS {
+        if !disabled.contains(*id) && !bundled.iter().any(|v| v == id) {
+            bundled.push(json!(id));
+        }
     }
     let max = request
         .get("maximum_entries")
@@ -507,13 +518,17 @@ fn work_plugin_context(request: &Map<String, Value>) -> ResultValue {
     let mut disabled_names = BTreeSet::new();
     let mut plugin_names = Vec::new();
     let bundled_catalog = catalog(
-        &json!({"maximum_entries":64,"language":language,"canonical":[],"legacy":[],"bundled_packages":["Nature.leaves"]}),
+        &json!({"maximum_entries":64,"language":language,"canonical":[],"legacy":[],"bundled_packages":crate::macro_catalog::BUNDLED_PACKAGE_IDS}),
     )?;
     for entry in array(&bundled_catalog, "entries")? {
         let value = &entry["definition"];
         let def = definition(value)?;
         let (name, _, _) = identity(value)?;
-        let active = !disabled.contains("Nature.leaves");
+        let package_id = entry["source_id"]
+            .as_str()
+            .and_then(|id| id.strip_prefix("bundled:"))
+            .ok_or("bundled source")?;
+        let active = !disabled.contains(package_id);
         if active {
             enabled.insert(name.clone());
         } else {

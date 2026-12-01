@@ -3,6 +3,9 @@
   "cases": [
     {"id":"export-empty", "request":{"action":"ddl_export","ddl":"draw a line.","language":"en","definitions":[],"summaries":[],"locks":[],"exported_from":{"build_number":"test"}}, "at":{"/outcome":"ok","/file/schema":"inku.ddl-export.v2","/file/saijiki":"inku.saijiki.v4","/file/ddl":"draw a line.","/file/plugins":[],"/file/exported_from/build_number":"test"}},
     {"id":"plain-ddl", "request":{"action":"ddl_import","text":"draw a line."}, "at":{"/outcome":"ok","/ddl":"draw a line.","/plugins":[],"/names":[]}},
+    {"id":"plain-ddl-language-detected", "request":{"action":"ddl_import","text":"draw a line."}, "at":{"/outcome":"ok","/language":"en","/approximated_words":[],"/approximated_definition_reference_count":0}},
+    {"id":"plain-ddl-language-explicit", "request":{"action":"ddl_import","text":"draw a line.","language":"ja"}, "at":{"/outcome":"ok","/language":"ja","/approximated_words":[],"/approximated_definition_reference_count":0}},
+    {"id":"unknown-schema-ddl", "request":{"action":"ddl_import","text":"{\"schema\":\"other\",\"note\":\"x\"}","language":"en"}, "at":{"/outcome":"ok","/language":"en","/ddl":"{\"schema\":\"other\",\"note\":\"x\"}","/approximated_words":[],"/approximated_definition_reference_count":0}},
     {"id":"v1-rejected", "request":{"action":"ddl_import","text":"{\"schema\":\"inku.ddl-export.v1\"}"}, "at":{"/outcome":"refused","/reason":"ddl_export_requires_v2"}},
     {"id":"v4-empty", "request":{"action":"ddl_import","text":"{\"schema\":\"inku.ddl-export.v2\",\"saijiki\":\"inku.saijiki.v4\",\"ddl\":\"draw a line.\",\"plugins\":[]}"}, "at":{"/outcome":"ok","/ddl":"draw a line.","/plugins":[],"/migrated_edits":null}},
     {"id":"unknown-edition", "request":{"action":"ddl_import","text":"{\"schema\":\"inku.ddl-export.v2\",\"saijiki\":\"inku.saijiki.v9\",\"ddl\":\"x\"}"}, "at":{"/outcome":"refused","/reason":"edition_unknown"}},

@@ -1835,6 +1835,44 @@ mod tests {
         assert_eq!(record.reading_state, ReadingState::Pending);
     }
 
+    #[test]
+    fn failed_redraw_invalidates_the_previous_performance() {
+        let state = start(false, SketchRequest::Off).snapshot;
+        let state = write(&state, GOOD).snapshot;
+        let done = run(Some(&state), &envelope(Some(&state), ack(&state))).snapshot;
+        let retry = PipelineInput::GenerateFromDescription {
+            expected_revision: DecimalU64::new(done.authority.revision()),
+            description: POEM.into(),
+            auto_catalog: false,
+            sketch: SketchRequest::Off,
+            auto_title: false,
+            route: DescriptionRoute::Stages,
+            source_labels: Vec::new(),
+            composition: CompositionRequest::Off,
+        };
+        let waiting = run(Some(&done), &envelope(Some(&done), retry)).snapshot;
+        let failure = PipelineInput::EffectResult {
+            result: EffectResult::ProviderFailed {
+                identity: waiting.action.as_ref().unwrap().identity.clone(),
+                failure: ProviderFailure::ProviderRejected,
+                elapsed_ms: DecimalU64::new(20),
+                read: None,
+            },
+        };
+        let mut wire = serde_json::to_value(envelope(Some(&waiting), failure)).unwrap();
+        wire["payload"]["version"] = json!(1);
+        let output: Value = serde_json::from_slice(&crate::byte_envelope::step_owned(
+            &serde_json::to_vec(&waiting).unwrap(),
+            &serde_json::to_vec(&wire).unwrap(),
+        ))
+        .unwrap();
+        assert_eq!(
+            output["payload"]["result"]["snapshot"]["phase"]["tag"], "failed",
+            "{output}"
+        );
+        assert_eq!(output["payload"]["render_invalidated"], true);
+    }
+
     // --- composition and laws (2026-10-26) ---------------------------------------------------
 
     const WOMAN: &str = "画面の横0.4、縦0.4の位置に、直径0.3の紫の塗りの円を1個置く。";

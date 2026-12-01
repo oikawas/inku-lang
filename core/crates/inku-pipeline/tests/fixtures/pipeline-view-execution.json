@@ -1,0 +1,698 @@
+{
+  "failed_step": {
+    "execution_id": "a3fe350524cecdb905b60ce3242c5d75aa5c9c6944d8d62c6354fbc3a524f82e",
+    "kind": "output",
+    "message_id": "message-1",
+    "payload": {
+      "next": {
+        "action": null,
+        "cancel_interrupted_send": null,
+        "commit": null,
+        "kind": "host_facts_required",
+        "missing_image_sha256": [],
+        "needs": [
+          "svg_refusal"
+        ],
+        "render_before_effect": null,
+        "render_required_if_not_present": null,
+        "required_image_sha256": [],
+        "send_mark": null
+      },
+      "provider_attempt": null,
+      "render_invalidated": true,
+      "result": {
+        "events": [
+          {
+            "payload": {
+              "reason": "provider_rejected",
+              "stage": "generate_normalized_ddl"
+            },
+            "sequence": "3",
+            "tag": "failed",
+            "version": 1
+          }
+        ],
+        "rendered": null,
+        "snapshot": {
+          "action": null,
+          "action_ordinal": "1",
+          "authority": {
+            "authority": "description_authoritative",
+            "origin": "stage1_generated",
+            "protocol_version": "inku.variation-authority.v1",
+            "revision": "0"
+          },
+          "config": {
+            "catalog_retry": {
+              "attempt_timeout_ms": "1000",
+              "max_attempts": 2,
+              "retry_delay_ms": "10",
+              "total_timeout_ms": "3000"
+            },
+            "catalogs": [],
+            "compiler": {
+              "composition_seed": "17",
+              "error_policy": "omit_and_continue",
+              "hard_resource_policy": {
+                "budget": {
+                  "maximum": {
+                    "anchor_instances": 400,
+                    "fill_instances": 400,
+                    "logical_objects": 400,
+                    "maximum_per_template_primitive_marks": 240,
+                    "maximum_resolved_count": 2000,
+                    "object_templates": 64,
+                    "placement_instances": 400,
+                    "primitive_marks": 400,
+                    "template_nodes": 512,
+                    "transform_instances": 400
+                  }
+                },
+                "identity": "pipeline-fixture.v1"
+              },
+              "host": {
+                "background": "white",
+                "canvas_format_id": "square",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "catalog_mode": "default",
+                "palette": {
+                  "background": {
+                    "abstract_color": "white",
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "oklch_lightness": 1.0
+                  },
+                  "black": {
+                    "abstract_color": "black",
+                    "concrete_rgb": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "oklch_lightness": 0.0
+                  },
+                  "observations": null,
+                  "white": {
+                    "abstract_color": "white",
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "oklch_lightness": 1.0
+                  }
+                },
+                "resolved_catalog_id": "default"
+              },
+              "macro_expansion_limits": {
+                "max_depth": "16",
+                "max_evaluation_steps": "1000",
+                "max_invocations": "16",
+                "max_nodes_per_invocation": "100",
+                "max_total_nodes": "500"
+              },
+              "operational_resource_budget": {
+                "maximum": {
+                  "anchor_instances": 400,
+                  "fill_instances": 400,
+                  "logical_objects": 400,
+                  "maximum_per_template_primitive_marks": 240,
+                  "maximum_resolved_count": 2000,
+                  "object_templates": 64,
+                  "placement_instances": 400,
+                  "primitive_marks": 400,
+                  "template_nodes": 512,
+                  "transform_instances": 400
+                }
+              }
+            },
+            "definitions": [],
+            "envelope_limits": {
+              "max_input_bytes": 1000000,
+              "max_output_bytes": 2000000,
+              "max_snapshot_bytes": 1000000
+            },
+            "hole_retry": {
+              "attempt_timeout_ms": "1000",
+              "max_attempts": 2,
+              "retry_delay_ms": "10",
+              "total_timeout_ms": "3000"
+            },
+            "language": "en",
+            "macro_summaries": [],
+            "plugin_offers": [
+              {
+                "offer": {
+                  "offered": [],
+                  "omitted": []
+                },
+                "stage": "generate_normalized_ddl"
+              }
+            ],
+            "prompt_limits": {
+              "max_catalog_entries": 16,
+              "max_catalog_serialized_bytes": 32768,
+              "max_offered_plugins": 8,
+              "max_response_bytes": 16384,
+              "max_source_bytes": 8192,
+              "max_summary_bytes": 1024
+            },
+            "stage1_retry": {
+              "attempt_timeout_ms": "1000",
+              "max_attempts": 2,
+              "retry_delay_ms": "10",
+              "total_timeout_ms": "3000"
+            }
+          },
+          "delivery": null,
+          "document": null,
+          "event_sequence": "3",
+          "execution_id": "a3fe350524cecdb905b60ce3242c5d75aa5c9c6944d8d62c6354fbc3a524f82e",
+          "phase": {
+            "reason": "stage1_failed",
+            "tag": "failed"
+          },
+          "protocol": "inku.pipeline",
+          "sequence": "1",
+          "snapshot_digest": "01bf69b6990f242bd03e7042862a6a509b6c0e7b834100b772b6de51b454832a",
+          "variation_id": "view-test",
+          "version": "1.0.0"
+        }
+      },
+      "run_progress": {
+        "current": null,
+        "finished": []
+      },
+      "tag": "step_result",
+      "version": 1,
+      "view": {
+        "can_cancel": false,
+        "can_resume": null,
+        "display_provider_failure": null,
+        "hole_completion_issues": null,
+        "log_closed": true,
+        "message_key": null,
+        "needs": [
+          "svg_refusal"
+        ],
+        "phase": "failed",
+        "proposal": null,
+        "provider_failure": null,
+        "provider_observation": {
+          "attempt": 1,
+          "detail": null,
+          "failure": "provider_rejected",
+          "stage": "stage1"
+        },
+        "reason": null,
+        "reason_stage": null,
+        "running": false,
+        "show_provider_cause": null,
+        "sketch": {
+          "state": "off",
+          "text": null
+        },
+        "snapshot_phase": "failed",
+        "snapshot_reason": "stage1_failed",
+        "stage": null,
+        "svg_refusal": null
+      }
+    },
+    "protocol": "inku.pipeline",
+    "sequence": "1",
+    "version": "1.0.0"
+  },
+  "pending_snapshot": {
+    "action": {
+      "delay_ms": "0",
+      "identity": {
+        "action_id": "098c738777d19ac1ccb3e5fa0ea0c78342223359c7ac2fa1b8577fda931c30ce",
+        "attempt": 1,
+        "request_digest": "6ab8ec2e49ea1745e06169ceab99def5b516e0d9c0dc805c9eee8210456a3712"
+      },
+      "payload": {
+        "policy": {
+          "attempt_timeout_ms": "1000",
+          "max_attempts": 2,
+          "retry_delay_ms": "10",
+          "total_timeout_ms": "3000"
+        },
+        "prompt": {
+          "action_name": "generate_normalized_ddl",
+          "base_compiler_lock_digest": null,
+          "base_source_digest": null,
+          "instruction_language": "en",
+          "macro_catalog_digest": null,
+          "message": "{\"description\":\"a red circle\",\"catalog_id\":\"default\",\"catalog_mode\":\"default\",\"canvas\":{\"format_id\":\"square\",\"width_units\":1,\"height_units\":1,\"registry_id\":\"inku.canvas-format-registry.v1\",\"registry_digest\":\"16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18\"}}",
+          "prompt_digest": "bd2bc7adcd4f01df166d446c7023d639d036047e6096ce200cfa4d1ebe67ae13",
+          "prompt_id": "inku.typed-stage1-work-plan-prompt.v1",
+          "response_schema": {
+            "properties": {
+              "background": {
+                "enum": [
+                  "unspecified",
+                  "white",
+                  "black",
+                  "blue",
+                  "red",
+                  "green",
+                  "gray",
+                  "yellow",
+                  "orange",
+                  "purple"
+                ],
+                "type": "string"
+              },
+              "ground": {
+                "enum": [
+                  "unspecified",
+                  "paper",
+                  "washi",
+                  "ink_wash_ground",
+                  "charcoal_ground",
+                  "canvas",
+                  "drawing_paper",
+                  "mezzotint"
+                ],
+                "type": "string"
+              },
+              "layers": {
+                "items": {
+                  "properties": {
+                    "action": {
+                      "enum": [
+                        "place",
+                        "line_up",
+                        "draw",
+                        "scatter",
+                        "fill",
+                        "tile"
+                      ],
+                      "type": "string"
+                    },
+                    "angle": {
+                      "enum": [
+                        "unspecified",
+                        "horizontal",
+                        "vertical",
+                        "diagonal",
+                        "rising",
+                        "falling",
+                        "left_rising",
+                        "left_falling",
+                        "rotated"
+                      ],
+                      "type": "string"
+                    },
+                    "bleeding": {
+                      "enum": [
+                        "unspecified",
+                        "bleeding"
+                      ],
+                      "type": "string"
+                    },
+                    "color": {
+                      "enum": [
+                        "unspecified",
+                        "white",
+                        "black",
+                        "blue",
+                        "red",
+                        "green",
+                        "gray",
+                        "yellow",
+                        "orange",
+                        "purple"
+                      ],
+                      "type": "string"
+                    },
+                    "continuity": {
+                      "enum": [
+                        "unspecified",
+                        "solid",
+                        "dashed",
+                        "dotted"
+                      ],
+                      "type": "string"
+                    },
+                    "count": {
+                      "maximum": 240,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "density": {
+                      "enum": [
+                        "unspecified",
+                        "packed",
+                        "sparse"
+                      ],
+                      "type": "string"
+                    },
+                    "fineness": {
+                      "enum": [
+                        "unspecified",
+                        "fine_grained",
+                        "coarse_grained"
+                      ],
+                      "type": "string"
+                    },
+                    "handling": {
+                      "enum": [
+                        "unspecified",
+                        "dense",
+                        "moderate",
+                        "faint"
+                      ],
+                      "type": "string"
+                    },
+                    "line_up_direction": {
+                      "enum": [
+                        "unspecified",
+                        "horizontal",
+                        "vertical",
+                        "diagonal",
+                        "rising",
+                        "falling",
+                        "left_rising",
+                        "left_falling",
+                        "rotated"
+                      ],
+                      "type": "string"
+                    },
+                    "motion_amplitude": {
+                      "enum": [
+                        "unspecified",
+                        "narrowly",
+                        "broadly"
+                      ],
+                      "type": "string"
+                    },
+                    "motion_quality": {
+                      "enum": [
+                        "unspecified",
+                        "swaying",
+                        "undulating"
+                      ],
+                      "type": "string"
+                    },
+                    "motion_spacing": {
+                      "enum": [
+                        "unspecified",
+                        "loosely",
+                        "tightly"
+                      ],
+                      "type": "string"
+                    },
+                    "position": {
+                      "enum": [
+                        "unspecified",
+                        "top",
+                        "bottom",
+                        "center",
+                        "left_edge",
+                        "right_edge",
+                        "top_edge",
+                        "bottom_edge",
+                        "corner"
+                      ],
+                      "type": "string"
+                    },
+                    "proportion": {
+                      "enum": [
+                        "unspecified",
+                        "tall",
+                        "wide",
+                        "full_width",
+                        "half_width",
+                        "semicircle",
+                        "crescent"
+                      ],
+                      "type": "string"
+                    },
+                    "shape": {
+                      "enum": [
+                        "circle",
+                        "ellipse",
+                        "triangle",
+                        "square",
+                        "line",
+                        "arc",
+                        "free_line",
+                        "point",
+                        "cloudform",
+                        "polygon"
+                      ],
+                      "type": "string"
+                    },
+                    "size": {
+                      "enum": [
+                        "unspecified",
+                        "normal_sized",
+                        "very_small",
+                        "very_large",
+                        "small",
+                        "large"
+                      ],
+                      "type": "string"
+                    },
+                    "surface": {
+                      "enum": [
+                        "unspecified",
+                        "empty",
+                        "flat",
+                        "sweep",
+                        "brushmarks",
+                        "grain",
+                        "stipple",
+                        "hatch",
+                        "crosshatch",
+                        "mezzotint"
+                      ],
+                      "type": "string"
+                    },
+                    "thinness": {
+                      "enum": [
+                        "unspecified",
+                        "very_thin",
+                        "very_thick",
+                        "thin",
+                        "thick"
+                      ],
+                      "type": "string"
+                    },
+                    "tool": {
+                      "enum": [
+                        "unspecified",
+                        "silverpoint",
+                        "pencil",
+                        "pen",
+                        "chalk",
+                        "oil_pastel",
+                        "gouache",
+                        "watercolor",
+                        "oil_paint",
+                        "painting_knife",
+                        "etching",
+                        "digital"
+                      ],
+                      "type": "string"
+                    },
+                    "underlayer": {
+                      "enum": [
+                        "unspecified",
+                        "underpainted"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "shape",
+                    "proportion",
+                    "action",
+                    "count",
+                    "position",
+                    "size",
+                    "color",
+                    "tool",
+                    "surface",
+                    "handling",
+                    "motion_quality"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "background",
+              "ground",
+              "layers"
+            ],
+            "type": "object"
+          },
+          "saijiki_asset_digest": "fdedea58d38fca522592f7d59aab9eec789451cd19e8627397f8cd5cf421d99e",
+          "saijiki_asset_id": "inku.saijiki.v4",
+          "schema_id": "inku.llm-prompt.v1",
+          "stage": "generate_normalized_ddl",
+          "system": "You are inku's work planner. Read the author's description (free text that may contain poetry, metaphor, or narrative) deeply and return a work plan for an abstract drawing as the specified JSON. A work plan lists layers of marks from back to front; each layer draws one kind of shape with a count, size, tool, color, and placement. The plan is printed deterministically as visible DDL that the author reads and edits. A work plan is the design of one picture, not a list of what the description mentions.\n\n# How to read\n1. Keep every shape, count, color, tool, position, and relation the description states. Never change a stated color for visibility.\n2. Choose one idea for the picture from the description (an all-over pattern, overlapping bands, a grid, a crowd with one deviation, a large main presence with wide open space, and so on). The number of layers is not fixed; decide it by the idea and the description. Give roles (field, focal, secondary, scattered, accent) their own layers as the idea calls for.\n3. Choose the size of each shape to fit the idea and the description. The main shape may take a large part of the canvas. Repetition may also be an order of the same shape at the same size, spacing, and direction (a row, a grid, parallel lines, overlapping waves). Without a stated count, choose the count that fits the idea.\n4. Always choose a surface for closed shapes (circle, ellipse, triangle, square, polygon, cloudform): empty for an outline, flat only when an evenly painted mass is intended, and a texture (grain, stipple, hatch, crosshatch, mezzotint, sweep, brushmarks) when the area needs a layer of roughness or shading. Sweep lays the brush's bands as one merged film; brushmarks keeps each band as a streak that darkens where the bands overlap. Brushmarks goes only on closed shapes. Flat areas carry the picture's weight; size them to the mass or expanse the description shows. Lines and arcs may carry grain (marks scraped by the paper's tooth) or sweep (a broad band of the brush) as the quality of the mark. Use empty for points. Handling (dense, moderate, faint) is how the ink or paint is laid, apart from the surface quality, and any mark may take it. A texture on a closed shape may take one size of fineness (fine-grained, coarse-grained), one packing (packed, sparse) and underpainted (for example, fine-grained packed stipple). Fine-grained and coarse-grained say the size of each dot or line; packed and sparse say how closely they crowd. Underpainted lays the tool's flat paint under the texture and draws the texture over it in the opposite lightness.\n5. Choose the tool for each layer to fit the quality of its marks. Thin tools or thinness for light, delicate marks and thick tools for heavy, strong ones. Give the main presence a handling and thickness that are clearly seen; use faint or thin marks for the layers that support it.\n6. Arrange multiple marks with line up, scatter, tile, or fill. Place and draw put marks at one spot, where several form a bundle. Fill repeats marks inside the region and clips what crosses its edge; size the marks to the description.\n7. Choose fluctuation only for a layer whose description speaks of swaying, waves, trembling, or flow. Leave every other layer still so its geometry shows as it is. An identical repetition of the same shape is a correct expression of order.\n8. Do not gather every layer at the center; use position, size, and count to create a center of weight.\n9. Background is the canvas color and ground is the support such as paper. Both are optional and never replace a drawn subject. With a dark background, keep mark colors distinguishable from it.\n10. Output no emotions, narrative, subject names, or explanations.\n\n11. Show what leads through size and overlap. When the description holds a difference in scale (a small thing within a wide scene, something large and looming), make the focal marks clearly differ in size from the marks of the scene. Express strength or crowding by overlapping marks.\n12. Show light and time through the color of the scene. Let what shines (moon, lamp, stars, brightness) rise in marks whose color differs clearly in lightness from the scene.\n13. Choose a free line only when the description names one, or when what the description draws is itself a line without a set shape (a track left behind, a path something took, the trace of a moving hand). Do not use a free line for a moving thing or for movement and propagation, a sound or its echo, a feeling, a crowd or a texture, or an abstract mark. Draw lines with a set shape (a spiral, a wavy line, an arc) and straight or curved lines with lines and arcs. Do not pile or scatter many free lines into an area or a texture, and never use a free line to approximate what you are unsure of.\n14. Choose the colors to fit the description and the idea. Make the main color contrast clearly with the background in lightness. Use gray only when the background or the main presence needs it.\n\nChoose unspecified for a field you leave open. Return only the specified JSON.\n\nThe canvas format, catalog ID, and catalog mode are already resolved host context. Do not replace them with defaults.\n\n# tool_marks\nsilverpoint: A fine line trace with almost no sway.\npencil: A continuously swaying line with faint secondary traces and fine grain.\npen: An ink line trace with slight variation; it can also be a uniform, hard drafting line.\nchalk: Colored powdery or waxy rubbing with scratchiness, fine gaps, and granular breaks.\noil pastel: Opaque waxy, oily color rubbed on thickly, leaving short stroke marks and the paper's tooth.\ngouache: Opaque water-based color that dries to a flat, matte coat, with brush tonal variation and rubbed secondary lines.\nwatercolor: Transparent water-thinned color soaks into the paper, deepens where it overlaps, and pools at the edges.\noil paint: Oil-bound paint laid on thickly, with bristle ridges, raised impasto, and glossy overlapping strokes.\npainting knife: Paint heaped and spread with a knife into flat planes, leaving ridges, edges, and dry streaks.\netching: Acid-bitten lines of even width with slightly rough edges and round ends; shading is built by layering lines.\ndigital: Lines built from grid cells, and fills of dithered cells under light scan lines.\n\nReturn exactly one JSON object matching the following JSON Schema. Preserve each value's type; do not replace a string with an array or object. Do not add Markdown fences or explanations.\n# response_schema\n{\"properties\":{\"background\":{\"enum\":[\"unspecified\",\"white\",\"black\",\"blue\",\"red\",\"green\",\"gray\",\"yellow\",\"orange\",\"purple\"],\"type\":\"string\"},\"ground\":{\"enum\":[\"unspecified\",\"paper\",\"washi\",\"ink_wash_ground\",\"charcoal_ground\",\"canvas\",\"drawing_paper\",\"mezzotint\"],\"type\":\"string\"},\"layers\":{\"items\":{\"properties\":{\"action\":{\"enum\":[\"place\",\"line_up\",\"draw\",\"scatter\",\"fill\",\"tile\"],\"type\":\"string\"},\"angle\":{\"enum\":[\"unspecified\",\"horizontal\",\"vertical\",\"diagonal\",\"rising\",\"falling\",\"left_rising\",\"left_falling\",\"rotated\"],\"type\":\"string\"},\"bleeding\":{\"enum\":[\"unspecified\",\"bleeding\"],\"type\":\"string\"},\"color\":{\"enum\":[\"unspecified\",\"white\",\"black\",\"blue\",\"red\",\"green\",\"gray\",\"yellow\",\"orange\",\"purple\"],\"type\":\"string\"},\"continuity\":{\"enum\":[\"unspecified\",\"solid\",\"dashed\",\"dotted\"],\"type\":\"string\"},\"count\":{\"maximum\":240,\"minimum\":1,\"type\":\"integer\"},\"density\":{\"enum\":[\"unspecified\",\"packed\",\"sparse\"],\"type\":\"string\"},\"fineness\":{\"enum\":[\"unspecified\",\"fine_grained\",\"coarse_grained\"],\"type\":\"string\"},\"handling\":{\"enum\":[\"unspecified\",\"dense\",\"moderate\",\"faint\"],\"type\":\"string\"},\"line_up_direction\":{\"enum\":[\"unspecified\",\"horizontal\",\"vertical\",\"diagonal\",\"rising\",\"falling\",\"left_rising\",\"left_falling\",\"rotated\"],\"type\":\"string\"},\"motion_amplitude\":{\"enum\":[\"unspecified\",\"narrowly\",\"broadly\"],\"type\":\"string\"},\"motion_quality\":{\"enum\":[\"unspecified\",\"swaying\",\"undulating\"],\"type\":\"string\"},\"motion_spacing\":{\"enum\":[\"unspecified\",\"loosely\",\"tightly\"],\"type\":\"string\"},\"position\":{\"enum\":[\"unspecified\",\"top\",\"bottom\",\"center\",\"left_edge\",\"right_edge\",\"top_edge\",\"bottom_edge\",\"corner\"],\"type\":\"string\"},\"proportion\":{\"enum\":[\"unspecified\",\"tall\",\"wide\",\"full_width\",\"half_width\",\"semicircle\",\"crescent\"],\"type\":\"string\"},\"shape\":{\"enum\":[\"circle\",\"ellipse\",\"triangle\",\"square\",\"line\",\"arc\",\"free_line\",\"point\",\"cloudform\",\"polygon\"],\"type\":\"string\"},\"size\":{\"enum\":[\"unspecified\",\"normal_sized\",\"very_small\",\"very_large\",\"small\",\"large\"],\"type\":\"string\"},\"surface\":{\"enum\":[\"unspecified\",\"empty\",\"flat\",\"sweep\",\"brushmarks\",\"grain\",\"stipple\",\"hatch\",\"crosshatch\",\"mezzotint\"],\"type\":\"string\"},\"thinness\":{\"enum\":[\"unspecified\",\"very_thin\",\"very_thick\",\"thin\",\"thick\"],\"type\":\"string\"},\"tool\":{\"enum\":[\"unspecified\",\"silverpoint\",\"pencil\",\"pen\",\"chalk\",\"oil_pastel\",\"gouache\",\"watercolor\",\"oil_paint\",\"painting_knife\",\"etching\",\"digital\"],\"type\":\"string\"},\"underlayer\":{\"enum\":[\"unspecified\",\"underpainted\"],\"type\":\"string\"}},\"required\":[\"shape\",\"proportion\",\"action\",\"count\",\"position\",\"size\",\"color\",\"tool\",\"surface\",\"handling\",\"motion_quality\"],\"type\":\"object\"},\"type\":\"array\"}},\"required\":[\"background\",\"ground\",\"layers\"],\"type\":\"object\"}"
+        }
+      },
+      "tag": "generate_normalized_ddl",
+      "timeout_ms": "1000",
+      "version": 1
+    },
+    "action_ordinal": "1",
+    "authority": {
+      "authority": "description_authoritative",
+      "origin": "stage1_generated",
+      "protocol_version": "inku.variation-authority.v1",
+      "revision": "0"
+    },
+    "config": {
+      "catalog_retry": {
+        "attempt_timeout_ms": "1000",
+        "max_attempts": 2,
+        "retry_delay_ms": "10",
+        "total_timeout_ms": "3000"
+      },
+      "catalogs": [],
+      "compiler": {
+        "composition_seed": "17",
+        "error_policy": "omit_and_continue",
+        "hard_resource_policy": {
+          "budget": {
+            "maximum": {
+              "anchor_instances": 400,
+              "fill_instances": 400,
+              "logical_objects": 400,
+              "maximum_per_template_primitive_marks": 240,
+              "maximum_resolved_count": 2000,
+              "object_templates": 64,
+              "placement_instances": 400,
+              "primitive_marks": 400,
+              "template_nodes": 512,
+              "transform_instances": 400
+            }
+          },
+          "identity": "pipeline-fixture.v1"
+        },
+        "host": {
+          "background": "white",
+          "canvas_format_id": "square",
+          "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+          "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+          "catalog_mode": "default",
+          "palette": {
+            "background": {
+              "abstract_color": "white",
+              "concrete_rgb": [
+                255,
+                255,
+                255
+              ],
+              "oklch_lightness": 1.0
+            },
+            "black": {
+              "abstract_color": "black",
+              "concrete_rgb": [
+                0,
+                0,
+                0
+              ],
+              "oklch_lightness": 0.0
+            },
+            "observations": null,
+            "white": {
+              "abstract_color": "white",
+              "concrete_rgb": [
+                255,
+                255,
+                255
+              ],
+              "oklch_lightness": 1.0
+            }
+          },
+          "resolved_catalog_id": "default"
+        },
+        "macro_expansion_limits": {
+          "max_depth": "16",
+          "max_evaluation_steps": "1000",
+          "max_invocations": "16",
+          "max_nodes_per_invocation": "100",
+          "max_total_nodes": "500"
+        },
+        "operational_resource_budget": {
+          "maximum": {
+            "anchor_instances": 400,
+            "fill_instances": 400,
+            "logical_objects": 400,
+            "maximum_per_template_primitive_marks": 240,
+            "maximum_resolved_count": 2000,
+            "object_templates": 64,
+            "placement_instances": 400,
+            "primitive_marks": 400,
+            "template_nodes": 512,
+            "transform_instances": 400
+          }
+        }
+      },
+      "definitions": [],
+      "envelope_limits": {
+        "max_input_bytes": 1000000,
+        "max_output_bytes": 2000000,
+        "max_snapshot_bytes": 1000000
+      },
+      "hole_retry": {
+        "attempt_timeout_ms": "1000",
+        "max_attempts": 2,
+        "retry_delay_ms": "10",
+        "total_timeout_ms": "3000"
+      },
+      "language": "en",
+      "macro_summaries": [],
+      "plugin_offers": [
+        {
+          "offer": {
+            "offered": [],
+            "omitted": []
+          },
+          "stage": "generate_normalized_ddl"
+        }
+      ],
+      "prompt_limits": {
+        "max_catalog_entries": 16,
+        "max_catalog_serialized_bytes": 32768,
+        "max_offered_plugins": 8,
+        "max_response_bytes": 16384,
+        "max_source_bytes": 8192,
+        "max_summary_bytes": 1024
+      },
+      "stage1_retry": {
+        "attempt_timeout_ms": "1000",
+        "max_attempts": 2,
+        "retry_delay_ms": "10",
+        "total_timeout_ms": "3000"
+      }
+    },
+    "delivery": null,
+    "document": null,
+    "event_sequence": "2",
+    "execution_id": "a3fe350524cecdb905b60ce3242c5d75aa5c9c6944d8d62c6354fbc3a524f82e",
+    "phase": {
+      "description": "a red circle",
+      "elapsed_ms": "0",
+      "hole_ids": [],
+      "stage": "generate_normalized_ddl",
+      "tag": "awaiting_llm"
+    },
+    "protocol": "inku.pipeline",
+    "sequence": "0",
+    "snapshot_digest": "dd678abf80523b1730555ff5a52d632c3d5575f9aaf7a32f73c21d0eea233d0c",
+    "variation_id": "view-test",
+    "version": "1.0.0"
+  }
+}

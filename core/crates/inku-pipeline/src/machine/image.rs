@@ -259,6 +259,66 @@ mod tests {
         pipeline_config
     }
 
+    #[test]
+    fn view_names_the_image_needed_by_a_real_pending_send() {
+        let state = start(image_config(false), false).snapshot;
+        let facts = crate::pipeline_view::HostFacts {
+            send_mark: Some(false),
+            svg_refusal: Some(json!(false)),
+            image_sha256_present: Some(Vec::new()),
+            ..Default::default()
+        };
+        let (_, next) = crate::pipeline_view::project(&state, &facts);
+        assert_eq!(next["required_image_sha256"], json!(["a".repeat(64)]));
+        assert_eq!(next["missing_image_sha256"], json!(["a".repeat(64)]));
+    }
+
+    #[test]
+    fn image_failures_show_the_dedicated_message_without_provider_cause() {
+        let state = start(image_config(false), false).snapshot;
+        let rejected = reply(
+            &state,
+            EffectResult::ProviderFailed {
+                identity: state.action.as_ref().unwrap().identity.clone(),
+                failure: ProviderFailure::ProviderRejected,
+                elapsed_ms: DecimalU64::new(20),
+                read: None,
+            },
+        )
+        .snapshot;
+        let first = answer(&start(image_config(true), false).snapshot, HEADLESS).snapshot;
+        let undrawable = answer(&first, HEADLESS).snapshot;
+        for (state, reason, failure) in [
+            (&rejected, "image_ddl_failed", "provider_rejected"),
+            (&undrawable, "image_ddl_undrawable", "semantic_violation"),
+        ] {
+            let facts = crate::pipeline_view::HostFacts {
+                svg_refusal: Some(json!(false)),
+                provider_failure: Some(json!({"stage":"image", "failure":failure, "attempt":1})),
+                ..Default::default()
+            };
+            let (view, _) = crate::pipeline_view::project(state, &facts);
+            assert_eq!(view["reason"], reason);
+            assert_eq!(view["message_key"], "imageDdlFailed");
+            assert_eq!(view["show_provider_cause"], false);
+            assert!(view["display_provider_failure"].is_null());
+            assert_eq!(view["provider_failure"]["failure"], failure);
+            let unknown = crate::pipeline_view::HostFacts {
+                svg_refusal: Some(json!(false)),
+                ..Default::default()
+            };
+            let (view, _) = crate::pipeline_view::project(state, &unknown);
+            assert_eq!(view["message_key"], "imageDdlFailed");
+            assert_eq!(view["show_provider_cause"], false);
+            assert!(
+                view["needs"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!("provider_failure"))
+            );
+        }
+    }
+
     fn start(pipeline_config: PipelineConfig, auto_catalog: bool) -> StepOutput {
         run(
             None,

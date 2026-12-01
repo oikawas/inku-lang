@@ -180,6 +180,27 @@ fn dispatch(input: &[u8]) -> Check<Value> {
         "library_search_plan" => library_search_plan(&request),
         "library_search_text" => library_search_text(&request),
         "lineage_window" => crate::lineage_window::answer(&request).map_err(invalid),
+        "pipeline_view" => {
+            let raw = request.get("snapshot").ok_or_else(|| invalid("snapshot"))?;
+            let snapshot: inku_pipeline::machine::PipelineSnapshot = match raw {
+                Value::String(text) => serde_json::from_str(text),
+                value => serde_json::from_value(value.clone()),
+            }
+            .map_err(|_| invalid("snapshot"))?;
+            snapshot.run_progress().map_err(|_| invalid("snapshot"))?;
+            let facts: inku_pipeline::pipeline_view::HostFacts = serde_json::from_value(
+                request
+                    .get("host_facts")
+                    .cloned()
+                    .unwrap_or_else(|| json!({})),
+            )
+            .map_err(|_| invalid("host_facts"))?;
+            if !facts.valid() {
+                return Err(invalid("host_facts"));
+            }
+            let (view, next) = inku_pipeline::pipeline_view::project(&snapshot, &facts);
+            Ok(json!({"outcome":"ok","view":view,"next":next}))
+        }
         "work_plugin_context" | "ddl_export" | "ddl_import" => {
             crate::plugin_work::answer(action, &request).map_err(invalid)
         }

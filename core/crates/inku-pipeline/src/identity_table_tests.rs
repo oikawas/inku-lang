@@ -18,7 +18,8 @@ fn hex(bytes: &[u8]) -> String {
         .collect()
 }
 
-/// The whole bytes the byte entry answers, and the snapshot when it answers one.
+/// Preserve the original byte baseline after removing only the additive D-3a
+/// fields. Errors have no additive fields and remain checked as whole bytes.
 fn step(
     snapshot: Option<&PipelineSnapshot>,
     input: &crate::protocol::Envelope<PipelineInput>,
@@ -29,10 +30,18 @@ fn step(
     let mut wire = serde_json::to_value(input).unwrap();
     wire["payload"]["version"] = json!(1);
     let bytes = step_owned(&snapshot_bytes, &serde_json::to_vec(&wire).unwrap());
-    let output: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    let mut output: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     let next = (output["kind"] == "output")
         .then(|| serde_json::from_value(output["payload"]["result"]["snapshot"].clone()).unwrap());
-    (bytes, next)
+    if next.is_some() {
+        let payload = output["payload"].as_object_mut().unwrap();
+        for key in ["view", "next", "render_invalidated"] {
+            assert!(payload.remove(key).is_some(), "missing {key}");
+        }
+        (serde_json::to_vec(&output).unwrap(), next)
+    } else {
+        (bytes, next)
+    }
 }
 
 /// Two valid definitions.

@@ -379,12 +379,13 @@ public actor PipelineHost {
         try Task.checkCancellation()
         let output = InkuCore.renderSavedSvgLimited(request.data, maxSvgBytes: InkuCore.svgConsumerMaximumBytes)
         var rendered = try ExactJSON(data: output.json)
-        if let svg = output.svg {
-            guard UInt64(svg.utf8.count) <= InkuCore.svgConsumerMaximumBytes else { throw HostError("svg_consumer_too_large") }
-            rendered["svg"] = .string(svg)
-        }
-        if let code = rendered["error"].string { throw HostError(code) }
+        if let svg = output.svg { rendered["svg"] = .string(svg) }
+        if let code = rendered["error"].string { throw Self.exportRenderError(code) }
         return try rendered.requiredString("svg")
+    }
+
+    static func exportRenderError(_ code: String) -> HostError {
+        HostError(code == "svg_output_too_large" ? "svg_consumer_too_large" : code)
     }
 
     public func savedPerformanceContext(workID: String) async throws -> ExactJSON {
@@ -670,6 +671,9 @@ public actor PipelineHost {
         let maximum = try await svgLimitBytes()
         let output = InkuCore.compileAndRenderSvgLimited(input.data, maxSvgBytes: maximum)
         let combined = try ExactJSON(data: output.json)
+        if combined["error"].string == "svg_output_too_large" {
+            _ = try await renderedLimited(output, maximum: maximum, description: request.description, models: request.models)
+        }
         if let code = combined["error"].string { throw HostError(code) }
         let delivery = try combined.requiredObject("delivery")
         if let code = delivery["error"].string { throw HostError(code) }
@@ -748,19 +752,17 @@ public actor PipelineHost {
         return try await renderedLimited(output, maximum: maximum, description: description, models: .init())
     }
 
-    private func renderedLimited(_ output: (json: Data, svg: String?), maximum: UInt64,
+    func renderedLimited(_ output: (json: Data, svg: String?), maximum: UInt64,
                                  description: String, models: ModelSelection) async throws -> ExactJSON {
         var rendered = try ExactJSON(data: output.json)
-        if let svg = output.svg {
-            do { try SVGGenerationLimit.validate(svg, maximumBytes: maximum) }
-            catch {
-                let failure = StoredSVGFailure(description: description, models: models, limitMiB: Int(maximum / (1_024 * 1_024)))
-                _ = try await database.compareAndSwapExecution(id: UUID().uuidString, expectedRevision: nil,
-                                                               snapshot: JSONEncoder().encode(failure))
-                throw error
-            }
-            rendered["svg"] = .string(svg)
+        if rendered["error"].string == "svg_output_too_large" {
+            let limitMiB = Int(maximum / (1_024 * 1_024))
+            let failure = StoredSVGFailure(description: description, models: models, limitMiB: limitMiB)
+            _ = try await database.compareAndSwapExecution(id: UUID().uuidString, expectedRevision: nil,
+                                                           snapshot: JSONEncoder().encode(failure))
+            throw HostError("svg_too_large", svgLimitMiB: limitMiB)
         }
+        if let svg = output.svg { rendered["svg"] = .string(svg) }
         return rendered
     }
 
@@ -1182,8 +1184,7 @@ private actor ExecutionDriver {
                                 "clip": try ExactJSON(data: state.clipPolicy), "max_svg_bytes": .integer(maxBytes)])
                             let answer = try ExactJSON(data: InkuCore.imageReviewSvg(snapshot: state.snapshot, request: request.data))
                             let svg = try answer.requiredString("svg")
-                            guard svg.utf8.count <= maxBytes,
-                                  let width = action["payload"]["width"].number.flatMap(UInt32.init),
+                            guard let width = action["payload"]["width"].number.flatMap(UInt32.init),
                                   let height = action["payload"]["height"].number.flatMap(UInt32.init), width > 0, height > 0,
                                   let image = try InkuCore.rasterize(svg: svg, targetWidth: width, targetHeight: height).makeCGImage() else {
                                 throw HostError("image_review_undrawn")

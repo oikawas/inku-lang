@@ -23,10 +23,4 @@ public enum SVGGenerationLimit {
               let miB = Int(value), range.contains(miB) else { throw HostError("invalid_svg_limit") }
         return miB
     }
-
-    static func validate(_ svg: String, maximumBytes: UInt64) throws {
-        guard UInt64(svg.utf8.count) <= maximumBytes else {
-            throw HostError("svg_too_large", svgLimitMiB: Int(maximumBytes / (1_024 * 1_024)))
-        }
-    }
 }

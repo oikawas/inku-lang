@@ -2020,14 +2020,16 @@ fn view_draws_safe_score_before_sending_for_holes() {
     );
     let facts = crate::pipeline_view::HostFacts {
         has_rendered: Some(false),
-        pending_provider_action: Some(false),
+        svg_refusal: Some(json!(false)),
+        send_mark: Some(false),
         ..Default::default()
     };
     let (_, next) = crate::pipeline_view::project(&state, &facts);
     assert_eq!(next["kind"], "render");
     let drawn = crate::pipeline_view::HostFacts {
         has_rendered: Some(true),
-        pending_provider_action: Some(false),
+        svg_refusal: Some(json!(false)),
+        send_mark: Some(false),
         ..Default::default()
     };
     let (_, next) = crate::pipeline_view::project(&state, &drawn);

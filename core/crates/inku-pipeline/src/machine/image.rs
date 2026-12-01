@@ -263,7 +263,8 @@ mod tests {
     fn view_names_the_image_needed_by_a_real_pending_send() {
         let state = start(image_config(false), false).snapshot;
         let facts = crate::pipeline_view::HostFacts {
-            pending_provider_action: Some(false),
+            send_mark: Some(false),
+            svg_refusal: Some(json!(false)),
             image_sha256_present: Some(Vec::new()),
             ..Default::default()
         };

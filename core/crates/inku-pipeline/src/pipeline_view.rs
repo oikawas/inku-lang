@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 #[serde(deny_unknown_fields)]
 pub struct HostFacts {
     #[serde(default)]
-    pub pending_provider_action: Option<bool>,
+    pub send_mark: Option<bool>,
     #[serde(default)]
     pub svg_refusal: Option<Value>,
     #[serde(default)]
@@ -22,15 +22,31 @@ pub struct HostFacts {
     pub saved_revision: Option<bool>,
 }
 
+impl HostFacts {
+    /// `false` means known absent, an object means present, and null or an
+    /// omitted field means unknown. Never silently interpret an unknown as no.
+    pub fn valid(&self) -> bool {
+        [&self.svg_refusal, &self.provider_failure]
+            .into_iter()
+            .all(|value| {
+                value
+                    .as_ref()
+                    .is_none_or(|v| v == &Value::Bool(false) || v.is_object())
+            })
+    }
+}
+
 /// Project a validated snapshot. Hosts supply their own stored facts when
 /// reopening it; a step has only the facts present in its own result.
 pub fn project(snapshot: &PipelineSnapshot, facts: &HostFacts) -> (Value, Value) {
     let phase = serde_json::to_value(&snapshot.phase).expect("phase serializes");
     let tag = phase["tag"].as_str().unwrap_or("");
     let stopped = matches!(tag, "failed" | "needs_user_edit");
-    let reason = if facts.svg_refusal.is_some() {
+    let svg_known = facts.svg_refusal.is_some();
+    let svg_refused = facts.svg_refusal.as_ref().is_some_and(Value::is_object);
+    let reason = if svg_refused {
         Some("svg_output_too_large")
-    } else if stopped {
+    } else if stopped && svg_known {
         phase["reason"].as_str()
     } else {
         None
@@ -39,7 +55,7 @@ pub fn project(snapshot: &PipelineSnapshot, facts: &HostFacts) -> (Value, Value)
     let failure = facts.provider_failure.as_ref().filter(|failure| {
         stage.is_some() && failure["stage"].as_str() == stage && failure["failure"].is_string()
     });
-    let failed = tag == "failed" || facts.svg_refusal.is_some();
+    let failed = tag == "failed" || svg_refused;
     let terminal = matches!(
         tag,
         "completed" | "needs_user_edit" | "failed" | "cancelled"
@@ -61,38 +77,55 @@ pub fn project(snapshot: &PipelineSnapshot, facts: &HostFacts) -> (Value, Value)
         })
         .filter_map(|image| image["sha256"].as_str().map(|value| json!(value)))
         .collect();
-    let missing_images = facts.image_sha256_present.as_ref().map(|present| {
-        required_images
-            .iter()
-            .filter(|image| !present.iter().any(|known| image.as_str() == Some(known)))
-            .cloned()
-            .collect::<Vec<_>>()
-    });
+    let missing_images = if required_images.is_empty() {
+        Some(Vec::new())
+    } else {
+        facts.image_sha256_present.as_ref().map(|present| {
+            required_images
+                .iter()
+                .filter(|image| !present.iter().any(|known| image.as_str() == Some(known)))
+                .cloned()
+                .collect::<Vec<_>>()
+        })
+    };
     let score_present = snapshot
         .delivery
         .as_ref()
         .is_some_and(|delivery| delivery.score.is_some());
     let render_possible = score_present
-        && facts.svg_refusal.is_none()
+        && !svg_refused
         && (matches!(
             tag,
             "score_ready" | "completed" | "needs_user_edit" | "failed"
         ) || (tag == "awaiting_llm" && action_tag == Some("complete_visible_ddl_holes")));
     let render_needed = render_possible && facts.has_rendered == Some(false);
-    let kind = if render_needed {
-        "render"
-    } else if render_possible && facts.has_rendered.is_none() {
+    let mut next_needs = Vec::new();
+    if !svg_refused && facts.send_mark != Some(true) {
+        if !svg_known {
+            next_needs.push("svg_refusal");
+        }
+        if render_possible && facts.has_rendered.is_none() {
+            next_needs.push("has_rendered");
+        }
+        if provider.is_some() && facts.send_mark.is_none() {
+            next_needs.push("send_mark");
+        }
+        if !required_images.is_empty() && facts.image_sha256_present.is_none() {
+            next_needs.push("image_sha256_present");
+        }
+    }
+    let kind = if provider.is_some() && facts.send_mark == Some(true) {
+        "cancel_interrupted_send"
+    } else if !next_needs.is_empty() {
         "host_facts_required"
+    } else if render_needed {
+        "render"
     } else if failed {
         "stopped"
     } else if action_tag == Some("commit_visible_normalized_ddl") {
         "commit"
     } else if action_tag == Some("draw_image_review") {
         "draw_image_review"
-    } else if provider.is_some() && facts.pending_provider_action == Some(true) {
-        "cancel_interrupted_send"
-    } else if provider.is_some() && facts.pending_provider_action.is_none() {
-        "host_facts_required"
     } else if provider.is_some() {
         "send"
     } else if tag == "awaiting_patch_approval" || tag == "needs_user_edit" {
@@ -126,16 +159,33 @@ pub fn project(snapshot: &PipelineSnapshot, facts: &HostFacts) -> (Value, Value)
     };
     let proposal = matches!(snapshot.phase, PipelinePhase::AwaitingPatchApproval { .. })
         .then_some(phase.clone());
-    let view = json!({"phase":if facts.svg_refusal.is_some() {"failed"} else {tag},"running":action.is_some() && !failed,
-        "can_cancel":!terminal && !failed,"log_closed":matches!(tag, "completed" | "failed" | "cancelled") || failed,
-        "can_resume": if facts.svg_refusal.is_some() || tag == "score_ready" {Some(true)} else if tag == "completed" {facts.saved_revision.map(|saved| !saved)} else {Some(false)},
-        "reason":reason,"reason_stage":stage,"provider_failure":failure,
-        "proposal":proposal,"hole_completion_issues":if facts.svg_refusal.is_some() {Vec::new()} else {completion_issues(&phase, snapshot.hole_completion_check.as_ref())},
+    let mut view_needs = Vec::new();
+    if !svg_known {
+        view_needs.push("svg_refusal");
+    }
+    if tag == "completed" && facts.saved_revision.is_none() {
+        view_needs.push("saved_revision");
+    }
+    if stopped
+        && phase["reason"].as_str().and_then(stopped_stage).is_some()
+        && facts.provider_failure.is_none()
+    {
+        view_needs.push("provider_failure");
+    }
+    let view = json!({"needs":view_needs,
+        "phase":if svg_refused {Some("failed")} else if svg_known || tag == "failed" {Some(tag)} else {None},
+        "snapshot_phase":tag,"snapshot_reason":if stopped {phase["reason"].as_str()} else {None},
+        "running":if svg_known {Some(action.is_some() && !failed)} else if action.is_none() {Some(false)} else {None},
+        "can_cancel":if terminal {Some(false)} else if svg_known {Some(!failed)} else {None},
+        "log_closed":if matches!(tag, "completed" | "failed" | "cancelled") || svg_refused {Some(true)} else if svg_known {Some(false)} else {None},
+        "can_resume": if svg_refused {Some(true)} else if !svg_known {None} else if tag == "score_ready" {Some(true)} else if tag == "completed" {facts.saved_revision.map(|saved| !saved)} else {Some(false)},
+        "reason":reason,"reason_stage":stage,"provider_failure":failure,"provider_observation":facts.provider_failure,
+        "proposal":proposal,"hole_completion_issues":if svg_refused {None} else if svg_known {Some(completion_issues(&phase, snapshot.hole_completion_check.as_ref()))} else {None},
         "sketch":sketch,"svg_refusal":facts.svg_refusal});
-    let next = json!({"kind":kind,"action":action_tag,"render_before_effect":render_needed,
-        "render_required_if_not_present":render_possible,
-        "pending_provider_action":if provider.is_some() {facts.pending_provider_action} else {None},
-        "cancel_interrupted_send":if provider.is_some() {facts.pending_provider_action} else {None},
+    let next = json!({"needs":next_needs,"kind":kind,"action":action_tag,"render_before_effect":if render_possible {facts.has_rendered.map(|rendered| !rendered)} else if svg_known {Some(false)} else {None},
+        "render_required_if_not_present":if svg_known {Some(render_possible)} else {None},
+        "send_mark":if provider.is_some() {facts.send_mark} else {None},
+        "cancel_interrupted_send":if provider.is_some() {facts.send_mark} else {None},
         "required_image_sha256":required_images,"missing_image_sha256":missing_images,
         "commit": if kind == "commit" {action.map(|action| &action.payload)} else {None}});
     (view, next)
@@ -247,14 +297,16 @@ mod tests {
         let (_, send) = project(
             &snapshot,
             &HostFacts {
-                pending_provider_action: Some(false),
+                send_mark: Some(false),
+                svg_refusal: Some(json!(false)),
                 ..Default::default()
             },
         );
         let (_, cancel) = project(
             &snapshot,
             &HostFacts {
-                pending_provider_action: Some(true),
+                send_mark: Some(true),
+                svg_refusal: Some(json!(false)),
                 ..Default::default()
             },
         );
@@ -280,20 +332,31 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(answer["kind"], "output", "{answer}");
-        assert_eq!(answer["payload"]["view"]["reason"], "stage1_failed");
         assert_eq!(
-            answer["payload"]["view"]["provider_failure"]["failure"],
+            answer["payload"]["view"]["snapshot_reason"],
+            "stage1_failed"
+        );
+        assert!(
+            answer["payload"]["view"]["needs"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("svg_refusal"))
+        );
+        assert_eq!(
+            answer["payload"]["view"]["provider_observation"]["failure"],
             "provider_rejected"
         );
         let stopped: PipelineSnapshot =
             serde_json::from_value(answer["payload"]["result"]["snapshot"].clone()).unwrap();
         let matching = HostFacts {
+            svg_refusal: Some(json!(false)),
             provider_failure: Some(
                 json!({"stage":"stage1","failure":"provider_rejected","attempt":1}),
             ),
             ..Default::default()
         };
         let other = HostFacts {
+            svg_refusal: Some(json!(false)),
             provider_failure: Some(
                 json!({"stage":"stage2","failure":"provider_rejected","attempt":1}),
             ),

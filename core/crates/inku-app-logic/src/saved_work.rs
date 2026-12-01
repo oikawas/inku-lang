@@ -195,6 +195,9 @@ fn dispatch(input: &[u8]) -> Check<Value> {
                     .unwrap_or_else(|| json!({})),
             )
             .map_err(|_| invalid("host_facts"))?;
+            if !facts.valid() {
+                return Err(invalid("host_facts"));
+            }
             let (view, next) = inku_pipeline::pipeline_view::project(&snapshot, &facts);
             Ok(json!({"outcome":"ok","view":view,"next":next}))
         }

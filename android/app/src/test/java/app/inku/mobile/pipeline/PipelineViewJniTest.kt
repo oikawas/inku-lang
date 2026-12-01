@@ -104,7 +104,7 @@ class PipelineViewJniTest {
         val view = host.restore("test", snapshot.getString("execution_id"))
         assertTrue(view.interruptedSend)
         assertEquals(0, calls)
-        state.remove("send_mark")
+        state.put("send_mark", JSONObject.NULL)
         bytes = state.toString().encodeToByteArray()
         val older = SharedPipelineHost(NativePipelineBridge, PipelineProviderEffect { _, _ -> calls++; error("must not send") },
             object : PipelineCommitStore { override suspend fun commit(ownerId: String, actionJson: String, createIfMissing: Boolean, context: AuthoringContext): String = error("must not commit") }, store)

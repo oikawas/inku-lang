@@ -817,6 +817,31 @@ class SharedPipelineHostTest {
     }
 
     @Test
+    fun legacyUnmarkedApprovalCanProceedToSend() = runBlocking {
+        val binding = ScriptedBinding()
+        val executions = MemoryExecutionStore()
+        val commits = RecordingCommitStore()
+        val initial = host(binding, RecordingEffectProvider(), commits, executions)
+        val waiting = initial.start(startRequest(PipelineAuthoring.Description("mist", false)))
+        assertEquals("awaiting_patch_approval", waiting.phaseTag)
+        executions.removeSendMark(OWNER, waiting.executionId)
+        binding.sendAfterApproval = true
+        var sent = false
+        val provider = PipelineProviderEffect { _, _ -> sent = true; error("sent after approval") }
+        val restoredHost = host(binding, provider, commits, executions)
+        val restored = restoredHost.restore(OWNER, waiting.executionId)
+        assertEquals("awaiting_patch_approval", restored.phaseTag)
+        try {
+            restoredHost.command(OWNER, waiting.executionId,
+                PipelineCommand.ApprovePatch(restored.revision, restored.patchProposal!!.proposalDigest))
+            fail("expected provider interruption")
+        } catch (error: IllegalStateException) {
+            assertEquals("sent after approval", error.message)
+        }
+        assertTrue("approval of an old unmarked execution reaches the provider", sent)
+    }
+
+    @Test
     fun theProposalOnScreenIsTheOneApproved() = runBlocking {
         val binding = ScriptedBinding()
         val pipeline = answeringPipeline(binding)
@@ -1458,6 +1483,14 @@ class SharedPipelineHostTest {
             return states.replace(key, current, sequence to nextState.copyOf())
         }
 
+        fun removeSendMark(ownerId: String, executionId: String) {
+            val key = "$ownerId:$executionId"
+            val current = states.getValue(key)
+            val state = JSONObject(current.second.decodeToString())
+            state.remove("send_mark")
+            states[key] = current.first to state.toString().encodeToByteArray()
+        }
+
         override suspend fun load(ownerId: String, executionId: String): ByteArray? =
             states["$ownerId:$executionId"]?.second?.copyOf()
     }
@@ -1468,6 +1501,7 @@ class SharedPipelineHostTest {
         var labelCut: (String) -> String = { it }
         /** A known-hole run whose Score is delivered while it waits, as the core delivers one. */
         var holeDelivers = false
+        var sendAfterApproval = false
         var retryStage1Once = false
         var holeCompletionCheck: JSONObject? = null
         var unreadWordsNotKept: JSONArray? = null
@@ -1569,7 +1603,7 @@ class SharedPipelineHostTest {
             val state = when {
                 payload.optString("tag") == "render" && holeDelivers && previousState != null -> previousState
                 payload.optString("tag") == "cancel" -> State.Cancelled
-                payload.optString("tag") == "approve_patch" -> State.SecondCommit
+                payload.optString("tag") == "approve_patch" -> if (sendAfterApproval) State.Stage1 else State.SecondCommit
                 direct -> State.FirstCommit
                 sketchRequest?.optString("mode") == "on" -> State.Sketch
                 payload.optString("tag") == "generate_from_description" -> State.Stage1

@@ -255,7 +255,7 @@ class SharedPipelineHost(
                 else -> null
             },
             eventsJson = state.optString("events_json", "[]"),
-            sendMark = if (!state.has("send_mark") || state.isNull("send_mark")) null else state.getBoolean("send_mark"),
+            sendMark = if (!state.has("send_mark")) false else if (state.isNull("send_mark")) null else state.getBoolean("send_mark"),
             durableState = stateBytes.copyOf(),
             svgOutputFailure = state.optBoolean("svg_output_failure", false),
             svgOutputFailureLimitBytes = state.optLong("svg_output_failure_limit_bytes", SvgOutputLimit.DEFAULT_BYTES),

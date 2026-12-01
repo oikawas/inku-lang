@@ -221,7 +221,8 @@ final class ProviderRateLimitChecks: XCTestCase, @unchecked Sendable {
         return try XCTUnwrap(result)
     }
     private static func provider(_ id: String, kind: ProviderKind = .openAICompatible, limits: ProviderRateLimits = .init()) -> ProviderSettings {
-        .init(id: id, kind: kind, baseURL: URL(string: "https://fixture.invalid/v1")!, requiresAPIKey: false, rateLimits: limits)
+        .init(id: id, kind: kind, baseURL: URL(string: "https://fixture.invalid/v1")!, requiresAPIKey: false, rateLimits: limits,
+              models: [.init(id: "offered", purposes: ["llm", "vision"])])
     }
     private static func models(_ provider: String) -> ModelSelection { .init(stage1Model: provider + ":offered", stage2Model: provider + ":unused") }
     private static func action(_ id: String) -> Data {

@@ -238,7 +238,7 @@ import InkuHost
         let reference = shownModel(tab)
         guard let hostSettings else { return modelName(reference) }
         guard !reference.isEmpty, SettingsModel.isRegisteredModelAvailable(reference, purpose: imageTab(tab) ? "vision" : "llm",
-                                                                         settings: hostSettings) else {
+                                                                         settings: hostSettings, facts: model.routingFacts) else {
             return model.display.localized("未設定")
         }
         return modelName(reference)

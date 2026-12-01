@@ -1021,7 +1021,7 @@ struct CreationView: View {
 
     private var imageVisionRow: some View {
         let reference = model.imageVisionModel
-        let unavailable = Self.imageVisionUnavailable(reference: reference, settings: visionSettings)
+        let unavailable = Self.imageVisionUnavailable(reference: reference, settings: visionSettings, facts: model.routingFacts)
         return DrawingConditionRow(display: display, label: display.webCopy("modelButton", "モデル"),
                                    value: model.modelDisplayName(reference, empty: display.localized("選択してください")),
                                    help: "Vision", unavailable: unavailable) { showImageModelPicker = true }
@@ -1033,9 +1033,9 @@ struct CreationView: View {
                               URL(fileURLWithPath: folder).lastPathComponent, String(total), String(completed))
     }
 
-    static func imageVisionUnavailable(reference: String, settings: HostSettings?) -> Bool {
+    static func imageVisionUnavailable(reference: String, settings: HostSettings?, facts: ProviderRoutingFacts = .init()) -> Bool {
         guard !reference.isEmpty, let settings else { return false }
-        return !SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: settings)
+        return !SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: settings, facts: facts)
     }
 
     private func chooseImage() {

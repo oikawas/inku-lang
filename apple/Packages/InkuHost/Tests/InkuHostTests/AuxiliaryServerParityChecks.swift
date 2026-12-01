@@ -10,7 +10,8 @@ final class AuxiliaryServerParityChecks: XCTestCase, @unchecked Sendable {
     private static let answer = #"{"choices":[{"message":{"role":"assistant","content":"a quiet pond"}}]}"#
 
     private func run(_ server: LoopbackHTTP, purpose: AuxiliaryPrompt.Purpose) async throws -> String {
-        let provider = ProviderSettings(id: "local", baseURL: URL(string: "http://127.0.0.1:\(server.port)/v1")!, requiresAPIKey: false)
+        let provider = ProviderSettings(id: "local", baseURL: URL(string: "http://127.0.0.1:\(server.port)/v1")!, requiresAPIKey: false,
+                                        models: [.init(id: "m", purposes: ["llm", "vision"])])
         let prompt = AuxiliaryPrompt(system: "s", message: "m", temperature: 0.9, maximumTokens: 16, timeoutSeconds: 10, purpose: purpose)
         return try await URLSessionProviderTransport().performAuxiliary(prompt: prompt, modelReference: "local:m",
             settings: HostSettings(providers: [provider]), credentials: NoCredentials(), onBytes: { _ in })

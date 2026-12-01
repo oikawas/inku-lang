@@ -59,7 +59,7 @@ public actor PipelineHost {
                     session: request.chatGPTSession, argumentLimit: argumentLimit, credentials: credentials,
                     onBytes: { _ in }, onDiagnostic: { _ in })
             } else {
-                guard !PersonalPlanRoutingTransport.isPersonal(models.stage1Model, providers: request.providers) else { throw HostError("chatgpt_transport_unavailable") }
+                guard try PersonalPlanRoutingTransport.personalModel(models.stage1Model, providers: request.providers, models: models) == nil else { throw HostError("chatgpt_transport_unavailable") }
                 bytes = try await transport.perform(action: effect.data, models: models, providers: request.providers,
                                                     credentials: credentials, onBytes: { _ in })
             }
@@ -1028,8 +1028,8 @@ private actor ExecutionDriver {
         state = changed; databaseRevision = record.revision
     }
     func personalPlanContext(stage2: Bool) async throws -> (required: Bool, session: ChatGPTPlanSession?) {
-        (PersonalPlanRoutingTransport.isPersonal(stage2 ? state.models.stage2Model : state.models.stage1Model, providers: state.providers,
-            defaultProvider: ProviderModelReference.split(state.models.stage1Model, providers: state.providers)?.providerID ?? ProviderModelReference.stageDefaultProviderID), state.chatGPTSession)
+        (try PersonalPlanRoutingTransport.personalModel(stage2 ? state.models.stage2Model : state.models.stage1Model,
+            providers: state.providers, models: state.models, stage: stage2 ? "stage2" : "stage1") != nil, state.chatGPTSession)
     }
 
     func perform(_ command: PipelineCommand, parentWorkID: String?, derivationKind: String?, derivationMetadata: Data?,
@@ -1222,8 +1222,8 @@ private actor ExecutionDriver {
                                     onDiagnostic: { diagnostic in progress(.providerDiagnostic(executionID: id, diagnostic: diagnostic)) })
                             }
                             let reference = ProviderWire.modelReference(tag: tag, models: models)
-                            if PersonalPlanRoutingTransport.isPersonal(reference, providers: providers,
-                                defaultProvider: ProviderModelReference.split(models.stage1Model, providers: providers)?.providerID ?? ProviderModelReference.stageDefaultProviderID) { throw HostError("chatgpt_transport_unavailable") }
+                            let stage = ProviderWire.effectInfo(tag: tag)?["stage"].string == "stage2" ? "stage2" : "stage1"
+                            if try PersonalPlanRoutingTransport.personalModel(reference, providers: providers, models: models, stage: stage, effect: tag) != nil { throw HostError("chatgpt_transport_unavailable") }
                             return try await transport.perform(action: bytes, models: models, providers: providers, credentials: credentials,
                                                                onBytes: { count in progress(.transportBytes(executionID: id, count: count)) })
                         }

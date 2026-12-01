@@ -89,6 +89,9 @@ public struct ProviderSettings: Codable, Sendable, Equatable, Identifiable {
         }
         guard !credentialID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw HostError("provider_base_url_invalid") }
         if kind == .chatGPTPlan { return }
+        guard try ProviderCoreSettings.call("url_valid", ["url": baseURL.absoluteString])["valid"] as? Bool == true else {
+            throw HostError("provider_base_url_invalid")
+        }
         let defaults = ProviderRateLimits.defaults(providerID: id)
         let rates: [String: Int] = ["rpm": rateLimits?.requestsPerMinute ?? defaults.requestsPerMinute ?? 0,
             "tpm": rateLimits?.tokensPerMinute ?? defaults.tokensPerMinute ?? 0,

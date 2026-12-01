@@ -54,12 +54,11 @@ public enum ProviderModelCatalog {
         catch let error as HostError where error.code == "model list response was empty" { throw HostError("model_catalog_empty") }
         let extra = rows.compactMap { row -> FetchedProviderModel? in
             guard row.object != nil else { return nil }
-            var id = (row["id"].string.flatMap { $0.isEmpty ? nil : $0 } ?? row["name"].string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if id.hasPrefix("models/") { id = String(id.dropFirst(7)) }
-            guard !id.isEmpty else { return nil }
-            let named = row["display_name"].string.flatMap { $0.isEmpty ? nil : $0 } ?? row["displayName"].string ?? id
-            let label = named.trimmingCharacters(in: .whitespacesAndNewlines)
-            return FetchedProviderModel(id: id, label: label.isEmpty ? id : label,
+            guard let raw = try? JSONSerialization.jsonObject(with: row.data),
+                  let answer = try? ProviderCoreSettings.call("model_rows", ["payload": ["data": [raw]]]),
+                  let first = (answer["models"] as? [[String: Any]])?.first,
+                  let id = first["id"] as? String, let label = first["label"] as? String else { return nil }
+            return FetchedProviderModel(id: id, label: label,
                                         contextLimit: row["inputTokenLimit"].number.flatMap(Int.init),
                                         capabilities: row["supportedGenerationMethods"].array?.compactMap(\.string) ?? [])
         }

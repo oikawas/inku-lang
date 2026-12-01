@@ -167,6 +167,12 @@ public actor ChatGPTPlanRuntime {
         let session = try pin()
         return try Self.publication(try checkedProfile(session))
     }
+    /// A fresh, nonsecret snapshot for core routing; the pinned and active identities remain distinct.
+    public func routingPlan(session: ChatGPTPlanSession? = nil) throws -> ProviderRoutingFacts.Plan {
+        let active = try pin()
+        let publication = try Self.publication(checkedProfile(active))
+        return .init(session: session ?? active, activeSession: active, publication: publication)
+    }
     /// Server POST /api/me/chatgpt/models/refresh.
     public func refreshPublication() async throws -> ChatGPTPlanPublication {
         let session = try pin()

@@ -57,12 +57,12 @@ func runModelSettingsUIChecks() async throws {
     try await editor.saveProviderRateLimits(providerID: first.id, limits: rates, model: app)
     expected.providers[serviceA].rateLimits = rates
     try await expectSettings("Rate save changed unrelated settings")
-    // The shared validator accepts a URL query; return to the fixture URL afterwards.
-    try await editor.saveProviderURL(providerID: first.id, value: "https://example.invalid/v1?credential=fixture", model: app)
-    expected.providers[serviceA].baseURL = URL(string: "https://example.invalid/v1?credential=fixture")!
-    try await expectSettings("Shared URL validation changed other settings")
-    try await editor.saveProviderURL(providerID: first.id, value: "http://127.0.0.1:3/v1", model: app)
-    expected.providers[serviceA].baseURL = URL(string: "http://127.0.0.1:3/v1")!
+    // Core rejects URL queries, including those that could carry a credential.
+    do {
+        try await editor.saveProviderURL(providerID: first.id, value: "https://example.invalid/v1?credential=fixture", model: app)
+        throw CheckFailure.message("URL query was accepted")
+    } catch let error as HostError where error.code == "provider_base_url_invalid" { }
+    try await expectSettings("Rejected URL changed settings")
 
     let catalog: [ProviderModelSettings] = [
         .init(id: "ready", label: "Ready", purposes: ["llm"], recommendationLevel: 3),
@@ -177,14 +177,16 @@ func runModelSettingsUIChecks() async throws {
                                             .init(id: "plan-c", label: "Plan C", purposes: ["llm", "vision"])]
     try await expectSettings("Copying the ChatGPT publication changed another setting")
     var mirrored = await app.hostSettings()
+    let session = ChatGPTPlanSession(profileID: publication.profileID, generation: publication.generation)
+    let planFacts = ProviderRoutingFacts(plan: .init(session: session, activeSession: session, publication: publication))
     // plan-a is published for Vision only, plan-c for both, plan-b not at all.
-    guard !SettingsModel.isBatchModelAvailable("chatgpt:plan-a", settings: mirrored),
-          SettingsModel.isBatchModelAvailable("chatgpt:plan-c", settings: mirrored),
-          !SettingsModel.isBatchModelAvailable("chatgpt:plan-b", settings: mirrored),
-          SettingsModel.isModelAvailable("chatgpt:plan-c", settings: mirrored),
-          SettingsModel.isRegisteredModelAvailable("chatgpt:plan-a", purpose: "vision", settings: mirrored),
-          SettingsModel.isRegisteredModelAvailable("chatgpt:plan-c", purpose: "vision", settings: mirrored),
-          !SettingsModel.isRegisteredModelAvailable("chatgpt:plan-b", purpose: "vision", settings: mirrored) else {
+    guard !SettingsModel.isBatchModelAvailable("chatgpt:plan-a", settings: mirrored, facts: planFacts),
+          SettingsModel.isBatchModelAvailable("chatgpt:plan-c", settings: mirrored, facts: planFacts),
+          !SettingsModel.isBatchModelAvailable("chatgpt:plan-b", settings: mirrored, facts: planFacts),
+          SettingsModel.isModelAvailable("chatgpt:plan-c", settings: mirrored, facts: planFacts),
+          SettingsModel.isRegisteredModelAvailable("chatgpt:plan-a", purpose: "vision", settings: mirrored, facts: planFacts),
+          SettingsModel.isRegisteredModelAvailable("chatgpt:plan-c", purpose: "vision", settings: mirrored, facts: planFacts),
+          !SettingsModel.isRegisteredModelAvailable("chatgpt:plan-b", purpose: "vision", settings: mirrored, facts: planFacts) else {
         throw CheckFailure.message("Drawing and Vision pickers did not offer exactly the published ChatGPT models for their purposes")
     }
     await editor.load(model: app)

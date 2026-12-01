@@ -19,10 +19,18 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
     }
     /// Resolves bare references using the configured Stage 1 provider, as model settings do.
     public static func personalModel(_ reference: String, providers: [ProviderSettings], defaultProvider: String = ProviderModelReference.stageDefaultProviderID) throws -> String? {
-        if reference == "chatgpt" { throw HostError("chatgpt_provider_selection_required") }
-        let (id, model) = ProviderModelReference.resolve(reference, providers: providers, defaultProvider: defaultProvider)
+        let defaults = ModelSelection(stage1Model: defaultProvider + ":" + reference, stage2Model: defaultProvider + ":" + reference)
+        return try personalModel(reference, providers: providers, models: defaults)
+    }
+    public static func personalModel(_ reference: String, providers: [ProviderSettings], models: ModelSelection,
+                                     stage: String = "stage1", operation: String = "pipeline",
+                                     effect: String = "generate_normalized_ddl") throws -> String? {
+        let target = try ProviderModelReference.target(reference, providers: providers, models: models,
+                                                       stage: stage, operation: operation, effect: effect)
+        let id = target["provider"] as? String ?? "", model = target["model"] as? String ?? ""
         guard id == "chatgpt" || providers.contains(where: { $0.id == id && $0.kind == .chatGPTPlan }) else { return nil }
         guard let provider = providers.first(where: { $0.id == id && $0.kind == .chatGPTPlan }), !model.isEmpty else { throw HostError("chatgpt_provider_selection_required") }
+        if target["reason"] as? String == "chatgpt_operation_not_supported" { throw HostError("chatgpt_operation_not_supported") }
         try provider.validate(); return model
     }
     public func perform(action: Data, models: ModelSelection, providers: [ProviderSettings], credentials: any CredentialStore,
@@ -30,7 +38,9 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
         let parsed = try ParsedProviderAction(action)
         let effect = parsed.effect
         let reference = ProviderWire.modelReference(tag: effect["tag"].string ?? "", models: models)
-        guard try Self.personalModel(reference, providers: providers, defaultProvider: ProviderModelReference.split(models.stage1Model, providers: providers)?.providerID ?? ProviderModelReference.stageDefaultProviderID) == nil else {
+        let tag = effect["tag"].string ?? ""
+        let stage = ProviderWire.effectInfo(tag: tag)?["stage"].string == "stage2" ? "stage2" : "stage1"
+        guard try Self.personalModel(reference, providers: providers, models: models, stage: stage, effect: tag) == nil else {
             throw HostError("chatgpt_session_pin_required")
         }
         if let fast = ordinary as? any ParsedProviderTransport {
@@ -44,7 +54,9 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
         let parsed = try ParsedProviderAction(action)
         let effect = parsed.effect
         let reference = ProviderWire.modelReference(tag: effect["tag"].string ?? "", models: models)
-        guard try Self.personalModel(reference, providers: providers, defaultProvider: ProviderModelReference.split(models.stage1Model, providers: providers)?.providerID ?? ProviderModelReference.stageDefaultProviderID) == nil else { throw HostError("chatgpt_session_pin_required") }
+        let tag = effect["tag"].string ?? ""
+        let stage = ProviderWire.effectInfo(tag: tag)?["stage"].string == "stage2" ? "stage2" : "stage1"
+        guard try Self.personalModel(reference, providers: providers, models: models, stage: stage, effect: tag) == nil else { throw HostError("chatgpt_session_pin_required") }
         if let fast = ordinary as? any ParsedProviderTransport {
             return try await fast.performObserved(parsed: parsed, models: models, providers: providers, credentials: credentials,
                 observation: observation, willSend: willSend, didFinish: didFinish, onBytes: onBytes)
@@ -81,7 +93,9 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
         let parsed = try ParsedProviderAction(action)
         let effect = parsed.effect
         let reference = ProviderWire.modelReference(tag: effect["tag"].string ?? "", models: models)
-        guard let model = try Self.personalModel(reference, providers: providers, defaultProvider: ProviderModelReference.split(models.stage1Model, providers: providers)?.providerID ?? ProviderModelReference.stageDefaultProviderID) else {
+        let tag = effect["tag"].string ?? ""
+        let stage = ProviderWire.effectInfo(tag: tag)?["stage"].string == "stage2" ? "stage2" : "stage1"
+        guard let model = try Self.personalModel(reference, providers: providers, models: models, stage: stage, effect: tag) else {
             if let observation {
                 if let fast = ordinary as? any ParsedProviderTransport {
                     return try await fast.performObserved(parsed: parsed, models: models, providers: providers, credentials: credentials,
@@ -101,6 +115,10 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
         guard let session else {
             throw HostError("chatgpt_session_pin_required")
         }
+        let plan = try await runtime.routingPlan(session: session)
+        let checked = try ProviderModelReference.target(reference, providers: providers, models: models, stage: stage,
+                                                       effect: tag, signIn: ProviderRoutingFacts(plan: plan).signIn)
+        guard checked["available"] as? Bool == true else { throw HostError(checked["reason"] as? String ?? "chatgpt_model_not_offered") }
         let began = Date()
         var result: ExactJSON = .object(["identity": try effect.requiredObject("identity")])
         guard let resultTag = ProviderWire.effectInfo(tag: try effect.requiredString("tag"))?["result_tag"].string else { throw HostError("chatgpt_operation_not_supported") }
@@ -110,7 +128,7 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
         do {
             let answer: String
             if let recorder {
-                let providerID = ProviderModelReference.resolve(reference, providers: providers).providerID
+                let providerID = (try ProviderModelReference.target(reference, providers: providers, models: models, stage: stage, effect: tag)["provider"] as? String) ?? "chatgpt"
                 answer = try await runtime.performObserved(parsed: parsed, session: session, model: model, providerID: providerID,
                     argumentLimit: argumentLimit, recorder: recorder, willSend: willSend, onBytes: onBytes)
             } else { answer = try await runtime.perform(parsed: parsed, session: session, model: model, argumentLimit: argumentLimit, onBytes: onBytes) }
@@ -143,7 +161,7 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
     /// A Vision operation on the plan fixes the active profile once and checks that it publishes the model for Vision
     /// before any image is read (Server prepare_vision_settings); a later profile switch does not move the operation.
     public func beginAuxiliaryRun(modelReference: String, settings: HostSettings) async throws -> AuxiliaryRun {
-        guard let model = try Self.personalModel(modelReference, providers: settings.providers, defaultProvider: ProviderModelReference.split(settings.models.stage1Model, providers: settings.providers)?.providerID ?? ProviderModelReference.stageDefaultProviderID) else {
+        guard let model = try Self.personalModel(modelReference, providers: settings.providers, models: settings.models, stage: "vision", operation: "vision_advice") else {
             guard let auxiliary = ordinary as? any AuxiliaryTransport else { return .unpinned }
             return try await auxiliary.beginAuxiliaryRun(modelReference: modelReference, settings: settings)
         }
@@ -153,11 +171,15 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
     }
     public func performAuxiliary(prompt: AuxiliaryPrompt, modelReference: String, settings: HostSettings, credentials: any CredentialStore,
                                  run: AuxiliaryRun, onBytes: @escaping @Sendable (Int) -> Void) async throws -> String {
-        if let model = try Self.personalModel(modelReference, providers: settings.providers, defaultProvider: ProviderModelReference.split(settings.models.stage1Model, providers: settings.providers)?.providerID ?? ProviderModelReference.stageDefaultProviderID) {
-            // Vision advice and colophons run on the plan; the demo description does not.
-            guard prompt.purpose == .vision else { throw HostError("chatgpt_operation_not_supported") }
+        let operation = prompt.purpose == .demo ? "demo" : prompt.purpose == .okugaki ? "okugaki" : "vision_advice"
+        if let model = try Self.personalModel(modelReference, providers: settings.providers, models: settings.models,
+                                              stage: operation == "demo" ? "stage1" : "vision", operation: operation) {
             let pinned: ChatGPTPlanSession
             if let fixed = run.chatGPTSession { pinned = fixed } else { pinned = try await runtime.pin() }
+            let plan = try await runtime.routingPlan(session: pinned)
+            let checked = try ProviderModelReference.target(modelReference, providers: settings.providers, models: settings.models,
+                stage: operation == "demo" ? "stage1" : "vision", operation: operation, signIn: ProviderRoutingFacts(plan: plan).signIn)
+            guard checked["available"] as? Bool == true else { throw HostError(checked["reason"] as? String ?? "chatgpt_model_not_offered") }
             return try await runtime.visionText(session: pinned, model: model, system: prompt.system, message: prompt.message,
                                                 images: prompt.images, timeoutSeconds: prompt.timeoutSeconds, onBytes: onBytes)
         }
@@ -166,7 +188,7 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
                                                     credentials: credentials, run: run, onBytes: onBytes)
     }
     public func checkAuxiliaryRun(_ run: AuxiliaryRun, modelReference: String, settings: HostSettings) async throws {
-        guard let model = try Self.personalModel(modelReference, providers: settings.providers, defaultProvider: ProviderModelReference.split(settings.models.stage1Model, providers: settings.providers)?.providerID ?? ProviderModelReference.stageDefaultProviderID) else {
+        guard let model = try Self.personalModel(modelReference, providers: settings.providers, models: settings.models, stage: "vision", operation: "vision_advice") else {
             try await (ordinary as? any AuxiliaryTransport)?.checkAuxiliaryRun(run, modelReference: modelReference, settings: settings)
             return
         }

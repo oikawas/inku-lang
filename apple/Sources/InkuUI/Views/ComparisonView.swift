@@ -132,7 +132,7 @@ public struct ComparisonView: View {
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 8)], alignment: .leading, spacing: 8) {
                 ForEach(comparison.modelProviders) { provider in
-                    ForEach(SettingsModel.batchModels(for: provider)) { entry in comparisonModelCard(entry, provider: provider) }
+                    ForEach(SettingsModel.batchModels(for: provider, facts: model.routingFacts)) { entry in comparisonModelCard(entry, provider: provider) }
                 }
             }
             Text(model.display.localizedFormat("選択中: %ld / 4", comparison.modelReferences.count)).inkuFont(12).monospacedDigit()

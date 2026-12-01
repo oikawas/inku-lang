@@ -62,7 +62,7 @@ public final class AuxiliaryModel {
         sourceWork = work
         let settings = await app.hostSettings()
         let savedReference = mode == .colophon ? app.display.preferences.colophonModelReference : app.display.preferences.auxiliaryVisionModelReference
-        if modelReference.isEmpty { modelReference = Self.defaultVisionModel(saved: savedReference, settings: settings) }
+        if modelReference.isEmpty { modelReference = Self.defaultVisionModel(saved: savedReference, settings: settings, facts: app.routingFacts) }
         language = app.display.preferences.language
         enabledKinds.formIntersection(AuxiliaryProvider.allowedKinds)
         do { database = try app.auxiliaryDatabase() }
@@ -82,10 +82,10 @@ public final class AuxiliaryModel {
     }
 
     /// The saved Vision model while it is still registered, else the first selectable Vision model.
-    static func defaultVisionModel(saved: String?, settings: HostSettings) -> String {
-        if let saved, SettingsModel.isRegisteredModelAvailable(saved, purpose: "vision", settings: settings) { return saved }
+    static func defaultVisionModel(saved: String?, settings: HostSettings, facts: ProviderRoutingFacts = .init()) -> String {
+        if let saved, SettingsModel.isRegisteredModelAvailable(saved, purpose: "vision", settings: settings, facts: facts) { return saved }
         return settings.providers.lazy.compactMap { provider in
-            SettingsModel.registeredModels(for: provider, purpose: "vision").first(where: \.isSelectable).map { provider.id + ":" + $0.id }
+            SettingsModel.registeredModels(for: provider, purpose: "vision", facts: facts).first(where: \.isSelectable).map { provider.id + ":" + $0.id }
         }.first ?? ""
     }
 
@@ -130,7 +130,7 @@ public final class AuxiliaryModel {
     }
 
     public func selectModel(_ reference: String, app: AppModel, mode: AuxiliaryMode) async throws {
-        guard !running, !selectingSource, SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: await app.hostSettings()) else {
+        guard !running, !selectingSource, SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: await app.hostSettings(), facts: app.routingFacts) else {
             throw HostError("vision_model_not_available")
         }
         modelReference = reference
@@ -148,7 +148,7 @@ public final class AuxiliaryModel {
         }
         let reference = modelReference
         let language = language
-        guard SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: await app.hostSettings()) else {
+        guard SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: await app.hostSettings(), facts: app.routingFacts) else {
             errorText = "画像を扱える登録モデルを選択してください。"; return
         }
         await run(app: app, message: "奥書を読む準備をしています") { [self] runToken in

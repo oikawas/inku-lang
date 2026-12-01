@@ -94,9 +94,9 @@ public final class AppModel {
             visionSettings.models.stage1Model = reference
             visionSettings.models.stage2Model = reference
             return (reference, DrawingAvailability(
-                drawing: SettingsModel.isModelAvailable(reference, settings: settings),
-                batch: SettingsModel.isBatchModelAvailable(reference, settings: settings),
-                vision: SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: visionSettings)))
+                drawing: SettingsModel.isModelAvailable(reference, settings: settings, facts: routingFacts),
+                batch: SettingsModel.isBatchModelAvailable(reference, settings: settings, facts: routingFacts),
+                vision: SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: visionSettings, facts: routingFacts)))
         })
     }
     private var currentDrawOptions: DrawOptions {
@@ -158,7 +158,7 @@ public final class AppModel {
         guard case .description = request.authoring, drawRoute == "read_and_draw" else { return }
         request.drawRoute = "read_and_draw"
         request.descriptionComposition = descriptionComposition
-        request.descriptionReview = SettingsModel.isRegisteredModelAvailable(request.models.stage1Model, purpose: "vision", settings: settings)
+        request.descriptionReview = SettingsModel.isRegisteredModelAvailable(request.models.stage1Model, purpose: "vision", settings: settings, facts: routingFacts)
     }
     public var sketchText = ""
     public var selectedHoleIDs: Set<String> = []
@@ -301,7 +301,7 @@ public final class AppModel {
     @ObservationIgnored private var host: PipelineHost?
     @ObservationIgnored private var settingsStore: ProviderSettingsStore?
     @ObservationIgnored private var settings = HostSettings()
-    @ObservationIgnored private var cachedStageDefaultProviderID = ProviderModelReference.stageDefaultProviderID
+    public private(set) var routingFacts = ProviderRoutingFacts()
     @ObservationIgnored private var bootstrap: Bootstrap?
     /// Cancellation targets the active task, independently of the saved work being viewed.
     @ObservationIgnored private var activeExecutionID: String? {
@@ -526,7 +526,7 @@ public final class AppModel {
             await host.cancelInterruptedExecutionsAtStartup()
             self.host = host
             self.settingsStore = store
-            updateStageDefaultProviderID()
+            await refreshRoutingFacts()
             synchronizeNextDrawingModel(previousSettings: nil)
             pruneComparisonModels()
             self.bootstrap = bootstrap
@@ -803,17 +803,16 @@ public final class AppModel {
     }
 
     public func localDataDirectory() -> URL? { database?.url.deletingLastPathComponent() }
-    public var stageDefaultProviderID: String { cachedStageDefaultProviderID }
+    public var stageDefaultProviderID: String {
+        ProviderModelReference.split(settings.models.stage1Model, providers: settings.providers)?.providerID
+            ?? ProviderModelReference.stageDefaultProviderID
+    }
     /// Resolve display text from the current provider settings without changing the stored reference.
     public func modelDisplayName(_ reference: String?, empty: String = "") -> String {
         _ = providerSettingsRevision
         guard let reference, !reference.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return empty }
         return ModelNaming(providers: settings.providers, stageProvider: stageDefaultProviderID,
                            language: display.preferences.language).displayName(reference)
-    }
-    private func updateStageDefaultProviderID() {
-        cachedStageDefaultProviderID = ProviderModelReference.split(settings.models.stage1Model, providers: settings.providers)?.providerID
-            ?? ProviderModelReference.stageDefaultProviderID
     }
     func reloadPluginPackages() throws {
         guard let directory = localDataDirectory() else { throw HostError("database_unavailable") }
@@ -861,17 +860,17 @@ public final class AppModel {
     public func nextGenerationSettings() async -> HostSettings { nextGenerationHostSettings }
 
     public func selectNextDrawingModel(_ reference: String) {
-        guard !isBusy, SettingsModel.isModelAvailable(reference, settings: settings) else { return }
+        guard !isBusy, SettingsModel.isModelAvailable(reference, settings: settings, facts: routingFacts) else { return }
         nextDrawingModelReference = reference
     }
 
     public func selectSharedDrawingModel(_ reference: String) async throws {
-        guard !isBusy, SettingsModel.isModelAvailable(reference, settings: settings) else { throw HostError("drawing_model_not_available") }
+        guard !isBusy, SettingsModel.isModelAvailable(reference, settings: settings, facts: routingFacts) else { throw HostError("drawing_model_not_available") }
         nextDrawingModelReference = reference
     }
 
     public func selectDemoDrawingModel(stage: Int, reference: String) async throws {
-        guard !isBusy, [1, 2].contains(stage), SettingsModel.isBatchModelAvailable(reference, settings: settings) else {
+        guard !isBusy, [1, 2].contains(stage), SettingsModel.isBatchModelAvailable(reference, settings: settings, facts: routingFacts) else {
             throw HostError("drawing_model_not_available")
         }
         let next = nextDrawingModelReference
@@ -890,7 +889,7 @@ public final class AppModel {
     }
 
     public func refinementModelAvailable(_ reference: String) -> Bool {
-        SettingsModel.isModelAvailable(reference, settings: settings)
+        SettingsModel.isModelAvailable(reference, settings: settings, facts: routingFacts)
     }
 
     /// A refinement dialog's model row: "Not set" for a model this device cannot draw with, as the drawing defaults
@@ -913,7 +912,13 @@ public final class AppModel {
     /// not at the next tick of a checkbox.
     func pruneComparisonModels() {
         guard let saved = display.preferences.comparisonModels else { return }
-        let kept = Array(saved.filter { SettingsModel.isBatchModelAvailable($0, settings: settings) }.prefix(4))
+        let kept = Array(saved.filter { reference in
+            // An unreadable sign-in store is not evidence that its publication was removed.
+            if reference.hasPrefix("chatgpt:"), routingFacts.plan == nil { return true }
+            let result = try? ProviderModelReference.target(reference, providers: settings.providers, models: settings.models,
+                                                             keys: routingFacts.keys, signIn: routingFacts.signIn)
+            return result?["offered"] as? Bool == true
+        }.prefix(4))
         if kept != saved { display.preferences.comparisonModels = kept }
     }
 
@@ -936,7 +941,7 @@ public final class AppModel {
         settings = try await settingsStore.save(settings)
         let previousSettings = self.settings
         self.settings = settings
-        updateStageDefaultProviderID()
+        await refreshRoutingFacts()
         synchronizeNextDrawingModel(previousSettings: previousSettings)
         pruneComparisonModels()
         if let bootstrap {
@@ -961,6 +966,19 @@ public final class AppModel {
     public func setCredential(_ key: String?, credentialID: String) async throws {
         guard !isBusy else { throw HostError("settings_busy_or_unavailable") }
         try await credentials.setKey(key, for: credentialID)
+        await refreshRoutingFacts()
+    }
+
+    func refreshRoutingFacts() async {
+        let current = settings
+        var keys: [String: Bool] = [:]
+        for provider in current.providers where provider.kind != .chatGPTPlan {
+            keys[provider.id] = (try? await credentials.isConfigured(for: provider.credentialID)) == true
+        }
+        let plan = try? await personalRuntime?.routingPlan()
+        guard current == settings else { return }
+        routingFacts = .init(keys: keys, plan: plan ?? nil)
+        refreshDrawingAvailability()
     }
 
     public func auxiliaryProvider() throws -> AuxiliaryProvider {
@@ -998,6 +1016,7 @@ public final class AppModel {
         case .clear: await synchronizePersonalPlanModels(nil)
         case .keep: break
         }
+        await refreshRoutingFacts()
     }
 
     enum PersonalPlanMirrorAction: Equatable { case mirror, clear, keep }
@@ -1028,8 +1047,8 @@ public final class AppModel {
             if request.captureProviderIO == true, !developerModeEnabled {
                 throw HostError("developer_provider_observations_not_available")
             }
-            let stage1 = try PersonalPlanRoutingTransport.personalModel(request.models.stage1Model, providers: request.providers)
-            let stage2 = try PersonalPlanRoutingTransport.personalModel(request.models.stage2Model, providers: request.providers)
+            let stage1 = try PersonalPlanRoutingTransport.personalModel(request.models.stage1Model, providers: request.providers, models: request.models, stage: "stage1")
+            let stage2 = try PersonalPlanRoutingTransport.personalModel(request.models.stage2Model, providers: request.providers, models: request.models, stage: "stage2")
             let usesPersonal = stage1 != nil || stage2 != nil
             guard usesPersonal, request.retainedDocument == nil else { pinned.append(request); continue }
             if let session = request.chatGPTSession {
@@ -1054,8 +1073,8 @@ public final class AppModel {
             throw HostError("developer_provider_observations_not_available")
         }
         guard request.retainedDocument == nil else { return }
-        let stage1 = try PersonalPlanRoutingTransport.personalModel(request.models.stage1Model, providers: request.providers)
-        let stage2 = try PersonalPlanRoutingTransport.personalModel(request.models.stage2Model, providers: request.providers)
+        let stage1 = try PersonalPlanRoutingTransport.personalModel(request.models.stage1Model, providers: request.providers, models: request.models, stage: "stage1")
+        let stage2 = try PersonalPlanRoutingTransport.personalModel(request.models.stage2Model, providers: request.providers, models: request.models, stage: "stage2")
         let usesPersonal = stage1 != nil || stage2 != nil
         guard usesPersonal else { return }
         if let session = request.chatGPTSession { try await personalPlanRuntime().validate(session) }
@@ -1284,7 +1303,7 @@ public final class AppModel {
                                       wildOverride: Bool? = nil) throws -> GenerationRequest {
         guard let bootstrap else { throw HostError("installation_unavailable") }
         let mode = inputMode ?? self.inputMode
-        if mode == "description", !SettingsModel.isModelAvailable(nextDrawingModelReference, settings: settings) {
+        if mode == "description", !SettingsModel.isModelAvailable(nextDrawingModelReference, settings: settings, facts: routingFacts) {
             throw HostError("drawing_model_not_available")
         }
         // A locked work accepts unchanged words except for the two rereading forks.
@@ -1298,7 +1317,7 @@ public final class AppModel {
         let savedConfig = parentWorkID == selectedWorkID && parentWorkID != nil ? selectedContext?.configuration : nil
         let parent = parentWorkID == selectedWorkID ? selectedWork : nil
         let route = mode == "description" ? drawRoute : "stages"
-        let review = route == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(nextGenerationHostSettings.models.stage1Model, purpose: "vision", settings: nextGenerationHostSettings)
+        let review = route == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(nextGenerationHostSettings.models.stage1Model, purpose: "vision", settings: nextGenerationHostSettings, facts: routingFacts)
         var request = try bootstrap.request(inputMode: mode, source: source ?? ddlText,
             description: description ?? descriptionText,
             language: instructionLanguage(for: mode == "ddl" ? source ?? ddlText : description ?? descriptionText), catalogID: catalogID,
@@ -1356,7 +1375,7 @@ public final class AppModel {
         guard !isPreview else { return .previewOpen }
         let vision = drawDefaults["image"]?.models.vision ?? ""
         guard !vision.isEmpty else { return .noModel }
-        guard SettingsModel.isRegisteredModelAvailable(vision, purpose: "vision", settings: settings) else {
+        guard SettingsModel.isRegisteredModelAvailable(vision, purpose: "vision", settings: settings, facts: routingFacts) else {
             return .modelUnavailable(vision)
         }
         if let provider = settings.providers.first(where: { vision.hasPrefix($0.id + ":") }), provider.requiresAPIKey,
@@ -1377,7 +1396,7 @@ public final class AppModel {
         guard let bootstrap else { throw HostError("installation_unavailable") }
         let options = options ?? currentDrawOptions
         let vision = options.models.vision ?? ""
-        guard SettingsModel.isRegisteredModelAvailable(vision, purpose: "vision", settings: settings) else { throw HostError("vision_model_not_available") }
+        guard SettingsModel.isRegisteredModelAvailable(vision, purpose: "vision", settings: settings, facts: routingFacts) else { throw HostError("vision_model_not_available") }
         let selectedCanvasID = canvasID ?? options.canvasAspect
         let resolvedCanvasID = selectedCanvasID == "image" ? image.nearestFormatID : selectedCanvasID
         var request = try bootstrap.request(inputMode: "image", source: "", description: "", language: instructionLanguage(for: ""),
@@ -1401,14 +1420,14 @@ public final class AppModel {
     func makeBatchRows(_ entries: [(Int, String)], sketchMode: String, batchRunID: String) async throws -> [BatchRow] {
         guard ["off", "on"].contains(sketchMode) else { throw HostError("invalid_batch_sketch_mode") }
         guard let bootstrap else { throw HostError("installation_unavailable") }
-        guard SettingsModel.isModelAvailable(nextDrawingModelReference, settings: settings) else {
+        guard SettingsModel.isModelAvailable(nextDrawingModelReference, settings: settings, facts: routingFacts) else {
             throw HostError("drawing_model_not_available")
         }
         let capturedSettings = nextGenerationHostSettings
         let requestedLanguage = language, uiLanguage = display.preferences.language
         let chosenCatalog = catalogID, selectedCanvas = canvasID, mode = catalogMode, seed = seedText
         let useWild = wild, route = drawRoute, composition = descriptionComposition
-        let review = SettingsModel.isRegisteredModelAvailable(capturedSettings.models.stage1Model, purpose: "vision", settings: capturedSettings)
+        let review = SettingsModel.isRegisteredModelAvailable(capturedSettings.models.stage1Model, purpose: "vision", settings: capturedSettings, facts: routingFacts)
         let captureIO = developerModeEnabled && display.preferences.captureProviderIO == true
         let catalogChoices = bootstrap.catalogs.map(\.id).filter { $0 != chosenCatalog }
         let task = Task.detached {
@@ -1457,7 +1476,7 @@ public final class AppModel {
 
     public func requestForDemoDescription(_ description: String, sketchMode: String) throws -> GenerationRequest {
         guard let bootstrap, ["off", "on"].contains(sketchMode),
-              SettingsModel.isBatchModelAvailable(settings.models.stage1Model, settings: settings) else {
+              SettingsModel.isBatchModelAvailable(settings.models.stage1Model, settings: settings, facts: routingFacts) else {
             throw HostError("drawing_model_not_available")
         }
         // Web work/state.svelte.ts:636-641: the demo follows the catalog choice but has no wild setting (`wildOverride(false)`).
@@ -1465,7 +1484,7 @@ public final class AppModel {
             language: instructionLanguage(for: description), catalogID: catalogID, canvasID: canvasID, seed: seedText, wild: false,
             settings: settings, parentWorkID: nil, derivationKind: "new",
             catalogMode: catalogMode == "auto" ? "auto" : "fixed", sketch: sketchMode == "on" ? .on : .off,
-            route: drawRoute, readsImages: drawRoute == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(settings.models.stage1Model, purpose: "vision", settings: settings))
+            route: drawRoute, readsImages: drawRoute == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(settings.models.stage1Model, purpose: "vision", settings: settings, facts: routingFacts))
         applyDescriptionRoute(&request, settings: settings)
         return request
     }
@@ -1685,11 +1704,9 @@ public final class AppModel {
     }
 
     private func validateAdjustmentModel(_ reference: String, providers: [ProviderSettings]) throws {
-        if try PersonalPlanRoutingTransport.personalModel(reference, providers: providers) != nil { return }
-        if let colon = reference.firstIndex(of: ":"), let provider = providers.first(where: { $0.id == String(reference[..<colon]) }),
-           !reference[reference.index(after: colon)...].isEmpty { try provider.validate(); return }
-        if !reference.contains(":"), !reference.isEmpty, providers.count == 1 { try providers[0].validate(); return }
-        throw HostError("provider_selection_required")
+        let target = try ProviderModelReference.target(reference, providers: providers, models: settings.models, stage: "stage2",
+            effect: "choose_colors", keys: routingFacts.keys, signIn: routingFacts.signIn)
+        guard target["available"] as? Bool == true else { throw HostError(target["reason"] as? String ?? "provider_selection_required") }
     }
 
     public func makeRefinementRequest(work: SavedWork, kind: String,
@@ -1817,7 +1834,7 @@ public final class AppModel {
         } else if let prose = work.sketchText, !prose.isEmpty {
             sketch = text == work.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace) ? .supplied(prose) : .on
         } else { sketch = .off }
-        let review = chosen.route == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(drawing.models.stage1Model, purpose: "vision", settings: drawing)
+        let review = chosen.route == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(drawing.models.stage1Model, purpose: "vision", settings: drawing, facts: routingFacts)
         var request = try bootstrap.request(inputMode: "description", source: "", description: text,
             language: selectedLanguage, catalogID: chosen.catalog.id, canvasID: canvas, seed: seed,
             wild: wildOverride ?? work.renderWild ?? options["wild"].bool ?? false, settings: drawing, parentWorkID: work.id,
@@ -1832,7 +1849,7 @@ public final class AppModel {
         try Task.checkCancellation()
         if chosen.route == "read_and_draw" {
             request.drawRoute = "read_and_draw"; request.descriptionComposition = chosen.composition == "on"
-            request.descriptionReview = SettingsModel.isRegisteredModelAvailable(request.models.stage1Model, purpose: "vision", settings: drawing)
+            request.descriptionReview = SettingsModel.isRegisteredModelAvailable(request.models.stage1Model, purpose: "vision", settings: drawing, facts: routingFacts)
         }
         let pinned = try await pinPersonalPlanRequests([request])[0]
         try Task.checkCancellation()
@@ -2888,7 +2905,7 @@ public final class AppModel {
         let state = chatGPT ? try? await personalPlanRuntime().state() : nil
         let signedIn = !chatGPT || (SignInConnectionView.make(state: state, busy: false, attempt: .init(), code: nil,
                                                                lastOperation: nil, revocationConfirmed: nil)?.guide == true)
-        return (!settings.providers.isEmpty, missing, chatGPT, signedIn, SettingsModel.isModelAvailable(reference, settings: settings))
+        return (!settings.providers.isEmpty, missing, chatGPT, signedIn, SettingsModel.isModelAvailable(reference, settings: settings, facts: routingFacts))
     }
 
     static func shouldAdoptPhoneChatGPTDefault(available: Bool, keyMissing: Bool, terraInCatalog: Bool) -> Bool {
@@ -2903,7 +2920,8 @@ public final class AppModel {
         guard Self.shouldAdoptPhoneChatGPTDefault(available: availability.available, keyMissing: availability.keyMissing,
                                                  terraInCatalog: publication.models.contains { $0.id == modelID }) else { return }
         try await publishPhoneChatGPTModel(modelID, purpose: "llm", runtime: runtime, publication: publication)
-        guard SettingsModel.isModelAvailable("chatgpt:" + modelID, settings: settings) else { return }
+        await refreshRoutingFacts()
+        guard SettingsModel.isModelAvailable("chatgpt:" + modelID, settings: settings, facts: routingFacts) else { return }
         var defaults = drawDefaults
         defaults["describe"]?.models.stage1 = "chatgpt:" + modelID
         defaults["describe"]?.models.stage2 = "chatgpt:" + modelID
@@ -2947,7 +2965,7 @@ public final class AppModel {
         let signedIn = SignInConnectionView.make(state: state, busy: false, attempt: .init(), code: nil,
                                                  lastOperation: nil, revocationConfirmed: nil)?.guide == true
         facts.signedIn = signedIn
-        facts.modelAvailable = SettingsModel.isRegisteredModelAvailable(reference, purpose: camera ? "vision" : "llm", settings: settings)
+        facts.modelAvailable = SettingsModel.isRegisteredModelAvailable(reference, purpose: camera ? "vision" : "llm", settings: settings, facts: routingFacts)
         var shortcut: PhoneDrawGuide.Shortcut?
         if signedIn, let publication = try? await personalPlanRuntime().publication() {
             if publication.models.isEmpty {
@@ -3010,7 +3028,7 @@ public final class AppModel {
     func requestForPhoneDescription(_ text: String) throws -> GenerationRequest {
         guard let bootstrap, let options = drawDefaults["describe"] else { throw HostError("installation_unavailable") }
         let reference = options.models.stage1 ?? ""
-        guard SettingsModel.isModelAvailable(reference, settings: settings) else { throw HostError("drawing_model_not_available") }
+        guard SettingsModel.isModelAvailable(reference, settings: settings, facts: routingFacts) else { throw HostError("drawing_model_not_available") }
         var requestSettings = settings
         requestSettings.models.stage1Model = reference
         requestSettings.models.stage2Model = options.models.stage2 ?? reference
@@ -3018,11 +3036,11 @@ public final class AppModel {
             language: instructionLanguage(for: text), catalogID: options.catalog.id, canvasID: options.canvasAspect,
             seed: "", wild: options.wild == "on", settings: requestSettings, parentWorkID: nil,
             derivationKind: "new", catalogMode: options.catalog.mode, sketch: options.sketch == "on" ? .on : .off,
-            route: options.route, readsImages: options.route == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: requestSettings))
+            route: options.route, readsImages: options.route == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: requestSettings, facts: routingFacts))
         if options.route == "read_and_draw" {
             request.drawRoute = "read_and_draw"
             request.descriptionComposition = options.composition == "on"
-            request.descriptionReview = SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: requestSettings)
+            request.descriptionReview = SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: requestSettings, facts: routingFacts)
         }
         request.recordsDrawOptions = true
         request.captureProviderIO = developerModeEnabled && display.preferences.captureProviderIO == true

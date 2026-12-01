@@ -172,7 +172,7 @@ import InkuUI
           kept.purposes == ["llm", "vision"], kept.allowedUnsupportedPurposes == ["vision"], kept.isNotRecommended(for: "vision"),
           catalog.applyingCatalog(to: kept, providerID: "openai", kind: .openAICompatible) == kept,
           SettingsModel.registeredModels(for: keptProvider, purpose: "vision").map(\.id) == ["gpt-4"],
-          SettingsModel.isRegisteredModelAvailable("openai:gpt-4", purpose: "vision", settings: HostSettings(providers: [keptProvider])),
+          SettingsModel.isRegisteredModelAvailable("openai:gpt-4", purpose: "vision", settings: HostSettings(providers: [keptProvider]), facts: .init(keys: ["openai": true])),
           SettingsModel.registeredModels(for: openAI, purpose: "vision").allSatisfy({ !$0.isNotRecommended(for: "vision") }),
           try JSONDecoder().decode(ProviderModelSettings.self, from: JSONEncoder().encode(kept)) == kept else {
         throw CheckFailure.message("A purpose chosen against the measurement was lost, or the catalog's defaults chose one")

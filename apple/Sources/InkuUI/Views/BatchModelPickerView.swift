@@ -19,7 +19,7 @@ struct BatchModelPickerView: View {
     private var groups: [ProviderSettings] {
         // Core `provider_groups`: the sign-in connection first, then the saved order.
         ProviderCoreSettings.orderedBySignIn(settings?.providers ?? [])
-            .filter { !SettingsModel.registeredModels(for: $0, purpose: selectedPurpose).isEmpty }
+            .filter { !SettingsModel.registeredModels(for: $0, purpose: selectedPurpose, facts: model.routingFacts).isEmpty }
     }
     private var selectedPurpose: String { purpose }
     private var selectedReference: String { draftReference }
@@ -38,7 +38,7 @@ struct BatchModelPickerView: View {
     private var cannotSelect: Bool { model.isBusy || !isEnabled || committing }
     private var canConfirm: Bool {
         guard !cannotSelect, let settings else { return false }
-        return SettingsModel.isRegisteredModelAvailable(draftReference, purpose: selectedPurpose, settings: settings)
+        return SettingsModel.isRegisteredModelAvailable(draftReference, purpose: selectedPurpose, settings: settings, facts: model.routingFacts)
     }
 
     var body: some View {
@@ -117,7 +117,7 @@ struct BatchModelPickerView: View {
             if settings == nil {
                 draftReference = initialReference ?? model.nextBatchDrawingModelReference
             }
-            else if !SettingsModel.isRegisteredModelAvailable(draftReference, purpose: purpose, settings: current) { draftReference = "" }
+            else if !SettingsModel.isRegisteredModelAvailable(draftReference, purpose: purpose, settings: current, facts: model.routingFacts) { draftReference = "" }
             settings = current
             selectionError = nil
         }
@@ -166,7 +166,7 @@ struct BatchModelPickerView: View {
         let unrecommended = entry.isNotRecommended(for: selectedPurpose)
         return Button {
             guard !cannotSelect, let settings,
-                  SettingsModel.isRegisteredModelAvailable(reference, purpose: selectedPurpose, settings: settings) else { return }
+                  SettingsModel.isRegisteredModelAvailable(reference, purpose: selectedPurpose, settings: settings, facts: model.routingFacts) else { return }
             draftReference = reference
             selectionError = nil
         } label: {
@@ -213,13 +213,13 @@ struct BatchModelPickerView: View {
     }
 
     private func sortedModels(for provider: ProviderSettings) -> [ProviderModelSettings] {
-        let models = SettingsModel.registeredModels(for: provider, purpose: selectedPurpose)
+        let models = SettingsModel.registeredModels(for: provider, purpose: selectedPurpose, facts: model.routingFacts)
         return ProviderModelOrdering.picker(models, purpose: selectedPurpose, chatGPT: provider.kind == .chatGPTPlan)
     }
 
     private func entry(for reference: String, purpose: String? = nil) -> (provider: ProviderSettings, model: ProviderModelSettings)? {
         for provider in settings?.providers ?? [] {
-            if let model = SettingsModel.registeredModels(for: provider, purpose: purpose ?? selectedPurpose).first(where: { provider.id + ":" + $0.id == reference }) {
+            if let model = SettingsModel.registeredModels(for: provider, purpose: purpose ?? selectedPurpose, facts: model.routingFacts).first(where: { provider.id + ":" + $0.id == reference }) {
                 return (provider, model)
             }
         }

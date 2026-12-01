@@ -1389,6 +1389,8 @@ Serverは、写生、型を埋める工程（作品計画）、構図の読み�
 
 `view.sketch.state` は写生の実行前・送信中には `pending` を返す。`supplemented`・`not_needed`・`fallback`・`off` は確定した結果であり、未決定の写生を `fallback` として示さない。`text` は写生の文が確定したときだけ入る。
 
+共有 `saved_work` JSON の新しい action `step_svg_limited_v2` は `snapshot`（開始時は null、以後は snapshot の object または JSON 文字列）、`input`（通常の要求封筒の object または JSON 文字列）、`max_svg_bytes`（1〜33,554,432 の整数）を受け、`{outcome, envelope, svg}` を返す。`envelope` は通常の step 出力で、`svg` は成功時の SVG 文字列または null である。新入口の payload は `svg_refusal` も持ち、拒否でなければ null。最終 SVG の UTF-8 長が指定上限を越える時は `{reason: "svg_output_too_large", limit_bytes: 指定上限, measured: "final"}`、renderer の中間出力予算が尽きた時は同じ理由・指定上限と `measured: "intermediate"` を返す。拒否時は元 snapshot をそのまま返し、event・SVG は返さず、`view`・`next` は拒否を反映する。他の失敗は従来どおり error 封筒である。既存の SVG 制限付き入口の答えと、最終長を host が検査する振る舞いは維持し、切り替えが終わるまで残す。復元時の `pipeline_view` は旧理由 `svg_too_large` も読む。
+
 保存済み snapshot は既存の `saved_work` JSON の `pipeline_view` action で読み直す。入力の `snapshot` は snapshot の JSON object または JSON の文字列、`host_facts` は下表の object である。欄の省略・null は不明であり、host が保存していないことを知っている場合の false とは区別する。`svg_refusal` と `provider_failure` は、不在が確定なら false、存在するなら object、不明なら省略または null とする。拒否 object は限度など host が持つ情報を保つ。失敗 object は `stage`・`failure` と任意の `attempt`・`detail` などを持ち、停止した段と一致する時だけ通常の原因表示に使う。
 
 | `host_facts` の欄と型 | host での読み替え |

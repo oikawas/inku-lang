@@ -706,6 +706,150 @@ mod tests {
         json!({"options": options, "clip": clip})
     }
 
+    #[test]
+    fn svg_refusal_v2_preserves_legacy_and_projects_the_refusal() {
+        let state = start(image_config(false), false).snapshot;
+        let state = answer(&state, GOOD).snapshot;
+        let ready = run(Some(&state), &envelope(Some(&state), ack(&state))).snapshot;
+        let mut request = render_request();
+        request["options"]["canvas_aspect_id"] = json!("a4");
+        request["options"]["canvas"] = json!({"width":724.0,"height":1024.0});
+        let input = PipelineInput::Render {
+            options: serde_json::from_value(request["options"].clone()).unwrap(),
+            clip: serde_json::from_value(request["clip"].clone()).unwrap(),
+        };
+        let mut wire = serde_json::to_value(envelope(Some(&ready), input)).unwrap();
+        wire["payload"]["version"] = json!(1);
+        let snapshot_bytes = serde_json::to_vec(&ready).unwrap();
+        let input_bytes = serde_json::to_vec(&wire).unwrap();
+        let (old, old_svg) =
+            crate::byte_envelope::step_owned_with_svg_limit(&snapshot_bytes, &input_bytes, 1);
+        let old: Value = serde_json::from_slice(&old).unwrap();
+        assert_eq!(old["kind"], "output");
+        let attempted: StepOutput =
+            serde_json::from_value(old["payload"]["result"].clone()).unwrap();
+        let (interrupted, measured) = crate::machine::finish_svg_limited_v2(
+            Some(ready.clone()),
+            attempted,
+            1,
+            Some(17_000_000),
+        )
+        .unwrap();
+        assert_eq!(measured, Some("intermediate"));
+        assert_eq!(
+            serde_json::to_value(interrupted.snapshot).unwrap(),
+            serde_json::to_value(&ready).unwrap()
+        );
+        assert!(interrupted.events.is_empty() && interrupted.rendered.is_none());
+        let svg_bytes = old_svg.as_ref().unwrap().len();
+        assert!(svg_bytes > 1);
+        let (at_limit, svg) = crate::byte_envelope::step_owned_with_svg_limit_v2(
+            &snapshot_bytes,
+            &input_bytes,
+            svg_bytes,
+        );
+        let at_limit: Value = serde_json::from_slice(&at_limit).unwrap();
+        assert!(at_limit["payload"]["svg_refusal"].is_null());
+        assert_eq!(svg.unwrap().len(), svg_bytes);
+        let (below_limit, svg) = crate::byte_envelope::step_owned_with_svg_limit_v2(
+            &snapshot_bytes,
+            &input_bytes,
+            svg_bytes - 1,
+        );
+        let below_limit: Value = serde_json::from_slice(&below_limit).unwrap();
+        assert_eq!(
+            below_limit["payload"]["svg_refusal"]["limit_bytes"],
+            svg_bytes - 1
+        );
+        assert_eq!(below_limit["payload"]["svg_refusal"]["measured"], "final");
+        assert!(svg.is_none());
+        let (new, svg) =
+            crate::byte_envelope::step_owned_with_svg_limit_v2(&snapshot_bytes, &input_bytes, 1);
+        let new: Value = serde_json::from_slice(&new).unwrap();
+        assert_eq!(new["kind"], "output", "{new}");
+        assert!(svg.is_none());
+        assert_eq!(
+            new["payload"]["svg_refusal"],
+            json!({"reason":"svg_output_too_large","limit_bytes":1,"measured":"final"})
+        );
+        assert_eq!(new["payload"]["view"]["reason"], "svg_output_too_large");
+        assert_eq!(new["payload"]["next"]["kind"], "stopped");
+        assert_eq!(new["payload"]["render_invalidated"], true);
+        let after: PipelineSnapshot =
+            serde_json::from_value(new["payload"]["result"]["snapshot"].clone()).unwrap();
+        assert_eq!(
+            serde_json::to_value(&after).unwrap(),
+            serde_json::to_value(&ready).unwrap()
+        );
+        assert!(
+            new["payload"]["result"]["events"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+        after.run_progress().unwrap();
+        let facts = crate::pipeline_view::HostFacts {
+            svg_refusal: Some(json!({"reason":"svg_too_large","limit_bytes":1})),
+            ..Default::default()
+        };
+        let (restored, next) = crate::pipeline_view::project(&after, &facts);
+        assert_eq!(restored["reason"], "svg_output_too_large");
+        assert_eq!(next["kind"], "stopped");
+        let (old_ok, old_svg) = crate::byte_envelope::step_owned_with_svg_limit(
+            &snapshot_bytes,
+            &input_bytes,
+            32 * 1024 * 1024,
+        );
+        let (new_ok, new_svg) = crate::byte_envelope::step_owned_with_svg_limit_v2(
+            &snapshot_bytes,
+            &input_bytes,
+            32 * 1024 * 1024,
+        );
+        assert_eq!(old_svg, new_svg);
+        assert!(new_svg.is_some());
+        let mut new_ok: Value = serde_json::from_slice(&new_ok).unwrap();
+        assert!(
+            new_ok["payload"]
+                .as_object_mut()
+                .unwrap()
+                .remove("svg_refusal")
+                .unwrap()
+                .is_null()
+        );
+        assert_eq!(serde_json::to_vec(&new_ok).unwrap(), old_ok);
+    }
+
+    #[test]
+    fn intermediate_svg_budget_is_a_refusal_only_for_v2() {
+        let too_large = || {
+            crate::core_boundary::BoundaryError::Render(
+                inku_render::render::RenderError::OutputTooLarge {
+                    allowed_bytes: 17_000_000,
+                },
+            )
+        };
+        assert!(matches!(
+            crate::machine::accept_render_result(Err(too_large()), None),
+            Err(crate::protocol::ProtocolError::SemanticViolation)
+        ));
+        let mut measured = None;
+        assert!(
+            crate::machine::accept_render_result(Err(too_large()), Some(&mut measured))
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(measured, Some(17_000_000));
+        let mut unrelated = None;
+        assert!(matches!(
+            crate::machine::accept_render_result(
+                Err(crate::core_boundary::BoundaryError::InvalidCompiledDelivery),
+                Some(&mut unrelated)
+            ),
+            Err(crate::protocol::ProtocolError::SemanticViolation)
+        ));
+        assert_eq!(unrelated, None);
+    }
+
     fn review_svg(state: &PipelineSnapshot, request: &Value) -> Value {
         let answer = crate::byte_envelope::image_review_svg_owned(
             &serde_json::to_vec(state).unwrap(),

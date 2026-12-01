@@ -4488,7 +4488,7 @@ pub fn advance(
     snapshot: Option<PipelineSnapshot>,
     input: Envelope<PipelineInput>,
 ) -> Result<StepOutput, ProtocolError> {
-    advance_impl(snapshot, input, None)
+    advance_impl(snapshot, input, None, None)
 }
 
 /// A Server's allowance travels with this call, never with the sealed snapshot.
@@ -4497,13 +4497,82 @@ pub fn advance_with_svg_limit(
     input: Envelope<PipelineInput>,
     max_svg_bytes: usize,
 ) -> Result<StepOutput, ProtocolError> {
-    advance_impl(snapshot, input, Some(max_svg_bytes))
+    advance_impl(snapshot, input, Some(max_svg_bytes), None)
+}
+
+/// Version 2 treats only an SVG output allowance as a transient refusal.
+pub fn advance_with_svg_limit_v2(
+    snapshot: Option<PipelineSnapshot>,
+    input: Envelope<PipelineInput>,
+    max_svg_bytes: usize,
+) -> Result<(StepOutput, Option<&'static str>), ProtocolError> {
+    let prior = if matches!(&input.payload, PipelineInput::Render { .. }) {
+        snapshot.clone()
+    } else {
+        None
+    };
+    let mut intermediate = None;
+    let output = advance_impl(
+        snapshot,
+        input,
+        Some(max_svg_bytes),
+        Some(&mut intermediate),
+    )?;
+    finish_svg_limited_v2(prior, output, max_svg_bytes, intermediate)
+}
+
+fn finish_svg_limited_v2(
+    prior: Option<PipelineSnapshot>,
+    output: StepOutput,
+    max_svg_bytes: usize,
+    intermediate: Option<usize>,
+) -> Result<(StepOutput, Option<&'static str>), ProtocolError> {
+    let measured = if intermediate.is_some() {
+        Some("intermediate")
+    } else if output
+        .rendered
+        .as_ref()
+        .is_some_and(|rendered| rendered.svg.len() > max_svg_bytes)
+    {
+        Some("final")
+    } else {
+        None
+    };
+    if measured.is_some() {
+        let prior = prior.ok_or(ProtocolError::InternalInvariant)?;
+        return Ok((
+            StepOutput {
+                snapshot: prior,
+                events: Vec::new(),
+                rendered: None,
+            },
+            measured,
+        ));
+    }
+    Ok((output, None))
+}
+
+fn accept_render_result(
+    output: Result<inku_render::types::RenderOutput, crate::core_boundary::BoundaryError>,
+    svg_refusal: Option<&mut Option<usize>>,
+) -> Result<Option<inku_render::types::RenderOutput>, ProtocolError> {
+    match output {
+        Ok(value) => Ok(Some(value)),
+        Err(crate::core_boundary::BoundaryError::Render(
+            inku_render::render::RenderError::OutputTooLarge { allowed_bytes },
+        )) if svg_refusal.is_some() => {
+            *svg_refusal.expect("checked") = Some(allowed_bytes);
+            Ok(None)
+        }
+        Err(_) => Err(ProtocolError::SemanticViolation),
+    }
 }
 
 fn advance_impl(
     snapshot: Option<PipelineSnapshot>,
     input: Envelope<PipelineInput>,
     max_svg_bytes: Option<usize>,
+    svg_refusal: Option<&mut Option<usize>>,
 ) -> Result<StepOutput, ProtocolError> {
     input.validate("input")?;
     let previous = if matches!(&input.payload, PipelineInput::EffectResult { .. }) {
@@ -4724,8 +4793,8 @@ fn advance_impl(
                         clip,
                     ),
                 };
-                rendered = Some(output.map_err(|_| ProtocolError::SemanticViolation)?);
-                if final_render {
+                rendered = accept_render_result(output, svg_refusal)?;
+                if final_render && rendered.is_some() {
                     state.phase = PipelinePhase::Completed;
                     state.event(
                         &mut events,

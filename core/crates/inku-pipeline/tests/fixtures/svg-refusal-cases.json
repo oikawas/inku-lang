@@ -1,0 +1,1939 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "limit_bytes": 1,
+        "measured": "final",
+        "reason": "svg_output_too_large"
+      },
+      "id": "final-too-large",
+      "request": {
+        "action": "step_svg_limited_v2",
+        "input": {
+          "execution_id": "49ba19ca7bc29de31b3a9a00ac09ee296ae571b76b68298bb303c91928d93146",
+          "kind": "input",
+          "message_id": "message-3",
+          "payload": {
+            "clip": {
+              "max_flattened_points": "200000",
+              "max_nodes": "50000",
+              "max_output_vertices": "200000",
+              "max_path_elements": "200000",
+              "max_work": "10000000",
+              "tolerance_pixels": 0.1
+            },
+            "options": {
+              "canvas": {
+                "height": 1024.0,
+                "width": 724.0
+              },
+              "canvas_aspect_id": "a4",
+              "catalog_id": "default",
+              "composition_seed": "17",
+              "error_policy": "omit_and_continue",
+              "render_seed": "7",
+              "resolved_color_map": {
+                "black": "#111111",
+                "blue": "#2c3e91",
+                "gray": "#888888",
+                "green": "#2f6b3a",
+                "orange": "#a95a00",
+                "purple": "#583a84",
+                "red": "#a2342a",
+                "white": "#ffffff",
+                "yellow": "#a18308"
+              },
+              "svg_profile": "display",
+              "wild": false
+            },
+            "tag": "render",
+            "version": 1
+          },
+          "protocol": "inku.pipeline",
+          "sequence": "3",
+          "version": "1.0.0"
+        },
+        "max_svg_bytes": 1,
+        "snapshot": {
+          "action": null,
+          "action_ordinal": "2",
+          "authority": {
+            "authority": "ddl_authoritative",
+            "origin": "user_authored_ddl",
+            "protocol_version": "inku.variation-authority.v1",
+            "revision": "1"
+          },
+          "config": {
+            "catalog_retry": {
+              "attempt_timeout_ms": "1000",
+              "max_attempts": 2,
+              "retry_delay_ms": "10",
+              "total_timeout_ms": "3000"
+            },
+            "catalogs": [],
+            "compiler": {
+              "composition_seed": "17",
+              "error_policy": "omit_and_continue",
+              "hard_resource_policy": {
+                "budget": {
+                  "maximum": {
+                    "anchor_instances": 400,
+                    "fill_instances": 400,
+                    "logical_objects": 400,
+                    "maximum_per_template_primitive_marks": 240,
+                    "maximum_resolved_count": 2000,
+                    "object_templates": 64,
+                    "placement_instances": 400,
+                    "primitive_marks": 400,
+                    "template_nodes": 512,
+                    "transform_instances": 400
+                  }
+                },
+                "identity": "pipeline-fixture.v1"
+              },
+              "host": {
+                "background": "white",
+                "canvas_fit": "contain",
+                "canvas_format_id": "a4",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "catalog_mode": "default",
+                "palette": {
+                  "background": {
+                    "abstract_color": "white",
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "oklch_lightness": 0.9999999934735462
+                  },
+                  "black": {
+                    "abstract_color": "black",
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "oklch_lightness": 0.1776377719172259
+                  },
+                  "observations": [
+                    {
+                      "abstract_color": "white",
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "oklch_lightness": 0.9999999934735462
+                    },
+                    {
+                      "abstract_color": "black",
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "oklch_lightness": 0.1776377719172259
+                    },
+                    {
+                      "abstract_color": "blue",
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "oklch_lightness": 0.4003558670013451
+                    },
+                    {
+                      "abstract_color": "red",
+                      "concrete_rgb": [
+                        162,
+                        52,
+                        42
+                      ],
+                      "oklch_lightness": 0.48600919132812137
+                    },
+                    {
+                      "abstract_color": "green",
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "oklch_lightness": 0.4745832705793881
+                    },
+                    {
+                      "abstract_color": "gray",
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "oklch_lightness": 0.6267535369160254
+                    },
+                    {
+                      "abstract_color": "yellow",
+                      "concrete_rgb": [
+                        161,
+                        131,
+                        8
+                      ],
+                      "oklch_lightness": 0.6203855935221865
+                    },
+                    {
+                      "abstract_color": "orange",
+                      "concrete_rgb": [
+                        169,
+                        90,
+                        0
+                      ],
+                      "oklch_lightness": 0.5501918869505488
+                    },
+                    {
+                      "abstract_color": "purple",
+                      "concrete_rgb": [
+                        88,
+                        58,
+                        132
+                      ],
+                      "oklch_lightness": 0.420011151160492
+                    }
+                  ],
+                  "white": {
+                    "abstract_color": "white",
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "oklch_lightness": 0.9999999934735462
+                  }
+                },
+                "resolved_catalog_id": "default"
+              },
+              "macro_expansion_limits": {
+                "max_depth": "16",
+                "max_evaluation_steps": "1000",
+                "max_invocations": "16",
+                "max_nodes_per_invocation": "100",
+                "max_total_nodes": "500"
+              },
+              "operational_resource_budget": {
+                "maximum": {
+                  "anchor_instances": 400,
+                  "fill_instances": 400,
+                  "logical_objects": 400,
+                  "maximum_per_template_primitive_marks": 240,
+                  "maximum_resolved_count": 2000,
+                  "object_templates": 64,
+                  "placement_instances": 400,
+                  "primitive_marks": 400,
+                  "template_nodes": 512,
+                  "transform_instances": 400
+                }
+              }
+            },
+            "definitions": [],
+            "envelope_limits": {
+              "max_input_bytes": 1000000,
+              "max_output_bytes": 2000000,
+              "max_snapshot_bytes": 1000000
+            },
+            "hole_retry": {
+              "attempt_timeout_ms": "1000",
+              "max_attempts": 2,
+              "retry_delay_ms": "10",
+              "total_timeout_ms": "3000"
+            },
+            "image": {
+              "review": false
+            },
+            "language": "ja",
+            "macro_summaries": [],
+            "prompt_limits": {
+              "max_catalog_entries": 16,
+              "max_catalog_serialized_bytes": 32768,
+              "max_offered_plugins": 8,
+              "max_response_bytes": 16384,
+              "max_source_bytes": 8192,
+              "max_summary_bytes": 1024
+            },
+            "stage1_retry": {
+              "attempt_timeout_ms": "1000",
+              "max_attempts": 2,
+              "retry_delay_ms": "10",
+              "total_timeout_ms": "3000"
+            }
+          },
+          "delivery": {
+            "anchor_origins": [],
+            "compilation_schema_id": "inku.typed-ddl-compilation.v17",
+            "compiler_execution_schema_id": "inku.compiler-resource-execution.v1",
+            "compiler_lock": {
+              "blocking_diagnostic_identities": [],
+              "canonical_pre_expansion_digest": "e03cf526314cb5c72a9d4303f6ab4be9745567054c2b66ac316c8176205d1849",
+              "composition_seed": "17",
+              "conflict_identities": [],
+              "definition_identities": [],
+              "expanded_generated_provenance_digest": "3411eae23c028b7ebc3b00d3c03c96f43135980fc1180401db55df2427bec18b",
+              "expanded_meaning_digest": "6a538b04e0b16427741f7bd50c749c85296d46f8f1176ab4ac50064205c99a2c",
+              "full_digest": "ba50a1e14736a563cc7a623de97031ff644a926eae60efaa5cbedc9e6cda98d7",
+              "geometry_policy_digest": "5eea7780c4358eeeece030ea713530551005290fb1614effdb741b0117cf308d",
+              "geometry_policy_id": "inku.geometry-resolution-policy.v1",
+              "hole_identities": [],
+              "macro_seeds": [],
+              "schema_id": "inku.typed-ddl-compiler-lock.v18",
+              "semantic_source_provenance_digest": "125e64876054faaa211e8afec510d3829971e662fb3f783c89237d7d21b68215",
+              "state": "canonical_ready",
+              "structured_semantic_occurrence_digest": "7db233d771078b79a2daa6fc17061c27f35ecde0f755c04a0f3e12fdb87fc97b",
+              "visible_source_digest": "e3b4e0df09176e9275fc90fc6f8d7b39a882aa018c47a9aa20b447c896c75de5"
+            },
+            "compiler_lock_digest": "ba50a1e14736a563cc7a623de97031ff644a926eae60efaa5cbedc9e6cda98d7",
+            "compiler_options": {
+              "composition_seed": "17",
+              "error_policy": "omit_and_continue",
+              "hard_resource_policy": {
+                "budget": {
+                  "maximum": {
+                    "anchor_instances": 400,
+                    "fill_instances": 400,
+                    "logical_objects": 400,
+                    "maximum_per_template_primitive_marks": 240,
+                    "maximum_resolved_count": 2000,
+                    "object_templates": 64,
+                    "placement_instances": 400,
+                    "primitive_marks": 400,
+                    "template_nodes": 512,
+                    "transform_instances": 400
+                  }
+                },
+                "identity": "pipeline-fixture.v1"
+              },
+              "host": {
+                "background": "white",
+                "canvas_fit": "contain",
+                "canvas_format_id": "a4",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "catalog_mode": "default",
+                "palette": {
+                  "background": {
+                    "abstract_color": "white",
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "oklch_lightness": 0.9999999934735462
+                  },
+                  "black": {
+                    "abstract_color": "black",
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "oklch_lightness": 0.1776377719172259
+                  },
+                  "observations": [
+                    {
+                      "abstract_color": "white",
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "oklch_lightness": 0.9999999934735462
+                    },
+                    {
+                      "abstract_color": "black",
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "oklch_lightness": 0.1776377719172259
+                    },
+                    {
+                      "abstract_color": "blue",
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "oklch_lightness": 0.4003558670013451
+                    },
+                    {
+                      "abstract_color": "red",
+                      "concrete_rgb": [
+                        162,
+                        52,
+                        42
+                      ],
+                      "oklch_lightness": 0.48600919132812137
+                    },
+                    {
+                      "abstract_color": "green",
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "oklch_lightness": 0.4745832705793881
+                    },
+                    {
+                      "abstract_color": "gray",
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "oklch_lightness": 0.6267535369160254
+                    },
+                    {
+                      "abstract_color": "yellow",
+                      "concrete_rgb": [
+                        161,
+                        131,
+                        8
+                      ],
+                      "oklch_lightness": 0.6203855935221865
+                    },
+                    {
+                      "abstract_color": "orange",
+                      "concrete_rgb": [
+                        169,
+                        90,
+                        0
+                      ],
+                      "oklch_lightness": 0.5501918869505488
+                    },
+                    {
+                      "abstract_color": "purple",
+                      "concrete_rgb": [
+                        88,
+                        58,
+                        132
+                      ],
+                      "oklch_lightness": 0.420011151160492
+                    }
+                  ],
+                  "white": {
+                    "abstract_color": "white",
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "oklch_lightness": 0.9999999934735462
+                  }
+                },
+                "resolved_catalog_id": "default"
+              },
+              "macro_expansion_limits": {
+                "max_depth": "16",
+                "max_evaluation_steps": "1000",
+                "max_invocations": "16",
+                "max_nodes_per_invocation": "100",
+                "max_total_nodes": "500"
+              },
+              "operational_resource_budget": {
+                "maximum": {
+                  "anchor_instances": 400,
+                  "fill_instances": 400,
+                  "logical_objects": 400,
+                  "maximum_per_template_primitive_marks": 240,
+                  "maximum_resolved_count": 2000,
+                  "object_templates": 64,
+                  "placement_instances": 400,
+                  "primitive_marks": 400,
+                  "template_nodes": 512,
+                  "transform_instances": 400
+                }
+              }
+            },
+            "demand": {
+              "anchor_instances": 0,
+              "fill_instances": 0,
+              "logical_objects": 1,
+              "maximum_per_template_primitive_marks": 1,
+              "maximum_resolved_count": 1,
+              "object_templates": 1,
+              "placement_instances": 0,
+              "primitive_marks": 1,
+              "template_nodes": 1,
+              "transform_instances": 0
+            },
+            "downstream_diagnostics": [],
+            "effective_stage15_digest": "8ff417371e0b8413b3f809b020f847e9dd7dac15933c5e7cbbe4621c1f212ca6",
+            "execution_pre_expansion_digest": "e03cf526314cb5c72a9d4303f6ab4be9745567054c2b66ac316c8176205d1849",
+            "instruction_origins": [
+              {
+                "instruction_index": 0,
+                "kind": "source_instruction"
+              }
+            ],
+            "outcome": "complete",
+            "relation_omissions": [],
+            "resource_failure": null,
+            "resource_omissions": [],
+            "schema_id": "inku.pipeline-compiled-delivery.v1",
+            "score": {
+              "background": "yellow",
+              "canvas": {
+                "aspect": "a4",
+                "declared_ratio": {
+                  "height_units": 1277,
+                  "width_units": 883
+                },
+                "fit": "contain",
+                "ground": null
+              },
+              "instructions": [
+                {
+                  "angle_end": null,
+                  "angle_start": null,
+                  "arrangement": {
+                    "center": null,
+                    "cluster_count": null,
+                    "color_cycle": [],
+                    "cols": null,
+                    "count": 1,
+                    "density": "none",
+                    "fade": "none",
+                    "group_size": 1,
+                    "jitter": 0.0,
+                    "layout": "horizontal",
+                    "margin": 0.0,
+                    "path": "none",
+                    "preserve_space": false,
+                    "radius": null,
+                    "resolved": {
+                      "anchor": {
+                        "kind": "numeric",
+                        "point": [
+                          0.3,
+                          0.7
+                        ]
+                      },
+                      "count_origin": {
+                        "kind": "explicit"
+                      },
+                      "domain": [
+                        1.0,
+                        1.4462061155152888
+                      ],
+                      "first_instance_ordinal": 0,
+                      "ordinal_scheme": "source_member_then_instance_v1",
+                      "owner": {
+                        "instruction_index": 0,
+                        "kind": "source_instruction"
+                      },
+                      "recipe": {
+                        "kind": "place"
+                      }
+                    },
+                    "rhythm_spacing": "none",
+                    "rows": null
+                  },
+                  "at": null,
+                  "carve_depth": null,
+                  "center": [
+                    0.3,
+                    0.7
+                  ],
+                  "color": "red",
+                  "color_hint": null,
+                  "filled": true,
+                  "from": null,
+                  "mode": "additive",
+                  "note": null,
+                  "position": null,
+                  "primitive": "circle",
+                  "radius": 0.05,
+                  "relation": null,
+                  "rotation": null,
+                  "sides": null,
+                  "size": null,
+                  "style": "solid",
+                  "surface": null,
+                  "thinness": null,
+                  "to": null,
+                  "variation": null,
+                  "weight": "pen"
+                }
+              ],
+              "presence": null,
+              "resource_policy": {
+                "accounting_id": "inku.resource-accounting.v1",
+                "hard_policy": {
+                  "budget": {
+                    "maximum": {
+                      "anchor_instances": 400,
+                      "fill_instances": 400,
+                      "logical_objects": 400,
+                      "maximum_per_template_primitive_marks": 240,
+                      "maximum_resolved_count": 2000,
+                      "object_templates": 64,
+                      "placement_instances": 400,
+                      "primitive_marks": 400,
+                      "template_nodes": 512,
+                      "transform_instances": 400
+                    }
+                  },
+                  "identity": "pipeline-fixture.v1"
+                },
+                "operational_budget": {
+                  "maximum": {
+                    "anchor_instances": 400,
+                    "fill_instances": 400,
+                    "logical_objects": 400,
+                    "maximum_per_template_primitive_marks": 240,
+                    "maximum_resolved_count": 2000,
+                    "object_templates": 64,
+                    "placement_instances": 400,
+                    "primitive_marks": 400,
+                    "template_nodes": 512,
+                    "transform_instances": 400
+                  }
+                }
+              },
+              "version": "0.10.0"
+            },
+            "score_digest": "1c6f52d0c91ff686bb2361af92757aa030cadbdd15d27b9aae4fa1b034366342",
+            "semantic_digest": "e03cf526314cb5c72a9d4303f6ab4be9745567054c2b66ac316c8176205d1849",
+            "source_digest": "e3b4e0df09176e9275fc90fc6f8d7b39a882aa018c47a9aa20b447c896c75de5",
+            "upstream_diagnostics": []
+          },
+          "document": {
+            "language": "ja",
+            "macro_locks": [],
+            "saijiki": "inku.saijiki.v4",
+            "source": "画面比883:1277。\n背景を黄で埋める。\n画面の横0.3、縦0.7の位置に、直径0.1の赤の塗りの円を1個置く。"
+          },
+          "event_sequence": "6",
+          "execution_id": "49ba19ca7bc29de31b3a9a00ac09ee296ae571b76b68298bb303c91928d93146",
+          "image_ddl": {
+            "declared_ratio": {
+              "height_units": 1277,
+              "width_units": 883
+            },
+            "image": {
+              "original_height": 1277,
+              "original_width": 883,
+              "sent": {
+                "byte_len": 300000,
+                "height": 1277,
+                "media_type": "image/jpeg",
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "width": 883
+              }
+            },
+            "nearest_format_id": "a4",
+            "rounds": [
+              {
+                "instructions": 1,
+                "problems": 0,
+                "prompt_digest": "050840297abe473588d9f55c2bf9147cf8d856fbcfe26acf82b9d326020516fe",
+                "prompt_id": "inku.image-ddl-prompt.v1",
+                "stage": "write_image_ddl"
+              }
+            ]
+          },
+          "phase": {
+            "tag": "score_ready"
+          },
+          "protocol": "inku.pipeline",
+          "run_finished": [
+            {
+              "action": "write_image_ddl",
+              "facts": {
+                "review_skipped": true
+              },
+              "outcome": "ready"
+            }
+          ],
+          "sequence": "2",
+          "snapshot_digest": "f14d0f5fea0b694109c32077324de3d7269460edcf55b55fc304a698c266b6e0",
+          "variation_id": "image",
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "id": "within-limit",
+      "request": {
+        "action": "step_svg_limited_v2",
+        "input": {
+          "execution_id": "49ba19ca7bc29de31b3a9a00ac09ee296ae571b76b68298bb303c91928d93146",
+          "kind": "input",
+          "message_id": "message-3",
+          "payload": {
+            "clip": {
+              "max_flattened_points": "200000",
+              "max_nodes": "50000",
+              "max_output_vertices": "200000",
+              "max_path_elements": "200000",
+              "max_work": "10000000",
+              "tolerance_pixels": 0.1
+            },
+            "options": {
+              "canvas": {
+                "height": 1024.0,
+                "width": 724.0
+              },
+              "canvas_aspect_id": "a4",
+              "catalog_id": "default",
+              "composition_seed": "17",
+              "error_policy": "omit_and_continue",
+              "render_seed": "7",
+              "resolved_color_map": {
+                "black": "#111111",
+                "blue": "#2c3e91",
+                "gray": "#888888",
+                "green": "#2f6b3a",
+                "orange": "#a95a00",
+                "purple": "#583a84",
+                "red": "#a2342a",
+                "white": "#ffffff",
+                "yellow": "#a18308"
+              },
+              "svg_profile": "display",
+              "wild": false
+            },
+            "tag": "render",
+            "version": 1
+          },
+          "protocol": "inku.pipeline",
+          "sequence": "3",
+          "version": "1.0.0"
+        },
+        "max_svg_bytes": 33554432,
+        "snapshot": {
+          "action": null,
+          "action_ordinal": "2",
+          "authority": {
+            "authority": "ddl_authoritative",
+            "origin": "user_authored_ddl",
+            "protocol_version": "inku.variation-authority.v1",
+            "revision": "1"
+          },
+          "config": {
+            "catalog_retry": {
+              "attempt_timeout_ms": "1000",
+              "max_attempts": 2,
+              "retry_delay_ms": "10",
+              "total_timeout_ms": "3000"
+            },
+            "catalogs": [],
+            "compiler": {
+              "composition_seed": "17",
+              "error_policy": "omit_and_continue",
+              "hard_resource_policy": {
+                "budget": {
+                  "maximum": {
+                    "anchor_instances": 400,
+                    "fill_instances": 400,
+                    "logical_objects": 400,
+                    "maximum_per_template_primitive_marks": 240,
+                    "maximum_resolved_count": 2000,
+                    "object_templates": 64,
+                    "placement_instances": 400,
+                    "primitive_marks": 400,
+                    "template_nodes": 512,
+                    "transform_instances": 400
+                  }
+                },
+                "identity": "pipeline-fixture.v1"
+              },
+              "host": {
+                "background": "white",
+                "canvas_fit": "contain",
+                "canvas_format_id": "a4",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "catalog_mode": "default",
+                "palette": {
+                  "background": {
+                    "abstract_color": "white",
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "oklch_lightness": 0.9999999934735462
+                  },
+                  "black": {
+                    "abstract_color": "black",
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "oklch_lightness": 0.1776377719172259
+                  },
+                  "observations": [
+                    {
+                      "abstract_color": "white",
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "oklch_lightness": 0.9999999934735462
+                    },
+                    {
+                      "abstract_color": "black",
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "oklch_lightness": 0.1776377719172259
+                    },
+                    {
+                      "abstract_color": "blue",
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "oklch_lightness": 0.4003558670013451
+                    },
+                    {
+                      "abstract_color": "red",
+                      "concrete_rgb": [
+                        162,
+                        52,
+                        42
+                      ],
+                      "oklch_lightness": 0.48600919132812137
+                    },
+                    {
+                      "abstract_color": "green",
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "oklch_lightness": 0.4745832705793881
+                    },
+                    {
+                      "abstract_color": "gray",
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "oklch_lightness": 0.6267535369160254
+                    },
+                    {
+                      "abstract_color": "yellow",
+                      "concrete_rgb": [
+                        161,
+                        131,
+                        8
+                      ],
+                      "oklch_lightness": 0.6203855935221865
+                    },
+                    {
+                      "abstract_color": "orange",
+                      "concrete_rgb": [
+                        169,
+                        90,
+                        0
+                      ],
+                      "oklch_lightness": 0.5501918869505488
+                    },
+                    {
+                      "abstract_color": "purple",
+                      "concrete_rgb": [
+                        88,
+                        58,
+                        132
+                      ],
+                      "oklch_lightness": 0.420011151160492
+                    }
+                  ],
+                  "white": {
+                    "abstract_color": "white",
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "oklch_lightness": 0.9999999934735462
+                  }
+                },
+                "resolved_catalog_id": "default"
+              },
+              "macro_expansion_limits": {
+                "max_depth": "16",
+                "max_evaluation_steps": "1000",
+                "max_invocations": "16",
+                "max_nodes_per_invocation": "100",
+                "max_total_nodes": "500"
+              },
+              "operational_resource_budget": {
+                "maximum": {
+                  "anchor_instances": 400,
+                  "fill_instances": 400,
+                  "logical_objects": 400,
+                  "maximum_per_template_primitive_marks": 240,
+                  "maximum_resolved_count": 2000,
+                  "object_templates": 64,
+                  "placement_instances": 400,
+                  "primitive_marks": 400,
+                  "template_nodes": 512,
+                  "transform_instances": 400
+                }
+              }
+            },
+            "definitions": [],
+            "envelope_limits": {
+              "max_input_bytes": 1000000,
+              "max_output_bytes": 2000000,
+              "max_snapshot_bytes": 1000000
+            },
+            "hole_retry": {
+              "attempt_timeout_ms": "1000",
+              "max_attempts": 2,
+              "retry_delay_ms": "10",
+              "total_timeout_ms": "3000"
+            },
+            "image": {
+              "review": false
+            },
+            "language": "ja",
+            "macro_summaries": [],
+            "prompt_limits": {
+              "max_catalog_entries": 16,
+              "max_catalog_serialized_bytes": 32768,
+              "max_offered_plugins": 8,
+              "max_response_bytes": 16384,
+              "max_source_bytes": 8192,
+              "max_summary_bytes": 1024
+            },
+            "stage1_retry": {
+              "attempt_timeout_ms": "1000",
+              "max_attempts": 2,
+              "retry_delay_ms": "10",
+              "total_timeout_ms": "3000"
+            }
+          },
+          "delivery": {
+            "anchor_origins": [],
+            "compilation_schema_id": "inku.typed-ddl-compilation.v17",
+            "compiler_execution_schema_id": "inku.compiler-resource-execution.v1",
+            "compiler_lock": {
+              "blocking_diagnostic_identities": [],
+              "canonical_pre_expansion_digest": "e03cf526314cb5c72a9d4303f6ab4be9745567054c2b66ac316c8176205d1849",
+              "composition_seed": "17",
+              "conflict_identities": [],
+              "definition_identities": [],
+              "expanded_generated_provenance_digest": "3411eae23c028b7ebc3b00d3c03c96f43135980fc1180401db55df2427bec18b",
+              "expanded_meaning_digest": "6a538b04e0b16427741f7bd50c749c85296d46f8f1176ab4ac50064205c99a2c",
+              "full_digest": "ba50a1e14736a563cc7a623de97031ff644a926eae60efaa5cbedc9e6cda98d7",
+              "geometry_policy_digest": "5eea7780c4358eeeece030ea713530551005290fb1614effdb741b0117cf308d",
+              "geometry_policy_id": "inku.geometry-resolution-policy.v1",
+              "hole_identities": [],
+              "macro_seeds": [],
+              "schema_id": "inku.typed-ddl-compiler-lock.v18",
+              "semantic_source_provenance_digest": "125e64876054faaa211e8afec510d3829971e662fb3f783c89237d7d21b68215",
+              "state": "canonical_ready",
+              "structured_semantic_occurrence_digest": "7db233d771078b79a2daa6fc17061c27f35ecde0f755c04a0f3e12fdb87fc97b",
+              "visible_source_digest": "e3b4e0df09176e9275fc90fc6f8d7b39a882aa018c47a9aa20b447c896c75de5"
+            },
+            "compiler_lock_digest": "ba50a1e14736a563cc7a623de97031ff644a926eae60efaa5cbedc9e6cda98d7",
+            "compiler_options": {
+              "composition_seed": "17",
+              "error_policy": "omit_and_continue",
+              "hard_resource_policy": {
+                "budget": {
+                  "maximum": {
+                    "anchor_instances": 400,
+                    "fill_instances": 400,
+                    "logical_objects": 400,
+                    "maximum_per_template_primitive_marks": 240,
+                    "maximum_resolved_count": 2000,
+                    "object_templates": 64,
+                    "placement_instances": 400,
+                    "primitive_marks": 400,
+                    "template_nodes": 512,
+                    "transform_instances": 400
+                  }
+                },
+                "identity": "pipeline-fixture.v1"
+              },
+              "host": {
+                "background": "white",
+                "canvas_fit": "contain",
+                "canvas_format_id": "a4",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "catalog_mode": "default",
+                "palette": {
+                  "background": {
+                    "abstract_color": "white",
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "oklch_lightness": 0.9999999934735462
+                  },
+                  "black": {
+                    "abstract_color": "black",
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "oklch_lightness": 0.1776377719172259
+                  },
+                  "observations": [
+                    {
+                      "abstract_color": "white",
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "oklch_lightness": 0.9999999934735462
+                    },
+                    {
+                      "abstract_color": "black",
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "oklch_lightness": 0.1776377719172259
+                    },
+                    {
+                      "abstract_color": "blue",
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "oklch_lightness": 0.4003558670013451
+                    },
+                    {
+                      "abstract_color": "red",
+                      "concrete_rgb": [
+                        162,
+                        52,
+                        42
+                      ],
+                      "oklch_lightness": 0.48600919132812137
+                    },
+                    {
+                      "abstract_color": "green",
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "oklch_lightness": 0.4745832705793881
+                    },
+                    {
+                      "abstract_color": "gray",
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "oklch_lightness": 0.6267535369160254
+                    },
+                    {
+                      "abstract_color": "yellow",
+                      "concrete_rgb": [
+                        161,
+                        131,
+                        8
+                      ],
+                      "oklch_lightness": 0.6203855935221865
+                    },
+                    {
+                      "abstract_color": "orange",
+                      "concrete_rgb": [
+                        169,
+                        90,
+                        0
+                      ],
+                      "oklch_lightness": 0.5501918869505488
+                    },
+                    {
+                      "abstract_color": "purple",
+                      "concrete_rgb": [
+                        88,
+                        58,
+                        132
+                      ],
+                      "oklch_lightness": 0.420011151160492
+                    }
+                  ],
+                  "white": {
+                    "abstract_color": "white",
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "oklch_lightness": 0.9999999934735462
+                  }
+                },
+                "resolved_catalog_id": "default"
+              },
+              "macro_expansion_limits": {
+                "max_depth": "16",
+                "max_evaluation_steps": "1000",
+                "max_invocations": "16",
+                "max_nodes_per_invocation": "100",
+                "max_total_nodes": "500"
+              },
+              "operational_resource_budget": {
+                "maximum": {
+                  "anchor_instances": 400,
+                  "fill_instances": 400,
+                  "logical_objects": 400,
+                  "maximum_per_template_primitive_marks": 240,
+                  "maximum_resolved_count": 2000,
+                  "object_templates": 64,
+                  "placement_instances": 400,
+                  "primitive_marks": 400,
+                  "template_nodes": 512,
+                  "transform_instances": 400
+                }
+              }
+            },
+            "demand": {
+              "anchor_instances": 0,
+              "fill_instances": 0,
+              "logical_objects": 1,
+              "maximum_per_template_primitive_marks": 1,
+              "maximum_resolved_count": 1,
+              "object_templates": 1,
+              "placement_instances": 0,
+              "primitive_marks": 1,
+              "template_nodes": 1,
+              "transform_instances": 0
+            },
+            "downstream_diagnostics": [],
+            "effective_stage15_digest": "8ff417371e0b8413b3f809b020f847e9dd7dac15933c5e7cbbe4621c1f212ca6",
+            "execution_pre_expansion_digest": "e03cf526314cb5c72a9d4303f6ab4be9745567054c2b66ac316c8176205d1849",
+            "instruction_origins": [
+              {
+                "instruction_index": 0,
+                "kind": "source_instruction"
+              }
+            ],
+            "outcome": "complete",
+            "relation_omissions": [],
+            "resource_failure": null,
+            "resource_omissions": [],
+            "schema_id": "inku.pipeline-compiled-delivery.v1",
+            "score": {
+              "background": "yellow",
+              "canvas": {
+                "aspect": "a4",
+                "declared_ratio": {
+                  "height_units": 1277,
+                  "width_units": 883
+                },
+                "fit": "contain",
+                "ground": null
+              },
+              "instructions": [
+                {
+                  "angle_end": null,
+                  "angle_start": null,
+                  "arrangement": {
+                    "center": null,
+                    "cluster_count": null,
+                    "color_cycle": [],
+                    "cols": null,
+                    "count": 1,
+                    "density": "none",
+                    "fade": "none",
+                    "group_size": 1,
+                    "jitter": 0.0,
+                    "layout": "horizontal",
+                    "margin": 0.0,
+                    "path": "none",
+                    "preserve_space": false,
+                    "radius": null,
+                    "resolved": {
+                      "anchor": {
+                        "kind": "numeric",
+                        "point": [
+                          0.3,
+                          0.7
+                        ]
+                      },
+                      "count_origin": {
+                        "kind": "explicit"
+                      },
+                      "domain": [
+                        1.0,
+                        1.4462061155152888
+                      ],
+                      "first_instance_ordinal": 0,
+                      "ordinal_scheme": "source_member_then_instance_v1",
+                      "owner": {
+                        "instruction_index": 0,
+                        "kind": "source_instruction"
+                      },
+                      "recipe": {
+                        "kind": "place"
+                      }
+                    },
+                    "rhythm_spacing": "none",
+                    "rows": null
+                  },
+                  "at": null,
+                  "carve_depth": null,
+                  "center": [
+                    0.3,
+                    0.7
+                  ],
+                  "color": "red",
+                  "color_hint": null,
+                  "filled": true,
+                  "from": null,
+                  "mode": "additive",
+                  "note": null,
+                  "position": null,
+                  "primitive": "circle",
+                  "radius": 0.05,
+                  "relation": null,
+                  "rotation": null,
+                  "sides": null,
+                  "size": null,
+                  "style": "solid",
+                  "surface": null,
+                  "thinness": null,
+                  "to": null,
+                  "variation": null,
+                  "weight": "pen"
+                }
+              ],
+              "presence": null,
+              "resource_policy": {
+                "accounting_id": "inku.resource-accounting.v1",
+                "hard_policy": {
+                  "budget": {
+                    "maximum": {
+                      "anchor_instances": 400,
+                      "fill_instances": 400,
+                      "logical_objects": 400,
+                      "maximum_per_template_primitive_marks": 240,
+                      "maximum_resolved_count": 2000,
+                      "object_templates": 64,
+                      "placement_instances": 400,
+                      "primitive_marks": 400,
+                      "template_nodes": 512,
+                      "transform_instances": 400
+                    }
+                  },
+                  "identity": "pipeline-fixture.v1"
+                },
+                "operational_budget": {
+                  "maximum": {
+                    "anchor_instances": 400,
+                    "fill_instances": 400,
+                    "logical_objects": 400,
+                    "maximum_per_template_primitive_marks": 240,
+                    "maximum_resolved_count": 2000,
+                    "object_templates": 64,
+                    "placement_instances": 400,
+                    "primitive_marks": 400,
+                    "template_nodes": 512,
+                    "transform_instances": 400
+                  }
+                }
+              },
+              "version": "0.10.0"
+            },
+            "score_digest": "1c6f52d0c91ff686bb2361af92757aa030cadbdd15d27b9aae4fa1b034366342",
+            "semantic_digest": "e03cf526314cb5c72a9d4303f6ab4be9745567054c2b66ac316c8176205d1849",
+            "source_digest": "e3b4e0df09176e9275fc90fc6f8d7b39a882aa018c47a9aa20b447c896c75de5",
+            "upstream_diagnostics": []
+          },
+          "document": {
+            "language": "ja",
+            "macro_locks": [],
+            "saijiki": "inku.saijiki.v4",
+            "source": "画面比883:1277。\n背景を黄で埋める。\n画面の横0.3、縦0.7の位置に、直径0.1の赤の塗りの円を1個置く。"
+          },
+          "event_sequence": "6",
+          "execution_id": "49ba19ca7bc29de31b3a9a00ac09ee296ae571b76b68298bb303c91928d93146",
+          "image_ddl": {
+            "declared_ratio": {
+              "height_units": 1277,
+              "width_units": 883
+            },
+            "image": {
+              "original_height": 1277,
+              "original_width": 883,
+              "sent": {
+                "byte_len": 300000,
+                "height": 1277,
+                "media_type": "image/jpeg",
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "width": 883
+              }
+            },
+            "nearest_format_id": "a4",
+            "rounds": [
+              {
+                "instructions": 1,
+                "problems": 0,
+                "prompt_digest": "050840297abe473588d9f55c2bf9147cf8d856fbcfe26acf82b9d326020516fe",
+                "prompt_id": "inku.image-ddl-prompt.v1",
+                "stage": "write_image_ddl"
+              }
+            ]
+          },
+          "phase": {
+            "tag": "score_ready"
+          },
+          "protocol": "inku.pipeline",
+          "run_finished": [
+            {
+              "action": "write_image_ddl",
+              "facts": {
+                "review_skipped": true
+              },
+              "outcome": "ready"
+            }
+          ],
+          "sequence": "2",
+          "snapshot_digest": "f14d0f5fea0b694109c32077324de3d7269460edcf55b55fc304a698c266b6e0",
+          "variation_id": "image",
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "id": "legacy-name",
+      "request": {
+        "action": "pipeline_view",
+        "host_facts": {
+          "svg_refusal": {
+            "limit_bytes": 1,
+            "reason": "svg_too_large"
+          }
+        },
+        "snapshot": {
+          "action": null,
+          "action_ordinal": "2",
+          "authority": {
+            "authority": "ddl_authoritative",
+            "origin": "user_authored_ddl",
+            "protocol_version": "inku.variation-authority.v1",
+            "revision": "1"
+          },
+          "config": {
+            "catalog_retry": {
+              "attempt_timeout_ms": "1000",
+              "max_attempts": 2,
+              "retry_delay_ms": "10",
+              "total_timeout_ms": "3000"
+            },
+            "catalogs": [],
+            "compiler": {
+              "composition_seed": "17",
+              "error_policy": "omit_and_continue",
+              "hard_resource_policy": {
+                "budget": {
+                  "maximum": {
+                    "anchor_instances": 400,
+                    "fill_instances": 400,
+                    "logical_objects": 400,
+                    "maximum_per_template_primitive_marks": 240,
+                    "maximum_resolved_count": 2000,
+                    "object_templates": 64,
+                    "placement_instances": 400,
+                    "primitive_marks": 400,
+                    "template_nodes": 512,
+                    "transform_instances": 400
+                  }
+                },
+                "identity": "pipeline-fixture.v1"
+              },
+              "host": {
+                "background": "white",
+                "canvas_fit": "contain",
+                "canvas_format_id": "a4",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "catalog_mode": "default",
+                "palette": {
+                  "background": {
+                    "abstract_color": "white",
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "oklch_lightness": 0.9999999934735462
+                  },
+                  "black": {
+                    "abstract_color": "black",
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "oklch_lightness": 0.1776377719172259
+                  },
+                  "observations": [
+                    {
+                      "abstract_color": "white",
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "oklch_lightness": 0.9999999934735462
+                    },
+                    {
+                      "abstract_color": "black",
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "oklch_lightness": 0.1776377719172259
+                    },
+                    {
+                      "abstract_color": "blue",
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "oklch_lightness": 0.4003558670013451
+                    },
+                    {
+                      "abstract_color": "red",
+                      "concrete_rgb": [
+                        162,
+                        52,
+                        42
+                      ],
+                      "oklch_lightness": 0.48600919132812137
+                    },
+                    {
+                      "abstract_color": "green",
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "oklch_lightness": 0.4745832705793881
+                    },
+                    {
+                      "abstract_color": "gray",
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "oklch_lightness": 0.6267535369160254
+                    },
+                    {
+                      "abstract_color": "yellow",
+                      "concrete_rgb": [
+                        161,
+                        131,
+                        8
+                      ],
+                      "oklch_lightness": 0.6203855935221865
+                    },
+                    {
+                      "abstract_color": "orange",
+                      "concrete_rgb": [
+                        169,
+                        90,
+                        0
+                      ],
+                      "oklch_lightness": 0.5501918869505488
+                    },
+                    {
+                      "abstract_color": "purple",
+                      "concrete_rgb": [
+                        88,
+                        58,
+                        132
+                      ],
+                      "oklch_lightness": 0.420011151160492
+                    }
+                  ],
+                  "white": {
+                    "abstract_color": "white",
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "oklch_lightness": 0.9999999934735462
+                  }
+                },
+                "resolved_catalog_id": "default"
+              },
+              "macro_expansion_limits": {
+                "max_depth": "16",
+                "max_evaluation_steps": "1000",
+                "max_invocations": "16",
+                "max_nodes_per_invocation": "100",
+                "max_total_nodes": "500"
+              },
+              "operational_resource_budget": {
+                "maximum": {
+                  "anchor_instances": 400,
+                  "fill_instances": 400,
+                  "logical_objects": 400,
+                  "maximum_per_template_primitive_marks": 240,
+                  "maximum_resolved_count": 2000,
+                  "object_templates": 64,
+                  "placement_instances": 400,
+                  "primitive_marks": 400,
+                  "template_nodes": 512,
+                  "transform_instances": 400
+                }
+              }
+            },
+            "definitions": [],
+            "envelope_limits": {
+              "max_input_bytes": 1000000,
+              "max_output_bytes": 2000000,
+              "max_snapshot_bytes": 1000000
+            },
+            "hole_retry": {
+              "attempt_timeout_ms": "1000",
+              "max_attempts": 2,
+              "retry_delay_ms": "10",
+              "total_timeout_ms": "3000"
+            },
+            "image": {
+              "review": false
+            },
+            "language": "ja",
+            "macro_summaries": [],
+            "prompt_limits": {
+              "max_catalog_entries": 16,
+              "max_catalog_serialized_bytes": 32768,
+              "max_offered_plugins": 8,
+              "max_response_bytes": 16384,
+              "max_source_bytes": 8192,
+              "max_summary_bytes": 1024
+            },
+            "stage1_retry": {
+              "attempt_timeout_ms": "1000",
+              "max_attempts": 2,
+              "retry_delay_ms": "10",
+              "total_timeout_ms": "3000"
+            }
+          },
+          "delivery": {
+            "anchor_origins": [],
+            "compilation_schema_id": "inku.typed-ddl-compilation.v17",
+            "compiler_execution_schema_id": "inku.compiler-resource-execution.v1",
+            "compiler_lock": {
+              "blocking_diagnostic_identities": [],
+              "canonical_pre_expansion_digest": "e03cf526314cb5c72a9d4303f6ab4be9745567054c2b66ac316c8176205d1849",
+              "composition_seed": "17",
+              "conflict_identities": [],
+              "definition_identities": [],
+              "expanded_generated_provenance_digest": "3411eae23c028b7ebc3b00d3c03c96f43135980fc1180401db55df2427bec18b",
+              "expanded_meaning_digest": "6a538b04e0b16427741f7bd50c749c85296d46f8f1176ab4ac50064205c99a2c",
+              "full_digest": "ba50a1e14736a563cc7a623de97031ff644a926eae60efaa5cbedc9e6cda98d7",
+              "geometry_policy_digest": "5eea7780c4358eeeece030ea713530551005290fb1614effdb741b0117cf308d",
+              "geometry_policy_id": "inku.geometry-resolution-policy.v1",
+              "hole_identities": [],
+              "macro_seeds": [],
+              "schema_id": "inku.typed-ddl-compiler-lock.v18",
+              "semantic_source_provenance_digest": "125e64876054faaa211e8afec510d3829971e662fb3f783c89237d7d21b68215",
+              "state": "canonical_ready",
+              "structured_semantic_occurrence_digest": "7db233d771078b79a2daa6fc17061c27f35ecde0f755c04a0f3e12fdb87fc97b",
+              "visible_source_digest": "e3b4e0df09176e9275fc90fc6f8d7b39a882aa018c47a9aa20b447c896c75de5"
+            },
+            "compiler_lock_digest": "ba50a1e14736a563cc7a623de97031ff644a926eae60efaa5cbedc9e6cda98d7",
+            "compiler_options": {
+              "composition_seed": "17",
+              "error_policy": "omit_and_continue",
+              "hard_resource_policy": {
+                "budget": {
+                  "maximum": {
+                    "anchor_instances": 400,
+                    "fill_instances": 400,
+                    "logical_objects": 400,
+                    "maximum_per_template_primitive_marks": 240,
+                    "maximum_resolved_count": 2000,
+                    "object_templates": 64,
+                    "placement_instances": 400,
+                    "primitive_marks": 400,
+                    "template_nodes": 512,
+                    "transform_instances": 400
+                  }
+                },
+                "identity": "pipeline-fixture.v1"
+              },
+              "host": {
+                "background": "white",
+                "canvas_fit": "contain",
+                "canvas_format_id": "a4",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "catalog_mode": "default",
+                "palette": {
+                  "background": {
+                    "abstract_color": "white",
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "oklch_lightness": 0.9999999934735462
+                  },
+                  "black": {
+                    "abstract_color": "black",
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "oklch_lightness": 0.1776377719172259
+                  },
+                  "observations": [
+                    {
+                      "abstract_color": "white",
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "oklch_lightness": 0.9999999934735462
+                    },
+                    {
+                      "abstract_color": "black",
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "oklch_lightness": 0.1776377719172259
+                    },
+                    {
+                      "abstract_color": "blue",
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "oklch_lightness": 0.4003558670013451
+                    },
+                    {
+                      "abstract_color": "red",
+                      "concrete_rgb": [
+                        162,
+                        52,
+                        42
+                      ],
+                      "oklch_lightness": 0.48600919132812137
+                    },
+                    {
+                      "abstract_color": "green",
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "oklch_lightness": 0.4745832705793881
+                    },
+                    {
+                      "abstract_color": "gray",
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "oklch_lightness": 0.6267535369160254
+                    },
+                    {
+                      "abstract_color": "yellow",
+                      "concrete_rgb": [
+                        161,
+                        131,
+                        8
+                      ],
+                      "oklch_lightness": 0.6203855935221865
+                    },
+                    {
+                      "abstract_color": "orange",
+                      "concrete_rgb": [
+                        169,
+                        90,
+                        0
+                      ],
+                      "oklch_lightness": 0.5501918869505488
+                    },
+                    {
+                      "abstract_color": "purple",
+                      "concrete_rgb": [
+                        88,
+                        58,
+                        132
+                      ],
+                      "oklch_lightness": 0.420011151160492
+                    }
+                  ],
+                  "white": {
+                    "abstract_color": "white",
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "oklch_lightness": 0.9999999934735462
+                  }
+                },
+                "resolved_catalog_id": "default"
+              },
+              "macro_expansion_limits": {
+                "max_depth": "16",
+                "max_evaluation_steps": "1000",
+                "max_invocations": "16",
+                "max_nodes_per_invocation": "100",
+                "max_total_nodes": "500"
+              },
+              "operational_resource_budget": {
+                "maximum": {
+                  "anchor_instances": 400,
+                  "fill_instances": 400,
+                  "logical_objects": 400,
+                  "maximum_per_template_primitive_marks": 240,
+                  "maximum_resolved_count": 2000,
+                  "object_templates": 64,
+                  "placement_instances": 400,
+                  "primitive_marks": 400,
+                  "template_nodes": 512,
+                  "transform_instances": 400
+                }
+              }
+            },
+            "demand": {
+              "anchor_instances": 0,
+              "fill_instances": 0,
+              "logical_objects": 1,
+              "maximum_per_template_primitive_marks": 1,
+              "maximum_resolved_count": 1,
+              "object_templates": 1,
+              "placement_instances": 0,
+              "primitive_marks": 1,
+              "template_nodes": 1,
+              "transform_instances": 0
+            },
+            "downstream_diagnostics": [],
+            "effective_stage15_digest": "8ff417371e0b8413b3f809b020f847e9dd7dac15933c5e7cbbe4621c1f212ca6",
+            "execution_pre_expansion_digest": "e03cf526314cb5c72a9d4303f6ab4be9745567054c2b66ac316c8176205d1849",
+            "instruction_origins": [
+              {
+                "instruction_index": 0,
+                "kind": "source_instruction"
+              }
+            ],
+            "outcome": "complete",
+            "relation_omissions": [],
+            "resource_failure": null,
+            "resource_omissions": [],
+            "schema_id": "inku.pipeline-compiled-delivery.v1",
+            "score": {
+              "background": "yellow",
+              "canvas": {
+                "aspect": "a4",
+                "declared_ratio": {
+                  "height_units": 1277,
+                  "width_units": 883
+                },
+                "fit": "contain",
+                "ground": null
+              },
+              "instructions": [
+                {
+                  "angle_end": null,
+                  "angle_start": null,
+                  "arrangement": {
+                    "center": null,
+                    "cluster_count": null,
+                    "color_cycle": [],
+                    "cols": null,
+                    "count": 1,
+                    "density": "none",
+                    "fade": "none",
+                    "group_size": 1,
+                    "jitter": 0.0,
+                    "layout": "horizontal",
+                    "margin": 0.0,
+                    "path": "none",
+                    "preserve_space": false,
+                    "radius": null,
+                    "resolved": {
+                      "anchor": {
+                        "kind": "numeric",
+                        "point": [
+                          0.3,
+                          0.7
+                        ]
+                      },
+                      "count_origin": {
+                        "kind": "explicit"
+                      },
+                      "domain": [
+                        1.0,
+                        1.4462061155152888
+                      ],
+                      "first_instance_ordinal": 0,
+                      "ordinal_scheme": "source_member_then_instance_v1",
+                      "owner": {
+                        "instruction_index": 0,
+                        "kind": "source_instruction"
+                      },
+                      "recipe": {
+                        "kind": "place"
+                      }
+                    },
+                    "rhythm_spacing": "none",
+                    "rows": null
+                  },
+                  "at": null,
+                  "carve_depth": null,
+                  "center": [
+                    0.3,
+                    0.7
+                  ],
+                  "color": "red",
+                  "color_hint": null,
+                  "filled": true,
+                  "from": null,
+                  "mode": "additive",
+                  "note": null,
+                  "position": null,
+                  "primitive": "circle",
+                  "radius": 0.05,
+                  "relation": null,
+                  "rotation": null,
+                  "sides": null,
+                  "size": null,
+                  "style": "solid",
+                  "surface": null,
+                  "thinness": null,
+                  "to": null,
+                  "variation": null,
+                  "weight": "pen"
+                }
+              ],
+              "presence": null,
+              "resource_policy": {
+                "accounting_id": "inku.resource-accounting.v1",
+                "hard_policy": {
+                  "budget": {
+                    "maximum": {
+                      "anchor_instances": 400,
+                      "fill_instances": 400,
+                      "logical_objects": 400,
+                      "maximum_per_template_primitive_marks": 240,
+                      "maximum_resolved_count": 2000,
+                      "object_templates": 64,
+                      "placement_instances": 400,
+                      "primitive_marks": 400,
+                      "template_nodes": 512,
+                      "transform_instances": 400
+                    }
+                  },
+                  "identity": "pipeline-fixture.v1"
+                },
+                "operational_budget": {
+                  "maximum": {
+                    "anchor_instances": 400,
+                    "fill_instances": 400,
+                    "logical_objects": 400,
+                    "maximum_per_template_primitive_marks": 240,
+                    "maximum_resolved_count": 2000,
+                    "object_templates": 64,
+                    "placement_instances": 400,
+                    "primitive_marks": 400,
+                    "template_nodes": 512,
+                    "transform_instances": 400
+                  }
+                }
+              },
+              "version": "0.10.0"
+            },
+            "score_digest": "1c6f52d0c91ff686bb2361af92757aa030cadbdd15d27b9aae4fa1b034366342",
+            "semantic_digest": "e03cf526314cb5c72a9d4303f6ab4be9745567054c2b66ac316c8176205d1849",
+            "source_digest": "e3b4e0df09176e9275fc90fc6f8d7b39a882aa018c47a9aa20b447c896c75de5",
+            "upstream_diagnostics": []
+          },
+          "document": {
+            "language": "ja",
+            "macro_locks": [],
+            "saijiki": "inku.saijiki.v4",
+            "source": "画面比883:1277。\n背景を黄で埋める。\n画面の横0.3、縦0.7の位置に、直径0.1の赤の塗りの円を1個置く。"
+          },
+          "event_sequence": "6",
+          "execution_id": "49ba19ca7bc29de31b3a9a00ac09ee296ae571b76b68298bb303c91928d93146",
+          "image_ddl": {
+            "declared_ratio": {
+              "height_units": 1277,
+              "width_units": 883
+            },
+            "image": {
+              "original_height": 1277,
+              "original_width": 883,
+              "sent": {
+                "byte_len": 300000,
+                "height": 1277,
+                "media_type": "image/jpeg",
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "width": 883
+              }
+            },
+            "nearest_format_id": "a4",
+            "rounds": [
+              {
+                "instructions": 1,
+                "problems": 0,
+                "prompt_digest": "050840297abe473588d9f55c2bf9147cf8d856fbcfe26acf82b9d326020516fe",
+                "prompt_id": "inku.image-ddl-prompt.v1",
+                "stage": "write_image_ddl"
+              }
+            ]
+          },
+          "phase": {
+            "tag": "score_ready"
+          },
+          "protocol": "inku.pipeline",
+          "run_finished": [
+            {
+              "action": "write_image_ddl",
+              "facts": {
+                "review_skipped": true
+              },
+              "outcome": "ready"
+            }
+          ],
+          "sequence": "2",
+          "snapshot_digest": "f14d0f5fea0b694109c32077324de3d7269460edcf55b55fc304a698c266b6e0",
+          "variation_id": "image",
+          "version": "1.0.0"
+        }
+      }
+    }
+  ],
+  "schema": "inku.svg-refusal-cases.v1"
+}

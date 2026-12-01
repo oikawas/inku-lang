@@ -180,6 +180,32 @@ fn dispatch(input: &[u8]) -> Check<Value> {
         "library_search_plan" => library_search_plan(&request),
         "library_search_text" => library_search_text(&request),
         "lineage_window" => crate::lineage_window::answer(&request).map_err(invalid),
+        "step_svg_limited_v2" => {
+            let bytes = |value: &Value| -> Check<Vec<u8>> {
+                match value {
+                    Value::Null => Ok(Vec::new()),
+                    Value::String(text) => Ok(text.as_bytes().to_vec()),
+                    Value::Object(_) => serde_json::to_vec(value).map_err(|_| invalid("JSON")),
+                    _ => Err(invalid("JSON")),
+                }
+            };
+            let snapshot = bytes(request.get("snapshot").unwrap_or(&Value::Null))?;
+            let input = bytes(request.get("input").ok_or_else(|| invalid("input"))?)?;
+            let limit = request
+                .get("max_svg_bytes")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| invalid("max_svg_bytes"))?;
+            if limit == 0 || limit > inku_svg_raster::MAX_SVG_BYTES as u64 {
+                return Err(invalid("max_svg_bytes"));
+            }
+            let (output, svg) = inku_pipeline::byte_envelope::step_owned_with_svg_limit_v2(
+                &snapshot,
+                &input,
+                limit as usize,
+            );
+            let envelope: Value = serde_json::from_slice(&output).map_err(|_| invalid("output"))?;
+            Ok(json!({"outcome":"ok","envelope":envelope,"svg":svg}))
+        }
         "pipeline_view" => {
             let raw = request.get("snapshot").ok_or_else(|| invalid("snapshot"))?;
             let snapshot: inku_pipeline::machine::PipelineSnapshot = match raw {

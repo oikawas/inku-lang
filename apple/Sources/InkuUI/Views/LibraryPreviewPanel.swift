@@ -135,6 +135,7 @@ struct LibraryPreviewPanel: View {
                 .background(InkuColor.bg, in: RoundedRectangle(cornerRadius: 5))
                 .overlay(RoundedRectangle(cornerRadius: 5).stroke(LibraryChrome.border))
                 .accessibilityLabel(display.webCopy("historyPreviewCommentLabel", "作品へのコメント"))
+                .accessibilityIdentifier("ui.work.comment")
                 .disabled(writingLocked || model.library.mutating || preview.annotationState.annotation == nil || comment.saving)
             HStack {
                 if let error = comment.errorText { Text(error).inkuFont(11).foregroundStyle(.red) }
@@ -142,6 +143,7 @@ struct LibraryPreviewPanel: View {
                 if preview.annotationState == .unavailable { Text(display.localized("コメントを取得できません")).inkuFont(11).foregroundStyle(.red) }
                 Spacer(minLength: 0)
                 Button(display.webCopy(comment.saving ? "historyPreviewCommentSaving" : "historyPreviewCommentSave", "保存")) { saveNote() }
+                    .accessibilityIdentifier("ui.work.comment.save")
                     .buttonStyle(LibraryGhostButtonStyle())
                     .disabled(writingLocked || model.library.mutating || !comment.canSave)
             }

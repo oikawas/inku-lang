@@ -149,6 +149,7 @@ struct NewDdlAuthoringSheet: View {
                                 DdlSubmitLabel(display: model.display)
                             }
                             .buttonStyle(InkuPaintButtonStyle(block: false)).keyboardShortcut(.defaultAction)
+                                .accessibilityIdentifier("ui.ddl.new.submit")
                                 .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || rangeBlocked)
                         }
                     }

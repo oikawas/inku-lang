@@ -449,8 +449,10 @@ struct LibraryView: View {
                     Button(display.localized("更新")) { Task { await library.refresh() } }
                 } label: { Image(systemName: "ellipsis.circle").font(.title3).frame(width: 44, height: 44) }
                     .accessibilityLabel(display.localized("ライブラリの操作"))
+                    .accessibilityIdentifier("ui.library.menu")
                 Button(action: onPhoneSettings) { Image(systemName: "gearshape").font(.title3).frame(width: 44, height: 44) }
                     .accessibilityLabel(display.webCopy("settingsTitle", "設定"))
+                    .accessibilityIdentifier("ui.library.settings")
             }
         }
     }
@@ -478,7 +480,7 @@ struct LibraryView: View {
                             Text(phoneDrawActionTitle)
                         }
                     }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
-                }.buttonStyle(.plain)
+                }.buttonStyle(.plain).accessibilityIdentifier("ui.library.drawInput")
                 Button(action: onPhoneCamera) { Image(systemName: "camera.fill").frame(width: 44, height: 44) }
                     .accessibilityLabel(display.localized("カメラ"))
             }.padding(14).background(RoundedRectangle(cornerRadius: 16).fill(InkuColor.panel))
@@ -855,6 +857,7 @@ struct LibraryView: View {
                     } footer: { moreWorksFooter }
                 }
             }
+            .accessibilityIdentifier("ui.library.items")
             .phoneLibraryScrollTracking(enabled: true, atTop: $phoneScrollAtTop, touch: phoneScrollTouch, onPull: showPhoneSearch)
             .onChange(of: phoneScrollToTopRevision) { _, _ in proxy.scrollTo("phone-library-top", anchor: .top) }
             .onChange(of: library.focusRequest?.visit, initial: true) { _, _ in scrollPhoneToFocusedWork(proxy) }
@@ -877,6 +880,7 @@ struct LibraryView: View {
                     } footer: { moreWorksFooter }
                 }
             }
+            .accessibilityIdentifier("ui.library.items")
             .phoneLibraryScrollTracking(enabled: true, atTop: $phoneScrollAtTop, touch: phoneScrollTouch, onPull: showPhoneSearch)
             .onChange(of: phoneScrollToTopRevision) { _, _ in proxy.scrollTo("phone-library-top", anchor: .top) }
             .onChange(of: library.focusRequest?.visit, initial: true) { _, _ in scrollPhoneToFocusedWork(proxy) }
@@ -943,7 +947,7 @@ struct LibraryView: View {
             locked: model.isBrowsingLocked,
             onTap: { if phoneSelecting { library.toggleSelection(work.id) } else { openWork(work) } },
             menu: phoneMenu(work, selected: selected))
-            .equatable()
+            .equatable().accessibilityIdentifier("ui.library.work.\(work.id)")
     }
 
     /// Read the next works while this row is on screen; again after each read, as long as it stays in view. It is the
@@ -968,7 +972,7 @@ struct LibraryView: View {
             locked: model.isBrowsingLocked,
             onTap: { if phoneSelecting { library.toggleSelection(work.id) } else { openWork(work) } },
             menu: phoneMenu(work, selected: selected))
-            .equatable()
+            .equatable().accessibilityIdentifier("ui.library.work.\(work.id)")
     }
 
     /// Web `.history-thumb-grid-wrap` (padding 8/10/6) holding `repeat(auto-fill, minmax(142px, 1fr))`, gap 8.

@@ -51,6 +51,7 @@ import InkuHost
                         Text(model.display.localized("上限（MiB）"))
                         Spacer()
                         TextField(model.display.localized("上限（MiB）"), text: $svgDraft)
+                            .accessibilityIdentifier("ui.limits.svg")
                             .labelsHidden()
                             .textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).frame(width: 100)
                             .onChange(of: svgDraft) { _, _ in message = "" }
@@ -68,6 +69,7 @@ import InkuHost
                         if changed {
                             Button(model.display.localized("取消")) { draft = saved.mapValues(String.init); svgDraft = String(savedSVG); message = "" }
                             Button(model.display.localized("変更を保存")) { Task { await save(definition: definition) } }
+                                .accessibilityIdentifier("ui.limits.save")
                                 .buttonStyle(.borderedProminent)
                                 .disabled((try? definition.parsedDraft(draft)) == nil || !validSVG)
                         }

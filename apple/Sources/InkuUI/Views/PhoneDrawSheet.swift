@@ -12,6 +12,7 @@ import InkuHost
         NavigationStack {
             VStack(alignment: .trailing) {
                 TextEditor(text: $model.phoneDrawText)
+                    .accessibilityIdentifier("ui.phoneDraw.description")
                     .font(.system(size: 20 * model.display.preferences.textScale))
                     .focused($focused)
                     .accessibilityLabel(model.display.localized("記述"))
@@ -23,12 +24,13 @@ import InkuHost
                     Text(model.display.label("描画する", "Draw")).frame(maxWidth: .infinity).padding(12)
                         .contentShape(Rectangle())
                 }
+                    .accessibilityIdentifier("ui.phoneDraw.submit")
                     .buttonStyle(.borderedProminent)
                     .disabled(!DescriptionLabels.hasDrawableText(model.phoneDrawText))
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark") } }
-                ToolbarItem(placement: .primaryAction) { Button(model.display.localized("詳しく描く"), action: onDetails) }
+                ToolbarItem(placement: .primaryAction) { Button(model.display.localized("詳しく描く"), action: onDetails).accessibilityIdentifier("ui.phoneDraw.details") }
             }
         }
         .onAppear { focused = true }

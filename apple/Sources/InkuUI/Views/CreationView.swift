@@ -497,6 +497,7 @@ struct CreationView: View {
                             leftPanelContent(width: max(0, geometry.size.width - 32))
                                 .padding(.vertical, 14).padding(.horizontal, 16)
                         }
+                        .accessibilityIdentifier("ui.creation.input")
                         .scrollDismissesKeyboard(.interactively)
                         .background(InkuColor.bg)
                         // A photo from the tab bar's camera: its run row (and stop) sits under the photo, below the
@@ -802,6 +803,7 @@ struct CreationView: View {
             Text(display.localized("指示書")).inkuFont(12, weight: .semibold)
             Spacer()
             Button(display.webCopy("ddlNewButton", "指示書を新規作成")) { showNewDDL = true }
+                .accessibilityIdentifier("ui.creation.newDDL")
                 .buttonStyle(InkuGhostButtonStyle()).disabled(controlsDisabled)
                 .inkuTooltip(display.tooltip("記述を介さず、指示書を直接書いて独立した作品として描画します", serverKey: "tooltipDdlNew"))
         }
@@ -1209,6 +1211,7 @@ struct CreationView: View {
                 Button { batchWorkspace.showHistory(); Task { await model.generateDescription() } } label: {
                     Text(display.webCopy("submitBtn", "生成"))
                 }
+                .accessibilityIdentifier("ui.creation.submit")
                 .buttonStyle(InkuPaintButtonStyle())
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(!model.canGenerateDescription || automation.isOccupied || workspaceCovered)

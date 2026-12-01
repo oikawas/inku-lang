@@ -1,5 +1,7 @@
 package app.inku.mobile.pipeline
 
+import org.json.JSONObject
+
 /** Thin byte transport implemented by the Android JNI bridge. */
 interface SharedPipelineBinding {
     fun versionReport(): String
@@ -13,6 +15,16 @@ interface SharedPipelineBinding {
     fun renderSaved(inputBytes: ByteArray): ByteArray
     fun stepSvgLimited(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput =
         NativeSvgOutput(step(snapshotBytes, inputEnvelopeBytes), null)
+    fun stepSvgLimitedV2(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput {
+        val request = JSONObject().put("action", "step_svg_limited_v2")
+            .put("snapshot", if (snapshotBytes.isEmpty()) JSONObject.NULL else snapshotBytes.decodeToString())
+            .put("input", inputEnvelopeBytes.decodeToString()).put("max_svg_bytes", maxSvgBytes)
+        val response = JSONObject(savedWork(request.toString().encodeToByteArray()).decodeToString())
+        if (response.optString("outcome") != "ok") throw PipelineHostException("step_svg_limited_v2_refused")
+        return NativeSvgOutput(response.getJSONObject("envelope").toString().encodeToByteArray(),
+            if (response.isNull("svg")) null else response.getString("svg"))
+    }
+    fun savedWork(inputBytes: ByteArray): ByteArray = NativePipelineBridge.savedWork(inputBytes)
     fun renderSavedSvgLimited(inputBytes: ByteArray, maxSvgBytes: Long): NativeSvgOutput =
         NativeSvgOutput(renderSaved(inputBytes), null)
 

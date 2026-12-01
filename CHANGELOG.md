@@ -10,6 +10,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Server and Web: SVG size refusals in the shared pipeline now follow the shared core. The limit and the message remain the same.
 
+- Android: SVG size refusals now follow the shared core, retaining the refusal and its limit for resumption. The size-limit message remains unchanged.
+
 - Android: pipeline views and next actions now follow the shared core. Interrupted sends require cancellation rather than resending, and photo-to-DDL failures retain their existing messages without appending a provider cause.
 
 - Swift: drawing state and next actions now follow the shared core. A safe performance is drawn and saved before requesting DDL completion. On iPhone, this intermediate save does not finish the run, and a pending sketch remains undecided. An empty description reading uses the shared `off` state.

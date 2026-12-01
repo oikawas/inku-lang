@@ -110,8 +110,8 @@ class SharedPipelineHost(
         val inputBytes = envelope.toString().encodeToByteArray()
         requireWithin(inputBytes, limits.maxInputBytes)
         val maxSvgBytes = readSvgLimitBytes()
-        val native = binding.stepSvgLimited(ByteArray(0), inputBytes, maxSvgBytes)
-        val output = parseOutput(native.jsonBytes, messageId, limits, native.svg, maxSvgBytes)
+        val native = binding.stepSvgLimitedV2(ByteArray(0), inputBytes, maxSvgBytes)
+        val output = parseOutput(native.jsonBytes, messageId, limits, native.svg)
         val session = Session(
             ownerId = request.ownerId,
             snapshotBytes = output.snapshotBytes,
@@ -125,8 +125,7 @@ class SharedPipelineHost(
             fresh = true,
             renderedJson = output.renderedJson,
             eventsJson = output.eventsJson,
-            svgOutputFailure = output.svgOutputFailure,
-            svgOutputFailureLimitBytes = output.svgOutputFailureLimitBytes,
+            svgRefusal = output.svgRefusal,
         )
         val snapshot = session.snapshot()
         progressTrackers[snapshot.requiredString("execution_id")] = ProgressTracker(snapshot.requiredString("execution_id"))
@@ -257,8 +256,8 @@ class SharedPipelineHost(
             eventsJson = state.optString("events_json", "[]"),
             sendMark = if (!state.has("send_mark")) false else if (state.isNull("send_mark")) null else state.getBoolean("send_mark"),
             durableState = stateBytes.copyOf(),
-            svgOutputFailure = state.optBoolean("svg_output_failure", false),
-            svgOutputFailureLimitBytes = state.optLong("svg_output_failure_limit_bytes", SvgOutputLimit.DEFAULT_BYTES),
+            svgRefusal = state.optJSONObject("svg_refusal") ?: if (state.optBoolean("svg_output_failure", false))
+                JSONObject().put("reason", "svg_too_large").put("limit_bytes", state.optLong("svg_output_failure_limit_bytes", SvgOutputLimit.DEFAULT_BYTES)) else null,
             metrics = state.optJSONObject("metrics")?.let { metrics ->
                 metrics.keys().asSequence().associateWith { metrics.getLong(it) }
             } ?: emptyMap(),
@@ -311,7 +310,7 @@ class SharedPipelineHost(
         allowRefusedDrive: Boolean = false,
         onlyIfIdle: Boolean = false,
     ): PipelineView {
-        if (!allowRefusedDrive && session.mutex.withLock { session.svgOutputFailure }) return view(session)
+        if (!allowRefusedDrive && session.mutex.withLock { session.svgRefusal != null }) return view(session)
         // Checked and counted under one lock, so two restores cannot both
         // find the execution idle and drive it at once.
         val began = session.mutex.withLock {
@@ -375,7 +374,7 @@ class SharedPipelineHost(
                 "draw_image_review" -> runImageReviewEffect(session, action ?: throw PipelineHostException("pipeline_schema_violation"))
                 "render" -> {
                     if (action == null) return view(session)
-                    if (performSafely(session, action) == null || session.mutex.withLock { session.svgOutputFailure }) return view(session)
+                    if (performSafely(session, action) == null || session.mutex.withLock { session.svgRefusal != null }) return view(session)
                 }
                 "finished", "stopped", "wait_for_author" -> return view(session)
                 else -> throw PipelineHostException("unsupported_pipeline_effect")
@@ -688,37 +687,34 @@ class SharedPipelineHost(
         requireWithin(session.snapshotBytes, limits.maxSnapshotBytes)
         requireWithin(input, limits.maxInputBytes)
         val maxSvgBytes = readSvgLimitBytes()
-        val native = binding.stepSvgLimited(session.snapshotBytes, input, maxSvgBytes)
-        val output = parseOutput(native.jsonBytes, messageId, limits, native.svg, maxSvgBytes)
+        val native = binding.stepSvgLimitedV2(session.snapshotBytes, input, maxSvgBytes)
+        val output = parseOutput(native.jsonBytes, messageId, limits, native.svg)
         val next = JSONObject(output.snapshotBytes.toString(Charsets.UTF_8))
         if (next.requiredString("execution_id") != previous.requiredString("execution_id")) {
             throw PipelineHostException("pipeline_execution_identity_changed")
         }
         // A step that draws nothing keeps the last drawing only while the
         // document it drew is unchanged and still delivered.
-        val svgOutputFailure = output.svgOutputFailure || (session.svgOutputFailure && output.renderedJson == null)
-        val rendered = if (svgOutputFailure) null else output.renderedJson ?: session.renderedJson
+        val svgRefusal = output.svgRefusal ?: session.svgRefusal?.takeIf { output.renderedJson == null && payload.optString("tag") != "cancel" }
+        val rendered = if (svgRefusal != null) null else output.renderedJson ?: session.renderedJson
             ?.takeUnless { output.renderInvalidated }
         val priorSnapshot = session.snapshotBytes
         val priorSendMark = session.sendMark
         if (payload.optString("tag") in setOf("effect_result", "cancel")) session.sendMark = false
         val priorRendered = session.renderedJson
         val priorEvents = session.eventsJson
-        val priorSvgOutputFailure = session.svgOutputFailure
-        val priorSvgOutputFailureLimitBytes = session.svgOutputFailureLimitBytes
+        val priorSvgRefusal = session.svgRefusal
         session.snapshotBytes = output.snapshotBytes
         session.stepResult = output
         session.renderedJson = rendered
         session.eventsJson = output.eventsJson
-        session.svgOutputFailure = svgOutputFailure
-        if (output.svgOutputFailure) session.svgOutputFailureLimitBytes = output.svgOutputFailureLimitBytes
+        session.svgRefusal = svgRefusal
         fun rollBack() {
             session.snapshotBytes = priorSnapshot
             session.sendMark = priorSendMark
             session.renderedJson = priorRendered
             session.eventsJson = priorEvents
-            session.svgOutputFailure = priorSvgOutputFailure
-            session.svgOutputFailureLimitBytes = priorSvgOutputFailureLimitBytes
+            session.svgRefusal = priorSvgRefusal
         }
         // The write finishes even when the caller is cancelled, so memory and
         // the stored row never disagree on the sequence. A write that throws
@@ -747,7 +743,7 @@ class SharedPipelineHost(
         publishProgress(session)
     }
 
-    private fun parseOutput(bytes: ByteArray, messageId: String, limits: Limits, detachedSvg: String?, maxSvgBytes: Long): StepResult {
+    private fun parseOutput(bytes: ByteArray, messageId: String, limits: Limits, detachedSvg: String?): StepResult {
         requireWithin(bytes, limits.maxOutputBytes)
         val output = runCatching { JSONObject(bytes.toString(Charsets.UTF_8)) }
             .getOrElse { throw PipelineHostException("pipeline_malformed_output", it) }
@@ -766,17 +762,9 @@ class SharedPipelineHost(
             throw PipelineHostException("pipeline_protocol_mismatch")
         }
         val result = payload.requiredObject("result")
-        var svgOutputFailure = false
         result.optJSONObject("rendered")?.let { rendered ->
             val svg = detachedSvg ?: rendered.requiredString("svg")
-            try {
-                SvgOutputLimit.requireSvg(svg, maxSvgBytes)
-                rendered.put("svg", svg)
-            } catch (failure: app.inku.mobile.ui.i18n.InkuFailure) {
-                if (failure.detail != "svg_output_too_large") throw failure
-                svgOutputFailure = true
-                result.remove("rendered")
-            }
+            rendered.put("svg", svg)
         }
         val snapshot = result.requiredObject("snapshot")
         val snapshotBytes = snapshot.toString().encodeToByteArray()
@@ -791,8 +779,7 @@ class SharedPipelineHost(
             viewReport = payload.optJSONObject("view"),
             nextReport = payload.optJSONObject("next"),
             renderInvalidated = payload.optBoolean("render_invalidated", true),
-            svgOutputFailure = svgOutputFailure,
-            svgOutputFailureLimitBytes = maxSvgBytes,
+            svgRefusal = payload.optJSONObject("svg_refusal"),
         )
     }
 
@@ -803,8 +790,7 @@ class SharedPipelineHost(
     /** Resolve only facts the core requests; images are owned by this process. */
     private fun projection(session: Session): Pair<JSONObject, JSONObject> {
         val facts = JSONObject().put("send_mark", session.sendMark ?: JSONObject.NULL)
-            .put("svg_refusal", if (session.svgOutputFailure) JSONObject().put("reason", "svg_output_too_large")
-                .put("limit_bytes", session.svgOutputFailureLimitBytes) else false)
+            .put("svg_refusal", session.svgRefusal ?: false)
             .put("has_rendered", session.renderedJson != null)
             .put("provider_failure", session.providerFailure?.let { failure -> JSONObject()
                 .put("stage", failure.stage).put("failure", failure.failure).put("attempt", failure.attempt)
@@ -826,7 +812,8 @@ class SharedPipelineHost(
         val stepView = step?.viewReport
         val stepNext = step?.nextReport
         if (stepView != null && stepNext != null && stepView.getJSONArray("needs").length() == 0 &&
-            stepNext.getJSONArray("needs").length() == 0 && !session.svgOutputFailure && session.sendMark == false) {
+            stepNext.getJSONArray("needs").length() == 0 && session.sendMark == false &&
+            (session.svgRefusal == null || step.svgRefusal != null)) {
             return JSONObject().put("view", stepView).put("next", stepNext) to facts
         }
         return ask() to facts
@@ -882,7 +869,7 @@ class SharedPipelineHost(
             models = session.models,
             sketch = PipelineSketchResult.from(coreView.optJSONObject("sketch")),
             phaseReason = coreView.optionalString("reason"),
-            svgOutputLimitMiB = if (session.svgOutputFailure) (session.svgOutputFailureLimitBytes / SvgOutputLimit.BYTES_PER_MIB).toInt() else null,
+            svgOutputLimitMiB = session.svgRefusal?.let { (it.getLong("limit_bytes") / SvgOutputLimit.BYTES_PER_MIB).toInt() },
             providerFailure = session.providerFailure,
             holeCompletionResults = issues,
             coreCanResume = if (coreView.isNull("can_resume")) null else coreView.getBoolean("can_resume"),
@@ -930,8 +917,7 @@ class SharedPipelineHost(
         .put("rendered_json", session.renderedJson?.let(::JSONObject))
         .put("events_json", session.eventsJson)
         .put("send_mark", session.sendMark ?: JSONObject.NULL)
-        .put("svg_output_failure", session.svgOutputFailure)
-        .put("svg_output_failure_limit_bytes", session.svgOutputFailureLimitBytes)
+        .put("svg_refusal", session.svgRefusal)
         .put("metrics", JSONObject(session.metrics))
         .put(
             "provider_failure",
@@ -1076,8 +1062,7 @@ class SharedPipelineHost(
         /** Model time per stage, as the server's `metrics`. */
         var metrics: Map<String, Long> = emptyMap(),
         var providerFailure: PipelineProviderFailure? = null,
-        var svgOutputFailure: Boolean = false,
-        var svgOutputFailureLimitBytes: Long = SvgOutputLimit.DEFAULT_BYTES,
+        var svgRefusal: JSONObject? = null,
         /** Drives running on this session; guarded by [mutex]. */
         var drivers: Int = 0,
         val mutex: Mutex = Mutex(),
@@ -1107,8 +1092,7 @@ class SharedPipelineHost(
         val viewReport: JSONObject? = null,
         val nextReport: JSONObject? = null,
         val renderInvalidated: Boolean = true,
-        val svgOutputFailure: Boolean = false,
-        val svgOutputFailureLimitBytes: Long = SvgOutputLimit.DEFAULT_BYTES,
+        val svgRefusal: JSONObject? = null,
     )
 
     internal companion object {

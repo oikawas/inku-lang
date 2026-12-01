@@ -399,7 +399,7 @@ core が旧組み込みの表から回復した定義は、保存していた定
 
 DDL の補完案が承認待ちになったら、保存作品の有無にかかわらず制作欄に現在の DDL と候補、承認・却下を表示する。エディタから始めた実行は制作欄へ戻り、補えなかった箇所も表示する。
 
-描画の状態・次の動作・前の画の無効化は共有 core の step の `view`・`next`・`render_invalidated` に従う。復元時は保存 snapshot と送信印、SVG の拒否、手元の画と画像、保存状態を `pipeline_view` に渡す。送信印が残る場合は再送せず取り消しを求める。`next` が描画を求めた場合は補完前の安全な演奏も描いて保存し、その後に補完を送る。空の写生は core の状態を保存する。画像の保持と欠落時の取り消し、描画中の表示、SVG 上限の既存処理は host が担う。
+描画の状態・次の動作・前の画の無効化は共有 core の step の `view`・`next`・`render_invalidated` に従う。復元時は保存 snapshot と送信印、SVG の拒否、手元の画と画像、保存状態を `pipeline_view` に渡す。送信印が残る場合は再送せず取り消しを求める。`next` が描画を求めた場合は補完前の安全な演奏も描いて保存し、その後に補完を送る。空の写生は core の状態を保存する。画像の保持と欠落時の取り消し、描画中の表示は host が担う。
 
 iPhone の描画中の写生・読みの表示も `view.sketch` を使う。`pending` は未確定であり、失敗として表示せず、保存する結果にも写さない。完了後は core が返す状態と文を保存する。
 
@@ -1143,7 +1143,7 @@ macOSのキャンバス上の縦ホイールは1回0.15の倍率変更を行い�
 
 描画の制限値はServerの9項目、3分類、既定値と相互上限ルールをbuild resourceとして使用する。1–100000の整数を独立draftで編集し、保存・取消・再読込を分ける。既定値への復帰も保存するまで適用しない。新作品の要求ではServerと同じ4項目をhard／operational両budgetへ写し、適用値からbudget identityを作る。保存作品のconfigurationと既存の構造資源設定は保持する。DDLの意味・展開・描画は共有Rustのままとし、DB schemaを変えない。
 
-同じ設定画面でSVG生成上限も編集する。既定・推奨12 MiB、1〜32 MiBの整数で、`providers.json`へ保存する。実際の描画時に現在の設定を読み、共有rendererの出力予算と最終SVG本文のUTF-8 byte検査へ渡す。SVGはJSONとは別にnative APIから受け取り、超過したSVGを保存・成功結果へ取り込まない。拒否時の上限値と失敗を永続化し、再起動後に旧成功を今回の成功として表示しない。この設定はcompiler budgetや作品identityに混ぜず、保存済み作品の表示・書き出しは別の64 MiB consumer枠を使う。
+同じ設定画面でSVG生成上限も編集する。既定・推奨12 MiB、1〜32 MiBの整数で、`providers.json`へ保存する。pipeline の描画 step は現在の上限を共通 core の `step_svg_limited_v2` に渡し、JSON の SVG または `svg_refusal` を受け取る。拒否の reason・limit_bytes・measured を保存し、旧 `svg_too_large` も読む。拒否後は取り消し操作を出さず、明示再開では現在の上限で描き直す。保存作品の再描画と画像レビューの最終長検査は従来どおり host に残す。超過した SVG を保存・成功結果へ取り込まず、拒否後に旧成功を今回の成功として表示しない。この設定はcompiler budgetや作品identityに混ぜず、保存済み作品の表示・書き出しは別の64 MiB consumer枠を使う。
 
 表示resourceは`export-server-resources.py`と`export-web-reference.mjs`で明示したServer／Web正本から更新し、通常buildとSwift packageはcommit済みsnapshotを使う。限定確認selectorは`--library-browsing-only`、`--lineage-presentation-only`、`--ddl-editor-cancel-only`、`--drawing-limits-editing-only`、`--canvas-wheel-only`で、具体差分に必要なものだけを選ぶ。nativeの配置・操作感・実ホイールイベント、Intel／最低OS実機、実provider、iOSの受入は別に確認する。
 

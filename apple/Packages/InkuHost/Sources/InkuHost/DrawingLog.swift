@@ -67,7 +67,7 @@ extension PipelineHost {
         // Decode only public fields; even developer-captured raw bodies are never decoded here.
         let stored = try decoder.decode(StoredDrawingLog.self, from: record.snapshot)
         let events = try ExactJSON(data: stored.events).array ?? []
-        let refusal: ExactJSON = stored.svgFailure.map { .object(["code": .string($0)]) } ?? .bool(false)
+        let refusal: ExactJSON = stored.svgRefusal?.json ?? stored.svgFailure.map { .object(["code": .string($0)]) } ?? .bool(false)
         let view = try PipelineProjection.read(snapshot: stored.snapshot, facts: .object([
             "svg_refusal": refusal, "saved_revision": .bool(stored.savedWorkID != nil),
             "provider_failure": .bool(false)
@@ -77,7 +77,9 @@ extension PipelineHost {
         return DrawingLogRecord(id: record.id, databaseRevision: record.revision,
             startedAt: stored.startedAt, description: stored.description,
             phase: phase,
-            failureReason: failure["reason"].string, failureSVGLimitMiB: stored.svgFailureLimitMiB, failureStage: failure["stage"].string,
+            failureReason: stored.svgRefusal?.reason ?? failure["reason"].string,
+            failureSVGLimitMiB: stored.svgRefusal?.limitMiB ?? stored.svgFailureLimitMiB,
+            failureStage: stored.svgRefusal == nil ? failure["stage"].string : "render",
             stage1Model: stored.models.stage1Model, stage2Model: stored.models.stage2Model,
             savedWorkID: stored.savedWorkID, providerMetrics: stored.providerObservations?.map(\.metric) ?? [],
             events: events.map { event in
@@ -102,6 +104,7 @@ private struct StoredDrawingLog: Decodable {
     let savedWorkID: String?
     let svgFailure: String?
     let svgFailureLimitMiB: Int?
+    let svgRefusal: SVGRefusalFact?
     let providerObservations: [Observation]?
 }
 

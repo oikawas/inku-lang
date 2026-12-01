@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Swift: pipeline SVG limit refusals now come from the shared core and retain whether the final size or intermediate budget was exceeded. The limit message is unchanged.
+
 - Android: pipeline views and next actions now follow the shared core. Interrupted sends require cancellation rather than resending, and photo-to-DDL failures retain their existing messages without appending a provider cause.
 
 - Swift: drawing state and next actions now follow the shared core. A safe performance is drawn and saved before requesting DDL completion. On iPhone, this intermediate save does not finish the run, and a pending sketch remains undecided. An empty description reading uses the shared `off` state.

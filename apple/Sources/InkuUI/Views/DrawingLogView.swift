@@ -101,7 +101,7 @@ struct DrawingLogView: View {
             Text(model.display.localizedFormat("補完モデル: %@", model.modelDisplayName(record.stage2Model)))
             if let reason = record.failureReason {
                 VStack(alignment: .leading, spacing: 5) {
-                    if reason == "svg_too_large", let limit = record.failureSVGLimitMiB {
+                    if DrawingFailureMessage.isSVGRefusal(reason), let limit = record.failureSVGLimitMiB {
                         Text(DrawingFailureMessage.svgLimitText(limit, language: model.display.preferences.language)).fontWeight(.semibold)
                     } else {
                         Text(model.display.localized(failure(reason))).fontWeight(.semibold)

@@ -88,7 +88,7 @@ struct PhoneDrawingWaitView: View {
                 Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44)
             }.accessibilityLabel(display.localized("戻る"))
             Spacer()
-            if wait.running {
+            if wait.showsStop {
                 Button { Task { await model.stopPhoneDrawing() } } label: {
                     Text(display.localized("停止")).inkuFont(14).padding(.horizontal, 8).frame(minWidth: 44, minHeight: 44)
                 }.disabled(wait.cancelled)

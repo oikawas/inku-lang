@@ -190,12 +190,13 @@ public actor PipelineHost {
             let schema: String?
             let snapshot: Data?
             let svgFailure: String?
+            let svgRefusal: SVGRefusalFact?
             let pendingProviderAction: Data?
             let rendered: Data?
             let savedWorkID: String?
         }
         let header = try JSONDecoder().decode(Header.self, from: record.snapshot)
-        guard header.schema == "inku.swift-pipeline-execution.v1", header.svgFailure == nil,
+        guard header.schema == "inku.swift-pipeline-execution.v1", header.svgFailure == nil, header.svgRefusal == nil,
               let bytes = header.snapshot else { return false }
         let projection = try PipelineProjection.read(snapshot: bytes, facts: .object([
             "svg_refusal": .bool(false), "send_mark": .bool(header.pendingProviderAction != nil),
@@ -790,6 +791,7 @@ private struct StoredExecution: Codable, Sendable {
     var rendered: Data?
     var svgFailure: String? = nil
     var svgFailureLimitMiB: Int? = nil
+    var svgRefusal: SVGRefusalFact? = nil
     var events: Data = Data("[]".utf8)
     var models: ModelSelection
     var providers: [ProviderSettings]
@@ -1097,6 +1099,10 @@ private actor ExecutionDriver {
             guard providerTask == nil, nextKind != "cancel_interrupted_send", nextKind != "host_facts_required" else {
                 throw HostError("interrupted_execution_requires_cancel")
             }
+            if try projection()["view"]["can_resume"].bool == true, state.svgRefusal != nil || state.svgFailure != nil {
+                state.svgRefusal = nil; state.svgFailure = nil; state.svgFailureLimitMiB = nil
+                stepProjection = nil
+            }
             restored = false
             await gate.unlock()
         } catch { await gate.unlock(); throw error }
@@ -1105,7 +1111,7 @@ private actor ExecutionDriver {
 
     func drive(progress: @escaping PipelineProgressHandler, allowProvider: Bool = true) async throws -> PipelineView {
         try await gate.lockCancellable()
-        if driving || restored || state.svgFailure != nil {
+        if driving || restored {
             do {
                 let result = try makeView()
                 await gate.unlock()
@@ -1391,37 +1397,22 @@ private actor ExecutionDriver {
         try within(state.snapshot.count, limit: limits["max_snapshot_bytes"])
         try within(envelope.data.count, limit: limits["max_input_bytes"])
         let maximum = payload["tag"].string == "render" ? try await svgLimitBytes() : try SVGGenerationLimit.bytes(32)
-        let native = InkuCore.stepSvgLimited(snapshot: state.snapshot, input: envelope.data, maxSvgBytes: maximum)
-        let bytes = native.json
-        try within(bytes.count, limit: limits["max_output_bytes"])
-        let output = try ExactJSON(data: bytes)
+        let answer = try PipelineProjection.step(snapshot: state.snapshot, input: envelope.data, maxSVGBytes: maximum)
+        let output = answer["envelope"]
+        try within(output.data.count, limit: limits["max_output_bytes"])
         guard output["protocol"].string == "inku.pipeline", output["version"].string == "1.0.0" else { throw HostError("pipeline_protocol_mismatch") }
         if output["kind"].string == "error" { throw HostError(output["payload"]["code"].string ?? "pipeline_error") }
         guard output["kind"].string == "output", output["message_id"].string == messageID,
               output["payload"]["tag"].string == "step_result", output["payload"]["version"].number == "1" else { throw HostError("pipeline_schema_violation") }
         var result = try output.requiredObject("payload").requiredObject("result")
-        if let svg = native.svg {
-            do { try SVGGenerationLimit.validate(svg, maximumBytes: maximum) }
-            catch {
-                guard let current else { throw error }
-                var failed = state
-                failed.svgFailure = "svg_too_large"
-                failed.svgFailureLimitMiB = Int(maximum / (1_024 * 1_024))
-                failed.rendered = nil; failed.savedWorkID = nil; failed.candidate = nil
-                let prior = try ExactJSON(data: state.events).array ?? []
-                failed.events = ExactJSON.array(prior + [.object(["tag": .string("failed"),
-                    "sequence": current["sequence"], "payload": .object(["stage": .string("render"), "reason": .string("svg_too_large"),
-                        "svg_limit_mib": .integer(failed.svgFailureLimitMiB!)])])]).data
-                return NextState(state: failed, snapshot: current)
-            }
-            result["rendered"]["svg"] = .string(svg)
-        }
+        if let svg = answer["svg"].string { result["rendered"]["svg"] = .string(svg) }
         let nextSnapshot = try result.requiredObject("snapshot")
         if let current { guard nextSnapshot["execution_id"] == current["execution_id"] else { throw HostError("pipeline_execution_identity_changed") } }
-        let nextSnapshotData = nextSnapshot.data
+        let nextSnapshotData = output["payload"]["svg_refusal"].object == nil ? nextSnapshot.data : state.snapshot
         try within(nextSnapshotData.count, limit: limits["max_snapshot_bytes"])
         guard result["events"].array != nil else { throw HostError("pipeline_schema_violation") }
         var next = state; next.snapshot = nextSnapshotData; next.svgFailure = nil; next.svgFailureLimitMiB = nil
+        next.svgRefusal = output["payload"]["svg_refusal"].object == nil ? nil : try SVGRefusalFact(output["payload"]["svg_refusal"])
         let priorEvents = try ExactJSON(data: state.events).array ?? []
         next.events = ExactJSON.array(priorEvents + (result["events"].array ?? [])).data
         if result["rendered"].object != nil { next.rendered = result["rendered"].data; next.savedWorkID = nil; next.candidate = nil }
@@ -1612,7 +1603,7 @@ private actor ExecutionDriver {
         } else if let stage, let reason = lastFailure["reason"].string {
             failure = .object(["stage": .string(stage), "failure": .string(reason)])
         } else { failure = .bool(false) }
-        let refusal: ExactJSON = state.svgFailure.map { .object(["code": .string($0)]) } ?? .bool(false)
+        let refusal: ExactJSON = state.svgRefusal?.json ?? state.svgFailure.map { .object(["code": .string($0)]) } ?? .bool(false)
         var resolved = try PipelineProjection.read(snapshot: state.snapshot, facts: .object([
             "send_mark": .bool(state.pendingProviderAction != nil), "svg_refusal": refusal,
             "has_rendered": .bool(state.rendered != nil),
@@ -1686,7 +1677,7 @@ private actor ExecutionDriver {
                             actionTag: projection["next"]["action"].string,
                             phaseReason: view["reason"].string,
                             projectionJSON: view.data,
-                            renderInvalidated: stepProjection?["render_invalidated"].bool == true || state.svgFailure != nil,
+                            renderInvalidated: stepProjection?["render_invalidated"].bool == true || state.svgRefusal != nil || state.svgFailure != nil,
                             phoneProcessJSON: phoneProcessMaterial(sketch: view["sketch"]),
                             phoneAssemblyRequest: phase == "score_ready" ? phoneAssemblyRequest() : nil)
     }

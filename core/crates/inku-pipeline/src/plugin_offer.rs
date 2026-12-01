@@ -347,19 +347,6 @@ pub fn with_plugin_offer(
     Ok((hash_prompt(prompt, &schema), offer))
 }
 
-/// Match the Server's visible-name projection for a work-local definition.
-/// This is separate from the parser's lookup normalization.
-pub fn server_visible_plugin_name(name: &str) -> String {
-    use unicode_normalization::UnicodeNormalization;
-    let normalized: String = name.nfkc().collect();
-    normalized
-        .to_lowercase()
-        .split(crate::identity::is_python_space)
-        .filter(|word| !word.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

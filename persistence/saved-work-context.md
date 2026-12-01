@@ -45,6 +45,12 @@ Context bytes are the core's canonical JSON (keys in lexicographic order, no spa
   Records are kept unless named in `drop` or set to null in `records`. `canvas_format_id` and `canvas_fit` apply after a `config` change.
 - `read`: checks `bytes` and optional `expected` (`digest`, `variation_id`, `revision`, `ddl_digest`, the work's `ddl`) and returns `context`. An old shape is refused with `legacy_saved_context`, with the shape as `reason`.
 
+With `row_input`, `build` requires `host_options`, `performance_options`, and `render_metadata`; it also accepts `input_kind`, `committed_description`, `metrics`, `provider_usage`, `plugin_context` (`enabled`, `disabled`, `plugin_names`), `image_ddl`, `image_provenance`, `sketch_request`, `has_parent`, `derivation_kind`, `render_limits_source`, `interpretation_seed`, and `seed_text`. `row_facts` contains facts for history columns, or null when omitted. It excludes the wall-clock elapsed time and `ddl_source_origin`.
+
+`read` accepts `derivation_kind` and `history` and returns `inherit`. A child that reads the description again does not inherit the image record or provenance; other children do. The parent title is used unless the child names itself. Omission of the kind returns null; `render_options` is null if the history cannot supply the render requirements.
+
+`edit_decision` accepts `old_config`, `new_config`, `old_options`, `new_options` (each with `runtime` and optional `record`), `old_source` (nullable), and `new_source`. `decision` is `commit` or `fork`; `runtime_keys` lists the keys the core compares.
+
 ## 3. Redraw
 
 `render_request` makes the request for `render_saved` from `bytes`, the work's `history` columns (`score`, `render_seed`, `composition_seed`, `render_wild`, `render_color_catalog_id` or else `catalog_id`, `render_canvas_aspect_id` or else `render_canvas_aspect`, `render_color_map`) and optional `overrides`.

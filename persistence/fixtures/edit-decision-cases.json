@@ -399,6 +399,65 @@
         "new_source": "changed"
       },
       "expected": "commit"
+    },
+    {
+      "id": "same-numeric",
+      "request": {
+        "action": "edit_decision",
+        "old_config": {
+          "definitions": [
+            {
+              "namespace": "N",
+              "heading": "A"
+            }
+          ],
+          "language": "en",
+          "numeric": 1
+        },
+        "new_config": {
+          "definitions": [
+            {
+              "namespace": "N",
+              "heading": "A"
+            }
+          ],
+          "language": "en",
+          "numeric": 1.0
+        },
+        "old_options": {
+          "runtime": {
+            "stage1_model": "p:m",
+            "stage2_model": "p:m",
+            "catalog_id": "default",
+            "catalog_mode": "fixed",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "wild": false,
+            "instruction_lang": "en"
+          },
+          "record": {
+            "history_display_label": "old"
+          }
+        },
+        "new_options": {
+          "runtime": {
+            "stage1_model": "p:m",
+            "stage2_model": "p:m",
+            "catalog_id": "default",
+            "catalog_mode": "fixed",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "wild": false,
+            "instruction_lang": "en"
+          },
+          "record": {
+            "history_display_label": "old"
+          }
+        },
+        "old_source": "source",
+        "new_source": "source"
+      },
+      "expected": "commit"
     }
   ]
 }

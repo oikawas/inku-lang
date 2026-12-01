@@ -507,6 +507,8 @@ fn build(request: &Map<String, Value>) -> Check<Value> {
     if let Some(input) = request.get("row_input") {
         answer["row_facts"] =
             crate::saved_row::project(&Value::Object(snapshot.clone()), input).map_err(invalid)?;
+    } else {
+        answer["row_facts"] = Value::Null;
     }
     Ok(answer)
 }
@@ -629,7 +631,7 @@ fn read(request: &Map<String, Value>) -> Check<Value> {
                 br#"{"action":"derivation_kinds"}"#,
             ))
             .expect("the composition table is JSON");
-        let info = table["kinds"]
+        let info = table["result"]["kinds"]
             .as_array()
             .and_then(|items| items.iter().find(|item| item["kind"] == kind))
             .ok_or_else(|| invalid("derivation_kind"))?;
@@ -675,6 +677,11 @@ fn read(request: &Map<String, Value>) -> Check<Value> {
             "catalog_mode",
             "interpretation_seed",
             "seed_text",
+            "draw_route",
+            "sketch_requested",
+            "composition_requested",
+            "render_limits",
+            "render_limits_source",
         ] {
             inherited.insert(
                 key.into(),
@@ -683,7 +690,34 @@ fn read(request: &Map<String, Value>) -> Check<Value> {
                     .unwrap_or(Value::Null),
             );
         }
+        if let Some(history) = history {
+            let mut draw_record = history.clone();
+            if let Some(value) = history.get("render_wild") {
+                let normalized = match value {
+                    Value::Bool(value) => Some(if *value { "1" } else { "0" }),
+                    Value::Number(value) if value.as_i64() == Some(1) => Some("1"),
+                    Value::Number(value) if value.as_i64() == Some(0) => Some("0"),
+                    _ => None,
+                };
+                if let Some(normalized) = normalized {
+                    draw_record.insert("render_wild".into(), json!(normalized));
+                }
+            }
+            inherited.insert(
+                "draw_options".into(),
+                inku_pipeline::draw_options::options_of_work(&Value::Object(draw_record)),
+            );
+            inherited.insert(
+                "render_options".into(),
+                render_options(&context, history, &Map::new()).map_or(Value::Null, Value::Object),
+            );
+        } else {
+            inherited.insert("draw_options".into(), Value::Null);
+            inherited.insert("render_options".into(), Value::Null);
+        }
         answer["inherit"] = Value::Object(inherited);
+    } else {
+        answer["inherit"] = Value::Null;
     }
     Ok(answer)
 }

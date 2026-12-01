@@ -41,7 +41,7 @@ fn plugin_facts(snapshot: &Value, input: &Value, source: &str) -> Result<(Value,
                     .flatten()
                     .filter_map(Value::as_str)
                 {
-                    let visible = inku_pipeline::plugin_offer::server_visible_plugin_name(name);
+                    let visible = name;
                     work.push(json!({"name":visible,"qualified_name":qualified}));
                     enabled.insert(qualified.clone());
                     names.push(json!({"name":visible,"qualified_name":qualified,"enabled":true}));
@@ -137,7 +137,36 @@ pub(crate) fn project(snapshot: &Value, input: &Value) -> Result<Value, String> 
     } else {
         input["committed_description"].as_str().unwrap_or("")
     };
-    let description_hash = inku_pipeline::identity::description_hash(description);
+    let input_text = if input["input_kind"] == "image" {
+        description
+    } else {
+        settings["history_input"].as_str().unwrap_or(description)
+    };
+    let source_text = if input["input_kind"] == "image" {
+        description
+    } else {
+        settings["history_source_text"]
+            .as_str()
+            .unwrap_or(description)
+    };
+    let description_hash = inku_pipeline::identity::description_hash(source_text);
+    let render_seed = settings["render_seed"]
+        .as_u64()
+        .or_else(|| {
+            settings["render_seed"]
+                .as_str()
+                .and_then(|s| s.parse().ok())
+        })
+        .ok_or("render_seed")?;
+    let composition_seed = match &compiler["composition_seed"] {
+        Value::Null => Value::Null,
+        value => json!(
+            value
+                .as_u64()
+                .or_else(|| value.as_str().and_then(|s| s.parse::<u64>().ok()))
+                .ok_or("composition_seed")?
+        ),
+    };
     let render_item = json!({"score":score,"render_seed":settings["render_seed"],"render_wild":performance["wild"],"render_engine_id":metadata["render_engine_id"],"render_engine_version":metadata["render_engine_version"],"render_color_catalog_id":catalog,"catalog_id":catalog});
     let render_hash = inku_pipeline::identity::render_hash(&render_item.to_string())
         .map_err(|e| e.to_string())?;
@@ -159,12 +188,12 @@ pub(crate) fn project(snapshot: &Value, input: &Value) -> Result<Value, String> 
         .map(|(_, v)| v)
         .collect();
     let mut result = json!({
-      "ddl":source,"score":score,"input":description,"source_text":description,"description_hash":description_hash,
+      "ddl":source,"score":score,"input":input_text,"source_text":source_text,"description_hash":description_hash,
       "stage1_model":settings["stage1_model"],"stage2_model":settings["stage2_model"],"catalog_mode":settings["catalog_mode"],
       "catalog_id":catalog,"render_color_catalog_id":catalog,"render_color_map":performance["resolved_color_map"],
       "render_color_profile":{"id":"srgb","name":"sRGB IEC61966-2.1","standard":"IEC 61966-2-1:1999"},
       "render_canvas_aspect":canvas_id,"render_canvas_aspect_id":canvas_id,"render_canvas_aspect_ratio":canvas.ratio_f64(),
-      "render_seed":settings["render_seed"],"render_wild":performance["wild"],"composition_seed":compiler["composition_seed"],
+      "render_seed":render_seed,"render_wild":performance["wild"],"composition_seed":composition_seed,
       "render_engine_id":metadata["render_engine_id"],"render_engine_version":metadata["render_engine_version"],
       "variation_amplitude":compiler["stage15_variation"]["amplitude"],"variation_seed":compiler["stage15_variation"]["seed"],
       "instruction_lang_requested":settings["instruction_lang"],"instruction_lang_resolved":settings["instruction_lang_resolved"],"ui_lang":settings["ui_lang"],
@@ -230,10 +259,26 @@ pub(crate) fn project(snapshot: &Value, input: &Value) -> Result<Value, String> 
             "plugin_diagnostics":plugin_diagnostics
         }),
     );
+    if metadata["render_warnings"]
+        .as_array()
+        .is_some_and(|warnings| !warnings.is_empty())
+    {
+        out.insert(
+            "render_warnings".into(),
+            metadata["render_warnings"].clone(),
+        );
+        out.get_mut("pipeline_diagnostics").expect("diagnostics")["render_warnings"] =
+            metadata["render_warnings"].clone();
+    }
     for key in ["catalog_reading", "description_ddl", "image_ddl"] {
         if let Some(value) = snapshot.get(key).filter(|v| !v.is_null()) {
             out.insert(key.into(), value.clone());
         }
+    }
+    if !out.contains_key("image_ddl")
+        && let Some(image) = input.get("image_ddl").filter(|value| !value.is_null())
+    {
+        out.insert("image_ddl".into(), image.clone());
     }
     if reading.is_some() {
         out.insert(

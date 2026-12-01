@@ -1533,7 +1533,12 @@ class HistoryWriter:
             draw_route=item.get("draw_route"), sketch_requested=item.get("sketch_requested"),
             composition_requested=item.get("composition_requested"),
             composition_seed=str(item.get("composition_seed")) if item.get("composition_seed") is not None else None,
-            # Legacy focus/variation columns stay readable; new works leave them NULL.
+            # Pipeline saves copy the core's variation facts. Other writers keep
+            # their historical behavior for the legacy variation columns.
+            variation_amplitude=(str(row_facts["variation_amplitude"])
+                                 if row_facts is not None and row_facts.get("variation_amplitude") is not None else None),
+            variation_seed=(str(row_facts["variation_seed"])
+                            if row_facts is not None and row_facts.get("variation_seed") is not None else None),
             tenkei=item.get("tenkei"),
             interpret_fallback=item.get("interpret_fallback"),
             # Carried through, never derived: an absent key means the writer said

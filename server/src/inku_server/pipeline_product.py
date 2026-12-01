@@ -188,38 +188,6 @@ def sketch_request_for(kind: str, options: dict) -> dict:
     return {"mode": options.get("sketch") or "off"}
 
 
-def sketch_result(record: dict | None) -> dict:
-    """Saved sketch columns from what the sketch did in this run."""
-    if record is None:
-        return {"sketch_text": None, "sketch_grain": None, "sketch_state": "off"}
-    state = record.get("state")
-    if state in {"supplemented", "supplied"} and record.get("text"):
-        return {"sketch_text": record["text"], "sketch_grain": None, "sketch_state": "supplemented"}
-    if state == "not_needed":
-        return {"sketch_text": None, "sketch_grain": None, "sketch_state": "not_needed"}
-    return {"sketch_text": None, "sketch_grain": None, "sketch_state": "fallback"}
-
-
-def title_result(record: dict | None) -> dict:
-    """The automatic title, when this run wrote one. Without the key, a child
-    takes its parent's title when it is saved."""
-    if record and record.get("state") == "generated" and record.get("text"):
-        return {"title": record["text"]}
-    return {}
-
-
-def reading_result(record: dict) -> dict:
-    """Saved sketch columns from read and draw's reading (SPEC §12.6.7).
-
-    A reading read or supplied is the work's sketch text, which the author edits
-    and draws again from; a run without one saves none.
-    """
-    state = record.get("reading_state")
-    if state in {"read", "supplied"} and record.get("reading_text"):
-        return {"sketch_text": record["reading_text"], "sketch_grain": None, "sketch_state": "supplemented"}
-    return {"sketch_text": None, "sketch_grain": None, "sketch_state": "fallback" if state == "fallback" else "off"}
-
-
 _USAGE_COUNTS = ("input_tokens", "output_tokens", "cached_input_tokens")
 
 

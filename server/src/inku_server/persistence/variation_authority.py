@@ -848,6 +848,7 @@ class VariationAuthorityStore:
             return None
         metadata_fields = (
             "at",
+            "title",
             "catalog_id",
             "catalog_mode",
             "draw_route",

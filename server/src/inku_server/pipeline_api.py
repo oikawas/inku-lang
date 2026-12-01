@@ -595,6 +595,11 @@ class PipelineService:
             facts = inherited["inherit"]
             source_work = dict(source_work)
             source_work["core_inherit"] = facts
+            metadata = dict(source_work.get("metadata") or {})
+            for key in facts:
+                if key not in {"config", "render", "render_options", "draw_options", "completion_ranges", "laws_layers", "laws_basis"}:
+                    metadata[key] = facts[key]
+            source_work["metadata"] = metadata
             for key in ("completion_ranges", "laws_layers", "laws_basis", "image_ddl", "image_provenance"):
                 source_work.pop(key, None)
                 if facts.get(key) is not None:
@@ -604,7 +609,7 @@ class PipelineService:
         drawn = "" if kind == "image" else (_drawn_description(text) if kind == "description" else text)
         context = {"description": description, "committed_description": description, "parent": parent, "derivation_kind": "new"}
         if source_work and source_work.get("core_inherit") is not None:
-            context["core_inherit"] = source_work["core_inherit"]
+            context["core_inherit"] = {"title": source_work["core_inherit"].get("title")}
         if batch_lease is not None:
             context["batch_lease"] = batch_lease
         if kind == "image":

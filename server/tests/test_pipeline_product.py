@@ -633,7 +633,8 @@ def test_compact_delivery_preserves_authority_in_normal_history(tmp_path, monkey
     legacy_parent = db.add_item({
         "id": "legacy-parent", "user_id": "author", "at": 1,
         "input": "Old description", "ddl": "Example.Circle.", "ddl_source_origin": "legacy_expanded",
-        "score": {}, "svg": "<svg id='old-parent'/>",
+        "score": {}, "svg": "<svg id='old-parent'/>", "title": "Parent title",
+        "image_provenance": "a parent photo",
     })
     options, context = effects.prepare("author", "direct_ddl", source,
                                        {"canvas_aspect": "hd_monitor", "render_seed": "71",
@@ -715,8 +716,10 @@ def test_compact_delivery_preserves_authority_in_normal_history(tmp_path, monkey
     with db.SessionLocal() as session:
         assert (session.query(HistoryRow).count(), session.query(LineageNodeRow).count(),
                 session.get(UserAccountRow, "author").image_generation_count) == before
-    result = effects.save_result("author", snapshot, run.context, rendered)
-    replay = effects.save_result("author", snapshot, run.context, rendered)
+    with monkeypatch.context() as no_host_hash:
+        no_host_hash.setattr(db, "render_hash_for_item", lambda _item: pytest.fail("host recomputed saved hash"))
+        result = effects.save_result("author", snapshot, run.context, rendered)
+        replay = effects.save_result("author", snapshot, run.context, rendered)
     assert result["history_id"] == replay["history_id"]
     assert result["compiler_outcome"] == snapshot["delivery"]["outcome"]
     assert result["pipeline_diagnostics"] == expected_diagnostics
@@ -726,6 +729,13 @@ def test_compact_delivery_preserves_authority_in_normal_history(tmp_path, monkey
     assert item["draw_options"]["route"] == "read_and_draw"
     assert item["draw_options"]["sketch"] == item["draw_options"]["composition"] == "on"
     assert item["draw_options"] == result["draw_options"]
+    assert item["render_hash"] == result["render_hash"] == db.render_hash_for_item(item)
+    assert item["title"] == "Parent title"
+    linked = store.read_linked_history("author", result["history_id"])
+    assert linked.history.metadata["title"] == "Parent title"
+    from inku_server.pipeline_api import linked_source_work
+    child = linked_source_work(linked, "ddl_edit")
+    assert child["image_provenance"] == "a parent photo"
     response = HistoryItem.model_validate(item).model_dump()
     assert response["score"] == snapshot["delivery"]["score"]
     assert response["ddl"] == snapshot["document"]["source"]

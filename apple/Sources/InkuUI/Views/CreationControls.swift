@@ -543,7 +543,6 @@ struct CreationDisplayedProcess: View {
             if !phone { Spacer(minLength: 4) }
             if let onNewDDL {
                 Button(model.display.webCopy("ddlNewButton", "指示書を新規作成"), action: onNewDDL)
-                    .accessibilityIdentifier("ui.creation.newDDL")
                     .buttonStyle(InkuGhostButtonStyle()).disabled(disabled)
                     .inkuTooltip(model.display.tooltip("記述を介さず、指示書を直接書いて独立した作品として描画します", serverKey: "tooltipDdlNew"))
             }

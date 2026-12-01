@@ -180,7 +180,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 }
                 Section {
                     Button(display.localized("描画ログ"), action: onOpenDrawingLogs).tint(.primary).inkuFont(14)
-                        .accessibilityIdentifier("ui.settings.drawingLog")
                 } footer: {
                     Text("Build " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))
                 }
@@ -225,7 +224,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 Image(systemName: "chevron.right").inkuFont(12).foregroundStyle(.tertiary)
             }
             .contentShape(Rectangle())
-        }.accessibilityIdentifier("ui.settings.section.\(item.rawValue)")
+        }
     }
 
     private func backupLabel(_ name: String?) -> String {

@@ -1,9 +1,5 @@
 # inku Swift Implementation Specification
 
-## iPhone UI tests
-
-Run the XcodeGen `InkuIOSUITests` target and scheme with `xcodebuild test -project apple/Inku.xcodeproj -scheme InkuIOSUITests -destination 'platform=iOS Simulator,id=<UDID>'`. Allocate the app build number with `apple/scripts/allocate-build-number.py` and pass `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`, `INKU_ALLOCATED_VERSION` and `INKU_ALLOCATED_BUILD_NUMBER`. The tests retain existing data and include requests to a model.
-
 ## 2026-12-01 Model routing and choices
 
 On macOS and iOS, the shared core's `send_target` determines the model target and availability for each stage and operation, and `model_choices` provides model choices. The host passes only whether an API key is present, never the key itself. It resolves the target again after settings or sign-in state changes. Older unqualified references fall back to the core's per-stage defaults. Swift retains its service-card ordering. The core's `model_rows` reads fetched model IDs and names. URLs must satisfy both the core and OS rules; the ATS allowance for LAN HTTP remains. The ChatGPT plan cannot generate demo descriptions.

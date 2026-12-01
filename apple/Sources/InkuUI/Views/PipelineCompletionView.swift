@@ -22,7 +22,7 @@ struct PipelineCompletionView: View {
     var body: some View {
         if let review = model.patchReview {
             VStack(alignment: .leading, spacing: 8) {
-                Text(model.display.webCopy("pipelinePatchTitle", "DDLの補完候補")).inkuFont(14, weight: .semibold).accessibilityIdentifier("ui.completion.title")
+                Text(model.display.webCopy("pipelinePatchTitle", "DDLの補完候補")).inkuFont(14, weight: .semibold)
                 Text(model.display.webCopy("pipelinePatchHint", "候補を採用すると、表示されたDDLを保存します。"))
                     .inkuFont(12).foregroundStyle(.secondary)
                 ViewThatFits(in: .horizontal) {
@@ -49,7 +49,6 @@ struct PipelineCompletionView: View {
                     Button(model.display.webCopy("pipelineApprove", "この候補を採用する")) { Task { await model.approvePatch() } }
                         .buttonStyle(.borderedProminent)
                     Button(model.display.webCopy("pipelineDecline", "保存済みのDDLを保つ")) { Task { await model.declinePatch() } }
-                        .accessibilityIdentifier("ui.completion.keep")
                         .buttonStyle(InkuGhostButtonStyle())
                 }.disabled(model.isBusy)
             }.padding(12).background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 8))

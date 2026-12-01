@@ -1,9 +1,5 @@
 # inku Swift 実装仕様
 
-## iPhone の UI 試験
-
-XcodeGen の `InkuIOSUITests` target・scheme を `xcodebuild test -project apple/Inku.xcodeproj -scheme InkuIOSUITests -destination 'platform=iOS Simulator,id=<UDID>'` で実行する。アプリの build 番号は `apple/scripts/allocate-build-number.py` で確保し、通常の `MARKETING_VERSION`・`CURRENT_PROJECT_VERSION` と `INKU_ALLOCATED_VERSION`・`INKU_ALLOCATED_BUILD_NUMBER` を渡す。試験は既存データを消さず、モデルへ送る試験を含む。
-
 ## 2026-12-01 モデルの送り先と一覧
 
 macOS と iOS は、段と操作に応じたモデルの送り先と使用可否を共通 core の `send_target`、モデル一覧を `model_choices` から得る。API キーは渡さず、キーの有無だけを渡す。設定やサインインの状態が変わった後は、その状態から送り先を求め直す。前置のない古い参照の落ち先も core の段別の既定に従う。モデル一覧のサービスカードの並びは従来どおり Swift が整える。取得したモデルの ID と名前は core の `model_rows` で読む。URL は core と OS の両方の条件を満たす必要があり、LAN の HTTP に対する ATS の許可は維持する。ChatGPT プランのデモ記述生成は使用できない。

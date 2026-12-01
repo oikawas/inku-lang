@@ -91,7 +91,7 @@ struct PhoneDrawingWaitView: View {
             if wait.showsStop {
                 Button { Task { await model.stopPhoneDrawing() } } label: {
                     Text(display.localized("停止")).inkuFont(14).padding(.horizontal, 8).frame(minWidth: 44, minHeight: 44)
-                }.disabled(wait.cancelled).accessibilityIdentifier("ui.phoneDraw.stop")
+                }.disabled(wait.cancelled)
             }
         }.buttonStyle(.plain).padding(.horizontal, 6)
     }

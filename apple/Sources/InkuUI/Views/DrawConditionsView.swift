@@ -28,7 +28,6 @@ import SwiftUI
                 drawLabel(display.label("通す段", "Steps"))
                 WrappingHStack(spacing: 6) {
                     DrawSwitchChip(title: display.label("写生", "Sketch from life"), on: sketch == "on") { onSketch(sketch == "on" ? "off" : "on") }
-                        .accessibilityIdentifier("ui.conditions.sketch")
                         .inkuTooltip(display.preferences.showTooltips ? display.webCopy("tooltipInputSketch", "") : "")
                     DrawSwitchChip(title: display.label("構図・法則・配色", "Composition, laws, colors"), on: route == "stages" || composition, locked: route == "stages") { model.descriptionComposition.toggle() }
                         .inkuTooltip(display.preferences.showTooltips ? display.webCopy("tooltipInputComposition", "") : "")

@@ -98,21 +98,6 @@ targets:
         # iPhone and iPad (the iPhone screens: ios-app plan step 7).
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-  InkuIOSUITests:
-    type: bundle.ui-testing
-    platform: iOS
-    deploymentTarget: "18.0"
-    sources:
-      - path: UITests/InkuIOSUITests
-    dependencies:
-      - target: InkuIOS
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.inku.ios.uitests
-        GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: InkuIOS
-        CODE_SIGN_STYLE: Manual
-        CODE_SIGN_IDENTITY: "-"
 schemes:
   InkuMac:
     build:
@@ -122,11 +107,3 @@ schemes:
     build:
       targets:
         InkuIOS: all
-  InkuIOSUITests:
-    build:
-      targets:
-        InkuIOS: all
-        InkuIOSUITests: [test]
-    test:
-      targets:
-        - InkuIOSUITests

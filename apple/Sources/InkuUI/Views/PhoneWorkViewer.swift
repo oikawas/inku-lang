@@ -144,7 +144,6 @@ struct PhoneWorkViewer: View {
             }
             Menu { menu } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
                 .accessibilityLabel(display.localized("作品の操作"))
-                .accessibilityIdentifier("ui.work.menu")
         }.foregroundStyle(.white).padding(.horizontal, 8).background(.black.opacity(0.55))
     }
 
@@ -214,10 +213,10 @@ struct PhoneWorkViewer: View {
                 }
             }
         }
-        Button(display.webCopy("historyPreviewDetails", "作品情報")) { onInfo(work) }.accessibilityIdentifier("ui.work.information")
+        Button(display.webCopy("historyPreviewDetails", "作品情報")) { onInfo(work) }
         Button(display.localized("生成情報")) { onAction(work, "info") }.disabled(model.isBrowsingLocked || work.trashed)
         Button(lineageText.label) { onLineage(work) }.accessibilityHint(lineageText.tooltip).disabled(!permissions.canBrowse || work.lineageNodeID == nil)
-        Button(display.localized("制作で開く")) { onCreate(work) }.disabled(!permissions.canBrowse).accessibilityIdentifier("ui.work.openCreation")
+        Button(display.localized("制作で開く")) { onCreate(work) }.disabled(!permissions.canBrowse)
         SavedWorkExportMenu(model: model, count: 1, includesWorkPack: true) { onAction(work, $0) }.disabled(!permissions.canWrite)
         Button(display.localized("クリップボードにコピー")) { Task { await model.copyImage(work: work) } }.disabled(!permissions.canWrite)
         Button(display.localized("推敲の印")) { Task { await model.library.toggleRevision(work) } }.disabled(!permissions.canWrite || model.library.mutating)

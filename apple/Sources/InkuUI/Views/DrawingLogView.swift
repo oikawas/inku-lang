@@ -52,7 +52,7 @@ struct DrawingLogView: View {
                         ScrollView { details(selected).padding(14).frame(maxWidth: .infinity, alignment: .leading) }
                     }
                 } else {
-                    ScrollView { recordList }.accessibilityIdentifier("ui.drawingLog.list")
+                    ScrollView { recordList }
                 }
             } else {
                 HStack(spacing: 0) {
@@ -87,7 +87,7 @@ struct DrawingLogView: View {
                                     }.frame(maxWidth: .infinity, alignment: .leading).padding(10)
                                         .background(selectedID == record.id ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.04),
                                                     in: RoundedRectangle(cornerRadius: 8))
-                                }.buttonStyle(.plain).accessibilityIdentifier("ui.drawingLog.record.\(record.id)")
+                                }.buttonStyle(.plain)
                             }
                         }.padding(10)
     }

@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Server and Web: An operation interrupted while sending asks to be cancelled when reopened rather than sending again. A failed run no longer retains the previous picture. Uncompleted passages show their full original text.
-
 - Android: pipeline views and next actions now follow the shared core. Interrupted sends require cancellation rather than resending, and photo-to-DDL failures retain their existing messages without appending a provider cause.
 
 - Swift: drawing state and next actions now follow the shared core. A safe performance is drawn and saved before requesting DDL completion. On iPhone, this intermediate save does not finish the run, and a pending sketch remains undecided. An empty description reading uses the shared `off` state.
@@ -887,6 +885,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.449 (2026-12-01 / Build 1525)
+
+- Server and Web: An operation interrupted while sending asks to be cancelled when reopened rather than sending again. A failed run no longer retains the previous picture. Uncompleted passages show their full original text.
 
 ## v2.15.448 (2026-12-01 / Build 1524)
 

@@ -1,0 +1,2169 @@
+{
+  "schema": "inku.plugin-work-host-export.v1",
+  "cases": [
+    {
+      "id": "server-locked-dedup",
+      "request": {
+        "action": "ddl_export",
+        "ddl": "draw a line.",
+        "language": "en",
+        "definitions": [
+          {
+            "schema": "inku.macro-definition.v2",
+            "namespace": "Nature",
+            "version": "2.1.0",
+            "parameters": {
+              "leaf_count": {
+                "type": "integer",
+                "receives": "count",
+                "minimum": 1,
+                "maximum": 12,
+                "omitted": [
+                  4,
+                  5,
+                  6
+                ],
+                "counter": "flat"
+              }
+            },
+            "components": {
+              "leaf_form": {
+                "parameters": {
+                  "lean": {
+                    "type": "semantic_ref",
+                    "category": "angle"
+                  },
+                  "x": {
+                    "type": "exact_decimal",
+                    "dimension": "position_x"
+                  },
+                  "y": {
+                    "type": "exact_decimal",
+                    "dimension": "position_y"
+                  }
+                },
+                "body": [
+                  {
+                    "op": "emit",
+                    "binding": "edge_a",
+                    "fields": {
+                      "angle": {
+                        "expr": "parameter",
+                        "name": "lean"
+                      },
+                      "chord": {
+                        "expr": "exact_decimal",
+                        "value": "0.095"
+                      },
+                      "color": {
+                        "expr": "semantic_ref",
+                        "category": "color",
+                        "id": "green"
+                      },
+                      "fluctuation_amplitude": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "narrowly"
+                      },
+                      "fluctuation_quality": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "swaying"
+                      },
+                      "movement": {
+                        "expr": "semantic_ref",
+                        "category": "movement",
+                        "id": "place"
+                      },
+                      "position_x": {
+                        "expr": "parameter",
+                        "name": "x"
+                      },
+                      "position_y": {
+                        "expr": "parameter",
+                        "name": "y"
+                      },
+                      "sagitta": {
+                        "expr": "exact_decimal",
+                        "value": "0.020"
+                      },
+                      "shape": {
+                        "expr": "semantic_ref",
+                        "category": "shape",
+                        "id": "arc"
+                      },
+                      "surface": {
+                        "expr": "semantic_ref",
+                        "category": "surface",
+                        "id": "solid"
+                      },
+                      "touch": {
+                        "expr": "semantic_ref",
+                        "category": "touch",
+                        "id": "pencil"
+                      }
+                    }
+                  },
+                  {
+                    "op": "emit",
+                    "binding": "edge_b",
+                    "fields": {
+                      "chord": {
+                        "expr": "exact_decimal",
+                        "value": "0.095"
+                      },
+                      "color": {
+                        "expr": "semantic_ref",
+                        "category": "color",
+                        "id": "green"
+                      },
+                      "fluctuation_amplitude": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "narrowly"
+                      },
+                      "fluctuation_quality": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "swaying"
+                      },
+                      "movement": {
+                        "expr": "semantic_ref",
+                        "category": "movement",
+                        "id": "place"
+                      },
+                      "sagitta": {
+                        "expr": "exact_decimal",
+                        "value": "0.020"
+                      },
+                      "shape": {
+                        "expr": "semantic_ref",
+                        "category": "shape",
+                        "id": "arc"
+                      },
+                      "surface": {
+                        "expr": "semantic_ref",
+                        "category": "surface",
+                        "id": "solid"
+                      },
+                      "touch": {
+                        "expr": "semantic_ref",
+                        "category": "touch",
+                        "id": "pencil"
+                      }
+                    }
+                  },
+                  {
+                    "op": "relation",
+                    "kind": "touching",
+                    "from": "edge_a",
+                    "to": "edge_b"
+                  }
+                ]
+              }
+            },
+            "body": [
+              {
+                "op": "repeat",
+                "count": {
+                  "expr": "parameter",
+                  "name": "leaf_count"
+                },
+                "maximum": 12,
+                "index": "leaf_index",
+                "body": [
+                  {
+                    "op": "vary",
+                    "binding": "leaf_x",
+                    "domain": "wakaba_cell_x",
+                    "choices": [
+                      {
+                        "expr": "cycle",
+                        "index": {
+                          "expr": "local",
+                          "name": "leaf_index"
+                        },
+                        "items": [
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.200"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.760"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.536"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.424"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.200"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.760"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.424"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.536"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.312"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.648"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.312"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.648"
+                          }
+                        ]
+                      },
+                      {
+                        "expr": "cycle",
+                        "index": {
+                          "expr": "local",
+                          "name": "leaf_index"
+                        },
+                        "items": [
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.220"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.780"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.556"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.444"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.220"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.780"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.444"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.556"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.332"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.668"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.332"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.668"
+                          }
+                        ]
+                      },
+                      {
+                        "expr": "cycle",
+                        "index": {
+                          "expr": "local",
+                          "name": "leaf_index"
+                        },
+                        "items": [
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.240"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.800"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.576"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.464"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.240"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.800"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.464"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.576"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.352"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.688"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.352"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.688"
+                          }
+                        ]
+                      }
+                    ],
+                    "range": null,
+                    "body": [
+                      {
+                        "op": "vary",
+                        "binding": "leaf_y",
+                        "domain": "wakaba_cell_y",
+                        "choices": [
+                          {
+                            "expr": "cycle",
+                            "index": {
+                              "expr": "local",
+                              "name": "leaf_index"
+                            },
+                            "items": [
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.140"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.320"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.140"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.320"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.320"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.140"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.140"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.320"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.140"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.140"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.320"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.320"
+                              }
+                            ]
+                          },
+                          {
+                            "expr": "cycle",
+                            "index": {
+                              "expr": "local",
+                              "name": "leaf_index"
+                            },
+                            "items": [
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.160"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.340"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.160"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.340"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.340"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.160"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.160"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.340"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.160"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.160"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.340"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.340"
+                              }
+                            ]
+                          },
+                          {
+                            "expr": "cycle",
+                            "index": {
+                              "expr": "local",
+                              "name": "leaf_index"
+                            },
+                            "items": [
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.180"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.360"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.180"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.360"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.360"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.180"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.180"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.360"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.180"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.180"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.360"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.360"
+                              }
+                            ]
+                          },
+                          {
+                            "expr": "cycle",
+                            "index": {
+                              "expr": "local",
+                              "name": "leaf_index"
+                            },
+                            "items": [
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.200"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.380"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.200"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.380"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.380"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.200"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.200"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.380"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.200"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.200"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.380"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.380"
+                              }
+                            ]
+                          },
+                          {
+                            "expr": "cycle",
+                            "index": {
+                              "expr": "local",
+                              "name": "leaf_index"
+                            },
+                            "items": [
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.220"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.400"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.220"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.400"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.400"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.220"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.220"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.400"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.220"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.220"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.400"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.400"
+                              }
+                            ]
+                          }
+                        ],
+                        "range": null,
+                        "body": [
+                          {
+                            "op": "use",
+                            "component": "leaf_form",
+                            "arguments": {
+                              "lean": {
+                                "expr": "cycle",
+                                "index": {
+                                  "expr": "local",
+                                  "name": "leaf_index"
+                                },
+                                "items": [
+                                  {
+                                    "expr": "semantic_ref",
+                                    "category": "angle",
+                                    "id": "vertical"
+                                  },
+                                  {
+                                    "expr": "semantic_ref",
+                                    "category": "angle",
+                                    "id": "left_rising"
+                                  },
+                                  {
+                                    "expr": "semantic_ref",
+                                    "category": "angle",
+                                    "id": "vertical"
+                                  },
+                                  {
+                                    "expr": "semantic_ref",
+                                    "category": "angle",
+                                    "id": "rising"
+                                  },
+                                  {
+                                    "expr": "semantic_ref",
+                                    "category": "angle",
+                                    "id": "vertical"
+                                  },
+                                  {
+                                    "expr": "semantic_ref",
+                                    "category": "angle",
+                                    "id": "left_rising"
+                                  }
+                                ]
+                              },
+                              "x": {
+                                "expr": "local",
+                                "name": "leaf_x"
+                              },
+                              "y": {
+                                "expr": "local",
+                                "name": "leaf_y"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "id": "YoungLeaves",
+            "names": {
+              "ja": [
+                "若葉",
+                "わかば"
+              ],
+              "en": [
+                "young leaves",
+                "new leaves"
+              ]
+            },
+            "kind": "scene"
+          },
+          {
+            "schema": "inku.macro-definition.v2",
+            "namespace": "Nature",
+            "version": "2.1.0",
+            "parameters": {
+              "leaf_count": {
+                "type": "integer",
+                "receives": "count",
+                "minimum": 1,
+                "maximum": 12,
+                "omitted": [
+                  4,
+                  5,
+                  6
+                ],
+                "counter": "flat"
+              }
+            },
+            "components": {
+              "leaf_form": {
+                "parameters": {
+                  "lean": {
+                    "type": "semantic_ref",
+                    "category": "angle"
+                  },
+                  "x": {
+                    "type": "exact_decimal",
+                    "dimension": "position_x"
+                  },
+                  "y": {
+                    "type": "exact_decimal",
+                    "dimension": "position_y"
+                  }
+                },
+                "body": [
+                  {
+                    "op": "emit",
+                    "binding": "edge_a",
+                    "fields": {
+                      "angle": {
+                        "expr": "parameter",
+                        "name": "lean"
+                      },
+                      "chord": {
+                        "expr": "exact_decimal",
+                        "value": "0.095"
+                      },
+                      "color": {
+                        "expr": "semantic_ref",
+                        "category": "color",
+                        "id": "green"
+                      },
+                      "fluctuation_amplitude": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "narrowly"
+                      },
+                      "fluctuation_quality": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "swaying"
+                      },
+                      "movement": {
+                        "expr": "semantic_ref",
+                        "category": "movement",
+                        "id": "place"
+                      },
+                      "position_x": {
+                        "expr": "parameter",
+                        "name": "x"
+                      },
+                      "position_y": {
+                        "expr": "parameter",
+                        "name": "y"
+                      },
+                      "sagitta": {
+                        "expr": "exact_decimal",
+                        "value": "0.020"
+                      },
+                      "shape": {
+                        "expr": "semantic_ref",
+                        "category": "shape",
+                        "id": "arc"
+                      },
+                      "surface": {
+                        "expr": "semantic_ref",
+                        "category": "surface",
+                        "id": "solid"
+                      },
+                      "touch": {
+                        "expr": "semantic_ref",
+                        "category": "touch",
+                        "id": "pencil"
+                      }
+                    }
+                  },
+                  {
+                    "op": "emit",
+                    "binding": "edge_b",
+                    "fields": {
+                      "chord": {
+                        "expr": "exact_decimal",
+                        "value": "0.095"
+                      },
+                      "color": {
+                        "expr": "semantic_ref",
+                        "category": "color",
+                        "id": "green"
+                      },
+                      "fluctuation_amplitude": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "narrowly"
+                      },
+                      "fluctuation_quality": {
+                        "expr": "semantic_ref",
+                        "category": "variation",
+                        "id": "swaying"
+                      },
+                      "movement": {
+                        "expr": "semantic_ref",
+                        "category": "movement",
+                        "id": "place"
+                      },
+                      "sagitta": {
+                        "expr": "exact_decimal",
+                        "value": "0.020"
+                      },
+                      "shape": {
+                        "expr": "semantic_ref",
+                        "category": "shape",
+                        "id": "arc"
+                      },
+                      "surface": {
+                        "expr": "semantic_ref",
+                        "category": "surface",
+                        "id": "solid"
+                      },
+                      "touch": {
+                        "expr": "semantic_ref",
+                        "category": "touch",
+                        "id": "pencil"
+                      }
+                    }
+                  },
+                  {
+                    "op": "relation",
+                    "kind": "touching",
+                    "from": "edge_a",
+                    "to": "edge_b"
+                  }
+                ]
+              }
+            },
+            "body": [
+              {
+                "op": "repeat",
+                "count": {
+                  "expr": "parameter",
+                  "name": "leaf_count"
+                },
+                "maximum": 12,
+                "index": "leaf_index",
+                "body": [
+                  {
+                    "op": "vary",
+                    "binding": "leaf_x",
+                    "domain": "wakaba_cell_x",
+                    "choices": [
+                      {
+                        "expr": "cycle",
+                        "index": {
+                          "expr": "local",
+                          "name": "leaf_index"
+                        },
+                        "items": [
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.200"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.760"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.536"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.424"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.200"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.760"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.424"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.536"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.312"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.648"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.312"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.648"
+                          }
+                        ]
+                      },
+                      {
+                        "expr": "cycle",
+                        "index": {
+                          "expr": "local",
+                          "name": "leaf_index"
+                        },
+                        "items": [
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.220"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.780"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.556"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.444"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.220"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.780"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.444"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.556"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.332"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.668"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.332"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.668"
+                          }
+                        ]
+                      },
+                      {
+                        "expr": "cycle",
+                        "index": {
+                          "expr": "local",
+                          "name": "leaf_index"
+                        },
+                        "items": [
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.240"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.800"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.576"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.464"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.240"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.800"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.464"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.576"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.352"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.688"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.352"
+                          },
+                          {
+                            "expr": "exact_decimal",
+                            "value": "0.688"
+                          }
+                        ]
+                      }
+                    ],
+                    "range": null,
+                    "body": [
+                      {
+                        "op": "vary",
+                        "binding": "leaf_y",
+                        "domain": "wakaba_cell_y",
+                        "choices": [
+                          {
+                            "expr": "cycle",
+                            "index": {
+                              "expr": "local",
+                              "name": "leaf_index"
+                            },
+                            "items": [
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.140"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.320"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.140"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.320"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.320"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.140"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.140"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.320"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.140"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.140"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.320"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.320"
+                              }
+                            ]
+                          },
+                          {
+                            "expr": "cycle",
+                            "index": {
+                              "expr": "local",
+                              "name": "leaf_index"
+                            },
+                            "items": [
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.160"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.340"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.160"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.340"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.340"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.160"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.160"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.340"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.160"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.160"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.340"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.340"
+                              }
+                            ]
+                          },
+                          {
+                            "expr": "cycle",
+                            "index": {
+                              "expr": "local",
+                              "name": "leaf_index"
+                            },
+                            "items": [
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.180"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.360"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.180"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.360"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.360"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.180"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.180"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.360"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.180"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.180"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.360"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.360"
+                              }
+                            ]
+                          },
+                          {
+                            "expr": "cycle",
+                            "index": {
+                              "expr": "local",
+                              "name": "leaf_index"
+                            },
+                            "items": [
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.200"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.380"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.200"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.380"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.380"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.200"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.200"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.380"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.200"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.200"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.380"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.380"
+                              }
+                            ]
+                          },
+                          {
+                            "expr": "cycle",
+                            "index": {
+                              "expr": "local",
+                              "name": "leaf_index"
+                            },
+                            "items": [
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.220"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.400"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.220"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.400"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.400"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.220"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.220"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.400"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.220"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.220"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.400"
+                              },
+                              {
+                                "expr": "exact_decimal",
+                                "value": "0.400"
+                              }
+                            ]
+                          }
+                        ],
+                        "range": null,
+                        "body": [
+                          {
+                            "op": "use",
+                            "component": "leaf_form",
+                            "arguments": {
+                              "lean": {
+                                "expr": "cycle",
+                                "index": {
+                                  "expr": "local",
+                                  "name": "leaf_index"
+                                },
+                                "items": [
+                                  {
+                                    "expr": "semantic_ref",
+                                    "category": "angle",
+                                    "id": "vertical"
+                                  },
+                                  {
+                                    "expr": "semantic_ref",
+                                    "category": "angle",
+                                    "id": "left_rising"
+                                  },
+                                  {
+                                    "expr": "semantic_ref",
+                                    "category": "angle",
+                                    "id": "vertical"
+                                  },
+                                  {
+                                    "expr": "semantic_ref",
+                                    "category": "angle",
+                                    "id": "rising"
+                                  },
+                                  {
+                                    "expr": "semantic_ref",
+                                    "category": "angle",
+                                    "id": "vertical"
+                                  },
+                                  {
+                                    "expr": "semantic_ref",
+                                    "category": "angle",
+                                    "id": "left_rising"
+                                  }
+                                ]
+                              },
+                              "x": {
+                                "expr": "local",
+                                "name": "leaf_x"
+                              },
+                              "y": {
+                                "expr": "local",
+                                "name": "leaf_y"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "id": "YoungLeaves",
+            "names": {
+              "ja": [
+                "若葉",
+                "わかば"
+              ],
+              "en": [
+                "young leaves",
+                "new leaves"
+              ]
+            },
+            "kind": "scene"
+          }
+        ],
+        "summaries": [
+          "note",
+          "other"
+        ],
+        "locks": [
+          {
+            "qualified_name": "Nature.YoungLeaves",
+            "version": "2.1.0"
+          }
+        ],
+        "exported_from": {
+          "build_number": "test"
+        }
+      },
+      "expected_file": {
+        "schema": "inku.ddl-export.v2",
+        "saijiki": "inku.saijiki.v4",
+        "language": "en",
+        "ddl": "draw a line.",
+        "plugins": [
+          {
+            "definition": {
+              "schema": "inku.macro-definition.v2",
+              "namespace": "Nature",
+              "version": "2.1.0",
+              "parameters": {
+                "leaf_count": {
+                  "type": "integer",
+                  "receives": "count",
+                  "minimum": 1,
+                  "maximum": 12,
+                  "omitted": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "counter": "flat"
+                }
+              },
+              "components": {
+                "leaf_form": {
+                  "parameters": {
+                    "lean": {
+                      "type": "semantic_ref",
+                      "category": "angle"
+                    },
+                    "x": {
+                      "type": "exact_decimal",
+                      "dimension": "position_x"
+                    },
+                    "y": {
+                      "type": "exact_decimal",
+                      "dimension": "position_y"
+                    }
+                  },
+                  "body": [
+                    {
+                      "op": "emit",
+                      "binding": "edge_a",
+                      "fields": {
+                        "angle": {
+                          "expr": "parameter",
+                          "name": "lean"
+                        },
+                        "chord": {
+                          "expr": "exact_decimal",
+                          "value": "0.095"
+                        },
+                        "color": {
+                          "expr": "semantic_ref",
+                          "category": "color",
+                          "id": "green"
+                        },
+                        "fluctuation_amplitude": {
+                          "expr": "semantic_ref",
+                          "category": "variation",
+                          "id": "narrowly"
+                        },
+                        "fluctuation_quality": {
+                          "expr": "semantic_ref",
+                          "category": "variation",
+                          "id": "swaying"
+                        },
+                        "movement": {
+                          "expr": "semantic_ref",
+                          "category": "movement",
+                          "id": "place"
+                        },
+                        "position_x": {
+                          "expr": "parameter",
+                          "name": "x"
+                        },
+                        "position_y": {
+                          "expr": "parameter",
+                          "name": "y"
+                        },
+                        "sagitta": {
+                          "expr": "exact_decimal",
+                          "value": "0.020"
+                        },
+                        "shape": {
+                          "expr": "semantic_ref",
+                          "category": "shape",
+                          "id": "arc"
+                        },
+                        "surface": {
+                          "expr": "semantic_ref",
+                          "category": "surface",
+                          "id": "solid"
+                        },
+                        "touch": {
+                          "expr": "semantic_ref",
+                          "category": "touch",
+                          "id": "pencil"
+                        }
+                      }
+                    },
+                    {
+                      "op": "emit",
+                      "binding": "edge_b",
+                      "fields": {
+                        "chord": {
+                          "expr": "exact_decimal",
+                          "value": "0.095"
+                        },
+                        "color": {
+                          "expr": "semantic_ref",
+                          "category": "color",
+                          "id": "green"
+                        },
+                        "fluctuation_amplitude": {
+                          "expr": "semantic_ref",
+                          "category": "variation",
+                          "id": "narrowly"
+                        },
+                        "fluctuation_quality": {
+                          "expr": "semantic_ref",
+                          "category": "variation",
+                          "id": "swaying"
+                        },
+                        "movement": {
+                          "expr": "semantic_ref",
+                          "category": "movement",
+                          "id": "place"
+                        },
+                        "sagitta": {
+                          "expr": "exact_decimal",
+                          "value": "0.020"
+                        },
+                        "shape": {
+                          "expr": "semantic_ref",
+                          "category": "shape",
+                          "id": "arc"
+                        },
+                        "surface": {
+                          "expr": "semantic_ref",
+                          "category": "surface",
+                          "id": "solid"
+                        },
+                        "touch": {
+                          "expr": "semantic_ref",
+                          "category": "touch",
+                          "id": "pencil"
+                        }
+                      }
+                    },
+                    {
+                      "op": "relation",
+                      "kind": "touching",
+                      "from": "edge_a",
+                      "to": "edge_b"
+                    }
+                  ]
+                }
+              },
+              "body": [
+                {
+                  "op": "repeat",
+                  "count": {
+                    "expr": "parameter",
+                    "name": "leaf_count"
+                  },
+                  "maximum": 12,
+                  "index": "leaf_index",
+                  "body": [
+                    {
+                      "op": "vary",
+                      "binding": "leaf_x",
+                      "domain": "wakaba_cell_x",
+                      "choices": [
+                        {
+                          "expr": "cycle",
+                          "index": {
+                            "expr": "local",
+                            "name": "leaf_index"
+                          },
+                          "items": [
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.200"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.760"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.536"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.424"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.200"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.760"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.424"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.536"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.312"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.648"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.312"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.648"
+                            }
+                          ]
+                        },
+                        {
+                          "expr": "cycle",
+                          "index": {
+                            "expr": "local",
+                            "name": "leaf_index"
+                          },
+                          "items": [
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.220"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.780"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.556"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.444"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.220"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.780"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.444"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.556"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.332"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.668"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.332"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.668"
+                            }
+                          ]
+                        },
+                        {
+                          "expr": "cycle",
+                          "index": {
+                            "expr": "local",
+                            "name": "leaf_index"
+                          },
+                          "items": [
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.240"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.800"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.576"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.464"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.240"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.800"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.464"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.576"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.352"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.688"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.352"
+                            },
+                            {
+                              "expr": "exact_decimal",
+                              "value": "0.688"
+                            }
+                          ]
+                        }
+                      ],
+                      "range": null,
+                      "body": [
+                        {
+                          "op": "vary",
+                          "binding": "leaf_y",
+                          "domain": "wakaba_cell_y",
+                          "choices": [
+                            {
+                              "expr": "cycle",
+                              "index": {
+                                "expr": "local",
+                                "name": "leaf_index"
+                              },
+                              "items": [
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.140"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.320"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.140"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.320"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.320"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.140"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.140"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.320"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.140"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.140"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.320"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.320"
+                                }
+                              ]
+                            },
+                            {
+                              "expr": "cycle",
+                              "index": {
+                                "expr": "local",
+                                "name": "leaf_index"
+                              },
+                              "items": [
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.160"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.340"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.160"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.340"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.340"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.160"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.160"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.340"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.160"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.160"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.340"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.340"
+                                }
+                              ]
+                            },
+                            {
+                              "expr": "cycle",
+                              "index": {
+                                "expr": "local",
+                                "name": "leaf_index"
+                              },
+                              "items": [
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.180"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.360"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.180"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.360"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.360"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.180"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.180"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.360"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.180"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.180"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.360"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.360"
+                                }
+                              ]
+                            },
+                            {
+                              "expr": "cycle",
+                              "index": {
+                                "expr": "local",
+                                "name": "leaf_index"
+                              },
+                              "items": [
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.200"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.380"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.200"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.380"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.380"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.200"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.200"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.380"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.200"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.200"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.380"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.380"
+                                }
+                              ]
+                            },
+                            {
+                              "expr": "cycle",
+                              "index": {
+                                "expr": "local",
+                                "name": "leaf_index"
+                              },
+                              "items": [
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.220"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.400"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.220"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.400"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.400"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.220"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.220"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.400"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.220"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.220"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.400"
+                                },
+                                {
+                                  "expr": "exact_decimal",
+                                  "value": "0.400"
+                                }
+                              ]
+                            }
+                          ],
+                          "range": null,
+                          "body": [
+                            {
+                              "op": "use",
+                              "component": "leaf_form",
+                              "arguments": {
+                                "lean": {
+                                  "expr": "cycle",
+                                  "index": {
+                                    "expr": "local",
+                                    "name": "leaf_index"
+                                  },
+                                  "items": [
+                                    {
+                                      "expr": "semantic_ref",
+                                      "category": "angle",
+                                      "id": "vertical"
+                                    },
+                                    {
+                                      "expr": "semantic_ref",
+                                      "category": "angle",
+                                      "id": "left_rising"
+                                    },
+                                    {
+                                      "expr": "semantic_ref",
+                                      "category": "angle",
+                                      "id": "vertical"
+                                    },
+                                    {
+                                      "expr": "semantic_ref",
+                                      "category": "angle",
+                                      "id": "rising"
+                                    },
+                                    {
+                                      "expr": "semantic_ref",
+                                      "category": "angle",
+                                      "id": "vertical"
+                                    },
+                                    {
+                                      "expr": "semantic_ref",
+                                      "category": "angle",
+                                      "id": "left_rising"
+                                    }
+                                  ]
+                                },
+                                "x": {
+                                  "expr": "local",
+                                  "name": "leaf_x"
+                                },
+                                "y": {
+                                  "expr": "local",
+                                  "name": "leaf_y"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "id": "YoungLeaves",
+              "names": {
+                "ja": [
+                  "若葉",
+                  "わかば"
+                ],
+                "en": [
+                  "young leaves",
+                  "new leaves"
+                ]
+              },
+              "kind": "scene"
+            },
+            "note": "note"
+          }
+        ],
+        "exported_from": {
+          "build_number": "test"
+        }
+      }
+    }
+  ]
+}

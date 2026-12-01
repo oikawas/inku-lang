@@ -1,0 +1,15 @@
+{
+  "schema": "inku.plugin-work-cases.v1",
+  "cases": [
+    {"id":"export-empty", "request":{"action":"ddl_export","ddl":"draw a line.","language":"en","definitions":[],"summaries":[],"locks":[],"exported_from":{"build_number":"test"}}, "at":{"/outcome":"ok","/file/schema":"inku.ddl-export.v2","/file/saijiki":"inku.saijiki.v4","/file/ddl":"draw a line.","/file/plugins":[],"/file/exported_from/build_number":"test"}},
+    {"id":"plain-ddl", "request":{"action":"ddl_import","text":"draw a line."}, "at":{"/outcome":"ok","/ddl":"draw a line.","/plugins":[],"/names":[]}},
+    {"id":"v1-rejected", "request":{"action":"ddl_import","text":"{\"schema\":\"inku.ddl-export.v1\"}"}, "at":{"/outcome":"refused","/reason":"ddl_export_requires_v2"}},
+    {"id":"v4-empty", "request":{"action":"ddl_import","text":"{\"schema\":\"inku.ddl-export.v2\",\"saijiki\":\"inku.saijiki.v4\",\"ddl\":\"draw a line.\",\"plugins\":[]}"}, "at":{"/outcome":"ok","/ddl":"draw a line.","/plugins":[],"/migrated_edits":null}},
+    {"id":"unknown-edition", "request":{"action":"ddl_import","text":"{\"schema\":\"inku.ddl-export.v2\",\"saijiki\":\"inku.saijiki.v9\",\"ddl\":\"x\"}"}, "at":{"/outcome":"refused","/reason":"edition_unknown"}},
+    {"id":"invalid-definition", "request":{"action":"ddl_import","text":"{\"schema\":\"inku.ddl-export.v2\",\"saijiki\":\"inku.saijiki.v4\",\"ddl\":\"x\",\"plugins\":[{\"definition\":{}}]}"}, "at":{"/outcome":"refused","/reason":"ddl_export_invalid_plugin"}},
+    {"id":"missing-ddl", "request":{"action":"ddl_import","text":"{\"schema\":\"inku.ddl-export.v2\",\"saijiki\":\"inku.saijiki.v4\"}"}, "at":{"/outcome":"refused","/reason":"ddl_export_without_ddl"}},
+    {"id":"new-empty-catalog", "request":{"action":"work_plugin_context","work_kind":"new","language":"en","disabled_packages":["Nature.leaves"],"manifest":{"kind":"description","language":"en","catalog":{"id":"default","mode":"fixed"},"render_seed":"42","composition_read":true,"route":"stages","reads_images":false}}, "at":{"/outcome":"ok","/definitions":[],"/summaries":[],"/locks":[],"/enabled":[]}},
+    {"id":"saved-empty", "request":{"action":"work_plugin_context","work_kind":"saved","language":"en","disabled_packages":["Nature.leaves"],"context_bytes":"{\"config\":{\"definitions\":[],\"macro_summaries\":[],\"compiler\":null},\"document\":{\"macro_locks\":[]}}"}, "at":{"/outcome":"ok","/definitions":[],"/summaries":[],"/locks":[],"/compiler":null,"/enabled":[]}},
+    {"id":"invalid-context", "request":{"action":"work_plugin_context","work_kind":"saved","language":"en","context_bytes":"not-json"}, "at":{"/outcome":"refused","/reason":"context_bytes"}}
+  ]
+}

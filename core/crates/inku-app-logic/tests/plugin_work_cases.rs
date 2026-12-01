@@ -1,0 +1,170 @@
+//! Shared cases are addressed through the existing saved-work JSON boundary.
+use inku_app_logic::saved_work_bytes;
+use serde_json::{Value, json};
+
+fn ask(request: Value) -> Value {
+    serde_json::from_slice(&saved_work_bytes(&serde_json::to_vec(&request).unwrap())).unwrap()
+}
+
+fn bundled_word() -> (Value, Value) {
+    let package: Value = serde_json::from_str(inku_ddl::NATURE_LEAVES_V2_JSON).unwrap();
+    let definition = package["words"][0]["definition"].clone();
+    let parsed = inku_ddl::MacroDefinition::from_json(&definition.to_string()).unwrap();
+    let identity = parsed.identity().unwrap();
+    let lock = json!({"qualified_name":identity.qualified_name(),"version":identity.version(),"digest":format!("sha256:{}",identity.full_digest_hex())});
+    (definition, lock)
+}
+
+#[test]
+fn shared_plugin_work_cases() {
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../../../persistence/fixtures/plugin-work-cases.json"
+    ))
+    .unwrap();
+    assert_eq!(fixture["schema"], "inku.plugin-work-cases.v1");
+    for case in fixture["cases"].as_array().unwrap() {
+        let answer: Value = serde_json::from_slice(&saved_work_bytes(
+            &serde_json::to_vec(&case["request"]).unwrap(),
+        ))
+        .unwrap();
+        for (pointer, expected) in case["at"].as_object().unwrap() {
+            assert_eq!(
+                answer.pointer(pointer),
+                Some(expected),
+                "{} {pointer}: {answer}",
+                case["id"]
+            );
+        }
+    }
+}
+
+#[test]
+fn server_export_for_the_same_locked_work() {
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../../../persistence/fixtures/plugin-work-host-export.json"
+    ))
+    .unwrap();
+    for case in fixture["cases"].as_array().unwrap() {
+        let answer = ask(case["request"].clone());
+        assert_eq!(answer["outcome"], "ok", "{answer}");
+        assert_eq!(answer["file"], case["expected_file"]);
+    }
+}
+
+#[test]
+fn locked_definitions_are_exported_once_and_imported_as_a_whole() {
+    let (definition, lock) = bundled_word();
+    let exported = ask(
+        json!({"action":"ddl_export","ddl":"draw a line.","language":"en",
+        "definitions":[definition,definition],"summaries":["note","duplicate"],"locks":[lock]}),
+    );
+    assert_eq!(exported["outcome"], "ok");
+    assert_eq!(exported["file"]["plugins"].as_array().unwrap().len(), 1);
+    assert_eq!(exported["file"]["plugins"][0]["note"], "note");
+    let imported = ask(json!({"action":"ddl_import","text":exported["file"].to_string()}));
+    assert_eq!(imported["outcome"], "ok", "{imported}");
+    assert_eq!(imported["plugins"][0]["definition"], definition);
+    let mut file = exported["file"].clone();
+    file["plugins"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"definition":{},"note":""}));
+    let refused = ask(json!({"action":"ddl_import","text":file.to_string()}));
+    assert_eq!(refused["outcome"], "refused");
+    assert!(refused.get("plugins").is_none());
+}
+
+#[test]
+fn saved_picture_requires_current_digest_and_saved_lock_enables_word() {
+    let (definition, mut lock) = bundled_word();
+    let name = lock["qualified_name"].as_str().unwrap().to_owned();
+    let context = |lock: &Value| {
+        json!({"config":{"definitions":[definition],"macro_summaries":["note"],"compiler":null},"document":{"macro_locks":[lock]}}).to_string()
+    };
+    let matching = ask(
+        json!({"action":"work_plugin_context","work_kind":"saved","language":"ja","context_bytes":context(&lock)}),
+    );
+    assert_eq!(matching["outcome"], "ok", "{matching}");
+    assert_eq!(matching["pictures_allowed"][&name], true);
+    lock["digest"] = json!(format!("sha256:{}", "0".repeat(64)));
+    let changed = ask(
+        json!({"action":"work_plugin_context","work_kind":"saved","language":"ja","context_bytes":context(&lock)}),
+    );
+    assert_eq!(changed["pictures_allowed"][&name], false);
+    let disabled = ask(
+        json!({"action":"work_plugin_context","work_kind":"saved","language":"ja","disabled_packages":["Nature.leaves"],"context_bytes":context(&lock)}),
+    );
+    assert!(
+        disabled["enabled"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(name))
+    );
+    assert_eq!(disabled["pictures_allowed"][&name], false);
+}
+
+#[test]
+fn old_editions_migrate_and_unknown_editions_refuse() {
+    for edition in [None, Some("inku.saijiki.v2"), Some("inku.saijiki.v3")] {
+        let mut file = json!({"schema":"inku.ddl-export.v2","ddl":"draw a line.","language":"en","plugins":[]});
+        if let Some(edition) = edition {
+            file["saijiki"] = json!(edition);
+        }
+        let answer = ask(json!({"action":"ddl_import","text":file.to_string()}));
+        assert_eq!(answer["outcome"], "ok", "{edition:?}: {answer}");
+    }
+}
+
+fn manifest() -> Value {
+    json!({"action":"pipeline_manifest","kind":"description","language":"en",
+        "catalog":{"id":"default","mode":"fixed"},"render_seed":"42",
+        "composition_read":true,"route":"stages","reads_images":false})
+}
+
+#[test]
+fn description_redraw_reresolves_but_direct_ddl_keeps_the_old_catalog() {
+    let (definition, lock) = bundled_word();
+    let initial = ask(manifest());
+    assert_eq!(initial["outcome"], "ok");
+    let mut config = initial["config"].clone();
+    config["definitions"] = json!([definition]);
+    config["macro_summaries"] = json!(["old"]);
+    let context = json!({"config":config,"document":{"macro_locks":[lock]}}).to_string();
+    let retained = ask(
+        json!({"action":"work_plugin_context","work_kind":"saved","language":"en",
+        "disabled_packages":["Nature.leaves"],"context_bytes":context}),
+    );
+    assert_eq!(retained["outcome"], "ok", "{retained}");
+    assert_eq!(retained["summaries"], json!(["old"]));
+    let redrawn = ask(
+        json!({"action":"work_plugin_context","work_kind":"saved","draw_kind":"description","language":"en",
+        "disabled_packages":["Nature.leaves"],"context_bytes":context,"manifest":manifest()}),
+    );
+    assert_eq!(redrawn["outcome"], "ok", "{redrawn}");
+    assert_eq!(redrawn["definitions"], json!([]));
+    assert_eq!(redrawn["locks"], json!([]));
+}
+
+#[test]
+fn imported_winner_reports_content_difference_and_duplicates_refuse() {
+    let (mut definition, _) = bundled_word();
+    definition["version"] = json!("9.0.0");
+    let answer = ask(
+        json!({"action":"work_plugin_context","work_kind":"new","language":"en","manifest":manifest(),
+        "imported":[{"definition":definition,"note":""}]}),
+    );
+    assert_eq!(answer["outcome"], "ok", "{answer}");
+    assert!(
+        answer["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|d| d["reason"] == "imported_plugin_differs_from_installed")
+    );
+    let file = json!({"schema":"inku.ddl-export.v2","saijiki":"inku.saijiki.v4","ddl":"x",
+        "plugins":[{"definition":definition},{"definition":definition}]});
+    assert_eq!(
+        ask(json!({"action":"ddl_import","text":file.to_string()}))["outcome"],
+        "refused"
+    );
+}

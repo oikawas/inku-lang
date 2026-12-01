@@ -180,6 +180,9 @@ fn dispatch(input: &[u8]) -> Check<Value> {
         "library_search_plan" => library_search_plan(&request),
         "library_search_text" => library_search_text(&request),
         "lineage_window" => crate::lineage_window::answer(&request).map_err(invalid),
+        "work_plugin_context" | "ddl_export" | "ddl_import" => {
+            crate::plugin_work::answer(action, &request).map_err(invalid)
+        }
         _ => match crate::shipping_defaults::answer(action, &request) {
             Some(answer) => answer.map_err(|refused| refuse(refused.code, refused.reason)),
             None => Err(invalid("action")),

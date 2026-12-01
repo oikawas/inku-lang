@@ -13,4 +13,5 @@ inku（インク）は、短い一文から抽象的なベクター描画を生�
 制作者
 
 Shinichiro Oikawa
-日本語と英語の仕様、参照実装、Web UI、CLI を設計・実装しています。
+日本語と英語の仕様、共有 Rust コア、参照実装、Web UI、CLI、
+Android および macOS / iPadOS / iOS アプリを設計・実装しています。

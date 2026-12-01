@@ -71,11 +71,11 @@
 - Android担当が2026-09-25に、`NativeRenderDeviceTest`を、build時に同じcommitのhost core（`core/crates/inku-render-android/examples/render-parity-expected.rs`）が作るSVG・engine identity・renderer referenceとの比較へ改めた（`ddb1e19a`）。凍結corpusはScore入力とraster入力にだけ使う。Android担当の報告では、Pixel 9のsafe runnerで2件が通過した。
 - 判定: **解消済み**。
 
-### F-12 hole補完のAPI testの偽provider（解消）
+### F-12 hole 補完の API テストの偽プロバイダー（解消）
 
-- `server/tests/test_pipeline_api.py::test_managed_api_persists_approved_patch_reload_and_legacy_fork`の偽providerは、hole補完要求の本文から`base_source_digest`等を読んで応答する。
-- 現行のhole補完prompt（`inku.visible-ddl-hole-completion-prompt.v5`）はdigestやbyte位置をproviderへ渡さない（`SPEC.ja.md` §12.7.1）。このtestは修正前のcommit（`f910a11e`）でも`KeyError: 'base_source_digest'`で失敗する。
-- 2026-09-25に、偽providerがv3の形（短いID `h1` ごとの`proposed`と置換文）で答え、promptがv3であることを確かめるよう直した。あわせて、承認待ちの時点で独立した描画（赤い円）のScoreが`complete_with_omissions`として残ることを確かめる検査へ改めた（旧testは承認待ちでScoreが無いことを期待していた）。
+- `server/tests/test_pipeline_api.py::test_managed_api_persists_approved_patch_reload_and_legacy_fork` の偽プロバイダーは、hole 補完要求の本文から `base_source_digest` 等を読んで応答していた。
+- 当時の hole 補完プロンプト（`inku.visible-ddl-hole-completion-prompt.v3`、現行は `v5`）はダイジェストやバイト位置をプロバイダーへ渡さない（`SPEC.ja.md` §12.7.1）。このテストは修正前のコミット（`f910a11e`）でも `KeyError: 'base_source_digest'` で失敗していた。
+- 2026-09-25 に、偽プロバイダーが当時の v3 の形（短い ID `h1` ごとの `proposed` と置換文）で答え、プロンプトが v3 であることを確かめるよう直した（その後のプロンプト改版に伴い、テストも現行の v5 へ追従している）。あわせて、承認待ちの時点で独立した描画（赤い円）の Score が `complete_with_omissions` として残ることを確かめる検査へ改めた（旧テストは承認待ちで Score が無いことを期待していた）。
 - 判定: **解消済み**。
 
 ### F-13 Project Contextの版の表と古い記述（解消）
@@ -85,48 +85,48 @@
 - 同日、作者の裁定（正本を名指す形に直す）で、版の表のRender Engine・DDL・Android・Pythonパッケージの行を、アプリの行と同じく値を写さずに正本の定数を名指す形へ改め、現在の値は版の一覧が持つと書き足した。用語の「Render Engine 66」から数を外し、Androidの節を「`dh1`・`rh3`の計算は共有coreへ尋ねる」へ直した。版の一覧は「現在」の列を持つ決まりなので、値を2.15.240へ直した。英語版も同じように直した。
 - 判定: **解消済み**。
 
-### F-14 Project ContextのScore版と歳時記の記述（解消）
+### F-14 Project Context の Score 版と歳時記の記述（解消）
 
-- `PROJECT_CONTEXT.ja.md`は、pipelineの図と「Scoreと資源」の項で、compactの基準0.10に対して鏡写しを持つ作品だけが0.15を要ると記していた。実装の`ScoreVersion`（`schema.py`）は0.22.0までを持ち、lowererは使う表現に応じて0.11〜0.22を選ぶ。
-- 同じ文書は歳時記を10カテゴリ、`おもて`を11語と記していたが、共有asset（`saijiki-v2.json`）は15のカテゴリと関係（あいだ）を持ち、`おもて`は9語である。`SPEC.ja.md` §7.5は16カテゴリと記す。英語版も同じだった。
-- F-13を直すときに見つけ、2026-10-24に作者の裁定（正本を名指す形に直す）で直した。Score版の2か所は「使う表現に応じてそれ以降の版」とし、版の範囲は`ScoreVersion`、規則はSPEC §18と名指した。歳時記の文はカテゴリ数と語数を写さず、共有assetが持つと書いた。英語版も同じように直した。
+- `PROJECT_CONTEXT.ja.md` は、パイプラインの図と「Score と資源」の項で、compact の基準 0.10 に対して鏡写しを持つ作品だけが 0.15 を要ると記していた。2026-10-24 当時の実装の `ScoreVersion`（`schema.py`）は 0.22.0 までを持ち（現行は 0.24.0 まで）、lowerer は使う表現に応じて 0.11 以降を選ぶ。
+- 同じ文書は歳時記を 10 カテゴリ、`おもて` を 11 語と記していたが、2026-10-24 当時の共有アセット（`saijiki-v2.json`。現行の正本は `saijiki-v4.json`）は 15 のカテゴリと関係（あいだ）を持ち、`おもて` は 9 語だった。`SPEC.ja.md` §7.5 は 16 カテゴリと記す。英語版も同じだった。
+- F-13 を直すときに見つけ、2026-10-24 に作者の裁定（正本を名指す形に直す）で直した。Score 版の 2 か所は「使う表現に応じてそれ以降の版」とし、版の範囲は `ScoreVersion`、規則は SPEC §18 と名指した。歳時記の文はカテゴリ数と語数を写さず、共有アセットが持つと書いた。英語版も同じように直した。
 - 判定: **解消済み**。
 
 ## 文書間で注意が必要な語
 
-- SPECの「Rendererは非決定的」「同じScoreから違うSVG」は、render seedを変えた演奏の説明である。Project Contextと実装の契約は「同じScore + 同じseed + 同じ描画条件は同じ作品」。本群は後者を再現性の表現に使う。
-- `SPEC.ja.md` の文書Version `v1.92.0` とapp version `v2.15.244` は別namespaceとして記録した。これ自体を不一致とは判定しない。
-- 「Stage 2」は、旧実装ではDDLからScoreを作るLLM段を指し、現行ではknown holeへの可視patch候補だけを作るLLM段を指す。Scoreの構造化は共有Rustのlowererが行う。
-- 「coerce」は旧Score互換の文脈（`coerce_saved_score`）と保存済み観測記録（`coerce/observability.py`）にだけ残り、新作の生成段ではない。
-- 「写生」は、旧Stage 0.5（記述の代わりに写生文を後段へ渡す層）と、現行の任意effect（記述の横に場所と光を補う）で意味が異なる。旧作品の`fine` / `coarse`は前者の記録である。
+- SPEC の「Renderer は非決定的」「同じ Score から違う SVG」は、render seed を変えた演奏の説明である。Project Context と実装の契約は「同じ Score + 同じシード + 同じ描画条件は同じ作品」。本群は後者を再現性の表現に使う。
+- `SPEC.ja.md` の文書バージョン `v1.92.0` とアプリ版 `v2.15.452` は別名前空間として記録した。これ自体を不一致とは判定しない。
+- 2026-11-04 に工程名が改称された。旧「Stage 1」は型で描くの「型を埋める」、旧「Stage 1.5」は「中間フィルタ」、旧「Stage 2」は「補完」と呼ぶ。あわせて、言葉で描く（`description_ddl`、SPEC §12.6.7）の工程として「書く」と「見比べ」が加わっている。旧実装の「Stage 2」は DDL から Score を作る LLM 段を指したが、現行の「補完」は known hole への可視パッチ候補だけを作る LLM 段を指す。Score の構造化は共有 Rust の lowerer が行う。
+- 「coerce」は旧 Score 互換の文脈（`coerce_saved_score`）と保存済み観測記録（`coerce/observability.py`）にだけ残り、新作の制作段ではない。
+- 「写生」（英語は必ず `Sketch from life`、単独の `Sketch` は使わない）は、旧 Stage 0.5（記述の代わりに写生文を後段へ渡す層）と、現行の任意 effect（記述の横に場所と光を補う）で意味が異なる。旧作品の `fine` / `coarse` は前者の記録である。
 
 ## 集中が疑われる箇所
 
 ### C-01 `web/src/routes/+page.svelte`
 
-Session、current-workのsubmit/replay/stop、Batch/Demoの非同期lifecycle、refinement orchestrationとtarget identity、Settings管理slice、最大のCanvas/Settings view、共有pipelineの実行viewにはroute-instanceまたはfocused ownerができた。pageはroute lifecycle、modal/view state、component配線、history/lineageのcross-owner action、DDL編集からpipelineへの受け渡し、短い表示用projectionを保持する。composition seamではあるが、高変更workflowのcanonical writerではなくなった。
+セッション、現在作品の送信・再実行・停止、バッチ・デモの非同期ライフサイクル、推敲オーケストレーションと対象同一性、設定管理スライス、最大のキャンバス・設定画面、共有パイプラインの実行画面にはルート単位または責務特化のオーナーができた。ページはルートライフサイクル、モーダル／表示状態、コンポーネント配線、履歴・系譜の横断操作、DDL 編集からパイプラインへの受け渡し、短い表示用投影を保持する。合成の継ぎ目ではあるが、高変更ワークフローの正本ライターではなくなった。
 
-残る行数だけではowner違反を示さない。次の分割は、同じ変更理由が複数ownerを横断する、mutable stateが二重化する、または非同期failure境界がpageへ戻る場合にだけ検討する。
+残る行数だけではオーナー違反を示さない。次の分割は、同じ変更理由が複数オーナーを横断する、可変状態が二重化する、または非同期の失敗境界がページへ戻る場合にだけ検討する。
 
 ### C-02 `server/src/inku_server/db.py`
 
-現在の`db.py`はpublic compatibility／composition façadeである。schema宣言、version付きstartup、legacy column coordination、baseline callback、backup、auth、settings、history、lineage、search、variation authorityの実装ownerは`persistence/`配下へ分かれ、façadeはlive dependencyの組み立てと既存import名の委譲を担う。
+現在の `db.py` は公開互換・合成ファサードである。スキーマ宣言、版付き起動、旧列調整、ベースラインコールバック、バックアップ、認証、設定、履歴、検索、系譜、variation authority の実装オーナーは `persistence/` 配下へ分かれ、ファサードは稼働時依存の組み立てと既存 import 名の委譲を担う。
 
-残る行数やcompatibility re-exportだけではowner違反を示さない。今後の縮小はreaderがゼロと証明されたwrapperだけを対象にし、公開importやcall-time compositionを行数目的で消さない。
+残る行数や互換再エクスポートだけではオーナー違反を示さない。今後の縮小は読み手がゼロと証明されたラッパーだけを対象にし、公開 import や呼び出し時合成を行数目的で消さない。
 
-### C-03 共有coreの大きいmodule
+### C-03 共有コアの大きいモジュール
 
-旧`api_core/routers/render.py`の集中はcutoverで解け、routerは互換投影と旧Score再演の入口だけになった。変更の交差点は共有coreへ移っている。`inku-ddl/src/score_lowering.rs`（約8700行）、`semantic_association.rs`（約5200行）と`compiler_lock.rs`（約4800行）、`inku-pipeline/src/laws.rs`（約6200行）、`colors.rs`（約5200行）、`machine.rs`（約4200行。画像の段は`machine/image.rs`の約1000行に分けた）が大きく、Server側では`pipeline_product.py:ProductPipelineEffects`が準備・provider・render option・保存・再演の5つのhost責任を1 classに持つ。
+旧 `api_core/routers/render.py` の集中は cutover で解け、ルーターは互換投影と旧 Score 再演の入口だけになった。変更の交差点は共有コアへ移っている。`inku-ddl/src/score_lowering.rs`（約 9300 行）、`semantic_association.rs`（約 5300 行）と `compiler_lock.rs`（約 4800 行）、`inku-pipeline/src/laws.rs`（約 6400 行）、`colors.rs`（約 6100 行）、`machine.rs`（約 5200 行。画像の段は `machine/image.rs` の約 920 行に分けた）が大きく、サーバー側では `pipeline_product.py:ProductPipelineEffects` が準備・プロバイダー・描画オプション・保存・再演の 5 つのホスト責任を 1 クラスに持つ。
 
-行数だけではowner違反を示さない。分割は、独立した変更理由が同じmoduleで衝突する場合にだけ検討する。
+行数だけではオーナー違反を示さない。分割は、独立した変更理由が同じモジュールで衝突する場合にだけ検討する。
 
 ## 実装から確認できなかったこと
 
-- 実配備中のprocess、DB backend、queue利用率、backup/log/outputの実設定値。秘密・実環境を読まない境界のため未確認。
-- 外部LLM providerの現在の到達性、model availability、latency。静的provider routingだけを確認した。
-- Redis rate limiterが実配備で有効か。`INKU_REDIS_URL`の値を読んでいない。
-- Compose imageの現在の稼働状態とvolume persistence。設定は確認したが起動していない。
-- Mermaid図の実際の表示。本書群の全44図はmermaid 11のparserで構文を確認したが、GitHub／Gitea上の表示は確認していない。
+- 実配備中のプロセス、DB バックエンド、キュー利用率、バックアップ・ログ・出力の実設定値。秘密・実環境を読まない境界のため未確認。
+- 外部 LLM プロバイダーの現在の到達性、モデル利用可否、レイテンシ。静的プロバイダールーティングだけを確認した。
+- Redis レートリミッターが実配備で有効か。`INKU_REDIS_URL` の値を読んでいない。
+- Compose イメージの現在の稼働状態とボリューム永続性。設定は確認したが起動していない。
+- Mermaid 図の実際の表示。本書群の全 44 図（日英各 22 図）は mermaid 11 のパーサーで構文を確認したが、GitHub／Gitea 上の表示は確認していない。
 
 ## 仕様だけに基づく部分
 

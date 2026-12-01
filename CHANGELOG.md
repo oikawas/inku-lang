@@ -899,6 +899,7 @@ Saved works also offer random or Vision autonomous refinement. The author sets t
 ## v2.15.453 (2026-12-01 / Build 1529)
 
 - Server: SVG final size and intermediate output budget refusals now come from the shared core, retaining the existing size-limit response. Image review continues to report an undrawn result.
+- Documentation: audited architecture, specifications, guides, and related material against the current implementation and aligned the Japanese and English descriptions.
 
 ## v2.15.452 (2026-12-01 / Build 1528)
 

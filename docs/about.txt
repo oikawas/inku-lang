@@ -17,4 +17,5 @@ Creator
 
 Shinichiro Oikawa
 Designs and implements the Japanese and English specifications,
-the reference implementation, the web UI, and the CLI.
+the shared Rust core, the reference implementation, the web UI,
+the CLI, and the Android, macOS, iPadOS, and iOS apps.

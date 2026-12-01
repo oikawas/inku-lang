@@ -1,4 +1,4 @@
-# inku Changelog — v0.1 through v1.71 (2026-04-02 to 2026-05)
+# inku Changelog — v0.1 through v1.71 (2026-04-02 to 2026-07-08)
 
 **Archive.** The current history is [../../CHANGELOG.md](../../CHANGELOG.md).
 The canonical Japanese archive for the same range is

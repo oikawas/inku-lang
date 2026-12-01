@@ -25,7 +25,7 @@ INKU_CHATGPT_PLAN_ENABLED=1 INKU_DEVELOPER_MODE=1 \
   uv run --frozen --no-sync inku-chatgpt serve --host 127.0.0.1 --port 8100
 ```
 
-Choose “Sign in to ChatGPT” in Sign in with ChatGPT settings, sign in and grant permission. The callback is `http://127.0.0.1:<port>/auth/callback` on that PC. The return page follows the settings language and distinguishes completed authorization from failure. Declining, cancelling or exceeding five minutes fails. If a popup is blocked, open “Open the sign-in page again” on screen. Startup uses one worker without reload; direct uvicorn startup and local LAN binding do not enable it. After authorization, configure published models as described under Profiles, models and usage below, then select a shared Stage 1/2 drawing model. [Sign-in procedure](https://developers.openai.com/siwc/token-sharing-open-source/sign-in)
+Choose “Sign in to ChatGPT” in Sign in with ChatGPT settings, sign in and grant permission. The callback is `http://127.0.0.1:<port>/auth/callback` on that PC. The return page follows the settings language and distinguishes completed authorization from failure. Declining, cancelling or exceeding five minutes fails. If a popup is blocked, open “Open the sign-in page again” on screen. Startup uses one worker without reload; direct uvicorn startup and local LAN binding do not enable it. After authorization, configure published models as described under Registrations, models and usage below, then select a drawing model. [Sign-in procedure](https://developers.openai.com/siwc/token-sharing-open-source/sign-in)
 
 ## Connect a self-hosted installation on another host
 
@@ -110,7 +110,7 @@ Recipient/import verify the DB owner and configured mode; a CLI invocation does 
 
 After connecting, follow the guide to Open Model settings. Select Sign in with ChatGPT in Settings → Models, then Select models → Fetch model list. Check the retrieved count and names, select models to publish and Save. This is the same dialog as other providers, but publication applies only to the connected owner. No API key or endpoint URL is configured. Empty catalogs and failures show a reason. Existing connections also need to save this publication choice once.
 
-Then open the drawing model picker and choose one Sign in with ChatGPT model for Stage 1/2. Fetching alone neither publishes nor selects models. Ordinary users manage only their own ChatGPT models; administrators also retain shared provider administration.
+Then open the drawing model picker and choose one Sign in with ChatGPT drawing model. Fetching alone neither publishes nor selects models. Ordinary users manage only their own ChatGPT models; administrators also retain shared provider administration.
 
 On the Description tab, the Manage usage link to the right of the model name opens ChatGPT usage settings in a new tab. The Using ChatGPT plan notice and the separate Manage usage link that sat below the paint button are removed. An unavailable selected model still shows a warning.
 
@@ -122,9 +122,9 @@ Models with `models[].visibility=list` retain OpenAI's order and `display_name`;
 
 Supplementary messages may accompany the required completed function call; only its arguments are used. Message text is never interpreted as pipeline JSON. A drawing function-call format mismatch requests response diagnostics, rather than reauthorization.
 
-Quota blocks subsequent requests for that registration. “Manage usage” opens ChatGPT usage settings; choose “Retry” after recovery. A 401/403 alone does not delete tokens. Authorization, quota, unsupported capabilities and temporary transport errors remain distinct. [Models and inference](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference), [recovery](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery).
+Quota blocks subsequent requests for that registration. “Manage usage” opens ChatGPT usage settings; choose “Check usage and retry” after recovery. A 401/403 alone does not delete tokens. Authorization, quota, unsupported capabilities and temporary transport errors remain distinct. [Models and inference](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference), [recovery](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery).
 
-## Generation and sign-out
+## Painting and sign-out
 
 Sketch text, catalog selection, description-to-DDL, composition reading, the laws stage, the color stage and visible-hole completion use one drawing model. The composition reading accepts `read_composition`, the laws stage `choose_laws` and the color stage `choose_colors`; each records observation time and usage under `composition`, `laws` and `colors`, separately from Stage 1. Shared Rust decides the default fallback when a reading, the laws or the colors are unavailable. Rust prompts, schemas, validation, retry authority and Score/SVG remain in place. Responses uses `store:false` and SSE, omits the old temperature and output-token parameters, and receives the required JSON through one namespaced function call. Only a valid `response.completed` is accepted. A cut stream, refusal, unknown tool, size overflow or later quota error fails even if partial JSON exists.
 
@@ -132,4 +132,4 @@ Executions pin their starting profile and generation; a reauthorization affects 
 
 ## Interpreting verification results
 
-Implementation, HTTP mocks, deployment, account OAuth/import and real-account inference are separate outcomes. A visible screen or successful mock does not establish eligibility or real-model generation. After account OAuth/import, verify a short drawing with one offered model. [Limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations).
+Implementation, HTTP mocks, deployment, account OAuth/import and real-account inference are separate outcomes. A visible screen or successful mock does not establish eligibility or real-model painting. After account OAuth/import, verify a short drawing with one offered model. [Limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations).

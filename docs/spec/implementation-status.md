@@ -13,9 +13,10 @@ The reference implementation currently includes:
 - FastAPI backend
 - SvelteKit frontend
 - native Android app
+- native Apple apps (macOS / iPadOS / iOS, SwiftUI)
 - authenticated users and admin user management
 - signed-in user profile editing
-- role-aware settings visibility
+- permission-group-aware settings visibility
 - DB file size display and SQLite backup settings
 - DB-backed history
 - star and trash history management
@@ -86,7 +87,8 @@ background; black-background images use a light background.
 The Android history view offers a fixed three-column thumbnail grid and a list,
 with trash, restore, permanent deletion and bulk selection. As a single-user
 device app it does not offer the Server's user management, DB administration,
-plugin administration or server log controls. See [ANDROID_SPEC](../../android/ANDROID_SPEC.md).
+plugin administration or server log controls. See [ANDROID_SPEC](../../android/ANDROID_SPEC.md)
+for current UI and specification details.
 
 Android SVG/PNG export follows the server/web `CanvasPanel` intent.  SVG export
 is a menu with display, editable, compatibility, and live profiles.  PNG export is a
@@ -102,11 +104,17 @@ CLI `--input-mode ddl` flow to compare DDL-to-render and Score-to-render
 parity.
 
 Android versioning is independent of the web build number.  `android/VERSION`
-is the source for Android `versionName`, and `android/BUILD_NUMBER` is the
-source for Android `versionCode`.  For the v1.48 generation, the Android values
-start at `1.48.0-android.1` and `148001`.  The Android Settings menu exposes
-version details including version name, version code, build number, build type, application
-id, and render engine version.
+is the canonical source for Android `versionName`, and `android/BUILD_NUMBER` is
+the canonical source for Android `versionCode` (starting historically at
+`1.48.0-android.1` and `148001` in the v1.48 generation; current values follow
+`android/VERSION`).  The Android Settings menu exposes version details including
+version name, version code, build number, build type, application id, and render
+engine version.
+
+The Apple apps (macOS, iPadOS, and iOS) are native SwiftUI packages backed by
+local SQLite. Like Android, they are single-user device apps that call the shared
+Rust core through UniFFI. See [SWIFT_SPEC](../../apple/SWIFT_SPEC.md) for Swift
+host-specific details.
 
 History records carry a server-side `render_hash`. New records use the `rh3:<sha256>` edition-id semantics from the render metadata section: saved Score plus explicit render conditions, not SVG text. Saved `rh2:` values and legacy 64-character hashes remain display-compatible as legacy. History APIs, paint/compose responses, the JSON tab, and saved artifact JSON expose both `render_hash` and the four-character uppercase `render_hash_short` for human reference.  The
 history manager shows the short hash without changing the thumbnail layout;
@@ -117,10 +125,11 @@ the active result hash with the DB history record's hash so the value shown
 immediately after rendering matches the value shown when the same work is later
 selected from history.  The CLI can resolve hash suffixes, reject ambiguous
 short matches, and export selected or ranged history items for benchmark review.
+
 The history manager opens at 80% of the current viewport, leaving 10% margins
-on each side, and thumbnail cards show the prompt preview above a compact
+on each side, and thumbnail cards show the description preview above a compact
 star/hash/action row.
-Prompt previews omit a leading numeric marker such as `#12`, and the compact
+Description previews omit a leading numeric marker such as `#12`, and the compact
 thumbnail controls keep visible contrast in both light and dark modes.
 History manager pagination tracks overlapping fetches so the loading indicator
 is cleared when the final request completes.
@@ -138,6 +147,7 @@ When thumbnail page size is recalculated from measured card dimensions, the
 current page number is preserved instead of jumping back to the first page.
 Per-item delete actions in the history manager use a compact trash icon button
 instead of a text label.
+
 The JSON tab, paint responses, history records, and saved artifact JSON include
 the resolved `stage1_model` / `stage2_model` used by the server.
 Current color management is intentionally limited to sRGB. The JSON tab,
@@ -150,17 +160,21 @@ profile, render engine, canvas aspect, and color catalog fields, followed by the
 `score` payload.
 When a history item is reopened, the JSON tab displays the saved `stage1_model`
 and `stage2_model` from that history record.
+
 Paint, compose, history records, the JSON tab, and saved artifact JSON also
 include render engine metadata.  `render_engine_id` identifies the rendering
 core that performed the JSON Score, and `render_engine_version` identifies that
 engine's contract version.  These fields are included in the canonical
 `render_hash` payload so two works rendered with different engines remain
 traceable even when their input Score is otherwise similar.
+
 The settings dialog includes an admin-only Model Settings tab.  It stores the
 default provider and model of the drawing model (shared by instruction writing and completion) plus per-provider base URL and API
 key settings in server app settings.  The supported connection targets are
 OpenAI API Platform, Claude API, Gemini API, NVIDIA NIM, Ollama's
-OpenAI-compatible API, and Ollama Cloud. Admin users can
+OpenAI-compatible API, and Ollama Cloud, together with Sign in with ChatGPT
+as a sign-in service (whose label and definition live in the shared core's
+`sign-in-services.json`). Admin users can
 add and remove connection services from the model settings tab. Added services
 carry a service ID, display name, connection kind (`openai_compatible`,
 `anthropic`, or `gemini`), base URL, and optional initial API key. The add
@@ -168,15 +182,18 @@ service dialog saves the new service to the server immediately when Add is
 pressed, so service panels do not include a redundant whole-panel save button.
 Model lists are fetched later through each service's model-list fetch action
 instead of being typed manually when the service is created.
+
 The service ID is the stable internal key used for DB connection settings,
 drawing-model provider references, API provider dispatch, and duplicate
 protection, so it is not editable after creation. The user-facing service name
 can be edited later.
+
 Each service panel can fetch its model list through the server. The server uses
 the saved base URL and API key to call the provider-specific models API and
 saves the returned model list back into that service definition without sending
 raw API keys to the browser. Fetch success or error messages are shown at the
 bottom of the published-model picker dialog.
+
 Raw API keys are kept server-side only. The UI uses
 `GET /api/settings/models` only to know whether a key is configured. Raw keys
 are never returned to the browser; when a key is already configured, the input
@@ -190,7 +207,9 @@ remain readable for compatibility and are migrated to encrypted storage on the
 next save. The Model Settings tab shows this rule next to the AI service
 connections heading: API keys are encrypted in the DB, are never displayed
 again, and keys configured through environment
-variables are treated as initial values. A model reference is resolved in three
+variables are treated as initial values.
+
+A model reference is resolved in three
 steps and never by guesswork: an explicit provider prefix wins
 (`openai:...`, `anthropic:...`, `gemini:...`, `nvidia:...`, `ollama:...`,
 `ollama-cloud:...`); otherwise, if *exactly one* configured provider
@@ -206,19 +225,22 @@ after it had stopped serving models. That provider, Intel OVMS, was withdrawn
 altogether on 2026-07-30; a withdrawn provider is dropped from stored settings on
 read, is offered nowhere, and raises rather than accepting a connection, while its
 model ids stay readable so works made on it are still named.
+
 Wherever a model is named on screen — the running indicator, the work's
 instruction-model and completion-model lines, the history table, the lineage node details — it is named as
 `<provider> / <model>`, because a model id alone does not say where it runs and,
 with `gpt-oss:20b` served by two providers, is not even unique. The model picker
 is the exception: its cards already sit under a provider heading.
+
 The web UI normalizes model IDs sent to `/api/paint`, `/api/interpret`, and
 `/api/compose` by combining the selected provider with the selected model, for
 example `openai:gpt-5.2`. Stored per-user model choices are provider/model
 pairs; the older single qualified string is still accepted on read and split
-into a pair. Demo prompt generation uses the same provider resolution path for
+into a pair. Demo description generation uses the same provider resolution path for
 OpenAI API Platform, Claude API, Gemini API, NVIDIA NIM, Ollama, and Ollama
 Cloud. Ollama Cloud declares its own concurrency ceiling, which the
 server enforces per provider rather than exposing as a setting.
+
 LLM server connection settings are global admin-managed settings.  Each user's
 choice of one drawing model shared by instruction writing and completion and a separate Vision model is
 stored in `user_accounts.model_settings`, saved from the model selection dialog's
@@ -235,10 +257,15 @@ clicking outside the dialog discards them. The main settings tab summarizes
 only the currently published models. `GET /api/models` returns only published
 models for signed-in users, and the model selection dialog uses that filtered
 catalog.
+
 The status-bar PNG export templates default to Y-axis heights of `1080px`,
 `2160px`, and `4320px`. Older saved defaults of `1024px` and `2048px` are
 automatically replaced by the new defaults, while user-customized templates are
 preserved. The Japanese UI labels this dimension as `Y軸` / `Y軸の高さ`.
+
+## Historical snapshots (v1.51–v1.71, 2026-07)
+
+The sections below are historical snapshots recorded at the time of v1.51–v1.71 (2026-07). For the current specification and later changes, see [SPEC.md](../../SPEC.md) and [CHANGELOG.md](../../CHANGELOG.md).
 
 ### v1.51 (2026-07-02)
 
@@ -254,7 +281,7 @@ composition-family selection plus relation attachment.  Invalid relations are
 dropped rather than repaired, and the coerce layer is forbidden from adding
 relations.
 
-Detailed implementation history remains in the canonical Japanese spec.
+For detailed implementation history, see [CHANGELOG.md](../../CHANGELOG.md) and [docs/history/changelog-v0.1-v1.71.md](../history/changelog-v0.1-v1.71.md).
 
 ### v1.52 (2026-07-04)
 
@@ -430,7 +457,7 @@ Version 1.70 implements the aesthetic-selection phase: it keeps judge metrics ou
 - The comparison area shows previous/current renders side by side, a subdued prompt diff, and an LLM Model Inspection view for two Stage 1 models. It is a viewing tool, not a judge surface, and displays no judge values.
 - Localized tooltips were added to the main action controls, including the four-candidate grid, interpretation variation, save selected, model comparison, and DDL auto-repair controls. Tooltip text follows the main UI language switch.
 - The left app rail no longer expands on mouse hover. Its width is controlled by an explicit top-left expand/collapse toggle, so the working area can remain stable while editing.
-- Build 458 was verified on pentala for D-1/D-2; screenshots are stored under `no-git-sync/screen-cap/` and the local verification note is recorded in cli/tune_bench.md.
+- Build 458 was verified for D-1 / D-2.
 
 ### v1.71 (2026-07-08)
 

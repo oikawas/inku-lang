@@ -11,37 +11,7 @@ four places (gathered into this document on 2026-07-28) — prose in `SPEC.md` (
 
 ## Historical version-bump rules and examples
 
-[SPEC.md §2.1](../../SPEC.md#21-performance-versions-identity-and-preservation) is the authority for current version, identity, and reference-corpus rules. The material below preserves the rules and examples as they stood at the time; it is not where current values or procedures are updated. Record a new version's values, reasons, and results in [CHANGELOG.md](../../CHANGELOG.md).
-
-## engine 104 — Grain, stipple and aquatint
-
-Grain, stipple and aquatint were hard to distinguish and too faint. Following the author's decisions on sheets 06, 08, 09 and 10, grain becomes strokes broken by paper tooth, aquatint a burnished mezzotint tone, and stipple round dots with tone sloping from upper left to lower right. Redraws of works with these textures on closed shapes change; saved SVGs do not. See [SPEC.md](../../SPEC.md).
-
-## engine 103 — sway (I-743)
-
-79% of instructions with sway moved no more than lines without those words. Following the author's selection, the hand's sway remains, frequency and amplitude are half-coupled, and arcs, closed shapes and free lines use the same length-based rule as straight lines. Connected targets receive wild too. Reperformance of works with sway changes; saved SVGs do not. See [SPEC.md §13.9](../../SPEC.md#139-the-variation-schema-in-the-json-score).
-
-## engine 102 — handling for media (I-740)
-
-Faint and dense handling had not reached the flat fills of Saijiki v3 watercolor, oil pastel, painting knife and etching, or oil-pastel and knife lines. The author kept the former fill as temperate and chose layered pigment that retains hue and chroma for dense fills. Dense pen and oil-paint lines gain pooling and streaks without a wider outline. Reperformance can change works that state handling on these fills or on pastel or knife lines, or dense on pen or oil-paint lines. Other works and saved SVGs do not change. See [SPEC.md §13.5](../../SPEC.md#135-weight-decides-the-quality-of-sway) and Unreleased in the changelog.
-
-## engine 99 — shallow arc extent
-
-Check an open arc's extent against its swept stroke instead of the whole circle, allowing shallow arcs previously refused. See Unreleased in the changelog.
-
-## engine 98 — legacy color hints
-
-Exclude clauses matching known machine-note templates when reading color. Saved SVGs do not change; redrawing an old work can correct its colors. See Unreleased in the changelog.
-
-## engine 97 — transforms on non-square canvases and object boxes
-
-Check transformed bounds, and the bounds of touching, along and cutting relations, against the canvas edge in short-side units (the edge had been taken as its reciprocal, so non-square canvases and object boxes lost them). Count an object as one instruction. Redrawing saved works can reveal transformed groups, relations and objects previously omitted. See Unreleased in the changelog.
-
-## engine 96 — computer lattice fill
-
-The author selected A+B on 2026-11-03: five dithered colors in lattice cells with bright scanlines replace the black scanlines and RGB stripes that made fills dark and grey. Works with computer fills change; other works and computer lines and contours do not.
-
-Render engine 94's object-word performance and render engine 95's Saijiki v3 media are recorded under Unreleased in the changelog.
+[SPEC.md §2.1](../../SPEC.md#21-performance-versions-identity-and-preservation) is the authority for current version, identity, and reference-corpus rules, and detailed values, reasons, and results for new engine versions are recorded in [CHANGELOG.md](../../CHANGELOG.md). This document serves both as the archive of past engine versions and as the reference for the current version table ("Versions and Identity IDs"). The material below preserves the historical rules and examples as they stood at the time.
 
 What follows explains the historical "Versions and identity IDs." **There were two reasons.**
 
@@ -201,13 +171,13 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `93` | **the same Score and seed perform differently, or the performable vocabulary grows** |
-| `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `72` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
-| `ddl_version` | the DDL language itself (grammar, keywords) | `27` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
-| Score `version` | the JSON Score schema | `0.22.0` | the schema's structure changes |
-| `MODEL_CONFIG_VERSION` | the model catalog's (`model_catalog.json`) content | `3.0.0+<hash of the content>` | **changes by itself whenever the catalog file changes** (since 2026-10-13: the content's hash is added to `version`; it used to be raised by hand). A change lays the catalog's model information whole over the matching ids an installation stored (the stored model list, the publication choices, and the installation's names and paid-plan marks survive) |
+| `render_engine_version` | the drawing engine | `104` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `79` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
+| `ddl_version` | the DDL language itself (grammar, keywords) | `31` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
+| Score `version` | the JSON Score schema | `0.24.0` | the schema's structure changes |
+| `MODEL_CONFIG_VERSION` | the model catalog's (`model_catalog.json`) content | `3.1.0+<hash of the content>` | **changes by itself whenever the catalog file changes** (since 2026-10-13: the content's hash is added to `version`; it used to be raised by hand). A change lays the catalog's model information whole over the matching ids an installation stored (the stored model list, the publication choices, and the installation's names and paid-plan marks survive) |
 | `APP_VERSION` | the application version | v2.15.453 | every stamping. **`web/APP_VERSION` is the one file that owns it**, and the UI, `/api/info` `version` and the CLI all read it |
-| `server/pyproject.toml` | the distributed package | 2.15.240 | **only when a release is tagged**. Returned as `/api/info` `release_version`; it lags the application version while releases are on hold |
+| `server/pyproject.toml` | the distributed package | 2.15.387 | **only when a release is tagged**. Returned as `/api/info` `release_version`; it lags the application version while releases are on hold |
 | `web/BUILD_NUMBER` | build serial | 1529 | **moves for UI-only changes too. It is a shared counter, not a per-branch value, so numbers can be skipped. Since v2.9.23 a merge driver named in `.gitattributes` keeps the larger side, so two branches bumping it no longer conflict** (run `scripts/git/setup.sh` once per clone) |
 
 **The "current" column holds the values as of writing.** When a version goes up, this column is
@@ -484,6 +454,36 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 104 — Grain, stipple and aquatint
+
+Grain, stipple and aquatint were hard to distinguish and too faint. Following the author's decisions on sheets 06, 08, 09 and 10, grain becomes strokes broken by paper tooth, aquatint a burnished mezzotint tone, and stipple round dots with tone sloping from upper left to lower right. Redraws of works with these textures on closed shapes change; saved SVGs do not. See [SPEC.md](../../SPEC.md).
+
+## engine 103 — sway (I-743)
+
+79% of instructions with sway moved no more than lines without those words. Following the author's selection, the hand's sway remains, frequency and amplitude are half-coupled, and arcs, closed shapes and free lines use the same length-based rule as straight lines. Connected targets receive wild too. Reperformance of works with sway changes; saved SVGs do not. See [SPEC.md §13.9](../../SPEC.md#139-the-variation-schema-in-the-json-score).
+
+## engine 102 — handling for media (I-740)
+
+Faint and dense handling had not reached the flat fills of Saijiki v3 watercolor, oil pastel, painting knife and etching, or oil-pastel and knife lines. The author kept the former fill as temperate and chose layered pigment that retains hue and chroma for dense fills. Dense pen and oil-paint lines gain pooling and streaks without a wider outline. Reperformance can change works that state handling on these fills or on pastel or knife lines, or dense on pen or oil-paint lines. Other works and saved SVGs do not change. See [SPEC.md §13.5](../../SPEC.md#135-weight-decides-the-quality-of-sway) and Unreleased in [CHANGELOG.md](../../CHANGELOG.md).
+
+## engine 99 — shallow arc extent
+
+Check an open arc's extent against its swept stroke instead of the whole circle, allowing shallow arcs previously refused. See Unreleased in [CHANGELOG.md](../../CHANGELOG.md).
+
+## engine 98 — legacy color hints
+
+Exclude clauses matching known machine-note templates when reading color. Saved SVGs do not change; redrawing an old work can correct its colors. See Unreleased in [CHANGELOG.md](../../CHANGELOG.md).
+
+## engine 97 — transforms on non-square canvases and object boxes
+
+Check transformed bounds, and the bounds of touching, along and cutting relations, against the canvas edge in short-side units (the edge had been taken as its reciprocal, so non-square canvases and object boxes lost them). Count an object as one instruction. Redrawing saved works can reveal transformed groups, relations and objects previously omitted. See Unreleased in [CHANGELOG.md](../../CHANGELOG.md).
+
+## engine 96 — computer lattice fill
+
+The author selected A+B on 2026-11-03: five dithered colors in lattice cells with bright scanlines replace the black scanlines and RGB stripes that made fills dark and grey. Works with computer fills change; other works and computer lines and contours do not.
+
+Render engine 94's object-word performance and render engine 95's Saijiki v3 media are recorded under Unreleased in [CHANGELOG.md](../../CHANGELOG.md).
 
 ## engine 71 — the display touch region is the canvas (v2.15.34)
 
@@ -2052,7 +2052,7 @@ have broken the mechanical extreme.**
 v2.7.12 (Build 721) folded "the sheet says how it was made" into this version. **It moved 3 of 350.**
 
 Detail: "What engine 15 changed" in `server/reference/README.md` /
-[changelog v2.7.8](../history/changelog-v1.72-v2.4.md)
+[changelog v2.7.8](../../CHANGELOG.md)
 
 **Five changes to `renderer.py` land as one version.** They sit in the same layer, and
 bumping four times would have cost four Android follow-ups.
@@ -2127,7 +2127,7 @@ corpus at all.
 
 **126 moved, 221 unchanged.** The corpus grew from 228 to 347 cases (the new wild cases).
 
-Detail: [changelog v2.7.0](../history/changelog-v1.72-v2.4.md)
+Detail: [changelog v2.7.0](../../CHANGELOG.md)
 
 **The two holes engine 13 left open are closed in one version**, since both change what is
 performed and a single version means the corpus is re-frozen once.
@@ -2217,7 +2217,7 @@ leaving **221 unchanged**. **Not one of the ten hand tools moved.**
 the 220 existing cases moved.** This is the record that adding a tool left the existing
 performances alone.
 
-Detail: [changelog v2.6.0](../history/changelog-v1.72-v2.4.md)
+Detail: [changelog v2.6.0](../../CHANGELOG.md)
 
 **An eleventh tool, "computer", joins the touches.** Its core is not "the hand does not
 shake" but **"it repeats without error"**. A hand cannot produce the same value twice; a
@@ -2283,7 +2283,7 @@ pictorial meaning and was discarded.**
 they never entered `stroke_engine`**, which was not fixed until engine 15.
 
 Detail: "What engine 12 changed" in `server/reference/README.md` /
-[changelog v2.5.0](../history/changelog-v1.72-v2.4.md)
+[changelog v2.5.0](../../CHANGELOG.md)
 
 ## engine 11 — the master grid (v2.4.8)
 
@@ -2320,6 +2320,6 @@ much.** That the freezing began at engine 10 is itself the reason for the gap.
 
 - **Do not hand-write the numbers in the table.** Take them from `changed_from_previous` in
   `server/reference/render-engine-*/manifest.json` and from the number of SVGs in that directory
-- **When the version goes up, add a section here.** Every section must say **what stayed still**
+- **Detailed records of new versions live in [CHANGELOG.md](../../CHANGELOG.md); when adding a summary section here, note what stayed still and keep the current version table ("Versions and Identity IDs") in sync**
 - **There are two language versions.** `render-engine-history.ja.md` is the original and the English
   one follows it. `server/scripts/check_docs.py` checks that their headings correspond

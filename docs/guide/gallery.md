@@ -1,6 +1,6 @@
 # Gallery
 
-The first three works are in [README.md](../../README.md). These are the rest.
+A gallery of DDL descriptions and works painted from them (more recent examples are in [README.md](../../README.md)).
 
 **Under each picture is the sentence that was written (the headnote) and the instructions (normalized DDL) that grew out of it.** These works were written in Japanese; the original text is given with an English rendering.
 
@@ -71,4 +71,4 @@ The first three works are in [README.md](../../README.md). These are the rest.
 
 </details>
 
-All three were generated on Build 667 with render engine 10, using `nvidia:google/gemma-4-31b-it` for both Stage 1 and Stage 2. The grounds differ from work to work because a different **color catalog** was selected: the same "white" or "black" in the instructions is translated into the gamut of the chosen catalog.
+All three were painted on Build 667 with render engine 10, using `nvidia:google/gemma-4-31b-it` for both Stage 1 and Stage 2. The grounds differ from work to work because a different **color catalog** was selected: the same "white" or "black" in the instructions is translated into the gamut of the chosen catalog.

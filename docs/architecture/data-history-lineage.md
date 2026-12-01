@@ -10,6 +10,7 @@ flowchart LR
     SVG["Saved display SVG"]
     EXPORT["Editable / compat / live rerender"]
     FILES["Automatic work files"]
+    PACK["Work pack\n(.inkupack)"]
     NODE[("LineageNodeRow")]
     EDGE[("LineageEdgeRow")]
 
@@ -19,11 +20,18 @@ flowchart LR
     ROW -->|"display profile returned as saved"| SVG
     ROW -->|"saved Score + current engine"| EXPORT
     ROW -.->|"best-effort derivative"| FILES
+    ROW -.->|"canonical JSONL export"| PACK
     ROW -->|"one history = one node"| NODE
     NODE -->|"explicit parent + derivation kind"| EDGE
 ```
 
-A DB row stores the input, visible DDL, Score, Server SVG, model/version/seed/color/time metadata, marks, and display state. For a work drawn through the shared pipeline, `ddl` is the saved and acknowledged visible DDL, `score` is the raw compact Score produced by the shared lowerer, and `render_limits` is a copy of the four existing limits derived from the work's operational budget. The sketch stays in `sketch_text` / `sketch_state` (`supplemented` / `not_needed` / `fallback` / `off`). A work written from an image keeps its source note in `image_provenance` and the core's record (the image's reference and original pixel size, the declared ratio, the nearest paper, each answer's stage, the DDL before review, the drawing's reference, the dropped lines) in `image_ddl`, with `input` empty. Neither the image bytes nor the review PNG enter any column (registry v5). Instruction text is unified into `ddl`; only a transfer from the old expanded text records `ddl_source_origin=legacy_expanded`. The old Stage 1 / 2 fallback columns (`interpret_fallback` / `compose_fallback`), `score_pre_coerce`, and `coerce_trace` remain for older works; new works do not write them (NULL). In Web's reading, a new work's `compose_fallback` is "unrecorded", so no fallback mark appears. Fallbacks are not backfilled. Disabling automatic files or overflowing their queue does not remove DB history.
+A DB row stores the input, work title (`title`), visible DDL, Score, Server SVG, model/version/seed/color/time metadata, drawing conditions (`draw_route`, `sketch_requested`, `composition_requested`), marks, and display state. For a work drawn through the shared pipeline, `ddl` is the saved and acknowledged visible DDL, `score` is the raw compact Score produced by the shared lowerer, and `render_limits` is a copy of the four existing limits derived from the work's operational budget. The Sketch from life stays in `sketch_text` / `sketch_state` (`supplemented` / `not_needed` / `fallback` / `off`).
+
+A work written from an image keeps its source note in `image_provenance` and the core's record (the image's reference and original pixel size, the declared ratio, the nearest paper, each answer's stage, the DDL before review, the drawing's reference, the dropped lines) in `image_ddl`, with `input` empty. Neither the image bytes nor the review PNG enter any column (registry v5 onward).
+
+Instruction text is unified into `ddl`; only a transfer from the old expanded text records `ddl_source_origin=legacy_expanded`. The old Stage 1 / 2 fallback columns (`interpret_fallback` / `compose_fallback`), `score_pre_coerce`, and `coerce_trace` remain for older works; new works do not write them (NULL). In Web's reading, a new work's `compose_fallback` is "not recorded", so no fallback mark appears. Fallbacks are not backfilled. Disabling automatic files or overflowing their queue does not remove DB history.
+
+As a derivative for carrying saved works together with their lineage, annotations, colophons, and refinement records across hosts, inku defines the Work pack (`.inkupack`, UTF-8 LF-delimited JSON Lines). Line validation, import planning, and canonical JSON encoding live in the shared core (`workpack_read_line`, `workpack_plan`, `workpack_encode_line`), and saved SVG, JSON strings, and hashes are never rewritten ([`persistence/workpack.md`](../../persistence/workpack.md)).
 
 ## Shared pipeline state
 
@@ -93,7 +101,7 @@ An older work (history without a link) is treated as `legacy_unknown`; origin an
 
 ## Portable persistence boundary
 
-The physical owners are Server SQLAlchemy/SQLite, Android Room/SQLite, and the initial Swift GRDB/SQLite foundation. The canonical shared meaning and host mapping live in [`persistence/README.md`](../../persistence/README.md) and [`persistence/contract.json`](../../persistence/contract.json), which do not require the same database file, table names, or column placement. Swift maps independent physical schema v1 to logical contract v2; this does not certify an iOS app implementation. Server-only authentication/administration tables and device-only provider/model/cache tables are host extensions, not parity gaps. This mapping does not change the meaning of saved SVG, Score, hashes, or NULL. Android holds shared-pipeline state in Room and Swift in execution/ACK tables: authority, action acknowledgments, opaque execution snapshots, and immutable history revision context. Saving and acknowledgment are committed atomically.
+The physical owners are Server SQLAlchemy/SQLite, Android Room/SQLite, and Apple GRDB/SQLite (macOS `apple/Sources/InkuMac` and iPad/iPhone `apple/Sources/InkuIOS`). The canonical shared meaning and host mapping live in [`persistence/README.md`](../../persistence/README.md) and [`persistence/contract.json`](../../persistence/contract.json), which do not require the same database file, table names, or column placement. Apple maps independent physical schema v13 to logical contract v2. Server-only authentication/administration tables and device-only provider/model/cache tables are host extensions, not parity gaps. This mapping does not change the meaning of saved SVG, Score, hashes, or NULL. Android holds shared-pipeline state in Room and Apple in execution/ACK tables: authority, action acknowledgments, opaque execution snapshots, and immutable history revision context. Saving and acknowledgment are committed atomically. Cross-host transfer uses the Work pack (`.inkupack`, [`persistence/workpack.md`](../../persistence/workpack.md)).
 
 ## Server SQLite lifecycle
 
@@ -102,7 +110,7 @@ flowchart LR
     CONFIG["config.py\nvalidate both SQLite URLs first"]
     ENGINE["engine.py\nengine + connection PRAGMAs"]
     FACADE["db.py\ncompatibility / composition façade"]
-    MIGRATION["migrations.py\nregistry v5 / fingerprints / writer lock"]
+    MIGRATION["migrations.py\nregistry v10 / fingerprints / writer lock"]
     SNAPSHOT["backup.py\nWAL-safe SQLite snapshot"]
     INVARIANTS["invariants.py\nPK + canonical history digest"]
     SCHEMA["schema.py / ddl_migration.py / legacy_v3_*\ncurrent schema / manual migration / frozen restore"]
@@ -118,11 +126,13 @@ flowchart LR
     DOMAIN --> DB
 ```
 
-`db.py` preserves existing import and call shapes; it does not own direct SQL or migrations. The 32 owner modules in `persistence/` (plus package initialization; counted on 2026-11-13) are divided by reason for change: configuration, engine, schema, migration, backup, and invariants, and then access, accounts, groups, sessions, identities, settings, history, search, lineage, colophon, feedback, variation authority, the description lock (`description_lock`), the manual migration to one DDL text (`ddl_migration`, `ddl_source`), restoring frozen v3 data (`legacy_restore`, `legacy_v3_*`), and the saijiki migration (`saijiki_migration`). The juxtaposition settings (`juxtaposition`) and the separate SQLite store outside the canonical one that kept where autonomous refinement runs stood (`<name>-autonomous-runs.db`) were removed on 2026-11-13.
+`db.py` preserves existing import and call shapes; it does not own direct SQL or migrations. The 36 owner modules in `persistence/` (plus `__init__.py`) are divided by reason for change: configuration, engine, schema, migration, backup, and invariants, and then access, accounts, groups, sessions, identities, settings, history, search (`search`, `history_search_index`), lineage (`lineage`, `ancestry`), colophon, feedback, batch runs (`batch_runs`), composition rules (`composition_rules`), variation authority, work title (`work_title`), work-pack history fields (`workpack_history_fields`), the description lock (`description_lock`), the manual migration to one DDL text (`ddl_migration`, `ddl_source`), restoring frozen v3 data (`legacy_restore`, `legacy_v3_*`), and saijiki, plugin, and saved-work migrations (`saijiki_migration`, `saijiki_v4_*`, `plugin_name_migration`, `saved_work_migration`). The juxtaposition settings (`juxtaposition`) and the separate SQLite store outside the canonical one that kept where autonomous refinement runs stood (`<name>-autonomous-runs.db`) were removed on 2026-11-13.
 
-Startup takes these paths. A fresh DB creates schema and registry v5 `image_input_provenance` in one transaction. A v4 `single_history_ddl` DB makes a verified snapshot (`migration-backups/<stem>-pre-v5-<ns>.db`) at ordinary startup, then adds the nullable `image_provenance` and `image_ddl` columns and the v5 row in one transaction. Existing rows stay NULL; on failure the columns and the registry roll back and the snapshot remains. A current DB checks version/checksums, the origin column and retired column's absence, and FTS without repeating full data scans. Ordinary startup refuses old two-text databases with a manual-migration reason. Manual migration checks a known v3 fingerprint and registry, then selects text and drops the retired column in one transaction only when the verified snapshot matches the preimage under the writer lock. It compares protected values in every persistent table, history rowids, primary keys, selected text bytes, saved link digests, FTS, and quick/foreign-key checks; the v3 registry row is retained and v4 appended. Unknown, partial, future-version, and checksum-mismatched states are refused. Accepted older backups pass through the frozen v3 adapter in a new explicit copy with the original retained before unification. See the [portable persistence contract](../../persistence/README.md).
+Startup takes these paths. A fresh DB creates schema and registry v10 `remove_legacy_history_fts` in one transaction. A DB at v4 or later makes a verified snapshot (`migration-backups/<stem>-pre-v<n>-<ns>.db`) at ordinary startup and steps forward in order (v5 `image_input_provenance` for image source columns, v6 `all_works_in_history` to unify history visibility, v7 `draw_options_history` for drawing-condition columns `draw_route`, `sketch_requested`, and `composition_requested`, v8 `work_title_history` for the `title` column, v9 `history_search_text` for the versioned search-text index, and v10 `remove_legacy_history_fts` to remove the retired FTS tables). On failure the step rolls back and the snapshot remains. A current DB (v10) checks version/checksums, the origin column and retired column's absence, and the v9/v10 search-text layout (absence of legacy FTS) without repeating full data scans.
 
-Android Room v14 satisfies the same logical contract v2 with a different physical schema. v10→v11 added shared-pipeline state, v11→v12 added the requested `catalog_mode`, v12→v13 made DDL nullable, and v13→v14 unified the DDL body. Saved Score/SVG and the protected values of existing works remain intact. The bounded v1–9 reset discards old DBs and derived thumbnails but preserves model files. Future or unreadable DBs remain untouched. This lifecycle difference is explicit host-adapter ownership, not a portable contract gap.
+Ordinary startup refuses old two-text databases (v3 or earlier) with a manual-migration reason. Manual migration checks a known v3 fingerprint and registry, then selects text and drops the retired column in one transaction only when the verified snapshot matches the preimage under the writer lock. It compares protected values in every persistent table, history rowids, primary keys, selected text bytes, saved link digests, and quick/foreign-key checks; the v3 registry row is retained and v4 appended. Unknown, partial, future-version, and checksum-mismatched states are refused. Accepted older backups pass through the frozen v3 adapter in a new explicit copy with the original retained before unification. See the [portable persistence contract](../../persistence/README.md).
+
+Android Room v18 satisfies the same logical contract v2 with a different physical schema. v10→v11 added shared-pipeline state, v11→v12 added the requested `catalog_mode`, v12→v13 made DDL nullable, v13→v14 unified the DDL body, and v15–v18 followed the additions for drawing options, work title, search, and the shared contract. Saved Score/SVG and the protected values of existing works remain intact. The bounded v1–9 reset discards old DBs and derived thumbnails but preserves model files. Future or unreadable DBs remain untouched. This lifecycle difference is explicit host-adapter ownership, not a portable contract gap.
 
 ## Identity values
 
@@ -157,7 +167,7 @@ flowchart TD
 
 | Operation | Source | Engine |
 |---|---|---|
-| History display SVG | Saved `HistoryRow.svg` | Already generated; not rerendered |
+| History display SVG | Saved `HistoryRow.svg` | Saved at performance time; not rerendered |
 | Editable / compat / live export | Saved Score plus the work's own saved color map | Current engine |
 | Replay / render-score (compact Score) | Saved Score, saved resource policy, explicit seeds, and so on | Current engine (`render_saved`) |
 | Replay / render-score (below 0.10) | Saved Score after structural compatibility, explicit seeds, and so on | Current engine (the established checked performance) |
@@ -165,8 +175,7 @@ flowchart TD
 
 `GET /api/history/{item_id}/svg?profile=display` returns the saved SVG; only other profiles call `_render_score_svg`. No past-engine registry or selection API was found.
 
-Android follows the same rule: it does not rerender Room-saved canonical SVG for preview, thumbnail, or PNG, and derives pixels through
-`inku-svg-raster`. The raster API owns neither work identity nor Render Engine versioning.
+Android and Apple (macOS, iPad, and iPhone) follow the same rule: they do not rerender Room- or GRDB-saved canonical SVG. On-screen display uses `inku-display` (Skia, with resvg outside the support table), and thumbnails and PNG export derive pixels through `inku-svg-raster`. Neither the display nor the raster API owns work identity or Render Engine versioning.
 
 ## Implemented schema
 
@@ -183,11 +192,15 @@ erDiagram
     HISTORY {
       string id PK
       string user_id FK
+      text title
       text input
       text ddl
       text ddl_source_origin
       text score
       text svg
+      string draw_route
+      int sketch_requested
+      int composition_requested
       string description_hash
       string render_hash
       string lineage_node_id
@@ -210,8 +223,8 @@ erDiagram
     }
 ```
 
-The diagram contains only attributes present in `HistoryRow`, `LineageNodeRow`, `LineageEdgeRow`, and `OkugakiRow`. The shared-pipeline tables appear in the "Shared pipeline state" diagram above.
+The diagram shows the main attributes present in `HistoryRow`, `LineageNodeRow`, `LineageEdgeRow`, and `OkugakiRow` (the colophon table; the physical table name `OKUGAKI` and ORM class name remain frozen). The shared-pipeline tables appear in the "Shared pipeline state" diagram above.
 
 ## Evidence map
 
-`SYS-DB`, `SYS-FILES`, `DATA-AUTHORITY`, `DATA-MIGRATION`, `DATA-DH1`, `DATA-RH3`, `DATA-RH2`, `DATA-LINEAGE`, `DATA-FALLBACK`, `DATA-IMAGE`. Implementation evidence: `db.py`, `identity.py`, `persistence/schema.py`, `persistence/variation_authority.py`, `persistence/migrations.py`, `pipeline_product.py:save_result`, `routers/history.py`, `test_lineage_acceptance.py`, `test_render_hash.py`, `test_persistence_variation_authority.py`.
+`SYS-DB`, `SYS-FILES`, `DATA-AUTHORITY`, `DATA-MIGRATION`, `DATA-DH1`, `DATA-RH3`, `DATA-RH2`, `DATA-LINEAGE`, `DATA-FALLBACK`, `DATA-IMAGE`. Implementation evidence: `db.py`, `identity.py`, `persistence/schema.py`, `persistence/variation_authority.py`, `persistence/migrations.py`, `persistence/work_title.py`, `persistence/workpack_history_fields.py`, `persistence/history_search_index.py`, `pipeline_product.py:save_result`, `routers/history.py`, `test_lineage_acceptance.py`, `test_render_hash.py`, `test_persistence_variation_authority.py`.

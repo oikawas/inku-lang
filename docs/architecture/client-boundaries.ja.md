@@ -1,20 +1,20 @@
-# Client boundaries
+# クライアント境界（Client boundaries）
 
-## 四clientの責任差
+## 4クライアントの責任差
 
 ```mermaid
 flowchart TB
     USER["利用者"]
     WEB["Web\nSvelteKit UI"]
-    CLI["CLI\nHTTP client + bench補助"]
-    ANDROID["Android\nKotlin UI + host"]
-    MACOS["macOS\nSwiftUI + host"]
-    API["Server公開HTTP API"]
-    SERVER_HOST["Server pipeline host\nPython"]
-    ANDROID_HOST["Android pipeline host\nKotlin + JNI"]
-    MACOS_HOST["macOS pipeline host\nSwift + UniFFI"]
-    CORE["共有Rust core\npipeline + compiler + renderer\n+ provider wire + 推敲の規則 + 表示"]
-    SERVER_DB[("Server DB")]
+    CLI["CLI\nHTTP クライアント + 計測補助"]
+    ANDROID["Android\nKotlin UI + ホスト"]
+    MACOS["Apple（macOS / iPad / iPhone）\nSwiftUI + ホスト"]
+    API["サーバー公開 HTTP API"]
+    SERVER_HOST["サーバーパイプラインホスト\nPython"]
+    ANDROID_HOST["Android パイプラインホスト\nKotlin + JNI"]
+    MACOS_HOST["Apple パイプラインホスト\nSwift + UniFFI"]
+    CORE["共有 Rust コア\nパイプライン + コンパイラ + レンダラー\n+ provider wire + 推敲の規則 + 表示"]
+    SERVER_DB[("サーバー DB")]
     ROOM[("Room DB")]
     GRDB[("GRDB")]
 
@@ -23,7 +23,7 @@ flowchart TB
     USER --> ANDROID
     USER --> MACOS
     WEB -->|"HTTP"| API
-    CLI -->|"HTTPのみ"| API
+    CLI -->|"HTTP のみ"| API
     API --> SERVER_HOST
     SERVER_HOST -->|"native wheel"| CORE
     ANDROID --> ANDROID_HOST
@@ -35,37 +35,37 @@ flowchart TB
     MACOS_HOST --> GRDB
 ```
 
-Webはserver作品を操作する参照UI、CLIはserverの公開APIを測るclient、AndroidとmacOSは端末内で全段を動かすhostである。記述からSVGまでの意味の判断、保存作品の推敲の規則、providerへの要求本文と答えの読みは、Server・Android・macOSで同じ共有Rust coreが持ち、hostはprovider通信、保存、UIだけを持つ。AndroidとmacOSがserver APIを通常pipelineとして呼ぶ関係は無い。画像から書く作品は Server・Web・CLI と Android・Apple のアプリにある。
+Web はサーバー作品を操作する参照 UI、CLI はサーバーの公開 API を測るクライアント、Android と Apple（macOS / iPad / iPhone）は端末内で全段を動かすホストである。記述から SVG までの意味の判断、保存作品の推敲の規則、プロバイダーへの要求本文と答えの読みは、サーバー・Android・Apple で同じ共有 Rust コアが持ち、ホストはプロバイダー通信、保存、UI だけを持つ。Android と Apple がサーバー API を通常パイプラインとして呼ぶ関係は無い。画像から書く作品はサーバー・Web・CLI と Android・Apple のアプリにある。
 
-## Web内部
+## Web 内部
 
 ```mermaid
 flowchart TB
-    PAGE["+page.svelte\nroute lifecycle・shell state・owner配線"]
-    SESSION["features/session/state.svelte.ts\nlogin・profile・actor・member preference"]
-    WORK["features/work/state.svelte.ts\nsingle-work input・submit/replay/stop・result・timer/token"]
-    BATCH["features/batch/state.svelte.ts\nbatch prompt・resume/retry・run identity・進行"]
-    DEMO["features/demo/state.svelte.ts\ndemo設定・反復・run identity・current result"]
-    RUN["features/run/current-work.ts\nstatelessな1回のPaint operation・stream projection"]
-    PIPELINE_CTRL["features/pipeline/{controller,api,diagnostics}.ts\n共有pipeline実行のview・作者操作の転送・診断表示"]
-    HISTORY["features/history/*\nroute-instance browsing・lineage・mutationとstateless work action"]
-    VIEWPORT["features/canvas/viewport-state.svelte.ts\nroute-instance zoom・fit・pan・input処理"]
-    REFINE_SESSION["features/canvas/refinement-session.svelte.ts\nbusy・cancel・進行・candidate"]
-    REFINE_COORD["features/canvas/refinement-coordinator.svelte.ts\ntarget identity・redraw・fan-out・adopt・save調停"]
-    REFINE_OPS["features/canvas/{refinement-redraw,refinement-fanout,refinement-actions}.ts\nstateless refinement operation"]
-    SETTINGS["features/settings/state.svelte.ts\ntyped aggregate"]
-    SETTINGS_SLICES["features/settings/{navigation-state,server-administration,model-administration,user-administration}.svelte.ts\nroute-instance Settings owner"]
-    COMPONENTS["components/\nroute-facing input・history・lineage・modal shell"]
-    CANVAS_PANEL["CanvasPanel.svelte\nCanvas tab・overlay composition"]
-    CANVAS_ART["CanvasArtworkWorkspace.svelte\ncurrent artwork・control・export・zoom view"]
-    CANVAS_REFINE["CanvasRefinementWorkspace.svelte\nstateless refinement shell"]
-    REFINE_VIEWS["Refinement{Adjust,ModelCompare,LanguageCompare}View.svelte\ncapability-local focused view"]
-    SETTINGS_MODAL["SettingsModal.svelte\nSettings tab composition"]
-    SETTINGS_VIEWS["features/settings/*Settings.svelte\nselection・model・plugin・export・appearance・database・runtime・limits・users"]
-    TRANSPORT["transport/api-fetch.ts\n認証済みHTTP transport"]
+    PAGE["+page.svelte\nルートライフサイクル・シェル状態・所有者配線"]
+    SESSION["features/session/state.svelte.ts\nログイン・プロフィール・実行主体・メンバー設定"]
+    WORK["features/work/state.svelte.ts\n単一作品入力・送信/再演/停止・結果・タイマー/トークン"]
+    BATCH["features/batch/state.svelte.ts\n一括記述・再開/再試行・実行 ID・進行"]
+    DEMO["features/demo/state.svelte.ts\nデモ設定・反復・実行 ID・現在結果"]
+    RUN["features/run/current-work.ts\n状態を持たない1回の Paint 操作・ストリーム投影"]
+    PIPELINE_CTRL["features/pipeline/{controller,api,diagnostics}.ts\n共有パイプライン実行のビュー・作者操作の転送・診断表示"]
+    HISTORY["features/history/*\nルート単位の一覧閲覧・系譜・更新と状態を持たない作品操作"]
+    VIEWPORT["features/canvas/viewport-state.svelte.ts\nルート単位のズーム・フィット・パン・入力処理"]
+    REFINE_SESSION["features/canvas/refinement-session.svelte.ts\n処理中・取消し・進行・候補"]
+    REFINE_COORD["features/canvas/refinement-coordinator.svelte.ts\n対象 ID・ファンアウト・採用・保存調停"]
+    REFINE_OPS["features/canvas/{refinement-fanout,refinement-actions}.ts\n状態を持たない推敲操作"]
+    SETTINGS["features/settings/state.svelte.ts\n型付き集約"]
+    SETTINGS_SLICES["features/settings/{navigation-state,server-administration,model-administration,user-administration}.svelte.ts\nルート単位の設定所有者"]
+    COMPONENTS["components/\nルート向けの入力・履歴・系譜・モーダルシェル"]
+    CANVAS_PANEL["CanvasPanel.svelte\nキャンバスタブ・オーバーレイ構成"]
+    CANVAS_ART["CanvasArtworkWorkspace.svelte\n現在の作品・操作子・書き出し・ズーム表示"]
+    CANVAS_REFINE["CanvasRefinementWorkspace.svelte\n状態を持たない推敲シェル"]
+    REFINE_VIEWS["Refinement{Adjust,ModelCompare,LanguageCompare}View.svelte\n機能局所の詳細ビュー"]
+    SETTINGS_MODAL["SettingsModal.svelte\n設定タブ構成"]
+    SETTINGS_VIEWS["features/settings/*Settings.svelte\n選択・モデル・プラグイン・書き出し・外観・DB・ランタイム・制限値・ユーザー"]
+    TRANSPORT["transport/api-fetch.ts\n認証済み HTTP 転送"]
     REGISTRIES["persisted-settings.ts / user-settings.ts / render-payload.ts"]
     LOCAL[("localStorage / IndexedDB")]
-    API["Server API"]
+    API["サーバー API"]
 
     PAGE -->|"各1回生成"| SESSION
     PAGE -->|"各1回生成"| WORK
@@ -77,18 +77,18 @@ flowchart TB
     PAGE -->|"各1回生成"| VIEWPORT
     PAGE --> COMPONENTS
 
-    WORK -->|"記述・DDL・承認・辞退・fork"| PIPELINE_CTRL
-    WORK -->|"解決済みdefault + named capability"| RUN
-    WORK -->|"1作品のPaint + focused callback"| BATCH
-    WORK -->|"1作品のPaint + focused callback"| DEMO
-    WORK -->|"選択・refresh・lineage capability"| HISTORY
-    WORK -->|"fit要求"| VIEWPORT
+    WORK -->|"記述・DDL・承認・辞退・フォーク"| PIPELINE_CTRL
+    WORK -->|"解決済み既定値 + 名前付き機能"| RUN
+    WORK -->|"1作品の Paint + 局所コールバック"| BATCH
+    WORK -->|"1作品の Paint + 局所コールバック"| DEMO
+    WORK -->|"選択・更新・系譜機能"| HISTORY
+    WORK -->|"フィット要求"| VIEWPORT
     WORK --> REFINE_SESSION
-    REFINE_COORD -->|"typed Work subset"| WORK
+    REFINE_COORD -->|"型付き Work 部分集合"| WORK
     REFINE_COORD --> REFINE_SESSION
     REFINE_COORD --> REFINE_OPS
-    REFINE_COORD -->|"save・reseat・parent capability"| HISTORY
-    REFINE_COORD -->|"fit capability"| VIEWPORT
+    REFINE_COORD -->|"保存・再着席・親機能"| HISTORY
+    REFINE_COORD -->|"フィット機能"| VIEWPORT
 
     SETTINGS --> SETTINGS_SLICES
     SETTINGS_SLICES --> TRANSPORT
@@ -102,124 +102,126 @@ flowchart TB
     CANVAS_PANEL --> CANVAS_ART
     CANVAS_PANEL --> CANVAS_REFINE
     CANVAS_REFINE --> REFINE_VIEWS
-    CANVAS_PANEL -->|"typed owner + named callback"| REFINE_SESSION
+    CANVAS_PANEL -->|"型付き所有者 + 名前付きコールバック"| REFINE_SESSION
     COMPONENTS --> SETTINGS_MODAL
     SETTINGS_MODAL --> SETTINGS_VIEWS
-    SETTINGS_VIEWS -->|"typed Settings slice"| SETTINGS
+    SETTINGS_VIEWS -->|"型付き設定スライス"| SETTINGS
 
     REGISTRIES --> LOCAL
     REGISTRIES --> API
     TRANSPORT --> API
 ```
 
-## Webの状態と永続化
+## Web の状態と永続化
 
 | 所有者 | 例 | 境界 |
 |---|---|---|
-| route shell memory | output tab、modal表示、短い表示用projection、lifecycle配線 | reloadで消える。server正本ではない。domain workflowはrouteごとに1回生成し、routeへ複製しない |
-| route-instance Session owner | login/logout、current actor、profile編集、memberのUI/history preference、download folder preference | routeごとに1個の`createSessionState`。認証後処理はnamed boundaryを通り、password値はoperation内に留まる |
-| route-instance Work owner | single-work input、画像タブ（来歴、画像の受取、ブラウザのメモリにあるファイルの送り直し、見比べる前の指示書）、submit/replay/stop、current DDL/result/sketch projection、timer/token、Batch/Demoとの1作品Paint調停 | routeごとに1個の`createWorkState`。single-workのAbortControllerとstale-run判断を所有する。単一作品の送信とDDL編集は`PipelineController`へ、Batch・Demo・推敲の1作品Paintはstateless Paint operationへ渡す |
-| route-instance pipeline controller | 現在のvariation・execution・revision・phase、補完案の承認・辞退、記述からのfork、履歴とvariationの対応、診断の表示用projection | Workが1個の`PipelineController`を生成する。server snapshotとrevisionを正とし、保存済み状態を読み直し、作者の操作を転送し、完了したdeliveryの演奏を求めるだけで、provider effectを再試行しない |
-| route-instance Batch owner | prompt履歴、resume/retry plan、line進行、停止、failure、latest-result follow | routeごとに1個の`BatchState`。private run identityがlate resultを遮断し、Workから1作品Paintとfocused history callbackだけを借りる |
-| route-instance Demo owner | demo設定、prompt生成、反復、timeout/stop、token/elapsed、current result保存 | routeごとに1個の`DemoState`。private run identityが停止済みrunの遅延結果を遮断し、Workから1作品Paintとfocused projectionだけを借りる |
-| stateless run feature | 1回のPaint request（`/api/paint/stream`）、stream結果、保存直後projection | `runCurrentWork`はWorkから解決済みdefaultと名前付きcapabilityを受ける。Batch・Demo・推敲がこれを使う。route/component stateと外側run ownershipはoperationへ入らない |
-| route-instance lineage query owner | lineage graph/loading/error、stale-response identity、branch/overview merge | routeごとに1個の`LineageQueryState`。query stateをhistory action moduleやpageへ複製しない |
-| route-instance history browsing owner | stripのitems/count/offset/選択、filter、paging/resize、stale-response identity、trash summary、external refresh、mark projection、manager連携 | routeごとに1個の`HistoryBrowsingState`が既存`HistoryManagerState`を必ず1個だけ生成する。managerのrequest/cache/page-size意味論は複製しない |
-| route-instance history mutation coordinator | star/revision/shareのoptimistic mutation、trash/restore/permanent-deleteのbulk coordination | routeごとに1個の`HistoryMutations`。stateを複製せず、browsing/lineage ownerとcurrent-work capabilityへ名前付きprojectionだけを渡す |
-| stateless history work operations | 保存用history payload、saved-work replay、history→current-work projection、saved-child/promote/note調停 | `save.ts`、`replay.ts`、`current-work.ts`、`lineage-actions.ts`がtyped inputと名前付きcapabilityだけを受ける。route UIと該当するWorkまたはRefinement ownerがstateと適用判断を保持する |
-| route-instance Canvas viewport owner | zoom、measured fit zoom、pan、pointer capture、keyboardによるzoom/pan | routeごとに1個の`CanvasViewportState`。`CanvasPanel`はtyped ownerを受け、pageはglobal shortcutのeligibilityとwork切替時の`fit()`要求だけを結線する |
-| route-instance refinement session owner | single/grid/save busy、elapsed/token、fan-out slot、AbortController、candidate selection | routeごとに1個の`RefinementSessionState`。active controllerだけがprogress/error/finishをcommitし、coordinatorとCanvas viewがtyped ownerを共有する |
-| route-instance refinement coordinator | target identity、precondition、candidate request transport、fan-out/session調停、redraw/save adoption、history reseat、Canvas fit | routeごとに1個の`createRefinementCoordinator`。明示的なtyped Work subsetとnamed history/render/catalog capabilityを受け、mutable stateやrequestを複製しない |
-| stateless refinement fan-out | 4 kindのcandidate plan、composition seed除外、alternate catalog順序、label、bounded indexed execution | `refinement-fanout.ts`がcoordinatorからtyped snapshot、1個のAbortSignal、named candidate factoryを受ける。route/session stateとHTTP transportは所有しない |
-| stateless refinement candidate actions | candidate→current Canvas projection、選択snapshotの逐次history保存、stale/identity調停 | `refinement-actions.ts`がtyped candidateとnamed save/context capabilityを受ける。coordinatorがprojectionとsaved identityをcanonical Work ownerへ適用する |
-| Canvas current-artwork focused view | current artwork、corner control、status mark、navigation、export、caption、empty motif、zoom表示 | `CanvasArtworkWorkspace.svelte`がtyped display propsと唯一の`CanvasViewportState`を受ける。`CanvasPanel`はtab/overlay compositionと共有work選択を保持する |
-| Canvas generation-information focused view | 詳細・prompt・score tab、作品由来情報の表示、drawer固有のscroll element | `CanvasGenerationInfo.svelte`がtyped display propsを受けて描画する。開閉、outside/Escape、tab別scroll memory、共有SVG計測は`CanvasPanel`が所有する |
-| Canvas presentation focused view | fullscreen作品画像、caption、navigation・star・caption・close control | `CanvasPresentationOverlay.svelte`がminimal work markとtyped display props/callbacksを受けて描画する。open state、toolbar、Escape、current workとmutationは`CanvasPanel`が所有する |
-| Canvas refinement workspace focused views | stateless workspace shellとadjust/model比較/language比較view | `CanvasRefinementWorkspace.svelte`が3個のcapability-local viewをcomposeする。各viewは自分のtyped state/actionだけを受け、共有styleはfeature stylesheet 1個に置く |
-| route-instance Settings aggregateとslice | navigation/detail、server/plugin操作、model provider操作、user/group操作 | `createSettingsController`が4個のroute-instance sliceを1回ずつcomposeする。aggregateが唯一のdomain入口で、slice stateを複製しない |
-| focused Settings views | model選択/管理、plugin管理、export、appearance、database、runtime、limits、users | `SettingsModal.svelte`はtab shell。各focused viewはlocal draftとmarkupだけを所有し、aggregate全体ではなくtyped sub-capabilityを受ける |
-| localStorage | UI language、設定dialog詳細度、wild、batch retry、result log、export設定、表示向き | browser-local |
-| IndexedDB | File System Access APIのfolder handle | structured cloneが必要でlocalStorage外 |
-| user server settings | catalog、model inspection等の`model_settings` slice | login user単位、`user-settings.ts`で集約 |
-| render payload | catalog/wild等のrequest field | `render-payload.ts`のkind別contributor |
-| server DB | 履歴、SVG、Score、系譜 | clientが信頼済みSVGを決めない |
+| ルートシェルメモリ | 出力タブ、モーダル表示、短い表示用投影、ライフサイクル配線 | 再読込で消える。サーバー正本ではない。ドメインワークフローはルートごとに1回生成し、ルートへ複製しない |
+| ルート単位 Session 所有者 | ログイン／ログアウト、現在の実行主体、プロフィール編集、メンバーの UI・履歴設定、保存先フォルダ設定 | ルートごとに1個の `createSessionState`。認証後処理は名前付き境界を通り、パスワード値は操作内に留まる |
+| ルート単位 Work 所有者 | 単一作品入力、画像タブ（来歴、画像の受取、ブラウザのメモリにあるファイルの送り直し、見比べる前の指示書）、送信／再演／停止、現在の DDL・結果・写生の投影、タイマー／トークン、Batch・Demo との1作品 Paint 調停 | ルートごとに1個の `createWorkState`。単一作品の `AbortController` と古い実行の判定を所有する。単一作品の送信と DDL 編集は `PipelineController` へ、Batch・Demo・推敲の1作品 Paint は状態を持たない Paint 操作へ渡す |
+| ルート単位パイプラインコントローラー | 現在の variation・実行・リビジョン・フェーズ、補完案の承認・辞退、記述からのフォーク、履歴と variation の対応、診断の表示用投影 | Work が1個の `PipelineController` を生成する。サーバースナップショットとリビジョンを正とし、保存済み状態を読み直し、作者の操作を転送し、完了した delivery の演奏を求めるだけで、プロバイダー effect を再試行しない |
+| ルート単位 Batch 所有者 | 記述履歴、再開／再試行計画、行の進行、停止、失敗、最新結果の追従 | ルートごとに1個の `BatchState`。非公開の実行 ID が遅延結果を遮断し、Work から1作品 Paint と局所履歴コールバックだけを借りる |
+| ルート単位 Demo 所有者 | デモ設定、デモ記述の選択、反復、タイムアウト／停止、トークン／経過時間、現在結果の保存 | ルートごとに1個の `DemoState`。非公開の実行 ID が停止済み実行の遅延結果を遮断し、Work から1作品 Paint と局所投影だけを借りる |
+| 状態を持たない実行機能 | 1回の Paint リクエスト（`/api/paint/stream`）、ストリーム結果、保存直後の投影 | `runCurrentWork` は Work から解決済み既定値と名前付き機能を受ける。Batch・Demo・推敲がこれを使う。ルート／コンポーネント状態と外側実行の所有権は操作へ入らない |
+| ルート単位系譜クエリ所有者 | 系譜グラフ・読込・エラー、古い応答の ID 判定、分岐・全体図マージ | ルートごとに1個の `LineageQueryState`。クエリ状態を履歴操作モジュールやページへ複製しない |
+| ルート単位履歴閲覧所有者 | 帯の項目・件数・オフセット・選択、絞り込み、ページング／リサイズ、古い応答の ID 判定、ごみ箱要約、外部更新、印の投影、マネージャ連携 | ルートごとに1個の `HistoryBrowsingState` が既存 `HistoryManagerState` を必ず1個だけ生成する。マネージャのリクエスト抑止・キャッシュ・ページサイズ意味論は複製しない |
+| ルート単位履歴更新調停者 | スター・リビジョン・共有の楽観的更新、ごみ箱・復元・完全削除の一括調停 | ルートごとに1個の `HistoryMutations`。状態を複製せず、閲覧・系譜所有者と現在作品機能へ名前付き投影だけを渡す |
+| 状態を持たない履歴作品操作 | 保存用履歴ペイロード、保存作品の再演、履歴→現在作品への投影、保存済み子・昇格・メモ調停 | `save.ts`、`replay.ts`、`current-work.ts`、`lineage-actions.ts` が型付き入力と名前付き機能だけを受ける。ルート UI と該当する Work または Refinement 所有者が状態と適用判断を保持する |
+| ルート単位キャンバスビューポート所有者 | ズーム、実測フィットズーム、パン、ポインタ捕捉、キーボードによるズーム／パン | ルートごとに1個の `CanvasViewportState`。`CanvasPanel` は型付き所有者を受け、ページは全体ショートカットの可否と作品切替時の `fit()` 要求だけを結線する |
+| ルート単位推敲セッション所有者 | 単発・グリッド・保存の処理中状態、経過時間／トークン、ファンアウト枠、`AbortController`、候補選択 | ルートごとに1個の `RefinementSessionState`。有効なコントローラーだけが進行・エラー・完了を確定し、調停者とキャンバスビューが型付き所有者を共有する |
+| ルート単位推敲調停者 | 対象 ID、前提条件、候補リクエスト転送、ファンアウト／セッション調停、採用・保存調停、履歴再着席、キャンバスフィット | ルートごとに1個の `createRefinementCoordinator`。明示的な型付き Work 部分集合と名前付き履歴・描画・カタログ機能を受け、可変状態やリクエストを複製しない |
+| 状態を持たない推敲ファンアウト | 4種類の候補計画、構図シード除外、別カタログ順序、ラベル、有界インデックス実行 | `refinement-fanout.ts` が調停者から型付きスナップショット、1個の `AbortSignal`、名前付き候補ファクトリを受ける。ルート／セッション状態と HTTP 転送は所有しない |
+| 状態を持たない推敲候補操作 | 候補→現在キャンバスへの投影、選択スナップショットの逐次履歴保存、古い結果・ID 調停 | `refinement-actions.ts` が型付き候補と名前付き保存・コンテキスト機能を受ける。調停者が投影と保存済み ID を正本 Work 所有者へ適用する |
+| キャンバス現在作品ビュー | 現在の作品、四隅の操作子、状態の印、前後移動、書き出し、詞書、空の意匠、ズーム表示 | `CanvasArtworkWorkspace.svelte` が型付き表示プロパティと唯一の `CanvasViewportState` を受ける。`CanvasPanel` はタブ・オーバーレイ構成と共有作品選択を保持する |
+| キャンバス生成情報ビュー | 詳細・プロンプト・Score タブ、作品由来情報の表示、ドロワー固有のスクロール要素 | `CanvasGenerationInfo.svelte` が型付き表示プロパティを受けて描画する。開閉、外側クリック／Escape、タブ別スクロール記憶、共有 SVG 計測は `CanvasPanel` が所有する |
+| キャンバス鑑賞ビュー | 全画面の作品表示、詞書、前後移動・スター・詞書・閉じる操作子 | `CanvasPresentationOverlay.svelte` が最小限の作品の印と型付き表示プロパティ・コールバックを受けて描画する。開閉状態、ツールバー、Escape、現在の作品と更新は `CanvasPanel` が所有する |
+| キャンバス推敲作業場ビュー | 状態を持たない作業場シェルと調整・モデル比較・言語比較ビュー | `CanvasRefinementWorkspace.svelte` が3個の機能局所ビューを合成する。各ビューは自分の型付き状態・操作だけを受け、共有スタイルは機能スタイルシート1個に置く |
+| ルート単位設定集約とスライス | ナビゲーション・詳細、サーバー・プラグイン操作、モデルプロバイダー操作、ユーザー・グループ操作 | `createSettingsController` が4個のルート単位スライスを1回ずつ合成する。集約が唯一のドメイン入口で、スライス状態を複製しない |
+| 機能局所の設定ビュー | モデル選択・管理、プラグイン管理、書き出し、外観、DB、ランタイム、制限値、ユーザー | `SettingsModal.svelte` はタブシェル。各機能局所ビューは局所の下書きとマークアップだけを所有し、集約全体ではなく型付き部分機能を受ける |
+| localStorage | UI 言語、設定ダイアログ詳細度、筆致制限を外す（`wild`）、一括再試行、結果ログ、書き出し設定、表示向き | ブラウザ局所 |
+| IndexedDB | File System Access API のフォルダハンドル | structured clone が必要で localStorage 外 |
+| ユーザーサーバー設定 | カタログ、モデル検査等の `model_settings` スライス | ログインユーザー単位、`user-settings.ts` で集約 |
+| 描画ペイロード | カタログ、筆致制限を外す（`wild`）等のリクエスト項目 | `render-payload.ts` の種別ごとの寄与関数 |
+| サーバー DB | 履歴、SVG、Score、系譜 | クライアントが信頼済み SVG を決めない |
 
-`+page.svelte`はroute composition shellとなった。route-instance ownerを各1回生成し、top-level lifecycle、認証画面切替、modal/view表示、build表示、短いcross-owner projection、named capability配線を保持する。`features/work/state.svelte.ts`がcurrent single-work stateとsubmit/replay/stopを所有し、`features/batch/state.svelte.ts`と`features/demo/state.svelte.ts`が各runの非同期lifecycleを所有する。Workは両ownerへ1作品Paintとfocused callbackだけを貸す。`features/run/current-work.ts`はstatelessな1回のPaint operationに留まる。`features/session/state.svelte.ts`が認証とmember preferenceを所有する。`features/canvas/refinement-coordinator.svelte.ts`がtarget identityとrefinement orchestrationを所有し、既存session/action moduleを再利用する。
+`+page.svelte` はルート構成シェルとなった。ルート単位所有者を各1回生成し、最上位ライフサイクル、認証画面切替、モーダル・ビュー表示、ビルド表示、短い所有者横断の投影、名前付き機能配線を保持する。`features/work/state.svelte.ts` が現在の単一作品状態と送信／再演／停止を所有し、`features/batch/state.svelte.ts` と `features/demo/state.svelte.ts` が各実行の非同期ライフサイクルを所有する。Work は両所有者へ1作品 Paint と局所コールバックだけを貸す。`features/run/current-work.ts` は状態を持たない1回の Paint 操作に留まる。`features/session/state.svelte.ts` が認証とメンバー設定を所有する。`features/canvas/refinement-coordinator.svelte.ts` が対象 ID と推敲調停を所有し、既存セッション・操作モジュールを再利用する。
 
-2026-09-13に共有pipelineへ接続し、`features/pipeline/`を加えた。`PipelineController`は1つのbrowser tabから見たserver所有の実行を表し、`POST /api/pipeline/variations`で始め、executionが落ち着くまで保存済みviewを読み直す。DDLの編集は`DdlEditorDialog`から送り、選択中の作品に応じて、共有pipelineで保存した作品ならhistory linkからのfork、旧作品なら`legacy/{id}/fork`、実行中のvariationなら`author-ddl`、どれでもなければdirect DDLの新しいvariationになる。補完案は`PipelineStatus`が保存済みDDLと変更案を並べて示し、作者の承認・辞退だけを`/executions/{id}/commands`へ送る。同じ`PipelineStatus`が当該revisionの診断を示す。保存済み作品を選ぶと、共有pipelineで保存した作品はhistory linkからvariationへ、それ以外は旧作品として`/legacy/{id}`へ対応づける。判別中・失敗・選択の失効を新規作品として扱わない。診断は`diagnostics.ts`が上流・下流・資源・relation・renderer・catalogの6経路に分けて表示する。画像タブ（2026-10-24）では、Workが`POST /api/pipeline/images`で画像を預け、`PipelineController.fromImage`で`kind: image`のvariationを始める。実験的な3D表示は`features/experimental-3d/`が持つ。AI自動推敲と取り合わせは2026-11-13にWebから外し、前のAI自動推敲の子の手の記録は`features/history/ai-move.ts`が系譜のカードの詳細に出す。
+2026-09-13 に共有パイプラインへ接続し、`features/pipeline/` を加えた。`PipelineController` は1つのブラウザタブから見たサーバー所有の実行を表し、`POST /api/pipeline/variations` で始め、実行が落ち着くまで保存済みビューを読み直す。DDL の編集は `DdlEditorDialog` から送り、選択中の作品に応じて、共有パイプラインで保存した作品なら履歴リンクからのフォーク、旧作品なら `legacy/{id}/fork`、実行中の variation なら `author-ddl`、どれでもなければ direct DDL の新しい variation になる。補完案は `PipelineStatus` が保存済み DDL と変更案を並べて示し、作者の承認・辞退だけを `/executions/{id}/commands` へ送る。同じ `PipelineStatus` が当該リビジョンの診断を示す。
 
-以下のStage 5〜7の段落は、各cut直後の境界を記録した履歴である。現在の収束後の境界は、上の責務表とStage 10の段落を正とする。
+保存済み作品を選ぶと、共有パイプラインで保存した作品は履歴リンクから variation へ、それ以外は旧作品として `/legacy/{id}` へ対応づける。判別中・失敗・選択の失効を新規作品として扱わない。診断は `diagnostics.ts` が上流・下流・資源・relation・レンダラー・カタログの6経路に分けて表示する。画像タブ（2026-10-24）では、Work が `POST /api/pipeline/images` で画像を預け、`PipelineController.fromImage` で `kind: image` の variation を始める。実験的な 3D 表示は `features/experimental-3d/` が持つ。AI 自動推敲と取り合わせは 2026-11-13 に Web から外し、前の AI 自動推敲の子の手の記録は `features/history/ai-move.ts` が系譜のカードの詳細に出す。
 
-Stage 5Aではlineageとnearby作品のquery stateをroute-instanceの`LineageQueryState`へ置く。request identity、loading/error、graph置換、branch/overview merge、reset invalidation、同一historyのneighbor deduplicationをここが所有する。`runCurrentWork`には`loadNearby` methodを直接渡す。
+以下の Stage 5〜7 の段落は、各分割直後の境界を記録した履歴である。現在の収束後の境界は、上の責務表と Stage 10 の段落を正とする。
 
-2026-09-22にWebの「近い作品」を廃止し、nearby state、`loadNearby`、作品切替・生成完了時の呼び出し、専用neighbors APIと候補readerを削除した。現在の`LineageQueryState`は系譜だけを所有し、Workと`runCurrentWork`はnearby取得のcapabilityを受け取らない。上記Stage 5Aのnearby部分は当時の記録である。
+Stage 5A では系譜と近い作品のクエリ状態をルート単位の `LineageQueryState` へ置く。リクエスト ID、読込／エラー、グラフ置換、分岐・全体図マージ、リセット無効化、同一履歴の近傍重複除去をここが所有する。`runCurrentWork` には `loadNearby` メソッドを直接渡す。
 
-Stage 5Bではhistory browsingをroute-instanceの`HistoryBrowsingState`へ置く。strip/trash query、paging、選択同期、filter、resize時のoffset整列、stale-response identity、外部保存refresh、保存・run後の一覧refresh、mark projectionをここが所有する。既存`HistoryManagerState`を必ず1個だけ生成し、そのrequest suppression・cache・実測page-size規則を複製せずにseed/refreshする。pageはcurrent workとbrowser lifecycleのcapabilityを渡す。
+2026-09-22 に Web の「近い作品」を廃止し、近傍状態、`loadNearby`、作品切替・生成完了時の呼出し、専用 neighbors API と候補リーダーを削除した。現在の `LineageQueryState` は系譜だけを所有し、Work と `runCurrentWork` は近傍取得の機能を受け取らない。上記 Stage 5A の近傍部分は当時の記録である。
 
-Stage 5Cでは`HistoryMutations`がstar/revision/shareのoptimistic PATCHとrollback、trash/restore/permanent-deleteのbulk POSTとrefresh順を所有する。mutable stateは複製せず、`HistoryBrowsingState`と`LineageQueryState`へnamed projectionを送り、current canvasの再着席だけをpage capabilityへ返す。
+Stage 5B では履歴閲覧をルート単位の `HistoryBrowsingState` へ置く。帯・ごみ箱クエリ、ページング、選択同期、絞り込み、リサイズ時のオフセット整列、古い応答の ID 判定、外部保存更新、保存・実行後の一覧更新、印の投影をここが所有する。既存 `HistoryManagerState` を必ず1個だけ生成し、そのリクエスト抑止・キャッシュ・実測ページサイズ規則を複製せずに初期化・更新する。ページは現在作品とブラウザライフサイクルの機能を渡す。
 
-Stage 5Dではstatelessな4 moduleが、保存用`POST /api/history` payloadと一覧再同期、saved-work replay request/version比較、history itemからcurrent-workへのtyped projection、saved child・promote・noteの複数owner調停を所有する。pageは解決済みbrowser preference、localized message、route target identityを渡し、modal/tab/loading、AbortController、Svelte assignment、Canvas適用・late SVG、lineageからのdraw/refinement actionを保持する。history moduleは`HistoryBrowsingState`、`HistoryMutations`、`LineageQueryState`のstateを複製しない。
+Stage 5C では `HistoryMutations` がスター・リビジョン・共有の楽観的 PATCH とロールバック、ごみ箱・復元・完全削除の一括 POST と更新順を所有する。可変状態は複製せず、`HistoryBrowsingState` と `LineageQueryState` へ名前付き投影を送り、現在キャンバスの再着席だけをページ機能へ返す。
 
-Stage 6Aではroute-instanceの`CanvasViewportState`がzoom、fit zoom、pan、drag origin、pointer capture、keyboard mappingを所有する。`CanvasPanel`は個別state/callback群ではなくtyped ownerを受け、ResizeObserverのmeasurementとwheel/pointer eventをnamed operationへ渡す。pageはinput/modal等を除外するglobal shortcut gateと、work/result切替時にviewportをfitへ戻すcompositionだけを保持する。refinement、variation、current result、Canvas markupはこのStageでは移動しない。
+Stage 5D では状態を持たない4モジュールが、保存用 `POST /api/history` ペイロードと一覧再同期、保存作品の再演リクエスト／版比較、履歴項目から現在作品への型付き投影、保存済み子・昇格・メモの複数所有者調停を所有する。ページは解決済みブラウザ設定、翻訳済み文言、ルート対象 ID を渡し、モーダル・タブ・読込状態、`AbortController`、Svelte 代入、キャンバス適用・遅延 SVG、系譜からの描画・推敲操作を保持する。履歴モジュールは `HistoryBrowsingState`、`HistoryMutations`、`LineageQueryState` の状態を複製しない。
 
-Stage 6Bではroute-instanceの`RefinementSessionState`がsingle/grid/save busy、elapsed/token totals、fan-out waiting/running/done、cancel identity、status、candidate selectionを所有する。target resetはactive controllerをabort/invalidateし、late callbackはidentity checkで新しいsessionへ書けない。`CanvasPanel`は個別session propsではなくtyped ownerを受ける。candidate endpoint/plan、history save、Canvas apply、fallback confirm、target context version、single redraw result mappingはpageに残る。
+Stage 6A ではルート単位の `CanvasViewportState` がズーム、フィットズーム、パン、ドラッグ起点、ポインタ捕捉、キーボード割当を所有する。`CanvasPanel` は個別状態・コールバック群ではなく型付き所有者を受け、`ResizeObserver` の計測とホイール・ポインタイベントを名前付き操作へ渡す。ページは入力欄・モーダル等を除外する全体ショートカットの門と、作品・結果切替時にビューポートをフィットへ戻す合成だけを保持する。推敲、variation、現在結果、キャンバスマークアップはこの段では移動しない。
 
-Stage 6Cではstatelessな`refinement-actions.ts`がcandidateからcurrent Canvasへのfield projectionと、選択snapshotの逐次history保存payload/orderを所有する。各save直後のpage-owned context predicateでstaleを止め、表示中の同一resultだけがsaved identityを受ける。pageはsession lock/status、target version、history operation、current state代入、history sync、output tab、viewportを保持する。candidate generation transport/plan/fan-outとsingle redraw result mappingはpageに残る。
+Stage 6B ではルート単位の `RefinementSessionState` が単発・グリッド・保存の処理中状態、経過時間／トークン合計、ファンアウトの待機・実行・完了、取消し ID、状態、候補選択を所有する。対象リセットは有効なコントローラーを中断・無効化し、遅延コールバックは ID 検査で新しいセッションへ書けない。`CanvasPanel` は個別セッションプロパティではなく型付き所有者を受ける。候補エンドポイント・計画、履歴保存、キャンバス適用、フォールバック確認、対象コンテキスト版、単発描き直し結果の写像はページに残る。
 
-Stage 6Dではstatelessな`refinement-fanout.ts`が4 kindのcandidate plan、composition seed除外、alternate catalogのshuffle/cycle、label、factory dispatch、bounded indexed executionを所有する。pageはcurrent snapshot、localized label、1個のAbortSignal、解決済みrender limit、named candidate factoryを渡す。candidateのHTTP transport、input/fallback/target validation、session begin/timer/progress/finish、cancel ownership、token/status処理、current Canvas適用はpageに残る。変奏の操作とseed採番は廃止した。
+Stage 6C では状態を持たない `refinement-actions.ts` が候補から現在キャンバスへの項目投影と、選択スナップショットの逐次履歴保存ペイロード・順序を所有する。各保存直後のページ所有のコンテキスト述語で古い結果を止め、表示中の同一結果だけが保存済み ID を受ける。ページはセッションロック・状態、対象版、履歴操作、現在状態代入、履歴同期、出力タブ、ビューポートを保持する。候補生成転送・計画・ファンアウトと単発描き直し結果の写像はページに残る。
 
-Stage 6Eではstatelessな`refinement-redraw.ts`がtouch/layout/readingのsingle redraw seed選択、touchの`render-svg` requestとderivation result identity、layout/readingのPaint option、共通current-result projectionを所有する。pageは解決済みwork/catalog/render inputとnamed transport/seed/Paint capabilityを渡す。precondition、fallback確認、visible lineage parent materialization、single sessionとloading/error state、history reseat、interpretation diff、最終Svelte assignment、output tab、timer、viewport coordinationはpageに残る。candidate grid request transportはこのStageで移動しない。
+Stage 6D では状態を持たない `refinement-fanout.ts` が4種類の候補計画、構図シード除外、別カタログのシャッフル・巡回、ラベル、ファクトリ振分け、有界インデックス実行を所有する。ページは現在スナップショット、翻訳済みラベル、1個の `AbortSignal`、解決済み描画上限、名前付き候補ファクトリを渡す。候補の HTTP 転送、入力・フォールバック・対象検証、セッション開始・タイマー・進行・完了、取消し所有権、トークン・状態処理、現在キャンバス適用はページに残る。変奏の操作とシード採番は廃止した。
 
-2026-09-28に、ボタンが2026-07-11に外れていたCanvasのその場の演奏・配置・読みの描き直しを、`refinement-redraw.ts`、読みの差分の表示、どこからも開かれない手動推敲のdialogとともに削除した。上記Stage 6Eは当時の記録である。
+Stage 6E では状態を持たない `refinement-redraw.ts` がタッチ・配置・読みの単発描き直しシード選択、タッチの `render-svg` リクエストと派生結果 ID、配置・読みの Paint オプション、共通の現在結果投影を所有する。ページは解決済み作品・カタログ・描画入力と名前付き転送・シード・Paint 機能を渡す。前提条件、フォールバック確認、可視系譜親の具現化、単発セッションと読込・エラー状態、履歴再着席、解釈差分、最終 Svelte 代入、出力タブ、タイマー、ビューポート調停はページに残る。候補グリッドリクエスト転送はこの段で移動しない。
 
-Stage 7Aでは`CanvasGenerationInfo.svelte`が生成情報drawerの詳細・prompt・score表示、作品由来の表示用projection、drawer固有styleを所有する。`CanvasPanel`は開閉、outside/Escape、active tab、tab別scroll memory、表示中作品からの共有SVG計測を保持し、typed propsとnamed callbackだけを渡す。抽出したviewはroute/session state、HTTP、current-work変更を所有しない。
+2026-09-28 に、ボタンが 2026-07-11 に外れていたキャンバスのその場の演奏・配置・読みの描き直しを、`refinement-redraw.ts`、読みの差分の表示、どこからも開かれない手動推敲のダイアログとともに削除した。上記 Stage 6E は当時の記録である。
 
-Stage 7Bでは`CanvasPresentationOverlay.svelte`がfullscreen作品画像、caption、control markup、presentation専用styleを所有する。`CanvasPanel`はopen/close、toolbar、Escape priority、current work、navigation/star/caption mutationを保持し、minimal mark projectionとnamed callbackだけを渡す。抽出したviewはmutable owner、route state、HTTPを持たない。
+Stage 7A では `CanvasGenerationInfo.svelte` が生成情報ドロワーの詳細・プロンプト・Score 表示、作品由来の表示用投影、ドロワー固有スタイルを所有する。`CanvasPanel` は開閉、外側クリック／Escape、選択中タブ、タブ別スクロール記憶、表示中作品からの共有 SVG 計測を保持し、型付きプロパティと名前付きコールバックだけを渡す。抽出したビューはルート／セッション状態、HTTP、現在作品変更を所有しない。
 
-Stage 7Cでは`CanvasRefinementWorkspace.svelte`がbackdrop、shell、adjust/candidate表示、model/language比較表示、refinement専用styleを所有する。`CanvasPanel`はoutput/view/open state、refinement kindの永続化とDDL-origin補正、amplitude/touch word ownership、Escape/close、current作品画像URL、全operationを保持する。focused viewは既存のtyped refinement-session/model-inspection owner、解決済みdisplay props、named callbackを受け取り、mutable ownerやtransportを追加しない。
+Stage 7B では `CanvasPresentationOverlay.svelte` が全画面の作品表示、詞書、操作子マークアップ、鑑賞専用スタイルを所有する。`CanvasPanel` は開閉、ツールバー、Escape 優先度、現在の作品、前後移動・スター・詞書更新を保持し、最小限の印の投影と名前付きコールバックだけを渡す。抽出したビューは可変所有者、ルート状態、HTTP を持たない。
 
-Stage 10では行数ではなく変更理由に沿って5つの高変更面を収束させた。refinement workspaceはstateless shell配下の3 focused view、Canvas current-artwork表示は1 focused workspace、Settings stateは1 aggregate配下の4 route-instance slice、Settings表示はtab shell配下のfocused view、route workflowはSession・Work・Refinementの各1 ownerになった。forwardingだけのlayer、rune stateの複製、request、serialization、polling、追加await boundaryは導入しない。
+Stage 7C では `CanvasRefinementWorkspace.svelte` が背景幕、シェル、調整・候補表示、モデル・言語比較表示、推敲専用スタイルを所有する。`CanvasPanel` は出力・ビュー・開閉状態、推敲種別の永続化と DDL 起点補正、振幅・タッチ語所有権、Escape・閉じる、現在作品の URL、全操作を保持する。機能局所ビューは既存の型付き推敲セッション・モデル検査所有者、解決済み表示プロパティ、名前付きコールバックを受け取り、可変所有者や転送を追加しない。
 
-`features/settings/state.svelte.ts`のSettings aggregateはnavigation、server、model provider、user/groupのsliceを各1回生成する。pageはsigned-in actorとnamed external loaderだけを渡す。`SettingsModal.svelte`はmodal/tab compositionだけを行い、focused viewへtyped sub-capabilityを渡す。account/password、API key、plugin、export、appearanceのdraftは描画するfocused view内だけに留まる。秘密値は既存operation境界だけを通り、aggregate state、確認dialog、errorへ複製しない。
+Stage 10 では行数ではなく変更理由に沿って5つの高変更面を収束させた。推敲作業場は状態を持たないシェル配下の3機能局所ビュー、キャンバス現在作品表示は1機能局所作業場、設定状態は1集約配下の4ルート単位スライス、設定表示はタブシェル配下の機能局所ビュー、ルートワークフローは Session・Work・Refinement の各1所有者になった。転送だけの層、rune 状態の複製、リクエスト、シリアライズ、ポーリング、追加の await 境界は導入しない。
 
-## CLI境界
+`features/settings/state.svelte.ts` の設定集約はナビゲーション、サーバー、モデルプロバイダー、ユーザー・グループのスライスを各1回生成する。ページはログイン済み実行主体と名前付き外部ローダーだけを渡す。`SettingsModal.svelte` はモーダル・タブ構成だけを行い、機能局所ビューへ型付き部分機能を渡す。アカウント・パスワード、API キー、プラグイン、書き出し、外観の下書きは描画する機能局所ビュー内だけに留まる。秘密値は既存操作境界だけを通り、集約状態、確認ダイアログ、エラーへ複製しない。
+
+## CLI 境界
 
 - `ApiClient` は `urllib.request` で `/api/*` と `/health` だけを扱う。
-- runtime codeは `inku_server` をimportしない。`inku_analysis` はrasterize/analysis用の共有packageで、server pipelineを迂回するものではない。
-- `paint` / `batch` の自然文modeは `/api/paint`、DDL modeは `/api/compose`、保存時は `/api/history` を利用する。どちらもServer内で共有pipelineを通り、補完案の承認が要る場合は409と現在のviewを受ける。画像から描く`paint --image`は`/api/pipeline/images`で画像を預け、`/api/pipeline/variations`（`kind: image`）で始め、`/api/pipeline/executions/{id}/commands`で演奏を求める。作品のDDL書き出しは`/api/pipeline/history/{id}/ddl-export`を使う。
-- 機能試験の送信者として `test_cli_sender_census.py` に検査される。CLI testがserver sourceを読む箇所はテスト上の契約照合であり、製品runtime依存ではない。
+- ランタイムコードは `inku_server` を import しない。`inku_analysis` はラスタ化・解析用の共有パッケージで、サーバーパイプラインを迂回するものではない。
+- `paint` / `batch` の自然文モードは `/api/paint`、DDL モードは `/api/compose`、保存時は `/api/history` を利用する。どちらもサーバー内で共有パイプラインを通り、補完案の承認が要る場合は 409 と現在のビューを受ける。画像から描く `paint --image` は `/api/pipeline/images` で画像を預け、`/api/pipeline/variations`（`kind: image`）で始め、`/api/pipeline/executions/{id}/commands` で演奏を求める。作品の DDL 書き出しは `/api/pipeline/history/{id}/ddl-export` を使う。
+- 機能試験の送信者として `test_cli_sender_census.py` に検査される。CLI テストがサーバーソースを読む箇所はテスト上の契約照合であり、製品ランタイム依存ではない。
 
-## Android境界
+## Android 境界
 
-- `InkuRepository` → `AndroidWorkPipeline` → `SharedAuthoringPipeline` / `SharedPipelineHost` → `NativePipelineBridge`（JNI）→ 共有`inku-pipeline` / `inku-ddl` / `inku-render` → Roomという端末内flow。
-- `SharedPipelineHost`は1 executionのcallを直列化し、coreが返したeffectを実行する。provider effectは`SingleAttemptModelEffectProvider`が1回だけ送り、再試行・fallback・応答の判定はRustに残す。可視DDLとauthorityのCAS保存、action ACK、実行snapshotは`RoomSharedPipelineStore`が持つ。
-- `RoutingModelProvider` はlocal LiteRT-LM、Gemini、OpenAI-compatible remote providerを選ぶ。OpenAI互換・Anthropic・Geminiの要求本文と応答の読み方（temperature、thinking量、schema変換、出力上限）はJNIの`providerWire`から共有coreの`provider_wire`（`inku.provider-wire.v1`）を呼ぶ。hostはcoreの本文bytesへ鍵を指定headerに足して送り、受けた本文をcoreへ返す。鍵・HTTP・流量・観測はhost、LiteRT-LMはhostに残る。ChatGPT でサインインの本文、SSEの流れの読み、失敗の分類、本人のモデル一覧の読みも、2026-10-17から同じ`provider_wire`を使う（2026-11-15から名は`service: "chatgpt"`を付けた`sign_in_request`等。古い`chatgpt_*`の名はcoreが断る）。推敲のVision助言はtoolなしのtext要求を使う。
-- 端末内のVisionモデルでは構図を読まない（作者の決定 2026-10-17）。`composition.read`は`!isLocalVisionModel(modelId)`で、外部providerではtrueを保つ。Serverの常にtrueという設定との意図的な差であり、provider解決とVision助言の768×768 PNGはServerに揃えたままとする。
-- 保存済みScoreの再演は復元した資源policyの下で`renderSaved`を使う。端末専用の旧9:5形式だけ`AndroidRenderHost`（JNIの`render`）を使う。
-- engine identityとrenderer referenceは同梱Rust coreから取得し、Kotlinに版literalを持たない。
-- 通常の画面表示は共有`inku-display`のSkia（`AndroidDisplayRenderer`、`NativeDisplayBridge`）で、WebのChromeと同じ見え方にする。thumbnail、refinement、PNG exportは保存済み／現行SVGを`inku-svg-raster`でpixel化する。AndroidSVGとKotlin renderer fallbackは無い。
-- 記述からの実行は、Serverと同じく構図の読みの後に法則の段（`choose_laws`）と配色の段（`choose_colors`）を通す（2026-10-21から）。AI自動推敲と取り合わせは 2026-11-13 に全アプリから外した。古い作品の記録は読む。
-- 記述ハッシュ`dh1`、描画ハッシュ`rh3`、正準JSON、指示言語の正規化・判定は`NativePipelineBridge`（JNI）から共有coreを呼ぶ。Kotlinに同じ規則の写しは持たず、系譜の正準JSONも同じ入口を使う。
-- 保存作品のてざわり・支持体・配色の候補と差し替えは、JNIの`savedVariants`から共有coreの`inku.saved-variants.v1`へ委譲する。KotlinはJSONと大きな整数を保つ転送・保存を担い、規則の写しを持たない。配色の子はcoreの`{color_arrangement_index, catalog_id}`を保存する。
-- Kotlinが所有するのはUI、provider設定と通信、カメラ画像の前処理と端末内local LLM、host option、Room／history、coreへ渡すJSONの転送である。保存済みのハッシュを書き換える移行は行わない。旧KotlinのStage 1 / 1.5 / 2とScore coerceはretire済みで、runtime fallbackは無い。
+- `InkuRepository` → `AndroidWorkPipeline` → `SharedAuthoringPipeline` / `SharedPipelineHost` → `NativePipelineBridge`（JNI）→ 共有 `inku-pipeline` / `inku-ddl` / `inku-render` → Room という端末内フロー。
+- `SharedPipelineHost` は1実行の呼出しを直列化し、コアが返した effect を実行する。プロバイダー effect は `SingleAttemptModelEffectProvider` が1回だけ送り、再試行・フォールバック・応答の判定は Rust に残す。可視 DDL と authority の CAS 保存、アクション ACK、実行スナップショットは `RoomSharedPipelineStore` が持つ。
+- `RoutingModelProvider` は端末内 LiteRT-LM、Gemini、Anthropic、OpenAI 互換の外部プロバイダーを選ぶ。OpenAI 互換・Anthropic・Gemini の要求本文と応答の読み方（temperature、thinking 量、スキーマ変換、出力上限）は JNI の `providerWire` から共有コアの `provider_wire`（`inku.provider-wire.v1`）を呼ぶ。ホストはコアの本文バイト列へ鍵を指定ヘッダーに足して送り、受けた本文をコアへ返す。鍵・HTTP・流量・観測はホスト、LiteRT-LM はホストに残る。ChatGPT でサインインの本文、SSE の流れの読み、失敗の分類、本人のモデル一覧の読みも、2026-10-17 から同じ `provider_wire` を使う（2026-11-15 から名は `service: "chatgpt"` を付けた `sign_in_request` 等。古い `chatgpt_*` の名はコアが断る）。
+- 端末内の Vision モデルでは構図を読まない（作者の決定 2026-10-17）。`composition.read` は `!isLocalVisionModel(modelId)` で、外部プロバイダーでは true を保つ。サーバーの常に true という設定との意図的な差であり、プロバイダー解決はサーバーに揃えたままとする。
+- 保存済み Score の再演は復元した資源ポリシーの下で `renderSaved` を使う。端末専用の旧 9:5 形式だけ `AndroidRenderHost`（JNI の `render`）を使う。
+- エンジン同一性とレンダラー参照は同梱 Rust コアから取得し、Kotlin に版リテラルを持たない。
+- 通常の画面表示は共有 `inku-display` の Skia（`AndroidDisplayRenderer`、`NativeDisplayBridge`）で、Web の Chrome と同じ見え方にする。サムネイル、推敲、PNG 書き出しは保存済み／現行 SVG を `inku-svg-raster` でピクセル化する。AndroidSVG と Kotlin レンダラーフォールバックは無い。
+- 記述からの実行は、サーバーと同じく構図の読みの後に法則の段（`choose_laws`）と配色の段（`choose_colors`）を通す（2026-10-21 から）。AI 自動推敲と取り合わせは 2026-11-13 に全アプリから外した。古い作品の記録は読む。
+- 記述ハッシュ `dh1`、描画ハッシュ `rh3`、正準 JSON、指示言語の正規化・判定は `NativePipelineBridge`（JNI）から共有コアを呼ぶ。Kotlin に同じ規則の写しは持たず、系譜の正準 JSON も同じ入口を使う。
+- 保存作品のてざわり・支持体・配色の候補と差し替えは、JNI の `savedVariants` から共有コアの `inku.saved-variants.v1` へ委譲する。Kotlin は JSON と大きな整数を保つ転送・保存を担い、規則の写しを持たない。配色の子はコアの `{color_arrangement_index, catalog_id}` を保存する。
+- Kotlin が所有するのは UI、プロバイダー設定と通信、カメラ画像の前処理と端末内ローカル LLM、ホストオプション、Room・履歴、コアへ渡す JSON の転送である。保存済みのハッシュを書き換える移行は行わない。旧 Kotlin の型を埋める／中間フィルタ／補完（旧 Stage 1 / 1.5 / 2）と Score coerce は廃止済みで、ランタイムフォールバックは無い。
 
-## macOS境界
+## Apple 境界（macOS / iPad / iPhone）
 
-- `apple/Sources/InkuMac/`（SwiftUI）→ `PipelineHost.swift`（`InkuHost`）→ UniFFI（XCFramework）→ 共有`inku-pipeline` / `inku-ddl` / `inku-render` / `inku-display` → GRDB（`InkuPersistence`）という端末内flow。Server APIは呼ばない。
-- 作品の同一性（`dh1`・`rh3`・正準JSON）、指示言語、記述ラベル、保存作品のてざわり・支持体・配色（`inku.saved-variants.v1`）、providerの要求本文とChatGPT でサインインの要求・SSE・失敗の分類（`inku.provider-wire.v1`）は、UniFFIで共有coreを呼ぶ。Swiftには同じ規則を写さない。
-- 記述からの実行は、構図の読みの後に法則の段と配色の段を持つ（Serverの既定と同じ）。
-- 通常の画面表示は`inku-display`のSkia。拡大の窓はApple siliconで`inku-display-gpu`を別processとして起動し、標準入出力で窓の要求とpixelを受け渡す（GPU driverがそのprocessを終わらせてもアプリは落ちない。100%の画はCPUのまま）。
-- Swiftが所有するのはUI、provider設定と通信（URLSession・Keychain）、GRDBの保存、host option、OSのlifecycleである。macOSアプリの版（`apple/VERSION`・`apple/BUILD_NUMBER`）はServer／Webと別に採番する。iPad・iPhone にもアプリがある。
+- `apple/Sources/InkuMac/`（macOS）と `apple/Sources/InkuIOS/`（iPad / iPhone）の SwiftUI アプリ → `PipelineHost.swift`（`InkuHost`）→ UniFFI（XCFramework）→ 共有 `inku-pipeline` / `inku-ddl` / `inku-render` / `inku-display` / `inku-app-logic` → GRDB（`InkuPersistence`）という端末内フロー。サーバー API は呼ばない。
+- 作品の同一性（`dh1`・`rh3`・正準 JSON）、指示言語、記述ラベル、保存作品のてざわり・支持体・配色（`inku.saved-variants.v1`）、プロバイダーの要求本文と ChatGPT でサインインの要求・SSE・失敗の分類（`inku.provider-wire.v1`）は、UniFFI で共有コアを呼ぶ。Swift には同じ規則を写さない。
+- 記述からの実行は、構図の読みの後に法則の段と配色の段を持つ（サーバーの既定と同じ）。画像から書く作品も端末内ホストで実行する。
+- 通常の画面表示は `inku-display` の Skia。macOS 限定で、Apple silicon の拡大の窓は `inku-display-gpu` を別プロセスとして起動し、標準入出力で窓の要求とピクセルを受け渡す（GPU ドライバがそのプロセスを終わらせてもアプリは落ちない。100% の画は CPU のまま）。
+- Swift が所有するのは UI、プロバイダー設定と通信（URLSession・Keychain）、GRDB の保存、ホストオプション、OS のライフサイクルである。Apple アプリの版（`apple/VERSION` = `1.1.6`、`apple/BUILD_NUMBER` = `22`）はサーバー／Web と別に採番する。
 
-## i18nとUI token
+## i18n と UI トークン
 
 | 正本 | 実装 |
 |---|---|
-| 日本語/英語UI pack | `web/src/lib/i18n/ja.ts`, `en.ts`, `types.ts` |
-| 英語UI用語 | `docs/i18n/glossary.md`（対応表）、`web/src/lib/i18n/GLOSSARY.md`（規則）、`npm run lint:i18n` |
-| 歳時記表示 | login後の`GET /api/saijiki`でserver tableからhydrate |
-| button寸法・action/accent色 | `web/src/routes/+page.svelte`の`:root` token |
+| 日本語／英語 UI パック | `web/src/lib/i18n/ja.ts`, `en.ts`, `types.ts` |
+| 英語 UI 用語 | `docs/i18n/glossary.md`（対応表）、`web/src/lib/i18n/GLOSSARY.md`（規則）、`npm run lint:i18n` |
+| 歳時記表示 | ログイン後の `GET /api/saijiki` でサーバーテーブルから読み込み |
+| ボタン寸法・アクション／アクセント色 | `web/src/routes/+page.svelte` の `:root` トークン |
 
 ## 根拠対応
 
-`SYS-WEB`, `SYS-CLI`, `SYS-ANDROID`, `SYS-MACOS`, `PIPE-HOST`, `PIPE-MACHINE`, `PIPE-WIRE`, `PIPE-REFINE`, `PIPE-DISPLAY`, `PIPE-IMAGE`, `WEB-FEATURES`, `WEB-REGISTRY`, `WEB-I18N`。主要pathは図中に記載した。
+`SYS-WEB`, `SYS-CLI`, `SYS-ANDROID`, `SYS-MACOS`, `PIPE-HOST`, `PIPE-MACHINE`, `PIPE-WIRE`, `PIPE-REFINE`, `PIPE-DISPLAY`, `PIPE-IMAGE`, `WEB-FEATURES`, `WEB-REGISTRY`, `WEB-I18N`。主要パスは図中に記載した。

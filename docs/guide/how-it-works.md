@@ -1,6 +1,6 @@
 # How it works, in detail
 
-This continues "How it works — score and performance" in [README.md](../../README.md). The score
+This continues "Architecture" in [README.md](../../README.md). The score
 itself, the vocabulary of each layer, the whole pipeline, surface and ground texture, and plugin
 vocabulary are collected here.
 
@@ -9,16 +9,16 @@ vocabulary are collected here.
 | Term | Layer / act |
 |---|---|
 | **Description** | The poem-like input the author writes. The top layer of the work (inku-specific; no LeWitt counterpart) |
-| **Interpret** | Stage 1's act of reading the description into an underdrawing (LLM) |
-| **Underdrawing** | The design of the picture that interpretation returns: which shape, in which material and color, placed where and how, filled into fixed fields using only Saijiki words. It is transient; what the work keeps are the instructions and the score |
-| **Instructions (Normalized DDL)** | The executable specification written out deterministically from the underdrawing. Corresponds to LeWitt's instruction sheet. The author can also write and edit them by hand |
+| **Interpretation** | The act of reading the description into instructions or an underdrawing (LLM). In the web default "Draw with words", Writing and Review carry this out; in "Draw with types", Fill the plan does |
+| **Underdrawing** | The design of the picture that Fill the plan returns: which shape, in which material and color, placed where and how, filled into fixed fields using only Saijiki words. It is transient; what the work keeps are the instructions and the score |
+| **Instructions (Normalized DDL)** | The executable specification written directly by Writing and Review or printed deterministically from the underdrawing. Corresponds to LeWitt's instruction sheet. The author can also write and edit them by hand |
 | **Score (JSON Score)** | The intermediate form the Typed Compiler writes out from the instructions. Stored deterministically |
 | **Performance (SVG)** | The one-time result of playing the score |
 | **Headnote** | The description raised beside the finished work — kotobagaki, the note set beside a poem |
 
 ## One work, followed through the layers
 
-Take the second piece in the README gallery, the silver of the shoal. It was drawn on Build 667, when Stage 1 wrote the instructions directly and an LLM in Stage 2 built the score. Today the instructions are written out from an underdrawing, and the Typed Compiler builds the score; what each layer holds is the same. The description was this sentence:
+Take the gallery piece ["the silver of the shoal"](../assets/gallery/armistice-morning-silver-shoal.png) as an example of what each layer holds. It was drawn on Build 667, when the LLM wrote the instructions directly and another LLM step built the score. Today the web default "Draw with words" writes the instructions and reviews the painted result, while the structured "Draw with types" prints instructions from an underdrawing; in either path, the Typed Compiler builds the score. What each layer holds is the same. The description was this sentence:
 
 ```
 戦争が終わった朝、対岸の狙撃手と漁師は、同じ魚群の銀色を見ていた。
@@ -91,19 +91,20 @@ From description to SVG, the layers run in this order. Only the layers marked us
 |---|---|---|
 | Sketch from life (optional) | Adds notes on the breadth of the place and the light of the season and hour to the description, without rewriting it | ● |
 | Automatic color catalog selection (optional) | Chooses a color catalog that suits the description | ● |
-| Stage 1 interpretation | Reads the description into an underdrawing | ● |
-| Printing | Writes the underdrawing out as instructions (normalized DDL) | |
+| Writing and Review ("Draw with words", web default) | Writes instructions from the description, then compares them with the painted result and revises once | ● |
+| Fill the plan → Printing ("Draw with types", formerly Stage 1) | Reads the description into an underdrawing and deterministically prints it as instructions (normalized DDL) | ● (Fill the plan) |
+| Composition, laws, and colors | Reads the composition and arranges laws of painting and design and the color arrangement | ● |
 | Typed Compiler | Turns the instructions into verified meaning; plugin words expand into core vocabulary here | |
-| Stage 2 completion (only when needed) | Proposes a completion for a phrase that cannot be read through, and waits for the author's approval | ● |
-| Stage 1.5 settling | Settles the verified meaning as the input to scoring (the focus reinterpretation and variation were removed) | |
+| Completion (formerly Stage 2, only when needed) | Proposes a completion for a phrase that cannot be read through, and waits for the author's approval | ● |
+| Intermediate filter (formerly Stage 1.5) | Checks and settles the verified meaning as the input to scoring | |
 | Scoring | Checks the resource limits and makes the score (JSON Score) | |
 | Renderer performance | Draws the score as SVG according to the seed, resolving sway, regions, and relations | |
 
-A failed Sketch from life or color catalog selection never stops the drawing. Painting from instructions you write yourself starts at the Typed Compiler. These decisions live in the shared Rust core, which the server and the Android app both use. The path of each decision is in [description to SVG](../architecture/description-to-svg.md).
+A failed Sketch from life or color catalog selection never stops the drawing. Painting from instructions you write yourself starts at the Typed Compiler. These decisions live in the shared Rust core, which the server, the Android app, and the Apple (macOS, iPad, and iPhone) apps all use. The path of each decision is in [description to SVG](../architecture/description-to-svg.md).
 
 ## Surface and ground texture
 
-Scores may also carry surface and ground texture. The quality of a shape's surface (the Saijiki's "surfaces": flat, sweep, stipple, hatch, crosshatch, mezzotint, and more) goes into `instruction.surface`; a support such as washi, charcoal ground, canvas, or mezzotint (the Saijiki's "grounds") goes into `canvas.ground`. In the instructions, a surface quality is written as a modifier of the shape, as in "a sweep circle," and a ground as a sentence of its own, such as "Washi." Those fields stay abstract. The renderer decides whether to perform them as SVG filters, clipped vector marks, or simplified compat output.
+Scores may also carry surface and ground texture. The quality of a shape's surface (the Saijiki's "surfaces": flat, sweep, stipple, hatch, crosshatch, mezzotint, and more) goes into `instruction.surface`; a ground such as washi, charcoal ground, canvas, or mezzotint (the Saijiki's "grounds") goes into `canvas.ground`. In the instructions, a surface quality is written as a modifier of the shape, as in "a sweep circle," and a ground as a sentence of its own, such as "Washi." Those fields stay abstract. The renderer decides whether to perform them as SVG filters, clipped vector marks, or simplified compat output.
 
 ## Plugin vocabulary
 

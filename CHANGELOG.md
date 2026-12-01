@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Server: SVG final size and intermediate output budget refusals now come from the shared core, retaining the existing size-limit response. Image review continues to report an undrawn result.
-
 - Swift: drawing logs now open even when they contain older execution records.
 
 - Android: saved-work facts, inherited records, and decisions when editing an active instruction now follow the shared core. A DDL child of an image work retains its image label and input provenance; changes to plugin definitions or compiler policy create a child.
@@ -897,6 +895,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.453 (2026-12-01 / Build 1529)
+
+- Server: SVG final size and intermediate output budget refusals now come from the shared core, retaining the existing size-limit response. Image review continues to report an undrawn result.
 
 ## v2.15.452 (2026-12-01 / Build 1528)
 

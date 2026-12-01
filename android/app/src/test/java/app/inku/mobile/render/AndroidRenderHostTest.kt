@@ -45,7 +45,7 @@ class AndroidRenderHostTest {
                     fail("saved render refusal expected")
                 } catch (failure: InkuFailure) {
                     assertNull(failure.detail)
-                    assertEquals(InkuStringsJa.savedRenderRefused(code), failure.message)
+                    assertEquals(InkuStringsJa.savedRenderRefused("output_too_large"), failure.message)
                 }
             }
         }

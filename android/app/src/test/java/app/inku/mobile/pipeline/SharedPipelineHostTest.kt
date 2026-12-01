@@ -444,7 +444,7 @@ class SharedPipelineHostTest {
                 fail("a saved render refusal must come from core")
             } catch (failure: app.inku.mobile.ui.i18n.InkuFailure) {
                 assertNull(failure.detail)
-                assertEquals(app.inku.mobile.ui.i18n.InkuStringsJa.savedRenderRefused(code), failure.message)
+                assertEquals(app.inku.mobile.ui.i18n.InkuStringsJa.savedRenderRefused("output_too_large"), failure.message)
             }
         }
     }

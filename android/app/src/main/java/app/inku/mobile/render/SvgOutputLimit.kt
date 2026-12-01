@@ -31,6 +31,8 @@ object SvgOutputLimit {
     internal fun renderRefusal(code: String, maxBytes: Long, generatedWork: Boolean): InkuFailure =
         if (generatedWork && (code == "output_too_large" || code == "svg_output_too_large")) {
             InkuFailure("svg_output_too_large") { it.svgOutputTooLarge((maxBytes / BYTES_PER_MIB).toInt()) }
+        } else if (!generatedWork && (code == "output_too_large" || code == "svg_output_too_large")) {
+            InkuFailure { it.savedRenderRefused("output_too_large") }
         } else {
             InkuFailure { it.savedRenderRefused(code) }
         }

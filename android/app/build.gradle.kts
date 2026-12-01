@@ -104,6 +104,7 @@ tasks.withType<Test>().configureEach {
     inputs.file(lineageGenerationsFixture)
     systemProperty("inku.modelCatalogSource", rootProject.file("../core/crates/inku-pipeline/data/model_catalog.json").absolutePath)
     systemProperty("inku.modelCatalogCases", rootProject.file("../core/crates/inku-pipeline/data/model-catalog-cases.json").absolutePath)
+    systemProperty("inku.modelRoutingCases", rootProject.file("../core/crates/inku-pipeline/data/model-routing-cases.json").absolutePath)
     systemProperty("inku.signInCases", rootProject.file("../core/crates/inku-pipeline/data/sign-in-cases.json").absolutePath)
     systemProperty("inku.signInFlowCases", rootProject.file("../server/tests/data/sign-in-flow-cases.json").absolutePath)
     systemProperty("inku.providerSettingsCases", rootProject.file("../server/tests/data/provider-settings-cases.json").absolutePath)

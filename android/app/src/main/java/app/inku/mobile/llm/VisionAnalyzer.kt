@@ -45,6 +45,7 @@ class RemoteVisionAnalyzer(private val provider: ModelProvider) : VisionAnalyzer
                     maxTokens = DESCRIPTION_MAX_TOKENS,
                     timeoutMs = REMOTE_VISION_TIMEOUT_MS,
                     imageJpeg = request.normalizedJpeg,
+                    routingOperation = "camera_observation",
                 ),
             )
         } catch (error: ModelProviderHttpException) {

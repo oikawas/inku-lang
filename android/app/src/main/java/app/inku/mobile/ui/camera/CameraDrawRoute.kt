@@ -3,8 +3,6 @@ package app.inku.mobile.ui.camera
 import app.inku.mobile.data.db.ModelAssetEntity
 import app.inku.mobile.data.db.ProviderSettingEntity
 import app.inku.mobile.data.model.CameraInputProvenance
-import app.inku.mobile.llm.RoutingModelProvider
-import app.inku.mobile.llm.requiresApiKey
 
 /** The drawing settings a photo is written into a DDL with ([CameraImageDdl.request]). */
 internal data class CameraDrawSettings(
@@ -28,13 +26,12 @@ internal enum class ModelReadinessIssue {
 }
 
 /**
- * Checks, before a capture, that [modelId] can run: a local model must be
- * downloaded, and a remote model's provider must be enabled with a Base URL and,
- * where the service requires one, an API key.
+ * Checks the on-device download before capture. The caller checks the current
+ * model and connection with core send_target immediately afterwards.
  */
 internal fun modelReadinessIssue(
     modelId: String,
-    providers: List<ProviderSettingEntity>,
+    @Suppress("UNUSED_PARAMETER") providers: List<ProviderSettingEntity>,
     assets: List<ModelAssetEntity>,
 ): ModelReadinessIssue? {
     if (modelId.startsWith("local-litert-lm:")) {
@@ -44,13 +41,7 @@ internal fun modelReadinessIssue(
             ModelReadinessIssue.LocalModelNotReady
         }
     }
-    val provider = RoutingModelProvider.resolveProviderForRouting(providers, modelId, null)
-        ?.takeIf { it.isEnabled && !it.isDefaultLocal }
-        ?: return ModelReadinessIssue.ProviderMissingOrDisabled
-    if (provider.baseUrl.isNullOrBlank()) return ModelReadinessIssue.BaseUrlMissing
-    if (requiresApiKey(provider.providerId) && provider.encryptedApiKey.isNullOrBlank()) {
-        return ModelReadinessIssue.ApiKeyMissing
-    }
+
     return null
 }
 

@@ -1,5 +1,12 @@
 # inku Android Implementation Notes
 
+## 2026-12-01 Shared model routing and choices
+
+The shared core `send_target` decides the target, publication, availability and whether a key is required; `model_choices` supplies drawing and Vision choices. Each send uses current settings and key presence and stops with a reason when unavailable. Secrets do not go to the core. Android retains its device model assets, ordering and HTTPS or loopback HTTP restriction, and also checks URLs with core `url_valid`. Drawing from a photo uses `camera`, photo observation uses `camera_observation`, and explicit key checks use `model_inspection` (text). Explicit inspection of unpublished models remains possible.
+
+A saved bare model name found only in the ChatGPT plan's published list is saved with a `chatgpt:` prefix to preserve its previous target. Initial drawing models come from core `initial_model_selection` for Android. No Room tables or columns are added.
+
+
 ## 2026-11-28 "Change placement" and "Change composition & laws" save as the rules say; four retry budgets are written
 
 Step 1 of the core review (the author's 15:26 ruling).

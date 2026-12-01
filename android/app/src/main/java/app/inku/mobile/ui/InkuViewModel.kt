@@ -248,8 +248,8 @@ data class InkuUiState(
     val providerModelFetchStates: Map<String, ProviderModelFetchState> = emptyMap(),
     val exportTemplates: List<ExportTemplateEntity> = emptyList(),
     val activeModelDownloadId: String? = null,
-    val selectedModelId: String = CompatibilityConstants.defaultStage1Model,
-    val selectedStage2ModelId: String = CompatibilityConstants.defaultStage2Model,
+    val selectedModelId: String = app.inku.mobile.llm.ModelRoutingDefaults.stage1,
+    val selectedStage2ModelId: String = app.inku.mobile.llm.ModelRoutingDefaults.stage2,
     val modelSelectionOpen: Boolean = false,
     val catalogSelectionOpen: Boolean = false,
     val canvasSelectionOpen: Boolean = false,
@@ -1103,6 +1103,7 @@ class InkuViewModel @JvmOverloads constructor(
                     }
                     return@launch
                 }
+                repository.requireCameraTarget(visionModelId)
                 val item = if (CameraImageDdl.usesImageDdl(visionModelId)) {
                     val provenance = CameraImageDdl.provenance(selection.origin, visionModelId, prepared)
                     val request = app.inku.mobile.pipeline.PaintRequest(
@@ -1256,6 +1257,15 @@ class InkuViewModel @JvmOverloads constructor(
                 localState.value = localState.value.copy(message = notice, homeNotice = notice)
                 return@launch
             }
+            try {
+                repository.requireCameraTarget(visionModelId)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                val notice = messageFor(error, strings(), strings().cameraAnalysisFailed)
+                localState.value = localState.value.copy(message = notice, homeNotice = notice)
+                return@launch
+            }
             if (!isLocalVisionModel(visionModelId) && !localState.value.imageUploadNoticeAcknowledged) {
                 localState.value = localState.value.copy(pendingImageUploadConfirm = PendingImageUploadAction.Camera)
                 return@launch
@@ -1357,9 +1367,7 @@ class InkuViewModel @JvmOverloads constructor(
         modelId: String,
         providers: List<ProviderSettingEntity>,
     ): String {
-        val providerName = app.inku.mobile.llm.RoutingModelProvider.resolveProviderForRouting(providers, modelId, null)
-            ?.takeUnless { it.isDefaultLocal }
-            ?.displayName
+        val providerName = providers.firstOrNull { modelId.startsWith("${it.providerId}:") }?.displayName
             ?: modelId.substringBefore(':')
         return when (issue) {
             ModelReadinessIssue.LocalModelNotReady -> strings().cameraModelNotReady
@@ -2180,9 +2188,10 @@ class InkuViewModel @JvmOverloads constructor(
         modelSelectionSnapshot = null
         val current = localState.value
         val unifiedModelId = current.selectedModelId
-        val selectedProvider = app.inku.mobile.llm.RoutingModelProvider.resolveProviderForRouting(
-            state.value.providerSettings, unifiedModelId, null,
-        )?.providerId
+        val selectedState = state.value
+        val selectedProvider = app.inku.mobile.llm.ModelRouting(selectedState.providerSettings,
+            selectedState.providerModelCandidates, selectedState.modelCatalogObservations, selectedState.modelPurposes,
+            selectedState.chatGptPlan).target(unifiedModelId, "pipeline", "stage1", "generate_sketch").optString("provider")
         persistSetting("model_selection", JSONObject()
             .put("stage1_model", unifiedModelId)
             .put("stage2_model", unifiedModelId)
@@ -4893,6 +4902,12 @@ class InkuViewModel @JvmOverloads constructor(
             runCatching { repository.bundledPluginWords(japanese = true) to repository.bundledPluginWords(japanese = false) }
                 .getOrDefault(emptyList<String>() to emptyList())
         }
+        val modelSelection = settings["model_selection"]?.let { raw ->
+            val old = JSONObject(raw)
+            val migrated = app.inku.mobile.llm.migratePlanOnlySelection(old, repository.providerSettings().first(),
+                repository.chatGptPlan.state.value.publishedModels)
+            if (migrated.toString() != old.toString()) JSONObject(repository.migratePlanSelection(raw, migrated.toString())) else old
+        }
         // Read after the lookup suspended, not before. Startup runs while the
         // screen is already live: a description typed, a work picked from
         // history, a canvas ratio chosen -- all of it lands in the state while
@@ -4952,7 +4967,6 @@ class InkuViewModel @JvmOverloads constructor(
         val refinementElement = settings[SETTING_KEY_REFINEMENT_ELEMENT]
             ?.let { RefinementElement.byId(JSONObject(it).optString("value")) }
             ?: current.refinementElement
-        val modelSelection = settings["model_selection"]?.let(::JSONObject)
         val restoredStage1Model = modelSelection?.optString("stage1_model")?.takeIf { it.isNotBlank() }
         val restoredStage2Model = modelSelection?.optString("stage2_model")?.takeIf { it.isNotBlank() }
         val restoredUnifiedModel = (restoredStage1Model ?: restoredStage2Model)

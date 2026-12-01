@@ -2,9 +2,14 @@ package app.inku.mobile.llm
 
 import app.inku.mobile.ui.i18n.inkuError
 import java.net.URL
+import org.json.JSONObject
+import app.inku.mobile.data.catalogRequest
 
 object ProviderUrlValidator {
     fun validateRemoteBaseUrl(baseUrl: String) {
+        if (!catalogRequest("url_valid", JSONObject().put("url", baseUrl)).getBoolean("valid")) {
+            inkuError { it.errorBaseUrlInvalid }
+        }
         val url = runCatching { URL(baseUrl) }.getOrElse { inkuError { s -> s.errorBaseUrlInvalid } }
         val protocol = url.protocol.lowercase()
         val host = url.host.orEmpty()

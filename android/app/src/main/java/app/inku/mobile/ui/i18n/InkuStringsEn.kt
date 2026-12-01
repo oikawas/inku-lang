@@ -101,7 +101,7 @@ object InkuStringsEn : InkuStrings {
         "chatgpt_quota", "subscription_sharing_usage_limit_exceeded" -> "ChatGPT usage limit reached. Check Manage usage."
         "subscription_sharing_user_not_eligible" -> "ChatGPT plan usage is unavailable for this account or workspace."
         "chatgpt_operation_not_supported", "subscription_sharing_unsupported_capability", "subscription_sharing_route_not_supported" -> "ChatGPT plan usage is unavailable for this operation. Select it for an eligible drawing."
-        "chatgpt_model_not_offered", "chatgpt_model_unavailable", "chatgpt_catalog_required" -> "Fetch your account's models, select the models to offer, and save."
+        "chatgpt_unpublished", "chatgpt_model_not_offered", "chatgpt_model_unavailable", "chatgpt_catalog_required" -> "Fetch your account's models, select the models to offer, and save."
         "chatgpt_browser_unavailable" -> "Chrome could not be opened. Make Chrome available, then reconnect."
         "chatgpt_consent_declined", "chatgpt_cancelled" -> "ChatGPT connection cancelled."
         "chatgpt_identity_invalid", "chatgpt_identity_mismatch", "chatgpt_callback_invalid", "chatgpt_registration_incomplete" -> "ChatGPT identity verification did not complete. Check the registration and reauthenticate."
@@ -474,6 +474,9 @@ object InkuStringsEn : InkuStrings {
     }
     override val errorProviderNotFoundForModel: (String) -> String = { modelId ->
         "No service is configured for this model: $modelId"
+    }
+    override val errorModelNotAvailable: (String) -> String = { modelId ->
+        "Choose an available published model before drawing: $modelId"
     }
     override val errorProviderBaseUrlMissing: (String) -> String = { name ->
         "$name has no Base URL set."

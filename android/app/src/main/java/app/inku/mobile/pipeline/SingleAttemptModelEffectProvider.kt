@@ -99,6 +99,8 @@ class SingleAttemptModelEffectProvider(
                         pipelineImages = pipelineImages,
                         onReceivedBytes = { bytes -> runCatching { onReceived(bytes) } },
                         thinking = action.optString("thinking").takeIf { it.isNotEmpty() },
+                        routingOperation = if (tag in setOf("select_image_catalog", "write_image_ddl", "review_image_ddl")) "camera" else "pipeline",
+                        routingEffect = tag,
                     ),
                 )
             }

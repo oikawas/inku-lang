@@ -36,5 +36,12 @@ interface PipelineExecutionStore {
         stateBytes: ByteArray,
     ): Boolean
 
+    /** Update host-only facts without advancing the core's sequence. */
+    suspend fun compareAndSetHostState(ownerId: String, executionId: String, sequence: String,
+        expectedState: ByteArray, nextState: ByteArray): Boolean {
+        // An implementation without atomic same-sequence CAS must not send.
+        return false
+    }
+
     suspend fun load(ownerId: String, executionId: String): ByteArray?
 }

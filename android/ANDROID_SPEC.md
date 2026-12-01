@@ -1,5 +1,12 @@
 # inku Android Implementation Notes
 
+## 2026-12-01 Pipeline views and next actions
+
+The core `view` decides pipeline stage, running and cancellation, resume, failure reason, proposal, incomplete holes and sketch. `next` decides sends, commits, rendering, waits and required images; `render_invalidated` decides whether the previous drawing remains valid. Restoration sends the saved snapshot and Android's facts to `pipeline_view`. Android owns transport, Room, the drawing-in-progress display, image storage and cancellation when an image is missing. SVG limit refusal handling stays as before.
+
+Before a model request, Android atomically saves a send mark alongside the snapshot. A restored marked send is not repeated and asks for cancellation. Older saved executions without a send-mark field are read as unmarked; an explicitly unknown mark does not send. Image DDL failure and undrawable image DDL retain Android’s distinct photo-specific messages without the provider cause; description failures show a provider cause only when the core selects it.
+
+
 ## 2026-12-01 Shared work plugin context and DDL portability
 
 The core `work_plugin_context` decides definitions, locks, compiler, enabled and disabled names, import diagnostics, and picture eligibility for new, saved and running works, receiving saved context or execution snapshots without host interpretation. It also decides when a description redraw refreshes definitions, the catalog limit and bundled packages. Android retains input debounce, settings, database access and file I/O.

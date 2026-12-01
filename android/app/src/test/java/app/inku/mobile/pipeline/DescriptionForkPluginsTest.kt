@@ -55,6 +55,11 @@ class DescriptionForkPluginsTest {
             override suspend fun compareAndSet(ownerId: String, executionId: String, expectedSequence: String, nextSequence: String, stateBytes: ByteArray): Boolean {
                 executions[executionId] = stateBytes.copyOf(); return true
             }
+            override suspend fun compareAndSetHostState(ownerId: String, executionId: String, sequence: String,
+                expectedState: ByteArray, nextState: ByteArray): Boolean {
+                if (executions[executionId]?.contentEquals(expectedState) != true) return false
+                executions[executionId] = nextState.copyOf(); return true
+            }
             override suspend fun load(ownerId: String, executionId: String) = executions[executionId]?.copyOf()
         }, { saved }, bundledPluginsEnabled = { enabled })
 

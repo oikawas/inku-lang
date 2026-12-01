@@ -514,7 +514,7 @@ class SharedPipelineHostTest {
         val executions = MemoryExecutionStore()
         val runningHost = host(binding, provider, RecordingCommitStore(), executions)
         val pending = runningHost.start(startRequest(PipelineAuthoring.Description("mist", false)))
-        val expected = listOf(HoleCompletionResult("hole-1", original, "rejected", "numeric_range_outside_words"))
+        val expected = listOf(HoleCompletionResult("hole-1", original, "", "numeric_range_outside_words"))
         assertEquals("awaiting_patch_approval", pending.phaseTag)
         assertEquals(expected, pending.holeCompletionResults)
 
@@ -817,6 +817,31 @@ class SharedPipelineHostTest {
     }
 
     @Test
+    fun legacyUnmarkedApprovalCanProceedToSend() = runBlocking {
+        val binding = ScriptedBinding()
+        val executions = MemoryExecutionStore()
+        val commits = RecordingCommitStore()
+        val initial = host(binding, RecordingEffectProvider(), commits, executions)
+        val waiting = initial.start(startRequest(PipelineAuthoring.Description("mist", false)))
+        assertEquals("awaiting_patch_approval", waiting.phaseTag)
+        executions.removeSendMark(OWNER, waiting.executionId)
+        binding.sendAfterApproval = true
+        var sent = false
+        val provider = PipelineProviderEffect { _, _ -> sent = true; error("sent after approval") }
+        val restoredHost = host(binding, provider, commits, executions)
+        val restored = restoredHost.restore(OWNER, waiting.executionId)
+        assertEquals("awaiting_patch_approval", restored.phaseTag)
+        try {
+            restoredHost.command(OWNER, waiting.executionId,
+                PipelineCommand.ApprovePatch(restored.revision, restored.patchProposal!!.proposalDigest))
+            fail("expected provider interruption")
+        } catch (error: IllegalStateException) {
+            assertEquals("sent after approval", error.message)
+        }
+        assertTrue("approval of an old unmarked execution reaches the provider", sent)
+    }
+
+    @Test
     fun theProposalOnScreenIsTheOneApproved() = runBlocking {
         val binding = ScriptedBinding()
         val pipeline = answeringPipeline(binding)
@@ -851,6 +876,7 @@ class SharedPipelineHostTest {
             "stage1_failed",
             PipelineProviderFailure("transport_timeout", "stage1", 3, 1000),
             app.inku.mobile.ui.i18n.InkuStringsJa,
+            showProviderCause = true,
         )
         assertEquals(
             "処理の結果を確認してください。 理由: 記述の解釈を完了できませんでした（モデルの応答が制限時間内に返りませんでした。3回試しました）",
@@ -1450,6 +1476,21 @@ class SharedPipelineHostTest {
             return states.replace(key, current, nextSequence to stateBytes.copyOf())
         }
 
+        override suspend fun compareAndSetHostState(ownerId: String, executionId: String, sequence: String,
+            expectedState: ByteArray, nextState: ByteArray): Boolean {
+            val key = "$ownerId:$executionId"; val current = states[key] ?: return false
+            if (current.first != sequence || !current.second.contentEquals(expectedState)) return false
+            return states.replace(key, current, sequence to nextState.copyOf())
+        }
+
+        fun removeSendMark(ownerId: String, executionId: String) {
+            val key = "$ownerId:$executionId"
+            val current = states.getValue(key)
+            val state = JSONObject(current.second.decodeToString())
+            state.remove("send_mark")
+            states[key] = current.first to state.toString().encodeToByteArray()
+        }
+
         override suspend fun load(ownerId: String, executionId: String): ByteArray? =
             states["$ownerId:$executionId"]?.second?.copyOf()
     }
@@ -1460,6 +1501,7 @@ class SharedPipelineHostTest {
         var labelCut: (String) -> String = { it }
         /** A known-hole run whose Score is delivered while it waits, as the core delivers one. */
         var holeDelivers = false
+        var sendAfterApproval = false
         var retryStage1Once = false
         var holeCompletionCheck: JSONObject? = null
         var unreadWordsNotKept: JSONArray? = null
@@ -1474,6 +1516,59 @@ class SharedPipelineHostTest {
         val recompositionRequests = mutableListOf<JSONObject>()
         var recompositionResponse: JSONObject? = null
         override fun versionReport() = """{"binding_version":"1.1.0","protocol_version":"1.0.0"}"""
+
+        // The scripted snapshots are intentionally not signed Rust snapshots; this test double
+        // supplies the same projection contract while JNI tests use the real core and fixtures.
+        override fun pipelineView(requestBytes: ByteArray): ByteArray {
+            val request = JSONObject(requestBytes.decodeToString())
+            val snapshot = JSONObject(request.getString("snapshot"))
+            val facts = request.getJSONObject("host_facts")
+            val phase = snapshot.getJSONObject("phase"); val tag = phase.getString("tag")
+            val action = snapshot.optJSONObject("action"); val actionTag = action?.optString("tag")
+            val refusal = facts.optJSONObject("svg_refusal") != null
+            val rendered = facts.optBoolean("has_rendered", false)
+            val canRender = snapshot.optJSONObject("delivery")?.optJSONObject("score") != null &&
+                (tag in setOf("score_ready", "completed", "failed", "needs_user_edit") || actionTag == "complete_visible_ddl_holes")
+            val provider = actionTag != null && actionTag != "commit_visible_normalized_ddl" && actionTag != "draw_image_review"
+            val sendMark = if (facts.isNull("send_mark")) null else facts.optBoolean("send_mark")
+            val kind = when {
+                provider && sendMark == true -> "cancel_interrupted_send"
+                refusal -> "stopped"
+                provider && sendMark == null -> "host_facts_required"
+                canRender && !rendered -> "render"
+                tag == "failed" -> "stopped"
+                actionTag == "commit_visible_normalized_ddl" -> "commit"
+                actionTag == "draw_image_review" -> "draw_image_review"
+                provider -> "send"
+                tag in setOf("cancelled", "completed") -> "finished"
+                else -> "wait_for_author"
+            }
+            val images = action?.optJSONObject("payload")?.optJSONObject("prompt")?.optJSONArray("images") ?: JSONArray()
+            val required = JSONArray(); val missing = JSONArray(); val available = facts.optJSONArray("image_sha256_present") ?: JSONArray()
+            for (i in 0 until images.length()) {
+                val id = images.getJSONObject(i).getString("sha256"); required.put(id)
+                if ((0 until available.length()).none { available.getString(it) == id }) missing.put(id)
+            }
+            val sketch = snapshot.optJSONObject("sketch") ?: JSONObject().put("state", "off").put("text", JSONObject.NULL)
+            val holeRows = snapshot.optJSONObject("hole_completion_check")?.optJSONArray("results") ?: JSONArray()
+            val holes = JSONArray()
+            if (tag == "awaiting_patch_approval" || phase.optString("reason") in setOf("hole_completion_failed", "hole_completion_context_limit")) {
+                for (i in 0 until holeRows.length()) { val row = holeRows.getJSONObject(i)
+                    if (row.optString("status") in setOf("rejected", "unresolved")) holes.put(JSONObject().put("hole_id", row.getString("hole_id"))
+                        .put("source", row.optString("source")).put("reason", row.optString("reason", "unknown"))) }
+            }
+            val terminal = tag in setOf("completed", "cancelled", "failed", "needs_user_edit") || refusal
+            val view = JSONObject().put("phase", if (refusal) "failed" else tag).put("reason", if (refusal) "svg_output_too_large" else phase.opt("reason") ?: JSONObject.NULL)
+                .put("proposal", if (tag == "awaiting_patch_approval") phase else JSONObject.NULL)
+                .put("running", action != null && !terminal).put("can_cancel", !terminal).put("log_closed", terminal)
+                .put("can_resume", if (refusal || tag == "score_ready") true else if (tag == "completed") !facts.optBoolean("saved_revision", false) else false)
+                .put("message_key", phase.opt("reason") ?: JSONObject.NULL).put("show_provider_cause", false)
+                .put("hole_completion_issues", holes).put("sketch", sketch)
+            val next = JSONObject().put("kind", kind).put("action", actionTag ?: JSONObject.NULL)
+                .put("needs", if (kind == "host_facts_required") JSONArray().put("send_mark") else JSONArray())
+                .put("required_image_sha256", required).put("missing_image_sha256", missing)
+            return JSONObject().put("outcome", "ok").put("view", view).put("next", next).toString().encodeToByteArray()
+        }
 
         override fun step(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray): ByteArray {
             val input = JSONObject(inputEnvelopeBytes.toString(Charsets.UTF_8))
@@ -1508,7 +1603,7 @@ class SharedPipelineHostTest {
             val state = when {
                 payload.optString("tag") == "render" && holeDelivers && previousState != null -> previousState
                 payload.optString("tag") == "cancel" -> State.Cancelled
-                payload.optString("tag") == "approve_patch" -> State.SecondCommit
+                payload.optString("tag") == "approve_patch" -> if (sendAfterApproval) State.Stage1 else State.SecondCommit
                 direct -> State.FirstCommit
                 sketchRequest?.optString("mode") == "on" -> State.Sketch
                 payload.optString("tag") == "generate_from_description" -> State.Stage1
@@ -1565,6 +1660,7 @@ class SharedPipelineHostTest {
                     JSONObject()
                         .put("tag", "step_result")
                         .put("version", 1)
+                        .put("render_invalidated", previous?.optJSONObject("document")?.toString() != snapshot.optJSONObject("document")?.toString() || snapshot.optJSONObject("delivery") == null)
                         .put(
                             "result",
                             JSONObject()

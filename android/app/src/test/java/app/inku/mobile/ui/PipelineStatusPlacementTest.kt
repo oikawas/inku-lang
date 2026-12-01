@@ -40,14 +40,28 @@ class PipelineStatusPlacementTest {
         assertFalse(pipelineStatusPresentation(stopped, InkuStringsJa).canResume)
         assertTrue(composeScreenLayout(stopped.copy(pipelineView = stopped.pipelineView!!.copy(
             phaseTag = "failed", phaseReason = "stage1_failed"))).showPipelineStatus)
-        val ready = showingWork.copy(pipelineView = view.copy(phaseTag = "score_ready", patchProposal = null))
+        val ready = showingWork.copy(pipelineView = view.copy(phaseTag = "score_ready", patchProposal = null, coreCanResume = true))
         assertTrue(pipelineStatusPresentation(ready, InkuStringsJa).canResume)
         assertFalse(composeScreenLayout(ready.copy(canvasPresentationMode = true)).presentationOnly)
-        val completed = ready.copy(pipelineView = ready.pipelineView!!.copy(phaseTag = "completed"))
+        val completed = ready.copy(pipelineView = ready.pipelineView!!.copy(phaseTag = "completed", coreCanResume = false))
         assertFalse(pipelineStatusPresentation(completed, InkuStringsJa).canResume)
         assertFalse(composeScreenLayout(completed).showPipelineStatus)
         assertFalse(composeScreenLayout(showingWork.copy(pipelineView = null)).showPipelineStatus)
         assertTrue(composeScreenLayout(completed.copy(canvasPresentationMode = true)).presentationOnly)
-        assertTrue(pipelineStatusPresentation(completed.copy(selectedHistory = null), InkuStringsJa).canResume)
+        assertTrue(pipelineStatusPresentation(completed.copy(selectedHistory = null, pipelineView = completed.pipelineView!!.copy(coreCanResume = true)), InkuStringsJa).canResume)
+    }
+
+    @Test fun coreMessageAndCauseDecisionsDriveTheAttentionText() {
+        val failure = app.inku.mobile.pipeline.PipelineProviderFailure("transport_timeout", "image", 2, 1)
+        val base = PipelineView("run", "variation", "1", "1", "origin", "authority", "failed",
+            null, null, null, null, null, false, true, "[]", phaseReason = "image_ddl_undrawable",
+            providerFailure = failure, coreMessageKey = "imageDdlFailed", coreShowProviderCause = false)
+        assertEquals("処理の結果を確認してください。 理由: 写真から書いた指示書では何も描けませんでした", pipelineAttentionFromView(base, InkuStringsJa))
+        assertEquals("処理の結果を確認してください。 理由: 写真から指示書を書けませんでした",
+            pipelineAttentionFromView(base.copy(phaseReason = "image_ddl_failed"), InkuStringsJa))
+        val description = base.copy(phaseReason = "description_ddl_failed", coreMessageKey = "description_ddl_failed",
+            coreShowProviderCause = true, providerFailure = failure.copy(stage = "read_and_draw"))
+        assertTrue(pipelineAttentionFromView(description, InkuStringsJa).contains("モデルの応答が制限時間内に返りませんでした"))
+        assertFalse(pipelineAttentionFromView(description.copy(coreShowProviderCause = false), InkuStringsJa).contains("モデルの応答"))
     }
 }

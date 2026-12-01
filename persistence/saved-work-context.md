@@ -47,6 +47,8 @@ Context bytes are the core's canonical JSON (keys in lexicographic order, no spa
 
 With `row_input`, `build` requires `host_options`, `performance_options`, and `render_metadata`; it also accepts `input_kind`, `committed_description`, `metrics`, `provider_usage`, `plugin_context` (`enabled`, `disabled`, `plugin_names`), `image_ddl`, `image_provenance`, `sketch_request`, `has_parent`, `derivation_kind`, `render_limits_source`, `interpretation_seed`, and `seed_text`. `row_facts` contains facts for history columns, or null when omitted. It excludes the wall-clock elapsed time and `ddl_source_origin`.
 
+`read` also accepts optional `diagnostics`. `plugin_diagnostics` is either an array or an object with schema `inku.plugin-diagnostics.v1` and a `plugins` array; the returned `diagnostics` uses the array. The host supplies diagnostics from its own opaque `host` field. The context is unchanged.
+
 `read` accepts `derivation_kind` and `history` and returns `inherit`. A child that reads the description again does not inherit the image record or provenance; other children do. The parent title is used unless the child names itself. Omission of the kind returns null; `render_options` is null if the history cannot supply the render requirements.
 
 `edit_decision` accepts `old_config`, `new_config`, `old_options`, `new_options` (each with `runtime` and optional `record`), `old_source` (nullable), and `new_source`. `decision` is `commit` or `fork`; `runtime_keys` lists the keys the core compares.

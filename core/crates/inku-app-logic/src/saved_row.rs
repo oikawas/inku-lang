@@ -4,6 +4,16 @@ use std::collections::BTreeSet;
 
 fn plugin_facts(snapshot: &Value, input: &Value, source: &str) -> Result<(Value, Value), String> {
     let context = &input["plugin_context"];
+    let has_upstream = snapshot["delivery"]["upstream_diagnostics"]
+        .as_array()
+        .is_some_and(|items| !items.is_empty());
+    if has_upstream
+        && ["enabled", "disabled", "plugin_names"]
+            .iter()
+            .any(|key| !context[*key].is_array())
+    {
+        return Err("plugin_context".into());
+    }
     let mut enabled: BTreeSet<String> = context["enabled"]
         .as_array()
         .into_iter()

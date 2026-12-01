@@ -400,8 +400,12 @@ fn check_diagnostics(value: &Value) -> Check<()> {
         || map.keys().any(|key| !allowed(key))
         || DIAGNOSTIC_LISTS
             .iter()
-            .chain(OPTIONAL_DIAGNOSTIC_LISTS.iter())
+            .chain(["render_warnings"].iter())
             .any(|key| map.get(*key).is_some_and(|value| !value.is_array()))
+        || map.get("plugin_diagnostics").is_some_and(|value| {
+            !value.is_array()
+                && !(value["schema"] == "inku.plugin-diagnostics.v1" && value["plugins"].is_array())
+        })
         || ["render_diagnostics", "resource_execution"]
             .iter()
             .any(|key| !matches!(map.get(*key), Some(Value::Null | Value::Object(_))))
@@ -409,6 +413,15 @@ fn check_diagnostics(value: &Value) -> Check<()> {
         return Err(invalid("diagnostics"));
     }
     Ok(())
+}
+
+fn normalized_diagnostics(value: &Value) -> Check<Value> {
+    check_diagnostics(value)?;
+    let mut result = value.clone();
+    if result["plugin_diagnostics"].is_object() {
+        result["plugin_diagnostics"] = result["plugin_diagnostics"]["plugins"].clone();
+    }
+    Ok(result)
 }
 
 /// Encode a checked context and answer with the link identity a host stores.
@@ -625,6 +638,12 @@ fn read_bytes(request: &Map<String, Value>, name: &str) -> Check<Value> {
 fn read(request: &Map<String, Value>) -> Check<Value> {
     let context = read_bytes(request, "bytes")?;
     let mut answer = json!({"outcome":"ok","context":context});
+    if let Some(diagnostics) = request
+        .get("diagnostics")
+        .or_else(|| context.get("diagnostics"))
+    {
+        answer["diagnostics"] = normalized_diagnostics(diagnostics)?;
+    }
     if let Some(kind) = text(request, "derivation_kind") {
         let table: Value =
             serde_json::from_slice(&inku_pipeline::composition_rules::composition_rules_json(

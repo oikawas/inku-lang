@@ -19,12 +19,23 @@ fn recorded_rows_match_the_shared_contract() {
                 assert_eq!(&row[key], value, "{} / {key}", case["id"]);
             }
         }
-        if case["id"] == "actual-image-performance" {
+        if case["id"] != "greek-name-missing-lock" {
             let shared: Value = serde_json::from_str(include_str!(
                 "../../../../persistence/fixtures/d3b-render-hash-cases.json"
             ))
             .unwrap();
-            assert_eq!(row["render_hash"], shared["cases"][0]["expected"]);
+            let name = if case["id"] == "actual-image-performance" {
+                "real-image-performance"
+            } else {
+                case["id"].as_str().unwrap()
+            };
+            let hash_case = shared["cases"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|item| item["id"] == name)
+                .unwrap();
+            assert_eq!(row["render_hash"], hash_case["expected"]);
         }
         if let Some(expected) = case.get("expected_plugin_diagnostic") {
             assert_eq!(

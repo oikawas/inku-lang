@@ -1393,6 +1393,8 @@ Serverは、写生、型を埋める工程（作品計画）、構図の読み�
 
 `saved_work` の `build` は、任意の `row_input` があれば `row_facts` に履歴に写す事実を返す。`row_input` は `host_options`・`performance_options`・`render_metadata` と、記述、入力の種類、段の時間と provider 使用量、plugin の有効・無効と名前、画像の来歴、親と種の事実を受ける。省略時は `row_facts: null`。結果には DDL、写生、言語とモデル、色・画面・種・資源制限、段の時間と使用量、診断、作品の plugin、variation と revision、render hash と description hash、系譜の種類を含む。行全体の壁時計時間と `ddl_source_origin` は含めない。作品の plugin 名は元の字形で診断へ渡す。画像の input と source_text は空である。
 
+`read` が受け取る保存診断の `plugin_diagnostics` は配列か、schema が `inku.plugin-diagnostics.v1` の `plugins` 配列を持つ object とし、答えの `diagnostics` は配列に揃える。文脈の bytes は書き換えない。host 内の診断は host が `diagnostics` に渡す。
+
 `saved_work` の `read` は任意の `derivation_kind` と親の `history` を受け、`inherit` に保存記録、config、render と親の選択・種・言語・色・作品名を返す。画像の DDL と来歴は記述を読み直す子には継がず、他の子には継ぐ。作品名は子の作者が新たに付けた名を優先する。種類を省いた時は `inherit: null`。`edit_decision` は実行中の作品に対し、親の config 全体と core の runtime options を比べ、本文を直したか全 options が同じなら同じ variation に commit し、それ以外は fork を返す。保存作品からの編集には使わない。
 
 保存済み snapshot は既存の `saved_work` JSON の `pipeline_view` action で読み直す。入力の `snapshot` は snapshot の JSON object または JSON の文字列、`host_facts` は下表の object である。欄の省略・null は不明であり、host が保存していないことを知っている場合の false とは区別する。`svg_refusal` と `provider_failure` は、不在が確定なら false、存在するなら object、不明なら省略または null とする。拒否 object は限度など host が持つ情報を保つ。失敗 object は `stage`・`failure` と任意の `attempt`・`detail` などを持ち、停止した段と一致する時だけ通常の原因表示に使う。

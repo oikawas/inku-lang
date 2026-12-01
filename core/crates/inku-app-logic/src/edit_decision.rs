@@ -114,7 +114,16 @@ pub(crate) fn answer(request: &Map<String, Value>) -> Result<Value, &'static str
     let changed_source = source.as_str().is_some_and(|source| source != new_source);
     let same_config = equal_map(old_config, new_config);
     let same_runtime = equal_map(&old_runtime, &new_runtime);
-    let same_options = equal_map(old_options, new_options);
+    let empty_record = Map::new();
+    let old_record = old_options
+        .get("record")
+        .and_then(Value::as_object)
+        .unwrap_or(&empty_record);
+    let new_record = new_options
+        .get("record")
+        .and_then(Value::as_object)
+        .unwrap_or(&empty_record);
+    let same_options = same_runtime && equal_map(old_record, new_record);
     let commit = same_config && same_runtime && (changed_source || same_options);
     Ok(
         json!({"outcome":"ok", "decision":if commit {"commit"} else {"fork"},

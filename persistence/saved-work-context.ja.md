@@ -47,6 +47,8 @@
 
 `build` の `row_input` は `host_options`・`performance_options`・`render_metadata` を必須とする。`input_kind`、`committed_description`、`metrics`、`provider_usage`、`plugin_context`（`enabled`・`disabled`・`plugin_names`）、`image_ddl`・`image_provenance`、`sketch_request`、`has_parent`・`derivation_kind`、`render_limits_source`、`interpretation_seed`・`seed_text` も受ける。`row_facts` は保存の列へ写す事実で、未指定なら null。実行からの保存のため `ddl_source_origin` と壁時計の経過時間を含めない。
 
+`read` は任意の `diagnostics` も受ける。`plugin_diagnostics` は配列か、schema `inku.plugin-diagnostics.v1` と `plugins` 配列を持つ object とし、答えの `diagnostics` では配列に揃える。`host` の中の診断は host が渡す。文脈は変更しない。
+
 `read` の `derivation_kind` と `history` を指定すると `inherit` を返す。記述を読み直す種類は image の記録と来歴を継がず、他は継ぐ。親の作品名は子が別の名を付けない時に使う。種類の省略時は null。`render_options` は history から描画に必要な値を組み立てられない場合 null。
 
 `edit_decision` は `old_config`・`new_config`、`old_options`・`new_options`（各 `runtime` と任意の `record`）、`old_source`（null 可）・`new_source` を受け、`decision` に `commit` または `fork` を返す。runtime で比べる鍵は答えの `runtime_keys` に示す。

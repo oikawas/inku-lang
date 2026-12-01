@@ -2359,6 +2359,1445 @@
         "start_byte": 0,
         "end_byte": 6
       }
+    },
+    {
+      "id": "android-direct-ddl-projection",
+      "request": {
+        "action": "build",
+        "snapshot": {
+          "phase": {
+            "tag": "completed"
+          },
+          "delivery": {
+            "score": {
+              "schema": "inku.score.v1",
+              "instructions": []
+            },
+            "compiler_options": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "resource_omissions": [],
+            "downstream_diagnostics": [],
+            "relation_omissions": [],
+            "source_digest": "020e9739d5d47ee32ab4105326ce659e992666cc19274c9667b18336c5708a8b",
+            "outcome": "complete",
+            "upstream_diagnostics": []
+          },
+          "origin_fixture": "direct",
+          "document": {
+            "macro_locks": [],
+            "language": "en",
+            "source": "Place one red circle."
+          },
+          "version": "1.0.0",
+          "execution_id": "execution",
+          "sequence": "2",
+          "snapshot_digest": "fixture",
+          "protocol": "inku.pipeline",
+          "stage1_fallback_plan": null,
+          "composition": {
+            "state": "fixture"
+          },
+          "variation_id": "74be13b2f14248dfb2c23e16595d0b28",
+          "action_ordinal": "2",
+          "authority": {
+            "protocol_version": "inku.variation-authority.v1",
+            "origin": "user_authored_ddl",
+            "authority": "ddl_authoritative",
+            "revision": "1"
+          },
+          "action": null,
+          "event_sequence": "2",
+          "sketch": null,
+          "config": {
+            "hole_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "catalog_retry": {
+              "attempt_timeout_ms": "120000",
+              "total_timeout_ms": "120000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "language": "en",
+            "envelope_limits": {
+              "max_snapshot_bytes": 33554432,
+              "max_output_bytes": 67108864,
+              "max_input_bytes": 16777216
+            },
+            "laws_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "colors_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "macro_summaries": [],
+            "composition": {
+              "read": false
+            },
+            "catalogs": [],
+            "composition_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "stage1_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "sketch_retry": {
+              "attempt_timeout_ms": "300000",
+              "total_timeout_ms": "540000",
+              "retry_delay_ms": "2000",
+              "max_attempts": 4
+            },
+            "compiler": {
+              "composition_seed": null,
+              "operational_resource_budget": {
+                "maximum": {
+                  "object_templates": 64,
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "placement_instances": 64,
+                  "template_nodes": 128,
+                  "transform_instances": 4096,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "primitive_marks": 400,
+                  "maximum_resolved_count": 2000
+                }
+              },
+              "hard_resource_policy": {
+                "identity": "host-settings:7f1399413dec8fa789348e9a8424af11e9177878ff8c2d780893ed73bc6bc0f4",
+                "budget": {
+                  "maximum": {
+                    "object_templates": 64,
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "placement_instances": 64,
+                    "template_nodes": 128,
+                    "transform_instances": 4096,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "primitive_marks": 400,
+                    "maximum_resolved_count": 2000
+                  }
+                }
+              },
+              "macro_expansion_limits": {
+                "max_invocations": "64",
+                "max_total_nodes": "128",
+                "max_evaluation_steps": "8192",
+                "max_depth": "16",
+                "max_nodes_per_invocation": "128"
+              },
+              "error_policy": "omit_and_continue",
+              "host": {
+                "resolved_catalog_id": "default",
+                "background": "white",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_id": "square",
+                "catalog_mode": "default",
+                "palette": {
+                  "white": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "background": {
+                    "oklch_lightness": 0.9999999934735462,
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "abstract_color": "white"
+                  },
+                  "observations": [
+                    {
+                      "oklch_lightness": 0.9999999934735462,
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "abstract_color": "white"
+                    },
+                    {
+                      "oklch_lightness": 0.1776377719172259,
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "abstract_color": "black"
+                    },
+                    {
+                      "oklch_lightness": 0.4003558670013451,
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "abstract_color": "blue"
+                    },
+                    {
+                      "oklch_lightness": 0.41377712966040187,
+                      "concrete_rgb": [
+                        124,
+                        47,
+                        38
+                      ],
+                      "abstract_color": "red"
+                    },
+                    {
+                      "oklch_lightness": 0.4745832705793881,
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "abstract_color": "green"
+                    },
+                    {
+                      "oklch_lightness": 0.6267535369160254,
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "abstract_color": "gray"
+                    },
+                    {
+                      "oklch_lightness": 0.6729916247985137,
+                      "concrete_rgb": [
+                        184,
+                        144,
+                        31
+                      ],
+                      "abstract_color": "yellow"
+                    },
+                    {
+                      "oklch_lightness": 0.5961789129228193,
+                      "concrete_rgb": [
+                        185,
+                        103,
+                        30
+                      ],
+                      "abstract_color": "orange"
+                    },
+                    {
+                      "oklch_lightness": 0.4832468913471135,
+                      "concrete_rgb": [
+                        106,
+                        77,
+                        148
+                      ],
+                      "abstract_color": "purple"
+                    }
+                  ],
+                  "black": {
+                    "oklch_lightness": 0.1776377719172259,
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "abstract_color": "black"
+                  }
+                }
+              }
+            },
+            "definitions": [],
+            "prompt_limits": {
+              "max_offered_plugins": 8,
+              "max_summary_bytes": 8192,
+              "max_response_bytes": 1048576,
+              "max_catalog_serialized_bytes": 1048576,
+              "max_catalog_entries": 64,
+              "max_source_bytes": 400000
+            }
+          }
+        },
+        "render": {
+          "canvas": {
+            "width": 1024,
+            "height": 1024
+          },
+          "clip": {
+            "max_flattened_points": "200000",
+            "max_nodes": "50000",
+            "max_output_vertices": "200000",
+            "max_path_elements": "200000",
+            "max_work": "10000000",
+            "tolerance_pixels": 0.1
+          }
+        },
+        "host": {},
+        "row_input": {
+          "host_options": {
+            "catalog_id": "default",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "error_policy": "omit_and_continue",
+            "catalog_mode": "fixed",
+            "wild": false,
+            "stage1_model": "local-litert-lm:gemma-4-e2b",
+            "stage2_model": "local-litert-lm:gemma-4-e2b",
+            "instruction_lang": "auto",
+            "instruction_lang_resolved": "en",
+            "ui_lang": null,
+            "save_history": false,
+            "count_generation": false
+          },
+          "performance_options": {
+            "canvas_aspect_id": "square",
+            "resolved_color_map": {
+              "palette:Gray": "#888888",
+              "palette:White": "#ffffff",
+              "green": "#2f6b3a",
+              "palette:Black": "#111111",
+              "black": "#111111",
+              "yellow": "#b8901f",
+              "palette:Green": "#2f6b3a",
+              "palette:Orange": "#b9671e",
+              "orange": "#b9671e",
+              "red": "#a2342a",
+              "gray": "#888888",
+              "blue": "#2c3e91",
+              "white": "#ffffff",
+              "palette:Red": "#a2342a",
+              "palette:Deep Red": "#7c2f26",
+              "palette:Purple": "#6a4d94",
+              "palette:Yellow": "#b8901f",
+              "palette:Blue": "#2c3e91",
+              "purple": "#6a4d94"
+            },
+            "wild": false
+          },
+          "render_metadata": {
+            "render_engine_id": null,
+            "render_engine_version": null
+          },
+          "committed_description": "A red circle",
+          "metrics": {},
+          "provider_usage": {},
+          "input_kind": "direct_ddl",
+          "render_limits_source": "settings"
+        }
+      },
+      "expected": {
+        "ddl": "Place one red circle.",
+        "score": {
+          "schema": "inku.score.v1",
+          "instructions": []
+        },
+        "stage1_model": "local-litert-lm:gemma-4-e2b",
+        "stage2_model": "local-litert-lm:gemma-4-e2b",
+        "catalog_id": "default",
+        "render_color_catalog_id": "default",
+        "render_color_map": {
+          "palette:Gray": "#888888",
+          "palette:White": "#ffffff",
+          "green": "#2f6b3a",
+          "palette:Black": "#111111",
+          "black": "#111111",
+          "yellow": "#b8901f",
+          "palette:Green": "#2f6b3a",
+          "palette:Orange": "#b9671e",
+          "orange": "#b9671e",
+          "red": "#a2342a",
+          "gray": "#888888",
+          "blue": "#2c3e91",
+          "white": "#ffffff",
+          "palette:Red": "#a2342a",
+          "palette:Deep Red": "#7c2f26",
+          "palette:Purple": "#6a4d94",
+          "palette:Yellow": "#b8901f",
+          "palette:Blue": "#2c3e91",
+          "purple": "#6a4d94"
+        },
+        "render_color_profile": {
+          "id": "srgb",
+          "name": "sRGB IEC61966-2.1",
+          "standard": "IEC 61966-2-1:1999"
+        },
+        "render_canvas_aspect": "square",
+        "render_canvas_aspect_id": "square",
+        "render_canvas_aspect_ratio": 1.0,
+        "render_seed": 7,
+        "render_wild": false,
+        "composition_seed": null,
+        "render_engine_id": null,
+        "render_engine_version": null,
+        "instruction_lang_requested": "auto",
+        "instruction_lang_resolved": "en",
+        "ui_lang": null,
+        "render_limits": {
+          "max_expanded_primitives": 400,
+          "max_expanded_per_instruction": 240,
+          "schema_count_max": 2000,
+          "max_instructions": 64
+        },
+        "render_limits_source": "settings",
+        "elapsed_stage1_ms": 0,
+        "elapsed_stage2_ms": 0,
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "tokens_in_stage1": 0,
+        "tokens_out_stage1": 0,
+        "tokens_in_stage2": 0,
+        "tokens_out_stage2": 0,
+        "provider_usage": null,
+        "pipeline_variation_id": "74be13b2f14248dfb2c23e16595d0b28",
+        "pipeline_revision": "1",
+        "render_hash": "rh3:5ec3c6541c1e2220b33a0220f8409e25f5fd786c0377f51854a08a317c04728e",
+        "render_hash_short": "728E",
+        "compiler_outcome": "complete",
+        "sketch_state": "off",
+        "sketch_text": null,
+        "sketch_grain": null,
+        "draw_options": {
+          "canvas_aspect": "square",
+          "catalog": {
+            "id": "default",
+            "mode": "fixed"
+          },
+          "composition": null,
+          "models": {
+            "stage1": "local-litert-lm:gemma-4-e2b",
+            "stage2": "local-litert-lm:gemma-4-e2b"
+          },
+          "route": null,
+          "sketch": null,
+          "wild": "off"
+        },
+        "pipeline_diagnostics": {
+          "upstream_diagnostics": [],
+          "downstream_diagnostics": [],
+          "resource_omissions": [],
+          "relation_omissions": [],
+          "render_diagnostics": null,
+          "resource_execution": null,
+          "plugin_diagnostics": []
+        },
+        "input": "A red circle",
+        "source_text": "A red circle"
+      }
+    },
+    {
+      "id": "swift-direct-ddl-performance",
+      "request": {
+        "action": "build",
+        "snapshot": {
+          "config": {
+            "catalog_retry": {
+              "attempt_timeout_ms": "120000",
+              "max_attempts": 1,
+              "retry_delay_ms": "0",
+              "total_timeout_ms": "120000"
+            },
+            "catalogs": [],
+            "compiler": {
+              "composition_seed": "7",
+              "error_policy": "omit_and_continue",
+              "hard_resource_policy": {
+                "budget": {
+                  "maximum": {
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "maximum_resolved_count": 2000,
+                    "object_templates": 64,
+                    "placement_instances": 64,
+                    "primitive_marks": 400,
+                    "template_nodes": 128,
+                    "transform_instances": 4096
+                  }
+                },
+                "identity": "apple.host-check.v1"
+              },
+              "host": {
+                "background": "white",
+                "canvas_format_id": "square",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "catalog_mode": "default",
+                "palette": {
+                  "background": {
+                    "abstract_color": "white",
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "oklch_lightness": 0.9999999934735462
+                  },
+                  "black": {
+                    "abstract_color": "black",
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "oklch_lightness": 0.1776377719172259
+                  },
+                  "observations": [
+                    {
+                      "abstract_color": "white",
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "oklch_lightness": 0.9999999934735462
+                    },
+                    {
+                      "abstract_color": "black",
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "oklch_lightness": 0.1776377719172259
+                    },
+                    {
+                      "abstract_color": "blue",
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "oklch_lightness": 0.4003558670013451
+                    },
+                    {
+                      "abstract_color": "red",
+                      "concrete_rgb": [
+                        162,
+                        52,
+                        42
+                      ],
+                      "oklch_lightness": 0.48600919132812137
+                    },
+                    {
+                      "abstract_color": "green",
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "oklch_lightness": 0.4745832705793881
+                    },
+                    {
+                      "abstract_color": "gray",
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "oklch_lightness": 0.6267535369160254
+                    },
+                    {
+                      "abstract_color": "yellow",
+                      "concrete_rgb": [
+                        161,
+                        131,
+                        8
+                      ],
+                      "oklch_lightness": 0.6203855935221865
+                    },
+                    {
+                      "abstract_color": "orange",
+                      "concrete_rgb": [
+                        169,
+                        90,
+                        0
+                      ],
+                      "oklch_lightness": 0.5501918869505488
+                    },
+                    {
+                      "abstract_color": "purple",
+                      "concrete_rgb": [
+                        88,
+                        58,
+                        132
+                      ],
+                      "oklch_lightness": 0.420011151160492
+                    }
+                  ],
+                  "white": {
+                    "abstract_color": "white",
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "oklch_lightness": 0.9999999934735462
+                  }
+                },
+                "resolved_catalog_id": "default"
+              },
+              "macro_expansion_limits": {
+                "max_depth": "16",
+                "max_evaluation_steps": "8192",
+                "max_invocations": "64",
+                "max_nodes_per_invocation": "128",
+                "max_total_nodes": "128"
+              },
+              "operational_resource_budget": {
+                "maximum": {
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "maximum_resolved_count": 2000,
+                  "object_templates": 64,
+                  "placement_instances": 64,
+                  "primitive_marks": 400,
+                  "template_nodes": 128,
+                  "transform_instances": 4096
+                }
+              }
+            },
+            "definitions": [],
+            "envelope_limits": {
+              "max_input_bytes": 16777216,
+              "max_output_bytes": 67108864,
+              "max_snapshot_bytes": 33554432
+            },
+            "hole_retry": {
+              "attempt_timeout_ms": "120000",
+              "max_attempts": 1,
+              "retry_delay_ms": "0",
+              "total_timeout_ms": "120000"
+            },
+            "language": "en",
+            "macro_summaries": [],
+            "prompt_limits": {
+              "max_catalog_entries": 64,
+              "max_catalog_serialized_bytes": 1048576,
+              "max_offered_plugins": 8,
+              "max_response_bytes": 1048576,
+              "max_source_bytes": 400000,
+              "max_summary_bytes": 8192
+            },
+            "stage1_retry": {
+              "attempt_timeout_ms": "120000",
+              "max_attempts": 1,
+              "retry_delay_ms": "0",
+              "total_timeout_ms": "120000"
+            }
+          },
+          "document": {
+            "language": "en",
+            "macro_locks": [],
+            "saijiki": "inku.saijiki.v4",
+            "source": "Place one red circle."
+          },
+          "delivery": {
+            "anchor_origins": [],
+            "compilation_schema_id": "inku.typed-ddl-compilation.v17",
+            "compiler_execution_schema_id": "inku.compiler-resource-execution.v1",
+            "compiler_lock": {
+              "blocking_diagnostic_identities": [],
+              "canonical_pre_expansion_digest": "fd8d92b3e2d5182037ad29e6483e8e977409c37e5c890b3b7e95eeb533a968be",
+              "composition_seed": "7",
+              "conflict_identities": [],
+              "definition_identities": [],
+              "expanded_generated_provenance_digest": "3411eae23c028b7ebc3b00d3c03c96f43135980fc1180401db55df2427bec18b",
+              "expanded_meaning_digest": "6a538b04e0b16427741f7bd50c749c85296d46f8f1176ab4ac50064205c99a2c",
+              "full_digest": "4cf4c2abf846e1264f7900da12bc74a595bce9d392a129f23d246127a4069259",
+              "geometry_policy_digest": "5eea7780c4358eeeece030ea713530551005290fb1614effdb741b0117cf308d",
+              "geometry_policy_id": "inku.geometry-resolution-policy.v1",
+              "hole_identities": [],
+              "macro_seeds": [],
+              "schema_id": "inku.typed-ddl-compiler-lock.v18",
+              "semantic_source_provenance_digest": "e95631a37d6838d73b3b0e800cc636ccf159372a5ca77b8d4339cfbd28a1d12d",
+              "state": "canonical_ready",
+              "structured_semantic_occurrence_digest": "16e13de5fcfe2692db914412abbfcf33e1605375708d200934194018060a2c96",
+              "visible_source_digest": "020e9739d5d47ee32ab4105326ce659e992666cc19274c9667b18336c5708a8b"
+            },
+            "compiler_lock_digest": "4cf4c2abf846e1264f7900da12bc74a595bce9d392a129f23d246127a4069259",
+            "compiler_options": {
+              "composition_seed": "7",
+              "error_policy": "omit_and_continue",
+              "hard_resource_policy": {
+                "budget": {
+                  "maximum": {
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "maximum_resolved_count": 2000,
+                    "object_templates": 64,
+                    "placement_instances": 64,
+                    "primitive_marks": 400,
+                    "template_nodes": 128,
+                    "transform_instances": 4096
+                  }
+                },
+                "identity": "apple.host-check.v1"
+              },
+              "host": {
+                "background": "white",
+                "canvas_format_id": "square",
+                "canvas_format_registry_digest": "16fde66009a901ec65887303389a0253235467cb0437ab38084ff15ea4f8ae18",
+                "canvas_format_registry_id": "inku.canvas-format-registry.v1",
+                "catalog_mode": "default",
+                "palette": {
+                  "background": {
+                    "abstract_color": "white",
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "oklch_lightness": 0.9999999934735462
+                  },
+                  "black": {
+                    "abstract_color": "black",
+                    "concrete_rgb": [
+                      17,
+                      17,
+                      17
+                    ],
+                    "oklch_lightness": 0.1776377719172259
+                  },
+                  "observations": [
+                    {
+                      "abstract_color": "white",
+                      "concrete_rgb": [
+                        255,
+                        255,
+                        255
+                      ],
+                      "oklch_lightness": 0.9999999934735462
+                    },
+                    {
+                      "abstract_color": "black",
+                      "concrete_rgb": [
+                        17,
+                        17,
+                        17
+                      ],
+                      "oklch_lightness": 0.1776377719172259
+                    },
+                    {
+                      "abstract_color": "blue",
+                      "concrete_rgb": [
+                        44,
+                        62,
+                        145
+                      ],
+                      "oklch_lightness": 0.4003558670013451
+                    },
+                    {
+                      "abstract_color": "red",
+                      "concrete_rgb": [
+                        162,
+                        52,
+                        42
+                      ],
+                      "oklch_lightness": 0.48600919132812137
+                    },
+                    {
+                      "abstract_color": "green",
+                      "concrete_rgb": [
+                        47,
+                        107,
+                        58
+                      ],
+                      "oklch_lightness": 0.4745832705793881
+                    },
+                    {
+                      "abstract_color": "gray",
+                      "concrete_rgb": [
+                        136,
+                        136,
+                        136
+                      ],
+                      "oklch_lightness": 0.6267535369160254
+                    },
+                    {
+                      "abstract_color": "yellow",
+                      "concrete_rgb": [
+                        161,
+                        131,
+                        8
+                      ],
+                      "oklch_lightness": 0.6203855935221865
+                    },
+                    {
+                      "abstract_color": "orange",
+                      "concrete_rgb": [
+                        169,
+                        90,
+                        0
+                      ],
+                      "oklch_lightness": 0.5501918869505488
+                    },
+                    {
+                      "abstract_color": "purple",
+                      "concrete_rgb": [
+                        88,
+                        58,
+                        132
+                      ],
+                      "oklch_lightness": 0.420011151160492
+                    }
+                  ],
+                  "white": {
+                    "abstract_color": "white",
+                    "concrete_rgb": [
+                      255,
+                      255,
+                      255
+                    ],
+                    "oklch_lightness": 0.9999999934735462
+                  }
+                },
+                "resolved_catalog_id": "default"
+              },
+              "macro_expansion_limits": {
+                "max_depth": "16",
+                "max_evaluation_steps": "8192",
+                "max_invocations": "64",
+                "max_nodes_per_invocation": "128",
+                "max_total_nodes": "128"
+              },
+              "operational_resource_budget": {
+                "maximum": {
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "maximum_resolved_count": 2000,
+                  "object_templates": 64,
+                  "placement_instances": 64,
+                  "primitive_marks": 400,
+                  "template_nodes": 128,
+                  "transform_instances": 4096
+                }
+              }
+            },
+            "demand": {
+              "anchor_instances": 0,
+              "fill_instances": 0,
+              "logical_objects": 1,
+              "maximum_per_template_primitive_marks": 1,
+              "maximum_resolved_count": 1,
+              "object_templates": 1,
+              "placement_instances": 0,
+              "primitive_marks": 1,
+              "template_nodes": 1,
+              "transform_instances": 0
+            },
+            "downstream_diagnostics": [],
+            "effective_stage15_digest": "6c6a12292ca248bc17ba1b44c4b07900d7210318a4d33017881365f116376bc3",
+            "execution_pre_expansion_digest": "fd8d92b3e2d5182037ad29e6483e8e977409c37e5c890b3b7e95eeb533a968be",
+            "instruction_origins": [
+              {
+                "instruction_index": 0,
+                "kind": "source_instruction"
+              }
+            ],
+            "outcome": "complete",
+            "relation_omissions": [],
+            "resource_failure": null,
+            "resource_omissions": [],
+            "schema_id": "inku.pipeline-compiled-delivery.v1",
+            "score": {
+              "background": "white",
+              "canvas": "square",
+              "instructions": [
+                {
+                  "angle_end": null,
+                  "angle_start": null,
+                  "arrangement": {
+                    "center": null,
+                    "cluster_count": null,
+                    "color_cycle": [],
+                    "cols": null,
+                    "count": 1,
+                    "density": "none",
+                    "fade": "none",
+                    "group_size": 1,
+                    "jitter": 0.0,
+                    "layout": "horizontal",
+                    "margin": 0.0,
+                    "path": "none",
+                    "preserve_space": false,
+                    "radius": null,
+                    "resolved": {
+                      "anchor": {
+                        "kind": "named",
+                        "region": [
+                          0.3888888888888889,
+                          0.3888888888888889,
+                          0.6111111111111112,
+                          0.6111111111111112
+                        ]
+                      },
+                      "count_origin": {
+                        "kind": "explicit"
+                      },
+                      "domain": [
+                        1.0,
+                        1.0
+                      ],
+                      "first_instance_ordinal": 0,
+                      "ordinal_scheme": "source_member_then_instance_v1",
+                      "owner": {
+                        "instruction_index": 0,
+                        "kind": "source_instruction"
+                      },
+                      "recipe": {
+                        "kind": "place"
+                      }
+                    },
+                    "rhythm_spacing": "none",
+                    "rows": null
+                  },
+                  "at": {
+                    "region": [
+                      0.3888888888888889,
+                      0.3888888888888889,
+                      0.6111111111111112,
+                      0.6111111111111112
+                    ]
+                  },
+                  "carve_depth": null,
+                  "center": null,
+                  "color": "red",
+                  "color_hint": null,
+                  "filled": true,
+                  "from": null,
+                  "mode": "additive",
+                  "note": null,
+                  "position": null,
+                  "primitive": "circle",
+                  "radius": 0.12,
+                  "relation": null,
+                  "rotation": null,
+                  "sides": null,
+                  "size": null,
+                  "style": "solid",
+                  "surface": null,
+                  "thinness": null,
+                  "to": null,
+                  "variation": null,
+                  "weight": "pen"
+                }
+              ],
+              "presence": null,
+              "resource_policy": {
+                "accounting_id": "inku.resource-accounting.v1",
+                "hard_policy": {
+                  "budget": {
+                    "maximum": {
+                      "anchor_instances": 4096,
+                      "fill_instances": 64,
+                      "logical_objects": 4096,
+                      "maximum_per_template_primitive_marks": 240,
+                      "maximum_resolved_count": 2000,
+                      "object_templates": 64,
+                      "placement_instances": 64,
+                      "primitive_marks": 400,
+                      "template_nodes": 128,
+                      "transform_instances": 4096
+                    }
+                  },
+                  "identity": "apple.host-check.v1"
+                },
+                "operational_budget": {
+                  "maximum": {
+                    "anchor_instances": 4096,
+                    "fill_instances": 64,
+                    "logical_objects": 4096,
+                    "maximum_per_template_primitive_marks": 240,
+                    "maximum_resolved_count": 2000,
+                    "object_templates": 64,
+                    "placement_instances": 64,
+                    "primitive_marks": 400,
+                    "template_nodes": 128,
+                    "transform_instances": 4096
+                  }
+                }
+              },
+              "version": "0.10.0"
+            },
+            "score_digest": "7c7f8760c9b9370815fa211bc4909f5fcbd9f38d00f21d151eed05c44d3cc222",
+            "semantic_digest": "fd8d92b3e2d5182037ad29e6483e8e977409c37e5c890b3b7e95eeb533a968be",
+            "source_digest": "020e9739d5d47ee32ab4105326ce659e992666cc19274c9667b18336c5708a8b",
+            "upstream_diagnostics": []
+          },
+          "variation_id": "a160eca4c5364fb5870596a48d489bfe",
+          "authority": {
+            "protocol_version": "inku.variation-authority.v1",
+            "revision": "1",
+            "origin": "user_authored_ddl",
+            "authority": "ddl_authoritative"
+          }
+        },
+        "render": {
+          "canvas": {
+            "width": 128,
+            "height": 128
+          },
+          "clip": {
+            "max_flattened_points": "200000",
+            "max_nodes": "50000",
+            "max_output_vertices": "200000",
+            "max_path_elements": "200000",
+            "max_work": "10000000",
+            "tolerance_pixels": 0.1
+          }
+        },
+        "host": {},
+        "row_input": {
+          "host_options": {
+            "stage1_model": null,
+            "stage2_model": null,
+            "render_seed": "7",
+            "instruction_lang": null,
+            "instruction_lang_resolved": "en",
+            "ui_lang": null,
+            "catalog_mode": null,
+            "save_history": false,
+            "count_generation": false
+          },
+          "performance_options": {
+            "canvas_aspect_id": "square",
+            "resolved_color_map": {},
+            "wild": false
+          },
+          "render_metadata": {
+            "execution": {
+              "diagnostics": [],
+              "input_score_digest": "7c7f8760c9b9370815fa211bc4909f5fcbd9f38d00f21d151eed05c44d3cc222",
+              "rendered_instruction_indices": [
+                0
+              ]
+            },
+            "render_engine_id": "default",
+            "render_engine_version": "104",
+            "render_texture_profile": "display",
+            "render_texture_version": "1",
+            "resource_execution": {
+              "accounting_id": "inku.resource-accounting.v1",
+              "demand": {
+                "anchor_instances": 0,
+                "fill_instances": 0,
+                "logical_objects": 1,
+                "maximum_per_template_primitive_marks": 1,
+                "maximum_resolved_count": 1,
+                "object_templates": 1,
+                "placement_instances": 0,
+                "primitive_marks": 1,
+                "template_nodes": 1,
+                "transform_instances": 0
+              },
+              "omissions": [],
+              "relation_omissions": []
+            },
+            "texture_degraded": false
+          },
+          "committed_description": "",
+          "metrics": {},
+          "provider_usage": {},
+          "input_kind": "direct_ddl"
+        }
+      },
+      "expected": {
+        "ddl": "Place one red circle.",
+        "score": {
+          "background": "white",
+          "canvas": "square",
+          "instructions": [
+            {
+              "angle_end": null,
+              "angle_start": null,
+              "arrangement": {
+                "center": null,
+                "cluster_count": null,
+                "color_cycle": [],
+                "cols": null,
+                "count": 1,
+                "density": "none",
+                "fade": "none",
+                "group_size": 1,
+                "jitter": 0.0,
+                "layout": "horizontal",
+                "margin": 0.0,
+                "path": "none",
+                "preserve_space": false,
+                "radius": null,
+                "resolved": {
+                  "anchor": {
+                    "kind": "named",
+                    "region": [
+                      0.3888888888888889,
+                      0.3888888888888889,
+                      0.6111111111111112,
+                      0.6111111111111112
+                    ]
+                  },
+                  "count_origin": {
+                    "kind": "explicit"
+                  },
+                  "domain": [
+                    1.0,
+                    1.0
+                  ],
+                  "first_instance_ordinal": 0,
+                  "ordinal_scheme": "source_member_then_instance_v1",
+                  "owner": {
+                    "instruction_index": 0,
+                    "kind": "source_instruction"
+                  },
+                  "recipe": {
+                    "kind": "place"
+                  }
+                },
+                "rhythm_spacing": "none",
+                "rows": null
+              },
+              "at": {
+                "region": [
+                  0.3888888888888889,
+                  0.3888888888888889,
+                  0.6111111111111112,
+                  0.6111111111111112
+                ]
+              },
+              "carve_depth": null,
+              "center": null,
+              "color": "red",
+              "color_hint": null,
+              "filled": true,
+              "from": null,
+              "mode": "additive",
+              "note": null,
+              "position": null,
+              "primitive": "circle",
+              "radius": 0.12,
+              "relation": null,
+              "rotation": null,
+              "sides": null,
+              "size": null,
+              "style": "solid",
+              "surface": null,
+              "thinness": null,
+              "to": null,
+              "variation": null,
+              "weight": "pen"
+            }
+          ],
+          "presence": null,
+          "resource_policy": {
+            "accounting_id": "inku.resource-accounting.v1",
+            "hard_policy": {
+              "budget": {
+                "maximum": {
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "maximum_resolved_count": 2000,
+                  "object_templates": 64,
+                  "placement_instances": 64,
+                  "primitive_marks": 400,
+                  "template_nodes": 128,
+                  "transform_instances": 4096
+                }
+              },
+              "identity": "apple.host-check.v1"
+            },
+            "operational_budget": {
+              "maximum": {
+                "anchor_instances": 4096,
+                "fill_instances": 64,
+                "logical_objects": 4096,
+                "maximum_per_template_primitive_marks": 240,
+                "maximum_resolved_count": 2000,
+                "object_templates": 64,
+                "placement_instances": 64,
+                "primitive_marks": 400,
+                "template_nodes": 128,
+                "transform_instances": 4096
+              }
+            }
+          },
+          "version": "0.10.0"
+        },
+        "stage1_model": null,
+        "stage2_model": null,
+        "catalog_id": "default",
+        "render_color_catalog_id": "default",
+        "render_color_map": {},
+        "render_color_profile": {
+          "id": "srgb",
+          "name": "sRGB IEC61966-2.1",
+          "standard": "IEC 61966-2-1:1999"
+        },
+        "render_canvas_aspect": "square",
+        "render_canvas_aspect_id": "square",
+        "render_canvas_aspect_ratio": 1.0,
+        "render_seed": 7,
+        "render_wild": false,
+        "composition_seed": 7,
+        "render_engine_id": "default",
+        "render_engine_version": "104",
+        "instruction_lang_requested": null,
+        "instruction_lang_resolved": "en",
+        "ui_lang": null,
+        "render_limits": {
+          "max_expanded_primitives": 400,
+          "max_expanded_per_instruction": 240,
+          "schema_count_max": 2000,
+          "max_instructions": 64
+        },
+        "render_limits_source": null,
+        "elapsed_stage1_ms": 0,
+        "elapsed_stage2_ms": 0,
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "tokens_in_stage1": 0,
+        "tokens_out_stage1": 0,
+        "tokens_in_stage2": 0,
+        "tokens_out_stage2": 0,
+        "provider_usage": null,
+        "pipeline_variation_id": "a160eca4c5364fb5870596a48d489bfe",
+        "pipeline_revision": "1",
+        "render_hash": "rh3:84c0cef8442674f279527e8be6c622a0c0d990831ec4e136f258e648be64e3a9",
+        "render_hash_short": "E3A9",
+        "compiler_outcome": "complete",
+        "sketch_state": "off",
+        "sketch_text": null,
+        "sketch_grain": null,
+        "draw_options": {
+          "canvas_aspect": "square",
+          "catalog": {
+            "id": "default",
+            "mode": null
+          },
+          "composition": null,
+          "models": null,
+          "route": null,
+          "sketch": null,
+          "wild": "off"
+        },
+        "pipeline_diagnostics": {
+          "upstream_diagnostics": [],
+          "downstream_diagnostics": [],
+          "resource_omissions": [],
+          "relation_omissions": [],
+          "render_diagnostics": {
+            "diagnostics": [],
+            "input_score_digest": "7c7f8760c9b9370815fa211bc4909f5fcbd9f38d00f21d151eed05c44d3cc222",
+            "rendered_instruction_indices": [
+              0
+            ]
+          },
+          "resource_execution": {
+            "accounting_id": "inku.resource-accounting.v1",
+            "demand": {
+              "anchor_instances": 0,
+              "fill_instances": 0,
+              "logical_objects": 1,
+              "maximum_per_template_primitive_marks": 1,
+              "maximum_resolved_count": 1,
+              "object_templates": 1,
+              "placement_instances": 0,
+              "primitive_marks": 1,
+              "template_nodes": 1,
+              "transform_instances": 0
+            },
+            "omissions": [],
+            "relation_omissions": []
+          },
+          "plugin_diagnostics": []
+        },
+        "input": "",
+        "source_text": ""
+      }
     }
   ]
 }

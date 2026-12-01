@@ -174,6 +174,79 @@ fn ok(answer: &Value) -> &Value {
 }
 
 #[test]
+fn compact_read_v2_real_work_and_refusals() {
+    let original = call(&request("import-mac-b409"));
+    let original_bytes = original["context"]["bytes"].as_str().unwrap();
+    let before = call(&json!({"action":"read", "bytes":original_bytes}));
+    let compact_request = json!({"action":"compact", "bytes":original_bytes});
+    let compact = call(&compact_request);
+    assert_eq!(compact, call(&compact_request));
+    assert_eq!(compact["outcome"], "ok", "{compact}");
+    let stored: Value = serde_json::from_str(compact["bytes"].as_str().unwrap()).unwrap();
+    assert_eq!(stored["schema"], STORED_WORK_CONTEXT_SCHEMA);
+    assert_eq!(stored["config"]["catalogs"], json!([]));
+    assert_eq!(
+        stored["config"]["definitions"].as_array().unwrap().len(),
+        before["context"]["config"]["definitions"]
+            .as_array()
+            .unwrap()
+            .len()
+    );
+    let read_request = json!({"action":"read", "bytes":compact["bytes"], "bodies":compact["bodies"], "expected":{"digest":compact["digest"], "variation_id":before["context"]["variation_id"], "revision":before["context"]["revision"], "ddl_digest":before["context"]["ddl_digest"], "ddl":before["context"]["document"]["source"]}});
+    let read = call(&read_request);
+    assert_eq!(read["outcome"], "ok", "{read}");
+    let mut expected = before["context"].clone();
+    expected["config"]["catalogs"] = json!([]);
+    assert_eq!(read["context"], expected);
+    assert_eq!(read["bytes"], encode(&expected).unwrap().0);
+    assert_eq!(
+        before,
+        call(&json!({"action":"read", "bytes":original_bytes}))
+    );
+
+    let missing = call(&json!({"action":"read", "bytes":compact["bytes"]}));
+    assert_eq!(missing["code"], "definition_missing");
+    assert_eq!(missing["need_bodies"][0], compact["bodies"][0]["sha256"]);
+    let mut wrong = read_request.clone();
+    wrong["bodies"][0]["text"] = json!("{}");
+    assert_eq!(call(&wrong)["code"], "definition_mismatch");
+    assert_eq!(
+        call(
+            &json!({"action":"export_refinement", "bytes":compact["bytes"], "bodies":wrong["bodies"], "history":{"id":"work"}})
+        )["code"],
+        "definition_mismatch"
+    );
+    let mut wrong_label = stored.clone();
+    wrong_label["config"]["definitions"][0]["version"] = json!("different");
+    assert_eq!(
+        call(
+            &json!({"action":"read", "bytes":encode(&wrong_label).unwrap().0, "bodies":compact["bodies"]})
+        )["code"],
+        "definition_mismatch"
+    );
+    let bad_digest = call(
+        &json!({"action":"read", "bytes":compact["bytes"], "bodies":compact["bodies"], "expected":{"digest":"wrong"}}),
+    );
+    assert_eq!(bad_digest["code"], "digest_mismatch");
+    let bad_link = call(
+        &json!({"action":"read", "bytes":compact["bytes"], "bodies":compact["bodies"], "expected":{"revision":"99"}}),
+    );
+    assert_eq!(bad_link["code"], "link_mismatch");
+    assert_eq!(
+        call(
+            &json!({"action":"export_refinement", "bytes":compact["bytes"], "history":{"id":"work"}})
+        )["code"],
+        "definition_missing"
+    );
+    assert_eq!(
+        call(
+            &json!({"action":"work_plugin_context", "work_kind":"saved", "context_bytes":compact["bytes"]})
+        )["code"],
+        "definition_missing"
+    );
+}
+
+#[test]
 fn mac_pack_import_records_sketch_on_and_composition_off() {
     let answer = call(&request("import-mac-b409"));
     let history = &ok(&answer)["history"];

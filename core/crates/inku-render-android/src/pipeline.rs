@@ -655,4 +655,17 @@ mod tests {
             )
         );
     }
+
+    #[test]
+    fn saved_work_compact_jni_payload_matches_fixture() {
+        assert_eq!(
+            super::SAVED_WORK(
+                include_bytes!(
+                    "../../../../persistence/fixtures/saved-context/v2-compact.request.json"
+                )
+                .to_vec()
+            ),
+            include_bytes!("../../../../persistence/fixtures/saved-context/v2-compact.answer.json")
+        );
+    }
 }

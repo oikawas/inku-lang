@@ -259,6 +259,22 @@ bytes_exports!(
     line_animation,
     compile_document
 );
+
+#[cfg(test)]
+mod saved_context_compact_tests {
+    #[test]
+    fn compact_reaches_saved_work_export() {
+        assert_eq!(
+            super::saved_work(
+                include_bytes!(
+                    "../../../../persistence/fixtures/saved-context/v2-compact.request.json"
+                )
+                .to_vec()
+            ),
+            include_bytes!("../../../../persistence/fixtures/saved-context/v2-compact.answer.json")
+        );
+    }
+}
 #[uniffi::export]
 pub fn plugin_calls(bytes: Vec<u8>) -> Vec<u8> {
     inku_app_logic::plugin_calls(bytes)

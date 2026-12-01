@@ -1,10 +1,12 @@
-# 保存した作品の文脈 v1
+# 保存した作品の文脈
 
 保存した作品を推敲・描き直し・書き出しするために、ホストが作品ごとに保存する記録の形。名は `inku.saved-work-context.v1`。形と変換は共有 core の `saved_work` が持つ。ホストに残るのは、DB の読み書き、transaction、縮図、ID の付け替えだけ。
 
 公開の口は UniFFI の `saved_work`、Python の `inku_render.pipeline_saved_work`、JNI の `NativePipelineBridge.savedWork`。どれも `{"action": ...}` の JSON の bytes を受け、`{"outcome":"ok",...}` か `{"outcome":"refused","code":...,"reason":...}` の JSON の bytes を返す。
 
 文脈の bytes は core の正準 JSON（鍵の辞書順・空白なし・UTF-8 のまま）。答えの `bytes` はその文字列で、ホストは UTF-8 のまま保存する。`digest` はその bytes の sha256 の小文字 16 進。
+
+core の各 action が使う形は従来どおり v1 で、定義の本体を含む。DB の保存形 `inku.saved-work-context.v2` は、`config.definitions` を同じ順の `{qualified_name, version, body}` の列に替え、`config.catalogs` を `[]` にする。`body` は定義全体の正準 JSON text の UTF-8 bytes の sha256 で、lock の digest ではない。他の欄は変えない。host は本体 text を書き換えず保存する。
 
 ## 1. 欄
 
@@ -44,6 +46,8 @@
 
   記録は既定で引き継ぎ、`drop` で名指した物か、`records` で null にした物だけを落とす。`config` を替えた後に `canvas_format_id`・`canvas_fit` を重ねる。
 - `read`：`bytes` と任意の `expected`（`digest`・`variation_id`・`revision`・`ddl_digest`・作品の `ddl`）を確かめ、`context` を返す。古い形は `legacy_saved_context` で断る（`reason` はどの古い形か）。
+- `compact`：使う形の `bytes` を受け、保存形の `bytes`・その `digest`・`bodies: [{sha256, text}]` を返す。本体は定義と同じ並びで、同じ入力は同じ bytes を返す。
+- `read` に v2 の `bytes` を渡す時は `bodies` も渡す。各 text の sha256 と名札の名・版を確かめ、使う形の `context` と正準の `bytes` を返す。欠けは `definition_missing` と `need_bodies`、不一致は `definition_mismatch`。v1 の答えは変わらない。host は下流の action に、この使う形の `bytes` を渡す。
 
 `build` の `row_input` は `host_options`・`performance_options`・`render_metadata` を必須とする。`input_kind`、`committed_description`、`metrics`、`provider_usage`、`plugin_context`（`enabled`・`disabled`・`plugin_names`）、`image_ddl`・`image_provenance`、`sketch_request`、`has_parent`・`derivation_kind`、`render_limits_source`、`interpretation_seed`・`seed_text` も受ける。`row_facts` は保存の列へ写す事実で、未指定なら null。実行からの保存のため `ddl_source_origin` と壁時計の経過時間を含めない。
 
@@ -68,7 +72,7 @@
   - `authority`：`{authority, origin}` だけ。
   - `definition_locks`：`document.macro_locks`。
   - `options.route`・`options.catalog_mode`：古い読み手のために書く。
-  - 文脈が読めない作品は `{"outcome":"omit"}`。
+  - 文脈が読めない作品は `{"outcome":"omit"}`。ただし v2 の本体の欠け・不一致は `definition_missing`・`definition_mismatch` で断る。v2 から復元した context の `config.catalogs` は `[]`。
 - `import_work`：パックの `history` の行、任意の `refinement` の行、ホストが作る `variation_id`、ホストの `render_defaults`（`canvas_height`・`clip`）、任意の `color_maps`（色カタログの id から、その描画の色の表へ）から、次を返す。
   - `history`：作品に書く列の値。`draw_route`・`sketch_requested`・`composition_requested`・`catalog_mode`、`ui_lang`・`image_ddl`・`image_provenance`、版を移した時の `ddl`、埋めた時の `render_color_map`。
   - `context`：文脈の bytes と link の値。

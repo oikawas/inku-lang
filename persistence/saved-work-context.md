@@ -1,10 +1,12 @@
-# Saved work context v1
+# Saved work context
 
 The record a host saves with each work so the work can be refined, redrawn and exported. Its name is `inku.saved-work-context.v1`. The shared core's `saved_work` owns the shape and its conversions; hosts keep only database reads and writes, transactions, thumbnails and ID remapping.
 
 The exports are UniFFI `saved_work`, Python `inku_render.pipeline_saved_work` and JNI `NativePipelineBridge.savedWork`. Each takes JSON bytes `{"action": ...}` and returns JSON bytes `{"outcome":"ok",...}` or `{"outcome":"refused","code":...,"reason":...}`.
 
 Context bytes are the core's canonical JSON (keys in lexicographic order, no spaces, UTF-8 unescaped). An answer's `bytes` is that text; the host stores it as UTF-8. `digest` is the lowercase hexadecimal SHA-256 of those bytes.
+
+The usable form for core actions remains v1 and contains complete definitions. The database storage form `inku.saved-work-context.v2` replaces `config.definitions` with equally ordered `{qualified_name, version, body}` labels and sets `config.catalogs` to `[]`. `body` is the SHA-256 of the full definition's canonical JSON text in UTF-8, distinct from the lock digest. All other fields are unchanged. Hosts store each body text without rewriting it.
 
 ## 1. Fields
 
@@ -44,6 +46,8 @@ Context bytes are the core's canonical JSON (keys in lexicographic order, no spa
 
   Records are kept unless named in `drop` or set to null in `records`. `canvas_format_id` and `canvas_fit` apply after a `config` change.
 - `read`: checks `bytes` and optional `expected` (`digest`, `variation_id`, `revision`, `ddl_digest`, the work's `ddl`) and returns `context`. An old shape is refused with `legacy_saved_context`, with the shape as `reason`.
+- `compact`: accepts usable `bytes` and returns storage `bytes`, their `digest`, and `bodies: [{sha256, text}]` in definition order. The same input gives the same bytes.
+- For v2 `bytes`, `read` also accepts `bodies`, checks each text's SHA-256 and its label's name and version, and returns usable `context` and canonical `bytes`. Missing bodies give `definition_missing` with `need_bodies`; a mismatch gives `definition_mismatch`. The v1 answer is unchanged. Hosts pass the usable `bytes` to downstream actions.
 
 With `row_input`, `build` requires `host_options`, `performance_options`, and `render_metadata`; it also accepts `input_kind`, `committed_description`, `metrics`, `provider_usage`, `plugin_context` (`enabled`, `disabled`, `plugin_names`), `image_ddl`, `image_provenance`, `sketch_request`, `has_parent`, `derivation_kind`, `render_limits_source`, `interpretation_seed`, and `seed_text`. `row_facts` contains facts for history columns, or null when omitted. It excludes the wall-clock elapsed time and `ddl_source_origin`.
 
@@ -68,7 +72,7 @@ With `row_input`, `build` requires `host_options`, `performance_options`, and `r
   - `authority`: only `{authority, origin}`.
   - `definition_locks`: `document.macro_locks`.
   - `options.route` and `options.catalog_mode`: written for older readers.
-  - A context that does not read gives `{"outcome":"omit"}`.
+  - A context that does not read gives `{"outcome":"omit"}`, except missing or mismatched v2 bodies are refused as `definition_missing` or `definition_mismatch`. A context restored from v2 has `config.catalogs: []`.
 - `import_work`: from a pack `history` line, an optional `refinement` line, a host-made `variation_id`, the host's `render_defaults` (`canvas_height`, `clip`) and optional `color_maps` (catalog id to its render color map), it returns:
   - `history`: the columns to write: `draw_route`, `sketch_requested`, `composition_requested` and `catalog_mode`; `ui_lang`, `image_ddl` and `image_provenance`; `ddl` when the edition moved; and `render_color_map` when it was filled.
   - `context`: the context bytes and their link values.

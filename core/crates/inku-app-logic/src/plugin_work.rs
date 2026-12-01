@@ -316,6 +316,17 @@ fn ddl_import(request: &Map<String, Value>) -> ResultValue {
 
 fn work_plugin_context(request: &Map<String, Value>) -> ResultValue {
     let kind = required(request, "work_kind")?;
+    if kind == "saved"
+        && request
+            .get("context_bytes")
+            .and_then(Value::as_str)
+            .and_then(|bytes| serde_json::from_str::<Value>(bytes).ok())
+            .is_some_and(|context| {
+                context["schema"] == crate::saved_work::STORED_WORK_CONTEXT_SCHEMA
+            })
+    {
+        return Err("definition_missing".into());
+    }
     let language = required(request, "language")?;
     if !["ja", "en"].contains(&language) {
         return Err("language".into());

@@ -7,6 +7,7 @@
 //! | --- | --- |
 //! | `build` | a context from the pipeline snapshot of a saved work |
 //! | `derive` | a child context from its parent's, with a closed list of changes |
+//! | `compact` | convert a usable context to a storage context and definition bodies |
 //! | `read` | checks a stored context and returns its contents |
 //! | `upgrade` | rewrites a Server v1–v3, Android v2 or Swift performance v1 context |
 //! | `render_request` | the request `render_saved` redraws a saved work with |
@@ -30,7 +31,7 @@
 //! canonical JSON Server hashes (`identity::canonical_json`), returned as the text
 //! `bytes`; `digest` is the SHA-256 of those bytes.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use inku_ddl::{
@@ -52,6 +53,7 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 pub const SAVED_WORK_CONTEXT_SCHEMA: &str = "inku.saved-work-context.v1";
+pub(crate) const STORED_WORK_CONTEXT_SCHEMA: &str = "inku.saved-work-context.v2";
 const AUTHORITY_PROTOCOL: &str = "inku.variation-authority.v1";
 const MAXIMUM_INPUT_BYTES: usize = 256 * 1024 * 1024;
 
@@ -126,9 +128,11 @@ const LEGACY_SCHEMAS: [(&str, &str); 4] = [
     ("inku.swift-saved-performance.v1", "swift_performance_v1"),
 ];
 
+#[derive(Debug)]
 struct Refusal {
     code: &'static str,
     reason: String,
+    need_bodies: Option<Vec<String>>,
 }
 
 type Check<T> = Result<T, Refusal>;
@@ -137,6 +141,7 @@ fn refuse(code: &'static str, reason: impl Into<String>) -> Refusal {
     Refusal {
         code,
         reason: reason.into(),
+        need_bodies: None,
     }
 }
 
@@ -152,9 +157,13 @@ pub fn saved_work(input_bytes: Vec<u8>) -> Vec<u8> {
 pub fn saved_work_bytes(input_bytes: &[u8]) -> Vec<u8> {
     let answer = catch_unwind(AssertUnwindSafe(|| dispatch(input_bytes)))
         .unwrap_or_else(|_| Err(refuse("internal", "panic")));
-    let value = answer.unwrap_or_else(
-        |failure| json!({"outcome":"refused","code":failure.code,"reason":failure.reason}),
-    );
+    let value = answer.unwrap_or_else(|failure| {
+        let mut result = json!({"outcome":"refused","code":failure.code,"reason":failure.reason});
+        if let Some(needed) = failure.need_bodies {
+            result["need_bodies"] = json!(needed);
+        }
+        result
+    });
     serde_json::to_vec(&value).expect("saved work answers serialize")
 }
 
@@ -171,6 +180,7 @@ fn dispatch(input: &[u8]) -> Check<Value> {
     match action {
         "build" => build(&request),
         "derive" => derive(&request),
+        "compact" => compact(&request),
         "read" => read(&request),
         "upgrade" => upgrade(&request),
         "render_request" => render_request(&request),
@@ -229,7 +239,13 @@ fn dispatch(input: &[u8]) -> Check<Value> {
             Ok(json!({"outcome":"ok","view":view,"next":next}))
         }
         "work_plugin_context" | "ddl_export" | "ddl_import" => {
-            crate::plugin_work::answer(action, &request).map_err(invalid)
+            crate::plugin_work::answer(action, &request).map_err(|error| {
+                if error == "definition_missing" {
+                    refuse("definition_missing", error)
+                } else {
+                    invalid(error)
+                }
+            })
         }
         _ => match crate::shipping_defaults::answer(action, &request) {
             Some(answer) => answer.map_err(|refused| refuse(refused.code, refused.reason)),
@@ -605,12 +621,117 @@ fn derive(request: &Map<String, Value>) -> Check<Value> {
     answer_context(Value::Object(context))
 }
 
+fn definition_name_version(value: &Value) -> Check<(String, String)> {
+    let definition: inku_ddl::MacroDefinition = typed(value, "definition")?;
+    let name = definition
+        .qualified_name()
+        .ok_or_else(|| invalid("definition name"))?;
+    Ok((name, definition.version))
+}
+
+fn compact(request: &Map<String, Value>) -> Check<Value> {
+    let bytes = text(request, "bytes").ok_or_else(|| invalid("bytes must be the context text"))?;
+    let mut context: Value =
+        serde_json::from_str(bytes).map_err(|_| invalid("bytes is not JSON"))?;
+    check_context(&context)?;
+    let definitions = context["config"]["definitions"]
+        .as_array()
+        .ok_or_else(|| invalid("definitions"))?;
+    let mut labels = Vec::with_capacity(definitions.len());
+    let mut bodies = Vec::with_capacity(definitions.len());
+    for definition in definitions {
+        let (name, version) = definition_name_version(definition)?;
+        let (body, digest) = encode(definition)?;
+        labels.push(json!({"qualified_name":name, "version":version, "body":digest}));
+        bodies.push(json!({"sha256":digest, "text":body}));
+    }
+    context["schema"] = json!(STORED_WORK_CONTEXT_SCHEMA);
+    context["config"]["definitions"] = json!(labels);
+    context["config"]["catalogs"] = json!([]);
+    let (bytes, digest) = encode(&context)?;
+    Ok(json!({"outcome":"ok", "bytes":bytes, "digest":digest, "bodies":bodies}))
+}
+
+fn expand_stored_context(mut context: Value, request: &Map<String, Value>) -> Check<Value> {
+    let definitions = context["config"]["definitions"]
+        .as_array()
+        .ok_or_else(|| invalid("definitions"))?;
+    if context["config"]["catalogs"] != json!([]) {
+        return Err(invalid("stored catalogs"));
+    }
+    let mut bodies = BTreeMap::new();
+    if let Some(input) = request.get("bodies") {
+        for body in input.as_array().ok_or_else(|| invalid("bodies"))? {
+            let item = object(body, "body")?;
+            if item.len() != 2 {
+                return Err(invalid("body fields"));
+            }
+            let digest = text(item, "sha256")
+                .filter(|value| is_hex64(value))
+                .ok_or_else(|| invalid("body sha256"))?;
+            let content = text(item, "text").ok_or_else(|| invalid("body text"))?;
+            if sha256_hex(content.as_bytes()) != digest {
+                return Err(refuse("definition_mismatch", digest));
+            }
+            if let Some(previous) = bodies.insert(digest, content)
+                && previous != content
+            {
+                return Err(refuse("definition_mismatch", digest));
+            }
+        }
+    }
+    let mut missing = Vec::new();
+    let mut expanded = Vec::with_capacity(definitions.len());
+    for label in definitions {
+        let label = object(label, "definition label")?;
+        if label.len() != 3 {
+            return Err(invalid("definition label fields"));
+        }
+        let name = text(label, "qualified_name").ok_or_else(|| invalid("definition label name"))?;
+        let version = text(label, "version").ok_or_else(|| invalid("definition label version"))?;
+        let digest = text(label, "body")
+            .filter(|value| is_hex64(value))
+            .ok_or_else(|| invalid("definition label body"))?;
+        let Some(content) = bodies.get(digest) else {
+            if !missing.iter().any(|value| value == digest) {
+                missing.push(digest.to_owned());
+            }
+            continue;
+        };
+        let value: Value =
+            serde_json::from_str(content).map_err(|_| refuse("definition_mismatch", digest))?;
+        let (actual_name, actual_version) =
+            definition_name_version(&value).map_err(|_| refuse("definition_mismatch", digest))?;
+        if actual_name != name || actual_version != version {
+            return Err(refuse("definition_mismatch", digest));
+        }
+        expanded.push(value);
+    }
+    if !missing.is_empty() {
+        let mut failure = refuse("definition_missing", "definition bodies missing");
+        failure.need_bodies = Some(missing);
+        return Err(failure);
+    }
+    context["schema"] = json!(SAVED_WORK_CONTEXT_SCHEMA);
+    context["config"]["definitions"] = json!(expanded);
+    Ok(context)
+}
+
 /// Read `bytes` (the stored context text) and check it against the host's expectations.
 fn read_bytes(request: &Map<String, Value>, name: &str) -> Check<Value> {
     let bytes =
         text(request, name).ok_or_else(|| invalid(format!("{name} must be the context text")))?;
-    let context: Value =
+    let mut context: Value =
         serde_json::from_str(bytes).map_err(|_| invalid(format!("{name} is not JSON")))?;
+    if context["schema"] == STORED_WORK_CONTEXT_SCHEMA {
+        if let Some(expected) = request.get("expected").and_then(Value::as_object)
+            && let Some(digest) = text(expected, "digest")
+            && sha256_hex(bytes.as_bytes()) != digest
+        {
+            return Err(refuse("digest_mismatch", "digest"));
+        }
+        context = expand_stored_context(context, request)?;
+    }
     check_context(&context)?;
     if let Some(expected) = request.get("expected") {
         let expected = object(expected, "expected")?;
@@ -638,6 +759,12 @@ fn read_bytes(request: &Map<String, Value>, name: &str) -> Check<Value> {
 fn read(request: &Map<String, Value>) -> Check<Value> {
     let context = read_bytes(request, "bytes")?;
     let mut answer = json!({"outcome":"ok","context":context});
+    if text(request, "bytes")
+        .and_then(|bytes| serde_json::from_str::<Value>(bytes).ok())
+        .is_some_and(|stored| stored["schema"] == STORED_WORK_CONTEXT_SCHEMA)
+    {
+        answer["bytes"] = json!(encode(&context)?.0);
+    }
     if let Some(diagnostics) = request
         .get("diagnostics")
         .or_else(|| context.get("diagnostics"))
@@ -1430,6 +1557,9 @@ fn export_refinement(request: &Map<String, Value>) -> Check<Value> {
     let context = match read_bytes(request, "bytes") {
         Ok(context) => context,
         Err(failure) => {
+            if matches!(failure.code, "definition_missing" | "definition_mismatch") {
+                return Err(failure);
+            }
             return Ok(json!({"outcome":"omit","code":failure.code,"reason":failure.reason}));
         }
     };

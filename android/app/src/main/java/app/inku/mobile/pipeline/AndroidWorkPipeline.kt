@@ -235,7 +235,6 @@ class AndroidWorkPipeline(
         )
         val answer = JSONObject(binding.imageReviewSvg(snapshotBytes, request.toString().encodeToByteArray()).toString(Charsets.UTF_8))
         val svg = answer.optString("svg").takeIf { answer.has("svg") && it.isNotEmpty() } ?: return null
-        SvgOutputLimit.requireSvg(svg, maxSvgBytes)
         val payload = snapshot.requiredObject("action").requiredObject("payload")
         val width = payload.getInt("width")
         val height = payload.getInt("height")
@@ -677,13 +676,9 @@ class AndroidWorkPipeline(
             val code = output.requiredString("error")
             output.optString("message").takeIf { it.isNotEmpty() }
                 ?.let { Log.w(RENDER_LOG_TAG, "saved replay refused ($code): $it") }
-            if (generatedWork && (code == "output_too_large" || code == "svg_output_too_large")) {
-                throw InkuFailure("svg_output_too_large") { it.svgOutputTooLarge((maxSvgBytes / SvgOutputLimit.BYTES_PER_MIB).toInt()) }
-            }
-            throw InkuFailure { it.savedRenderRefused(code) }
+            throw SvgOutputLimit.renderRefusal(code, maxSvgBytes, generatedWork)
         }
         val svg = native.svg ?: output.requiredString("svg")
-        SvgOutputLimit.requireSvg(svg, maxSvgBytes, generatedWork)
         output.put("svg", svg)
         loggedRenderWarnings(output.requiredObject("metadata"), "saved replay ($svgProfile)")
         return SavedRender(

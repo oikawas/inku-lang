@@ -36,7 +36,8 @@ def _contains(actual, expected):
 def test_shared_routing_fixture():
     path = Path(__file__).resolve().parents[2] / 'core/crates/inku-pipeline/data/model-routing-cases.json'
     fixture = json.loads(path.read_text())
-    assert len(fixture['cases']) == 55
+    assert fixture['schema'] == 'inku.model-routing-cases.v1'
+    assert any('inspection' in case['name'] for case in fixture['cases'])
     for case in fixture['cases']:
         request = deepcopy(fixture['base'])
         _merge(request, case['request'])
@@ -110,3 +111,19 @@ def test_server_keeps_admin_exception_for_unoffered_ordinary_models(monkeypatch)
     assert not common._model_offered_to({'id': 'admin', 'admin': True}, **kwargs)
     with pytest.raises(ValueError):
         model_settings.connection_for('openai', settings, normalized_settings=settings)
+
+
+def test_model_inspection_can_probe_unpublished_model_without_changing_publication(monkeypatch):
+    from inku_server.api_core.routers import settings as settings_api
+
+    settings = model_settings.default_model_settings()
+    row = settings['providers']['ollama-cloud']
+    row.update(active=True, models=[{'id': 'unpublished-test', 'purposes': ['llm']}],
+               enabled_models={'unpublished-test': False})
+    original = deepcopy(settings)
+    seen = []
+    monkeypatch.setattr(settings_api, '_probe_model_access', lambda base, key, model: seen.append(model) or {})
+    models = [{'id': 'unpublished-test', 'purposes': ['llm']}]
+    settings_api._apply_model_access('ollama-cloud', settings, models)
+    assert seen == ['unpublished-test']
+    assert settings == original

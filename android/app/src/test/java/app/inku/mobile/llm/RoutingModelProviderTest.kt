@@ -8,76 +8,47 @@ import org.junit.Test
 
 class RoutingModelProviderTest {
     @Test
-    fun `explicit ChatGPT never falls back and a sole published owner is used`() {
-        val local = provider("local-litert-lm", isDefaultLocal = true)
-        val api = provider("openai", models = "[\"personal-model\"]")
-        val plan = provider("chatgpt", models = "[\"plan-only\"]")
-        assertNull(RoutingModelProvider.resolveProviderForRouting(listOf(local, api), "chatgpt:personal-model", "local-litert-lm"))
-        assertSame(local, RoutingModelProvider.resolveProviderForRouting(listOf(local, api), "ChatGPT:personal-model", "local-litert-lm"))
-        assertSame(plan, RoutingModelProvider.resolveProviderForRouting(listOf(local, plan), "plan-only", "local-litert-lm"))
-        assertSame(api, RoutingModelProvider.resolveProviderForRouting(listOf(local, plan, api), "personal-model", "local-litert-lm"))
+    fun `bare plan model follows stage default and explicit plan never falls back`() {
+        val local = provider("local-litert-lm", models = "[\"local-litert-lm:gemma-4-e2b\"]", isDefaultLocal = true)
+        val plan = ChatGptPlanView(models = listOf(ChatGptModel("plan-only", "plan-only")),
+            publishedModels = listOf("plan-only"), activeSession = ChatGptSessionRef("profile", 1),
+            connection = org.json.JSONObject().put("guide", true))
+        val routing = ModelRouting(listOf(local), plan = plan, userSettings = org.json.JSONObject().put("stage1_provider", "local-litert-lm"))
+        assertEquals("local-litert-lm", routing.target("plan-only", "pipeline", "stage1", "generate_sketch").getString("provider"))
+        val planTarget = routing.target("chatgpt:plan-only", "pipeline", "stage1", "generate_sketch")
+        assertEquals("chatgpt", planTarget.getString("provider"))
+        assertEquals(true, planTarget.getBoolean("available"))
     }
 
     @Test
-    fun `an enabled provider named by an explicit prefix wins`() {
+    fun `explicit provider and sole published owner are resolved by core`() {
         val local = provider("local-litert-lm", isDefaultLocal = true)
-        val ollama = provider("ollama", models = "[\"qwen3.5:4b-q4_K_M\"]")
-
-        assertSame(ollama, RoutingModelProvider.resolveProviderForRouting(listOf(local, ollama), "ollama:qwen3.5:4b-q4_K_M", "local-litert-lm"))
+        val ollama = provider("ollama", models = "[\"qwen3.5:4b\"]")
+        val routing = ModelRouting(listOf(local, ollama), userSettings = org.json.JSONObject().put("stage1_provider", "local-litert-lm"))
+        for (ref in listOf("ollama:qwen3.5:4b", "qwen3.5:4b")) {
+            val target = routing.target(ref, "pipeline", "stage1", "generate_sketch")
+            assertEquals("ollama", target.getString("provider"))
+            assertEquals("qwen3.5:4b", target.getString("model"))
+        }
     }
 
     @Test
-    fun `a sole enabled published owner wins for an unqualified id`() {
-        val local = provider("local-litert-lm", isDefaultLocal = true)
-        val nvidia = provider("nvidia", models = "[\"google/gemma-4-31b-it\"]")
-
-        assertSame(nvidia, RoutingModelProvider.resolveProviderForRouting(listOf(local, nvidia), "google/gemma-4-31b-it", "local-litert-lm"))
+    fun `disabled provider keeps explicit identity but cannot be used`() {
+        val disabled = provider("ollama", models = "[\"model\"]", isEnabled = false)
+        val routing = ModelRouting(listOf(disabled))
+        val target = routing.target("ollama:model", "pipeline", "stage1", "generate_sketch")
+        assertEquals("ollama", target.getString("provider"))
+        assertEquals(false, target.getBoolean("available"))
+        assertEquals("provider_not_found", target.getString("reason"))
     }
 
     @Test
-    fun `ambiguous published owners resolve to the stage default regardless of input order`() {
-        val local = provider("local-litert-lm", isDefaultLocal = true)
-        val openai = provider("openai", models = "[\"shared-model\"]")
-        val ollama = provider("ollama", models = "[\"shared-model\"]")
-
-        assertSame(ollama, RoutingModelProvider.resolveProviderForRouting(listOf(openai, ollama, local), "shared-model", "ollama"))
-        assertSame(ollama, RoutingModelProvider.resolveProviderForRouting(listOf(local, ollama, openai), "shared-model", "ollama"))
-    }
-
-    @Test
-    fun `unknown ids use the stage default without altering the model id`() {
-        val local = provider("local-litert-lm", isDefaultLocal = true)
-        val modelId = "unknown:qwen3.5:4b-q4_K_M"
-
-        assertSame(local, RoutingModelProvider.resolveProviderForRouting(listOf(local), modelId, "local-litert-lm"))
-        assertEquals(modelId, OpenAiCompatibleProvider.modelForRequest("local-litert-lm", modelId))
-    }
-
-    @Test
-    fun `disabled providers are not owners but an explicit disabled provider keeps its identity`() {
-        val local = provider("local-litert-lm", isDefaultLocal = true)
-        val disabled = provider("ollama", models = "[\"qwen3.5:4b-q4_K_M\"]", isEnabled = false)
-
-        assertSame(local, RoutingModelProvider.resolveProviderForRouting(listOf(disabled, local), "qwen3.5:4b-q4_K_M", "local-litert-lm"))
-        assertSame(disabled, RoutingModelProvider.resolveProviderForRouting(listOf(local, disabled), "ollama:qwen3.5:4b-q4_K_M", "local-litert-lm"))
-        assertEquals(false, RoutingModelProvider.canGenerateWith(disabled))
-    }
-
-    @Test
-    fun `an internal colon is not a provider prefix and resolves by exact ownership or default`() {
-        val local = provider("local-litert-lm", isDefaultLocal = true)
-        val ollama = provider("ollama", models = "[\"qwen3.5:4b-q4_K_M\"]")
-
-        assertSame(ollama, RoutingModelProvider.resolveProviderForRouting(listOf(local, ollama), "qwen3.5:4b-q4_K_M", "local-litert-lm"))
-        assertSame(local, RoutingModelProvider.resolveProviderForRouting(listOf(local), "qwen3.5:4b-q4_K_M", "local-litert-lm"))
-    }
-
-    @Test
-    fun `no configured stage default means no provider is guessed`() {
-        val openai = provider("openai")
-        val ollama = provider("ollama")
-
-        assertNull(RoutingModelProvider.resolveProviderForRouting(listOf(openai, ollama), "unknown-model", null))
+    fun `new settings are used for the next target`() {
+        val provider = provider("openai", models = "[\"test-model\"]").copy(baseUrl = "https://api.openai.com/v1", encryptedApiKey = "encrypted")
+        val first = ModelRouting(listOf(provider)).target("openai:test-model", "pipeline", "stage1", "generate_sketch")
+        assertEquals(true, first.getBoolean("available"))
+        val updated = ModelRouting(listOf(provider.copy(encryptedApiKey = null))).target("openai:test-model", "pipeline", "stage1", "generate_sketch")
+        assertEquals("api_key_missing", updated.getString("reason"))
     }
 
     @Test

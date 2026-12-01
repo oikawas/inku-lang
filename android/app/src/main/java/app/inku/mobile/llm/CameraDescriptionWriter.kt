@@ -30,6 +30,7 @@ internal class CameraDescriptionWriter(private val provider: ModelProvider) {
                     temperature = 0.7,
                     maxTokens = 2048,
                     timeoutMs = 120_000L,
+                    routingOperation = "camera",
                 ),
             )
         } catch (error: ModelProviderHttpException) {

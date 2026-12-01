@@ -62,6 +62,33 @@ internal object ProviderSettingsCodec {
             .put("rate_limits", JSONObject().put("rpm", 0).put("tpm", 0).put("rpd", 0)).put("memo", "")
     }
 
+    /** Map the stored provider and observations to routing facts; core supplies provider defaults. */
+    fun toRoutingCore(row: ProviderSettingEntity, available: List<String> = parseModelIds(row.publishedModelsJson),
+        observed: Map<String, JSONObject> = emptyMap(), access: Map<String, Boolean> = emptyMap(),
+        seen: List<String> = emptyList()): JSONObject {
+        val prefix = "${row.providerId}:"
+        fun raw(id: String) = id.removePrefix(prefix)
+        val published = parseModelIds(row.publishedModelsJson).map(::raw).toSet()
+        val ids = (available.map(::raw) + published + seen.map(::raw) + observed.keys.map(::raw)).distinct()
+        val models = JSONArray(ids.map { id ->
+            val record = observed[id] ?: observed[prefix + id] ?: catalogModels[row.providerId]?.get(id)
+            (record?.let { JSONObject(it.toString()) } ?: JSONObject()).apply {
+                put("id", id)
+                if (!has("label")) put("label", id)
+                if (row.isDefaultLocal) put("purposes", JSONArray(listOf("llm", "vision")))
+            }
+        })
+        val applied = if (access.isEmpty()) models else {
+            val answers = JSONArray((0 until models.length()).map { models.getJSONObject(it) }.filterNot { it.optBoolean("eol") }
+                .map { model -> access[model.getString("id")]?.let { JSONObject().put("subscription", !it) } ?: JSONObject() })
+            catalogRequest("access_apply", JSONObject().put("models", models).put("answers", answers)).getJSONArray("models")
+        }
+        return JSONObject().put("id", row.providerId).put("label", row.displayName)
+            .put("kind", row.kind.replace('-', '_')).put("base_url", row.baseUrl ?: "")
+            .put("active", row.isEnabled).put("models", applied)
+            .put("enabled_models", JSONObject().also { enabled -> ids.forEach { enabled.put(it, it in published) } })
+    }
+
     fun fromCore(value: JSONObject, previous: ProviderSettingEntity? = null): ProviderSettingEntity {
         val id = value.getString("id")
         val enabled = value.optJSONObject("enabled_models") ?: JSONObject()

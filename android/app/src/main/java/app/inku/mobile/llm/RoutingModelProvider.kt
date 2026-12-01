@@ -9,6 +9,7 @@ import app.inku.mobile.data.catalogRequest
 import app.inku.mobile.data.db.InkuDatabase
 import app.inku.mobile.data.db.ProviderSettingEntity
 import app.inku.mobile.data.model.CompatibilityConstants
+import app.inku.mobile.data.ModelCatalogObservation
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -21,36 +22,103 @@ class RoutingModelProvider(
 ) : ModelProvider {
     override val providerId: String = "routing"
 
+    private suspend fun routingContext(pinned: ChatGptSessionRef? = null, useActiveWhenUnpinned: Boolean = true): Pair<ModelRouting, List<ProviderSettingEntity>> {
+        val providers = database.providerSettingDao().listAll()
+        val settings = database.settingsDao()
+        val available = providers.associate { row -> row.providerId to
+            (settings.get("provider_model_candidates:${row.providerId}")?.valueJson?.takeUnless { it == "null" }
+                ?.let(ProviderSettingsCodec::parseModelIds) ?: ProviderSettingsCodec.parseModelIds(row.publishedModelsJson)) }
+        val observations = providers.associate { row -> row.providerId to
+            ModelCatalogObservation.read(settings.get("model_catalog_observations:${row.providerId}")?.valueJson) } +
+            ("chatgpt" to ModelCatalogObservation.read(settings.get("model_catalog_observations:chatgpt")?.valueJson))
+        val rawPurposes = runCatching { JSONObject(settings.get("model_purposes")?.valueJson ?: "{}") }.getOrDefault(JSONObject())
+        val purposes = rawPurposes.keys().asSequence().associateWith { providerId ->
+            val entries = rawPurposes.optJSONObject(providerId) ?: JSONObject()
+            entries.keys().asSequence().associateWith { id ->
+                val values = entries.optJSONArray(id) ?: JSONArray()
+                (0 until values.length()).map { values.getString(it) }
+            }
+        }
+        val selection = settings.get("model_selection")?.valueJson?.let(::JSONObject) ?: JSONObject()
+        val plan = chatGptPlan?.invoke()?.state?.value ?: ChatGptPlanView()
+        return ModelRouting(providers, available, observations, purposes, plan, pinned ?: plan.activeSession.takeIf { useActiveWhenUnpinned }, selection) to providers
+    }
+
+    internal suspend fun inspectionTarget(providerId: String, modelId: String, kind: String): JSONObject {
+        val (routing, providers) = routingContext()
+        val target = routing.target("$providerId:$modelId", "model_inspection", "stage1", inspectionKind = kind)
+        requireAvailable(target, modelId, providers)
+        return target
+    }
+
+    internal suspend fun requireCameraTarget(modelId: String) {
+        val (routing, providers) = routingContext()
+        val target = routing.target(modelId, "camera", "vision")
+        requireAvailable(target, modelId, providers)
+    }
+
+    internal suspend fun requireObservationTarget(modelId: String) {
+        val (routing, providers) = routingContext()
+        val target = routing.target(modelId, "camera_observation", "vision")
+        requireAvailable(target, modelId, providers)
+    }
+
+    internal fun requireAvailable(target: JSONObject, modelId: String, providers: List<ProviderSettingEntity>) {
+        val providerId = target.getString("provider")
+        if (!target.getBoolean("available")) {
+            val reason = target.optString("reason")
+            if (reason == "api_key_missing") {
+                val label = providers.firstOrNull { it.providerId == providerId }?.displayName ?: providerId
+                throw InkuFailure(CREDENTIALS_UNAVAILABLE) { it.errorProviderApiKeyMissing(label) }
+            }
+            if (providerId == "chatgpt") throw ChatGptException(reason)
+            if (reason == "model_not_offered") inkuError { it.errorModelNotAvailable(modelId) }
+            if (reason == "provider_url_invalid") inkuError { it.errorBaseUrlInvalid }
+            if (reason == "provider_configuration_invalid") inkuError { it.errorProviderBaseUrlMissing(providerId) }
+            inkuError { it.errorProviderNotFoundForModel(modelId) }
+        }
+    }
+
     override suspend fun generate(request: ModelRequest): ModelResponse {
-        if (request.modelId.startsWith("chatgpt:")) {
-            return (chatGptPlan?.invoke() ?: throw ChatGptException("chatgpt_not_connected")).generate(request)
+        val (routing, providers) = routingContext(request.chatGptSession, useActiveWhenUnpinned = false)
+        val operation = request.routingOperation ?: if (request.demoInstruction) "demo" else "pipeline"
+        val stage = when {
+            operation in setOf("camera", "camera_observation", "vision_advice", "okugaki") -> "vision"
+            request.routingEffect == "complete_visible_ddl_holes" -> "stage2"
+            else -> "stage1"
         }
-        val provider = resolveProvider(request)
-        if (!canGenerateWith(provider)) {
-            inkuError { it.errorProviderNotFoundForModel(request.modelId) }
-        }
-        if (provider.providerId == "chatgpt") {
-            val qualified = request.copy(modelId = "chatgpt:" + request.modelId)
+        val target = routing.target(request.modelId, operation, stage,
+            request.routingEffect ?: request.pipelineAction, request.inspectionKind)
+        requireAvailable(target, request.modelId, providers)
+        val providerId = target.getString("provider")
+        val model = target.getString("model")
+        val qualified = request.copy(modelId = "$providerId:$model")
+        if (providerId == "chatgpt") {
             return (chatGptPlan?.invoke() ?: throw ChatGptException("chatgpt_not_connected")).generate(qualified)
         }
+        val provider = providers.firstOrNull { it.providerId == providerId }
+            ?: inkuError { it.errorProviderNotFoundForModel(request.modelId) }
         if (provider.providerId == "local-litert-lm") {
-            return localProvider.generate(request)
+            return localProvider.generate(qualified)
         }
-        val remote = remoteProvider(provider)
+        val connection = target.getJSONObject("connection")
+        val resolvedProvider = provider.copy(baseUrl = connection.getString("base_url"),
+            kind = connection.optString("api_profile").takeIf { it.isNotBlank() && it != "null" } ?: provider.kind)
+        val remote = remoteProvider(resolvedProvider, connection.getBoolean("requires_api_key"))
         try {
             val started = System.currentTimeMillis()
             val result = run {
-                val limits = catalogRequest("rate_limits", JSONObject().put("provider", provider.providerId)).getJSONObject("rate_limits")
+                val limits = connection.getJSONObject("rate_limits")
                 val remaining = request.timeoutMs?.let { (it - (System.currentTimeMillis() - started)).coerceAtLeast(0) }
                 if (remaining == 0L) throw ProviderRateLimitWaitException()
-                admission.admit(provider.providerId, provider.kind, limits, remaining, {
+                admission.admit(provider.providerId, resolvedProvider.kind, limits, remaining, {
                     val left = request.timeoutMs?.let { it - (System.currentTimeMillis() - started) }
                     if (left != null && left <= 0) throw ProviderRateLimitWaitException()
-                    ProviderWireTransport.estimate(provider, request.copy(timeoutMs = left), limits)
+                    ProviderWireTransport.estimate(resolvedProvider, qualified.copy(timeoutMs = left), limits)
                 }) {
                     val left = request.timeoutMs?.let { it - (System.currentTimeMillis() - started) }
                     if (left != null && left <= 0) throw java.net.SocketTimeoutException("provider attempt deadline expired")
-                    remote.generate(request.copy(timeoutMs = left))
+                    remote.generate(qualified.copy(timeoutMs = left))
                 }
             }
             observeAccess(provider, request.modelId, true)
@@ -79,82 +147,11 @@ class RoutingModelProvider(
         return ProviderModelListFetcher.fetchRows(provider.kind, baseUrl, apiKey)
     }
 
-    private suspend fun resolveProvider(request: ModelRequest): ProviderSettingEntity {
-        val providers = database.providerSettingDao().listAll().toMutableList()
-        // Plan connections are owned by their manager, outside provider_settings.
-        chatGptPlan?.invoke()?.state?.value?.let { plan ->
-            providers.removeAll { it.providerId == "chatgpt" }
-            providers += SignInServices.chatGptProviderSetting(plan)
-        }
-        val available = providers.associate { provider ->
-            provider.providerId to if (provider.isDefaultLocal) ProviderSettingsCodec.parseModelIds(provider.publishedModelsJson) else database.settingsDao().get("provider_model_candidates:${provider.providerId}")
-                ?.valueJson?.takeUnless { it == "null" }?.let(ProviderSettingsCodec::parseModelIds)
-                .let { it ?: ProviderSettingsCodec.catalogIds(provider.providerId) }
-        }
-        resolveProviderForRouting(providers, request.modelId, null, available)?.let { return it }
-        val selection = database.settingsDao().get("model_selection")?.valueJson?.let(::JSONObject)
-        val fallback = configuredStageProvider(providers, selection, request.pipelineAction)
-        return resolveProviderForRouting(providers, request.modelId, fallback, available)
-            ?: inkuError { it.errorProviderNotFoundForModel(request.modelId) }
-    }
-
     internal companion object {
-        /**
-         * The service a model id belongs to: the one it names with a
-         * `provider:` prefix, else the one enabled service that publishes it.
-         * An id no enabled service publishes, or that two publish, goes to
-         * the user's provider for the request's stage.
-         */
-        internal fun resolveProviderForRouting(
-            providers: List<ProviderSettingEntity>,
-            modelId: String,
-            stageDefaultProviderId: String?,
-            available: Map<String, List<String>> = emptyMap(),
-        ): ProviderSettingEntity? {
-            // The ChatGPT plan is owned outside provider_settings (step 4).
-            val plan = providers.firstOrNull { it.providerId == "chatgpt" && it.isEnabled &&
-                modelId in ProviderSettingsCodec.parseModelIds(it.publishedModelsJson) }
-            if (plan != null && providers.none { it.providerId != "chatgpt" && it.isEnabled &&
-                    modelId in ProviderSettingsCodec.parseModelIds(it.publishedModelsJson) }) return plan
-            val rows = JSONObject()
-            providers.forEach { provider -> rows.put(provider.providerId,
-                ProviderSettingsCodec.toCore(provider.copy(encryptedApiKey = null), available[provider.providerId] ?: ProviderSettingsCodec.parseModelIds(provider.publishedModelsJson))) }
-            val answer = catalogRequest("resolve_ref", JSONObject().put("providers", rows).put("ref", modelId)
-                .put("default_provider", stageDefaultProviderId ?: "__missing__"))
-            val resolved = answer.getString("provider")
-            providers.firstOrNull { it.providerId == resolved }?.let { return it }
-            val retired = catalogRequest("retired_providers").getJSONArray("providers")
-            return (0 until retired.length()).map(retired::getJSONObject).firstOrNull { it.optString("id") == resolved }
-                ?.let { ProviderSettingsCodec.fromCore(it).copy(isEnabled = false) }
-        }
-
-        /** Older selections carry qualified models, so no Room migration is needed. */
-        internal fun configuredStageProvider(
-            providers: List<ProviderSettingEntity>,
-            selection: JSONObject?,
-            pipelineAction: String?,
-        ): String? {
-            val stage2 = pipelineAction == "complete_visible_ddl_holes"
-            val stage = if (stage2) "stage2" else "stage1"
-            val rows = JSONObject()
-            providers.forEach { rows.put(it.providerId, ProviderSettingsCodec.toCore(it.copy(encryptedApiKey = null))) }
-            val configuredProvider = selection?.optString("${stage}_provider")?.takeIf { it.isNotBlank() }
-            val selectedModel = selection?.optString("${stage}_model")?.takeIf { it.isNotBlank() }
-                ?: if (stage2) CompatibilityConstants.defaultStage2Model else CompatibilityConstants.defaultStage1Model
-            val model = if (configuredProvider != null) catalogRequest("split_ref", JSONObject()
-                .put("providers", rows).put("ref", selectedModel)).getString("model") else selectedModel
-            val settings = JSONObject().put("stage1_model", model)
-            configuredProvider?.let { settings.put("stage1_provider", it) }
-            val reference = catalogRequest("resolve_stage_default", JSONObject().put("providers", rows)
-                .put("stage", "stage1").put("user_settings", settings)).getString("ref")
-            val answer = catalogRequest("split_ref", JSONObject().put("providers", rows).put("ref", reference))
-            return answer.optString("provider").takeUnless { it.isBlank() || it == "null" }
-        }
-
-        internal fun remoteProvider(provider: ProviderSettingEntity): ModelProvider {
+        internal fun remoteProvider(provider: ProviderSettingEntity, needsKey: Boolean = requiresApiKey(provider.providerId)): ModelProvider {
             val baseUrl = provider.baseUrl?.trim()?.ifBlank { null } ?: inkuError { it.errorProviderBaseUrlMissing(provider.displayName) }
             val apiKey = provider.encryptedApiKey?.let(AndroidSecretBox::decryptOrPlain)
-            if (requiresApiKey(provider.providerId) && apiKey.isNullOrBlank()) {
+            if (needsKey && apiKey.isNullOrBlank()) {
                 // The server's `failure_detail`, so a screen can name the cause.
                 throw InkuFailure(CREDENTIALS_UNAVAILABLE) { it.errorProviderApiKeyMissing(provider.displayName) }
             }
@@ -166,7 +163,6 @@ class RoutingModelProvider(
             }
         }
 
-        internal fun canGenerateWith(provider: ProviderSettingEntity): Boolean = provider.isEnabled
 
     }
 }

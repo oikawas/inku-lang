@@ -1680,26 +1680,25 @@ private fun drawDefaultModelGroups(
     state: InkuUiState,
     purpose: String,
     strings: InkuStrings,
-): List<Pair<app.inku.mobile.data.db.ProviderSettingEntity, List<ModelOptionChoice>>> =
-    modelProviderGroupsFor(state).map { provider ->
-        val providerId = provider.providerId
-        val options = if (providerId == "local-litert-lm") {
-            modelOptionsForProvider(state, providerId, strings)
-        } else {
-            availablePublishedModels(provider, state)
-                .filter { purpose in servedPurposes(state, providerId, it) }
-                .map { id ->
-                    ModelOptionChoice(
-                        rawId = id,
-                        qualifiedId = qualifyModelId(providerId, id, state),
-                        label = modelDisplayName(id, providerId),
-                        notRecommended = purposeUnsupported(catalogModelFor(state, providerId, id), purpose),
-                    )
-                }
-                .sortedBy { it.notRecommended }
-        }
+): List<Pair<app.inku.mobile.data.db.ProviderSettingEntity, List<ModelOptionChoice>>> {
+    val choices = if (purpose == "vision") routingChoices(state, "camera", "vision")
+        else routingChoices(state, "pipeline", "stage1", "generate_sketch")
+    return modelProviderGroupsFor(state).map { provider ->
+        val options = choices[provider.providerId].orEmpty().mapNotNull { row ->
+            val id = row.getString("id")
+            val ref = row.getString("ref")
+            if (provider.isDefaultLocal) {
+                val asset = state.modelAssets.firstOrNull { it.modelId == ref } ?: return@mapNotNull null
+                ModelOptionChoice(asset.modelId, asset.modelId, "${asset.displayName} ${asset.qualityTier}",
+                    modelChoiceStatusLabel(asset.downloadState, strings))
+            } else {
+                ModelOptionChoice(id, ref, modelDisplayName(id, provider.providerId),
+                    notRecommended = purposeUnsupported(catalogModelFor(state, provider.providerId, id), purpose))
+            }
+        }.sortedBy { it.notRecommended }
         provider to options
     }.filter { it.second.isNotEmpty() }
+}
 
 /**
  * The core's default model for a drawing defaults tab, as the iPhone reads it
@@ -4406,10 +4405,7 @@ private fun RefinementAdjustControls(
 @Composable
 private fun ModelInspectionControls(state: InkuUiState, viewModel: InkuViewModel) {
     // Drawing models only: those that serve LLM, as on the drawing model chooser.
-    val choices = modelChoicesFor(state, includeChatGpt = true).filter { choice ->
-        val provider = providerOfModelId(choice.id, state)
-        provider == "local-litert-lm" || "llm" in servedPurposes(state, provider, choice.id)
-    }
+    val choices = modelChoicesFor(state, includeChatGpt = true)
     Text(S.modelsToCompare(MAX_COMPARE_SELECTION), style = MaterialTheme.typography.labelMedium)
     WrapRow(horizontal = Dimens.spaceM, vertical = Dimens.spaceM) {
         choices.forEach { choice ->
@@ -6666,19 +6662,33 @@ private fun modelChoicesFor(state: InkuUiState, includeChatGpt: Boolean = true):
  * `provider_groups` order (a signed-in service such as Sign in with ChatGPT
  * first of all, 2026-11-14).
  */
+private fun routingForState(state: InkuUiState): app.inku.mobile.llm.ModelRouting {
+    val available = state.providerModelCandidates + ("local-litert-lm" to state.modelAssets.map { it.modelId })
+    return app.inku.mobile.llm.ModelRouting(state.providerSettings, available, state.modelCatalogObservations,
+        state.modelPurposes, state.chatGptPlan)
+}
+
+private fun routingChoices(state: InkuUiState, operation: String, stage: String, effect: String? = null): Map<String, List<JSONObject>> {
+    val groups = routingForState(state).choices(operation, stage, effect).getJSONObject("groups")
+    return groups.keys().asSequence().associateWith { provider ->
+        val rows = groups.getJSONObject(provider).getJSONArray("models")
+        (0 until rows.length()).map(rows::getJSONObject).filter { it.optBoolean("offered") }
+    }
+}
+
 private fun buildModelChoices(state: InkuUiState, includeChatGpt: Boolean): List<ModelChoice> {
+    val choices = routingChoices(state, "pipeline", "stage1", "generate_sketch")
     val groups = mutableListOf<Pair<String, List<ModelChoice>>>()
-    groups += "local-litert-lm" to state.modelAssets.map { asset ->
+    val local = choices["local-litert-lm"].orEmpty().mapNotNull { row ->
+        val asset = state.modelAssets.firstOrNull { it.modelId == row.getString("ref") } ?: return@mapNotNull null
         ModelChoice(asset.modelId, "${asset.displayName} ${asset.qualityTier}", "LiteRT-LM")
     }
-    state.providerSettings
-        .filter { it.isEnabled && !it.isDefaultLocal && !(!includeChatGpt && it.providerId == "chatgpt") }
-        .distinctBy { it.providerId }
-        .forEach { provider ->
-            groups += provider.providerId to availablePublishedModels(provider, state).map { modelId ->
-                val qualified = qualifyModelId(provider.providerId, modelId, state)
-                val label = modelDisplayName(modelId, provider.providerId)
-                ModelChoice(qualified, label, providerGroupLabel(provider, state.uiLanguage))
+    groups += "local-litert-lm" to local
+    state.providerSettings.filter { it.isEnabled && !it.isDefaultLocal && (includeChatGpt || it.providerId != "chatgpt") }
+        .distinctBy { it.providerId }.forEach { provider ->
+            groups += provider.providerId to choices[provider.providerId].orEmpty().map { row ->
+                val id = row.getString("id")
+                ModelChoice(row.getString("ref"), modelDisplayName(id, provider.providerId), providerGroupLabel(provider, state.uiLanguage))
             }
         }
     return app.inku.mobile.data.SignInServices.order(groups.distinctBy { it.first }) { it.first }
@@ -6691,12 +6701,16 @@ private fun providerGroupLabel(provider: app.inku.mobile.data.db.ProviderSetting
         app.inku.mobile.data.SignInServices.label(provider.providerId, language.code)
     } else provider.displayName
 
-private fun visionModelChoicesFor(state: InkuUiState): List<ModelChoice> = modelChoicesFor(
-    state, includeChatGpt = true,
-).filter { choice ->
-    // Server's `vision_catalog`: the published models that serve Vision.
-    val provider = providerOfModelId(choice.id, state)
-    provider != "local-litert-lm" && "vision" in servedPurposes(state, provider, choice.id)
+private fun visionModelChoicesFor(state: InkuUiState): List<ModelChoice> {
+    val choices = routingChoices(state, "vision_advice", "vision")
+    val groups = state.providerSettings.filter { it.isEnabled && !it.isDefaultLocal }.map { provider ->
+        provider.providerId to choices[provider.providerId].orEmpty().map { row ->
+            ModelChoice(row.getString("ref"), modelDisplayName(row.getString("id"), provider.providerId),
+                providerGroupLabel(provider, state.uiLanguage))
+        }
+    }
+    return app.inku.mobile.data.SignInServices.order(groups.distinctBy { it.first }) { it.first }
+        .flatMap { it.second }.distinctBy { it.id }
 }
 
 /** The purposes a published model serves: the author's ticks (Server's `model_purposes`), else the catalog's. */
@@ -6721,28 +6735,18 @@ private fun modelProviderGroupsFor(state: InkuUiState): List<app.inku.mobile.dat
  * called it from a callback.
  */
 private fun modelOptionsForProvider(state: InkuUiState, providerId: String, strings: InkuStrings): List<ModelOptionChoice> {
+    val rows = routingChoices(state, "pipeline", "stage1", "generate_sketch")[providerId].orEmpty()
     if (providerId == "local-litert-lm") {
-        return state.modelAssets.map { asset ->
-            ModelOptionChoice(
-                rawId = asset.modelId,
-                qualifiedId = asset.modelId,
-                label = "${asset.displayName} ${asset.qualityTier}",
-                notes = modelChoiceStatusLabel(asset.downloadState, strings),
-            )
+        return rows.mapNotNull { row ->
+            val asset = state.modelAssets.firstOrNull { it.modelId == row.getString("ref") } ?: return@mapNotNull null
+            ModelOptionChoice(asset.modelId, asset.modelId, "${asset.displayName} ${asset.qualityTier}",
+                modelChoiceStatusLabel(asset.downloadState, strings))
         }
     }
-    val provider = state.providerSettings.firstOrNull { it.providerId == providerId } ?: return emptyList()
-    // The drawing models are Server's `drawing_catalog`: those that serve LLM.
-    return availablePublishedModels(provider, state)
-        .filter { id -> "llm" in servedPurposes(state, providerId, id) }
-        .map { id ->
-        ModelOptionChoice(
-            rawId = id,
-            qualifiedId = qualifyModelId(provider.providerId, id, state),
-            label = modelDisplayName(id, providerId),
-            notes = id,
-            notRecommended = purposeUnsupported(catalogModelFor(state, providerId, id), "llm"),
-        )
+    return rows.map { row ->
+        val id = row.getString("id")
+        ModelOptionChoice(rawId = id, qualifiedId = row.getString("ref"), label = modelDisplayName(id, providerId),
+            notes = id, notRecommended = purposeUnsupported(catalogModelFor(state, providerId, id), "llm"))
     }.sortedBy { it.notRecommended }
 }
 
@@ -6750,14 +6754,6 @@ private fun providerOfModelId(modelId: String, state: InkuUiState): String {
     val rows = providerReferenceRows(state)
     return app.inku.mobile.data.catalogRequest("resolve_display", JSONObject().put("providers", rows)
         .put("ref", modelId).put("default_provider", "local-litert-lm")).getString("provider")
-}
-
-private fun availablePublishedModels(provider: app.inku.mobile.data.db.ProviderSettingEntity, state: InkuUiState): List<String> {
-    val published = parsePublishedModelIds(provider.publishedModelsJson)
-    val usable = published.filter { catalogModelFor(state, provider.providerId, it).publishable }
-    if (provider.providerId != "chatgpt") return usable
-    val rows = chatGptPublication(state, published).getJSONArray("models")
-    return (0 until rows.length()).map { rows.getJSONObject(it) }.filter { it.optBoolean("enabled") }.map { it.getString("id") }
 }
 
 /**

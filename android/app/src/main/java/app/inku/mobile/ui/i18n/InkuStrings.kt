@@ -353,6 +353,7 @@ interface InkuStrings {
     val errorServiceNotFound: (String) -> String
     val errorProviderModelsUnsupported: (String) -> String
     val errorProviderNotFoundForModel: (String) -> String
+    val errorModelNotAvailable: (String) -> String
     val errorProviderBaseUrlMissing: (String) -> String
     val errorProviderApiKeyMissing: (String) -> String
     val errorModelInfoMissing: (String) -> String

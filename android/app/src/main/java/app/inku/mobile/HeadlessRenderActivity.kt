@@ -1,6 +1,7 @@
 package app.inku.mobile
 
 import android.app.Activity
+import app.inku.mobile.llm.ModelRoutingDefaults
 import android.os.Bundle
 import android.util.Base64
 import android.util.Log
@@ -103,7 +104,7 @@ class HeadlessRenderActivity : Activity() {
                 ?: intent.getStringExtra("stage2_model")?.takeIf { it.isNotBlank() }
                 ?: intent.getStringExtra("vision_model")?.takeIf { it.isNotBlank() }
                 ?: settings?.optString("stage1_model")?.takeIf { it.isNotBlank() }?.let(DefaultModelDownloads::offeredOrStandard)
-                ?: CompatibilityConstants.defaultStage1Model
+                ?: ModelRoutingDefaults.stage1
             val stage2Model = stage1Model
             val catalogId = intent.getStringExtra("catalog_id")?.takeIf { it.isNotBlank() }
                 ?: repository.getSetting("color_catalog")?.let { JSONObject(it).optString("value") }?.takeIf { it.isNotBlank() }

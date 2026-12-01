@@ -249,10 +249,12 @@ class InkuRepository(
     suspend fun checkModelAccess(providerId: String, modelId: String): Boolean? {
         require(providerId == "ollama-cloud")
         val provider = database.providerSettingDao().get(providerId) ?: inkuError { it.errorServiceNotFound(providerId) }
+        val id = ModelCatalog.rawId(providerId, modelId)
+        val target = modelRouter.inspectionTarget(providerId, id, "text")
         val key = provider.encryptedApiKey?.let(AndroidSecretBox::decryptOrPlain)
         if (key.isNullOrBlank()) inkuError { it.errorProviderApiKeyMissing(provider.displayName) }
-        val id = ModelCatalog.rawId(providerId, modelId)
-        val answer = app.inku.mobile.llm.ModelAccessProbe.checkDetailed(requireNotNull(provider.baseUrl), key, id)
+        val baseUrl = target.getJSONObject("connection").getString("base_url")
+        val answer = app.inku.mobile.llm.ModelAccessProbe.checkDetailed(baseUrl, key, target.getString("model"))
         if (answer.has("retired")) {
             database.withTransaction {
                 val current = database.providerSettingDao().get(providerId) ?: return@withTransaction
@@ -796,6 +798,15 @@ class InkuRepository(
         database.settingsDao().upsert(AppSettingEntity(key, valueJson, System.currentTimeMillis()))
     }
 
+    /** Migrate the saved choice only if it did not change during startup. */
+    suspend fun migratePlanSelection(expected: String, migrated: String): String = database.withTransaction {
+        val current = database.settingsDao().get("model_selection")?.valueJson
+        if (current == expected) {
+            database.settingsDao().upsert(AppSettingEntity("model_selection", migrated, System.currentTimeMillis()))
+            migrated
+        } else current ?: expected
+    }
+
     suspend fun saveExportTemplate(id: String, name: String, description: String, heightPx: Int, sortOrder: Int, isBuiltin: Boolean = false) {
         database.exportTemplateDao().upsert(
             ExportTemplateEntity(
@@ -955,9 +966,12 @@ class InkuRepository(
         localLiteRtProvider.warmup(modelId)
     }
 
+    suspend fun requireCameraTarget(modelId: String) = modelRouter.requireCameraTarget(modelId)
+
     /** A local model analyzes on the device; any other model receives the normalized photo. */
     suspend fun analyzeVision(request: VisionAnalysisRequest): VisionAnalysisResult =
         if (isLocalVisionModel(request.modelId)) {
+            modelRouter.requireObservationTarget(request.modelId)
             localLiteRtProvider.analyze(request)
         } else {
             RemoteVisionAnalyzer(activeModelProvider).analyze(request)

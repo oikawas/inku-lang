@@ -10,6 +10,7 @@ internal class DemoInstructionWriter(private val provider: ModelProvider) {
             modelId = modelId, prompt = seed, temperature = 0.85, maxTokens = 256,
             systemInstruction = "あなたはinkuのデモ用短文を作る。回答は日本語の短文1つだけ。前置き、箇条書き、番号、引用符、説明、Markdownを出さない。",
             demoInstruction = true,
+            routingOperation = "demo",
         ))
         return response.text.trim().trim('"', '“', '”', '\'', '「', '」')
             .lineSequence().map { it.trim().removePrefix("-").trim() }

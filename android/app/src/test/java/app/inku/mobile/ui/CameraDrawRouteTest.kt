@@ -27,31 +27,12 @@ class CameraDrawRouteTest {
 
     @Test
     fun readinessChecksLocalDownloadsAndRemoteProviderConfiguration() {
-        val gemini = "gemini:gemma-4-31b-it"
         val e2b = "local-litert-lm:gemma-4-e2b"
-
         assertEquals(ModelReadinessIssue.LocalModelNotReady, modelReadinessIssue(e2b, emptyList(), emptyList()))
         assertEquals(ModelReadinessIssue.LocalModelNotReady, modelReadinessIssue(e2b, emptyList(), listOf(asset("downloading"))))
         assertNull(modelReadinessIssue(e2b, emptyList(), listOf(asset("ready"))))
-
-        assertEquals(ModelReadinessIssue.ProviderMissingOrDisabled, modelReadinessIssue(gemini, emptyList(), emptyList()))
-        assertEquals(ModelReadinessIssue.ProviderMissingOrDisabled, modelReadinessIssue(gemini, listOf(provider(enabled = false)), emptyList()))
-        assertEquals(ModelReadinessIssue.BaseUrlMissing, modelReadinessIssue(gemini, listOf(provider(baseUrl = null)), emptyList()))
-        assertEquals(ModelReadinessIssue.ApiKeyMissing, modelReadinessIssue(gemini, listOf(provider(apiKey = null)), emptyList()))
-        assertNull(modelReadinessIssue(gemini, listOf(provider()), emptyList()))
-    }
-
-    /** Server builtins `requires_api_key`: Ollama Cloud needs a key, local Ollama does not. */
-    @Test
-    fun ollamaCloudWithoutAKeyIsNotReadyButLocalOllamaIs() {
-        fun ollama(id: String) = provider(apiKey = null).copy(
-            providerId = id, kind = "openai-compatible", baseUrl = "https://ollama.com/v1", publishedModelsJson = "[]",
-        )
-        assertEquals(
-            ModelReadinessIssue.ApiKeyMissing,
-            modelReadinessIssue("ollama-cloud:gemma4:31b", listOf(ollama("ollama-cloud")), emptyList()),
-        )
-        assertNull(modelReadinessIssue("ollama:gemma4:31b", listOf(ollama("ollama")), emptyList()))
+        // Remote readiness is decided by send_target after this local asset check.
+        assertNull(modelReadinessIssue("gemini:gemma-4-31b-it", emptyList(), emptyList()))
     }
 
     @Test

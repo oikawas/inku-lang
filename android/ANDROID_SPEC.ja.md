@@ -1,5 +1,12 @@
 # inku Android 実装メモ
 
+## 2026-12-01 モデルの送り先と一覧の共通化
+
+モデルの送り先、公開・利用可否、鍵の要否は共通 core の `send_target` で、描画・Vision の一覧は `model_choices` で決める。送信ごとに現在の設定と鍵の有無を渡し、使えない時は理由を示して送らない。鍵そのものは core に渡さない。Android の端末内モデル資産と一覧の並び、HTTPS または loopback HTTP の制限は引き続き Android が扱い、URL は core の `url_valid` も通す。カメラからの描画は `camera`、写真の観察は `camera_observation`、明示的な鍵の検査は `model_inspection`（text）で判定する。公開前モデルの明示検査は維持する。
+
+保存済みの前置きのない選択が ChatGPT プランの公開一覧だけにある場合は、従来の送り先を保つため `chatgpt:` を付けて保存する。描画の初期モデルは `initial_model_selection` の Android の答えを使う。Room の表や列は追加しない。
+
+
 ## 2026-11-28 「配置を変える」「構図と法則を変える」の保存を決まりに揃え、4 つの再試行の予算を書く
 
 core のレビューの step 1（作者の 15:26 の裁定）。

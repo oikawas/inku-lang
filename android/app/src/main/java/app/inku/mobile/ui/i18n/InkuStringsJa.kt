@@ -94,7 +94,7 @@ object InkuStringsJa : InkuStrings {
         "chatgpt_quota", "subscription_sharing_usage_limit_exceeded" -> "ChatGPTの利用上限に達しました。「利用枠を管理」で確認してください。"
         "subscription_sharing_user_not_eligible" -> "このアカウントまたはワークスペースでは、ChatGPTプランを使えません。"
         "chatgpt_operation_not_supported", "subscription_sharing_unsupported_capability", "subscription_sharing_route_not_supported" -> "この操作ではChatGPTプランを使えません。対応する描画のモデルとして選んでください。"
-        "chatgpt_model_not_offered", "chatgpt_model_unavailable", "chatgpt_catalog_required" -> "本人のモデル一覧を取得し、使うモデルを公開して保存してください。"
+        "chatgpt_unpublished", "chatgpt_model_not_offered", "chatgpt_model_unavailable", "chatgpt_catalog_required" -> "本人のモデル一覧を取得し、使うモデルを公開して保存してください。"
         "chatgpt_browser_unavailable" -> "Chromeを開けませんでした。Chromeを使える状態にしてから、接続をやり直してください。"
         "chatgpt_consent_declined", "chatgpt_cancelled" -> "ChatGPTへの接続を中止しました。"
         "chatgpt_identity_invalid", "chatgpt_identity_mismatch", "chatgpt_callback_invalid", "chatgpt_registration_incomplete" -> "ChatGPTの本人確認が完了しませんでした。登録を確認して再認証してください。"
@@ -457,6 +457,9 @@ object InkuStringsJa : InkuStrings {
     }
     override val errorProviderNotFoundForModel: (String) -> String = { modelId ->
         "モデルに対応する接続先が見つかりません: $modelId"
+    }
+    override val errorModelNotAvailable: (String) -> String = { modelId ->
+        "使用できる公開済みモデルを選択してから描いてください: $modelId"
     }
     override val errorProviderBaseUrlMissing: (String) -> String = { name -> "$name のBase URLが未設定です。" }
     override val errorProviderApiKeyMissing: (String) -> String = { name -> "$name のAPIキーが未設定です。" }

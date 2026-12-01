@@ -5,7 +5,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import app.inku.mobile.llm.RoutingModelProvider
 import app.inku.mobile.llm.providerModelListRequest
 import app.inku.mobile.llm.nextModelListQuery
 
@@ -73,13 +72,7 @@ class ProviderSettingsCasesTest {
                 .put("default_model", "google/gemma-4-31b-it"))
             same(row.getJSONArray("stage1"), JSONArray().put(resolved.get("provider")).put(resolved.get("model")))
             same(row.getJSONArray("stage2"), JSONArray().put(resolved.get("provider")).put(resolved.get("model")))
-            val rows = providers.keys().asSequence().map { ProviderSettingsCodec.fromCore(providers.getJSONObject(it)) }.toList()
-            val available = providers.keys().asSequence().associateWith { id ->
-                val models = providers.getJSONObject(id).getJSONArray("models")
-                (0 until models.length()).map { models.getJSONObject(it).getString("id") }
-            }
-            same(row.getJSONArray("stage1").getString(0), RoutingModelProvider.resolveProviderForRouting(
-                rows, row.getString("ref"), "nvidia", available)?.providerId ?: JSONObject.NULL)
+
         }
         forEach("resolution_cases") { row ->
             val settings = row.getJSONObject("settings")
@@ -87,14 +80,7 @@ class ProviderSettingsCasesTest {
                 .put("ref", row.get("ref")).put("default_provider", settings.get("stage1_provider"))
                 .put("default_model", settings.get("stage1_model")))
             same(row.getJSONArray("result"), JSONArray().put(answer.get("provider")).put(answer.get("model")))
-            val values = settings.getJSONObject("providers")
-            val rows = values.keys().asSequence().map { ProviderSettingsCodec.fromCore(values.getJSONObject(it)) }.toList()
-            val available = values.keys().asSequence().associateWith { id ->
-                val models = values.getJSONObject(id).getJSONArray("models")
-                (0 until models.length()).map { models.getJSONObject(it).getString("id") }
-            }
-            same(row.getJSONArray("result").getString(0), RoutingModelProvider.resolveProviderForRouting(
-                rows, row.getString("ref"), settings.getString("stage1_provider"), available)?.providerId ?: JSONObject.NULL)
+
         }
         forEach("fetch_plan_cases") { row ->
             val answer = catalogRequest("model_list_start", JSONObject().put("kind", row.get("kind"))

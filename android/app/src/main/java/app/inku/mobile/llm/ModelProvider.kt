@@ -53,6 +53,10 @@ data class ModelRequest(
      * unread to its `pipeline_request`.
      */
     val thinking: String? = null,
+    /** The shared routing operation; the pipeline supplies its effect tag separately. */
+    val routingOperation: String? = null,
+    val routingEffect: String? = null,
+    val inspectionKind: String? = null,
 )
 
 class PipelineImages(val referencesJson: String, val dataUrls: List<String>)
@@ -99,9 +103,17 @@ class ProviderOutputLimitException(override val inputTokens: Long? = null, val r
  * mark `requires_api_key` (`model_settings.py`). Local Ollama and connections
  * added by hand do not.
  */
-internal fun requiresApiKey(providerId: String): Boolean = providerId in API_KEY_PROVIDER_IDS
-
-private val API_KEY_PROVIDER_IDS = setOf("openai", "anthropic", "gemini", "nvidia", "ollama-cloud")
+internal fun requiresApiKey(providerId: String): Boolean {
+    val row = JSONObject().put("kind", "openai_compatible").put("active", true)
+        .put("models", org.json.JSONArray().put(JSONObject().put("id", "__key_check__")))
+    val providers = JSONObject()
+    if (!app.inku.mobile.data.SignInServices.isSignIn(providerId)) providers.put(providerId, row)
+    val answer = app.inku.mobile.data.catalogRequest("send_target", JSONObject().put("host", "android")
+        .put("operation", "pipeline").put("effect", "generate_normalized_ddl").put("stage", "stage1")
+        .put("ref", "$providerId:__key_check__").put("providers", providers)
+        .put("keys", JSONObject()).put("user_settings", JSONObject()))
+    return answer.optJSONObject("connection")?.optBoolean("requires_api_key") ?: false
+}
 
 /** The server's `failure_detail` for a connection whose key is missing. */
 internal const val CREDENTIALS_UNAVAILABLE = "credentials_unavailable"

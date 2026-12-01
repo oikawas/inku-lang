@@ -533,34 +533,35 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(after, 1)
     }
 
-    func testUnknownRestoredSendMarkDoesNotSend() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-unknown-mark-\(UUID())")
+    func testLegacyApprovalThenAuthorCommandCanSend() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-legacy-approval-\(UUID())")
         defer { try? FileManager.default.removeItem(at: folder) }
         let db = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
-        let transport = ImmediateProvider()
+        let transport = LegacyApprovalProvider()
         let host = PipelineHost(database: db, transport: transport, credentials: EmptyCredentials())
-        var request = try fixture(.description("a red circle", autoCatalog: false))
-        request.noProviderEffects = true
-        let waiting = try await host.generate(request)
+        let waiting = try await host.generate(fixture(.directDDL("scatter ten small orange circles randomly at the bottom right.")))
+        XCTAssertEqual(waiting.phase, "awaiting_patch_approval")
+        let proposal = try ExactJSON(data: XCTUnwrap(waiting.patchProposalJSON))
+        let digest = try proposal.requiredString("proposal_digest")
         let loaded = try await db.loadExecution(id: waiting.executionID)
         let stored = try XCTUnwrap(loaded)
         var wrapper = try XCTUnwrap(JSONSerialization.jsonObject(with: stored.snapshot) as? [String: Any])
         wrapper.removeValue(forKey: "sendMarkKnown")
+        wrapper.removeValue(forKey: "pendingProviderAction")
         _ = try await db.compareAndSwapExecution(id: waiting.executionID, expectedRevision: stored.revision,
                                                   snapshot: JSONSerialization.data(withJSONObject: wrapper))
         let reopened = PipelineHost(database: db, transport: transport, credentials: EmptyCredentials())
         let restored = try await reopened.restore(executionID: waiting.executionID)
-        XCTAssertTrue(restored.interruptedProvider)
-        do { _ = try await reopened.resume(executionID: waiting.executionID); XCTFail("unknown mark sent") }
-        catch let error as HostError { XCTAssertEqual(error.code, "interrupted_execution_requires_cancel") }
-        let calls = await transport.calls
-        XCTAssertEqual(calls, 0)
-        await reopened.cancelInterruptedExecutionsAtStartup()
-        let log = try await reopened.drawingLog(executionID: waiting.executionID)
-        XCTAssertEqual(log?.phase, "cancelled")
-        XCTAssertTrue(log?.isTerminal == true)
-        let callsAfterStartup = await transport.calls
-        XCTAssertEqual(callsAfterStartup, 0)
+        XCTAssertEqual(restored.phase, "awaiting_patch_approval")
+        XCTAssertFalse(restored.interruptedProvider)
+        let approved = try await reopened.perform(executionID: waiting.executionID,
+            command: .approvePatch(expectedRevision: restored.revision, proposalDigest: digest))
+        XCTAssertEqual(approved.phase, "completed")
+        let sent = try await reopened.perform(executionID: waiting.executionID,
+            command: .commitUserDDL(expectedRevision: approved.revision, source: "scatter ten small orange circles randomly at the bottom right."))
+        XCTAssertEqual(sent.phase, "awaiting_patch_approval")
+        let actions = await transport.actions
+        XCTAssertEqual(actions, ["complete_visible_ddl_holes", "complete_visible_ddl_holes"])
     }
 
     // Failure: a restored paid request is resent, or its late answer revives a cancelled execution.
@@ -593,6 +594,28 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         XCTAssertTrue(rows.isEmpty)
         let callsAfter = await transport.calls
         XCTAssertEqual(callsAfter, 1)
+    }
+}
+
+private actor LegacyApprovalProvider: ProviderTransport {
+    private(set) var actions: [String] = []
+    func perform(action: Data, models: ModelSelection, providers: [ProviderSettings], credentials: any CredentialStore,
+                 onBytes: @escaping @Sendable (Int) -> Void) async throws -> Data {
+        let value = try ExactJSON(data: action)
+        let tag = try value.requiredString("tag")
+        actions.append(tag)
+        if tag == "complete_visible_ddl_holes" {
+            let message = try ExactJSON(data: Data(try value["payload"]["prompt"].requiredString("message").utf8))
+            guard let hole = message["selected_holes"].array?.first, let id = hole["id"].string,
+                  let source = hole["source"].string else { throw HostError("completion_fixture_missing_hole") }
+            let replacement = source.replacingOccurrences(of: " randomly", with: "")
+                .replacingOccurrences(of: "at the bottom right", with: "at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)")
+            let result: ExactJSON = .object(["results": .array([.object(["id": .string(id), "status": .string("proposed"), "replacement": .string(replacement)])])])
+            return ExactJSON.object(["tag": .string("visible_ddl_hole_patch_generated"), "identity": value["identity"],
+                "response": .string(result.text), "elapsed_ms": .string("1")]).data
+        }
+        guard tag == "generate_normalized_ddl" else { throw HostError("unexpected_provider_action") }
+        return try response(action)
     }
 }
 

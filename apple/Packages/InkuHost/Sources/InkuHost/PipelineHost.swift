@@ -191,7 +191,6 @@ public actor PipelineHost {
             let snapshot: Data?
             let svgFailure: String?
             let pendingProviderAction: Data?
-            let sendMarkKnown: Bool?
             let rendered: Data?
             let savedWorkID: String?
         }
@@ -199,7 +198,7 @@ public actor PipelineHost {
         guard header.schema == "inku.swift-pipeline-execution.v1", header.svgFailure == nil,
               let bytes = header.snapshot else { return false }
         let projection = try PipelineProjection.read(snapshot: bytes, facts: .object([
-            "svg_refusal": .bool(false), "send_mark": header.pendingProviderAction != nil ? .bool(true) : (header.sendMarkKnown == true ? .bool(false) : .null),
+            "svg_refusal": .bool(false), "send_mark": .bool(header.pendingProviderAction != nil),
             "has_rendered": .bool(header.rendered != nil), "saved_revision": .bool(header.savedWorkID != nil),
             "provider_failure": .bool(false), "image_sha256_present": .array([])
         ]))
@@ -804,8 +803,6 @@ private struct StoredExecution: Codable, Sendable {
     var compositionRuleSettings: Data? = nil
     var interpretationSeed: String? = nil
     var pendingProviderAction: Data?
-    /// Distinguishes a known empty mark from old records which did not record that fact.
-    var sendMarkKnown: Bool? = nil
     var savedWorkID: String?
     var prompts: Data? = nil
     var saveHistory: Bool? = nil
@@ -960,7 +957,6 @@ private actor ExecutionDriver {
                                      derivationKind: request.derivationKind, startedAt: Date())
         self.snapshot = .null; self.initialRequest = request
         self.state.saveHistory = request.saveHistory
-        self.state.sendMarkKnown = true
         self.state.historyVisibility = request.historyVisibility
         self.state.chatGPTSession = request.chatGPTSession
         self.state.captureProviderIO = request.captureProviderIO
@@ -1210,7 +1206,7 @@ private actor ExecutionDriver {
                         }
                         guard providerTask == nil, state.pendingProviderAction == nil else { throw HostError("provider_effect_in_flight") }
                         // Persist the send claim before starting transport; restore can never infer a safe resend.
-                        var claimed = state; claimed.pendingProviderAction = action.data; claimed.sendMarkKnown = true
+                        var claimed = state; claimed.pendingProviderAction = action.data
                         var prompts = (try claimed.prompts.map { try ExactJSON(data: $0).array } ?? nil) ?? []
                         prompts.append(.object(["action": action["tag"], "identity": action["identity"], "prompt": action["payload"]["prompt"]]))
                         claimed.prompts = ExactJSON.array(prompts).data
@@ -1618,7 +1614,7 @@ private actor ExecutionDriver {
         } else { failure = .bool(false) }
         let refusal: ExactJSON = state.svgFailure.map { .object(["code": .string($0)]) } ?? .bool(false)
         var resolved = try PipelineProjection.read(snapshot: state.snapshot, facts: .object([
-            "send_mark": state.pendingProviderAction != nil ? .bool(true) : (state.sendMarkKnown == true ? .bool(false) : .null), "svg_refusal": refusal,
+            "send_mark": .bool(state.pendingProviderAction != nil), "svg_refusal": refusal,
             "has_rendered": .bool(state.rendered != nil),
             "image_sha256_present": .array(images.keys.sorted().map { .string($0) }),
             "saved_revision": .bool(state.savedWorkID != nil || state.candidate != nil),

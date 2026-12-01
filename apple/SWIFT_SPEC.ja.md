@@ -1360,7 +1360,7 @@ provider adapterはOpenAI互換、MLXのAPI profile、Anthropic、Geminiを扱�
 
 provider requestの開始前にpending claimを保存し、旧responseが取消後の新しい状態へ適用されることを防ぐ。取消はtransport taskと共通coreのcancelへ伝え、app modelは停止が終わるまで新しい生成を開始しない。SwiftのJSON境界は整数の字面を保持し、UInt64のseedを`Double`経由で丸めない。
 
-保存executionのrestoreは読出しだけを行い、中断したprovider requestを自動再送しない。明示resume APIはcoreの次の動作に従い、送信印が無いと分かるprovider作業は送る。pending provider claimがあるexecutionと、古い保存物で印の有無が分からないexecutionはresumeを拒否する。この復旧APIの利用者向けUIは未接続である。
+保存executionのrestoreは読出しだけを行い、中断したprovider requestを自動再送しない。明示resume APIはcoreの次の動作に従い、送信印の無いprovider作業は送る。旧保存でも`pendingProviderAction`が無ければ印なしとして読む。pending provider claimがあるexecutionはresumeを拒否する。この復旧APIの利用者向けUIは未接続である。
 
 ### 保存、読出し、保存Scoreの再演奏
 

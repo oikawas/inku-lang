@@ -1360,7 +1360,7 @@ Provider adapters support OpenAI-compatible services, the MLX API profile, Anthr
 
 A pending claim is persisted before a provider request starts, and a response from an obsolete request cannot update state after cancellation. Cancellation reaches the transport task and the shared core's cancel command. The app model waits for stopping to finish before starting another generation. Swift's JSON boundary preserves integer lexemes and does not round UInt64 seeds through `Double`.
 
-Restoring a saved execution is read-only and never automatically repeats an interrupted provider request. Explicit resume follows the core's next action and sends provider work when the send mark is known to be absent. Executions with a pending provider claim and old records whose mark is unknown refuse resume. User-facing recovery controls for this API are not connected yet.
+Restoring a saved execution is read-only and never automatically repeats an interrupted provider request. Explicit resume follows the core's next action and sends provider work without a send mark. In old records too, an absent `pendingProviderAction` means no mark. Executions with a pending provider claim refuse resume. User-facing recovery controls for this API are not connected yet.
 
 ### Storage, reading, and saved Score replay
 

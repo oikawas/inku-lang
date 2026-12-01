@@ -3,6 +3,17 @@ import InkuHost
 @testable import InkuUI
 
 @MainActor final class PipelineDiagnosticTextTests: XCTestCase {
+    func testLegacyPluginDiagnosticsObjectMatchesArray() {
+        let array = #"{"plugin_diagnostics":[{"start_byte":1,"end_byte":3,"reason":"unknown"}],"upstream_diagnostics":[{"span":{"start_byte":1,"end_byte":3}}]}"#
+        let legacy = #"{"plugin_diagnostics":{"schema":"inku.plugin-diagnostics.v1","plugins":[{"start_byte":1,"end_byte":3,"reason":"unknown"}]},"upstream_diagnostics":[{"span":{"start_byte":1,"end_byte":3}}]}"#
+        let current = PipelineDiagnosticText.entries(array)
+        let older = PipelineDiagnosticText.entries(legacy)
+        XCTAssertEqual(current.count, 1)
+        XCTAssertEqual(older.count, 1)
+        XCTAssertEqual(current.first?.channel, "plugin")
+        XCTAssertEqual(older.first?.channel, "plugin")
+        XCTAssertEqual(current.first?.value, older.first?.value)
+    }
     func testOrderAndPluginExplanationsAndExecutionOmissions() {
         let raw = #"{"plugin_diagnostics":[{"start_byte":1,"end_byte":3}],"catalog_diagnostics":[{}],"upstream_diagnostics":[{"span":{"start_byte":1,"end_byte":3}},{"span":{"start_byte":4,"end_byte":6}}],"downstream_diagnostics":[{}],"resource_omissions":[{}],"relation_omissions":[{}],"render_diagnostics":{"diagnostics":[{}]},"resource_execution":{"omissions":[{}],"relation_omissions":[{}]},"render_warnings":[{}]}"#
         let entries = PipelineDiagnosticText.entries(raw)

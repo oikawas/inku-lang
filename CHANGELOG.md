@@ -12,6 +12,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Server: saved-work records, inherited facts and DDL edit decisions now follow the shared core. Plugin diagnostics preserve the spelling stored in the work, and variation amplitude and seed are recorded.
 
+- Swift: saved work facts and child inheritance now follow the shared core. Saved work information shows the catalog name and subtitle, and plugin diagnostics are displayed correctly.
+
 - Android: SVG size refusals now follow the shared core, retaining the refusal and its limit for resumption. The size-limit message remains unchanged.
 
 - Swift: pipeline SVG limit refusals now come from the shared core and retain whether the final size or intermediate budget was exceeded. The limit message is unchanged.

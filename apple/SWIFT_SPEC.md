@@ -8,6 +8,8 @@ On macOS and iOS, the shared core's `send_target` determines the model target an
 
 The shared core's `work_plugin_context` supplies plugin definitions, locks, availability, diagnostics and picture eligibility for new, saved and running works. Saved contexts and running snapshots are passed as stored bytes. Swift reads installed packages and owns picture locations. Diagnostics identify imported definitions that differ from installed definitions or are not installed. The shared core's `ddl_export` and `ddl_import` assemble and validate portable DDL. An import with any invalid definition is refused as a whole. Exports use Saijiki v4; imports with no edition, v2 or v3 migrate to v4.
 
+Drawing saves map `saved_work.build` `row_facts` into existing columns and obtain child records from `saved_work.read` `inherit`. Color catalog names and subtitles come from matching IDs in `color_catalogs` and stay empty if no ID matches. Plugin diagnostics are saved as an array and legacy objects remain readable. The row's elapsed time remains the wall-clock time of the entire execution.
+
 Older `inku.history_item` files and v2 packages containing only `expanded_ddl` are imported according to the core's selection; imported names follow the language of the DDL body. DDL export preserves null and the legacy source origin.
 
 ## 2026-11-26 Saved work contexts and DB v13

@@ -92,10 +92,17 @@ public actor PipelineHost {
             throw HostError("developer_provider_observations_not_available")
         }
         guard request.historyVisibility == "normal" else { throw HostError("invalid_history_visibility") }
-        if request.authoring.isDirect, let parentID = request.parentWorkID,
-           let parent = try? await savedAuthoringContext(workID: parentID), let imageDDL = parent.imageDDL {
-            request.inheritedImageDDL = imageDDL
-            request.imageProvenance = parent.imageProvenance
+        if let parentID = request.parentWorkID, request.retainedDocument == nil, request.retainedAuthority == nil,
+           let context = try? await savedPerformanceContext(workID: parentID) {
+            guard let parent = try await database.work(id: parentID) else { throw HostError("lineage_parent_unavailable") }
+            let history = try ExactJSON(data: JSONEncoder().encode(parent))
+            let answer = try SavedPerformance.core(.object(["action": .string("read"), "bytes": .string(context.text),
+                "derivation_kind": .string(request.derivationKind), "history": history]))
+            let inherit = try answer.requiredObject("inherit")
+            request.completionRanges = inherit["completion_ranges"].object == nil ? nil : inherit["completion_ranges"].data
+            request.lawsRecords = LawsRecords.of(inherit)?.data
+            request.inheritedImageDDL = inherit["image_ddl"].object == nil ? nil : inherit["image_ddl"].data
+            request.imageProvenance = inherit["image_provenance"].string
         }
         // A locked work allows its unchanged description except for the two rereading forks.
         try CompositionForm.validate(request)
@@ -299,8 +306,12 @@ public actor PipelineHost {
               let work = try await database.work(id: workID) else {
             throw HostError("saved_authoring_context_unavailable")
         }
-        let render = try SavedPerformance.coreRenderRequest(work: work, context: context, renderSeed: nil, wild: nil)
-        var renderOptions = render["request"]["options"]
+        let history = try ExactJSON(data: JSONEncoder().encode(work))
+        let read = try SavedPerformance.core(.object(["action": .string("read"), "bytes": .string(context.text),
+            "derivation_kind": .string("ddl_edit"), "history": history]))
+        let inherit = try read.requiredObject("inherit")
+        guard inherit["render_options"].object != nil else { throw HostError("saved_authoring_context_unavailable") }
+        var renderOptions = inherit["render_options"]
         for key in ["render_seed", "composition_seed"] {
             if let value = renderOptions[key].number { renderOptions[key] = .string(value) }
         }
@@ -310,15 +321,15 @@ public actor PipelineHost {
             authority["revision"] = .string(revision)
             authority["protocol_version"] = .string("inku.variation-authority.v1")
         }
-        return SavedAuthoringContext(configuration: context["config"].data,
-            renderOptions: renderOptions.data, clipPolicy: context["render"]["clip"].data,
+        return SavedAuthoringContext(configuration: inherit["config"].data,
+            renderOptions: renderOptions.data, clipPolicy: inherit["render"]["clip"].data,
             document: context["document"].object == nil ? nil : context["document"].data,
             authority: try context["authority"].requiredString("authority"),
             origin: try authority.requiredString("origin"), revision: revision, authorityJSON: authority.data,
-            completionRanges: context["completion_ranges"].object == nil ? nil : context["completion_ranges"].data,
-            lawsRecords: LawsRecords.of(context)?.data,
-            imageDDL: context["image_ddl"].object == nil ? nil : context["image_ddl"].data,
-            imageProvenance: context["image_provenance"].string,
+            completionRanges: inherit["completion_ranges"].object == nil ? nil : inherit["completion_ranges"].data,
+            lawsRecords: LawsRecords.of(inherit)?.data,
+            imageDDL: inherit["image_ddl"].object == nil ? nil : inherit["image_ddl"].data,
+            imageProvenance: inherit["image_provenance"].string,
             drawRoute: work.drawRoute ?? (context["description_ddl"].object == nil ? "stages" : "read_and_draw"),
             descriptionDDL: context["description_ddl"].object == nil ? nil : context["description_ddl"].data,
             catalogReading: context["catalog_reading"].object == nil ? nil : context["catalog_reading"].data)
@@ -799,6 +810,7 @@ private struct StoredExecution: Codable, Sendable {
     var clipPolicy: Data
     var renderColorMaps: [String: Data]
     var description: String
+    var inputKind: String? = nil
     var parentWorkID: String?
     var derivationKind: String
     var derivationMetadata: Data? = nil
@@ -959,6 +971,11 @@ private actor ExecutionDriver {
                                      derivationKind: request.derivationKind, startedAt: Date())
         self.snapshot = .null; self.initialRequest = request
         self.state.saveHistory = request.saveHistory
+        switch request.authoring {
+        case .directDDL: self.state.inputKind = "direct_ddl"
+        case .description: self.state.inputKind = "description"
+        case .image: self.state.inputKind = "image"
+        }
         self.state.historyVisibility = request.historyVisibility
         self.state.chatGPTSession = request.chatGPTSession
         self.state.captureProviderIO = request.captureProviderIO
@@ -1074,7 +1091,8 @@ private actor ExecutionDriver {
                 }
                 state.derivationKind = derivationKind; state.derivationMetadata = derivationMetadata
             }
-            if case .generateFromDescription(_, let text, _, _) = command { state.description = text }
+            if case .generateFromDescription(_, let text, _, _) = command { state.description = text; state.inputKind = "description" }
+            if case .commitUserDDL = command { state.inputKind = "direct_ddl" }
             do { try await advance(command.payload()) }
             catch { state = oldState; throw error }
             try emitProgress(progress, view: makeView())
@@ -1490,45 +1508,44 @@ private actor ExecutionDriver {
         let rendered = try ExactJSON(data: renderedBytes)
         let svg = try rendered.requiredString("svg")
         let delivery = try snapshot.requiredObject("delivery")
-        let score = try delivery.requiredObject("score")
         let options = try renderOptionsForDelivery()
         let metadata = rendered["metadata"]
         let id = WorkIdentity.savedID(executionID: try executionID(), sequence: try snapshot.requiredString("sequence"))
         let nodeID = newID(); let now = Int64(Date().timeIntervalSince1970 * 1000)
-        let renderHash = try WorkIdentity.render(score: score, options: options, metadata: metadata)
-        let descriptionHash = try WorkIdentity.description(state.description)
-        let compiler = delivery["compiler_options"]
-        let compositionSeed = score["composition_seed"].string ?? score["composition_seed"].number ?? compiler["composition_seed"].string
-        let renderSeed = options["render_seed"].string ?? compiler["host"]["palette"]["render_seed"].string
-        let sketch = try savedSketchResult()
-        var work = SavedWork(id: id, at: now, input: state.description, score: score.text, svg: svg,
-                             sourceText: state.description, ddl: snapshot["document"]["source"].string,
-                             // This portable field records legacy body migration, not pipeline authority.
-                             ddlSourceOrigin: nil,
-                             elapsedMS: max(0, Int64(Date().timeIntervalSince(state.startedAt) * 1000)),
-                             stage1Model: state.models.stage1Model.isEmpty ? nil : state.models.stage1Model,
-                             stage2Model: state.models.stage2Model.isEmpty ? nil : state.models.stage2Model,
-                             catalogID: options["catalog_id"].string, renderEngineID: metadata["render_engine_id"].string,
-                             renderEngineVersion: metadata["render_engine_version"].string,
-                             renderColorCatalogID: options["catalog_id"].string,
-                             renderColorProfile: ExactJSON.object(["id": .string("srgb"), "name": .string("sRGB IEC61966-2.1"), "standard": .string("IEC 61966-2-1:1999")]).text,
-                             renderColorMap: options["resolved_color_map"].text,
-                             renderCanvasAspect: options["canvas_aspect_id"].string,
-                             renderCanvasAspectID: options["canvas_aspect_id"].string,
-                             renderCanvasAspectRatio: canvasRatio(options),
-                             renderSeed: renderSeed, renderWild: options["wild"].bool, compositionSeed: compositionSeed,
-                             interpretationSeed: state.interpretationSeed,
-                             variationAmplitude: compiler["stage15_variation"]["amplitude"].string,
-                             variationSeed: compiler["stage15_variation"]["seed"].string,
-                             instructionLangResolved: snapshot["config"]["language"].string,
-                             sketchText: sketch.text, sketchState: sketch.state,
-                             renderLimits: legacyRenderLimits(compiler["operational_resource_budget"]),
-                             renderHash: renderHash, descriptionHash: descriptionHash,
-                             historyVisibility: state.historyVisibility ?? "normal", lineageNodeID: nodeID)
-        work.drawRoute = state.requestedDrawRoute
-        work.sketchRequested = state.requestedSketch
-        work.compositionRequested = state.requestedComposition
-        work.catalogMode = state.requestedCatalogMode
+        var buildSnapshot = snapshot
+        if snapshot["image_ddl"].object == nil, let inherited = state.inheritedImageDDL {
+            buildSnapshot["image_ddl"] = try ExactJSON(data: inherited)
+        }
+        let kind = state.inputKind ?? (snapshot["image_ddl"].object != nil ? "image" :
+            snapshot["authority"]["origin"].string == "user_authored_ddl" ? "direct_ddl" : "description")
+        let locks = (snapshot["document"]["macro_locks"].array ?? []).compactMap { $0["qualified_name"].string }.map(ExactJSON.string)
+        let hostOptions: ExactJSON = .object(["stage1_model": .optional(state.models.stage1Model.isEmpty ? nil : state.models.stage1Model),
+            "stage2_model": .optional(state.models.stage2Model.isEmpty ? nil : state.models.stage2Model),
+            "render_seed": options["render_seed"], "instruction_lang_resolved": snapshot["config"]["language"],
+            "ui_lang": .optional(state.provenance?.uiLanguage), "catalog_mode": .optional(state.requestedCatalogMode),
+            "route": .optional(state.requestedDrawRoute), "composition": .string(state.requestedComposition == "1" ? "on" : "off"),
+            "derivation_kind": .string(state.derivationKind)])
+        let rowInput: ExactJSON = .object(["input_kind": .string(kind), "committed_description": .string(state.description),
+            "host_options": hostOptions, "performance_options": options, "render_metadata": metadata,
+            "metrics": .object(["read_and_draw": .number(String(state.readAndDrawElapsedMS ?? 0))]),
+            "provider_usage": .object([:]), "has_parent": .bool(state.parentWorkID != nil),
+            "derivation_kind": .string(state.derivationKind), "interpretation_seed": .optional(state.interpretationSeed),
+            "image_provenance": .optional(state.imageProvenance),
+            "sketch_request": .object(["mode": .string(state.requestedSketch == "0" ? "off" : "on")]),
+            "plugin_context": .object(["enabled": .array(locks), "disabled": .array((state.disabledPluginNames ?? []).map(ExactJSON.string)),
+                                       "plugin_names": .array([])])])
+        var build: ExactJSON = .object(["action": .string("build"), "snapshot": buildSnapshot,
+            "render": .object(["canvas": options["canvas"], "clip": try ExactJSON(data: state.clipPolicy)]),
+            "host": .object([:]), "row_input": rowInput])
+        if let provenance = state.imageProvenance { build["image_provenance"] = .string(provenance) }
+        let projected = try SavedPerformance.core(build)
+        let row = try projected.requiredObject("row_facts")
+        var work = try SavedRowFacts.work(row, id: id, at: now, svg: svg,
+            elapsedMS: max(0, Int64(Date().timeIntervalSince(state.startedAt) * 1000)),
+            visibility: state.historyVisibility ?? "normal", lineageNodeID: nodeID)
+        let catalogs = try PipelineDefaults.call(.object(["action": .string("color_catalogs")]))
+        SavedRowFacts.setCatalogLabels(&work, catalogs: catalogs["catalogs"].array ?? [])
+        guard let renderHash = work.renderHash, let descriptionHash = work.descriptionHash else { throw HostError("saved_row_facts_invalid") }
         var edge: LineageEdge?
         var rootNodeID = nodeID
         if let parentID = state.parentWorkID {
@@ -1543,17 +1560,14 @@ private actor ExecutionDriver {
             at: now, descriptionHash: descriptionHash, renderHash: renderHash, rootNodeID: rootNodeID)
         var savedState = state; savedState.savedWorkID = id
         let effectID = "save-render:" + (try snapshot.requiredString("sequence"))
-        var buildSnapshot = snapshot
-        if snapshot["image_ddl"].object == nil, let inherited = state.inheritedImageDDL {
-            buildSnapshot["image_ddl"] = try ExactJSON(data: inherited)
-        }
         var host: ExactJSON = .object([:])
         if snapshot["description_ddl"].object != nil {
             host["elapsed_read_and_draw_ms"] = .number(String(state.readAndDrawElapsedMS ?? 0))
         }
         host["presentation"] = try SavedPresentation.capture(delivery: delivery, rendered: rendered,
             prompts: state.prompts, events: state.events, configuration: snapshot["config"], document: snapshot["document"],
-            disabledPluginNames: state.disabledPluginNames ?? [], provenance: state.provenance)
+            disabledPluginNames: state.disabledPluginNames ?? [], provenance: state.provenance,
+            rowDiagnostics: row["pipeline_diagnostics"])
         // Freeze only public metrics at this save identity. Raw stays in the private execution snapshot.
         host["provider_metrics"] = try ExactJSON(data: JSONEncoder().encode(state.providerObservations?.map(\.metric) ?? []))
         host["provider_observation_execution_id"] = .string(try executionID())
@@ -1561,9 +1575,7 @@ private actor ExecutionDriver {
             host["personal_provider_context"] = .object(["provider": .string("chatgpt"),
                 "profile_id": .string(session.profileID), "generation": .string(String(session.generation))])
         }
-        var build: ExactJSON = .object(["action": .string("build"), "snapshot": buildSnapshot,
-            "render": .object(["canvas": options["canvas"], "clip": try ExactJSON(data: state.clipPolicy)]), "host": host])
-        if let provenance = state.imageProvenance { build["image_provenance"] = .string(provenance) }
+        build["host"] = host
         let performance = try SavedPerformance.coreContext(build)
         savedState.candidate = StoredCandidate(work: work, node: node, edge: edge, context: performance.data,
                                                compositionRuleSettings: state.compositionRuleSettings)

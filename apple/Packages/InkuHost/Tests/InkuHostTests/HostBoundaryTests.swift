@@ -5,6 +5,47 @@ import InkuPersistence
 @testable import InkuHost
 
 final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
+    func testSavedRowKeepsSketchStates() async throws {
+        for (mode, expected, text) in [("off", "off", Optional<String>.none), ("text", "supplemented", "a wide marsh"),
+                                       ("empty", "not_needed", nil), ("failed", "fallback", nil)] {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-row-sketch-\(UUID())")
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let database = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
+            let host = PipelineHost(database: database, transport: RowSketchProvider(mode: mode), credentials: EmptyCredentials())
+            let request = try fixture(.description("a crane in a marsh", autoCatalog: false, sketch: mode == "off" ? .off : .on))
+            let view = try await host.generate(request)
+            let loaded = try await database.work(id: XCTUnwrap(view.savedWorkID))
+            let work = try XCTUnwrap(loaded)
+            XCTAssertEqual(work.sketchState, expected, mode)
+            XCTAssertEqual(work.sketchText, text, mode)
+            let catalogs = try PipelineDefaults.call(.object(["action": .string("color_catalogs")]))
+            let catalog = try XCTUnwrap(catalogs["catalogs"].array?.first { $0["id"].string == work.renderColorCatalogID })
+            XCTAssertEqual(work.renderColorCatalogName, catalog["name"].string)
+            XCTAssertEqual(work.renderColorCatalogSub, catalog["sub"].string)
+        }
+    }
+    func testUnknownCatalogKeepsLabelsEmpty() {
+        var work = SavedWork(id: "unknown", at: 0, input: "", score: "{}", svg: "", renderColorCatalogID: "missing")
+        SavedRowFacts.setCatalogLabels(&work, catalogs: [.object(["id": .string("known"), "name": .string("Name")])])
+        XCTAssertNil(work.renderColorCatalogName)
+        XCTAssertNil(work.renderColorCatalogSub)
+    }
+    func testChildDrawUsesSavedInheritance() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-row-child-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let database = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
+        let host = PipelineHost(database: database, transport: ImmediateProvider(), credentials: EmptyCredentials())
+        let parent = try await host.generate(fixture(.directDDL("place one red circle at center.")))
+        let parentID = try XCTUnwrap(parent.savedWorkID)
+        let context = try await host.savedAuthoringContext(workID: parentID)
+        XCTAssertNotNil(try ExactJSON(data: context.renderOptions)["canvas"].object)
+        var request = try fixture(.directDDL("place one red circle at center."))
+        request.parentWorkID = parentID
+        request.derivationKind = "ddl_edit"
+        let child = try await host.generate(request)
+        XCTAssertEqual(child.phase, "completed")
+        XCTAssertNotEqual(child.savedWorkID, parentID)
+    }
     func testPhoneSketchPendingDoesNotShowFailure() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-phone-sketch-pending-\(UUID())")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -594,6 +635,25 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         XCTAssertTrue(rows.isEmpty)
         let callsAfter = await transport.calls
         XCTAssertEqual(callsAfter, 1)
+    }
+}
+
+private actor RowSketchProvider: ProviderTransport {
+    let mode: String
+    init(mode: String) { self.mode = mode }
+    func perform(action: Data, models: ModelSelection, providers: [ProviderSettings], credentials: any CredentialStore,
+                 onBytes: @escaping @Sendable (Int) -> Void) async throws -> Data {
+        let effect = try ExactJSON(data: action)
+        if effect["tag"].string == "generate_sketch" {
+            if mode == "failed" {
+                return ExactJSON.object(["tag": .string("provider_failed"), "identity": effect["identity"],
+                    "failure": .string("transport_unavailable"), "elapsed_ms": .string("1")]).data
+            }
+            let reading: ExactJSON = .object(["sketch": .string(mode == "empty" ? " " : "a wide marsh")])
+            return ExactJSON.object(["tag": .string("sketch_generated"), "identity": effect["identity"],
+                "response": .string(reading.text), "elapsed_ms": .string("1")]).data
+        }
+        return try response(action)
     }
 }
 

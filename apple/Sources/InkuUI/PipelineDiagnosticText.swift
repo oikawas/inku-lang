@@ -90,7 +90,8 @@ import InkuHost
     }
     static func entries(_ raw: String) -> [(channel: String, value: ExactJSON)] {
         guard let data = raw.data(using: .utf8), let json = try? ExactJSON(data: data) else { return [] }
-        let plugins = json["plugin_diagnostics"].array ?? []
+        let record = json["plugin_diagnostics"]
+        let plugins = record.array ?? (record["schema"].string == "inku.plugin-diagnostics.v1" ? record["plugins"].array : nil) ?? []
         let upstream = (json["upstream_diagnostics"].array ?? []).filter { item in
             let span = item["span"]
             return !plugins.contains { $0["start_byte"] == span["start_byte"] && $0["end_byte"] == span["end_byte"] }

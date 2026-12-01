@@ -89,6 +89,20 @@ public struct GenerationProvenance: Codable, Sendable {
     }
 }
 
+public struct PluginDiagnosticName: Codable, Sendable {
+    public var name: String
+    public var qualifiedName: String
+    public var enabled: Bool
+
+    enum CodingKeys: String, CodingKey { case name, qualifiedName = "qualified_name", enabled }
+    public init(name: String, qualifiedName: String, enabled: Bool) {
+        self.name = name; self.qualifiedName = qualifiedName; self.enabled = enabled
+    }
+    var json: ExactJSON {
+        .object(["name": .string(name), "qualified_name": .string(qualifiedName), "enabled": .bool(enabled)])
+    }
+}
+
 public struct GenerationRequest: Codable, Sendable {
     public var authoring: GenerationAuthoring
     /// Absent for the original stages route and older saved executions.
@@ -128,6 +142,8 @@ public struct GenerationRequest: Codable, Sendable {
     /// Independent developer opt-in. Missing and false preserve ordinary requests.
     public var captureProviderIO: Bool?
     public var disabledPluginNames: [String]?
+    public var enabledPluginNames: [String]?
+    public var pluginNames: [PluginDiagnosticName]?
     public var provenance: GenerationProvenance?
     public var imageProvenance: String?
     public var inheritedImageDDL: Data?
@@ -144,7 +160,8 @@ public struct GenerationRequest: Codable, Sendable {
                 saveHistory: Bool = true, historyVisibility: String = "normal",
                 retainedDocument: Data? = nil, retainedAuthority: Data? = nil, chatGPTSession: ChatGPTPlanSession? = nil,
                 derivationMetadata: Data? = nil, interpretationSeed: String? = nil, captureProviderIO: Bool? = nil,
-                disabledPluginNames: [String]? = nil, provenance: GenerationProvenance? = nil, declareCanvas: Bool? = nil) {
+                disabledPluginNames: [String]? = nil, enabledPluginNames: [String]? = nil,
+                pluginNames: [PluginDiagnosticName]? = nil, provenance: GenerationProvenance? = nil, declareCanvas: Bool? = nil) {
         self.authoring = authoring; self.configuration = configuration; self.renderOptions = renderOptions
         self.clipPolicy = clipPolicy; self.models = models; self.providers = providers
         self.renderColorMaps = renderColorMaps
@@ -157,6 +174,7 @@ public struct GenerationRequest: Codable, Sendable {
         self.chatGPTSession = chatGPTSession
         self.captureProviderIO = captureProviderIO
         self.disabledPluginNames = disabledPluginNames
+        self.enabledPluginNames = enabledPluginNames; self.pluginNames = pluginNames
         self.provenance = provenance
         self.declareCanvas = declareCanvas
     }

@@ -343,6 +343,8 @@ struct Bootstrap: @unchecked Sendable {
             description: description, parentWorkID: parentWorkID,
             derivationKind: derivationKind,
             disabledPluginNames: (pluginState["disabled"].array ?? []).compactMap(\.string),
+            enabledPluginNames: (pluginState["enabled"].array ?? []).compactMap(\.string),
+            pluginNames: try JSONDecoder().decode([PluginDiagnosticName].self, from: pluginState["plugin_names"].data),
             provenance: GenerationProvenance(ddlVersion: productReference.versions["ddlSpec"],
                 ddlEngineVersion: productReference.versions["ddlEngine"],
                 build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,

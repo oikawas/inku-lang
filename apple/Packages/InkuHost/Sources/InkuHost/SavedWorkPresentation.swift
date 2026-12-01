@@ -41,6 +41,11 @@ public struct SavedWorkPresentation: Sendable {
 }
 
 enum SavedPresentation {
+    static func pluginContext(document: ExactJSON, disabled: [String], enabled: [String], names: [PluginDiagnosticName]) -> ExactJSON {
+        let locks = (document["macro_locks"].array ?? []).compactMap { $0["qualified_name"].string }
+        return .object(["enabled": .array((locks + enabled).map(ExactJSON.string)),
+                        "disabled": .array(disabled.map(ExactJSON.string)), "plugin_names": .array(names.map(\.json))])
+    }
     /// Server `_SYSTEM_PROMPT_STAGES`: the actions the prompt tab shows, in the order a work calls them.
     static let promptStages: [(String, String)] = {
         let actions = ["select_description_catalog", "select_description_catalog", "read_description", "compose_description",
@@ -87,6 +92,7 @@ enum SavedPresentation {
 
     static func capture(delivery: ExactJSON, rendered: ExactJSON, prompts: Data?, events: Data,
                         configuration: ExactJSON, document: ExactJSON, disabledPluginNames: [String] = [],
+                        enabledPluginNames: [String] = [], pluginNames: [PluginDiagnosticName] = [],
                         provenance: GenerationProvenance? = nil, rowDiagnostics: ExactJSON? = nil) throws -> ExactJSON {
         let records = try prompts.map { try ExactJSON(data: $0).array ?? [] } ?? []
         // Server records only the last actually requested prompt of each stage.
@@ -111,10 +117,10 @@ enum SavedPresentation {
             "resource_execution": metadata["resource_execution"],
         ])
         diagnostics = withRenderWarnings(diagnostics, metadata)
-        let names = (document["macro_locks"].array ?? []).compactMap { $0["qualified_name"].string }.map(ExactJSON.string)
-        let pluginInput: ExactJSON = .object(["source": document["source"],
-            "upstream_diagnostics": delivery["upstream_diagnostics"], "enabled": .array(names),
-            "disabled": .array(disabledPluginNames.map(ExactJSON.string))])
+        var pluginInput = pluginContext(document: document, disabled: disabledPluginNames,
+                                        enabled: enabledPluginNames, names: pluginNames)
+        pluginInput["source"] = document["source"]
+        pluginInput["upstream_diagnostics"] = delivery["upstream_diagnostics"]
         if let rowDiagnostics {
             guard rowDiagnostics["plugin_diagnostics"].array != nil else { throw HostError("saved_row_facts_invalid") }
             diagnostics = rowDiagnostics

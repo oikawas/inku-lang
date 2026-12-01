@@ -717,7 +717,8 @@ public actor PipelineHost {
         var host = parentContext["host"]
         host["presentation"] = try SavedPresentation.capture(delivery: delivery, rendered: rendered,
             prompts: nil, events: Data("[]".utf8), configuration: config, document: document,
-            disabledPluginNames: request.disabledPluginNames ?? [], provenance: request.provenance)
+            disabledPluginNames: request.disabledPluginNames ?? [], enabledPluginNames: request.enabledPluginNames ?? [],
+            pluginNames: request.pluginNames ?? [], provenance: request.provenance)
         let context = try SavedPerformance.coreContext(.object(["action": .string("derive"),
             "parent": .string(parentContext.text), "changes": .object(["variation_id": .string(executionID),
                 "config": config, "render": .object(["canvas": options["canvas"], "clip": clip]),
@@ -827,6 +828,8 @@ private struct StoredExecution: Codable, Sendable {
     var chatGPTSession: ChatGPTPlanSession? = nil
     var captureProviderIO: Bool? = nil
     var disabledPluginNames: [String]? = nil
+    var enabledPluginNames: [String]? = nil
+    var pluginNames: [PluginDiagnosticName]? = nil
     var provenance: GenerationProvenance? = nil
     var imageProvenance: String? = nil
     var inheritedImageDDL: Data? = nil
@@ -982,6 +985,8 @@ private actor ExecutionDriver {
         self.state.chatGPTSession = request.chatGPTSession
         self.state.captureProviderIO = request.captureProviderIO
         self.state.disabledPluginNames = request.disabledPluginNames
+        self.state.enabledPluginNames = request.enabledPluginNames
+        self.state.pluginNames = request.pluginNames
         self.state.provenance = request.provenance
         self.state.imageProvenance = request.imageProvenance
         self.state.inheritedImageDDL = request.inheritedImageDDL
@@ -1519,7 +1524,6 @@ private actor ExecutionDriver {
         }
         let kind = state.inputKind ?? (snapshot["image_ddl"].object != nil ? "image" :
             snapshot["authority"]["origin"].string == "user_authored_ddl" ? "direct_ddl" : "description")
-        let locks = (snapshot["document"]["macro_locks"].array ?? []).compactMap { $0["qualified_name"].string }.map(ExactJSON.string)
         let hostOptions: ExactJSON = .object(["stage1_model": .optional(state.models.stage1Model.isEmpty ? nil : state.models.stage1Model),
             "stage2_model": .optional(state.models.stage2Model.isEmpty ? nil : state.models.stage2Model),
             "render_seed": options["render_seed"], "instruction_lang_resolved": snapshot["config"]["language"],
@@ -1533,8 +1537,8 @@ private actor ExecutionDriver {
             "derivation_kind": .string(state.derivationKind), "interpretation_seed": .optional(state.interpretationSeed),
             "image_provenance": .optional(state.imageProvenance),
             "sketch_request": .object(["mode": .string(state.requestedSketch == "0" ? "off" : "on")]),
-            "plugin_context": .object(["enabled": .array(locks), "disabled": .array((state.disabledPluginNames ?? []).map(ExactJSON.string)),
-                                       "plugin_names": .array([])])])
+            "plugin_context": SavedPresentation.pluginContext(document: snapshot["document"],
+                disabled: state.disabledPluginNames ?? [], enabled: state.enabledPluginNames ?? [], names: state.pluginNames ?? [])])
         var build: ExactJSON = .object(["action": .string("build"), "snapshot": buildSnapshot,
             "render": .object(["canvas": options["canvas"], "clip": try ExactJSON(data: state.clipPolicy)]),
             "host": .object([:]), "row_input": rowInput])

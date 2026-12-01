@@ -269,7 +269,8 @@ class AndroidWorkPipeline(
 
         val current = host.view(OWNER_ID, existingId)
         val stored = restoredRun(existingId)
-        if (request.recomposeMode != null || runtimeOptionsChanged(request, stored, ddl)) {
+        if (request.recomposeMode != null || editRequiresFork(request, stored, current.visibleDdl, ddl)) {
+            val inherit = activeInheritance(existingId, stored)
             val fork = prepare(
                 request.copy(executionId = null),
                 descriptionFlow = false,
@@ -280,8 +281,13 @@ class AndroidWorkPipeline(
                     renderSeed = stored.renderSeed,
                     instructionLang = stored.resultOptions.optionalString("instruction_lang_requested"),
                     uiLang = stored.resultOptions.optionalString("ui_lang"),
-                    completionRangesJson = current.completionRangesJson,
-                    lawsRecordsJson = current.lawsRecordsJson,
+                    completionRangesJson = inherit.optJSONObject("completion_ranges")?.toString(),
+                    lawsRecordsJson = JSONObject().also { records ->
+                        listOf("laws_layers", "laws_basis").forEach { name -> inherit.opt(name)?.takeUnless { it === JSONObject.NULL }?.let { records.put(name, it) } }
+                    }.takeIf { it.length() > 0 }?.toString(),
+                    imageDdlJson = inherit.optJSONObject("image_ddl")?.toString(),
+                    inputProvenanceJson = if (inherit.optJSONObject("image_ddl") != null) stored.resultOptions.optJSONObject("input_provenance")?.toString() else null,
+                    originalInput = if (inherit.optJSONObject("image_ddl") != null) stored.resultOptions.optString("original_input") else null,
                 ),
             )
             return composePrepared(ddl, fork, request.recomposeMode)
@@ -711,17 +717,7 @@ class AndroidWorkPipeline(
         val hostOptions = hostContext.requiredObject("host_options")
         val colorMaps = hostContext.requiredObject("color_maps")
         val snapshot = JSONObject(execution.snapshotJson)
-        val descriptionRecord = snapshot.optJSONObject("description_ddl")
-        val sketch = descriptionRecord?.let { record ->
-            val text = record.optString("reading_text").takeIf { it.isNotBlank() }
-            when (record.optString("reading_state")) {
-                "read", "supplied" -> if (text != null) PipelineSketchResult(text, "supplemented") else PipelineSketchResult()
-                "fallback" -> PipelineSketchResult(state = "fallback")
-                else -> PipelineSketchResult()
-            }
-        } ?: savedSketchResult(view.sketch)
         require(snapshot.optString("sequence") == view.sequence) { "pipeline view changed before its prompt record was saved" }
-        val document = snapshot.requiredObject("document")
         val delivery = snapshot.requiredObject("delivery")
         val compiler = delivery.requiredObject("compiler_options")
         val resolvedHost = compiler.requiredObject("host")
@@ -731,6 +727,48 @@ class AndroidWorkPipeline(
         val rendered = JSONObject(view.renderedJson)
         val svg = rendered.requiredString("svg")
         val metadata = rendered.requiredObject("metadata")
+        val rawMetadata = JSONObject(CoreIdentityJson.encode(metadata))
+        val pluginContext = configBuilder.workPluginContext("execution", resultOptions.optString("instruction_lang_resolved", "ja"),
+            bundledPluginsEnabled(), snapshotBytes = execution.opaqueSnapshotBytes?.decodeToString() ?: execution.snapshotJson)
+        val rowHostOptions = JSONObject(CoreIdentityJson.encode(hostOptions))
+            .put("stage1_model", execution.models.stage1ModelId).put("stage2_model", execution.models.stage2ModelId)
+            .put("instruction_lang", resultOptions.opt("instruction_lang_requested") ?: JSONObject.NULL)
+            .put("instruction_lang_resolved", resultOptions.opt("instruction_lang_resolved") ?: JSONObject.NULL)
+            .put("ui_lang", resultOptions.opt("ui_lang") ?: JSONObject.NULL)
+            .put("history_input", if (resultOptions.has("history_input") && !resultOptions.isNull("history_input"))
+                resultOptions.getString("history_input") else resultOptions.optString("original_input", execution.authoringContext.description))
+            .put("derivation_kind", resultOptions.opt("derivation_kind") ?: execution.authoringContext.derivationKind)
+        if (resultOptions.has("history_source_text") && !resultOptions.isNull("history_source_text"))
+            rowHostOptions.put("history_source_text", resultOptions.getString("history_source_text"))
+        val inheritedImageDdl = resultOptions.optJSONObject("inherited_image_ddl")
+        val hasImageDdl = snapshot.optJSONObject("image_ddl") != null || inheritedImageDdl != null
+        val rowInput = JSONObject().put("host_options", rowHostOptions)
+            .put("performance_options", JSONObject().put("canvas_aspect_id", canvasId).put("resolved_color_map", colors)
+                .put("wild", hostOptions.optBoolean("wild", false)))
+            .put("render_metadata", rawMetadata).put("committed_description", execution.authoringContext.description)
+            .put("input_kind", when {
+                hasImageDdl -> "image"
+                resultOptions.has("draw_route") -> "description"
+                else -> "direct_ddl"
+            })
+            .put("metrics", JSONObject(execution.metrics)).put("provider_usage", JSONObject())
+            .put("image_ddl", inheritedImageDdl ?: JSONObject.NULL)
+            .put("image_provenance", if (hasImageDdl) resultOptions.optString("original_input", execution.authoringContext.description) else JSONObject.NULL)
+            .put("sketch_request", JSONObject().put("mode", if (resultOptions.optBoolean("sketch_requested")) "on" else "off"))
+            .put("plugin_context", JSONObject().put("enabled", pluginContext.getJSONArray("enabled"))
+                .put("disabled", pluginContext.getJSONArray("disabled")).put("plugin_names", pluginContext.getJSONArray("plugin_names")))
+            .put("render_limits_source", resultOptions.opt("render_limits_source") ?: JSONObject.NULL)
+            .put("interpretation_seed", resultOptions.opt("interpretation_seed") ?: JSONObject.NULL)
+            .put("seed_text", resultOptions.opt("seed_text") ?: JSONObject.NULL)
+            .put("has_parent", execution.authoringContext.parentVariationId != null || execution.authoringContext.parentLegacyHistoryId != null)
+        val ratioForBuild = canvas(canvasId).ratio
+        val build = JSONObject().put("action", "build").put("snapshot", snapshot)
+            .put("render", JSONObject().put("canvas", JSONObject().put("width", Math.rint(1000.0 * ratioForBuild)).put("height", 1000))
+                .put("clip", ShippingDefaults.values.getJSONObject("clip")))
+            .put("host", JSONObject()).put("row_input", rowInput)
+        val built = JSONObject(binding.savedWork(CoreIdentityJson.encode(build).encodeToByteArray()).decodeToString())
+        if (built.optString("outcome") != "ok") throw PipelineHostException("saved_row_refused:${built.optString("reason")}")
+        val row = built.getJSONObject("row_facts")
         listOf("completion_ranges", "catalog_reading", "laws_layers", "laws_basis", "image_ddl", "description_ddl", "route")
             .forEach(metadata::remove)
         val canvas = canvas(canvasId)
@@ -757,67 +795,43 @@ class AndroidWorkPipeline(
             .put("sent_prompt_execution_id", view.executionId)
             .put("sent_prompt_variation_id", view.variationId)
             .put("sent_prompt_revision", view.revision)
-            .put("stage1_model", execution.models.stage1ModelId)
-            .put("stage2_model", execution.models.stage2ModelId)
             .put("parent_history_id", resultOptions.optionalString("parent_history_id"))
-            .put("pipeline_derivation_kind", resultOptions.optionalString("derivation_kind")
-                ?: execution.authoringContext.derivationKind)
-            // The server's saved fields (`pipeline_product.py` `save_result`).
-            // The DDL and engine version constants and the web build number are
-            // the server's own and have no Android counterpart (ANDROID_SPEC).
-            .put("render_color_profile", srgbColorProfile())
-            .put("compiler_outcome", delivery.requiredString("outcome"))
-            .put("render_limits", renderLimits(compiler.requiredObject("operational_resource_budget")))
-            .put("render_limits_source", resultOptions.optionalString("render_limits_source") ?: JSONObject.NULL)
-            .put("ui_lang", resultOptions.optionalString("ui_lang") ?: JSONObject.NULL)
-            .put("elapsed_stage1_ms", execution.metrics["stage1"] ?: 0L)
-            .put("elapsed_stage2_ms", execution.metrics["stage2"] ?: 0L)
             .put("elapsed_total_ms", execution.metrics.values.sum())
-        val ddl = document.requiredString("source")
-        val diagnostics = pipelineDiagnostics(delivery, metadata)
-            .put(
-                "plugin_diagnostics",
-                pluginDiagnostics(
-                    ddl,
-                    delivery.requiredArray("upstream_diagnostics"),
-                    execution.opaqueSnapshotBytes?.decodeToString() ?: execution.snapshotJson,
-                    resultOptions.optString("instruction_lang_resolved", "ja"),
-                ),
-            )
+        val diagnostics = row.getJSONObject("pipeline_diagnostics")
         // Kept with the work only when there are any, as the server keeps them.
         loggedRenderWarnings(metadata, "pipeline performance")?.let { diagnostics.put("render_warnings", it) }
         metadata.put("pipeline_diagnostics", diagnostics)
-        snapshot.optJSONObject("image_ddl")?.let {
-            metadata.put("elapsed_image_ms", execution.metrics["image"] ?: 0L)
+        for (key in listOf("elapsed_image_ms", "elapsed_read_and_draw_ms")) if (row.has(key)) metadata.put(key, row.get(key))
+        val renderHash = row.getString("render_hash")
+        metadata.put("render_hash", renderHash).put("render_hash_short", row.getString("render_hash_short"))
+        for (key in listOf("catalog_id", "render_color_catalog_id", "render_color_map", "render_color_profile", "render_canvas_aspect", "render_canvas_aspect_id", "render_canvas_aspect_ratio", "render_seed", "render_wild", "pipeline_variation_id", "pipeline_revision", "stage1_model", "stage2_model", "pipeline_derivation_kind", "compiler_outcome", "render_limits", "render_limits_source", "ui_lang", "elapsed_stage1_ms", "elapsed_stage2_ms")) {
+            val from = if (key == "pipeline_derivation_kind") "derivation_kind" else key
+            if (row.has(from)) metadata.put(key, row.get(from))
         }
-        descriptionRecord?.let {
-            metadata.put("elapsed_read_and_draw_ms", execution.metrics["read_and_draw"] ?: 0L)
-        }
-        val renderHash = renderHash(delivery.requiredObject("score"), metadata, catalogId)
-        metadata.put("render_hash", renderHash).put("render_hash_short", renderHash.takeLast(4).uppercase())
         // The stages whose answer was cut at the output limit, for the generation
         // information (2026-11-27). Written after the hash, which it is not part of.
         hostContext.optJSONObject("output_limits")?.takeIf { it.length() > 0 }?.let { metadata.put("output_limits", it) }
         return PaintResult(
-            originalInput = resultOptions.optString("original_input", execution.authoringContext.description),
-            normalizedDdl = ddl,
-            scoreJson = delivery.requiredObject("score").toString(),
+            originalInput = if (hasImageDdl)
+                resultOptions.optString("original_input", execution.authoringContext.description) else row.getString("input"),
+            normalizedDdl = row.getString("ddl"),
+            scoreJson = CoreIdentityJson.encode(row.getJSONObject("score")),
             displaySvg = svg,
             renderMetadataJson = metadata.toString(),
             renderHash = renderHash,
-            renderHashShort = renderHash.takeLast(4).uppercase(),
-            renderSeed = hostOptions.optionalUnsignedLong("render_seed"),
-            compositionSeed = compiler.optionalUnsignedLong("composition_seed"),
-            interpretationSeed = resultOptions.optionalString("interpretation_seed"),
-            seedText = resultOptions.optionalString("seed_text"),
-            instructionLangRequested = resultOptions.optionalString("instruction_lang_requested"),
-            instructionLangResolved = resultOptions.optionalString("instruction_lang_resolved"),
-            sketchText = sketch.text,
-            sketchGrain = null,
-            sketchState = sketch.state,
-            drawRoute = resultOptions.optionalString("draw_route"),
-            sketchRequested = if (resultOptions.has("sketch_requested")) resultOptions.getBoolean("sketch_requested") else null,
-            compositionRequested = if (resultOptions.has("composition_requested")) resultOptions.getBoolean("composition_requested") else null,
+            renderHashShort = row.getString("render_hash_short"),
+            renderSeed = row.optionalUnsignedLong("render_seed"),
+            compositionSeed = row.optionalUnsignedLong("composition_seed"),
+            interpretationSeed = row.optionalString("interpretation_seed"),
+            seedText = row.optionalString("seed_text"),
+            instructionLangRequested = row.optionalString("instruction_lang_requested"),
+            instructionLangResolved = row.optionalString("instruction_lang_resolved"),
+            sketchText = row.optionalString("sketch_text"),
+            sketchGrain = row.optionalString("sketch_grain"),
+            sketchState = row.optionalString("sketch_state"),
+            drawRoute = row.optionalString("draw_route"),
+            sketchRequested = row.optionalString("sketch_requested")?.let { it == "1" },
+            compositionRequested = row.optionalString("composition_requested")?.let { it == "1" },
             managedHistoryLink = ManagedHistoryLinkInput(
                 ownerId = OWNER_ID,
                 variationId = view.variationId,
@@ -826,11 +840,16 @@ class AndroidWorkPipeline(
                 snapshotJson = execution.snapshotJson,
                 contextJson = execution.hostContextJson,
                 pipelineDiagnosticsJson = diagnostics.toString(),
+                inheritedImageDdlJson = inheritedImageDdl?.toString(),
             ),
             pipelineView = view,
             inputProvenance = cameraInputProvenance(
                 JSONObject().put("input_provenance", resultOptions.optJSONObject("input_provenance")).toString(),
             ),
+            rowFactsJson = JSONObject().also { values ->
+                listOf("source_text", "description_hash", "stage1_model", "stage2_model", "catalog_mode", "variation_amplitude", "variation_seed")
+                    .forEach { key -> if (row.has(key)) values.put(key, row.get(key)) }
+            }.toString(),
         )
     }
 
@@ -955,6 +974,12 @@ class AndroidWorkPipeline(
             throw PipelineHostException("saved_history_context_corrupt")
         }
         val saved = history?.forkContextJson?.let(::JSONObject)
+        val savedInheritance = history?.forkContextJson?.let { bytes ->
+            val requestJson = JSONObject().put("action", "read").put("bytes", bytes)
+                .put("derivation_kind", if (descriptionFlow) "description_edit" else "ddl_edit")
+                .put("history", JSONObject().put("image_provenance", history.history.originalInput))
+            savedWork(requestJson).getJSONObject("inherit")
+        }
         // The server merges the parent's options under the request's
         // (`pipeline_product.py` `prepare`): seeds and languages a request
         // leaves out are the parent's. Historical words never decide a seed.
@@ -1044,7 +1069,10 @@ class AndroidWorkPipeline(
             request = SharedPipelineRunRequest(
                 ownerId = OWNER_ID,
                 text = drawn,
-                originalInput = request.originalText,
+                originalInput = if (!descriptionFlow && (inherited?.imageDdlJson != null || savedInheritance?.optJSONObject("image_ddl") != null))
+                    inherited?.originalInput ?: history?.history?.originalInput ?: request.originalText else request.originalText,
+                historyInput = request.historyInput,
+                historySourceText = request.historySourceText,
                 config = effectiveConfig,
                 models = pinModelSession(PipelineModelSelection(request.drawingModel, request.drawingModel)),
                 context = context,
@@ -1064,16 +1092,18 @@ class AndroidWorkPipeline(
                     mainLaw = request.compositionMainLaw,
                 ),
                 parentHistoryId = request.parentHistoryId,
-                inputProvenanceJson = request.inputProvenance?.toJson()?.toString(),
+                inputProvenanceJson = request.inputProvenance?.toJson()?.toString() ?: inherited?.inputProvenanceJson
+                    ?: saved?.let { if (savedInheritance?.optJSONObject("image_ddl") != null) parentMetadata?.optJSONObject("input_provenance")?.toString() else null },
+                inheritedImageDdlJson = if (descriptionFlow) null else inherited?.imageDdlJson ?: savedInheritance?.optJSONObject("image_ddl")?.toString(),
                 completionRangesJson = when {
                     descriptionFlow -> null
                     inherited != null -> inherited.completionRangesJson
-                    else -> saved?.optJSONObject("completion_ranges")?.toString()
+                    else -> savedInheritance?.optJSONObject("completion_ranges")?.toString()
                 },
                 lawsRecordsJson = when {
                     descriptionFlow -> null
                     inherited != null -> inherited.lawsRecordsJson
-                    else -> lawsRecordsOf(saved)
+                    else -> lawsRecordsOf(savedInheritance)
                 },
                 declareCanvas = request.parentHistoryId == null && inherited == null && parentVariationId == null,
             ),
@@ -1150,14 +1180,37 @@ class AndroidWorkPipeline(
             hostOptions = hostOptions,
             resultOptions = context.requiredObject("result_options"),
             hostContextJson = execution.hostContextJson,
+            imageDdlJson = JSONObject(execution.snapshotJson).optJSONObject("image_ddl")?.toString()
+                ?: context.requiredObject("result_options").optJSONObject("inherited_image_ddl")?.toString(),
         )
+    }
+
+    private fun savedWork(request: JSONObject): JSONObject {
+        val answer = JSONObject(binding.savedWork(CoreIdentityJson.encode(request).encodeToByteArray()).decodeToString())
+        if (answer.optString("outcome") != "ok") throw PipelineHostException("saved_work_refused:${answer.optString("reason")}")
+        return answer
+    }
+
+    private suspend fun activeInheritance(executionId: String, stored: RestoredRun): JSONObject {
+        val execution = host.executionContext(OWNER_ID, executionId)
+        val snapshot = JSONObject(execution.snapshotJson)
+        val ratio = canvas(stored.config.canvasFormatId).ratio
+        var built = savedWork(JSONObject().put("action", "build").put("snapshot", snapshot)
+            .put("render", JSONObject().put("canvas", JSONObject().put("width", Math.rint(1000.0 * ratio)).put("height", 1000))
+                .put("clip", ShippingDefaults.values.getJSONObject("clip"))).put("host", JSONObject()))
+        val inherited = stored.resultOptions.optJSONObject("inherited_image_ddl")
+        if (snapshot.optJSONObject("image_ddl") == null && inherited != null) {
+            built = savedWork(JSONObject().put("action", "derive").put("parent", built.getString("bytes"))
+                .put("changes", JSONObject().put("records", JSONObject().put("image_ddl", inherited))))
+        }
+        return savedWork(JSONObject().put("action", "read").put("bytes", built.getString("bytes"))
+            .put("derivation_kind", "ddl_edit").put("history", JSONObject())).getJSONObject("inherit")
     }
 
     private fun activeEditorHostContext(stored: RestoredRun, request: PaintRequest): String {
         val context = JSONObject(stored.hostContextJson)
-        val resultOptions = context.requiredObject("result_options")
-            .put("original_input", request.originalText)
-            .put("derivation_kind", "ddl_edit")
+        val resultOptions = context.requiredObject("result_options").put("derivation_kind", "ddl_edit")
+        if (stored.imageDdlJson == null) resultOptions.put("original_input", request.originalText)
         request.parentHistoryId?.let { resultOptions.put("parent_history_id", it) }
         request.inputProvenance?.let { resultOptions.put("input_provenance", it.toJson()) }
         return context.toString()
@@ -1168,7 +1221,7 @@ class AndroidWorkPipeline(
      * `author_ddl` compares a re-prepared configuration. The language is read
      * from the edited DDL, so an edit that changes it forks too.
      */
-    private fun runtimeOptionsChanged(request: PaintRequest, stored: RestoredRun, ddl: String): Boolean {
+    private suspend fun editRequiresFork(request: PaintRequest, stored: RestoredRun, oldSource: String?, ddl: String): Boolean {
         val options = stored.hostOptions
         val language = InstructionLanguages.resolveWithUiLang(
             ddl,
@@ -1179,46 +1232,45 @@ class AndroidWorkPipeline(
             ),
             request.uiLang ?: stored.resultOptions.optionalString("ui_lang"),
         )
-        return language != JSONObject(stored.config.configJson).requiredString("language") ||
-            request.canvasFit.takeUnless { it == "none" }.orEmpty() != JSONObject(stored.config.configJson).requiredObject("compiler")
-                .requiredObject("host").optString("canvas_fit") ||
-            request.drawingModel != stored.models.stage1ModelId ||
-            request.drawingModel != stored.models.stage2ModelId ||
-            (request.colorCatalogId == "auto") != (options.requiredString("catalog_mode") == "auto") ||
-            (request.colorCatalogId != "auto" && request.colorCatalogId != options.requiredString("catalog_id")) ||
-            request.canvasAspect != options.requiredString("canvas_aspect") ||
-            (request.renderSeed != null && request.renderSeed != stored.renderSeed) ||
-            (request.renderWild != null && request.renderWild != stored.wild) ||
-            (request.compositionSeed != null &&
-                request.compositionSeed != options.optionalUnsignedLong("composition_seed")) ||
-            (request.instructionLang != null &&
-                InstructionLanguages.normalize(request.instructionLang) !=
-                stored.resultOptions.optionalString("instruction_lang_requested"))
+        val effective = request.copy(renderSeed = request.renderSeed ?: stored.renderSeed,
+            renderWild = request.renderWild ?: stored.wild,
+            compositionSeed = request.compositionSeed ?: options.optionalUnsignedLong("composition_seed"))
+        val seed = effective.renderSeed ?: newRenderSeed()
+        val newConfig = deriveSavedConfig(stored.config, effective, seed, language, null, false,
+            stored.config.compositionSeed, ParentColorRecord(stored.config.catalogId,
+                stored.config.renderColorMaps[stored.config.catalogId], stored.config.catalogId))
+        val probe = savedWork(JSONObject().put("action", "edit_decision").put("old_config", JSONObject())
+            .put("new_config", JSONObject()).put("old_options", JSONObject().put("runtime", JSONObject()))
+            .put("new_options", JSONObject().put("runtime", JSONObject())).put("old_source", JSONObject.NULL).put("new_source", ""))
+        val keys = probe.getJSONArray("runtime_keys").let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
+        fun runtime(values: JSONObject): JSONObject = JSONObject().also { out ->
+            values.keys().asSequence().filter { it in keys }.forEach { out.put(it, values.get(it)) }
+        }
+        val oldConfig = JSONObject(stored.config.configJson)
+        val old = JSONObject().put("stage1_model", stored.models.stage1ModelId).put("stage2_model", stored.models.stage2ModelId)
+            .put("stage1_max_tokens", stored.models.stage1MaxTokens).put("stage2_max_tokens", stored.models.holeMaxTokens)
+            .put("catalog_id", options.opt("catalog_id") ?: JSONObject.NULL).put("catalog_mode", options.opt("catalog_mode") ?: JSONObject.NULL)
+            .put("canvas_aspect", options.opt("canvas_aspect") ?: JSONObject.NULL)
+            .put("canvas_fit", oldConfig.getJSONObject("compiler").getJSONObject("host").optString("canvas_fit"))
+            .put("render_seed", stored.renderSeed?.let(java.lang.Long::toUnsignedString) ?: JSONObject.NULL)
+            .put("wild", stored.wild).put("composition_seed", options.opt("composition_seed") ?: JSONObject.NULL)
+            .put("instruction_lang", stored.resultOptions.opt("instruction_lang_requested") ?: JSONObject.NULL)
+            .put("instruction_lang_resolved", oldConfig.opt("language") ?: JSONObject.NULL)
+            .put("ui_lang", stored.resultOptions.opt("ui_lang") ?: JSONObject.NULL)
+        val updated = JSONObject(CoreIdentityJson.encode(old)).put("stage1_model", request.drawingModel).put("stage2_model", request.drawingModel)
+            .put("catalog_id", if (request.colorCatalogId == "auto") options.opt("catalog_id") else request.colorCatalogId)
+            .put("catalog_mode", if (request.colorCatalogId == "auto") "auto" else "fixed")
+            .put("canvas_aspect", request.canvasAspect).put("canvas_fit", request.canvasFit.takeUnless { it == "none" }.orEmpty())
+            .put("render_seed", java.lang.Long.toUnsignedString(seed)).put("wild", effective.renderWild)
+            .put("composition_seed", effective.compositionSeed?.let(java.lang.Long::toUnsignedString) ?: JSONObject.NULL)
+            .put("instruction_lang", request.instructionLang?.let(InstructionLanguages::normalize) ?: old.get("instruction_lang"))
+            .put("instruction_lang_resolved", language).put("ui_lang", request.uiLang ?: old.get("ui_lang"))
+        val answer = savedWork(JSONObject().put("action", "edit_decision").put("old_config", oldConfig)
+            .put("new_config", JSONObject(newConfig.configJson)).put("old_options", JSONObject().put("runtime", runtime(old)))
+            .put("new_options", JSONObject().put("runtime", runtime(updated))).put("old_source", oldSource ?: JSONObject.NULL)
+            .put("new_source", ddl))
+        return answer.getString("decision") == "fork"
     }
-
-    /**
-     * Author-facing reasons for withheld plugin sentences, as the server stores
-     * them. The work's own definitions count as enabled; the bundled package's
-     * names are enabled or disabled with its switch.
-     */
-    private suspend fun pluginDiagnostics(source: String, upstream: JSONArray, snapshotBytes: String, language: String): JSONArray {
-        if (upstream.length() == 0) return JSONArray()
-        val context = configBuilder.workPluginContext("execution", language, bundledPluginsEnabled(), snapshotBytes = snapshotBytes)
-        val input = JSONObject().put("source", source).put("upstream_diagnostics", upstream)
-            .put("enabled", context.getJSONArray("enabled")).put("disabled", context.getJSONArray("disabled"))
-            .put("plugin_names", context.getJSONArray("plugin_names"))
-        val output = JSONObject(binding.explainPluginDiagnostics(input.toString().encodeToByteArray()).decodeToString())
-        return output.optJSONArray("plugins")
-            ?.takeIf { output.optString("schema") == "inku.plugin-diagnostics.v1" } ?: JSONArray()
-    }
-
-    private fun pipelineDiagnostics(delivery: JSONObject, metadata: JSONObject) = JSONObject()
-        .put("upstream_diagnostics", delivery.requiredArray("upstream_diagnostics"))
-        .put("downstream_diagnostics", delivery.requiredArray("downstream_diagnostics"))
-        .put("resource_omissions", delivery.requiredArray("resource_omissions"))
-        .put("relation_omissions", delivery.requiredArray("relation_omissions"))
-        .put("render_diagnostics", metadata.optJSONObject("execution") ?: JSONObject.NULL)
-        .put("resource_execution", metadata.optJSONObject("resource_execution") ?: JSONObject.NULL)
 
     private fun canvas(id: String): CanvasInfo {
         val format = JSONObject(binding.canvasRegistry())
@@ -1304,6 +1356,9 @@ class AndroidWorkPipeline(
         val uiLang: String?,
         val completionRangesJson: String? = null,
         val lawsRecordsJson: String? = null,
+        val imageDdlJson: String? = null,
+        val inputProvenanceJson: String? = null,
+        val originalInput: String? = null,
     )
 
     private data class RestoredRun(
@@ -1314,6 +1369,7 @@ class AndroidWorkPipeline(
         val hostOptions: JSONObject,
         val resultOptions: JSONObject,
         val hostContextJson: String,
+        val imageDdlJson: String?,
     )
 
     private data class CanvasInfo(val width: Double, val height: Double, val ratio: Double)

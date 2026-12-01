@@ -36,6 +36,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SharedPipelineHostTest {
+    @Test fun d3bExistingRenderHashMatchesSharedCases() {
+        val cases = JSONObject(app.inku.mobile.data.db.productFile("persistence/fixtures/d3b-render-hash-cases.json").readText()).getJSONArray("cases")
+        val method = AndroidWorkPipeline::class.java.getDeclaredMethod("renderHash", JSONObject::class.java, JSONObject::class.java, String::class.java)
+        method.isAccessible = true
+        val pipeline = androidPipeline(ScriptedBinding())
+        for (i in 0 until cases.length()) {
+            val row = cases.getJSONObject(i); val performance = row.getJSONObject("performance")
+            val options = performance.getJSONObject("options"); val catalog = options.getString("catalog_id")
+            val metadata = JSONObject(performance.getJSONObject("metadata").toString())
+                .put("render_seed", options.get("render_seed")).put("render_wild", options.getBoolean("wild"))
+                .put("render_color_catalog_id", catalog)
+            assertEquals(row.getString("id"), row.getString("expected"),
+                method.invoke(pipeline, performance.getJSONObject("score"), metadata, catalog))
+        }
+    }
     @Test fun cleanupKeepsStartingAndRunningChildAndItsParent() = runBlocking {
         val starting = CompletableDeferred<Unit>()
         val register = CompletableDeferred<Unit>()
@@ -1552,6 +1567,25 @@ class SharedPipelineHostTest {
     }
 
     private class ScriptedBinding(private val uniqueExecutions: Boolean = false) : SharedPipelineBinding {
+        override fun savedWork(inputBytes: ByteArray): ByteArray {
+            val input = JSONObject(inputBytes.decodeToString())
+            if (input.optString("action") == "build") {
+                val snapshot = input.getJSONObject("snapshot")
+                snapshot.optJSONObject("completion_ranges")?.remove("future")
+                val source = snapshot.getJSONObject("document").getString("source")
+                val digest = java.security.MessageDigest.getInstance("SHA-256").digest(source.encodeToByteArray())
+                    .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+                snapshot.getJSONObject("delivery").put("source_digest", digest)
+            }
+            if (input.optString("action") == "read") {
+                val context = JSONObject(input.getString("bytes"))
+                if (!context.has("schema")) return JSONObject().put("outcome", "ok")
+                    .put("inherit", JSONObject().put("completion_ranges", context.opt("completion_ranges") ?: JSONObject.NULL)
+                        .put("laws_layers", context.opt("laws_layers") ?: JSONObject.NULL)
+                        .put("laws_basis", context.opt("laws_basis") ?: JSONObject.NULL)).toString().encodeToByteArray()
+            }
+            return NativePipelineBridge.savedWork(CoreIdentityJson.encode(input).encodeToByteArray())
+        }
         override fun stepSvgLimitedV2(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray, maxSvgBytes: Long) =
             NativeSvgOutput(step(snapshotBytes, inputEnvelopeBytes), null)
         val inputs = mutableListOf<JSONObject>()

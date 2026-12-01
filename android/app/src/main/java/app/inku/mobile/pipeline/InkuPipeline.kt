@@ -83,6 +83,8 @@ data class PaintRequest(
     val saveHistory: Boolean = true,
     /** The author's answer when a declared ratio differs from this paper. */
     val canvasFit: String? = null,
+    val historyInput: String? = null,
+    val historySourceText: String? = null,
 ) {
     /**
      * The one model that draws both stages (2026-09-30, the author): the Stage 1
@@ -154,6 +156,7 @@ data class PaintResult(
     val pipelineView: PipelineView? = null,
     val inputProvenance: app.inku.mobile.data.model.CameraInputProvenance? = null,
     val ddlSourceOrigin: String? = null,
+    val rowFactsJson: String? = null,
 )
 
 data class InterpretResult(

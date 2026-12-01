@@ -23,10 +23,13 @@ data class SharedPipelineRunRequest(
     val compositionJson: String? = null,
     val parentHistoryId: String? = null,
     val inputProvenanceJson: String? = null,
+    val inheritedImageDdlJson: String? = null,
     val completionRangesJson: String? = null,
     /** The parent's laws records a direct-DDL run carries on ([lawsRecordsOf]). */
     val lawsRecordsJson: String? = null,
     val declareCanvas: Boolean = false,
+    val historyInput: String? = null,
+    val historySourceText: String? = null,
 )
 
 sealed interface PipelineRunOutcome {
@@ -218,6 +221,8 @@ class SharedAuthoringPipeline(
                 "result_options",
                 org.json.JSONObject()
                     .put("original_input", request.originalInput)
+                    .put("history_input", request.historyInput)
+                    .put("history_source_text", request.historySourceText)
                     .put("instruction_lang_requested", request.instructionLangRequested)
                     .put("instruction_lang_resolved", request.instructionLangResolved)
                     .put("ui_lang", request.uiLang)
@@ -231,6 +236,7 @@ class SharedAuthoringPipeline(
                         }
                     }
                     .put("parent_history_id", request.parentHistoryId)
+                    .put("inherited_image_ddl", request.inheritedImageDdlJson?.let { org.json.JSONObject(it) })
                     .put("input_provenance", request.inputProvenanceJson?.let { org.json.JSONObject(it) }),
             )
             .put(

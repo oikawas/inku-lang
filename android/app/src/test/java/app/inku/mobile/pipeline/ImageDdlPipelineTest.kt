@@ -277,6 +277,44 @@ class ImageDdlPipelineTest {
     }
 
     @Test
+    fun ddlForkOfPhotoKeepsImageRecordAndCameraProvenance() = runBlocking {
+        val fixture = Fixture(mapOf("write_image_ddl" to """{"ddl":"赤の円を1個置く。"}""",
+            "review_image_ddl" to """{"ddl":"赤の円を1個置く。"}"""))
+        val image = photo()
+        val provenance = app.inku.mobile.data.model.CameraInputProvenance(
+            app.inku.mobile.data.model.CameraInputOrigin.Camera,
+            app.inku.mobile.data.model.CameraInputRoute.ImageDdlToPipeline,
+            "test", "test:model", "v1", app.inku.mobile.data.model.CameraVisionOutputMode.Ddl, 800, 600)
+        val request = request(image).copy(inputProvenance = provenance, originalText = "写真の来歴")
+        val written = fixture.pipeline.interpretImage(request, image)
+        val first = fixture.pipeline.composeFromDdl(written.normalizedDdl, request.copy(executionId = written.executionId))
+        val child = fixture.pipeline.composeFromDdl(written.normalizedDdl, request.copy(executionId = first.pipelineView!!.executionId,
+            renderSeed = 8L, inputProvenance = null, originalText = ""))
+        assertEquals("写真の来歴", child.originalInput)
+        assertEquals(provenance, child.inputProvenance)
+        val link = child.managedHistoryLink!!
+        assertNotNull(link.inheritedImageDdlJson)
+        val item = app.inku.mobile.data.db.HistoryItemEntity(id = "child", createdAt = 1, updatedAt = 1,
+            originalInput = child.originalInput, normalizedDdl = child.normalizedDdl, scoreJson = child.scoreJson,
+            displaySvg = child.displaySvg, stage1Model = null, stage2Model = null, renderMetadataJson = child.renderMetadataJson,
+            renderHash = child.renderHash, renderHashShort = child.renderHashShort, colorCatalogId = "default",
+            canvasAspect = image.nearestFormatId, starred = false, trashed = false, elapsedMs = null, tokenMetadataJson = null)
+        val saved = app.inku.mobile.data.db.RoomSharedPipelineStore.buildSavedHistoryLink(item, link)
+        val context = JSONObject(saved.forkContextBytes.decodeToString())
+        assertNotNull(context.getJSONObject("image_ddl"))
+        assertEquals("写真の来歴", context.getString("image_provenance"))
+        val parent = item.copy(id = "parent", renderMetadataJson = JSONObject(item.renderMetadataJson)
+            .put("input_provenance", provenance.toJson()).toString())
+        fixture.parent = app.inku.mobile.data.db.ManagedHistoryRead(parent, "ddl_authoritative",
+            variationId = link.variationId, forkContextJson = context.toString())
+        val grandchild = fixture.pipeline.composeFromDdl(written.normalizedDdl,
+            request.copy(parentHistoryId = "parent", executionId = null, renderSeed = 9L, inputProvenance = null, originalText = ""))
+        assertEquals("写真の来歴", grandchild.originalInput)
+        assertEquals(provenance, grandchild.inputProvenance)
+        assertNotNull(grandchild.managedHistoryLink!!.inheritedImageDdlJson)
+    }
+
+    @Test
     fun aCatalogChosenFromThePhotoIsAskedWithThePhotoAtStageOnesLimit() = runBlocking {
         val fixture = Fixture(mapOf(
             "select_image_catalog" to """{"catalog_id":"default"}""",

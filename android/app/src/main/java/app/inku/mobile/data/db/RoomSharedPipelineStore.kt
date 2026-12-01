@@ -31,6 +31,7 @@ data class ManagedHistoryLinkInput(
     val snapshotJson: String,
     val contextJson: String,
     val pipelineDiagnosticsJson: String,
+    val inheritedImageDdlJson: String? = null,
 )
 
 data class ManagedHistoryReplayInput(
@@ -639,9 +640,14 @@ class RoomSharedPipelineStore(
         val expected = JSONObject().put("digest", link.forkContextDigest).put("variation_id", link.variationId)
             .put("revision", link.revision).put("ddl_digest", link.ddlDigest).put("ddl", history.normalizedDdl)
         return try {
-            SavedWorkCore.call(JSONObject().put("action", "read")
-                .put("bytes", link.forkContextBytes.toString(Charsets.UTF_8)).put("expected", expected))
-                .getJSONObject("context")
+            val request = JSONObject().put("action", "read")
+                .put("bytes", link.forkContextBytes.toString(Charsets.UTF_8)).put("expected", expected)
+            runCatching { JSONObject(history.renderMetadataJson).optJSONObject("pipeline_diagnostics") }.getOrNull()
+                ?.let { request.put("diagnostics", it) }
+            val answer = SavedWorkCore.call(request)
+            answer.getJSONObject("context").also { context ->
+                answer.optJSONObject("diagnostics")?.let { context.put("diagnostics", it) }
+            }
         } catch (error: SavedWorkException) {
             throw SharedPipelinePersistenceException(error.code)
         }
@@ -729,9 +735,17 @@ class RoomSharedPipelineStore(
             val macro = JSONObject(sourceContext.objectField("macro_catalog").toString()).apply { remove("definition_locks") }
             val host = JSONObject().put("host_options", sourceContext.objectField("host_options"))
                 .put("color_maps", sourceContext.objectField("color_maps")).put("macro_catalog", macro)
-            val answer = SavedWorkCore.call(JSONObject().put("action", "build").put("snapshot", snapshot)
+            val build = JSONObject().put("action", "build").put("snapshot", snapshot)
                 .put("render", savedRender(history)).put("host", host)
-                .put("diagnostics", JSONObject(input.pipelineDiagnosticsJson)))
+                .put("diagnostics", JSONObject(input.pipelineDiagnosticsJson))
+            if (snapshot.optJSONObject("image_ddl") != null || input.inheritedImageDdlJson != null) {
+                build.put("image_provenance", history.originalInput)
+            }
+            var answer = SavedWorkCore.call(build)
+            if (snapshot.optJSONObject("image_ddl") == null && input.inheritedImageDdlJson != null) {
+                answer = SavedWorkCore.call(JSONObject().put("action", "derive").put("parent", answer.getString("bytes"))
+                    .put("changes", JSONObject().put("records", JSONObject().put("image_ddl", JSONObject(input.inheritedImageDdlJson)))))
+            }
             require(answer.getString("variation_id") == input.variationId && answer.getString("revision") == input.revision &&
                 answer.getString("ddl_digest") == input.ddlDigest) { "saved context does not match its committed revision" }
             val bytes = answer.getString("bytes").toByteArray(Charsets.UTF_8)

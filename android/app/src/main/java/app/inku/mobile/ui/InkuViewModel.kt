@@ -38,6 +38,7 @@ import app.inku.mobile.data.model.CompatibilityConstants
 import app.inku.mobile.data.DdlExport
 import app.inku.mobile.data.DdlSource
 import app.inku.mobile.data.model.CameraInputProvenance
+import app.inku.mobile.data.model.cameraInputProvenance
 import app.inku.mobile.data.model.CameraInputOrigin
 import app.inku.mobile.data.lineage.LineageDeclaration
 import app.inku.mobile.data.lineage.LineageGraphNode
@@ -3381,6 +3382,8 @@ class InkuViewModel @JvmOverloads constructor(
                         current.selectedModelId, current.selectedStage2ModelId, lineage = lineage,
                         instructionLang = InstructionLanguages.AUTO, uiLang = current.uiLanguage.code,
                         parentHistoryId = parentHistoryId, executionId = matchingPipelineExecutionId(current),
+                        inputProvenance = current.selectedHistory?.takeUnless { current.lineageDetached }
+                            ?.let { cameraInputProvenance(it.renderMetadataJson) },
                         // Imported definitions reach a new work only, never an edit of a saved one.
                         importedPlugins = if (parentHistoryId == null) current.importedPlugins else emptyList(),
                         // A DDL drawn from a work keeps that work's Wild; a new one takes the

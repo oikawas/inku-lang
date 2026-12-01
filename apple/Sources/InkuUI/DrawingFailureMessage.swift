@@ -1,6 +1,15 @@
 import Foundation
 import InkuHost
 
+enum DrawingStopAvailability {
+    static func visible(running: Bool, projection: Data?) -> Bool {
+        guard running else { return false }
+        guard let projection, let view = try? ExactJSON(data: projection),
+              view["svg_refusal"].object != nil else { return true }
+        return view["can_cancel"].bool != false
+    }
+}
+
 /// Projects only closed failure facts from one execution's terminal view, without reading logs or raw IO.
 enum DrawingFailureMessage {
     /// Web's pipelineAttentionText first ("Review the result… Reason: … (cause; tried N times)"), then the
@@ -21,7 +30,7 @@ enum DrawingFailureMessage {
             return english ? "Instructions could not be written from the image. Choose another model and paint again."
                 : "画像から指示書を書けませんでした。モデルを変えて、もう一度描いてください。"
         }
-        if reason == "svg_too_large", let limit = failure?["svg_limit_mib"].number.flatMap(Int.init) {
+        if let limit = svgRefusalLimit(projection: projection, failure: failure) {
             return svgLimitText(limit, language: language)
         }
         // Metrics belong to this view's execution. A sketch/catalog failure must not explain a later DDL failure.
@@ -83,6 +92,16 @@ enum DrawingFailureMessage {
     static func svgLimitText(_ limit: Int, language: String) -> String {
         language == "en" ? "The SVG exceeded the \(limit) MiB limit. The work was not saved. Change the limit in Settings → Limits."
             : "生成SVGが\(limit) MiBの上限を超えました。作品を保存していません。設定→制限値で上限を変更できます。"
+    }
+
+    static func svgRefusalLimit(projection: ExactJSON?, failure: ExactJSON?) -> Int? {
+        if let refusal = projection?["svg_refusal"], refusal.object != nil,
+           let bytes = refusal["limit_bytes"].number.flatMap(UInt64.init) { return Int(bytes / (1_024 * 1_024)) }
+        guard failure?["reason"].string == "svg_too_large" else { return nil }
+        return failure?["svg_limit_mib"].number.flatMap(Int.init)
+    }
+    static func isSVGRefusal(_ reason: String) -> Bool {
+        ["svg_too_large", "svg_output_too_large"].contains(reason)
     }
 
     private static func diagnosticReason(_ diagnostic: ProviderAttemptDiagnostic, english: Bool) -> String? {

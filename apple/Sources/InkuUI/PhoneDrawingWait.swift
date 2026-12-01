@@ -37,6 +37,8 @@ final class PhoneDrawingWait {
     private(set) var scoreAt: Int?
     private var sequence: UInt64 = 0
     private var phase: String?
+    private var projectionJSON: Data?
+    var showsStop: Bool { DrawingStopAvailability.visible(running: running, projection: projectionJSON) }
 
     init(description: String, aspect: Double) { self.description = description; self.aspect = aspect }
 
@@ -47,6 +49,7 @@ final class PhoneDrawingWait {
             guard let next = UInt64(view.sequence), next >= sequence else { return }
             sequence = next
             phase = view.phase
+            projectionJSON = view.projectionJSON
             if let data = view.phoneProcessJSON, let value = try? ExactJSON(data: data) {
                 material = value
                 beforeReview = value["before_review"].string ?? beforeReview

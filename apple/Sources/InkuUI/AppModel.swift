@@ -181,7 +181,8 @@ public final class AppModel {
     public private(set) var isBusy = false
     public private(set) var activeSingleInputMode: String?
     public func singleRunStatusVisible(in tab: String) -> Bool {
-        guard isBusy else { return false }
+        let projection = currentView?.executionID == activeExecutionID ? currentView?.projectionJSON : nil
+        guard DrawingStopAvailability.visible(running: isBusy, projection: projection) else { return false }
         if tab == "image" { return activeSingleInputMode == "image" }
         return tab == "description" && (activeSingleInputMode == "description" || activeSingleInputMode == "ddl")
     }

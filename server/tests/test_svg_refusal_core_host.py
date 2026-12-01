@@ -33,7 +33,7 @@ def test_shared_cases_go_through_server_binding():
             assert answer['next']['kind'] == 'stopped'
 
 
-def test_refusal_keeps_snapshot_then_retry_or_cancel(monkeypatch):
+def test_refusal_keeps_snapshot_and_retries_at_the_same_limit(monkeypatch):
     case = FIXTURE['cases'][0]
     snapshot = case['request']['snapshot']
     payload = {key: value for key, value in case['request']['input']['payload'].items() if key != 'version'}
@@ -53,17 +53,23 @@ def test_refusal_keeps_snapshot_then_retry_or_cancel(monkeypatch):
     assert refused.value.detail == case['expected']
     assert recorded[-1] == case['expected']
     assert run.snapshot() == snapshot
-    assert run.view()['view']['reason'] == 'svg_output_too_large'
+    view = run.view()
+    assert view['view']['reason'] == 'svg_output_too_large'
+    assert view['view']['can_cancel'] is False
+    assert view['view']['can_resume'] is True
+    assert view['view']['log_closed'] is True
+    assert view['next']['kind'] == 'stopped'
+    # A retry under the same unchanged limit is refused again.
+    with pytest.raises(HTTPException) as repeated:
+        run.command(payload)
+    assert repeated.value.detail == case['expected']
+    assert recorded[-1] == case['expected']
+    assert run.snapshot() == snapshot
+    assert run.view()['view']['can_resume'] is True
     limit[0] = 32768
     run.command(payload)
     assert run.view()['rendered']['svg'].startswith('<svg')
     assert 'svg_refusal' not in run.context
-    limit[0] = 1
-    cancelled = new_run()
-    with pytest.raises(HTTPException):
-        cancelled.command(payload)
-    cancelled.command({'tag': 'cancel'})
-    assert cancelled.view()['view']['phase'] == 'cancelled'
 
 
 def test_old_refusal_is_still_read_by_core():

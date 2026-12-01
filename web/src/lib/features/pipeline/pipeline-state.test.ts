@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { compile } from 'svelte/compiler';
+import { render } from 'svelte/server';
 
 import { PipelineApi, PipelineApiError, pipelineDiagnostics, type PipelineView } from './api.ts';
 import { PipelineController } from './controller.ts';
@@ -79,6 +82,28 @@ test('a persisted SVG refusal stops automatic performance and preserves its exac
 	assert.equal(commands, 0);
 	assert.equal(controller.current?.result, null);
 	assert.equal(controller.current?.current_render_refusal, detail);
+});
+
+test('an SVG refusal does not display the interrupted-send cancellation action', async () => {
+	const refusal = view({ next: { kind: 'stopped', cancel_interrupted_send: null, render_required_if_not_present: false },
+		view: { reason: 'svg_output_too_large', message_key: 'svg_output_too_large', reason_stage: null,
+			show_provider_cause: false, display_provider_failure: null, proposal: null, hole_completion_issues: [],
+			can_cancel: false, running: false } });
+	assert.equal(refusal.view?.can_cancel, false);
+	assert.notEqual(refusal.next?.kind, 'cancel_interrupted_send');
+	const page = readFileSync(new URL('../../../routes/+page.svelte', import.meta.url), 'utf8');
+	const status = readFileSync(new URL('../../components/PipelineStatus.svelte', import.meta.url), 'utf8');
+	assert.match(page, /interruptedSend=\{work\.pipelineView\?\.next\?\.kind === 'cancel_interrupted_send'\}/);
+	assert.match(status, /\{#if interruptedSend\}[\s\S]*onCancelInterrupted/);
+	const start = status.indexOf('{#if interruptedSend}');
+	const end = status.indexOf('{/if}', start) + '{/if}'.length;
+	const harness = `<script>let { interruptedSend } = $props(); const onCancelInterrupted = () => {}; const t = () => ({ pipelineInterruptedSend: 'interrupted', pipelineCancelInterruptedSend: 'cancel' });</script>${status.slice(start, end)}`;
+	const code = compile(harness, { generate: 'server', filename: 'pipeline-interruption.svelte' }).js.code
+		.replace(/(['"])svelte\/internal\/server\1/g, JSON.stringify(import.meta.resolve('svelte/internal/server')));
+	const component = (await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))).default;
+	const body = render(component, { props: { interruptedSend: refusal.next?.kind === 'cancel_interrupted_send' } }).body;
+	assert.doesNotMatch(body, /<button|interrupted/);
+	assert.match(render(component, { props: { interruptedSend: true } }).body, /<button[^>]*>cancel<\/button>/);
 });
 
 test('a poll returning HTTP 422 cannot return the preceding successful result', async () => {

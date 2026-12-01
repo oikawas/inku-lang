@@ -46,8 +46,58 @@ fn catalog(input: &Value) -> ResultValue {
     Ok(output)
 }
 
+// PERSIST-DDL-BODY-001 fixes this set; it intentionally excludes U+FEFF
+// and Python's U+001C..U+001F, and never changes the selected text.
+fn has_ddl_body(text: &str) -> bool {
+    text.chars().any(|c| {
+        !matches!(c,
+        '\u{0009}'..='\u{000D}' | '\u{0020}' | '\u{0085}' | '\u{00A0}' | '\u{1680}' |
+        '\u{2000}'..='\u{200A}' | '\u{2028}' | '\u{2029}' | '\u{202F}' | '\u{205F}' | '\u{3000}')
+    })
+}
+
+fn ddl_origin(value: Option<&Value>) -> Result<Option<&str>, String> {
+    match value {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(value)) if value == "legacy_expanded" => Ok(Some(value)),
+        _ => Err("invalid_ddl_source_origin".into()),
+    }
+}
+
+fn select_ddl(file: &Value) -> Result<(Option<String>, Option<String>), String> {
+    if !["ddl", "normalized_ddl", "expanded_ddl"]
+        .iter()
+        .any(|key| file.get(*key).is_some())
+    {
+        return Err("ddl_export_without_ddl".into());
+    }
+    let read = |name: &str| -> Result<Option<&str>, String> {
+        match file.get(name) {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::String(text)) => Ok(Some(text)),
+            _ => Err(format!("invalid_ddl_text:{name}")),
+        }
+    };
+    let ddl = read(if file.get("ddl").is_some() {
+        "ddl"
+    } else {
+        "normalized_ddl"
+    })?;
+    let expanded = read("expanded_ddl")?;
+    let origin = ddl_origin(file.get("ddl_source_origin"))?;
+    if !ddl.is_some_and(has_ddl_body) && expanded.is_some_and(has_ddl_body) {
+        Ok((expanded.map(str::to_owned), Some("legacy_expanded".into())))
+    } else {
+        Ok((ddl.map(str::to_owned), origin.map(str::to_owned)))
+    }
+}
+
 fn ddl_export(request: &Map<String, Value>) -> ResultValue {
-    let ddl = required(request, "ddl")?;
+    let ddl = match request.get("ddl") {
+        Some(value @ (Value::Null | Value::String(_))) => value,
+        _ => return Err("ddl".into()),
+    };
+    let origin = ddl_origin(request.get("ddl_source_origin"))?;
     let language = required(request, "language")?;
     if !["ja", "en"].contains(&language) {
         return Err("language".into());
@@ -69,10 +119,12 @@ fn ddl_export(request: &Map<String, Value>) -> ResultValue {
             plugins.push(json!({"definition":value,"note":summaries.get(index).and_then(Value::as_str).unwrap_or("")}));
         }
     }
-    Ok(
-        json!({"outcome":"ok","file":{"schema":"inku.ddl-export.v2","saijiki":SAIJIKI_ASSET_ID,
-        "language":language,"ddl":ddl,"plugins":plugins,"exported_from":request.get("exported_from").cloned().unwrap_or_else(||json!({}))}}),
-    )
+    let mut file = json!({"schema":"inku.ddl-export.v2","saijiki":SAIJIKI_ASSET_ID,
+        "language":language,"ddl":ddl,"plugins":plugins,"exported_from":request.get("exported_from").cloned().unwrap_or_else(||json!({}))});
+    if let Some(origin) = origin {
+        file["ddl_source_origin"] = json!(origin);
+    }
+    Ok(json!({"outcome":"ok","file":file}))
 }
 
 fn ddl_import(request: &Map<String, Value>) -> ResultValue {
@@ -90,7 +142,7 @@ fn ddl_import(request: &Map<String, Value>) -> ResultValue {
                     .map(|language| language.as_str())
                     .unwrap_or("ja")
             });
-        json!({"outcome":"ok","ddl":text,"language":language,"plugins":[],"names":[],"migrated_edits":null,
+        json!({"outcome":"ok","ddl":text,"ddl_source_origin":null,"language":language,"plugins":[],"names":[],"migrated_edits":null,
             "approximated_words":[],"approximated_definition_reference_count":0})
     };
     let Ok(file) = serde_json::from_str::<Value>(text) else {
@@ -99,13 +151,10 @@ fn ddl_import(request: &Map<String, Value>) -> ResultValue {
     if file["schema"] == "inku.ddl-export.v1" {
         return Err("ddl_export_requires_v2".into());
     }
-    if file["schema"] != "inku.ddl-export.v2" {
+    if file["schema"] != "inku.ddl-export.v2" && file["schema"] != "inku.history_item" {
         return Ok(plain());
     }
-    let mut ddl = file["ddl"]
-        .as_str()
-        .ok_or("ddl_export_without_ddl")?
-        .to_owned();
+    let (mut ddl, origin) = select_ddl(&file)?;
     let fallback = request
         .get("language")
         .and_then(Value::as_str)
@@ -115,9 +164,13 @@ fn ddl_import(request: &Map<String, Value>) -> ResultValue {
         .as_str()
         .filter(|s| ["ja", "en"].contains(s))
         .unwrap_or_else(|| {
-            inku_ddl::resolve_instruction_language(&ddl, Some("auto"), fallback)
-                .map(|lang| lang.as_str())
-                .unwrap_or(fallback)
+            inku_ddl::resolve_instruction_language(
+                ddl.as_deref().unwrap_or(""),
+                Some("auto"),
+                fallback,
+            )
+            .map(|lang| lang.as_str())
+            .unwrap_or(fallback)
         });
     let mut plugins = array(&file, "plugins")?;
     if plugins.len() > 64 {
@@ -163,15 +216,17 @@ fn ddl_import(request: &Map<String, Value>) -> ResultValue {
             locks.push(json!({"qualified_name":entry["qualified_name"],"version":entry["version"],"digest":entry["old_digest"]}));
         }
         let result = ask(
-            json!({"definitions":definitions,"document":{"source":ddl,"language":language,"saijiki":edition,"macro_locks":locks}}),
+            json!({"definitions":definitions,"document":{"source":ddl.as_deref().unwrap_or(""),"language":language,"saijiki":edition,"macro_locks":locks}}),
         )?;
         if result.get("error").is_some() || result["document"].get("error").is_some() {
             return Err("migration_refused".into());
         }
-        ddl = result["document"]["document"]["source"]
+        let migrated_ddl = result["document"]["document"]["source"]
             .as_str()
-            .ok_or("migration_refused")?
-            .into();
+            .ok_or("migration_refused")?;
+        if ddl.is_some() {
+            ddl = Some(migrated_ddl.into());
+        }
         edits = json!(
             result["document"]["edits"]
                 .as_array()
@@ -220,7 +275,14 @@ fn ddl_import(request: &Map<String, Value>) -> ResultValue {
     }
     let mut candidates = Vec::new();
     for (i, item) in plugins.iter_mut().enumerate() {
-        let note = item["note"].as_str().unwrap_or("").to_owned();
+        let note = item[if file["schema"] == "inku.history_item" {
+            "summary"
+        } else {
+            "note"
+        }]
+        .as_str()
+        .unwrap_or("")
+        .to_owned();
         *item = json!({"definition":item["definition"],"note":note});
         candidates.push(json!({"source_id":format!("imported:{i}"),"definition_json":item["definition"].to_string(),"summary":note}));
     }
@@ -247,7 +309,7 @@ fn ddl_import(request: &Map<String, Value>) -> ResultValue {
         ));
     }
     Ok(
-        json!({"outcome":"ok","ddl":ddl,"language":language,"plugins":plugins,"names":names,"migrated_edits":edits,"approximated_words":approximated_words,"approximated_definition_reference_count":approximated_definition_reference_count}),
+        json!({"outcome":"ok","ddl":ddl,"ddl_source_origin":origin,"language":language,"plugins":plugins,"names":names,"migrated_edits":edits,"approximated_words":approximated_words,"approximated_definition_reference_count":approximated_definition_reference_count}),
     )
 }
 
@@ -483,6 +545,26 @@ fn work_plugin_context(request: &Map<String, Value>) -> ResultValue {
             locks.as_array().ok_or("locks")?.clone(),
         )
     };
+    let work_language = match (kind, stored.as_ref()) {
+        ("saved" | "execution", Some(value)) => {
+            let record = if kind == "execution" && value.get("snapshot").is_some() {
+                &value["snapshot"]
+            } else {
+                value
+            };
+            record["config"]["language"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .unwrap_or(language)
+        }
+        ("legacy", Some(value)) => value["metadata"]["instruction_lang_resolved"]
+            .as_str()
+            .or_else(|| value["instruction_lang_resolved"].as_str())
+            .filter(|s| !s.is_empty())
+            .or_else(|| config["language"].as_str().filter(|s| !s.is_empty()))
+            .unwrap_or(language),
+        _ => language,
+    };
     let definitions = array(&config, "definitions")?;
     let summaries = array(&config, "macro_summaries")?;
     let mut locks = locks;
@@ -590,7 +672,7 @@ fn work_plugin_context(request: &Map<String, Value>) -> ResultValue {
         }
     }
     Ok(
-        json!({"outcome":"ok","definitions":definitions,"summaries":summaries,"locks":locks,"compiler":config["compiler"],"enabled":enabled,"disabled":disabled_names,"plugin_names":plugin_names,"diagnostics":diagnostics,"pictures_allowed":pictures}),
+        json!({"outcome":"ok","language":work_language,"definitions":definitions,"summaries":summaries,"locks":locks,"compiler":config["compiler"],"enabled":enabled,"disabled":disabled_names,"plugin_names":plugin_names,"diagnostics":diagnostics,"pictures_allowed":pictures}),
     )
 }
 

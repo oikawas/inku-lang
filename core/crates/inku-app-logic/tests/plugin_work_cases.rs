@@ -35,6 +35,18 @@ fn shared_plugin_work_cases() {
                 case["id"]
             );
         }
+        if case["round_trip"] == true {
+            let imported = ask(json!({"action":"ddl_import","text":answer["file"].to_string()}));
+            assert_eq!(imported["outcome"], "ok", "{}: {imported}", case["id"]);
+            assert_eq!(imported["ddl"], answer["file"]["ddl"]);
+            assert_eq!(
+                imported["ddl_source_origin"],
+                answer["file"]["ddl_source_origin"]
+            );
+            if case["request"]["ddl_source_origin"].is_null() {
+                assert!(answer["file"].get("ddl_source_origin").is_none());
+            }
+        }
     }
 }
 
@@ -153,6 +165,36 @@ fn old_editions_migrate_and_unknown_editions_refuse() {
         let answer = ask(json!({"action":"ddl_import","text":file.to_string()}));
         assert_eq!(answer["outcome"], "ok", "{edition:?}: {answer}");
     }
+}
+
+#[test]
+fn legacy_body_selection_uses_persistence_contract_whitespace() {
+    let contract: Value =
+        serde_json::from_str(include_str!("../../../../persistence/contract.json")).unwrap();
+    let import = |ddl: Value, expanded: &str| {
+        let file = json!({"schema":"inku.ddl-export.v2","saijiki":"inku.saijiki.v4",
+            "ddl":ddl,"expanded_ddl":expanded,"plugins":[]});
+        ask(json!({"action":"ddl_import","text":file.to_string()}))
+    };
+    for codepoint in contract["ddl_body_whitespace_codepoints"]
+        .as_array()
+        .unwrap()
+    {
+        let ch = char::from_u32(codepoint.as_u64().unwrap() as u32).unwrap();
+        let answer = import(json!(ch.to_string()), " expanded\r\n");
+        assert_eq!(answer["ddl"], " expanded\r\n", "U+{:04X}", ch as u32);
+        assert_eq!(answer["ddl_source_origin"], "legacy_expanded");
+    }
+    for ch in [
+        '\u{feff}', '\u{1c}', '\u{1d}', '\u{1e}', '\u{1f}', '\u{200b}',
+    ] {
+        let answer = import(json!(ch.to_string()), "expanded");
+        assert_eq!(answer["ddl"], ch.to_string(), "U+{:04X}", ch as u32);
+        assert!(answer["ddl_source_origin"].is_null());
+    }
+    let answer = import(Value::Null, " \n");
+    assert!(answer["ddl"].is_null());
+    assert!(answer["ddl_source_origin"].is_null());
 }
 
 fn manifest() -> Value {

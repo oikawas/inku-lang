@@ -383,6 +383,8 @@ Render Engine は、`JSON Score + render options + server-owned color metadata` 
 
 同じ口の `ddl_export` は `ddl`・`language`・`definitions`・`summaries`・`locks`・`exported_from` から、lock の名前と版に合う定義を重複なく選んだ `file` を返す。`ddl_import` は `text` と任意の既定 `language` を受け、DDL・plugins・names・移行数を返す。形式外の text はそのまま扱う。定義の検証で一件でも落ちた場合は全体を断り、空の note は取り込み時には空のまま保つ。新しい作品の目録が要約を必要とする時はその語の限定名を補う。既存の `plugin_calls` の入出力は変えない。
 
+`ddl_import` は旧 `inku.history_item` と旧二本文の `inku.ddl-export.v2` も読み、保存契約の固定 Unicode White_Space 集合で本文の有無を判定する。`ddl`（無ければ `normalized_ddl`）に本文があれば優先し、なければ本文のある `expanded_ddl` をそのまま選び、`ddl_source_origin: legacy_expanded` とする。両方に本文がなければ元の `ddl` の null・空文字・空白を保持し、既存の由来も保持する。選択は trim・改行変換・Unicode 正規化を行わない。`ddl_export` は null の DDL を保持し、由来が `legacy_expanded` の時だけ `ddl_source_origin` を書き、それ以外の値は拒否する。`work_plugin_context` は保存・実行中の config の `language`、旧履歴では履歴の解決済み言語または config の言語、新規作品では入力言語を返す。
+
 ### 4.13 正式名と別名
 
 v2 定義は日本語・英語それぞれの主の名と別名を持つ。名は基本語と一致できず、定義内で正規化後に重複できない。v1 の定義は保存済み作品の lock にだけ残る。v1 の digest と保存済み作品の lock は変えない。複数 lock に当たる括弧の名は `plugin_name_ambiguous` とする。

@@ -1,8 +1,5 @@
 """Owner and registration admission before a Vision operation creates images."""
 
-import asyncio
-import time
-
 import httpx
 from fastapi import HTTPException
 
@@ -18,18 +15,20 @@ def chatgpt_vision_error(error: ChatGPTError) -> HTTPException:
 
 
 def prepare_vision_settings(actor: dict, model: str, settings: dict) -> dict:
-    provider, model_id = provider_for_model(model, stage="stage1", settings=settings)
+    provider, model_id = provider_for_model(model, stage="vision", settings=settings, operation="okugaki")
     if provider != "chatgpt":
-        if not _model_offered_to(actor, model, stage="stage1", purpose="vision", settings=settings, operation="vision"):
+        if not _model_offered_to(actor, model, stage="vision", purpose="vision", settings=settings, operation="okugaki"):
             raise HTTPException(status_code=403, detail=MODEL_NOT_OFFERED_DETAIL)
         return settings
-    from ..chatgpt_models import offered
-    from ..chatgpt_provider import catalog, pin, transport_error
+    from ..chatgpt_provider import pin, transport_error
+    from ..model_settings import chatgpt_routing_context, chatgpt_routing_error, send_target
     try:
         profile_id, generation = pin(actor["id"])
-        models = asyncio.run(catalog(actor["id"], profile_id, generation, time.monotonic() + 15))
-        if not offered(models, model_id, "vision"):
-            raise ChatGPTError("chatgpt_model_not_offered")
+        context = chatgpt_routing_context(actor["id"], profile_id=profile_id, generation=generation, invalid_response=True)
+        target = send_target(f"chatgpt:{model_id}", stage="vision", settings=settings,
+                             operation="okugaki", sign_in=context)
+        if not target["offered"]:
+            raise ChatGPTError(chatgpt_routing_error(target.get("reason")))
         return {**settings, "chatgpt_owner_id": actor["id"], "chatgpt_profile_id": profile_id,
                 "chatgpt_generation": generation}
     except ChatGPTError as error:

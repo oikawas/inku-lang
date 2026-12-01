@@ -104,4 +104,6 @@ test('drawing readiness distinguishes unpublished models, missing keys, sign-in 
  assert.equal(modelReadiness('ready', [...groups, {id:'chatgpt', label:'ChatGPT', models:[{id:'example', label:'example', qualified_id:'chatgpt:example'}]}] as ProviderGroup[], 'chatgpt:example', true, true), null);
  assert.deepEqual(modelReadiness('ready', groups, 'missing:example', true, false), {kind:'unavailable',action:'choose'});
  assert.deepEqual(modelReadiness('ready', [], '', false, false), {kind:'no_models_user',action:null});
+ const unavailable = [{id:'custom', label:'Custom', models:[{id:'x', label:'x', qualified_id:'custom:x', routing_available:false, routing_reason:'provider_url_invalid'}]}] as ProviderGroup[];
+ assert.deepEqual(modelReadiness('ready', unavailable, 'custom:x', true, false), {kind:'unavailable',action:'choose'});
 });

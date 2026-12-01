@@ -16,7 +16,7 @@ from typing import Any
 import httpx
 
 from .api_core.common import _resolved_default_model
-from .model_settings import connection_for, provider_for_model
+from .model_settings import chatgpt_routing_context, chatgpt_routing_error, connection_for, normalize_user_model_settings, provider_for_model, send_target
 from .provider_limits import provider_slot
 from . import provider_wire
 from .provider_observation import ProviderObservationError, ProviderObservationStore
@@ -122,18 +122,23 @@ class SingleAttemptProvider:
                 raise TimeoutError
             stage = "stage2" if action["tag"] == "complete_visible_ddl_holes" else "stage1"
             model_ref = self.options.stage2_model if stage == "stage2" else self.options.stage1_model
-            if self.options.settings_normalized:
-                from .model_settings import normalize_user_model_settings
-                defaults = normalize_user_model_settings(self.options.settings, providers=self.options.settings.get("providers", {}))
-                provider_id, model = provider_for_model(model_ref, stage=stage, settings=self.options.settings,
-                                                        normalized_user=defaults, normalized_settings=self.options.settings)
-            else:
-                provider_id, model = provider_for_model(model_ref, stage=stage, settings=self.options.settings)
+            normalized = self.options.settings if self.options.settings_normalized else None
+            defaults = normalize_user_model_settings(self.options.settings, providers=self.options.settings.get("providers", {}))
+            route_args = dict(stage=stage, settings=self.options.settings, normalized_settings=normalized,
+                              normalized_user=defaults, operation="pipeline", effect=action["tag"])
+            provider_id, model = provider_for_model(model_ref, **route_args)
             self._target = (provider_id, model)
             if provider_id == "chatgpt":
                 from .chatgpt_provider import request, transport_error
                 if not self.options.chatgpt_owner or not self.options.chatgpt_profile or self.options.chatgpt_generation is None:
                     raise ChatGPTError("chatgpt_profile_required")
+                sign_in = chatgpt_routing_context(self.options.chatgpt_owner, profile_id=self.options.chatgpt_profile,
+                                                   generation=self.options.chatgpt_generation)
+                target = send_target(model_ref, sign_in=sign_in, stage=stage, settings=self.options.settings,
+                                     normalized_settings=normalized, user_settings=defaults,
+                                     operation="pipeline", effect=action["tag"])
+                if not target["offered"]:
+                    raise ChatGPTError(chatgpt_routing_error(target.get("reason")))
                 try:
                     response = asyncio.run(request(
                         self.options.chatgpt_owner, self.options.chatgpt_profile, self.options.chatgpt_generation,
@@ -150,8 +155,8 @@ class SingleAttemptProvider:
                 except httpx.TransportError:
                     raise transport_error("unavailable") from None
             else:
-                connection = (connection_for(provider_id, self.options.settings, normalized_settings=self.options.settings)
-                              if self.options.settings_normalized else connection_for(provider_id, self.options.settings))
+                connection = (connection_for(provider_id, self.options.settings, normalized_settings=normalized)
+                              if normalized is not None else connection_for(provider_id, self.options.settings))
                 if connection["requires_api_key"] and not connection.get("api_key"):
                     self.failure_detail = "credentials_unavailable"
                     raise ValueError("provider credentials unavailable")

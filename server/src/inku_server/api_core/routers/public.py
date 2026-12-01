@@ -216,9 +216,22 @@ def api_models(actor: dict = Depends(_current_user)) -> ModelSettingsResponse:
         chatgpt_available = True
         profile_id, generation = pin(actor["id"])
         models = [model for model in saved_publication(actor["id"], profile_id, generation)["models"] if model["enabled"]]
+        from ...model_settings import routing_context
+        providers, keys = routing_context(settings)
+        sign_in = {"connected": True, "eligible": True, "owner": actor["id"], "active_owner": actor["id"],
+                   "profile_id": profile_id, "active_profile_id": profile_id, "generation": generation,
+                   "active_generation": generation, "models": models}
+        choices = {}
+        for purpose in ("llm", "vision"):
+            response = core_catalog("model_choices", host="server", providers=providers, keys=keys,
+                                    stage="stage1" if purpose == "llm" else "vision",
+                                    operation="pipeline" if purpose == "llm" else "vision_advice",
+                                    effect="generate_normalized_ddl", user_settings=actor.get("model_settings") or {},
+                                    sign_in=sign_in, language="en")
+            choices[purpose] = {row["id"] for row in response["groups"].get("chatgpt", {}).get("models", []) if row["offered"]}
         drawing, vision = (
             sign_in_provider_groups(target, [{"service": "chatgpt",
-                                              "models": [model for model in models if purpose in model["purposes"]]}])
+                                              "models": [model for model in models if model["id"] in choices[purpose]]}])
             for purpose, target in (("llm", drawing), ("vision", vision))
         )
     except (ChatGPTError, ValueError, KeyError):
@@ -433,6 +446,11 @@ def _generate_demo_instruction(seed_phrase: str, *, model: str | None, lang: str
         deadline = time.monotonic() + timeout
         try:
             profile_id, generation = pin(owner_id)
+            from ...model_settings import chatgpt_routing_context, chatgpt_routing_error, send_target
+            context = chatgpt_routing_context(owner_id, profile_id=profile_id, generation=generation)
+            target = send_target(model, stage="stage1", settings=settings, operation="demo", sign_in=context)
+            if not target["offered"]:
+                raise ChatGPTError(chatgpt_routing_error(target.get("reason")))
             answer = asyncio.run(request(
                 owner_id, profile_id, generation, model_id, action, deadline, 512 * 1024,
                 purpose="llm", transport=transport, images=[],
@@ -482,7 +500,7 @@ def api_demo_instruction(req: DemoInstructionBody, actor: dict = Depends(_curren
     # The personal connection checks the pinned registration and publication
     # inside request(), returning its typed refusal instead of a generic 403.
     if resolved[0] != "chatgpt" and not _model_offered_to(
-        actor, req.model, stage="stage1", purpose="llm", settings=settings, resolved=resolved,
+        actor, req.model, stage="stage1", purpose="llm", settings=settings, resolved=resolved, operation="demo",
     ):
         raise HTTPException(status_code=403, detail=MODEL_NOT_OFFERED_DETAIL)
     instruction_lang = _resolve_instruction_lang(

@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Path
-from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 from ...limits import (
     BYTES_PER_MARK,
     LIMIT_ABSOLUTE_MAX,
@@ -415,6 +415,13 @@ class ProviderRateLimitsPatch(BaseModel):
 
 
 class ModelProviderPatch(BaseModel):
+    @field_validator("base_url", "default_base_url")
+    @classmethod
+    def validate_common_url(cls, value: str | None) -> str | None:
+        if value and not core_catalog("url_valid", url=value)["valid"]:
+            raise ValueError("URL must not contain userinfo, query, or fragment")
+        return value
+
     label: str | None = Field(
         default=None,
         description="Display name of the provider; omit to leave it unchanged",

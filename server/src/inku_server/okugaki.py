@@ -273,9 +273,9 @@ def _vision_chat(
     images: list[str],
     settings: dict[str, Any],
 ) -> str:
-    provider, model_id = provider_for_model(model, stage="stage1", settings=settings)
+    provider, model_id = provider_for_model(model, stage="vision", settings=settings, operation="okugaki")
     connection = vision_connection(provider, settings)
-    check_vision_access(connection, model_id)
+    check_vision_access(connection, model_id, settings=settings)
     if "invariant_prompt" in request:
         instruction = str(request["invariant_prompt"])
     elif language == "ja":

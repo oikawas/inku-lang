@@ -136,6 +136,7 @@ def _chatgpt(monkeypatch, purposes):
 
     monkeypatch.setattr(chatgpt_provider, "CredentialStore", Store)
     monkeypatch.setattr(chatgpt_provider, "check_session", lambda *args: {})
+    monkeypatch.setattr(chatgpt_provider, "pin", lambda owner: ("profile", 1))
 
     async def catalog(*args, **kwargs):
         return [{"id": "sight", "enabled": True, "purposes": purposes}]

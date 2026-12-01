@@ -8,7 +8,6 @@ from pathlib import Path
 from fastapi import HTTPException
 from ..build_info import build_number
 from ..languages import SUPPORTED_INSTRUCTION_LANGS, normalize_instruction_lang, resolve_instruction_lang
-from ..model_settings import model_is_offered, provider_for_model
 from ..verified_model_catalog import core_catalog
 from .. import db as _db
 from .deps import _logger
@@ -141,15 +140,22 @@ def _model_offered_to(actor: dict | None, model_ref: str | None, *, stage: str, 
     it -- or named a model no provider lists -- still reached the provider, on
     the server's account.
     """
-    provider_id, model_id = resolved or provider_for_model(model_ref or None, stage=stage, settings=settings)
-    if provider_id == "chatgpt":
-        if actor is None or (operation, purpose) not in (("pipeline", "llm"), ("vision", "vision")):
+    from ..model_settings import chatgpt_routing_context, send_target
+    reference = f"{resolved[0]}:{resolved[1]}" if resolved else model_ref
+    kwargs = {"stage": stage, "settings": settings, "normalized_settings": normalized_settings,
+              "operation": {"vision": "vision_advice", None: "pipeline"}.get(operation, operation),
+              "effect": "write_image_ddl" if purpose == "vision" else "generate_normalized_ddl"}
+    target = send_target(reference, **kwargs)
+    if target["provider"] == "chatgpt":
+        if actor is None:
             return False
-        from ..chatgpt_provider import offered
-        return offered(actor["id"], model_id, purpose=purpose,
-                       profile_id=settings.get("chatgpt_profile_id"), generation=settings.get("chatgpt_generation"))
+        sign_in = chatgpt_routing_context(actor["id"], profile_id=settings.get("chatgpt_profile_id"),
+                                          generation=settings.get("chatgpt_generation"))
+        target = send_target(reference, sign_in=sign_in, **kwargs)
+        return target["offered"]
+    if (target.get("reason") in {"provider_selection_required", "provider_not_found", "provider_url_invalid", "provider_configuration_invalid"}
+            or (target.get("connection") is not None and not target["connection"].get("base_url"))):
+        return False
     if actor is not None and _db.has_permission_group(actor, "admins"):
         return True
-    if normalized_settings is None:
-        return model_is_offered(provider_id, model_id, settings, purpose=purpose)
-    return model_is_offered(provider_id, model_id, settings, purpose=purpose, normalized_settings=normalized_settings)
+    return target["offered"]

@@ -1100,6 +1100,8 @@ Continuationはreintroduced head、subject marker / determiner、predicateの正
 
 ### 12.5 描画とVisionのモデル
 
+Server は送信ごとに現在の設定から `send_target` を求め、DB と環境変数の鍵の有無だけを渡す。モデル一覧の対象は `model_choices` に従う。候補の公開判定では管理者が通常 provider の非公開モデルを試せる例外を Server に残し、ChatGPT の本人・登録・公開状態は例外なく確認する。URL の共通検査に加えた Server 固有の scheme やネットワーク先の制限はない。
+
 共有 core の `model_catalog` は既存の口に `send_target`・`model_choices`・`initial_model_selection`・`url_valid` を追加する。`send_target` と `model_choices` の `host` は `server`・`swift`・`android`、`stage` は `stage1`・`stage2`・`vision`。`operation` は `pipeline`（`effect` に core の provider effect tag）・`vision_advice`・`okugaki`・`demo`・`camera`・`camera_observation`・`model_inspection`（`inspection_kind` は `text`／`image`）。用途は core が操作と effect から決める。Android の `camera` は写真から描く道で、選ぶモデルに LLM と Vision の両用途を要求する。`camera_observation` はそれとは別の写真の観察で、プランは使わない。プランはデモでは Server のみ、画像のモデル検査では Android のみ使用できる。Android は奥書を持たず、モデル比較の描画は pipeline として扱う。host は API key の有無だけを `keys` の provider ID ごとの真偽値として渡し、鍵そのものを渡さない。
 
 `providers` は ID をキーとする object で、各行は任意の `id`（指定時はキーと同じ）・`label`・`kind`・`base_url`・`default_base_url`・`active`・`requires_api_key`・`rate_limits`・`models`・`enabled_models` を持つ。`models` は少なくとも `id` を持つ object の配列で、用途や評価も持てる。`enabled_models` は model ID から真偽値への object。鍵要否が無い組み込みは定義の値、利用者追加は false とする。同時実行の上限は既存の `provider_concurrency` と同じ組み込み定義から取り、定義がなければ 0 とする。未導入や退役の prefix と sign-in の名も参照の分割では認識するが、bare 名の所有に sign-in を入れない。`user_settings` の段別 `*_provider`・`*_model` は曖昧または未指定の参照の落ち先。`sign_in` は本人の `connected`・`eligible`、固定した `owner`・`profile_id`・`generation`、現在の `active_owner`・`active_profile_id`・`active_generation`、本人の公開 `models`（各 `id`・`enabled`・`purposes`）を渡す。core は固定値と現在値の一致を確かめる。host は本人確認と保存を受け持つ。

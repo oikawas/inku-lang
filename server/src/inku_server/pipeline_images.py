@@ -163,7 +163,7 @@ class PendingImages:
 def review_drawing(binding, snapshot: dict, render: dict, *, owner: str) -> tuple[dict, str] | None:
     """Use the core's pending review canvas and the work's actual paint settings."""
     from inku_analysis.rasterizer import svg_to_png
-    from .api_core.rendering import _generated_svg_limit_bytes, _render_capacity, _validate_generated_svg
+    from .api_core.rendering import _generated_svg_limit_bytes, _render_capacity
 
     draw = getattr(binding, "image_review_svg", None)
     if not callable(draw):
@@ -176,7 +176,6 @@ def review_drawing(binding, snapshot: dict, render: dict, *, owner: str) -> tupl
         if not isinstance(answer.get("svg"), str):
             return None
         svg = answer["svg"]
-        _validate_generated_svg(svg, limit)
         png = svg_to_png(svg, width=int(payload["width"]), height=int(payload["height"]))
     with Image.open(BytesIO(png)) as raster:
         if raster.size != (payload["width"], payload["height"]):

@@ -54,6 +54,34 @@ def test_image_review_waits_for_capacity_and_records_timeout(monkeypatch):
         service.close()
 
 
+@pytest.mark.parametrize("measured", ["final", "intermediate"])
+def test_image_review_core_svg_refusal_stays_undrawn(monkeypatch, measured):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    from inku_server.api_core import rendering
+
+    answers = []
+    def image_review_svg(_snapshot, request):
+        answers.append(json.loads(request))
+        return json.dumps({"error": "svg_output_too_large", "limit_bytes": 5,
+                           "measured": measured, "message": "too large"}).encode()
+    binding = SimpleNamespace(image_review_svg=image_review_svg)
+    snapshot = {"action": {"payload": {"width": 2, "height": 2}}}
+    run = SimpleNamespace(owner_id="owner", context={}, image_data={}, snapshot=lambda: snapshot,
+                          view=lambda: {"execution_id": "run"})
+    monkeypatch.setattr(rendering, "_generated_svg_limit_bytes", lambda: 5)
+    monkeypatch.setattr(rendering, "_render_capacity", lambda _: nullcontext())
+    service = PipelineService(binding, None, config_for=None, provider_for=None, render_for=None,
+                              max_workers=1, max_effect_steps=1, max_retained_runs=1,
+                              image_review_options=lambda *_: {})
+    try:
+        assert service._image_review(run, {"identity": "a"}) == {"tag": "image_review_undrawn", "identity": "a"}
+        assert answers == [{"max_svg_bytes": 5}]
+        assert run.image_data == {}
+    finally:
+        service.close()
+
+
 def _file(format="PNG", size=(80, 40), *, exif=None):
     data = BytesIO()
     Image.new("RGB", size, (210, 30, 40)).save(data, format=format, **({"exif": exif} if exif else {}))

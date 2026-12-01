@@ -44,9 +44,12 @@ def _generated_svg_limit_bytes() -> int:
     return normalize_svg_limit_mib(settings.get(SVG_LIMIT_FIELD)) * SVG_MIB
 
 
-def _validate_generated_svg(svg: str, limit_bytes: int) -> None:
-    if len(svg.encode("utf-8")) > limit_bytes:
-        raise HTTPException(status_code=422, detail={
+def _generated_svg_refusal(answer: object) -> HTTPException | None:
+    if isinstance(answer, dict) and answer.get("error") == "svg_output_too_large":
+        limit_bytes = answer.get("limit_bytes")
+        if type(limit_bytes) is not int or limit_bytes < 0:
+            return None
+        return HTTPException(status_code=422, detail={
             "code": "generated_svg_too_large",
             "limit_mib": limit_bytes / SVG_MIB,
             "limit_bytes": limit_bytes,
@@ -236,6 +239,13 @@ def _render_refusals_as_422():
         yield
     except ValueError as error:
         message = str(error)
+        try:
+            answer = json.loads(message)
+        except (ValueError, TypeError):
+            answer = None
+        refusal = _generated_svg_refusal(answer)
+        if refusal is not None:
+            raise refusal from error
         if not message.startswith(_RENDER_REFUSAL_PREFIX):
             raise
         reason = message[len(_RENDER_REFUSAL_PREFIX):]
@@ -299,7 +309,6 @@ def _render_score_svg(
             wild=wild,
             max_svg_bytes=svg_limit,
         ).svg
-        _validate_generated_svg(svg, svg_limit)
     return svg, resolved_catalog_id, color_source, limits_source
 
 
@@ -503,7 +512,6 @@ def _render_with_metadata(
             wild=wild,
             max_svg_bytes=svg_limit,
         )
-        _validate_generated_svg(result.svg, svg_limit)
     _render_warnings(result.metadata, "render")
     return result.svg, {**render_metadata, **result.metadata}
 

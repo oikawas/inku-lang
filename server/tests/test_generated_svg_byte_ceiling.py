@@ -157,15 +157,15 @@ def test_a_full_server_retry_wakes_when_a_slot_is_released(monkeypatch):
     assert len(tries) == 2
 
 
-def test_byte_boundary_multibyte_and_production_units():
+@pytest.mark.parametrize("measured", ["final", "intermediate"])
+def test_core_refusal_maps_to_existing_http_contract(measured):
     assert limits.SVG_LIMIT_DEFAULT_MIB * limits.SVG_MIB == 12_582_912
     assert limits.SVG_LIMIT_MIN_MIB * limits.SVG_MIB == 1_048_576
     assert limits.SVG_LIMIT_MAX_MIB * limits.SVG_MIB == 33_554_432
-    rendering._validate_generated_svg("日", 3)
-    with pytest.raises(HTTPException) as refused:
-        rendering._validate_generated_svg("日a", 3)
-    assert refused.value.status_code == 422
-    assert refused.value.detail["limit_bytes"] == 3
+    answer = {"error": "svg_output_too_large", "limit_bytes": 3, "measured": measured, "message": "too large"}
+    refusal = rendering._generated_svg_refusal(answer)
+    assert refusal.status_code == 422
+    assert refusal.detail == {"code": "generated_svg_too_large", "limit_mib": 3 / limits.SVG_MIB, "limit_bytes": 3}
 
 
 def test_accepted_raw_svg_is_unchanged_and_runtime_policy_is_not_serialized(monkeypatch):
@@ -256,13 +256,15 @@ def test_intermediate_refusal_is_stored_without_rewriting_the_fact(tmp_path):
 
 
 @pytest.mark.parametrize("common", ["_render_score_svg", "_render_with_metadata"])
-def test_legacy_common_paths_refuse_before_return_and_use_same_runtime_limit(monkeypatch, common):
+@pytest.mark.parametrize("measured", ["final", "intermediate"])
+def test_legacy_common_paths_refuse_before_return_and_use_same_runtime_limit(monkeypatch, common, measured):
     calls = []
 
     class Engine:
         def render(self, _score, **kwargs):
             calls.append(kwargs)
-            return SimpleNamespace(svg="日本", metadata={})
+            raise ValueError(json.dumps({"error": "svg_output_too_large", "limit_bytes": 5,
+                                         "measured": measured, "message": "too large"}))
 
     monkeypatch.setattr(rendering, "_render_capacity", lambda _owner: nullcontext())
     monkeypatch.setattr(rendering, "_generated_svg_limit_bytes", lambda: 5)
@@ -276,6 +278,7 @@ def test_legacy_common_paths_refuse_before_return_and_use_same_runtime_limit(mon
         else:
             rendering._render_with_metadata(object(), {"render_color_map": {}, "render_seed": 1})
     assert refused.value.detail["code"] == "generated_svg_too_large"
+    assert refused.value.detail["limit_bytes"] == 5
     assert calls[0]["max_svg_bytes"] == 5
 
 
@@ -285,7 +288,7 @@ def test_stored_display_is_exact_but_fresh_history_profile_is_checked(monkeypatc
     monkeypatch.setattr(history._db, "readable_history_fields", lambda *_: {"svg": stored_svg, "render_hash": None})
 
     def refuse(*_, **__):
-        rendering._validate_generated_svg(stored_svg, 5)
+        raise rendering._generated_svg_refusal({"error": "svg_output_too_large", "limit_bytes": 5})
 
     monkeypatch.setattr(history, "_render_score_svg", refuse)
     assert history.api_history_svg("work", profile="display", actor={"id": "author"}).body == stored_svg.encode()
@@ -340,7 +343,8 @@ def test_async_refusal_is_422_after_cache_eviction_and_restore(tmp_path):
         service.close()
 
 
-def test_compact_replay_checks_before_hash_or_result_projection(monkeypatch):
+@pytest.mark.parametrize("measured", ["final", "intermediate"])
+def test_compact_replay_checks_before_hash_or_result_projection(monkeypatch, measured):
     binding = SimpleNamespace(
         render_saved=lambda _: b"unused old binding",
         canvas_registry={"registry": {"formats": [{"id": "square", "width_units": 1, "height_units": 1}]}},
@@ -349,7 +353,8 @@ def test_compact_replay_checks_before_hash_or_result_projection(monkeypatch):
 
     def render_saved(_payload, limit):
         seen.append(limit)
-        return b'{"svg":"","metadata":{}}', "日本"
+        return json.dumps({"error": "svg_output_too_large", "limit_bytes": limit,
+                           "measured": measured, "message": "too large"}).encode(), None
 
     binding.render_saved_with_svg_limit = render_saved
     effect = object.__new__(ProductPipelineEffects)
@@ -366,6 +371,7 @@ def test_compact_replay_checks_before_hash_or_result_projection(monkeypatch):
     with pytest.raises(HTTPException) as refused:
         effect.replay("author", {"score": {"instructions": []}}, None)
     assert refused.value.status_code == 422
+    assert refused.value.detail == {"code": "generated_svg_too_large", "limit_mib": 5 / limits.SVG_MIB, "limit_bytes": 5}
     assert seen == [5]
     assert hash_calls == []
 

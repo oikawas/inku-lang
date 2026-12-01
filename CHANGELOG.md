@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Server: SVG final size and intermediate output budget refusals now come from the shared core, retaining the existing size-limit response. Image review continues to report an undrawn result.
+
 - Swift: drawing logs now open even when they contain older execution records.
 
 - Android: saved-work facts, inherited records, and decisions when editing an active instruction now follow the shared core. A DDL child of an image work retains its image label and input provenance; changes to plugin definitions or compiler policy create a child.

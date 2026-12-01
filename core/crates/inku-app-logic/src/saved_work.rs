@@ -206,6 +206,7 @@ fn dispatch(input: &[u8]) -> Check<Value> {
             let envelope: Value = serde_json::from_slice(&output).map_err(|_| invalid("output"))?;
             Ok(json!({"outcome":"ok","envelope":envelope,"svg":svg}))
         }
+        "edit_decision" => crate::edit_decision::answer(&request).map_err(invalid),
         "pipeline_view" => {
             let raw = request.get("snapshot").ok_or_else(|| invalid("snapshot"))?;
             let snapshot: inku_pipeline::machine::PipelineSnapshot = match raw {
@@ -616,7 +617,70 @@ fn read_bytes(request: &Map<String, Value>, name: &str) -> Check<Value> {
 
 fn read(request: &Map<String, Value>) -> Check<Value> {
     let context = read_bytes(request, "bytes")?;
-    Ok(json!({"outcome":"ok","context":context}))
+    let mut answer = json!({"outcome":"ok","context":context});
+    if let Some(kind) = text(request, "derivation_kind") {
+        let table: Value =
+            serde_json::from_slice(&inku_pipeline::composition_rules::composition_rules_json(
+                br#"{"action":"derivation_kinds"}"#,
+            ))
+            .expect("the composition table is JSON");
+        let info = table["kinds"]
+            .as_array()
+            .and_then(|items| items.iter().find(|item| item["kind"] == kind))
+            .ok_or_else(|| invalid("derivation_kind"))?;
+        let history = request.get("history").and_then(Value::as_object);
+        let mut inherited = Map::new();
+        for key in [
+            "completion_ranges",
+            "laws_layers",
+            "laws_basis",
+            "config",
+            "render",
+        ] {
+            inherited.insert(key.into(), context.get(key).cloned().unwrap_or(Value::Null));
+        }
+        let reads_description = info["reads_description"] == true;
+        for key in ["image_ddl", "image_provenance"] {
+            inherited.insert(
+                key.into(),
+                if reads_description {
+                    Value::Null
+                } else {
+                    context
+                        .get(key)
+                        .cloned()
+                        .or_else(|| history.and_then(|h| h.get(key).cloned()))
+                        .unwrap_or(Value::Null)
+                },
+            );
+        }
+        for key in [
+            "title",
+            "render_seed",
+            "render_wild",
+            "composition_seed",
+            "instruction_lang_requested",
+            "instruction_lang_resolved",
+            "ui_lang",
+            "catalog_id",
+            "render_color_catalog_id",
+            "render_color_map",
+            "render_canvas_aspect_id",
+            "render_canvas_aspect",
+            "catalog_mode",
+            "interpretation_seed",
+            "seed_text",
+        ] {
+            inherited.insert(
+                key.into(),
+                history
+                    .and_then(|h| h.get(key).cloned())
+                    .unwrap_or(Value::Null),
+            );
+        }
+        answer["inherit"] = Value::Object(inherited);
+    }
+    Ok(answer)
 }
 
 // ---------------------------------------------------------------------------

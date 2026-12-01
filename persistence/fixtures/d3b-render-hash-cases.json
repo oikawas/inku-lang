@@ -1,0 +1,161 @@
+{
+  "schema": "inku.d3b-render-hash-cases.v1",
+  "cases": [
+    {
+      "id": "real-image-performance",
+      "performance": {
+        "score": {
+          "background": "yellow",
+          "canvas": {
+            "aspect": "a4",
+            "declared_ratio": {
+              "height_units": 1277,
+              "width_units": 883
+            },
+            "fit": "contain",
+            "ground": null
+          },
+          "instructions": [
+            {
+              "angle_end": null,
+              "angle_start": null,
+              "arrangement": {
+                "center": null,
+                "cluster_count": null,
+                "color_cycle": [],
+                "cols": null,
+                "count": 1,
+                "density": "none",
+                "fade": "none",
+                "group_size": 1,
+                "jitter": 0.0,
+                "layout": "horizontal",
+                "margin": 0.0,
+                "path": "none",
+                "preserve_space": false,
+                "radius": null,
+                "resolved": {
+                  "anchor": {
+                    "kind": "numeric",
+                    "point": [
+                      0.3,
+                      0.7
+                    ]
+                  },
+                  "count_origin": {
+                    "kind": "explicit"
+                  },
+                  "domain": [
+                    1.0,
+                    1.4462061155152888
+                  ],
+                  "first_instance_ordinal": 0,
+                  "ordinal_scheme": "source_member_then_instance_v1",
+                  "owner": {
+                    "instruction_index": 0,
+                    "kind": "source_instruction"
+                  },
+                  "recipe": {
+                    "kind": "place"
+                  }
+                },
+                "rhythm_spacing": "none",
+                "rows": null
+              },
+              "at": null,
+              "carve_depth": null,
+              "center": [
+                0.3,
+                0.7
+              ],
+              "color": "red",
+              "color_hint": null,
+              "filled": true,
+              "from": null,
+              "mode": "additive",
+              "note": null,
+              "position": null,
+              "primitive": "circle",
+              "radius": 0.05,
+              "relation": null,
+              "rotation": null,
+              "sides": null,
+              "size": null,
+              "style": "solid",
+              "surface": null,
+              "thinness": null,
+              "to": null,
+              "variation": null,
+              "weight": "pen"
+            }
+          ],
+          "presence": null,
+          "resource_policy": {
+            "accounting_id": "inku.resource-accounting.v1",
+            "hard_policy": {
+              "budget": {
+                "maximum": {
+                  "anchor_instances": 400,
+                  "fill_instances": 400,
+                  "logical_objects": 400,
+                  "maximum_per_template_primitive_marks": 240,
+                  "maximum_resolved_count": 2000,
+                  "object_templates": 64,
+                  "placement_instances": 400,
+                  "primitive_marks": 400,
+                  "template_nodes": 512,
+                  "transform_instances": 400
+                }
+              },
+              "identity": "pipeline-fixture.v1"
+            },
+            "operational_budget": {
+              "maximum": {
+                "anchor_instances": 400,
+                "fill_instances": 400,
+                "logical_objects": 400,
+                "maximum_per_template_primitive_marks": 240,
+                "maximum_resolved_count": 2000,
+                "object_templates": 64,
+                "placement_instances": 400,
+                "primitive_marks": 400,
+                "template_nodes": 512,
+                "transform_instances": 400
+              }
+            }
+          },
+          "version": "0.10.0"
+        },
+        "options": {
+          "canvas": {
+            "height": 1024.0,
+            "width": 724.0
+          },
+          "canvas_aspect_id": "a4",
+          "catalog_id": "default",
+          "composition_seed": "17",
+          "error_policy": "omit_and_continue",
+          "render_seed": "7",
+          "resolved_color_map": {
+            "black": "#111111",
+            "blue": "#2c3e91",
+            "gray": "#888888",
+            "green": "#2f6b3a",
+            "orange": "#a95a00",
+            "purple": "#583a84",
+            "red": "#a2342a",
+            "white": "#ffffff",
+            "yellow": "#a18308"
+          },
+          "svg_profile": "display",
+          "wild": false
+        },
+        "metadata": {
+          "render_engine_id": "default",
+          "render_engine_version": "104"
+        }
+      },
+      "expected": "rh3:f140d1454a3e9b8960dd23d53083d14c006ecc364cca0d3a69b3ea18b61b61e8"
+    }
+  ]
+}

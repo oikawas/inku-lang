@@ -52,6 +52,46 @@ fn server_export_for_the_same_locked_work() {
 }
 
 #[test]
+fn server_nonempty_work_contexts_and_author_redraw_rule() {
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../../../persistence/fixtures/plugin-work-host-context.json"
+    ))
+    .unwrap();
+    assert_eq!(fixture["schema"], "inku.plugin-work-host-context.v1");
+    let base = &fixture["base"];
+    for case in fixture["cases"].as_array().unwrap() {
+        let kind = case["work_kind"].as_str().unwrap();
+        let mut context = base["context"].clone();
+        if let Some(digest) = case["lock_digest"].as_str() {
+            context["document"]["macro_locks"][0]["digest"] = json!(digest);
+        }
+        let mut request = json!({"action":"work_plugin_context","work_kind":kind,"language":"ja",
+            "disabled_packages":case["disabled_packages"]});
+        match kind {
+            "saved" => request["context_bytes"] = json!(context.to_string()),
+            "execution" => request["snapshot_bytes"] = json!(context.to_string()),
+            "legacy" => request["legacy_bytes"] = json!(r#"{"metadata":{}}"#),
+            _ => panic!("unknown fixture work kind"),
+        }
+        if let Some(draw_kind) = case["draw_kind"].as_str() {
+            request["draw_kind"] = json!(draw_kind);
+        }
+        if kind == "legacy" || case["draw_kind"] == "description" {
+            request["manifest"] = base["manifest"].clone();
+        }
+        let mut expected = base["expected"].clone();
+        for (key, value) in case["expected_overrides"].as_object().unwrap() {
+            expected[key] = value.clone();
+        }
+        let answer = ask(request);
+        assert_eq!(answer["outcome"], "ok", "{}: {answer}", case["id"]);
+        for (key, value) in expected.as_object().unwrap() {
+            assert_eq!(&answer[key], value, "{}: {key}", case["id"]);
+        }
+    }
+}
+
+#[test]
 fn locked_definitions_are_exported_once_and_imported_as_a_whole() {
     let (definition, lock) = bundled_word();
     let exported = ask(
@@ -151,24 +191,30 @@ fn imported_winner_reports_content_difference_and_duplicates_refuse() {
         "../../../../persistence/fixtures/plugin-work-host-catalog.json"
     ))
     .unwrap();
-    let case = &fixture["cases"][0];
-    let (mut definition, _) = bundled_word();
-    definition["version"] = case["input"]["version"].clone();
-    let answer = ask(
-        json!({"action":"work_plugin_context","work_kind":"new","language":"en","manifest":manifest(),
-        "imported":[{"definition":definition,"note":""}]}),
-    );
-    assert_eq!(answer["outcome"], "ok", "{answer}");
-    assert_eq!(answer["diagnostics"], case["expected"]["diagnostics"]);
-    assert_eq!(answer["summaries"][0], case["expected"]["summary"]);
-    assert_eq!(
-        answer["locks"][0]["qualified_name"],
-        case["expected"]["qualified_name"]
-    );
-    let file = json!({"schema":"inku.ddl-export.v2","saijiki":"inku.saijiki.v4","ddl":"x",
-        "plugins":[{"definition":definition},{"definition":definition}]});
-    assert_eq!(
-        ask(json!({"action":"ddl_import","text":file.to_string()}))["outcome"],
-        "refused"
-    );
+    for case in fixture["cases"].as_array().unwrap() {
+        let (mut definition, _) = bundled_word();
+        definition["version"] = case["input"]["version"].clone();
+        if let Some(changes) = case["input"]["definition_changes"].as_object() {
+            for (key, value) in changes {
+                definition[key] = value.clone();
+            }
+        }
+        let answer = ask(
+            json!({"action":"work_plugin_context","work_kind":"new","language":"en","manifest":manifest(),
+            "imported":[{"definition":definition,"note":""}]}),
+        );
+        assert_eq!(answer["outcome"], "ok", "{answer}");
+        assert_eq!(answer["diagnostics"], case["expected"]["diagnostics"]);
+        assert_eq!(answer["summaries"][0], case["expected"]["summary"]);
+        assert_eq!(
+            answer["locks"][0]["qualified_name"],
+            case["expected"]["qualified_name"]
+        );
+        let file = json!({"schema":"inku.ddl-export.v2","saijiki":"inku.saijiki.v4","ddl":"x",
+            "plugins":[{"definition":definition},{"definition":definition}]});
+        assert_eq!(
+            ask(json!({"action":"ddl_import","text":file.to_string()}))["outcome"],
+            "refused"
+        );
+    }
 }

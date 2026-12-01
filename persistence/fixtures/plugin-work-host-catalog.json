@@ -9,6 +9,15 @@
         "qualified_name": "Nature.YoungLeaves",
         "summary": "Nature.YoungLeaves"
       }
+    },
+    {
+      "id": "imported-not-installed",
+      "input": {"bundle":"Nature.leaves","word_index":0,"version":"9.0.0","note":"","language":"en","maximum_entries":64,"definition_changes":{"namespace":"Example","id":"Lantern","names":{"ja":["灯籠"],"en":["lanterns"]}}},
+      "expected": {
+        "diagnostics":[{"source_id":"imported","qualified_name":"Example.Lantern","disposition":"used","reason":"imported_plugin_not_installed","warnings":[],"findings":[]}],
+        "qualified_name":"Example.Lantern",
+        "summary":"Example.Lantern"
+      }
     }
   ]
 }

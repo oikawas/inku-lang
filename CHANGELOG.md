@@ -14,10 +14,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Swift: model routing, availability and choices now follow the shared core, including per-stage defaults for older model references.
 
-- Server and Web: Redrawing from a selected work's description no longer offers disabled plugins in the new DDL. DDL import refuses the whole file if any plugin definition is invalid.
-
-- Web: DDL can now be imported from older work JSON, including v2 exports that contain only `expanded_ddl`.
-
 - Android: Android now uses shared core decisions for drawing and image model targets and choices. It explains an unavailable model or connection before sending. Saved bare names published only by the plan are migrated to preserve their previous target. On-device model ordering and URL restrictions remain in place.
 
 - Server: the history DDL rehearsal now checks startup and restart after subsequent registered migrations.
@@ -885,6 +881,12 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.448 (2026-12-01 / Build 1524)
+
+- Server and Web: Redrawing from a selected work's description no longer offers disabled plugins in the new DDL. DDL import refuses the whole file if any plugin definition is invalid.
+
+- Web: DDL can now be imported from older work JSON, including v2 exports that contain only `expanded_ddl`.
 
 ## v2.15.447 (2026-12-01 / Build 1523)
 

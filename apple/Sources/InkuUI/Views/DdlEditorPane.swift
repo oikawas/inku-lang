@@ -225,7 +225,7 @@ struct PluginCallPreview: View {
                 if !note.isEmpty { Text(note).inkuFont(11) }
                 let example = language == "en" ? (word?.exampleEnglish ?? call.exampleEnglish) : (word?.exampleJapanese ?? call.exampleJapanese)
                 if let example, !example.isEmpty { Text(example).inkuFont(11) }
-                if let word, word.previewData != nil || word.previewURL != nil {
+                if call.pictureAllowed, let word, word.previewData != nil || word.previewURL != nil {
                     SaijikiPreviewView(svg: nil, imageURL: word.previewURL, imageData: word.previewData, renderer: model.renderer).frame(width: 180, height: 80)
                 }
             } else {

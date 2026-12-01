@@ -50,31 +50,21 @@ struct DDLPackageMigrationTests {
         let lock: ExactJSON = .object(["qualified_name": identity["qualified_name"], "version": identity["version"], "digest": identity["old_digest"]])
         let request: ExactJSON = .object(["definitions": .array([]), "document": .object(["source": .string("｛若葉｝。"), "language": .string("ja"), "macro_locks": .array([lock]), "saijiki": .string("inku.saijiki.v2")])])
         let response = InkuCore.migrateSaijikiV2(request.data)
-        let recovered = try ExactJSON(data: response)["document"]["recovered_definitions"].array
-        #expect(recovered?.count == 1)
+        let recovered = try #require(ExactJSON(data: response)["document"]["recovered_definitions"].array)
+        #expect(recovered.count == 1)
+        let definition = try #require(recovered.first?["definition"])
         let file: ExactJSON = .object(["schema": .string("inku.ddl-export.v2"), "language": .string("ja"), "ddl": .string("｛若葉｝。"), "plugins": .array([])])
-        var call = 0
         let result = try DDLPackageImport.parse(file.data) { input in
-            call += 1
-            return call == 1 ? InkuCore.migrateSaijikiV2(input) : response
+            #expect(input["action"].string == "ddl_import")
+            return .object(["ddl": .string("｛若葉｝。"), "language": .string("ja"),
+                "plugins": .array([.object(["definition": definition, "note": .string("")])]),
+                "names": .array([.string("若葉")]), "migrated_edits": .integer(0),
+                "approximated_words": .array([]), "approximated_definition_reference_count": .integer(1)])
         }
-        #expect(call == 2)
         #expect(result.plugins.count == 1)
-        #expect(result.plugins.first?.definition == recovered?.first?["definition"])
+        #expect(result.plugins.first?.definition == definition)
         #expect(result.plugins.first?.note == "")
-        var answer = try #require(JSONSerialization.jsonObject(with: response) as? [String: Any])
-        var doc = try #require(answer["document"] as? [String: Any])
-        var recoveredRows = try #require(doc["recovered_definitions"] as? [[String: Any]])
-        recoveredRows[0]["approximated_refs"] = ["$.body[0].fields.continuity"]
-        doc["recovered_definitions"] = recoveredRows
-        answer["document"] = doc
-        let responseWithReference = try JSONSerialization.data(withJSONObject: answer)
-        var replayCall = 0
-        let replay = try DDLPackageImport.parse(file.data) { input in
-            replayCall += 1
-            return replayCall == 1 ? InkuCore.migrateSaijikiV2(input) : responseWithReference
-        }
-        #expect(replay.approximatedDefinitionReferenceCount == 1)
+        #expect(result.approximatedDefinitionReferenceCount == 1)
     }
 
     @Test func legacyPackageMigratesBundledDefinitionBeforeResolvingCatalog() throws {

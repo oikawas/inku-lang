@@ -379,6 +379,20 @@ public actor PipelineHost {
         return try SavedPerformance.core(request).requiredObject("context")
     }
 
+    /// Supply stored material without decoding its plugin fields in the host.
+    public func pluginSavedContextBytes(workID: String) async throws -> Data {
+        guard let bytes = try await database.performanceContext(workID: workID) else {
+            throw HostError("saved_performance_context_unavailable")
+        }
+        return bytes
+    }
+
+    public func pluginExecutionSnapshotBytes(executionID: String) async throws -> Data {
+        let driver = try await acquireExecution(executionID)
+        defer { releaseExecution(executionID) }
+        return await driver.pluginSnapshotBytes()
+    }
+
     /// Ordinary replay compares SVGs without creating an execution, history row or lineage child.
     public func prepareReplayComparison(work: SavedWork) async throws -> ReplayComparisonSnapshot {
         try Task.checkCancellation()
@@ -895,6 +909,7 @@ actor AsyncGate {
 }
 
 private actor ExecutionDriver {
+    func pluginSnapshotBytes() -> Data { state.snapshot }
     let database: InkuDatabase
     let transport: any ProviderTransport
     let credentials: any CredentialStore

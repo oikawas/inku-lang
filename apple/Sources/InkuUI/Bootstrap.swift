@@ -101,7 +101,6 @@ public struct PluginWord: Identifiable, Sendable {
 struct Bootstrap: @unchecked Sendable {
     private let catalogRecords: [[String: Any]]
     private let registry: [String: Any]
-    private let macroSources: [String: Any]
     let saijiki: [SaijikiCategory]
     let saijikiBundles: [SaijikiBundle]
     let pluginWords: [PluginWord]
@@ -140,7 +139,6 @@ struct Bootstrap: @unchecked Sendable {
         }
         catalogRecords = records
         registry = try Self.object(InkuCore.canvasRegistry)
-        macroSources = try Self.object(resource("macro-sources"))
         let vocabulary = try Self.object(resource("saijiki"))
         guard vocabulary["asset_id"] as? String == SaijikiEdition.current,
               let bundleRecords = vocabulary["bundles"] as? [[String: Any]], !bundleRecords.isEmpty,
@@ -338,14 +336,13 @@ struct Bootstrap: @unchecked Sendable {
         let description = description.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace)
         let authoring: GenerationAuthoring = inputMode == "ddl"
             ? .directDDL(source) : .description(description, autoCatalog: catalogMode == "auto", sketch: sketch)
+        let pluginState = try pluginWorkContext(language: language, settings: settings, importedPlugins: saved == nil && inputMode == "ddl" ? importedPlugins : [])
         var request = GenerationRequest(authoring: authoring, configuration: config.data,
             renderOptions: options.data, clipPolicy: rendered["clip"].data,
             models: settings.models, providers: settings.providers, renderColorMaps: colorMaps.mapValues(\.data),
             description: description, parentWorkID: parentWorkID,
             derivationKind: derivationKind,
-            disabledPluginNames: pluginWords.filter {
-                $0.packageID.map { settings.plugins?.disabledPackageIDs.contains($0) == true } ?? false
-            }.map(\.id) + Array(settings.plugins?.disabledPackageIDs ?? []),
+            disabledPluginNames: (pluginState["disabled"].array ?? []).compactMap(\.string),
             provenance: GenerationProvenance(ddlVersion: productReference.versions["ddlSpec"],
                 ddlEngineVersion: productReference.versions["ddlEngine"],
                 build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
@@ -367,24 +364,47 @@ struct Bootstrap: @unchecked Sendable {
         configuration["macro_summaries"] = .array(entries.map { $0["summary"] })
     }
 
+    func pluginWorkContext(language: String, settings: HostSettings, kind: String = "new", bytes: Data? = nil,
+                           importedPlugins: [ImportedMacroDefinition] = []) throws -> ExactJSON {
+        let packages: [ExactJSON] = installedPluginPackages.filter { !$0.rejected }.map { package in
+            let words: [ExactJSON] = package.words.map { word in
+                let primary = word[language == "en" ? "note_en" : "note_ja"].string ?? ""
+                let fallback = word[language == "en" ? "note_ja" : "note_en"].string ?? ""
+                return .object(["definition": word["definition"], "summary": .string(primary.isEmpty ? fallback : primary)])
+            }
+            return .object(["id": .string(package.id), "words": .array(words)])
+        }
+        var request: ExactJSON = .object(["action": .string("work_plugin_context"), "work_kind": .string(kind),
+            "language": .string(language), "packages": .array(packages),
+            "disabled_packages": .array((settings.plugins?.disabledPackageIDs ?? []).sorted().map(ExactJSON.string)),
+            "imported": .array(importedPlugins.map { .object(["definition": $0.definition, "note": .string($0.note)]) })])
+        if let bytes {
+            guard let text = String(data: bytes, encoding: .utf8) else { throw HostError("plugin_context_invalid") }
+            request[kind == "execution" ? "snapshot_bytes" : "context_bytes"] = .string(text)
+        }
+        if kind == "new" {
+            request["manifest"] = .object(["kind": .string("ddl"), "language": .string(language),
+                "catalog": .object(["id": .string("default"), "mode": .string("fixed")]),
+                "render_seed": .string("0"), "composition_read": .bool(true), "route": .string("stages"), "reads_images": .bool(false)])
+        }
+        return try PluginWorkCore.call(request)
+    }
+
     func macroCatalogValue(language: String, settings: HostSettings = .init(), importedPlugins: [ImportedMacroDefinition] = []) throws -> ExactJSON {
-        var request = macroSources
-        request["language"] = language
-        let disabled = settings.plugins?.disabledPackageIDs ?? []
-        request["bundled_packages"] = (macroSources["bundled_packages"] as? [String] ?? []).filter { !disabled.contains($0) }
-        request["legacy"] = []
-        var exact = try ExactJSON(data: Self.bytes(request))
-        let installed = installedPluginPackages.filter { !disabled.contains($0.id) }.flatMap { $0.candidateWords(language: language) }
-        exact["canonical"] = .array(importedPlugins.enumerated().map { $0.element.canonicalCandidate(index: $0.offset) }
-                                    + (exact["canonical"].array ?? []) + installed)
-        let output = try ExactJSON(data: InkuCore.resolveMacroCatalog(exact.data))
+        let context = try pluginWorkContext(language: language, settings: settings, importedPlugins: importedPlugins)
+        let definitions = context["definitions"].array ?? [], summaries = context["summaries"].array ?? []
+        let canonical: [ExactJSON] = definitions.enumerated().map { index, value in
+            .object(["source_id": .string("work:\(index)"), "definition_json": .string(value.text),
+                     "summary": index < summaries.count ? summaries[index] : .string("")])
+        }
+        let request: ExactJSON = .object(["maximum_entries": .integer(max(1, definitions.count)), "language": .string(language),
+            "canonical": .array(canonical), "legacy": .array([]), "bundled_packages": .array([])])
+        var output = try ExactJSON(data: InkuCore.resolveMacroCatalog(request.data))
         guard output["schema"].string == "inku.macro-catalog-resolution.v1", output["error"] == .null else {
             throw HostError(output["error"].string ?? "macro_catalog_invalid")
         }
-        let diagnostics = output["diagnostics"].array ?? []
-        guard !diagnostics.contains(where: { $0["reason"].string == "catalog_entry_limit" || $0["source_id"].string?.hasPrefix("imported:") == true && $0["disposition"].string == "omitted" }) else {
-            throw HostError("imported_macro_catalog_incomplete")
-        }
+        output["diagnostics"] = context["diagnostics"]
+        output["locks"] = context["locks"]
         return output
     }
 

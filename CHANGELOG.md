@@ -10,6 +10,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Android: work plugin context and DDL export and import now follow the shared core. Files with an invalid definition are rejected in full, and an empty note stays empty on import.
 
+- Swift: work plugin contexts and portable DDL import and export now follow the shared core. Diagnostics identify imported definitions that differ from installed definitions or are not installed. Older `inku.history_item` files and v2 packages containing only expanded DDL can also be imported; imported names are displayed in the DDL body's language.
+
 - Swift: model routing, availability and choices now follow the shared core, including per-stage defaults for older model references.
 
 - Server and Web: Redrawing from a selected work's description no longer offers disabled plugins in the new DDL. DDL import refuses the whole file if any plugin definition is invalid.

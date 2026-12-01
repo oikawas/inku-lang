@@ -4,6 +4,12 @@
 
 On macOS and iOS, the shared core's `send_target` determines the model target and availability for each stage and operation, and `model_choices` provides model choices. The host passes only whether an API key is present, never the key itself. It resolves the target again after settings or sign-in state changes. Older unqualified references fall back to the core's per-stage defaults. Swift retains its service-card ordering. The core's `model_rows` reads fetched model IDs and names. URLs must satisfy both the core and OS rules; the ATS allowance for LAN HTTP remains. The ChatGPT plan cannot generate demo descriptions.
 
+## 2026-12-01 Work plugin context and DDL
+
+The shared core's `work_plugin_context` supplies plugin definitions, locks, availability, diagnostics and picture eligibility for new, saved and running works. Saved contexts and running snapshots are passed as stored bytes. Swift reads installed packages and owns picture locations. Diagnostics identify imported definitions that differ from installed definitions or are not installed. The shared core's `ddl_export` and `ddl_import` assemble and validate portable DDL. An import with any invalid definition is refused as a whole. Exports use Saijiki v4; imports with no edition, v2 or v3 migrate to v4.
+
+Older `inku.history_item` files and v2 packages containing only `expanded_ddl` are imported according to the core's selection; imported names follow the language of the DDL body. DDL export preserves null and the legacy source origin.
+
 ## 2026-11-26 Saved work contexts and DB v13
 
 Step 2c migrates saved work contexts to the shared core's `inku.saved-work-context.v1` format. It checks saved contexts in DB v12 and rewrites effect ACK and imported-work contexts into the shared core format. If any records are refused, the migration is refused and a report is retained. The completed migration is recorded by `migration-v13.sql` and the identifier `swift-v13-saved-work-context`. The current Swift physical schema version is defined by `hosts.swift.schema_version` in [`persistence/contract.json`](../persistence/contract.json). Later statements that describe v10 as current are historical.

@@ -14,7 +14,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, ValidationError
 
 from .color_catalogs import color_catalogs, get_color_catalog, render_color_map_for_catalog
-from .macro_catalog import explain_plugin_diagnostics, resolve_new_work_macro_catalog
+from .macro_catalog import resolve_new_work_macro_catalog
 from .pipeline_candidate import CandidateHostError, PipelineBinding, _bytes
 from .pipeline_provider import ProviderOptions, SingleAttemptProvider, provider_stage_record, resolved_drawing_model
 from .pipeline_settings import PipelineSettings, select_canvas
@@ -186,38 +186,6 @@ def sketch_request_for(kind: str, options: dict) -> dict:
     if text:
         return {"mode": "supplied", "text": text}
     return {"mode": options.get("sketch") or "off"}
-
-
-def sketch_result(record: dict | None) -> dict:
-    """Saved sketch columns from what the sketch did in this run."""
-    if record is None:
-        return {"sketch_text": None, "sketch_grain": None, "sketch_state": "off"}
-    state = record.get("state")
-    if state in {"supplemented", "supplied"} and record.get("text"):
-        return {"sketch_text": record["text"], "sketch_grain": None, "sketch_state": "supplemented"}
-    if state == "not_needed":
-        return {"sketch_text": None, "sketch_grain": None, "sketch_state": "not_needed"}
-    return {"sketch_text": None, "sketch_grain": None, "sketch_state": "fallback"}
-
-
-def title_result(record: dict | None) -> dict:
-    """The automatic title, when this run wrote one. Without the key, a child
-    takes its parent's title when it is saved."""
-    if record and record.get("state") == "generated" and record.get("text"):
-        return {"title": record["text"]}
-    return {}
-
-
-def reading_result(record: dict) -> dict:
-    """Saved sketch columns from read and draw's reading (SPEC §12.6.7).
-
-    A reading read or supplied is the work's sketch text, which the author edits
-    and draws again from; a run without one saves none.
-    """
-    state = record.get("reading_state")
-    if state in {"read", "supplied"} and record.get("reading_text"):
-        return {"sketch_text": record["reading_text"], "sketch_grain": None, "sketch_state": "supplemented"}
-    return {"sketch_text": None, "sketch_grain": None, "sketch_state": "fallback" if state == "fallback" else "off"}
 
 
 _USAGE_COUNTS = ("input_tokens", "output_tokens", "cached_input_tokens")
@@ -709,114 +677,62 @@ class ProductPipelineEffects:
         from . import db
         db.require_background_write()
         from .api_core.common import _build_number
-        from .api_core.rendering import _output_prefix, _render_warnings, _submit_history_artifact_save, _SRGB_COLOR_PROFILE
+        from .api_core.rendering import _output_prefix, _render_warnings, _submit_history_artifact_save
         from .api_core.thumbnails import submit_thumbnail_build
         from .layer_versions import DDL_ENGINE_VERSION, DDL_VERSION
 
-        score = snapshot["delivery"]["score"]
-        document = snapshot["document"]
+        from .macro_catalog import _installed_plugin_names, installed_plugin_name_entries
+
         settings = context["host_options"]
         performance = context["performance_options"]
-        compiler = snapshot["delivery"]["compiler_options"]
-        catalog_id = compiler["host"]["resolved_catalog_id"]
-        catalog = get_color_catalog(catalog_id)
-        catalog_name = catalog["name"] if catalog is not None else context.get("parent_catalog_name") or catalog_id
-        catalog_sub = catalog["sub"] if catalog is not None else context.get("parent_catalog_sub") or ""
         metrics = context.get("metrics", {})
-        render_metadata = rendered["metadata"]
-        registry = self.binding.canvas_registry
-        canvas = next(entry for entry in registry["registry"]["formats"] if entry["id"] == performance["canvas_aspect_id"])
-        maxima = compiler["operational_resource_budget"]["maximum"]
-        limits = {"max_expanded_primitives": maxima["primitive_marks"],
-                  "max_expanded_per_instruction": maxima["maximum_per_template_primitive_marks"],
-                  "schema_count_max": maxima["maximum_resolved_count"], "max_instructions": maxima["object_templates"]}
-        result = {
-            "description": context["committed_description"], "ddl": document["source"],
-            "score": score, "svg": rendered["svg"], "stage1_model": settings["stage1_model"], "stage2_model": settings["stage2_model"],
-            "elapsed_stage1_ms": _stage1_elapsed_ms(metrics), "elapsed_stage2_ms": metrics.get("stage2", 0),
-            "elapsed_total_ms": sum(metrics.values()), **usage_result(context.get("provider_usage") or {}), "thinking": None,
-            **sketch_result(snapshot.get("sketch")),
-            **title_result(snapshot.get("title")),
-            "ddl_version": DDL_VERSION, "ddl_engine_version": DDL_ENGINE_VERSION,
-            "render_build_number": _build_number(), "render_engine_id": render_metadata["render_engine_id"],
-            "render_engine_version": render_metadata["render_engine_version"], "catalog_id": catalog_id,
-            "render_color_catalog_id": catalog_id, "render_color_catalog_name": catalog_name,
-            "render_color_catalog_sub": catalog_sub, "render_color_map": performance["resolved_color_map"],
-            "render_color_profile": dict(_SRGB_COLOR_PROFILE),
-            "render_canvas_aspect": canvas["id"], "render_canvas_aspect_id": canvas["id"],
-            "render_canvas_aspect_ratio": canvas["width_units"] / canvas["height_units"],
-            "render_seed": int(settings["render_seed"]), "render_wild": performance["wild"],
-            "composition_seed": None if compiler["composition_seed"] is None else int(compiler["composition_seed"]),
-            "instruction_lang_requested": settings["instruction_lang"], "instruction_lang_resolved": settings["instruction_lang_resolved"],
-            "ui_lang": settings.get("ui_lang"), "render_limits": limits,
-            "render_limits_source": context.get("render_limits_source"),
-            "pipeline_variation_id": snapshot["variation_id"], "pipeline_revision": snapshot["authority"]["revision"],
-        }
-        description_ddl = snapshot.get("description_ddl")
-        if snapshot.get("catalog_reading") is not None:
-            result["catalog_reading"] = deepcopy(snapshot["catalog_reading"])
-        if description_ddl is not None:
-            # The work keeps its record with its config (the history link); the
-            # reading stands where a sketch does, so the author reads and edits it there.
-            result.update(description_ddl=deepcopy(description_ddl), **reading_result(description_ddl),
-                          elapsed_read_and_draw_ms=metrics.get("read_and_draw", 0))
-        image_ddl = snapshot.get("image_ddl") or context.get("image_ddl")
-        if image_ddl is not None:
-            result.update(image_ddl=deepcopy(image_ddl), image_provenance=context.get("image_provenance", ""),
-                          elapsed_image_ms=metrics.get("image", 0))
-        if context.get("input_kind") == "description":
-            route = settings.get("route") or "stages"
-            result.update(
-                draw_route=route,
-                sketch_requested="0" if context["sketch_request"].get("mode") == "off" else "1",
-                # With a plan always passes the composition, laws and colors.
-                composition_requested="1" if route == "stages" or settings.get("composition") == "on" else "0",
-            )
-        from .verified_model_catalog import core_catalog
-        options_record = {**result, "catalog_mode": settings.get("catalog_mode"),
-                          "render_wild": "1" if result["render_wild"] else "0"}
-        result["draw_options"] = core_catalog("options_of_work", record=options_record)["options"]
-        result["render_hash"] = db.render_hash_for_item({**result, "input": result["description"]})
-        result["render_hash_short"] = db.render_hash_short(result["render_hash"])
-        result["render_diagnostics"] = render_metadata.get("execution")
-        result["resource_execution"] = render_metadata.get("resource_execution")
-        pipeline_diagnostics = {
-            "upstream_diagnostics": snapshot["delivery"]["upstream_diagnostics"],
-            "downstream_diagnostics": snapshot["delivery"]["downstream_diagnostics"],
-            "resource_omissions": snapshot["delivery"]["resource_omissions"],
-            "relation_omissions": snapshot["delivery"]["relation_omissions"],
-            "render_diagnostics": result["render_diagnostics"],
-            "resource_execution": result["resource_execution"],
-        }
-        # Kept with the work only when the core raised any, so a work without
-        # warnings saves the diagnostics it always did.
+        render_metadata = dict(rendered["metadata"])
         warnings = _render_warnings(render_metadata, "pipeline performance")
-        if warnings:
-            result["render_warnings"] = pipeline_diagnostics["render_warnings"] = warnings
-        work_plugins: list[str | dict[str, str]] = []
-        for item in (snapshot.get("config") or {}).get("definitions") or []:
-            if not isinstance(item, dict) or not isinstance(item.get("namespace"), str):
-                continue
-            identifier = item.get("id") or item.get("heading")
-            if not isinstance(identifier, str):
-                continue
-            qualified = f"{item['namespace']}.{identifier}"
-            if item.get("schema") == "inku.macro-definition.v2":
-                import unicodedata
-                names = item.get("names") or {}
-                for language in ("ja", "en"):
-                    for name in names.get(language) or []:
-                        if isinstance(name, str):
-                            visible = " ".join(unicodedata.normalize("NFKC", name).lower().split())
-                            work_plugins.append({"name": visible, "qualified_name": qualified})
-            else:
-                work_plugins.extend([qualified, *[f"{item['namespace']}.{alias}" for alias in item.get("aliases") or []
-                                                  if isinstance(alias, str)]])
-        pipeline_diagnostics["plugin_diagnostics"] = explain_plugin_diagnostics(
-            self.binding, document["source"], pipeline_diagnostics["upstream_diagnostics"], work_plugins
-        )
-        result["compiler_outcome"] = snapshot["delivery"]["outcome"]
-        result["pipeline_diagnostics"] = pipeline_diagnostics
+        render_metadata["render_warnings"] = warnings
+        catalog_id = snapshot["delivery"]["compiler_options"]["host"]["resolved_catalog_id"]
+        catalog = get_color_catalog(catalog_id)
+        parent = settings.get("lineage_parent_node_id")
+        if parent is None and context.get("parent_legacy_history_id"):
+            items = db.get_items(owner, [context["parent_legacy_history_id"]])
+            parent = items[0].get("lineage_node_id") if items else None
+        enabled, disabled = _installed_plugin_names()
+        row_input = {
+            "host_options": settings, "performance_options": performance,
+            "render_metadata": render_metadata, "metrics": metrics,
+            "provider_usage": context.get("provider_usage") or {},
+            "input_kind": context.get("input_kind"),
+            "committed_description": context["committed_description"],
+            "image_ddl": context.get("image_ddl"), "image_provenance": context.get("image_provenance"),
+            "sketch_request": context.get("sketch_request"),
+            "render_limits_source": context.get("render_limits_source"),
+            "interpretation_seed": context.get("interpretation_seed"), "seed_text": context.get("seed_text"),
+            "has_parent": bool(parent), "derivation_kind": context.get("derivation_kind"),
+            "plugin_context": {"enabled": enabled, "disabled": disabled,
+                               "plugin_names": installed_plugin_name_entries()},
+        }
+        render_context = {"canvas": performance["canvas"], "clip": self.manifest["render"]["clip"]}
+        store = VariationAuthorityStore(db.engine)
+        built = store.build_history_context(snapshot=snapshot, context=context,
+                                            pipeline_diagnostics=None, render=render_context,
+                                            row_input=row_input)
+        facts = built["row_facts"]
+        pipeline_diagnostics = facts["pipeline_diagnostics"]
+        # The context and row carry exactly the same diagnostics. Both builds
+        # happen before the database row is written.
+        built = store.build_history_context(snapshot=snapshot, context=context,
+                                            pipeline_diagnostics=pipeline_diagnostics,
+                                            render=render_context, row_input=row_input)
+        result = {**facts, "description": context["committed_description"],
+                  "svg": rendered["svg"], "elapsed_total_ms": sum(metrics.values()),
+                  "thinking": None, "ddl_version": DDL_VERSION, "ddl_engine_version": DDL_ENGINE_VERSION,
+                  "render_build_number": _build_number(),
+                  "render_color_catalog_name": catalog["name"] if catalog is not None else context.get("parent_catalog_name") or catalog_id,
+                  "render_color_catalog_sub": catalog["sub"] if catalog is not None else context.get("parent_catalog_sub") or ""}
+        inherited = context.get("core_inherit")
+        if inherited is not None and "title" not in result and inherited.get("title") is not None:
+            result["title"] = inherited["title"]
+        result["render_diagnostics"] = pipeline_diagnostics["render_diagnostics"]
+        result["resource_execution"] = pipeline_diagnostics["resource_execution"]
         compiler_channels = ("upstream_diagnostics", "downstream_diagnostics")
         _logger.info(
             "pipeline_compiler_outcome %s",
@@ -858,26 +774,22 @@ class ProductPipelineEffects:
         if at is None:
             at = int(time.time() * 1000)
         item_id = str(uuid.uuid4())
-        parent = settings.get("lineage_parent_node_id")
-        if parent is None and context.get("parent_legacy_history_id"):
-            items = db.get_items(owner, [context["parent_legacy_history_id"]])
-            parent = items[0].get("lineage_node_id") if items else None
         item_values = {
             **result, "id": item_id, "user_id": owner, "at": at,
-            "input": settings.get("history_input") if settings.get("history_input") is not None else result["description"],
+            "input": facts["input"],
             "output_path": str(_output_prefix(owner, item_id, at)),
-            "source_text": settings.get("history_source_text") if settings.get("history_source_text") is not None else result["description"],
+            "source_text": facts["source_text"],
             "elapsed_ms": result["elapsed_total_ms"], "idempotency_key": idempotency,
             "catalog_mode": settings["catalog_mode"], "display_label": settings.get("history_display_label"),
             "batch_line_number": settings.get("batch_line_number"), "batch_run_id": settings.get("batch_run_id"),
             "lineage_parent_node_id": parent,
-            "derivation_kind": (settings.get("derivation_kind") or ("ddl_edit" if context.get("derivation_kind") in {"legacy_ddl_fork", "variation_ddl_fork"} else "description_edit")) if parent else None,
+            "derivation_kind": facts["derivation_kind"],
             "derivation_metadata": settings.get("derivation_metadata", {}),
         }
         store = VariationAuthorityStore(db.engine)
         actor = db._actor_of(owner)
         with db.SessionLocal.begin() as session:
-            item = db.add_item(item_values, session=session, actor=actor)
+            item = db.add_item(item_values, session=session, actor=actor, row_facts=facts)
             if item.get("_idempotent_replay"):
                 link = store.history_link(owner, item["id"], connection=session.connection())
                 if link is None or link["variation_id"] != snapshot["variation_id"] or link["revision"] != snapshot["authority"]["revision"]:
@@ -887,7 +799,7 @@ class ProductPipelineEffects:
                                snapshot=snapshot, context=context,
                                pipeline_diagnostics=pipeline_diagnostics,
                                render={"canvas": performance["canvas"], "clip": self.manifest["render"]["clip"]},
-                               connection=session.connection())
+                               built_context=built, connection=session.connection())
             if not item.get("_idempotent_replay") and settings.get("count_generation") is not False:
                 result["user_generation_count"] = db.increment_user_generation_count(owner, session=session)
         result.update({"history_id": item["id"], "history_at": item["at"], "draw_options": item["draw_options"],

@@ -75,12 +75,21 @@ def test_a_sketch_request_belongs_to_one_description_operation() -> None:
 
 
 def test_saved_columns_say_what_the_sketch_did() -> None:
-    from inku_server.pipeline_product import sketch_result
+    import copy
+    import json
+    from pathlib import Path
+    from inku_server.saved_work import saved_work
 
-    assert sketch_result(None) == {"sketch_text": None, "sketch_grain": None, "sketch_state": "off"}
-    assert sketch_result({"state": "supplemented", "always": False, "text": "広い湿原。"}) == {
-        "sketch_text": "広い湿原。", "sketch_grain": None, "sketch_state": "supplemented",
-    }
-    assert sketch_result({"state": "supplied", "always": False, "text": "葦の列。"})["sketch_state"] == "supplemented"
-    assert sketch_result({"state": "not_needed", "always": False, "text": None})["sketch_state"] == "not_needed"
-    assert sketch_result({"state": "fallback", "always": False, "text": None})["sketch_state"] == "fallback"
+    path = Path(__file__).resolve().parents[2] / "persistence/fixtures/d3b-row-cases.json"
+    request = json.loads(path.read_text())["cases"][0]["request"]
+    for sketch, state, text in [
+        (None, "off", None),
+        ({"state": "supplemented", "always": False, "text": "広い湿原。"}, "supplemented", "広い湿原。"),
+        ({"state": "supplied", "always": False, "text": "葦の列。"}, "supplemented", "葦の列。"),
+        ({"state": "not_needed", "always": False, "text": None}, "not_needed", None),
+        ({"state": "fallback", "always": False, "text": None}, "fallback", None),
+    ]:
+        row = copy.deepcopy(request)
+        row["snapshot"]["sketch"] = sketch
+        facts = saved_work(row)["row_facts"]
+        assert (facts["sketch_state"], facts["sketch_text"], facts["sketch_grain"]) == (state, text, None)

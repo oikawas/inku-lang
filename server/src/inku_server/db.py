@@ -1310,7 +1310,7 @@ def _normalize_session_user(user: dict) -> dict:
     return user
 
 
-def add_item(item: dict, *, session=None, actor=None) -> dict:
+def add_item(item: dict, *, session=None, actor=None, row_facts=None) -> dict:
     return _history.HistoryWriter(
         session_factory=SessionLocal,
         actor_of_fn=_actor_of,
@@ -1322,7 +1322,7 @@ def add_item(item: dict, *, session=None, actor=None) -> dict:
         normalize_canvas_aspect_id_fn=normalize_canvas_aspect_id,
         canvas_aspect_ratio_for_aspect_fn=canvas_aspect_ratio_for_aspect,
         canonical_json_fn=_canonical_json,
-    ).add_item(item, **({"session": session, "actor": actor} if session is not None else {}))
+    ).add_item(item, row_facts=row_facts, **({"session": session, "actor": actor} if session is not None else {}))
 
 
 def record_unread_words(user_id: str, words: list[str], context: str, *, at: int) -> None:

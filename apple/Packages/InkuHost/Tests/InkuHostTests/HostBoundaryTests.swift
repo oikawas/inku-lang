@@ -5,6 +5,28 @@ import InkuPersistence
 @testable import InkuHost
 
 final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
+    func testPhoneSketchPendingDoesNotShowFailure() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-phone-sketch-pending-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let database = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
+        let transport = ImmediateProvider()
+        let host = PipelineHost(database: database, transport: transport, credentials: EmptyCredentials())
+        var request = try fixture(.description("a crane in a marsh", autoCatalog: false, sketch: .on))
+        request.noProviderEffects = true
+        let view = try await host.generate(request, onStarted: nil, phoneProcess: true)
+        let projection = try ExactJSON(data: XCTUnwrap(view.projectionJSON))
+        let material = try ExactJSON(data: XCTUnwrap(view.phoneProcessJSON))
+        XCTAssertEqual(projection["sketch"]["state"].string, "pending")
+        XCTAssertEqual(material["sketch_state"].string, "pending")
+        XCTAssertEqual(material["sketch"], ExactJSON.null)
+        XCTAssertNotEqual(material["sketch_state"].string, "fallback")
+        let saved = try PipelineProjection.savedSketch(projection)
+        XCTAssertNil(saved.state)
+        XCTAssertNil(saved.text)
+        let count = await transport.calls
+        XCTAssertEqual(count, 0)
+    }
+
     // Failure: reading step payloads changes the exact progress/attempt messages.
     func testI732StepReportsMatchBaselineBytes() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-i732-progress-\(UUID())")
@@ -492,6 +514,56 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(rows.count, 2)
     }
 
+    func testUnmarkedRestoredRequestCanSend() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-unmarked-resume-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let db = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
+        let transport = ImmediateProvider()
+        let host = PipelineHost(database: db, transport: transport, credentials: EmptyCredentials())
+        var request = try fixture(.description("a red circle", autoCatalog: false))
+        request.noProviderEffects = true
+        let waiting = try await host.generate(request)
+        let before = await transport.calls
+        XCTAssertEqual(before, 0)
+        let reopened = PipelineHost(database: db, transport: transport, credentials: EmptyCredentials())
+        let result = try await reopened.resume(executionID: waiting.executionID)
+        XCTAssertEqual(result.phase, "completed")
+        XCTAssertNotNil(result.savedWorkID)
+        let after = await transport.calls
+        XCTAssertEqual(after, 1)
+    }
+
+    func testLegacyApprovalThenAuthorCommandCanSend() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-legacy-approval-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let db = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
+        let transport = LegacyApprovalProvider()
+        let host = PipelineHost(database: db, transport: transport, credentials: EmptyCredentials())
+        let waiting = try await host.generate(fixture(.directDDL("scatter ten small orange circles randomly at the bottom right.")))
+        XCTAssertEqual(waiting.phase, "awaiting_patch_approval")
+        let proposal = try ExactJSON(data: XCTUnwrap(waiting.patchProposalJSON))
+        let digest = try proposal.requiredString("proposal_digest")
+        let loaded = try await db.loadExecution(id: waiting.executionID)
+        let stored = try XCTUnwrap(loaded)
+        var wrapper = try XCTUnwrap(JSONSerialization.jsonObject(with: stored.snapshot) as? [String: Any])
+        wrapper.removeValue(forKey: "sendMarkKnown")
+        wrapper.removeValue(forKey: "pendingProviderAction")
+        _ = try await db.compareAndSwapExecution(id: waiting.executionID, expectedRevision: stored.revision,
+                                                  snapshot: JSONSerialization.data(withJSONObject: wrapper))
+        let reopened = PipelineHost(database: db, transport: transport, credentials: EmptyCredentials())
+        let restored = try await reopened.restore(executionID: waiting.executionID)
+        XCTAssertEqual(restored.phase, "awaiting_patch_approval")
+        XCTAssertFalse(restored.interruptedProvider)
+        let approved = try await reopened.perform(executionID: waiting.executionID,
+            command: .approvePatch(expectedRevision: restored.revision, proposalDigest: digest))
+        XCTAssertEqual(approved.phase, "completed")
+        let sent = try await reopened.perform(executionID: waiting.executionID,
+            command: .commitUserDDL(expectedRevision: approved.revision, source: "scatter ten small orange circles randomly at the bottom right."))
+        XCTAssertEqual(sent.phase, "awaiting_patch_approval")
+        let actions = await transport.actions
+        XCTAssertEqual(actions, ["complete_visible_ddl_holes", "complete_visible_ddl_holes"])
+    }
+
     // Failure: a restored paid request is resent, or its late answer revives a cancelled execution.
     func testInterruptedCallAndLateResponseAreNotApplied() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-host-cancel-\(UUID().uuidString)")
@@ -522,6 +594,28 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         XCTAssertTrue(rows.isEmpty)
         let callsAfter = await transport.calls
         XCTAssertEqual(callsAfter, 1)
+    }
+}
+
+private actor LegacyApprovalProvider: ProviderTransport {
+    private(set) var actions: [String] = []
+    func perform(action: Data, models: ModelSelection, providers: [ProviderSettings], credentials: any CredentialStore,
+                 onBytes: @escaping @Sendable (Int) -> Void) async throws -> Data {
+        let value = try ExactJSON(data: action)
+        let tag = try value.requiredString("tag")
+        actions.append(tag)
+        if tag == "complete_visible_ddl_holes" {
+            let message = try ExactJSON(data: Data(try value["payload"]["prompt"].requiredString("message").utf8))
+            guard let hole = message["selected_holes"].array?.first, let id = hole["id"].string,
+                  let source = hole["source"].string else { throw HostError("completion_fixture_missing_hole") }
+            let replacement = source.replacingOccurrences(of: " randomly", with: "")
+                .replacingOccurrences(of: "at the bottom right", with: "at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)")
+            let result: ExactJSON = .object(["results": .array([.object(["id": .string(id), "status": .string("proposed"), "replacement": .string(replacement)])])])
+            return ExactJSON.object(["tag": .string("visible_ddl_hole_patch_generated"), "identity": value["identity"],
+                "response": .string(result.text), "elapsed_ms": .string("1")]).data
+        }
+        guard tag == "generate_normalized_ddl" else { throw HostError("unexpected_provider_action") }
+        return try response(action)
     }
 }
 

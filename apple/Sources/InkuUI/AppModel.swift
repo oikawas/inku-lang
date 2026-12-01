@@ -2139,7 +2139,8 @@ public final class AppModel {
             }
             if phoneHome {
                 let outcome = phoneOutcome.withLock { $0 }
-                if let id = view.savedWorkID {
+                if view.phase == "completed", let id = view.savedWorkID {
+                    self.receivePhoneDrawing(.changed(view), wait: wait, at: .now)
                     self.receivePhoneDrawing(.saved(executionID: view.executionID, workID: id), wait: wait, at: outcome.savedAt ?? .now)
                 } else if view.phase == "failed", let code = outcome.diagnostic {
                     self.chatGPTFailureCodes[view.executionID] = code
@@ -2808,7 +2809,7 @@ public final class AppModel {
             ddlText = ddl
         }
         if let svg = view.svg { currentSVG = svg }
-        else if view.phase == "failed" { currentSVG = "" }
+        else if view.renderInvalidated { currentSVG = "" }
         authoringRevision = view.revision
         authoringAuthority = view.authority
         authoringOrigin = view.origin

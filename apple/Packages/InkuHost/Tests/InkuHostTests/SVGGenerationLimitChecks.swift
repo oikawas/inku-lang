@@ -75,31 +75,32 @@ final class SVGGenerationLimitChecks: XCTestCase, @unchecked Sendable {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("inku-svg-refusal-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }
         let database = try InkuDatabase(url: directory.appendingPathComponent("works.sqlite"))
-        let executionID = "svg-refusal-fixture"
-        let snapshot: ExactJSON = .object([
-            "execution_id": .string(executionID), "variation_id": .string("fixture"), "sequence": .string("7"),
-            "authority": .object(["revision": .string("1"), "authority": .string("ddl_authoritative"), "origin": .string("user_authored_ddl")]),
-            "phase": .object(["tag": .string("score_ready")]), "config": .object([:]),
-            "document": .object(["source": .string("fixture source")]), "delivery": .object(["score": .object([:])]),
-        ])
+        // Stop immediately before rendering to retain a real sealed score_ready snapshot.
+        let setup = PipelineHost(database: database, svgLimitBytes: { throw HostError("fixture_stop_before_render") })
+        do {
+            _ = try await setup.generate(fixture(.directDDL("place one red circle at center.")))
+            XCTFail("render unexpectedly started")
+        } catch let error as HostError { XCTAssertEqual(error.code, "fixture_stop_before_render") }
+        let ids = try await database.listExecutionIDs()
+        let executionID = try XCTUnwrap(ids.first)
+        let loaded = try await database.loadExecution(id: executionID)
+        let original = try XCTUnwrap(loaded)
+        var fields = try XCTUnwrap(JSONSerialization.jsonObject(with: original.snapshot) as? [String: Any])
+        let snapshot = try ExactJSON(data: XCTUnwrap(Data(base64Encoded: XCTUnwrap(fields["snapshot"] as? String))))
+        XCTAssertEqual(snapshot["phase"]["tag"].string, "score_ready")
         let events: ExactJSON = .array([.object(["tag": .string("failed"), "sequence": .string("7"),
             "payload": .object(["stage": .string("render"), "reason": .string("svg_too_large"), "svg_limit_mib": .integer(1)])])])
-        var fields: [String: Any] = [
-            "schema": "inku.swift-pipeline-execution.v1", "snapshot": snapshot.data.base64EncodedString(),
-            "events": events.data.base64EncodedString(), "svgFailure": "svg_too_large", "svgFailureLimitMiB": 1,
-            "providers": [], "renderOptions": Data("{}".utf8).base64EncodedString(),
-            "clipPolicy": Data("{}".utf8).base64EncodedString(), "renderColorMaps": [:],
-            "description": "fixture", "derivationKind": "new", "startedAt": Date().timeIntervalSinceReferenceDate,
-        ]
-        fields["models"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(ModelSelection()))
-        _ = try await database.compareAndSwapExecution(id: executionID, expectedRevision: nil,
+        fields["events"] = events.data.base64EncodedString()
+        fields["svgFailure"] = "svg_too_large"
+        fields["svgFailureLimitMiB"] = 1
+        _ = try await database.compareAndSwapExecution(id: executionID, expectedRevision: original.revision,
                                                        snapshot: JSONSerialization.data(withJSONObject: fields))
         let reopened = PipelineHost(database: database)
         let restored = try await reopened.restore(executionID: executionID)
         let resumed = try await reopened.resume(executionID: executionID)
         for view in [restored, resumed] {
             XCTAssertEqual(view.phase, "failed")
-            XCTAssertEqual(view.sequence, "7")
+            XCTAssertEqual(view.sequence, snapshot["sequence"].string)
             XCTAssertNil(view.svg); XCTAssertNil(view.renderedJSON); XCTAssertNil(view.candidateWork); XCTAssertNil(view.savedWorkID)
         }
         let log = try await reopened.drawingLog(executionID: executionID)

@@ -190,13 +190,19 @@ public actor PipelineHost {
             let schema: String?
             let snapshot: Data?
             let svgFailure: String?
+            let pendingProviderAction: Data?
+            let rendered: Data?
+            let savedWorkID: String?
         }
         let header = try JSONDecoder().decode(Header.self, from: record.snapshot)
         guard header.schema == "inku.swift-pipeline-execution.v1", header.svgFailure == nil,
               let bytes = header.snapshot else { return false }
-        let core = try ExactJSON(data: bytes)
-        guard let phase = core["phase"]["tag"].string ?? core["phase"].string else { return false }
-        return !["completed", "failed", "cancelled", "awaiting_patch_approval", "needs_user_edit"].contains(phase)
+        let projection = try PipelineProjection.read(snapshot: bytes, facts: .object([
+            "svg_refusal": .bool(false), "send_mark": .bool(header.pendingProviderAction != nil),
+            "has_rendered": .bool(header.rendered != nil), "saved_revision": .bool(header.savedWorkID != nil),
+            "provider_failure": .bool(false), "image_sha256_present": .array([])
+        ]))
+        return projection["view"]["can_cancel"].bool == true && projection["next"]["kind"].string != "wait_for_author"
     }
 
     /// An explicit editor action can bind a previously unbound execution; an old pin is never replaced.
@@ -228,7 +234,7 @@ public actor PipelineHost {
         return try await database.work(id: workID)
     }
 
-    /// An explicit resume finishes durable local effects only; provider work stays stopped.
+    /// Resume follows the core's decision and never resends a marked provider effect.
     public func resume(executionID: String, progress: @escaping PipelineProgressHandler = { _ in }) async throws -> PipelineView {
         let driver = try await acquireExecution(executionID)
         defer { releaseExecution(executionID) }
@@ -924,6 +930,7 @@ private actor ExecutionDriver {
     // Only the live driver's last adopted step owns these reports; restored snapshots use the core readers.
     private var stepRunProgress: Data?
     private var stepProviderAttempt: Data?
+    private var stepProjection: ExactJSON?
     var initialRequest: GenerationRequest?
     var providerTask: Task<Data, Error>?
     var driving = false
@@ -1052,7 +1059,9 @@ private actor ExecutionDriver {
         if case .cancel = command { return try await cancel(progress: progress) }
         try await gate.lockCancellable()
         do {
-            guard !(restored && snapshot["action"].object != nil) else { throw HostError("interrupted_execution_requires_cancel") }
+            let nextKind = try projection()["next"]["kind"].string
+            let interrupted = nextKind == "cancel_interrupted_send" || nextKind == "host_facts_required"
+            guard !(restored && interrupted) else { throw HostError("interrupted_execution_requires_cancel") }
             guard providerTask == nil else { throw HostError("provider_effect_in_flight") }
             restored = false
             let oldState = state
@@ -1075,7 +1084,7 @@ private actor ExecutionDriver {
     func cancel(progress: PipelineProgressHandler) async throws -> PipelineView {
         await gate.lock(); defer { Task { await gate.unlock() } }
         providerTask?.cancel()
-        if !["completed", "needs_user_edit", "failed", "cancelled"].contains(snapshot["phase"]["tag"].string ?? "") {
+        if try projection()["view"]["can_cancel"].bool == true {
             try await advance(.object(["tag": .string("cancel")]), clearProvider: true)
         }
         let result = try makeView(); try emitProgress(progress, view: result); return result
@@ -1083,12 +1092,15 @@ private actor ExecutionDriver {
 
     func resume(progress: @escaping PipelineProgressHandler) async throws -> PipelineView {
         try await gate.lockCancellable()
-        guard providerTask == nil, state.pendingProviderAction == nil else {
-            await gate.unlock(); throw HostError("interrupted_execution_requires_cancel")
-        }
-        restored = false
-        await gate.unlock()
-        return try await drive(progress: progress, allowProvider: false)
+        do {
+            let nextKind = try projection()["next"]["kind"].string
+            guard providerTask == nil, nextKind != "cancel_interrupted_send", nextKind != "host_facts_required" else {
+                throw HostError("interrupted_execution_requires_cancel")
+            }
+            restored = false
+            await gate.unlock()
+        } catch { await gate.unlock(); throw error }
+        return try await drive(progress: progress)
     }
 
     func drive(progress: @escaping PipelineProgressHandler, allowProvider: Bool = true) async throws -> PipelineView {
@@ -1108,26 +1120,36 @@ private actor ExecutionDriver {
             for _ in 0..<maximumEffectSteps {
                 try Task.checkCancellation()
                 try await gate.lockCancellable()
+                let next: ExactJSON
+                do { next = try projection()["next"] }
+                catch { await gate.unlock(); throw error }
+                guard let kind = next["kind"].string, kind != "host_facts_required" else {
+                    await gate.unlock(); throw HostError("pipeline_view_incomplete")
+                }
                 let action = snapshot["action"]
-                if action.object == nil {
+                if kind == "render" {
                     do {
-                        if snapshot["phase"]["tag"].string == "score_ready" {
-                            var report = try ExactJSON(data: runProgressReport())
-                            report["run_progress"]["current"] = .object(["kind": .string("local"), "action": .string("render")])
-                            progress(.runProgress(executionID: try executionID(), report: report.data))
-                            try await advance(.object(["tag": .string("render"), "options": try renderOptionsForDelivery(), "clip": try ExactJSON(data: state.clipPolicy)]))
-                            try emitProgress(progress, view: makeView())
-                        }
+                        var report = try ExactJSON(data: runProgressReport())
+                        report["run_progress"]["current"] = .object(["kind": .string("local"), "action": .string("render")])
+                        progress(.runProgress(executionID: try executionID(), report: report.data))
+                        try await advance(.object(["tag": .string("render"), "options": try renderOptionsForDelivery(), "clip": try ExactJSON(data: state.clipPolicy)]))
+                        try emitProgress(progress, view: makeView())
+                        if state.rendered != nil && state.savedWorkID == nil { try await saveRendered(progress: progress) }
+                        await gate.unlock(); continue
+                    } catch { await gate.unlock(); throw error }
+                }
+                if ["wait_for_author", "finished", "stopped", "cancel_interrupted_send"].contains(kind) {
+                    do {
                         if state.rendered != nil && state.savedWorkID == nil { try await saveRendered(progress: progress) }
                         let result = try makeView(); driving = false
                         await gate.unlock(); return result
                     } catch { await gate.unlock(); throw error }
                 }
                 guard let tag = action["tag"].string else { await gate.unlock(); throw HostError("pipeline_schema_violation") }
-                if tag == "commit_visible_normalized_ddl" {
-                    do { try await commitVisibleDDL(action); try emitProgress(progress, view: makeView()); await gate.unlock() }
+                if kind == "commit" {
+                    do { try await commitVisibleDDL(action, payload: next["commit"]); try emitProgress(progress, view: makeView()); await gate.unlock() }
                     catch { await gate.unlock(); throw error }
-                } else if tag == "draw_image_review" {
+                } else if kind == "draw_image_review" {
                     do {
                         let result: ExactJSON
                         do {
@@ -1161,7 +1183,7 @@ private actor ExecutionDriver {
                         try await advance(.object(["tag": .string("effect_result"), "result": result]))
                         try emitProgress(progress, view: makeView()); await gate.unlock()
                     } catch { await gate.unlock(); throw error }
-                } else if ProviderWire.providerEffectTags.contains(tag) {
+                } else if kind == "send" {
                     if !allowProvider {
                         restored = true; driving = false
                         do {
@@ -1171,12 +1193,10 @@ private actor ExecutionDriver {
                     let task: Task<Data, Error>
                     do {
                         var sendAction = action
-                        if ["select_image_catalog", "write_image_ddl", "review_image_ddl", "review_description_ddl"].contains(tag) {
-                            let references = action["payload"]["prompt"]["images"].array ?? []
-                            guard !references.isEmpty else { throw HostError("pipeline_schema_violation") }
+                        if let references = next["required_image_sha256"].array, !references.isEmpty {
                             var urls: [ExactJSON] = []
                             for reference in references {
-                                guard let hash = reference["sha256"].string, let url = images[hash] else {
+                                guard let hash = reference.string, let url = images[hash] else {
                                     try await advance(.object(["tag": .string("cancel")]))
                                     throw HostError("image_missing")
                                 }
@@ -1356,6 +1376,7 @@ private actor ExecutionDriver {
         let snapshot: ExactJSON
         var runProgress: Data? = nil
         var providerAttempt: Data? = nil
+        var projection: ExactJSON? = nil
     }
     private func coreStep(_ payload: ExactJSON, clearProvider: Bool = false) async throws -> NextState {
         var payload = payload; payload["version"] = .integer(1)
@@ -1404,7 +1425,7 @@ private actor ExecutionDriver {
         let priorEvents = try ExactJSON(data: state.events).array ?? []
         next.events = ExactJSON.array(priorEvents + (result["events"].array ?? [])).data
         if result["rendered"].object != nil { next.rendered = result["rendered"].data; next.savedWorkID = nil; next.candidate = nil }
-        else if current?["document"] != nextSnapshot["document"] || nextSnapshot["delivery"].object == nil || nextSnapshot["phase"]["tag"].string == "failed" {
+        else if output["payload"]["render_invalidated"].bool == true {
             next.rendered = nil; next.savedWorkID = nil; next.candidate = nil
         }
         if clearProvider {
@@ -1418,7 +1439,9 @@ private actor ExecutionDriver {
         let payloadFields = output["payload"].object ?? [:]
         return NextState(state: next, snapshot: nextSnapshot,
             runProgress: payloadFields["run_progress"].map { ExactJSON.object(["run_progress": $0]).data },
-            providerAttempt: payloadFields["provider_attempt"].map { ExactJSON.object(["provider_attempt": $0]).data })
+            providerAttempt: payloadFields["provider_attempt"].map { ExactJSON.object(["provider_attempt": $0]).data },
+            projection: .object(["view": output["payload"]["view"], "next": output["payload"]["next"],
+                                 "render_invalidated": output["payload"]["render_invalidated"]]))
     }
     private func advance(_ payload: ExactJSON, clearProvider: Bool = false) async throws {
         let next = try await coreStep(payload, clearProvider: clearProvider)
@@ -1427,7 +1450,7 @@ private actor ExecutionDriver {
     }
     private func adopt(_ next: NextState, revision: Int64) {
         state = next.state; snapshot = next.snapshot; databaseRevision = revision
-        stepRunProgress = next.runProgress; stepProviderAttempt = next.providerAttempt
+        stepRunProgress = next.runProgress; stepProviderAttempt = next.providerAttempt; stepProjection = next.projection
     }
     private func runProgressReport() -> Data {
         stepRunProgress ?? InkuCore.runProgress(snapshot: state.snapshot)
@@ -1437,8 +1460,8 @@ private actor ExecutionDriver {
     }
     private func encoded(_ value: StoredExecution) throws -> Data { let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]; return try encoder.encode(value) }
 
-    private func commitVisibleDDL(_ action: ExactJSON) async throws {
-        let payload = try action.requiredObject("payload")
+    private func commitVisibleDDL(_ action: ExactJSON, payload: ExactJSON) async throws {
+        guard payload.object != nil else { throw HostError("pipeline_schema_violation") }
         let authority = try payload.requiredObject("authority")
         guard authority["expected_revision"] == snapshot["authority"]["revision"],
               payload["variation_id"] == snapshot["variation_id"] else { throw HostError("authority_conflict") }
@@ -1486,7 +1509,7 @@ private actor ExecutionDriver {
         let compiler = delivery["compiler_options"]
         let compositionSeed = score["composition_seed"].string ?? score["composition_seed"].number ?? compiler["composition_seed"].string
         let renderSeed = options["render_seed"].string ?? compiler["host"]["palette"]["render_seed"].string
-        let sketch = savedSketchResult()
+        let sketch = try savedSketchResult()
         var work = SavedWork(id: id, at: now, input: state.description, score: score.text, svg: svg,
                              sourceText: state.description, ddl: snapshot["document"]["source"].string,
                              // This portable field records legacy body migration, not pipeline authority.
@@ -1572,20 +1595,40 @@ private actor ExecutionDriver {
 
     /// Current Server pipeline_product.sketch_result maps only this run's new result.
     /// Historical NULL/not_applicable metadata remains untouched in saved-work replay.
-    private func savedSketchResult() -> (text: String?, state: String) {
-        let reading = snapshot["description_ddl"]
-        if reading.object != nil {
-            if let text = reading["reading_text"].string, !text.isEmpty { return (text, "supplemented") }
-            return (nil, reading["reading_state"].string == "off" ? "off" : "fallback")
+    private func savedSketchResult() throws -> (text: String?, state: String?) {
+        try PipelineProjection.savedSketch(projection()["view"])
+    }
+
+    private func projection() throws -> ExactJSON {
+        if let stepProjection,
+           stepProjection["view"]["needs"].array?.isEmpty == true,
+           stepProjection["next"]["needs"].array?.isEmpty == true { return stepProjection }
+        let events = try ExactJSON(data: state.events).array ?? []
+        let lastFailure = events.last { $0["tag"].string == "failed" }?["payload"] ?? .null
+        let stage = lastFailure["stage"].string.flatMap { ProviderWire.effectInfo(tag: $0)?["stage"].string }
+        let failure: ExactJSON
+        if let observed = stepProjection?["view"]["provider_observation"], observed.object != nil {
+            failure = observed
+        } else if let stage, let reason = lastFailure["reason"].string {
+            failure = .object(["stage": .string(stage), "failure": .string(reason)])
+        } else { failure = .bool(false) }
+        let refusal: ExactJSON = state.svgFailure.map { .object(["code": .string($0)]) } ?? .bool(false)
+        var resolved = try PipelineProjection.read(snapshot: state.snapshot, facts: .object([
+            "send_mark": .bool(state.pendingProviderAction != nil), "svg_refusal": refusal,
+            "has_rendered": .bool(state.rendered != nil),
+            "image_sha256_present": .array(images.keys.sorted().map { .string($0) }),
+            "saved_revision": .bool(state.savedWorkID != nil || state.candidate != nil),
+            "provider_failure": failure
+        ]))
+        if let stepProjection {
+            var view = resolved["view"]
+            for (key, value) in stepProjection["view"].object ?? [:] where key != "needs" && value != .null {
+                view[key] = value
+            }
+            resolved["view"] = view
+            if stepProjection["next"]["needs"].array?.isEmpty == true { resolved["next"] = stepProjection["next"] }
         }
-        let record = snapshot["sketch"]
-        guard record.object != nil else { return (nil, "off") }
-        let state = record["state"].string
-        if ["supplemented", "supplied"].contains(state ?? ""), let text = record["text"].string, !text.isEmpty {
-            return (text, "supplemented")
-        }
-        if state == "not_needed" { return (nil, "not_needed") }
-        return (nil, "fallback")
+        return resolved
     }
 
     func saveCandidate(expectedWorkID: String? = nil) async throws -> SavedWork {
@@ -1620,16 +1663,18 @@ private actor ExecutionDriver {
             let svg = try state.rendered.map { try ExactJSON(data: $0)["svg"].string } ?? nil
             viewRenderedBytes = state.rendered; viewSVG = svg
         }
-        let phase = state.svgFailure == nil ? try snapshot.requiredObject("phase").requiredString("tag") : "failed"
+        let projection = try projection()
+        let view = projection["view"]
+        guard let phase = view["phase"].string, let busy = view["running"].bool else { throw HostError("pipeline_view_incomplete") }
         return PipelineView(executionID: try executionID(), variationID: try snapshot.requiredString("variation_id"),
                             sequence: try snapshot.requiredString("sequence"), revision: try snapshot["authority"].requiredString("revision"), phase: phase,
                             authority: try snapshot["authority"].requiredString("authority"), origin: try snapshot["authority"].requiredString("origin"),
                             visibleDDL: snapshot["document"]["source"].string,
                             scoreJSON: snapshot["delivery"]["score"].object == nil ? nil : snapshot["delivery"]["score"].data,
                             renderedJSON: state.rendered, svg: viewSVG, savedWorkID: state.savedWorkID,
-                            patchProposalJSON: phase == "awaiting_patch_approval" ? snapshot["phase"].data : nil,
-                            eventsJSON: state.events, busy: snapshot["action"].object != nil || providerTask != nil,
-                            interruptedProvider: restored && snapshot["action"].object != nil,
+                            patchProposalJSON: view["proposal"].object == nil ? nil : view["proposal"].data,
+                            eventsJSON: state.events, busy: busy || providerTask != nil,
+                            interruptedProvider: restored && ["cancel_interrupted_send", "host_facts_required"].contains(projection["next"]["kind"].string ?? ""),
                             description: state.description, configurationJSON: snapshot["config"].data,
                             documentJSON: snapshot["document"].object == nil ? nil : snapshot["document"].data,
                             deliveryJSON: snapshot["delivery"].object == nil ? nil : snapshot["delivery"].data,
@@ -1637,10 +1682,12 @@ private actor ExecutionDriver {
                             holeIDs: snapshot["delivery"]["compiler_lock"]["hole_identities"].array?.compactMap(\.string) ?? [], candidateWork: state.candidate?.work,
                             providerMetrics: state.providerObservations?.map(\.metric) ?? [],
                             completionRangesJSON: snapshot["completion_ranges"].object == nil ? nil : snapshot["completion_ranges"].data,
-                            completionIssues: state.svgFailure == nil ? HoleCompletionIssue.issues(snapshot: snapshot) : [],
-                            actionTag: snapshot["action"]["tag"].string,
-                            phaseReason: state.svgFailure == nil ? snapshot["phase"]["reason"].string : nil,
-                            phoneProcessJSON: phoneProcessMaterial(),
+                            completionIssues: HoleCompletionIssue.issues(view: view),
+                            actionTag: projection["next"]["action"].string,
+                            phaseReason: view["reason"].string,
+                            projectionJSON: view.data,
+                            renderInvalidated: stepProjection?["render_invalidated"].bool == true || state.svgFailure != nil,
+                            phoneProcessJSON: phoneProcessMaterial(sketch: view["sketch"]),
                             phoneAssemblyRequest: phase == "score_ready" ? phoneAssemblyRequest() : nil)
     }
 
@@ -1658,7 +1705,7 @@ private actor ExecutionDriver {
         let work = SavedWork(id: "", at: 0, input: "", score: snapshot["delivery"]["score"].text, svg: "")
         return try? PipelineHost.lineAnimationRequest(work: work, context: context, locks: document["macro_locks"].array ?? []).data
     }
-    private func phoneProcessMaterial() -> Data? {
+    private func phoneProcessMaterial(sketch: ExactJSON) -> Data? {
         guard phoneProcess else { return nil }
         let description = snapshot["description_ddl"]
         let composition = description["composition"].object != nil ? description["composition"] : snapshot["composition"]
@@ -1666,8 +1713,8 @@ private actor ExecutionDriver {
                      snapshot["colors"]["printed"]["plan"], snapshot["stage1_fallback_plan"]]
         let plan = plans.first { $0.object != nil } ?? .null
         return ExactJSON.object([
-            "sketch": snapshot["sketch"]["text"], "sketch_state": snapshot["sketch"]["state"],
-            "reading": description["reading_text"], "reading_state": description["reading_state"],
+            "sketch": sketch["text"], "sketch_state": sketch["state"],
+            "reading": sketch["text"], "reading_state": sketch["state"],
             "dropped": description["dropped_items"],
             "answer": composition["answer"], "targets": composition["targets"],
             "before_review": description["before_review"],

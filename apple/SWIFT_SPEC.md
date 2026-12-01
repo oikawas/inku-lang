@@ -397,7 +397,11 @@ macOS uses Saijiki v3 and render engine 95. DB v7 first makes a verified backup,
 
 Definitions recovered by the core from the historical built-in table are appended after the saved definitions. If the core does not return a definition for a migrated lock digest, the work is retained without migration rather than saving an incomplete context.
 
-When DDL completion awaits approval, the creation panel shows the committed and proposed DDL and the accept and decline actions, even before a work is saved. Runs started in an editor return to the creation panel, which also shows unresolved completion issues.
+When DDL completion awaits approval, the creation panel shows the committed and proposed DDL and the accept and decline actions, whether a work has been saved or not. Runs started in an editor return to the creation panel, which also shows unresolved completion issues.
+
+Drawing state, the next action and invalidation of the previous drawing follow the shared core step's `view`, `next` and `render_invalidated`. On restore, the host passes the saved snapshot and facts about the send mark, SVG refusal, local drawing and images, and saved revision to `pipeline_view`. A remaining send mark requires cancellation rather than resending. When `next` requests a drawing, the safe performance before completion is also drawn and saved before sending the completion request. An empty reading is saved with the core's state. The host retains the images and cancels if they are missing, displays local rendering progress and retains the existing SVG limit handling.
+
+The iPhone's sketch and reading display during drawing also uses `view.sketch`. `pending` means the result is undecided: it is not shown as a failure or written as a saved result. Once finished, the host saves the state and text returned by the core.
 
 ## 2026-10-29 Plugin v2 and saved-work migration
 
@@ -1356,7 +1360,7 @@ Provider adapters support OpenAI-compatible services, the MLX API profile, Anthr
 
 A pending claim is persisted before a provider request starts, and a response from an obsolete request cannot update state after cancellation. Cancellation reaches the transport task and the shared core's cancel command. The app model waits for stopping to finish before starting another generation. Swift's JSON boundary preserves integer lexemes and does not round UInt64 seeds through `Double`.
 
-Restoring a saved execution is read-only and never automatically repeats an interrupted provider request. The explicit resume API completes durable local effects only; it does not restart provider work. Executions with a pending provider claim refuse resume. User-facing recovery controls for this API are not connected yet.
+Restoring a saved execution is read-only and never automatically repeats an interrupted provider request. Explicit resume follows the core's next action and sends provider work without a send mark. In old records too, an absent `pendingProviderAction` means no mark. Executions with a pending provider claim refuse resume. User-facing recovery controls for this API are not connected yet.
 
 ### Storage, reading, and saved Score replay
 

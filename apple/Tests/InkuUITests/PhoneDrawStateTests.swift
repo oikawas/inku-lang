@@ -103,6 +103,81 @@ import InkuPersistence
         XCTAssertEqual(request.description, text)
     }
 
+    func testPhoneSketchPendingDoesNotShowFailure() async throws {
+        let transport = PhonePendingSketchFixture()
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("phone-sketch-pending-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let app = AppModel(databaseURL: root.appendingPathComponent("works.sqlite"), transport: transport)
+        await app.initialize()
+        let provider = ProviderSettings(id: "fixture", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
+                                        models: [.init(id: "model", purposes: ["llm"])])
+        try await app.updateHostSettings(HostSettings(providers: [provider], models: .init(stage1Model: "fixture:model", stage2Model: "fixture:model")))
+        var defaults = app.drawDefaults
+        defaults["describe"]?.models.stage1 = "fixture:model"; defaults["describe"]?.models.stage2 = "fixture:model"
+        defaults["describe"]?.route = "stages"; defaults["describe"]?.sketch = "on"
+        try app.saveDrawDefaults(defaults)
+        app.phoneDrawText = "a crane in a marsh"
+        let drawing = Task { await app.drawPhoneDescription() }
+        defer { Task { await transport.finishSketch() } }
+        for _ in 0..<100 where app.phoneDrawingWait?.material["sketch_state"].string != "pending" {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let wait = try XCTUnwrap(app.phoneDrawingWait)
+        XCTAssertEqual(wait.material["sketch_state"].string, "pending")
+        XCTAssertEqual(wait.material["sketch"], .null)
+        XCTAssertNil(wait.failure)
+        XCTAssertTrue(wait.running)
+        await transport.finishSketch()
+        let result = await drawing.value
+        let saved = try XCTUnwrap(result)
+        XCTAssertEqual(saved.sketchState, "supplemented")
+        XCTAssertEqual(saved.sketchText, "a wide marsh")
+    }
+
+    func testPhoneSafeSaveDoesNotFinishWhileCompletionIsPending() async throws {
+        let transport = PhonePendingCompletionFixture()
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("phone-safe-save-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let app = AppModel(databaseURL: root.appendingPathComponent("works.sqlite"), transport: transport)
+        await app.initialize()
+        let provider = ProviderSettings(id: "fixture", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
+                                        models: [.init(id: "model", purposes: ["llm"])])
+        try await app.updateHostSettings(HostSettings(providers: [provider], models: .init(stage1Model: "fixture:model", stage2Model: "fixture:model")))
+        var defaults = app.drawDefaults
+        defaults["describe"]?.models.stage1 = "fixture:model"; defaults["describe"]?.models.stage2 = "fixture:model"
+        defaults["describe"]?.route = "stages"; defaults["describe"]?.sketch = "off"
+        try app.saveDrawDefaults(defaults)
+        var request = try app.requestForPhoneDescription("orange circles at the bottom right")
+        request.authoring = .directDDL("scatter ten small orange circles randomly at the bottom right.")
+        let requestSnapshot = request
+        let database = try InkuDatabase(url: root.appendingPathComponent("works.sqlite"))
+        let host = PipelineHost(database: database, transport: transport)
+        let wait = PhoneDrawingWait(description: "orange circles", aspect: 1)
+        let drawing = Task {
+            try await host.generate(requestSnapshot, onStarted: nil, phoneProcess: true) { progress in
+                Task { @MainActor in wait.receive(progress, at: .now) }
+            }
+        }
+        defer { Task { await transport.finishCompletion() } }
+        for _ in 0..<200 {
+            if await transport.waiting { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let waiting = await transport.waiting
+        XCTAssertTrue(waiting)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(wait.running)
+        XCTAssertNil(wait.completion)
+        XCTAssertNil(wait.failure)
+        let works = try await database.list()
+        XCTAssertFalse(works.isEmpty)
+        await transport.finishCompletion()
+        let result = try await drawing.value
+        XCTAssertNil(wait.completion)
+        XCTAssertEqual(result.phase, "awaiting_patch_approval")
+        XCTAssertNotNil(result.patchProposalJSON)
+    }
+
     func testFailedPhoneDrawingKeepsTheDescription() async throws {
         let (app, root) = try await configuredDrawingApp(transport: PhoneDrawFixture(fails: true))
         defer { try? FileManager.default.removeItem(at: root) }
@@ -146,6 +221,47 @@ import InkuPersistence
         defaults["describe"]?.route = "stages"; defaults["describe"]?.sketch = "off"; defaults["describe"]?.wild = "on"
         try app.saveDrawDefaults(defaults)
         return (app, root)
+    }
+}
+
+private actor PhonePendingCompletionFixture: ProviderTransport {
+    private var waiter: CheckedContinuation<Void, Never>?
+    private var released = false
+    private(set) var waiting = false
+    func finishCompletion() { released = true; waiter?.resume(); waiter = nil }
+    func perform(action: Data, models: ModelSelection, providers: [ProviderSettings], credentials: any CredentialStore,
+                 onBytes: @escaping @Sendable (Int) -> Void) async throws -> Data {
+        let value = try ExactJSON(data: action)
+        if value["tag"].string == "complete_visible_ddl_holes" {
+            waiting = true
+            if !released { await withCheckedContinuation { waiter = $0 } }
+            let message = try ExactJSON(data: Data(try value["payload"]["prompt"].requiredString("message").utf8))
+            guard let hole = message["selected_holes"].array?.first, let id = hole["id"].string, let source = hole["source"].string else { throw HostError("completion_fixture_missing_hole") }
+            let replacement = source.replacingOccurrences(of: " randomly", with: "")
+                .replacingOccurrences(of: "at the bottom right", with: "at the bottom right (horizontal 2/3 to 1, vertical 2/3 to 1)")
+            let response: ExactJSON = .object(["results": .array([.object(["id": .string(id), "status": .string("proposed"), "replacement": .string(replacement)])])])
+            return ExactJSON.object(["tag": .string("visible_ddl_hole_patch_generated"), "identity": value["identity"],
+                "response": .string(response.text), "elapsed_ms": .string("1")]).data
+        }
+        return ExactJSON.object(["tag": .string("normalized_ddl_generated"), "identity": value["identity"],
+            "response": .string(#"{"normalized_ddl":"scatter ten small orange circles randomly at the bottom right."}"#), "elapsed_ms": .string("1")]).data
+    }
+}
+
+private actor PhonePendingSketchFixture: ProviderTransport {
+    private var sketchWaiter: CheckedContinuation<Void, Never>?
+    private var released = false
+    func finishSketch() { released = true; sketchWaiter?.resume(); sketchWaiter = nil }
+    func perform(action: Data, models: ModelSelection, providers: [ProviderSettings], credentials: any CredentialStore,
+                 onBytes: @escaping @Sendable (Int) -> Void) async throws -> Data {
+        let value = try ExactJSON(data: action)
+        if value["tag"].string == "generate_sketch" {
+            if !released { await withCheckedContinuation { sketchWaiter = $0 } }
+            return ExactJSON.object(["tag": .string("sketch_generated"), "identity": value["identity"],
+                "response": .string(#"{"sketch":"a wide marsh"}"#), "elapsed_ms": .string("1")]).data
+        }
+        return ExactJSON.object(["tag": .string("normalized_ddl_generated"), "identity": value["identity"],
+            "response": .string(#"{"normalized_ddl":"place one red circle at center."}"#), "elapsed_ms": .string("1")]).data
     }
 }
 

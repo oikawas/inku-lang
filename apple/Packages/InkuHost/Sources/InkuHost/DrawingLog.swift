@@ -16,8 +16,9 @@ public struct DrawingLogRecord: Codable, Sendable, Equatable, Identifiable {
     public let savedWorkID: String?
     public let providerMetrics: [ProviderAttemptMetric]
     public let events: [DrawingLogEvent]
+    public var logClosed: Bool? = nil
 
-    public var isTerminal: Bool { ["completed", "failed", "cancelled"].contains(phase) }
+    public var isTerminal: Bool { logClosed ?? ["completed", "failed", "cancelled"].contains(phase) }
 }
 
 public struct DrawingLogEvent: Codable, Sendable, Equatable, Identifiable {
@@ -65,9 +66,13 @@ extension PipelineHost {
         }
         // Decode only public fields; even developer-captured raw bodies are never decoded here.
         let stored = try decoder.decode(StoredDrawingLog.self, from: record.snapshot)
-        let core = try ExactJSON(data: stored.snapshot)
         let events = try ExactJSON(data: stored.events).array ?? []
-        let phase = stored.svgFailure == nil ? core["phase"]["tag"].string ?? core["phase"].string ?? "unknown" : "failed"
+        let refusal: ExactJSON = stored.svgFailure.map { .object(["code": .string($0)]) } ?? .bool(false)
+        let view = try PipelineProjection.read(snapshot: stored.snapshot, facts: .object([
+            "svg_refusal": refusal, "saved_revision": .bool(stored.savedWorkID != nil),
+            "provider_failure": .bool(false)
+        ]))["view"]
+        guard let phase = view["phase"].string, let closed = view["log_closed"].bool else { throw HostError("pipeline_view_incomplete") }
         let failure = phase == "failed" ? events.last { $0["tag"].string == "failed" }?["payload"] ?? .null : .null
         return DrawingLogRecord(id: record.id, databaseRevision: record.revision,
             startedAt: stored.startedAt, description: stored.description,
@@ -82,7 +87,7 @@ extension PipelineHost {
                     stage: payload["stage"].string,
                     reason: payload["reason"].string ?? payload["failure"].string ?? payload["detail"]["failure"].string,
                     attempt: payload["identity"]["attempt"].number.flatMap(UInt32.init))
-            })
+            }, logClosed: closed)
     }
 }
 

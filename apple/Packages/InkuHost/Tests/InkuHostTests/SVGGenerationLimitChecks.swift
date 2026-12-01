@@ -94,8 +94,7 @@ final class SVGGenerationLimitChecks: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(try ExactJSON(data: Data(contentsOf: url))["svgLimitMiB"], .integer(12))
     }
 
-    // Failure: a captured request keeps an old limit, invalid edits overwrite it, or character/JSON size replaces UTF-8 body bytes.
-    func testLiveSavedSettingAndUTF8BodyBoundary() async throws {
+    func testLiveSavedSetting() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("inku-svg-limit-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }
         let url = directory.appendingPathComponent("providers.json")
@@ -125,16 +124,31 @@ final class SVGGenerationLimitChecks: XCTestCase, @unchecked Sendable {
             XCTAssertThrowsError(try SVGGenerationLimit.parse(invalid))
         }
         XCTAssertEqual(try SVGGenerationLimit.parse(" 12 "), 12)
-        let body = String(repeating: "あ", count: 349_525) + "x"
-        XCTAssertEqual(body.utf8.count, 1_024 * 1_024)
-        XCTAssertNoThrow(try SVGGenerationLimit.validate(body, maximumBytes: live))
-        XCTAssertThrowsError(try SVGGenerationLimit.validate(body + "x", maximumBytes: live)) { error in
-            XCTAssertEqual((error as? HostError)?.code, "svg_too_large")
+    }
+
+    func testLimitedCoreRefusalMapsAndRecordsDrawingLog() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("inku-limited-refusal-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let database = try InkuDatabase(url: directory.appendingPathComponent("works.sqlite"))
+        let host = PipelineHost(database: database)
+        for measured in ["final", "intermediate"] {
+            let answer: ExactJSON = .object(["error": .string("svg_output_too_large"),
+                "limit_bytes": .integer(1_048_576), "measured": .string(measured), "message": .string("too large")])
+            do {
+                _ = try await host.renderedLimited((answer.data, nil), maximum: 1_048_576, description: measured, models: .init())
+                XCTFail("expected refusal")
+            } catch let error as HostError {
+                XCTAssertEqual(error, HostError("svg_too_large", svgLimitMiB: 1))
+            }
         }
-        // JSON escapes are a transport detail, even when they exceed the admitted body's byte count.
-        let escaped = String(repeating: "\"", count: Int(live))
-        XCTAssertGreaterThan(try JSONEncoder().encode(escaped).count, Int(live))
-        XCTAssertNoThrow(try SVGGenerationLimit.validate(escaped, maximumBytes: live))
+        let logs = try await host.drawingLogs()
+        XCTAssertEqual(logs.count, 2)
+        for log in logs {
+            XCTAssertEqual(log.failureReason, "svg_too_large")
+            XCTAssertEqual(log.failureSVGLimitMiB, 1)
+        }
+        XCTAssertEqual(PipelineHost.exportRenderError("svg_output_too_large").code, "svg_consumer_too_large")
+        XCTAssertEqual(PipelineHost.exportRenderError("other").code, "other")
     }
 
     func testCoreRefusalIsPersistedAndResumeRetries() async throws {

@@ -1,5 +1,6 @@
 import Foundation
 import InkuPersistence
+import os
 
 /// Ordinary execution facts. Private provider bodies, credentials and frozen settings are excluded.
 public struct DrawingLogRecord: Codable, Sendable, Equatable, Identifiable {
@@ -68,11 +69,26 @@ extension PipelineHost {
         let stored = try decoder.decode(StoredDrawingLog.self, from: record.snapshot)
         let events = try ExactJSON(data: stored.events).array ?? []
         let refusal: ExactJSON = stored.svgRefusal?.json ?? stored.svgFailure.map { .object(["code": .string($0)]) } ?? .bool(false)
-        let view = try PipelineProjection.read(snapshot: stored.snapshot, facts: .object([
-            "svg_refusal": refusal, "saved_revision": .bool(stored.savedWorkID != nil),
-            "provider_failure": .bool(false)
-        ]))["view"]
-        guard let phase = view["phase"].string, let closed = view["log_closed"].bool else { throw HostError("pipeline_view_incomplete") }
+        let phase: String
+        let closed: Bool?
+        do {
+            let view = try PipelineProjection.read(snapshot: stored.snapshot, facts: .object([
+                "svg_refusal": refusal, "saved_revision": .bool(stored.savedWorkID != nil),
+                "provider_failure": .bool(false)
+            ]))["view"]
+            guard let viewPhase = view["phase"].string, let viewClosed = view["log_closed"].bool else {
+                throw HostError("pipeline_view_incomplete")
+            }
+            phase = viewPhase
+            closed = viewClosed
+        } catch {
+            let reason = (error as? HostError)?.code == "pipeline_view_incomplete" ? "pipeline_view_incomplete" : "pipeline_view_failed"
+            Logger(subsystem: "app.inku", category: "drawing").warning("Drawing log \(String(record.id.prefix(8)), privacy: .public): \(reason, privacy: .public); using historical state")
+            let core = try? ExactJSON(data: stored.snapshot)
+            phase = stored.svgRefusal != nil || stored.svgFailure != nil ? "failed" :
+                core?["phase"]["tag"].string ?? core?["phase"].string ?? "unknown"
+            closed = nil
+        }
         let failure = phase == "failed" ? events.last { $0["tag"].string == "failed" }?["payload"] ?? .null : .null
         return DrawingLogRecord(id: record.id, databaseRevision: record.revision,
             startedAt: stored.startedAt, description: stored.description,

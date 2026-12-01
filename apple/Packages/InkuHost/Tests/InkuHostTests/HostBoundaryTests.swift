@@ -5,6 +5,39 @@ import InkuPersistence
 @testable import InkuHost
 
 final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
+    func testDrawingLogsKeepLegacySaijikiRecord() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-log-legacy-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let database = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
+        let host = PipelineHost(database: database, transport: ImmediateProvider(), credentials: EmptyCredentials())
+        let generated = try await host.generate(fixture(.directDDL("place one red circle at center.")))
+        let loaded = try await database.loadExecution(id: generated.executionID)
+        let current = try XCTUnwrap(loaded)
+        var wrapper = try XCTUnwrap(JSONSerialization.jsonObject(with: current.snapshot) as? [String: Any])
+        let bytes = try XCTUnwrap(Data(base64Encoded: try XCTUnwrap(wrapper["snapshot"] as? String)))
+        var core = try ExactJSON(data: bytes)
+        XCTAssertEqual(core["document"]["saijiki"].string, "inku.saijiki.v4")
+        let expectedView = try PipelineProjection.read(snapshot: bytes, facts: .object([
+            "svg_refusal": .bool(false), "saved_revision": .bool(generated.savedWorkID != nil),
+            "provider_failure": .bool(false)
+        ]))["view"]
+        core["document"]["saijiki"] = .string("inku.saijiki.v3")
+        XCTAssertThrowsError(try PipelineProjection.read(snapshot: core.data, facts: .object([
+            "svg_refusal": .bool(false), "saved_revision": .bool(generated.savedWorkID != nil),
+            "provider_failure": .bool(false)
+        ])))
+        wrapper["snapshot"] = core.data.base64EncodedString()
+        _ = try await database.compareAndSwapExecution(id: "legacy", expectedRevision: nil,
+            snapshot: JSONSerialization.data(withJSONObject: wrapper))
+        let logs = try await host.drawingLogs()
+        XCTAssertEqual(logs.count, 2)
+        let legacy = try XCTUnwrap(logs.first { $0.id == "legacy" })
+        XCTAssertEqual(legacy.phase, core["phase"]["tag"].string ?? core["phase"].string)
+        XCTAssertNil(legacy.logClosed)
+        let modern = try XCTUnwrap(logs.first { $0.id == current.id })
+        XCTAssertEqual(modern.phase, expectedView["phase"].string)
+        XCTAssertEqual(modern.logClosed, expectedView["log_closed"].bool)
+    }
     func testSavedRowKeepsSketchStates() async throws {
         for (mode, expected, text) in [("off", "off", Optional<String>.none), ("text", "supplemented", "a wide marsh"),
                                        ("empty", "not_needed", nil), ("failed", "fallback", nil)] {

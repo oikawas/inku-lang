@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Swift: drawing logs now open even when they contain older execution records.
+
 - Android: saved-work facts, inherited records, and decisions when editing an active instruction now follow the shared core. A DDL child of an image work retains its image label and input provenance; changes to plugin definitions or compiler policy create a child.
 
 - Swift: saved work facts and child inheritance now follow the shared core. Saved work information shows the catalog name and subtitle, and plugin diagnostics are displayed correctly.

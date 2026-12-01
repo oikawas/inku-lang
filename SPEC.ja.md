@@ -1385,6 +1385,8 @@ Serverは、写生、型を埋める工程（作品計画）、構図の読み�
 
 各 step の `step_result` の payload は、既存の `result`・`run_progress`・`provider_attempt` のほかに `view`・`next`・`render_invalidated` を持つ。`view` は段、稼働・取り消し・記録・再開の状態、停止理由と原因、承認案、通らなかった穴と写生の結果を返す。`next` は送信・中断送信の取り消し・commit・画像レビューの描画・演奏・作者待ち・終了・停止を区別し、必要な画像の SHA-256 と commit の内容を示す。`render_invalidated` は前の演奏をこの step が無効にするかを示し、失敗した作品でも無効にする。穴の原文は全文を返し、Server は保存の時だけ自分の上限を適用する。画像からの DDL 書き込みが `image_ddl_failed` または `image_ddl_undrawable` の時の `message_key` は `imageDdlFailed`、`show_provider_cause` は false である。provider の失敗事実は保持できるが、その専用文には付けない。
 
+共有 `saved_work` JSON の新しい action `step_svg_limited_v2` は `snapshot`（開始時は null、以後は snapshot の object または JSON 文字列）、`input`（通常の要求封筒の object または JSON 文字列）、`max_svg_bytes`（1〜33,554,432 の整数）を受け、`{outcome, envelope, svg}` を返す。`envelope` は通常の step 出力で、`svg` は成功時の SVG 文字列または null である。新入口の payload は `svg_refusal` も持ち、拒否でなければ null。最終 SVG の UTF-8 長が指定上限を越える時は `{reason: "svg_output_too_large", limit_bytes: 指定上限, measured: "final"}`、renderer の中間出力予算が尽きた時は同じ理由・指定上限と `measured: "intermediate"` を返す。拒否時は元 snapshot をそのまま返し、event・SVG は返さず、`view`・`next` は拒否を反映する。他の失敗は従来どおり error 封筒である。既存の SVG 制限付き入口の答えと、最終長を host が検査する振る舞いは維持し、切り替えが終わるまで残す。復元時の `pipeline_view` は旧理由 `svg_too_large` も読む。
+
 保存済み snapshot は既存の `saved_work` JSON の `pipeline_view` action で読み直す。入力の `snapshot` は snapshot の JSON object または JSON の文字列、`host_facts` は下表の object である。欄の省略・null は不明であり、host が保存していないことを知っている場合の false とは区別する。`svg_refusal` と `provider_failure` は、不在が確定なら false、存在するなら object、不明なら省略または null とする。拒否 object は限度など host が持つ情報を保つ。失敗 object は `stage`・`failure` と任意の `attempt`・`detail` などを持ち、停止した段と一致する時だけ通常の原因表示に使う。
 
 | `host_facts` の欄と型 | host での読み替え |

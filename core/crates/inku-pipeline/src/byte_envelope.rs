@@ -279,8 +279,7 @@ fn step_impl(
     });
     let facts = crate::pipeline_view::HostFacts {
         has_rendered: output.rendered.as_ref().map(|_| true),
-        svg_refusal: refusal
-            .map(|limit| json!({"reason":"svg_output_too_large","limit_bytes":limit})),
+        svg_refusal: refusal.map(|measured| json!({"reason":"svg_output_too_large","limit_bytes":max_svg_bytes.expect("v2 has a limit"),"measured":measured})),
         provider_failure: failure,
         ..Default::default()
     };

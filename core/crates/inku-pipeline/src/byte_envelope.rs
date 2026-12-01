@@ -162,7 +162,7 @@ pub fn step(
     input_bytes: &[u8],
     limits: EnvelopeLimits,
 ) -> Result<Vec<u8>, ProtocolError> {
-    step_impl(snapshot_bytes, input_bytes, limits, None).map(|(bytes, _)| bytes)
+    step_impl(snapshot_bytes, input_bytes, limits, None, false).map(|(bytes, _)| bytes)
 }
 
 /// Keep input/snapshot limits and separate only a newly produced render SVG.
@@ -172,7 +172,41 @@ pub fn step_with_svg_limit(
     limits: EnvelopeLimits,
     max_svg_bytes: usize,
 ) -> Result<(Vec<u8>, Option<String>), ProtocolError> {
-    step_impl(snapshot_bytes, input_bytes, limits, Some(max_svg_bytes))
+    step_impl(
+        snapshot_bytes,
+        input_bytes,
+        limits,
+        Some(max_svg_bytes),
+        false,
+    )
+}
+
+/// Version 2 reports SVG allowance exhaustion as a transient step result.
+pub fn step_with_svg_limit_v2(
+    snapshot_bytes: &[u8],
+    input_bytes: &[u8],
+    limits: EnvelopeLimits,
+    max_svg_bytes: usize,
+) -> Result<(Vec<u8>, Option<String>), ProtocolError> {
+    step_impl(
+        snapshot_bytes,
+        input_bytes,
+        limits,
+        Some(max_svg_bytes),
+        true,
+    )
+}
+
+pub fn step_owned_with_svg_limit_v2(
+    snapshot_bytes: &[u8],
+    input_bytes: &[u8],
+    max_svg_bytes: usize,
+) -> (Vec<u8>, Option<String>) {
+    limits_for(snapshot_bytes, input_bytes)
+        .and_then(|limits| {
+            step_with_svg_limit_v2(snapshot_bytes, input_bytes, limits, max_svg_bytes)
+        })
+        .unwrap_or_else(|error| (crate::protocol::error_bytes(error), None))
 }
 
 fn step_impl(
@@ -180,6 +214,7 @@ fn step_impl(
     input_bytes: &[u8],
     limits: EnvelopeLimits,
     max_svg_bytes: Option<usize>,
+    v2: bool,
 ) -> Result<(Vec<u8>, Option<String>), ProtocolError> {
     limits.validate()?;
     if input_bytes.len() > limits.max_input_bytes
@@ -217,19 +252,21 @@ fn step_impl(
                 .find(|stage| stage.action_name() == action.tag)
                 .map(|stage| (stage, action.identity.attempt))
         });
-    let output = match max_svg_bytes {
-        Some(maximum) => advance_with_svg_limit(snapshot, input, maximum),
-        None => advance(snapshot, input),
-    }?;
-    let invalidated = output.rendered.is_none()
-        && prior_document.as_ref().is_some_and(|previous| {
-            previous != &output.snapshot.document
-                || output.snapshot.delivery.is_none()
-                || matches!(
-                    output.snapshot.phase,
-                    crate::machine::PipelinePhase::Failed { .. }
-                )
-        });
+    let (output, refusal) = match max_svg_bytes {
+        Some(maximum) if v2 => crate::machine::advance_with_svg_limit_v2(snapshot, input, maximum)?,
+        Some(maximum) => (advance_with_svg_limit(snapshot, input, maximum)?, None),
+        None => (advance(snapshot, input)?, None),
+    };
+    let invalidated = refusal.is_some()
+        || (output.rendered.is_none()
+            && prior_document.as_ref().is_some_and(|previous| {
+                previous != &output.snapshot.document
+                    || output.snapshot.delivery.is_none()
+                    || matches!(
+                        output.snapshot.phase,
+                        crate::machine::PipelinePhase::Failed { .. }
+                    )
+            }));
     let failure = prior_action.and_then(|(stage, attempt)| {
         let event = output
             .events
@@ -242,6 +279,8 @@ fn step_impl(
     });
     let facts = crate::pipeline_view::HostFacts {
         has_rendered: output.rendered.as_ref().map(|_| true),
+        svg_refusal: refusal
+            .map(|limit| json!({"reason":"svg_output_too_large","limit_bytes":limit})),
         provider_failure: failure,
         ..Default::default()
     };
@@ -252,6 +291,7 @@ fn step_impl(
         max_svg_bytes.is_some(),
         invalidated,
         &facts,
+        v2,
     )
 }
 
@@ -269,6 +309,7 @@ fn encode_output(
         separate_svg,
         false,
         &Default::default(),
+        false,
     )
 }
 
@@ -279,6 +320,7 @@ fn encode_output_with_view(
     separate_svg: bool,
     invalidated: bool,
     facts: &crate::pipeline_view::HostFacts,
+    v2: bool,
 ) -> Result<(Vec<u8>, Option<String>), ProtocolError> {
     let svg = if separate_svg {
         output
@@ -294,7 +336,7 @@ fn encode_output_with_view(
     let run_progress = output.snapshot.sealed_run_progress();
     let provider_attempt = output.snapshot.sealed_provider_attempt();
     let (view, next) = crate::pipeline_view::project(&output.snapshot, facts);
-    let result = json!({
+    let mut result = json!({
         "protocol": PROTOCOL_NAME, "version": PROTOCOL_VERSION, "kind": "output",
         "execution_id": output.snapshot.execution_id, "message_id": message_id,
         "sequence": output.snapshot.sequence,
@@ -304,6 +346,10 @@ fn encode_output_with_view(
             "view": view, "next": next, "render_invalidated": invalidated,
         },
     });
+    if v2 {
+        result["payload"]["svg_refusal"] =
+            facts.svg_refusal.clone().unwrap_or(serde_json::Value::Null);
+    }
     let bytes = serde_json::to_vec(&result).map_err(|_| ProtocolError::InternalInvariant)?;
     if bytes.len() > limits.max_output_bytes {
         return Err(ProtocolError::SchemaViolation);

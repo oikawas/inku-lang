@@ -706,6 +706,75 @@ mod tests {
         json!({"options": options, "clip": clip})
     }
 
+    #[test]
+    fn svg_refusal_v2_preserves_legacy_and_projects_the_refusal() {
+        let state = start(image_config(false), false).snapshot;
+        let state = answer(&state, GOOD).snapshot;
+        let ready = run(Some(&state), &envelope(Some(&state), ack(&state))).snapshot;
+        let mut request = render_request();
+        request["options"]["canvas_aspect_id"] = json!("a4");
+        request["options"]["canvas"] = json!({"width":724.0,"height":1024.0});
+        let input = PipelineInput::Render {
+            options: serde_json::from_value(request["options"].clone()).unwrap(),
+            clip: serde_json::from_value(request["clip"].clone()).unwrap(),
+        };
+        let mut wire = serde_json::to_value(envelope(Some(&ready), input)).unwrap();
+        wire["payload"]["version"] = json!(1);
+        let snapshot_bytes = serde_json::to_vec(&ready).unwrap();
+        let input_bytes = serde_json::to_vec(&wire).unwrap();
+        let (old, old_svg) =
+            crate::byte_envelope::step_owned_with_svg_limit(&snapshot_bytes, &input_bytes, 1);
+        let old: Value = serde_json::from_slice(&old).unwrap();
+        eprintln!("legacy limit=1: kind={} svg_bytes={:?}", old["kind"], old_svg.as_ref().map(|svg| svg.len()));
+        assert_eq!(old["kind"], "error");
+        assert!(old_svg.is_none());
+        let (new, svg) =
+            crate::byte_envelope::step_owned_with_svg_limit_v2(&snapshot_bytes, &input_bytes, 1);
+        let new: Value = serde_json::from_slice(&new).unwrap();
+        assert_eq!(new["kind"], "output", "{new}");
+        assert!(svg.is_none());
+        assert_eq!(
+            new["payload"]["svg_refusal"],
+            json!({"reason":"svg_output_too_large","limit_bytes":1})
+        );
+        assert_eq!(new["payload"]["view"]["reason"], "svg_output_too_large");
+        assert_eq!(new["payload"]["next"]["kind"], "stopped");
+        assert_eq!(new["payload"]["render_invalidated"], true);
+        let after: PipelineSnapshot =
+            serde_json::from_value(new["payload"]["result"]["snapshot"].clone()).unwrap();
+        assert_eq!(after.sequence.get(), ready.sequence.get() + 1);
+        after.run_progress().unwrap();
+        let facts = crate::pipeline_view::HostFacts {
+            svg_refusal: Some(json!({"reason":"svg_too_large","limit_bytes":1})),
+            ..Default::default()
+        };
+        let (restored, next) = crate::pipeline_view::project(&after, &facts);
+        assert_eq!(restored["reason"], "svg_output_too_large");
+        assert_eq!(next["kind"], "stopped");
+        let (old_ok, old_svg) = crate::byte_envelope::step_owned_with_svg_limit(
+            &snapshot_bytes,
+            &input_bytes,
+            32 * 1024 * 1024,
+        );
+        let (new_ok, new_svg) = crate::byte_envelope::step_owned_with_svg_limit_v2(
+            &snapshot_bytes,
+            &input_bytes,
+            32 * 1024 * 1024,
+        );
+        assert_eq!(old_svg, new_svg);
+        assert!(new_svg.is_some());
+        let mut new_ok: Value = serde_json::from_slice(&new_ok).unwrap();
+        assert!(
+            new_ok["payload"]
+                .as_object_mut()
+                .unwrap()
+                .remove("svg_refusal")
+                .unwrap()
+                .is_null()
+        );
+        assert_eq!(serde_json::to_vec(&new_ok).unwrap(), old_ok);
+    }
+
     fn review_svg(state: &PipelineSnapshot, request: &Value) -> Value {
         let answer = crate::byte_envelope::image_review_svg_owned(
             &serde_json::to_vec(state).unwrap(),

@@ -4488,7 +4488,7 @@ pub fn advance(
     snapshot: Option<PipelineSnapshot>,
     input: Envelope<PipelineInput>,
 ) -> Result<StepOutput, ProtocolError> {
-    advance_impl(snapshot, input, None)
+    advance_impl(snapshot, input, None, None)
 }
 
 /// A Server's allowance travels with this call, never with the sealed snapshot.
@@ -4497,13 +4497,25 @@ pub fn advance_with_svg_limit(
     input: Envelope<PipelineInput>,
     max_svg_bytes: usize,
 ) -> Result<StepOutput, ProtocolError> {
-    advance_impl(snapshot, input, Some(max_svg_bytes))
+    advance_impl(snapshot, input, Some(max_svg_bytes), None)
+}
+
+/// Version 2 treats only an SVG output allowance as a transient refusal.
+pub fn advance_with_svg_limit_v2(
+    snapshot: Option<PipelineSnapshot>,
+    input: Envelope<PipelineInput>,
+    max_svg_bytes: usize,
+) -> Result<(StepOutput, Option<usize>), ProtocolError> {
+    let mut refusal = None;
+    let output = advance_impl(snapshot, input, Some(max_svg_bytes), Some(&mut refusal))?;
+    Ok((output, refusal))
 }
 
 fn advance_impl(
     snapshot: Option<PipelineSnapshot>,
     input: Envelope<PipelineInput>,
     max_svg_bytes: Option<usize>,
+    mut svg_refusal: Option<&mut Option<usize>>,
 ) -> Result<StepOutput, ProtocolError> {
     input.validate("input")?;
     let previous = if matches!(&input.payload, PipelineInput::EffectResult { .. }) {
@@ -4724,8 +4736,16 @@ fn advance_impl(
                         clip,
                     ),
                 };
-                rendered = Some(output.map_err(|_| ProtocolError::SemanticViolation)?);
-                if final_render {
+                match output {
+                    Ok(value) => rendered = Some(value),
+                    Err(crate::core_boundary::BoundaryError::Render(
+                        inku_render::render::RenderError::OutputTooLarge { allowed_bytes },
+                    )) if svg_refusal.is_some() => {
+                        **svg_refusal.as_mut().expect("checked") = Some(allowed_bytes);
+                    }
+                    Err(_) => return Err(ProtocolError::SemanticViolation),
+                }
+                if final_render && rendered.is_some() {
                     state.phase = PipelinePhase::Completed;
                     state.event(
                         &mut events,

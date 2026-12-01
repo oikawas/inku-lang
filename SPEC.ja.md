@@ -1391,6 +1391,12 @@ Serverは、写生、型を埋める工程（作品計画）、構図の読み�
 
 共有 `saved_work` JSON の新しい action `step_svg_limited_v2` は `snapshot`（開始時は null、以後は snapshot の object または JSON 文字列）、`input`（通常の要求封筒の object または JSON 文字列）、`max_svg_bytes`（1〜33,554,432 の整数）を受け、`{outcome, envelope, svg}` を返す。`envelope` は通常の step 出力で、`svg` は成功時の SVG 文字列または null である。新入口の payload は `svg_refusal` も持ち、拒否でなければ null。最終 SVG の UTF-8 長が指定上限を越える時は `{reason: "svg_output_too_large", limit_bytes: 指定上限, measured: "final"}`、renderer の中間出力予算が尽きた時は同じ理由・指定上限と `measured: "intermediate"` を返す。拒否時は元 snapshot をそのまま返し、event・SVG は返さず、`view`・`next` は拒否を反映する。他の失敗は従来どおり error 封筒である。既存の SVG 制限付き入口の答えと、最終長を host が検査する振る舞いは維持し、切り替えが終わるまで残す。復元時の `pipeline_view` は旧理由 `svg_too_large` も読む。
 
+`saved_work` の `build` は、任意の `row_input` があれば `row_facts` に履歴に写す事実を返す。`row_input` は `host_options`・`performance_options`・`render_metadata` と、記述、入力の種類、段の時間と provider 使用量、plugin の有効・無効と名前、画像の来歴、親と種の事実を受ける。省略時は `row_facts: null`。結果には DDL、写生、言語とモデル、色・画面・種・資源制限、段の時間と使用量、診断、作品の plugin、variation と revision、render hash と description hash、系譜の種類を含む。行全体の壁時計時間と `ddl_source_origin` は含めない。作品の plugin 名は元の字形で診断へ渡す。画像の input と source_text は空である。
+
+`read` が受け取る保存診断の `plugin_diagnostics` は配列か、schema が `inku.plugin-diagnostics.v1` の `plugins` 配列を持つ object とし、答えの `diagnostics` は配列に揃える。文脈の bytes は書き換えない。host 内の診断は host が `diagnostics` に渡す。
+
+`saved_work` の `read` は任意の `derivation_kind` と親の `history` を受け、`inherit` に保存記録、config、render と親の選択・種・言語・色・作品名を返す。画像の DDL と来歴は記述を読み直す子には継がず、他の子には継ぐ。作品名は子の作者が新たに付けた名を優先する。種類を省いた時は `inherit: null`。`edit_decision` は実行中の作品に対し、親の config 全体と core の runtime options を比べ、本文を直したか全 options が同じなら同じ variation に commit し、それ以外は fork を返す。保存作品からの編集には使わない。
+
 保存済み snapshot は既存の `saved_work` JSON の `pipeline_view` action で読み直す。入力の `snapshot` は snapshot の JSON object または JSON の文字列、`host_facts` は下表の object である。欄の省略・null は不明であり、host が保存していないことを知っている場合の false とは区別する。`svg_refusal` と `provider_failure` は、不在が確定なら false、存在するなら object、不明なら省略または null とする。拒否 object は限度など host が持つ情報を保つ。失敗 object は `stage`・`failure` と任意の `attempt`・`detail` などを持ち、停止した段と一致する時だけ通常の原因表示に使う。
 
 | `host_facts` の欄と型 | host での読み替え |

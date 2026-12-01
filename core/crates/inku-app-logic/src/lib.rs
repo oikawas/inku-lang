@@ -13,6 +13,7 @@ mod description_groups;
 mod description_labels;
 #[cfg(not(target_os = "android"))]
 mod description_meter;
+mod edit_decision;
 pub mod input_whitespace;
 mod lineage_window;
 mod macro_catalog;
@@ -24,6 +25,7 @@ mod plugin_package;
 mod plugin_picture;
 mod plugin_work;
 mod saijiki_migration;
+mod saved_row;
 mod saved_work;
 mod settings_rules;
 pub mod shipping_defaults;

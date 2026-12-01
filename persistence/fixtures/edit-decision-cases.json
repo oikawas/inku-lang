@@ -1,0 +1,463 @@
+{
+  "schema": "inku.edit-decision-cases.v1",
+  "cases": [
+    {
+      "id": "same",
+      "request": {
+        "action": "edit_decision",
+        "old_config": {
+          "definitions": [
+            {
+              "namespace": "N",
+              "heading": "A"
+            }
+          ],
+          "language": "en"
+        },
+        "new_config": {
+          "definitions": [
+            {
+              "namespace": "N",
+              "heading": "A"
+            }
+          ],
+          "language": "en"
+        },
+        "old_options": {
+          "runtime": {
+            "stage1_model": "p:m",
+            "stage2_model": "p:m",
+            "catalog_id": "default",
+            "catalog_mode": "fixed",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "wild": false,
+            "instruction_lang": "en"
+          },
+          "record": {
+            "history_display_label": "old"
+          }
+        },
+        "new_options": {
+          "runtime": {
+            "stage1_model": "p:m",
+            "stage2_model": "p:m",
+            "catalog_id": "default",
+            "catalog_mode": "fixed",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "wild": false,
+            "instruction_lang": "en"
+          },
+          "record": {
+            "history_display_label": "old"
+          }
+        },
+        "old_source": "source",
+        "new_source": "source"
+      },
+      "expected": "commit"
+    },
+    {
+      "id": "source-edited",
+      "request": {
+        "action": "edit_decision",
+        "old_config": {
+          "definitions": [
+            {
+              "namespace": "N",
+              "heading": "A"
+            }
+          ],
+          "language": "en"
+        },
+        "new_config": {
+          "definitions": [
+            {
+              "namespace": "N",
+              "heading": "A"
+            }
+          ],
+          "language": "en"
+        },
+        "old_options": {
+          "runtime": {
+            "stage1_model": "p:m",
+            "stage2_model": "p:m",
+            "catalog_id": "default",
+            "catalog_mode": "fixed",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "wild": false,
+            "instruction_lang": "en"
+          },
+          "record": {
+            "history_display_label": "old"
+          }
+        },
+        "new_options": {
+          "runtime": {
+            "stage1_model": "p:m",
+            "stage2_model": "p:m",
+            "catalog_id": "default",
+            "catalog_mode": "fixed",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "wild": false,
+            "instruction_lang": "en"
+          },
+          "record": {
+            "history_display_label": "old"
+          }
+        },
+        "old_source": "source",
+        "new_source": "changed"
+      },
+      "expected": "commit"
+    },
+    {
+      "id": "source-and-record",
+      "request": {
+        "action": "edit_decision",
+        "old_config": {
+          "definitions": [
+            {
+              "namespace": "N",
+              "heading": "A"
+            }
+          ],
+          "language": "en"
+        },
+        "new_config": {
+          "definitions": [
+            {
+              "namespace": "N",
+              "heading": "A"
+            }
+          ],
+          "language": "en"
+        },
+        "old_options": {
+          "runtime": {
+            "stage1_model": "p:m",
+            "stage2_model": "p:m",
+            "catalog_id": "default",
+            "catalog_mode": "fixed",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "wild": false,
+            "instruction_lang": "en"
+          },
+          "record": {
+            "history_display_label": "old"
+          }
+        },
+        "new_options": {
+          "runtime": {
+            "stage1_model": "p:m",
+            "stage2_model": "p:m",
+            "catalog_id": "default",
+            "catalog_mode": "fixed",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "wild": false,
+            "instruction_lang": "en"
+          },
+          "record": {
+            "history_display_label": "new"
+          }
+        },
+        "old_source": "source",
+        "new_source": "changed"
+      },
+      "expected": "commit"
+    },
+    {
+      "id": "record-only",
+      "request": {
+        "action": "edit_decision",
+        "old_config": {
+          "definitions": [
+            {
+              "namespace": "N",
+              "heading": "A"
+            }
+          ],
+          "language": "en"
+        },
+        "new_config": {
+          "definitions": [
+            {
+              "namespace": "N",
+              "heading": "A"
+            }
+          ],
+          "language": "en"
+        },
+        "old_options": {
+          "runtime": {
+            "stage1_model": "p:m",
+            "stage2_model": "p:m",
+            "catalog_id": "default",
+            "catalog_mode": "fixed",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "wild": false,
+            "instruction_lang": "en"
+          },
+          "record": {
+            "history_display_label": "old"
+          }
+        },
+        "new_options": {
+          "runtime": {
+            "stage1_model": "p:m",
+            "stage2_model": "p:m",
+            "catalog_id": "default",
+            "catalog_mode": "fixed",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "wild": false,
+            "instruction_lang": "en"
+          },
+          "record": {
+            "history_display_label": "new"
+          }
+        },
+        "old_source": "source",
+        "new_source": "source"
+      },
+      "expected": "fork"
+    },
+    {
+      "id": "model-changed",
+      "request": {
+        "action": "edit_decision",
+        "old_config": {
+          "definitions": [
+            {
+              "namespace": "N",
+              "heading": "A"
+            }
+          ],
+          "language": "en"
+        },
+        "new_config": {
+          "definitions": [
+            {
+              "namespace": "N",
+              "heading": "A"
+            }
+          ],
+          "language": "en"
+        },
+        "old_options": {
+          "runtime": {
+            "stage1_model": "p:m",
+            "stage2_model": "p:m",
+            "catalog_id": "default",
+            "catalog_mode": "fixed",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "wild": false,
+            "instruction_lang": "en"
+          },
+          "record": {
+            "history_display_label": "old"
+          }
+        },
+        "new_options": {
+          "runtime": {
+            "stage1_model": "p:other",
+            "stage2_model": "p:m",
+            "catalog_id": "default",
+            "catalog_mode": "fixed",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "wild": false,
+            "instruction_lang": "en"
+          },
+          "record": {
+            "history_display_label": "old"
+          }
+        },
+        "old_source": "source",
+        "new_source": "changed"
+      },
+      "expected": "fork"
+    },
+    {
+      "id": "plugin-definition-changed",
+      "request": {
+        "action": "edit_decision",
+        "old_config": {
+          "definitions": [
+            {
+              "namespace": "N",
+              "heading": "A"
+            }
+          ],
+          "language": "en"
+        },
+        "new_config": {
+          "definitions": [
+            {
+              "namespace": "N",
+              "heading": "B"
+            }
+          ],
+          "language": "en"
+        },
+        "old_options": {
+          "runtime": {
+            "stage1_model": "p:m",
+            "stage2_model": "p:m",
+            "catalog_id": "default",
+            "catalog_mode": "fixed",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "wild": false,
+            "instruction_lang": "en"
+          },
+          "record": {
+            "history_display_label": "old"
+          }
+        },
+        "new_options": {
+          "runtime": {
+            "stage1_model": "p:m",
+            "stage2_model": "p:m",
+            "catalog_id": "default",
+            "catalog_mode": "fixed",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "wild": false,
+            "instruction_lang": "en"
+          },
+          "record": {
+            "history_display_label": "old"
+          }
+        },
+        "old_source": "source",
+        "new_source": "changed"
+      },
+      "expected": "fork"
+    },
+    {
+      "id": "no-prior-source",
+      "request": {
+        "action": "edit_decision",
+        "old_config": {
+          "definitions": [
+            {
+              "namespace": "N",
+              "heading": "A"
+            }
+          ],
+          "language": "en"
+        },
+        "new_config": {
+          "definitions": [
+            {
+              "namespace": "N",
+              "heading": "A"
+            }
+          ],
+          "language": "en"
+        },
+        "old_options": {
+          "runtime": {
+            "stage1_model": "p:m",
+            "stage2_model": "p:m",
+            "catalog_id": "default",
+            "catalog_mode": "fixed",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "wild": false,
+            "instruction_lang": "en"
+          },
+          "record": {
+            "history_display_label": "old"
+          }
+        },
+        "new_options": {
+          "runtime": {
+            "stage1_model": "p:m",
+            "stage2_model": "p:m",
+            "catalog_id": "default",
+            "catalog_mode": "fixed",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "wild": false,
+            "instruction_lang": "en"
+          },
+          "record": {
+            "history_display_label": "old"
+          }
+        },
+        "old_source": null,
+        "new_source": "changed"
+      },
+      "expected": "commit"
+    },
+    {
+      "id": "same-numeric",
+      "request": {
+        "action": "edit_decision",
+        "old_config": {
+          "definitions": [
+            {
+              "namespace": "N",
+              "heading": "A"
+            }
+          ],
+          "language": "en",
+          "numeric": 1
+        },
+        "new_config": {
+          "definitions": [
+            {
+              "namespace": "N",
+              "heading": "A"
+            }
+          ],
+          "language": "en",
+          "numeric": 1.0
+        },
+        "old_options": {
+          "runtime": {
+            "stage1_model": "p:m",
+            "stage2_model": "p:m",
+            "catalog_id": "default",
+            "catalog_mode": "fixed",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "wild": false,
+            "instruction_lang": "en"
+          },
+          "record": {
+            "history_display_label": "old"
+          }
+        },
+        "new_options": {
+          "runtime": {
+            "stage1_model": "p:m",
+            "stage2_model": "p:m",
+            "catalog_id": "default",
+            "catalog_mode": "fixed",
+            "canvas_aspect": "square",
+            "render_seed": "7",
+            "wild": false,
+            "instruction_lang": "en"
+          },
+          "record": {
+            "history_display_label": "old"
+          }
+        },
+        "old_source": "source",
+        "new_source": "source"
+      },
+      "expected": "commit"
+    }
+  ]
+}

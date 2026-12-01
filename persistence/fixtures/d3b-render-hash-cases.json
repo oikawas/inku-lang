@@ -1,0 +1,427 @@
+{
+  "schema": "inku.d3b-render-hash-cases.v1",
+  "cases": [
+    {
+      "id": "real-image-performance",
+      "performance": {
+        "score": {
+          "background": "yellow",
+          "canvas": {
+            "aspect": "a4",
+            "declared_ratio": {
+              "height_units": 1277,
+              "width_units": 883
+            },
+            "fit": "contain",
+            "ground": null
+          },
+          "instructions": [
+            {
+              "angle_end": null,
+              "angle_start": null,
+              "arrangement": {
+                "center": null,
+                "cluster_count": null,
+                "color_cycle": [],
+                "cols": null,
+                "count": 1,
+                "density": "none",
+                "fade": "none",
+                "group_size": 1,
+                "jitter": 0.0,
+                "layout": "horizontal",
+                "margin": 0.0,
+                "path": "none",
+                "preserve_space": false,
+                "radius": null,
+                "resolved": {
+                  "anchor": {
+                    "kind": "numeric",
+                    "point": [
+                      0.3,
+                      0.7
+                    ]
+                  },
+                  "count_origin": {
+                    "kind": "explicit"
+                  },
+                  "domain": [
+                    1.0,
+                    1.4462061155152888
+                  ],
+                  "first_instance_ordinal": 0,
+                  "ordinal_scheme": "source_member_then_instance_v1",
+                  "owner": {
+                    "instruction_index": 0,
+                    "kind": "source_instruction"
+                  },
+                  "recipe": {
+                    "kind": "place"
+                  }
+                },
+                "rhythm_spacing": "none",
+                "rows": null
+              },
+              "at": null,
+              "carve_depth": null,
+              "center": [
+                0.3,
+                0.7
+              ],
+              "color": "red",
+              "color_hint": null,
+              "filled": true,
+              "from": null,
+              "mode": "additive",
+              "note": null,
+              "position": null,
+              "primitive": "circle",
+              "radius": 0.05,
+              "relation": null,
+              "rotation": null,
+              "sides": null,
+              "size": null,
+              "style": "solid",
+              "surface": null,
+              "thinness": null,
+              "to": null,
+              "variation": null,
+              "weight": "pen"
+            }
+          ],
+          "presence": null,
+          "resource_policy": {
+            "accounting_id": "inku.resource-accounting.v1",
+            "hard_policy": {
+              "budget": {
+                "maximum": {
+                  "anchor_instances": 400,
+                  "fill_instances": 400,
+                  "logical_objects": 400,
+                  "maximum_per_template_primitive_marks": 240,
+                  "maximum_resolved_count": 2000,
+                  "object_templates": 64,
+                  "placement_instances": 400,
+                  "primitive_marks": 400,
+                  "template_nodes": 512,
+                  "transform_instances": 400
+                }
+              },
+              "identity": "pipeline-fixture.v1"
+            },
+            "operational_budget": {
+              "maximum": {
+                "anchor_instances": 400,
+                "fill_instances": 400,
+                "logical_objects": 400,
+                "maximum_per_template_primitive_marks": 240,
+                "maximum_resolved_count": 2000,
+                "object_templates": 64,
+                "placement_instances": 400,
+                "primitive_marks": 400,
+                "template_nodes": 512,
+                "transform_instances": 400
+              }
+            }
+          },
+          "version": "0.10.0"
+        },
+        "options": {
+          "canvas": {
+            "height": 1024.0,
+            "width": 724.0
+          },
+          "canvas_aspect_id": "a4",
+          "catalog_id": "default",
+          "composition_seed": "17",
+          "error_policy": "omit_and_continue",
+          "render_seed": "7",
+          "resolved_color_map": {
+            "black": "#111111",
+            "blue": "#2c3e91",
+            "gray": "#888888",
+            "green": "#2f6b3a",
+            "orange": "#a95a00",
+            "purple": "#583a84",
+            "red": "#a2342a",
+            "white": "#ffffff",
+            "yellow": "#a18308"
+          },
+          "svg_profile": "display",
+          "wild": false
+        },
+        "metadata": {
+          "render_engine_id": "default",
+          "render_engine_version": "104"
+        }
+      },
+      "expected": "rh3:f140d1454a3e9b8960dd23d53083d14c006ecc364cca0d3a69b3ea18b61b61e8"
+    },
+    {
+      "id": "android-direct-ddl-projection",
+      "performance": {
+        "score": {
+          "schema": "inku.score.v1",
+          "instructions": []
+        },
+        "options": {
+          "render_seed": "7",
+          "wild": false,
+          "catalog_id": "default"
+        },
+        "metadata": {
+          "elapsed_stage1_ms": 0,
+          "render_limits": {
+            "max_expanded_per_instruction": 240,
+            "schema_count_max": 2000,
+            "max_instructions": 64,
+            "max_expanded_primitives": 400
+          },
+          "render_seed": "7",
+          "compiler_outcome": "complete",
+          "render_hash_short": "728E",
+          "render_limits_source": "settings",
+          "elapsed_total_ms": 0,
+          "render_color_catalog_name": "inku Default",
+          "render_color_map": {
+            "palette:Gray": "#888888",
+            "palette:White": "#ffffff",
+            "green": "#2f6b3a",
+            "palette:Black": "#111111",
+            "black": "#111111",
+            "yellow": "#b8901f",
+            "palette:Green": "#2f6b3a",
+            "palette:Orange": "#b9671e",
+            "orange": "#b9671e",
+            "red": "#a2342a",
+            "gray": "#888888",
+            "blue": "#2c3e91",
+            "white": "#ffffff",
+            "palette:Red": "#a2342a",
+            "palette:Deep Red": "#7c2f26",
+            "palette:Purple": "#6a4d94",
+            "palette:Yellow": "#b8901f",
+            "palette:Blue": "#2c3e91",
+            "purple": "#6a4d94"
+          },
+          "sent_system_prompts": {},
+          "render_color_catalog_sub": "neutral baseline",
+          "pipeline_diagnostics": {
+            "render_diagnostics": null,
+            "resource_omissions": [],
+            "resource_execution": null,
+            "downstream_diagnostics": [],
+            "relation_omissions": [],
+            "upstream_diagnostics": [],
+            "plugin_diagnostics": []
+          },
+          "render_canvas_aspect_id": "square",
+          "sent_prompt_execution_id": "execution",
+          "stage1_model": "local-litert-lm:gemma-4-e2b",
+          "render_hash": "rh3:5ec3c6541c1e2220b33a0220f8409e25f5fd786c0377f51854a08a317c04728e",
+          "pipeline_execution_id": "execution",
+          "elapsed_stage2_ms": 0,
+          "pipeline_derivation_kind": "new",
+          "render_color_profile": {
+            "standard": "IEC 61966-2-1:1999",
+            "name": "sRGB IEC61966-2.1",
+            "id": "srgb"
+          },
+          "canvas_aspect_id": "square",
+          "render_canvas_aspect": "square",
+          "ui_lang": null,
+          "render_wild": false,
+          "catalog_id": "default",
+          "sent_prompt_variation_id": "74be13b2f14248dfb2c23e16595d0b28",
+          "sent_system_prompt_stages": [
+            "catalog_reading",
+            "sketch",
+            "catalog",
+            "stage1",
+            "stage2",
+            "composition",
+            "laws",
+            "colors",
+            "image_catalog",
+            "image_ddl",
+            "image_review",
+            "reading",
+            "description_composition",
+            "description_ddl",
+            "description_review",
+            "title"
+          ],
+          "sent_prompt_revision": "1",
+          "stage2_model": "local-litert-lm:gemma-4-e2b",
+          "pipeline_revision": "1",
+          "render_color_catalog_id": "default",
+          "render_canvas_aspect_ratio": 1,
+          "pipeline_variation_id": "74be13b2f14248dfb2c23e16595d0b28"
+        }
+      },
+      "expected": "rh3:5ec3c6541c1e2220b33a0220f8409e25f5fd786c0377f51854a08a317c04728e"
+    },
+    {
+      "id": "swift-direct-ddl-performance",
+      "performance": {
+        "score": {
+          "background": "white",
+          "canvas": "square",
+          "instructions": [
+            {
+              "angle_end": null,
+              "angle_start": null,
+              "arrangement": {
+                "center": null,
+                "cluster_count": null,
+                "color_cycle": [],
+                "cols": null,
+                "count": 1,
+                "density": "none",
+                "fade": "none",
+                "group_size": 1,
+                "jitter": 0.0,
+                "layout": "horizontal",
+                "margin": 0.0,
+                "path": "none",
+                "preserve_space": false,
+                "radius": null,
+                "resolved": {
+                  "anchor": {
+                    "kind": "named",
+                    "region": [
+                      0.3888888888888889,
+                      0.3888888888888889,
+                      0.6111111111111112,
+                      0.6111111111111112
+                    ]
+                  },
+                  "count_origin": {
+                    "kind": "explicit"
+                  },
+                  "domain": [
+                    1.0,
+                    1.0
+                  ],
+                  "first_instance_ordinal": 0,
+                  "ordinal_scheme": "source_member_then_instance_v1",
+                  "owner": {
+                    "instruction_index": 0,
+                    "kind": "source_instruction"
+                  },
+                  "recipe": {
+                    "kind": "place"
+                  }
+                },
+                "rhythm_spacing": "none",
+                "rows": null
+              },
+              "at": {
+                "region": [
+                  0.3888888888888889,
+                  0.3888888888888889,
+                  0.6111111111111112,
+                  0.6111111111111112
+                ]
+              },
+              "carve_depth": null,
+              "center": null,
+              "color": "red",
+              "color_hint": null,
+              "filled": true,
+              "from": null,
+              "mode": "additive",
+              "note": null,
+              "position": null,
+              "primitive": "circle",
+              "radius": 0.12,
+              "relation": null,
+              "rotation": null,
+              "sides": null,
+              "size": null,
+              "style": "solid",
+              "surface": null,
+              "thinness": null,
+              "to": null,
+              "variation": null,
+              "weight": "pen"
+            }
+          ],
+          "presence": null,
+          "resource_policy": {
+            "accounting_id": "inku.resource-accounting.v1",
+            "hard_policy": {
+              "budget": {
+                "maximum": {
+                  "anchor_instances": 4096,
+                  "fill_instances": 64,
+                  "logical_objects": 4096,
+                  "maximum_per_template_primitive_marks": 240,
+                  "maximum_resolved_count": 2000,
+                  "object_templates": 64,
+                  "placement_instances": 64,
+                  "primitive_marks": 400,
+                  "template_nodes": 128,
+                  "transform_instances": 4096
+                }
+              },
+              "identity": "apple.host-check.v1"
+            },
+            "operational_budget": {
+              "maximum": {
+                "anchor_instances": 4096,
+                "fill_instances": 64,
+                "logical_objects": 4096,
+                "maximum_per_template_primitive_marks": 240,
+                "maximum_resolved_count": 2000,
+                "object_templates": 64,
+                "placement_instances": 64,
+                "primitive_marks": 400,
+                "template_nodes": 128,
+                "transform_instances": 4096
+              }
+            }
+          },
+          "version": "0.10.0"
+        },
+        "options": {
+          "render_seed": "7",
+          "wild": false,
+          "catalog_id": "default"
+        },
+        "metadata": {
+          "execution": {
+            "diagnostics": [],
+            "input_score_digest": "7c7f8760c9b9370815fa211bc4909f5fcbd9f38d00f21d151eed05c44d3cc222",
+            "rendered_instruction_indices": [
+              0
+            ]
+          },
+          "render_engine_id": "default",
+          "render_engine_version": "104",
+          "render_texture_profile": "display",
+          "render_texture_version": "1",
+          "resource_execution": {
+            "accounting_id": "inku.resource-accounting.v1",
+            "demand": {
+              "anchor_instances": 0,
+              "fill_instances": 0,
+              "logical_objects": 1,
+              "maximum_per_template_primitive_marks": 1,
+              "maximum_resolved_count": 1,
+              "object_templates": 1,
+              "placement_instances": 0,
+              "primitive_marks": 1,
+              "template_nodes": 1,
+              "transform_instances": 0
+            },
+            "omissions": [],
+            "relation_omissions": []
+          },
+          "texture_degraded": false
+        }
+      },
+      "expected": "rh3:84c0cef8442674f279527e8be6c622a0c0d990831ec4e136f258e648be64e3a9"
+    }
+  ]
+}

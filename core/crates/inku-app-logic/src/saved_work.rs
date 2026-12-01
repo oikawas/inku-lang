@@ -206,6 +206,7 @@ fn dispatch(input: &[u8]) -> Check<Value> {
             let envelope: Value = serde_json::from_slice(&output).map_err(|_| invalid("output"))?;
             Ok(json!({"outcome":"ok","envelope":envelope,"svg":svg}))
         }
+        "edit_decision" => crate::edit_decision::answer(&request).map_err(invalid),
         "pipeline_view" => {
             let raw = request.get("snapshot").ok_or_else(|| invalid("snapshot"))?;
             let snapshot: inku_pipeline::machine::PipelineSnapshot = match raw {
@@ -399,8 +400,12 @@ fn check_diagnostics(value: &Value) -> Check<()> {
         || map.keys().any(|key| !allowed(key))
         || DIAGNOSTIC_LISTS
             .iter()
-            .chain(OPTIONAL_DIAGNOSTIC_LISTS.iter())
+            .chain(["render_warnings"].iter())
             .any(|key| map.get(*key).is_some_and(|value| !value.is_array()))
+        || map.get("plugin_diagnostics").is_some_and(|value| {
+            !value.is_array()
+                && !(value["schema"] == "inku.plugin-diagnostics.v1" && value["plugins"].is_array())
+        })
         || ["render_diagnostics", "resource_execution"]
             .iter()
             .any(|key| !matches!(map.get(*key), Some(Value::Null | Value::Object(_))))
@@ -408,6 +413,15 @@ fn check_diagnostics(value: &Value) -> Check<()> {
         return Err(invalid("diagnostics"));
     }
     Ok(())
+}
+
+fn normalized_diagnostics(value: &Value) -> Check<Value> {
+    check_diagnostics(value)?;
+    let mut result = value.clone();
+    if result["plugin_diagnostics"].is_object() {
+        result["plugin_diagnostics"] = result["plugin_diagnostics"]["plugins"].clone();
+    }
+    Ok(result)
 }
 
 /// Encode a checked context and answer with the link identity a host stores.
@@ -502,7 +516,14 @@ fn build(request: &Map<String, Value>) -> Check<Value> {
             context.insert(name.into(), value.clone());
         }
     }
-    answer_context(Value::Object(context))
+    let mut answer = answer_context(Value::Object(context))?;
+    if let Some(input) = request.get("row_input") {
+        answer["row_facts"] =
+            crate::saved_row::project(&Value::Object(snapshot.clone()), input).map_err(invalid)?;
+    } else {
+        answer["row_facts"] = Value::Null;
+    }
+    Ok(answer)
 }
 
 fn derive(request: &Map<String, Value>) -> Check<Value> {
@@ -616,7 +637,108 @@ fn read_bytes(request: &Map<String, Value>, name: &str) -> Check<Value> {
 
 fn read(request: &Map<String, Value>) -> Check<Value> {
     let context = read_bytes(request, "bytes")?;
-    Ok(json!({"outcome":"ok","context":context}))
+    let mut answer = json!({"outcome":"ok","context":context});
+    if let Some(diagnostics) = request
+        .get("diagnostics")
+        .or_else(|| context.get("diagnostics"))
+    {
+        answer["diagnostics"] = normalized_diagnostics(diagnostics)?;
+    }
+    if let Some(kind) = text(request, "derivation_kind") {
+        let table: Value =
+            serde_json::from_slice(&inku_pipeline::composition_rules::composition_rules_json(
+                br#"{"action":"derivation_kinds"}"#,
+            ))
+            .expect("the composition table is JSON");
+        let info = table["result"]["kinds"]
+            .as_array()
+            .and_then(|items| items.iter().find(|item| item["kind"] == kind))
+            .ok_or_else(|| invalid("derivation_kind"))?;
+        let history = request.get("history").and_then(Value::as_object);
+        let mut inherited = Map::new();
+        for key in [
+            "completion_ranges",
+            "laws_layers",
+            "laws_basis",
+            "config",
+            "render",
+        ] {
+            inherited.insert(key.into(), context.get(key).cloned().unwrap_or(Value::Null));
+        }
+        let reads_description = info["reads_description"] == true;
+        for key in ["image_ddl", "image_provenance"] {
+            inherited.insert(
+                key.into(),
+                if reads_description {
+                    Value::Null
+                } else {
+                    context
+                        .get(key)
+                        .cloned()
+                        .or_else(|| history.and_then(|h| h.get(key).cloned()))
+                        .unwrap_or(Value::Null)
+                },
+            );
+        }
+        for key in [
+            "title",
+            "render_seed",
+            "render_wild",
+            "composition_seed",
+            "instruction_lang_requested",
+            "instruction_lang_resolved",
+            "ui_lang",
+            "catalog_id",
+            "render_color_catalog_id",
+            "render_color_map",
+            "render_canvas_aspect_id",
+            "render_canvas_aspect",
+            "catalog_mode",
+            "interpretation_seed",
+            "seed_text",
+            "draw_route",
+            "sketch_requested",
+            "composition_requested",
+            "render_limits",
+            "render_limits_source",
+        ] {
+            inherited.insert(
+                key.into(),
+                history
+                    .and_then(|h| h.get(key).cloned())
+                    .unwrap_or(Value::Null),
+            );
+        }
+        if let Some(history) = history {
+            let mut draw_record = history.clone();
+            if let Some(value) = history.get("render_wild") {
+                let normalized = match value {
+                    Value::Bool(value) => Some(if *value { "1" } else { "0" }),
+                    Value::Number(value) if value.as_i64() == Some(1) => Some("1"),
+                    Value::Number(value) if value.as_i64() == Some(0) => Some("0"),
+                    _ => None,
+                };
+                if let Some(normalized) = normalized {
+                    draw_record.insert("render_wild".into(), json!(normalized));
+                }
+            }
+            inherited.insert(
+                "draw_options".into(),
+                inku_pipeline::draw_options::options_of_work(&Value::Object(draw_record)),
+            );
+            inherited.insert(
+                "render_options".into(),
+                render_options(&context, history, &Map::new()).map_or(Value::Null, Value::Object),
+            );
+        } else {
+            inherited.insert("draw_options".into(), Value::Null);
+            inherited.insert("render_options".into(), Value::Null);
+        }
+        answer["inherit"] = Value::Object(inherited);
+    } else {
+        answer["inherit"] = Value::Null;
+    }
+    Ok(answer)
 }
 
 // ---------------------------------------------------------------------------

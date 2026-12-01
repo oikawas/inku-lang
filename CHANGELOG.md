@@ -12,8 +12,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Android: Android now uses shared core decisions for drawing and image model targets and choices. It explains an unavailable model or connection before sending. Saved bare names published only by the plan are migrated to preserve their previous target. On-device model ordering and URL restrictions remain in place.
 
-- Server and Web now follow the shared core for model routing and listings. Connection URLs with userinfo, query strings, or fragments are rejected.
-
 - Server: the history DDL rehearsal now checks startup and restart after subsequent registered migrations.
 
 - Documentation and tests: removed internal host names, addresses and obsolete private paths from public material. The test address now uses a documentation example.
@@ -879,6 +877,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.447 (2026-12-01 / Build 1523)
+
+- Server and Web now follow the shared core for model routing and listings. Connection URLs with userinfo, query strings, or fragments are rejected.
 
 ## v2.15.446 (2026-11-30 / Build 1522)
 

@@ -18,6 +18,8 @@ public struct DDLPackageImport: Sendable, Equatable {
     public static let maximumBytes = 4 * 1024 * 1024
     public static let maximumPlugins = 64
     public let source: String
+    public let sourceIsNull: Bool
+    public let ddlSourceOrigin: String?
     public let language: String?
     public let plugins: [ImportedMacroDefinition]
     public let migratedEdits: Int?
@@ -25,8 +27,10 @@ public struct DDLPackageImport: Sendable, Equatable {
     public let approximatedDefinitionReferenceCount: Int
     public private(set) var names: [String] = []
 
-    private init(source: String, language: String?, plugins: [ImportedMacroDefinition], migratedEdits: Int?, approximatedWords: [ExactJSON], approximatedDefinitionReferenceCount: Int, names: [String]) {
+    private init(source: String, sourceIsNull: Bool, ddlSourceOrigin: String?, language: String?, plugins: [ImportedMacroDefinition], migratedEdits: Int?, approximatedWords: [ExactJSON], approximatedDefinitionReferenceCount: Int, names: [String]) {
         self.source = source
+        self.sourceIsNull = sourceIsNull
+        self.ddlSourceOrigin = ddlSourceOrigin
         self.language = language
         self.plugins = plugins
         self.migratedEdits = migratedEdits
@@ -62,7 +66,8 @@ public struct DDLPackageImport: Sendable, Equatable {
         guard data.count <= maximumBytes else { throw HostError("ddl_import_too_large") }
         guard let text = String(data: data, encoding: .utf8) else { throw HostError("ddl_import_invalid_utf8") }
         let result = try core(.object(["action": .string("ddl_import"), "text": .string(text)]))
-        guard let source = result["ddl"].string, let rows = result["plugins"].array,
+        let sourceIsNull = result["ddl"] == .null
+        guard sourceIsNull || result["ddl"].string != nil, let rows = result["plugins"].array,
               let names = result["names"].array, let words = result["approximated_words"].array,
               let count = result["approximated_definition_reference_count"].number.flatMap(Int.init) else {
             throw HostError("ddl_export_invalid")
@@ -72,7 +77,8 @@ public struct DDLPackageImport: Sendable, Equatable {
             return ImportedMacroDefinition(definition: row["definition"], note: row["note"].string ?? "")
         }
         try Task.checkCancellation()
-        return Self(source: source, language: result["language"].string, plugins: plugins,
+        return Self(source: result["ddl"].string ?? "", sourceIsNull: sourceIsNull,
+                    ddlSourceOrigin: result["ddl_source_origin"].string, language: result["language"].string, plugins: plugins,
                     migratedEdits: result["migrated_edits"].number.flatMap(Int.init), approximatedWords: words,
                     approximatedDefinitionReferenceCount: count, names: names.compactMap(\.string))
     }

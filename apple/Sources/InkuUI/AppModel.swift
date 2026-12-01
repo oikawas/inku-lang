@@ -2440,7 +2440,7 @@ public final class AppModel {
             guard !isBusy, restorationRevision == exportRevision else { throw HostError("saved_export_work_changed") }
             sources.append(ExportSource(work: work, profiles: profiles,
                 pluginDefinitions: value["definitions"].array ?? [], pluginSummaries: value["summaries"].array?.compactMap(\.string) ?? [], pluginLocks: locks,
-                language: work.instructionLangResolved, lineAnimationRequest: lineRequest))
+                language: value["language"].string ?? work.instructionLangResolved, lineAnimationRequest: lineRequest))
         }
         return sources
     }

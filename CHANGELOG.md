@@ -8,7 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Swift: work plugin contexts and portable DDL import and export now follow the shared core. Diagnostics identify imported definitions that differ from installed definitions or are not installed.
+- Swift: work plugin contexts and portable DDL import and export now follow the shared core. Diagnostics identify imported definitions that differ from installed definitions or are not installed. Older `inku.history_item` files and v2 packages containing only expanded DDL can also be imported; imported names are displayed in the DDL body's language.
 
 - Swift: model routing, availability and choices now follow the shared core, including per-stage defaults for older model references.
 

@@ -237,8 +237,8 @@ public enum ExportService {
 
     /// Server ddl_export.build_ddl_export: a definition without a string namespace and heading is skipped.
     public static func ddl(_ source: ExportSource, buildNumber: String? = applicationBuildNumber) throws -> Data {
-        guard let text = source.work.ddl, DDLSource.hasBody(text) else { throw ExportFailure("この保存作品には書き出せるDDLがありません。") }
-        let result = try PluginWorkCore.call(.object(["action": .string("ddl_export"), "ddl": .string(text),
+        let result = try PluginWorkCore.call(.object(["action": .string("ddl_export"), "ddl": .optional(source.work.ddl),
+            "ddl_source_origin": .optional(source.work.ddlSourceOrigin),
             "language": .string(source.language), "definitions": .array(source.pluginDefinitions),
             "summaries": .array(source.pluginSummaries.map(ExactJSON.string)), "locks": .array(source.pluginLocks),
             "exported_from": .object(["build_number": .optional(buildNumber), "render_engine_version": .optional(source.work.renderEngineVersion)])]))

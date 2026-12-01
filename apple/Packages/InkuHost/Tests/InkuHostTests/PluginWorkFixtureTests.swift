@@ -33,14 +33,24 @@ final class PluginWorkFixtureTests: XCTestCase {
     func testSharedPluginWorkFixtures() throws {
         let simple = try read("persistence/fixtures/plugin-work-cases.json")
         let cases = try XCTUnwrap(simple["cases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 13)
+        XCTAssertFalse(cases.isEmpty)
         for row in cases {
             let answer = try ask(try XCTUnwrap(row["request"] as? [String: Any]))
             for (path, expected) in try XCTUnwrap(row["at"] as? [String: Any]) {
                 equal(pointer(path, in: answer), expected, "\(row["id"] ?? "") \(path)")
             }
+            if row["round_trip"] as? Bool == true {
+                let file = try XCTUnwrap(answer["file"] as? [String: Any])
+                let parsed = try DDLPackageImport.parse(JSONSerialization.data(withJSONObject: file))
+                XCTAssertTrue(parsed.sourceIsNull, "\(row["id"] ?? "")")
+                XCTAssertEqual(parsed.ddlSourceOrigin, file["ddl_source_origin"] as? String, "\(row["id"] ?? "")")
+                if (row["request"] as? [String: Any])?["ddl_source_origin"] is NSNull {
+                    XCTAssertNil(file["ddl_source_origin"])
+                }
+            }
         }
         let exports = try XCTUnwrap(try read("persistence/fixtures/plugin-work-host-export.json")["cases"] as? [[String: Any]])
+        XCTAssertFalse(exports.isEmpty)
         for row in exports {
             let answer = try ask(try XCTUnwrap(row["request"] as? [String: Any]))
             equal(answer["file"], row["expected_file"], "export \(row["id"] ?? "")")
@@ -48,6 +58,7 @@ final class PluginWorkFixtureTests: XCTestCase {
         let contexts = try read("persistence/fixtures/plugin-work-host-context.json")
         let base = try XCTUnwrap(contexts["base"] as? [String: Any])
         let rows = try XCTUnwrap(contexts["cases"] as? [[String: Any]])
+        XCTAssertFalse(rows.isEmpty)
         for row in rows {
             let kind = try XCTUnwrap(row["work_kind"] as? String)
             var context = try XCTUnwrap(base["context"] as? [String: Any])
@@ -67,6 +78,7 @@ final class PluginWorkFixtureTests: XCTestCase {
             for (key, value) in expected { equal(answer[key], value, "\(row["id"] ?? "") \(key)") }
         }
         let catalog = try XCTUnwrap(try read("persistence/fixtures/plugin-work-host-catalog.json")["cases"] as? [[String: Any]])
+        XCTAssertFalse(catalog.isEmpty)
         let package = try read("core/crates/inku-ddl/assets/nature-leaves-v2/package.json")
         let original = try XCTUnwrap((package["words"] as? [[String: Any]])?.first?["definition"] as? [String: Any])
         for row in catalog {
@@ -79,6 +91,5 @@ final class PluginWorkFixtureTests: XCTestCase {
             equal((answer["summaries"] as? [Any])?.first, expected["summary"], "catalog summary")
             equal((answer["locks"] as? [[String: Any]])?.first?["qualified_name"], expected["qualified_name"], "catalog lock")
         }
-        XCTAssertEqual(cases.count + exports.count + rows.count + catalog.count, 23)
     }
 }

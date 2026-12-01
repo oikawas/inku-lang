@@ -1,6 +1,6 @@
-# Revision, in detail
+# Refinement, in detail
 
-This continues "Pursuing the work through revision" in [README.md](../../README.md). The retired
+This continues "Editing and derivation history" in [README.md](../../README.md). The retired
 ways, and the handling of lineage and editions are collected here.
 
 ## Variation (retired)
@@ -9,7 +9,7 @@ Variation was retired on 2026-10-04. Once the focus reinterpretation was removed
 
 ## Letting the AI carry it (retired)
 
-The "Autonomous refinement process", which handed the act of accumulating generations to the AI, and "Juxtapose", which added a sentence from another work's description, left the Web on 2026-11-13 (the macOS, iPad and Android apps still have them). Works made earlier by AI refinement keep their edges and the record of the AI's move in the lineage, and the lineage card's details show it.
+The "Autonomous refinement process", which handed the act of accumulating generations to the AI, and "Juxtapose", which added a sentence from another work's description, left the Web on 2026-11-13 and were subsequently removed from the macOS, iOS, and Android apps as well. Works made earlier by autonomous refinement keep their edges and the record of the AI's move in the lineage, and the lineage card's details show it.
 
 ## Accumulating generations
 

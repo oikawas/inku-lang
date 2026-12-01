@@ -1,6 +1,8 @@
 # inku architecture
 
-This documentation maps the DDL design stages to the current implementation and to the boundaries among Web, Server, CLI, Android, macOS, external providers, and persistence. The implementation baseline is public commit `086fbe3ea45dd0784b911a7599ef88f60b0c85dc` (2026-10-24), app `v2.15.244 / Build 1320`, Render Engine 93, DDL 26 / DDL engine 71. It describes the structure after the 2026-09-14 shared Rust pipeline cutover, together with the core updates through 2026-10-24: the composition reading, the laws stage and the color stage; provider request bodies and answer reading, work identity and the rules of saved-work refinements moved into the shared core; the canvas ratio declaration and fitting; works written from an image; and screen display with Skia.
+This documentation maps the DDL design stages to the current implementation and to the boundaries among Web, Server, CLI, Android, Apple (macOS / iPad / iPhone), external providers, and persistence. The implementation baseline is public commit `1b6802193e7c7acdd10a67617dc03ac3bee62bd2` (2026-12-01), app `v2.15.452 / Build 1528`, Render Engine 104, DDL 31 / DDL engine 79.
+
+It describes the structure after the 2026-09-14 shared Rust pipeline cutover, together with core and app updates through the current baseline: the composition reading, the laws stage and the color stage; the In words route; works written from an image across all apps; provider request bodies and answer reading, work identity and the rules of saved-work refinements moved into the shared core; `inku-app-logic` for shared application rules; the canvas ratio declaration and fitting; screen display with Skia; iPad and iPhone support in the Apple apps; work titles and Work packs (`.inkupack`); Sign in with ChatGPT; and the retirement of autonomous refinement and juxtaposition from all apps on 2026-11-13.
 
 ## Reading order
 
@@ -10,7 +12,7 @@ This documentation maps the DDL design stages to the current implementation and 
 4. `ddl-processing-pipeline.md` — DDL processing and the shared authoring state machine
 5. `description-to-svg.md` — From a description to an SVG, decision by decision (the shared pipeline deep dive)
 6. `server-components.md` — Server internals
-7. `client-boundaries.md` — Canonical Web owners and the Web, CLI, Android, and macOS boundaries
+7. `client-boundaries.md` — Canonical Web owners and the Web, CLI, Android, and Apple boundaries
 8. `data-history-lineage.md` — DB, identity, and lineage
 9. `operations-security.md` — Operations and security boundaries
 10. `change-impact-map.md` — Change propagation
@@ -38,7 +40,7 @@ Japanese counterparts use the same names with `.ja.md`.
 2. Read `PROJECT_CONTEXT.ja.md`, then only the relevant sections of `SPEC.ja.md`.
 3. Verify current entry points, routers, schemas, imports, tests, and manifests.
 4. Update the snapshot and IDs in `evidence-inventory.md` first.
-5. Update both language editions and move differences to `known-differences.md`.
-6. Check Mermaid fences, cited paths, terminology, accidental disclosure, and the scoped Git difference.
+5. Update the evidence table after each diagram and both language editions, moving differences to `known-differences.md`.
+6. Check Mermaid fences, cited paths, terminology, accidental disclosure of secrets or internal identifiers, and the scoped Git difference.
 
-Japanese design decisions are authoritative. English follows the correspondence table in `docs/i18n/glossary.md` and the rules in `web/src/lib/i18n/GLOSSARY.md`.
+English uses `.md` and Japanese uses `.ja.md` with the same filenames; update facts, structure, and Evidence IDs in both editions together. Japanese design decisions are authoritative. English follows the correspondence table in `docs/i18n/glossary.md` and the rules in `web/src/lib/i18n/GLOSSARY.md`.

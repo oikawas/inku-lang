@@ -33,7 +33,7 @@ The nine water and sky words also match the result of passing the definitions wr
 
 1. Change the tables or values in the word's script and raise the definition's `version` (such as `definition(..., version="2.1.0")`).
 2. Write it with `python3 build_v2.py --write` and raise the `version` in `package.json` too. To change a note or an example, edit `package.json` directly.
-3. Rebuild the zip (the same steps as the [examples README](../README.md)).
+3. Rebuild the zip.
 
    ```sh
    cd ../sky-nihonga   # water is ../water-nihonga, autumn grasses ../akikusa-nihonga
@@ -59,5 +59,5 @@ They are also gathered, with figures, in the product guide's [PLUGIN §3.10](../
 - **`scatter` is one instruction.** With `movement: scatter` and `count`, one instruction scatters many marks (rain, snow). A `transform` can tilt them.
 - **Tools and thickness (Saijiki v3).** Thickness is written with `thinness` (`extra_fine`, `fine`, `thick`, `extra_thick`). When a `cycle` table chooses the tool, the table cannot carry the thickness.
 - **Square object boxes.** Inside a tall box (`aspect: "1:2"` and the like), a figure under a `transform` was not drawn, with no diagnostic (2026-10-31). Silver grass and its plume stand in the middle of a square box.
-- **An object's colour is its main colour.** In an object word without a colour parameter, a colour word replaces the most frequent literal colour (the gray of the ears and stems); accents such as the green of the leaves stay.
-- **Objects count toward the figures.** An object's content counts toward a work's figure instructions (at most 64), and going over made the object disappear or the work fail (2026-11-01).
+- **An object's color is its main color.** In an object word without a color parameter, a color word replaces the most frequent literal color (the gray of the ears and stems); accents such as the green of the leaves stay.
+- **Objects and the figure count.** An object counts as one figure instruction (at most 64 per work), and its content counts toward the work-wide template-node and primitive-mark limits. Keep the count down for large objects.

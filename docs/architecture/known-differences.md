@@ -73,9 +73,9 @@
 
 ### F-12 Fake provider in the hole-completion API test (resolved)
 
-- The fake provider in `server/tests/test_pipeline_api.py::test_managed_api_persists_approved_patch_reload_and_legacy_fork` reads `base_source_digest` and similar fields from the hole-completion request body to answer it.
-- The current hole-completion prompt (`inku.visible-ddl-hole-completion-prompt.v5`) does not pass digests or byte positions to the provider (`SPEC.md` §12.7.1). The test also fails at the commit before the fixes (`f910a11e`) with `KeyError: 'base_source_digest'`.
-- On 2026-09-25 the fake provider was changed to answer in the v3 shape (`proposed` with replacement text per short ID `h1`) and to check that the prompt is v3. The test now also checks that, while approval is pending, the Score of the independent drawing (the red circle) remains as `complete_with_omissions` (the old test expected no Score during the wait).
+- The fake provider in `server/tests/test_pipeline_api.py::test_managed_api_persists_approved_patch_reload_and_legacy_fork` read `base_source_digest` and similar fields from the hole-completion request body to answer it.
+- The hole-completion prompt at the time (`inku.visible-ddl-hole-completion-prompt.v3`; current is `v5`) does not pass digests or byte positions to the provider (`SPEC.md` §12.7.1). The test also failed at the commit before the fixes (`f910a11e`) with `KeyError: 'base_source_digest'`.
+- On 2026-09-25 the fake provider was changed to answer in the v3 shape of the time (`proposed` with replacement text per short ID `h1`) and to check that the prompt was v3 (subsequent prompt revisions updated the test to the current v5). The test now also checks that, while approval is pending, the Score of the independent drawing (the red circle) remains as `complete_with_omissions` (the old test expected no Score during the wait).
 - Result: **resolved**.
 
 ### F-13 Project Context version table and stale statements (resolved)
@@ -87,18 +87,18 @@
 
 ### F-14 Project Context Score version and saijiki statements (resolved)
 
-- `PROJECT_CONTEXT.ja.md`, in its pipeline figure and in the "Score and resources" item, said that against the compact baseline 0.10 only a work with mirroring needs 0.15. The implementation's `ScoreVersion` (`schema.py`) goes up to 0.22.0, and the lowerer chooses 0.11 through 0.22 according to the representation used.
-- The same document said the saijiki has ten categories and `おもて` eleven words, while the shared asset (`saijiki-v2.json`) holds fifteen categories and the relations (あいだ), and `おもて` has nine words. `SPEC.ja.md` §7.5 says sixteen categories. The English version said the same.
+- `PROJECT_CONTEXT.ja.md`, in its pipeline figure and in the "Score and resources" item, said that against the compact baseline 0.10 only a work with mirroring needs 0.15. At the time of the 2026-10-24 check, the implementation's `ScoreVersion` (`schema.py`) went up to 0.22.0 (current is up to 0.24.0), and the lowerer chooses 0.11 onward according to the representation used.
+- The same document said the saijiki has ten categories and `おもて` eleven words, while the shared asset at the time of the 2026-10-24 check (`saijiki-v2.json`; the current canonical asset is `saijiki-v4.json`) held fifteen categories and the relations (あいだ), and `おもて` had nine words. `SPEC.md` §7.5 says sixteen categories. The English version said the same.
 - Found while fixing F-13, it was fixed on 2026-10-24 on the author's ruling (name the source of truth). The two Score version statements now say later versions are chosen as the representation needs, naming `ScoreVersion` for the range and SPEC §18 for the rule. The saijiki sentence no longer copies the numbers of categories and words and says the shared asset holds them. The English version was fixed the same way.
 - Result: **resolved**.
 
 ## Terms that need care across documents
 
 - SPEC phrases such as "the Renderer is nondeterministic" and "different SVG from the same Score" describe performances with different render seeds. The Project Context and implementation contract is "the same Score + same seed + same drawing conditions produce the same work"; this documentation uses the latter for reproducibility.
-- `SPEC.ja.md` document version `v1.92.0` and app version `v2.15.244` are separate namespaces and are not treated as a mismatch.
-- "Stage 2" meant, in the old implementation, the LLM stage that wrote a Score from DDL; now it means the LLM stage that only produces visible patch proposals for known holes. The shared Rust lowerer structures the Score.
-- "Coerce" survives only in the context of older-Score compatibility (`coerce_saved_score`) and saved observation records (`coerce/observability.py`); it is not a generation stage for new works.
-- "Sketch" means different things for the old Stage 0.5 (a layer that passed a sketch downstream in place of the description) and the current optional effect (supplementing place and light beside the description). The `fine` / `coarse` records of older works belong to the former.
+- `SPEC.ja.md` document version `v1.92.0` and app version `v2.15.452` are separate namespaces and are not treated as a mismatch.
+- On 2026-11-04 stage names were renamed: the former "Stage 1" is now "Fill the plan", the former "Stage 1.5" is "intermediate filter", and the former "Stage 2" is "completion". Writing in words (`description_ddl`, SPEC §12.6.7) also adds the "Writing" and "Review" stages. In the old implementation "Stage 2" meant the LLM stage that wrote a Score from DDL; current "completion" means the LLM stage that only produces visible patch proposals for known holes. The shared Rust lowerer structures the Score.
+- "Coerce" survives only in the context of older-Score compatibility (`coerce_saved_score`) and saved observation records (`coerce/observability.py`); it is not an authoring stage for new works.
+- "Sketch from life" (always written "Sketch from life", never bare "Sketch") means different things for the old Stage 0.5 (a layer that passed a sketch downstream in place of the description) and the current optional effect (supplementing place and light beside the description). The `fine` / `coarse` records of older works belong to the former.
 
 ## Possible concentration points
 
@@ -116,7 +116,7 @@ Remaining line count or compatibility re-exports alone do not show an ownership 
 
 ### C-03 Large modules in the shared core
 
-The old concentration in `api_core/routers/render.py` dissolved with the cutover; the router now holds only the compatibility projection and the entry for replaying older Scores. The crossing point for changes has moved into the shared core. `inku-ddl/src/score_lowering.rs` (about 8,700 lines), `semantic_association.rs` (about 5,200 lines) and `compiler_lock.rs` (about 4,800 lines), `inku-pipeline/src/laws.rs` (about 6,200 lines), `colors.rs` (about 5,200 lines), and `machine.rs` (about 4,200 lines; the image stages were split into the roughly 1,000 lines of `machine/image.rs`) are large, and on the Server side `pipeline_product.py:ProductPipelineEffects` holds five host responsibilities — preparation, provider, render options, save, and replay — in one class.
+The old concentration in `api_core/routers/render.py` dissolved with the cutover; the router now holds only the compatibility projection and the entry for replaying older Scores. The crossing point for changes has moved into the shared core. `inku-ddl/src/score_lowering.rs` (about 9,300 lines), `semantic_association.rs` (about 5,300 lines) and `compiler_lock.rs` (about 4,800 lines), `inku-pipeline/src/laws.rs` (about 6,400 lines), `colors.rs` (about 6,100 lines), and `machine.rs` (about 5,200 lines; the image stages were split into the roughly 920 lines of `machine/image.rs`) are large, and on the Server side `pipeline_product.py:ProductPipelineEffects` holds five host responsibilities — preparation, provider, render options, save, and replay — in one class.
 
 Line count alone does not show an ownership violation. Consider a split only when independent reasons for change collide in the same module.
 

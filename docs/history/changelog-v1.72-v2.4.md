@@ -5,8 +5,7 @@ The canonical Japanese archive for the same range is
 [changelog-v1.72-v2.4.ja.md](changelog-v1.72-v2.4.ja.md).
 
 This archive holds **47 entries**, the same as the Japanese original.
-Everything before v1.72 exists only in Japanese, in
-[changelog-v0.1-v1.71.ja.md](changelog-v0.1-v1.71.ja.md).
+Earlier versions are in [changelog-v0.1-v1.71.md](changelog-v0.1-v1.71.md).
 
 ---
 

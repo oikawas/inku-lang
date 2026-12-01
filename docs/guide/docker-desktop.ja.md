@@ -61,7 +61,7 @@ docker compose ps
 curl http://localhost:8101/health        # {"ok":true}
 ```
 
-ブラウザで <http://localhost:5173> を開きます。ログイン画面は出ず、そのまま使えます。API は <http://localhost:8101> で応答します（リリース版の compose とは port が違います）。
+ブラウザで <http://localhost:5173> を開きます。ログイン画面は出ず、そのまま使えます。API は <http://localhost:8101> で応答します（リリース版の compose とはポートが違います）。
 
 ## 4. ChatGPT と接続する
 
@@ -93,6 +93,8 @@ docker compose exec -T --user 10001:10001 api \
 cd server
 uv sync --frozen --inexact
 ```
+
+続けて、[サーバーのセットアップ](../../SETUP.ja.md#サーバーのセットアップ) に従って共有コアのネイティブ wheel を作成・インストールします（`core/` を更新したら作り直します）。
 
 ### 4-4. ChatGPT にサインインして許可する
 
@@ -134,7 +136,7 @@ rm recipient.json sealed.json
 
 1. Web の設定で「ChatGPT でサインイン」タブを開き、「接続済み」と出ることを確かめる（開くたびに接続を読み直します）。
 2. 設定の「モデル設定」タブで「ChatGPT でサインイン」を選ぶ。「モデル選択」から「モデルリスト取得」を押し、描画に使うモデルにチェックを付けて保存する。公開先は自分だけです。
-3. 制作画面の「モデル選択」で、ChatGPT でサインインのモデルを Stage 1/2 共通のモデルとして選ぶ。
+3. 制作画面の「モデル選択」で、ChatGPT でサインインのモデルを描画モデルとして選ぶ。
 
 短い記述を書いて描きます。利用枠を使い切ったときは、「ChatGPT でサインイン」タブの「利用枠を管理」から ChatGPT の利用状況を確かめ、回復してから「利用枠を確認して再試行」を押します。
 
@@ -146,6 +148,6 @@ docker compose start                     # 再開する
 git pull && docker compose up -d --build # 新しい版に更新する
 ```
 
-作品の DB と ChatGPT の認証（`/data/chatgpt`）は、どちらも `inku-data` volume に残ります。止めても、コンテナを作り直しても消えません。`docker compose down -v` は volume ごと消すので、作品も ChatGPT の接続も失います。その場合は手順 4 からやり直します。
+作品の DB と ChatGPT の認証（`/data/chatgpt`）は、どちらも `inku-data` ボリュームに残ります。止めても、コンテナを作り直しても消えません。`docker compose down -v` はボリュームごと消すので、作品も ChatGPT の接続も失います。その場合は手順 4 からやり直します。
 
 ChatGPT でサインインの仕組み、接続の解除、エラーの読み方は [ChatGPT でサインイン](chatgpt-plan.ja.md) にあります。

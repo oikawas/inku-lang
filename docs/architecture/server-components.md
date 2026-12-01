@@ -17,8 +17,10 @@ flowchart TD
     LINEAGE["lineage router"]
     RENDER["render router"]
     FEEDBACK["feedback router"]
+    DESC["description router"]
+    CHATGPT["chatgpt router"]
     PIPELINE["pipeline_api.py\n/api/pipeline router"]
-    DEPS["api_core/deps.py\nsession and role guards"]
+    DEPS["api_core/deps.py\nsession and permission guards"]
     SHARED["api_core state/models/common/rendering"]
     COMPAT["pipeline_compat.py\ncompatibility projection"]
     SERVICE["pipeline_runtime.py\nPipelineService singleton"]
@@ -34,6 +36,8 @@ flowchart TD
     API_PY -->|"include_router"| LINEAGE
     API_PY -->|"include_router"| RENDER
     API_PY -->|"include_router"| FEEDBACK
+    API_PY -->|"include_router"| DESC
+    API_PY -->|"include_router"| CHATGPT
     API_PY -->|"include_router(pipeline_router(...))"| PIPELINE
     AUTH --> DEPS
     ME --> DEPS
@@ -44,6 +48,8 @@ flowchart TD
     LINEAGE --> DEPS
     RENDER --> DEPS
     FEEDBACK --> DEPS
+    DESC --> DEPS
+    CHATGPT --> DEPS
     PIPELINE -->|"_current_user"| DEPS
     PUB --> SHARED
     RENDER --> SHARED
@@ -98,7 +104,7 @@ flowchart LR
     PIPE_ROUTER -->|"POST /images"| IMAGES
     EFFECTS -->|"image references, review drawing"| IMAGES
     VARIANT_ROUTE --> BINDING
-    SCORE_ROUTE -->|"0.10 to 0.22"| EFFECTS
+    SCORE_ROUTE -->|"0.10 to 0.24"| EFFECTS
     SCORE_ROUTE -->|"below 0.10"| SAVED --> ADAPTER --> BINDING
 ```
 
@@ -118,7 +124,7 @@ flowchart TD
     FACADE["db.py\ncompatibility and composition"]
     STARTUP["config / engine / schema\nmigrations / legacy_schema\ninvariants / backup"]
     SECURITY["access / accounts / groups\nsessions / identities"]
-    PRODUCT["settings / history / search\nlineage / okugaki / feedback"]
+    PRODUCT["settings / history / search\nlineage / okugaki.py / feedback"]
     AUTHORITY["variation_authority\nauthority, action ACK, execution snapshots, history links"]
     OBSERVATION["provider_observation.py\ndeveloper-mode provider traffic"]
     SQLITE[("canonical SQLite")]
@@ -146,9 +152,10 @@ The current `db.py` no longer owns direct SQL, transactions, migration sessions,
 flowchart LR
     PYBIND["inku-render-python\nCPython: render + pipeline_*"]
     JNI["inku-render-android\nJNI: render + raster + pipeline"]
-    UNIFFI["inku-pipeline-uniffi\nbyte facade\nstep / canvas / colors / Macro catalog\nrender_saved\nsaved_variants / chunk_moves / provider_wire / display"]
+    UNIFFI["inku-pipeline-uniffi\nbyte facade\nstep / canvas / colors / Macro catalog\nrender_saved / app_logic\nsaved_variants / chunk_moves / provider_wire / display"]
     PIPE["inku-pipeline\nmachine / protocol / authority\nprompts / core_boundary / hole_completion / replay\ncomposition / laws / colors / image_ddl / provider_wire\nsaved_variants / chunk_moves / identity"]
-    DDL["inku-ddl\ntyped compiler / Stage 1.5 / Plan / materializer\nunderdrawing / visible patch / ratio declaration / saijiki asset"]
+    APPLOGIC["inku-app-logic\nshared application rules outside the generation machine\nWork packs, sign-in labels, etc."]
+    DDL["inku-ddl\ntyped compiler / intermediate filter / Plan / materializer\nunderdrawing / visible patch / ratio declaration / saijiki asset"]
     DISPLAY["inku-display\nSkia screen display (optional skia feature)"]
     DISPLAY_GPU["inku-display-gpu\nmacOS zoomed windows (Graphite, separate process)"]
     SCORE["inku-score\nScore types / canonical digest / compatibility\ncanvas registry / resource authority"]
@@ -162,6 +169,7 @@ flowchart LR
     JNI --> RENDER
     JNI --> RASTER
     UNIFFI --> PIPE
+    UNIFFI --> APPLOGIC
     UNIFFI --> DDL
     UNIFFI --> SCORE
     UNIFFI --> RENDER
@@ -175,17 +183,17 @@ flowchart LR
     DISPLAY_GPU -->|"graphite feature"| DISPLAY
 ```
 
-Of the eleven crates, the seven host-neutral ones (`inku-score`, `inku-ddl`, `inku-pipeline`, `inku-app-logic`, `inku-render`, `inku-svg-raster`, `inku-display`) use `#![forbid(unsafe_code)]`, and the remaining four (`inku-pipeline-uniffi`, `inku-render-python`, `inku-render-android`, `inku-display-gpu`) are thin adapters or host programs. Skia in `inku-display` is optional: macOS enables it through UniFFI, Android through JNI. macOS starts `inku-display-gpu` as a separate process and passes window requests and pixels through its standard input and output. Dependencies run one way. `inku-score` is the lowest layer; `inku-ddl` and `inku-render` do not depend on each other. `inku-pipeline` joins them, and `inku-app-logic` owns shared application rules outside the generation machine. UniFFI, Python and JNI are facades over these crates and do not duplicate semantic branches. A panic is closed into a stable `internal_invariant` error envelope rather than a platform exception.
+Of the eleven crates, the seven host-neutral ones (`inku-score`, `inku-ddl`, `inku-pipeline`, `inku-app-logic`, `inku-render`, `inku-svg-raster`, `inku-display`) use `#![forbid(unsafe_code)]`, and the remaining four (`inku-pipeline-uniffi`, `inku-render-python`, `inku-render-android`, `inku-display-gpu`) are thin adapters or host programs. Skia in `inku-display` is optional: Apple enables it through UniFFI, Android through JNI. macOS starts `inku-display-gpu` as a separate process and passes window requests and pixels through its standard input and output. Dependencies run one way. `inku-score` is the lowest layer; `inku-ddl` and `inku-render` do not depend on each other. `inku-pipeline` joins them, and `inku-app-logic` owns shared application rules outside the generation machine. UniFFI, Python and JNI are facades over these crates and do not duplicate semantic branches. A panic is closed into a stable `internal_invariant` error envelope rather than a platform exception.
 
 ```mermaid
 flowchart LR
     SRC["document / parser / clause / numeric_range\nsource-preserving lexemes and clauses"]
     EVID["noun_phrase / attachment\nrelation_reference\nmeaning-neutral evidence"]
     MACRO["macro_resolution / macro_parameter_binding\nmacro_expansion / macro_seed / macro_definition"]
-    SEM["semantic_association / semantic_instruction\nsemantic_document / composition\ngeometry / shape_constraint / fluctuation"]
+    SEM["semantic_association / semantic_instruction\nsemantic_document / composition\ngeometry / shape_constraint / fluctuation.rs"]
     LOCK["compiler_lock\ncanonical meaning, four lock states"]
     PROJ["execution_projection\nsealed projection when not canonical"]
-    S15["stage15_transform\nsettling meaning"]
+    S15["stage15_transform\nsettling meaning (intermediate filter)"]
     PLAN["composition_plan / group_quantity\nplan_reference_extent"]
     RES["plan_resources\nhard policy + operational budget"]
     MAT["score_materialization / score_lowering\nscore_angle → compact Score"]
@@ -195,10 +203,10 @@ flowchart LR
     LOCK -->|"canonical_ready"| S15
     LOCK -->|"otherwise"| PROJ --> S15
     S15 --> PLAN --> RES --> MAT
-    AUX -.->|"Stage 1 printing, hole patches, vocabulary"| SRC
+    AUX -.->|"Fill the plan printing, hole patches, vocabulary"| SRC
 ```
 
-The entry point of `inku-ddl` is `compile_ddl_to_score_with_resources` (`compiler_execution.rs`). It compiles the original `NormalizedDdlDocument` once, then runs Stage 1.5, the Plan, resource selection, and materialization in order. Source, provenance, and Macro definitions are checked when the lock is built; only lock-verified meaning reaches Stage 1.5.
+The entry point of `inku-ddl` is `compile_ddl_to_score_with_resources` (`compiler_execution.rs`). It compiles the original `NormalizedDdlDocument` once, then runs the intermediate filter (`stage15_transform`), the Plan, resource selection, and materialization in order. Source, provenance, and Macro definitions are checked when the lock is built; only lock-verified meaning reaches the intermediate filter.
 
 In `inku-render`, `render.rs` is the only overall orchestrator. `render_with_resources` lets `checked_performance` tell Score versions apart, sending compact Scores to `typed_performance` (instances from the recipe and `arrangement_performance`) and older Scores to the established `anchor_execution` (dependency order from `anchor_schedule`). The geometry group (`geometry`, `affine`, `affine_geometry`, `arc`, `cloudform`, `fill_geometry`, `surface_geometry`, `free_line`, `joint_relation`) computes side-effect-free point sequences; the material group (`marks`, `mark_paths`, `stroke`, `flat_brush`, `fills`, `accepted_fills`, `surfaces`, `support`, `materials`, `ink_spread`) owns mark/stroke/surface and support interaction; the canvas group (`ground`, `ground_patterns`, `layers`, `palette`) owns ground, presence, and color assignment; `compat_clip` and `render_fill_scopes` own fill-boundary clipping and paint order; and `svg.rs` owns the small document tree and final serialization. `geometry_export` is a read-only geometry boundary that the normal SVG path never calls. `determinism.rs` is used across the crate but never creates host entropy.
 
@@ -206,23 +214,23 @@ In `inku-render`, `render.rs` is the only overall orchestrator. `render_with_res
 
 | Router | Endpoints | Main responsibility | Default guard |
 |---|---:|---|---|
-| `public` | 11 | Health, info, catalog, models, saijiki, plugin preview, reference, client config, demo, third-party notices | None; routes other than health, info, and third-party notices have explicit guards |
+| `public` | 12 | Health, info, catalog, models, saijiki, plugin preview, reference, client config, demo, third-party notices | None; routes other than health, info, and third-party notices have explicit guards |
 | `auth` | 4 | Auth config and login/logout | None; routes other than login have explicit guards |
-| `me` | 13 | Profile, user settings, per-user storage | `_current_user` |
-| `plugins` | 10 | Plugin read/validation/CRUD/enable; checking, installing, and exporting packages (JSON or zip) from the Web and replacing their Saijiki pictures | `_current_user`; mutation requires admin |
-| `settings` | 21 | Server-wide settings, backup, and the picture upload warning | `_admin_user` |
+| `me` | 15 | Profile, user settings, per-user storage | `_current_user` |
+| `plugins` | 9 | Plugin read/validation/CRUD/enable; checking, installing, and exporting packages (JSON or zip) from the Web and replacing their Saijiki pictures | `_current_user`; mutation requires admin |
+| `settings` | 24 | Server-wide settings, backup, and the picture upload warning | `_admin_user` |
 | `users` | 8 | User/group management | `_user_manager` |
-| `history` | 18 | History, SVG, thumbnails, marks, trash, sharing, artifact rebuild, animation and card export, the boxes of a work's things (2026-11-13) | `_current_user` |
-| `lineage` | 10 | Lineage graph/group, description groups (2026-11-13), promote, colophon | `_current_user` |
-| `render` | 14 | Compose, interpret, render-score/svg, paint, paint stream, composition ranges, candidates and replacements of touches, ground and color arrangement, fit | `_current_user` |
+| `history` | 24 | History, SVG, thumbnails, marks, trash, sharing, artifact rebuild, animation, card and Work pack export, the boxes of a work's things, work titles | `_current_user` |
+| `lineage` | 9 | Lineage graph/group, description groups, promote, colophon | `_current_user` |
+| `render` | 16 | Compose, interpret, render-score/svg, paint, paint stream, composition ranges, candidates and replacements of touches, ground and color arrangement, fit | `_current_user` |
 | `feedback` | 3 | Unread words | `_current_user` |
 | `description` | 2 | Description mora and syllable counts | `_current_user` |
 | `chatgpt` | 12 | Personal connection state, authorization, profiles, and model publication settings | `_current_user`; actions also check the owner |
-| `pipeline` | 15 | Canvas formats; image intake; start and read variations and fork them from a description; the system prompts a variation sent; execution commands; author DDL; completion range states; history links and forks; DDL export of a work (with the plugin definitions it names); reading and forking older works; provider observations | `_current_user` on each route; provider observations also require developer mode |
+| `pipeline` | 22 | Canvas formats; image intake; start and read variations and fork them from a description; the system prompts a variation sent; execution commands; author DDL; completion range states; history links and forks; DDL export of a work (with the plugin definitions it names); reading and forking older works; provider observations | `_current_user` on each route; provider observations also require developer mode |
 
-Total: 139. Refinement variation seed allocation and the Vision advice entry are retired. The public allowlist contains five paths: `/health`, `/api/info`, `/api/auth/login`, `/api/notices`, and `/api/notices/{notice_id}` (`test_route_authorization.py`). The two notice routes only read fixed distribution licenses and return neither arbitrary files nor personal data. The other public routes are limited to those needed for login.
+Total: 160. Refinement variation seed allocation and the Vision advice entry are retired. The public allowlist contains five paths: `/health`, `/api/info`, `/api/auth/login`, `/api/notices`, and `/api/notices/{notice_id}` (`test_route_authorization.py`). The two notice routes only read fixed distribution licenses and return neither arbitrary files nor personal data. The other public routes are limited to those needed for login.
 
-The per-router counts count the live app's routes by endpoint module the way `test_route_authorization.py` counts them (`iter_route_contexts`, 2026-10-25). On 2026-11-13 the six routes of juxtaposition and autonomous refinement (one in settings, one in render, four in the autonomous router) were removed, and only those rows of the table were corrected; the same day `GET /api/history/{item_id}/composition-boxes` was added to the history row, and the two description-group routes to the lineage row. The total's source of truth is `EXPECTED_ROUTE_COUNT` (152 as of 2026-11-13) in `test_route_authorization.py`, and `tests/data/api-surface-baseline.json`, generated from the live app's OpenAPI, also records 152 operations (212 schemas). The OpenAPI (`/docs`) gives each router one tag (13) and carries a summary and a description for every route, and English descriptions for the parameters and the request and response fields (since v2.15.243).
+The per-router counts are the current live app route counts by endpoint module, counted the way `test_route_authorization.py` counts them (`iter_route_contexts`). The total's source of truth is `EXPECTED_ROUTE_COUNT` (160) in `test_route_authorization.py`, and `tests/data/api-surface-baseline.json`, generated from the live app's OpenAPI, also records 160 operations (229 schemas). The OpenAPI (`/docs`) gives each router one tag (13) and carries a summary and a description for every route, and English descriptions for the parameters and the request and response fields (since v2.15.243).
 
 ## Main flows
 

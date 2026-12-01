@@ -228,6 +228,12 @@ class RoomSharedPipelineStore(
         ) == 1
     }
 
+    override suspend fun compareAndSetHostState(ownerId: String, executionId: String, sequence: String,
+        expectedState: ByteArray, nextState: ByteArray): Boolean = dao.updateExecutionHostState(
+        ownerId = ownerId, executionId = executionId, sequence = sequence, expectedDigest = sha256(expectedState),
+        stateBytes = nextState.copyOf(), stateDigest = sha256(nextState), updatedAt = now(),
+    ) == 1
+
     override suspend fun load(ownerId: String, executionId: String): ByteArray? {
         val stored = dao.getExecution(ownerId, executionId) ?: return null
         return loadExecutionBlob(stored)

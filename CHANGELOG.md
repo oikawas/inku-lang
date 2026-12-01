@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Android: pipeline views and next actions now follow the shared core. Interrupted sends require cancellation rather than resending, and photo-to-DDL failures retain their existing messages without appending a provider cause.
+
 - Android: work plugin context and DDL export and import now follow the shared core. Files with an invalid definition are rejected in full, and an empty note stays empty on import.
 
 - Swift: work plugin contexts and portable DDL import and export now follow the shared core. Diagnostics identify imported definitions that differ from installed definitions or are not installed. Older `inku.history_item` files and v2 packages containing only expanded DDL can also be imported; imported names are displayed in the DDL body's language.

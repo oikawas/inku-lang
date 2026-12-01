@@ -258,6 +258,7 @@ interface InkuStrings {
     val pipelineNewDescriptionNotice: String
     val pipelineCheckDdl: String
     /** Web's `pipelineNeedsAttention`, `pipelineAttentionReason` and `pipelineFailureCause` (`attention.ts`). */
+    val pipelineInterruptedSend: String
     val pipelineNeedsAttention: String
     fun pipelineAttentionReason(reason: String): String
     fun pipelineFailureCause(failure: String, attempts: Int, detail: String?): String

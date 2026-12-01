@@ -848,7 +848,7 @@ class InkuViewModel @JvmOverloads constructor(
             cameraCaptureState = CameraCaptureState.Idle,
             message = when {
                 view.patchProposal != null -> strings().pipelineProposal
-                view.phaseReason != null -> pipelineAttentionText(view.phaseReason, view.providerFailure, strings(), view.svgOutputLimitMiB)
+                view.phaseReason != null -> pipelineAttentionFromView(view, strings())
                 else -> strings().pipelineCheckDdl
             },
         )
@@ -865,7 +865,7 @@ class InkuViewModel @JvmOverloads constructor(
         runCatching { withContext(Dispatchers.IO) { repository.cancelPipeline(view.executionId) } }
         return when {
             view.patchProposal != null -> strings().pipelineProposalNotAnswered
-            view.phaseReason != null -> pipelineAttentionText(view.phaseReason, view.providerFailure, strings(), view.svgOutputLimitMiB)
+            view.phaseReason != null -> pipelineAttentionFromView(view, strings())
             else -> strings().pipelineCheckDdl
         }
     }

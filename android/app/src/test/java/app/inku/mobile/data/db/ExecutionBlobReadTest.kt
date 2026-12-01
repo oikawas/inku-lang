@@ -40,4 +40,20 @@ class ExecutionBlobReadTest {
             }
         }
     }
+
+    @Test fun sendMarkCompareAndSetCannotOverwriteANewerClaim() {
+        HostSqlite().use { host ->
+            host.db.execSQL("CREATE TABLE pipeline_candidate_executions(owner_id TEXT, execution_id TEXT, sequence TEXT, state_digest TEXT, state_bytes BLOB, updated_at INTEGER)")
+            host.db.execSQL("INSERT INTO pipeline_candidate_executions VALUES ('o','e','4','old',X'00',0)")
+            val sql = EXECUTION_HOST_STATE_CAS_SQL.replace(Regex(":(?:stateBytes|stateDigest|updatedAt|ownerId|executionId|sequence|expectedDigest)"), "?")
+            fun claim(expected: String, updated: String) {
+                host.db.execSQL(sql, arrayOf<Any>(byteArrayOf(1), updated, 1, "o", "e", "4", expected))
+            }
+            claim("old", "first")
+            claim("old", "stale")
+            host.db.query("SELECT sequence,state_digest FROM pipeline_candidate_executions").use {
+                assertTrue(it.moveToFirst()); assertEquals("4", it.getString(0)); assertEquals("first", it.getString(1))
+            }
+        }
+    }
 }

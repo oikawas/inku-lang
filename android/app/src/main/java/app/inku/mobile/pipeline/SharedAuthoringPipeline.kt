@@ -99,7 +99,7 @@ class SharedAuthoringPipeline(
         config: PreparedPipelineConfig,
         renderSeed: Long?,
         wild: Boolean,
-    ): PipelineView = if (view.phaseTag == "score_ready") {
+    ): PipelineView = if (view.coreNextKind == "render" || (view.coreNextKind == null && view.phaseTag == "score_ready")) {
         host.command(
             ownerId,
             view.executionId,

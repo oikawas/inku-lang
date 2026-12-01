@@ -201,6 +201,17 @@ data class PipelineView(
     val completionRangesJson: String? = null,
     /** The run's laws records ([lawsRecordsOf]), kept with the work it saves. */
     val lawsRecordsJson: String? = null,
+    val coreCanResume: Boolean? = null,
+    val coreCanCancel: Boolean? = null,
+    val coreLogClosed: Boolean? = null,
+    val coreStage: String? = null,
+    val coreNextKind: String? = null,
+    val coreMessageKey: String? = null,
+    val coreShowProviderCause: Boolean? = null,
+    val coreHoleIssues: List<HoleCompletionResult>? = null,
+    val coreSnapshotJson: String? = null,
+    val coreHostFactsJson: String? = null,
+    val interruptedSend: Boolean = false,
 )
 
 /**

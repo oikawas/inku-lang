@@ -239,6 +239,7 @@ object InkuStringsEn : InkuStrings {
     override val pipelineNewDescription = "Create a new work from the description"
     override val pipelineNewDescriptionNotice = "The next drawing will be saved as a new work."
     override val pipelineCheckDdl = "Check the DDL and drawing diagnostics."
+    override val pipelineInterruptedSend = "A send was interrupted. Cancel this drawing before starting again."
     override val pipelineNeedsAttention = "Review the result of this operation."
     override fun pipelineAttentionReason(reason: String) = "Reason: " + when (reason) {
         "stage1_failed" -> "the description could not be interpreted"

@@ -131,13 +131,15 @@ class SharedPipelineHost(
         val snapshot = session.snapshot()
         progressTrackers[snapshot.requiredString("execution_id")] = ProgressTracker(snapshot.requiredString("execution_id"))
         publishProgress(session)
+        val initialState = persistedState(session)
         executionStore.create(
             ownerId = request.ownerId,
             executionId = snapshot.requiredString("execution_id"),
             variationId = snapshot.requiredString("variation_id"),
             sequence = snapshot.requiredString("sequence"),
-            stateBytes = persistedState(session),
+            stateBytes = initialState,
         )
+        session.durableState = initialState
         val key = key(request.ownerId, snapshot.requiredString("execution_id"))
         if (sessions.putIfAbsent(key, session) != null) {
             throw PipelineHostException("execution_already_started")
@@ -195,7 +197,7 @@ class SharedPipelineHost(
 
     suspend fun cancel(ownerId: String, executionId: String): PipelineView = withSession(ownerId, executionId) { session ->
         session.mutex.withLock {
-            if (session.snapshot().requiredObject("phase").requiredString("tag") !in TERMINAL_PHASES) {
+            if (projection(session).first.getJSONObject("view").optBoolean("can_cancel")) {
                 advanceLocked(session, JSONObject().put("tag", "cancel"))
             }
         }
@@ -253,6 +255,8 @@ class SharedPipelineHost(
                 else -> null
             },
             eventsJson = state.optString("events_json", "[]"),
+            sendMark = if (!state.has("send_mark") || state.isNull("send_mark")) null else state.getBoolean("send_mark"),
+            durableState = stateBytes.copyOf(),
             svgOutputFailure = state.optBoolean("svg_output_failure", false),
             svgOutputFailureLimitBytes = state.optLong("svg_output_failure_limit_bytes", SvgOutputLimit.DEFAULT_BYTES),
             metrics = state.optJSONObject("metrics")?.let { metrics ->
@@ -316,7 +320,9 @@ class SharedPipelineHost(
         if (!began) return view(session)
         publishProgress(session)
         return try {
-            drive(session, allowRefusedDrive).let { view -> if (view.phaseTag in STOPPED_PHASES) performSafely(session) ?: view else view }
+            drive(session, allowRefusedDrive).let { view ->
+                if (view.coreNextKind == "render" && view.phaseReason != null) performSafely(session) ?: view else view
+            }
         } catch (cancelled: CancellationException) {
             withContext(NonCancellable) {
                 runCatching { cancel(session.ownerId, session.snapshot().requiredString("execution_id")) }
@@ -348,43 +354,34 @@ class SharedPipelineHost(
      */
     private suspend fun drive(session: Session, allowRefusedDrive: Boolean = false): PipelineView {
         repeat(maxEffectSteps) {
-            if (!allowRefusedDrive && session.mutex.withLock { session.svgOutputFailure }) return view(session)
-            val action = session.mutex.withLock {
-                session.snapshot().optJSONObject("action")?.let { JSONObject(it.toString()) }
-            } ?: return view(session)
-            when (action.requiredString("tag")) {
-                "commit_visible_normalized_ddl" -> runCommitEffect(session, action)
-                "complete_visible_ddl_holes" -> {
-                    performSafely(session, action)
-                    if (session.mutex.withLock { session.svgOutputFailure }) return view(session)
-                    if (!runProviderEffect(session, action)) return view(session)
+            val (answer, action) = session.mutex.withLock {
+                val core = projection(session).first
+                core to session.snapshot().optJSONObject("action")?.let { JSONObject(it.toString()) }
+            }
+            val next = answer.getJSONObject("next")
+            when (next.getString("kind")) {
+                "host_facts_required" -> {
+                    val needs = next.getJSONArray("needs")
+                    if ((0 until needs.length()).any { needs.getString(it) == "send_mark" }) return view(session)
+                    throw PipelineHostException("pipeline_host_facts_required")
                 }
-                "select_description_catalog",
-                "generate_sketch",
-                "generate_normalized_ddl",
-                "read_composition",
-                "choose_laws",
-                "choose_colors",
-                "read_description",
-                "compose_description",
-                "write_description_ddl",
-                -> if (!runProviderEffect(session, action)) return view(session)
-                "select_image_catalog",
-                "write_image_ddl",
-                "review_image_ddl",
-                "review_description_ddl",
-                -> {
-                    stopWithoutImages(session, action)
-                    if (!runProviderEffect(session, action)) return view(session)
+                "cancel_interrupted_send" -> return view(session)
+                "send" -> {
+                    val pending = action ?: throw PipelineHostException("pipeline_schema_violation")
+                    stopWithoutImages(session, pending, next.getJSONArray("missing_image_sha256"))
+                    if (!runProviderEffect(session, pending)) return view(session)
                 }
-                "draw_image_review" -> runImageReviewEffect(session, action)
+                "commit" -> runCommitEffect(session, action ?: throw PipelineHostException("pipeline_schema_violation"))
+                "draw_image_review" -> runImageReviewEffect(session, action ?: throw PipelineHostException("pipeline_schema_violation"))
+                "render" -> {
+                    if (action == null) return view(session)
+                    if (performSafely(session, action) == null || session.mutex.withLock { session.svgOutputFailure }) return view(session)
+                }
+                "finished", "stopped", "wait_for_author" -> return view(session)
                 else -> throw PipelineHostException("unsupported_pipeline_effect")
             }
         }
-        if (session.mutex.withLock { session.snapshot().optJSONObject("action") != null }) {
-            throw PipelineHostException("pipeline_effect_limit")
-        }
-        return view(session)
+        throw PipelineHostException("pipeline_effect_limit")
     }
 
     private suspend fun runCommitEffect(session: Session, action: JSONObject) {
@@ -413,12 +410,8 @@ class SharedPipelineHost(
      * stopped mid-run -- is not sent: the run is cancelled, as the server
      * cancels one whose worker lost the image (`image_missing`).
      */
-    private suspend fun stopWithoutImages(session: Session, action: JSONObject) {
-        val references = action.optJSONObject("payload")?.optJSONObject("prompt")?.optJSONArray("images") ?: return
-        val missing = (0 until references.length()).any { index ->
-            images?.has(references.getJSONObject(index).requiredString("sha256")) != true
-        }
-        if (!missing) return
+    private suspend fun stopWithoutImages(session: Session, action: JSONObject, missing: JSONArray) {
+        if (missing.length() == 0) return
         session.mutex.withLock {
             if (sameAction(session.snapshot().optJSONObject("action"), action)) {
                 advanceLocked(session, JSONObject().put("tag", "cancel"))
@@ -460,12 +453,32 @@ class SharedPipelineHost(
         }
     }
 
+    /** Claim a send durably before any external request. */
+    private suspend fun claimSendLocked(session: Session): Boolean {
+        val prior = session.durableState ?: throw PipelineHostException("stored_execution_invalid")
+        val snapshot = session.snapshot()
+        if (session.sendMark != false) return false
+        session.sendMark = true
+        val next = persistedState(session)
+        val saved = try {
+            withContext(NonCancellable) { executionStore.compareAndSetHostState(session.ownerId,
+                snapshot.requiredString("execution_id"), snapshot.requiredString("sequence"), prior, next) }
+        } catch (error: Throwable) {
+            session.sendMark = false
+            throw error
+        }
+        if (!saved) { session.sendMark = false; return false }
+        session.durableState = next
+        return true
+    }
+
     private suspend fun runProviderEffect(session: Session, action: JSONObject): Boolean {
         val actionKey = action.toString()
         var attempt: ProviderAttempt? = null
         val claimed = session.mutex.withLock {
             if (!sameAction(session.snapshot().optJSONObject("action"), action)) return@withLock false
             if (session.providerActionInFlight != null) return@withLock false
+            if (!claimSendLocked(session)) return@withLock false
             session.providerActionInFlight = actionKey
             attempt = providerAttemptOf(session)
             true
@@ -502,6 +515,8 @@ class SharedPipelineHost(
                     return@withLock false
                 }
                 val priorContext = session.hostContextJson
+                val priorFailure = session.providerFailure
+                val priorMetrics = session.metrics
                 try {
                     recordSentPrompt(session, action)
                     recordProviderResult(session, action, JSONObject(resultJson))
@@ -511,6 +526,8 @@ class SharedPipelineHost(
                     )
                 } catch (error: Throwable) {
                     session.hostContextJson = priorContext
+                    session.providerFailure = priorFailure
+                    session.metrics = priorMetrics
                     throw error
                 }
                 true
@@ -613,12 +630,10 @@ class SharedPipelineHost(
             val render = port.renderCommand(pending) ?: return null
             val drawn = session.mutex.withLock {
                 val current = session.snapshot()
-                val stillWaiting = if (action == null) {
-                    current.optJSONObject("action") == null &&
-                        current.requiredObject("phase").requiredString("tag") in STOPPED_PHASES
-                } else {
-                    sameAction(current.optJSONObject("action"), action)
-                }
+                val projected = projection(session).first
+                val stillWaiting = projected.getJSONObject("next").optString("kind") == "render" &&
+                    if (action == null) !projected.getJSONObject("view").isNull("reason")
+                    else sameAction(current.optJSONObject("action"), action)
                 if (!stillWaiting || session.renderedJson != null) return@withLock false
                 advanceLocked(session, commandPayload(render))
                 true
@@ -681,13 +696,12 @@ class SharedPipelineHost(
         }
         // A step that draws nothing keeps the last drawing only while the
         // document it drew is unchanged and still delivered.
-        val oldDocument = previous.optJSONObject("document")?.toString()
-        val nextDocument = next.optJSONObject("document")?.toString()
         val svgOutputFailure = output.svgOutputFailure || (session.svgOutputFailure && output.renderedJson == null)
         val rendered = if (svgOutputFailure) null else output.renderedJson ?: session.renderedJson
-            ?.takeIf { oldDocument == nextDocument && next.optJSONObject("delivery") != null &&
-                next.requiredObject("phase").requiredString("tag") != "failed" }
+            ?.takeUnless { output.renderInvalidated }
         val priorSnapshot = session.snapshotBytes
+        val priorSendMark = session.sendMark
+        if (payload.optString("tag") in setOf("effect_result", "cancel")) session.sendMark = false
         val priorRendered = session.renderedJson
         val priorEvents = session.eventsJson
         val priorSvgOutputFailure = session.svgOutputFailure
@@ -700,6 +714,7 @@ class SharedPipelineHost(
         if (output.svgOutputFailure) session.svgOutputFailureLimitBytes = output.svgOutputFailureLimitBytes
         fun rollBack() {
             session.snapshotBytes = priorSnapshot
+            session.sendMark = priorSendMark
             session.renderedJson = priorRendered
             session.eventsJson = priorEvents
             session.svgOutputFailure = priorSvgOutputFailure
@@ -709,6 +724,7 @@ class SharedPipelineHost(
         // the stored row never disagree on the sequence. A write that throws
         // (an I/O error) rolls back too: kept one step ahead of the row, every
         // later step would be refused as a conflict.
+        val nextState = persistedState(session)
         val saved = try {
             withContext(NonCancellable) {
                 executionStore.compareAndSet(
@@ -716,7 +732,7 @@ class SharedPipelineHost(
                     executionId = next.requiredString("execution_id"),
                     expectedSequence = previousSequence,
                     nextSequence = next.requiredString("sequence"),
-                    stateBytes = persistedState(session),
+                    stateBytes = nextState,
                 )
             }
         } catch (error: Throwable) {
@@ -727,6 +743,7 @@ class SharedPipelineHost(
             rollBack()
             throw PipelineHostException("execution_snapshot_conflict")
         }
+        session.durableState = nextState
         publishProgress(session)
     }
 
@@ -771,6 +788,9 @@ class SharedPipelineHost(
                 ?: throw PipelineHostException("pipeline_schema_violation"),
             runProgressReport = stepReport(payload, "run_progress"),
             providerAttemptReport = stepReport(payload, "provider_attempt"),
+            viewReport = payload.optJSONObject("view"),
+            nextReport = payload.optJSONObject("next"),
+            renderInvalidated = payload.optBoolean("render_invalidated", true),
             svgOutputFailure = svgOutputFailure,
             svgOutputFailureLimitBytes = maxSvgBytes,
         )
@@ -780,14 +800,49 @@ class SharedPipelineHost(
     private fun stepReport(payload: JSONObject, name: String): ByteArray? =
         if (payload.has(name)) JSONObject().put(name, payload.get(name)).toString().encodeToByteArray() else null
 
+    /** Resolve only facts the core requests; images are owned by this process. */
+    private fun projection(session: Session): Pair<JSONObject, JSONObject> {
+        val facts = JSONObject().put("send_mark", session.sendMark ?: JSONObject.NULL)
+            .put("svg_refusal", if (session.svgOutputFailure) JSONObject().put("reason", "svg_output_too_large")
+                .put("limit_bytes", session.svgOutputFailureLimitBytes) else false)
+            .put("has_rendered", session.renderedJson != null)
+            .put("provider_failure", session.providerFailure?.let { failure -> JSONObject()
+                .put("stage", failure.stage).put("failure", failure.failure).put("attempt", failure.attempt)
+                .put("detail", failure.detail ?: JSONObject.NULL) } ?: false)
+        fun ask(): JSONObject {
+            val request = JSONObject().put("action", "pipeline_view")
+                .put("snapshot", session.snapshotBytes.decodeToString()).put("host_facts", facts)
+            val answer = JSONObject(binding.pipelineView(request.toString().encodeToByteArray()).decodeToString())
+            if (answer.optString("outcome") != "ok") throw PipelineHostException("pipeline_view_refused")
+            return answer
+        }
+        val required = session.currentStepResult()?.nextReport?.optJSONArray("required_image_sha256")
+            ?: ask().getJSONObject("next").getJSONArray("required_image_sha256")
+        facts.put("image_sha256_present", JSONArray().also { present ->
+            for (i in 0 until required.length()) required.getString(i).let { if (images?.has(it) == true) present.put(it) }
+        })
+        // A step is already the authoritative answer when it has no missing facts.
+        val step = session.currentStepResult()
+        val stepView = step?.viewReport
+        val stepNext = step?.nextReport
+        if (stepView != null && stepNext != null && stepView.getJSONArray("needs").length() == 0 &&
+            stepNext.getJSONArray("needs").length() == 0 && !session.svgOutputFailure && session.sendMark == false) {
+            return JSONObject().put("view", stepView).put("next", stepNext) to facts
+        }
+        return ask() to facts
+    }
+
     private suspend fun view(session: Session): PipelineView = session.mutex.withLock {
         val snapshot = session.snapshot()
         val authority = snapshot.requiredObject("authority")
-        val phase = snapshot.requiredObject("phase")
-        val phaseTag = if (session.svgOutputFailure) "failed" else phase.requiredString("tag")
+        val (projected, hostFacts) = projection(session)
+        val coreView = projected.getJSONObject("view")
+        val coreNext = projected.getJSONObject("next")
+        val phaseTag = coreView.getString("phase")
         val document = snapshot.optJSONObject("document")
         val delivery = snapshot.optJSONObject("delivery")
-        val patch = if (phaseTag == "awaiting_patch_approval") {
+        val phase = coreView.optJSONObject("proposal")
+        val patch = if (phase != null) {
             PipelinePatchProposal(
                 proposalDigest = phase.requiredString("proposal_digest"),
                 baseRevision = phase.requiredString("base_revision"),
@@ -803,6 +858,9 @@ class SharedPipelineHost(
         } else {
             null
         }
+        val issues = coreView.getJSONArray("hole_completion_issues").let { rows -> (0 until rows.length()).map { i ->
+            rows.getJSONObject(i).let { HoleCompletionResult(it.requiredString("hole_id"), it.optString("source"), "", it.optionalString("reason")) }
+        } }
         PipelineView(
             executionId = snapshot.requiredString("execution_id"),
             variationId = snapshot.requiredString("variation_id"),
@@ -816,17 +874,29 @@ class SharedPipelineHost(
             deliveryJson = delivery?.toString(),
             renderedJson = session.renderedJson,
             patchProposal = patch,
-            busy = !session.svgOutputFailure && (snapshot.optJSONObject("action") != null || session.providerActionInFlight != null),
-            terminal = phaseTag in TERMINAL_PHASES,
+            busy = coreView.optBoolean("running") || session.providerActionInFlight != null,
+            terminal = !coreView.optBoolean("can_cancel") && !coreView.optBoolean("running"),
             eventsJson = session.eventsJson,
             description = session.context.description.takeIf(String::isNotEmpty),
             hostContextJson = session.hostContextJson,
             models = session.models,
-            sketch = PipelineSketchResult.from(snapshot.optJSONObject("sketch")),
-            phaseReason = if (session.svgOutputFailure) "svg_output_too_large" else phase.optionalString("reason")?.takeIf { phaseTag in STOPPED_PHASES },
+            sketch = PipelineSketchResult.from(coreView.optJSONObject("sketch")),
+            phaseReason = coreView.optionalString("reason"),
             svgOutputLimitMiB = if (session.svgOutputFailure) (session.svgOutputFailureLimitBytes / SvgOutputLimit.BYTES_PER_MIB).toInt() else null,
             providerFailure = session.providerFailure,
-            holeCompletionResults = HoleCompletionResult.fromCheck(snapshot.optJSONObject("hole_completion_check")),
+            holeCompletionResults = issues,
+            coreCanResume = if (coreView.isNull("can_resume")) null else coreView.getBoolean("can_resume"),
+            coreCanCancel = if (coreView.isNull("can_cancel")) null else coreView.getBoolean("can_cancel"),
+            coreLogClosed = if (coreView.isNull("log_closed")) null else coreView.getBoolean("log_closed"),
+            coreStage = coreView.optionalString("stage"),
+            coreMessageKey = coreView.optionalString("message_key"),
+            coreShowProviderCause = if (coreView.isNull("show_provider_cause")) null else coreView.getBoolean("show_provider_cause"),
+            coreHoleIssues = issues,
+            coreNextKind = coreNext.getString("kind"),
+            coreSnapshotJson = session.snapshotBytes.decodeToString(),
+            coreHostFactsJson = hostFacts.toString(),
+            interruptedSend = (coreNext.getString("kind") == "cancel_interrupted_send" ||
+                (coreNext.getString("kind") == "host_facts_required" && session.sendMark == null)) && session.providerActionInFlight == null,
             completionRangesJson = snapshot.optJSONObject("completion_ranges")?.toString(),
             lawsRecordsJson = lawsRecordsOf(snapshot),
         )
@@ -859,6 +929,7 @@ class SharedPipelineHost(
         .put("fresh", session.fresh)
         .put("rendered_json", session.renderedJson?.let(::JSONObject))
         .put("events_json", session.eventsJson)
+        .put("send_mark", session.sendMark ?: JSONObject.NULL)
         .put("svg_output_failure", session.svgOutputFailure)
         .put("svg_output_failure_limit_bytes", session.svgOutputFailureLimitBytes)
         .put("metrics", JSONObject(session.metrics))
@@ -989,6 +1060,8 @@ class SharedPipelineHost(
     private data class Session(
         val ownerId: String,
         var snapshotBytes: ByteArray,
+        var sendMark: Boolean? = false,
+        var durableState: ByteArray? = null,
         var stepResult: StepResult? = null,
         val models: PipelineModelSelection,
         var context: AuthoringContext,
@@ -1031,6 +1104,9 @@ class SharedPipelineHost(
         val eventsJson: String,
         val runProgressReport: ByteArray?,
         val providerAttemptReport: ByteArray?,
+        val viewReport: JSONObject? = null,
+        val nextReport: JSONObject? = null,
+        val renderInvalidated: Boolean = true,
         val svgOutputFailure: Boolean = false,
         val svgOutputFailureLimitBytes: Long = SvgOutputLimit.DEFAULT_BYTES,
     )

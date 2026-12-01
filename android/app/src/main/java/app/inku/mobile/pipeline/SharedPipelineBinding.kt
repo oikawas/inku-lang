@@ -59,6 +59,9 @@ interface SharedPipelineBinding {
     fun providerAttempt(snapshotBytes: ByteArray): ByteArray =
         """{"provider_attempt":null}""".encodeToByteArray()
 
+    /** Reprojects an opaque snapshot using the host facts kept alongside it. */
+    fun pipelineView(requestBytes: ByteArray): ByteArray = NativePipelineBridge.savedWork(requestBytes)
+
     fun runProgress(snapshotBytes: ByteArray): ByteArray =
         """{"run_progress":null}""".encodeToByteArray()
 

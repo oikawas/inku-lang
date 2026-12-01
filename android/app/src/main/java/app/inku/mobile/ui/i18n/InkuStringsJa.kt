@@ -234,6 +234,7 @@ object InkuStringsJa : InkuStrings {
     override val pipelineNewDescription = "記述から新しい作品を作る"
     override val pipelineNewDescriptionNotice = "次の描画は、新しい作品として保存します。"
     override val pipelineCheckDdl = "DDLと描画の診断を確認してください。"
+    override val pipelineInterruptedSend = "中断された送信があります。この描画を取り消してから、もう一度始めてください。"
     override val pipelineNeedsAttention = "処理の結果を確認してください。"
     override fun pipelineAttentionReason(reason: String) = "理由: " + when (reason) {
         "stage1_failed" -> "記述の解釈を完了できませんでした"

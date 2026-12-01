@@ -7878,6 +7878,9 @@ private fun PipelineStatusPanel(state: InkuUiState, viewModel: InkuViewModel) {
     status.attentionText?.let { attention ->
         Text(attention, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
     }
+    if (view?.interruptedSend == true) {
+        TextButton(onClick = viewModel::stopDrawing, enabled = !state.isDrawing) { Text(S.cancel) }
+    }
     if (proposal != null) {
         Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(Dimens.radiusCard)) {
             Column(Modifier.fillMaxWidth().padding(Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {

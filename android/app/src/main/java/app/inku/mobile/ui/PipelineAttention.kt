@@ -29,11 +29,19 @@ internal data class PipelineStatusPresentation(val attentionText: String?, val c
 
 internal fun pipelineStatusPresentation(state: InkuUiState, strings: InkuStrings): PipelineStatusPresentation {
     val view = state.pipelineView
-    return PipelineStatusPresentation(
-        attentionText = view?.phaseReason?.let { pipelineAttentionText(it, view.providerFailure, strings, view.svgOutputLimitMiB) },
-        canResume = view?.patchProposal == null && (view?.phaseReason == "svg_output_too_large" || view?.phaseTag == "score_ready" ||
-            (view?.phaseTag == "completed" && !savedPipelineRevision(state))),
-    )
+    val attention = when {
+        view?.interruptedSend == true -> strings.pipelineInterruptedSend
+        view?.phaseReason != null -> pipelineAttentionFromView(view, strings)
+        else -> null
+    }
+    val resume = if (view?.coreCanResume != null) view.coreCanResume else if (view?.coreSnapshotJson != null && view.coreHostFactsJson != null) {
+        runCatching {
+            val facts = JSONObject(view.coreHostFactsJson).put("saved_revision", savedPipelineRevision(state))
+            app.inku.mobile.pipeline.SavedWorkCore.call(JSONObject().put("action", "pipeline_view")
+                .put("snapshot", view.coreSnapshotJson).put("host_facts", facts)).getJSONObject("view").getBoolean("can_resume")
+        }.getOrDefault(false)
+    } else false
+    return PipelineStatusPresentation(attentionText = attention, canResume = resume)
 }
 
 internal fun savedPipelineRevision(state: InkuUiState): Boolean = runCatching {
@@ -42,28 +50,24 @@ internal fun savedPipelineRevision(state: InkuUiState): Boolean = runCatching {
         metadata.optString("pipeline_revision") == state.pipelineView?.revision
 }.getOrDefault(false)
 
-/** The stage a stopped phase belongs to, as [PipelineProviderFailure.stage] names it (web `attention.ts`). */
-private val STAGE_OF_REASON = mapOf(
-    "stage1_failed" to "stage1",
-    "hole_completion_failed" to "stage2",
-    "image_ddl_failed" to "image",
-)
+internal fun pipelineAttentionFromView(view: PipelineView, strings: InkuStrings): String {
+    val reason = view.phaseReason ?: return strings.pipelineNeedsAttention
+    if (view.coreMessageKey == "imageDdlFailed") return "${strings.pipelineNeedsAttention} ${strings.pipelineAttentionReason(reason)}"
+    if (reason == "svg_output_too_large" && view.svgOutputLimitMiB != null) return strings.svgOutputTooLarge(view.svgOutputLimitMiB)
+    if (view.coreShowProviderCause == null) return pipelineAttentionText(reason, null, strings, view.svgOutputLimitMiB)
+    val text = "${strings.pipelineNeedsAttention} ${strings.pipelineAttentionReason(view.coreMessageKey ?: reason)}"
+    val failure = view.providerFailure.takeIf { view.coreShowProviderCause } ?: return text
+    return text + strings.pipelineFailureCause(failure.failure, failure.attempt, failure.detail)
+}
 
-/**
- * Web's `pipelineAttentionText`: why a run stopped, and what happened to the
- * model when the stage that stopped was its call. An earlier stage's retry
- * that later succeeded explains nothing and is left out.
- */
-fun pipelineAttentionText(reason: String, failure: PipelineProviderFailure?, strings: InkuStrings, svgOutputLimitMiB: Int? = null): String {
+/** Format a reason already selected by core; callers supply its cause decision. */
+fun pipelineAttentionText(reason: String, failure: PipelineProviderFailure?, strings: InkuStrings,
+    svgOutputLimitMiB: Int? = null, showProviderCause: Boolean = false): String {
     if (reason == "svg_output_too_large" && svgOutputLimitMiB != null) return strings.svgOutputTooLarge(svgOutputLimitMiB)
     val base = "${strings.pipelineNeedsAttention} ${strings.pipelineAttentionReason(reason)}"
-    if (failure == null || failure.stage != STAGE_OF_REASON[reason]) return base
+    if (!showProviderCause || failure == null) return base
     return base + strings.pipelineFailureCause(failure.failure, failure.attempt, failure.detail)
 }
 
 /** Explain incomplete holes only when completion stops or asks for approval. */
-internal fun holeCompletionDetails(view: PipelineView?): List<HoleCompletionResult> {
-    if (view == null || (view.phaseTag != "awaiting_patch_approval" &&
-            view.phaseReason !in setOf("hole_completion_failed", "hole_completion_context_limit"))) return emptyList()
-    return view.holeCompletionResults.filter { it.status == "rejected" || it.status == "unresolved" }
-}
+internal fun holeCompletionDetails(view: PipelineView?): List<HoleCompletionResult> = view?.coreHoleIssues.orEmpty()

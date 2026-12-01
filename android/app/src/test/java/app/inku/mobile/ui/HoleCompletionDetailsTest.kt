@@ -29,7 +29,7 @@ class HoleCompletionDetailsTest {
             origin = "user_committed", authority = "ddl_authoritative", phaseTag = "awaiting_patch_approval",
             visibleDdl = "all the original instructions", scoreJson = null, deliveryJson = null,
             renderedJson = null, patchProposal = null, busy = false, terminal = false, eventsJson = "[]",
-            holeCompletionResults = checked,
+            coreHoleIssues = checked.drop(1),
         )
         val details = holeCompletionDetails(approval)
         assertEquals(listOf("右下に赤い円", "その周りに青い点", "もう一つの原文"), details.map { it.source })
@@ -45,15 +45,15 @@ class HoleCompletionDetailsTest {
         assertEquals(details, holeCompletionDetails(approval.copy(phaseTag = "needs_user_edit", phaseReason = "hole_completion_failed")))
         val context = approval.copy(
             phaseTag = "needs_user_edit", phaseReason = "hole_completion_context_limit",
-            holeCompletionResults = listOf(HoleCompletionResult("h2", "右下に赤い円", "unresolved", "context_limit")),
+            coreHoleIssues = listOf(HoleCompletionResult("h2", "右下に赤い円", "", "context_limit")),
         )
         assertEquals("右下に赤い円", holeCompletionDetails(context).single().source)
         assertEquals("文脈が長すぎて補えなかった", InkuStringsJa.pipelineHoleCompletionReason("context_limit"))
         assertEquals("The context was too long to complete.", InkuStringsEn.pipelineHoleCompletionReason("context_limit"))
         assertEquals("理由: 文脈が長すぎて補えなかった", InkuStringsJa.pipelineAttentionReason("hole_completion_context_limit"))
         assertEquals("Reason: The context was too long to complete.", InkuStringsEn.pipelineAttentionReason("hole_completion_context_limit"))
-        assertTrue(holeCompletionDetails(approval.copy(phaseTag = "awaiting_llm")).isEmpty())
-        assertTrue(holeCompletionDetails(approval.copy(phaseTag = "failed", phaseReason = "stage1_failed")).isEmpty())
-        assertTrue(holeCompletionDetails(approval.copy(holeCompletionResults = checked.take(1))).isEmpty())
+        assertTrue(holeCompletionDetails(approval.copy(phaseTag = "awaiting_llm", coreHoleIssues = emptyList())).isEmpty())
+        assertTrue(holeCompletionDetails(approval.copy(phaseTag = "failed", phaseReason = "stage1_failed", coreHoleIssues = emptyList())).isEmpty())
+        assertTrue(holeCompletionDetails(approval.copy(coreHoleIssues = emptyList())).isEmpty())
     }
 }

@@ -153,6 +153,10 @@ interface SharedPipelineDao {
         updatedAt: Long,
     ): Int
 
+    @Query(EXECUTION_HOST_STATE_CAS_SQL)
+    suspend fun updateExecutionHostState(ownerId: String, executionId: String, sequence: String,
+        expectedDigest: String, stateBytes: ByteArray, stateDigest: String, updatedAt: Long): Int
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertHistoryLink(entity: PipelineHistoryLinkEntity)
 

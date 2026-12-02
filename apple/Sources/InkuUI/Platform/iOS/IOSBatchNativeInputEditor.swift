@@ -30,7 +30,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
     var rangeTable: [CompositionRanges.Entry]? = nil
     var onRangeStatus: ((RangeEditorStatus) -> Void)? = nil
     var completions: DdlCompletions? = nil
-    var onCharacterHover: ((Int?) -> Void)? = nil
+    var onCharacterHover: ((Int?, Int?) -> Void)? = nil
     var growsToFit = false
     var onComposingChanged: ((Bool) -> Void)? = nil
 
@@ -106,6 +106,8 @@ struct BatchNativeInputEditor: UIViewRepresentable {
         private var paintEdits: [InkuEditorPaintEdit] = []
         private var compositionNeedsFullPaint = false
         private var rangeState = RangeEditorState()
+        private var textRevision = 0
+        private var hiddenRangeIndex = InkuHiddenRangeIndex([])
         private var rangeEdit: (range: NSRange, length: Int)?
         private var lastRangeStatus: RangeEditorStatus?
 
@@ -156,6 +158,8 @@ struct BatchNativeInputEditor: UIViewRepresentable {
         func textStorage(_ textStorage: NSTextStorage, didProcessEditing editedMask: NSTextStorage.EditActions,
                          range editedRange: NSRange, changeInLength delta: Int) {
             guard editedMask.contains(.editedCharacters) else { return }
+            textRevision &+= 1
+            if let editor, editor.lineEdits.count < 2 { editor.lineEdits.append(InkuEditorPaintEdit(range: editedRange, changeInLength: delta)) }
             if paintEdits.count < 2 { paintEdits.append(InkuEditorPaintEdit(range: editedRange, changeInLength: delta)) }
         }
 
@@ -269,7 +273,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
 
         private func textChanged() {
             guard !replacingText, let editor else { return }
-            if editor.textStorage.delegate !== self { paintedMarks = nil }
+            if editor.textStorage.delegate !== self { paintedMarks = nil; textRevision &+= 1 }
             let composing = editor.markedTextRange != nil
             if composing { compositionNeedsFullPaint = true }
             if wasComposing && !composing && !programmaticEdit { typedInsertion = true }
@@ -382,6 +386,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             let offset = editor.contentOffset
             replacingText = true
             editor.text = value
+            if editor.textStorage.delegate !== self { textRevision &+= 1 }
             if !baseAttributes.isEmpty { editor.typingAttributes = baseAttributes }
             // Old undo ranges belong to the previous externally restored document.
             editor.undoManager?.removeAllActions()
@@ -403,7 +408,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
         /// marks or the folded names change.
         private func applyMarks() {
             guard let editor, let settings, editor.markedTextRange == nil else { return }
-            let changed = marksCache.update(source: editor.text, key: settings.marksKey) { source in
+            let changed = marksCache.update(source: editor.text, revision: textRevision, key: settings.marksKey) { source in
                 guard settings.marksKey == .description else { return settings.marks(source) }
                 return editorTextState.descriptionMarks(source)
             }
@@ -461,10 +466,9 @@ struct BatchNativeInputEditor: UIViewRepresentable {
                            font aFont: UIFont, forGlyphRange glyphRange: NSRange) -> Int {
             let hidden = rangeState.hidden
             guard !hidden.isEmpty else { return 0 }
-            let rangeIndex = InkuHiddenRangeIndex(hidden)
             var changed = false
             var properties = (0..<glyphRange.length).map { index -> NSLayoutManager.GlyphProperty in
-                if rangeIndex.contains(charIndexes[index]) { changed = true; return .null }
+                if hiddenRangeIndex.contains(charIndexes[index]) { changed = true; return .null }
                 return props[index]
             }
             guard changed else { return 0 }
@@ -488,6 +492,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
                                                hover: nil, previous: previous, table: table)
             let refold = next.hidden != rangeState.hidden
             rangeState = next
+            if refold { hiddenRangeIndex = InkuHiddenRangeIndex(next.hidden) }
             if refold {
                 let layout = editor.layoutManager
                 let full = NSRange(location: 0, length: (editor.text as NSString).length)
@@ -518,7 +523,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
         }
 
         private func completionLanguage(for text: String, completions: DdlCompletions) -> String {
-            editorTextState.completionLanguage(text, completions: completions)
+            editorTextState.completionLanguage(text, revision: textRevision, completions: completions)
         }
 
         /// Web `activateOnTyping`: the list opens as the author types a word some candidate starts with, and follows
@@ -570,6 +575,7 @@ final class BatchIOSTextView: UITextView {
     let completionList = IOSCompletionList()
     private let gutter = BatchIOSGutter()
     fileprivate var lineIndex = BatchEditorLineIndex("")
+    fileprivate var lineEdits: [InkuEditorPaintEdit] = []
     fileprivate var numberFont = CTFontCreateWithName("Menlo" as CFString, 14, nil)
     private var keyboardFrame: CGRect?
     private var completionCaret: Int?
@@ -619,7 +625,8 @@ final class BatchIOSTextView: UITextView {
     /// The Mac ruler's width (at least 34, the widest number plus 18) left of the style's inset; no gutter without
     /// line numbers, so the placeholder sits at the inset as on the Mac.
     func refreshGutter() {
-        lineIndex = BatchEditorLineIndex(text ?? "", reusing: lineIndex)
+        lineIndex = BatchEditorLineIndex(text ?? "", reusing: lineIndex, edit: lineEdits.count == 1 ? lineEdits.first : nil)
+        lineEdits.removeAll()
         if let font { numberFont = CTFontCreateWithName(font.fontName as CFString, font.pointSize, nil) }
         var left = style.inset.width
         if style.lineNumbers {

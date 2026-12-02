@@ -32,18 +32,18 @@ import XCTest
             calls += 1
             return [InkuEditorMark(range: NSRange(location: 0, length: source.utf16.count), style: .muted)]
         }
-        XCTAssertTrue(cache.update(source: "one", key: .description, make: make))
-        XCTAssertFalse(cache.update(source: "one", key: .description, make: make))
+        XCTAssertTrue(cache.update(source: "one", revision: 1, key: .description, make: make))
+        XCTAssertFalse(cache.update(source: "one", revision: 1, key: .description, make: make))
         XCTAssertEqual(calls, 1)
-        XCTAssertTrue(cache.update(source: "two", key: .description, make: make))
-        XCTAssertTrue(cache.update(source: "two", key: .none, make: make))
+        XCTAssertTrue(cache.update(source: "two", revision: 2, key: .description, make: make))
+        XCTAssertTrue(cache.update(source: "two", revision: 2, key: .none, make: make))
         let highlighter = DdlHighlighter(saijiki: [])
-        XCTAssertTrue(cache.update(source: "two", key: .ddl(highlighter, [], "two"), make: make))
-        XCTAssertFalse(cache.update(source: "two", key: .ddl(highlighter, [], "two"), make: make))
+        XCTAssertTrue(cache.update(source: "two", revision: 2, key: .ddl(highlighter, [], "two"), make: make))
+        XCTAssertFalse(cache.update(source: "two", revision: 2, key: .ddl(highlighter, [], "two"), make: make))
         let completion = CompletionRangeState(utf16Start: 0, utf16End: 1, state: .completed)
-        XCTAssertTrue(cache.update(source: "two", key: .ddl(highlighter, [completion], "two"), make: make))
-        XCTAssertTrue(cache.update(source: "é", key: .description, make: make))
-        XCTAssertTrue(cache.update(source: "e\u{301}", key: .description, make: make))
+        XCTAssertTrue(cache.update(source: "two", revision: 2, key: .ddl(highlighter, [completion], "two"), make: make))
+        XCTAssertTrue(cache.update(source: "é", revision: 3, key: .description, make: make))
+        XCTAssertTrue(cache.update(source: "e\u{301}", revision: 4, key: .description, make: make))
         XCTAssertEqual(calls, 7)
     }
 

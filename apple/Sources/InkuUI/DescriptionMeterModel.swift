@@ -9,6 +9,10 @@ public struct NamedVerseForm: Sendable, Equatable {
 
 @MainActor @Observable
 public final class DescriptionMeterModel {
+    private static let japanesePattern = try! NSRegularExpression(pattern: "[぀-ヿ㐀-鿿]")
+    private static let wordPattern = try! NSRegularExpression(pattern: "[a-z]+(?:'[a-z]+)*")
+    private static let vowelsPattern = try! NSRegularExpression(pattern: "[aeiouy]+")
+    private static let consonantLEPattern = try! NSRegularExpression(pattern: "[^aeiouy]le$")
     public var japaneseEnabled = true { didSet { save() } }
     public var englishEnabled = true { didSet { save() } }
     public private(set) var settingsError: String?
@@ -38,8 +42,12 @@ public final class DescriptionMeterModel {
 
     /// Exact Web language discriminator; a plain ASCII description is English.
     public static func readsAsJapanese(_ text: String, uiLanguage: String) -> Bool {
-        let source = pipelineDescription(text).trimmingCharacters(in: .whitespacesAndNewlines)
-        if source.range(of: "[぀-ヿ㐀-鿿]", options: .regularExpression) != nil { return true }
+        readsAsJapaneseSource(pipelineDescription(text), uiLanguage: uiLanguage)
+    }
+
+    static func readsAsJapaneseSource(_ text: String, uiLanguage: String) -> Bool {
+        let source = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if japanesePattern.firstMatch(in: source, range: NSRange(location: 0, length: (source as NSString).length)) != nil { return true }
         let ascii = !source.isEmpty && source.unicodeScalars.allSatisfy { $0.value <= 127 || CharacterSet.whitespacesAndNewlines.contains($0) }
         return !ascii && !(source.isEmpty && uiLanguage == "en")
     }
@@ -92,16 +100,14 @@ public final class DescriptionMeterModel {
 
     /// Web `englishSyllables`: vowel groups less a silent final e, the page's estimate until the dictionary answers.
     public static func englishSyllables(_ text: String) -> Int {
-        let word = try! NSRegularExpression(pattern: "[a-z]+(?:'[a-z]+)*")
-        let vowels = try! NSRegularExpression(pattern: "[aeiouy]+")
         let source = text.lowercased()
         var total = 0
-        for match in word.matches(in: source, range: NSRange(location: 0, length: (source as NSString).length)) {
+        for match in wordPattern.matches(in: source, range: NSRange(location: 0, length: (source as NSString).length)) {
             var value = (source as NSString).substring(with: match.range).replacingOccurrences(of: "'", with: "")
-            if (value as NSString).length > 2, value.hasSuffix("e"), value.range(of: "[^aeiouy]le$", options: .regularExpression) == nil {
+            if (value as NSString).length > 2, value.hasSuffix("e"), consonantLEPattern.firstMatch(in: value, range: NSRange(location: 0, length: (value as NSString).length)) == nil {
                 value.removeLast()
             }
-            total += max(1, vowels.numberOfMatches(in: value, range: NSRange(location: 0, length: (value as NSString).length)))
+            total += max(1, vowelsPattern.numberOfMatches(in: value, range: NSRange(location: 0, length: (value as NSString).length)))
         }
         return total
     }
@@ -113,8 +119,14 @@ public final class DescriptionMeterModel {
     /// The Japanese answer is kept while the author types; the English one only while the line count still matches.
     public static func describe(_ text: String, uiLanguage: String, japaneseEnabled: Bool, englishEnabled: Bool,
                                 mora: DescriptionMoraAnswer? = nil, syllableLines: [Int]? = nil) -> DescriptionMeterReading {
-        let source = pipelineDescription(text).trimmingCharacters(in: .whitespacesAndNewlines)
-        if !readsAsJapanese(text, uiLanguage: uiLanguage) {
+        describeSource(pipelineDescription(text), uiLanguage: uiLanguage, japaneseEnabled: japaneseEnabled,
+                       englishEnabled: englishEnabled, mora: mora, syllableLines: syllableLines)
+    }
+
+    static func describeSource(_ text: String, uiLanguage: String, japaneseEnabled: Bool, englishEnabled: Bool,
+                               mora: DescriptionMoraAnswer?, syllableLines: [Int]?) -> DescriptionMeterReading {
+        let source = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !readsAsJapaneseSource(source, uiLanguage: uiLanguage) {
             let lines = source.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
             guard englishEnabled else { return DescriptionMeterReading(unit: .lines, count: lines.count, form: nil) }
             let syllables = syllableLines?.count == lines.count ? syllableLines! : lines.map(englishSyllables)

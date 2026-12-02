@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Swift: reduced work for editor line numbers, completion, highlighting, and language detection.
+
 - Swift: drawing animations on the waiting screen prepare only the frames they display.
 
 - Swift: editor repainting does less work, and text entered with an input method is synchronized when composition is committed.

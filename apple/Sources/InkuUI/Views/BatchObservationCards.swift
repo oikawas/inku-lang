@@ -9,8 +9,9 @@ struct BatchObservationCards: View {
     @Bindable var automation: AutomationModel
     @State private var metrics: [ProviderAttemptMetric] = []
     @State private var pluginCalls: [PluginCall] = []
+    @State private var pluginCallsRevision = 0
     @State private var pluginSource = ""
-    private var highlighter: DdlHighlighter { DdlHighlighter(saijiki: model.saijiki, calls: pluginSource == work?.ddl ? pluginCalls : []) }
+    private var highlighter: DdlHighlighter { model.ddlHighlighter.withCalls(pluginSource == work?.ddl ? pluginCalls : []) }
 
     init(model: AppModel, automation: AutomationModel) {
         self.model = model
@@ -41,7 +42,8 @@ struct BatchObservationCards: View {
                         accessibilityLabel: display.webCopy("batchActiveDdlLabel", "処理中の指示書"),
                         style: InkuEditorStyle(fontSize: 12, monospaced: false, lineHeightMultiple: 1.55,
                                                wraps: true, lineNumbers: false, inset: CGSize(width: 10, height: 9), drawsBackground: false),
-                        marks: { [highlighter] in highlighter.marks($0) }, marksKey: .ddl(highlighter, [], ""))
+                        marks: { [highlighter] in highlighter.marks($0) },
+                        marksKey: .ddlRevision(model.saijikiRevision, pluginCallsRevision, pluginSource == work?.ddl, [], ""))
                         .frame(height: 132)
                 } else {
                     Text(display.webCopy("batchActiveDdlPending", "指示書を待機中…"))
@@ -63,7 +65,7 @@ struct BatchObservationCards: View {
             guard !Task.isCancelled else { return }
             let calls = await model.pluginCalls(source: source, workID: work.id)
             guard !Task.isCancelled, self.work?.ddl == source else { return }
-            pluginCalls = calls; pluginSource = source
+            pluginCalls = calls; pluginCallsRevision &+= 1; pluginSource = source
         }
     }
 

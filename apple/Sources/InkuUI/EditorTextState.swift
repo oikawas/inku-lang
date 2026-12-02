@@ -2,15 +2,15 @@ import CoreText
 import Foundation
 
 /// State shared by the native editors. Byte keys preserve distinct Unicode spellings.
+@MainActor
 struct EditorTextState {
-    private var language: (source: Data, key: String, value: String)?
+    private var language: (revision: Int, key: String, value: String)?
     private var descriptionLines: [Data: [InkuEditorMark]] = [:]
 
-    mutating func completionLanguage(_ text: String, completions: DdlCompletions) -> String {
-        let source = Data(text.utf8)
-        if let language, language.source == source, language.key == completions.languageKey { return language.value }
+    mutating func completionLanguage(_ text: String, revision: Int, completions: DdlCompletions) -> String {
+        if let language, language.revision == revision, language.key == completions.languageKey { return language.value }
         let value = completions.language(text)
-        language = (source, completions.languageKey, value)
+        language = (revision, completions.languageKey, value)
         return value
     }
 

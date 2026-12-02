@@ -73,6 +73,13 @@ struct DdlHighlighter: Sendable, Equatable {
     private static let emotionWords = ["美しい", "美しく", "激しい", "激しく", "静かな", "静かに", "素敵", "きれい", "やさしい",
                                        "切ない", "哀しい", "儚い", "神秘的", "幻想的", "寂しい", "爽やか"]
         .sorted { $0.count > $1.count }
+    private static let emotionBuckets: [Character: [String]] = {
+        var buckets: [Character: [String]] = [:]
+        for word in emotionWords {
+            if let first = word.first { buckets[first, default: []].append(word) }
+        }
+        return buckets
+    }()
 
     init(saijiki: [SaijikiCategory], calls: [PluginCall] = []) {
         var entries: [Entry] = []
@@ -120,16 +127,28 @@ struct DdlHighlighter: Sendable, Equatable {
                 index = NSMaxRange(reference.range)
                 continue
             }
-            let character = source.substring(with: source.rangeOfComposedCharacterSequence(at: index))
+            let characterRange = source.rangeOfComposedCharacterSequence(at: index)
+            let unit = source.character(at: index)
+            let ascii = characterRange.length == 1 && unit < 128
+            let first = ascii ? UnicodeScalar(unit).map(Character.init)
+                : Range(characterRange, in: text).flatMap { text[$0].first }
+            let key: Character?
+            if ascii {
+                key = UnicodeScalar(unit >= 65 && unit <= 90 ? unit + 32 : unit).map(Character.init)
+            } else if let first, !first.unicodeScalars.contains(where: { $0.properties.isCased }) {
+                key = first
+            } else {
+                key = source.substring(with: characterRange).lowercased().first
+            }
             var matched = false
-            for entry in character.lowercased().first.flatMap({ buckets[$0] }) ?? [] where matches(source, at: index, entry) {
+            for entry in key.flatMap({ buckets[$0] }) ?? [] where matches(source, at: index, entry) {
                 marks.append(InkuEditorMark(range: NSRange(location: index, length: entry.length), style: .token(entry.token)))
                 index += entry.length
                 matched = true
                 break
             }
             if matched { continue }
-            if let emotion = Self.emotionWords.first(where: { source.length - index >= ($0 as NSString).length
+            if let emotion = (first.flatMap { Self.emotionBuckets[$0] } ?? []).first(where: { source.length - index >= ($0 as NSString).length
                 && source.substring(with: NSRange(location: index, length: ($0 as NSString).length)) == $0 }) {
                 let length = (emotion as NSString).length
                 marks.append(InkuEditorMark(range: NSRange(location: index, length: length), style: .token(.emotion)))

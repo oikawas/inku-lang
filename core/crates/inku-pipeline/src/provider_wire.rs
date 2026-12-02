@@ -706,22 +706,57 @@ fn compact_gemini_hole_variants(schema: &mut Value) {
     );
 }
 
-/// `_gemini_json_schema`: the core's schema in Gemini's supported subset.
-fn strip_composition_bounds(value: &mut Value, named: bool) {
+/// I-756: Gemini refuses the composition schema ("too many states for
+/// serving", HTTP 400) when every bound is sent, and the answer drifts out of
+/// its small bounds (for example `C2.colors` with 1 to 2 items) when every
+/// bound is removed. So only the large bounds are removed: a collection whose
+/// `maxItems` exceeds this limit loses `minItems` and `maxItems`, and a number
+/// whose `maximum - minimum` exceeds it loses `minimum` and `maximum`. A bound
+/// that stands alone, and every small bound, is kept. The core still checks the
+/// answer against the original schema.
+const GEMINI_COMPOSITION_BOUND_LIMIT: f64 = 8.0;
+
+fn bound_number(value: Option<&Value>) -> Option<f64> {
+    match value {
+        Some(Value::Integer(text)) => text.parse().ok(),
+        Some(Value::Float(number)) => Some(*number),
+        _ => None,
+    }
+}
+
+fn strip_composition_bounds(value: &mut Value, named: bool, limit: f64) {
     match value {
         Value::Array(items) => {
             for item in items {
-                strip_composition_bounds(item, false);
+                strip_composition_bounds(item, false, limit);
             }
         }
         Value::Object(members) => {
             if !named {
-                members.retain(|(key, _)| {
-                    !["minimum", "maximum", "minItems", "maxItems"].contains(&key.as_str())
+                let find = |name: &str| {
+                    members
+                        .iter()
+                        .find(|(key, _)| key == name)
+                        .map(|(_, item)| item)
+                };
+                let largest = bound_number(find("maxItems"));
+                let low = bound_number(find("minimum"));
+                let high = bound_number(find("maximum"));
+                let drop_items = largest.is_some_and(|count| count > limit);
+                let drop_range =
+                    matches!((low, high), (Some(low), Some(high)) if high - low > limit);
+                members.retain(|(key, _)| match key.as_str() {
+                    "minItems" | "maxItems" => !drop_items,
+                    "minimum" | "maximum" => !drop_range,
+                    _ => true,
                 });
             }
             for (key, item) in members {
-                strip_composition_bounds(item, !named && (key == "properties" || key == "$defs"));
+                strip_composition_bounds(
+                    item,
+                    !named && (key == "properties" || key == "$defs"),
+                    limit,
+                );
             }
         }
         _ => {}
@@ -743,7 +778,7 @@ fn gemini_schema(
         compact_gemini_hole_variants(&mut result);
     }
     if compact_composition {
-        strip_composition_bounds(&mut result, false);
+        strip_composition_bounds(&mut result, false, GEMINI_COMPOSITION_BOUND_LIMIT);
     }
     Ok(result)
 }
@@ -2653,17 +2688,46 @@ mod tests {
         let body: serde_json::Value =
             serde_json::from_str(actual["body"].as_str().unwrap()).unwrap();
         let schema = &body["tools"][0]["functionDeclarations"][0]["parametersJsonSchema"];
+        // `maximum` spans 1..=64, so its bounds are removed; `items` holds
+        // 1 to 4 entries and its own minimum stands alone, so they are kept.
         assert_eq!(schema["properties"]["maximum"]["type"], "integer");
         assert!(schema["properties"]["maximum"].get("minimum").is_none());
         assert!(schema["properties"]["maximum"].get("maximum").is_none());
-        assert!(schema["properties"]["items"].get("minItems").is_none());
-        assert!(schema["properties"]["items"].get("maxItems").is_none());
-        assert!(
-            schema["properties"]["items"]["items"]
-                .get("minimum")
-                .is_none()
-        );
+        assert_eq!(schema["properties"]["items"]["minItems"], 1);
+        assert_eq!(schema["properties"]["items"]["maxItems"], 4);
+        assert_eq!(schema["properties"]["items"]["items"]["minimum"], 0);
         assert_eq!(schema["required"], serde_json::json!(["maximum", "items"]));
+    }
+
+    #[test]
+    fn small_composition_bounds_are_kept_and_large_ones_removed() {
+        let mut schema = python_loads(
+            r#"{"type":"object","properties":{
+                "colors":{"type":"array","minItems":1,"maxItems":2,"items":{"type":"integer","minimum":1}},
+                "base":{"type":"integer","minimum":2,"maximum":8},
+                "count":{"type":"integer","minimum":1,"maximum":240},
+                "things":{"type":"array","minItems":1,"maxItems":64},
+                "minimum":{"type":"integer","minimum":0,"maximum":100},
+                "lone":{"type":"array","minItems":1}}}"#,
+        )
+        .unwrap();
+        strip_composition_bounds(&mut schema, false, GEMINI_COMPOSITION_BOUND_LIMIT);
+        let mut text = String::new();
+        python_dumps(&schema, &mut text);
+        let schema: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let properties = &schema["properties"];
+        assert_eq!(properties["colors"]["minItems"], 1);
+        assert_eq!(properties["colors"]["maxItems"], 2);
+        assert_eq!(properties["colors"]["items"]["minimum"], 1);
+        assert_eq!(properties["base"]["minimum"], 2);
+        assert_eq!(properties["base"]["maximum"], 8);
+        assert!(properties["count"].get("minimum").is_none());
+        assert!(properties["count"].get("maximum").is_none());
+        assert!(properties["things"].get("minItems").is_none());
+        assert!(properties["things"].get("maxItems").is_none());
+        assert!(properties["minimum"].get("minimum").is_none());
+        assert_eq!(properties["lone"]["minItems"], 1);
+        assert!(properties.get("minimum").is_some());
     }
 
     #[test]

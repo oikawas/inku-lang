@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Swift: databases older than v9 no longer open, and backups that are too old show an explicit restore error.
+
 - Swift: ChatGPT availability check failures are reported as provider failures with diagnostics during drawing.
 
 - Swift: reduced repeated work when loading works, grouping the library by description, and sending drawing requests.

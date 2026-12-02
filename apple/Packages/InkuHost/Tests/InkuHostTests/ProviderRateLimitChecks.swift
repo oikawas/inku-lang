@@ -14,7 +14,7 @@ final class ProviderRateLimitChecks: XCTestCase, @unchecked Sendable {
         let absent = folder.appendingPathComponent("absent-legacy.json")
         let clock = RateCheckClock(date: ISO8601DateFormatter().date(from: "2026-10-03T06:59:59Z")!)
         let databaseURL = folder.appendingPathComponent("works.sqlite")
-        try Self.makeV2(databaseURL)
+        try Self.makeV9(databaseURL)
         let firstDB = try InkuDatabase(url: databaseURL)
         XCTAssertEqual(try Self.integerSQL(databaseURL, "PRAGMA user_version"), InkuDatabase.currentSchemaVersion)
         let retained = try await firstDB.work(id: "fixture-work")
@@ -204,7 +204,7 @@ final class ProviderRateLimitChecks: XCTestCase, @unchecked Sendable {
         try await restored.restore(from: backup)
         let restoredRetry = try await restored.providerRateState(providerID: retryProvider.id)
         XCTAssertEqual(restoredRetry, retryState)
-        let oldBackup = folder.appendingPathComponent("old-v2-backup.sqlite"); try Self.makeV2(oldBackup)
+        let oldBackup = folder.appendingPathComponent("old-v2-backup.sqlite"); try Self.makeV9(oldBackup)
         try await firstDB.restore(from: oldBackup)
         let protected = try await secondDB.providerRateState(providerID: retryProvider.id)
         XCTAssertEqual(protected, retryState)
@@ -230,11 +230,12 @@ final class ProviderRateLimitChecks: XCTestCase, @unchecked Sendable {
             "timeout_ms": .string("2000"), "payload": .object(["prompt": .object(["system": .string("system"), "message": .string("message"),
                 "action_name": .string("read_composition"), "response_schema": .object(["type": .string("object")])])])]).data
     }
-    private static func makeV2(_ url: URL) throws {
+    private static func makeV9(_ url: URL) throws {
         let packages = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let resources = packages.appendingPathComponent("InkuPersistence/Sources/InkuPersistence/Resources")
-        let sql = try String(contentsOf: resources.appendingPathComponent("schema-v1.sql"), encoding: .utf8)
-            + String(contentsOf: resources.appendingPathComponent("migration-v2.sql"), encoding: .utf8)
+        let names = ["schema-v1", "migration-v2", "migration-v3", "migration-v4", "migration-v5", "migration-v6",
+                     "migration-v7", "migration-v8", "migration-v9-prepare", "migration-v9"]
+        let sql = try names.map { try String(contentsOf: resources.appendingPathComponent($0 + ".sql"), encoding: .utf8) }.joined(separator: "\n")
         try executeSQL(url, sql + """
             INSERT INTO lineage_nodes (id, state, at) VALUES ('fixture-node', 'visible', 1);
             INSERT INTO history (id, at, input, score, svg, lineage_node_id) VALUES ('fixture-work', 1, 'kept', '{}', '<svg/>', 'fixture-node');

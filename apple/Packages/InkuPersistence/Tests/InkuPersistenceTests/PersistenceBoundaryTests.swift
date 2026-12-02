@@ -146,7 +146,7 @@ struct PersistenceBoundaryTests {
         #expect(try Data(contentsOf: url) == bytes)
 
         let forgedVersion = try DatabaseQueue(path: url.path)
-        try await forgedVersion.write { try $0.execute(sql: "PRAGMA user_version = 1") }
+        try await forgedVersion.write { try $0.execute(sql: "PRAGMA user_version = 9") }
         try forgedVersion.close()
         let forgedBytes = try Data(contentsOf: url)
         #expect(throws: PersistenceError.unknownSchema) { try InkuDatabase(url: url) }

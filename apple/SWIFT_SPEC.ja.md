@@ -211,7 +211,7 @@ iPhone のホーム、見る画面、制作画面、作品・生成情報、お�
 
 - 作品編集メニューは3群・10項目（「色と質感」4、「形と指示書」2、「記述から描き直す」4）で、Webの`WorkActionMenu.svelte`と同じ並び。群「AIに任せる」と「AI自動推敲プロセス」（法則の手・取り合わせの手・まとまりの手）、「記述から描き直す」の「取り合わせ」を消した。
 - 消した物：自動推敲の実行と画面（`AutonomousRefinementModel`・`AutonomousRefinementView`）、取り合わせの窓（`JuxtaposeModel`・`JuxtaposeView`・`InkuHost.Juxtaposition`・`AuxiliaryProvider.juxtaposition`）、保存作品からの法則の手の要求（`makeSavedLawsRequest`・`GenerationRequest.savedLawsDirection`・pipelineの`saved_laws`）、まとまりの手の送信（`sendChunkPrompt`）、取り合わせの候補の読み出し、辺の記録の書き換え（`setLineageEdgeMetadata`）、UniFFIの`juxtaposition`・`autonomousRefine`・`chunkMoves`のSwiftの包み、奥書の窓に残っていた画像助言の道（`AuxiliaryMode.advice`・`requestAdvice`・`adoptAdvice`）、その確かめ（`--shared-autonomous-refine-only`・`--saved-laws-stages-only`・`--auxiliary-provenance-only`・`--chunk-move-only`・`--shared-juxtaposition-only`・`--juxtaposition-only`）。coreのexportは、この統合の後に消す（0d）。
-- 残した物：古い作品の記録と読み手。系譜の詳細の「AIの手」の行（`ai_move`、`ChunkMoveText`）、派生の種類の札（`laws_change`・`chunk_move`）、記述固定の判定。`--lineage-migration-only`。
+- 残した物：古い作品の記録と読み手。系譜の詳細の「AIの手」の行（`ai_move`、`ChunkMoveText`）、派生の種類の札（`laws_change`・`chunk_move`）、記述固定の判定。`--lineage-migration-only` は当時の検査で、現在は廃止。
 - 端末の保存物は消さず、読まなくするだけ：実行の記録`<DB名>.autonomous-runs.json`と、`interface.json`の`autonomousRefine`（読み込んでも無視し、次に設定を書く時に落ちる）。
 - 吹き出しの照合はWebの185か所（取り合わせの`title=`が1つ減った）。奥書の窓から「元の作品は保持し、新しい子を系譜に保存します。」を外した（奥書は子を描かない。画像助言の名残）。
 - 前から落ちていた確かめ2つを直した（作者の指示）。`--lineage-migration-only`は、今のDBに`user_version = 4`を書く作り方が版6から表と移行の名の照合で断られていたので、同梱のSQL（`schema-v1`と`migration-v2〜v4`）で本物の版4のDBを作り、版4にある列だけを写してから版9まで移行する。描く前に次の描画モデルも選ぶ。`--refinement-only`は、作り物が古い形の答え（`normalized_ddl`の文）を返して親の指示書が用紙の1行だけになり、配置の候補がすべて親の指示書のまま親のモデルを記録していたので、段ごとに答える作り物（`LawsColorsCheckProvider`）に任せる。候補の指示書は、その候補が選び直した範囲（変えなければ親の指示書）と照らす。
@@ -399,7 +399,7 @@ macOS の左下のビルド番号に「Build N」の吹き出しを示す。Web 
 
 ## 2026-11-01 歳時記 v3 と保存作品の移行
 
-macOS は歳時記 v3 と描画エンジン 95 を使う。DB v7 は検証済みの控えを作ってから、保存文書とその定義・lock を共通 core で v2 から移す。断られた作品は変えず理由を記録し、Score・SVG と過去の実行記録は保持する。DDL の書き出しに歳時記 v3 を記し、版の欄がない旧い v2 書き出しは読み込み時に core で移して変更数を示す。
+macOS は歳時記 v3 と描画エンジン 95 を使う。当時の DB v7 は検証済みの控えを作ってから、保存文書とその定義・lock を共通 core で v2 から移す。断られた作品は変えず理由を記録し、Score・SVG と過去の実行記録は保持する。DDL の書き出しに歳時記 v3 を記し、版の欄がない旧い v2 書き出しは読み込み時に core で移して変更数を示す。
 
 core が旧組み込みの表から回復した定義は、保存していた定義の後に足す。移した lock の digest に対応する定義を core が返さなかった作品は、不完全な文脈で保存しないよう移行を断って保持する。
 
@@ -411,7 +411,7 @@ iPhone の描画中の写生・読みの表示も `view.sketch` を使う。`pen
 
 ## 2026-10-29 プラグイン v2 と保存作品の移行
 
-同梱の葉、編集時の参照と診断は共有 core の答えを使う。歳時記・補完・設定・生成情報には括弧つきの名を出す。DDL の持ち運びは `inku.ddl-export.v2` と作品の lock に基づき、v1 ファイルを拒否する。DB v6 は起動時に検証済み `.inku-before-v6-*.sqlite` を作ってから作品の DDL の写しを移し、core が断った作品は保持し理由を DB の横の JSON に記録する。定義・lock・Score・SVG は保持する。v9 への移行・整理・検査が成功すると、v9 より古い移行前コピーは消す。
+同梱の葉、編集時の参照と診断は共有 core の答えを使う。歳時記・補完・設定・生成情報には括弧つきの名を出す。DDL の持ち運びは `inku.ddl-export.v2` と作品の lock に基づき、v1 ファイルを拒否する。当時の DB v6 は起動時に検証済み `.inku-before-v6-*.sqlite` を作ってから作品の DDL の写しを移し、core が断った作品は保持し理由を DB の横の JSON に記録する。定義・lock・Score・SVG は保持する。現在は v9 未満の DB と backup を開かず、既存の旧い移行前コピーには触れない。
 
 ## 2026-10-27 macOSのBuild番号
 
@@ -1231,7 +1231,7 @@ comment、mark、trash／復元、明示した完全削除、複数選択、系�
 
 履歴の世代はServerと同じくrootを1とし、primary parentのedgeごとに1加算する。削除済みの祖先も数え、nodeのない作品は独立作品と表示する。初期表示は世代とmodel、保存済みの表示項目は保持する。世代をvariationの種類や幅で代用しない。libraryでは表示中の作品と複数選択のcheckbox、系譜では表示作品と範囲を決めるfocusを区別する。記述のないDDL作品は保存DDLの先頭行を表示名へ使い、保存本文を補わない。hash、comment、mark、親子への移動はcardとmenuから操作できる。
 
-Swift物理schemaのv4の移行は、10table構成を保ち、local annotationの廃止した書き出し印`for_share`を削除する（現行の版はv9。下の「保存、読出し、保存Scoreの再演奏」と[共通保存契約](../persistence/contract.json)の`hosts.swift`）。正本は[bundled migration](Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v4.sql)と[schema export](../persistence/reference/swift-schema-v4.json)。既知の完全なv1／v2／v3だけを原子的に移行し、作品・コメント・推敲印・snapshot・ACKの値を保持する。未知schemaは引き続き拒否する。backup／restoreは全10tableを対象とし、旧backupは隔離snapshotをv4へ移行してから復元する。復元先の送信予算・待機期限も保守的に引き継ぎ、古い作品backupで当日の上限をリセットしない。Server／Android DBや旧作品JSONのimportは含めない。
+Swift物理schemaのv4の移行は、10table構成を保ち、local annotationの廃止した書き出し印`for_share`を削除する（現行の版はv14。下の「保存、読出し、保存Scoreの再演奏」と[共通保存契約](../persistence/contract.json)の`hosts.swift`）。正本は[bundled migration](Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v4.sql)と[schema export](../persistence/reference/swift-schema-v4.json)。この v4 移行は過去の記録であり、現在は v9 未満の DB を開かない。未知schemaは引き続き拒否する。backup／restoreは全10tableを対象とし、v9 以上の旧 backup は隔離 snapshot を移行してから復元し、v9 未満は古すぎるとして拒否する。復元先の送信予算・待機期限も保守的に引き継ぎ、古い作品backupで当日の上限をリセットしない。Server／Android DBや旧作品JSONのimportは含めない。
 
 ### 比較・推敲・奥書と自動実行
 
@@ -1370,7 +1370,7 @@ provider requestの開始前にpending claimを保存し、旧responseが取消�
 
 ### 保存、読出し、保存Scoreの再演奏
 
-保存の意味は[共通保存契約](../persistence/README.ja.md)、[contract.json](../persistence/contract.json)、[論理projection v2](../persistence/reference/logical-projection-v2.sql)に従う。Swiftの物理schemaは独立しており、現行は v10 である。[bundled SQL の v1 土台](Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql)と順次 migration、[v10 schema export](../persistence/reference/swift-schema-v10.json)、[record mapping](Packages/InkuPersistence/Sources/InkuPersistence/Records.swift)を参照する。物理schemaの版をportable契約や他hostのschema版と同一視しない。
+保存の意味は[共通保存契約](../persistence/README.ja.md)、[contract.json](../persistence/contract.json)、[論理projection v2](../persistence/reference/logical-projection-v2.sql)に従う。Swiftの物理schemaは独立しており、現行は v14 である。[bundled SQL の v1 土台](Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql)と順次 migration、[schema export](../persistence/reference/swift-schema-v14.json)、[record mapping](Packages/InkuPersistence/Sources/InkuPersistence/Records.swift)を参照する。物理schemaの版をportable契約や他hostのschema版と同一視しない。
 
 保存・表示・編集・再演奏の指示書本文は`ddl`だけとする。optionalな`ddl_source_origin`は旧本文を採用した由来であり、第二の本文やauthorityではない。NULLと空文字、未知のstate／fallbackやJSON項目、元の改行と空白を保持する。`source_text`がNULLの作品は表示時に`input`へfallbackできるが、保存値を変更しない。seedは十進TEXT、`at`はUnix epoch millisecondsで保持する。
 
@@ -1378,7 +1378,7 @@ provider requestの開始前にpending claimを保存し、旧responseが取消�
 
 作品・lineage node・任意edgeは一つのtransactionで保存する。history主キー衝突を拒否し、render hashは非uniqueとする。`commitEffect`は次snapshot／保存revision、ACK、任意作品・系譜を原子的に確定し、成功ACKをDB commit後に返す。同一effectの同一内容の再試行は保存を重複させず、異なる内容や古い保存revisionはconflictとして拒否する。保存revisionとdocument authorityのrevisionを混同しない。
 
-DB v9 は effect ごとの snapshot と保存 payload の全文を SHA-256 digest に置き換え、ACK と revision を保つ。再試行は digest と ACK を照合する。移行時、保存記録が一つもない失敗・停止した実行の snapshot と描画ログは削除する。移行前に検査済みの `.inku-before-v9-<UUID>.sqlite` を作り、移行・VACUUM・検査の成功後にそれより古い移行前コピーを消す。VACUUM は transaction 外で一度だけ行い、空き容量が不足すれば状態に表示して次回起動時に再試行する。
+DB v9 は effect ごとの snapshot と保存 payload の全文を SHA-256 digest に置き換え、ACK と revision を保つ。再試行は digest と ACK を照合する。移行時、保存記録が一つもない失敗・停止した実行の snapshot と描画ログは削除する。v9 未満の DB は開かず、backup も復元できない。VACUUM は transaction 外で一度だけ行い、空き容量が不足すれば状態に表示して次回起動時に再試行する。
 
 保存作品の選択・再読出しは保存DDL、Score、canonical SVGをそのまま使い、compileや描画を起動しない。明示的な再演奏は保存Scoreと保存時のpolicy／clip／optionsを検証して共通`renderSaved`を呼び、新しい作品と系譜childを保存する。元の作品は書き換えず、描画contextが欠けている作品へ推測したpolicyを補わない。現在のUIは保存optionsのまま再演奏する。
 

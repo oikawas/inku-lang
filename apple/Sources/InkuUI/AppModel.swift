@@ -3146,6 +3146,9 @@ public final class AppModel {
     }
 
     public func failureMessage(_ error: Error) -> String {
+        if (error as? PersistenceError) == .backupTooOld {
+            return display.label("この backup は古すぎるため戻せません。", "This backup is too old to restore.")
+        }
         if let workPackError = error as? WorkPackError {
             return workPackError.message(language: display.preferences.language)
         }

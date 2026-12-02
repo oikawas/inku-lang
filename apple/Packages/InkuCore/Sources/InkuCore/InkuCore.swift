@@ -345,9 +345,7 @@ public enum InkuCore {
         InkuCoreBindings.pluginCalls(bytes: input)
     }
 
-    public static func migratePluginNames(_ input: Data) -> Data {
-        InkuCoreBindings.migratePluginNames(inputBytes: input)
-    }
+
 
     /// The experimental 3D viewer's input (`inku.ddl3d.v1`, Web `snapshot()`), shared with Android:
     /// `{"score": "<stored Score text>", "metadata": "<render metadata object text>"}` in, `{"json": "<input>"}` or

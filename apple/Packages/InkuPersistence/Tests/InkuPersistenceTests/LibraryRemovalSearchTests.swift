@@ -4,7 +4,7 @@ import Testing
 @testable import InkuPersistence
 
 struct LibraryRemovalSearchTests {
-    @Test func versionThreeExportMarkRemovalAndLegacyRestorePreserveOtherValues() async throws {
+    @Test func versionNineMigrationAndRestorePreserveOtherValues() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-remove-export-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -14,16 +14,15 @@ struct LibraryRemovalSearchTests {
         let old = try DatabaseQueue(path: file.path)
         let work = SavedWork(id: "legacy-export-mark", at: 1, input: "Exact source", score: "{}", svg: "<svg>exact</svg>", lineageNodeID: "node")
         try await old.write { db in
-            for name in ["schema-v1", "migration-v2", "migration-v3"] {
+            for name in ["schema-v1", "migration-v2", "migration-v3", "migration-v4", "migration-v5", "migration-v6", "migration-v7", "migration-v8", "migration-v9-prepare", "migration-v9"] {
                 try db.execute(sql: String(contentsOf: resources.appendingPathComponent(name + ".sql"), encoding: .utf8))
             }
             try db.execute(sql: "INSERT INTO history(id,at,input,score,svg,lineage_node_id) VALUES (?,?,?,?,?,?)", arguments: [work.id, work.at, work.input, work.score, work.svg, work.lineageNodeID])
             try LineageNode(id: "node", historyID: work.id, at: 1).insert(db)
-            try db.execute(sql: "INSERT INTO library_annotations VALUES (?, 'Keep comment', 1, 1)", arguments: [work.id])
-            try db.execute(sql: "INSERT INTO execution_snapshots VALUES ('execution', 2, ?)", arguments: [Data([0, 255, 7])])
+            try db.execute(sql: "INSERT INTO library_annotations VALUES (?, 'Keep comment', 1)", arguments: [work.id])
         }
         try old.close()
-        let backup = folder.appendingPathComponent("v3-backup.sqlite")
+        let backup = folder.appendingPathComponent("v9-backup.sqlite")
         try FileManager.default.copyItem(at: file, to: backup)
         let originalBackup = try Data(contentsOf: backup)
         let db = try InkuDatabase(url: file)

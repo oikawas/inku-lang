@@ -96,12 +96,32 @@ import InkuUI
     // Older works keep their numbered basis; loading one does not rewrite the saved parent's record.
     var oldRecords = records
     oldRecords["laws_basis"]["main_layer"] = .integer(1)
-    var oldRedraw = redraw; oldRedraw.lawsRecords = oldRecords.data
+    guard let savedPerformance = try await database.performanceContext(workID: refusedID) else {
+        throw CheckFailure.message("The parent has no saved performance")
+    }
+    var oldPerformance = try ExactJSON(data: savedPerformance)
+    oldPerformance["laws_basis"]["main_layer"] = .integer(1)
+    let oldExecutionID = UUID().uuidString
+    var oldParent = try await host.restoreSavedWork(workID: refusedID)
+    oldParent.id = oldExecutionID + "_0"
+    oldParent.lineageNodeID = UUID().uuidString
+    let oldNode = LineageNode(id: oldParent.lineageNodeID!, historyID: oldParent.id, at: oldParent.at,
+                              descriptionHash: oldParent.descriptionHash, renderHash: oldParent.renderHash)
+    let snapshot = Data("{}".utf8)
+    let execution = try await database.compareAndSwapExecution(id: oldExecutionID, expectedRevision: nil, snapshot: snapshot)
+    let acknowledgement = ExactJSON.object(["tag": .string("saved_work_committed"), "work_id": .string(oldParent.id),
+                                            "performance": oldPerformance]).data
+    _ = try await database.commitEffect(id: oldExecutionID, expectedRevision: execution.revision, effectID: "save-render:0",
+        snapshot: snapshot, acknowledgement: acknowledgement, work: oldParent, node: oldNode, savedContext: oldPerformance.data)
+    guard try await host.savedAuthoringContext(workID: oldParent.id).lawsRecords.map(ExactJSON.init(data:)) == oldRecords else {
+        throw CheckFailure.message("The old parent did not retain its numbered basis")
+    }
+    var oldRedraw = redraw; oldRedraw.parentWorkID = oldParent.id; oldRedraw.lawsRecords = nil
     let oldChild = try await host.generate(oldRedraw)
     guard oldChild.phase == "completed", let oldChildID = oldChild.savedWorkID,
           let oldKept = try await host.savedAuthoringContext(workID: oldChildID).lawsRecords.map(ExactJSON.init(data:)),
           oldKept["laws_basis"]["main_layer"] == .integer(1),
-          try await host.savedAuthoringContext(workID: refusedID).lawsRecords.map(ExactJSON.init(data:)) == records,
+          try await host.savedAuthoringContext(workID: oldParent.id).lawsRecords.map(ExactJSON.init(data:)) == oldRecords,
           await refusing.actions.count == 4 else {
         throw CheckFailure.message("The old numbered basis was lost, its parent changed, or a direct child sent to a model")
     }

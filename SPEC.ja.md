@@ -1114,6 +1114,8 @@ Continuationはreintroduced head、subject marker / determiner、predicateの正
 
 ### 12.5 描画とVisionのモデル
 
+Server のお手本の文と奥書の生成では、通常 provider の通信・HTTP・読めない応答の失敗を 502、時間切れを 504、利用上限または利用記録の失敗を 503、設定や入力の拒否を 422、予期しない Server 側の失敗を 500 とする。ChatGPT の拒否と接続の失敗は従来の 403・503 を使う。奥書の保存で起きた失敗は provider の失敗に含めない。
+
 Server は送信ごとに現在の設定から `send_target` を求め、DB と環境変数の鍵の有無だけを渡す。モデル一覧の対象は `model_choices` に従う。候補の公開判定では管理者が通常 provider の非公開モデルを試せる例外を Server に残し、ChatGPT の本人・登録・公開状態は例外なく確認する。URL の共通検査に加えた Server 固有の scheme やネットワーク先の制限はない。
 
 共有 core の `model_catalog` は既存の口に `send_target`・`model_choices`・`initial_model_selection`・`url_valid` を追加する。`send_target` と `model_choices` の `host` は `server`・`swift`・`android`、`stage` は `stage1`・`stage2`・`vision`。`operation` は `pipeline`（`effect` に core の provider effect tag）・`vision_advice`・`okugaki`・`demo`・`camera`・`camera_observation`・`model_inspection`（`inspection_kind` は `text`／`image`）。用途は core が操作と effect から決める。Android の `camera` は写真から描く道で、選ぶモデルに LLM と Vision の両用途を要求する。`camera_observation` はそれとは別の写真の観察で、プランは使わない。プランはデモでは Server のみ、画像のモデル検査では Android のみ使用できる。Android は奥書を持たず、モデル比較の描画は pipeline として扱う。host は API key の有無だけを `keys` の provider ID ごとの真偽値として渡し、鍵そのものを渡さない。

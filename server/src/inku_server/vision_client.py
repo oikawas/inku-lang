@@ -23,7 +23,7 @@ import httpx
 from . import provider_wire
 from .chatgpt_store import ChatGPTError
 from .model_settings import connection_for
-from .text_provider import send_text
+from .text_provider import ProviderFailure, ProviderResponseTooLarge, send_text
 from .verified_model_catalog import sign_in, sign_in_service
 from .request_timeout import request_timeout_seconds
 
@@ -87,16 +87,22 @@ def vision_text(connection: dict[str, Any], model_id: str, *, system: str, text:
                                           temperature=temperature, max_tokens=max_tokens, timeout=timeout, transport=transport)
     except httpx.TimeoutException as exc:
         raise TimeoutError("Vision provider timed out") from exc
+    except (httpx.HTTPError, ProviderResponseTooLarge) as exc:
+        raise ProviderFailure("Vision provider failed") from exc
     if response.status_code >= 400:
         # The same line the pipeline writes, so a refusal here says why too.
         _logger.warning("provider_http_error %s", json.dumps({
             "action": "vision", "provider": connection.get("id"), "model": model_id,
             "status": response.status_code, **provider_wire.refusal(response.content[:16384]),
         }, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
-    response.raise_for_status()
+    try:
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        raise ProviderFailure("Vision provider failed") from exc
     if read["outcome"] != "answer":
         detail = read.get("detail") or "provider returned an unexpected answer"
-        raise (ValueError if detail == "provider response is not JSON" else TypeError)(detail)
+        cause = ValueError(detail) if detail == "provider response is not JSON" else TypeError(detail)
+        raise ProviderFailure("Vision provider answer is malformed") from cause
     if read.get("cut") is not None:
         # Returned as it is: a cut colophon is still prose, and cut advice JSON
         # fails where it is parsed. This line says the budget, not the image, ran out.

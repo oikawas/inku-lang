@@ -125,7 +125,8 @@ def test_a_refusal_is_logged_with_its_reason(caplog):
 
     connection = {"id": "anthropic", "kind": "anthropic", "base_url": "https://a.example", "api_key": "k",
                   "requires_api_key": True}
-    with caplog.at_level("WARNING", logger="inku_server.vision_client"), pytest.raises(httpx.HTTPStatusError):
+    from inku_server.text_provider import ProviderFailure
+    with caplog.at_level("WARNING", logger="inku_server.vision_client"), pytest.raises(ProviderFailure):
         vision_text(connection, "claude-sonnet-5", system="s", text="t", images=[IMAGE], temperature=0.35,
                     max_tokens=260, transport=httpx.MockTransport(refuse))
     logged = json.loads(caplog.records[-1].getMessage().split(" ", 1)[1])

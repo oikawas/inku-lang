@@ -24,7 +24,8 @@ from ...render_engines import current_render_engine
 from ...distribution_notices import NoticesResponse, notice_bytes, notice_catalog
 from ...model_settings import connection_for, default_user_model_settings, model_provider_catalog, normalize_model_settings, provider_for_model, public_model_settings
 from ...verified_model_catalog import core_catalog, sign_in_provider_groups
-from ...text_provider import send_text
+from ...text_provider import ProviderFailure, ProviderResponseTooLarge, send_text
+from ...provider_rate_limits import RateAccountingUnavailable, RateLimitUnavailable
 from ...request_timeout import request_timeout_seconds
 from ... import db as _db
 from ..common import MODEL_NOT_OFFERED_DETAIL, _APP_VERSION, _RELEASE_VERSION, _build_number, _env_flag, _model_offered_to, _normalize_instruction_lang, _normalize_ui_lang, _resolve_instruction_lang, _unexpected_http_error
@@ -467,24 +468,36 @@ def _generate_demo_instruction(seed_phrase: str, *, model: str | None, lang: str
         return text
     connection = connection_for(provider, settings)
     if connection.get("requires_api_key") and not connection.get("api_key"):
-        raise RuntimeError(f"{provider} API key is not configured")
+        raise ValueError(f"{provider} API key is not configured")
     # Asked as the colophon is (provider_wire): no temperature for Claude, which
     # claude-sonnet-5 refuses with a 400, nor for Gemini, which is tuned for its
     # default; room for the thinking Claude 5 does unasked and Gemini counts.
-    _, response, read = send_text(connection, model_id, system=system, text=seed_phrase,
-                                  images=[], temperature=0.9, max_tokens=180, timeout=timeout, transport=transport)
-    response.raise_for_status()
+    try:
+        _, response, read = send_text(connection, model_id, system=system, text=seed_phrase,
+                                      images=[], temperature=0.9, max_tokens=180, timeout=timeout, transport=transport)
+        response.raise_for_status()
+    except httpx.TimeoutException as exc:
+        raise TimeoutError("Demo instruction provider timed out") from exc
+    except (httpx.HTTPError, ProviderResponseTooLarge) as exc:
+        raise ProviderFailure("Demo instruction provider failed") from exc
     if read["outcome"] != "answer":
-        raise ValueError(read.get("detail") or "demo instruction answer is malformed")
+        cause = ValueError(read.get("detail") or "demo instruction answer is malformed")
+        raise ProviderFailure("Demo instruction answer is malformed") from cause
     # Gemma returns its thoughts as parts beside the answer; they are not read.
     text = read["text"]
     text = text.strip().strip("\"'“”‘’")
     if not text:
-        raise ValueError("empty demo instruction")
+        raise ProviderFailure("Demo instruction answer is empty") from ValueError("empty demo instruction")
     return text
 
 
-@authenticated_router.post("/api/demo/instruction", response_model=DemoInstructionResponse, summary="Get a demo instruction from a seed phrase")
+@authenticated_router.post("/api/demo/instruction", response_model=DemoInstructionResponse, summary="Get a demo instruction from a seed phrase", responses={
+    403: {"description": "Model not offered or ChatGPT request refused"},
+    500: {"description": "Unexpected server failure"},
+    502: {"description": "Provider request or response failed"},
+    503: {"description": "ChatGPT unavailable or rate admission or accounting failed"},
+    504: {"description": "Provider timed out"},
+})
 def api_demo_instruction(req: DemoInstructionBody, actor: dict = Depends(_current_user)) -> DemoInstructionResponse:
     """Ask the chosen model for one short demo instruction, written from the seed phrase.
 
@@ -492,8 +505,9 @@ def api_demo_instruction(req: DemoInstructionBody, actor: dict = Depends(_curren
     caller, or when a ChatGPT request is refused; 503 when the ChatGPT connection
     is unavailable or times out. The 403 for a refused ChatGPT request and the
     503 carry the error code and the next action in their details; the 403 for a
-    model that is not offered has a plain message. Responds 422 when instruction_lang is not supported, and
-    502 when a model other than ChatGPT fails or its answer is malformed.
+    model that is not offered has a plain message. Returns 422 for invalid input
+    or configuration, 502 for provider failures, 503 for rate admission or
+    accounting failures, 504 for a timeout and 500 for unexpected errors.
     """
     settings = _db.get_model_settings()
     resolved = provider_for_model(req.model or None, stage="stage1", settings=settings)
@@ -514,6 +528,17 @@ def api_demo_instruction(req: DemoInstructionBody, actor: dict = Depends(_curren
         )
     except ChatGPTError as error:
         raise chatgpt_vision_error(error) from None
+    except ProviderFailure as error:
+        raise _unexpected_http_error("demo instruction", 502) from error
+    except TimeoutError as error:
+        detail = ("お手本の文の生成がタイムアウトしました。もう一度お試しください。"
+                  if req.ui_lang and req.ui_lang.lower().startswith("ja")
+                  else "The demo instruction timed out. Please try again.")
+        raise HTTPException(status_code=504, detail=detail) from error
+    except (RateLimitUnavailable, RateAccountingUnavailable) as error:
+        raise HTTPException(status_code=503, detail="Please try again later.") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
     except Exception as e:  # noqa: BLE001
-        raise _unexpected_http_error("demo instruction", 502) from e
+        raise _unexpected_http_error("demo instruction", 500) from e
     return DemoInstructionResponse(instruction=instruction)

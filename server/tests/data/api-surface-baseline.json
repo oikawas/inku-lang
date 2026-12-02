@@ -437,7 +437,12 @@
       "requestBody": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/DemoInstructionBody\"}}},\"required\":true}",
       "responses": {
         "200": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/DemoInstructionResponse\"}}},\"description\":\"Successful Response\"}",
-        "422": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/HTTPValidationError\"}}},\"description\":\"Validation Error\"}"
+        "403": "{\"description\":\"Model not offered or ChatGPT request refused\"}",
+        "422": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/HTTPValidationError\"}}},\"description\":\"Validation Error\"}",
+        "500": "{\"description\":\"Unexpected server failure\"}",
+        "502": "{\"description\":\"Provider request or response failed\"}",
+        "503": "{\"description\":\"ChatGPT unavailable or rate admission or accounting failed\"}",
+        "504": "{\"description\":\"Provider timed out\"}"
       }
     },
     {
@@ -1045,7 +1050,13 @@
       "requestBody": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/OkugakiGenerateBody\"}}},\"required\":true}",
       "responses": {
         "200": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/OkugakiItem\"}}},\"description\":\"Successful Response\"}",
-        "422": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/HTTPValidationError\"}}},\"description\":\"Validation Error\"}"
+        "403": "{\"description\":\"Model not offered or ChatGPT request refused\"}",
+        "404": "{\"description\":\"Lineage not found\"}",
+        "422": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/HTTPValidationError\"}}},\"description\":\"Validation Error\"}",
+        "500": "{\"description\":\"Unexpected server failure\"}",
+        "502": "{\"description\":\"Provider request or response failed\"}",
+        "503": "{\"description\":\"ChatGPT unavailable or rate admission or accounting failed\"}",
+        "504": "{\"description\":\"Provider timed out\"}"
       }
     },
     {
@@ -2610,5 +2621,5 @@
     "WorkPackImportResponse": "{\"properties\":{\"count\":{\"description\":\"Number of works the import added; the length of ids.\",\"title\":\"Count\",\"type\":\"integer\"},\"ids\":{\"description\":\"Ids of the works the import added.\",\"items\":{\"type\":\"string\"},\"title\":\"Ids\",\"type\":\"array\"}},\"required\":[\"ids\",\"count\"],\"title\":\"WorkPackImportResponse\",\"type\":\"object\"}",
     "WorkPackPlanResponse": "{\"properties\":{\"annotations\":{\"description\":\"Number of notes on works that the import would add.\",\"title\":\"Annotations\",\"type\":\"integer\"},\"colophons\":{\"description\":\"Number of colophons on lineage nodes that the import would add.\",\"title\":\"Colophons\",\"type\":\"integer\"},\"edges\":{\"description\":\"Number of lineage edges, the links from a parent node to a child node, that the import would add.\",\"title\":\"Edges\",\"type\":\"integer\"},\"nodes\":{\"description\":\"Number of lineage nodes the import would add.\",\"title\":\"Nodes\",\"type\":\"integer\"},\"refinements\":{\"description\":\"Number of refinements that the import would add.\",\"title\":\"Refinements\",\"type\":\"integer\"},\"skipped\":{\"description\":\"Number of works in the pack that the import would skip.\",\"title\":\"Skipped\",\"type\":\"integer\"},\"titles\":{\"description\":\"The start of the input text of the first five works the import would add, up to 100 characters each.\",\"items\":{\"type\":\"string\"},\"title\":\"Titles\",\"type\":\"array\"},\"works\":{\"description\":\"Number of works the import would add.\",\"title\":\"Works\",\"type\":\"integer\"}},\"required\":[\"works\",\"skipped\",\"nodes\",\"edges\",\"annotations\",\"colophons\",\"refinements\",\"titles\"],\"title\":\"WorkPackPlanResponse\",\"type\":\"object\"}"
   },
-  "digest": "4289443b013b0da8a96818459fd75a7fc671de184969a5e18998126c7038156d"
+  "digest": "b5a386ab6f8312a08e66693828f5340d40618bec79f060db68cb525712f48f26"
 }

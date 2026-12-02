@@ -11,6 +11,8 @@ from ... import db as _db
 from ..common import _resolved_vision_model, _unexpected_http_error
 from ..vision import chatgpt_vision_error, prepare_vision_settings
 from ...chatgpt_store import ChatGPTError
+from ...provider_rate_limits import RateAccountingUnavailable, RateLimitUnavailable
+from ...text_provider import ProviderFailure
 from ..deps import _current_user
 from ..models import HistoryItem, HistoryListResponse, json_seeds
 
@@ -353,7 +355,14 @@ def api_okugaki_list(
     return [OkugakiItem(**item) for item in _db.list_okugaki(actor["id"], node_id)]
 
 
-@router.post("/api/lineage/{node_id}/colophon", response_model=OkugakiItem, response_model_exclude_none=True, summary="Generate a colophon entry for a lineage")
+@router.post("/api/lineage/{node_id}/colophon", response_model=OkugakiItem, response_model_exclude_none=True, summary="Generate a colophon entry for a lineage", responses={
+    403: {"description": "Model not offered or ChatGPT request refused"},
+    404: {"description": "Lineage not found"},
+    500: {"description": "Unexpected server failure"},
+    502: {"description": "Provider request or response failed"},
+    503: {"description": "ChatGPT unavailable or rate admission or accounting failed"},
+    504: {"description": "Provider timed out"},
+})
 def api_okugaki_generate(
     node_id: Annotated[str, Path(description="Id of the lineage node at the end of the branch.")],
     body: OkugakiGenerateBody,
@@ -370,8 +379,9 @@ def api_okugaki_generate(
     Each generation is read on its own, so an earlier reading never contains
     information from a later one. When save is true the entry is stored and
     returned. Returns 404 when the lineage is not found, 422 when the input is
-    rejected, 504 when the model times out, 403 or 503 when the vision provider
-    refuses or cannot be reached, and 502 for other unexpected failures.
+    rejected or configuration is invalid, 504 when the model times out, 403 or
+    503 for ChatGPT refusals, 503 for rate admission or accounting failures,
+    502 for provider failures, and 500 for unexpected failures.
     """
     if body.save and idempotency_key:
         existing = _db.get_okugaki_by_idempotency(actor["id"], idempotency_key)
@@ -395,8 +405,8 @@ def api_okugaki_generate(
             item = _db.add_okugaki(actor["id"], item, idempotency_key=idempotency_key)
     except ChatGPTError as exc:
         raise chatgpt_vision_error(exc) from None
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ProviderFailure as exc:
+        raise _unexpected_http_error("okugaki generation", 502) from exc
     except TimeoutError as exc:
         detail = (
             "Visionモデルがタイムアウトしました。完了済みの世代所見は一時保存されています。再度追記してください。"
@@ -404,8 +414,12 @@ def api_okugaki_generate(
             else "The Vision model timed out. Completed generation readings are cached temporarily; retry the append."
         )
         raise HTTPException(status_code=504, detail=detail) from exc
+    except (RateLimitUnavailable, RateAccountingUnavailable) as exc:
+        raise HTTPException(status_code=503, detail="Please try again later.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
-        raise _unexpected_http_error("okugaki generation", 502) from exc
+        raise _unexpected_http_error("okugaki generation", 500) from exc
     return OkugakiItem(**item)
 
 

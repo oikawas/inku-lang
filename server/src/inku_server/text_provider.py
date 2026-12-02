@@ -10,9 +10,13 @@ from typing import Any
 import httpx
 
 from . import provider_wire
-from .provider_rate_limits import ProviderRateBudget, estimate_input_tokens, retry_after_seconds
+from .provider_rate_limits import ProviderCountInvalid, ProviderRateBudget, estimate_input_tokens, retry_after_seconds
 
 MAX_RESPONSE_BYTES = 32 * 1024 * 1024
+
+
+class ProviderFailure(Exception):
+    """An upstream provider request or its response failed."""
 
 
 class ProviderResponseTooLarge(ValueError):
@@ -55,7 +59,7 @@ async def _post(client, url, *, headers, body, timeout, limit):
             if len(raw) + len(chunk) > limit:
                 if limit == MAX_RESPONSE_BYTES:
                     raise ProviderResponseTooLarge()
-                raise ValueError("token count response limit exceeded")
+                raise ProviderFailure("token count response limit exceeded") from ValueError("token count response limit exceeded")
             raw.extend(chunk)
         return httpx.Response(response.status_code, headers=response.headers, content=bytes(raw), request=response.request)
 
@@ -79,8 +83,12 @@ async def _send(built, connection, body, headers, timeout, client):
                                           body=built["count_tokens"]["body"].encode("utf-8"), timeout=timeout, limit=16384)
                     if counted.status_code == 429:
                         await asyncio.to_thread(budget.cool_down, provider, retry_after_seconds(counted.headers, counted.content, now=budget.clock()))
-                    counted.raise_for_status()
-                    input_tokens = estimate_input_tokens(kind, limits["tpm"], len(body), json.loads(counted.content))
+                    try:
+                        counted.raise_for_status()
+                        count_response = json.loads(counted.content)
+                        input_tokens = estimate_input_tokens(kind, limits["tpm"], len(body), count_response)
+                    except (httpx.HTTPStatusError, json.JSONDecodeError, UnicodeDecodeError, ProviderCountInvalid) as exc:
+                        raise ProviderFailure("token count response failed") from exc
                 reservation = await budget.reserve(provider, kind, limits, input_tokens)
             response = await _post(client, built["url"], headers=headers, body=body, timeout=timeout, limit=MAX_RESPONSE_BYTES)
             if budget is not None and response.status_code == 429:

@@ -62,7 +62,7 @@ def test_429_sets_shared_cooldown(accounting, on_count):
         if on_count or request.url.path.endswith(":generateContent"):
             return httpx.Response(429, headers={"retry-after": "90"}, json={})
         return httpx.Response(200, json={"totalTokens": 10})
-    with pytest.raises(httpx.HTTPStatusError):
+    with pytest.raises(text_provider.ProviderFailure):
         ask(connection(), httpx.MockTransport(respond))
     assert accounting()["not_before"] == 1090.0
 
@@ -88,7 +88,7 @@ def test_missing_usage_preserves_estimate_and_waits(accounting):
     assert accounting()["not_before"] == 1062
 
 
-@pytest.mark.parametrize("payload, error", [([], TypeError), (None, TypeError),
+@pytest.mark.parametrize("payload, error", [([], text_provider.ProviderFailure), (None, text_provider.ProviderFailure),
                                            ({"totalTokens": -1}, RateLimitUnavailable),
                                            ({"totalTokens": True}, RateLimitUnavailable)])
 def test_invalid_count_does_not_generate(accounting, payload, error):

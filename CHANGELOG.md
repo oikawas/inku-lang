@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Server: demo instructions and colophons distinguish provider failures, timeouts, rate admission or accounting failures, rejected settings, and unexpected Server errors by HTTP status.
+
 - Swift: ChatGPT availability check failures are reported as provider failures with diagnostics during drawing.
 
 - Swift: reduced repeated work when loading works, grouping the library by description, and sending drawing requests.

@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 
 from inku_server.api_core.routers import public, render, users
+from inku_server.text_provider import ProviderFailure
 
 
 @pytest.mark.parametrize('failure,status', [(ValueError('bad input'), 422), (RuntimeError('secret engine details'), 500)])
@@ -47,19 +48,21 @@ def test_empty_paint_stream_hides_exception_details_in_development(monkeypatch, 
     assert any(record.exc_info and record.exc_info[0] is StopIteration for record in caplog.records)
 
 
-def test_demo_instruction_hides_exception_details_in_development(monkeypatch, caplog):
+@pytest.mark.parametrize('failure,status', [(RuntimeError('secret provider detail'), 500),
+                                            (ProviderFailure('secret provider detail'), 502)])
+def test_demo_instruction_hides_exception_details_in_development(monkeypatch, caplog, failure, status):
     monkeypatch.setenv('INKU_ENV', 'development')
     monkeypatch.setattr(public._db, 'get_model_settings', lambda: {})
     monkeypatch.setattr(public, '_model_offered_to', lambda *args, **kwargs: True)
 
     def fail(*args, **kwargs):
-        raise RuntimeError('secret provider detail')
+        raise failure
 
     monkeypatch.setattr(public, '_generate_demo_instruction', fail)
     with pytest.raises(HTTPException) as error:
         public.api_demo_instruction(
             public.DemoInstructionBody(seed_phrase='A circle', instruction_lang='en'), {'id': 'owner'},
         )
-    assert error.value.status_code == 502
+    assert error.value.status_code == status
     assert error.value.detail == 'demo instruction failed'
     assert 'secret provider detail' in caplog.text

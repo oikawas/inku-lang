@@ -1909,6 +1909,8 @@ Gemma 4 on MLX explicitly receives the [model's recommended sampling settings](h
 
 **Every send of a drawing, the sends that write the instructions and completion alike, uses the same drawing model (the author's decision, 2026-09-30).** Every send uses the request's `stage1_model`, otherwise its `stage2_model`, otherwise the account's drawing model. Normalizing account settings aligns `stage2_provider` and `stage2_model` with the `stage1_*` values. Vision has a separate model setting (§8.4 and the LLM/Vision catalogs of `/api/models`). The API's `stage1_model` / `stage2_model` keys and old works' model records remain. New drawings record the same actual model under both keys.
 
+For Server demo instructions and colophon generation, a normal provider's transport, HTTP or malformed-response failure returns 502; a timeout returns 504; rate admission or accounting failure returns 503; rejected input or configuration returns 422; and an unexpected Server failure returns 500. ChatGPT refusals and connection failures retain their existing 403 and 503 responses. A colophon save failure is not classified as a provider failure.
+
 **The models the server calls with its own credentials are the ones the
 administrators offer (2026-09-26).**  For members outside `admins`, drawing, the
 demo instruction, colophons and Vision refinement advice call only a model that

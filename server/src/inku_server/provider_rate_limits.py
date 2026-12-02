@@ -25,6 +25,10 @@ class RateAccountingUnavailable(Exception):
     """No provider send is authorized when its usage cannot be saved."""
 
 
+class ProviderCountInvalid(TypeError):
+    """The provider's token-count response has an invalid shape."""
+
+
 def retry_after_seconds(headers, raw: bytes, *, now: float) -> float:
     return _core("retry", now=now, retry_after=headers.get("retry-after"),
                  raw_bytes=list(raw))["seconds"]
@@ -52,7 +56,7 @@ def estimate_input_tokens(kind: str, tpm: int, body_bytes: int, count_response=_
     if answer["decision"] == "need_count":
         return None
     if answer["decision"] == "invalid_response":
-        raise TypeError(answer["reason"])
+        raise ProviderCountInvalid(answer["reason"])
     if answer["decision"] == "reject":
         raise RateLimitUnavailable(answer["reason"])
     return answer["input_tokens"]

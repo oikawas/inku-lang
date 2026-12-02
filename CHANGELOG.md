@@ -8,7 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Server: `server/scripts/migrate_draw_route_backfill.py` fills the drawing route `read_and_draw` for saved works that have a reading record (`description_ddl`) but no recorded route (works read and drawn before the route column existed). Run once on a stopped DB; other works and columns are unchanged.
+- Server: once at startup, before it serves requests, fills the drawing route `read_and_draw` for saved works that have a reading record (`description_ddl`) but no recorded route (works read and drawn before the route column existed). It runs once (marker `draw_route_backfill_v1`); other works and columns are unchanged.
 
 - Swift: ChatGPT availability check failures are reported as provider failures with diagnostics during drawing.
 

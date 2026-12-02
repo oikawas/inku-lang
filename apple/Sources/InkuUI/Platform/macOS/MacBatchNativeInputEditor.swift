@@ -129,9 +129,8 @@ struct BatchNativeInputEditor: NSViewRepresentable {
         private var typedInsertion = false
         private var programmaticEdit = false
         private var completionValues: [String: String] = [:]
-        private var completionLanguage: (source: Data, key: String, value: String)?
+        private var editorTextState = EditorTextState()
         private var marksCache = InkuEditorMarksCache()
-        private var descriptionLineMarks: [Data: [InkuEditorMark]] = [:]
         private var paintedNames: [NSRange]?
 
         init(text: Binding<String>) { self.text = text; self.syncedText = text.wrappedValue }
@@ -179,7 +178,7 @@ struct BatchNativeInputEditor: NSViewRepresentable {
             ruler = nil
             settings = nil
             marksCache = InkuEditorMarksCache()
-            descriptionLineMarks.removeAll()
+            editorTextState = EditorTextState()
             paintedNames = nil
         }
 
@@ -253,18 +252,7 @@ struct BatchNativeInputEditor: NSViewRepresentable {
             guard let editor, let settings, let layout = editor.layoutManager, !editor.hasMarkedText() else { return }
             let changed = marksCache.update(source: editor.string, key: settings.marksKey) { source in
                 guard settings.marksKey == .description else { return settings.marks(source) }
-                var next: [Data: [InkuEditorMark]] = [:]
-                var offset = 0
-                var result: [InkuEditorMark] = []
-                for line in source.components(separatedBy: "\n") {
-                    let key = Data(line.utf8)
-                    let local = next[key] ?? descriptionLineMarks[key] ?? InkuEditorMark.descriptionLabels(line)
-                    next[key] = local
-                    result += local.map { InkuEditorMark(range: NSRange(location: $0.range.location + offset, length: $0.range.length), style: $0.style) }
-                    offset += line.utf16.count + 1
-                }
-                descriptionLineMarks = next
-                return result
+                return editorTextState.descriptionMarks(source)
             }
             let names = settings.rangeTable == nil ? [] : rangeState.names
             guard changed || paintedNames != names else { return }
@@ -390,17 +378,13 @@ struct BatchNativeInputEditor: NSViewRepresentable {
             guard let editor, let completions = settings?.completions, editor.isEditable, !editor.hasMarkedText() else { return nil }
             let selection = editor.selectedRange()
             guard selection.length == 0 else { return nil }
-            let body = rangeState.active.map { NSRange(location: $0.bodyStart, length: $0.bodyEnd - $0.bodyStart) }
             let language = resolvedLanguage ?? completionLanguage(for: editor.string, completions: completions)
-            return completions.match(text: editor.string, caret: selection.location, excluded: body, resolvedLanguage: language)
+            return editorTextState.completionMatch(text: editor.string, caret: selection.location,
+                                                   active: rangeState.active, completions: completions, language: language)
         }
 
         private func completionLanguage(for text: String, completions: DdlCompletions) -> String {
-            let source = Data(text.utf8)
-            if let cached = completionLanguage, cached.source == source, cached.key == completions.languageKey { return cached.value }
-            let value = completions.language(text)
-            completionLanguage = (source, completions.languageKey, value)
-            return value
+            editorTextState.completionLanguage(text, completions: completions)
         }
 
         /// Web `activateOnTyping`: the list opens as the author types a word some candidate starts with. No item is
@@ -715,7 +699,7 @@ final class BatchEditorRuler: NSRulerView {
 
     private func updateThickness() {
         let number = batchNumberLine(max(1, lineIndex.count), font: numberFont, color: NSColor.secondaryLabelColor.cgColor)
-        let thickness = max(34, ceil(CGFloat(CTLineGetTypographicBounds(number, nil, nil, nil)) + 18))
+        let thickness = inkuEditorGutterWidth(number)
         if ruleThickness != thickness { ruleThickness = thickness }
         needsDisplay = true
     }

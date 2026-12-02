@@ -98,10 +98,9 @@ struct BatchNativeInputEditor: UIViewRepresentable {
         /// sends no `shouldChangeTextIn` for the commit (step 4 screen check: no list after converting 「ガッ」).
         private var wasComposing = false
         private var completionValues: [String: String] = [:]
-        private var completionLanguage: (source: Data, key: String, value: String)?
+        private var editorTextState = EditorTextState()
         private var completionMatchRange: NSRange?
         private var marksCache = InkuEditorMarksCache()
-        private var descriptionLineMarks: [Data: [InkuEditorMark]] = [:]
         private var paintedNames: [NSRange]?
         private var paintedMarks: [InkuEditorMark]?
         private var paintEdits: [InkuEditorPaintEdit] = []
@@ -148,7 +147,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             editor = nil
             settings = nil
             marksCache = InkuEditorMarksCache()
-            descriptionLineMarks.removeAll()
+            editorTextState = EditorTextState()
             paintedNames = nil
             paintedMarks = nil
             paintEdits.removeAll()
@@ -406,18 +405,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             guard let editor, let settings, editor.markedTextRange == nil else { return }
             let changed = marksCache.update(source: editor.text, key: settings.marksKey) { source in
                 guard settings.marksKey == .description else { return settings.marks(source) }
-                var next: [Data: [InkuEditorMark]] = [:]
-                var offset = 0
-                var result: [InkuEditorMark] = []
-                for line in source.components(separatedBy: "\n") {
-                    let key = Data(line.utf8)
-                    let local = next[key] ?? descriptionLineMarks[key] ?? InkuEditorMark.descriptionLabels(line)
-                    next[key] = local
-                    result += local.map { InkuEditorMark(range: NSRange(location: $0.range.location + offset, length: $0.range.length), style: $0.style) }
-                    offset += line.utf16.count + 1
-                }
-                descriptionLineMarks = next
-                return result
+                return editorTextState.descriptionMarks(source)
             }
             let names = settings.rangeTable == nil ? [] : rangeState.names
             guard changed || paintedNames != names || !paintEdits.isEmpty || paintedMarks == nil else { return }
@@ -524,17 +512,13 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             guard let editor, let completions = settings?.completions, editor.isEditable, editor.markedTextRange == nil else { return nil }
             let selection = editor.selectedRange
             guard selection.length == 0 else { return nil }
-            let body = rangeState.active.map { NSRange(location: $0.bodyStart, length: $0.bodyEnd - $0.bodyStart) }
             let language = resolvedLanguage ?? completionLanguage(for: editor.text, completions: completions)
-            return completions.match(text: editor.text, caret: selection.location, excluded: body, resolvedLanguage: language)
+            return editorTextState.completionMatch(text: editor.text, caret: selection.location,
+                                                   active: rangeState.active, completions: completions, language: language)
         }
 
         private func completionLanguage(for text: String, completions: DdlCompletions) -> String {
-            let source = Data(text.utf8)
-            if let cached = completionLanguage, cached.source == source, cached.key == completions.languageKey { return cached.value }
-            let value = completions.language(text)
-            completionLanguage = (source, completions.languageKey, value)
-            return value
+            editorTextState.completionLanguage(text, completions: completions)
         }
 
         /// Web `activateOnTyping`: the list opens as the author types a word some candidate starts with, and follows
@@ -641,7 +625,7 @@ final class BatchIOSTextView: UITextView {
         if style.lineNumbers {
             let number = batchNumberLine(max(1, max(lineIndex.count, text?.isEmpty == true ? style.emptyLineCount : 1)),
                                          font: numberFont, color: UIColor.secondaryLabel.cgColor)
-            left += max(34, ceil(CGFloat(CTLineGetTypographicBounds(number, nil, nil, nil)) + 18))
+            left += inkuEditorGutterWidth(number)
         }
         let inset = UIEdgeInsets(top: style.inset.height, left: left, bottom: style.inset.height, right: style.inset.width)
         if textContainerInset != inset { textContainerInset = inset }

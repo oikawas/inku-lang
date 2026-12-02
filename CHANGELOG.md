@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Shared core: line animations can request a frame limit so the Swift waiting view can render only the frames it needs.
-
 - Swift: saved works share plugin definitions to reduce duplicated saved context data.
 
 - Android: saved contexts share plugin definitions in Room 19; existing works are compacted after the v1 upgrade, and core restores the use form when reading them.
@@ -901,6 +899,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.456 (2026-12-02 / Build 1532)
+
+- Shared core: line animations can request a frame limit so the Swift waiting view can render only the frames it needs.
 
 ## v2.15.455 (2026-12-02 / Build 1531)
 

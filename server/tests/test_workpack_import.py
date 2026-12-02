@@ -257,7 +257,15 @@ def test_v4_round_trip_can_fork_with_the_native_core(harness):
             fork = native_client.post(f"/api/pipeline/history/{copied_id}/fork", headers={"x-owner": "copy"},
                                       json={"kind": "direct_ddl", "text": source})
         assert fork.status_code == 200, fork.text
-        execution = store.read_execution("copy", fork.json()["execution_id"])
+        execution_id = fork.json()["execution_id"]
+        # Starting a fork schedules its core effects asynchronously. Wait for
+        # the scheduled work before checking the persisted document.
+        job = native._jobs.get(("copy", execution_id))
+        if job is not None:
+            job.result(timeout=20)
+        view = native.execution("copy", execution_id).view()
+        assert view["phase"]["tag"] != "failed", view
+        execution = store.read_execution("copy", execution_id)
         assert json.loads(execution.state_bytes)["snapshot"]["document"]["saijiki"] == "inku.saijiki.v4"
         assert store.read("copy", linked.variation_id)["document"]["saijiki"] == "inku.saijiki.v4"
     finally:

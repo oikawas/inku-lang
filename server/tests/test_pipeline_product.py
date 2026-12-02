@@ -246,6 +246,8 @@ def test_a_cut_answer_is_relayed_to_the_core_and_its_reduced_retry_recorded(monk
 
         def __call__(self, action):
             cut = results.pop(0)
+            self.thinking_sent = {"fields": ([{"param": "output_config.effort", "value": "low"}]
+                                             if action.get("thinking") == "reduced" else []), "default": "adaptive"}
             if cut is None:
                 return {"tag": "description_ddl_written", "identity": action["identity"], "response": "{}", "elapsed_ms": "5"}
             return {"tag": "provider_failed", "identity": action["identity"], "failure": "malformed_payload",
@@ -263,6 +265,11 @@ def test_a_cut_answer_is_relayed_to_the_core_and_its_reduced_retry_recorded(monk
     perform({"tag": "write_description_ddl", "identity": {**identity, "attempt": 2}, "thinking": "reduced"})
     assert "provider_failure" not in context
     assert [send.get("thinking") for send in context["provider_sends"]] == [None, "reduced"]
+    assert [send["thinking_sent"] for send in context["provider_sends"]] == [
+        {"fields": [], "default": "adaptive"},
+        {"fields": [{"param": "output_config.effort", "value": "low"}], "default": "adaptive"},
+    ]
+    assert context["provider_usage"]["read_and_draw"]["thinking_sent"] == ["default:adaptive", "output_config.effort=low"]
     assert budgets == [16384, 16384]
 
 

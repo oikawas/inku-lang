@@ -193,6 +193,22 @@ def test_cut_answers_and_reduced_retries_are_counted_apart_only_where_they_happe
     assert shown == context["provider_usage"]
 
 
+def test_thinking_settings_are_deduplicated_even_without_reported_usage():
+    from inku_server.api_core.models import ProviderStageUsage
+    from inku_server.pipeline_product import _add_provider_usage
+
+    context = {}
+    settings = {"fields": [{"param": "enable_thinking", "value": False},
+                           {"param": "reasoning_effort", "value": "low"}], "default": "adaptive"}
+    _add_provider_usage(context, "stage1", None, thinking_sent=settings)
+    _add_provider_usage(context, "stage1", None, thinking_sent=settings)
+    entry = context["provider_usage"]["stage1"]
+    assert entry["thinking_sent"] == ["enable_thinking=false", "reasoning_effort=low", "default:adaptive"]
+    assert ProviderStageUsage(**entry).model_dump(mode="json")["thinking_sent"] == entry["thinking_sent"]
+    _add_provider_usage(context, "stage2", None, thinking_sent={"fields": [], "default": None})
+    assert context["provider_usage"]["stage2"]["thinking_sent"] == []
+
+
 def test_a_saved_work_keeps_its_total_and_its_stages(host):
     client, service = host
     started = client.post("/api/pipeline/variations", headers={"x-owner": "owner"}, json={

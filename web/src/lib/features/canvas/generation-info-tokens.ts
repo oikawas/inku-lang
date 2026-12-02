@@ -30,6 +30,7 @@ export type ProviderStageUsage = {
 	output_limit_cuts?: number;
 	/** Sends the core marked for reduced thinking after a cut; absent when none. */
 	reduced_sends?: number;
+	thinking_sent?: string[];
 };
 
 export type ProviderUsage = Record<string, ProviderStageUsage>;
@@ -88,6 +89,9 @@ export function tokenStageRows(record: ProviderUsage | null | undefined): TokenS
 		} : {}),
 		...(combined.some((entry) => entry.reduced_sends != null) ? {
 			reduced_sends: combined.reduce((sum, entry) => sum + (entry.reduced_sends ?? 0), 0)
+		} : {}),
+		...(combined.some((entry) => entry.thinking_sent != null) ? {
+			thinking_sent: [...new Set(combined.flatMap((entry) => entry.thinking_sent ?? []))]
 		} : {})
 	} : undefined;
 	const display: Record<string, ProviderStageUsage | undefined> = { ...record, stage1 };

@@ -1541,6 +1541,7 @@ export interface LangPack {
 	provenanceTokenStageColors: string;
 	provenanceTokenStageStage2: string;
 	provenanceTokenSends: (sends: number, unreported: number) => string;
+	provenanceThinkingSent: string;
 	provenanceLabelOutputLimit: string;
 	provenanceHintOutputLimit: string;
 	provenanceOutputLimit: (stage: string, cuts: number, reduced: number) => string;

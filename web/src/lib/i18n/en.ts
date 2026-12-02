@@ -1738,6 +1738,7 @@ export const en: LangPack = {
 	provenanceTokenStageStage2: "Completion",
 	provenanceTokenSends: (sends, unreported) =>
 		`${sends} ${sends === 1 ? 'send' : 'sends'}${unreported > 0 ? `, ${unreported} without a count` : ''}`,
+	provenanceThinkingSent: 'Thinking settings sent',
 	provenanceLabelOutputLimit: 'Output limit',
 	provenanceHintOutputLimit: "The sends whose answer was cut at the model's output limit, and the sends made again afterwards with less thinking. Works drawn before 2026-11-27 have no record.",
 	provenanceOutputLimit: (stage, cuts, reduced) =>

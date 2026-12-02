@@ -46,6 +46,17 @@ test('legacy and split stage one records give the same single row', () => {
 	assert.deepEqual(tokenStageRows({ sketch: usage(1) }).map((row) => row.stage), ['stage1']);
 });
 
+test('thinking settings are retained and deduplicated across a split stage, while older records stay absent', () => {
+	const rows = tokenStageRows({
+		stage1: { ...usage(1), thinking_sent: ['default:adaptive'] },
+		sketch: { ...usage(1), thinking_sent: ['default:adaptive', 'output_config.effort=low'] },
+		catalog: usage(1)
+	});
+	assert.deepEqual(rows[0].usage.thinking_sent, ['default:adaptive', 'output_config.effort=low']);
+	assert.equal(tokenStageRows({ stage1: usage(1), sketch: usage(1) })[0].usage.thinking_sent, undefined);
+	assert.equal(tokenStageRows({ stage2: { ...usage(1), thinking_sent: ['enable_thinking=false'] } })[0].usage.thinking_sent?.[0], 'enable_thinking=false');
+});
+
 test('every stage the server times is named in both languages, and a later one by its own name', () => {
 	for (const messages of [ja, en]) {
 		for (const stage of TOKEN_STAGES) assert.ok(tokenStageLabel(stage, messages));

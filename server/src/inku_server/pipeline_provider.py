@@ -102,6 +102,7 @@ class SingleAttemptProvider:
         self._target: tuple[str, str] = ("", "")
         # What this send used, as the response reported it; None when it reported nothing.
         self.usage: dict | None = None
+        self.thinking_sent: dict | None = None
         chatgpt_usage: list = []
         cut_read: dict | None = None
         effect = provider_wire.provider_effect(action["tag"])
@@ -147,6 +148,7 @@ class SingleAttemptProvider:
                         purpose="vision" if action["tag"] in provider_wire.IMAGE_EFFECTS else "llm",
                         images=self.images, transport=self.transport, usage=chatgpt_usage, on_bytes=self.on_bytes,
                         on_wire_wait_finished=wire_wait_finished, on_request_saved=self._request_saved,
+                        on_thinking_sent=lambda value: setattr(self, "thinking_sent", value),
                     ))
                 # A time limit or a broken connection is named by the shared core, so the
                 # failure detail keeps its code (step 4, 2026-11-14).
@@ -249,6 +251,7 @@ class SingleAttemptProvider:
         # The core's thinking mark of a retry, relayed as it set it (2026-11-27).
         built = provider_wire.pipeline_request(connection, model, prompt, self.options.max_tokens, images=self.images,
                                                thinking=action.get("thinking"))
+        self.thinking_sent = built.get("thinking_sent")
         self._response_format = built["format"]
         url = built["url"]
         headers = provider_wire.headers(built, connection.get("api_key") or "")

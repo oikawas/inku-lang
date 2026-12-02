@@ -191,8 +191,21 @@ def sketch_request_for(kind: str, options: dict) -> dict:
 _USAGE_COUNTS = ("input_tokens", "output_tokens", "cached_input_tokens")
 
 
+def _thinking_labels(thinking: dict | None) -> list[str]:
+    if not isinstance(thinking, dict):
+        return []
+    labels = []
+    for field in thinking.get("fields", []):
+        value = field["value"]
+        text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+        labels.append(f'{field["param"]}={text}')
+    if thinking.get("default") is not None:
+        labels.append(f'default:{thinking["default"]}')
+    return labels
+
+
 def _add_provider_usage(context: dict, stage: str, used: dict | None, *, cut: bool = False,
-                        reduced: bool = False) -> None:
+                        reduced: bool = False, thinking_sent: dict | None = None) -> None:
     """Add one send to its stage's tokens, under the stage it is timed under.
 
     Every send counts, retries and cut answers included; one whose response
@@ -204,6 +217,11 @@ def _add_provider_usage(context: dict, stage: str, used: dict | None, *, cut: bo
     entry = context.setdefault("provider_usage", {}).setdefault(
         stage, {"sends": 0, "unreported_sends": 0, **dict.fromkeys(_USAGE_COUNTS)})
     entry["sends"] += 1
+    if thinking_sent is not None:
+        labels = entry.setdefault("thinking_sent", [])
+        for label in _thinking_labels(thinking_sent):
+            if label not in labels:
+                labels.append(label)
     if cut:
         entry["output_limit_cuts"] = entry.get("output_limit_cuts", 0) + 1
     if reduced:
@@ -611,14 +629,18 @@ class ProductPipelineEffects:
                 _increment_stage_stat("failed")
             metrics = context.setdefault("metrics", {})
             metrics[recorded] = metrics.get(recorded, 0) + int(result["elapsed_ms"])
+            thinking_sent = getattr(transport, "thinking_sent", None)
             _add_provider_usage(context, recorded, getattr(transport, "usage", None),
-                                cut=result.get("read") is not None, reduced=action.get("thinking") == "reduced")
+                                cut=result.get("read") is not None, reduced=action.get("thinking") == "reduced",
+                                thinking_sent=thinking_sent)
             used = getattr(transport, "usage", None) or {}
             send = {
                 "action": action["tag"], "attempt": int(action["identity"]["attempt"]),
                 "input_tokens": used.get("input_tokens"), "output_tokens": used.get("output_tokens"),
                 "usage_reported": getattr(transport, "usage", None) is not None,
             }
+            if thinking_sent is not None:
+                send["thinking_sent"] = thinking_sent
             # A retry the core sent with reduced thinking after a cut answer.
             if action.get("thinking") is not None:
                 send["thinking"] = action["thinking"]

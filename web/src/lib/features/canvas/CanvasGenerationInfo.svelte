@@ -628,7 +628,7 @@
 						{@render term(isJapanese ? '処理時間' : 'Elapsed', t().provenanceHintElapsed)}<dd>{detailElapsedMs == null ? '-' : detailElapsedMs <= 0 ? t().provenanceElapsedNotRecorded : (detailElapsedMs / 1000).toFixed(1) + 's'}</dd>
 						{@render term('tokens in / out', t().provenanceHintTokens)}<dd>{detailTokensIn == null ? '-' : groupDigits(detailTokensIn)} / {detailTokensOut == null ? '-' : groupDigits(detailTokensOut)}</dd>
 						{#each detailTokenStages as row (row.stage)}
-							<dt class="token-stage">{tokenStageLabel(row.stage, t())}</dt><dd>{tokenCount(row.usage.input_tokens)} / {tokenCount(row.usage.output_tokens)}<span class="token-sends">（{t().provenanceTokenSends(row.usage.sends, row.usage.unreported_sends)}）</span></dd>
+							<dt class="token-stage">{tokenStageLabel(row.stage, t())}</dt><dd>{tokenCount(row.usage.input_tokens)} / {tokenCount(row.usage.output_tokens)}<span class="token-sends">（{t().provenanceTokenSends(row.usage.sends, row.usage.unreported_sends)}）</span>{#if row.usage.thinking_sent?.length}<span class="token-sends"> · {t().provenanceThinkingSent}: {row.usage.thinking_sent.join(', ')}</span>{/if}</dd>
 						{/each}
 						{#if detailOutputLimits.length > 0}
 							{@render term(t().provenanceLabelOutputLimit, t().provenanceHintOutputLimit)}<dd>{detailOutputLimits.map((row) => t().provenanceOutputLimit(tokenStageLabel(row.stage, t()), row.cuts, row.reduced)).join(isJapanese ? '。' : '; ')}</dd>

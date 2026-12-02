@@ -159,7 +159,7 @@ async def request(owner: str, profile_id: str, generation: int, model: str, acti
                   limit: int, cancel=None, observation=None, *, purpose: str = "llm",
                   transport: httpx.AsyncBaseTransport | None = None, images: list[str] | None = None,
                   usage: list | None = None, on_bytes=None, on_wire_wait_finished=None,
-                  on_request_saved=None) -> str:
+                  on_request_saved=None, on_thinking_sent=None) -> str:
     image_effect = auth_policy("operation", purpose=purpose, tag=action["tag"])["image_effect"]
 
     def capture_body(body: bytes) -> bytes:
@@ -195,6 +195,8 @@ async def request(owner: str, profile_id: str, generation: int, model: str, acti
             if built is None:
                 built = (provider_wire.chatgpt_vision_request(model, **prompt, answer_limit=limit) if action["tag"] == "vision"
                          else provider_wire.chatgpt_request(model, prompt, limit, images=images))
+            if on_thinking_sent is not None:
+                on_thinking_sent(built.get("thinking_sent"))
             if observation:
                 from .pipeline_provider import provider_stage_record
                 capture, execution = observation

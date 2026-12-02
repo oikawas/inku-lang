@@ -102,6 +102,7 @@ def test_the_pipeline_transport_sends_the_bytes_server_sent(monkeypatch):
         if "thinking" in request:
             action["thinking"] = request["thinking"]
         assert provider(action)["failure"] == "transport_unavailable", row["why"]
+        assert provider.thinking_sent == _built(row)["thinking_sent"], row["why"]
         assert sent[0].content.decode("utf-8") == row["expect"]["body"], row["why"]
         assert str(sent[0].url) == row["expect"]["url"], row["why"]
         headers = {name: value for name, value in sent[0].headers.items() if name not in _CLIENT_HEADERS}

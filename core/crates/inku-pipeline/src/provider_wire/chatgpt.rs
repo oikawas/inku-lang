@@ -234,6 +234,10 @@ fn request_answer(body: &Value, limits: &Limits) -> Value {
     let canonical = canonical_json(&text).expect("a body this module wrote reads back");
     let mut members = vec![
         ("body".to_owned(), Value::String(text)),
+        (
+            "thinking_sent".to_owned(),
+            super::thinking_sent(vec![], Some("medium")),
+        ),
         // The observation record keeps the canonical form, as it did.
         ("canonical".to_owned(), Value::String(canonical)),
         ("wire_limit".to_owned(), super::integer(limits.wire as i64)),

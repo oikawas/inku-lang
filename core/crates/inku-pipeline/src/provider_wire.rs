@@ -759,13 +759,15 @@ fn openai_sampling(
     model: &str,
     max_tokens: i64,
     temperature: &Value,
-) -> Vec<(String, Value)> {
+) -> (Vec<(String, Value)>, Vec<Value>) {
     let mut fields: Vec<(String, Value)> = Vec::new();
+    let mut thinking = Vec::new();
     if !connection.is_openai_api() {
         set(&mut fields, "max_tokens", integer(max_tokens));
         set(&mut fields, "temperature", temperature.clone());
         if connection.api_profile == "mlx" {
             set(&mut fields, "enable_thinking", Value::Bool(false));
+            thinking.push(thinking_field("enable_thinking", Value::Bool(false)));
             if gemma4(model) {
                 set(&mut fields, "temperature", float(1.0));
                 set(&mut fields, "top_p", float(0.95));
@@ -778,6 +780,10 @@ fn openai_sampling(
                 "chat_template_kwargs",
                 object(vec![("enable_thinking", Value::Bool(false))]),
             );
+            thinking.push(thinking_field(
+                "chat_template_kwargs.enable_thinking",
+                Value::Bool(false),
+            ));
         }
         if connection.id == "ollama" || connection.id == "ollama-cloud" {
             if ollama_levels_only(model) {
@@ -787,17 +793,20 @@ fn openai_sampling(
                     integer(max_tokens + OLLAMA_THINKING_ROOM_TOKENS),
                 );
                 set(&mut fields, "reasoning_effort", string("low"));
+                thinking.push(thinking_field("reasoning_effort", string("low")));
             } else {
                 set(&mut fields, "reasoning_effort", string("none"));
+                thinking.push(thinking_field("reasoning_effort", string("none")));
             }
         }
-        return fields;
+        return (fields, thinking);
     }
     set(&mut fields, "max_completion_tokens", integer(max_tokens));
     if !openai_reasoning(model) {
         set(&mut fields, "temperature", temperature.clone());
     } else if openai_reasoning_can_stop(model) {
         set(&mut fields, "reasoning_effort", string("none"));
+        thinking.push(thinking_field("reasoning_effort", string("none")));
     } else {
         set(
             &mut fields,
@@ -805,22 +814,39 @@ fn openai_sampling(
             integer(max_tokens + OPENAI_REASONING_ROOM_TOKENS),
         );
         set(&mut fields, "reasoning_effort", string("low"));
+        thinking.push(thinking_field("reasoning_effort", string("low")));
     }
-    fields
+    (fields, thinking)
 }
 
-fn gemini_generation_config(model: &str, answer_tokens: i64) -> Value {
+fn thinking_field(param: &str, value: Value) -> Value {
+    object(vec![("param", string(param)), ("value", value)])
+}
+
+fn thinking_sent(fields: Vec<Value>, default: Option<&str>) -> Value {
+    object(vec![
+        ("fields", Value::Array(fields)),
+        ("default", default.map_or(Value::Null, string)),
+    ])
+}
+
+fn gemini_generation_config(model: &str, answer_tokens: i64) -> (Value, Vec<Value>) {
     let mut config = vec![(
         "maxOutputTokens".to_owned(),
         integer(gemini_max_output_tokens(model, answer_tokens)),
     )];
+    let mut thinking = Vec::new();
     if let Some(level) = gemini_level(model) {
         config.push((
             "thinkingConfig".to_owned(),
             object(vec![("thinkingLevel", string(level))]),
         ));
+        thinking.push(thinking_field(
+            "thinkingConfig.thinkingLevel",
+            string(level),
+        ));
     }
-    Value::Object(config)
+    (Value::Object(config), thinking)
 }
 
 /// A built request: where it goes, the headers that carry no secret, where the
@@ -833,6 +859,7 @@ struct Built {
     auth: (&'static str, &'static str, &'static str),
     format: &'static str,
     body: Value,
+    thinking_sent: Value,
 }
 
 impl Built {
@@ -873,6 +900,7 @@ impl Built {
             ),
             ("format", string(self.format)),
             ("output_budget", self.output_budget()),
+            ("thinking_sent", self.thinking_sent.clone()),
         ];
         if count_tokens && self.format == "gemini" {
             // Gemini's countTokens counts the exact system, content and function
@@ -1070,7 +1098,8 @@ fn pipeline_request<T: AsRef<str>>(
         // OpenAI's own API draws through Responses, the only route that takes
         // function tools from every current model; the request is not stored.
         "openai_compatible" if connection.is_openai_api() => {
-            let sampling = openai_sampling(connection, model, max_tokens, &temperature);
+            let (sampling, mut thinking) =
+                openai_sampling(connection, model, max_tokens, &temperature);
             let find = |name: &str| {
                 sampling
                     .iter()
@@ -1107,6 +1136,11 @@ fn pipeline_request<T: AsRef<str>>(
             }
             if let Some(effort) = find("reasoning_effort") {
                 body.push(("reasoning".to_owned(), object(vec![("effort", effort)])));
+                for field in &mut thinking {
+                    if let Value::Object(members) = field {
+                        set(members, "param", string("reasoning.effort"));
+                    }
+                }
             }
             Ok(Built {
                 url: format!("{base}/responses"),
@@ -1114,6 +1148,7 @@ fn pipeline_request<T: AsRef<str>>(
                 auth: bearer(),
                 format: "openai_responses",
                 body: Value::Object(body),
+                thinking_sent: thinking_sent(thinking, None),
             })
         }
         "openai_compatible" => {
@@ -1121,7 +1156,8 @@ fn pipeline_request<T: AsRef<str>>(
                 ("model".to_owned(), string(model)),
                 ("stream".to_owned(), Value::Bool(false)),
             ];
-            for (name, item) in openai_sampling(connection, model, max_tokens, &temperature) {
+            let (sampling, thinking) = openai_sampling(connection, model, max_tokens, &temperature);
+            for (name, item) in sampling {
                 set(&mut body, &name, item);
             }
             set(
@@ -1185,100 +1221,115 @@ fn pipeline_request<T: AsRef<str>>(
                 auth: bearer(),
                 format: "openai_chat",
                 body: Value::Object(body),
+                thinking_sent: thinking_sent(thinking, None),
             })
         }
-        "anthropic" => Ok(Built {
-            url: format!("{base}/v1/messages"),
-            headers: vec![
-                ("Content-Type", "application/json"),
-                ("anthropic-version", "2023-06-01"),
-            ],
-            auth: ("x-api-key", "", ""),
-            format: "anthropic",
-            body: object(vec![
-                ("model", string(model)),
-                (
-                    "max_tokens",
-                    integer(anthropic_max_tokens(model, max_tokens)),
-                ),
-                ("system", anthropic_system(system, action_name)),
-                (
-                    "messages",
-                    Value::Array(vec![user(anthropic_blocks(message, images)?)]),
-                ),
-                (
-                    "tools",
-                    Value::Array(vec![object(vec![
-                        ("name", string(RESPONSE_NAME)),
-                        ("description", string(TOOL_DESCRIPTION)),
-                        ("input_schema", ordered_schema(schema, false)),
-                    ])]),
-                ),
-                // Left to the model: claude-opus-5-5 refuses a forced tool
-                // (observed 2026-09-28). An answer given as text is read too.
-                ("tool_choice", object(vec![("type", string("auto"))])),
-            ])
-            .then_member(
-                (reduced && anthropic_takes_effort(model))
-                    .then(|| ("output_config", object(vec![("effort", string("low"))]))),
-            ),
-        }),
-        "gemini" => Ok(Built {
-            url: format!(
-                "{base}/v1beta/models/{}:generateContent",
-                quote_segment(model)
-            ),
-            headers: vec![("Content-Type", "application/json")],
-            auth: ("x-goog-api-key", "", ""),
-            format: "gemini",
-            body: object(vec![
-                (
-                    "systemInstruction",
-                    object(vec![(
-                        "parts",
-                        Value::Array(vec![object(vec![("text", string(system))])]),
-                    )]),
-                ),
-                (
-                    "contents",
-                    Value::Array(vec![object(vec![
-                        ("role", string("user")),
-                        ("parts", gemini_parts(message, images)?),
-                    ])]),
-                ),
-                (
-                    "generationConfig",
-                    gemini_generation_config(model, max_tokens),
-                ),
-                (
-                    "tools",
-                    Value::Array(vec![object(vec![(
-                        "functionDeclarations",
+        "anthropic" => {
+            let effort_sent = reduced && anthropic_takes_effort(model);
+            Ok(Built {
+                url: format!("{base}/v1/messages"),
+                headers: vec![
+                    ("Content-Type", "application/json"),
+                    ("anthropic-version", "2023-06-01"),
+                ],
+                auth: ("x-api-key", "", ""),
+                format: "anthropic",
+                body: object(vec![
+                    ("model", string(model)),
+                    (
+                        "max_tokens",
+                        integer(anthropic_max_tokens(model, max_tokens)),
+                    ),
+                    ("system", anthropic_system(system, action_name)),
+                    (
+                        "messages",
+                        Value::Array(vec![user(anthropic_blocks(message, images)?)]),
+                    ),
+                    (
+                        "tools",
                         Value::Array(vec![object(vec![
                             ("name", string(RESPONSE_NAME)),
                             ("description", string(TOOL_DESCRIPTION)),
-                            (
-                                "parametersJsonSchema",
-                                gemini_schema(schema, action_name == "complete_visible_ddl_holes")?,
-                            ),
+                            ("input_schema", ordered_schema(schema, false)),
                         ])]),
-                    )])]),
+                    ),
+                    // Left to the model: claude-opus-5-5 refuses a forced tool
+                    // (observed 2026-09-28). An answer given as text is read too.
+                    ("tool_choice", object(vec![("type", string("auto"))])),
+                ])
+                .then_member(
+                    effort_sent.then(|| ("output_config", object(vec![("effort", string("low"))]))),
                 ),
-                (
-                    "toolConfig",
-                    object(vec![(
-                        "functionCallingConfig",
-                        object(vec![
-                            ("mode", string("ANY")),
-                            (
-                                "allowedFunctionNames",
-                                Value::Array(vec![string(RESPONSE_NAME)]),
-                            ),
-                        ]),
-                    )]),
+                thinking_sent: thinking_sent(
+                    if effort_sent {
+                        vec![thinking_field("output_config.effort", string("low"))]
+                    } else {
+                        vec![]
+                    },
+                    anthropic_thinks_by_default(model).then_some("adaptive"),
                 ),
-            ]),
-        }),
+            })
+        }
+        "gemini" => {
+            let (generation_config, thinking) = gemini_generation_config(model, max_tokens);
+            Ok(Built {
+                url: format!(
+                    "{base}/v1beta/models/{}:generateContent",
+                    quote_segment(model)
+                ),
+                headers: vec![("Content-Type", "application/json")],
+                auth: ("x-goog-api-key", "", ""),
+                format: "gemini",
+                body: object(vec![
+                    (
+                        "systemInstruction",
+                        object(vec![(
+                            "parts",
+                            Value::Array(vec![object(vec![("text", string(system))])]),
+                        )]),
+                    ),
+                    (
+                        "contents",
+                        Value::Array(vec![object(vec![
+                            ("role", string("user")),
+                            ("parts", gemini_parts(message, images)?),
+                        ])]),
+                    ),
+                    ("generationConfig", generation_config),
+                    (
+                        "tools",
+                        Value::Array(vec![object(vec![(
+                            "functionDeclarations",
+                            Value::Array(vec![object(vec![
+                                ("name", string(RESPONSE_NAME)),
+                                ("description", string(TOOL_DESCRIPTION)),
+                                (
+                                    "parametersJsonSchema",
+                                    gemini_schema(
+                                        schema,
+                                        action_name == "complete_visible_ddl_holes",
+                                    )?,
+                                ),
+                            ])]),
+                        )])]),
+                    ),
+                    (
+                        "toolConfig",
+                        object(vec![(
+                            "functionCallingConfig",
+                            object(vec![
+                                ("mode", string("ANY")),
+                                (
+                                    "allowedFunctionNames",
+                                    Value::Array(vec![string(RESPONSE_NAME)]),
+                                ),
+                            ]),
+                        )]),
+                    ),
+                ]),
+                thinking_sent: thinking_sent(thinking, None),
+            })
+        }
         _ => Err(Refusal::rejected("unsupported provider kind")),
     }
 }
@@ -1317,7 +1368,8 @@ fn text_request(
                 ("model".to_owned(), string(model)),
                 ("stream".to_owned(), Value::Bool(false)),
             ];
-            for (name, item) in openai_sampling(connection, model, max_tokens, temperature) {
+            let (sampling, thinking) = openai_sampling(connection, model, max_tokens, temperature);
+            for (name, item) in sampling {
                 set(&mut body, &name, item);
             }
             set(
@@ -1337,6 +1389,7 @@ fn text_request(
                 auth: bearer(),
                 format: "openai_chat",
                 body: Value::Object(body),
+                thinking_sent: thinking_sent(thinking, None),
             })
         }
         // No temperature, as the pipeline sends Anthropic: claude-sonnet-5
@@ -1370,12 +1423,17 @@ fn text_request(
                         ])]),
                     ),
                 ]),
+                thinking_sent: thinking_sent(
+                    vec![],
+                    anthropic_thinks_by_default(model).then_some("adaptive"),
+                ),
             })
         }
         // The lowest thinking level and no temperature: Gemini 3 is tuned for
         // its default of 1.0 and below it can loop (Gemini 3 developer guide).
         "gemini" => {
             let parts = gemini_parts(text, images)?;
+            let (generation_config, thinking) = gemini_generation_config(model, max_tokens);
             Ok(Built {
                 url: format!(
                     "{base}/v1beta/models/{}:generateContent",
@@ -1399,11 +1457,9 @@ fn text_request(
                             ("parts", parts),
                         ])]),
                     ),
-                    (
-                        "generationConfig",
-                        gemini_generation_config(model, max_tokens),
-                    ),
+                    ("generationConfig", generation_config),
                 ]),
+                thinking_sent: thinking_sent(thinking, None),
             })
         }
         other => Err(Refusal::rejected(&format!(
@@ -2803,6 +2859,123 @@ mod tests {
         // the cache (2026-10-25), and the three reduced-thinking rows of
         // 2026-11-27.
         assert_eq!(check_requests("requests"), 251);
+    }
+
+    #[test]
+    fn thinking_sent_describes_each_request_without_changing_its_body() {
+        let prompt = serde_json::json!({"system":"s", "message":"m", "action_name":"write_description_ddl", "response_schema":{"type":"object"}});
+        let request = |id: &str,
+                       kind: &str,
+                       profile: &str,
+                       base: &str,
+                       model: &str,
+                       reduced: bool| {
+            let mut input = serde_json::json!({"action":"pipeline_request", "connection":{"id":id,"kind":kind,"api_profile":profile,"base_url":base}, "model":model,"max_tokens":128,"prompt":prompt});
+            if reduced {
+                input["thinking"] = serde_json::json!("reduced");
+            }
+            ask(&input)
+        };
+        let cases = [
+            (
+                request(
+                    "openai",
+                    "openai_compatible",
+                    "",
+                    "https://api.openai.com/v1",
+                    "gpt-6.2-astra",
+                    false,
+                ),
+                serde_json::json!({"fields":[{"param":"reasoning.effort","value":"low"}],"default":null}),
+            ),
+            (
+                request(
+                    "ollama",
+                    "openai_compatible",
+                    "",
+                    "http://localhost",
+                    "gpt-oss",
+                    false,
+                ),
+                serde_json::json!({"fields":[{"param":"reasoning_effort","value":"low"}],"default":null}),
+            ),
+            (
+                request(
+                    "gemini",
+                    "gemini",
+                    "",
+                    "https://example.com",
+                    "gemma-4-31b-it",
+                    false,
+                ),
+                serde_json::json!({"fields":[{"param":"thinkingConfig.thinkingLevel","value":"minimal"}],"default":null}),
+            ),
+            (
+                request(
+                    "anthropic",
+                    "anthropic",
+                    "",
+                    "https://example.com",
+                    "claude-opus-5-5",
+                    false,
+                ),
+                serde_json::json!({"fields":[],"default":"adaptive"}),
+            ),
+            (
+                request(
+                    "anthropic",
+                    "anthropic",
+                    "",
+                    "https://example.com",
+                    "claude-opus-5-5",
+                    true,
+                ),
+                serde_json::json!({"fields":[{"param":"output_config.effort","value":"low"}],"default":"adaptive"}),
+            ),
+            (
+                request(
+                    "x",
+                    "openai_compatible",
+                    "",
+                    "http://localhost",
+                    "legacy",
+                    false,
+                ),
+                serde_json::json!({"fields":[],"default":null}),
+            ),
+            (
+                request(
+                    "nvidia",
+                    "openai_compatible",
+                    "mlx",
+                    "http://localhost",
+                    "gemma-4-31b-it",
+                    false,
+                ),
+                serde_json::json!({"fields":[{"param":"enable_thinking","value":false},{"param":"chat_template_kwargs.enable_thinking","value":false}],"default":null}),
+            ),
+            (
+                request(
+                    "ollama",
+                    "openai_compatible",
+                    "mlx",
+                    "http://localhost",
+                    "gpt-oss",
+                    false,
+                ),
+                serde_json::json!({"fields":[{"param":"enable_thinking","value":false},{"param":"reasoning_effort","value":"low"}],"default":null}),
+            ),
+        ];
+        for (answer, expected) in cases {
+            assert_eq!(answer["thinking_sent"], expected);
+        }
+        let chatgpt = ask(
+            &serde_json::json!({"action":"sign_in_request","service":"chatgpt","model":"m","prompt":prompt,"answer_limit":65536}),
+        );
+        assert_eq!(
+            chatgpt["thinking_sent"],
+            serde_json::json!({"fields":[],"default":"medium"})
+        );
     }
 
     #[test]

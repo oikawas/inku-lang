@@ -738,6 +738,7 @@ def test_composition_effect_preserves_wire_and_separate_observation(isolated, tm
         assert json.loads(saved["usage_json"]) == {"input_tokens": 3, "output_tokens": 2, "total_tokens": 5}
         # The work's count reads the terminal response, with or without the capture.
         assert transport.usage == {"input_tokens": 3, "output_tokens": 2, "cached_input_tokens": None}
+        assert transport.thinking_sent == {"fields": [], "default": "medium"}
         assert json.loads(saved["request_body"]) == sent[0] and saved["response_body"] == wire.decode()
         assert not saved["request_truncated"] and not saved["response_truncated"]
         assert "fixture-access" not in json.dumps(saved)

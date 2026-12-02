@@ -179,6 +179,8 @@ Room 17 allows null `render_hash`, `color_catalog_id` and `canvas_aspect` on sav
 
 The shared core creates and validates `inku.saved-work-context.v1`, derives child contexts, and builds saved-render requests. Room 16 stores the chosen drawing route, sketch, and composition. At startup the host upgrades old Android contexts together and reports any refusal without writing changes. Links without works are counted and retained. Works and canvas searches match complete, prefix, and suffix work IDs.
 
+Room 19 compacts saved contexts to v2 only in the database and shares plugin definition bodies by their content SHA-256. On read, core restores the v1 use form for work packs and child works. Existing rows are compacted after the earlier v1 upgrade is complete; refused rows remain v1 and their count is reported. Links without works are retained without compaction, and no VACUUM is performed.
+
 ## 2026-11-15 "Sign in with ChatGPT": the general action names, and the host's copies gone
 
 Step 6 (the shared core's tidying). Nothing the author sees changes.

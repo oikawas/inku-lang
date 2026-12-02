@@ -3,6 +3,7 @@ package app.inku.mobile.data.db
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
+import androidx.room.ForeignKey
 
 @Entity(
     tableName = "variation_authority",
@@ -82,6 +83,26 @@ data class PipelineHistoryLinkEntity(
     @ColumnInfo(name = "ddl_digest") val ddlDigest: String,
     @ColumnInfo(name = "fork_context_bytes", typeAffinity = ColumnInfo.BLOB) val forkContextBytes: ByteArray,
     @ColumnInfo(name = "fork_context_digest") val forkContextDigest: String,
+)
+
+@Entity(tableName = "saved_context_bodies", primaryKeys = ["sha256"])
+data class SavedContextBodyEntity(val sha256: String, val text: String)
+
+@Entity(
+    tableName = "saved_context_body_refs",
+    primaryKeys = ["owner_id", "history_id", "sha256"],
+    foreignKeys = [
+        ForeignKey(entity = PipelineHistoryLinkEntity::class, parentColumns = ["owner_id", "history_id"],
+            childColumns = ["owner_id", "history_id"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = SavedContextBodyEntity::class, parentColumns = ["sha256"],
+            childColumns = ["sha256"], onDelete = ForeignKey.RESTRICT),
+    ],
+    indices = [Index("sha256")],
+)
+data class SavedContextBodyRefEntity(
+    @ColumnInfo(name = "owner_id") val ownerId: String,
+    @ColumnInfo(name = "history_id") val historyId: String,
+    val sha256: String,
 )
 
 /** One stored execution's id, and whether it was written before the process started. */

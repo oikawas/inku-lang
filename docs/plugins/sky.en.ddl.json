@@ -1,6 +1,7 @@
 {
   "schema": "inku.ddl-export.v2",
   "language": "en",
+  "saijiki": "inku.saijiki.v4",
   "ddl": "Washi.\n{heavens}.\n{clouds}.\n{rain}.",
   "plugins": [
     {

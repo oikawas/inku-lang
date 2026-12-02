@@ -1,50 +1,55 @@
 # From a description to an SVG — decision by decision
 
-Where `ddl-processing-pipeline.md` shows the order of the layers, this document follows the **decisions** — under which condition an entered description is treated which way, what is decided where, how failures are absorbed, and what gets recorded, at the level of the implementing functions. On the Server, the primary evidence is `pipeline_compat.py` (with `paint_events` for the stream, the compatibility projection behind `/api/paint`, `/api/paint/stream`, `/api/interpret`, and `/api/compose`), `pipeline_api.py:PipelineService`, and `pipeline_product.py:ProductPipelineEffects`; in the shared core it is `core/crates/inku-pipeline/src/machine.rs` and `inku-ddl/src/compiler_execution.rs`. Android and Apple (macOS / iPad / iPhone) go through the same shared core, so apart from host-specific parts they follow the same decisions. The snapshot and versions live in `README.md` and `evidence-inventory.md`.
+Where `ddl-processing-pipeline.md` shows the order of the layers, this document follows the **decisions** — under which condition an entered description is treated which way, what is decided where, how failures are absorbed, and what gets recorded, at the level of the implementing functions. On the Server, the primary evidence is `pipeline_compat.py` (with `paint_events` for the stream, the compatibility projection behind `/api/paint`, `/api/paint/stream`, `/api/interpret`, and `/api/compose`), `pipeline_api.py:PipelineService`, and `pipeline_product.py:ProductPipelineEffects`; in the shared core it is `core/crates/inku-pipeline/src/machine.rs` (plus `machine/written.rs`, `machine/description.rs`, and `machine/image.rs`) and `inku-ddl/src/compiler_execution.rs`. Android and Apple (macOS / iPad / iPhone) go through the same shared core, so apart from host-specific parts they follow the same decisions. The snapshot and versions live in `README.md` and `evidence-inventory.md`.
 
-Alongside the With a plan route traced in detail below, drawing from a description also has the In words route (`machine/written.rs`, `description_{ddl,composition,laws,colors}.rs`, SPEC §12.6.7). In words runs Sketch from life (optional), composition and laws (when selected), Writing, Review (optional), and colors (when composition and laws are selected), CAS-saves the resulting visible DDL, and then joins the shared path of typed compile, intermediate filter, Plan, resource selection, materialization, and performance.
+Drawing from a description has two routes: the default **In words** route (`read_and_draw`, `machine/written.rs`) and the **With a plan** route (`stages`, `machine.rs`). Both converge at the CAS save of visible DDL, and every stage after that — typed compile, completion, intermediate filter, Plan, resource selection, materialization, performance, and persistence — follows one shared path.
 
 ## Overall flow
 
+The full decision graph is split into two diagrams: the first covers entry, host preparation, and the two description authoring routes up to the CAS save; the second covers compilation, completion, performance, and persistence after the CAS save.
+
+### 1. Entry, preparation, and description authoring to CAS save
+
 ```mermaid
 flowchart TD
-    REQ["POST /api/paint(/stream)"]
-    BLANK{"Whitespace only?"}
-    E422["422"]
-    LABEL{"Empty once labels are cut?"}
-    E400["400: label-only"]
-    IDEM{"Idempotency-Key matches a saved work?"}
-    REPLAY["Return the saved work as it is"]
-    PREP["Host preparation\noptions, language, Macro catalog, canvas, seeds, colors"]
-    AUTO{"catalog_mode=auto?"}
-    CAT["Color catalog selection effect"]
-    CATF["Fall back to default\nauto_fallback_default"]
-    SK{"Sketch from life on?"}
-    SKE["Sketch from life effect"]
-    SKF["Continue with the description alone\nsketch_state=fallback"]
-    S1["Fill the plan effect\nunderdrawing JSON"]
-    PRINT["Normalize and print the underdrawing\n→ visible DDL candidate"]
-    LOCK1{"Candidate is canonical_ready?"}
-    CORR{"Fill the plan budget left?"}
-    RESID{"Drawable residual?"}
-    S1F["Stop: stage1_failed"]
-    READ_COMP["Composition reading effect\nthe default reading on failure"]
-    LAWS_ST["Laws stage effect\nthe composition kept when no law fits"]
-    COLORS_ST["Color stage effect (a Server default)\nthe laws document kept when no colors fit"]
-    CAS["CAS save of visible DDL and authority\nratio declared first"]
-    COMP["Typed compile\n+ intermediate filter + Plan + resource selection + materialization"]
-    HOLE{"Known hole?"}
-    SAFE["If a Score exists,\nsave the safe performance first"]
-    HREQ["Completion effect"]
-    APPR{"Author approval?"}
-    E409["Compatibility routes answer 409\nauthor commands move to /api/pipeline"]
-    SCORE{"Score exists?"}
-    EDIT["needs_user_edit"]
-    RENDER["render_delivery\nRender Engine 104"]
-    SAVE{"save_history?"}
-    ROW["History row + lineage\n+ history-link sidecar"]
-    QUEUE["Work-file and thumbnail queues\n(best-effort)"]
-    RESP["PaintResponse / done event"]
+    subgraph ENTRY["Entry and preparation (Host + shared core)"]
+        REQ["POST /api/paint(/stream) or /api/pipeline/variations"]
+        BLANK{"Whitespace only?"}
+        E422["422 rejected"]
+        IDEM{"Idempotency-Key matches?"}
+        REPLAY["Return saved work (409 if text differs)"]
+        LABEL{"Empty once labels are cut?"}
+        E400["400: label-only"]
+        PREP["Host preparation\noptions, language, Macros, canvas, seeds, colors"]
+        AUTO{"catalog_mode=auto?"}
+        CAT["Color catalog selection effect\n(2-step catalog_reading)"]
+        CATF["Fall back to default\nauto_fallback_default"]
+        SK{"Sketch from life on?"}
+        SKE["Sketch from life effect\n(generate_sketch)"]
+        SKF["Continue with description alone\nsketch_state=fallback"]
+        ROUTE{"Description route"}
+    end
+
+    subgraph WORDS["In words (read_and_draw / machine/written.rs)"]
+        W_COMP["Composition and laws (when enabled)\nfalls back to defaults on failure"]
+        W_WRITE["Writing effect (direct DDL)\ncompile check and retry"]
+        W_REV["Review effect (optional)\ncompare rendered image and refine"]
+        W_COL["Color stage (when enabled)\nkeeps prior DDL on failure"]
+        W_FAIL["Stop: undrawable"]
+    end
+
+    subgraph PLAN["With a plan (stages / machine.rs)"]
+        S1["Fill the plan effect\nunderdrawing JSON → normalize and print"]
+        LOCK1{"canonical_ready?"}
+        CORR{"Budget left?"}
+        RESID{"Drawable residual?"}
+        S1F["Stop: stage1_failed"]
+        READ_COMP["Composition reading effect\ndefault reading on failure or device Vision"]
+        LAWS_ST["Laws stage effect\nkeeps composition when no law fits"]
+        COLORS_ST["Color stage effect\nkeeps laws document when no colors fit"]
+    end
+
+    CAS["CAS save of visible DDL and authority\n(first sentence declares ratio for new works)"]
 
     REQ --> BLANK
     BLANK -->|"yes"| E422
@@ -52,29 +57,65 @@ flowchart TD
     IDEM -->|"yes"| REPLAY
     IDEM -->|"no"| LABEL
     LABEL -->|"yes"| E400
-    LABEL -->|"no: cut text to the core, original to the work"| PREP --> AUTO
+    LABEL -->|"no"| PREP --> AUTO
     AUTO -->|"yes"| CAT
     CAT -->|"failure / budget spent"| CATF --> SK
     CAT -->|"selected"| SK
     AUTO -->|"no"| SK
     SK -->|"on"| SKE
-    SKE -->|"failure / budget spent"| SKF --> S1
-    SKE -->|"supplement / not_needed"| S1
-    SK -->|"off / supplement from the author"| S1
-    S1 -->|"schema and transport failures retry within the budget"| PRINT --> LOCK1
+    SKE -->|"failure / budget spent"| SKF --> ROUTE
+    SKE -->|"supplemented / not_needed"| ROUTE
+    SK -->|"off / author supplement"| ROUTE
+
+    ROUTE -->|"In words"| W_COMP --> W_WRITE
+    W_WRITE -->|"valid DDL"| W_REV --> W_COL --> CAS
+    W_WRITE -->|"budget spent / no residual"| W_FAIL
+
+    ROUTE -->|"With a plan"| S1 --> LOCK1
     LOCK1 -->|"yes"| READ_COMP --> LAWS_ST --> COLORS_ST --> CAS
     LOCK1 -->|"no"| CORR
-    CORR -->|"yes: ask again with reasons and spans"| S1
+    CORR -->|"yes: retry with reasons and spans"| S1
     CORR -->|"no"| RESID
     RESID -->|"yes"| CAS
     RESID -->|"no"| S1F
-    CAS --> COMP --> HOLE
+```
+
+### 2. Compilation, completion, performance, and persistence after CAS save
+
+```mermaid
+flowchart TD
+    CAS_IN["CAS-saved visible DDL and authority"]
+
+    subgraph COMPILE["Typed compile and completion"]
+        COMP["compile_committed\ntyped compile + intermediate filter + Plan + resource selection + materialization"]
+        HOLE{"Known hole?"}
+        SAFE["If a Score exists,\nsave the safe performance first"]
+        HREQ["Completion effect\n(hole_completion)"]
+        APPR{"Author approval?"}
+        E409["Awaiting approval\n409 on compat routes / commands on /api/pipeline"]
+        SCORE{"Score exists?"}
+        EDIT["Stop: needs_user_edit"]
+    end
+
+    subgraph DELIVER["Performance, persistence, and response"]
+        RENDER["render_delivery\nRender Engine 104"]
+        SAVE{"save_history?"}
+        ROW["History row + lineage\n+ history-link sidecar"]
+        TITLE["Work title (optional)\nwork_title effect"]
+        QUEUE["Work-file and thumbnail queues\n(best-effort)"]
+        RESP["PaintResponse / done event"]
+    end
+
+    CAS_IN --> COMP --> HOLE
     HOLE -->|"yes"| SAFE --> HREQ --> APPR
-    APPR -->|"awaiting approval"| E409
+    APPR -->|"approve"| CAS_IN
+    APPR -->|"awaiting"| E409
+    APPR -->|"decline / fail"| EDIT
     HOLE -->|"no"| SCORE
     SCORE -->|"no"| EDIT
     SCORE -->|"yes"| RENDER --> SAVE
     SAVE -->|"yes"| ROW --> QUEUE --> RESP
+    ROW -.->|"optional"| TITLE
     SAVE -->|"no"| RESP
 ```
 
@@ -89,36 +130,45 @@ Authenticated `GET /api/composition/ranges` returns the core's `pipeline_composi
 Before the first LLM call, the request and the host settle the following.
 
 - **Whitespace-only description** — the `PaintRequest` validator rejects it with 422.
-- **Cutting labels** — leading numbers and bracketed comments are the author's document, not the description. `PipelineService.start` cuts them once with `description_labels.pipeline_description`, and only the cut description reaches Sketch from life, color catalog selection, Fill the plan (or In words), and instruction-language detection. The work and its display keep the description as written. Input that is not empty but becomes empty once cut is refused with 400 before any layer runs. Regeneration from a description (`generate_from_description`) follows the same rule.
+- **Cutting labels** — leading numbers and bracketed comments are the author's document, not the description. `PipelineService.start` cuts them once with `description_labels.pipeline_description`, and only the cut description reaches Sketch from life, color catalog selection, In words / Fill the plan, and instruction-language detection. The work and its display keep the description as written. Input that is not empty but becomes empty once cut is refused with 400 before any layer runs. Regeneration from a description (`generate_from_description`) follows the same rule.
 - **Idempotent resend** — when `Idempotency-Key` matches a work the same user already saved, that work is returned without creating a new variation. A different description is rejected with 409.
 - **Accepted options** — `RunOptions` validates with `extra="forbid"`. The old request fields `stage1_input`, `auto_repair`, and `sketch_grain` remain in the request model, but the compatibility projection does not pass them to the pipeline.
 - **Instruction language** — `_resolve_instruction_lang` detects it from the description itself and falls back to the UI language when there is no signal.
-- **Models** — `resolved_stage_model` resolves Fill the plan / Writing (Sketch from life, color catalog selection, the composition reading, the laws stage and the color stage use the same model) and completion (formerly Stage 2) separately. The order is the request, then the user's Stage setting, then the manifest default. The composition reading, the laws stage and the color stage keep their time and send records apart from Fill the plan.
-- **Stages run** — the Server's default manifest carries the composition reading (`composition.read`), the laws stage (`laws`) and the color stage (`colors`, since 2026-10-20). A refinement from a saved work follows its saved settings, so a work saved before the color stage became a default does not take it.
+- **Models** — `resolved_stage_model` resolves Writing / Fill the plan (Sketch from life, color catalog selection, composition reading, laws stage, color stage, and review use the same model) and completion (formerly Stage 2) separately. The order is the request, then the user's Stage setting, then the manifest default. Composition reading, laws stage, color stage, and review keep their time and send records apart from the primary writing stage.
+- **Stages run** — the shared shipping defaults (`inku-app-logic/src/shipping_defaults.rs`) carry composition reading (`composition.read`), laws (`laws`), and colors (`colors`, since 2026-10-20). Cloud models on Server, Android, and Apple run them by default (on-device Vision models skip composition reading). A refinement from a saved work follows its saved settings, so a work saved before the color stage became a default does not take it.
 - **Macro catalog** — for a new work only, `resolve_new_work_macro_catalog` resolves the Macro definitions and localized summaries from the enabled plugin documents. A derivation from a saved configuration uses that configuration's definitions unchanged.
-- **Resource limits** — the manifest's hard policy and operational budget (four existing limits plus six new ones) are combined with the administrator's limit settings; a derivation from a saved work keeps that work's budget.
+- **Resource limits** — the manifest's hard policy and operational budget (four existing limits plus six structural limits) owned by `shipping_defaults.rs` are combined with the administrator's limit settings; a derivation from a saved work keeps that work's budget.
 - **Color catalog** — `fixed` uses the explicit ID, `random` picks one other than the current one, and `auto` delegates to the color catalog selection effect. Every catalog's colors are resolved with the render seed in advance, and only the selected one is used.
 - **Seeds** — an explicit `render_seed` is used, or else a new 53-bit (JavaScript-safe) seed is drawn; either way it is recorded. `composition_seed` is set only when given.
 - **Retired variation** — new requests carry no amplitude or seed, and there is no seed allocation API. Old focus, amplitude and seed remain only in history reads and are never written by new saves. Saved configurations are preserved; only the copy for the next execution omits `stage15_variation`.
-- **Retry budgets** — color catalog selection and completion default to 120 seconds per attempt and up to 4 attempts; Fill the plan to 300 seconds per attempt, 540 seconds in total, and up to 4 attempts (overridable with `INKU_LLM_*`). Sketch from life, the composition reading, the laws stage and the color stage use the color catalog budget unless they have their own. In developer mode, `developer_disable_llm_retries` limits every stage to one attempt.
+- **Retry budgets** — defaults live in `inku-app-logic/src/shipping_defaults.rs`: color catalog selection and completion default to 120 seconds per attempt and up to 4 attempts; Fill the plan defaults to 300 seconds per attempt, 540 seconds in total, and up to 4 attempts (overridable on Server with `INKU_LLM_*`). Sketch from life, composition reading, laws, colors, and In words stages use the default budget unless configured otherwise. When a response hits the output limit (`output_limit_reached`), `provider_wire` retries within the budget with reduced thinking (`thinking: "reduced"`). In developer mode, `developer_disable_llm_retries` limits every stage to one attempt.
 
 ## Automatic color catalog selection
 
-Only for a description start with `catalog_mode=auto`, one effect runs before Fill the plan. The model returns only a catalog ID among the candidates, and core checks that the ID is one of them. Schema violations and transport failures retry within the budget; when the budget is spent or the provider rejects, core selects `default`, records `auto_fallback_default`, and continues the drawing.
+Only for a description start with `catalog_mode=auto`, automatic color catalog selection runs before description authoring (`catalog_reading.rs`, `inku.description-catalog-selection-prompt.v1`). It reads the description's color cues in two steps and chooses a catalog ID among the candidates, and core checks that the ID is valid. Schema violations and transport failures retry within the budget; when the budget is spent or the provider rejects, core selects `default`, records `auto_fallback_default`, and continues the drawing.
 
 ## Sketch from life
 
-Only when the author chooses it, one `generate_sketch` effect runs before Fill the plan (prompt `inku.sketch-supplement-prompt.v1`). The result is one of three, and none stops the drawing.
+Only when the author chooses it, one `generate_sketch` effect runs before description authoring (prompt `inku.sketch-supplement-prompt.v1`). The result is one of three, and none stops the drawing.
 
-1. **A supplement** — `supplemented`. The Sketch from life supplement sits beside the description, and Fill the plan (or In words) reads both. The description is never rewritten.
+1. **A supplement** — `supplemented`. The Sketch from life supplement sits beside the description, and In words (or Fill the plan) reads both. The description is never rewritten.
 2. **Nothing to supplement** — `not_needed`. The next stage proceeds with the description alone.
 3. **Failure or budget spent** — `fallback`. The next stage proceeds with the description alone.
 
 A supplement the author edited, or one already saved, is used as it stands without a model call (`supplied`). The old Stage 0.5 `fine` / `coarse` remain only to display saved works (`sketch.py`).
 
+## Drawing in words (read_and_draw)
+
+The `read_and_draw` route (`machine/written.rs`, `description_{ddl,composition,laws,colors}.rs`, SPEC §12.6.7) lets the model write visible DDL directly from the Saijiki v4 vocabulary and validated Macro definitions without going through an underdrawing JSON.
+
+- **Composition and laws (when selected)** — when enabled, the model first sets composition guidance and selects laws from the description (`description_composition.rs`, `description_laws.rs`). Failures or spent budgets fall back cleanly and continue.
+- **Writing (`description_ddl.rs`)** — the model writes visible DDL from the description (plus any sketch supplement and composition guidance). Core compiles and validates the draft, retrying within the budget with compiler reasons and spans if needed; if a drawable residual exists after budget exhaustion it adopts the residual, otherwise it stops.
+- **Review (optional)** — when enabled, the host rasterizes the drafted DDL and asks the model once to compare the description, rendered image, and DDL and refine it. If rasterization or review fails, the drafted DDL stands.
+- **Colors (when selected, `description_colors.rs`)** — when composition and laws are enabled, a color pass adjusts colors under color laws; if it cannot apply them, the prior DDL proceeds unchanged to the CAS save.
+
 ## Fill the plan (formerly Stage 1) — underdrawing and printing
 
-The Fill the plan model writes no visible DDL string; it returns a closed-typed **underdrawing JSON** (prompt `inku.typed-stage1-work-plan-prompt.v1`). The prompt carries only the finite vocabulary derived from the saijiki, the resolved canvas and catalog identities, and the signatures and localized summaries of validated Macros. It never passes Macro bodies or expanded DDL.
+The Fill the plan model on the `stages` route writes no visible DDL string; it returns a closed-typed **underdrawing JSON** (prompt `inku.typed-stage1-work-plan-prompt.v1`). The prompt carries only the finite vocabulary derived from the saijiki, the resolved canvas and catalog identities, and the signatures and localized summaries of validated Macros. It never passes Macro bodies or expanded DDL.
 
 - **Normalization** — `normalize_work_plan` checks each value against the capability matrix (`work-plan-capabilities-v3.json`, generated by asking the compiler one sentence at a time). An out-of-range value becomes unspecified field by field, and a layer without a form is dropped alone. When no layer remains, it counts as a schema violation and retries within the budget.
 - **Printing** — `print_work_plan` prints the underdrawing deterministically as visible DDL in the requested language. Only that string reaches the compiler; the underdrawing is transient.
@@ -132,7 +182,7 @@ The printed DDL is compiled once before it is saved. When the lock is not `canon
 2. **Residual adoption** — once the budget is spent, if `residual_execution_preflight` finds a drawable residual in the sealed execution projection, the full candidate is proposed for CAS save unchanged (save reason `stage1_residual_execution`). The lock does not become `canonical_ready`, and completion never starts from this revision.
 3. **Stop** — otherwise the run stops as `stage1_failed` and creates no new work.
 
-A provider rejection (`provider_rejected`) or a semantic violation is never retried. Only unavailable transport, timeouts, rate limits, malformed payloads, and schema violations use the next attempt within the budget.
+A provider rejection (`provider_rejected`) or a semantic violation is never retried. Only unavailable transport, timeouts, rate limits, output-limit truncation (`output_limit_reached`, retried with `thinking: "reduced"`), malformed payloads, and schema violations use the next attempt within the budget.
 
 ## Composition reading
 
@@ -189,7 +239,7 @@ No model call. It takes only `canonical_ready` meaning (anything else goes throu
 
 - **Plan** — `plan_verified_stage15_with_policy` makes one symbolic Plan per instruction and per declared Macro Emit. It carries the exact count, resolved size, appearance, angle, position, layout formula, and origin, and makes no instance arrays or copies of Score instructions. A field, relation, or coordination that cannot hold is omitted at its smallest unit and recorded as a diagnostic.
 - **Resource selection** — `select_composition_plan_resources` checks demand against both the hard policy and the operational budget before any instance is made. When an explicit count on a single primitive exceeds it, the largest safely executable prefix in source order is delivered, and the requested count, the executed count, and the reason go into the resource diagnostic. A coordinated placement or Macro whose partial execution would break its structure is omitted as a whole unit, and independent successors continue.
-- **Materialization** — `materialize_selected_composition` writes the Plan as a replayable compact recipe. From the Score 0.10 baseline, only works with additional fields use later versions (a numeric attachment position 0.11, an endpoint target or ink spread 0.12, attachment partway 0.13, member cycles 0.14, mirroring 0.15, the thick side 0.16, intensity off flat fills 0.17, a numeric fill range's origin 0.18, cells for copies 0.19, joints 0.20, the free line 0.21, brushmarks 0.22, object templates 0.23, Saijiki v3 touches 0.24). The Score carries a snapshot of the resource policy but no self-declared demand.
+- **Materialization** — `materialize_selected_composition` writes the Plan as a replayable compact recipe. From the Score 0.10 baseline, only works with additional fields use later versions (a numeric attachment position 0.11, an endpoint target or ink spread 0.12, attachment partway 0.13, member cycles 0.14, mirroring 0.15, the thick side 0.16, intensity off flat fills 0.17, a numeric fill range's origin 0.18, cells for copies 0.19, joints 0.20, the free line 0.21, brushmarks 0.22, object templates 0.23, Saijiki v3 onward touches 0.24). The Score carries a snapshot of the resource policy but no self-declared demand.
 - **Outcome** — `complete` with no omissions, `complete_with_omissions` with some. If the omissions leave nothing to draw (no instruction and no ground), the outcome is `stopped`; a background-only empty work is never a success.
 
 ## Performance — Render Engine
@@ -205,7 +255,7 @@ The host supplies trusted render options (resolved color map, render seed, Lift 
 
 - `dh1` — the hash of the normalized description.
 - `rh3` — the edition identity. Its inputs are **Score, render seed, Lift the stroke limit (`wild`), engine ID/version, and color catalog ID** only (`db.py:render_hash_for_item`). The SVG string, the description, the DDL, and the raw model response are not included.
-- `save_result` saves. With `save_history`, `db.add_item` writes the history row and the lineage node (and an edge only when an explicit parent and `derivation_kind` exist), and `VariationAuthorityStore.link_history` ties the variation, revision, and source digest to the fork sidecar (configuration, host context, the four diagnostic channels, renderer diagnostics, `resource_execution`). Then the work-file and thumbnail jobs go to best-effort queues.
+- `save_result` saves. With `save_history`, `db.add_item` writes the history row and the lineage node (and an edge only when an explicit parent and `derivation_kind` exist), and `VariationAuthorityStore.link_history` ties the variation, revision, and source digest to the fork sidecar (configuration, host context, the four diagnostic channels, renderer diagnostics, `resource_execution`). Then the work-file and thumbnail jobs go to best-effort queues. Optional work naming (`work_title.rs`, `inku.work-title-prompt.v1`) runs after save and never blocks persistence if it fails.
 - The idempotency key is the request's `Idempotency-Key`, or else a value derived from the variation, the revision, and `rh3`. A matching resend creates no new row; if the link points to another variation or revision, the resend is rejected as `idempotency_conflict`.
 - Without `save_history`, no history is written; the work count still increases unless `count_generation` is false.
 
@@ -216,7 +266,7 @@ The host supplies trusted render options (resolved color map, render seed, Lift 
 - The diagnostics are also saved in the history sidecar, so reopening the history restores that revision's diagnostics. If a sidecar is corrupt, only that work shows a warning, and the saved DDL, Score, and SVG stay visible.
 - The log receives only `pipeline_compiler_outcome`: diagnostic counts and a safe projection that excludes the source text.
 - Raw provider traffic is kept only for an execution run in developer mode with `developer_capture_provider_io`, as an owner-scoped record readable through `/api/pipeline/executions/{id}/provider-observations`. It never enters ordinary history, responses, or logs.
-- The system prompts that Sketch from life, Fill the plan (the underdrawing), the composition reading, the laws stage, the color stage and completion (formerly Stage 2) sent to the provider are kept in the execution's context, the last send of each stage per execution (on a retry, the last send with the compiler's feedback). For Sketch from life, the composition reading, the laws stage and the color stage the message sent is kept too (since 2026-10-13; the laws stage and the color stage since 2026-10-20). Only the owner reads them through `/api/pipeline/variations/{id}/system-prompts`, and the Web provenance drawer's Prompts tab shows them. A stage that called no model is null, and an execution saved before this record reads `recorded: false`.
+- The system prompts sent to the provider across up to 16 stages (two-step color catalog selection, Sketch from life, In words stages, Fill the plan, composition reading, laws, colors, image writing and review, completion, and work title) are kept in the execution's context, the last send of each stage per execution (on a retry, the last send with compiler feedback). Stages such as Sketch from life, composition reading, laws, and colors keep the sent messages too. Only the owner reads them through `/api/pipeline/variations/{id}/system-prompts`, and the Web provenance drawer's Prompts tab shows them. A stage that called no model is null, and an execution saved before this record reads `recorded: false`.
 - The stream re-reads the execution and reports, in order, `sketch` (when Sketch from life ran), `stage1` (the saved DDL), `score` (the instruction count), and `done` (the ordinary response). A failure before the first event arrives as its HTTP status, and a failure after it (including an approval wait for a completion proposal) as an in-band `error` event. Token counts are null because the shared pipeline does not count them.
 - While a model call is awaited, the running view carries `provider_attempt`: the effect, the one-based attempt, the stage's most attempts, and the wait and time limit. The shared core counts and bounds them from the saved snapshot (`pipeline_provider_attempt`), and the Server adds the deadline `deadline_at` (epoch ms) only to an attempt it began itself. The stream sends `attempt` whenever an attempt begins and once the last one has ended (null).
 - While nothing settles it still sends `wait` every 10 seconds, so that a proxy does not drop a silent body, and it cancels the run of a reader that has left (a stop, a closed page). The three plain entry points ask every second while they wait whether their reader is still there and cancel the run of one that has gone. The Web's proxy aborts its API request once the browser's connection closes (SvelteKit's request signal works only while the request body is arriving). The Web running indicator shows the count, as awaiting a reply on the first attempt and as retrying on any later one.
@@ -233,7 +283,9 @@ The host supplies trusted render options (resolved color map, render seed, Lift 
 | 5 | Color catalog | Selection failure or budget spent | Continues with `default` | `catalog_mode=auto_fallback_default` |
 | 6 | Sketch from life | Request failure or budget spent | Continues with the description alone | `sketch_state=fallback` |
 | 7 | Sketch from life | Nothing to supplement | Continues with the description alone | `sketch_state=not_needed` |
-| 8 | Fill the plan | Transport or schema failure | Retries within the budget | `retry_scheduled` event |
+| 7a | In words | Composition, laws, colors, or review fails or spends budget | Continues with the prior valid state/DDL | stage fallback record |
+| 7b | In words | Writing produces no drawable DDL | Adopts residual if drawable; otherwise stops | upstream diagnostics / stop reason |
+| 8 | Fill the plan / Writing | Transport/schema failure or output limit reached | Retries within budget (`thinking: "reduced"` on output limit) | `retry_scheduled` event |
 | 9 | Fill the plan | Provider rejection or budget spent | Stops; no work is created | `stage1_failed`, provider failure class |
 | 10 | Fill the plan | Compiler does not fully accept; budget left | Renormalizes with reasons and spans | `retry_scheduled` (`semantic_violation`) |
 | 11 | Fill the plan | Same, budget spent, residual exists | Saves the full candidate; draws only the residual | `complete_with_omissions`, upstream diagnostics |
@@ -251,6 +303,7 @@ The host supplies trusted render options (resolved color map, render seed, Lift 
 | 19 | Lower | Nothing left to draw | Stops | `stopped`, `needs_user_edit` |
 | 20 | Performance | Fill cannot be clipped or exceeds clip limits | Omits the whole source and performs again | Renderer diagnostics |
 | 21 | Save | Queue full | Skips the file only; the DB is written | — |
+| 21a | Work title | `work_title` fails or is skipped | Work save finishes normally | untitled work |
 | 22 | Save | Idempotency key matches | Creates no new row | `_idempotent_replay` |
 | 23 | Stream | Failure after the first event | An `error` event rather than HTTP | Status and detail |
 
@@ -275,4 +328,4 @@ The work keeps its source note (`image_provenance`) and the core's record (`imag
 
 ## Diagram evidence
 
-`PIPE-HOST`, `PIPE-MACHINE`, `PIPE-CATALOG`, `PIPE-SKETCH`, `PIPE-S1`, `PIPE-COMPOSITION`, `PIPE-LAWS`, `PIPE-COLORS`, `PIPE-CANVAS`, `PIPE-TYPED-DDL`, `PIPE-HOLE`, `PIPE-IMAGE`, `PIPE-WIRE`, `PIPE-S15`, `PIPE-LOWER`, `PIPE-LIMITS`, `PIPE-RENDER`, `PIPE-COMPAT`, `PIPE-HISTORY`, `DATA-AUTHORITY`, `DATA-IMAGE`, `API-LIMIT`, `DATA-DH1`, `DATA-RH3`, `DATA-FALLBACK`. The primary evidence is `pipeline_compat.py:{paint,paint_events}`, `description_labels.py`, `pipeline_api.py:PipelineService`, `pipeline_product.py:{prepare,provider_for,render_options,save_result,replay}`, `pipeline_images.py`, `inku-pipeline/src/machine.rs:{description,stage1,llm_response,failure_with_detail,accept_result,composition_response,laws_response,colors_response}`, `machine/written.rs`, `machine/image.rs`, `protocol.rs:RetryPolicy`, `inku-ddl/src/compiler_execution.rs:execute_compilation_with_resources`, `inku-render/src/render.rs:render_with_resources`, `saved_score_compat.py`, and `db.py:render_hash_for_item`.
+`PIPE-HOST`, `PIPE-MACHINE`, `PIPE-CATALOG`, `PIPE-SKETCH`, `PIPE-S1`, `PIPE-COMPOSITION`, `PIPE-LAWS`, `PIPE-COLORS`, `PIPE-CANVAS`, `PIPE-TYPED-DDL`, `PIPE-HOLE`, `PIPE-IMAGE`, `PIPE-WIRE`, `PIPE-S15`, `PIPE-LOWER`, `PIPE-LIMITS`, `PIPE-RENDER`, `PIPE-COMPAT`, `PIPE-HISTORY`, `DATA-AUTHORITY`, `DATA-IMAGE`, `API-LIMIT`, `DATA-DH1`, `DATA-RH3`, `DATA-FALLBACK`. The primary evidence is `pipeline_compat.py:{paint,paint_events}`, `description_labels.py`, `pipeline_api.py:PipelineService`, `pipeline_product.py:{prepare,provider_for,render_options,save_result,replay}`, `pipeline_images.py`, `inku-app-logic/src/shipping_defaults.rs`, `inku-pipeline/src/machine.rs`, `machine/{written,description,image}.rs`, `catalog_reading.rs`, `work_title.rs`, `protocol.rs:RetryPolicy`, `inku-ddl/src/compiler_execution.rs:execute_compilation_with_resources`, `inku-render/src/render.rs:render_with_resources`, `saved_score_compat.py`, and `db.py:render_hash_for_item`.

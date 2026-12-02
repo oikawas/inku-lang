@@ -2,9 +2,7 @@
 
 This guide runs inku in containers on Docker Desktop on your own Mac (or Windows) and paints with your ChatGPT subscription's allowance ([Sign in with ChatGPT](chatgpt-plan.md)). It runs in single-user mode, so there is no login screen and no password: the setup belongs to the one person who owns the PC.
 
-The containers are built from your local source with the repository's top-level `compose.yaml`, where single-user mode is the default. The same source is also used on the PC side for the ChatGPT sign-in. To run the GHCR release images with an API key instead, see [`deploy/README.md`](../../deploy/README.md); that setup uses ordinary account sign-in.
-
-This guide applies to versions that support Sign in with ChatGPT in containers (v2.15.83 and later).
+The containers are built from your local source with the repository's top-level `compose.yaml`, where single-user mode is the default. The same source is also used on the PC side for the ChatGPT sign-in. To run the GHCR release images with an API key instead, see [`deploy/README.md`](../../deploy/README.md); that setup uses ordinary account sign-in. If you are on a Mac and want a standalone app without running Docker or a web server, see the macOS app section in [`SETUP.md`](../../SETUP.md).
 
 ## What you need
 
@@ -12,7 +10,7 @@ Mac:
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/), running
 - Git
-- [`uv`](https://docs.astral.sh/uv/) (`brew install uv` with Homebrew), used for the ChatGPT sign-in on the PC side
+- [`uv`](https://docs.astral.sh/uv/) (`brew install uv` with Homebrew) and the Rust toolchain (`core/rust-toolchain.toml`), used in step 4-3 to build the local native wheel for the ChatGPT sign-in helper
 - Google Chrome or Brave. The ChatGPT sign-in page opens in this browser
 - A ChatGPT subscription. Whether your account can use the plan, and which models it offers, is confirmed by the model list after you authorize
 

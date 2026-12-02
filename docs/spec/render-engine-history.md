@@ -595,7 +595,7 @@ Ordinary bilingual full literals and adjacent bound flat Macro Emits reach Line 
 Declared prior types and explicit dimension, direction, and numeric-position authority survive lowering; incompatibility stops or omits the entire current.
 Original Score identity, dependencies, owners, drawing ordinals, and seeds survive. Legacy Touching without metadata and Connected remain compatible.
 Score schema name 0.1.0, DDL language 5, and legacy DDL engine 21 stay unchanged. Typed production / UI / persistence cutover and whole Step 10 remain incomplete.
-See [SPEC §14.4](../../SPEC.md#144-sequential-resolution-and-performance-macro-variation).
+See [SPEC §14.4](../../SPEC.md#144-sequential-resolution-and-the-performance-macro-sway).
 
 ## engine 44 — checked one-endpoint Connected performance
 

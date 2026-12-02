@@ -15,41 +15,46 @@
 ## 現在地
 
 ```mermaid
-flowchart TD
-    subgraph DONE["済んだもの"]
-        STREAM["streamの実況\nsketch / score event（Build 926）"]
-        MARK["fallbackの印と推敲時の確認\ncompose_fallback列（台帳I-292）"]
-        RITUAL["30題の儀式 → 既存ベンチへ統合\n層帰属タグを評価手順に追加"]
-        DOCS["推敲の再入点図・注入点の表\npipeline文書へ反映"]
-        PORT_BOUNDARY["描画portability boundary 1\nPython pure geometryをSVG emissionから分離"]
-        RUST_CORE["描画portability boundary 2\nServerを共有Rust Engine 41へ移行"]
-        ANDROID_RUST["描画portability boundary 3\nAndroidが共有Rust render/rasterを採用"]
-        CUTOVER["共有Rust authoring pipeline\nServer / Web / Androidのcutover（2026-09-14）"]
-    end
-    subgraph SUPERSEDED["cutoverで対象が退役"]
-        MIRROR["coerceの鏡"]
-        P41["要求配達repairの調査"]
-        HELD["保留: 要求配達の上流移設"]
-    end
-    subgraph SETTLED["cutoverで形が定まった"]
-        GOV["Score schema版の統治\n最小版の選択規則"]
-        PIPELINE_PORT["Android決定的pipelineの共有化"]
+flowchart LR
+    subgraph OBS_DOCS["cutover 前の観測・文書整備（済）"]
+        STREAM["stream の実況\nsketch / score event（Build 926）"]
+        MARK["fallback の印と推敲時確認\ncompose_fallback 列"]
+        RITUAL["30題の儀式 → 既存ベンチへ統合\n層帰属タグを追加"]
+        DOCS["推敲の再入点図・注入点の表\npipeline 文書へ反映"]
     end
 
-    PORT_BOUNDARY --> RUST_CORE
-    RUST_CORE --> ANDROID_RUST
-    ANDROID_RUST --> CUTOVER
-    CUTOVER -.->|"新作はcoerceを通らない"| MIRROR
-    CUTOVER -.->|"新作はcoerceを通らない"| P41
-    CUTOVER -.->|"移設先の層ごと置換"| HELD
+    subgraph PORT["描画移植性の段階的移行（済）"]
+        PORT_BOUNDARY["境界 1\nPython pure geometry 分離"]
+        RUST_CORE["境界 2\nServer を共有 Rust Engine 41 へ"]
+        ANDROID_RUST["境界 3\nAndroid が共有 Rust render / raster 採用"]
+    end
+
+    CUTOVER["2026-09-14\n共有 Rust 制作パイプライン cutover\n（Server / Web / Android、後に Apple も合流）"]
+
+    subgraph SETTLED["cutover で形が定まった（済）"]
+        GOV["Score schema 版の統治\n最小版の選択規則（0.10〜0.24）"]
+        PIPELINE_PORT["Android・Apple の決定的パイプライン共有化\n+ inku-app-logic / provider_wire / Skia 表示"]
+    end
+
+    subgraph SUPERSEDED["cutover で対象が退役"]
+        MIRROR["coerce の鏡\n（型付き 4 診断へ置換）"]
+        P41["要求配達 repair の調査\n（共有 lowerer へ置換）"]
+        HELD["保留: 要求配達の上流移設\n（移設先の層ごと置換）"]
+    end
+
+    PORT_BOUNDARY --> RUST_CORE --> ANDROID_RUST --> CUTOVER
+    OBS_DOCS -.->|"観測・文書の土台"| CUTOVER
     CUTOVER --> GOV
     CUTOVER --> PIPELINE_PORT
+    CUTOVER -.->|"新作は coerce を通らない"| MIRROR
+    CUTOVER -.->|"新作は coerce を通らない"| P41
+    CUTOVER -.->|"対象層が退役"| HELD
 ```
 
 ## 済んだもの
 
 - **ストリームの実況** — `/api/paint/stream` は `stage1` と `done` の 2 イベントしか持たなかった。Build 926 で `sketch`（写生の確定時）と `score`（Score 確定時）が加わった。cutover 後の互換ストリームは一時期 `done` 1 行だけになったが、2026-09-25 に共有パイプラインの実行を読み直して同じ順に知らせる形へ戻した。2026-09-26 には、モデル呼出しの試行を知らせる `attempt` が加わった。
-- **フォールバックの印** — 旧 Stage 2 の決定的フォールバックは応答にしか出ず、保存すると消えていた。`compose_fallback` 列（落ちた理由 / `none` / 記録なしの 3 値）が加わり、言葉との対応が切れた作品は印を持ち、そこから推敲を続けるときは一度だけ確認を出す（台帳 I-292）。過去の作品へはバックフィルしない。cutover 後の新作は旧 Stage 2 のフォールバックを持たず、この列を書かない。
+- **フォールバックの印** — 旧 Stage 2 の決定的フォールバックは応答にしか出ず、保存すると消えていた。`compose_fallback` 列（落ちた理由 / `none` / 記録なしの 3 値）が加わり、言葉との対応が切れた作品は印を持ち、そこから推敲を続けるときは一度だけ確認を出す。過去の作品へはバックフィルしない。cutover 後の新作は旧 Stage 2 のフォールバックを持たず、この列を書かない。
 - **儀式の二重帳簿の回避** — 「30 題を固定条件で描き、署名可否と層帰属を記入する」という提案は、**既存の 30 題ベンチマークと同じもの**だった。新設はせず、層帰属タグ（`sketch / interpret / expand / score / coerce / render`）を既存の評価手順へ追加した。
 - **文書の補完** — 推敲の再入点の図と、パラメータの注入点×rh3 該否の表を `ddl-processing-pipeline.ja.md` へ、判定単位の全経路を `description-to-svg.ja.md` へ収めた（本書群・日英同時）。
 - **描画移植性境界 1** — `renderer.py` を SVG 専用互換入口へ縮め、決定的な幾何計算を SVG 組立てから分離した。Engine 40 のバイト出力、Score、シード、API は変えていない。
@@ -68,7 +73,7 @@ flowchart TD
 ## cutover で形が定まった項目
 
 - **Score スキーマ版の統治** — 旧計画の時点では `ScoreVersion` が `Literal["0.1.0"]` で、上げる手順を持つ者がいなかった。現在の `ScoreVersion` は 0.1.0 から 0.24.0 までを持ち、共有 lowerer が表現に必要な最小版を選ぶ規則を SPEC が持つ（compact 基準 0.10、追加フィールドに応じて 0.11〜0.24、flat 互換 0.9）。保存済みの旧版は `inku-score` の互換リーダーが読む。
-- **Android 決定的パイプラインの共有化** — Android も共有 Rust の制作パイプラインを使い、Kotlin の独自 Stage 1・1.5・2 と coerce は退役した。Android に残るのはホスト責任（UI、プロバイダーへの送信、Room、カメラ前処理）である。その後、`dh1`・`rh3` の計算、プロバイダーへの要求本文と答えの読み、保存作品の推敲の規則、作品パック、Skia の画面表示も共有コアへ移り、Apple クライアント（macOS / iPad / iPhone）も同じコアを使う。
+- **Android・Apple の決定的パイプライン共有化** — Android も共有 Rust の制作パイプラインを使い、Kotlin の独自 Stage 1・1.5・2 と coerce は退役した。Android に残るのはホスト責任（UI、プロバイダーへの送信、Room、カメラ前処理）である。その後、`dh1`・`rh3` の計算、プロバイダーへの要求本文と答えの読み、保存作品の推敲の規則、共有アプリ規則と既定値（`inku-app-logic`）、作品パック、Skia の画面表示も共有コアへ移り、Apple クライアント（macOS / iPad / iPhone）も同じコアを使う。
 
 ## 実測が前提を変えた記録
 
@@ -85,4 +90,4 @@ flowchart TD
 
 ## 図の根拠
 
-`PIPE-MACHINE`、`PIPE-LOWER`、`PIPE-COMPAT`、`PIPE-HOLE`、`DATA-FALLBACK`、`DATA-RH3`、`CI-GATES`。cutover の一次根拠は `2ad24df9`（サーバー／Web 接続）、`12390c01`（Android 接続）、`03bbd686`（旧決定層の退役）、`pipeline_runtime.py`、`pipeline_compat.py`、`core/crates/inku-pipeline`、`core/crates/inku-ddl/src/compiler_execution.rs`、`server/src/inku_server/schema.py:ScoreVersion`。旧計画の一次根拠は `db.py:HistoryRow.compose_fallback`、`web/src/lib/composeFallback.ts` / `fallbackRefineGate.ts`。
+`PIPE-MACHINE`、`PIPE-LOWER`、`PIPE-COMPAT`、`PIPE-HOLE`、`DATA-FALLBACK`、`DATA-RH3`、`CI-GATES`。cutover の一次根拠は `2ad24df9`（サーバー／Web 接続）、`12390c01`（Android 接続）、`03bbd686`（旧決定層の退役）、`pipeline_runtime.py`、`pipeline_compat.py`、`core/crates/inku-pipeline`、`core/crates/inku-app-logic`、`core/crates/inku-ddl/src/compiler_execution.rs`、`server/src/inku_server/schema.py:ScoreVersion`。旧計画の一次根拠は `db.py:HistoryRow.compose_fallback`、`web/src/lib/composeFallback.ts` / `fallbackRefineGate.ts`。

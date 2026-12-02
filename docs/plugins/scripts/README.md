@@ -41,8 +41,8 @@ The nine water and sky words also match the result of passing the definitions wr
    rm -f ../sky-nihonga.zip && zip -X -r ../sky-nihonga.zip package.json previews
    ```
 
-4. Draw the examples across seeds with `inku-cli plugin preview ../akikusa-nihonga.zip --before Washi. --lang en` ([CLI reference](../../../manual/en/cli-reference.md)).
-   Check it with "Add a plugin" under "Plugins" in the Web settings ("Cancel" ends without adding it).
+4. Draw the examples across seeds with `uv run --no-sync inku-cli plugin --base-url http://127.0.0.1:8100 preview ../akikusa-nihonga.zip --before Washi. --lang en` (or `validate` to check definitions only; see [CLI reference](../../../manual/en/cli-reference.md)).
+   Switch Web or macOS Settings to "Detailed" mode and check the file with "Add a plugin" under "Plugins" ("Cancel" ends without adding it).
    For the definitions alone, pass them to `scripts/rust-toolchain.sh run -q -p inku-ddl --example compile-score --locked --offline` at the top of the repository ([PLUGIN §7](../../../PLUGIN.md)).
 
 The Saijiki pictures (`previews/*.png`) are not made by these scripts. Each word's example was drawn by the Server and cut to the frame (twice 216×92).
@@ -57,7 +57,7 @@ They are also gathered, with figures, in the product guide's [PLUGIN §3.10](../
 - **No branches.** A `repeat` count cannot be 0, and no statement can be chosen by a condition. Write per-ring or per-line differences as `cycle` tables.
 - **Positions by `cycle`.** Choosing x and y with separate `vary` statements mixes the tables. Choose a candidate as an integer with `vary`, then look up both the x and the y `cycle` tables with it.
 - **`scatter` is one instruction.** With `movement: scatter` and `count`, one instruction scatters many marks (rain, snow). A `transform` can tilt them.
-- **Tools and thickness (Saijiki v3).** Thickness is written with `thinness` (`extra_fine`, `fine`, `thick`, `extra_thick`). When a `cycle` table chooses the tool, the table cannot carry the thickness.
-- **Square object boxes.** Inside a tall box (`aspect: "1:2"` and the like), a figure under a `transform` was not drawn, with no diagnostic (2026-10-31). Silver grass and its plume stand in the middle of a square box.
+- **Tools and thickness (Saijiki v3 / v4).** These example definitions use Saijiki v3 vocabulary, which stays readable under current Saijiki v4. Thickness is written with `thinness` (`extra_fine`, `fine`, `thick`, `extra_thick`). When a `cycle` table chooses the tool, the table cannot carry the thickness.
+- **Object box aspect ratio (historical note).** When these examples were written on 2026-10-31, figures under a `transform` inside a tall box (`aspect: "1:2"` and the like) were dropped without a diagnostic, so silver grass and its plume stand in the middle of a square box. Since Render Engine 97, non-square `aspect` boxes are supported (see [PLUGIN §3.10](../../../PLUGIN.md)).
 - **An object's color is its main color.** In an object word without a color parameter, a color word replaces the most frequent literal color (the gray of the ears and stems); accents such as the green of the leaves stay.
 - **Objects and the figure count.** An object counts as one figure instruction (at most 64 per work), and its content counts toward the work-wide template-node and primitive-mark limits. Keep the count down for large objects.

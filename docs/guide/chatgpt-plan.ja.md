@@ -6,11 +6,11 @@
 
 `INKU_CHATGPT_PLAN_ENABLED=1` を明示し、デベロッパーモード、シングルユーザーモード、または明示した `INKU_CHATGPT_SELF_HOSTED=1` と検証済み自己ホスト起動を使います。通常ログインのリリース版コンテナも最後の条件で利用でき、デベロッパーモードは不要です。管理者にも本人の接続と `chatgpt.tokens.use.direct` の許可が必要です。シングルユーザーモード中は固定アカウントだけが所有者です。画面表示は OAuth 完了を意味しません。
 
-初版のローカル接続は Web・API・ブラウザが同じ PC で動くソース版を対象としました。サーバー・Web は奥書にも ChatGPT でサインインを使えます。Docker 内のローカルコールバック、デモ指示生成、モデル検査は対象外です。Android の現行の接続は [Android 仕様](../../android/ANDROID_SPEC.ja.md) を参照してください。
+初版のローカル接続は Web・API・ブラウザが同じ PC で動くソース版を対象としました。サーバー・Web は通常の描画に加えて奥書やデモ指示生成にも ChatGPT でサインインを使えます。Docker 内のローカルコールバックとモデル検査は対象外です。Android の現行の接続は [Android 仕様](../../android/ANDROID_SPEC.ja.md)、Apple（macOS / iPad / iPhone）の現行の接続は [Swift 仕様](../../apple/SWIFT_SPEC.ja.md) を参照してください。
 
 ## Vision のモデルを公開する
 
-設定の「モデル設定」で「ChatGPT でサインイン」を選び、「モデル選択」を開いて LLM／Vision の用途と公開状態を保存します。用途の保存がないモデルは両用途となり、用途なしのモデルは公開できません。「Vision」で絞り込むと対象を確認できます。公開した Vision モデルは奥書の選択肢に「ChatGPT でサインイン」として表示されます。モデルの詳細情報は取得元の参照表示です。
+設定の「モデル設定」で「ChatGPT でサインイン」を選び、「モデル選択」を開いて LLM／Vision の用途と公開状態を保存します。用途の保存がないモデルは両用途となり、用途なしのモデルは公開できません。「Vision」で絞り込むと対象を確認できます。公開した Vision モデルは、奥書・画像から書く作品・見比べなどの Vision 選択肢に「ChatGPT でサインイン」として表示されます。モデルの詳細情報は取得元の参照表示です。
 
 用途は登録内の `model_purposes` へ保存します。`GET/PUT /api/me/chatgpt/models/settings` の応答は各モデルの `purposes` と従来の `enabled`／`enabled_models` を返し、PUT は `profile_id`、`generation`、`published_models` と任意の `model_purposes` マップを受けます。マップを省くと既存用途を保持し、指定したモデルだけを更新します。
 
@@ -35,7 +35,7 @@ Mac の確認画面には保護された接続で取得した inku 本人の名�
 
 認証後の封印と移送は専用アプリが一回ずつ行います。完了して Web のページへ戻ると、ページが接続状態を読み直します。Mac の確認・完了・失敗の理由は設定の表示言語に合わせます。OpenAI 自身の認証画面の文言は OpenAI が提供します。失敗時は理由を表示して止まり、自動再試行しません。既に別の inku 本人へ固定した Mac ではその接続を拒否します。
 
-起動リンクの `inku-chatgpt://connect` には本人 ID・同意指定・新しい登録の指定（`new_registration=1`、アカウントが替わった時だけ）に加え、固定のブラウザ指定（`chrome`／`brave`）と表示言語（`ja`／`en`）を載せます。任意のアプリやコマンドは指定できません。Brave は公開の `navigator.brave.isBrave()` で識別します（[Brave の公式案内](https://github.com/brave/brave-browser/wiki/Detecting-Brave-(for-Websites))）。OAuth の URL・コード・トークンや転送する登録の本文をリンクへ含めません。「表示・操作」「描画」「その他（サーバー）」などの既存設定は元のページに残ります。以下は運用者向けの同じ接続手順です。
+起動リンクの `inku-chatgpt://connect` には本人 ID・同意指定・新しい登録の指定（`new_registration=1`、アカウントが替わった時だけ）に加え、固定のブラウザ指定（`chrome`／`brave`）と表示言語（`ja`／`en`）を載せます。任意のアプリやコマンドは指定できません。Brave は公開の `navigator.brave.isBrave()` で識別します（[Brave の公式案内](https://github.com/brave/brave-browser/wiki/Detecting-Brave-(for-Websites))）。OAuth の URL・コード・トークンや転送する登録の本文をリンクへ含めません。「表示・操作」「モデル設定」「その他（サーバー）」などの既存設定は元のページに残ります。以下は運用者向けの同じ接続手順です。
 
 Mac で認証し、自己ホストだけが更新を所有します。Web 全体の HTTPS 化は前提条件にしません。コードとトークンは LAN HTTP へ送らず、OpenAI 通信は固定 HTTPS、コールバックは Mac の HTTP ループバック、選択登録の移送は運用者の保護された専用 SSH 経路です。[公式手順](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms)
 
@@ -114,7 +114,7 @@ docker compose exec -T --user 10001:10001 api inku-chatgpt import < sealed.json
 
 保存後に描画の「モデル選択」を開き、ChatGPT でサインインから描画モデルを選びます。一覧の取得だけではモデルを公開・自動選択しません。普通の利用者は本人の ChatGPT モデルだけ、管理者は既存の共有プロバイダーも管理できます。
 
-記述タブでは、モデル名の右にある「利用枠を管理」リンクから ChatGPT の利用枠画面を別タブで開けます。描画ボタン下の「ChatGPTプランを使用中」と、そこにあった独立の「利用枠を管理」は表示しません。選択モデルが利用不可の場合の警告は表示します。
+記述タブでは、モデル名の右にある「利用枠を管理」リンクから ChatGPT の利用枠画面を別タブで開けます。選択モデルが利用不可の場合は警告を表示します。
 
 描画が失敗した後も、モデルを選び直してそのまま描画できます。新しい描画の開始時に前の失敗表示を消すため、ページの再読込みは不要です。
 
@@ -132,7 +132,7 @@ docker compose exec -T --user 10001:10001 api inku-chatgpt import < sealed.json
 
 ## 描画と接続解除
 
-写生文、色カタログ選択、記述からの DDL、構図の読み、法則の段、配色の段、可視ホールの補完へ同じ描画モデルを使います。構図の読みは `read_composition` を、法則の段は `choose_laws` を、配色の段は `choose_colors` を受け、観測の時間と利用量は Stage 1 から分けてそれぞれ `composition`・`laws`・`colors` へ記録します。読み・法則・配色が使えないときの既定フォールバックは共有 Rust が決めます。Rust のプロンプト・スキーマ・検証・再試行・Score/SVG は継承します。Responses は `store:false`・SSE で、温度や出力トークンの旧パラメータを流用せず、必要な JSON を一つの名前空間付き関数呼出しで受け取ります。正しい `response.completed` だけを採用し、途中切断、拒否、未知ツール、サイズ超過、後続の利用枠超過では部分 JSON があっても失敗です。
+写生文、色カタログ選択、言葉で描く（`read_and_draw` の書く・見比べ）、型を埋める、構図の読み、法則の段、配色の段、画像から書く作品（Vision 公開モデル使用時）、可視ホールの補完、作品名（`work_title`）へ同じ描画モデルを使います。構図の読みは `read_composition` を、法則の段は `choose_laws` を、配色の段は `choose_colors` を受け、観測の時間と利用量は主段から分けてそれぞれ `composition`・`laws`・`colors` へ記録します。読み・法則・配色が使えないときの既定フォールバックは共有 Rust が決めます。Rust のプロンプト・スキーマ・検証・再試行・Score/SVG は継承します。Responses は `store:false`・SSE で、温度や出力トークンの旧パラメータを流用せず、必要な JSON を一つの名前空間付き関数呼出しで受け取ります。正しい `response.completed` だけを採用し、途中切断、拒否、未知ツール、サイズ超過、後続の利用枠超過では部分 JSON があっても失敗です。
 
 実行は開始時のプロファイル・世代へ固定し、再認証は次の実行に適用します。キャンセル、サインアウト、inku ログアウト、モード変更、サーバー終了は新規通信と遅い結果の採用を止めます。プロファイルごとに一通信スロット、所有者単位で更新排他を持ちます。サインアウトは、離れた所のボタンをその場で確かめてから行い、ローカルのトークンを直ちに消し、登録の識別情報・クライアント ID・ホスト ID・公開設定を残します。OpenAI には登録を消す API が無いため、inku に削除はありません。ChatGPT の設定で inku の接続を外せ、外した後のサインインは新しい登録になります。リモート失効の失敗は未確認と表示します。[セッション](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)
 

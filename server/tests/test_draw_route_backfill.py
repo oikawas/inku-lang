@@ -63,3 +63,43 @@ def test_backfill_read_and_draw_route_matches_core_rule_and_is_idempotent(tmp_pa
         routes = _routes(conn)
         assert migrate(conn) == {"already_done": True}
         assert _routes(conn) == routes
+
+
+def test_startup_path_runs_backfill_through_the_engine_connection():
+    # The init_db path: db._backfill_draw_route() on engine.raw_connection(),
+    # not a bare sqlite3 connection. Failures there are only logged, so check it here.
+    import uuid
+
+    from sqlalchemy import text
+
+    from inku_server import db
+
+    db.init_db()
+    context = json.loads(json.loads(FIXTURE.read_text())["bytes"])
+    tag = uuid.uuid4().hex[:10]
+    ids = {}
+    owner = db.add_user(username=f"route-{tag}", email=f"route-{tag}@example.test", password="password-123",
+                        permission_groups=["users"], group_id=None)["id"]
+    for name, described in (("read", True), ("plain", False)):
+        value = dict(context)
+        if described:
+            value["description_ddl"] = {"state": "ok"}
+        else:
+            value.pop("description_ddl", None)
+        ids[name] = db.add_item({"id": str(uuid.uuid4()), "user_id": owner, "at": 1, "input": tag,
+            "source_text": tag, "ddl": "", "score": {"canvas": "square", "instructions": []},
+            "svg": "<svg/>", "history_visibility": "normal"})["id"]
+        with db.engine.begin() as conn:
+            conn.execute(PipelineHistoryLinkRow.__table__.insert().values(owner_id=owner, history_id=ids[name],
+                variation_id=context["variation_id"] + name + tag, revision=context["revision"],
+                ddl_digest=context["ddl_digest"], fork_context_bytes=json.dumps(value).encode(),
+                fork_context_digest="d" + name + tag))
+    with db.engine.begin() as conn:
+        conn.execute(text("DELETE FROM app_settings WHERE key=:k"), {"k": DONE_SETTING})
+    db._backfill_draw_route()
+    with db.engine.connect() as conn:
+        route = {name: conn.execute(text("SELECT draw_route FROM history WHERE id=:i"), {"i": i}).scalar()
+                 for name, i in ids.items()}
+        marker = conn.execute(text("SELECT 1 FROM app_settings WHERE key=:k"), {"k": DONE_SETTING}).scalar()
+    assert route == {"read": "read_and_draw", "plain": None}
+    assert marker == 1

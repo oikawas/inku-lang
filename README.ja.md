@@ -144,9 +144,9 @@ inku は抽象画の生成から始まりましたが（文を解釈させて、
 
 **LLM が関わるのは DDL を書くところまでです。** DDL から先は常に決定的で、同じ Score・同じ seed・同じ描画条件からは同じ SVG が出ます。seed を変えると、線の震えや配置が少しずつ違う SVG になります。
 
-**生成モードは二つあります。** Web の既定は直接生成（UI の表示は「言葉で描く」）です。LLM が文の背景を推察し、絵を構成し、位置と大きさの数値まで含めて DDL を書きます。結果は、より具象的な絵になります。構造化生成（「型で描く」）では、文をより機械的に捉え、LLM は語彙の enum だけで組んだ JSON を返し、DDL はそこから機械的に生成されます。結果はより抽象に寄ります。
+**生成モードは二つあります。** 既定は直接生成（UI の表示は「言葉で描く」）です。LLM が文の背景を読み取り、既定では構図や配色も決めたうえで、位置と大きさの数値まで含めて DDL を書き、描画結果を見て一度修正します。結果は、より具象的な絵になります。構造化生成（「型で描く」）では、文をより機械的に捉え、LLM は語彙の enum だけで組んだ JSON を返し、DDL はそこから機械的に生成されます。結果はより抽象に寄ります。
 
-解釈に使うモデルは選べます（OpenAI・Anthropic・Gemini・ローカル LLM）。どのモデルもアプリには含まれず、API で呼び出します。ChatGPT でサインイン（自分の ChatGPT プランの利用枠で描く）でも使えます。モデルが変わると、出力は大きく変わります。
+解釈に使うモデルは選べます（OpenAI・Anthropic・Gemini・ローカル LLM）。どのモデルもアプリには同梱されず、クラウドモデルは API で呼び出し、ローカルモデル（Ollama・MLX、Android の端末内 LiteRT-LM）は手元で動かします。ChatGPT でサインイン（自分の ChatGPT プランの利用枠で描く）でも使えます。モデルが変わると、出力は大きく変わります。
 
 コンパイラ、Score、レンダラー、生成の状態遷移は **Rust の共有コア**にまとまっていて、サーバー（Python）、Android（Kotlin）、macOS（Swift）が同じコアを呼びます。同じ DDL は、どの環境でも同じ結果になります。
 
@@ -228,7 +228,7 @@ DDL の画材の語を一つ替えると、同じ形が別の描き方になり�
 <p align="center">
   <img src="docs/assets/readme/candle-touches.ja.gif" width="420" alt="黒い地に灰の団地の壁と窓が並び、九つの窓に蝋燭がともる同じ絵が、画材を替えて 0.8 秒ずつ切り替わる。元の絵。細い斜めの平行線で刻んだ絵。ざらついた細かい横の筋の絵。地に灰のにじみが大きく広がる絵。明るい水色と桃色の地に、画素の粗い四角の窓が並ぶ絵。灰と白と橙の太いへらの跡が斜めに走る絵">
 </p>
-<p align="center"><sub>コマの順：元の作品（ガッシュ・水彩）→ エッチング → 銀筆 → 水彩 → コンピュータ → ペインティングナイフ</sub></p>
+<p align="center"><sub>コマの順：元の作品（ガッシュ・水彩）→ エッチング → 銀筆 → 水彩 → デジタル → ペインティングナイフ</sub></p>
 <p align="center"><sub>モデル GPT-6.1 Sol ・ 色カタログ Lantern &amp; Dew ・ seed 5755392423451477</sub></p>
 
 元の絵は、黒い地に灰の大きな四角が団地の壁として置かれ、その上に灰の窓の四角が五列四段、少しずつ傾いて並びます。そのうち九つの窓が橙や黄にともり、中に白い蝋燭と炎がひとつずつ立ちます。
@@ -340,15 +340,15 @@ DDL の画材の語を一つ替えると、同じ形が別の描き方になり�
 
 ## はじめる
 
+いちばん手軽なのは、macOS アプリと自分の ChatGPT プラン（または API キー）を使う方法です。導入から API キー設定・コスト目安までの全体ガイドは [SETUP.ja.md](SETUP.ja.md) にまとめています。
+
 | 使い方 | 手順 |
 |---|---|
-| **Mac で、自分の ChatGPT プランを使う**（シングルユーザー） | [Docker Desktop で始める](docs/guide/docker-desktop.ja.md) |
+| **macOS アプリ**（サーバー不要、Universal、macOS 15 以降） | [SETUP.ja.md（macOS 版の導入）](SETUP.ja.md#macos-版の導入) ／ [apple/README.ja.md](apple/README.ja.md) |
+| **手元の PC（Mac / Windows WSL 2）で自分の ChatGPT プランを使う**（シングルユーザー） | [Docker Desktop で始める](docs/guide/docker-desktop.ja.md) |
 | **Docker イメージをサーバーで動かす**（API キー、マルチユーザー） | [`deploy/README.md`](deploy/README.md) |
-| **macOS アプリ**（サーバー不要、Universal、macOS 15 以降） | [apple/README.ja.md](apple/README.ja.md) |
 | **Android アプリ**（サーバー不要、Android 15 以降・arm64） | [APK のインストール](docs/guide/android-apk.ja.md) |
-| **ソースから動かす** | [SETUP.ja.md](SETUP.ja.md) |
-
-いちばん手軽なのは、macOS アプリと自分の ChatGPT プランを使う方法です。
+| **API 設定・ローカル LLM・ソースから動かす** | [SETUP.ja.md](SETUP.ja.md) |
 
 Windows のネイティブアプリは今のところありません。Windows からは、Docker コンテナ（WSL 2）を使って Web UI で利用できます（Windows での ChatGPT でサインインは未確認です）。
 

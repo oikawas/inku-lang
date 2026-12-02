@@ -1,6 +1,6 @@
 # inku — Drawing Description Language Specification
 
-**Version: v1.92.0**
+**Current version authority:** `web/APP_VERSION` (§2.1)
 **Canonical source:** [SPEC.ja.md](SPEC.ja.md)
 
 This document is the official English specification for public review, contest
@@ -11,11 +11,6 @@ version.
 
 **The Japanese and English versions correspond section for section.** A change
 to the specification is written in `SPEC.ja.md` first and then reflected here.
-
-For ordinary development, start with [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)
-and read only the specification sections relevant to the task. Chronological
-release history is maintained separately in [CHANGELOG.md](CHANGELOG.md), with
-more detailed canonical notes in [CHANGELOG.ja.md](CHANGELOG.ja.md).
 
 ## About This Document
 
@@ -41,14 +36,16 @@ design record is kept separately in [`CHANGELOG.md`](CHANGELOG.md).
 
 ### Ecosystem Naming
 
-Derived projects share the `inku-` prefix:
+Derived projects and components follow the `inku-` prefix or platform identifiers:
 
-- `inku-core` -- the shared Rust core. Server and Android use both its Renderer and Typed Compiler through the shared authoring pipeline
+- `inku-core` -- the shared Rust core (the crates under `core/crates/`). Server, web tooling, Apple (macOS / iPadOS / iOS), and Android share its Renderer, Typed Compiler, and generation state machine
 - `inku-saijiki` -- the vocabulary dictionary, aiming to be minimal yet sufficient
 - `inku-plugin` -- drawing-extension plugins; they do not extend the vocabulary and act as macro sets
-- `inku-web` -- the container-based web UI implementation
-- `inku-android` -- the single-user Android implementation, including camera features
-- `inku-cli` -- the command line tool
+- `inku-server` -- the FastAPI server implementation (`server/`)
+- `inku-web` -- the container-based web UI implementation (`web/`)
+- Apple clients (`apple/`, `app.inku.macos` / `app.inku.ios`) -- SwiftUI apps for macOS, iPadOS, and iOS (standalone, calling the shared core over UniFFI)
+- `inku-android` -- the single-user Android implementation (`android/`), including camera features
+- `inku-cli` -- the command line tool (`cli/`)
 
 ---
 
@@ -99,7 +96,7 @@ It rests on three pillars of constraint:
 2. **Sway is part of the specification** — architectural variation in an LLM is not eliminated as a bug. Sway exists at two scales, micro (line wobble and bleeding) and macro (composition and placement), and both are realized in the performance (Renderer) (Sections 13.8 / 14.4).
 3. **Emotional vocabulary is excluded** — use numbers and the vocabulary of physical materials rather than words such as "beautifully."
 4. **There is no fixed size** — size and position are expressed relative to a reference edge, not as absolute pixel values. The work scales to a wall as readily as to a screen. **The aspect ratio is not fixed either** — it is a constraint that shapes the world of the work. A DDL declares the ratio it was written for with `Aspect ratio W:H.` (DDL 26, the author, 2026-10-23; the former rule that a DDL carries no ratio was retired). The declaration records the ratio the composition was laid out in and does not bind the paper: the same DDL can be drawn on a paper of another ratio, fitted into it or drawn to it (§19).
-5. **Output is a still image** — the viewer moves, not the image. **How a surface is** is a state of the still image, not the passage of time (author's ruling, 2026-08-12). Fill and texture enter the vocabulary as **state nouns** — "flat", not "to paint". A verb would collide both with this principle and with §3.1's "placing, not drawing", which is why 描く was pruned in v1.92. **Words for how a mark is made (the handling category, sabaki, arriving with the next Saijiki version) may still name the movement of the brush, such as its speed over the time of drawing** (author's ruling, 2026-09-29). The movement stays in the still image as the state of the mark, and the output remains a still image. Surface words stay state nouns.
+5. **Output is a still image** — the viewer moves, not the image. **How a surface is** is a state of the still image, not the passage of time (author's ruling, 2026-08-12). Fill and texture enter the vocabulary as **state nouns** — "flat", not "to paint". A verb would collide both with this principle and with §3.1's "placing, not drawing", which is why 描く was pruned in v1.92. **Words for how a mark is made (the handling category, sabaki) may still name the movement of the brush, such as its speed over the time of drawing** (author's ruling, 2026-09-29). The movement stays in the still image as the state of the mark, and the output remains a still image. Surface words stay state nouns.
 6. **The design converts prose into normalized DDL for validation by the Typed Compiler** — input may be free, but DDL has a clear form and rules. Completely free-form input overwhelms the user; appropriate structure supports creation. The normal Server and Web are connected to the shared Typed Compiler; §12 describes the active generation path.
 7. **The engine does not go backwards.** Like a woodblock being carved, the drawing engine only moves in one direction. Past versions are not kept in the system and cannot be selected. **What remains is the printed work — the saved SVG — not the block as it was before the cut** (§2.1).
 
@@ -113,17 +110,15 @@ Versions and identity IDs are separate namespaces. The work-edition ID is `rh3`,
 
 Saved reference corpora remain comparison records for the versions they froze. Do not rewrite a frozen version's output, and retain its existing case IDs. At an explicit checkpoint after an overall migration is complete, perform one full update and record the difference from the prior version in its manifest. An intermediate render or DDL engine bump, or a rename alone, does not require a full corpus update, a current-version reference directory, or running a generator or manual comparison. Choose focused validation from the change risk. Render records remain SVGs; DDL records remain DDL text or JSON.
 
-Finite values passed through the shared SVG number formatter follow the master grid defined by `MASTER_GRID_DECIMALS`, rounding to at most six fractional digits and removing trailing zeros and an unnecessary decimal point (§19). Six fixed places are not guaranteed. A negative value that rounds to zero is written `0`, never `-0`. This does not prescribe every digit elsewhere in SVG that bypasses the formatter. The application has no mechanism to choose an old engine for replay: replay uses the latest engine, while a past edition is reproduced by returning its saved SVG. The version history retains the historical rationale and measurements.
+Finite values passed through the shared SVG number formatter follow the shared core's master grid, rounding to at most six fractional digits and removing trailing zeros and an unnecessary decimal point (§19). Six fixed places are not guaranteed. A negative value that rounds to zero is written `0`, never `-0`. This does not prescribe every digit elsewhere in SVG that bypasses the formatter. The application has no mechanism to choose an old engine for replay: replay uses the latest engine, while a past edition is reproduced by returning its saved SVG. The version history retains the historical rationale and measurements.
 
 A recorded engine version is provenance, not an input to replay. The UI reports when it differs from the current version. Reinterpreting DDL also uses the latest implementation and creates a new edition. Saved SVG, Score, seed, and edition ID remain intact.
 
 The Web Replay dialog fills the viewport and compares the saved SVG with the current engine's performance, stacked on narrow screens. Save this performance as a child sits to the left of Close and retains the source work's Score, colors, seeds, wild setting, paper, and render limits, saving the current result in normal history as a `replay` child. Comparison and saving share the Server's saved-source request, so browser changes to JSON number notation cannot change the replay. Explicit `replay_saved_work=true` on `/api/render-score` requires `work_id` and uses that stored work's Score and conditions instead of the submitted ones. Ordinary performance requests retain their explicit conditions. Saving does not increment the generation count. It validates read access to the source and its parent node, and returns 409 without saving if either the preview's rh3 or SVG SHA256 differs. Repeated clicks are blocked while saving; retries use the same idempotency key. Managed works retain their saved authority and policy link in children saved by their owner. A managed work owned by someone else returns 409 before inserting a child when that link cannot be retained. The source work remains unchanged.
 
-PNG is derived from the canonical SVG. Reducing its size must not silently omit material or ground filters. Do not use `cairosvg`, which omits `feTurbulence`, `feDisplacementMap`, and `feGaussianBlur`; if the required rasterizer is unavailable, stop rather than fall back to a degraded PNG. Server and CLI call the shared core Python wheel's `inku_render.svg_to_png` through `shared/src/inku_analysis/rasterizer.py` and record `inku_render.raster_identity_json()` as the PNG renderer. It uses the core's bundled resvg, the same renderer as Android's native raster API in §12.14. `svg_to_png` refuses, before drawing, an SVG larger than 64 MiB and dimensions whose output exceeds 600,000,000 pixels (2026-11-06; before, it tried to draw them, and huge dimensions could exhaust memory. The limit matches the Server's export limit, so no export accepted today is refused). The font database handed to the renderer is reused within the process while the font files' paths, sizes, and modification times stay the same (2026-11-06; before, fonts were read again for every image). The PNG bytes do not change.
+When importing a refinable work pack, the Server records its saved authority so a redraw of an imported work can also be saved as a child. A refinement child does not inherit per-save inputs and flags (stroke-limit lift, sketch input text, artifact saving, generation-count increment, and the like) from its parent; they are decided by the child request or API defaults.
 
-DDL avoids words such as "beautifully" or "powerfully" in the core.  The system
-should express such ideas through visible choices: number, placement, material,
-line behavior, color, weight, and negative space.
+PNG is derived from the canonical SVG. Reducing its size must not silently omit material or ground filters. Do not use `cairosvg`, which omits `feTurbulence`, `feDisplacementMap`, and `feGaussianBlur`; if the required rasterizer is unavailable, stop rather than fall back to a degraded PNG. Server and CLI call the shared core Python wheel's `inku_render.svg_to_png` through `shared/src/inku_analysis/rasterizer.py` and record `inku_render.raster_identity_json()` as the PNG renderer. It uses the core's bundled resvg, the same renderer as Android's native raster API in §12.14. `svg_to_png` refuses, before drawing, an SVG larger than 64 MiB and dimensions whose output exceeds 600,000,000 pixels (2026-11-06; before, it tried to draw them, and huge dimensions could exhaust memory. The limit matches the Server's export limit, so no export accepted today is refused). The font database handed to the renderer is reused within the process while the font files' paths, sizes, and modification times stay the same (2026-11-06; before, fonts were read again for every image). The PNG bytes do not change.
 
 ---
 
@@ -148,7 +143,7 @@ The core vocabulary consists of sixteen Saijiki categories plus relations. The s
 | fineness | きめ | fine-grained, coarse-grained, packed, sparse, underpainted |
 | widths | ふとさ | very thin, thin, thick, very thick |
 | sizes | おおきさ | very small, small, normal-sized, large, very large |
-| grounds | じ | paper, washi, ink-wash ground, charcoal ground, canvas, drawing paper, mezzotint |
+| grounds | じ | paper, washi, ink wash ground, charcoal ground, canvas, drawing paper, mezzotint |
 | motions | うごき | place, line-up, draw, scatter, fill, tile |
 | order | じゅん | alternating, in order |
 | movements | ゆらぎ | narrowly, broadly, loosely, tightly, swaying, undulating |
@@ -170,7 +165,7 @@ In v1.92 the words 描く (ja draw) and 髪 / hair were removed from the vocabul
 
 Pen, solid, empty, and black remain historical baselines for comparison with legacy Score / coerce behavior, rather than values inserted into typed meaning. When visible DDL omits a corresponding field, typed meaning remains `unspecified`; neither the parser nor semantic association fills it. The shared path resolves omissions while lowering a lock-verified view to an actual Score for supported standalone shapes, repeated placements, groups, and Macro Emits. Omitted touch becomes pen, continuity becomes solid, and surface becomes filled for closed shapes and points but unfilled for lines, ordinary arcs, and free lines. Omitted count is one for place and draw and eight for a standalone line-up, scatter, or tile; groups and fills use their dedicated count rules below. An omitted place/draw position uses the center region shrunk to two thirds about its center; a distributed placement uses the whole canvas. Explicit numeric positions, named regions, numeric ranges, and numeric segments take precedence. An omitted color compares the actual work color-catalog background against actual black and white by absolute OKLCH L distance, choosing the farther color and black on a tie. On a support that covers the background (the charcoal ground and the mezzotint), it compares the OKLab L of what the support shows there (its body laid over the background) instead of the background (DDL engine 61). Each explicit value wins independently, and these resolutions are not written back into source meaning. Legacy Stop and OmitAndContinue inputs remain accepted, but a recoverable field or execution-unit failure uses shared local recovery: it records a typed diagnostic, omits only that unit, and continues with the remaining drawing. This rule does not retroactively change physical Renderer fallbacks or read compatibility for existing works.
 
-Shape size uses the five Saijiki words very small, small, normal-sized, large and very large (ごく小さな・小さな・普通の大きさ・大きな・ごく大きな), with their exact source spans. The nine internal `CoreModifierValue` classes remain for saved Macro definitions and compatibility; their legacy values do not add current Saijiki spellings. The grammar does not grow free-form degree synonyms or use source-substring post-processing.
+Shape size uses the five Saijiki words very small, small, normal-sized, large and very large (ごく小さな・小さな・普通の大きさ・大きな・ごく大きな), multiplying the normal size by 3/8, 1/2, 1, 3/2, and 7/4 respectively, with their exact source spans; conflicts with explicit numeric dimensions are diagnosed. The nine internal `CoreModifierValue` classes remain for saved Macro definitions and compatibility; their legacy values do not add current Saijiki spellings. The grammar does not grow free-form degree synonyms or use source-substring post-processing.
 
 Order specifies finite sequences of values of one attribute, such as color or material, or of shapes and groups. `Line up five circles, alternating red and gray.` produces red, gray, red, gray, red. `Line up eight, repeating a red circle, a blue line, and a gray arc in order.` produces circle, line, arc, circle, line, arc, circle, line. Alternating takes two entries; in order takes a nonempty list and preserves ordered duplicates. Colors in order may also shift once through a line-up or a tile instead of repeating (`shifting through yellow, orange, and red in order`, DDL 23, §18). Line-up, scatter, tile, and fill use the explicit count as the total number of placement units, regardless of list length. Multiple entries without an order operator do not imply a cycle. An invalid sequence produces a local diagnostic while independent drawing continues.
 
@@ -242,7 +237,7 @@ Canvas format is neither vocabulary nor a plugin. It is a resolved host option o
   engine 46). A flat fill comes only from an explicit flat surface or the
   omitted-surface default of a closed shape, except that a texture with the
   underlayer word underpainted lays the tool's fill beneath it (DDL 24). Current
-  bleeding is independent movement vocabulary, not a surface quality. An
+  bleeding is an independent handling word, not a surface quality. An
   instruction to fill the background is not about a surface** either; it goes to
   the document-owned `background` field. The finite form is `fill [the]
   background with <abstract color>.` When a clause has a background marker but
@@ -295,29 +290,29 @@ A background color alone is not drawable residual content. When an omission
 leaves neither an instruction nor valid ground, execution stops instead of
 saving or delivering an empty Score with its background as an omitted success.
 
-  The current vocabulary keeps `stipple` in surfaces as 点描 and moves `bleeding` to movements. It is independent `ink_spread:"bleed"`, so it can combine with Wave, Perlin, and stipple without creating Perlin or an intensity by itself. The old words v1 read as input (`点` for stipple, `滲む` / `blurring`, `震える` / `trembling` / `trembles`, `中央` / `middle`) are rewritten to the current words by the Saijiki v2 migration, and v2 does not read them (§3.3); the shape `点` names the point alone. Saved Scores retain the old rendering meaning of `surface.texture="bleed"` and `variation.quality="pink"`; editing or regenerating creates a new variation.
+  The current vocabulary keeps `stipple` in surfaces as 点描 and `bleeding` in handling as にじみ. It is independent `ink_spread:"bleed"`, so it can combine with Wave, Perlin, and stipple without creating Perlin or an intensity by itself. The old words v1 read as input (`点` for stipple, `滲む` / `blurring`, `震える` / `trembling` / `trembles`, `中央` / `middle`) are rewritten to the current words by the Saijiki v2 migration, and v2 does not read them (§3.3); the shape `点` names the point alone. Saved Scores retain the old rendering meaning of `surface.texture="bleed"` and `variation.quality="pink"`; editing or regenerating creates a new variation.
 
 - **the handling category names how ink or paint is laid on a mark** (Saijiki
-  v2, 2026-09-29): dense, moderate, and faint, a dimension apart from the
-  surface quality, can go on any mark (a line, an arc, a textured surface, or a
-  flat fill). They are relative to the tool, not an absolute darkness. Moderate
+  v2, 2026-09-29): dense, moderate, faint, and bleeding—a dimension apart from
+  surface quality; density applies per tool except to digital lines and outlines.
+  They are relative to the tool, not an absolute darkness. Moderate
   (the author's ruling, 2026-09-30) lays the medium at the tool's own density and
   draws as a mark with no handling word does (the Score's `normal`). The
   underdrawing (filling the plan) names the handling of every layer (a required field of
   the response type, 2026-09-30): left optional, the reader skipped it on about
   half of the layers and dropped the faintness a description stated. Words for the movement of
   the brush, such as its speed, may join this category (§2 item 5)
-- **Fineness** holds fine-grained and coarse-grained (texture mark size), packed and sparse (packing), and underpainted (the tool's fill beneath). One word may be chosen from each of the three fields; two in one field conflict. They apply to named textures of the six closed shapes. Other uses omit only the word with `unsupported_surface_fineness` or `unsupported_surface_underlayer`. Macro-emitted marks do not take them.
+- **Fineness** holds fine-grained and coarse-grained (texture mark size), packed and sparse (packing), and underpainted (the tool's fill beneath). One word may be chosen from each of the three fields; two in one field conflict. They apply to the seven named textures of the six closed shapes (excluding semicircles and crescents). Other uses omit only the word with `unsupported_surface_fineness` or `unsupported_surface_underlayer`. Macro-emitted marks do not take them.
 - **the grounds category holds the names of supports** (added 2026-08-15, render
-  engine 34): **paper, washi, ink-wash ground, charcoal ground, canvas, drawing
+  engine 34): **paper, washi, ink wash ground, charcoal ground, canvas, drawing
   paper, mezzotint** -- the seven values of `canvas.ground.material`. **Where
   surfaces says how the inside of a closed shape is, grounds says what the
   canvas itself is**, and a description names it as a sentence of its own, such as “washi.” or
-  “ink-wash ground.” Headed forms such as `Ground: ...` and `Surface: ...` are
+  “ink wash ground.” Headed forms such as `Ground: ...` and `Surface: ...` are
   not accepted (2026-09-24); a surface quality is written as a modifier of its
   shape, as in “a sweep circle”. **A ground is made of three parts (render
   engine 80)**: rects that paint the whole canvas (the background's colour, with
-  the ink, the charcoal or the plate laid over it for the ink-wash ground, the
+  the ink, the charcoal or the plate laid over it for the ink wash ground, the
   charcoal ground and mezzotint), a broad layer of soft lighter and darker shapes
   drawn once and never tiled, and fine textures in `<pattern>` tiles. Each texture
   is split over tiles whose sizes never line up on the canvas (dots' tiles are
@@ -325,8 +320,8 @@ saving or delivering an empty Score with its background as an omitted success.
   side, so no single tile's repeat stands out. Each mark's depth follows the
   lightness of what lies under it, and on a dark support a darkening mark turns
   pale. The charcoal ground is a dark grey ground rubbed with charcoal, the
-  ink-wash ground a pale grey ground washed with thin ink, and mezzotint a black
-  ground whose plate covers the background, so on one background paper, ink-wash
+  ink wash ground a pale grey ground washed with thin ink, and mezzotint a black
+  ground whose plate covers the background, so on one background paper, ink wash
   ground, charcoal ground and mezzotint step down in lightness. The ground layer
   carries no transform, and its painting rects cover the canvas exactly. **It uses
   no `<filter>`, so the three SVG profiles emit the same ground.** **The cost limit
@@ -334,17 +329,19 @@ saving or delivering an empty Score with its background as an omitted success.
 
 `Random` is not forbidden as an author word.  The restriction applies to internal normalized DDL and JSON Score: unordered placement must be interpreted into observable placement such as dotted across the whole canvas, scattered, varied, top-to-bottom, or along a trace.
 
-The core color vocabulary is the nine abstract colors that authors can write: white, black, blue, red, green, gray, yellow, orange, and purple. Color catalogs are server-owned metadata that change how those nine colors are resolved at render time; they are not vocabulary extensions. **Yellow, orange, and purple were added in v2.9.11.** Catalog `palette` entries already carried twelve yellows, a nominal 13.6%, yet yellow reached only 0.6% of what was actually drawn: there was no word to leave by. The three are peers of the other abstract colors, and `color_hint` remains the place for nuance that no abstract color holds. **From v2.9.12 (render engine 17) the nine are assigned deterministically from the catalog's `palette`, once per work**, from `(render_seed, catalog_id, abstract color)` and nothing else: the six chromatic words by OKLCh hue band (CIELAB cannot separate blue from purple), the three achromatic roles by reserving the hex that equals their own `map` value and then taking the nearest lightness. The background goes through the same assignment, and `color_hint` now acts only as a table that names a band (ASCII matched on word boundaries).
+The core color vocabulary is the nine abstract colors that authors can write: white, black, blue, red, green, gray, yellow, orange, and purple. Color catalogs are shared-core metadata (`core/crates/inku-pipeline/data/color-catalogs.json`) that change how those nine colors are resolved at render time; they are not vocabulary extensions. **Yellow, orange, and purple were added in v2.9.11.** Catalog `palette` entries already carried twelve yellows, a nominal 13.6%, yet yellow reached only 0.6% of what was actually drawn: there was no word to leave by. The three are peers of the other abstract colors, and `color_hint` remains the place for nuance that no abstract color holds. **From v2.9.12 (render engine 17) the nine are assigned deterministically from the catalog's `palette`, once per work**, from `(render_seed, catalog_id, abstract color)` and nothing else: the six chromatic words by OKLCh hue band (CIELAB cannot separate blue from purple), the three achromatic roles by reserving the hex that equals their own `map` value and then taking the nearest lightness. The background goes through the same assignment, and `color_hint` now acts only as a table that names a band (ASCII matched on word boundaries).
 
 Colors in JSON Score are abstract color names.  Rendering resolves them through
-the selected color catalog.  The server is the source of truth for color
-catalog definitions and exposes them through `/api/color-catalogs`; clients
-select a `catalog_id` rather than owning their own catalog tables.  When user
+the selected color catalog.  The shared core owns the color catalog definitions
+(`core/crates/inku-pipeline/data/color-catalogs.json`), which the server exposes
+through `/api/color-catalogs`; clients select a `catalog_id` rather than owning
+their own catalog tables.  When user
 instructions include color nuance, the system may preserve `color_hint` so
 rendering can resolve the best catalog color without losing intent (old
 Scores carry it; the shared lowerer writes none).
-The default catalog is a neutral baseline, not a cultural default.  Catalog ids
-use material-, light-, and technique-based names: `ink_season`, `fresco_study`,
+The default catalog (`default`) is a neutral baseline, not a cultural default.
+Together with `default`, there are thirteen catalogs; the twelve named catalog
+ids use material-, light-, and technique-based names: `ink_season`, `fresco_study`,
 `open_air_light`, `ink_porcelain`, `cool_material`, `dye_earth`, `vivid_material`,
 `weathered_heritage`, `sea_stone`, `moss_bark`, `neon_plate`, and
 `lantern_dew`.
@@ -355,8 +352,8 @@ colors.  Since v2.9.14 (render engine 18) every catalog carries a nine-key
 A catalog holds exactly three achromatic and seven chromatic `palette` colors, so
 a description that asks for a band is answered from that band rather than from
 the nearest hue the catalog happened to hold.  One band is left empty on
-purpose: `sea_stone` holds no purple and answers with its `Night Sea`, which is
-also its blue.  **From v2.11.11 the canonical colors for redrawing a stored
+purpose: `sea_stone` holds no purple-band color and assigns its dark blue
+`Night Sea` to `purple` (distinct from its `blue`, `Deep Sea`).  **From v2.11.11 the canonical colors for redrawing a stored
 work are the ones the work itself recorded**: when a request names a work (the
 `work_id` field of `/api/render-svg` and `/api/render-score`, or the CLI's
 `--from-work`), the server draws from that row's `render_color_map` and never
@@ -603,7 +600,7 @@ Ordinary DDL accepts `connected partway along the previous line/arc` to join the
 
 Fluctuation parameters keep asset category `variation` and may constrain candidates with an optional closed `dimension`: `amplitude`, `frequency`, `quality`, or `spread`. For example, `{"type":"semantic_ref","category":"variation","dimension":"amplitude"}`. Other categories cannot specify a dimension. Omitted / None preserves legacy category-only matching and canonical bytes / digest; Some participates in the definition digest. Flat Emit uses `fluctuation_amplitude`, `fluctuation_frequency`, `fluctuation_quality`, and `ink_spread`, each carrying an existing `SemanticRef { category: variation, id }` from its dimension. A field name does not change semantic identity. Definition validation, component `use`, binding, and execution boundaries share the same seven-word current classification.
 
-The legacy `variation:trembling`, `variation:blurring`, and `place:middle` IDs v1 accepted for saved MacroDefinitions are rewritten by the Saijiki v2 migration to `swaying`, `ink_spread:bleeding`, and `center`, and v2 does not accept them (author's ruling, 2026-09-29). The Pink sway blurring drew is no longer reachable from DDL and stays only in saved Scores. Body changes receive a new definition version and digest, and saved configs are never rebound to the current catalog definitions. A Saijiki version migration (§3.3) is the exception: it rewrites saved macro definitions into the new version's words and moves the locks works hold to the new definitions (author's ruling, 2026-09-29). A lock moves only from the digest its definition was saved with, computed with that definition's words read in the retired edition; a supplied definition of the same name and version with another digest is another definition, and the document is refused (`lock_digest_mismatch`) rather than rebound to it. For old works that kept a lock without saving its definition, the core holds the built-in Nature definitions earlier releases shipped (`inku-pipeline-uniffi/assets/nature-historical-definitions.json`, the same bytes as the Server's table) and, only when no supplied definition matches, moves the lock to the one of them whose digest it names; a name and version alone never choose one. A definition moved from the table comes back in the document answer's `recovered_definitions`, and a host that saves definitions with its works saves it (2026-11-01). A migrated definition keeps its version; only its digest changes. The bundled `Nature.leaves` is rewritten by the same migration and stays at 2.0.0.
+The legacy `variation:trembling`, `variation:blurring`, and `place:middle` IDs v1 accepted for saved MacroDefinitions are rewritten by the Saijiki v2 migration to `swaying`, `ink_spread:bleeding`, and `center`, and v2 does not accept them (author's ruling, 2026-09-29). The Pink sway blurring drew is no longer reachable from DDL and stays only in saved Scores. Body changes receive a new definition version and digest, and saved configs are never rebound to the current catalog definitions. A Saijiki version migration (§3.3) is the exception: it rewrites saved macro definitions into the new version's words and moves the locks works hold to the new definitions (author's ruling, 2026-09-29). A lock moves only from the digest its definition was saved with, computed with that definition's words read in the retired edition; a supplied definition of the same name and version with another digest is another definition, and the document is refused (`lock_digest_mismatch`) rather than rebound to it. For old works that kept a lock without saving its definition, the core holds the built-in Nature definitions earlier releases shipped (`core/crates/inku-app-logic/assets/nature-historical-definitions.json`, the same bytes as the Server's table) and, only when no supplied definition matches, moves the lock to the one of them whose digest it names; a name and version alone never choose one. A definition moved from the table comes back in the document answer's `recovered_definitions`, and a host that saves definitions with its works saves it (2026-11-01). The migration operation itself keeps a definition's version and changes only its digest (the current bundled `Nature.leaves` is 2.1.0 with count parameters below, except `AutumnLeaves` at 2.0.0).
 
 Every declared parameter remains required. Declaring three parameters and supplying only one value produces a binding error such as MissingCompatibleFact. Declaring only an amplitude parameter and delivering it to Emit lets the same resolver in §13.6 resolve the other two slots. Undeclared caller overlays, guessing three slots from one generic variation field, and optional parameters are not introduced.
 
@@ -631,7 +628,7 @@ Macros execute in invocation order after meaning resolution. A mention used only
 
 The old `.inku-plugin.md`, `fires_on`, localized expansion templates, and old Stage 1.5 / Stage 2 expander are retired as the semantic canon for new plugins. The compatibility importer returns a `legacy_plugin_format` warning and a per-macro `Imported | Omitted` outcome instead of failing the whole application. Old works prefer their stored Score / expanded artifact; the old expander is not a permanent fallback. An `Omitted` macro with no artifact must not silently render partially or turn into a different figure.
 
-The shared Rust compiler foundation exists through parse / validation / identity / lock / binding / deterministic expansion and carries the finite Emit subset above, including placement-free Groups, through the ordinary lowerer to an actual Score. The normal Server, Web, and Android runtimes and bundled package catalog are connected. The Server installs an `inku.plugin-package.v2` (one JSON of MacroDefinition v2 definitions, bilingual notes and examples, and Saijiki display, also accepted and exported as a ZIP with the PNGs of its pictures) that an administrator adds from the Web only after it passes three checks — its shape, the shared core's definition checks, and drawing its examples — and puts it in a new work's catalog ahead of the bundled editions (`PLUGIN.md` §5.1). Saved works redraw from copies of the definitions they used. Android has no user-package loader yet. macOS has a settings package loader; its old Saijiki resources and tests follow in the device update. `PLUGIN.md` is the current authoring guide governed by this section; it must not treat an unimplemented loader or directory-addition procedure as authority.
+The shared Rust compiler foundation exists through parse / validation / identity / lock / binding / deterministic expansion and carries the finite Emit subset above, including placement-free Groups, through the ordinary lowerer to an actual Score. The normal Server, Web, and Android runtimes and bundled package catalog are connected. The Server installs an `inku.plugin-package.v2` (one JSON of MacroDefinition v2 definitions, bilingual notes and examples, and Saijiki display, also accepted and exported as a ZIP with the PNGs of its pictures) that an administrator adds from the Web only after it passes three checks — its shape, the shared core's definition checks, and drawing its examples — and puts it in a new work's catalog ahead of the bundled editions (`PLUGIN.md` §5.1). Saved works redraw from copies of the definitions they used. Android has no user-package loader yet. macOS has a settings package loader and follows the current Saijiki and names. `PLUGIN.md` is the current authoring guide governed by this section; it must not treat an unimplemented loader or directory-addition procedure as authority.
 
 Visible source thinness and size bind only a unique complete assignment to parameters explicitly declaring the matching `SemanticRef` category. Size uses the existing modifier-before-head syntax, also recognizing a qualified Macro head. Core values carry no Saijiki asset metadata; their original span, clause, atom, parameter, and definition remain attached, and ordinary entity modifiers do not consume them again. Literals, outer parameters, and definition-local component parameters rejoin the same Emit fields and ordinary lowerer. Missing or ambiguous binding follows the existing upstream error policy; undeclared caller facts follow the existing lowering policy. A bound parameter alone does not become a new continuation predicate, and undeclared attributes do not automatically overlay or fan out. Source or owner integrity failures stop both modes.
 
@@ -648,8 +645,8 @@ the default engine; a thin adapter sends one request containing the validated
 Score and resolved options to the native `inku_render` binding.
 
 The deterministic rendering core is the Rust crate `core/crates/inku-render`.
-Server uses the native wheel, Android uses JNI, and the initial Swift client
-foundation uses UniFFI to reach the same core. Swift is a macOS-first,
+Server uses the native wheel, Android uses JNI, and the Apple clients (macOS /
+iPadOS / iOS) use UniFFI to reach the same core. The Swift implementation is a
 single-user standalone host that owns providers, SQLite, and native UI without
 duplicating Server DDL meaning or retry decisions. Swift-specific behavior,
 current implementation scope, and update rules are defined by
@@ -679,7 +676,7 @@ dependencies get designed once a second real engine is actually needed.
 
 ### 4.9 Reference Vocabulary Names
 
-`Nature.leaves` is the bundled `inku.plugin-package.v2` stored in the shared core at `assets/nature-leaves-v2/package.json` with its PNGs. It has seven scene words with ids YoungLeaves, Undergrowth, SummerLeaves, AutumnLeaves, FallenLeaves, WitheredGrass, and WitheredLeaves. The shared asset supplies their Japanese and English names, notes, definitions, examples, and pictures to the host. Server can disable this bundle but cannot delete it. Saved works replay from their locked definitions. `Bamboo`, `Nature.雨`, and `Nature.風` remain future or illustrative names, not current definitions.
+`Nature.leaves` is the bundled `inku.plugin-package.v2` stored in the shared core at `core/crates/inku-ddl/assets/nature-leaves-v2/package.json` with its PNGs. It has seven scene words with ids YoungLeaves, Undergrowth, SummerLeaves, AutumnLeaves, FallenLeaves, WitheredGrass, and WitheredLeaves. The shared asset supplies their Japanese and English names, notes, definitions, examples, and pictures to the host. Server can disable this bundle but cannot delete it. Saved works replay from their locked definitions. `Bamboo`, `Nature.雨`, and `Nature.風` remain future or illustrative names, not current definitions.
 
 ### 4.10 Namespace Convention
 
@@ -689,7 +686,7 @@ Definitions keep a namespace and id for locks and storage. DDL writes a visible 
 
 The current canon is that a plugin is limited to a macro over vocabulary.
 Widening that freedom requires a separate author ruling, schema / version, and
-compatibility design; nothing is added implicitly to MacroDefinition v1.
+compatibility design; nothing is added implicitly to MacroDefinition (v1 / v2).
 
 #### Accounting for the form "touching" (v1.90.0)
 
@@ -847,7 +844,7 @@ This table is the same content as the UI's vocabulary dialog (App Info,
 | 楽譜（JSON Score） | Score (JSON Score) | The structured intermediate form of the instructions. Stored deterministically |
 | 演奏（SVG） | Performance (SVG) | The one-time result of playing the score (the draftsman's realization) |
 | 詞書 | Headnote | The description raised beside the finished work — kotobagaki, the note set beside a poem |
-| 読み取り | Reading | Rebuilding candidates by re-reading the words (another interpretation); removed as a refinement on 2026-10-14 (§7.8) |
+| 読み取り | Reading | Rebuilding candidates by re-reading the words (another interpretation); removed as a refinement on 2026-10-14 (§8.4) |
 
 ---
 
@@ -950,12 +947,7 @@ the language-specific extension separate on their own.
 This subsection is on the operational side.  It records what the English path
 actually does and how it was measured.
 
-Build 403 through 427 extended the English instruction path beyond structural routing.
-Japanese and English now live in separate language files for Stage 1 prompts,
-Stage 1.5 expansion/filter behavior, Stage 2 prompts, and coerce marker sets.
-They still share the same JSON Score schema, renderer, color catalogs, and
-repair algorithms.  Language-specific behavior is therefore kept at the prompt,
-expander, marker, and repair-input boundary.
+Build 403 through 427 extended the English instruction path beyond structural routing (historical background: as noted in §6.5, the former Stage 1.5 expander/filter and Score coerce layer have since been retired, and language differences now live in the shared Rust core and prompt layer). At that time Japanese and English held separate language files for Stage 1 prompts, Stage 1.5 expansion/filter behavior, Stage 2 prompts, and coerce marker sets while sharing the JSON Score schema, renderer, and color catalogs. Keeping language-specific behavior at the prompt and vocabulary boundary remains the design principle.
 
 The English path is tuned to preserve English-specific phrasing instead of
 performing word-by-word translation.  Temporal and relational phrases such as
@@ -1106,7 +1098,7 @@ name.
 **Category structure**
 
 Saijiki displays 16 categories — forms, angles, touches, continuity, surfaces,
-handling, fineness, underlayer, grounds, colors, movements, places, motions, order, proportions, relations — together with the qualified
+handling, fineness, widths, sizes, grounds, colors, movements, places, motions, order, proportions — plus relations and the
 words of any loaded plugin.  The current values of the vocabulary are given by
 the §3.1 table and by reference §1, and the web Saijiki display is served from
 that same saijiki table (v1.92: `GET /api/saijiki` plus a synchronized store over
@@ -1114,8 +1106,8 @@ the snapshot bundled into the build).
 
 The Japanese category names are written in hiragana.  Kanji is stiff; hiragana
 lowers the threshold of writing.  The English category names are forms / angles /
-touches / continuity / **surfaces** / handling / fineness / underlayer / **grounds** / colors /
-movements / places / motions / order / proportions / relations.
+touches / continuity / **surfaces** / handling / fineness / widths / sizes / **grounds** / colors /
+movements / places / motions / order / proportions, plus relations.
 
 **Placement policy**
 
@@ -1143,10 +1135,16 @@ implemented current behavior and are not part of this contract. Unread words
 and fallbacks are distinguished through the warnings and metadata actually
 stored or returned.
 
+The writer can see the gap between "the words I wrote" and "how the LLM interpreted them." That gap itself becomes material for the next description:
+
+- "If the LLM read it as 'place quietly,' next time I can just write 'place.'"
+- "No, 'let it linger' is closer to what I meant. The fact that the LLM could not read it suggests there is something I have not yet seen clearly."
+
+Both reactions are creative. **The gap produces thought.**
+
 ### 7.7 Making the Difference Visible (the Course of Refining a Description)
 
-The principle behind §7.2's "the difference between old and new is made visible
-in color":
+Principles for visualizing before-and-after differences during refinement (as in §7.2, without putting a programmer's diff at the center of the workspace):
 
 - it is designed not as a programmer's diff but as **the visualization of a
   process of paring a text down**
@@ -1212,11 +1210,11 @@ Change the color arrangement (the author's request of 2026-10-14) is a separate 
 
 Change the ground (the author's request of 2026-10-14) is a separate work-editing action that replaces only the work's ground (the grounds category) with each named ground the work is not on, placed after Change the color arrangement. On opening it draws, in the saijiki's order, the 6 remaining grounds for a work that names one, or all 7 for a work that names none (its ground is `plain`). Only `canvas.ground.material` in the saved Score is replaced: a ground sentence reaches the Score as its material alone, so this is the ground the edited instructions would draw. Placement, color, touch, canvas, seeds, and render limits stay the parent's; the stroke limit switch uses the current choice. No LLM is called. The instructions are not recompiled, because seeded angles are drawn again from the whole document and would move more than the ground. Only selected options are saved, as children of kind `ground_change`, recording the old and new materials. The child's instructions replace the ground sentence with the new ground's, or place one first when there is none, in the work's saved instruction language or, without one, the language the shared instruction-language rule reads (the author, 2026-10-17). The rules for options and replacement belong to the shared core (response schema `inku.saved-variants.v1`), which Server, Android and Swift call alike (2026-10-17). On saving, the Server draws the child again from the parent and ignores any sent Score or instructions. Saving, discarding, and keeping the dialog open over unsaved options follow the other refinement dialogs.
 
-Change the touches (the author's request of 2026-10-14) is a separate work-editing action that replaces only the touches of the work's sentences (the saijiki's touches: silverpoint, pencil, pen, chalk, oil pastel, gouache, watercolor, oil paint, painting knife, etching, digital) with other drawing tools, placed after Change the ground. A radio in the dialog chooses Same tool for every sentence (the default: each option gives every sentence one tool, and a tool every sentence already has is not offered) or A different tool for each sentence (each sentence draws a tool other than its own). Opening the dialog draws nothing. Make four options draws four options in the chosen way, and pressing it again discards the options shown and draws four new ones (the author, 2026-10-14). A sentence can change when its head is a shape and no sequence sets its tool (a plugin word's sentence does not change). Each instruction's `weight` in the saved Score is replaced by the tool asked for its source sentence (`owner.instruction_index`); changing one instruction's tool does not move another's strokes (measured on 5173, 2026-10-14). The tools given are the eleven of Saijiki v3. A sentence a saved Score drew with one of the six retired values (§3.3) shows that value under its Saijiki v2 name as its current tool, and a retired value is never given again. Giving one of the five new values raises a Score of an earlier version to 0.24.0; a Score before 0.20.0 then joins a line to the nearest point of a closed shape's outline, as current Scores do (2026-10-31). Placement, color, ground, canvas, seeds, and render limits stay the parent's; the stroke limit switch uses the current choice. No LLM is called. The child's instructions are written by the shared core's `retouch` (response schema `inku.touch-change.v1`): a written touch word is replaced by the new one, and a sentence without one (drawn with the default pen) gets the new word just before the shape's name (`チョークの円`, `chalk circles`). The core reads the rewritten instructions back and answers only when every asked sentence reads the asked tool and every other sentence reads as before; an option that does not read back is not offered. Only selected options are saved, as children of kind `tool_change`, recording the way (`tool_mode`), the tool per sentence (`tools`), and the sentences that changed (`changes`). The rules for options and replacement belong to the shared core (response schema `inku.saved-variants.v1`), which Server, Android and Swift call alike (2026-10-17). On saving, the Server draws the child again from the parent and ignores any sent Score or instructions. Saving, discarding, and keeping the dialog open over unsaved options follow the other refinement dialogs.
+Change the touches (the author's request of 2026-10-14) is a separate work-editing action that replaces only the touches of the work's sentences (the saijiki's touches: silverpoint, pencil, pen, chalk, oil pastel, gouache, watercolor, oil paint, painting knife, etching, digital) with other drawing tools, placed after Change the ground. A radio in the dialog chooses Same tool for every sentence (the default: each option gives every sentence one tool, and a tool every sentence already has is not offered) or A different tool for each sentence (each sentence draws a tool other than its own). Opening the dialog draws nothing. Make four options draws four options in the chosen way, and pressing it again discards the options shown and draws four new ones (the author, 2026-10-14). A sentence can change when its head is a shape and no sequence sets its tool (a plugin word's sentence does not change). Each instruction's `weight` in the saved Score is replaced by the tool asked for its source sentence (`owner.instruction_index`); changing one instruction's tool does not move another's strokes. The tools given are the eleven of Saijiki v3. A sentence a saved Score drew with one of the six retired values (§3.3) shows that value under its Saijiki v2 name as its current tool, and a retired value is never given again. Giving one of the five new values raises a Score of an earlier version to 0.24.0; a Score before 0.20.0 then joins a line to the nearest point of a closed shape's outline, as current Scores do (2026-10-31). Placement, color, ground, canvas, seeds, and render limits stay the parent's; the stroke limit switch uses the current choice. No LLM is called. The child's instructions are written by the shared core's `retouch` (response schema `inku.touch-change.v1`): a written touch word is replaced by the new one, and a sentence without one (drawn with the default pen) gets the new word just before the shape's name (`チョークの円`, `chalk circles`). The core reads the rewritten instructions back and answers only when every asked sentence reads the asked tool and every other sentence reads as before; an option that does not read back is not offered. Only selected options are saved, as children of kind `tool_change`, recording the way (`tool_mode`), the tool per sentence (`tools`), and the sentences that changed (`changes`). The rules for options and replacement belong to the shared core (response schema `inku.saved-variants.v1`), which Server, Android and Swift call alike (2026-10-17). On saving, the Server draws the child again from the parent and ignores any sent Score or instructions. Saving, discarding, and keeping the dialog open over unsaved options follow the other refinement dialogs.
 
 Adjustment candidates are temporary state owned by their source work: explicitly selecting a work from history, lineage, or navigation, or starting a new generation or DDL render, clears them. While unsaved candidates exist, the Refine dialog cannot be closed until they are saved or discarded. It also stays open while candidates are being drawn: an outside click or Escape says to stop drawing before closing. The close button is hidden during drawing and while unsaved candidates exist, and closing or reloading the browser tab requests confirmation in either state. A target change also resets the target-owned model-comparison results, reading diff, replay error, intermediate-lineage notice, and lineage fetch state. Any in-flight model comparison is aborted, and only the latest lineage request may update the view.
 
-The web UI keeps direct operational labels while the specification retains the musical metaphor: performance is shown as touch, composition as layout, and interpretation as reading. Model comparison opens from the work-editing menu's `Change the model` as its own view (dialog) and shows no judge values. The user explicitly selects up to four models, and each selected model runs every send. Comparisons that fix the model of some sends are retired. A model used by the target work cannot be selected; when an old work used different models for its instructions and its completion, neither can be selected. A floating tooltip explains prohibited choices. No unselected fallback model is run. Changing the target clears stale comparison results and aborts any comparison still in flight. The drawings are laid out as options, as in Another catalog, and only the ones chosen with `+` are saved. A saved option records the actual model under both the `stage1_model` and `stage2_model` keys. Old works' model records are not rewritten.
+The web UI keeps direct operational labels while the specification retains the musical metaphor: performance is shown as touch, composition as layout, and interpretation as reading. Model comparison opens from the work-editing menu's `Change the model` as its own view (dialog) and shows no judge values. The user explicitly selects up to four models, and each selected model runs every send. Comparisons that fix the model of some sends are retired. A model used by the target work cannot be selected; when an old work used different models for its instructions and its completion, neither can be selected (floating tooltips on model-selection screens were removed on 2026-11-12; state is shown inside the button, §8.4). No unselected fallback model is run. Changing the target clears stale comparison results and aborts any comparison still in flight. The drawings are laid out as options, as in Another catalog, and only the ones chosen with `+` are saved. A saved option records the actual model under both the `stage1_model` and `stage2_model` keys. Old works' model records are not rewritten.
 
 The Refine control over the top right of the Work tab's canvas and Lineage cards share the same work-editing menu (the author moved Refine there from the tabs' row on 2026-11-05). It holds ten items, lightest first in three groups, each under a small heading and a rule: Color and texture (Another catalog, Change the color arrangement, Change the ground, Change the touches), Form and instructions (Another composition, Instruction editor), and Redraw from the description (Change the description, Change the composition and laws, Redraw with or without sketch from life, Change the model) (2026-10-18 author; before, the items were ungrouped and Another composition came first. On 2026-11-13 the author removed Juxtapose and, with the group Leave it to the AI, the Autonomous refinement process; Records of the Removed Autonomous Refinement). The items that always call the LLM (the four that redraw from the description) carry a small LLM mark. Another composition and the Instruction editor call it only to fill a hole left in the instructions, so they carry none. The headings are not actions; the arrow keys move between the items only. Opening the menu does not draw or save. The Refine control targets the displayed saved work and asks the user to save an unsaved preview first. DDL-authored works omit Change the description, Change the composition and laws, Redraw with or without sketch from life, and Change the model. Edit drawing parameters is gone since 2026-10-14, when the touch and the reading it drew were removed. Composition and model changes open the target's existing Refine workspace without duplicating comparison logic. Another composition has its own dialog: choose By principle or By chance, then explicitly draw one or four options. Opening it does not draw. Another catalog is a dialog of its own too: on opening it draws the same Score in every color catalog except the target's, in catalog-list order, without calling an LLM. Change the model is a dialog of the same shape: it lays out the options the chosen models draw, and shows each option's progress while they are drawn. Since 2026-11-13 its options are drawn the way Change the composition and laws draws: a fork of the target's pipeline (`save_history: false`, `derivation_kind: model_comparison`), drawn the way the target itself was drawn (In words or With a plan, the sketch from life, the composition on or off; not the input panel's current values). A chosen option is saved as that run by `POST /api/pipeline/executions/{execution_id}/save`, so the child keeps its composition record. The save refuses 422 `invalid_candidate` when the run's `derivation_kind` differs from the request and 422 `candidate_parent_mismatch` when the parent differs, and builds the metadata (`comparison_mode`, `compared_model`, `stage1_model`, `stage2_model`) from the run's configuration. A fork from, or a save onto, a parent held by its description is refused 409, as for the composition form. Generations are counted per option drawn (until then, only the saved options were counted, when saved). These dialogs share saving, discarding, and staying open while options are unsaved with Another composition. Description and instruction dialogs initialize from that work and save a `description_edit` or `ddl_edit` child. Closing without saving returns to the originating work or Lineage view without replacing the description being written. After saving children, Lineage focuses the newest child and its ancestors while retaining the other saved branches; newest does not mean best. The Refine views retain their panel layout, and the former Manual Refine modal has no menu entry. A flag icon and an explicit revision-mark label distinguish the mark from editing; the stored `for_revision` meaning is unchanged.
 
@@ -1286,7 +1284,7 @@ Major UI areas:
 
 - App rail: compact navigation with an explicit expand/collapse toggle, user
   menu, profile, settings, language and theme controls
-- Input panel: description and batch modes
+- Input panel: description, image, and batch modes
 - DDL display and editing: one DDL in the drawing flow, with word highlighting
   and `Draw from DDL`. The box is directly editable in single view with DDL and
   a lineage target, outside generation, demo, or grid processing. Redraw is
@@ -1469,7 +1467,7 @@ position word is never read as another position, and variation, left with
 nothing to move, was retired on 2026-10-04 (§12.13). A feature that decides composition is to be designed separately. The
 description, normalized DDL, and explicit attributes remain unchanged.
 
-These two stages are the substance of §8.2's "put the weight on the choices made
+This composition regeneration is the substance of §8.2's "put the weight on the choices made
 afterwards."  A generator with wide dispersion also produces more misses, but a
 miss is handled by the human act of choosing among what is laid out, not by a
 governor that averages it away beforehand.  Choosing is part of making, standing
@@ -1482,13 +1480,9 @@ musical figure — description, score, performance.  The main action buttons
 replace those figures with plain operational words, so that someone touching the
 app for the first time can predict what a button does: performance is shown as
 touch, composition as layout, and interpretation as reading.  How the work-editing menu
-realizes this — the four refinement groups, model comparison, and the Lineage
+realizes this — the three refinement groups, model comparison, and the Lineage
 card menu — is in §7.8, "The Reference Web
 Application."
-
-Touch refinement is the exception to the one-or-four candidate control: the
-writer enters words for the touch, and the same words produce the same touch
-seed, so it produces one candidate only.
 
 Model comparison follows the placement, selection and saving rules in §7.8. Each selected model runs every send; comparisons that fix the model of some sends are retired.
 
@@ -1496,9 +1490,9 @@ Normal drawing uses one drawing model for every send, while reading image input 
 
 All model information is kept in one file, `core/crates/inku-pipeline/data/model_catalog.json`, in the common format `inku.model-catalog.v2` (the author's decision of 2026-10-13): every provider's and Sign in with ChatGPT's models, with their purposes, recommendations, mean seconds, estimated costs, Japanese/English comments and labels. The Server reads it and hands it out through the API, and macOS and Android bundle the same file when they are built. A measurement is reflected by editing that file and deploying it. When the file changes, its information is laid whole over the matching ids an installation stored (the name the installation shows and the paid-plan mark its own key's probe found stay). A provider an administrator added rather than a builtin one is followed the same way when the catalog names its id (Mac local LLM, `local-mlx`, the author's decision of 2026-10-15); its name, address and model list stay the installation's. An administrator's edits in model settings last until the catalog next changes. A model that first appears in a refetched list takes what the catalog knows about it, except an end-of-life mark, since the list offers it.
 
-The shared core decides the builtin and retired providers, defaults, normalization and updates of provider and user model settings, model-reference splitting, qualification and resolution, list refresh, and validation. The Server owns environment variables, HTTP, DB access, and encryption and decryption of keys, and returns the decisions through its API. Web reads lists and references from the API, hides the list while loading, and offers a retry if loading fails. macOS and Android retain their current host implementations.
+The shared core decides the builtin and retired providers, defaults, normalization and updates of provider and user model settings, model-reference splitting, qualification and resolution, list refresh, and validation. The Server owns environment variables, HTTP, DB access, and encryption and decryption of keys, and returns the decisions through its API. Web reads lists and references from the API, hides the list while loading, and offers a retry if loading fails. Apple clients (macOS / iOS) and Android also use the same shared core's `model_catalog` (`send_target`, `model_choices`, and the like, §12.5), while each host owns credential storage, HTTP transport, and UI ordering.
 
-The shared core embeds this JSON at build time and decides the catalog labels and picker metadata; Server returns those decisions through its APIs. Updating the catalog for 5173 requires `--server-native`.
+The shared core embeds this JSON at build time and decides the catalog labels and picker metadata; Server returns those decisions through its APIs. When the catalog changes, rebuild the shared core native wheel so the Server picks up the update.
 
 Models carry labels. The label table (the catalog's `labels`) gives each a Japanese and an English name and says whether a model carrying it can be published; its order is the order of the folds: Older model, Paid plan only, No response when measured, Not supported, End of life. The catalog writes Older model, Paid plan only (what the free plan cannot call), Not supported and End of life; each installation corrects Paid plan only and End of life for its own key and its refetched lists. The core works out No response when measured (no purpose it is offered for is one it answered; since 2026-10-26 it can be published as not recommended) from the model itself. A model is not labelled merely for lacking measurements and stays in the ordinary list. A model is filed into the fold of whichever of its labels comes last in the table, and can be published only when every label allows it. Every listed model carries the `labels` and `fold` worked out for it, and the responses carry the table as `model_labels` (the booleans `eol`, `requires_subscription`, `not_supported` and `legacy` stay alongside for older readers). The same rules are listed in `core/crates/inku-pipeline/data/model-catalog-cases.json`, against which the Web, macOS and Android check themselves.
 
@@ -1519,6 +1513,16 @@ The shared core calculates these limits, admission, reconciliation, cooldown and
 The shared core also estimates input tokens from the UTF-8 request byte count or, for Gemini with TPM enabled, validates the `countTokens` answer and adds ten percent headroom.
 
 A non-object `countTokens` answer is a malformed payload; an object without a valid non-negative integer count is a rate-limit refusal.
+
+Speed is diagnostic information showing observed measurements at the time of benchmarking, never a permanent performance guarantee or an acceptance gate for drawing quality. **A provider can specify that speed is shown only in developer mode (v2.9.5, v2.9.8)**—for connections whose timing depends on a single machine's observation and cannot be promised by a release. This hiding happens strictly in the presentation layer without altering stored data or model execution.
+
+Model lists are ordered with end-of-life (EOL) models last, then by descending recommendation for the current purpose and stage, with ties broken by ascending label (v1.98). Drawing-model selection uses the lower of the two stage ratings. EOL models remain in the catalog marked unselectable rather than being deleted, preserving model references on past works.
+
+**There are two reasons a model is unselectable: end-of-life, and requiring a provider's paid plan (v2.9.8).** Because the latter does not appear in provider listings (the model is listed, then refused when called), **refreshing the list does not clear the paid-plan mark**, whereas an EOL mark reflects the listing and is cleared on refresh—the difference reflects whether the mark comes from listing or measurement. **Because Ollama Cloud serves its list and model info to anyone without a key, each list fetch probes offered models one by one, two at a time (2026-09-28):** 410 from `/api/show` marks EOL (recording the date in `eol_date`), 402 or 403 from a one-token call on the key marks paid-plan-only (models outside the Free plan return 402, 2026-10-13), 200 clears the mark, and any other response (busy, timeout, rejected/missing key) leaves the previous mark unchanged. **EOL and paid-plan-only models cannot be published**—saving settings excludes them from published models, and the administration UI disables their checkbox with the reason. The server does not itself reject requests targeting EOL models; instead it classifies provider-side failures (model EOL, authentication, rate limit, other) and explains them.
+
+In addition to single drawing, non-image batch mode displays the current drawing model and opens a model-selection dialog excluding Vision-only models. Demo selects its instruction-writing LLM and drawing model separately, and Colophon picks from Vision models grouped by provider card. None of these pickers show floating tooltips or evaluation cards (the author, 2026-11-12).
+
+The `⋯` button at the top right of a lineage card opens the §7.8 work-editing menu (headed "Work editing", with the same group and item order as §7.8) targeting that card's work; the "Refine" button in the lineage toolbar opens the same menu for the displayed work. Moving works to trash stays outside this menu and is done via card checkboxes and "Move checked works to trash". Editing a description or DDL opens a modal initialized from the selected work and saves its result as a `description_edit` or `ddl_edit` child, returning to the lineage view focused on the newest child and its ancestors. Comparison actions (color, layout, model, and the like) open the existing refinement views in a modal dialog targeting the selected card without duplicating comparison logic, titled after each action ("Another composition", "Change the model", etc.), and return to the lineage view when closed. No entry point to the retired manual refinement modal is provided.
 
 ---
 
@@ -1623,7 +1627,7 @@ drop, an explicit failure, or a read-compatibility path; its meaning is not
 guessed and repaired. Repair is neither a quality floor nor a minimum firing
 rate and must not create a recurring stock part.
 
-The shared boundary from the lock-verified intermediate filter's result to an actual Score retains the author-selected Stop and OmitAndContinue inputs. A recoverable relation failure, including under legacy Stop input, never prevents the rest of the drawing: it records an error and removes only that relation, leaving its instruction or Macro Emit, group, and dependent instructions in their original transformed placement. OmitAndContinue still narrows only the execution projection for its established appearance and structural units. Both modes stop when no drawing unit remains or when owner joins or host context fail integrity. Neither mode uses an LLM, guesses values, clamps them, or resolves previous-one / two relations against compressed post-omission indices.
+The shared boundary from the lock-verified intermediate filter's result to an actual Score still accepts legacy Stop and OmitAndContinue inputs, but both use the same shared local recovery: a recoverable relation, appearance, or execution-unit failure records a diagnostic, omits only that minimum unit, and continues with the remaining Score. Both stop when no drawable unit remains or when owner joins or host context fail integrity. Neither uses an LLM, guesses values, clamps them, or resolves previous-one / two relations against compressed post-omission indices.
 
 
 ---
@@ -1764,13 +1768,13 @@ the core.**
 ```text
 normalized DDL (example, in the form the corpus uses):
 
-  中心に鉛筆の細い線をひとつ置く。線は細かく揺れる。
+  中心に鉛筆の細い線をひとつ置く。線は小さく揺れる。
   (Place one thin pencil line at the center.  The line sways narrowly.)
 ```
 
 In the typed DDL compiler, the second sentence in this example does not create a second drawable entity. When a canonical head marked by `は` / `が`, or by the meaning-equivalent English determiner topology, reintroduces exactly one prior entity, a source-preserving continuation edge attaches the following predicate to that same entity and instruction. Zero or multiple target candidates, an unclear clause boundary, or an unknown or conflict fails closed as a typed issue; the compiler does not guess by first, nearest, or last position.
 
-The continuation retains exact source spans and clause provenance for the reintroduced head, subject marker or determiner, and predicate, while localized surfaces stay out of canonical semantic bytes. The head and marker are delivered exactly once as continuation syntax, and explicit predicate modifiers or actions are delivered exactly once as structured fields on the target. Existing quantity, position, relation, Ground, and MacroInvocation ownership is not rebuilt. Existing relation targets `previous_one` and `previous_two` belong to explicit relation edges; they are separate from this marked-subject continuation target. This is the visible typed semantic graph before JSON Score. JSON Score examples later in this specification are not the graph itself: lowering to Score or Renderer and deciding defaults belong to the Step 10 gate, and this rule does not begin either operation.
+The continuation retains exact source spans and clause provenance for the reintroduced head, subject marker or determiner, and predicate, while localized surfaces stay out of canonical semantic bytes. The head and marker are delivered exactly once as continuation syntax, and explicit predicate modifiers or actions are delivered exactly once as structured fields on the target. Existing quantity, position, relation, Ground, and MacroInvocation ownership is not rebuilt. Existing relation targets `previous_one` and `previous_two` belong to explicit relation edges; they are separate from this marked-subject continuation target. This is the visible typed semantic graph before JSON Score. JSON Score examples later in this specification are not the graph itself: lowering to Score or Renderer and deciding defaults belong to the shared lowerer, and this rule does not begin either operation.
 
 For example, `赤い円を中心に置く。` and `円を中心に置く。円は赤い。` have the same source-independent canonical meaning when they resolve uniquely to the same subject and explicit instructions. The first form's inline record and the second form's continuation source spans, rhythm, continuation edge / target, bindings, and provenance remain distinct, so their full compiler-lock attestations need not match.
 
@@ -1897,7 +1901,7 @@ Gemma 4 on MLX explicitly receives the [model's recommended sampling settings](h
 | Gemini | `promptTokenCount` | `candidatesTokenCount` + `thoughtsTokenCount` | `cachedContentTokenCount` |
 
 - What counts: every send of the run that drew the work. Retries, answers cut at the output limit and malformed answers count when they report usage. Gemini's `countTokens` before a send, the colophon, Vision advice and the demo instruction do not.
-- How they add up: under the name the send is timed under (`provider_stage_record`: the sketch and the catalog choice are `stage1`, then `composition`, `laws`, `colors`, `stage2`, `image`, `read_and_draw`), each stage adds its sends, the sends whose response reported no count, and the input, output and cached input tokens.
+- How they add up: under the name the send is timed under (`provider_stage_record`: `stage1`, `sketch`, `catalog`, `title`, `composition`, `laws`, `colors`, `stage2`, `image`, `read_and_draw`), each stage adds its sends, the sends whose response reported no count, and the input, output and cached input tokens.
 - Saved: the total in the work's `tokens_in` and `tokens_out`, and the stages in `provider_usage` in the work's saved context, returned when the work is read and in the drawing response. In the drawing response, `tokens_in_stage2` and `tokens_out_stage2` are `stage2` and `tokens_in_stage1` and `tokens_out_stage1` everything else. A work that sent nothing records 0, a count no send reported is null, and works drawn before 2026-10-26 are null (not recorded). Since 2026-11-27 a stage also counts `output_limit_cuts`, the sends whose answer was cut at the output limit, and `reduced_sends`, the sends the core marked for reduced thinking after one; a stage without them carries neither key. The generation information shows a stage with a cut in an "Output limit" row whatever the token detail choice.
 - Shown: the Web's provenance drawer shows the total in "tokens in / out". When the account setting `generation_info_token_detail` ("Provenance tokens" in the display settings, "Total only" by default) is "Detail", a row for each stage that sent follows with its input, output and sends.
 
@@ -1946,19 +1950,21 @@ the Saijiki asset, the parser's finite modifier forms, the fluctuation
 classifier, and the Score intensity values. A value is its word's English as
 written (spaces and hyphens become `_`), and field names say their meaning
 (`position`, `handling`, `motion_spacing`, and so on; the underdrawing type
-`inku.work-plan.v2`, Saijiki v2). A layer with a named texture (sweep,
+`inku.work-plan.v2`, Saijiki v4). A layer with a named texture (sweep,
 brushmarks, grain, stipple, hatch, crosshatch, mezzotint) may carry the optional
-fields `fineness` (`fine_grained`, `coarse_grained`, `packed`, `sparse`) and
-`underlayer` (`underpainted`) (DDL 24). In the capability matrix only the
-closed-shape rows take their values, and validation removes both fields from a
+fields `fineness` (`fine_grained`, `coarse_grained`), `density` (`packed`,
+`sparse`), and `underlayer` (`underpainted`) (DDL 24; `density` split from
+`fineness` in `inku.work-plan-capabilities.v3` so size and packing can be
+combined independently). In the capability matrix only the
+closed-shape rows take their values, and validation removes those fields from a
 layer without a named texture (`requires_texture`). The surface value
 `brushmarks` (刷毛目, DDL 25) is also taken only by the closed-shape rows. Rule 4
-of the fill-the-plan system prompt states what the fineness and underlayer words
+of the fill-the-plan system prompt states what the fineness, density, and underlayer words
 mean, and how sweep and brushmarks differ (a film of merged bands, and streaks
 that darken where they overlap; brushmarks only on closed shapes), in Japanese
 and English. The values each form (with its
 proportion word) accepts come from the capability matrix
-`inku.work-plan-capabilities.v2`, generated by compiling one sentence per value,
+`inku.work-plan-capabilities.v3`, generated by compiling one sentence per value,
 and shared-Rust validation is authoritative rather than provider-side decoding.
 A tall shape does not take the angle `vertical` even though it compiles: the
 angle turns the shape 90°, so a tall shape would lie down against the two words
@@ -2080,7 +2086,7 @@ survives into the following composition-reading wait.
 - Joints (I-711 stage C, the author's decision of 2026-10-12): the check drops a reading's joint (a joined layer, its partner and the word: resting on, inside, overlapping, crossing or connected, §14.4) whose layer numbers are missing, whose joined layer has a place the description states, whose partner already has a joined layer, whose joined layer already has a joint, that would close a loop, that connects a layer other than a line, an arc, a free line or a point, or connects to a cloudform, or that rests on, is inside, overlaps or crosses with a free line on either side (a free line joins only at its ends, §14.10.4). A joined layer is written with its range from the solving without joints (the range sets how far it spreads; the joint sets where it is). The other layers are solved again without the joined layers: a partner weighs with the layers joined to it, keeps only the ranges where its group lies on the canvas (the joined layers' ranges, at their own size, placed by their words: resting on centred on the partner's top edge, inside within the partner, the others centred on the partner), or every range when none does, and is scored as the group. The printing moves a joined layer right after its partner and ends its sentence with the Saijiki phrase (`前の形に載る`, `resting on the previous shape`, and so on). When the second solving fails, the work is printed without joints. The reading returns the joints (prompt v3, 2026-10-13), and a joint the check drops is named in the findings (`joint_stated`, `joint_partner_taken`, `joint_layer_taken`, `joint_cycle`, `joint_not_writable`). A reading without joints leaves the composition as before.
 - Free line direction (I-715 stage B2, DDL engine 60): in a plan the composition places, a free line layer without a direction gets one from the motion the reading gives it: rising for rising, falling for falling, horizontal for flowing. Only a direction the capability table accepts for the layer's form is written, and when the reading gives a layer two motions, the first one it names is written. A layer whose plan set a direction, and a layer that is not a free line, get none. The layer numbers are those of the plan the reading saw. The solving never reads a direction, so the ranges do not change. A free line weighs as an open mark, 0.5, like a line or an arc.
 - When the reading is unavailable: when the reading request uses up its budget, when unreadable replies exhaust the retries, or when the request cannot be built, the default reading (no relations, the author's defaults, every underdrawing place kept) is used (event `composition_fallback`). When no range fits or the composed document does not compile, the document filling the plan printed is committed without composition (event `composition_skipped`; until 2026-10-21 also when the combinations exceeded the limit, reason `combinations`). The residual path (`stage1_residual_execution`) and the replay of a saved response that carries `normalized_ddl` are not composed.
-- Setting: `PipelineConfig.composition` (`{read}`). Without it there is no composition. `read: false` sends no reading and uses the default reading. The Server's default manifest sets `{read: true}`; a work redrawn under its saved settings keeps them. New Android configurations set `read: true` for cloud models and `read: false` for on-device LiteRT Gemma 4 E2B.
+- Setting: `PipelineConfig.composition` (`{read}`). Without it there is no composition. `read: false` sends no reading and uses the default reading. The default manifests for Server and Apple clients (macOS / iOS) set `{read: true}`; a work redrawn under its saved settings keeps them. New Android configurations set `read: true` for cloud models and `read: false` for on-device LiteRT Gemma 4 E2B.
 - The Server times the reading apart from filling the plan in `metrics.composition` (no new history column; it enters only the total) and records the reading's failures under the stage `composition`. The prompt tab shows the reading's system prompt and the message it sent (the author's instruction, 2026-10-13; the prompt-tab paragraph of §12.7.1).
 - Composition leaves saved works unchanged. A work saves the composed visible DDL and its Score, not the composition reading. Redrawing reads the saved DDL, and "another composition" chooses again the numeric ranges in it (§12.6.3).
 
@@ -2111,7 +2117,7 @@ survives into the following composition-reading wait.
 
 An object word may change place, size, count, arrangement, and angle like a square of the same aspect ratio; a law cannot change its shape. Its color stays fixed without a color parameter. Laws do not act on scene words.
 
-In a run with laws, a **laws stage** runs once after the composition (§12.6.2) places the layers and before the commit. A reader chooses, from laws of painting, design and music, the laws the work uses and each law's values; it returns no coordinates or sizes. The core applies the laws to a copy of the composed document's Score and writes again in numbers (§18) only the layers the laws changed; every other layer keeps the bytes the composition printed. The laws are written in numbers, come after the composition, and stay off until every law is in (the author's decisions of 2026-10-19). The stage holds 19 laws: 13 laws and 6 cards. The Server's runs take this stage by default (stage B-5, 2026-10-20, once all 19 were in). The macOS and Android configurations have no `laws` and do not take it.
+In a run with laws, a **laws stage** runs once after the composition (§12.6.2) places the layers and before the commit. A reader chooses, from laws of painting, design and music, the laws the work uses and each law's values; it returns no coordinates or sizes. The core applies the laws to a copy of the composed document's Score and writes again in numbers (§18) only the layers the laws changed; every other layer keeps the bytes the composition printed. The laws are written in numbers, come after the composition, and stay off until every law is in (the author's decisions of 2026-10-19). The stage holds 19 laws: 13 laws and 6 cards. Runs with `composition_read: true` take this stage by default through the shared `pipeline_manifest` across Server, macOS, and Android cloud models (stage B-5, 2026-10-20, once all 19 were in; on-device Android local models omit it).
 
 - Laws: the placement laws are B1 golden section (the lines dividing the sides 0.382 : 0.618 and their four crossings), B2 silver section (1 : √2, 0.414 and 0.586), B3 rule of thirds (1/3 and 2/3), B4 harmonic ratio (2:3 at 0.4 and 0.6, 3:4 at 0.429 and 0.571), B5 armature (the two diagonals and the central vertical and horizontal lines), B7 steelyard balance and B8 symmetrical balance; the size law is B6 subordination; the arrangement laws are B9 equal repetition, B10 progression and B12 beat groups; and there are B15 aerial perspective and B21 unity and variety, which sets the hand. The cards are C1 sparse and dense, C2 patterns, C3 polyrhythm, C4 motif and variation, C5 jo-ha-kyū and C6 shin-gyō-sō; they rebuild a layer's place and arrangement. A layer takes one placement law and one arrangement law at most, and a layer that takes a card takes no other placement or arrangement law and no other card. The laws that change size (B6, B10, B12, B15, C4) multiply. There is one main law, never B21, and the number of laws is not fixed (the author's decision of 2026-10-21; before, two or three with the main law). No main layer is chosen (the author's decision of 2026-10-21; before, the answer chose one): B6 names the layer it sizes by (its base, `main`) and B7 the layer it balances against (its partner, `against`) in their values.
 - Reading: the shared pipeline effect `choose_laws` (result `laws_chosen`, prompt `inku.laws-prompt.v2`). The system prompt holds the rules and everything that is the same for every work (how to read the table of the Score's layers and the table of colors, the list of laws with each law's source, rule, what to choose and an example of its values, a whole answer for another description, and the rule of this answer: one main law and the laws that support it, their number not fixed), and says that a work holds 380 marks and 60 instructions at most. The message sends only the work: the description, a table of the composed document's Score's layers (each layer's number, shape, tool, count, color, fill, arrangement, the rectangle its marks cover, and the width and height of one mark, one layer a line), the ground's color, a table of the nine colors' lightness, chroma and hue from the run's color observations (left out for a run without observations), the layers each law can take in this work (a law no layer can take, or one the refinement leaves out, says so) and the range of C4's repeats. v2 (2026-10-25) moved what is the same for every work from the message to the system prompt and the tables from one JSON object a line to tables, so that a provider's cache can keep the same system prompt and response schema. The answer holds the main law, only the layers whose count the description itself writes (each a layer number with the part of the description that writes the count, quoted short and verbatim; an empty list when there is none), each law's values and the reason for choosing the main law, with values from fixed choices only (no coordinates or numbers). A plugged-in shape and a shape filled inside another take no placement, size or arrangement law; B5 takes only a line layer or a layer of two or more, B6 a layer of closed shapes or arcs, B9, B10 and B12 a layer of two or more, C5 a layer of six or more, and C6 a row or a grid of three or more that is not points (a point cannot sway). C4's repeats run from 3 to the larger of 9 and the largest count of a layer that can move. The response schema it sends is one for every work: every law, with layers as integers, each object's property order named in `propertyOrdering` (2026-10-25; before, it was narrowed for each work). The core reads the answer against the work's narrowed schema (the choices narrowed to the work's layer numbers and to the layers each law can take, without the laws no layer can take). A work where no law but the hand's can take a layer gets no request. The shared core's `provider_wire` sends it with the handling of temperature of filling the plan and the composition reading (0.3 for a provider that receives one), and marks the system prompt for Anthropic's cache (`cache_control`, five minutes; 2026-10-25). Its retry budget is `laws_retry` (the catalog selection budget when absent).
@@ -2127,7 +2133,7 @@ In a run with laws, a **laws stage** runs once after the composition (§12.6.2) 
 - Printing: only the layers the laws changed are printed again in numbers. A shape or a bundle at one spot is written with a numeric point; a row of two or more and an unturned pair with numeric ends (a pair as a row of two); a single line or free line with numeric ends where the canvas shows it; a grid as a sentence tiling a numeric range; a scatter with a numeric range. A pair B8 opens whose marks turn is written as two sentences, each with a numeric point and a numeric angle (a line by its ends), the second turned the mirrored way. A layer whose size changed is written with the numeric size its shape reads (radius, width and height, side length, chord and sagitta, length), without its size and proportion words. Numbers have six decimals at most. An arc's sagitta is written at most half its written chord: when a semicircle's sagitta, rounded apart from its chord, would pass that half, the half is written cut to six decimals. An English sentence that ends in the whole number of its numeric point, ends or range writes that number with one decimal (`vertical 1.0.`) for a host's older core: until DDL engine 71 the numeric range reader took a period right after a whole number for a decimal point. A layer progression or beat groups opened is printed one sentence per mark (a sentence placing one). A layer a card rebuilt is printed one sentence per instruction, each with its count, its shape (C2's; a hexagon by its noun), a numeric size when its size or shape changed, its color (two alternating colors as 「AとBを交互にして、」 / `, alternating A and B`), C2's surface (empty for an unfilled pattern, the layer's fill or flat for a filled one; a surface made empty or flat leaves out the fineness and underlayer words, and a textured surface kept keeps them) and the hand the Score's sway draws (narrowly or broadly, loosely or tightly, swaying or undulating; a medium value is not written). In a layer whose marks a card turned, every sentence but a line written by its ends drops its angle word and writes a numeric angle (§18; none at 0), and an arc written with a numeric angle takes its chord and sagitta without its waxing or waning word. A layer whose hand changed loses its sway words or takes fine and slow ones, and a layer whose color changed has its color word rewritten. A pair, an opened layer and a layer whose relation was dropped are printed without a joint phrase.
 - Confirming: the printed document is compiled as the run's commit compiles it. A mark at a numeric point must lie wholly on the canvas (the prototype let the canvas cut it). When a changed layer's mark leaves the canvas, the laws are asked again with a reason naming that layer and the laws on it other than the hand (`off_canvas`). For the same reason a single line is written by the ends the canvas shows, and a pair as a row of two, whose marks the canvas may cut. A document that does not read canonically, compiles to no Score, or has more diagnostics or omissions than the composed document is not used. A document that passes is committed with the reason of filling the plan.
 - When the laws are unavailable: when the request cannot be built (no description, a Score that does not read as one layer per sentence, no law but the hand's that a layer can take), when the budget is used up, when refused answers exhaust the retries, or when the printed document fails the confirmation, the composed document is committed without laws (event `laws_fallback`; its `failure` is `prompt`, `context`, `compile` or the kind of the sending failure, and when the retries ran out it carries the refusal code in `detail`).
-- Setting: `PipelineConfig.laws` (`LawsConfig`, with no fields yet: `{}`). Without it there is no laws stage. It runs only when the composed document was built: not in a run without composition, nor in one committed without composition (`composition_skipped`). A run that sends no composition reading (`read: false`) applies the laws to the layers the default reading placed. The Server's default configuration carries `laws: {}` and no `laws_retry` (the catalog choice's budget, as for the composition reading). The Server sends the laws stage with the model and limits of filling the plan and records its time and observations as `laws` (counted in `elapsed_total_ms`, not in `elapsed_stage1_ms`).
+- Setting: `PipelineConfig.laws` (`LawsConfig`, with no fields yet: `{}`). Without it there is no laws stage. It runs only when the composed document was built: not in a run without composition, nor in one committed without composition (`composition_skipped`). A run that sends no composition reading (`read: false`) applies the laws to the layers the default reading placed. The Server's default configuration carries `laws: {}` and sets `laws_retry` to the Stage 1 timeout budget (300 seconds per attempt / 540 seconds total by default, §12.8). The Server sends the laws stage with the model and limits of filling the plan and records its time and observations as `laws` (counted in `elapsed_total_ms`, not in `elapsed_stage1_ms`).
 - The `laws_chosen` event carries the laws chosen (in the list's order), the main law, the main layer (empty, `null`, from 2026-10-21; the field stays for the hosts that read it by name), the notes on applying them (a code, a layer and a value) and the reader's reason (from 2026-10-20).
 - The laws stage leaves saved works unchanged. A work saves the visible DDL the laws printed and its Score, and keeps the record of the layers the laws placed (§12.6.3, Laws layers) and the laws basis (below).
 - Laws basis (`laws_basis`, schema `inku.laws-basis.v1`, 2026-10-20): a run that applied its laws and committed keeps in its snapshot the composed document before the laws (`composed`), the digest of the document the run committed (`committed_digest`: the SHA-256 of the visible DDL source in UTF-8, in hex, after the color stage when it ran), and the main layer (empty, `null`, for a work from 2026-10-21; a work saved before reads with the answer's number), the main law, each law of the answer with its values (`laws`) and the reason (`reason`). A run whose laws fell back keeps none. A host saves it with the work beside the laws layers record and gives it to a run from the saved work. A direct DDL run gives back the basis it was given in its snapshot unchanged.
@@ -2138,7 +2144,7 @@ In a run with laws, a **laws stage** runs once after the composition (§12.6.2) 
 
 An object word can be recolored only when its definition has a color parameter. The invisible box's placeholder black is not counted as a drawn color. Scene word colors stay fixed.
 
-In a run with colors, a **color stage** runs once after the laws stage (§12.6.4) and before the commit, also when the laws fell back or the run has no laws; like the laws stage, it runs only when the composed document was built. A reader chooses the color laws for the work (their number is not fixed; the author's decision of 2026-10-21, before one or two with the main law) and each law's values; it returns no lightness, coordinates or sizes. The core applies them to a copy of the Score of the document the laws left and prints again only the layers the colors changed. Where the description does not state the ground's color, the answer may choose the ground too (the author's decision of 2026-10-21; before, the ground stayed). The color stage is a default of the Server's description runs (2026-10-20, the author; before, a run took it only when a request in developer mode asked for it with `developer_colors_stage`, §12.7.1). A run from a saved work follows the configuration the work was saved with, so a child of a work saved before the default does not take it. The macOS and Android configurations have no `colors` and do not take it.
+In a run with colors, a **color stage** runs once after the laws stage (§12.6.4) and before the commit, also when the laws fell back or the run has no laws; like the laws stage, it runs only when the composed document was built. A reader chooses the color laws for the work (their number is not fixed; the author's decision of 2026-10-21, before one or two with the main law) and each law's values; it returns no lightness, coordinates or sizes. The core applies them to a copy of the Score of the document the laws left and prints again only the layers the colors changed. Where the description does not state the ground's color, the answer may choose the ground too (the author's decision of 2026-10-21; before, the ground stayed). The color stage is a default of description runs with `composition_read: true` through the shared `pipeline_manifest` across Server, macOS, and Android cloud models (2026-10-20, the author; before, a run took it only when a request in developer mode asked for it with `developer_colors_stage`, §12.7.1; on-device Android local models omit it). A run from a saved work follows the configuration the work was saved with, so a child of a work saved before the default does not take it.
 
 - Laws (18): the color laws moved from the laws stage, B11 alternation, B13 gradation in one direction, B14 gradation from the center, B16 color shift, B17 dominant, subordinate and accent, B18 contrast of extension, B19 light-dark contrast, B20 warm-cool contrast and the cards C7 kasane no irome, C8 color chord and C9 area of the strong color, and the new D1 contrast of hue, D2 contrast of saturation, D3 complementary and simultaneous contrast, D4 harmony of shades, D5 harmony of analogous colors, D6 optical mixing and D7 masses of light and dark (Dow's notan). There is one main law, and the number of laws that support it is not fixed (the author's decision of 2026-10-21; before, one at most). A law that works on a layer names it in its values: C9, D1, D2 and D5 `layer`, B19 `layers` (one or more), and B20 the base `layer` for an achromatic ground (the author's decision of 2026-10-21; before, they took the main layer the laws stage decided).
 - The drawn appearance: the core draws the Score's editable SVG with the renderer (the run's canvas and the render seed the host draws the work with) and reads each layer's marks, their covers, widths and opacities, to estimate how the layer looks when drawn: its share of the canvas, its lightness difference from the ground and its chroma as drawn, and the layers it touches. It draws the Score again in each of the nine colors to know how each layer would look in each. No picture is rasterized (the author's decision, "by an estimate").
@@ -2164,10 +2170,10 @@ A run may start from an image instead of a description (`AuthoringInput::Image`;
 - Record: the snapshot's `image_ddl` (the image's reference and original size, the declared ratio, the nearest paper, each answer's stage, prompt ID and digest, whether it answered a request asked again, its counts of lines not drawn and instructions drawn, the DDL shown beside the image, the drawing's reference and the lines left out) is saved by the host with the work. It holds no image and no SVG.
 - Server and Web: the tab beside Description offers a source note, file, thumbnail, Vision model, color catalog, canvas, Paint button and the existing instruction editor. Drawing, Steps and Lift the stroke limit are not shown (Lift the stroke limit is off). Pillow reads JPEG, PNG, GIF and TIFF, applies EXIF orientation, takes the first GIF frame and converts to RGB. Source files are limited to 32 MiB. JPEG size and quality follow the core's policy; a JPEG exceeding its byte limit is refused. Server also supplies TIFF thumbnails. Since 2026-11-04, image instructions use an explicit `ja` or `en` request, or the UI language for `auto` or omission, falling back to Japanese if the UI language is unsupported. The source note is not a language hint. Earlier image works used Japanese. The Web defaults the canvas to "Use image aspect ratio". Opening a work written from an image switches the input tab to Image and shows its source note and instructions (the image is not held, so painting anew asks for the file again). While a run waits it names each step ("Choosing colors from the image…", "Writing instructions from the image…", "Revising the instructions…" for an answer asked again, "Comparing the image with the drawing…"), and it states the reasons `image_missing`, `image_invalid`, `image_too_large`, `image_model_not_vision`, `image_ddl_failed` and `image_ddl_undrawable` in Japanese and English. Choosing an image fills the source note with the file name and the Exif shooting facts (time taken, camera, lens, f-number, shutter speed, ISO, focal length), read in the browser from JPEG APP1, PNG `eXIf` or TIFF; the GPS directory is never read, so the location never enters the note. A note the author typed is kept; a filled one is replaced by the next image. The browser-only `Image` settings tab turns the file name and the Exif on or off (both on by default, kept in localStorage, not written back as the account's settings tab).
 - After painting, the Image tab shows a collapsed "Instructions before review" section only when the work records `image_ddl.before_review`. "Paint a child from these instructions" sends that text through the existing DDL edit path, retaining the current work as its parent. Identical text still takes the DDL edit path; the original remains unchanged. An unfinished current DDL uses the existing overwrite confirmation, which is ignored if the selected work or draft changes. Works without the record show no section.
-- A folder of pictures (Web, requested by the author on 2026-10-25): a switch in the Batch tab chooses `Descriptions` (unchanged) or `Pictures`. On the picture side a folder is picked in the browser's dialog (`<input webkitdirectory>`; a browser cannot read a typed path, and `showDirectoryPicker` is unavailable on the http 5173; the author's choice). Its JPEG, PNG, GIF and TIFF files, leaving out names starting with `.`, are painted one by one in natural order of their paths inside the folder. Each goes the Image tab's way (`POST /api/pipeline/images`, `kind=image`, the Vision model, color catalog and canvas, `instruction_lang: auto`, the UI language, and the source note the Image tab writes for that picture) and is saved. A failed picture is recorded and the run goes on; a cut connection or a 502–504 stops it. Progress is kept per folder name in the browser's localStorage, keyed per picture by path inside the folder, size and modification time, for the ten most recent folders; choosing the same folder again offers `Continue` from the unpainted pictures, failures included. `Paint from the start` drops that folder's progress. The Server is unchanged.
+- A folder of pictures (Web, requested by the author on 2026-10-25): a switch in the Batch tab chooses `Descriptions` (unchanged) or `Pictures`. On the picture side a folder is picked in the browser's dialog (`<input webkitdirectory>`; a browser cannot read a typed path, and `showDirectoryPicker` is unavailable in non-HTTPS environments; the author's choice). Its JPEG, PNG, GIF and TIFF files, leaving out names starting with `.`, are painted one by one in natural order of their paths inside the folder. Each goes the Image tab's way (`POST /api/pipeline/images`, `kind=image`, the Vision model, color catalog and canvas, `instruction_lang: auto`, the UI language, and the source note the Image tab writes for that picture) and is saved. A failed picture is recorded and the run goes on; a cut connection or a 502–504 stops it. Progress is kept per folder name in the browser's localStorage, keyed per picture by path inside the folder, size and modification time, for the ten most recent folders; choosing the same folder again offers `Continue` from the unpainted pictures, failures included. `Paint from the start` drops that folder's progress. The Server is unchanged.
 - Picture upload warning (requested by the author on 2026-10-25): before the Image tab's `Paint` and before the picture side of the Batch tab starts, the Web shows, once after each sign-in, a confirmation dialog with the author's warning (the picture data is uploaded to the AI and handled under the terms of the chosen model and its provider; do not upload sensitive data). `Understood, paint` paints and leaves a per-account mark in this browser, which a sign-in (`completeAuthentication('login')`) clears. `Cancel` does not paint. An administrator switches it for everyone in `Other (server)` (`PUT /api/settings/image-upload-notice`, app setting `image_upload_notice_settings`, on by default); every page reads it as `image_upload_notice` from `/api/client-config`, and a failed read errs toward warning.
 - The authenticated `POST /api/pipeline/images` takes a binary body and returns an owner-scoped temporary `image_id`, thumbnail, dimensions and nearest paper. Start through `POST /api/pipeline/variations` with `kind: image`, `image_id`, `text` (the source note) and `canvas_format_id: image` (or a registered paper). Pending uploads expire after 15 minutes and a successful start consumes the ID. To paint the same image again, the Web sends the file it holds in browser memory once more (a page reload drops it, so the file is asked for again). Source and review pixels are released when the run ends. A replacement worker cancels a run whose images are missing with `image_missing`.
-- Storage and sending: `image_provenance` holds the source note and `image_ddl` the core record; `input`, `source_text` and the drawable description remain empty. DDL and appearance descendants retain the note. Admission checks Vision purpose; the three provider stages are timed and recorded as `image`. Writing and reviewing default to 16384 output tokens, configurable through `INKU_IMAGE_DDL_MAX_TOKENS` or the host manifest's `provider.image_max_tokens`; the same limit covers reading a description and writing and reviewing its DDL. The shared core names each effect's answer class and default budget (`provider_wire` `answer_budget`), which every host reads. An answer cut at the output limit (2026-11-27): the host relays the core's reading of it (`read` on `provider_failed`, with the failure `malformed_payload`); the core names the failure `output_limit_reached` and marks the retry, and every later request of that stage's budget (asking again with the compiler's problems included), with `thinking: "reduced"`, outside the payload, so the action keeps its identity. The host relays the mark to `pipeline_request`, which adds `output_config.effort: "low"` for the Claude 5 models (Mythos Preview excepted) and changes no other body. The stage's last timeout after a cut also carries `output_limit_reached`; a timeout between them does not. Developer request and response captures keep SHA-256 and byte counts, without bodies.
+- Storage and sending: `image_provenance` holds the source note and `image_ddl` the core record; `input`, `source_text` and the drawable description remain empty. DDL and appearance descendants retain the note. Admission checks Vision purpose; the three provider stages are timed and recorded as `image`. Writing and reviewing default to 16384 output tokens (raised from 8192 on 2026-11-27), configurable through `INKU_IMAGE_DDL_MAX_TOKENS` or the host manifest's `provider.image_max_tokens`; the same limit covers all six stages: `write_image_ddl`, `review_image_ddl`, `read_description`, `compose_description`, `write_description_ddl`, and `review_description_ddl`. The shared core names each effect's answer class and default budget (`provider_wire` `answer_budget`), which every host reads. An answer cut at the output limit (2026-11-27): the host relays the core's reading of it (`read` on `provider_failed`, with the failure `malformed_payload`); the core names the failure `output_limit_reached` and marks the retry, and every later request of that stage's budget (asking again with the compiler's problems included), with `thinking: "reduced"`, outside the payload, so the action keeps its identity. The host relays the mark to `pipeline_request`, which adds `output_config.effort: "low"` for the Claude 5 models (Mythos Preview excepted) and changes no other body. The stage's last timeout after a cut also carries `output_limit_reached`; a timeout between them does not. Developer request and response captures keep SHA-256 and byte counts, without bodies.
 - Versions: the protocol (1.0.0), the binding version and the core API version are unchanged. The Server's Python binding adds `pipeline_image_input_policy`, `pipeline_image_canvas` and `pipeline_image_review_svg` (the UniFFI and JNI calls are unchanged).
 
 ### 12.6.7 A Work Read and Drawn From Its Description (Writing DDL Directly, 2026-10-25)
@@ -2191,15 +2197,15 @@ A description run may be drawn by "read and draw" instead of the stages (filling
 - Word meanings and fineness (author's choice, 2026-11-18): the tail shared by the writing and review requests adds `# saijiki_word_meanings`, the Saijiki's explanations of surface, handling, fineness and movement words, without sentences referring to diagrams on screen. Writing rule 22 shows that a closed texture may combine a fineness size, packing and underpainting, with fine-grained packed stipple and coarse-grained sparse brushmarks as examples, with or without a reading. It also states that fineness changes the width and spacing of sweep and brushmarks bands.
 - Commit: the DDL the run is left with is committed with reason `description_ddl`. Authority stays the description's, as for the result of filling the plan (`propose_stage1_result_commit`), so the same work can be drawn again from its description or an edited reading; editing the DDL locks the description, as for any described work. Lines left unread are not completed after the commit (as in §12.6.6). A run whose model answered nothing readable fails (`description_ddl_failed`), and a run whose DDL draws nothing stops (`description_ddl_undrawable`). Its events are `description_reading_ready`, `description_ddl_fallback`, `description_review_fallback` and `description_review_skipped`.
 - Record: the snapshot's `description_ddl` (the description with its labels cut, the labels, `reading_state` (`off`, `pending`, `read`, `supplied`, `fallback`), the reading (`core`, `items`, `note`, `viewpoint`), the reading's text `reading_text` that the author reads, what the anchor check dropped, each answer's record (§12.6.6's, with `figures`), the DDL before the review, the drawing's reference and the lines left out) is saved by the host with the work. It holds no image and no SVG. Drawing again in the same execution drops the record of the run before.
-- Versions: the protocol (1.0.0), the binding version and the core API version are unchanged. The Server's Python binding gets no new entry point (the UniFFI and JNI calls are unchanged). The Android and macOS choices, views and storage come in later steps.
-- Server (2026-10-26): the run option `route` (`stages` or `read_and_draw`; `POST /api/pipeline/variations`, the description forks, `/api/paint` and `inku-cli --route`). Left out, it takes the parent work's way from its `host_options` (a new work takes `stages`), so a child drawn from a parent is drawn as its parent was. A `read_and_draw` description run adds `description_ddl: {"review": <whether the drawing model has a Vision purpose>}` and passes `route` and `source_labels` in `authoring` and `generate_from_description`. Its three requests get the image tab's answer limit, 8192 tokens, and are recorded under the stage `read_and_draw`, apart from filling the plan and the image tab. Only `review_description_ddl` attaches the drawing; it is sent with the Vision purpose and its observation keeps only the body's digest. The prompt tab's stages are `reading` (which keeps the message it sent), `description_ddl` and `description_review`. The record `description_ddl` is shown in the variation view (beside the field `route`) and in the saved work (kept in the work's saved context). A work whose reading is `read` or `supplied` saves `reading_text` as its sketch text (`sketch_state: supplemented`), and Web shows that reading without editing it.
+- Versions: the protocol (1.0.0), the binding version and the core API version are unchanged. The Server's Python binding gets no new entry point (the UniFFI and JNI calls are unchanged). Both Android and macOS now implement route selection, display, and storage for read-and-draw.
+- Server (2026-10-26): the run option `route` (`stages` or `read_and_draw`; `POST /api/pipeline/variations`, the description forks, `/api/paint` and `inku-cli --route`). Left out, it takes the parent work's way from its `host_options` (a new work takes `stages`), so a child drawn from a parent is drawn as its parent was. A `read_and_draw` description run adds `description_ddl: {"review": <whether the drawing model has a Vision purpose>}` and passes `route` and `source_labels` in `authoring` and `generate_from_description`. Its three requests get the shared 16384-token answer limit (raised from 8192 on 2026-11-27, §12.6.6), and are recorded under the stage `read_and_draw`, apart from filling the plan and the image tab. Only `review_description_ddl` attaches the drawing; it is sent with the Vision purpose and its observation keeps only the body's digest. The prompt tab's stages are `reading` (which keeps the message it sent), `description_ddl` and `description_review`. The record `description_ddl` is shown in the variation view (beside the field `route`) and in the saved work (kept in the work's saved context). A work whose reading is `read` or `supplied` saves `reading_text` as its sketch text (`sketch_state: supplemented`), and Web shows that reading without editing it.
 - Web (2026-10-26; the display changed 2026-10-27): `Conditions for the next work` in the Describe and Batch tabs holds `Drawing` (`In words` for `read_and_draw`, `With a plan` for `stages`; the author renamed them from 2026-10-26's `Current stages` and `Read and draw`. From 2026-10-27 the Web starts on `In words`, placed first, with the sketch lit; the Server's and CLI's request default remains `stages`; a work without a recorded route uses the tab default), `Steps` (the chips `Sketch from life` and `Composition, laws, colors`, named the same on both drawings; the colors come with the composition and laws, and no switch leaves them out alone; With a plan always passes all three, so that chip stays lit with a lock) and `Flow` (the steps the current choices pass, in their order, on one line). The current choice is not saved; opening a work sets it to the recorded route, and each tab's default is stored in user settings. Choosing `In words` lights the sketch (With a plan keeps its default, off). The reading appears under `Sketch from life (reading)` in the description panel. Progress reads "Reading the description" → "Writing the instructions" ("Revising the instructions" when asked again) → "Correcting the instructions beside the drawing" → "Saving the work". Generation Info shows the way, the reading, the items dropped, each round and the DDL before the review, and the prompt tab shows the three stages.
 - Composition and laws (2026-10-26; the prototype read-draw-laws-20261026 made the product's; the Server and Web in "The composition and laws in the Server and Web" below; Android offers it since 2026-10-27 through the drawing conditions (In words / With a plan, and the Composition, laws, colors switch); macOS offers it too): a read-and-draw run decides its composition and laws before it draws with the input field `composition` (`{"mode": "on"}`; the default `off` is not written, and the run is the current read and draw byte for byte). `on` with `route: stages` is `invalid_policy`. After the reading (on, off or the author's), the composition stage `compose_description` (result `description_composed`, prompt `inku.description-composition-prompt.v1`; no JSON Schema text in its system text; the laws stage's budget, `laws_retry` or else the catalog's; sent at the temperature of filling the plan, with Anthropic's cache mark) returns the composition's proposition, the form (seven; the screen shows the short names One corner, All over, Bands, Dividing line, Grid, Flock and stray and Unequal triangle, the names settled on the short ones on 2026-11-13, and the longer wording stays in each form's one-line description), the things (number, what it is, role, kind, and the words of the description or the reading that call it up), the main law, the laws' values (naming things by number) and the reason. The composition theory is shared with the composition reading (§12.6.2), and the 19 laws' names, families, sources and examples with the laws stage (§12.6.4); the laws' and choices' sentences are written for things. The number of things is not limited (up to the DDL's 64 sentences). The core checks the answer (its schema, the things' numbers, the quoted words in the description or the reading, the main law among the laws, one placement law and one row law at most for a thing, no other placement, row or card law on a card's thing, B6's and B7's rules); one it refuses is asked for once more with the reasons, and without a usable answer the DDL is written as without a composition (`description_composition_fallback`). A used answer gives `description_composition_ready`.
 - Writing by the composition: the writing and review requests keep their prompt IDs, add rules 25 to 29 (build by the composition and laws, mark each sentence with its thing, keep the targets' numbers, write a card's thing in one sentence, keep a thing's details) and the message's `composition`, `laws_text` and `targets` (the numbers the core computes from the laws, in words), and answer `{"sentences": [{"thing", "text"}], "figures"}`. The core joins the sentences into the DDL. After each answer it measures every thing against its laws on the box its sentences' numbers take (a place within 0.02 of the short side and a ratio of size within 5% are right). A thing a little off is fitted by rewriting only its numbers, each at the place in the sentence the parser read it from (a move up to 0.15, a size up to 1.5 times; a bundle of lines stacked across a law's line is placed by its center). A thing far off, a thing no sentence draws and a card's thing not written in one sentence are asked about once with the lines that did not draw (`composition_feedback`). A fitted DDL is used only when it compiles with no more problems. A card (C1 to C6) is built from the drawer's one sentence, read as a plan layer without its numbers, by the laws stage's builders (the dense scatter, the pattern's grid with ichimatsu and uroko on an odd number of columns, polyrhythm, motif and variations, jo-ha-kyu, shin-gyo-so), printed in numbers in place of the sentence; a card the core cannot build keeps its sentence, with the reason. The review is shown a card's thing as the drawer's sentence, and after the review the core measures, fits and builds again.
 - Titles (DDL 27, 2026-10-27): at the commit the core prints a title line (§12.4) before each thing's sentences. The name is the thing's words from the description (`quote`, else `what`) without the bracket characters 「」 and `"`; a name two things share is numbered from the second (「月」, 「月2」). A blank line and the title come where the thing changes, and a blank line and the empty title where sentences of no thing follow a thing. A DDL the titles would carry past the source limit is committed without them. The writing, the review, the measures and the colors go on with the untitled sentences, so their requests do not change.
 - The composition's record: `description_ddl.composition` holds the `state` (`pending`, `used` or `fallback`) and the fallback's reason, the answer, the targets' words, each answer of the composition stage, the measures after the writing and the review (`written`, `fit`, `fit_kept`, `after`; states `ok`, `off`, `far`, `fitted`, `clamped`, `off_canvas`, `unmeasurable`, `not_measured`), the cards (law, things, the drawer's sentences, built or not, the reason), the answers' sentences with their things, the sentences the review was shown, and each committed sentence's thing (each sentence after the ratio sentence; title and blank lines are not counted).
 - The colors after the composition and laws (2026-10-26; arm B of the colors in the prototype read-draw-laws-20261026 made the product's; the Server and Web in "The composition and laws in the Server and Web" below): when the host sets the field `colors` of `description_ddl` to true (the default false is not written, and the bytes are as before) and the run's configuration has the color stage (`colors`, with the seed the estimate of the drawing draws with), a run by the composition and laws passes the color request `choose_colors` before its commit (after the review; after the writing when the run does not review). The request (`inku.colors-prompt.v2`), the answer's shape, the checks, the budget, the asking again and the events (`colors_chosen`, `colors_fallback`) are those of §12.6.5. Each sentence of the DDL is read as one layer, as a plan layer without its numbers (its place, two points, range, turn, sizes, cycle and fade left out), and given its numbers as the stage writes them (a point, a range, two points, a size, a turn, a fade), which make the printed plan the stage reads. The Score is the run's compile. A sentence the run's compile left out (such as one left out downstream) is no layer and stays as written, word for word (2026-10-26: on Build 1344 a live work with such a sentence could not build the colors' context and went without them; fixed). The layers are the sentences drawn, numbered from 0 in order, and the colors' estimate and checks read a copy of the Score numbered so (the work is drawn from the run's compile). The reason is `context` when the context cannot be built and `prompt` when the request cannot. After the request's message comes a table of the thing each layer draws, by number and name ("## 層の物（読んで描くの構図と法則）"; in English "## The things of the layers (read and draw's composition and laws)"), and the reply to a refused answer follows it. The colors are written sentence by sentence. A sentence whose color alone changes has its color word rewritten where the parser read it (a Japanese adjective in い becomes the noun with の; an English word keeps its capital; a sentence that does not then read that color is printed again). A sentence otherwise changed (a cycle, a shift, a fade, a kasane, a size) is printed again with its numbers (a kasane's lower colors first). A ground prints the background sentence again, or adds one after the ratio sentence when there is none. A sentence the colors keep is not touched. The written DDL is committed only when it compiles to the chosen ground and each layer's colors and fade with no more problems; otherwise the DDL before the colors is committed. The record is `description_ddl.composition.colors` (`state` `used` or `fallback`, the fallback's reason, the main law, the laws, the ground, and the lines written: `line`, `how` (`color_word`, `printed`, `ground`, `ground_added`), `before`, `after`). A rewritten sentence keeps the thing of the sentence it was.
-- The composition and laws in the Server and Web (2026-10-26): the run option `composition` (`off` or `on`; `POST /api/pipeline/variations`, the description fork, `/api/paint`, `inku-cli --composition`). Only with the route `read_and_draw` and `on` does the host add `composition: {"mode": "on"}` to `authoring` and `generate_from_description`; with `off` and on the stages it writes no field. Left out, it takes the parent work's `host_options`, so a child drawn from a parent draws with its parent's switch. `compose_description` is sent with the drawing model (`stage1_model`) and no picture, with the writing's answer limit of 8192 tokens, and recorded under the stage `read_and_draw`. The prompt tab shows it as `description_composition`, with what it was sent. The record `description_ddl.composition` goes into the work's saved context as it is . The Web shows `Composition and laws` (`Off` or `On`, `Off` by default) beside the route in the describe tab's and the batch's `Next draw` conditions, only while the route is `Read and draw`. The tab default is saved in user settings; opening a work uses the recorded request, and a resumed batch takes it too. The progress reads "Deciding the composition and laws…" after the reading ("Deciding the composition and laws again…" when asked again). The generation info's "Composition and laws" section shows the state, thesis, form, main law and laws, the last measure's states counted, the reason, the things, the targets the laws set, the pairs that did not fit, the cards, and the thing each sentence draws (folded). The Server always writes `colors: true` in read and draw's `description_ddl`, so a run by the composition and laws chooses its colors before its commit (the author chose "always inside On"; there is no switch, and runs without a composition, the stages, pictures and DDL are unchanged). A child drawn from a parent draws with the same configuration. `choose_colors` is sent with the drawing model (`stage1_model`) as the stages' colors are, and is recorded, and shown in the prompt tab, under the same stage `colors`. The progress reads "Choosing the colors…". The "Colors" part of the generation info's "Composition and laws" section shows the state (with the reason when the colors could not be used), the main law and laws (the same symbols as the current colors), the ground, the lines changed counted by how, and each changed line before and after (folded).
+- The composition and laws in the Server and Web (2026-10-26): the run option `composition` (`off` or `on`; `POST /api/pipeline/variations`, the description fork, `/api/paint`, `inku-cli --composition`). Only with the route `read_and_draw` and `on` does the host add `composition: {"mode": "on"}` to `authoring` and `generate_from_description`; with `off` and on the stages it writes no field. Left out, it takes the parent work's `host_options`, so a child drawn from a parent draws with its parent's switch. `compose_description` is sent with the drawing model (`stage1_model`) and no picture, with the shared 16384-token answer limit (raised from 8192 on 2026-11-27, §12.6.6), and recorded under the stage `read_and_draw`. The prompt tab shows it as `description_composition`, with what it was sent. The record `description_ddl.composition` goes into the work's saved context as it is. In the Web UI, the `Composition, laws, colors` chip sits under `Steps` beside `Sketch from life` as described above (`on` by default in `release-defaults.json`, toggleable when `In words` is selected, and locked on for `With a plan`). The tab default is saved in user settings; opening a work uses the recorded request, and a resumed batch takes it too. The progress reads "Deciding the composition and laws…" after the reading ("Deciding the composition and laws again…" when asked again). The generation info's "Composition and laws" section shows the state, thesis, form, main law and laws, the last measure's states counted, the reason, the things, the targets the laws set, the pairs that did not fit, the cards, and the thing each sentence draws (folded). The Server always writes `colors: true` in read and draw's `description_ddl`, so a run by the composition and laws chooses its colors before its commit (the author chose "always inside On"; there is no switch, and runs without a composition, the stages, pictures and DDL are unchanged). A child drawn from a parent draws with the same configuration. `choose_colors` is sent with the drawing model (`stage1_model`) as the stages' colors are, and is recorded, and shown in the prompt tab, under the same stage `colors`. The progress reads "Choosing the colors…". The "Colors" part of the generation info's "Composition and laws" section shows the state (with the reason when the colors could not be used), the main law and laws (the same symbols as the current colors), the ground, the lines changed counted by how, and each changed line before and after (folded).
 
 ### 12.7 The Second Phase (Completion) and Deterministic Structuring
 
@@ -2217,7 +2223,7 @@ Only with `INKU_DEVELOPER_MODE`, an authoring request may independently set the 
 
 Each failed ChatGPT send records the core diagnostic code, a safe provider-reported code, HTTP status, parameter, request ID, the number of parsed SSE events and the last event type, regardless of body capture. Unexpected tool diagnostics also include safe tool shapes. The diagnostic is available through `provider-observations` and the corresponding work state. Reading the bodies requires body capture. Failure classification and next actions follow the existing rules.
 
-Outside developer mode as well, the Server keeps in the execution's context the system prompts that the sketch from life, filling the plan (the work plan), the composition reading, the laws stage, the color stage, and hole completion sent to the provider: the last send of each stage (on a retry, the last send with the compiler's feedback), with its prompt ID, digest, language, and attempt number. The sketch from life, the composition reading, the laws stage and the color stage keep the message they sent as well, since no other view shows it (the author's instruction, 2026-10-13; the laws stage and the color stage from 2026-10-20). Since 2026-10-26 the color catalog chosen from the description (`catalog`) and a work from a picture's three requests (`image_catalog`, `image_ddl`, `image_review`; §12.6.6) are kept as well, each with the message it sent; the pictures are not kept, only the text. They had sent unrecorded before (the author's report, 2026-10-26). Only the owner reads them at `/api/pipeline/variations/{variation_id}/system-prompts`, and the Web provenance drawer's Prompts tab shows them for the displayed work, in the order a work calls them (catalog choice, the picture's catalog choice, writing from a picture and picture review, sketch from life, fill the plan, composition reading, laws stage, color stage, completion). The catalog choice shows for a work whose catalog was chosen from its description, and the picture's three for a work written from a picture, so an earlier one of those reads as not recorded. The response's `stages` lists the stages the execution kept: a listed stage that called no model is null, and an unlisted one (the sketch and the reading of an execution from before 2026-10-13, the laws stage and the color stage of one from before 2026-10-20) reads as drawn before its record began. An execution saved before this record reads `recorded: false`. A prompt rebuilt from the current code is never shown as the one sent. The record changes no drawing semantics, retries, or prompts.
+Outside developer mode as well, the Server keeps in the execution's context the system prompts that 16 stages sent to the provider—sketch from life, filling the plan (the work plan), composition reading, laws stage, color stage, hole completion, the four read-and-draw stages (`reading`, `description_composition`, `description_ddl`, `description_review`), work title generation (`title`), catalog reading (`catalog_reading`), color-catalog selection (`catalog`), and the three image-to-DDL stages (`image_catalog`, `image_ddl`, `image_review`)—keeping the last send of each stage (on a retry, the last send with the compiler's feedback), with its prompt ID, digest, language, and attempt number. The sketch from life, composition reading, laws stage, and color stage (the author's instruction, 2026-10-13; laws and color stages from 2026-10-20), catalog reading and selection (`catalog_reading`, `catalog`), work title generation (`title`), read-and-draw reading and composition (`reading`, `description_composition`), and the three image-to-DDL stages (from 2026-10-26, §12.6.6; text only, without images) keep the message they sent as well. Only the owner reads them at `/api/pipeline/variations/{variation_id}/system-prompts`, and the Web provenance drawer's Prompts tab shows them for the displayed work in the order `catalog_reading`, `catalog`, `title`, `image_catalog`, `image_ddl`, `image_review`, `sketch`, `reading`, `description_composition`, `description_ddl`, `description_review`, `stage1`, `composition`, `laws`, `colors`, `stage2`. The catalog choice shows for a work whose catalog was chosen from its description, and the picture's three for a work written from a picture, so an earlier one of those reads as not recorded. The response's `stages` lists the stages the execution kept: a listed stage that called no model is null, and an unlisted one (the sketch and the reading of an execution from before 2026-10-13, the laws stage and the color stage of one from before 2026-10-20) reads as drawn before its record began. An execution saved before this record reads `recorded: false`. A prompt rebuilt from the current code is never shown as the one sent. The record changes no drawing semantics, retries, or prompts.
 
 While an execution waits on a model call (sketch from life, color-catalog selection, filling the plan, the composition reading, the laws stage, the color stage, or hole completion), its view carries `provider_attempt`. The shared core reports from the saved snapshot the effect (`action`), the one-based attempt (`attempt`), the most attempts the stage's retry policy allows (`max_attempts`), and the attempt's wait and time limit (`delay_ms`, `timeout_ms`, as decimal strings). The host does not copy the mapping from stage to policy. The core keeps no clock, so only when the Server began the attempt itself does it add the deadline `deadline_at` (epoch ms): the start time plus the wait and the time limit. An attempt begun before a restart has none. `timeout_ms` is the host's deadline for the attempt: an answer the host does deliver is read while the run's total time budget holds, even when the time the host measured is a little past `timeout_ms` (2026-11-07, I-733; before, such an answer was discarded and asked again). The Web running indicator shows the first attempt as awaiting a reply (1/4) and any later one as retrying (2/4), so a first attempt that timed out no longer reads as a slow answer. While the composition reading's attempt runs (`action` `read_composition`), it names the stage "Reading the composition…" (2026-10-13; the reading runs after filling the plan and before the DDL is committed and has no layer event of its own, so it used to wait under the previous stage's name). While the laws stage's attempt runs (`action` `choose_laws`, after the composition and before the commit), it names the stage "Choosing the laws…", and while the color stage's attempt runs (`action` `choose_colors`, after the laws stage), "Choosing the colors…" (2026-10-20). Other attempts leave the stage name as it is.
 
@@ -2250,9 +2256,9 @@ A step does not take host facts as input. When a host fact is unknown, `view.nee
 
 Before sending to a provider, the Server atomically records a send mark in the execution's saved context. The step applying the response clears the mark with the new snapshot. If the Server stops in between, reopening asks for cancellation instead of sending again. Older executions without a mark are read as unmarked. The Server execution API also returns core's `view` and `next`; Web uses them for interruptions, approvals, the next rendering and uncompleted gaps. The full original gap text is displayed; only the context copy is limited to 8,192 characters.
 
-Android connects its Kotlin host directly to the provider and shared Rust JNI without an inku server. Normal description and direct-DDL input, batch, demo, refinement, and camera output use the same shared pipeline. Image preparation and the on-device local LLM remain host responsibilities; the resulting description enters the regular pipeline (the "DDL direct" mode, in which the describing model wrote DDL, was removed on 2026-09-25). Non-image camera provenance survives completion approval and resumption. The sketch from life runs only when the author chooses it, through the shared pipeline's `generate_sketch`, and legacy sketch prose never replaces the original description. Visible patches show the current and proposed DDL for approval in the normal drawing screen. The iOS connection is outside this Android integration and remains separately pending.
+Android connects its Kotlin host directly to the provider and shared Rust JNI without an inku server. Normal description and direct-DDL input, batch, demo, refinement, and camera output use the same shared pipeline. Image preparation and the on-device local LLM remain host responsibilities; the resulting description enters the regular pipeline (the "DDL direct" mode, in which the describing model wrote DDL, was removed on 2026-09-25). Non-image camera provenance survives completion approval and resumption. The sketch from life runs only when the author chooses it, through the shared pipeline's `generate_sketch`, and legacy sketch prose never replaces the original description. Visible patches show the current and proposed DDL for approval in the normal drawing screen. Apple clients (`macOS` and `iOS / iPadOS` `InkuIOS`, `apple/`, [`apple/SWIFT_SPEC.md`](apple/SWIFT_SPEC.md)) connect directly to the same shared pipeline and Rust core over UniFFI.
 
-Room migrates from v10 to v11 while retaining existing works, adding atomic origin/authority/source saves, action acknowledgments, opaque executions, and immutable context for each history revision. Resuming a save for the same execution does not duplicate that performance in history. Replaying a saved Score also retains its original short DDL and that revision's authority, validated against independently saved resource budgets. The shared Rust registry supplies the 11 new-paper IDs and integer ratios. Android's former `pixel9_landscape_safe` option becomes device display margins; old works retain their 9:5 ratio and saved images. Migrating that old device preference selects the default `square` paper for new works and never aliases 9:5 to 16:9.
+Android's Room migration from v10 to v11 retained existing works while adding atomic origin/authority/source saves, action acknowledgments, opaque executions, and immutable context for each history revision (see §22 for subsequent migrations up to the current v18). Resuming a save for the same execution does not duplicate that performance in history. Replaying a saved Score also retains its original short DDL and that revision's authority, validated against independently saved resource budgets. The shared Rust registry supplies the 11 new-paper IDs and integer ratios. Android's former `pixel9_landscape_safe` option becomes device display margins; old works retain their 9:5 ratio and saved images. Migrating that old device preference selects the default `square` paper for new works and never aliases 9:5 to 16:9.
 
 A variation preserves its origin as either `stage1_generated` or `user_authored_ddl`, while authoring authority advances monotonically through `description_authoritative`, `ddl_authoritative`, or `legacy_unknown`. On a description-generated variation, the first user-confirmed DDL commit whose exact source bytes changed locks authority to DDL. Committing identical bytes does not lock it, and restoring earlier bytes after a committed edit does not restore description authority. Direct DDL starts under DDL authority. Every mutation is a compare-and-set proposal with a decimal-string revision; active authority and source change only after the host acknowledges the matching atomic save. Existing history remains `legacy_unknown` without inferring origin from its text, and retains its display and saved-SVG replay. Editing legacy DDL forks a new `user_authored_ddl` / `ddl_authoritative` variation; regenerating from a legacy description forks a new `stage1_generated` / `description_authoritative` variation. The parent relation is saved and the original history row is unchanged. Selecting an older performance saved by the shared pipeline also keeps that history's source, revision, seed, catalog, resource limits, and definition locks; it is never replaced by the latest state of the same variation. A new performance links its raw compact Score and authority revision to history and stores the config and host context from that point in a fork sidecar. A fork stops if the sidecar revision or source digest does not match the history link and never infers these values from the latest snapshot. Core snapshot config remains immutable within one variation. The normal UI therefore regenerates a description from an existing variation as a new variation and edition, passing the currently selected options.
 
@@ -2312,12 +2318,7 @@ source spans, and their exact source excerpts when present to the same fill-the-
 under the same response schema, and requests a complete replacement DDL. Because
 this feedback changes the payload, the
 correction is a new logical action with a new request digest; transport retries
-and corrective actions consume the same finite fill-the-plan budget. Candidates under
-correction remain in the request context retained for durable execution replay.
-
-A request sent again (re-normalization with the compiler's reasons, background feedback, hole-completion feedback, and the ground-color resend) keeps the field order of the first request and puts the added fields last, so the description stays first. The color-catalog selection also sends the description first (2026-11-07, I-733; they used to be sorted by name through a JSON value, which moved the description to the back).
-Only ordinary full acceptance or the conditional residual adoption below may
-enter a visible-DDL commit.
+and corrective actions consume the same finite fill-the-plan budget. Candidates under correction remain in the request context retained for durable execution replay. Only ordinary full acceptance or the conditional residual adoption below may enter a visible-DDL commit.
 
 After corrective-normalization budget is exhausted, a candidate may propose its
 entire unchanged DDL through the ordinary authority-revision and source-digest
@@ -2349,6 +2350,8 @@ own. The correction returns DDL through filling the plan rather than reducing co
 relaxing the compiler, patching Score, or asking a later LLM to alter hidden
 meaning.
 
+A request sent again (re-normalization with the compiler's reasons, background feedback, hole-completion feedback, and the ground-color resend) keeps the field order of the first request and puts the added fields last, so the description stays first. The color-catalog selection also sends the description first (2026-11-07, I-733; they used to be sorted by name through a JSON value, which moved the description to the back).
+
 Responses and saved history retain the fallback reason per stage, the models
 used, and provider-failure classification; the UI identifies the affected
 layer. When filling the plan or hole completion stops after using its attempts, the Web
@@ -2369,22 +2372,6 @@ implementation order.
 
 ### 12.10 Handling Latency
 
-`POST /api/paint/stream` also emits `progress` when its content changes: core `run_progress` (current work and finished stages), `stage_tokens` (input and output counts and unreported sends by action, including retries), token totals and the number of unreported sends in `total`, and `received_bytes` only while receiving a Sign in with ChatGPT response. Pipeline views use the same projection. The Web displays finished stages in order, followed by the current stage and a total on the last line. Final rendering is reported as local work before it begins; final saving has no separate event. This display does not change the usage columns saved with a work.
-
-Pipeline JSON views include the same payload in `progress`. While Web waits for the final `perform` response, it shows rendering as local work.
-
-`GET /api/pipeline/activity` reports the caller's pipeline drawings and registered batches, including their planned and completed counts. Only an administrator may use `all_users=true` to see all users' entries and this process's active render-slot count. A batch obtains a lease on start, reports liveness every 15 seconds, and reports completion, an explicit stop, or interruption. A lease without a heartbeat for 90 seconds expires; a matching drawing still running makes the state uncertain. Expiration does not prove the client stopped. Resumption issues a new lease and refuses new drawings with the old one. Observed drawings belong to the responding server process; older unregistered clients and other processes remain outside this observation.
-
-A batch that reaches the end with unsaved lines is `finished_with_failures`. On reopening, Web offers to draw the failed lines; `interrupted` and `lease_expired` retain the interrupted-batch resume notice. When a failure report offers to retry the same run, the duplicate notice is hidden.
-
-The response carries no autonomous refinement runs (`autonomous_runs`, `executions[].autonomous_run_id`); the feature was removed on 2026-11-13.
-
-Description-batch resumption checks the registered original plan and settings against saved works with the same batch ID and does not resend saved lines. Resume is not offered while a drawing is active or uncertain. An image folder must be picked again; its submitted order, kept in the browser's localStorage, is reconciled with saved works before resumption. Losing localStorage loses that reconciliation. Older unregistered batches retain the history-based fallback.
-
-With `batch_run_id`, `GET /api/history` returns only the caller's own works from that batch. Without it, the readable scope is unchanged.
-
-Rendering, history redraws, and account administration retain their 4xx responses for invalid input or conflicts. Unexpected internal failures return 500 (or 502 for model calls and similar operations). Exception types, contents and tracebacks are omitted from responses and checked in the logs, regardless of `INKU_ENV`.
-
 `POST /api/paint/stream` reports finite progress as `sketch` (when the sketch
 layer ran), `stage1`, `score`, and `done`. It also sends `attempt` whenever a
 model-call attempt begins and once the last one has ended; its
@@ -2402,6 +2389,22 @@ completes; `done` carries the normal response. "Another composition" and "Paint
 from DDL" resume from saved DDL without calling the sends that write the
 instructions again. A separate cache of those sends and future parallelism are
 not part of the current contract.
+
+`POST /api/paint/stream` also emits `progress` when its content changes: core `run_progress` (current work and finished stages), `stage_tokens` (input and output counts and unreported sends by action, including retries), token totals and the number of unreported sends in `total`, and `received_bytes` only while receiving a Sign in with ChatGPT response. Pipeline views use the same projection. The Web displays finished stages in order, followed by the current stage and a total on the last line. Final rendering is reported as local work before it begins; final saving has no separate event. This display does not change the usage columns saved with a work.
+
+Pipeline JSON views include the same payload in `progress`. While Web waits for the final `perform` response, it shows rendering as local work.
+
+`GET /api/pipeline/activity` reports the caller's pipeline drawings and registered batches, including their planned and completed counts. Only an administrator may use `all_users=true` to see all users' entries and this process's active render-slot count. A batch obtains a lease on start, reports liveness every 15 seconds, and reports completion, an explicit stop, or interruption. A lease without a heartbeat for 90 seconds expires; a matching drawing still running makes the state uncertain. Expiration does not prove the client stopped. Resumption issues a new lease and refuses new drawings with the old one. Observed drawings belong to the responding server process; older unregistered clients and other processes remain outside this observation.
+
+A batch that reaches the end with unsaved lines is `finished_with_failures`. On reopening, Web offers to draw the failed lines; `interrupted` and `lease_expired` retain the interrupted-batch resume notice. When a failure report offers to retry the same run, the duplicate notice is hidden.
+
+The response carries no autonomous refinement runs (`autonomous_runs`, `executions[].autonomous_run_id`); the feature was removed on 2026-11-13.
+
+Description-batch resumption checks the registered original plan and settings against saved works with the same batch ID and does not resend saved lines. Resume is not offered while a drawing is active or uncertain. An image folder must be picked again; its submitted order, kept in the browser's localStorage, is reconciled with saved works before resumption. Losing localStorage loses that reconciliation. Older unregistered batches retain the history-based fallback.
+
+With `batch_run_id`, `GET /api/history` returns only the caller's own works from that batch. Without it, the readable scope is unchanged.
+
+Rendering, history redraws, and account administration retain their 4xx responses for invalid input or conflicts. Unexpected internal failures return 500 (or 502 for model calls and similar operations). Exception types, contents and tracebacks are omitted from responses and checked in the logs, regardless of `INKU_ENV`.
 
 ### 12.11 The Intermediate Filter (Formerly Stage 1.5)
 
@@ -2471,21 +2474,21 @@ shared pipeline while keeping their existing public entry points, and saved
 compact Score replay has passed on Linux.
 
 This shared-compiler subset delivers direct and flat-Macro angles for
-circle, ellipse, cloudform, and square through the shared lowerer to actual
+circle, ellipse, cloudform, square, triangle, and polygon through the shared lowerer to actual
 `Score.rotation`. Square uses the same angle resolver for direct and flat Macro
 Emit input. Only numeric placement must fit the rotated declared rectangle;
 named placement adds no must-fit check.
 
-The same shared-compiler subset delivers finite two-step thinness from direct and flat
+The same shared-compiler subset delivers finite four-step thinness (`extra_fine` / `fine` / `thick` / `extra_thick`, §13.4) from direct and flat
 Macro Emit input to actual `Instruction.thinness`, and binds explicitly declared thinness and size
 parameters through §4.6.
 
 
 Full-width and half-width use 100% and 50% of the canvas width before rotation. Their reference dimension is line length, open-arc chord length, the base outline width of a closed shape, or declared cloudform width. Uniform scaling preserves the shape and aspect ratio. Rotation and stroke variation do not trigger another width measurement or force edge contact or repositioning. Ordinary DDL and declared flat Macro Emit `proportion_width_extent` fields use the same size resolver.
 
-Semicircle is an upward open semicircle; waxing bulges right and waning left. Crescent is the thin closed filled moon shown in the saijiki, never a single open arc. Score 0.2.0 represents it with `primitive: arc`, `arc_form: crescent`, `center`, and `size`. Its reference is the saijiki's three cubic Bezier curves, sized by their actual bounds. An absent `arc_form` retains legacy open-arc meaning and canonical bytes, and saved Score 0.1.0 remains readable. Position, rotation, and bounds use the shared renderer. Endpoint-only connected/touching relations reject the closed crescent with a diagnostic.
+Semicircle is an upward open semicircle, and crescent is the thin closed filled moon shown in the Saijiki, never a single open arc (in Saijiki v4 both belong to `forms`; v3's `waxing` bulging right and `waning` bulging left were retired in v4 and are handled as rotated semicircles for saved compatibility and migration). Score 0.2.0 represents crescent with `primitive: arc`, `arc_form: crescent`, `center`, and `size`. Its reference is the Saijiki's three cubic Bezier curves, sized by their actual bounds. An absent `arc_form` retains legacy open-arc meaning and canonical bytes, and saved Score 0.1.0 remains readable. Position, rotation, and bounds use the shared renderer. Endpoint-only connected/touching relations reject the closed crescent with a diagnostic.
 
-The shared grammar projection of filling the plan does not use an arc-form term in the saijiki proportions as an independent head; it attaches the term as an accepted noun modifier immediately before its corresponding arc head. This projection only explains the existing proportion surfaces and `arc_form` applicability; it changes no vocabulary, recognition, lowering, or rendering behavior.
+For legacy arc-form modifiers that lived under `proportions` before Saijiki v4, the shared grammar projection retains a compatibility rule attaching them as noun modifiers immediately before an arc head (in Saijiki v4, `proportions` holds only `tall`, `wide`, `full_width`, and `half_width`, while `semicircle` and `crescent` belong to `forms`).
 
 Overlapping size specifications retain all original candidates. The resolver independently computes their physical reference dimensions and chooses the smaller extent, scaling the original shape once without multiplying relative size into explicit size a second time. Equal duplicates also produce an error. `ConflictingSizeSpecifications` records candidate and effective extents; its `Recovered` disposition draws the shape under both Stop and Continue. This exception applies only to size overlaps, not shape incompatibility, unsupported attributes, or source/lock integrity failures. The normal Server, Web, and Android paths use this shared compiler-to-Score-and-diagnostics route; Python and Kotlin are host bindings and own no separate meaning branch.
 
@@ -2534,8 +2537,21 @@ generation. The history of reducing seven variation axes to one lives in
 The Renderer performs a validated JSON Score into SVG. It realizes coordinates,
 materials, sway, primitives, texture, and canvas ratio without inventing visual
 content absent from Score. The current authority is the platform-independent
-Rust `inku-render` core (Render Engine 66); Python and Android are hosts that
-pass resolved options into the same core. Native rasterization belongs to the
+Rust `core/crates/inku-render` core; Python, Apple, and Android are hosts that
+pass resolved options into the same core. The thin `render_engines/default/adapter.py`
+bundles a validated Score and resolved options into one canonical JSON request,
+calls the `inku-render-python` CPython wheel once, and receives SVG and metadata
+together; `renderer.py` is a compatibility facade for existing Server callers
+that need SVG only, not a second renderer. Android resolves Score, canvas, color
+map, profile, and seed in its Kotlin host and calls the thin `inku-render-android`
+JNI with the same coarse request. Inside the Rust core, dependencies flow in one
+direction from host-neutral request/output types and the coarse `render` boundary
+through deterministic seeds, performance planning, arrangement/placement/relation,
+pure geometry, mark/stroke/surface/support, ground/presence layer/color resolution,
+and SVG output—with no host SDK or Python runtime dependencies. There is no
+Engine 40 Python implementation or runtime fallback (past Engine 40 corpora are
+retained only as historical evidence), and Android has been integrated since
+Engine 42 with no fallback to a Kotlin renderer. Native rasterization belongs to the
 separate `inku-svg-raster` boundary; on Android it draws history thumbnails,
 PNG export and images for the LLM. Android shows the drawing screen, full
 screen, instruction editor and refinement/comparison candidates through the
@@ -2560,6 +2576,10 @@ The settings for reading an SVG (default font Liberation Serif at size 16, dpi 0
 Shared Rust owns Score structure and meaning. Python retains saved-format read compatibility, including finite actions such as a warned drop of an invalid legacy relation. Hosts must not add a visual event, composition anchor, density floor, or accent shape.
 Compatibility exceptions for replaying old works are limited to those needed to keep them drawable (the author's decision, 2026-10-06). Retire host-side clamping of Score `at.region` to 0–1 and reordering of its bounds to preserve the old Server's appearance. Saved bounds reach the shared Renderer unchanged, including versionless Scores and editions before 0.10. Stored Score and SVG remain unchanged; replay does not promise byte-identical SVG or an identical appearance to the old Server's replay. Keep ordinary DDL numeric-range validation, the shared Renderer's performance-time coordinate resolution, necessary saved-format reading compatibility, and resource limits.
 Renderer sway is bound to `render_seed` and does not alter canonical Score.
+
+**Legacy `Score.presence` is retained as a storage format.** The renderer can still perform presence kind, strength, center of gravity, symmetry, gaze pressure, flock behavior, and contour density converted from human figures, faces, animals, or flocks by the legacy Stage 2 / coerce path. New works do not implicitly add presence from descriptions. When present, the renderer materializes presence as faint arcs, edge-shifted focus, asymmetric spacing, and contour-density pressure, avoiding fixed silhouettes such as stick figures, head-and-torso pairs, wing/tail marks, or identical oval rings.
+
+The primitive vocabulary includes `polygon` for polygonal forms. Separate pentagon or hexagon primitives are not added—polygonal intent is represented by `polygon` with `sides=5-8`. Motion energy is expressed through paths, rotation, diagonal placement, wave trajectories, and asymmetry rather than simply multiplying count or density.
 
 SVG export has four profiles:
 
@@ -2964,10 +2984,10 @@ The Saijiki carries a category called ゆらぎ (movements).
 
 | Dimension | Vocabulary |
 |---|---|
-| amplitude | 細かく, 大きく |
+| amplitude | 小さく, 大きく |
 | frequency | 小刻みに, ゆるやかに |
 | quality | 揺れる, 波打つ |
-| spread | にじみ |
+| spread (under `さばき` in Saijiki) | にじみ |
 
 **English, movements:**
 
@@ -2976,9 +2996,9 @@ The Saijiki carries a category called ゆらぎ (movements).
 | amplitude | narrowly, broadly |
 | frequency | tightly, loosely |
 | quality | swaying, undulating |
-| spread | bleeding |
+| spread (under `handling` in Saijiki) | bleeding |
 
-`bleeding` is the single movement word and delivers independent `ink_spread:"bleed"`.
+In Saijiki v4, `bleeding` (`にじみ`) lives under `handling` (`さばき`), and is delivered independently as the `spread` dimension (`ink_spread:"bleed"`) inside the compiler and Macro `variation` category.
 Display and Editable apply it after combining the contour and surface marks.
 Compat preserves the marks, omits ink spread, and reports `texture_degraded`.
 It combines with Wave, Perlin, and the stipple surface, but does not add Perlin by itself
@@ -2992,12 +3012,12 @@ In the shared compiler, ordinary DDL and declared flat Macros use one resolver. 
 
 ### 13.7 Sway from Phenomena: the Nature Plugin
 
-`Nature.leaves` connects seven bundled MacroDefinition v1 motifs — young leaves,
+`Nature.leaves` connects seven bundled MacroDefinition v2 (`inku.plugin-package.v2`) motifs — young leaves,
 undergrowth, summer leaves, autumn leaves, fallen leaves, withered grass, and
 withered leaves — from the shared catalog through the ordinary lock / expansion
 boundary. Definitions emit core meaning from closed typed parameters, bounded
 repeat, typed transforms, and deterministic bounded vary; they write neither raw
-Score fields nor renderer instructions or noise algorithms. Server and Android
+Score fields nor renderer instructions or noise algorithms. Server, Apple clients, and Android
 use the same catalog for resolution and display.
 
 This connection does not provide an external code runtime loader or an official
@@ -3117,7 +3137,7 @@ where the contour stroke continues into the next edge.
 - `white`: coarse, noise-like scatter
 
 Explicit sway in the shared compiler always uses `dimensions=["position_x","position_y"]`.
-Line uses its existing perpendicular performer; Arc and circle / ellipse / square / cloudform
+Line uses its existing perpendicular performer; Arc and circle / ellipse / square / cloudform / triangle / polygon
 use their existing inward/outward contour consumers. Short-line thresholds, noise, seeds,
 geometry, placement, angle, thinness, material, and relation endpoint contracts remain unchanged.
 Point and unsupported shapes reject explicit variation.
@@ -3193,8 +3213,8 @@ Stored-work display and export do not retroactively apply the generation setting
 
 #### How a stated count is treated (v2.7.6)
 
-In canonical meaning, a stated count remains lossless symbolic intent. The Step
-11 pure ceiling preflight runs before expansion, allocation, or any other
+In canonical meaning, a stated count remains lossless symbolic intent. The pure
+resource-ceiling preflight runs before expansion, allocation, or any other
 O(count) materialization. Even a value such as `u32::MAX` is not clamped or
 silently rewritten to a representative count. A standalone primitive
 materializes only the safe source-ordered prefix and diagnoses the remainder;
@@ -3202,8 +3222,8 @@ only a structurally indivisible rejected unit performs zero allocation and zero
 materialization.
 
 The following records compatibility behavior in the existing Score / coerce
-path. It does not redefine the symbolic intent above, and the runtime state
-before the Step 11 cutover is not the new semantic canon.
+path. It does not redefine the symbolic intent above, and legacy runtime
+compatibility behavior is not the new semantic canon.
 
 | Request | Treatment |
 |---|---|
@@ -3305,7 +3325,7 @@ The description:
 **The first phase (writing the instructions) produces normalized DDL, in the form the corpus uses:**
 
 ```
-鉛筆の破線の横線を縦に三本並べる。線は細かく揺れる。
+鉛筆の破線の横線を縦に三本並べる。線は小さく揺れる。
 (line up three horizontal dashed pencil lines vertically. the lines sway narrowly.)
 ```
 
@@ -3416,7 +3436,7 @@ a region fill. When `surface` is given, no material fill is produced (a fill is
 the material's default way of filling; `surface` is an explicit printmaking
 expression).
 
-**`surface.texture="grain"` lays its tool-made marks in one `<pattern>` tile as large as the face's bounding box (widened by the marks' reach) and fills the closed contour itself, the carrier path, with it (render engine 90; before, a fixed tile of 0.08 units repeated, and its period showed as a lattice).** The tile does not repeat. Logical mark count follows the density, the count per area the fixed tile held (three per 0.08-unit square by default), and the face's size. Each face defines twelve mark shapes and places them, turned, with `<use>`. It adds neither a `filter` nor a `clipPath`, so all three SVG profiles carry the same grain structure. **⚠ v2.13.20 (ddl engine 18) added one exception**: `surface.texture="solid"`
+**Historical record (render engine 90; superseded by engine 104's `feTurbulence` procedural paper-grain filter in §13.5): `surface.texture="grain"` laid its tool-made marks in one `<pattern>` tile as large as the face's bounding box (widened by the marks' reach) and filled the closed contour itself, the carrier path, with it (before engine 90, a fixed tile of 0.08 units repeated, and its period showed as a lattice).** The tile did not repeat. Logical mark count followed the density, the count per area the fixed tile held (three per 0.08-unit square by default), and the face's size. Each face defined twelve mark shapes and placed them, turned, with `<use>`. Because it added neither a `filter` nor a `clipPath`, all SVG profiles at that time carried the same grain structure (currently there are four profiles including `live`, and `compat` remains filter-free). **⚠ v2.13.20 (ddl engine 18) added one exception**: `surface.texture="solid"`
 names the material's default way of filling itself, so it goes to the fill layer
 rather than the printmaking layer. All nine *omote* quality words are now values
 of `surface.texture`, and the asymmetry where only a fill went to `filled` is
@@ -3951,18 +3971,20 @@ picture.
 
 ### 15.1 Axes of Development
 
-**Main axis**: web UI (browser) + Python FastAPI + LLM providers selected per
-stage (§12.5)
+**Main axis**: web UI (browser) + Python FastAPI + LLM providers (with drawing and Vision model selection, §12.5)
 
 - the reasons: speed of development, ease of demonstration, room to grow
-- development happens on the Mac; sustained-load testing runs in a dedicated
-  test container on the deployment host (§22)
+- development happens on the Mac; sustained-load testing runs in dedicated Linux
+  test containers (§22)
 
-**Complementary axis**: a native Android app (verified on a Pixel 9) +
+**Complementary axis (Apple clients)**: native SwiftUI apps (macOS / iPadOS / iOS, `apple/`, canonical: `apple/SWIFT_SPEC.md`)
+
+- standalone apps requiring no server, calling the shared Rust core through UniFFI; distributed for macOS as a signed and notarized `.dmg` (versioned independently in `apple/VERSION`)
+
+**Complementary axis (Android client)**: a native Android app (verified on a Pixel 9) +
 LiteRT-LM (Gemma 4 E2B)
 
-- a port that follows the server as canonical, tracking the render engine
-  version by version (the current state is in `android/ANDROID_SPEC.ja.md`)
+- a port that follows the server as canonical, calling the shared Rust core through JNI (the current state is in `android/ANDROID_SPEC.md`)
 - kept as the "it runs on a local LLM too" point of difference
 - the Android application version is maintained independently in `android/VERSION`
 
@@ -3982,14 +4004,11 @@ The version history preserves past records. Current version, identity, reference
 
 ## 16. Licensing
 
-The intended license direction is:
+**MIT License** (Copyright 2026 Shinichiro Oikawa)
 
-- core DDL specification: permissive license such as CC0 or MIT
-- reference implementation: MIT or Apache-2.0
-- Saijiki vocabulary data: CC BY or CC BY-SA, if community contribution begins
-
-The language should remain reusable by other implementations while preserving
-the reference implementation as one concrete path.
+- aligns with the "usable by anyone" concept
+- prioritizes adoption and spread of the project
+- leaves room for a future dual-license transition if needed
 
 ---
 
@@ -4035,7 +4054,7 @@ Different composition seeds may select the same corner. Source, canonical meanin
 selected corner; the existing Renderer render seed chooses its anchor within that region.
 One rational policy table converts to Score f64 only at the final boundary.
 The policy ID stays unchanged while its content digest changes; this does not introduce a semantic schema version.
-Unspecified position remains unsupported; named/numeric conflicts and numeric must-fit remain enforced.
+Unspecified positions are not backfilled; named/numeric conflicts and numeric must-fit remain enforced.
 
 Numeric ranges (DDL Spec 15, DDL engine 52): a position may be written as a range of canvas fractions.
 
@@ -4062,7 +4081,7 @@ Numeric angles (DDL Spec 22, DDL engine 66; 2026-10-20, stage B-4a): the angle a
 
 - Form: Japanese writes 「回転A度」 (`画面の横0.5、縦0.5の位置に、一辺0.1の回転30度の赤い四角を1個置く。`), and English writes `rotated A degrees` (or `degree`; `place one red square side length 0.1 rotated 30 degrees at horizontal 0.5, vertical 0.5.`). Like a numeric range or segment, it is read as one lexeme before the words, so its whole number is not read as a count. Japanese writes it at the head of a phrase or after 「の」, 「、」 and the like, joined to the shape with 「の」; English writes it after the noun, as a numeric size, in any letter case. 「回転」 or `rotated` without a number is still the angle word whose angle the seed chooses.
 - Values: a whole or decimal number (up to six decimal places; Japanese also reads full-width digits and decimal points), with no sign and no fraction, from 0 up to but not including 360. Otherwise the angle is `invalid_numeric_angle` (blocking).
-- Meaning: the Score's `rotation` becomes A degrees (clockwise, y down, as the Score turns marks). It turns every mark of its sentence (one mark, a row, a tile or a scatter). A waxing or waning arc adds its 90 or 270 degrees on top, as with an angle word. The meaning's `numeric_angle` is `{"degrees":an exact rational,"sense":"clockwise"}`; a sentence without one keeps its meaning and provenance bytes and their digests. A numeric angle on a mirrored sentence is treated as an angle word there.
+- Meaning: the Score's `rotation` becomes A degrees (clockwise, y down, as the Score turns marks). It turns every mark of its sentence (one mark, a row, a tile or a scatter). A legacy waxing or waning arc (saved compatibility) adds its 90 or 270 degrees on top, as with an angle word. The meaning's `numeric_angle` is `{"degrees":an exact rational,"sense":"clockwise"}`; a sentence without one keeps its meaning and provenance bytes and their digests. A numeric angle on a mirrored sentence is treated as an angle word there.
 - Unsupported uses and conflicts: a point takes no angle (`unsupported_angle_for_primitive`). With an angle word, or written twice, it is `conflicting_angles`. One line or free line between two points has its direction from them, so it is `numeric_segment_conflict` there. On a Macro caller it is `unbound_macro_caller_meaning`.
 - The work plan's words do not include it, and the work plan does not read a sentence with one, so, as with a numeric position, "Change the arrangement" (§12.6.3) does not choose the work again (except a layer of its laws record). The Score form is unchanged.
 
@@ -4093,12 +4112,12 @@ Important score concepts:
 - `color_hint`: optional hint used when resolving catalog colors, and the descriptive markers the renderer reads as the character of a drawing
 - `note`: optional machine-written processing annotation. It never reaches the drawing: it is outside the performance seed allowlist, and the old Stage 2 that wrote the Score was instructed never to emit it (no LLM writes the Score now). Coerce and the API record their diagnostics here so that a diagnostic can no longer be mistaken for a color description. **It is a chronological record of processing steps, not a summary of the final Score or drawing state.** A later step may supersede an earlier diagnostic while both remain recorded, so no single `note` clause is evidence of the current color, shape, or placement. It is declared second, because an optional field's fill rate rises toward the tail of the declaration order
 - `at.region`: optional normalized placement region `[x0,y0,x1,y1]` resolved by the renderer seed
-- `relation`: optional observable relation to the previous instruction: `along`, `not_touching`, `cutting`, `between`, `touching`, or `connected`; touching pins both endpoints, while connected translates only the current start to the prior end
+- `relation`: optional observable relation to the previous instruction(s), covering the 11 relations of §14.2: `along`, `not_touching`, `cutting`, `between`, `touching`, `connected`, `resting_on`, `inside`, `overlapping`, `crossing`, and `mirrored` (carried in `mirror_relations`); `touching` pins both endpoints, while `connected` translates only the current start to the prior end
 
 A count the description states outright outranks any later reading of it.
-Canonical meaning keeps the value as lossless symbolic intent. The Step 11 pure
-ceiling preflight runs before expansion, allocation, or any other O(count)
-materialization. A value such as `u32::MAX` is neither clamped nor silently
+Canonical meaning keeps the value as lossless symbolic intent. The pure
+resource-ceiling preflight runs before expansion, allocation, or any other
+O(count) materialization. A value such as `u32::MAX` is neither clamped nor silently
 rewritten to a representative count; a standalone primitive draws its safe
 source-ordered prefix and diagnoses the requested and executed counts. Threshold
 and representation behavior remaining in the current runtime is compatibility
@@ -4224,7 +4243,7 @@ In ordinary DDL, `touching` supports a current line, ordinary arc, or free line 
 
 Endpoint, tangent, and sagitta verification is performed in canvas coordinates after composing every drawing transform, including rotations on ancestor groups.
 
-This fifth relation trades the former uniform family of loose distance constraints for one exact endpoint constraint. In return, it can write closed organic contours such as a two-arc leaf without freezing performed coordinates into the Score. The deferred `continuing` candidate remains outside this version; it is reconsidered only after cloudform surface/ground expression improves.
+`touching` (introduced as the fifth relation; six further relations were added later, bringing the total to 11 in §14.2) trades the former uniform family of loose distance constraints for one exact endpoint constraint. In return, it can write closed organic contours such as a two-arc leaf without freezing performed coordinates into the Score. The deferred `continuing` candidate remains outside this version; it is reconsidered only after cloudform surface/ground expression improves.
 
 The system treats the DB history record as the source of truth.  SVG, JSON
 files, PNG files, and other artifacts are derived outputs.
@@ -4344,11 +4363,12 @@ recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ## 20. Modes
 
-For invalid sway in the shared typed compiler, Stop returns no new Score.
-Continue omits the original instruction, malformed Emit, or undeclared caller invocation
-at its existing unit, preserving owner, reason, and actual disposition. Sway does not add
-a new field-level recovery unit. Integrity failures stop both modes. The normal Server and
-Web use this compiler and persistence path.
+For invalid sway in the shared typed compiler, both legacy Stop and Continue omit
+the original instruction, malformed Emit, or undeclared caller invocation at its
+existing unit with diagnostics and return the remaining Score, preserving owner,
+reason, and actual disposition. Sway does not add a new field-level recovery unit.
+Integrity failures or total omission stop both modes. The normal Server and Web
+use this compiler and persistence path.
 
 ### Single Drawing
 
@@ -4577,16 +4597,9 @@ and saves a new work with the current document and authority, leaving the old
 work's text and saved drawing intact. Works without a body can still display
 and replay their saved Score/SVG.
 
-A fresh Server DB uses schema registry v7 `draw_options_history`. Startup makes
-a verified snapshot (`migration-backups/<stem>-pre-v7-<ns>.db`) of an existing v4
-`single_history_ddl`, v5 `image_input_provenance` or v6 `all_works_in_history`
-database, then in one transaction adds the nullable `image_provenance` and
-`image_ddl` (from v4 only) and the nullable `draw_route`, `sketch_requested` and
-`composition_requested` columns that record how a work was requested; before v6 it
-also turns `lineage_only` works and nodes into `normal` and `active`. Existing
-rows keep NULL.
+A fresh Server DB uses schema registry v10 `remove_legacy_history_fts` (following v7 `draw_options_history`, v8 `work_title_history` added the work-title column, v9 `history_search_text` added the normalized search column, and v10 removed the legacy FTS tables). Startup makes a verified snapshot (`migration-backups/<stem>-pre-v<n>-<ns>.db`) of an existing v4–v9 database, then upgrades sequentially to v10 in one transaction (from v5 or earlier it also turns `lineage_only` works and nodes into `normal` and `active`, and existing rows retain NULL or specified initial values in added columns).
 Ordinary startup still refuses old two-text databases with a manual-migration reason.
-After migration it checks the retired column's absence, origin and image record columns, registry, and FTS. Rollback to
+After migration it checks the retired column's absence, origin, image record, search columns, and registry consistency. Rollback to
 an older release restores the pre-migration database and old code together. Old
 backups are restored only into an explicit copy with the original retained. See
 [the migration entry and guards](persistence/README.md#manual-server-migration).
@@ -4716,8 +4729,8 @@ settings stay with `admins`.
 
 **A group-aimed share the work carries itself (v2.13.36).**  The third entrance to the
 visibility scope.  **When the works to be shown are a set rather than a list, the ACL has
-to be written row by row** — and in fact `history_acl` in production holds 0 rows to this
-day.  **The shape follows a Linux filesystem**: the owner is `user_id`, the group is
+to be written row by row** — in real usage as of v2.13.36, sharing demand was
+primarily group-based rather than per-row ACLs.  **The shape follows a Linux filesystem**: the owner is `user_id`, the group is
 `share_group_id`, and the read bit is `for_share`.  **Nothing corresponding to world is
 created** (author's ruling, 2026-08-17; "anyone may read" is a decision to publish outside
 the organisation, not something to add alongside a flag).  **A work is readable only when
@@ -4886,8 +4899,8 @@ Android shares this logical contract but never opens the Server database. For
 the Room v1–9 to v10 transition, a coordinator runs before the normal Room
 singleton, deletes only v1–9 database and journal files plus derived
 thumbnails, and creates a fresh v10 database. Downloaded model files outside
-SQLite remain. Existing v10–v14 is kept (v10–v13 are upgraded to the current
-v14 by explicit Room migrations); a version newer than v14, non-empty v0, and
+SQLite remain. Existing v10–v18 is kept (v10–v17 are upgraded to the current
+v18 by explicit Room migrations); a version newer than v18, non-empty v0, and
 unreadable databases fail without changing database, thumbnail, or model
 bytes. There is no generic destructive fallback after v10: a later change
 needs an explicit Room migration or a new author ruling.
@@ -4956,30 +4969,27 @@ goes without a scope.** Admin status responses include `stage_execution` with St
 queue limit, and submitted/completed/failed/timed_out/rejected counters.
 
 Operational details for the author's local server are intentionally not part of
-this public specification. They are consolidated in the untracked `AGENTS.md`
-or in private internal documentation outside the product repository.
+this public specification. They are consolidated in private internal documentation
+outside the product repository.
 
 The application is developed on macOS. **Checks that hold the CPU -- the whole
 suite, a whole perturbation sweep, rebaking the reference corpora, rasterizing,
-benchmark runs, and the port's JVM tests -- are run in test-only containers on
-the deployment host** (one image per toolchain)
-(`AGENTS.md` carries the procedure). Source is still synced with rsync and
-verified on the deployment host after a systemd service restart. Production
-Docker Compose images are verified at milestones such as release candidates
-rather than rebuilt for every ordinary source change. **The test container and
-the release image are not the same image**: the release image is built without
-the test dependencies (`uv sync --frozen --no-dev`), so the test container is
-that same base with the dev group added. What a measurement there may claim is
-"on the same footing as the release image", never "in the release image".
-**Frozen output -- the reference corpora and the port's reference fixtures -- is
-baked on the same Linux the release runs on**. Before render engine 101,
-macOS libm and glibc disagreed by one ULP on sin/cos/hypot, and values that sat
-outside the quantisers split there. From engine 101 the core computes its
-transcendental functions with the pure-Rust libm (`libm` 0.2.16, through
-`inku_score::math`), so the core's output no longer depends on the host's C
-library (computation outside the core, such as in Python, is not covered). The
-rule to bake on Linux continues. Git is used for source history, not as a file exchange mechanism with the
-local server.
+benchmark runs, and the port's JVM tests -- are run in dedicated Linux test-only
+containers** (one image per toolchain). Production Docker Compose images are
+verified at milestones such as release candidates rather than rebuilt for every
+ordinary source change. **The test container and the release image are not the
+same image**: the release image is built without the test dependencies
+(`uv sync --frozen --no-dev`), so the test container is that same base with the
+dev group added. What a measurement there may claim is "on the same footing as
+the release image", never "in the release image". **Frozen output -- the
+reference corpora and the port's reference fixtures -- is baked on the same
+Linux the release runs on**. Before render engine 101, macOS libm and glibc
+disagreed by one ULP on sin/cos/hypot, and values that sat outside the
+quantisers split there. From engine 101 the core computes its transcendental
+functions with the pure-Rust libm (`libm` 0.2.16, through `inku_score::math`),
+so the core's output no longer depends on the host's C library (computation
+outside the core, such as in Python, is not covered). The rule to bake on Linux
+continues.
 
 **The record of each engine version moved to the [render engine history](docs/spec/render-engine-history.md) on 2026-07-28.**
 The version history preserves past records. Current version, identity, reference-corpus, preservation, and PNG rules are in §2.1; new changes belong in [CHANGELOG.md](CHANGELOG.md).
@@ -5017,7 +5027,7 @@ output JSON records paths, SVG bytes and SHA256, separate build and render times
 checkout provenance with Git HEAD/dirty state when available, and comparisons.
 It does not save or change history, or change the render engine version.
 
-Choose the drawing model with `--stage1-provider` / `--stage1-model`; the CLI sends the same values for every send. `--stage2-provider` / `--stage2-model` are retired, and the completion-model keys (`stage2_*`) in the configuration file are neither read nor written.
+Choose the drawing model with `--stage1-model` (in `provider:model` form); the CLI sends the same value for every send (`--stage1-provider` is used for summary display and saving configuration, and is not sent directly to the API). `--stage2-provider` / `--stage2-model` are retired, and the completion-model keys (`stage2_*`) in the configuration file are neither read nor written.
 
 `inku-cli paint` and `inku-cli batch` support `--input-mode paint|ddl`.
 The default `paint` mode sends natural-language input to `/api/paint` and runs
@@ -5118,10 +5128,10 @@ inku-lang/                 # github.com/oikawas/inku-lang
 ├── shared/                            # the analysis package the server and CLI share (inku_analysis)
 ├── core/                              # shared Rust core (DDL compiler / render engine / score / SVG raster)
 ├── persistence/                       # logical SQLite persistence contract for Server, Android, and Swift
-├── apple/                             # macOS-first SwiftUI/shared-Rust/GRDB client foundation
+├── apple/                             # SwiftUI / shared-Rust / GRDB clients for macOS / iPadOS / iOS
 ├── docs/                              # published documents (architecture / spec / guide / history / i18n)
-├── manual/ja|en/                      # the user manual (eight Japanese/English pairs)
-└── android/                           # the native Android implementation (canonical: android/ANDROID_SPEC.ja.md)
+├── manual/ja|en/                      # the user manual (nine Markdown files per language, plus templates)
+└── android/                           # the native Android implementation (canonical: android/ANDROID_SPEC.md)
 ```
 
 The **current values** of the module layout, the API routes, the CLI
@@ -5132,7 +5142,7 @@ These are canonical instead:
   validation thresholds: the **reference dump** (`GET /api/reference` /
   `inku-cli reference --md`, a machine-generated mirror of the implementation
   tables)
-- API routes: `server/src/inku_server/api_core/routers/` (thirteen FastAPI route
+- API routes: `server/src/inku_server/api_core/routers/` (twelve FastAPI route
   definition files) and `server/src/inku_server/api.py` (assembling `app`,
   the middleware, and `include_router`)
 - CLI subcommands: `inku-cli --help` and `manual/en/cli-reference-for-ai.md`

@@ -160,22 +160,46 @@ Generating one picture invokes the LLM **multiple times** depending on your mode
 | Optional extra (auto work title) | **+1 call** | Automatic work title generation (off by default, prose only) |
 | **Manual DDL edits, catalog switches, layout redraws, replays** | **0 calls (free)** | Compilation and rendering run deterministically in the local Rust core |
 
-#### Approximate Cost per Drawing (Reference Only)
+#### Approximate Cost per Drawing (Reference Estimates, 2026-12-02)
 
-The ranges below are reference measurements recorded in the bundled catalog (`core/crates/inku-pipeline/data/model_catalog.json`, as of November 2026) per LLM drawing:
+The figures below are **per-drawing cost estimates** calculated from measured token usage on 2026-12-02 across two descriptions (narrative and geometric, one run each) under the default full options (**In words, Sketch from life on, composition on, auto color catalog, no retries**) using each provider's published standard short-context rates (these are estimates from official pricing, not billed amounts).
 
-| Model Tier | Examples in Catalog | Reference Cost per Drawing (USD) | Reference Vision Cost (1 Image) |
-|---|---|---|---|
-| **Lightweight / fast** | `gpt-6-luna`, `gemini-3.5-flash-lite`, `claude-haiku-5-5` | approx. **$0.0006 – $0.003** | approx. $0.0001 – $0.0006 |
-| **Standard / mid-tier** | `gemini-3.8-flash`, `gpt-6.1-sol`, `claude-sonnet-5-5` | approx. **$0.008 – $0.03** | approx. $0.001 – $0.005 |
-| **Flagship / large** | `gemini-3.1-pro-preview`, `claude-opus-5-5` | approx. **$0.04 – $0.08** | approx. $0.007 – $0.012 |
-| **Sign in with ChatGPT** | Plan-offered models | **No per-token API charge** (uses ChatGPT plan allowance) | Same |
-| **Local LLM** | Ollama / MLX / LiteRT-LM | **No API charge** (local hardware and power only) | Same |
+| Model Tier | Representative Models | Reference Estimate per Drawing (USD) |
+|---|---|---|
+| **Lightweight / fast** | `Luna 6` ($0.0102), `Haiku 5.5` ($0.0153) | approx. **$0.01 – $0.02** |
+| **Standard / mid-tier** | `Terra 6.1` ($0.0418), `Hydrogen 4` ($0.0684–$0.1004), `Sol 6.2` ($0.1531), `Carbon 4` ($0.1225–$0.2215), `Neon 4` ($0.2295–$0.2858), `Sonnet 5.5` ($0.2783) | approx. **$0.04 – $0.29** |
+| **Flagship / top-tier** | `Opus 5.5` ($0.4750), `Astra 6.2` ($0.5224), `Fable 5.2` ($1.1205) | approx. **$0.48 – $1.12** |
+| **Free-tier model (Gemini API)** | `Gemma 4 31B` | **$0.0000** (subject to free-tier terms and limits) |
+| **Sign in with ChatGPT** | Plan-offered models | **No per-token API charge** (uses ChatGPT plan allowance) |
+| **Local LLM** | Ollama / MLX / LiteRT-LM | **No API charge** (local hardware and power only) |
+
+<details>
+<summary>Per-model reference estimates per drawing (2026-12-02 survey, 12 models)</summary>
+
+| Provider | Model | Official Rate (input / output / cached, USD / 1M tokens) | Estimate per Drawing (USD) |
+|---|---|---|---:|
+| OpenAI API | `Luna 6` | 0.1 / 0.5 / 0.01 | $0.0102 |
+| OpenAI API | `Terra 6.1` | 1 / 5 / 0.05 | $0.0418 |
+| OpenAI API | `Sol 6.2` | 2 / 10 / 0.1 | $0.1531 |
+| OpenAI API | `Astra 6.2` | 8 / 40 / 0.4 | $0.5224 |
+| Anthropic | `Haiku 5.5` | 0.1 / 0.5 / 0.01 | $0.0153 |
+| Anthropic | `Sonnet 5.5` | 2 / 10 / 0.1 | $0.2783 |
+| Anthropic | `Opus 5.5` | 4 / 20 / 0.2 | $0.4750 |
+| Anthropic | `Fable 5.2` | 8 / 40 / 0.2 | $1.1205 |
+| Google Gemini | `Gemma 4 31B` | 0 / 0 / 0 | $0.0000 |
+| Google Gemini | `Hydrogen 4` | 1.5 / 7.5 / 0.075 | $0.0684–$0.1004 |
+| Google Gemini | `Carbon 4` | 4 / 20 / 0.2 | $0.1225–$0.2215 |
+| Google Gemini | `Neon 4` | 3 / 15 / 0.15 | $0.2295–$0.2858 |
+
+Pricing sources: [OpenAI Pricing](https://developers.openai.com/api/docs/pricing?latest-pricing-expanded=true&site_locale=en) / [Anthropic Pricing](https://platform.claude.com/docs/en/about-claude/pricing) / [Google Gemini Pricing](https://aistudio.google.com/docs/pricing) (standard short-context rates as of 2026-12-02).
+
+</details>
 
 > **Important Cost Precautions**
-> - Figures above are reference measurements from the repository catalog. **Always check each provider's current official pricing page for up-to-date rates.**
-> - Actual costs can be higher when retries occur (up to 4 attempts per stage by default), when using high-reasoning models, or when enabling sketch, composition, automatic titles, or long prompts.
-> - **Before running a batch or demo loop, draw a single test work first** to check spend and latency (for example, 50 drawings on a flagship model can total several US dollars).
+> - Figures above are reference estimates from official pricing, **not billed amounts**. Always check each provider's current official pricing page for up-to-date rates.
+> - Ranges for Gemini models represent bounds across stages where cached-input counts were not recorded (all-cached vs. all-regular input). Requests for which the API did not report token counts are excluded from these estimates. Claude cache-write charges and Gemma free-tier conditions are also excluded.
+> - Actual costs can be higher when retries occur (up to 4 attempts per stage by default), when using high-reasoning models, or when enabling automatic titles or long descriptions.
+> - **Before running a batch or demo loop, draw a single test work first** to check spend and latency (for example, 50 drawings on a flagship or top-tier model can reach **$25–$55**).
 > - To prevent unexpected bills, **configure monthly spend limits in each provider's billing console** and set **rate limits (RPM / TPM / RPD)** inside inku's model settings.
 > - Once you have a first draft, editing DDL by hand, switching color catalogs, or redrawing placement incurs **zero additional API cost**.
 

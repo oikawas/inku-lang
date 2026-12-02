@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Server: once at startup, before it serves requests, fills the drawing route `read_and_draw` for saved works that have a reading record (`description_ddl`) but no recorded route (works read and drawn before the route column existed). It runs once (marker `draw_route_backfill_v1`); other works and columns are unchanged.
-
 - Swift: ChatGPT availability check failures are reported as provider failures with diagnostics during drawing.
 
 - Swift: reduced repeated work when loading works, grouping the library by description, and sending drawing requests.
@@ -911,6 +909,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.463 (2026-12-03 / Build 1539)
+
+- Server: once at startup, before it serves requests, fills the drawing route `read_and_draw` for saved works that have a reading record (`description_ddl`) but no recorded route (works read and drawn before the route column existed). It runs once (marker `draw_route_backfill_v1`); other works and columns are unchanged.
 
 ## v2.15.462 (2026-12-03 / Build 1538)
 

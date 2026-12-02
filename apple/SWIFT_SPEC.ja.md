@@ -1380,6 +1380,8 @@ provider requestの開始前にpending claimを保存し、旧responseが取消�
 
 DB v9 は effect ごとの snapshot と保存 payload の全文を SHA-256 digest に置き換え、ACK と revision を保つ。再試行は digest と ACK を照合する。移行時、保存記録が一つもない失敗・停止した実行の snapshot と描画ログは削除する。v9 未満の DB は開かず、backup も復元できない。VACUUM は transaction 外で一度だけ行い、空き容量が不足すれば状態に表示して次回起動時に再試行する。
 
+v9 以上の DB を移行する前に検査済み backup を1本作り、成功後は新しい命名の backup と移行報告を最新の1組だけ残す。失敗した移行の backup と報告は消し、以前の命名で保存された backup と報告には触れない。
+
 保存作品の選択・再読出しは保存DDL、Score、canonical SVGをそのまま使い、compileや描画を起動しない。明示的な再演奏は保存Scoreと保存時のpolicy／clip／optionsを検証して共通`renderSaved`を呼び、新しい作品と系譜childを保存する。元の作品は書き換えず、描画contextが欠けている作品へ推測したpolicyを補わない。現在のUIは保存optionsのまま再演奏する。
 
 ### backupとrestore

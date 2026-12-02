@@ -2,10 +2,32 @@ import Foundation
 import CryptoKit
 import GRDB
 import InkuCore
+import SQLite3
 import Testing
 @testable import InkuPersistence
 
 struct SavedContextBodiesTests {
+    @Test func v13MigrationBackupAndFailedMigrationCleanup() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("inku-v13-backup-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("works.sqlite")
+        _ = try InkuDatabase(url: url, migrationLimit: 13)
+        var handle: OpaquePointer?
+        #expect(sqlite3_open(url.path, &handle) == SQLITE_OK)
+        defer { sqlite3_close(handle) }
+        #expect(sqlite3_exec(handle, "BEGIN IMMEDIATE", nil, nil, nil) == SQLITE_OK)
+        #expect(throws: (any Error).self) { try InkuDatabase(url: url) }
+        #expect(sqlite3_exec(handle, "ROLLBACK", nil, nil, nil) == SQLITE_OK)
+        let inspect = try DatabaseQueue(path: url.path)
+        #expect(try inspect.read { try Int.fetchOne($0, sql: "PRAGMA user_version") } == 13)
+        try inspect.close()
+        let afterFailure = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        #expect(!afterFailure.contains { $0.lastPathComponent.hasPrefix(".inku-before-migration-") || $0.lastPathComponent.hasPrefix(".inku-migration-report-") })
+        _ = try InkuDatabase(url: url)
+        let afterSuccess = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        #expect(afterSuccess.filter { $0.lastPathComponent.hasPrefix(".inku-before-migration-v13-") }.count == 1)
+    }
+
     @Test func migratesSharedBodiesAndRemovesOnlyUnreferencedBodies() async throws {
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<6 { root.deleteLastPathComponent() }
@@ -40,7 +62,7 @@ struct SavedContextBodiesTests {
         try raw.close()
         let db = try InkuDatabase(url: url)
         let reports = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-        let reportURL = try #require(reports.first { $0.lastPathComponent.hasPrefix(".inku-saved-context-v14-") })
+        let reportURL = try #require(reports.first { $0.lastPathComponent.hasPrefix(".inku-migration-report-") && $0.lastPathComponent.hasSuffix("-v14.json") })
         let report = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: reportURL)) as? [String: Any])
         #expect(report["refused"] as? Int == 1)
         let first = try #require(await db.performanceContext(workID: "first"))

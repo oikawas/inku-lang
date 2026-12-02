@@ -1380,6 +1380,8 @@ A work, its lineage node, and an optional edge are saved in one transaction. His
 
 DB v9 replaces each effect's full snapshot and save payload with SHA-256 digests while retaining its ACK and revision. Retries compare the digests and ACK. Migration removes snapshots and drawing logs for failed or stopped executions with no saved effect. Databases and backups older than v9 are no longer opened or restored. VACUUM runs once outside the transaction. If free space is insufficient, the app reports the deferral and retries at the next launch.
 
+Before migrating a v9 or newer database, the app creates one validated backup. After success it retains only the newest backup and report set under the new names. A failed migration removes its backup and reports; backups and reports under the older names are left alone.
+
 Selecting or reading a saved work uses its stored DDL, Score, and canonical SVG without compiling or rendering again. Explicit replay validates the saved Score and its attested policies, clip, and options, invokes the shared `renderSaved` boundary, and saves a new work and lineage child. It does not rewrite the source work or invent policies for a work without rendering context. The current UI replays with the saved options.
 
 ### Backup and restore

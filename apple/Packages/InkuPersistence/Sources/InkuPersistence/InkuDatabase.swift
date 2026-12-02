@@ -50,12 +50,16 @@ public actor InkuDatabase {
         self.migrationLimit = migrationLimit
         self.url = url.standardizedFileURL
         let exists = FileManager.default.fileExists(atPath: self.url.path)
+        var migrationBackup: URL?
+        let artifacts = MigrationArtifacts(directory: self.url.deletingLastPathComponent())
         if exists {
             // Inspect existing bytes read-only before enabling any writer configuration.
             let inspection = try Self.readOnlyQueue(at: self.url)
+            defer { try? inspection.close() }
             try inspection.read { try Self.validateRestore($0) }
-            if try inspection.read({ try Int.fetchOne($0, sql: "PRAGMA user_version") ?? 0 }) < 10 {
-                let backupURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-before-v10-\(UUID().uuidString).sqlite")
+            let version = try inspection.read { try Int.fetchOne($0, sql: "PRAGMA user_version") ?? 0 }
+            if version < migrationLimit {
+                let backupURL = artifacts.backup(version: version)
                 let backup = try DatabaseQueue(path: backupURL.path)
                 do {
                     try inspection.backup(to: backup)
@@ -63,28 +67,13 @@ public actor InkuDatabase {
                     try backup.read { try Self.validateRestore($0) }
                     try backup.close()
                     try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: backupURL.path)
+                    migrationBackup = backupURL
                 } catch {
                     try? backup.close()
                     try? FileManager.default.removeItem(at: backupURL)
                     throw error
                 }
             }
-            if try inspection.read({ try Int.fetchOne($0, sql: "PRAGMA user_version") ?? 0 }) < 11 {
-                let backupURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-before-v11-\(UUID().uuidString).sqlite")
-                let backup = try DatabaseQueue(path: backupURL.path)
-                do {
-                    try inspection.backup(to: backup)
-                    try backup.writeWithoutTransaction { try $0.execute(sql: "PRAGMA journal_mode = DELETE") }
-                    try backup.read { try Self.validateRestore($0) }
-                    try backup.close()
-                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: backupURL.path)
-                } catch {
-                    try? backup.close()
-                    try? FileManager.default.removeItem(at: backupURL)
-                    throw error
-                }
-            }
-            try inspection.close()
         } else {
             try FileManager.default.createDirectory(
                 at: self.url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -97,34 +86,61 @@ public actor InkuDatabase {
                 String.fromDatabaseValue(values[0])?.lowercased(with: Locale(identifier: "en_US_POSIX"))
             })
         }
-        self.queue = try DatabaseQueue(path: self.url.path, configuration: configuration)
+        do {
+            self.queue = try DatabaseQueue(path: self.url.path, configuration: configuration)
+        } catch {
+            if let migrationBackup { try? FileManager.default.removeItem(at: migrationBackup) }
+            throw error
+        }
         if !exists {
             try queue.write { db in
                 try db.execute(sql: Self.schemaSQL(version: migrationLimit))
                 try db.execute(sql: "INSERT INTO schema_migrations(identifier) VALUES (?)", arguments: [Self.vacuumMarker])
             }
-        } else {
-            let reportURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-plugin-names-v6-\(UUID().uuidString).json")
-            let v7ReportURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-saijiki-v3-v7-\(UUID().uuidString).json")
-            let v10ReportURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-saijiki-v4-v10-\(UUID().uuidString).json")
-            let v13ReportURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-saved-context-v13-\(UUID().uuidString).json")
-            do { try queue.write { db in
-                try Self.migrate(db, reportURL: reportURL, v7ReportURL: v7ReportURL, v10ReportURL: v10ReportURL, v13ReportURL: v13ReportURL, migrationLimit: migrationLimit)
-            } } catch {
-                try? FileManager.default.removeItem(at: reportURL)
-                try? FileManager.default.removeItem(at: v7ReportURL)
-                try? FileManager.default.removeItem(at: v10ReportURL)
+        } else if let migrationBackup {
+            do {
+                try queue.write { db in
+                    try Self.migrate(db, artifacts: artifacts, migrationLimit: migrationLimit)
+                    try Self.validateRestore(db)
+                }
+            } catch {
+                try? FileManager.default.removeItem(at: migrationBackup)
+                artifacts.removeReports()
                 throw error
             }
+            try artifacts.removeOlder(keepingBackup: migrationBackup)
         }
         try queue.read { try Self.validateSchema($0) }
         self.vacuumDeferred = try !Self.compactV9(queue, at: self.url)
-        if exists, !self.vacuumDeferred {
-            try Self.removeOlderMigrationBackups(in: self.url.deletingLastPathComponent(), queue: queue)
+    }
+
+    private struct MigrationArtifacts {
+        let directory: URL
+        let id = UUID().uuidString
+        func backup(version: Int) -> URL { directory.appendingPathComponent(".inku-before-migration-v\(version)-\(id).sqlite") }
+        func report(_ version: Int) -> URL { directory.appendingPathComponent(".inku-migration-report-\(id)-v\(version).json") }
+        func removeReports() { for version in [10, 13, 14] { try? FileManager.default.removeItem(at: report(version)) } }
+        func removeOlder(keepingBackup: URL? = nil) throws {
+            let backupPattern = try NSRegularExpression(pattern: #"^\.inku-before-migration-v[0-9]+-([0-9A-Fa-f-]{36})\.sqlite$"#)
+            let reportPattern = try NSRegularExpression(pattern: #"^\.inku-migration-report-([0-9A-Fa-f-]{36})-v(10|13|14)\.json$"#)
+            for file in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]) {
+                let name = file.lastPathComponent
+                let range = NSRange(name.startIndex..., in: name)
+                let backupMatch = backupPattern.firstMatch(in: name, range: range)
+                let reportMatch = reportPattern.firstMatch(in: name, range: range)
+                guard let match = backupMatch ?? reportMatch, let idRange = Range(match.range(at: 1), in: name),
+                      UUID(uuidString: String(name[idRange])) != nil, String(name[idRange]) != id else { continue }
+                // A restore does not replace a migration backup.
+                if backupMatch != nil && keepingBackup == nil { continue }
+                let values = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+                guard values.isRegularFile == true, values.isSymbolicLink != true else { continue }
+                try FileManager.default.removeItem(at: file)
+            }
         }
     }
 
-    private static func migrate(_ db: Database, reportURL: URL, v7ReportURL: URL, v10ReportURL: URL, v13ReportURL: URL, migrationLimit: Int = currentSchemaVersion) throws {
+    private static func migrate(_ db: Database, artifacts: MigrationArtifacts, migrationLimit: Int = currentSchemaVersion) throws {
+        let v10ReportURL = artifacts.report(10), v13ReportURL = artifacts.report(13)
         if try Int.fetchOne(db, sql: "PRAGMA user_version") == 9 {
             try Self.validateSchema(db)
             let report = try SaijikiV4Migration.run(db)
@@ -154,7 +170,7 @@ public actor InkuDatabase {
             try Self.validateSchema(db)
             try db.execute(sql: Self.resourceSQL("migration-v14"))
             let report = try SavedContextBodies.migrate(db)
-            let url = v13ReportURL.deletingLastPathComponent().appendingPathComponent(".inku-saved-context-v14-\(UUID().uuidString).json")
+            let url = artifacts.report(14)
             let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try encoder.encode(report).write(to: url, options: .atomic)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
@@ -180,31 +196,6 @@ public actor InkuDatabase {
         try queue.read { try validateRestore($0) }
         try queue.write { try $0.execute(sql: "INSERT INTO schema_migrations(identifier) VALUES (?)", arguments: [vacuumMarker]) }
         return true
-    }
-
-    private static func removeOlderMigrationBackups(in directory: URL, queue: DatabaseQueue) throws {
-        let urls = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .creationDateKey], options: [])
-        let pattern = try NSRegularExpression(pattern: #"^\.inku-before-v([0-9]+)-([0-9A-Fa-f-]{36})\.sqlite$"#)
-        var backups: [(url: URL, version: Int, created: Date)] = []
-        for url in urls {
-            let name = url.lastPathComponent
-            guard let match = pattern.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)),
-                  let versionRange = Range(match.range(at: 1), in: name), let version = Int(name[versionRange]),
-                  let uuidRange = Range(match.range(at: 2), in: name), UUID(uuidString: String(name[uuidRange])) != nil else { continue }
-            let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .creationDateKey])
-            guard values.isRegularFile == true, values.isSymbolicLink != true, let created = values.creationDate else { continue }
-            backups.append((url, version, created))
-        }
-        guard let latest = backups.filter({ $0.version == 9 }).max(by: { $0.created < $1.created }) else { return }
-        let older = backups.filter { $0.url != latest.url && $0.created < latest.created }
-        guard !older.isEmpty else { return }
-        do {
-            let saved = try readOnlyQueue(at: latest.url)
-            defer { try? saved.close() }
-            try saved.read { try validateRestore($0) }
-        } catch { return }
-        try queue.read { try validateRestore($0) }
-        for backup in older { try FileManager.default.removeItem(at: backup.url) }
     }
 
     public nonisolated static func applicationSupportURL(hostIdentifier: String) throws -> URL {
@@ -1284,14 +1275,11 @@ public actor InkuDatabase {
         }
         try original.backup(to: isolated)
         try isolated.read { try Self.validateRestore($0) }
-        let reportURL = url.deletingLastPathComponent().appendingPathComponent(".inku-plugin-names-v6-restore-\(UUID().uuidString).json")
-        let v7ReportURL = url.deletingLastPathComponent().appendingPathComponent(".inku-saijiki-v3-v7-restore-\(UUID().uuidString).json")
-        let v10ReportURL = url.deletingLastPathComponent().appendingPathComponent(".inku-saijiki-v4-v10-restore-\(UUID().uuidString).json")
-        let v13ReportURL = url.deletingLastPathComponent().appendingPathComponent(".inku-saved-context-v13-restore-\(UUID().uuidString).json")
+        let artifacts = MigrationArtifacts(directory: url.deletingLastPathComponent())
         var restored = false
-        defer { if !restored { try? FileManager.default.removeItem(at: reportURL); try? FileManager.default.removeItem(at: v7ReportURL); try? FileManager.default.removeItem(at: v10ReportURL) } }
+        defer { if !restored { artifacts.removeReports() } }
         try isolated.write { db in
-            try Self.migrate(db, reportURL: reportURL, v7ReportURL: v7ReportURL, v10ReportURL: v10ReportURL, v13ReportURL: v13ReportURL, migrationLimit: migrationLimit)
+            try Self.migrate(db, artifacts: artifacts, migrationLimit: migrationLimit)
         }
         try isolated.read { try Self.validateRestore($0) }
         _ = try Self.compactV9(isolated, at: temporary)
@@ -1301,6 +1289,9 @@ public actor InkuDatabase {
         try isolated.backup(to: queue)
         libraryWriteGeneration &+= 1
         restored = true
+        if [10, 13, 14].contains(where: { FileManager.default.fileExists(atPath: artifacts.report($0).path) }) {
+            try artifacts.removeOlder()
+        }
     }
 
     private static func insert(

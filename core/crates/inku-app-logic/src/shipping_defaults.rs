@@ -113,6 +113,11 @@ pub(crate) fn refused(code: &'static str, reason: impl Into<String>) -> Refused 
 pub fn answer(action: &str, request: &Map<String, Value>) -> Option<Result<Value, Refused>> {
     Some(match action {
         "pipeline_defaults" => pipeline_defaults(request),
+        "draw_flow" => {
+            let route = request.get("route").and_then(Value::as_str).unwrap_or("");
+            if !["stages", "read_and_draw"].contains(&route) { Err(refused("invalid", "route")) }
+            else { Ok(json!({"outcome":"ok", "steps": inku_pipeline::draw_flow(route, request.get("sketch").and_then(Value::as_bool).unwrap_or(false), request.get("composition").and_then(Value::as_bool).unwrap_or(false))})) }
+        },
         "sketch_states" => Ok(json!({"outcome":"ok", "states":inku_pipeline::SKETCH_STATES})),
         "editor_text_limits" => Ok(json!({"outcome":"ok", "work_title":inku_pipeline::work_title::MAX_WORK_TITLE_CHARS, "thesis":inku_pipeline::machine::MAX_THESIS_CHARS})),
         "normalize_limits" => normalize_limits_action(request),

@@ -115,10 +115,6 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
         guard let session else {
             throw HostError("chatgpt_session_pin_required")
         }
-        let plan = try await runtime.routingPlan(session: session)
-        let checked = try ProviderModelReference.target(reference, providers: providers, models: models, stage: stage,
-                                                       effect: tag, signIn: ProviderRoutingFacts(plan: plan).signIn)
-        guard checked["available"] as? Bool == true else { throw HostError(checked["reason"] as? String ?? "chatgpt_model_not_offered") }
         let began = Date()
         var result: ExactJSON = .object(["identity": try effect.requiredObject("identity")])
         guard let resultTag = ProviderWire.effectInfo(tag: try effect.requiredString("tag"))?["result_tag"].string else { throw HostError("chatgpt_operation_not_supported") }
@@ -126,6 +122,10 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
         var failure: String?
         var failureDiagnostic: ChatGPTPlanDiagnostic?
         do {
+            let plan = try await runtime.routingPlan(session: session)
+            let checked = try ProviderModelReference.target(reference, providers: providers, models: models, stage: stage,
+                                                           effect: tag, signIn: ProviderRoutingFacts(plan: plan).signIn)
+            guard checked["available"] as? Bool == true else { throw HostError(checked["reason"] as? String ?? "chatgpt_model_not_offered") }
             let answer: String
             if let recorder {
                 let providerID = (try ProviderModelReference.target(reference, providers: providers, models: models, stage: stage, effect: tag)["provider"] as? String) ?? "chatgpt"

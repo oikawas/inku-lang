@@ -140,6 +140,7 @@ composition / color catalog と食い違って見える（→ §8）。
 | 筆致制限を外す | **Lift the stroke limit** | トグルラベル・**lint 固定**。点けると外れる。Webの既定値はOFFで、設定で変更できる。入力欄の札と派生の選択は既定値を書き換えない。2026-10-27 に作者が「暴れる」／`Wild` から改めた（実装名 `WILD_GAIN`・記録 `render_wild` はそのまま。Android・macOS も同じ名前） | ~~Wild~~（Web）・~~Unleashed~~ |
 | 筆致制限 | **Stroke limit** | 筆致制限を外すトグルが外すもの。見出し語としては使わない（後ろの条件まで指すように読めるため。次に描く条件の行のラベルは「オプション」／`Options`） | ~~Brush limit~~ |
 | 制限値 | **Limits** | 設定タブ名。一枚が持てる墨の数を決める数の組 | ~~Caps~~・~~Quotas~~・~~Thresholds~~ |
+| 思考レベル | **Thinking level** | 名詞。生成情報の工程ごとの行に出す、各送りに付けた思考の深さの設定（`provider_usage[stage].thinking_sent`）。AI プロバイダの公式の語を採った：ChatGPT の日本語のヘルプの『思考レベル』、Google の Gemini API の thinking level（2026-12-02 作者裁定） | ~~思考設定~~・~~Thinking settings sent~~ |
 | 描画表現（設定カード） | **Stroke** | 見出し語。筆致制限を外すトグルと同じ軸 | — |
 | 脱・規則化（カード副題） | **Letting the stroke off its rules** | 句 | ~~Derandomization~~（逆の意味）、~~Unruled~~ |
 | 素材（歳時記語を開く操作子） | **Materials** | 名詞 | — |

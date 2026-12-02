@@ -21,6 +21,7 @@ struct BatchNativeInputEditor: NSViewRepresentable {
     var completions: DdlCompletions? = nil
     var onCharacterHover: ((Int?) -> Void)? = nil
     var growsToFit = false
+    var onComposingChanged: ((Bool) -> Void)? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
@@ -105,7 +106,7 @@ struct BatchNativeInputEditor: NSViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, NSTextViewDelegate, @preconcurrency NSLayoutManagerDelegate {
+    final class Coordinator: NSObject, NSTextViewDelegate, @preconcurrency NSLayoutManagerDelegate, InkuEditorCompositionParticipant {
         private var text: Binding<String>
         private var rangeState = RangeEditorState()
         private var rangeHover: Int?
@@ -118,6 +119,8 @@ struct BatchNativeInputEditor: NSViewRepresentable {
         private var settings: BatchNativeInputEditor?
         private var fontSize: CGFloat?
         private var pendingExternalText: String?
+        private var syncedText: String
+        private var composing = false
         private var replacingText = false
         private var lastInsertionID: UUID?
         private var lastRevealID: UUID?
@@ -130,16 +133,17 @@ struct BatchNativeInputEditor: NSViewRepresentable {
         private var descriptionLineMarks: [Data: [InkuEditorMark]] = [:]
         private var paintedNames: [NSRange]?
 
-        init(text: Binding<String>) { self.text = text }
+        init(text: Binding<String>) { self.text = text; self.syncedText = text.wrappedValue }
 
         func attach(scroll: BatchEditorScrollView, editor: BatchEditorTextView, ruler: BatchEditorRuler?) {
             self.scroll = scroll
             self.editor = editor
+            InkuEditorComposition.attach(self)
             self.ruler = ruler
             editor.delegate = self
             editor.layoutManager?.delegate = self
             editor.onCompositionEnded = { [weak self] in
-                DispatchQueue.main.async { [weak self] in self?.applyDeferredUpdates() }
+                DispatchQueue.main.async { [weak self] in self?.compositionEnded() }
             }
             editor.onFocusChanged = { [weak self] in self?.refreshRanges() }
             editor.onHover = { [weak self] index in self?.hover(at: index) }
@@ -151,6 +155,15 @@ struct BatchNativeInputEditor: NSViewRepresentable {
         }
 
         func detach() {
+            if let editor, editor.string != syncedText, pendingExternalText == nil {
+                let binding = text, value = editor.string
+                DispatchQueue.main.async { binding.wrappedValue = value }
+            }
+            if composing, let callback = settings?.onComposingChanged {
+                DispatchQueue.main.async { callback(false) }
+            }
+            composing = false
+            InkuEditorComposition.detach(self)
             if let boundsObservation { NotificationCenter.default.removeObserver(boundsObservation) }
             boundsObservation = nil
             editor?.delegate = nil
@@ -182,16 +195,17 @@ struct BatchNativeInputEditor: NSViewRepresentable {
             editor.normalizeCompletion = { [weak self] value in self?.completionValues[value] ?? value }
             scroll.appearance = NSAppearance(named: settings.colorScheme == .dark ? .darkAqua : .aqua)
             if editor.hasMarkedText() {
-                pendingExternalText = source == editor.string ? nil : source
+                pendingExternalText = source == syncedText ? nil : source
                 return
             }
             pendingExternalText = nil
             if editor.string != source { replaceText(with: source) }
+            syncedText = source
             applySettings()
             applyMarks()
             if let request = settings.reveal?.wrappedValue, request.id != lastRevealID {
                 lastRevealID = request.id
-                let starts = BatchEditorLineIndex(source).starts
+                let starts = BatchEditorLineIndex(editor.string).starts
                 if starts.indices.contains(request.line) {
                     let range = NSRange(location: starts[request.line], length: 0)
                     DispatchQueue.main.async { [weak editor] in editor?.scrollRangeToVisible(range) }
@@ -359,9 +373,8 @@ struct BatchNativeInputEditor: NSViewRepresentable {
             paintedNames = nil
             refreshLayout()
             refreshRanges()
-            if pendingExternalText == nil {
-                if text.wrappedValue != editor.string { text.wrappedValue = editor.string }
-            }
+            if !editor.hasMarkedText() { syncText() }
+            reportComposing(editor.hasMarkedText())
             if !editor.hasMarkedText() { applyDeferredUpdates() }
             offerCompletions()
         }
@@ -410,13 +423,42 @@ struct BatchNativeInputEditor: NSViewRepresentable {
             }
         }
 
-        func textDidEndEditing(_ notification: Notification) { applyDeferredUpdates() }
+        func textDidEndEditing(_ notification: Notification) { compositionEnded() }
+
+        private func syncText() {
+            guard let editor, pendingExternalText == nil else { return }
+            let value = editor.string
+            if text.wrappedValue != value { text.wrappedValue = value }
+            syncedText = value
+        }
+
+        private func reportComposing(_ value: Bool) {
+            guard composing != value else { return }
+            composing = value
+            settings?.onComposingChanged?(value)
+        }
+
+        private func compositionEnded() {
+            guard let editor, !editor.hasMarkedText() else { return }
+            syncText()
+            applyDeferredUpdates()
+            reportComposing(false)
+        }
+
+        func commitComposition() {
+            guard let editor, editor.string != syncedText else { return }
+            editor.window?.makeFirstResponder(nil)
+            syncText()
+            applyDeferredUpdates()
+            reportComposing(false)
+        }
 
         private func applyDeferredUpdates() {
             guard let editor, !editor.hasMarkedText() else { return }
             if pendingExternalText != nil {
                 pendingExternalText = nil
                 replaceText(with: text.wrappedValue)
+                syncedText = text.wrappedValue
             }
             applySettings()
             applyMarks()

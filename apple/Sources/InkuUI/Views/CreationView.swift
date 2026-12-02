@@ -289,6 +289,7 @@ struct CreationView: View {
     @State private var showModelPicker = false
     @State private var showImageModelPicker = false
     @State private var showImageNotice = false
+    @State private var editorComposing = false
     @State private var imageLoadError: String?
     @State private var imagePreview: CGImage?
     @State private var savedImageRecord: ExactJSON?
@@ -364,6 +365,7 @@ struct CreationView: View {
         }
         .alert(display.webCopy("imageTab", "画像"), isPresented: $showImageNotice) {
             Button(display.webCopy("imageUploadNoticeContinue", "了解して描画する")) {
+                InkuEditorComposition.commitAll()
                 model.imageWarningAcknowledged = true
                 if let restart = pendingImageBatchRestart {
                     pendingImageBatchRestart = nil
@@ -949,6 +951,7 @@ struct CreationView: View {
     }
 
     private func startImageBatch(restart: Bool) {
+        InkuEditorComposition.commitAll()
         if model.imageWarningAcknowledged { Task { await imageBatch.run(app: model, restart: restart, provenance: imageProvenance) } }
         else { pendingImageBatchRestart = restart; showImageNotice = true }
     }
@@ -1011,6 +1014,7 @@ struct CreationView: View {
                     .id(Self.imageRunStatusID)
             } else {
                 Button(display.webCopy("generateButton", "描画する")) {
+                    InkuEditorComposition.commitAll()
                     if model.imageWarningAcknowledged { Task { await model.generate() } }
                     else { showImageNotice = true }
                 }.buttonStyle(InkuPaintButtonStyle()).disabled(!model.canGenerate || controlsDisabled)
@@ -1195,7 +1199,7 @@ struct CreationView: View {
                 runStatus(label: model.status, onStop: { Task { await model.cancel() } }, stopping: false)
             } else if descriptionLocked {
                 // InputPanel.svelte:326-334: a held work is drawn from its description only as a new work, named as such.
-                Button { batchWorkspace.showHistory(); Task { await model.forkDescription() } } label: {
+                Button { InkuEditorComposition.commitAll(); batchWorkspace.showHistory(); Task { await model.forkDescription() } } label: {
                     HStack(spacing: 8) {
                         Text("▶").inkuFont(12).accessibilityHidden(true)
                         Text(display.webCopy("pipelineForkDescription", "この記述から新しい作品を作る"))
@@ -1206,7 +1210,7 @@ struct CreationView: View {
                 .disabled(!model.canForkDescription || automation.isOccupied || workspaceCovered)
                 .inkuTooltip(display.tooltip("この記述をそのまま使って、新しい作品として描き直します。", serverKey: "tooltipForkDescription"))
             } else {
-                Button { batchWorkspace.showHistory(); Task { await model.generateDescription() } } label: {
+                Button { InkuEditorComposition.commitAll(); batchWorkspace.showHistory(); Task { await model.generateDescription() } } label: {
                     Text(display.webCopy("submitBtn", "生成"))
                 }
                 .buttonStyle(InkuPaintButtonStyle())
@@ -1249,9 +1253,10 @@ struct CreationView: View {
     private func editor(text: Binding<String>, readOnly: Bool = false, rows: CGFloat = 5, placeholder: String? = nil) -> some View {
         let scale = display.preferences.textScale
         return ZStack(alignment: .topLeading) {
-            InkuTextEditor(text: text, isEditable: !readOnly, accessibilityLabel: display.localized("記述"), style: .description)
+            InkuTextEditor(text: text, isEditable: !readOnly, accessibilityLabel: display.localized("記述"), style: .description,
+                           onComposingChanged: { editorComposing = $0 })
                 .disabled(controlsDisabled)
-            if text.wrappedValue.isEmpty {
+            if text.wrappedValue.isEmpty && !editorComposing {
                 Text(placeholder ?? display.webCopy("inputPlaceholder", "山の向こうに月が昇る")).inkuFont(14).foregroundStyle(.tertiary)
                     .padding(.vertical, 9).padding(.horizontal, 10).allowsHitTesting(false)
             }

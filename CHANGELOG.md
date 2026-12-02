@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Swift: editor repainting does less work, and text entered with an input method is synchronized when composition is committed.
+
 - Swift: saved works share plugin definitions to reduce duplicated saved context data.
 
 - Android: saved contexts share plugin definitions in Room 19; existing works are compacted after the v1 upgrade, and core restores the use form when reading them.

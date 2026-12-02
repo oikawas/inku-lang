@@ -32,6 +32,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
     var completions: DdlCompletions? = nil
     var onCharacterHover: ((Int?) -> Void)? = nil
     var growsToFit = false
+    var onComposingChanged: ((Bool) -> Void)? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
     func makeUIView(context: Context) -> BatchIOSTextView {
@@ -77,11 +78,13 @@ struct BatchNativeInputEditor: UIViewRepresentable {
     static func dismantleUIView(_ view: BatchIOSTextView, coordinator: Coordinator) { coordinator.detach() }
 
     @MainActor
-    final class Coordinator: NSObject, UITextViewDelegate, @preconcurrency NSLayoutManagerDelegate, @preconcurrency NSTextStorageDelegate {
+    final class Coordinator: NSObject, UITextViewDelegate, @preconcurrency NSLayoutManagerDelegate, @preconcurrency NSTextStorageDelegate, InkuEditorCompositionParticipant {
         private var text: Binding<String>
         private(set) weak var editor: BatchIOSTextView?
         private var settings: BatchNativeInputEditor?
         private var pendingExternalText: String?
+        private var syncedText: String
+        private var composing = false
         private var replacingText = false
         private var fontSize: CGFloat?
         private var baseAttributes: [NSAttributedString.Key: Any] = [:]
@@ -101,14 +104,16 @@ struct BatchNativeInputEditor: UIViewRepresentable {
         private var paintedNames: [NSRange]?
         private var paintedMarks: [InkuEditorMark]?
         private var paintEdits: [InkuEditorPaintEdit] = []
+        private var compositionNeedsFullPaint = false
         private var rangeState = RangeEditorState()
         private var rangeEdit: (range: NSRange, length: Int)?
         private var lastRangeStatus: RangeEditorStatus?
 
-        init(text: Binding<String>) { self.text = text }
+        init(text: Binding<String>) { self.text = text; self.syncedText = text.wrappedValue }
 
         func attach(_ editor: BatchIOSTextView) {
             self.editor = editor
+            InkuEditorComposition.attach(self)
             precondition(editor.textStorage.delegate == nil)
             editor.textStorage.delegate = self
             editor.delegate = self
@@ -124,6 +129,15 @@ struct BatchNativeInputEditor: UIViewRepresentable {
         }
 
         func detach() {
+            if let editor, (editor.text ?? "") != syncedText, pendingExternalText == nil {
+                let binding = text, value = editor.text ?? ""
+                DispatchQueue.main.async { binding.wrappedValue = value }
+            }
+            if composing, let callback = settings?.onComposingChanged {
+                DispatchQueue.main.async { callback(false) }
+            }
+            composing = false
+            InkuEditorComposition.detach(self)
             editor?.textStorage.delegate = nil
             editor?.delegate = nil
             editor?.layoutManager.delegate = nil
@@ -159,16 +173,17 @@ struct BatchNativeInputEditor: UIViewRepresentable {
                 fontSize = nil
             }
             if editor.markedTextRange != nil {
-                pendingExternalText = source == editor.text ? nil : source
+                pendingExternalText = source == syncedText ? nil : source
                 return
             }
             pendingExternalText = nil
             if editor.text != source { replaceText(with: source) }
+            syncedText = source
             applySettings()
             applyMarks()
             if let request = settings.reveal?.wrappedValue, request.id != lastRevealID {
                 lastRevealID = request.id
-                let starts = BatchEditorLineIndex(source).starts
+                let starts = BatchEditorLineIndex(editor.text ?? "").starts
                 if starts.indices.contains(request.line) {
                     let range = NSRange(location: starts[request.line], length: 0)
                     DispatchQueue.main.async { [weak editor] in editor?.scrollRangeToVisible(range) }
@@ -237,8 +252,12 @@ struct BatchNativeInputEditor: UIViewRepresentable {
 
         /// The IME committed its marked text without changing it: offer completions as for typed text.
         private func compositionEnded() {
+            guard let editor, editor.markedTextRange == nil else { return }
+            syncText()
+            if compositionNeedsFullPaint { paintedMarks = nil }
             applyDeferredUpdates()
-            guard wasComposing, let editor, editor.markedTextRange == nil else { return }
+            reportComposing(false)
+            guard wasComposing else { return }
             wasComposing = false
             typedInsertion = true
             updateCompletions()
@@ -247,14 +266,13 @@ struct BatchNativeInputEditor: UIViewRepresentable {
         private func textChanged() {
             guard !replacingText, let editor else { return }
             let composing = editor.markedTextRange != nil
+            if composing { compositionNeedsFullPaint = true }
             if wasComposing && !composing && !programmaticEdit { typedInsertion = true }
             wasComposing = composing
             editor.refreshGutter()
             refreshRanges()
-            if pendingExternalText == nil {
-                let value = editor.text ?? ""
-                if text.wrappedValue != value { text.wrappedValue = value }
-            }
+            if !composing { syncText() }
+            reportComposing(composing)
             if editor.markedTextRange == nil { applyDeferredUpdates() }
             updateCompletions()
         }
@@ -283,7 +301,28 @@ struct BatchNativeInputEditor: UIViewRepresentable {
 
         func textViewDidEndEditing(_ textView: UITextView) {
             closeCompletions()
+            compositionEnded()
+        }
+
+        private func syncText() {
+            guard let editor, pendingExternalText == nil else { return }
+            let value = editor.text ?? ""
+            if text.wrappedValue != value { text.wrappedValue = value }
+            syncedText = value
+        }
+
+        private func reportComposing(_ value: Bool) {
+            guard composing != value else { return }
+            composing = value
+            settings?.onComposingChanged?(value)
+        }
+
+        func commitComposition() {
+            guard let editor, (editor.text ?? "") != syncedText else { return }
+            editor.resignFirstResponder()
+            syncText()
             applyDeferredUpdates()
+            reportComposing(false)
         }
 
         func scrollViewDidScroll(_ scrollView: UIScrollView) { editor?.setNeedsLayout() }
@@ -293,6 +332,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             if pendingExternalText != nil {
                 pendingExternalText = nil
                 replaceText(with: text.wrappedValue)
+                syncedText = text.wrappedValue
             }
             applySettings()
             applyMarks()
@@ -391,6 +431,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
                 area = inkuEditorPaintRange(oldMarks: previousMarks, newMarks: marks, oldNames: previousNames,
                                             newNames: names, edit: paintEdits.first, length: full.length)
             } else { area = full }
+            if area == full { compositionNeedsFullPaint = false }
             paintedMarks = marks
             paintedNames = names
             paintEdits.removeAll()

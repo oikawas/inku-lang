@@ -142,15 +142,42 @@ struct InkuEditorReveal: Equatable {
 }
 
 @MainActor
+protocol InkuEditorCompositionParticipant: AnyObject {
+    func commitComposition()
+}
+
+@MainActor
+enum InkuEditorComposition {
+    private final class WeakParticipant {
+        weak var value: (any InkuEditorCompositionParticipant)?
+        init(_ value: any InkuEditorCompositionParticipant) { self.value = value }
+    }
+    private static var participants: [WeakParticipant] = []
+    static func attach(_ participant: any InkuEditorCompositionParticipant) {
+        participants.removeAll { $0.value == nil }
+        participants.append(WeakParticipant(participant))
+    }
+    static func detach(_ participant: any InkuEditorCompositionParticipant) {
+        participants.removeAll { $0.value == nil || $0.value === participant }
+    }
+    static func commitAll() {
+        participants.removeAll { $0.value == nil }
+        for participant in participants { participant.value?.commitComposition() }
+    }
+}
+
+@MainActor
 struct BatchInputEditor: View {
     @Binding var text: String
     var isEditable = true
     var accessibilityLabel: String
+    var onComposingChanged: ((Bool) -> Void)? = nil
 
     var body: some View {
         var style = InkuEditorStyle.batch
         style.emptyLineCount = 3
-        return InkuTextEditor(text: $text, isEditable: isEditable, accessibilityLabel: accessibilityLabel, style: style)
+        return InkuTextEditor(text: $text, isEditable: isEditable, accessibilityLabel: accessibilityLabel, style: style,
+                              onComposingChanged: onComposingChanged)
     }
 }
 
@@ -171,6 +198,7 @@ struct InkuTextEditor: View {
     var completions: DdlCompletions? = nil
     var onCharacterHover: ((Int?) -> Void)? = nil
     var growsToFit = false
+    var onComposingChanged: ((Bool) -> Void)? = nil
     @Environment(DisplaySettings.self) private var display
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.inkuTooltipsCovered) private var covered
@@ -182,7 +210,7 @@ struct InkuTextEditor: View {
                                textScale: display.preferences.textScale, colorScheme: colorScheme,
                                style: style, marks: marks, marksKey: marksKey, covered: covered, insertion: insertion, reveal: reveal,
                                rangeTable: rangeTable, onRangeStatus: onRangeStatus, completions: completions, onCharacterHover: onCharacterHover,
-                               growsToFit: growsToFit)
+                               growsToFit: growsToFit, onComposingChanged: onComposingChanged)
             .clipped()
     }
 }

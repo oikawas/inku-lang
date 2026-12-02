@@ -129,7 +129,7 @@
 	// Injected by vite.config from web/APP_VERSION, the single source shared with
 	// the server (/api/info) and the CLI. Never write the version here again.
 	const APP_VERSION = __APP_VERSION__;
-	const BINDING_PROTOCOL_VERSION = '1.0.0';
+	let bindingProtocolVersion = $state<string | null>(null);
 	const REPOSITORY_URL = 'https://github.com/oikawas/inku-lang';
 	// vite.config embeds BUILD_NUMBER's mtime. Treat an unreadable value as null.
 	const buildDateLabel = $derived.by(() => {
@@ -1356,8 +1356,9 @@
 		try {
 			const r = await apiFetch('/api/client-config', { cache: 'no-store' });
 			if (!r.ok) throw new Error(`HTTP ${r.status}`);
-			const data = await r.json() as { render_fanout_limit?: number; description_meter?: unknown; image_upload_notice?: unknown };
+			const data = await r.json() as { render_fanout_limit?: number; description_meter?: unknown; image_upload_notice?: unknown; binding_protocol_version?: unknown };
 			if (Number.isFinite(data.render_fanout_limit)) renderFanoutLimit = Number(data.render_fanout_limit);
+			bindingProtocolVersion = typeof data.binding_protocol_version === 'string' ? data.binding_protocol_version : null;
 			applyMeterSwitches(data.description_meter);
 			applyImageUploadNotice(data.image_upload_notice);
 		} catch (error) {
@@ -3630,7 +3631,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 					<dt><Tooltip placement="bottom" text={t().appInfoHintRenderEngine}><span>Render engine ver.</span></Tooltip></dt>
 					<dd>{currentRenderEngineVersion ?? t().historyVersionNotRecorded}</dd>
 					<dt><Tooltip placement="bottom" text={t().appInfoHintBindingProtocol}><span>Binding protocol ver.</span></Tooltip></dt>
-					<dd>{BINDING_PROTOCOL_VERSION}</dd>
+					<dd>{bindingProtocolVersion ?? '—'}</dd>
 				</div>
 				<div>
 					<dt>{t().appInfoRepositoryLabel}</dt>

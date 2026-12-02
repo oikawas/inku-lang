@@ -610,7 +610,7 @@ public actor PipelineHost {
             _ = try await database.commitEffect(id: executionID, expectedRevision: record.revision, effectID: "save-render:0",
                 snapshot: encoder.encode(stored), acknowledgement: SavedPerformance.acknowledgement(workID: stored.candidate.work.id,
                     context: savedContext), work: stored.candidate.work,
-                node: stored.candidate.node, edge: stored.candidate.edge)
+                node: stored.candidate.node, edge: stored.candidate.edge, savedContext: savedContext.data)
             return stored.candidate.work
         }
         let driver = try await acquireExecution(executionID)
@@ -1596,7 +1596,8 @@ private actor ExecutionDriver {
         }
         let acknowledgement = SavedPerformance.acknowledgement(workID: id, context: performance)
         let committed = try await database.commitEffect(id: executionID(), expectedRevision: revision, effectID: effectID,
-                                                       snapshot: encoded(savedState), acknowledgement: acknowledgement, work: work, node: node, edge: edge)
+                                                       snapshot: encoded(savedState), acknowledgement: acknowledgement, work: work, node: node, edge: edge,
+                                                       savedContext: performance.data)
         state = savedState; databaseRevision = committed.execution.revision
         progress(.saved(executionID: try executionID(), workID: id)); try emitProgress(progress, view: makeView())
     }
@@ -1656,7 +1657,7 @@ private actor ExecutionDriver {
         let committed = try await database.commitEffect(id: executionID(), expectedRevision: revision,
             effectID: "save-render:" + (try snapshot.requiredString("sequence")), snapshot: encoded(savedState),
             acknowledgement: SavedPerformance.acknowledgement(workID: candidate.work.id, context: context),
-            work: candidate.work, node: candidate.node, edge: candidate.edge)
+            work: candidate.work, node: candidate.node, edge: candidate.edge, savedContext: context.data)
         state = savedState; databaseRevision = committed.execution.revision
         return candidate.work
     }

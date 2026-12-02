@@ -20,7 +20,7 @@ public enum LibraryAnnotationMark: Sendable {
 
 /// One actor owns one SQLite writer. No database handle escapes this boundary.
 public actor InkuDatabase {
-    public static let currentSchemaVersion = 13
+    public static let currentSchemaVersion = 14
     private static let vacuumMarker = "swift-v9-vacuum-complete"
     public nonisolated let url: URL
     private let migrationLimit: Int
@@ -254,6 +254,15 @@ public actor InkuDatabase {
             guard report.refusals.isEmpty else { throw PersistenceError.invalidRecord("saved_context_upgrade_refused") }
             try db.execute(sql: Self.resourceSQL("migration-v13"))
         }
+        if migrationLimit >= 14, try Int.fetchOne(db, sql: "PRAGMA user_version") == 13 {
+            try Self.validateSchema(db)
+            try db.execute(sql: Self.resourceSQL("migration-v14"))
+            let report = try SavedContextBodies.migrate(db)
+            let url = v13ReportURL.deletingLastPathComponent().appendingPathComponent(".inku-saved-context-v14-\(UUID().uuidString).json")
+            let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            try encoder.encode(report).write(to: url, options: .atomic)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        }
     }
 
     /// Runs outside a transaction. A missing marker means a prior migration still needs compaction.
@@ -421,7 +430,7 @@ public actor InkuDatabase {
                     )
                     SELECT json_extract(document, '$.performance.description_ddl') FROM record
                     WHERE json_type(document, '$.performance.description_ddl') = 'object'
-                      AND json_extract(document, '$.performance.schema') = 'inku.saved-work-context.v1'
+                      AND json_extract(document, '$.performance.schema') IN ('inku.saved-work-context.v1', 'inku.saved-work-context.v2')
                       AND json_type(document, '$.performance.config') = 'object'
                       AND json_type(document, '$.performance.render') = 'object'
                       AND json_type(document, '$.performance.authority.authority') = 'text'
@@ -793,6 +802,7 @@ public actor InkuDatabase {
                 try db.execute(sql: "DELETE FROM effect_acknowledgements WHERE execution_id = ?", arguments: [executionID])
                 try db.execute(sql: "DELETE FROM execution_snapshots WHERE id = ?", arguments: [executionID])
             }
+            try SavedContextBodies.clean(db)
             return deleted
         }
     }
@@ -1102,6 +1112,7 @@ public actor InkuDatabase {
             }
             try db.execute(sql: "DELETE FROM effect_acknowledgements WHERE execution_id = ?", arguments: [id])
             try db.execute(sql: "DELETE FROM execution_snapshots WHERE id = ?", arguments: [id])
+            try SavedContextBodies.clean(db)
             return .discarded
     }
 
@@ -1133,12 +1144,20 @@ public actor InkuDatabase {
     public func commitEffect(
         id: String, expectedRevision: Int64, effectID: String, snapshot: Data,
         acknowledgement: Data, work: SavedWork? = nil,
-        node: LineageNode? = nil, edge: LineageEdge? = nil
+        node: LineageNode? = nil, edge: LineageEdge? = nil, savedContext: Data? = nil
     ) throws -> EffectCommitResult {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let savePayload = try encoder.encode(EffectSave(work: work, node: node, edge: edge))
         return try queue.write { db in
+            let compact = try savedContext.map { try SavedContextBodies.compact($0) }
+            let storedACK: Data
+            if let compact {
+                guard let text = try String.fetchOne(db, sql: "SELECT json_set(CAST(? AS TEXT), '$.performance', json(?))", arguments: [acknowledgement, compact.bytes]) else {
+                    throw PersistenceError.invalidRecord("saved_context_ack_invalid")
+                }
+                storedACK = Data(text.utf8)
+            } else { storedACK = acknowledgement }
             if let prior = try Row.fetchOne(db, sql: """
                 SELECT revision, snapshot_sha256, acknowledgement, save_payload_sha256 FROM effect_acknowledgements
                 WHERE execution_id = ? AND effect_id = ?
@@ -1147,7 +1166,7 @@ public actor InkuDatabase {
                 let priorACK: Data = prior["acknowledgement"]
                 let priorSavePayloadDigest: Data = prior["save_payload_sha256"]
                 let priorRevision: Int64 = prior["revision"]
-                guard priorSnapshotDigest == Data(SHA256.hash(data: snapshot)), priorACK == acknowledgement,
+                guard priorSnapshotDigest == Data(SHA256.hash(data: snapshot)), priorACK == storedACK,
                       priorSavePayloadDigest == Data(SHA256.hash(data: savePayload)),
                       expectedRevision >= 0, expectedRevision < Int64.max,
                       priorRevision == expectedRevision + 1 else {
@@ -1169,9 +1188,10 @@ public actor InkuDatabase {
                 INSERT INTO effect_acknowledgements
                 (execution_id, effect_id, revision, snapshot_sha256, acknowledgement, save_payload_sha256)
                 VALUES (?, ?, ?, ?, ?, ?)
-                """, arguments: [id, effectID, updated.revision, Data(SHA256.hash(data: snapshot)), acknowledgement, Data(SHA256.hash(data: savePayload))])
+                """, arguments: [id, effectID, updated.revision, Data(SHA256.hash(data: snapshot)), storedACK, Data(SHA256.hash(data: savePayload))])
+            if let compact { try SavedContextBodies.insert(compact.bodies, executionID: id, effectID: effectID, in: db) }
             return EffectCommitResult(
-                execution: updated, acknowledgement: acknowledgement, wasAlreadyCommitted: false)
+                execution: updated, acknowledgement: storedACK, wasAlreadyCommitted: false)
         }
     }
 
@@ -1205,10 +1225,12 @@ public actor InkuDatabase {
                         WHERE execution_id = ? AND effect_id = ?)
                     WHERE json_extract(document, '$.work_id') = ? AND json_type(document, '$.performance') = 'object'
                     """, arguments: [String(workID[..<separator]), "save-render:" + sequence, workID]) {
-                return Data(text.utf8)
+                return try SavedContextBodies.read(Data(text.utf8), workID: workID,
+                    executionID: String(workID[..<separator]), effectID: "save-render:" + sequence, in: db)
             }
         }
-        return try Data.fetchOne(db, sql: "SELECT context FROM imported_performance_contexts WHERE work_id = ?", arguments: [workID])
+        guard let bytes = try Data.fetchOne(db, sql: "SELECT context FROM imported_performance_contexts WHERE work_id = ?", arguments: [workID]) else { return nil }
+        return try SavedContextBodies.read(bytes, workID: workID, executionID: nil, effectID: nil, in: db)
     }
 
     /// Project menu eligibility without transferring each complete saved document.
@@ -1239,7 +1261,7 @@ public actor InkuDatabase {
                            json_extract(document, '$.performance.image_provenance') AS image_provenance
                     FROM records
                     WHERE json_extract(document, '$.work_id') = work_id
-                    AND json_extract(document, '$.performance.schema') = 'inku.saved-work-context.v1'
+                    AND json_extract(document, '$.performance.schema') IN ('inku.saved-work-context.v1', 'inku.saved-work-context.v2')
                     AND json_type(document, '$.performance.config') = 'object'
                     AND json_type(document, '$.performance.render') = 'object'
                     AND json_type(document, '$.performance.authority') = 'object'
@@ -1284,7 +1306,7 @@ public actor InkuDatabase {
                         json_extract(document, '$.performance.host.presentation.provenance.batchLineNumber') AS line,
                         json_type(document, '$.performance.host.presentation.provenance.batchLineNumber') AS line_type,
                         json_extract(document, '$.performance.authority.origin') AS origin
-                    FROM records WHERE json_extract(document, '$.performance.schema') = 'inku.saved-work-context.v1'
+                    FROM records WHERE json_extract(document, '$.performance.schema') IN ('inku.saved-work-context.v1', 'inku.saved-work-context.v2')
                     AND json_extract(document, '$.work_id') = work_id
                     """, arguments: StatementArguments(arguments))
                 for row in rows {
@@ -1475,7 +1497,9 @@ public actor InkuDatabase {
         if version == 11 { return eleventh }
         let twelfth = eleventh + "\n" + (try resourceSQL("migration-v12"))
         if version == 12 { return twelfth }
-        return twelfth + "\n" + (try resourceSQL("migration-v13"))
+        let thirteenth = twelfth + "\n" + (try resourceSQL("migration-v13"))
+        if version == 13 { return thirteenth }
+        return thirteenth + "\n" + (try resourceSQL("migration-v14"))
     }
 
     private struct SchemaObject: Equatable {
@@ -1516,6 +1540,7 @@ public actor InkuDatabase {
         if version >= 11 { identifiers.append("swift-v11-execution-updated-at") }
         if version >= 12 { identifiers.append("swift-v12-imported-performance-contexts") }
         if version >= 13 { identifiers.append("swift-v13-saved-work-context") }
+        if version >= 14 { identifiers.append("swift-v14-saved-context-bodies") }
         guard try schemaObjects(in: db) == expectedObjects else { throw PersistenceError.unknownSchema }
         let actualIdentifiers = try String.fetchAll(db, sql: "SELECT identifier FROM schema_migrations ORDER BY identifier")
         let completedIdentifiers = version >= 9 ? (identifiers + [vacuumMarker]).sorted() : identifiers

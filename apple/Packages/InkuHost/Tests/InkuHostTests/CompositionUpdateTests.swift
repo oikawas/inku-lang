@@ -2,6 +2,7 @@ import XCTest
 import Foundation
 import InkuCore
 import InkuPersistence
+import SQLite3
 @testable import InkuHost
 
 final class CompositionUpdateTests: XCTestCase, @unchecked Sendable {
@@ -62,7 +63,8 @@ final class CompositionUpdateTests: XCTestCase, @unchecked Sendable {
         let snapshot = Data("{}".utf8)
         let initial = try await db.compareAndSwapExecution(id: id, expectedRevision: nil, snapshot: snapshot)
         _ = try await db.commitEffect(id: id, expectedRevision: initial.revision, effectID: "save-render:0", snapshot: snapshot,
-            acknowledgement: SavedPerformance.acknowledgement(workID: work.id, context: context), work: work, node: node, edge: edge)
+            acknowledgement: SavedPerformance.acknowledgement(workID: work.id, context: context), work: work, node: node, edge: edge,
+            savedContext: context.data)
         return work
     }
 
@@ -103,6 +105,56 @@ final class CompositionUpdateTests: XCTestCase, @unchecked Sendable {
         let batched = try await host.compositionRecords(works: [copied, child])
         XCTAssertEqual(batched[copied.id]?.inherited, inherited.inherited)
         XCTAssertEqual(batched[child.id]?.own, own.own)
+    }
+
+    func testCandidateStoredBeforeV14CanBeSavedAfterMigration() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-old-candidate-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("works.sqlite")
+        let before = try InkuDatabase(url: url)
+        var work = SavedWork(id: "candidate_0", at: 2, input: "雪", score: "{}", svg: "<svg/>", ddl: "x", lineageNodeID: "candidate")
+        let context = try validContext(&work, composition: nil)
+        let stored = StandaloneCandidate(candidate: StoredCandidate(work: work,
+            node: LineageNode(id: "candidate", historyID: work.id, at: 2), edge: nil, context: context.data))
+        _ = try await before.compareAndSwapExecution(id: "candidate", expectedRevision: nil, snapshot: JSONEncoder().encode(stored))
+        var handle: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(url.path, &handle), SQLITE_OK)
+        let sql = "DROP TABLE saved_context_body_refs; DROP TABLE saved_context_bodies; DELETE FROM schema_migrations WHERE identifier = 'swift-v14-saved-context-bodies'; PRAGMA user_version = 13;"
+        XCTAssertEqual(sqlite3_exec(handle, sql, nil, nil, nil), SQLITE_OK)
+        sqlite3_close(handle)
+        let after = try InkuDatabase(url: url)
+        let host = PipelineHost(database: after)
+        let saved = try await host.saveCandidate(executionID: "candidate")
+        XCTAssertEqual(saved.id, work.id)
+        let restored = try await host.savedPerformanceContext(workID: work.id)
+        XCTAssertEqual(restored["schema"].string, "inku.saved-work-context.v1")
+    }
+
+    func testV2PreservesLibraryAndAncestryFacts() async throws {
+        var work = SavedWork(id: "compare_0", at: 1, input: "雪", score: "{}", svg: "<svg/>", ddl: "x", lineageNodeID: "node")
+        let composition: ExactJSON = .object(["answer": .object(["form": .string("grid"), "thesis": .string("海")])])
+        var context = try validContext(&work, composition: composition)
+        context["host"] = .object(["presentation": .object(["provenance": .object(["displayLabel": .string("fixture label")])])])
+        let node = LineageNode(id: "node", historyID: work.id, at: 1)
+        var summaries: [SavedAuthoringSummary?] = [], labels: [String?] = [], locks: [Bool?] = [], records: [ExactJSON?] = []
+        for compact in [false, true] {
+            let db = try database(), host = PipelineHost(database: db)
+            let snapshot = Data("{}".utf8)
+            let initial = try await db.compareAndSwapExecution(id: "compare", expectedRevision: nil, snapshot: snapshot)
+            _ = try await db.commitEffect(id: "compare", expectedRevision: initial.revision, effectID: "save-render:0", snapshot: snapshot,
+                acknowledgement: SavedPerformance.acknowledgement(workID: work.id, context: context), work: work, node: node,
+                savedContext: compact ? context.data : nil)
+            summaries.append(try await host.savedAuthoringSummaries(workIDs: [work.id])[work.id])
+            labels.append(try await host.savedDisplayLabels(workIDs: [work.id])[work.id])
+            locks.append(try await host.descriptionLocks(workIDs: [work.id])[work.id])
+            records.append(try await host.compositionRecord(work: work).own)
+            let pluginBytes = try await host.pluginSavedContextBytes(workID: work.id)
+            XCTAssertEqual(try ExactJSON(data: pluginBytes)["schema"].string, "inku.saved-work-context.v1")
+        }
+        XCTAssertEqual(summaries[0], summaries[1]); XCTAssertNotNil(summaries[1])
+        XCTAssertEqual(labels[0], labels[1]); XCTAssertEqual(labels[1], "fixture label")
+        XCTAssertEqual(locks[0], locks[1]); XCTAssertNotNil(locks[1])
+        XCTAssertEqual(records[0], records[1]); XCTAssertNotNil(records[1])
     }
 
     func testSavedEdgesUseCoreMetadata() async throws {

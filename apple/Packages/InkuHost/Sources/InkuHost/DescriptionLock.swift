@@ -27,7 +27,7 @@ extension PipelineHost {
         var starts: [ExactJSON] = [], nodes: [ExactJSON] = [], unknownStarts = Set<String>()
         func facts(_ data: Data?) -> (String?, Bool)? {
             guard let data, let context = try? ExactJSON(data: data),
-                  context["schema"].string == "inku.saved-work-context.v1",
+                  ["inku.saved-work-context.v1", "inku.saved-work-context.v2"].contains(context["schema"].string ?? ""),
                   let authority = context["authority"]["authority"].string else { return nil }
             return (authority, context["image_ddl"].object != nil)
         }

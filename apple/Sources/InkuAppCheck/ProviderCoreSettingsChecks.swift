@@ -16,7 +16,8 @@ func runProviderCoreSettingsChecks(url: URL) async throws {
         guard let encodedProviders = encoded.settings["providers"] as? [String: [String: Any]] else { throw CheckFailure.message("Missing converted providers: \(context)") }
         for provider in host.providers where provider.kind != .chatGPTPlan {
             guard let record = encodedProviders[provider.id], let switches = record["enabled_models"] as? [String: Bool],
-                  (provider.models ?? []).allSatisfy({ switches[$0.id] != nil }), record["api_key"] as? String == "" else {
+                  (provider.models ?? []).allSatisfy({ switches[$0.id] != nil }),
+                  (record["api_key"] == nil || record["api_key"] as? String == "") else {
                 throw CheckFailure.message("Incomplete converted switches or leaked key: \(context) \(provider.id)")
             }
         }
@@ -94,9 +95,16 @@ func runProviderCoreSettingsChecks(url: URL) async throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-provider-core-check-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
+    let catalog = try JSONSerialization.jsonObject(with: SharedModelCatalog.catalogData) as? [String: Any] ?? [:]
+    guard let builtinModels = ((catalog["providers"] as? [String: [String: Any]])?["nvidia"]?["models"] as? [[String: Any]]) else {
+        throw CheckFailure.message("Missing NVIDIA catalog fixture")
+    }
+    // Explicitly disable built-ins: migration otherwise adds callable catalog defaults.
+    var enabledModels = Dictionary(uniqueKeysWithValues: builtinModels.compactMap { ($0["id"] as? String).map { ($0, false) } })
+    enabledModels["model-a"] = true; enabledModels["model-b"] = true; enabledModels["model-c"] = false
     let nvidia = ProviderSettings(id: "nvidia", baseURL: URL(string: "https://example.invalid/v1")!, models: [
         ProviderModelSettings(id:"model-a"), ProviderModelSettings(id:"model-b"), ProviderModelSettings(id:"model-c")],
-        enabledModels: ["model-a":true, "model-b":true, "model-c":false])
+        enabledModels: enabledModels)
     let mlx = ProviderSettings(id: "custom-mlx", baseURL: URL(string: "http://localhost:8080/v1")!, apiProfile: "mlx", requiresAPIKey: false,
         credentialID: "local-test", models: [.init(id: "local", label: "Local")])
     var old = HostSettings(providers:[nvidia, mlx], providerDefaultsInstalled:true)
@@ -110,7 +118,6 @@ func runProviderCoreSettingsChecks(url: URL) async throws {
           normalizedMLX.apiProfile == "mlx", normalizedMLX.credentialID == "local-test",
           try ProviderCoreSettings.connection(normalizedMLX).kind == .openAICompatible,
           try ProviderCoreSettings.connection(normalizedMLX).apiProfile == "mlx" else { throw CheckFailure.message("MLX connection or credential ID changed") }
-    let catalog = try JSONSerialization.jsonObject(with: SharedModelCatalog.catalogData) as? [String: Any] ?? [:]
     let cloud = (catalog["providers"] as? [String: [String: Any]])?["ollama-cloud"] ?? [:]
     guard let blocked = (cloud["models"] as? [[String: Any]])?.first(where: { ($0["labels"] as? [String] ?? []).contains("subscription") }),
           let blockedID = blocked["id"] as? String else { throw CheckFailure.message("Missing subscription migration fixture") }

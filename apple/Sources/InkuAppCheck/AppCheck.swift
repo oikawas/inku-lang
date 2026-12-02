@@ -14,6 +14,11 @@ func captureParityPrompt(_ action: ExactJSON) {
 struct AppCheck {
     @MainActor
     static func main() async throws {
+        if let index = CommandLine.arguments.firstIndex(of: "--composition-records-compare") {
+            guard CommandLine.arguments.indices.contains(index + 1) else { throw CheckFailure.message("Expected disposable database") }
+            try await compareCompositionRecords(databaseURL: URL(fileURLWithPath: CommandLine.arguments[index + 1]))
+            return
+        }
         if let index = CommandLine.arguments.firstIndex(of: "--saved-context-upgrade-dry-run") {
             guard CommandLine.arguments.indices.contains(index + 1) else {
                 throw CheckFailure.message("Expected database path")

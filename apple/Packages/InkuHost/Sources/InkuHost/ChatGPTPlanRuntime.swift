@@ -54,6 +54,7 @@ public actor ChatGPTPlanRuntime {
     let http: any ChatGPTHTTPClient
     private var closed = false
     private var epoch: UInt64 = 0
+    private var validatedSession: (identity: ChatGPTVaultFileIdentity, session: ChatGPTPlanSession)?
     private var startingAuthorization = false
     private var attempts: [String: Attempt] = [:]
     /// A sign-in waiting at the core's `open`: its flow answer and what the flow holds (the callback socket).
@@ -90,7 +91,17 @@ public actor ChatGPTPlanRuntime {
         let session = ChatGPTPlanSession(profileID: id, generation: profile.generation)
         _ = try checkedProfile(session); return session
     }
-    public func validate(_ session: ChatGPTPlanSession) throws { _ = try checkedProfile(session) }
+    public func validate(_ session: ChatGPTPlanSession) throws {
+        try checkOpen()
+        let loaded = try store.loadWithIdentity()
+        try checkOpen()
+        guard loaded.value.enabled else { throw HostError("chatgpt_disabled") }
+        guard loaded.value.profiles[session.profileID] != nil else { throw HostError("chatgpt_not_connected") }
+        if let identity = loaded.identity, let cached = validatedSession,
+           cached.identity == identity, cached.session == session { return }
+        _ = try checkedProfile(session, value: loaded.value)
+        if let identity = loaded.identity { validatedSession = (identity, session) }
+    }
     /// The core saves the resumed registration (step 5, the table's 8).
     public func retryQuota(_ id: String) async throws { _ = try await profileFlow("resume", id) }
     /// One connection per host (the author, 2026-11-14): the core keeps the chosen registration and removes the

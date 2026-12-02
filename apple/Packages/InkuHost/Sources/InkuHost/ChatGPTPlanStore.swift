@@ -146,7 +146,7 @@ struct ChatGPTKeychainVaultKeyStore: ChatGPTVaultKeyStore {
     }
 }
 
-private struct ChatGPTVaultFileIdentity: Equatable {
+struct ChatGPTVaultFileIdentity: Equatable {
     let device: dev_t
     let inode: ino_t
     let size: off_t
@@ -202,7 +202,10 @@ struct ChatGPTPlanStore: Sendable {
         return path
     }
     func load() throws -> ChatGPTVaultState {
-        guard FileManager.default.fileExists(atPath: stateURL.path) else { cache.clear(); return .init() }
+        try loadWithIdentity().value
+    }
+    func loadWithIdentity() throws -> (value: ChatGPTVaultState, identity: ChatGPTVaultFileIdentity?) {
+        guard FileManager.default.fileExists(atPath: stateURL.path) else { cache.clear(); return (.init(), nil) }
         try checkDirectory()
         let descriptor = Darwin.open(stateURL.path, O_RDONLY | O_NOFOLLOW)
         guard descriptor >= 0 else { throw HostError("chatgpt_credentials_unavailable") }
@@ -211,7 +214,7 @@ struct ChatGPTPlanStore: Sendable {
         guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
               info.st_mode & 0o077 == 0, info.st_uid == getuid(), info.st_size <= Self.maximumBytes else { throw HostError("chatgpt_credentials_unavailable") }
         let identity = ChatGPTVaultFileIdentity(info)
-        if let cached = cache.value(for: identity) { return cached }
+        if let cached = cache.value(for: identity) { return (cached, identity) }
         guard let key = try keys.readKey() else { throw HostError("chatgpt_credentials_unavailable") }
         var data = Data(); var buffer = [UInt8](repeating: 0, count: 16384)
         while true {
@@ -229,7 +232,7 @@ struct ChatGPTPlanStore: Sendable {
                 throw HostError("chatgpt_credentials_unavailable")
             }
             cache.set(value, identity: identity)
-            return value
+            return (value, identity)
         } catch { throw HostError("chatgpt_credentials_unavailable") }
     }
     func write(_ value: ChatGPTVaultState) throws {

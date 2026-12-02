@@ -36,7 +36,12 @@ test('T-341: CanvasPanel keeps presentation coordination and mutations', () => {
 	for (const callback of ['onGotoNext', 'onGotoLatest', 'onGotoPrev', 'onToggleStar', 'toggleInstructionCaption', 'closePresentationMode']) {
 		assert.match(panel, new RegExp(`\\b${callback}\\b`), `${callback} left CanvasPanel`);
 	}
-	assert.doesNotMatch(view, /\$state\(|presentationMode|apiFetch|createContext|setContext|getContext/);
+	assert.match(view, /let stageWidth = \$state\(0\)/);
+	assert.match(view, /let stageHeight = \$state\(0\)/);
+	assert.match(view, /let captionRect = \$state<CaptionRect \| null>\(null\)/);
+	assert.match(view, /let artworkImage = \$state<\{ url: string; width: number; height: number \}>\(\)/);
+	assert.equal([...view.matchAll(/\$state\b/g)].length, 4);
+	assert.doesNotMatch(view, /presentationMode|apiFetch|createContext|setContext|getContext/);
 });
 
 test('T-342/T-343: controls keep their order and use a typed narrow interface', () => {

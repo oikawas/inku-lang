@@ -171,7 +171,7 @@ test('every other listing sender is accounted for', () => {
 
 	// The fifth (2026-10-17): the place of the selected work when the Library
 	// opens at it. One work's position, never its drawing.
-	assert.match(manager, /const params = new URLSearchParams\(\{ anchor_id: anchorId, offset: String\(this\.offset\), limit: '1', q: this\.search\.trim\(\), include_svg: 'false' \}\);/, 'the selected work\'s place must ask for no drawing');
+	assert.match(manager, /const params = new URLSearchParams\(\{ anchor_id: anchorId, offset: String\(this\.offset\), limit: '1', q: trimBatchWhitespace\(this\.search\), include_svg: 'false' \}\);/, 'the selected work\'s place must ask for no drawing');
 
 	// The fourth: the sender that reads whether the last batch reached the end of
 	// its prompt, and which lines of it have a work. It wants two numbers off each

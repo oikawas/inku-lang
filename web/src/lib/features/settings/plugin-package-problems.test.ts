@@ -9,7 +9,7 @@ const read = (path: string) => readFileSync(new URL(path, here), 'utf8');
 test('every problem the Server writes for a package file is explained in both languages', () => {
 	const server = read('../../../../../server/src/inku_server/plugins/packages.py');
 	const router = read('../../../../../server/src/inku_server/api_core/routers/plugins.py');
-	const core = read('../../../../../core/crates/inku-pipeline-uniffi/src/plugin_package.rs');
+	const core = read('../../../../../core/crates/inku-app-logic/src/plugin_package.rs');
 	const definitions = read('../../../../../core/crates/inku-ddl/src/macro_definition.rs');
 	// The package shape and ZIP problems now come from the shared core. Server adds
 	// file-management and HTTP transport problems at its own boundary.

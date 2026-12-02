@@ -811,3 +811,65 @@ def test_stage1_elapsed_combines_old_and_new_stage_records():
 
     assert _stage1_elapsed_ms({"stage1": 60, "stage2": 9}) == 60
     assert _stage1_elapsed_ms({"stage1": 30, "sketch": 10, "catalog": 20, "stage2": 9}) == 60
+
+
+def _fixture_provider(monkeypatch, handler, api_key="fixture-secret-value"):
+    monkeypatch.setattr("inku_server.pipeline_provider.provider_for_model", lambda *args, **kwargs: ("fixture", "fixture-model"))
+    monkeypatch.setattr("inku_server.pipeline_provider.connection_for", lambda *args: {
+        "id": "fixture", "kind": "openai_compatible", "base_url": "https://provider.invalid/v1",
+        "api_key": api_key, "requires_api_key": True,
+    })
+    return SingleAttemptProvider(ProviderOptions({}, "m", "m", 256, 8192), transport=httpx.MockTransport(handler))
+
+
+def test_http_refusal_carries_status_and_sanitized_message_to_core(monkeypatch):
+    async def request(_):
+        return httpx.Response(400, json={"error": {"message": "Bad field. Key fixture-secret-value, sk-proj-abcdef123456 "
+                                                              "and Bearer abc.def-ghi were echoed; ?key=AIzaXYZ1234567 too.",
+                                                   "type": "invalid_request_error"}})
+    result = _fixture_provider(monkeypatch, request)(_action())
+    assert result["failure"] == "provider_rejected"
+    assert result["http_status"] == 400
+    message = result["http_message"]
+    assert message.startswith("Bad field.")
+    for leaked in ("fixture-secret-value", "sk-proj-abcdef123456", "abc.def-ghi", "AIzaXYZ1234567"):
+        assert leaked not in message
+
+
+def test_http_refusal_message_falls_back_to_body_text_and_is_cut(monkeypatch):
+    async def request(_):
+        return httpx.Response(503, text="upstream " + "あ" * 2000)
+    result = _fixture_provider(monkeypatch, request)(_action())
+    assert result["http_status"] == 503
+    assert result["http_message"] == "upstream " + "あ" * 991
+
+
+def test_http_message_is_not_carried_for_an_image_send(monkeypatch):
+    async def request(_):
+        return httpx.Response(400, json={"error": {"message": "echoed input"}})
+    from inku_server import provider_wire
+    image_tag = sorted(provider_wire.IMAGE_EFFECTS)[0]
+    result = _fixture_provider(monkeypatch, request)({**_action(), "tag": image_tag})
+    assert result.get("http_status") == 400
+    assert "http_message" not in result
+
+
+def test_success_and_transport_failures_carry_no_http_fields(monkeypatch):
+    async def ok(_):
+        return httpx.Response(200, json={"choices": [{"message": {"content": None, "tool_calls": [{"type": "function", "function": {
+            "name": "submit_pipeline_response", "arguments": '{"normalized_ddl":"x"}'}}]}}]})
+    done = _fixture_provider(monkeypatch, ok)(_action())
+    assert "http_status" not in done and "http_message" not in done
+
+    async def broken(_):
+        raise httpx.ConnectError("down")
+    failed = _fixture_provider(monkeypatch, broken)(_action())
+    assert failed["tag"] == "provider_failed"
+    assert "http_status" not in failed and "http_message" not in failed
+
+    async def slow(_):
+        await asyncio.sleep(0.3)
+        return httpx.Response(200)
+    late = _fixture_provider(monkeypatch, slow)({**_action(), "timeout_ms": "20"})
+    assert late["failure"] == "transport_timeout"
+    assert "http_status" not in late

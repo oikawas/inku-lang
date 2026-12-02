@@ -80,7 +80,7 @@ public enum ChatGPTPolicy {
         value.pendingRegistrations = try (store["registrations_pending"].object ?? [:]).mapValues { try $0.requiredString("client_id") }
         value.activeProfileID = store["active"].string
     }
-    static func assessments() throws -> ExactJSON {
+    private static let cachedAssessments: Result<ExactJSON, Error> = Result {
         let root = try ExactJSON(data: SharedModelCatalog.catalogData)
         let rows = root["providers"]["chatgpt"]["models"].array ?? []
         var result: [String: ExactJSON] = [:]
@@ -89,4 +89,6 @@ public enum ChatGPTPolicy {
         }
         return .object(result)
     }
+
+    static func assessments() throws -> ExactJSON { try cachedAssessments.get() }
 }

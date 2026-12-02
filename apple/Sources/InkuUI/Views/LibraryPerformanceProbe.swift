@@ -18,10 +18,12 @@ public enum LibraryPerformanceProbe {
     public private(set) static var menuBodies = 0
     public private(set) static var actionSummaryReads = 0
     public private(set) static var previewReads = 0
+    public private(set) static var descriptionGroupBuilds = 0
 
     public static func reset() {
         refreshesStarted = 0; refreshesFinished = 0; lineageReads = 0; cardBodies = 0; lineageNodeBodies = 0
         hostingLayouts = 0; menuBodies = 0; actionSummaryReads = 0; previewReads = 0
+        descriptionGroupBuilds = 0
     }
 
     static func refreshStarted() { if counting { refreshesStarted += 1 } }
@@ -32,5 +34,6 @@ public enum LibraryPerformanceProbe {
     static func menuBody() { if counting { menuBodies += 1 } }
     static func actionSummaryRead() { if counting { actionSummaryReads += 1 } }
     static func previewRead() { if counting { previewReads += 1 } }
+    static func descriptionGroupBuild() { if counting { descriptionGroupBuilds += 1 } }
 
 }

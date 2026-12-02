@@ -79,6 +79,20 @@ private struct LibraryTimelinePlace {
 @MainActor
 @Observable
 public final class LibraryModel {
+    private struct DescriptionCacheKey: Equatable {
+        let generation: Int
+        let dataVersion: Int
+        let filter: LibraryQuery
+        let minimum: Int
+        let include: String?
+    }
+    private struct DescriptionCache {
+        let key: DescriptionCacheKey
+        let all: [LibraryItem]
+        let rows: [ExactJSON]
+        let byID: [String: LibraryItem]
+    }
+    @ObservationIgnored private var descriptionCache: DescriptionCache?
     private var workMutationRevisions: [String: Int] = [:]
     private var allWorksMutationRevision = 0
     public func mutationRevision(for id: String?) -> Int {
@@ -236,6 +250,7 @@ public final class LibraryModel {
 
     public func connect(database: InkuDatabase) async {
         cancelScheduledRefresh()
+        descriptionCache = nil
         self.database = database
         if lineageReader == nil { lineageReader = DatabaseLineageReader(database: database) }
         await refresh()
@@ -245,6 +260,7 @@ public final class LibraryModel {
     /// Keep the current filters and presentation preferences while reading the restored database.
     public func resetAfterRestore() async {
         cancelScheduledRefresh()
+        descriptionCache = nil
         refreshTask = nil
         refreshToken = UUID()
         clearSelectedAnnotation()
@@ -524,31 +540,47 @@ public final class LibraryModel {
         do {
             let count = try await database.trashCount()
             if grouping == .description {
-                var all: [LibraryItem] = []
-                var offset = 0
-                while true {
-                    let next = try await database.libraryPage(query: requestedFilter, limit: 1000, offset: offset, includeSVG: includeListSVG)
-                    all.append(contentsOf: next.items)
-                    offset += next.items.count
-                    if offset >= next.total || next.items.isEmpty { break }
-                }
                 let host = PipelineHost(database: database)
-                let summaries = try await host.savedAuthoringSummaries(workIDs: all.map(\.id))
-                let items: [ExactJSON] = all.map { item in
-                    let work = item.work
-                    return .object([
-                        "id": .string(work.id), "input": .string(work.input), "source_text": work.sourceText.map(ExactJSON.string) ?? .null,
-                        "at": .number(String(work.at)), "starred": .bool(work.starred), "for_revision": .bool(item.annotation.forRevision),
-                        "image_provenance": summaries[work.id]?.isImage == true ? .string(summaries[work.id]?.imageProvenance ?? "image") : .null
-                    ])
-                }
                 let anchor = focusRequest.flatMap { $0.visit == groupAnchorVisit ? nil : $0 }
                 let include = anchor?.workID ?? lineageIncludeID
-                let input: ExactJSON = .object(["action": .string("group"), "items": .array(items),
-                    "min_items": .integer(requestedMinimum), "include_item_id": include.map(ExactJSON.string) ?? .null])
-                let result = try ExactJSON(data: InkuCore.descriptionGroups(input.data))
-                guard result["outcome"].string == "ok", let rows = result["groups"].array else { throw HostError("description_groups_failed") }
-                let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
+                let version = try await database.libraryVersion()
+                let key = DescriptionCacheKey(generation: version.generation, dataVersion: version.dataVersion,
+                                              filter: requestedFilter, minimum: requestedMinimum, include: include)
+                let cached: DescriptionCache
+                if let existing = descriptionCache, existing.key == key {
+                    cached = existing
+                } else {
+                    var all: [LibraryItem] = []
+                    var offset = 0
+                    while true {
+                        let next = try await database.libraryPage(query: requestedFilter, limit: 1000, offset: offset, includeSVG: includeListSVG)
+                        all.append(contentsOf: next.items)
+                        offset += next.items.count
+                        if offset >= next.total || next.items.isEmpty { break }
+                    }
+                    let summaries = try await host.savedAuthoringSummaries(workIDs: all.map(\.id))
+                    let snapshot = all
+                    let rows = try await Task.detached {
+                        let items: [ExactJSON] = snapshot.map { item in
+                            let work = item.work
+                            return .object([
+                                "id": .string(work.id), "input": .string(work.input), "source_text": work.sourceText.map(ExactJSON.string) ?? .null,
+                                "at": .number(String(work.at)), "starred": .bool(work.starred), "for_revision": .bool(item.annotation.forRevision),
+                                "image_provenance": summaries[work.id]?.isImage == true ? .string(summaries[work.id]?.imageProvenance ?? "image") : .null
+                            ])
+                        }
+                        let input: ExactJSON = .object(["action": .string("group"), "items": .array(items),
+                            "min_items": .integer(requestedMinimum), "include_item_id": include.map(ExactJSON.string) ?? .null])
+                        let result = try ExactJSON(data: InkuCore.descriptionGroups(input.data))
+                        guard result["outcome"].string == "ok", let rows = result["groups"].array else { throw HostError("description_groups_failed") }
+                        return rows
+                    }.value
+                    guard refreshToken == token, !Task.isCancelled else { return }
+                    LibraryPerformanceProbe.descriptionGroupBuild()
+                    cached = DescriptionCache(key: key, all: all, rows: rows, byID: Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) }))
+                    descriptionCache = cached
+                }
+                let all = cached.all, rows = cached.rows, byID = cached.byID
                 var actualOffset = requestedOffset
                 if let anchor, let position = rows.firstIndex(where: { $0["member_ids"].array?.contains(.string(anchor.workID)) == true }) {
                     actualOffset = position; startOffset = position; page = 0

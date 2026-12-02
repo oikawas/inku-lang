@@ -61,6 +61,44 @@ struct InkuEditorMark: Equatable {
     }
 }
 
+/// Character edits are measured in the post-edit UTF-16 coordinate space.
+struct InkuEditorPaintEdit {
+    let range: NSRange
+    let changeInLength: Int
+}
+
+func inkuEditorPaintRange(oldMarks: [InkuEditorMark], newMarks: [InkuEditorMark],
+                          oldNames: [NSRange], newNames: [NSRange], edit: InkuEditorPaintEdit?,
+                          length: Int) -> NSRange {
+    func mapped(_ range: NSRange) -> NSRange {
+        guard let edit else { return range }
+        let start = edit.range.location
+        let oldEnd = start + edit.range.length - edit.changeInLength
+        func point(_ value: Int, end: Bool) -> Int {
+            if value <= start { return value }
+            if value >= oldEnd { return value + edit.changeInLength }
+            return end ? NSMaxRange(edit.range) : start
+        }
+        let lower = point(range.location, end: false)
+        let upper = point(NSMaxRange(range), end: true)
+        return NSRange(location: lower, length: max(0, upper - lower))
+    }
+    let previousMarks = oldMarks.map { InkuEditorMark(range: mapped($0.range), style: $0.style) }
+    let previousNames = oldNames.map(mapped)
+    var ranges = previousMarks.filter { !newMarks.contains($0) }.map(\.range)
+    ranges += newMarks.filter { !previousMarks.contains($0) }.map(\.range)
+    ranges += previousNames.filter { !newNames.contains($0) }
+    ranges += newNames.filter { !previousNames.contains($0) }
+    if let edit { ranges.append(edit.range) }
+    let clipped = ranges.compactMap { range -> NSRange? in
+        let start = min(max(0, range.location), length)
+        let end = min(max(start, NSMaxRange(range)), length)
+        return end > start ? NSRange(location: start, length: end - start) : nil
+    }
+    guard let first = clipped.first else { return NSRange(location: 0, length: 0) }
+    return clipped.dropFirst().reduce(first) { NSUnionRange($0, $1) }
+}
+
 enum InkuEditorMarksKey: Equatable {
     case description, none
     case ddl(DdlHighlighter, [CompletionRangeState], String)

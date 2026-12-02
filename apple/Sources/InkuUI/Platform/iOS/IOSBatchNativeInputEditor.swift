@@ -77,7 +77,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
     static func dismantleUIView(_ view: BatchIOSTextView, coordinator: Coordinator) { coordinator.detach() }
 
     @MainActor
-    final class Coordinator: NSObject, UITextViewDelegate, @preconcurrency NSLayoutManagerDelegate {
+    final class Coordinator: NSObject, UITextViewDelegate, @preconcurrency NSLayoutManagerDelegate, @preconcurrency NSTextStorageDelegate {
         private var text: Binding<String>
         private(set) weak var editor: BatchIOSTextView?
         private var settings: BatchNativeInputEditor?
@@ -99,6 +99,8 @@ struct BatchNativeInputEditor: UIViewRepresentable {
         private var marksCache = InkuEditorMarksCache()
         private var descriptionLineMarks: [Data: [InkuEditorMark]] = [:]
         private var paintedNames: [NSRange]?
+        private var paintedMarks: [InkuEditorMark]?
+        private var paintEdits: [InkuEditorPaintEdit] = []
         private var rangeState = RangeEditorState()
         private var rangeEdit: (range: NSRange, length: Int)?
         private var lastRangeStatus: RangeEditorStatus?
@@ -107,6 +109,8 @@ struct BatchNativeInputEditor: UIViewRepresentable {
 
         func attach(_ editor: BatchIOSTextView) {
             self.editor = editor
+            precondition(editor.textStorage.delegate == nil)
+            editor.textStorage.delegate = self
             editor.delegate = self
             editor.layoutManager.delegate = self
             editor.onCompositionEnded = { [weak self] in
@@ -120,6 +124,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
         }
 
         func detach() {
+            editor?.textStorage.delegate = nil
             editor?.delegate = nil
             editor?.layoutManager.delegate = nil
             editor?.onCompositionEnded = nil
@@ -131,6 +136,14 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             marksCache = InkuEditorMarksCache()
             descriptionLineMarks.removeAll()
             paintedNames = nil
+            paintedMarks = nil
+            paintEdits.removeAll()
+        }
+
+        func textStorage(_ textStorage: NSTextStorage, didProcessEditing editedMask: NSTextStorage.EditActions,
+                         range editedRange: NSRange, changeInLength delta: Int) {
+            guard editedMask.contains(.editedCharacters) else { return }
+            if paintEdits.count < 2 { paintEdits.append(InkuEditorPaintEdit(range: editedRange, changeInLength: delta)) }
         }
 
         func update(from settings: BatchNativeInputEditor) {
@@ -236,7 +249,6 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             let composing = editor.markedTextRange != nil
             if wasComposing && !composing && !programmaticEdit { typedInsertion = true }
             wasComposing = composing
-            paintedNames = nil
             editor.refreshGutter()
             refreshRanges()
             if pendingExternalText == nil {
@@ -311,6 +323,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             editor.font = font
             editor.typingAttributes = baseAttributes
             paintedNames = nil
+            paintedMarks = nil
             marksCache = InkuEditorMarksCache()
             editor.lineHeight = lineHeight
             editor.refreshGutter()
@@ -334,6 +347,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             editor.setContentOffset(offset, animated: false)
             replacingText = false
             paintedNames = nil
+            paintedMarks = nil
             marksCache = InkuEditorMarksCache()
             refreshRanges(reset: true)
         }
@@ -360,8 +374,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
                 return result
             }
             let names = settings.rangeTable == nil ? [] : rangeState.names
-            guard changed || paintedNames != names else { return }
-            paintedNames = names
+            guard changed || paintedNames != names || !paintEdits.isEmpty || paintedMarks == nil else { return }
             paint()
         }
 
@@ -371,18 +384,32 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             guard let editor, !baseAttributes.isEmpty, editor.markedTextRange == nil else { return }
             let storage = editor.textStorage
             let full = NSRange(location: 0, length: storage.length)
+            let marks = marksCache.marks.filter { $0.range.location >= 0 && NSMaxRange($0.range) <= full.length }
+            let names = settings?.rangeTable == nil ? [] : rangeState.names.filter { $0.location >= 0 && NSMaxRange($0) <= full.length }
+            let area: NSRange
+            if let previousMarks = paintedMarks, let previousNames = paintedNames, paintEdits.count <= 1 {
+                area = inkuEditorPaintRange(oldMarks: previousMarks, newMarks: marks, oldNames: previousNames,
+                                            newNames: names, edit: paintEdits.first, length: full.length)
+            } else { area = full }
+            paintedMarks = marks
+            paintedNames = names
+            paintEdits.removeAll()
+            guard area.length > 0 else { return }
             let selection = editor.selectedRange
             editor.undoManager?.disableUndoRegistration()
             storage.beginEditing()
-            storage.setAttributes(baseAttributes, range: full)
-            for mark in marksCache.marks where mark.range.location >= 0 && NSMaxRange(mark.range) <= full.length {
-                storage.addAttributes(mark.style.attributes, range: mark.range)
+            storage.setAttributes(baseAttributes, range: area)
+            for mark in marks {
+                let intersection = NSIntersectionRange(mark.range, area)
+                if intersection.length > 0 { storage.addAttributes(mark.style.attributes, range: intersection) }
             }
             // `.cm-ddl-range-name`: the place word of a folded range, with a dotted underline.
             if settings?.rangeTable != nil {
-                for name in rangeState.names where NSMaxRange(name) <= full.length {
+                for name in names {
+                    let intersection = NSIntersectionRange(name, area)
+                    guard intersection.length > 0 else { continue }
                     storage.addAttributes([.underlineStyle: NSUnderlineStyle.single.rawValue | NSUnderlineStyle.patternDot.rawValue,
-                                           .underlineColor: UIColor.secondaryLabel], range: name)
+                                           .underlineColor: UIColor.secondaryLabel], range: intersection)
                 }
             }
             storage.endEditing()

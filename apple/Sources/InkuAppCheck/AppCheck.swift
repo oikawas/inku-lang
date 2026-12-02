@@ -14,6 +14,12 @@ func captureParityPrompt(_ action: ExactJSON) {
 struct AppCheck {
     @MainActor
     static func main() async throws {
+        if let index = CommandLine.arguments.firstIndex(of: "--ddl-marks-dump") {
+            guard CommandLine.arguments.indices.contains(index + 2) else { throw CheckFailure.message("Expected disposable database and output") }
+            try await dumpDdlMarks(databaseURL: URL(fileURLWithPath: CommandLine.arguments[index + 1]),
+                                   outputURL: URL(fileURLWithPath: CommandLine.arguments[index + 2]))
+            return
+        }
         if let index = CommandLine.arguments.firstIndex(of: "--saved-context-upgrade-dry-run") {
             guard CommandLine.arguments.indices.contains(index + 1) else {
                 throw CheckFailure.message("Expected database path")

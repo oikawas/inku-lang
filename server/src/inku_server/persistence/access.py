@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from sqlalchemy import and_, or_, select, true
+from sqlalchemy import and_, literal_column, or_, select, true
 
 from .schema import HistoryAclRow, HistoryRow, LineageEdgeRow, LineageNodeRow, UserAccountRow
 
@@ -297,7 +297,21 @@ def _readable_by(actor: dict, owner_column, acl_history_id=None):
     """
     if has_permission_group(actor, "admins"):
         return true()
-    if has_permission_group(actor, "leaders") and actor.get("group_id"):
+    history = owner_column is HistoryRow.user_id and acl_history_id is HistoryRow.id
+    leader = has_permission_group(actor, "leaders") and actor.get("group_id")
+    if history:
+        own = HistoryRow.__table__.alias("own_p")
+        rowid = literal_column("history.rowid")
+        scope = rowid.in_(select(literal_column("own_p.rowid")).select_from(own)
+                          .where(own.c.user_id == actor["id"]))
+        if leader:
+            org = HistoryRow.__table__.alias("org_p")
+            accounts = UserAccountRow.__table__
+            org_rows = select(literal_column("org_p.rowid")).select_from(
+                accounts.join(org, org.c.user_id == accounts.c.id)
+            ).where(accounts.c.group_id == actor["group_id"])
+            scope = or_(scope, rowid.in_(org_rows))
+    elif leader:
         scope = or_(owner_column == actor["id"], owner_column.in_(_same_org_group(actor)))
     else:
         scope = owner_column == actor["id"]

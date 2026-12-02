@@ -906,13 +906,17 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+## v2.15.460 (2026-12-02 / Build 1536)
+
+- Shared core: Gemini composition requests now drop only large schema bounds and keep the small ones.
+
 ## v2.15.459 (2026-12-02 / Build 1535)
 
 - Web: renamed the generation details heading to “Thinking level”.
 
 ## v2.15.458 (2026-12-02 / Build 1534)
 
-- Shared core: Gemini composition requests drop only the large bounds from the schema and keep the small ones, while retaining the existing answer validation. Fallback run records can retain HTTP failure details supplied by the host.
+- Shared core: Gemini composition requests use a simpler schema while retaining the existing answer validation. Fallback run records can retain HTTP failure details supplied by the host.
 
 ## v2.15.457 (2026-12-02 / Build 1533)
 

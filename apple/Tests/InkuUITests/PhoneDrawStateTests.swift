@@ -1,9 +1,28 @@
 import XCTest
-import InkuHost
+@testable import InkuHost
 import InkuPersistence
 @testable import InkuUI
 
 @MainActor final class PhoneDrawStateTests: XCTestCase {
+    func testWaitCountsChangedScores() {
+        let wait = PhoneDrawingWait(description: "", aspect: 1)
+        func view(_ score: String) -> PipelineView {
+            PipelineView(executionID: "fixture", variationID: "fixture", sequence: "1", revision: "1",
+                         phase: "drawing", authority: "", origin: "", visibleDDL: nil,
+                         scoreJSON: Data(score.utf8), renderedJSON: nil, svg: nil, savedWorkID: nil,
+                         patchProposalJSON: nil, eventsJSON: Data("[]".utf8), busy: true,
+                         interruptedProvider: false, description: "", configurationJSON: Data("{}".utf8),
+                         documentJSON: nil, deliveryJSON: nil, promptJSON: nil, holeIDs: [],
+                         candidateWork: nil, providerMetrics: [])
+        }
+        let first = view(#"{"instructions":[{},{}]}"#)
+        wait.receive(.changed(first), at: .now)
+        XCTAssertEqual(wait.commandCount, 2)
+        wait.receive(.changed(first), at: .now)
+        XCTAssertEqual(wait.commandCount, 2)
+        wait.receive(.changed(view(#"{"instructions":[{},{},{}]}"#)), at: .now)
+        XCTAssertEqual(wait.commandCount, 3)
+    }
     func testCompletionBannerFollowsTheSavedWorkAndClearsAtLifecycleBoundaries() {
         let banner = PhoneDrawingBanner.next(nil, for: .saved(id: "first", watching: false))
         XCTAssertEqual(banner, "first")

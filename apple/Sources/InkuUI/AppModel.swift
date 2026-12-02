@@ -60,6 +60,8 @@ public final class AppModel {
     private(set) var phoneCompletionID: String?
     var phoneWorkToView: String?
     private var phonePendingReview: PipelineView?
+    @ObservationIgnored private var formattedPatch: (bytes: Data, text: String, candidate: String)?
+    @ObservationIgnored private var formattedDelivery: (bytes: Data, text: String)?
     private var phoneDefaultsInitialized = false
     public private(set) var drawSelections = DrawOptionsCore.release {
         didSet {
@@ -2818,12 +2820,23 @@ public final class AppModel {
         holeIDs = view.holeIDs
         completionIssues = view.completionIssues
         selectedHoleIDs.formIntersection(Set(holeIDs))
-        patchProposalJSON = view.patchProposalJSON.map { (try? Self.pretty($0)) ?? String(decoding: $0, as: UTF8.self) } ?? ""
-        if let bytes = view.patchProposalJSON, let proposal = try? ExactJSON(data: bytes) {
-            patchCandidate = proposal["candidate"]["source"].string ?? ""
-        } else { patchCandidate = "" }
+        if let bytes = view.patchProposalJSON {
+            if formattedPatch?.bytes != bytes {
+                let text = (try? Self.pretty(bytes)) ?? String(decoding: bytes, as: UTF8.self)
+                let candidate = (try? ExactJSON(data: bytes))?["candidate"]["source"].string ?? ""
+                formattedPatch = (bytes, text, candidate)
+            }
+            patchProposalJSON = formattedPatch?.text ?? ""
+            patchCandidate = formattedPatch?.candidate ?? ""
+        } else {
+            patchProposalJSON = ""
+            patchCandidate = ""
+        }
         if let bytes = view.deliveryJSON {
-            let newDiagnostics = (try? Self.pretty(bytes)) ?? String(decoding: bytes, as: UTF8.self)
+            if formattedDelivery?.bytes != bytes {
+                formattedDelivery = (bytes, (try? Self.pretty(bytes)) ?? String(decoding: bytes, as: UTF8.self))
+            }
+            let newDiagnostics = formattedDelivery?.text ?? ""
             if newDiagnostics != diagnosticsJSON { diagnosticsJSON = newDiagnostics }
         }
         status = statusText(for: view)

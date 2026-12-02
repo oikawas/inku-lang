@@ -3590,6 +3590,8 @@ While the description has focus, **Paint is pinned directly above the IME** and 
 moves upward. **Nothing is bound to the IME action key** — in Japanese input the return key confirms
 a conversion, so **the drawing would start on a keystroke meant to confirm text.**
 
+The DDL editor, model search, and work search dialogs use edge-to-edge windows and their existing `imePadding` to make room for the IME.
+
 ### ⚠ "Visible above the IME" cannot be measured under instrumentation
 
 The contract wrote T-11 as "while the IME is up, Paint **is displayed**". **That form never went

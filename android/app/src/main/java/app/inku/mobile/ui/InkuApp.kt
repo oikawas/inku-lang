@@ -967,7 +967,7 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
     }
     Dialog(
         onDismissRequest = ::closeEditor,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         Surface(
             modifier = Modifier
@@ -6147,7 +6147,7 @@ private fun ProviderModelPickerDialog(
     }
     // Web's `model-picker-dialog`: nearly the whole screen, as the list is what
     // the dialog is for (the author, 2026-10-26: "もっと大きく").
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(
             shape = RoundedCornerShape(Dimens.radiusCard),
             color = MaterialTheme.colorScheme.surface,

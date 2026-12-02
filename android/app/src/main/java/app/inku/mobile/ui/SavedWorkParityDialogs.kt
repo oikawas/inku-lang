@@ -57,7 +57,7 @@ internal fun CanvasWorkSearchDialog(
 ) {
     val s = savedWorkParityStrings(language)
     val focusManager = LocalFocusManager.current
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(
             modifier = Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.88f).imePadding().testTag("CanvasWorkSearchDialog"),
             shape = RoundedCornerShape(Dimens.radiusCard),

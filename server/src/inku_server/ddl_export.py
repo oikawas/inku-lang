@@ -24,7 +24,11 @@ def migrate_v2_export(source: str, language: str, plugins: list[dict[str, Any]],
             journal(entry)
     if answer.get("outcome") != "ok" or answer.get("error"):
         raise ValueError(answer.get("error") or answer.get("reason") or "saijiki_export_migration_refused")
-    return answer["response"]
+    result = answer["response"]
+    # Keep the established JSON member order as well as the values.
+    keys = ("ddl", "plugins", "edits", "approximated_words",
+            "edit_details", "unassociated_tools", "unassociated_sweeps")
+    return {key: result[key] for key in keys if key in result}
 
 
 def build_ddl_export(

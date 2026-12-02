@@ -293,9 +293,7 @@ struct CreationWorkInfoView: View {
     }
 
     private var catalogWasAutomatic: Bool {
-        guard let data = information?.context?.configuration, let configuration = try? ExactJSON(data: data) else { return false }
-        return configuration["render"]["catalog_mode"].string == "auto" || configuration["catalog_mode"].string == "auto"
-            || !(configuration["catalogs"].array ?? []).isEmpty
+        work?.catalogMode == "auto"
     }
 
     /// OutputTabsContent.svelte `.score-*`: a toolbar on bg2, a line-number gutter on bg2, and Web JSON colors.

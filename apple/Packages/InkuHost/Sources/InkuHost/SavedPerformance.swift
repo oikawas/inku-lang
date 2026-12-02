@@ -41,7 +41,7 @@ enum SavedPerformance {
 
     static func candidateContext(_ candidate: StoredCandidate, executionID: String) throws -> ExactJSON {
         let old = try ExactJSON(data: candidate.context)
-        if old["schema"].string == "inku.saved-work-context.v1" {
+        if ["inku.saved-work-context.v1", "inku.saved-work-context.v2"].contains(old["schema"].string ?? "") {
             return try core(.object(["action": .string("read"), "bytes": .string(old.text),
                 "expected": .object(["ddl": .optional(candidate.work.ddl)])])).requiredObject("context")
         }

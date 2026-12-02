@@ -10,6 +10,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Server: saved works now share plugin definition bodies to reduce storage; existing works can be migrated while the server is stopped.
 
+- Swift: saved works share plugin definitions to reduce duplicated saved context data.
+
 - Swift: drawing logs now open even when they contain older execution records.
 
 - Android: saved-work facts, inherited records, and decisions when editing an active instruction now follow the shared core. A DDL child of an image work retains its image label and input provenance; changes to plugin definitions or compiler policy create a child.

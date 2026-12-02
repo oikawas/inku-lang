@@ -1,12 +1,16 @@
 # inku Swift Implementation Specification
 
+## 2026-12-02 Saved contexts and DB v14
+
+Saved context plugin definition bodies are shared by their content SHA-256 and stored with their references in one transaction. The core expands them into the usable form on read. The migration compacts v13 v1 contexts, leaving refused rows unchanged and reporting them. It does not VACUUM.
+
 ## 2026-12-01 Model routing and choices
 
 On macOS and iOS, the shared core's `send_target` determines the model target and availability for each stage and operation, and `model_choices` provides model choices. The host passes only whether an API key is present, never the key itself. It resolves the target again after settings or sign-in state changes. Older unqualified references fall back to the core's per-stage defaults. Swift retains its service-card ordering. The core's `model_rows` reads fetched model IDs and names. URLs must satisfy both the core and OS rules; the ATS allowance for LAN HTTP remains. The ChatGPT plan cannot generate demo descriptions.
 
 ## 2026-12-01 Work plugin context and DDL
 
-The shared core's `work_plugin_context` supplies plugin definitions, locks, availability, diagnostics and picture eligibility for new, saved and running works. Saved contexts and running snapshots are passed as stored bytes. Swift reads installed packages and owns picture locations. Diagnostics identify imported definitions that differ from installed definitions or are not installed. The shared core's `ddl_export` and `ddl_import` assemble and validate portable DDL. An import with any invalid definition is refused as a whole. Exports use Saijiki v4; imports with no edition, v2 or v3 migrate to v4.
+The shared core's `work_plugin_context` supplies plugin definitions, locks, availability, diagnostics and picture eligibility for new, saved and running works. Saved contexts are passed as expanded usable bytes and running snapshots as stored bytes. Swift reads installed packages and owns picture locations. Diagnostics identify imported definitions that differ from installed definitions or are not installed. The shared core's `ddl_export` and `ddl_import` assemble and validate portable DDL. An import with any invalid definition is refused as a whole. Exports use Saijiki v4; imports with no edition, v2 or v3 migrate to v4.
 
 Drawing saves map `saved_work.build` `row_facts` into existing columns and obtain child records from `saved_work.read` `inherit`. Color catalog names and subtitles come from matching IDs in `color_catalogs` and stay empty if no ID matches. Plugin diagnostics are saved as an array and legacy objects remain readable. The row's elapsed time remains the wall-clock time of the entire execution.
 

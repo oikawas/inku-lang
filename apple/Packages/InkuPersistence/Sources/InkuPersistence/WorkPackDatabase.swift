@@ -179,7 +179,9 @@ extension InkuDatabase {
                             throw WorkPackError.invalid("migrated definitions")
                         }
                     }
-                    try db.execute(sql: "INSERT INTO imported_performance_contexts (work_id, context) VALUES (?, ?)", arguments: [id, Data(bytes.utf8)])
+                    let compact = try SavedContextBodies.compact(Data(bytes.utf8))
+                    try db.execute(sql: "INSERT INTO imported_performance_contexts (work_id, context) VALUES (?, ?)", arguments: [id, Data(compact.bytes.utf8)])
+                    try SavedContextBodies.insert(compact.bodies, workID: id, in: db)
                 } else if refinements[id] != nil {
                     plan.refinementContextsSkipped += 1
                 }

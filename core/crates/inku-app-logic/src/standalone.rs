@@ -29,9 +29,17 @@ struct AnimationInput {
     saved_svg: String,
     saved_score: Option<inku_score::Score>,
     show_ddl: bool,
+    #[serde(default, deserialize_with = "present_frame_limit")]
+    frame_limit: Option<usize>,
     font_family: String,
     #[serde(default)]
     font_files: Vec<String>,
+}
+
+fn present_frame_limit<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<usize>, D::Error> {
+    usize::deserialize(deserializer).map(Some)
 }
 
 fn xml_escape(text: &str) -> String {
@@ -232,6 +240,12 @@ pub fn line_animation(input_bytes: Vec<u8>) -> Vec<u8> {
 pub fn line_animation_bytes(input_bytes: &[u8]) -> Vec<u8> {
     owned_call(|| {
         let input: AnimationInput = parse(input_bytes, "invalid_animation_input")?;
+        if input.frame_limit.is_some_and(|limit| limit < 2) {
+            return Err(refusal(
+                "invalid_animation_input",
+                "frame_limit must be at least 2",
+            ));
+        }
         let document = input
             .document
             .document()
@@ -266,9 +280,18 @@ pub fn line_animation_bytes(input_bytes: &[u8]) -> Vec<u8> {
         let panel = input
             .show_ddl
             .then(|| DdlPanel::new(&input.document.source, input.options.canvas.height));
-        let mut frames = Vec::with_capacity(ranges.len() + 1);
+        let count = input
+            .frame_limit
+            .unwrap_or(ranges.len() + 1)
+            .min(ranges.len() + 1);
+        let mut frames = Vec::with_capacity(count);
         let mut matches_saved = false;
-        for index in 0..=ranges.len() {
+        for frame in 0..count {
+            let index = if count == 1 {
+                0
+            } else {
+                ((frame as u128 * ranges.len() as u128) / (count - 1) as u128) as usize
+            };
             let output = checked
                 .render((index < ranges.len()).then_some(index))
                 .map_err(|error| refusal("render_refused", &error.to_string()))?;
@@ -351,6 +374,56 @@ mod line_animation_tests {
         .0
         .score
         .unwrap()
+    }
+
+    #[test]
+    fn limited_animation_returns_the_same_selected_frames() {
+        for n in [1usize, 2, 7, 8, 15] {
+            for saved in [false, true] {
+                for panel in [false, true] {
+                    let mut input = animation_input();
+                    input["document"]["source"] = std::iter::repeat_n("Place a circle.", n)
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                        .into();
+                    input["show_ddl"] = panel.into();
+                    if saved {
+                        input["saved_score"] =
+                            serde_json::to_value(compiled_score(&input)).unwrap();
+                    }
+                    let full: serde_json::Value = serde_json::from_slice(&line_animation_bytes(
+                        &serde_json::to_vec(&input).unwrap(),
+                    ))
+                    .unwrap();
+                    let frames = full["frames"].as_array().expect("full animation");
+                    assert_eq!(frames.len(), n + 1);
+                    input["frame_limit"] = 8.into();
+                    let limited: serde_json::Value = serde_json::from_slice(&line_animation_bytes(
+                        &serde_json::to_vec(&input).unwrap(),
+                    ))
+                    .unwrap();
+                    let actual = limited["frames"].as_array().expect("limited animation");
+                    let count = (n + 1).min(8);
+                    assert_eq!(actual.len(), count);
+                    for (k, item) in actual.iter().enumerate() {
+                        let index = k * n / (count - 1);
+                        assert_eq!(
+                            serde_json::to_vec(item).unwrap(),
+                            serde_json::to_vec(&frames[index]).unwrap()
+                        );
+                    }
+                    assert_eq!(limited["matches_saved_svg"], full["matches_saved_svg"]);
+                }
+            }
+        }
+        for invalid in [0, 1] {
+            let mut input = animation_input();
+            input["frame_limit"] = invalid.into();
+            let result: serde_json::Value =
+                serde_json::from_slice(&line_animation_bytes(&serde_json::to_vec(&input).unwrap()))
+                    .unwrap();
+            assert_eq!(result["error"], "invalid_animation_input");
+        }
     }
 
     #[test]

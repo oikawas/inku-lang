@@ -1836,16 +1836,14 @@ fn other_of_with_totals<'a>(
     work: impl FnOnce() -> Result<Work<'a>, Unsolved>,
     totals: Option<&[f64]>,
 ) -> Result<(Vec<usize>, OtherAnswer), Unsolved> {
-    let near: Vec<&Vec<usize>> = searched
-        .near
-        .iter()
-        .filter(|answer| Some(answer.as_slice()) != current)
-        .collect();
-    if !near.is_empty() {
-        return Ok((
-            near[pick_index(seed, work_id, near.len())].clone(),
-            OtherAnswer::Near,
-        ));
+    let excluded = current.and_then(|choice| searched.near.position(choice));
+    let count = searched.near.len() - usize::from(excluded.is_some());
+    if count != 0 {
+        let mut index = pick_index(seed, work_id, count);
+        if excluded.is_some_and(|excluded| index >= excluded) {
+            index += 1;
+        }
+        return Ok((searched.near.choice(index), OtherAnswer::Near));
     }
     let Some(current) = current else {
         return Err(Unsolved::NoRanges);
@@ -3581,12 +3579,81 @@ pub struct Score {
     pub void_area: f64,
 }
 
+/// The near-best placements, stored as mixed-radix ordinals for a whole search.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Near {
+    /// The index into the exhaustive score array and the per-layer choices.
+    Whole {
+        indices: Vec<u32>,
+        options: Vec<Vec<usize>>,
+        strides: Vec<usize>,
+    },
+    /// The small set produced by the layer-by-layer search.
+    Layered(Vec<Vec<usize>>),
+}
+
+impl Near {
+    pub fn len(&self) -> usize {
+        match self {
+            Self::Whole { indices, .. } => indices.len(),
+            Self::Layered(choices) => choices.len(),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    fn choice(&self, index: usize) -> Vec<usize> {
+        match self {
+            Self::Whole {
+                indices,
+                options,
+                strides,
+            } => {
+                let ordinal = indices[index] as usize;
+                options
+                    .iter()
+                    .zip(strides)
+                    .map(|(options, stride)| options[(ordinal / stride) % options.len()])
+                    .collect()
+            }
+            Self::Layered(choices) => choices[index].clone(),
+        }
+    }
+
+    fn position(&self, choice: &[usize]) -> Option<usize> {
+        match self {
+            Self::Whole {
+                indices,
+                options,
+                strides,
+            } => {
+                if choice.len() != options.len() {
+                    return None;
+                }
+                let ordinal = options.iter().zip(strides).zip(choice).try_fold(
+                    0usize,
+                    |sum, ((options, stride), region)| {
+                        options
+                            .iter()
+                            .position(|option| option == region)
+                            .map(|digit| sum + digit * stride)
+                    },
+                )?;
+                indices.iter().position(|index| *index as usize == ordinal)
+            }
+            Self::Layered(choices) => choices.iter().position(|item| item == choice),
+        }
+    }
+}
+
 /// The near-best placements of a work.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Searched {
     pub best: f64,
     /// Region indices per layer, sorted by their keys.
-    pub near: Vec<Vec<usize>>,
+    pub near: Near,
     pub combinations: u64,
 }
 
@@ -3681,13 +3748,6 @@ fn search_work_with_totals(work: &Work<'_>) -> Result<(Searched, Option<Vec<f64>
         return Ok((search_by_layers(work, combinations), None));
     }
     let sizes: Vec<usize> = work.options.iter().map(Vec::len).collect();
-    let choice_of = |digits: &[usize]| -> Vec<usize> {
-        digits
-            .iter()
-            .enumerate()
-            .map(|(layer, digit)| work.options[layer][*digit])
-            .collect()
-    };
     let mut totals = Vec::with_capacity(usize::try_from(combinations).unwrap_or_default());
     let mut terms = Terms::default();
     let mut digits = vec![0_usize; sizes.len()];
@@ -3704,22 +3764,34 @@ fn search_work_with_totals(work: &Work<'_>) -> Result<(Searched, Option<Vec<f64>
     let best = totals.iter().copied().fold(f64::INFINITY, f64::min);
     let threshold = best * 1.03 + 0.02;
     let mut near = Vec::new();
-    let mut digits = vec![0_usize; sizes.len()];
-    for total in &totals {
+    for (index, total) in totals.iter().enumerate() {
         if *total <= threshold {
-            near.push(choice_of(&digits));
+            near.push(u32::try_from(index).expect("exhaustive search is bounded below u32::MAX"));
         }
-        advance(&mut digits, &sizes);
+    }
+    let mut strides = vec![1usize; sizes.len()];
+    for layer in (0..sizes.len().saturating_sub(1)).rev() {
+        strides[layer] = strides[layer + 1] * sizes[layer + 1];
     }
     near.sort_by(|x, y| {
-        x.iter()
-            .map(|i| region_key(*i))
-            .cmp(y.iter().map(|i| region_key(*i)))
+        let keys = |ordinal: u32| {
+            work.options
+                .iter()
+                .zip(&strides)
+                .map(move |(options, stride)| {
+                    region_key(options[(ordinal as usize / stride) % options.len()])
+                })
+        };
+        keys(*x).cmp(keys(*y))
     });
     Ok((
         Searched {
             best,
-            near,
+            near: Near::Whole {
+                indices: near,
+                options: work.options.clone(),
+                strides,
+            },
             combinations,
         },
         Some(totals),
@@ -3920,7 +3992,7 @@ fn search_by_layers(work: &Work<'_>, combinations: u64) -> Searched {
     });
     Searched {
         best,
-        near,
+        near: Near::Layered(near),
         combinations,
     }
 }
@@ -3965,7 +4037,9 @@ fn solve_work(
     if searched.near.is_empty() {
         return Err(Unsolved::NoRanges);
     }
-    let regions = searched.near[pick_index(seed, work_id, searched.near.len())].clone();
+    let regions = searched
+        .near
+        .choice(pick_index(seed, work_id, searched.near.len()));
     let mut terms = Terms::default();
     let score = work.score(&regions, &mut terms);
     let terms = terms
@@ -4258,6 +4332,190 @@ pub fn composed_plan_with_joints(
 
 #[cfg(test)]
 mod tests {
+    /// The old whole-search representation, kept as the comparison oracle.
+    fn reference_near(work: &super::Work<'_>, totals: &[f64], best: f64) -> Vec<Vec<usize>> {
+        use super::*;
+        let sizes: Vec<usize> = work.options.iter().map(Vec::len).collect();
+        let mut digits = vec![0; sizes.len()];
+        let mut near = Vec::new();
+        for total in totals {
+            if *total <= best * 1.03 + 0.02 {
+                near.push(
+                    digits
+                        .iter()
+                        .enumerate()
+                        .map(|(layer, digit)| work.options[layer][*digit])
+                        .collect::<Vec<_>>(),
+                );
+            }
+            advance(&mut digits, &sizes);
+        }
+        near.sort_by(|a, b| {
+            a.iter()
+                .map(|i| region_key(*i))
+                .cmp(b.iter().map(|i| region_key(*i)))
+        });
+        near
+    }
+
+    #[test]
+    fn whole_near_matches_reference_for_all_port_fixture_works() {
+        use super::*;
+        for fixture in [
+            include_str!("../tests/data/composition-port-v1.json"),
+            include_str!("../tests/data/composition-port-corners-v1.json"),
+        ] {
+            let fixture: serde_json::Value = serde_json::from_str(fixture).unwrap();
+            for case in fixture["cases"].as_array().unwrap() {
+                let layers: Vec<WorkPlanLayer> =
+                    serde_json::from_value(case["layers"].clone()).unwrap();
+                let reading: CheckedReading =
+                    serde_json::from_value(case["checked"].clone()).unwrap();
+                let background = case["background"].as_str().unwrap();
+                let Ok(work) = Work::new(&layers, &reading, background) else {
+                    continue;
+                };
+                let (searched, totals) = search_work_with_totals(&work).unwrap();
+                let Some(totals) = totals else {
+                    continue;
+                };
+                let reference = reference_near(&work, &totals, searched.best);
+                assert_eq!(searched.near.len(), reference.len(), "{}", case["id"]);
+                for (index, expected) in reference.iter().enumerate() {
+                    assert_eq!(searched.near.choice(index), *expected, "{}", case["id"]);
+                }
+                for seed in [1, 2, 123] {
+                    let id = case["case"].as_str().unwrap();
+                    let expected = &reference[pick_index(seed, id, reference.len())];
+                    assert_eq!(
+                        &solve_work(&work, &searched, seed, id).unwrap().regions,
+                        expected
+                    );
+                    let alternatives: Vec<_> = reference
+                        .iter()
+                        .filter(|choice| *choice != expected)
+                        .collect();
+                    if !alternatives.is_empty() {
+                        let other = other_of_with_totals(
+                            &searched,
+                            Some(expected),
+                            seed,
+                            id,
+                            || Ok(Work::new(&layers, &reading, background).unwrap()),
+                            Some(&totals),
+                        )
+                        .unwrap();
+                        assert_eq!(
+                            &other.0,
+                            alternatives[pick_index(seed, id, alternatives.len())]
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn large_whole_near_matches_reference_and_uses_less_memory() {
+        use super::*;
+        let layers: Vec<_> = (0..5).map(|_| diagonal_row("falling")).collect();
+        let mut reading = default_reading(&layers);
+        reading.roles.fill(Role::Secondary);
+        reading.roles[4] = Role::Focal;
+        reading.relations.clear();
+        reading.tension.clear();
+        let work = Work::new(&layers, &reading, "white").unwrap();
+        assert!(work.combinations() >= 1_000_000 && work.searched_whole());
+        let started = std::time::Instant::now();
+        let (searched, totals) = search_work_with_totals(&work).unwrap();
+        let elapsed = started.elapsed();
+        let totals = totals.unwrap();
+        let reference_started = std::time::Instant::now();
+        let reference = reference_near(&work, &totals, searched.best);
+        let reference_elapsed = reference_started.elapsed();
+        assert_eq!(searched.near.len(), reference.len());
+        for (index, expected) in reference.iter().enumerate() {
+            assert_eq!(searched.near.choice(index), *expected);
+        }
+        let old_bytes = reference.capacity() * std::mem::size_of::<Vec<usize>>()
+            + reference
+                .iter()
+                .map(|v| v.capacity() * std::mem::size_of::<usize>())
+                .sum::<usize>();
+        let Near::Whole {
+            indices,
+            options,
+            strides,
+        } = &searched.near
+        else {
+            panic!("whole search expected")
+        };
+        let new_bytes = indices.capacity() * std::mem::size_of::<u32>()
+            + options.capacity() * std::mem::size_of::<Vec<usize>>()
+            + options
+                .iter()
+                .map(|v| v.capacity() * std::mem::size_of::<usize>())
+                .sum::<usize>()
+            + strides.capacity() * std::mem::size_of::<usize>();
+        assert!(new_bytes < old_bytes);
+        println!(
+            "O3_STRESS combinations={} near={} new_total_ms={:.3} old_near_only_ms={:.3} old_near_bytes={} new_near_bytes={}",
+            work.combinations(),
+            reference.len(),
+            elapsed.as_secs_f64() * 1000.0,
+            reference_elapsed.as_secs_f64() * 1000.0,
+            old_bytes,
+            new_bytes
+        );
+    }
+
+    #[test]
+    #[ignore = "O3 isolated performance measurement"]
+    fn o3_whole_near_memory_benchmark() {
+        use super::*;
+        let layers: Vec<_> = (0..5).map(|_| diagonal_row("falling")).collect();
+        let mut reading = default_reading(&layers);
+        reading.roles.fill(Role::Secondary);
+        reading.roles[4] = Role::Focal;
+        reading.relations.clear();
+        reading.tension.clear();
+        let work = Work::new(&layers, &reading, "white").unwrap();
+        let started = std::time::Instant::now();
+        let (len, first, last) = if std::env::var_os("INKU_O3_REFERENCE").is_some() {
+            let sizes: Vec<_> = work.options.iter().map(Vec::len).collect();
+            let mut digits = vec![0; sizes.len()];
+            let mut choice = vec![0; sizes.len()];
+            let mut totals = Vec::with_capacity(work.combinations() as usize);
+            let mut terms = Terms::default();
+            loop {
+                for (layer, digit) in digits.iter().enumerate() {
+                    choice[layer] = work.options[layer][*digit];
+                }
+                totals.push(work.score(&choice, &mut terms).total);
+                if !advance(&mut digits, &sizes) {
+                    break;
+                }
+            }
+            let best = totals.iter().copied().fold(f64::INFINITY, f64::min);
+            let near = reference_near(&work, &totals, best);
+            (near.len(), near.first().cloned(), near.last().cloned())
+        } else {
+            let searched = search_work(&work).unwrap();
+            (
+                searched.near.len(),
+                Some(searched.near.choice(0)),
+                Some(searched.near.choice(searched.near.len() - 1)),
+            )
+        };
+        println!(
+            "O3_BENCH combinations={} near={} elapsed_ms={:.3} first={:?} last={:?}",
+            work.combinations(),
+            len,
+            started.elapsed().as_secs_f64() * 1000.0,
+            first,
+            last
+        );
+    }
     #[test]
     fn pair_overlap_table_keeps_direct_bits() {
         use super::*;
@@ -4293,7 +4551,7 @@ mod tests {
         let work = Work::new(&layers, &reading, "white").unwrap();
         let searched = Searched {
             best: 0.0,
-            near: vec![],
+            near: Near::Layered(vec![]),
             combinations: 1,
         };
         assert!(matches!(
@@ -4314,7 +4572,7 @@ mod tests {
             let current: Vec<_> = work.options.iter().map(|options| options[0]).collect();
             let searched = Searched {
                 best: 0.0,
-                near: vec![current.clone()],
+                near: Near::Layered(vec![current.clone()]),
                 combinations: work.combinations(),
             };
             let result =

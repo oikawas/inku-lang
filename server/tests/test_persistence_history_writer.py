@@ -227,6 +227,7 @@ def test_history_writer_owns_add_item_and_db_delegates() -> None:
             ),
             inspect.Parameter("session", inspect.Parameter.KEYWORD_ONLY, default=None),
             inspect.Parameter("actor", inspect.Parameter.KEYWORD_ONLY, default=None),
+            inspect.Parameter("row_facts", inspect.Parameter.KEYWORD_ONLY, default=None),
         ],
         return_annotation="dict",
     )
@@ -254,8 +255,9 @@ def test_db_facade_resolves_all_writer_dependencies_at_call_time(
         def __init__(self, **dependencies: object) -> None:
             captured.update(dependencies)
 
-        def add_item(self, item: dict) -> dict:
+        def add_item(self, item: dict, *, row_facts=None) -> dict:
             captured["item"] = item
+            captured["row_facts"] = row_facts
             return expected_result
 
     dependencies = {
@@ -288,6 +290,7 @@ def test_db_facade_resolves_all_writer_dependencies_at_call_time(
 
     assert db.add_item(delegated_item) is expected_result
     assert captured.pop("item") is delegated_item
+    assert captured.pop("row_facts") is None
     assert captured == dependencies
 
 

@@ -61,7 +61,7 @@ def test_prepare_drops_only_retired_execution_options_and_preserves_saved_config
     from inku_server.pipeline_product import ProductPipelineEffects
 
     binding = SimpleNamespace(
-        canvas_registry={"registry": {"schema": "fixture", "formats": []}, "digest": "fixture"},
+        canvas_registry={"registry": {"schema": "fixture", "formats": [{"id": "square"}]}, "digest": "fixture"},
         resolve_palette=lambda _request: json.dumps({"schema": "fixture-palette"}).encode(),
     )
     manifest = default_manifest(binding)

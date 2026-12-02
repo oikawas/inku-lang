@@ -142,7 +142,9 @@ def test_v6_upgrade_keeps_old_rows_null_and_snapshot(tmp_path):
     path = tmp_path / "v6.db"
     engine = create_engine(f"sqlite:///{path}")
     with engine.begin() as connection:
-        connection.exec_driver_sql("CREATE TABLE history (id TEXT PRIMARY KEY, ddl TEXT, ddl_source_origin TEXT, image_provenance TEXT, image_ddl TEXT)")
+        connection.exec_driver_sql("CREATE TABLE history (id TEXT PRIMARY KEY, ddl TEXT, ddl_source_origin TEXT, "
+            "image_provenance TEXT, image_ddl TEXT, input TEXT, render_hash TEXT, stage1_model TEXT, "
+            "stage2_model TEXT, catalog_id TEXT, render_canvas_aspect TEXT, note TEXT)")
         connection.exec_driver_sql("INSERT INTO history(id, ddl) VALUES ('old', 'preserved')")
         connection.exec_driver_sql(migrations._REGISTRY_DDL)
         connection.exec_driver_sql("INSERT INTO schema_migrations VALUES (?, ?, ?, 1)",

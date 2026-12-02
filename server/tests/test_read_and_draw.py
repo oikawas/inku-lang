@@ -60,7 +60,18 @@ def host(tmp_path, monkeypatch):
         return provider == "openai" and (model == "fixture-vision" or (model == "fixture-text" and purpose == "llm"))
 
     monkeypatch.setattr(model_settings, "model_is_offered", offered)
-    monkeypatch.setattr(common, "model_is_offered", offered)
+    monkeypatch.setattr(common, "_model_offered_to", lambda actor, model, *, purpose, **kwargs: (
+        model == "openai:fixture-vision" or (model == "openai:fixture-text" and purpose == "llm")
+    ))
+    send_target = model_settings.send_target
+
+    def fixture_target(model, **kwargs):
+        result = send_target(model, **kwargs)
+        if kwargs.get("operation") == "vision_advice":
+            return {**result, "offered": model == "openai:fixture-vision"}
+        return result
+
+    monkeypatch.setattr(model_settings, "send_target", fixture_target)
     with engine.begin() as connection:
         connection.execute(UserAccountRow.__table__.insert().values(
             id="owner", username="owner", email="owner@example.test", password_hash="unused", role="user", at=1,
@@ -131,7 +142,8 @@ def test_catalog_seed_follows_only_description_auto(host, kind, mode, expected):
     assert config.get("catalog_seed") == expected
     # A saved config cannot carry its old seed into another run.
     parent = {"saved_config": config, "host_options": {"stage1_model": "openai:fixture-vision", "catalog_mode": mode}, "metadata": {}}
-    config2, _ = effects.prepare("owner", kind, POEM, {"render_seed": 93, "catalog_mode": mode}, parent)
+    config2, _ = effects.prepare("owner", kind, POEM, {"stage1_model": "openai:fixture-vision", "render_seed": 93,
+                                                       "catalog_mode": mode}, parent)
     assert config2.get("catalog_seed") == ("93" if expected else None)
 
 
@@ -676,7 +688,6 @@ def test_a_child_keeps_its_parents_composition(host, composed):
 def test_the_composition_is_sent_with_the_limit_and_recorded_as_read_and_draw(host, monkeypatch):
     _, _, effects, _ = host
     from inku_server import pipeline_product, provider_wire
-    from inku_server.pipeline_candidate import _ACTION_STAGES
     from inku_server.pipeline_provider import provider_stage_record
     limits = []
 
@@ -692,7 +703,6 @@ def test_the_composition_is_sent_with_the_limit_and_recorded_as_read_and_draw(ho
     effects.provider_for("owner", context, [])({"tag": "compose_description", "identity": {"attempt": 1}})
     assert limits == [16384]
     assert provider_stage_record("compose_description") == "read_and_draw"
-    assert _ACTION_STAGES["compose_description"] == "read_and_draw"
     assert "compose_description" in provider_wire.READ_AND_DRAW_EFFECTS
     assert "compose_description" in sign_in("auth_constants")["effects"]
     assert "compose_description" not in provider_wire.IMAGE_EFFECTS

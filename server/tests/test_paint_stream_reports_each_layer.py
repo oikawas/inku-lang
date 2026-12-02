@@ -28,6 +28,8 @@ def _view(*, busy: bool, sketch=None, document=None, score=None, phase="authorin
         "document": {"source": document} if document else None,
         "delivery": {"score": score} if score else None,
         "phase": {"tag": phase}, "result": result,
+        "next": {"kind": "render" if score and not result else "finished"},
+        "view": {"proposal": {} if phase == "awaiting_patch_approval" else None},
     }
 
 

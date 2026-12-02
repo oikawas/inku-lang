@@ -11,7 +11,6 @@ from inku_server.persistence.saijiki_v4_migration import (
 )
 from inku_server.persistence.saijiki_v4_plugins import plan_packages
 from inku_server.persistence import saijiki_v4_cutover
-from inku_server.persistence.variation_authority import VariationAuthorityStore
 from tests.test_saijiki_v2_migrate_once import _saved_database as _old_saved_database
 
 
@@ -227,11 +226,12 @@ def test_v3_work_and_authority_move_together_once(tmp_path):
     assert result["executions"]["discarded"] == 1
     assert journal.stat().st_mode & 0o777 == 0o600
     engine = create_engine(f"sqlite:///{path}")
-    linked = VariationAuthorityStore(engine).read_linked_history("u", "h")
-    assert linked is not None and linked.history.source == "破線の線を引く。"
     with engine.connect() as connection:
+        assert connection.exec_driver_sql("SELECT ddl FROM history WHERE id='h'").scalar_one() == "破線の線を引く。"
         document = json.loads(connection.exec_driver_sql("SELECT document_json FROM variation_authority").scalar_one())
+        link_digest = connection.exec_driver_sql("SELECT ddl_digest FROM pipeline_history_links WHERE history_id='h'").scalar_one()
     assert document["saijiki"] == "inku.saijiki.v4"
+    assert link_digest == hashlib.sha256(document["source"].encode()).hexdigest()
     engine.dispose()
     with pytest.raises(MigrationAlreadyWritten):
         _migrate_once_database(path, migrate_unit_v4)

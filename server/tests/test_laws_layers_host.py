@@ -33,7 +33,8 @@ BASIS = {"schema": "inku.laws-basis.v1",
          "composed": "背景を白で埋める。\n画面の中ほどに、灰のごく細いガッシュの程よい空の縦長の小さな楕円を1個置く。\n",
          "committed_digest": hashlib.sha256(SOURCE.encode()).hexdigest(), "main_layer": None, "main_law": "B1",
          "laws": {"B1": {"targets": [{"layer": 0, "at": "point_lr"}]}}, "reason": "The grey ellipse leads."}
-CONFIG = {"saved_setting": "this performance"}
+CONFIG = json.loads(json.loads((Path(__file__).resolve().parents[2] /
+    "persistence/fixtures/saved-context/derive-records.request.json").read_text())["parent"])["config"]
 DIAGNOSTICS = {"upstream_diagnostics": [], "downstream_diagnostics": [],
                "resource_omissions": [], "relation_omissions": [],
                "render_diagnostics": None, "resource_execution": None}
@@ -52,8 +53,9 @@ def saved_work(tmp_path, request):
         ))
     store.commit_effect("owner", _action(action_digit="8", source=SOURCE,
                         expected_revision="0", next_revision="1"), create_if_missing=True)
-    snapshot = {"variation_id": "variation-1", "authority": {"revision": "1"},
-                "document": {"source": SOURCE}, "config": CONFIG,
+    snapshot = {"variation_id": "variation-1", "authority": {"protocol_version": "inku.variation-authority.v1",
+                "revision": "1", "origin": "stage1_generated", "authority": "description_authoritative"},
+                "document": {"source": SOURCE, "language": "ja", "macro_locks": []}, "config": CONFIG,
                 "delivery": {"source_digest": hashlib.sha256(SOURCE.encode()).hexdigest()},
                 "phase": {"tag": "score_ready"}, "laws_layers": deepcopy(LAWS), "laws_basis": deepcopy(basis)}
     store.link_history("owner", "work", "variation-1", "1", snapshot["delivery"]["source_digest"],
@@ -78,7 +80,7 @@ def test_the_fork_context_keeps_the_records_and_a_context_without_them_reads_non
             fork_context_bytes=encoded, fork_context_digest=hashlib.sha256(encoded).hexdigest()))
     linked = store.read_linked_history("owner", "work")
     assert (linked.laws_layers, linked.laws_basis) == (None, None)
-    assert linked.saved_config == CONFIG
+    assert linked.saved_config == {**CONFIG, "catalogs": []}
 
 
 def test_a_fork_and_change_the_layout_carry_the_records(saved_work, monkeypatch):

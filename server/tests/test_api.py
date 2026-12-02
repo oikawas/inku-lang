@@ -2089,8 +2089,8 @@ def test_history_is_scoped_to_authenticated_user():
 
     hash_search_a = client.get("/api/history?q=ab12", headers=headers_a)
     assert hash_search_a.status_code == 200
-    assert hash_search_a.json()["total"] == 1
-    assert hash_search_a.json()["items"][0]["id"] == item_a_second["id"]
+    assert hash_search_a.json()["total"] == 2
+    assert {item["id"] for item in hash_search_a.json()["items"]} == {item_a["id"], item_a_second["id"]}
 
     prefix_search_a = client.get("/api/history?q=rh3:cccc", headers=headers_a)
     assert prefix_search_a.status_code == 200
@@ -3124,14 +3124,15 @@ def test_a_work_its_ddl_holds_is_not_read_again_from_its_description(auth_contex
     base = {"input": "月が昇る", "ddl": "中心に円", "score": {"instructions": []}, "svg": "<svg></svg>"}
     root = client.post("/api/history", json={**base, "at": 1_700_000_200_000}, headers=headers).json()
     edited = client.post("/api/history", json={
-        **base, "at": 1_700_000_200_001, "ddl": "左に円",
+        **base, "at": 1_700_000_200_001, "ddl": "青のガッシュの線を3個引く。",
         "lineage_parent_node_id": root["lineage_node_id"], "derivation_kind": "ddl_edit",
     }, headers=headers).json()
     touched = client.post("/api/history", json={
-        **base, "at": 1_700_000_200_002, "ddl": "左に円",
-        "lineage_parent_node_id": edited["lineage_node_id"], "derivation_kind": "touch_change",
+        **base, "at": 1_700_000_200_002, "ddl": "青のガッシュの線を3個引く。",
+        "lineage_parent_node_id": edited["lineage_node_id"], "derivation_kind": "tool_change",
+        "derivation_metadata": {"tool_mode": "uniform", "tools": {"0": "chalk"}},
     }, headers=headers)
-    assert touched.status_code == 200
+    assert touched.status_code == 200, touched.text
 
     listed = {item["id"]: item for item in client.get("/api/history", headers=headers).json()["items"]}
     assert listed[root["id"]]["description_locked"] is False

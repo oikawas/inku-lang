@@ -3,6 +3,7 @@
 from copy import deepcopy
 import hashlib
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -141,7 +142,7 @@ def test_unchanged_errors_and_older_bindings_keep_the_saved_ddl(monkeypatch):
     module = SimpleNamespace(
         pipeline_version_report=lambda: b'{"binding_version":"1.1.0","protocol_version":"1.0.0"}',
         pipeline_canvas_registry=lambda: b"{}", pipeline_step=None, pipeline_resolve_palette=None,
-        pipeline_render_saved=None, pipeline_resolve_macro_catalog=None,
+        pipeline_render_saved=None, pipeline_resolve_macro_catalog=None, pipeline_saved_work=None,
     )
     monkeypatch.setattr(pipeline_candidate, "importlib", SimpleNamespace(import_module=lambda _name: module))
     service = ComposeService(None)
@@ -165,9 +166,14 @@ class SavedWorks:
     drew (its config and context kept with it), and one drawn before that."""
 
     def __init__(self):
+        from inku_server.saved_work import saved_work
         from inku_server.persistence.variation_authority import (
             LegacyHistoryRecord, LinkedHistoryForkRecord,
         )
+        parent = json.loads((Path(__file__).resolve().parents[2] /
+            "persistence/fixtures/saved-context/derive-records.request.json").read_text())["parent"]
+        inherited = saved_work({"action": "read", "bytes": parent, "derivation_kind": "ddl_edit", "history": {}})
+        assert inherited["outcome"] == "ok"
 
         def history(history_id, metadata):
             return LegacyHistoryRecord(
@@ -178,7 +184,7 @@ class SavedWorks:
         self.linked = LinkedHistoryForkRecord(
             history=history("linked", {"lineage_node_id": "node-linked"}),
             variation_id="parent-variation", revision="3", ddl_digest="digest",
-            saved_config={"language": "ja", "compiler": {"composition_seed": None}, "definitions": ["saved"]},
+            saved_config=inherited["inherit"]["config"], usable_context_bytes=parent.encode(),
             host_options={"render_seed": "23", "catalog_id": "saved-catalog"},
             macro_catalog={"definition_locks": ["saved-lock"]}, pipeline_diagnostics=None,
         )

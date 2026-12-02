@@ -149,8 +149,14 @@ def _model_offered_to(actor: dict | None, model_ref: str | None, *, stage: str, 
     if target["provider"] == "chatgpt":
         if actor is None:
             return False
-        sign_in = chatgpt_routing_context(actor["id"], profile_id=settings.get("chatgpt_profile_id"),
-                                          generation=settings.get("chatgpt_generation"))
+        from ..chatgpt_store import ChatGPTError
+        try:
+            sign_in = chatgpt_routing_context(actor["id"], profile_id=settings.get("chatgpt_profile_id"),
+                                              generation=settings.get("chatgpt_generation"))
+        except ChatGPTError as error:
+            if error.code == "chatgpt_not_connected":
+                return False
+            raise
         target = send_target(reference, sign_in=sign_in, **kwargs)
         return target["offered"]
     if (target.get("reason") in {"provider_selection_required", "provider_not_found", "provider_url_invalid", "provider_configuration_invalid"}

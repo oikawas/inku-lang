@@ -179,6 +179,10 @@ def test_deleter_preserves_history_gate_and_complete_cleanup_order() -> None:
         def delete(self, value: object) -> None:
             self.events.append(("delete-row", value))
 
+        def execute(self, statement: object) -> None:
+            assert "DELETE FROM saved_context_bodies" in str(statement)
+            self.events.append(("prune-saved-context-bodies",))
+
         def commit(self) -> None:
             self.events.append("commit")
 
@@ -232,6 +236,7 @@ def test_deleter_preserves_history_gate_and_complete_cleanup_order() -> None:
     ]
     history_acl_delete = next(event for event in cascade.events if event[:2] == ("bulk-delete", "history_acl"))
     assert history_acl_delete[2] == {"synchronize_session": False}
+    assert cascade.events.index(("prune-saved-context-bodies",)) < cascade.events.index(("delete-row", row))
     assert cascade.events[-2:] == [("delete-row", row), "commit"]
 
 

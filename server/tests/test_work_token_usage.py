@@ -108,7 +108,18 @@ def host(tmp_path, monkeypatch):
         return provider == "openai" and model == "fixture-vision"
 
     monkeypatch.setattr(model_settings, "model_is_offered", offered)
-    monkeypatch.setattr(common, "model_is_offered", offered)
+    monkeypatch.setattr(common, "_model_offered_to", lambda actor, model, *, purpose, **kwargs: (
+        model == "openai:fixture-vision"
+    ))
+    send_target = model_settings.send_target
+
+    def fixture_target(model, **kwargs):
+        result = send_target(model, **kwargs)
+        if kwargs.get("operation") == "vision_advice":
+            return {**result, "offered": model == "openai:fixture-vision"}
+        return result
+
+    monkeypatch.setattr(model_settings, "send_target", fixture_target)
     with engine.begin() as connection:
         connection.execute(UserAccountRow.__table__.insert().values(
             id="owner", username="owner", email="owner@example.test", password_hash="unused", role="user", at=1,

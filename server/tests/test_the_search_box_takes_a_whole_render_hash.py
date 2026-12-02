@@ -108,7 +108,8 @@ def test_t144_a_whole_hash_does_not_go_down_the_full_text_path(world):
     whole = world["hash"]
     assert not db._use_history_fts(whole)
     assert not db._use_history_fts(whole.split(":", 1)[1])
-    assert db._use_history_fts(DESCRIPTION), "this search should still use FTS"
+    assert not db._use_history_fts(DESCRIPTION)
+    assert world["id"] in _found_ids(world["headers"], DESCRIPTION)
 
 
 @pytest.mark.parametrize(

@@ -81,6 +81,7 @@ def test_finished_compatibility_routes_discard_only_unsaved(monkeypatch, tmp_pat
 
 
 def test_save_that_read_execution_before_discard_rolls_back_and_returns_404(tmp_path, monkeypatch):
+    import hashlib
     import threading
     from types import SimpleNamespace
     from sqlalchemy import func
@@ -104,9 +105,16 @@ def test_save_that_read_execution_before_discard_rolls_back_and_returns_404(tmp_
     monkeypatch.setattr(db, "get_items", lambda *_args: [{"description_ddl": {}}])
     monkeypatch.setattr(db, "history_description_locked", lambda _id: False)
     monkeypatch.setattr(inku_render, "pipeline_composition_rules", lambda _request: b'{"outcome":"ok","result":{"metadata":{}}}')
-    from inku_server import saved_work
-    monkeypatch.setattr(saved_work, "saved_work", lambda *_args: {"outcome": "ok", "bytes": "context", "digest": "digest",
-        "variation_id": "variation-1", "revision": "1", "ddl_digest": "missing"})
+    config = json.loads(json.loads((Path(__file__).resolve().parents[2] /
+        "persistence/fixtures/saved-context/derive-records.request.json").read_text())["parent"])["config"]
+    digest = hashlib.sha256(b"x").hexdigest()
+    snapshot = {"variation_id": "variation-1", "authority": {"protocol_version": "inku.variation-authority.v1",
+                "revision": "1", "origin": "stage1_generated", "authority": "description_authoritative"},
+                "document": {"source": "x", "language": "ja", "macro_locks": []}, "config": config,
+                "delivery": {"source_digest": digest}, "phase": {"tag": "score_ready"}}
+    built = store.build_history_context(snapshot=snapshot, context={"host_options": {}, "macro_catalog": {}},
+        pipeline_diagnostics={"upstream_diagnostics": [], "downstream_diagnostics": [], "resource_omissions": [],
+                              "relation_omissions": [], "render_diagnostics": None, "resource_execution": None})
     run = SimpleNamespace(_lock=threading.RLock(), context={"parent": {"kind": "variation", "id": "parent-variation"}, "host_options": {}},
                           _rendered={}, snapshot=lambda: {}, view=lambda: {"busy": False})
     service = PipelineService.__new__(PipelineService)
@@ -120,7 +128,8 @@ def test_save_that_read_execution_before_discard_rolls_back_and_returns_404(tmp_
         with sessions.begin() as session:
             session.add(HistoryRow(id="new", user_id="owner", at=1, input="x", ddl="x"))
             session.flush()
-            store.link_history("owner", "new", "variation-1", "1", "missing", snapshot={}, context={}, pipeline_diagnostics={}, connection=session.connection())
+            store.link_history("owner", "new", "variation-1", "1", digest, snapshot={}, context={},
+                               pipeline_diagnostics={}, built_context=built, connection=session.connection())
     service.project_result = save
     with pytest.raises(HTTPException) as error:
         service.save_composition_form("owner", "execution", SaveCompositionFormBody(lineage_parent_node_id="parent-node", derivation_kind="layout_change"))
@@ -359,7 +368,21 @@ def test_hole_provider_runs_after_current_safe_render_is_persisted(monkeypatch) 
 def test_managed_api_persists_approved_patch_reload_and_legacy_fork(
     tmp_path,
 ) -> None:
+    from inku_server import db
+    from inku_server.pipeline_defaults import default_manifest
+    from inku_server.pipeline_settings import PipelineSettings
+    db.init_db()
+    render_input = json.loads((Path(__file__).resolve().parents[2] /
+        "core/crates/inku-pipeline/tests/fixtures/svg-refusal-cases.json").read_text())["cases"][0]["request"]["input"]["payload"]
+    render_settings = {key: render_input[key] for key in ("options", "clip")}
     binding = PipelineBinding()
+    render_policy = PipelineSettings(binding, default_manifest(binding), admin_limits_for=lambda _: {})
+    def render_for(snapshot):
+        result = render_policy.render_for(snapshot)
+        result["options"]["resolved_color_map"] = render_settings["options"]["resolved_color_map"]
+        result["options"]["resolved_color_map"]["black"] = "#000000"
+        result["options"].update(render_seed="7", wild=False)
+        return result
     engine = create_engine(f"sqlite:///{tmp_path / 'pipeline-api.db'}")
     Base.metadata.create_all(engine)
     store = VariationAuthorityStore(engine, now_ms=lambda: 1_777_777_777)
@@ -421,7 +444,7 @@ def test_managed_api_persists_approved_patch_reload_and_legacy_fork(
                 (source or {}).get("saved_config") or _fixture_config()
             ),
             provider_for=lambda _owner: provider,
-            render_for=None,
+            render_for=render_for,
             max_workers=1,
             max_effect_steps=16,
             max_retained_runs=4,
@@ -744,7 +767,7 @@ def test_get_resumes_an_unresident_busy_execution():
         def snapshot(self):
             return self.saved
         def view(self):
-            return {"busy": True, "execution_id": "saved"}
+            return {"busy": True, "execution_id": "saved", "next": {"missing_image_sha256": []}}
 
     record = SimpleNamespace(execution_id="saved", state_bytes=json.dumps({"snapshot": {"config": {}, "action": {"tag": "generate_normalized_ddl"}}, "context": {}, "rendered": None}))
     store = SimpleNamespace(read_latest_execution_id=lambda *_: record.execution_id, read_execution=lambda *_: record)
@@ -906,7 +929,8 @@ def test_drain_stops_after_an_effect_is_cancelled():
         calls = 0
         busy = True
         def view(self):
-            return {"busy": self.busy, "execution_id": "cancel-run", "rendered": None}
+            return {"busy": self.busy, "execution_id": "cancel-run", "rendered": None,
+                    "next": {"kind": "send", "render_before_effect": False}}
         def snapshot(self):
             return {"action": {"tag": "generate_normalized_ddl"}}
         def run_effect(self):
@@ -1004,7 +1028,8 @@ def test_logout_does_not_stop_api_drain():
         busy = True
         calls = 0
         def view(self):
-            return {"busy": self.busy, "execution_id": "api-run", "rendered": None}
+            return {"busy": self.busy, "execution_id": "api-run", "rendered": None,
+                    "next": {"kind": "send", "render_before_effect": False}}
         def snapshot(self):
             return {"action": {"tag": "generate_normalized_ddl"}}
         def run_effect(self):

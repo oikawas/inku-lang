@@ -244,15 +244,8 @@ def test_t16_colophon_of_an_unreadable_node_is_not_found(world) -> None:
 
 
 def test_the_search_path_widens_with_the_scope(world) -> None:
-    """The listing and the search are two different queries.
-
-    `list_items` filters through `_readable_by`, but a search long enough to use
-    FTS leaves the ORM entirely and runs raw SQL, where a SQLAlchemy expression
-    cannot go. Miss that one and the failure is not a leak but a hole: the
-    listing shows an organisation's works and searching for one of them returns
-    nothing. The contract's own list of raw-SQL filters did not include it.
-    """
-    assert db._use_history_fts(world.word), "this search would not reach the FTS path"
+    """Cached search text observes the same access scope as the listing."""
+    assert not db._use_history_fts(world.word)
     assert world.alice_work["id"] in _listed_ids(world.admin_h, q=world.word)
     assert world.alice_work["id"] in _listed_ids(world.leader_a_h, q=world.word)
     assert world.alice_work["id"] not in _listed_ids(world.carol_h, q=world.word)

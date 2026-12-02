@@ -121,8 +121,8 @@ def test_export_matches_legacy_fixture_bytes(pack_db, monkeypatch):
     data = export_workpack(factory, {"id": "owner", "permission_groups": []},
                            ["work-0", "work-1", "work-2"], app_version="test", build=1)
     # The producer's schema version moved; the work content is unchanged.
-    assert data.count(b'"schema_version":10') == 1
-    before_title = data.replace(b'"schema_version":10', b'"schema_version":7', 1)
+    assert data.count(b'"schema_version":11') == 1
+    before_title = data.replace(b'"schema_version":11', b'"schema_version":7', 1)
     assert hashlib.sha256(before_title).hexdigest() == "aa0c6918c9252d46ebf8cf3b823d65df6c1f3788f3917f287652621578522eb7"
 
 

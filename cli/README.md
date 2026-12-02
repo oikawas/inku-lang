@@ -294,8 +294,8 @@ positional arguments:
     unread-words        report words the interpreter could not confidently
                         read
     history-export      export history items by hash for benchmark review
-    export-card         write one work as a shareable card: picture, headnote,
-                        seed and seal on one sheet
+    export-card         write one work as a shareable card: the picture in its
+                        own shape, with the headnote and seal under it
     api                 call any public inku HTTP API endpoint with the stored
                         session
     plugin              inspect and validate DDL plugin packages
@@ -1270,7 +1270,7 @@ options:
 ```
 usage: inku-cli export-card [-h] [--base-url BASE_URL]
                             [--timeout-seconds TIMEOUT_SECONDS] --out OUT
-                            [--layout {square,portrait}] [--no-seal]
+                            [--no-seal]
                             hash
 
 positional arguments:
@@ -1285,9 +1285,6 @@ options:
                         HTTP timeout in seconds (default: 600)
   --out OUT, -o OUT     destination PNG path, or a directory to name the file
                         inside
-  --layout {square,portrait}
-                        square gives a 1080x1080 sheet, portrait a taller
-                        1080x1350 one
   --no-seal             leave the small `inku` mark off the sheet; it is
                         printed by default
 

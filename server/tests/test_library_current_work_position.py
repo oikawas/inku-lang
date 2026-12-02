@@ -10,6 +10,9 @@ from inku_server.persistence.schema import Base, HistoryRow, LineageNodeRow
 def test_library_positions_respect_search_marks_access_and_selected_singleton(monkeypatch):
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
+    from inku_server.persistence.history_search_index import install_schema
+    with engine.begin() as connection:
+        install_schema(connection)
     sessions = sessionmaker(bind=engine)
     monkeypatch.setattr(db, "SessionLocal", sessions)
     monkeypatch.setattr(db, "_HISTORY_FTS_ENABLED", False)

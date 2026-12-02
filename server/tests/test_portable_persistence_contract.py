@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_current_host_definitions_satisfy_the_portable_contract():
     summary = run_checks(ROOT)
 
-    assert summary["logical_fields"] == 57
+    assert summary["logical_fields"] == 62
     assert summary["semantic_rules"] == 15
     assert summary["declared_gaps"] == 0
     assert summary["server_tables"] >= 3
@@ -61,7 +61,7 @@ def test_physical_names_are_mappings_not_portable_authority():
     assert server["table"] == "history"
     assert android["table"] == "history_items"
     assert contract["hosts"]["android"]["source"] == (
-        "android/app/schemas/app.inku.mobile.data.db.InkuDatabase/14.json"
+        "android/app/schemas/app.inku.mobile.data.db.InkuDatabase/17.json"
     )
     assert server["fields"]["input"]["column"] == "input"
     assert android["fields"]["input"]["column"] == "original_input"

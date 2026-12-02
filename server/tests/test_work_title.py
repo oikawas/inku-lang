@@ -52,7 +52,9 @@ def host(tmp_path, monkeypatch):
         return provider == "openai" and model == "fixture-text" and purpose == "llm"
 
     monkeypatch.setattr(model_settings, "model_is_offered", offered)
-    monkeypatch.setattr(common, "model_is_offered", offered)
+    monkeypatch.setattr(common, "_model_offered_to", lambda actor, model, *, purpose, **kwargs: (
+        model == "openai:fixture-text" and purpose == "llm"
+    ))
     with engine.begin() as connection:
         connection.execute(UserAccountRow.__table__.insert().values(
             id="owner", username="owner", email="owner@example.test", password_hash="unused", role="user", at=1,

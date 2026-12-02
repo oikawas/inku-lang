@@ -30,12 +30,20 @@ class _Binding:
             snapshot["sequence"] = request["sequence"]
             snapshot["action"] = None
             snapshot["phase"] = {"tag": "failed", "reason": "stage1_failed"}
-        return json.dumps({"kind": "output", "payload": {"result": {
+        return json.dumps({"kind": "output", "payload": {"render_invalidated": False, "result": {
             "snapshot": snapshot, "events": [], "rendered": None,
         }}}).encode()
 
 
-def test_provider_context_and_first_saved_snapshot_include_execution_id(tmp_path) -> None:
+def test_provider_context_and_first_saved_snapshot_include_execution_id(tmp_path, monkeypatch) -> None:
+    from inku_server import db
+    from inku_server.pipeline_candidate import CandidateExecution
+    monkeypatch.setattr(db, "require_background_write", lambda: None)
+    def project(run):
+        action = (run._snapshot or {}).get("action")
+        return {"view": {"running": bool(action), "can_cancel": bool(action)},
+                "next": {"kind": "send" if action else "stopped", "required_image_sha256": []}}
+    monkeypatch.setattr(CandidateExecution, "_projection", project)
     engine = create_engine(f"sqlite:///{tmp_path / 'pipeline-context.db'}")
     Base.metadata.create_all(engine)
     store = VariationAuthorityStore(engine)

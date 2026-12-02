@@ -56,6 +56,9 @@ def test_history_list_state_reader_is_owned_by_history_persistence_module():
     imports = [node for node in ast.walk(history_tree) if isinstance(node, (ast.Import, ast.ImportFrom))]
     forbidden_import_parts = {"db", "renderer", "rendering", "render_engines", "config", "engine", "search", "lineage"}
     for imported in imports:
+        if isinstance(imported, ast.ImportFrom) and imported.level == 1 and imported.module == "search":
+            assert [alias.name for alias in imported.names] == ["library_search_plan"]
+            continue
         if isinstance(imported, ast.ImportFrom):
             # Drawing-option projection is owned by the shared core adapter.
             assert imported.level <= 1 or (imported.level == 2 and imported.module == "verified_model_catalog")

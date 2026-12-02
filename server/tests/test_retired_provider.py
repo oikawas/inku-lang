@@ -90,9 +90,9 @@ def test_asking_for_a_retired_provider_says_so():
     """Unknown means unknown. It used to mean "use ovms", which is how a typo
     reached a real endpoint and came back with a real-looking answer."""
     settings = default_model_settings()
-    with pytest.raises(ValueError, match="unknown model provider: ovms"):
+    with pytest.raises(ValueError, match="provider_not_found"):
         connection_for("ovms", settings)
-    with pytest.raises(ValueError, match="unknown model provider: no-such-provider"):
+    with pytest.raises(ValueError, match="provider_not_found"):
         connection_for("no-such-provider", settings)
 
 
@@ -107,7 +107,7 @@ def test_a_retired_reference_splits_but_does_not_resolve_to_a_connection():
         "ovms",
         "gemma3-4b-api",
     )
-    with pytest.raises(ValueError, match="unknown model provider: ovms"):
+    with pytest.raises(ValueError, match="provider_not_found"):
         connection_for("ovms", settings)
 
 

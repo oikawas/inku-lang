@@ -130,7 +130,7 @@ PUBLIC = {  # every entry needs a reason
 #   +1 for PATCH /api/history/{item_id}/title, the work title (2026-11-28).
 #   +1 for POST /api/ddl/declared-canvas-ratio, a core-backed read of DDL.
 #   +1 for GET /api/auth/me/settings-defaults, the shared settings defaults.
-EXPECTED_ROUTE_COUNT = 160
+EXPECTED_ROUTE_COUNT = 161
 
 
 def _guard_names(dependant, seen=None) -> set[str]:

@@ -61,7 +61,7 @@ def test_history_trash_state_writer_owns_transitions_and_db_delegates() -> None:
     restore_source = inspect.getsource(owner.restore_items)
     assert "HistoryRow.trashed == 1" in restore_source
     assert ".update({HistoryRow.trashed: 0}, synchronize_session=False)" in restore_source
-    assert all(not (set(target.lstrip(".").split(".")) & _FORBIDDEN_HISTORY_IMPORT_PARTS) for target in _import_targets(inspect.getsource(history)))
+    assert all(target == ".search.library_search_plan" or not (set(target.lstrip(".").split(".")) & _FORBIDDEN_HISTORY_IMPORT_PARTS) for target in _import_targets(inspect.getsource(history)))
 
 
 def test_trash_facades_resolve_dependencies_at_each_call(monkeypatch: pytest.MonkeyPatch) -> None:

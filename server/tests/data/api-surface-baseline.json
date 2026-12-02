@@ -1,7 +1,7 @@
 {
-  "endpoint_count": 160,
-  "operation_count": 160,
-  "schema_count": 229,
+  "endpoint_count": 161,
+  "operation_count": 161,
+  "schema_count": 230,
   "operations": [
     {
       "path": "/api/admin/unread-words",
@@ -382,6 +382,20 @@
         "409": "{\"description\":\"The work's description is fixed by its DDL (description_locked).\"}",
         "422": "{\"description\":\"The work is not a read-and-draw work, or the model cannot be used; detail names why.\"}",
         "502": "{\"description\":\"The model failed or answered twice what the check refused; detail names why.\"}"
+      }
+    },
+    {
+      "path": "/api/ddl-export/import",
+      "method": "POST",
+      "operationId": "import_ddl_file_api_ddl_export_import_post",
+      "params": [
+        "cookie:inku_session:opt",
+        "header:authorization:opt"
+      ],
+      "requestBody": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/DdlImportRequest\"}}},\"required\":true}",
+      "responses": {
+        "200": "{\"content\":{\"application/json\":{\"schema\":{\"additionalProperties\":true,\"title\":\"Response Import Ddl File Api Ddl Export Import Post\",\"type\":\"object\"}}},\"description\":\"Successful Response\"}",
+        "422": "{\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/HTTPValidationError\"}}},\"description\":\"Validation Error\"}"
       }
     },
     {
@@ -2420,6 +2434,7 @@
     "DbWriteLockBody": "{\"properties\":{\"locked\":{\"description\":\"True refuses every POST, PUT, PATCH and DELETE request with 503, whether or not it writes; this switch, sign-in and sign-out still pass\",\"title\":\"Locked\",\"type\":\"boolean\"}},\"required\":[\"locked\"],\"title\":\"DbWriteLockBody\",\"type\":\"object\"}",
     "DbWriteLockStatus": "{\"properties\":{\"locked\":{\"description\":\"DB への書き込みを伴う要求をすべて断る（管理者の切り替えだけは通す）\",\"title\":\"Locked\",\"type\":\"boolean\"}},\"required\":[\"locked\"],\"title\":\"DbWriteLockStatus\",\"type\":\"object\"}",
     "DdlExportMigrationRequest": "{\"properties\":{\"ddl\":{\"description\":\"The DDL text of the export to migrate.\",\"maxLength\":100000,\"title\":\"Ddl\",\"type\":\"string\"},\"language\":{\"description\":\"Language of the export's document: ja or en.\",\"enum\":[\"ja\",\"en\"],\"title\":\"Language\",\"type\":\"string\"},\"plugins\":{\"description\":\"Plugins the export carries, at most 64. Each item is an object with a definition object and an optional note string (omitted means an empty note). The whole list is at most 2,000,000 bytes of JSON. Omitted means none.\",\"items\":{\"additionalProperties\":true,\"type\":\"object\"},\"maxItems\":64,\"title\":\"Plugins\",\"type\":\"array\"},\"saijiki\":{\"default\":\"inku.saijiki.v2\",\"description\":\"Saijiki edition used for the migration: inku.saijiki.v2 or inku.saijiki.v3. Omitted means inku.saijiki.v2.\",\"enum\":[\"inku.saijiki.v2\",\"inku.saijiki.v3\"],\"title\":\"Saijiki\",\"type\":\"string\"}},\"required\":[\"ddl\",\"language\"],\"title\":\"DdlExportMigrationRequest\",\"type\":\"object\"}",
+    "DdlImportRequest": "{\"properties\":{\"language\":{\"anyOf\":[{\"enum\":[\"ja\",\"en\"],\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Language\"},\"text\":{\"maxLength\":4194304,\"title\":\"Text\",\"type\":\"string\"}},\"required\":[\"text\"],\"title\":\"DdlImportRequest\",\"type\":\"object\"}",
     "DeclaredCanvasRatioRequest": "{\"properties\":{\"language\":{\"description\":\"The DDL language; auto resolves the source with Japanese as the fallback.\",\"enum\":[\"ja\",\"en\",\"auto\"],\"title\":\"Language\",\"type\":\"string\"},\"source\":{\"description\":\"DDL source to inspect.\",\"maxLength\":100000,\"title\":\"Source\",\"type\":\"string\"}},\"required\":[\"source\",\"language\"],\"title\":\"DeclaredCanvasRatioRequest\",\"type\":\"object\"}",
     "DeclaredCanvasRatioResponse": "{\"properties\":{\"declared\":{\"anyOf\":[{\"$ref\":\"#/components/schemas/DeclaredCanvasRatioValue\"},{\"type\":\"null\"}],\"description\":\"The first declared ratio, or null when absent.\"}},\"required\":[\"declared\"],\"title\":\"DeclaredCanvasRatioResponse\",\"type\":\"object\"}",
     "DeclaredCanvasRatioValue": "{\"properties\":{\"height_units\":{\"description\":\"Reduced height term.\",\"minimum\":1.0,\"title\":\"Height Units\",\"type\":\"integer\"},\"width_units\":{\"description\":\"Reduced width term.\",\"minimum\":1.0,\"title\":\"Width Units\",\"type\":\"integer\"}},\"required\":[\"width_units\",\"height_units\"],\"title\":\"DeclaredCanvasRatioValue\",\"type\":\"object\"}",
@@ -2595,5 +2610,5 @@
     "WorkPackImportResponse": "{\"properties\":{\"count\":{\"description\":\"Number of works the import added; the length of ids.\",\"title\":\"Count\",\"type\":\"integer\"},\"ids\":{\"description\":\"Ids of the works the import added.\",\"items\":{\"type\":\"string\"},\"title\":\"Ids\",\"type\":\"array\"}},\"required\":[\"ids\",\"count\"],\"title\":\"WorkPackImportResponse\",\"type\":\"object\"}",
     "WorkPackPlanResponse": "{\"properties\":{\"annotations\":{\"description\":\"Number of notes on works that the import would add.\",\"title\":\"Annotations\",\"type\":\"integer\"},\"colophons\":{\"description\":\"Number of colophons on lineage nodes that the import would add.\",\"title\":\"Colophons\",\"type\":\"integer\"},\"edges\":{\"description\":\"Number of lineage edges, the links from a parent node to a child node, that the import would add.\",\"title\":\"Edges\",\"type\":\"integer\"},\"nodes\":{\"description\":\"Number of lineage nodes the import would add.\",\"title\":\"Nodes\",\"type\":\"integer\"},\"refinements\":{\"description\":\"Number of refinements that the import would add.\",\"title\":\"Refinements\",\"type\":\"integer\"},\"skipped\":{\"description\":\"Number of works in the pack that the import would skip.\",\"title\":\"Skipped\",\"type\":\"integer\"},\"titles\":{\"description\":\"The start of the input text of the first five works the import would add, up to 100 characters each.\",\"items\":{\"type\":\"string\"},\"title\":\"Titles\",\"type\":\"array\"},\"works\":{\"description\":\"Number of works the import would add.\",\"title\":\"Works\",\"type\":\"integer\"}},\"required\":[\"works\",\"skipped\",\"nodes\",\"edges\",\"annotations\",\"colophons\",\"refinements\",\"titles\"],\"title\":\"WorkPackPlanResponse\",\"type\":\"object\"}"
   },
-  "digest": "ca66a2fb2ff60b5ca13b0877dc815f200a56607d90a9f3fcf035bf1bd8eb6ad9"
+  "digest": "ae284950c6d537bb1618ef194364b7486cb8dffdc0ad3d3047f15a73c852d17f"
 }

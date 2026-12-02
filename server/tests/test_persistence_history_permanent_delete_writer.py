@@ -126,7 +126,7 @@ def test_history_permanent_delete_writer_owns_delete_and_db_delegates(
     assert "self.delete_acl_for_histories_fn(session, [row.id for row in rows])" in owner_source
     assert "return len(rows)" in owner_source
     assert all(
-        not (set(target.lstrip(".").split(".")) & _FORBIDDEN_HISTORY_IMPORT_PARTS)
+        target == ".search.library_search_plan" or not (set(target.lstrip(".").split(".")) & _FORBIDDEN_HISTORY_IMPORT_PARTS)
         for target in _import_targets(inspect.getsource(history))
     )
 
@@ -395,6 +395,10 @@ class _RecordingSession:
         if self.fail_at == "delete":
             raise RuntimeError("delete failure")
 
+    def execute(self, statement: object) -> None:
+        assert "DELETE FROM saved_context_bodies" in str(statement)
+        self.events.append("prune-saved-context-bodies")
+
     def commit(self) -> None:
         self.events.append("commit-attempt")
         if self.fail_at == "commit":
@@ -447,6 +451,7 @@ def test_permanent_delete_keeps_mutation_order_zero_match_and_sibling_lookup(
     assert parent_edge.metadata_json == child_edge.metadata_json == "{}"
     assert events.index(("acl", ["selected"])) < events.index(("delete", "selected"))
     assert events.index(("delete", "selected")) < events.index("commit-attempt")
+    assert events.index(("acl", ["selected"])) < events.index("prune-saved-context-bodies") < events.index("commit-attempt")
     assert events.count("commit-attempt") == events.count("commit-ok") == 1
     writable = next(event for event in events if isinstance(event, tuple) and event[0] == "writable")
     assert writable[1] == ({"id": "writer"}, HistoryRow.user_id, HistoryRow.id)

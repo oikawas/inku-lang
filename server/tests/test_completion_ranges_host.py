@@ -67,7 +67,7 @@ def test_saved_record_is_preserved_and_old_contexts_are_refused(saved_work):
     with store.engine.connect() as connection:
         row = connection.execute(select(PipelineHistoryLinkRow)).mappings().one()
         payload = json.loads(bytes(row["fork_context_bytes"]))
-    assert payload["schema"] == "inku.saved-work-context.v1"
+    assert payload["schema"] == "inku.saved-work-context.v2"
     assert payload["completion_ranges"] == snapshot["completion_ranges"]
     for version in ("v3", "v2", "v1"):
         old = {"protocol_version": f"inku.pipeline-history-fork-context.{version}"}
@@ -179,7 +179,10 @@ def test_authenticated_states_use_saved_or_run_inputs_and_pass_core_response_thr
             response = client.post("/api/pipeline/completion-range-states", headers={"x-owner": "owner"}, json=body)
             assert response.status_code == 200
             assert response.json() == answer
-            assert requests[-1] == {"config": CONFIG, "source": edited, "completion_ranges": RECORD}
+            expected_config = deepcopy(CONFIG)
+            if "history_id" in work:
+                expected_config["catalogs"] = []
+            assert requests[-1] == {"config": expected_config, "source": edited, "completion_ranges": RECORD}
             assert client.post("/api/pipeline/completion-range-states", headers={"x-owner": "other"}, json=body).status_code == 404
         del binding.completion_range_states
         assert client.post("/api/pipeline/completion-range-states", headers={"x-owner": "owner"},
@@ -236,7 +239,8 @@ def test_plugin_offers_are_frozen_and_read_with_the_history_context(saved_work, 
     with store.engine.connect() as connection:
         row = dict(connection.execute(select(PipelineHistoryLinkRow)).mappings().one())
     chunks = [{"stage": "chunk_rewrite", "offer": {"offered": [], "omitted": []}}]
-    answer = core_saved_work({"action": "derive", "parent": bytes(row["fork_context_bytes"]).decode(),
+    parent = store.read_linked_history("owner", "work").usable_context_bytes.decode()
+    answer = core_saved_work({"action": "derive", "parent": parent,
                               "changes": {"host": {"chunk_plugin_offers": chunks}}})
     assert answer["outcome"] == "ok"
     row.update(fork_context_bytes=answer["bytes"].encode(), fork_context_digest=answer["digest"])
@@ -274,7 +278,15 @@ def test_saved_editor_uses_core_picture_decisions(saved_work, monkeypatch):
     service.close()
 
 
-def test_same_svg_with_updated_record_is_saved_as_a_distinct_performance():
+def test_same_svg_with_updated_record_is_saved_as_a_distinct_performance(monkeypatch):
+    from inku_server import db
+    from inku_server.pipeline_candidate import CandidateExecution
+    monkeypatch.setattr(db, "require_background_write", lambda: None)
+    def project(run):
+        action = (run._snapshot or {}).get("action")
+        return {"view": {"running": bool(action), "can_cancel": bool(action)},
+                "next": {"kind": "send" if action else "stopped", "required_image_sha256": []}}
+    monkeypatch.setattr(CandidateExecution, "_projection", project)
     projected = []
     updated = {**RECORD, "updated_words": True}
 
@@ -294,11 +306,12 @@ def test_same_svg_with_updated_record_is_saved_as_a_distinct_performance():
                 if request["payload"]["tag"] == "effect_result":
                     snapshot.update(completion_ranges=updated, action=None, phase={"tag": "score_ready"})
                 rendered = None
-            return json.dumps({"kind": "output", "payload": {"result": {
+            return json.dumps({"kind": "output", "payload": {"render_invalidated": False, "result": {
                 "snapshot": snapshot, "rendered": rendered, "events": [],
             }}}).encode()
 
-    store = SimpleNamespace(create_execution=lambda *_: None, compare_and_set_execution=lambda *_, **__: None)
+    store = SimpleNamespace(create_execution=lambda *_: None, compare_and_set_execution=lambda *_, **__: None,
+                            mark_provider_send=lambda *_, **__: None)
     service = make_service(store, Binding())
 
     def project(_owner, snapshot, _context, rendered):

@@ -69,6 +69,8 @@ def _import_targets(source: str) -> set[str]:
 
 
 def _is_forbidden_history_import(target: str) -> bool:
+    if target == ".search.library_search_plan":
+        return False
     return bool(set(target.lstrip(".").split(".")) & _FORBIDDEN_HISTORY_IMPORT_PARTS)
 
 

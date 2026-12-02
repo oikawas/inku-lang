@@ -357,6 +357,8 @@ def provider_concurrency_limit(provider_id: str) -> int:
 
 def connection_for(provider_id: str, settings: dict[str, Any], *, normalized_settings: dict[str, Any] | None = None) -> dict[str, Any]:
     clean = normalized_settings if normalized_settings is not None else normalize_model_settings(settings)
+    if provider_id not in clean["providers"]:
+        raise ValueError("provider_not_found")
     answer = send_target(f"{provider_id}:_connection_probe", stage="stage1", settings=settings,
                          normalized_settings=clean)
     if answer.get("connection") is None or not answer["connection"].get("base_url"):

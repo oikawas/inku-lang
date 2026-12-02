@@ -975,7 +975,7 @@ def test_pipeline_reprojection_keeps_safe_quota_only_for_the_same_action(isolate
     def step(snapshot, _input):
         saved = json.loads(snapshot)
         saved.update(sequence="1", action=None, phase={"tag": "failed", "reason": "stage1_failed"})
-        return canonical({"kind": "output", "payload": {"result": {"snapshot": saved, "rendered": None,
+        return canonical({"kind": "output", "payload": {"render_invalidated": False, "result": {"snapshot": saved, "rendered": None,
                           "events": [{"tag": "failed", "payload": {"reason": "provider_rejected"}}]}}})
     snapshot = {"execution_id": "execution", "variation_id": "variation", "sequence": "0", "authority": {"revision": "0"},
                 "document": None, "delivery": None, "action": {"tag": "generate_normalized_ddl", "identity": {"attempt": "1", "action_id": "current"}}}

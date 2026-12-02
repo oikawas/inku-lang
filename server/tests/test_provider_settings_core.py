@@ -24,8 +24,19 @@ def test_provider_definitions_and_references_match_server_baseline():
     for row in cases["updates"]:
         assert model_settings.update_model_settings(row["input"], row["patch"]) == row["result"]
     for row in cases["catalogs"]:
-        assert model_settings.model_provider_catalog(row["input"], include_disabled=row["disabled"],
-            include_developer=row["developer"], purpose=row["purpose"]) == row["result"]
+        actual = model_settings.model_provider_catalog(row["input"], include_disabled=row["disabled"],
+            include_developer=row["developer"], purpose=row["purpose"])
+        if row["purpose"] is not None:
+            for provider in actual:
+                for model in provider["models"]:
+                    target = model_settings.send_target(f'{provider["id"]}:{model["id"]}',
+                        stage="vision" if row["purpose"] == "vision" else "stage1",
+                        operation="vision_advice" if row["purpose"] == "vision" else "pipeline",
+                        effect="generate_normalized_ddl", settings=row["input"] or {}, user_settings={})
+                    assert model.pop("routing_available") == target["available"]
+                    reason = model.pop("routing_reason")
+                    assert reason == target["reason"] or (reason == "model_unselectable" and not target["available"])
+        assert actual == row["result"]
     for row in cases["validation_cases"]:
         answer = core_catalog("validate_settings", **row["input"])
         assert {key: answer[key] for key in row["result"]} == row["result"]

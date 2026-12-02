@@ -21,8 +21,9 @@ export type SketchMode = 'off' | 'on';
 // made, and the works that predate the column made no such choice.
 // 'supplemented' means the sketch added place or light beside the description;
 // 'not_needed' means it was asked for and found nothing to add.
-export type SketchState = 'fine' | 'coarse' | 'fallback' | 'off' | 'not_applicable' | 'not_needed' | 'supplemented';
-export const SKETCH_STATES: SketchState[] = ['fine', 'coarse', 'fallback', 'off', 'not_applicable', 'not_needed', 'supplemented'];
+import { SKETCH_STATES } from './sketch-states.generated.ts';
+export { SKETCH_STATES };
+export type SketchState = typeof SKETCH_STATES[number];
 
 export const SKETCH_MODES: SketchMode[] = ['off', 'on'];
 
@@ -57,7 +58,7 @@ export function sketchGrainLabel(grain: SketchGrain, isJapanese: boolean): strin
 
 /** A work with no state recorded is not a work drawn with the layer off. */
 export function normalizeSketchState(value: unknown): SketchState | null {
-	return typeof value === 'string' && (SKETCH_STATES as string[]).includes(value)
+	return typeof value === 'string' && (SKETCH_STATES as readonly string[]).includes(value)
 		? (value as SketchState)
 		: null;
 }

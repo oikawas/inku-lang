@@ -14,7 +14,9 @@ from dataclasses import dataclass, field
 
 SKETCH_GRAINS = ("fine", "coarse")
 DEFAULT_SKETCH_GRAIN = "fine"
-SKETCH_STATES = ("fine", "coarse", "fallback", "off", "not_applicable", "not_needed", "supplemented")
+from .saved_work import shipping_rule
+
+SKETCH_STATES = tuple(shipping_rule({"action": "sketch_states"})["states"])
 
 
 def normalize_sketch_grain(value: str | None) -> str:

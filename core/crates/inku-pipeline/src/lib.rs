@@ -52,3 +52,6 @@ mod focused_flow;
 mod identity_table_tests;
 #[cfg(test)]
 mod object_word_tests;
+
+/// Recorded sketch states, including those kept by older works.
+pub const SKETCH_STATES: [&str; 7] = ["fine", "coarse", "fallback", "off", "not_applicable", "not_needed", "supplemented"];

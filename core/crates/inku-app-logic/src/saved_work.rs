@@ -238,7 +238,7 @@ fn dispatch(input: &[u8]) -> Check<Value> {
             let (view, next) = inku_pipeline::pipeline_view::project(&snapshot, &facts);
             Ok(json!({"outcome":"ok","view":view,"next":next}))
         }
-        "work_plugin_context" | "ddl_export" | "ddl_import" => {
+        "work_plugin_context" | "ddl_export" | "ddl_import" | "migrate_ddl_v2_export" => {
             crate::plugin_work::answer(action, &request).map_err(|error| {
                 if error == "definition_missing" {
                     refuse("definition_missing", error)

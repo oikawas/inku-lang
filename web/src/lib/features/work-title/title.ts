@@ -4,7 +4,8 @@
  * a request the server would refuse. Outer spaces are trimmed, an empty title
  * is no title, and a title is one line of at most 100 characters.
  */
-export const MAX_WORK_TITLE_CHARS = 100;
+import { MAX_WORK_TITLE_CHARS } from '../../editor-text-limits.generated.ts';
+export { MAX_WORK_TITLE_CHARS };
 
 /** A control character (C0, DEL, C1) or the line and paragraph separators. */
 function breaksTheLine(codePoint: number): boolean {

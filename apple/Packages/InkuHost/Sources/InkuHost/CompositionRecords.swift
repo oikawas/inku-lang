@@ -60,6 +60,15 @@ extension PipelineHost {
 
     /// Assemble storage facts only; the core owns the traversal and inheritance rules.
     public func compositionRecord(work: SavedWork) async throws -> CompositionRecordSnapshot {
+        if let records = try? await compositionRecords(works: [work]), let record = records[work.id] {
+            return record
+        }
+        // The batch path omits per-work failures. Preserve the old error (or a readable
+        // legacy record) on that exceptional path instead of inventing an error code.
+        return try await compositionRecordFallback(work: work)
+    }
+
+    private func compositionRecordFallback(work: SavedWork) async throws -> CompositionRecordSnapshot {
         guard let start = work.lineageNodeID else {
             let context = try? await savedAuthoringContext(workID: work.id)
             return try CompositionRecordSnapshot(own: CompositionRecords.ownRecord(descriptionDDL: context?.descriptionDDL, derivationKind: nil), inherited: nil, places: [], derivationKind: nil, metadata: .object([:]))

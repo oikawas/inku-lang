@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Swift: reduced repeated work when loading works, grouping the library by description, and sending drawing requests.
+
 - Swift: reduced work for editor line numbers, completion, highlighting, and language detection.
 
 - Swift: drawing animations on the waiting screen prepare only the frames they display.

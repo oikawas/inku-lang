@@ -82,16 +82,14 @@ export function normalizeDrawRoute(value: unknown): DrawRoute | null {
 }
 
 /** The route a work or a run was drawn by: a read-and-draw work keeps its record. */
-export function drawRouteOf(work: { route?: unknown; description_ddl?: unknown } | null | undefined): DrawRoute {
-	const named = normalizeDrawRoute(work?.route);
-	if (named) return named;
-	return work?.description_ddl && typeof work.description_ddl === 'object' ? 'read_and_draw' : SAVED_WORK_ROUTE;
+export function drawRouteOf(work: { route?: unknown; draw_options?: { route?: unknown } | null; description_ddl?: unknown } | null | undefined): DrawRoute {
+	return normalizeDrawRoute(work?.route) ?? normalizeDrawRoute(work?.draw_options?.route) ?? SAVED_WORK_ROUTE;
 }
 
 /** How the work on screen was drawn, as the strip above the canvas names it:
  *  a work written from a picture went through neither route. */
 export function workRouteLabel(
-	work: { route?: unknown; description_ddl?: unknown; image_ddl?: unknown } | null | undefined,
+	work: { route?: unknown; draw_options?: { route?: unknown } | null; description_ddl?: unknown; image_ddl?: unknown } | null | undefined,
 	isJapanese: boolean
 ): string {
 	if (work?.image_ddl && typeof work.image_ddl === 'object') return isJapanese ? '画像から書く' : 'Written from a picture';

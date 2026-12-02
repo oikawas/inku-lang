@@ -143,7 +143,7 @@ test('the lineage tab names the maximum and current generations, and the strip s
 });
 
 test('the route names the work on screen, a picture going through neither', () => {
-	assert.equal(workRouteLabel({ description_ddl: { reading_state: 'read' } }, true), '言葉で描く');
+	assert.equal(workRouteLabel({ draw_options: { route: 'read_and_draw' } }, true), '言葉で描く');
 	assert.equal(workRouteLabel({}, true), '型で描く');
 	assert.equal(workRouteLabel({ image_ddl: { review: true } }, true), '画像から書く');
 	assert.equal(workRouteLabel(null, false), 'With a plan');

@@ -266,6 +266,7 @@ enum PhoneDrawingAssembly {
     private static func previewRequest(_ request: ExactJSON) -> Data {
         var request = request
         request["show_ddl"] = .bool(false)
+        request["frame_limit"] = .number(String(previewFrameCount))
         // The request schema requires a font family even when the DDL panel is disabled.
         request["font_family"] = .string("")
         return request.data

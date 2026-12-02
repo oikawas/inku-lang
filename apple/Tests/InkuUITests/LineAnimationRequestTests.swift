@@ -5,6 +5,22 @@ import XCTest
 @testable import InkuUI
 
 @MainActor final class LineAnimationRequestTests: XCTestCase {
+    func testPreviewLimitsFramesButExportDoesNot() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("inku-preview-limit-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let app = AppModel(databaseURL: directory.appendingPathComponent("works.sqlite"))
+        await app.initialize()
+        let drawn = await app.drawNewDDL("place one red circle at center.")
+        XCTAssertTrue(drawn, app.errorText ?? "")
+        let work = try XCTUnwrap(app.selectedWork)
+        let sources = try await app.prepareExportSources(works: [work], lineAnimation: true)
+        let export = try XCTUnwrap(sources.first?.lineAnimationRequest)
+        XCTAssertNil(export.object?["frame_limit"])
+        let preview = try ExactJSON(data: PhoneDrawingAssembly.previewRequest(export.data))
+        XCTAssertEqual(preview["frame_limit"].number, String(PhoneDrawingAssembly.previewFrameCount))
+        XCTAssertNil(export.object?["frame_limit"])
+    }
+
     func testExportRequestPassesThePersistedScoreToCore() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("inku-line-score-\(UUID())")
         defer { try? FileManager.default.removeItem(at: directory) }

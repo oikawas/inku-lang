@@ -176,7 +176,7 @@ def test_orm_predicates_keep_scope_acl_share_and_ownership_distinct() -> None:
     assert "user_accounts" not in groupless_read
     assert "org_group" not in groupless_read
     assert "history.for_share" not in groupless_read
-    assert "history.user_id = 'leader-2'" in groupless_read
+    assert "own_p.user_id = 'leader-2'" in groupless_read
 
     user_read = _sql(access._readable_by(user, HistoryRow.user_id, HistoryRow.id))
     assert "user_accounts" not in user_read

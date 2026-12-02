@@ -97,8 +97,27 @@ public struct PluginWord: Identifiable, Sendable {
     }
 }
 
+private struct MacroCatalogKey: Equatable {
+    let language: String
+    let disabled: [String]
+    let imported: [ImportedMacroDefinition]
+}
+
+private final class MacroCatalogCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private var entry: (MacroCatalogKey, ExactJSON)?
+
+    func value(for key: MacroCatalogKey) -> ExactJSON? {
+        lock.withLock { entry.flatMap { $0.0 == key ? $0.1 : nil } }
+    }
+    func store(_ value: ExactJSON, for key: MacroCatalogKey) {
+        lock.withLock { entry = (key, value) }
+    }
+}
+
 // All stored bootstrap resources are immutable after construction.
 struct Bootstrap: @unchecked Sendable {
+    private let macroCatalogCache = MacroCatalogCache()
     private let catalogRecords: [[String: Any]]
     private let registry: [String: Any]
     let saijiki: [SaijikiCategory]
@@ -393,6 +412,9 @@ struct Bootstrap: @unchecked Sendable {
     }
 
     func macroCatalogValue(language: String, settings: HostSettings = .init(), importedPlugins: [ImportedMacroDefinition] = []) throws -> ExactJSON {
+        let key = MacroCatalogKey(language: language, disabled: (settings.plugins?.disabledPackageIDs ?? []).sorted(),
+                                  imported: importedPlugins)
+        if let value = macroCatalogCache.value(for: key) { return value }
         let context = try pluginWorkContext(language: language, settings: settings, importedPlugins: importedPlugins)
         let definitions = context["definitions"].array ?? [], summaries = context["summaries"].array ?? []
         let canonical: [ExactJSON] = definitions.enumerated().map { index, value in
@@ -407,6 +429,7 @@ struct Bootstrap: @unchecked Sendable {
         }
         output["diagnostics"] = context["diagnostics"]
         output["locks"] = context["locks"]
+        macroCatalogCache.store(output, for: key)
         return output
     }
 

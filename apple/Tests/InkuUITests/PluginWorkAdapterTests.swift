@@ -9,6 +9,20 @@ import XCTest
         for _ in 0..<4 { path.deleteLastPathComponent() }
         return path
     }
+    func testMacroCatalogChangesWhenPackageDisabled() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-macro-cache-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let package = folder.appendingPathComponent("plugin-packages/Nature.leaves")
+        try FileManager.default.createDirectory(at: package, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: root.appendingPathComponent("core/crates/inku-ddl/assets/nature-leaves-v2/package.json"),
+                                         to: package.appendingPathComponent("package.json"))
+        let bootstrap = try Bootstrap(pluginDataDirectory: folder)
+        let first = try bootstrap.macroCatalogValue(language: "ja")
+        XCTAssertEqual(try bootstrap.macroCatalogValue(language: "ja"), first)
+        var settings = HostSettings()
+        settings.plugins = PluginPreferences(disabledPackageIDs: ["Nature.leaves"])
+        XCTAssertNotEqual(try bootstrap.macroCatalogValue(language: "ja", settings: settings), first)
+    }
     func testImportedDiagnosticsAndSavedPicturePolicy() throws {
         let bootstrap = try Bootstrap()
         let fixture = try ExactJSON(data: Data(contentsOf: root.appendingPathComponent("persistence/fixtures/plugin-work-host-catalog.json")))

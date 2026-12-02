@@ -32,6 +32,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
     var completions: DdlCompletions? = nil
     var onCharacterHover: ((Int?) -> Void)? = nil
     var growsToFit = false
+    var onComposingChanged: ((Bool) -> Void)? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
     func makeUIView(context: Context) -> BatchIOSTextView {
@@ -77,11 +78,14 @@ struct BatchNativeInputEditor: UIViewRepresentable {
     static func dismantleUIView(_ view: BatchIOSTextView, coordinator: Coordinator) { coordinator.detach() }
 
     @MainActor
-    final class Coordinator: NSObject, UITextViewDelegate, @preconcurrency NSLayoutManagerDelegate {
+    final class Coordinator: NSObject, UITextViewDelegate, @preconcurrency NSLayoutManagerDelegate, @preconcurrency NSTextStorageDelegate, InkuEditorCompositionParticipant {
         private var text: Binding<String>
         private(set) weak var editor: BatchIOSTextView?
         private var settings: BatchNativeInputEditor?
         private var pendingExternalText: String?
+        private var syncedText: String
+        private var hasLoadedText = false
+        private var composing = false
         private var replacingText = false
         private var fontSize: CGFloat?
         private var baseAttributes: [NSAttributedString.Key: Any] = [:]
@@ -99,14 +103,19 @@ struct BatchNativeInputEditor: UIViewRepresentable {
         private var marksCache = InkuEditorMarksCache()
         private var descriptionLineMarks: [Data: [InkuEditorMark]] = [:]
         private var paintedNames: [NSRange]?
+        private var paintedMarks: [InkuEditorMark]?
+        private var paintEdits: [InkuEditorPaintEdit] = []
+        private var compositionNeedsFullPaint = false
         private var rangeState = RangeEditorState()
         private var rangeEdit: (range: NSRange, length: Int)?
         private var lastRangeStatus: RangeEditorStatus?
 
-        init(text: Binding<String>) { self.text = text }
+        init(text: Binding<String>) { self.text = text; self.syncedText = text.wrappedValue }
 
         func attach(_ editor: BatchIOSTextView) {
             self.editor = editor
+            InkuEditorComposition.attach(self)
+            if editor.textStorage.delegate == nil { editor.textStorage.delegate = self }
             editor.delegate = self
             editor.layoutManager.delegate = self
             editor.onCompositionEnded = { [weak self] in
@@ -120,6 +129,16 @@ struct BatchNativeInputEditor: UIViewRepresentable {
         }
 
         func detach() {
+            if let editor, (editor.text ?? "") != syncedText, pendingExternalText == nil {
+                let binding = text, value = editor.text ?? ""
+                DispatchQueue.main.async { binding.wrappedValue = value }
+            }
+            if composing, let callback = settings?.onComposingChanged {
+                DispatchQueue.main.async { callback(false) }
+            }
+            composing = false
+            InkuEditorComposition.detach(self)
+            if editor?.textStorage.delegate === self { editor?.textStorage.delegate = nil }
             editor?.delegate = nil
             editor?.layoutManager.delegate = nil
             editor?.onCompositionEnded = nil
@@ -131,6 +150,14 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             marksCache = InkuEditorMarksCache()
             descriptionLineMarks.removeAll()
             paintedNames = nil
+            paintedMarks = nil
+            paintEdits.removeAll()
+        }
+
+        func textStorage(_ textStorage: NSTextStorage, didProcessEditing editedMask: NSTextStorage.EditActions,
+                         range editedRange: NSRange, changeInLength delta: Int) {
+            guard editedMask.contains(.editedCharacters) else { return }
+            if paintEdits.count < 2 { paintEdits.append(InkuEditorPaintEdit(range: editedRange, changeInLength: delta)) }
         }
 
         func update(from settings: BatchNativeInputEditor) {
@@ -146,16 +173,22 @@ struct BatchNativeInputEditor: UIViewRepresentable {
                 fontSize = nil
             }
             if editor.markedTextRange != nil {
-                pendingExternalText = source == editor.text ? nil : source
+                pendingExternalText = source == syncedText ? nil : source
                 return
             }
             pendingExternalText = nil
-            if editor.text != source { replaceText(with: source) }
+            if hasLoadedText, source == syncedText, (editor.text ?? "") != syncedText {
+                syncText()
+            } else {
+                if editor.text != source { replaceText(with: source) }
+                syncedText = source
+            }
+            hasLoadedText = true
             applySettings()
             applyMarks()
             if let request = settings.reveal?.wrappedValue, request.id != lastRevealID {
                 lastRevealID = request.id
-                let starts = BatchEditorLineIndex(source).starts
+                let starts = BatchEditorLineIndex(editor.text ?? "").starts
                 if starts.indices.contains(request.line) {
                     let range = NSRange(location: starts[request.line], length: 0)
                     DispatchQueue.main.async { [weak editor] in editor?.scrollRangeToVisible(range) }
@@ -224,8 +257,12 @@ struct BatchNativeInputEditor: UIViewRepresentable {
 
         /// The IME committed its marked text without changing it: offer completions as for typed text.
         private func compositionEnded() {
+            guard let editor, editor.markedTextRange == nil else { return }
+            syncText()
+            if compositionNeedsFullPaint { paintedMarks = nil }
             applyDeferredUpdates()
-            guard wasComposing, let editor, editor.markedTextRange == nil else { return }
+            reportComposing(false)
+            guard wasComposing else { return }
             wasComposing = false
             typedInsertion = true
             updateCompletions()
@@ -233,16 +270,15 @@ struct BatchNativeInputEditor: UIViewRepresentable {
 
         private func textChanged() {
             guard !replacingText, let editor else { return }
+            if editor.textStorage.delegate !== self { paintedMarks = nil }
             let composing = editor.markedTextRange != nil
+            if composing { compositionNeedsFullPaint = true }
             if wasComposing && !composing && !programmaticEdit { typedInsertion = true }
             wasComposing = composing
-            paintedNames = nil
             editor.refreshGutter()
             refreshRanges()
-            if pendingExternalText == nil {
-                let value = editor.text ?? ""
-                if text.wrappedValue != value { text.wrappedValue = value }
-            }
+            if !composing { syncText() }
+            reportComposing(composing)
             if editor.markedTextRange == nil { applyDeferredUpdates() }
             updateCompletions()
         }
@@ -271,7 +307,28 @@ struct BatchNativeInputEditor: UIViewRepresentable {
 
         func textViewDidEndEditing(_ textView: UITextView) {
             closeCompletions()
+            compositionEnded()
+        }
+
+        private func syncText() {
+            guard let editor, pendingExternalText == nil else { return }
+            let value = editor.text ?? ""
+            if text.wrappedValue != value { text.wrappedValue = value }
+            syncedText = value
+        }
+
+        private func reportComposing(_ value: Bool) {
+            guard composing != value else { return }
+            composing = value
+            settings?.onComposingChanged?(value)
+        }
+
+        func commitComposition() {
+            guard let editor, (editor.text ?? "") != syncedText else { return }
+            editor.resignFirstResponder()
+            syncText()
             applyDeferredUpdates()
+            reportComposing(false)
         }
 
         func scrollViewDidScroll(_ scrollView: UIScrollView) { editor?.setNeedsLayout() }
@@ -281,6 +338,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             if pendingExternalText != nil {
                 pendingExternalText = nil
                 replaceText(with: text.wrappedValue)
+                syncedText = text.wrappedValue
             }
             applySettings()
             applyMarks()
@@ -311,6 +369,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             editor.font = font
             editor.typingAttributes = baseAttributes
             paintedNames = nil
+            paintedMarks = nil
             marksCache = InkuEditorMarksCache()
             editor.lineHeight = lineHeight
             editor.refreshGutter()
@@ -334,6 +393,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             editor.setContentOffset(offset, animated: false)
             replacingText = false
             paintedNames = nil
+            paintedMarks = nil
             marksCache = InkuEditorMarksCache()
             refreshRanges(reset: true)
         }
@@ -360,8 +420,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
                 return result
             }
             let names = settings.rangeTable == nil ? [] : rangeState.names
-            guard changed || paintedNames != names else { return }
-            paintedNames = names
+            guard changed || paintedNames != names || !paintEdits.isEmpty || paintedMarks == nil else { return }
             paint()
         }
 
@@ -371,18 +430,33 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             guard let editor, !baseAttributes.isEmpty, editor.markedTextRange == nil else { return }
             let storage = editor.textStorage
             let full = NSRange(location: 0, length: storage.length)
+            let marks = marksCache.marks.filter { $0.range.location >= 0 && NSMaxRange($0.range) <= full.length }
+            let names = settings?.rangeTable == nil ? [] : rangeState.names.filter { $0.location >= 0 && NSMaxRange($0) <= full.length }
+            let area: NSRange
+            if storage.delegate === self, let previousMarks = paintedMarks, let previousNames = paintedNames, paintEdits.count <= 1 {
+                area = inkuEditorPaintRange(oldMarks: previousMarks, newMarks: marks, oldNames: previousNames,
+                                            newNames: names, edit: paintEdits.first, length: full.length)
+            } else { area = full }
+            if area == full { compositionNeedsFullPaint = false }
+            paintedMarks = marks
+            paintedNames = names
+            paintEdits.removeAll()
+            guard area.length > 0 else { return }
             let selection = editor.selectedRange
             editor.undoManager?.disableUndoRegistration()
             storage.beginEditing()
-            storage.setAttributes(baseAttributes, range: full)
-            for mark in marksCache.marks where mark.range.location >= 0 && NSMaxRange(mark.range) <= full.length {
-                storage.addAttributes(mark.style.attributes, range: mark.range)
+            storage.setAttributes(baseAttributes, range: area)
+            for mark in marks {
+                let intersection = NSIntersectionRange(mark.range, area)
+                if intersection.length > 0 { storage.addAttributes(mark.style.attributes, range: intersection) }
             }
             // `.cm-ddl-range-name`: the place word of a folded range, with a dotted underline.
             if settings?.rangeTable != nil {
-                for name in rangeState.names where NSMaxRange(name) <= full.length {
+                for name in names {
+                    let intersection = NSIntersectionRange(name, area)
+                    guard intersection.length > 0 else { continue }
                     storage.addAttributes([.underlineStyle: NSUnderlineStyle.single.rawValue | NSUnderlineStyle.patternDot.rawValue,
-                                           .underlineColor: UIColor.secondaryLabel], range: name)
+                                           .underlineColor: UIColor.secondaryLabel], range: intersection)
                 }
             }
             storage.endEditing()
@@ -745,7 +819,9 @@ private final class BatchIOSGutter: UIView {
         UIRectFill(CGRect(x: bounds.maxX - 1, y: rect.minY, width: 1, height: rect.height))
         let layout = editor.layoutManager
         let container = editor.textContainer
-        layout.ensureLayout(for: container)
+        let visible = CGRect(x: 0, y: editor.contentOffset.y - editor.textContainerInset.top,
+                             width: max(1, container.size.width), height: bounds.height)
+        layout.ensureLayout(forBoundingRect: visible, in: container)
         let length = (editor.text ?? "").utf16.count
         // The batch box numbers its first rows while empty (the Mac ruler's `emptyLineCount`).
         if length == 0, editor.style.emptyLineCount > 1, let font = editor.font {
@@ -761,8 +837,6 @@ private final class BatchIOSGutter: UIView {
             }
             return
         }
-        let visible = CGRect(x: 0, y: editor.contentOffset.y - editor.textContainerInset.top,
-                             width: max(1, container.size.width), height: bounds.height)
         let glyphs = layout.glyphRange(forBoundingRect: visible, in: container)
         let first = glyphs.length > 0
             ? editor.lineIndex.line(containing: layout.characterIndexForGlyph(at: glyphs.location))

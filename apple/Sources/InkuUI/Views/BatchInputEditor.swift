@@ -61,6 +61,44 @@ struct InkuEditorMark: Equatable {
     }
 }
 
+/// Character edits are measured in the post-edit UTF-16 coordinate space.
+struct InkuEditorPaintEdit {
+    let range: NSRange
+    let changeInLength: Int
+}
+
+func inkuEditorPaintRange(oldMarks: [InkuEditorMark], newMarks: [InkuEditorMark],
+                          oldNames: [NSRange], newNames: [NSRange], edit: InkuEditorPaintEdit?,
+                          length: Int) -> NSRange {
+    func mapped(_ range: NSRange) -> NSRange {
+        guard let edit else { return range }
+        let start = edit.range.location
+        let oldEnd = start + edit.range.length - edit.changeInLength
+        func point(_ value: Int, end: Bool) -> Int {
+            if value <= start { return value }
+            if value >= oldEnd { return value + edit.changeInLength }
+            return end ? NSMaxRange(edit.range) : start
+        }
+        let lower = point(range.location, end: false)
+        let upper = point(NSMaxRange(range), end: true)
+        return NSRange(location: lower, length: max(0, upper - lower))
+    }
+    let previousMarks = oldMarks.map { InkuEditorMark(range: mapped($0.range), style: $0.style) }
+    let previousNames = oldNames.map(mapped)
+    var ranges = previousMarks.filter { !newMarks.contains($0) }.map(\.range)
+    ranges += newMarks.filter { !previousMarks.contains($0) }.map(\.range)
+    ranges += previousNames.filter { !newNames.contains($0) }
+    ranges += newNames.filter { !previousNames.contains($0) }
+    if let edit { ranges.append(edit.range) }
+    let clipped = ranges.compactMap { range -> NSRange? in
+        let start = min(max(0, range.location), length)
+        let end = min(max(start, NSMaxRange(range)), length)
+        return end > start ? NSRange(location: start, length: end - start) : nil
+    }
+    guard let first = clipped.first else { return NSRange(location: 0, length: 0) }
+    return clipped.dropFirst().reduce(first) { NSUnionRange($0, $1) }
+}
+
 enum InkuEditorMarksKey: Equatable {
     case description, none
     case ddl(DdlHighlighter, [CompletionRangeState], String)
@@ -104,15 +142,42 @@ struct InkuEditorReveal: Equatable {
 }
 
 @MainActor
+protocol InkuEditorCompositionParticipant: AnyObject {
+    func commitComposition()
+}
+
+@MainActor
+enum InkuEditorComposition {
+    private final class WeakParticipant {
+        weak var value: (any InkuEditorCompositionParticipant)?
+        init(_ value: any InkuEditorCompositionParticipant) { self.value = value }
+    }
+    private static var participants: [WeakParticipant] = []
+    static func attach(_ participant: any InkuEditorCompositionParticipant) {
+        participants.removeAll { $0.value == nil }
+        participants.append(WeakParticipant(participant))
+    }
+    static func detach(_ participant: any InkuEditorCompositionParticipant) {
+        participants.removeAll { $0.value == nil || $0.value === participant }
+    }
+    static func commitAll() {
+        participants.removeAll { $0.value == nil }
+        for participant in participants { participant.value?.commitComposition() }
+    }
+}
+
+@MainActor
 struct BatchInputEditor: View {
     @Binding var text: String
     var isEditable = true
     var accessibilityLabel: String
+    var onComposingChanged: ((Bool) -> Void)? = nil
 
     var body: some View {
         var style = InkuEditorStyle.batch
         style.emptyLineCount = 3
-        return InkuTextEditor(text: $text, isEditable: isEditable, accessibilityLabel: accessibilityLabel, style: style)
+        return InkuTextEditor(text: $text, isEditable: isEditable, accessibilityLabel: accessibilityLabel, style: style,
+                              onComposingChanged: onComposingChanged)
     }
 }
 
@@ -133,6 +198,7 @@ struct InkuTextEditor: View {
     var completions: DdlCompletions? = nil
     var onCharacterHover: ((Int?) -> Void)? = nil
     var growsToFit = false
+    var onComposingChanged: ((Bool) -> Void)? = nil
     @Environment(DisplaySettings.self) private var display
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.inkuTooltipsCovered) private var covered
@@ -144,7 +210,7 @@ struct InkuTextEditor: View {
                                textScale: display.preferences.textScale, colorScheme: colorScheme,
                                style: style, marks: marks, marksKey: marksKey, covered: covered, insertion: insertion, reveal: reveal,
                                rangeTable: rangeTable, onRangeStatus: onRangeStatus, completions: completions, onCharacterHover: onCharacterHover,
-                               growsToFit: growsToFit)
+                               growsToFit: growsToFit, onComposingChanged: onComposingChanged)
             .clipped()
     }
 }

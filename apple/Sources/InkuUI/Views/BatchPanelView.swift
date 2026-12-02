@@ -21,6 +21,7 @@ struct BatchPanelView: View {
     @State private var selectedHistoryPrompt = ""
     @State private var historyOpen = false
     @State private var editorHeight: CGFloat?
+    @State private var editorComposing = false
     @State private var resizeStartHeight: CGFloat?
     @Environment(\.inkuWindowSize) private var windowSize
     @Environment(\.inkuPhoneLayout) private var phone
@@ -126,10 +127,11 @@ struct BatchPanelView: View {
                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(InkuColor.border))
             } else {
                 BatchInputEditor(text: $automation.batchText, isEditable: !controlsDisabled,
-                                 accessibilityLabel: model.display.localized("バッチ入力"))
+                                 accessibilityLabel: model.display.localized("バッチ入力"),
+                                 onComposingChanged: { editorComposing = $0 })
                     .overlay(alignment: .topLeading) {
                         // BatchPanel.svelte:191 `batchPlaceholder`: three example lines beside the gutter.
-                        if automation.batchText.isEmpty {
+                        if automation.batchText.isEmpty && !editorComposing {
                             Text(model.display.webCopy("batchPlaceholder", "山の向こうに月が昇る\n夜の霧が広がる\n青い水彩の線がゆっくり波打つ"))
                                 .inkuFont(14).foregroundStyle(.tertiary).lineSpacing(6 * model.display.preferences.textScale)
                                 .padding(.leading, 44).padding(.top, 9).allowsHitTesting(false)
@@ -364,6 +366,7 @@ struct BatchPanelView: View {
     }
 
     private func startNewBatch() {
+        InkuEditorComposition.commitAll()
         guard canStartNewBatch else { return }
         Task { await automation.startBatch(app: model) }
     }

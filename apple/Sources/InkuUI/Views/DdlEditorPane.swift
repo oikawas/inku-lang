@@ -127,7 +127,7 @@ struct DdlEditorPane: View {
                                onRangePreview?(status.preview)
                            },
                            completions: model.ddlCompletions, onCharacterHover: { hoverIndex = $0 })
-            if text.isEmpty {
+            if text.isEmpty && !rangeStatus.composing {
                 Text(display.webCopy("ddlEditPlaceholder", "背景を白で埋める。青い細い線を左下から右上へ三本引く。赤い小さな円を余白を残して配置する。"))
                     .inkuFont(14).foregroundStyle(.tertiary).lineSpacing(14 * 0.7)
                     .padding(.leading, 34 + 11).padding(.trailing, 11).padding(.top, 10)

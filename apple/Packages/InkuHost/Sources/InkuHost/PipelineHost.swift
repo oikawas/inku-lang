@@ -744,7 +744,6 @@ public actor PipelineHost {
     public func cancelAll() async throws {
         for driver in executions.values { _ = try await driver.cancel(progress: { _ in }) }
         executions.removeAll()
-        executionUsers.removeAll()
     }
 
     private func renderSavedLimited(_ input: Data, description: String) async throws -> ExactJSON {

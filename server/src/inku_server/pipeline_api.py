@@ -1471,10 +1471,11 @@ def pipeline_router(service: PipelineService | Callable[[], PipelineService], ac
     })
     async def prepare_image(request: Request, actor: dict = Depends(actor_dependency)):
         """Prepare an image file sent as the raw request body (application/octet-stream), for use as image_id when starting an image variation. The accepted formats are JPEG, PNG, GIF and TIFF, up to 32 MiB; the result gives the image ID, which stays valid for 15 minutes. Returns 413 (image_too_large) for an upload that is too large and 422 (image_invalid) for a file that is not an accepted image. Reading the image takes one of the server's render slots; returns 503 (render capacity is full) when none frees within 30 seconds."""
-        from .pipeline_images import IMAGE_UPLOAD_MAX_BYTES
+        binding = binding_for() if binding_for else current_service().binding
+        max_bytes = json.loads(binding.image_input_policy())["upload_max_bytes"]
         raw = bytearray()
         async for chunk in request.stream():
-            if len(raw) + len(chunk) > IMAGE_UPLOAD_MAX_BYTES:
+            if len(raw) + len(chunk) > max_bytes:
                 raise HTTPException(413, {"code": "image_too_large", "message": "The image file is too large."})
             raw.extend(chunk)
         from starlette.concurrency import run_in_threadpool

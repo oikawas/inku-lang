@@ -327,6 +327,12 @@ pub enum EffectResult {
         /// names the failure from it (2026-11-27).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         read: Option<serde_json::Value>,
+        /// A host-sanitized HTTP refusal; omitted by older hosts.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        http_status: Option<u16>,
+        /// Provider message already stripped of credentials by the host.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        http_message: Option<String>,
     },
     VisibleNormalizedDdlCommitted {
         identity: ActionEcho,

@@ -621,6 +621,8 @@ fn stage1_compiler_feedback_uses_the_shared_attempt_budget() {
                 failure: ProviderFailure::TransportUnavailable,
                 elapsed_ms: DecimalU64::new(20),
                 read: None,
+                http_status: None,
+                http_message: None,
             },
         },
     );
@@ -693,6 +695,8 @@ fn a_retrying_stage1_reports_its_attempt_and_budget() {
                 failure: ProviderFailure::TransportTimeout,
                 elapsed_ms: DecimalU64::new(1000),
                 read: None,
+                http_status: None,
+                http_message: None,
             },
         },
     );
@@ -765,6 +769,8 @@ fn an_answer_measured_past_the_attempt_deadline_is_read_within_the_total_budget(
                 failure: ProviderFailure::TransportTimeout,
                 elapsed_ms: DecimalU64::new(3050),
                 read: None,
+                http_status: None,
+                http_message: None,
             },
         },
     );
@@ -1035,6 +1041,8 @@ fn committed_ddl_and_approved_hole_patch_share_one_replayable_path() {
                 failure: ProviderFailure::TransportUnavailable,
                 elapsed_ms: DecimalU64::new(20),
                 read: None,
+                http_status: None,
+                http_message: None,
             },
         },
     );
@@ -1134,6 +1142,8 @@ fn committed_ddl_and_approved_hole_patch_share_one_replayable_path() {
                     failure: ProviderFailure::TransportUnavailable,
                     elapsed_ms: DecimalU64::new(20),
                     read: None,
+                    http_status: None,
+                    http_message: None,
                 },
             },
         ),
@@ -1153,6 +1163,8 @@ fn committed_ddl_and_approved_hole_patch_share_one_replayable_path() {
                     failure: ProviderFailure::TransportUnavailable,
                     elapsed_ms: DecimalU64::new(20),
                     read: None,
+                    http_status: None,
+                    http_message: None,
                 },
             },
         ),
@@ -2168,6 +2180,8 @@ fn a_failed_sketch_falls_back_to_the_description_without_stopping() {
                 failure: ProviderFailure::TransportUnavailable,
                 elapsed_ms: DecimalU64::new(5),
                 read: None,
+                http_status: None,
+                http_message: None,
             },
         };
         state = run(Some(&state), &envelope(Some(&state), failed)).snapshot;
@@ -2196,6 +2210,22 @@ fn titled_start(sketch: SketchRequest) -> PipelineSnapshot {
         },
     );
     run(None, &start).snapshot
+}
+
+#[test]
+fn title_http_fallback_keeps_the_reason_in_progress() {
+    let state = titled_start(SketchRequest::Off);
+    let result = EffectResult::ProviderFailed {
+        identity: state.action.as_ref().unwrap().identity.clone(),
+        failure: ProviderFailure::ProviderRejected,
+        elapsed_ms: DecimalU64::new(1), read: None,
+        http_status: Some(403), http_message: Some("denied".into()),
+    };
+    let output = run(Some(&state), &envelope(Some(&state), PipelineInput::EffectResult { result }));
+    let row = output.snapshot.run_finished.iter().find(|row| row.action == "generate_title").unwrap();
+    assert_eq!(row.outcome, "fallback");
+    assert_eq!(row.facts["http_status"], json!(403));
+    assert_eq!(row.facts["http_message"], json!("denied"));
 }
 
 fn title_answer(state: &PipelineSnapshot, response: serde_json::Value) -> StepOutput {
@@ -2390,6 +2420,8 @@ fn a_failed_return_commits_the_kept_candidate() {
             failure: ProviderFailure::TransportUnavailable,
             elapsed_ms: DecimalU64::new(20),
             read: None,
+            http_status: None,
+            http_message: None,
         },
     };
     let failed = run(Some(&returned), &envelope(Some(&returned), transport));
@@ -2893,6 +2925,8 @@ fn a_failed_reading_composes_from_the_default_reading() {
                 failure: ProviderFailure::RateLimited,
                 elapsed_ms: DecimalU64::new(10),
                 read: None,
+                http_status: None,
+                http_message: None,
             },
         };
         let output = run(Some(&state), &envelope(Some(&state), result));
@@ -3338,6 +3372,8 @@ fn a_failed_laws_request_commits_the_composed_document() {
                 failure: ProviderFailure::RateLimited,
                 elapsed_ms: DecimalU64::new(10),
                 read: None,
+                http_status: None,
+                http_message: None,
             },
         );
         state = output.snapshot.clone();
@@ -3585,6 +3621,8 @@ fn rate_limited(state: &PipelineSnapshot) -> EffectResult {
         failure: ProviderFailure::RateLimited,
         elapsed_ms: DecimalU64::new(10),
         read: None,
+        http_status: None,
+        http_message: None,
     }
 }
 

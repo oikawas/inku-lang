@@ -981,6 +981,8 @@ mod tests {
                 failure: ProviderFailure::TransportTimeout,
                 elapsed_ms: DecimalU64::new(20),
                 read: None,
+                http_status: None,
+                http_message: None,
             },
         )
     }
@@ -997,6 +999,8 @@ mod tests {
                 elapsed_ms: DecimalU64::new(20),
                 read: Some(json!({"schema": "inku.provider-wire.v1", "outcome": "cut",
                                   "cut": {"stop_reason": "max_tokens", "output_tokens": 24576}})),
+                http_status: None,
+                http_message: None,
             },
         )
     }
@@ -1857,6 +1861,8 @@ mod tests {
                 failure: ProviderFailure::ProviderRejected,
                 elapsed_ms: DecimalU64::new(20),
                 read: None,
+                http_status: None,
+                http_message: None,
             },
         };
         let mut wire = serde_json::to_value(envelope(Some(&waiting), failure)).unwrap();
@@ -2770,6 +2776,48 @@ mod tests {
         assert_eq!(
             progress(&finished)["run_progress"]["finished"][1]["outcome"],
             "retried"
+        );
+    }
+
+    #[test]
+    fn http_refusal_details_are_optional_and_bounded_on_fallback() {
+        let reading_state = composed_start(SketchRequest::On).snapshot;
+        let composition = answer_text(&reading_state, &reading().to_string()).snapshot;
+        assert_eq!(tag(&composition), "compose_description");
+        let fail = |status, message| {
+            reply(
+                &composition,
+                EffectResult::ProviderFailed {
+                    identity: composition.action.as_ref().unwrap().identity.clone(),
+                    failure: ProviderFailure::ProviderRejected,
+                    elapsed_ms: DecimalU64::new(20),
+                    read: None,
+                    http_status: status,
+                    http_message: message,
+                },
+            )
+            .snapshot
+        };
+        let old = fail(None, None);
+        let old_row = old
+            .run_finished
+            .iter()
+            .find(|x| x.action == "compose_description")
+            .unwrap();
+        assert_eq!(old_row.outcome, "fallback");
+        assert!(!old_row.facts.contains_key("http_status"));
+        assert!(!old_row.facts.contains_key("http_message"));
+        let new = fail(Some(400), Some("あ".repeat(1100)));
+        let row = new
+            .run_finished
+            .iter()
+            .find(|x| x.action == "compose_description")
+            .unwrap();
+        assert_eq!(row.outcome, "fallback");
+        assert_eq!(row.facts["http_status"], json!(400));
+        assert_eq!(
+            row.facts["http_message"].as_str().unwrap().chars().count(),
+            1000
         );
     }
 

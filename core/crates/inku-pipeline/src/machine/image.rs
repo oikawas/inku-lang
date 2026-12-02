@@ -283,6 +283,8 @@ mod tests {
                 failure: ProviderFailure::ProviderRejected,
                 elapsed_ms: DecimalU64::new(20),
                 read: None,
+                http_status: None,
+                http_message: None,
             },
         )
         .snapshot;
@@ -394,6 +396,8 @@ mod tests {
                 failure: ProviderFailure::TransportTimeout,
                 elapsed_ms: DecimalU64::new(20),
                 read: None,
+                http_status: None,
+                http_message: None,
             },
         )
     }

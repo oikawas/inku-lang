@@ -323,6 +323,8 @@ mod tests {
                     failure: ProviderFailure::TransportUnavailable,
                     elapsed_ms: DecimalU64::new(5),
                     read: None,
+                    http_status: None,
+                    http_message: None,
                 },
             };
             failed = run(Some(&failed), &envelope(Some(&failed), effect)).snapshot;
@@ -422,6 +424,8 @@ mod tests {
                     failure: crate::protocol::ProviderFailure::ProviderRejected,
                     elapsed_ms: crate::protocol::DecimalU64::new(20),
                     read: None,
+                    http_status: None,
+                    http_message: None,
                 },
             },
         );

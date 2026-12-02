@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Shared core: Gemini composition requests use a simpler schema while retaining the existing answer validation. Fallback run records can retain HTTP failure details supplied by the host.
+
 - Swift: reduced work for editor line numbers, completion, highlighting, and language detection.
 
 - Swift: drawing animations on the waiting screen prepare only the frames they display.

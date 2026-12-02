@@ -2279,6 +2279,50 @@ const THING_LAWS: [(&str, [&str; 2], [&str; 2]); 19] = [
 mod tests {
     use super::*;
 
+    #[test]
+    fn composition_check_retains_the_numeric_bounds_removed_from_gemini_wire() {
+        let schema = composition_response_schema();
+        let thing = json!({"thing":1,"what":"舟","role":"focal","kind":"row","quote":"舟"});
+        let valid = json!({"thesis":"舟", "form":"one_corner", "things":[thing.clone()],
+            "main_law":"B1", "laws":{"B1":{"targets":[{"thing":1,"at":"point_ul"}]}}, "reason":"舟"});
+        let check = |v: &Value| {
+            check_composition_fixed(
+                &v.to_string(),
+                "舟",
+                None,
+                ResolvedInstructionLanguage::Ja,
+                crate::focused_flow::config().prompt_limits,
+                &[],
+                FixedComposition::default(),
+            )
+        };
+        assert!(check(&valid).is_ok());
+        let mut cases = Vec::new();
+        let mut value = valid.clone();
+        value["things"] = json!([]);
+        cases.push(value);
+        let mut value = valid.clone();
+        value["things"] = json!(vec![thing.clone(); 65]);
+        cases.push(value);
+        let mut value = valid.clone();
+        value["things"][0]["thing"] = json!(0);
+        cases.push(value);
+        let mut value = valid.clone();
+        value["things"][0]["thing"] = json!(65);
+        cases.push(value);
+        let mut value = valid.clone();
+        value["laws"]["B1"]["targets"] = json!([]);
+        cases.push(value);
+        let mut value = valid.clone();
+        value["laws"]["C1"] =
+            json!({"targets":[{"thing":1,"count":241}],"spot":"center","extent":"0.15"});
+        cases.push(value);
+        for value in cases {
+            assert!(conform(&value, &schema, "answer").is_err());
+            assert!(check(&value).is_err());
+        }
+    }
+
     fn thing(number: u64, what: &str, quote: &str) -> CompositionThing {
         CompositionThing {
             thing: number,

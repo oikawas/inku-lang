@@ -707,7 +707,32 @@ fn compact_gemini_hole_variants(schema: &mut Value) {
 }
 
 /// `_gemini_json_schema`: the core's schema in Gemini's supported subset.
-fn gemini_schema(schema: &Value, compact_hole_edits: bool) -> Result<Value, Refusal> {
+fn strip_composition_bounds(value: &mut Value, named: bool) {
+    match value {
+        Value::Array(items) => {
+            for item in items {
+                strip_composition_bounds(item, false);
+            }
+        }
+        Value::Object(members) => {
+            if !named {
+                members.retain(|(key, _)| {
+                    !["minimum", "maximum", "minItems", "maxItems"].contains(&key.as_str())
+                });
+            }
+            for (key, item) in members {
+                strip_composition_bounds(item, !named && (key == "properties" || key == "$defs"));
+            }
+        }
+        _ => {}
+    }
+}
+
+fn gemini_schema(
+    schema: &Value,
+    compact_hole_edits: bool,
+    compact_composition: bool,
+) -> Result<Value, Refusal> {
     let mut result = gemini_project(schema, false);
     if as_str(get(&result, "type")) != Some("object") {
         return Err(Refusal::rejected(
@@ -716,6 +741,9 @@ fn gemini_schema(schema: &Value, compact_hole_edits: bool) -> Result<Value, Refu
     }
     if compact_hole_edits {
         compact_gemini_hole_variants(&mut result);
+    }
+    if compact_composition {
+        strip_composition_bounds(&mut result, false);
     }
     Ok(result)
 }
@@ -1308,6 +1336,7 @@ fn pipeline_request<T: AsRef<str>>(
                                     gemini_schema(
                                         schema,
                                         action_name == "complete_visible_ddl_holes",
+                                        action_name == "compose_description",
                                     )?,
                                 ),
                             ])]),
@@ -2609,6 +2638,33 @@ fn entry(input: &[u8], gated: bool) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn composition_bounds_are_removed_only_from_gemini_composition() {
+        let rows: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/data/i756-wire-baseline.json")).unwrap();
+        for row in rows.as_array().unwrap() {
+            let actual = ask(&row["request"]);
+            assert_eq!(actual["body"], row["body"], "{}", row["request"]["action"]);
+        }
+        let mut request = rows[2]["request"].clone();
+        request["prompt"]["action_name"] = serde_json::json!("compose_description");
+        let actual = ask(&request);
+        let body: serde_json::Value =
+            serde_json::from_str(actual["body"].as_str().unwrap()).unwrap();
+        let schema = &body["tools"][0]["functionDeclarations"][0]["parametersJsonSchema"];
+        assert_eq!(schema["properties"]["maximum"]["type"], "integer");
+        assert!(schema["properties"]["maximum"].get("minimum").is_none());
+        assert!(schema["properties"]["maximum"].get("maximum").is_none());
+        assert!(schema["properties"]["items"].get("minItems").is_none());
+        assert!(schema["properties"]["items"].get("maxItems").is_none());
+        assert!(
+            schema["properties"]["items"]["items"]
+                .get("minimum")
+                .is_none()
+        );
+        assert_eq!(schema["required"], serde_json::json!(["maximum", "items"]));
+    }
 
     #[test]
     fn shared_provider_failure_cases() {

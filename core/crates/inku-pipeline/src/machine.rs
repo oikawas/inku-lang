@@ -4586,6 +4586,27 @@ fn advance_impl(
     } else {
         None
     };
+    let http = match &input.payload {
+        PipelineInput::EffectResult {
+            result:
+                EffectResult::ProviderFailed {
+                    http_status,
+                    http_message,
+                    ..
+                },
+        } => {
+            let status = http_status
+                .filter(|status| (100..=599).contains(status) && !(200..300).contains(status));
+            let message = http_message
+                .as_ref()
+                .map(|message| message.chars().take(1000).collect::<String>());
+            (status.is_some() || message.is_some()).then_some((status, message))
+        }
+        _ => None,
+    };
+    let finished_before = snapshot
+        .as_ref()
+        .map_or(0, |state| state.run_finished.len());
     let mut events = Vec::new();
     let mut rendered = None;
     let mut state = if let Some(mut state) = snapshot {
@@ -4928,6 +4949,48 @@ fn advance_impl(
         state
     };
     state.record_progress(previous, &events);
+    if let (Some((stage, _)), Some((status, message))) = (previous, http) {
+        let review_fallback = matches!(
+            stage,
+            LlmStage::ReviewDescriptionDdl | LlmStage::ReviewImageDdl
+        ) && events.iter().any(|event| {
+            matches!(
+                event.tag.as_str(),
+                "description_review_fallback" | "image_review_fallback"
+            )
+        });
+        if review_fallback {
+            state.run_finished.push(RunFinished {
+                action: stage.action_name().into(),
+                outcome: "fallback".into(),
+                facts: BTreeMap::new(),
+            });
+        }
+        let unmarked_fallback = events.iter().any(|event| match stage {
+            LlmStage::GenerateTitle => event.tag == "title_ready" && event.payload["state"] == "fallback",
+            LlmStage::WriteDescriptionDdl => event.tag == "description_ddl_fallback",
+            LlmStage::WriteImageDdl => event.tag == "image_ddl_fallback",
+            _ => false,
+        });
+        if unmarked_fallback && state.run_finished.len() > finished_before
+            && let Some(finished) = state.run_finished.last_mut()
+            && finished.action == stage.action_name()
+        {
+            finished.outcome = "fallback".into();
+        }
+        if state.run_finished.len() > finished_before
+            && let Some(finished) = state.run_finished.last_mut()
+            && finished.action == stage.action_name()
+            && finished.outcome == "fallback"
+        {
+            if let Some(status) = status {
+                finished.facts.insert("http_status".into(), json!(status));
+            }
+            if let Some(message) = message {
+                finished.facts.insert("http_message".into(), json!(message));
+            }
+        }
+    }
     state.seal()?;
     state.identities = IdentityTable::default();
     Ok(StepOutput {

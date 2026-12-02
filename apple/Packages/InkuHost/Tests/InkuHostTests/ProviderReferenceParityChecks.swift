@@ -3,6 +3,20 @@ import XCTest
 @testable import InkuHost
 
 final class ProviderReferenceParityChecks: XCTestCase, @unchecked Sendable {
+    func testProviderCacheChangesWhenModelIsAdded() {
+        let url = URL(string: "http://fixture.invalid/v1")!
+        let first = ProviderSettings(id: "first", baseURL: url, requiresAPIKey: false, models: [.init(id: "old")])
+        var second = ProviderSettings(id: "second", baseURL: url, requiresAPIKey: false, models: [])
+        let before = [first, second]
+        let original = ProviderModelReference.resolve("new-model", providers: before)
+        let repeated = ProviderModelReference.resolve("new-model", providers: before)
+        XCTAssertEqual(original.providerID, repeated.providerID)
+        XCTAssertEqual(original.model, repeated.model)
+        second.models = [.init(id: "new-model")]
+        let changed = ProviderModelReference.resolve("new-model", providers: [first, second])
+        XCTAssertEqual(changed.providerID, "second")
+        XCTAssertNotEqual(original.providerID, changed.providerID)
+    }
     // Failure (D9): a model id holding a colon is split as a provider, or a bare model goes to the only
     // configured provider, where Server's provider_for_model applies its three rules.
     func testReferencesResolveAsServerProviderForModel() {

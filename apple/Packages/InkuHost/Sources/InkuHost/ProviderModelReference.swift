@@ -27,13 +27,49 @@ public struct ProviderRoutingFacts: Sendable, Equatable {
 }
 
 /// Adapter for core model-routing actions; credentials and sign-in state remain in the host.
+private final class ProviderReferenceCache: @unchecked Sendable {
+    struct SplitAnswer { let value: (providerID: String, model: String)? }
+    struct Entry {
+        let providers: [ProviderSettings]
+        let reference: [String: Any]
+        let routing: [String: Any]
+        var splits: [String: SplitAnswer] = [:]
+    }
+    private let lock = NSLock()
+    private var entry: Entry?
+
+    func records(_ providers: [ProviderSettings], make: () -> Entry) -> Entry {
+        if let cached = lock.withLock({ entry?.providers == providers ? entry : nil }) { return cached }
+        let next = make()
+        return lock.withLock {
+            if let entry, entry.providers == providers { return entry }
+            entry = next
+            return next
+        }
+    }
+    func split(_ reference: String, providers: [ProviderSettings]) -> SplitAnswer? {
+        lock.withLock { entry?.providers == providers ? entry?.splits[reference] : nil }
+    }
+    func store(_ answer: SplitAnswer, reference: String, providers: [ProviderSettings]) {
+        lock.withLock {
+            guard entry?.providers == providers else { return }
+            entry?.splits[reference] = answer
+        }
+    }
+}
+
 public enum ProviderModelReference {
+    private static let cache = ProviderReferenceCache()
     public static let retiredProviderIDs: Set<String> = Set(((try? ProviderCoreSettings.call("retired_providers"))?["providers"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String })
     public static var stageDefaultProviderID: String {
         ((try? ProviderCoreSettings.call("user_defaults"))?["settings"] as? [String: Any])?["stage1_provider"] as? String ?? ""
     }
 
     public static func routingProviders(_ providers: [ProviderSettings]) -> [String: Any] {
+        records(providers).routing
+    }
+
+    private static func makeRoutingProviders(_ providers: [ProviderSettings]) -> [String: Any] {
         Dictionary(providers.filter { $0.kind != .chatGPTPlan }.map { provider in
             (provider.id, ProviderCoreSettings.providerRecord(provider))
         }, uniquingKeysWith: { first, _ in first })
@@ -68,9 +104,14 @@ public enum ProviderModelReference {
     }
 
     public static func split(_ reference: String, providers: [ProviderSettings]) -> (providerID: String, model: String)? {
-        let result = try? ProviderCoreSettings.call("split_ref", ["ref": reference, "providers": referenceProviders(providers)])
-        guard let id = result?["provider"] as? String, let model = result?["model"] as? String else { return nil }
-        return (id, model)
+        let records = records(providers)
+        if let cached = cache.split(reference, providers: providers) { return cached.value }
+        guard let result = try? ProviderCoreSettings.call("split_ref", ["ref": reference, "providers": records.reference]) else { return nil }
+        let answer: (providerID: String, model: String)?
+        if let id = result["provider"] as? String, let model = result["model"] as? String { answer = (id, model) }
+        else { answer = nil }
+        cache.store(.init(value: answer), reference: reference, providers: providers)
+        return answer
     }
 
     public static func resolve(_ reference: String, providers: [ProviderSettings], defaultProvider: String = stageDefaultProviderID) -> (providerID: String, model: String) {
@@ -80,6 +121,16 @@ public enum ProviderModelReference {
         return (result?["provider"] as? String ?? defaultProvider, result?["model"] as? String ?? reference)
     }
     public static func referenceProviders(_ providers: [ProviderSettings]) -> [String: Any] {
+        records(providers).reference
+    }
+
+    private static func records(_ providers: [ProviderSettings]) -> ProviderReferenceCache.Entry {
+        cache.records(providers) {
+            .init(providers: providers, reference: makeReferenceProviders(providers), routing: makeRoutingProviders(providers))
+        }
+    }
+
+    private static func makeReferenceProviders(_ providers: [ProviderSettings]) -> [String: Any] {
         var result = Dictionary(providers.filter { $0.kind != .chatGPTPlan }.map { provider in
             (provider.id, ["id": provider.id, "label": provider.label ?? provider.id, "active": true,
                            "models": (provider.models ?? []).map(\.coreCatalogRecord)] as [String: Any])

@@ -1,6 +1,29 @@
 import SwiftUI
 import InkuHost
 import InkuPersistence
+import Observation
+
+@MainActor @Observable
+final class DdlHoverState {
+    var index: Int?
+}
+
+@MainActor
+struct DdlHoverPreview: View {
+    let hover: DdlHoverState
+    let enabled: Bool
+    let calls: [PluginCall]
+    let model: AppModel
+    let text: String
+
+    var body: some View {
+        if enabled, let index = hover.index,
+           let call = calls.first(where: { NSLocationInRange(index, $0.range) }) {
+            PluginCallPreview(call: call, model: model, language: model.instructionLanguage(for: text))
+                .allowsHitTesting(false).padding(8)
+        }
+    }
+}
 
 /// Web DdlViewer: the displayed work's instructions in a compact editor (no line numbers). The author edits a
 /// draft; drawing happens only through "Draw from instructions". Read-only while drawing or without a saved work.
@@ -13,7 +36,7 @@ struct DdlBoxEditor: View {
     @State private var pluginCalls: [PluginCall] = []
     @State private var pluginCallsRevision = 0
     @State private var pluginSource = ""
-    @State private var hoverIndex: Int?
+    @State private var hover = DdlHoverState()
     @Environment(\.inkuTooltipsCovered) private var tooltipsCovered
     private var highlighter: DdlHighlighter { model.ddlHighlighter.withCalls(pluginSource == text ? pluginCalls : []) }
     @State private var completionStates: [CompletionRangeState] = []
@@ -60,22 +83,20 @@ struct DdlBoxEditor: View {
                                rangeStatus = status
                                model.rangePreview = status.preview
                            },
-                           completions: model.ddlCompletions, onCharacterHover: { index in
-                               hoverIndex = index
-                               guard model.compositionBoxWorkID == work.id, text == model.compositionBoxSource, let index else {
-                                   model.activeCompositionThing = nil; return
+                           completions: model.ddlCompletions, onCharacterHover: { index, line in
+                               hover.index = index
+                               guard model.compositionBoxWorkID == work.id, text == model.compositionBoxSource, let line else {
+                                   if model.activeCompositionThing != nil { model.activeCompositionThing = nil }
+                                   return
                                }
-                               let line = BatchEditorLineIndex(text).line(containing: index)
-                               model.activeCompositionThing = CompositionThings.thing(model.compositionUnits, atLine: line)
+                               let thing = CompositionThings.thing(model.compositionUnits, atLine: line)
+                               if model.activeCompositionThing != thing { model.activeCompositionThing = thing }
                            }, growsToFit: growsToFit)
                 .frame(minHeight: 100, maxHeight: growsToFit ? nil : 220)
                 .overlay(alignment: .leading) { Rectangle().fill(.quaternary).frame(width: 2) }
                 .overlay(alignment: .topTrailing) {
-                    if !tooltipsCovered, model.display.preferences.showTooltips, pluginSource == text,
-                       let hoverIndex, let call = pluginCalls.first(where: { NSLocationInRange(hoverIndex, $0.range) }) {
-                        PluginCallPreview(call: call, model: model, language: model.instructionLanguage(for: text))
-                            .allowsHitTesting(false).padding(8)
-                    }
+                    DdlHoverPreview(hover: hover, enabled: !tooltipsCovered && model.display.preferences.showTooltips && pluginSource == text,
+                                    calls: pluginCalls, model: model, text: text)
                 }
             if completionSource == text { CompletionRangeSummary(display: model.display, states: completionStates) }
             if invalidSource {

@@ -4,6 +4,25 @@ import XCTest
 @testable import InkuUI
 
 final class BatchLinesCoreTests: XCTestCase {
+    func testLineIndexReusesEditRange() {
+        var text = "alpha\nbeta\ngamma"
+        var index = BatchEditorLineIndex(text)
+        let edits: [(NSRange, String)] = [
+            (NSRange(location: 0, length: 0), "X"),
+            (NSRange(location: 3, length: 0), "Y"),
+            (NSRange(location: 4, length: 0), "\n"),
+            (NSRange(location: 4, length: 1), ""),
+            (NSRange(location: 4, length: 7), ""),
+        ]
+        for (range, replacement) in edits {
+            text = (text as NSString).replacingCharacters(in: range, with: replacement)
+            let length = (replacement as NSString).length
+            let edit = InkuEditorPaintEdit(range: NSRange(location: range.location, length: length),
+                                           changeInLength: length - range.length)
+            index = BatchEditorLineIndex(text, reusing: index, edit: edit)
+            XCTAssertEqual(index.starts, BatchEditorLineIndex(text).starts)
+        }
+    }
     func testPhysicalLineNumbersAndPaintabilityMatchPreviousRules() {
         let separators = ["\n", "\r", "\r\n", "\u{0085}", "\u{2028}", "\u{2029}"]
         for first in separators {

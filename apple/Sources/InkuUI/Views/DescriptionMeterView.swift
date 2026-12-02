@@ -14,8 +14,9 @@ public struct DescriptionMeterView: View {
     public init(model: AppModel, text: String) { self.model = model; self.text = text }
 
     public var body: some View {
-        VStack(alignment: .trailing, spacing: 3) {
-            Text(reading.label(language: model.display.preferences.language))
+        let source = DescriptionMeterModel.pipelineDescription(text)
+        return VStack(alignment: .trailing, spacing: 3) {
+            Text(reading(source).label(language: model.display.preferences.language))
                 .inkuFont(12).monospacedDigit().foregroundStyle(.tertiary)
                 .multilineTextAlignment(.trailing)
             // Native only: the bundled dictionary itself could not be read (the Web has no such failure).
@@ -25,11 +26,11 @@ public struct DescriptionMeterView: View {
         }
         .frame(minWidth: 54, alignment: .trailing)
         .accessibilityHidden(true)
-        .task(id: readingKey) { await loadReading() }
+        .task(id: readingKey) { await loadReading(pipelineSource: source) }
     }
 
-    private var reading: DescriptionMeterReading {
-        DescriptionMeterModel.describe(text, uiLanguage: model.display.preferences.language,
+    private func reading(_ source: String) -> DescriptionMeterReading {
+        DescriptionMeterModel.describeSource(source, uiLanguage: model.display.preferences.language,
                                        japaneseEnabled: model.descriptionMeter.japaneseEnabled,
                                        englishEnabled: model.descriptionMeter.englishEnabled,
                                        mora: mora, syllableLines: syllableLines)
@@ -39,9 +40,9 @@ public struct DescriptionMeterView: View {
         text + ":" + model.display.preferences.language + ":" + String(model.descriptionMeter.japaneseEnabled) + ":" + String(model.descriptionMeter.englishEnabled)
     }
 
-    private func loadReading() async {
+    private func loadReading(pipelineSource: String) async {
         let source = text
-        let japanese = DescriptionMeterModel.readsAsJapanese(source, uiLanguage: model.display.preferences.language)
+        let japanese = DescriptionMeterModel.readsAsJapaneseSource(pipelineSource, uiLanguage: model.display.preferences.language)
         guard japanese ? model.descriptionMeter.japaneseEnabled : model.descriptionMeter.englishEnabled else { return }
         do {
             // The dictionary is asked once the typing pauses.

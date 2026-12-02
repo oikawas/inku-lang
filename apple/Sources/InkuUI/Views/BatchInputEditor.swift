@@ -107,14 +107,13 @@ enum InkuEditorMarksKey: Equatable {
 }
 
 struct InkuEditorMarksCache {
-    private var source: Data?
+    private var revision: Int?
     private var key: InkuEditorMarksKey?
     private(set) var marks: [InkuEditorMark] = []
 
-    mutating func update(source: String, key: InkuEditorMarksKey, make: (String) -> [InkuEditorMark]) -> Bool {
-        let bytes = Data(source.utf8)
-        guard self.source != bytes || self.key != key else { return false }
-        self.source = bytes; self.key = key; marks = make(source)
+    mutating func update(source: String, revision: Int, key: InkuEditorMarksKey, make: (String) -> [InkuEditorMark]) -> Bool {
+        guard self.revision != revision || self.key != key else { return false }
+        self.revision = revision; self.key = key; marks = make(source)
         return true
     }
 }
@@ -196,7 +195,7 @@ struct InkuTextEditor: View {
     var onRangeStatus: ((RangeEditorStatus) -> Void)? = nil
     /// Web `ddlCompletions`: saijiki words and macro names offered while typing; nil offers nothing.
     var completions: DdlCompletions? = nil
-    var onCharacterHover: ((Int?) -> Void)? = nil
+    var onCharacterHover: ((Int?, Int?) -> Void)? = nil
     var growsToFit = false
     var onComposingChanged: ((Bool) -> Void)? = nil
     @Environment(DisplaySettings.self) private var display
@@ -221,13 +220,18 @@ struct BatchEditorLineIndex {
     let starts: [Int]
     let count: Int
 
-    init(_ text: String, reusing previous: BatchEditorLineIndex? = nil) {
-        if let previous, previous.source.utf8.elementsEqual(text.utf8) { self = previous; return }
+    init(_ text: String, reusing previous: BatchEditorLineIndex? = nil, edit: InkuEditorPaintEdit? = nil) {
+        if edit == nil, let previous, previous.source.utf8.elementsEqual(text.utf8) { self = previous; return }
         source = text
-        let old = previous.map { Array($0.source.utf16) } ?? []
-        let new = Array(text.utf16)
-        var common = 0
-        while common < min(old.count, new.count), old[common] == new[common] { common += 1 }
+        var common: Int
+        if let edit, previous != nil {
+            common = edit.range.location
+        } else {
+            let old = previous.map { Array($0.source.utf16) } ?? []
+            let new = Array(text.utf16)
+            common = 0
+            while common < min(old.count, new.count), old[common] == new[common] { common += 1 }
+        }
         let firstChangedLine = previous.map { max(0, $0.line(containing: common) - 1) } ?? 0
         let start = previous?.starts[firstChangedLine] ?? 0
         var offsets = previous.map { Array($0.starts.prefix(firstChangedLine)) } ?? []

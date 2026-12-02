@@ -18,7 +18,7 @@ struct DdlEditorPane: View {
     @State private var pluginCalls: [PluginCall] = []
     @State private var pluginCallsRevision = 0
     @State private var pluginSource = ""
-    @State private var hoverIndex: Int?
+    @State private var hover = DdlHoverState()
     @State private var instructionLanguage = "ja"
     @Environment(\.inkuPhoneLayout) private var phone
     @Environment(\.inkuTooltipsCovered) private var tooltipsCovered
@@ -67,7 +67,7 @@ struct DdlEditorPane: View {
         }
         .onChange(of: invalidSource || rangeStatus.composing, initial: true) { _, blocked in onRangeBlocked?(blocked) }
         .onDisappear { onRangePreview?(nil) }
-        .onChange(of: text, initial: true) { _, value in instructionLanguage = model.instructionLanguage(for: value) }
+        .onAppear { instructionLanguage = model.instructionLanguage(for: text) }
         .onChange(of: model.language) { _, _ in instructionLanguage = model.instructionLanguage(for: text) }
         .onChange(of: display.preferences.language) { _, _ in instructionLanguage = model.instructionLanguage(for: text) }
     }
@@ -126,7 +126,7 @@ struct DdlEditorPane: View {
                                rangeStatus = status
                                onRangePreview?(status.preview)
                            },
-                           completions: model.ddlCompletions, onCharacterHover: { hoverIndex = $0 })
+                           completions: model.ddlCompletions, onCharacterHover: { index, _ in hover.index = index })
             if text.isEmpty && !rangeStatus.composing {
                 Text(display.webCopy("ddlEditPlaceholder", "背景を白で埋める。青い細い線を左下から右上へ三本引く。赤い小さな円を余白を残して配置する。"))
                     .inkuFont(14).foregroundStyle(.tertiary).lineSpacing(14 * 0.7)
@@ -136,11 +136,8 @@ struct DdlEditorPane: View {
         }
         .background(InkuColor.panel, in: RoundedRectangle(cornerRadius: 4))
         .overlay(alignment: .topTrailing) {
-            if !tooltipsCovered, display.preferences.showTooltips, pluginSource == text,
-               let hoverIndex, let call = pluginCalls.first(where: { NSLocationInRange(hoverIndex, $0.range) }) {
-                PluginCallPreview(call: call, model: model, language: model.instructionLanguage(for: text))
-                    .allowsHitTesting(false).padding(8)
-            }
+            DdlHoverPreview(hover: hover, enabled: !tooltipsCovered && display.preferences.showTooltips && pluginSource == text,
+                            calls: pluginCalls, model: model, text: text)
         }
         .clipShape(RoundedRectangle(cornerRadius: 4))
         .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.accentColor.opacity(0.7)))
@@ -149,6 +146,7 @@ struct DdlEditorPane: View {
             try? await Task.sleep(for: .milliseconds(180))
             guard !Task.isCancelled else { return }
             let source = text
+            instructionLanguage = model.instructionLanguage(for: source)
             let calls = await model.pluginCalls(source: source, workID: pluginWorkID)
             guard !Task.isCancelled, text == source else { return }
             pluginCalls = calls; pluginCallsRevision &+= 1; pluginSource = source

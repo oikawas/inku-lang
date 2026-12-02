@@ -84,6 +84,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
         private var settings: BatchNativeInputEditor?
         private var pendingExternalText: String?
         private var syncedText: String
+        private var hasLoadedText = false
         private var composing = false
         private var replacingText = false
         private var fontSize: CGFloat?
@@ -114,8 +115,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
         func attach(_ editor: BatchIOSTextView) {
             self.editor = editor
             InkuEditorComposition.attach(self)
-            precondition(editor.textStorage.delegate == nil)
-            editor.textStorage.delegate = self
+            if editor.textStorage.delegate == nil { editor.textStorage.delegate = self }
             editor.delegate = self
             editor.layoutManager.delegate = self
             editor.onCompositionEnded = { [weak self] in
@@ -138,7 +138,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             }
             composing = false
             InkuEditorComposition.detach(self)
-            editor?.textStorage.delegate = nil
+            if editor?.textStorage.delegate === self { editor?.textStorage.delegate = nil }
             editor?.delegate = nil
             editor?.layoutManager.delegate = nil
             editor?.onCompositionEnded = nil
@@ -177,8 +177,13 @@ struct BatchNativeInputEditor: UIViewRepresentable {
                 return
             }
             pendingExternalText = nil
-            if editor.text != source { replaceText(with: source) }
-            syncedText = source
+            if hasLoadedText, source == syncedText, (editor.text ?? "") != syncedText {
+                syncText()
+            } else {
+                if editor.text != source { replaceText(with: source) }
+                syncedText = source
+            }
+            hasLoadedText = true
             applySettings()
             applyMarks()
             if let request = settings.reveal?.wrappedValue, request.id != lastRevealID {
@@ -265,6 +270,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
 
         private func textChanged() {
             guard !replacingText, let editor else { return }
+            if editor.textStorage.delegate !== self { paintedMarks = nil }
             let composing = editor.markedTextRange != nil
             if composing { compositionNeedsFullPaint = true }
             if wasComposing && !composing && !programmaticEdit { typedInsertion = true }
@@ -427,7 +433,7 @@ struct BatchNativeInputEditor: UIViewRepresentable {
             let marks = marksCache.marks.filter { $0.range.location >= 0 && NSMaxRange($0.range) <= full.length }
             let names = settings?.rangeTable == nil ? [] : rangeState.names.filter { $0.location >= 0 && NSMaxRange($0) <= full.length }
             let area: NSRange
-            if let previousMarks = paintedMarks, let previousNames = paintedNames, paintEdits.count <= 1 {
+            if storage.delegate === self, let previousMarks = paintedMarks, let previousNames = paintedNames, paintEdits.count <= 1 {
                 area = inkuEditorPaintRange(oldMarks: previousMarks, newMarks: marks, oldNames: previousNames,
                                             newNames: names, edit: paintEdits.first, length: full.length)
             } else { area = full }

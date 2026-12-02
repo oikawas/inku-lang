@@ -120,6 +120,7 @@ struct BatchNativeInputEditor: NSViewRepresentable {
         private var fontSize: CGFloat?
         private var pendingExternalText: String?
         private var syncedText: String
+        private var hasLoadedText = false
         private var composing = false
         private var replacingText = false
         private var lastInsertionID: UUID?
@@ -199,8 +200,13 @@ struct BatchNativeInputEditor: NSViewRepresentable {
                 return
             }
             pendingExternalText = nil
-            if editor.string != source { replaceText(with: source) }
-            syncedText = source
+            if hasLoadedText, source == syncedText, editor.string != syncedText {
+                syncText()
+            } else {
+                if editor.string != source { replaceText(with: source) }
+                syncedText = source
+            }
+            hasLoadedText = true
             applySettings()
             applyMarks()
             if let request = settings.reveal?.wrappedValue, request.id != lastRevealID {

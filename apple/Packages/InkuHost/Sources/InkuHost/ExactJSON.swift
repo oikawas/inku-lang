@@ -1,18 +1,17 @@
 import Foundation
 import InkuCore
 
-private final class ExactJSONStringCodec: @unchecked Sendable {
+private final class ExactJSONStringCodec: Sendable {
     static let shared = ExactJSONStringCodec()
-    private let lock = NSLock()
     private let encoder: JSONEncoder = {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.withoutEscapingSlashes]; return encoder
     }()
     private let decoder = JSONDecoder()
     func encode(_ value: String) -> String {
-        lock.withLock { String(decoding: try! encoder.encode(value), as: UTF8.self) }
+        String(decoding: try! encoder.encode(value), as: UTF8.self)
     }
     func decode(_ bytes: Data) throws -> String {
-        try lock.withLock { try decoder.decode(String.self, from: bytes) }
+        try decoder.decode(String.self, from: bytes)
     }
 }
 

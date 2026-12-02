@@ -135,6 +135,8 @@ export const ja: LangPack = {
 		subscription_sharing_user_unavailable: 'アカウントを確認できませんでした。時間を置いて再試行してください。',
 		chatgpt_transport_unavailable: 'ChatGPTとの通信が途切れました。時間を置いて再試行してください。',
 		chatgpt_transport_timeout: 'ChatGPTの応答が制限時間内に返りませんでした。時間を置いて再試行してください。',
+		chatgpt_response_failed: "ChatGPT の応答が途中で失敗しました。もう一度お試しください。",
+		subscription_sharing_invalid_user: "このアカウントでは ChatGPT のプランを使えません。サインインし直してください。",
 		chatgpt_response_invalid: 'ChatGPTの応答を描画のデータとして受け取れませんでした。形式の診断が必要です。',
 		chatgpt_response_too_large: 'ChatGPTの応答を描画のデータとして受け取れませんでした。形式の診断が必要です。',
 		chatgpt_response_incomplete: '応答が完了しませんでした。途中の出力は採用していません。',

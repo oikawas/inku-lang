@@ -21,6 +21,12 @@
 //! | `normalize_export_templates`, `normalize_batch_prompt_history`, `normalize_demo_settings` | normalize in `refuse` or `round` mode |
 //! | `normalize_history_strip_fields` | restore the allowed strip fields and their order |
 //! | `batch_lines` | normalize line breaks and return every numbered physical line, trimmed of Unicode White_Space and U+FEFF |
+//! | `batch_line_positions` | the same lines and original-text scalar and UTF-16 line starts; CRLF is one break |
+//! | `editor_text_spans` | title and description-label ranges as scalar and UTF-16 offsets, with their name or kind in `value` |
+//! | `draw_flow` | route step identifiers and kinds for the requested sketch and composition switches |
+//! | `editor_text_limits` | work-title and composition-thesis character limits |
+//! | `sketch_states` | recorded sketch state identifiers, including legacy states |
+//! | `migrate_ddl_v2_export` | migrate a portable export and return its result and both journal entries |
 //! | `color_catalogs` | all catalogs, renames, swatches and render color maps |
 //! | `color_catalog` | resolve a current or renamed catalog ID |
 //! | `pipeline_manifest` | build a pipeline config and render template from host selections |
@@ -238,7 +244,7 @@ fn dispatch(input: &[u8]) -> Check<Value> {
             let (view, next) = inku_pipeline::pipeline_view::project(&snapshot, &facts);
             Ok(json!({"outcome":"ok","view":view,"next":next}))
         }
-        "work_plugin_context" | "ddl_export" | "ddl_import" => {
+        "work_plugin_context" | "ddl_export" | "ddl_import" | "migrate_ddl_v2_export" => {
             crate::plugin_work::answer(action, &request).map_err(|error| {
                 if error == "definition_missing" {
                     refuse("definition_missing", error)

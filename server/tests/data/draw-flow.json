@@ -1,0 +1,234 @@
+[
+  {
+    "route": "stages",
+    "sketch": false,
+    "composition": false,
+    "steps": [
+      [
+        "description",
+        "end"
+      ],
+      [
+        "fill",
+        "fixed"
+      ],
+      [
+        "composition",
+        "fixed"
+      ],
+      [
+        "colors",
+        "fixed"
+      ],
+      [
+        "picture",
+        "end"
+      ]
+    ]
+  },
+  {
+    "route": "stages",
+    "sketch": false,
+    "composition": true,
+    "steps": [
+      [
+        "description",
+        "end"
+      ],
+      [
+        "fill",
+        "fixed"
+      ],
+      [
+        "composition",
+        "fixed"
+      ],
+      [
+        "colors",
+        "fixed"
+      ],
+      [
+        "picture",
+        "end"
+      ]
+    ]
+  },
+  {
+    "route": "stages",
+    "sketch": true,
+    "composition": false,
+    "steps": [
+      [
+        "description",
+        "end"
+      ],
+      [
+        "sketch",
+        "switch"
+      ],
+      [
+        "fill",
+        "fixed"
+      ],
+      [
+        "composition",
+        "fixed"
+      ],
+      [
+        "colors",
+        "fixed"
+      ],
+      [
+        "picture",
+        "end"
+      ]
+    ]
+  },
+  {
+    "route": "stages",
+    "sketch": true,
+    "composition": true,
+    "steps": [
+      [
+        "description",
+        "end"
+      ],
+      [
+        "sketch",
+        "switch"
+      ],
+      [
+        "fill",
+        "fixed"
+      ],
+      [
+        "composition",
+        "fixed"
+      ],
+      [
+        "colors",
+        "fixed"
+      ],
+      [
+        "picture",
+        "end"
+      ]
+    ]
+  },
+  {
+    "route": "read_and_draw",
+    "sketch": false,
+    "composition": false,
+    "steps": [
+      [
+        "description",
+        "end"
+      ],
+      [
+        "write",
+        "fixed"
+      ],
+      [
+        "review",
+        "fixed"
+      ],
+      [
+        "picture",
+        "end"
+      ]
+    ]
+  },
+  {
+    "route": "read_and_draw",
+    "sketch": false,
+    "composition": true,
+    "steps": [
+      [
+        "description",
+        "end"
+      ],
+      [
+        "composition",
+        "switch"
+      ],
+      [
+        "write",
+        "fixed"
+      ],
+      [
+        "review",
+        "fixed"
+      ],
+      [
+        "colors",
+        "switch"
+      ],
+      [
+        "picture",
+        "end"
+      ]
+    ]
+  },
+  {
+    "route": "read_and_draw",
+    "sketch": true,
+    "composition": false,
+    "steps": [
+      [
+        "description",
+        "end"
+      ],
+      [
+        "sketch",
+        "switch"
+      ],
+      [
+        "write",
+        "fixed"
+      ],
+      [
+        "review",
+        "fixed"
+      ],
+      [
+        "picture",
+        "end"
+      ]
+    ]
+  },
+  {
+    "route": "read_and_draw",
+    "sketch": true,
+    "composition": true,
+    "steps": [
+      [
+        "description",
+        "end"
+      ],
+      [
+        "sketch",
+        "switch"
+      ],
+      [
+        "composition",
+        "switch"
+      ],
+      [
+        "write",
+        "fixed"
+      ],
+      [
+        "review",
+        "fixed"
+      ],
+      [
+        "colors",
+        "switch"
+      ],
+      [
+        "picture",
+        "end"
+      ]
+    ]
+  }
+]

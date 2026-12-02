@@ -51,30 +51,21 @@ export async function replayHistoryItem(
 	const hasRecordedSeed = item.render_seed != null;
 	const provisionalSeed = !hasRecordedSeed ? 0 : null;
 	const replaySeed = hasRecordedSeed ? item.render_seed : provisionalSeed;
-	const catalogId = item.render_color_catalog_id ?? item.catalog_id ?? defaults.effectiveCatalogId;
-	const canvasId = item.render_canvas_aspect_id
-		?? item.render_canvas_aspect
-		?? item.score?.canvas
-		?? defaults.effectiveCanvasAspectId;
-
 	const response = await deps.apiFetch('/api/render-score', {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({
-			input: item.input,
-			ddl: item.ddl,
-			score: item.score,
-			canvas_aspect: canvasId,
+		body: JSON.stringify(item.id ? {
+			// The request schema requires a score; the Server replaces it with
+			// the saved score together with all recorded render conditions.
+			score: item.score, work_id: item.id, replay_saved_work: true,
+		} : {
+			input: item.input, ddl: item.ddl, score: item.score,
+			canvas_aspect: item.render_canvas_aspect_id ?? item.render_canvas_aspect
+				?? item.score?.canvas ?? defaults.effectiveCanvasAspectId,
 			render_seed: replaySeed,
-			// Keep the recorded placement seed raw. The renderer already falls
-			// back to the performance seed when this value is absent; substituting
-			// here would make engine differences include an invented placement.
 			composition_seed: item.composition_seed ?? null,
 			interpretation_seed: item.interpretation_seed ?? null,
-			...defaults.renderPayload(item, catalogId),
-			// Saved-work replay uses the same server-owned Score and conditions
-			// as saving its child, including JSON numbers the browser normalizes.
-			...(item.id ? { work_id: item.id, replay_saved_work: true } : {}),
+			...defaults.renderPayload(item, item.render_color_catalog_id ?? item.catalog_id ?? defaults.effectiveCatalogId),
 		})
 	});
 	if (!response.ok) throw await deps.apiError(response);

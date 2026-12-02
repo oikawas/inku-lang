@@ -55,7 +55,8 @@ test('a description is drawn in words unless the author chooses a plan', () => {
 });
 
 test('a work opened from the history sets the route it was drawn by', () => {
-	assert.equal(drawRouteOf({ description_ddl: { reading_state: 'read' } }), 'read_and_draw');
+	assert.equal(drawRouteOf({ description_ddl: { reading_state: 'read' } }), 'stages');
+	assert.equal(drawRouteOf({ draw_options: { route: 'read_and_draw' } }), 'read_and_draw');
 	assert.equal(drawRouteOf({ description_ddl: null }), 'stages');
 	assert.equal(drawRouteOf({}), 'stages');
 	assert.equal(drawRouteOf(null), 'stages');

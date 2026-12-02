@@ -21,7 +21,8 @@ export type CompositionChange =
 export type CompositionRequest = CompositionChange | { kind: 'proposed_theses' };
 
 /** The longest thesis a run takes (the core's MAX_THESIS_CHARS). */
-export const MAX_THESIS_CHARS = 400;
+import { MAX_THESIS_CHARS } from '../../editor-text-limits.generated.ts';
+export { MAX_THESIS_CHARS };
 
 /** The forms with their short names and one-line descriptions, from the composition names table (2026-11-13). */
 export function compositionFormOptions(isJapanese: boolean): { id: CompositionForm; name: string; description: string }[] {

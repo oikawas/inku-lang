@@ -688,11 +688,72 @@ fn work_plugin_context(request: &Map<String, Value>) -> ResultValue {
     )
 }
 
+fn migrate_ddl_v2_export(request: &Map<String, Value>) -> ResultValue {
+    let source = required(request, "source")?;
+    let language = required(request, "language")?;
+    let edition = required(request, "saijiki")?;
+    let migrate = match edition {
+        "inku.saijiki.v2" => crate::saijiki_migration::migrate_saijiki_v2,
+        "inku.saijiki.v3" => crate::saijiki_migration::migrate_saijiki_v3,
+        _ => return Err("invalid_saijiki_edition".into()),
+    };
+    let plugins = array(&json!(request), "plugins")?;
+    let definitions: Vec<Value> = plugins.iter().map(|p| p["definition"].clone()).collect();
+    let call = |value: &Value| -> Value {
+        serde_json::from_slice(&migrate(value.to_string().into_bytes())).unwrap_or(Value::Null)
+    };
+    let first_input = json!({"definitions": definitions});
+    let first = call(&first_input);
+    let mut journal = vec![json!({"kind":"definitions","input":first_input,"answer":first})];
+    let entries = first["definitions"].as_array();
+    let fail = |code: &str, journal: Vec<Value>| {
+        Ok(json!({"outcome":"ok","error":code,"journal":journal}))
+    };
+    if first.get("error").is_some()
+        || entries.is_none_or(|e| {
+            e.len() != definitions.len()
+                || e.iter().any(|v| !v.is_object() || v.get("error").is_some())
+        })
+    {
+        return fail("invalid_export_definitions", journal);
+    }
+    let entries = entries.unwrap();
+    if entries.iter().any(|e| !e["old_digest"].is_string()) {
+        return fail("invalid_export_original_digest", journal);
+    }
+    let locks: Vec<Value> = entries.iter().map(|e| json!({"qualified_name":e["qualified_name"],"version":e["version"],"digest":e["old_digest"]})).collect();
+    let input = json!({"document":{"source":source,"language":language,"macro_locks":locks,"saijiki":edition},"definitions":definitions});
+    let result = call(&input);
+    journal.push(json!({"kind":"document","input":input,"answer":result}));
+    let document = &result["document"];
+    let migrated = result["definitions"].as_array();
+    if result.get("error").is_some()
+        || !document.is_object()
+        || document.get("error").is_some()
+        || !document["document"].is_object()
+        || migrated
+            .is_none_or(|m| m.len() != plugins.len() || m.iter().any(|e| e.get("error").is_some()))
+    {
+        return fail("saijiki_export_migration_refused", journal);
+    }
+    let converted: Vec<Value> = migrated.unwrap().iter().zip(&plugins).map(|(m,p)| json!({"definition":m["definition"],"note":p.get("note").unwrap_or(&json!(""))})).collect();
+    let edits = document["edits"].as_array().map_or(0, Vec::len);
+    let mut response = json!({"ddl":document["document"]["source"],"plugins":converted,"edits":edits,"approximated_words":document.get("approximated_words").unwrap_or(&json!([]))});
+    if request["include_details"] == true {
+        for key in ["edits", "unassociated_tools", "unassociated_sweeps"] {
+            let target = if key == "edits" { "edit_details" } else { key };
+            response[target] = document.get(key).cloned().unwrap_or(json!([]));
+        }
+    }
+    Ok(json!({"outcome":"ok","response":response,"journal":journal}))
+}
+
 pub(crate) fn answer(action: &str, request: &Map<String, Value>) -> ResultValue {
     match action {
         "work_plugin_context" => work_plugin_context(request),
         "ddl_export" => ddl_export(request),
         "ddl_import" => ddl_import(request),
+        "migrate_ddl_v2_export" => migrate_ddl_v2_export(request),
         _ => Err("action".into()),
     }
 }

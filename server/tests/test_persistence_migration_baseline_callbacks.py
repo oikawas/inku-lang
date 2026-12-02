@@ -119,6 +119,7 @@ def test_init_db_builds_owner_from_live_dependencies_and_assigns_outcome(
     monkeypatch.setattr(db, "Session", session_factory)
     monkeypatch.setattr(db, "sqlite_database_path", lambda *args, **kwargs: None)
     monkeypatch.setattr(db, "ensure_current_schema", ensure_current_schema)
+    monkeypatch.setattr(db, "_backfill_draw_route", lambda: None)
     monkeypatch.setattr(db, "_refresh_planner_statistics", lambda: statistics.append(db._HISTORY_FTS_ENABLED))
     monkeypatch.setattr(db, "_HISTORY_FTS_ENABLED", object())
     callback_names = (

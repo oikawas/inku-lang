@@ -20,6 +20,7 @@
 // Server's and CLI's default stays 'stages', and a work with no record of a
 // route was drawn by the stages (`SAVED_WORK_ROUTE`).
 import type { SketchMode } from './sketch';
+import { DRAW_FLOW } from './draw-flow.generated.ts';
 import { formName, kindName, roleName } from './features/composition-record/composition-names';
 
 export type DrawRoute = 'stages' | 'read_and_draw';
@@ -57,19 +58,13 @@ export type DrawFlowStep = { label: string; kind: 'end' | 'switch' | 'fixed' };
  *  composition and laws before it writes, and chooses their colors after the
  *  review, only when they are on. 'switch' marks a step a switch put there. */
 export function drawFlow(route: DrawRoute, sketch: SketchMode, composition: CompositionMode, isJapanese: boolean): DrawFlowStep[] {
-	const step = (ja: string, en: string, kind: DrawFlowStep['kind']): DrawFlowStep => ({ label: isJapanese ? ja : en, kind });
-	const steps = [step('記述', 'Description', 'end')];
-	if (sketch === 'on') steps.push(step('写生', 'Sketch from life', 'switch'));
-	if (route === 'stages') {
-		steps.push(step('型を埋める', 'Fill the plan', 'fixed'), step('構図と法則', 'Composition and laws', 'fixed'), step('配色', 'Colors', 'fixed'));
-	} else {
-		const composed = composition === 'on';
-		if (composed) steps.push(step('構図と法則', 'Composition and laws', 'switch'));
-		steps.push(step('書く', 'Writing', 'fixed'), step('見比べ', 'Review', 'fixed'));
-		if (composed) steps.push(step('配色', 'Colors', 'switch'));
-	}
-	steps.push(step('画', 'Picture', 'end'));
-	return steps;
+	const labels: Record<string, [string, string]> = {
+		description: ['記述', 'Description'], sketch: ['写生', 'Sketch from life'],
+		fill: ['型を埋める', 'Fill the plan'], composition: ['構図と法則', 'Composition and laws'],
+		colors: ['配色', 'Colors'], write: ['書く', 'Writing'], review: ['見比べ', 'Review'], picture: ['画', 'Picture'],
+	};
+	const flow = DRAW_FLOW.find((item) => item.route === route && item.sketch === (sketch === 'on') && item.composition === (composition === 'on'))!;
+	return flow.steps.map(([id, kind]) => ({ label: labels[id][isJapanese ? 0 : 1], kind }));
 }
 
 /** The sketch a route starts from when the author chooses it. */
@@ -82,16 +77,14 @@ export function normalizeDrawRoute(value: unknown): DrawRoute | null {
 }
 
 /** The route a work or a run was drawn by: a read-and-draw work keeps its record. */
-export function drawRouteOf(work: { route?: unknown; description_ddl?: unknown } | null | undefined): DrawRoute {
-	const named = normalizeDrawRoute(work?.route);
-	if (named) return named;
-	return work?.description_ddl && typeof work.description_ddl === 'object' ? 'read_and_draw' : SAVED_WORK_ROUTE;
+export function drawRouteOf(work: { route?: unknown; draw_options?: { route?: unknown } | null; description_ddl?: unknown } | null | undefined): DrawRoute {
+	return normalizeDrawRoute(work?.route) ?? normalizeDrawRoute(work?.draw_options?.route) ?? SAVED_WORK_ROUTE;
 }
 
 /** How the work on screen was drawn, as the strip above the canvas names it:
  *  a work written from a picture went through neither route. */
 export function workRouteLabel(
-	work: { route?: unknown; description_ddl?: unknown; image_ddl?: unknown } | null | undefined,
+	work: { route?: unknown; draw_options?: { route?: unknown } | null; description_ddl?: unknown; image_ddl?: unknown } | null | undefined,
 	isJapanese: boolean
 ): string {
 	if (work?.image_ddl && typeof work.image_ddl === 'object') return isJapanese ? '画像から書く' : 'Written from a picture';

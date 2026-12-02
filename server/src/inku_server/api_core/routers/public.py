@@ -395,7 +395,9 @@ def api_reference(
 @authenticated_router.get("/api/client-config", summary="Get client configuration")
 def api_client_config() -> dict[str, object]:
     """Server-owned values every client needs. Editable by admins only."""
+    from ...pipeline_runtime import get_binding
     return {
+        "binding_protocol_version": get_binding().versions["protocol_version"],
         "render_fanout_limit": int(_db.get_render_concurrency_settings()["client_limit"]),
         "description_meter": _db.get_description_meter_settings(),
         "image_upload_notice": _db.get_image_upload_notice_settings(),

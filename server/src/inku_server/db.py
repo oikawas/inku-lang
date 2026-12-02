@@ -165,7 +165,27 @@ def init_db() -> None:
     if outcome.mode == "registered_upgrade":
         _logger.info("history normalization: works=%d nodes=%d; verified snapshot=%s",
                      outcome.normalized_works, outcome.normalized_nodes, outcome.snapshot.path if outcome.snapshot else None)
+    _backfill_draw_route()
     _refresh_planner_statistics()
+
+
+def _backfill_draw_route() -> None:
+    """Run the one-time draw route backfill (marker draw_route_backfill_v1) before any request.
+
+    A failure rolls back and is retried at the next start; it must not stop the Server.
+    """
+    if engine.dialect.name != "sqlite":
+        return
+    from .persistence import draw_route_backfill
+    connection = engine.raw_connection()
+    try:
+        report = draw_route_backfill.migrate(connection)
+        if not report.get("already_done"):
+            _logger.info("draw route backfill: %s", report)
+    except Exception:  # noqa: BLE001
+        _logger.warning("draw route backfill failed; it will be retried at the next start", exc_info=True)
+    finally:
+        connection.close()
 
 
 def _refresh_planner_statistics() -> None:

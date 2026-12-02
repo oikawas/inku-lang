@@ -14,51 +14,21 @@ def migrate_v2_export(source: str, language: str, plugins: list[dict[str, Any]],
                       include_details: bool = False,
                       journal: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
     """Migrate one portable export with locks derived from its own definitions."""
-    import inku_render
+    from .saved_work import saved_work
 
-    if saijiki not in ("inku.saijiki.v2", "inku.saijiki.v3"):
-        raise ValueError("invalid_saijiki_edition")
-    migrate = (inku_render.pipeline_migrate_saijiki_v3 if saijiki == "inku.saijiki.v3"
-               else inku_render.pipeline_migrate_saijiki_v2)
-    definitions = [item["definition"] for item in plugins]
-    # A v2 definition may contain old touch IDs that the v3 catalog quite
-    # correctly refuses. Migrate definitions first, then bind the document to
-    # their new identities; otherwise old exported packages cannot be read.
-    first_input = {"definitions": definitions}
-    first = json.loads(migrate(json.dumps(first_input, ensure_ascii=False).encode()))
-    if journal:
-        journal({"kind": "definitions", "input": first_input, "answer": first})
-    entries = first.get("definitions", [])
-    if (first.get("error") or len(entries) != len(definitions)
-            or any(not isinstance(entry, dict) or entry.get("error") for entry in entries)):
-        raise ValueError("invalid_export_definitions")
-    if any(not isinstance(entry.get("old_digest"), str) for entry in entries):
-        raise ValueError("invalid_export_original_digest")
-    locks = [{"qualified_name": entry["qualified_name"], "version": entry["version"],
-              "digest": entry["old_digest"]} for entry in entries]
-    request = {"document": {"source": source, "language": language, "macro_locks": locks,
-                             "saijiki": saijiki},
-               "definitions": definitions}
-    result = json.loads(migrate(
-        json.dumps(request, ensure_ascii=False).encode()))
-    if journal:
-        journal({"kind": "document", "input": request, "answer": result})
-    document = result.get("document")
-    migrated = result.get("definitions")
-    if (result.get("error") or not isinstance(document, dict) or document.get("error")
-            or not isinstance(document.get("document"), dict) or not isinstance(migrated, list)
-            or len(migrated) != len(plugins) or any("error" in item for item in migrated)):
-        raise ValueError("saijiki_export_migration_refused")
-    response = {"ddl": document["document"]["source"],
-                "plugins": [{"definition": item["definition"], "note": plugin.get("note", "")}
-                            for item, plugin in zip(migrated, plugins, strict=True)],
-                "edits": len(document.get("edits", [])),
-                "approximated_words": document.get("approximated_words", [])}
-    if include_details:
-        response["edit_details"] = document.get("edits", [])
-        response["unassociated_tools"] = document.get("unassociated_tools", [])
-        response["unassociated_sweeps"] = document.get("unassociated_sweeps", [])
-    return response
+    answer = saved_work({"action": "migrate_ddl_v2_export", "source": source,
+                         "language": language, "plugins": plugins, "saijiki": saijiki,
+                         "include_details": include_details})
+    for entry in answer.get("journal", []):
+        if journal:
+            journal(entry)
+    if answer.get("outcome") != "ok" or answer.get("error"):
+        raise ValueError(answer.get("error") or answer.get("reason") or "saijiki_export_migration_refused")
+    result = answer["response"]
+    # Keep the established JSON member order as well as the values.
+    keys = ("ddl", "plugins", "edits", "approximated_words",
+            "edit_details", "unassociated_tools", "unassociated_sweeps")
+    return {key: result[key] for key in keys if key in result}
 
 
 def build_ddl_export(

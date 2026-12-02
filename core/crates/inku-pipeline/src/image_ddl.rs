@@ -100,6 +100,8 @@ pub fn image_input_policy_json() -> String {
         "schema": IMAGE_INPUT_POLICY_SCHEMA_ID,
         "policy": IMAGE_INPUT_POLICY,
         "drawing_media_type": REVIEW_DRAWING_MEDIA_TYPE,
+        "upload_max_bytes": 32 * 1024 * 1024,
+        "upload_formats": ["JPEG", "PNG", "GIF", "TIFF"],
     })
     .to_string()
 }

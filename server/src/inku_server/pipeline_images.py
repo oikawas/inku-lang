@@ -21,7 +21,6 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from .pipeline_candidate import CandidateHostError, _bytes
 
 
-IMAGE_UPLOAD_MAX_BYTES = 32 * 1024 * 1024
 IMAGE_UPLOAD_TTL_SECONDS = 15 * 60
 
 
@@ -61,14 +60,15 @@ def prepare_image(binding, raw: bytes) -> PreparedImage:
         raise CandidateHostError("binding_image_unavailable")
     if not raw:
         raise CandidateHostError("image_invalid")
-    if len(raw) > IMAGE_UPLOAD_MAX_BYTES:
+    contract = json.loads(policy_fn())
+    if len(raw) > contract["upload_max_bytes"]:
         raise CandidateHostError("image_too_large")
-    policy = json.loads(policy_fn())["policy"]
+    policy = contract["policy"]
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(BytesIO(raw)) as source:
-                if source.format not in {"JPEG", "PNG", "GIF", "TIFF"}:
+                if source.format not in contract["upload_formats"]:
                     raise CandidateHostError("image_invalid")
                 source.seek(0)
                 oriented = ImageOps.exif_transpose(source)

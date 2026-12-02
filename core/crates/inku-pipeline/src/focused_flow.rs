@@ -2218,11 +2218,21 @@ fn title_http_fallback_keeps_the_reason_in_progress() {
     let result = EffectResult::ProviderFailed {
         identity: state.action.as_ref().unwrap().identity.clone(),
         failure: ProviderFailure::ProviderRejected,
-        elapsed_ms: DecimalU64::new(1), read: None,
-        http_status: Some(403), http_message: Some("denied".into()),
+        elapsed_ms: DecimalU64::new(1),
+        read: None,
+        http_status: Some(403),
+        http_message: Some("denied".into()),
     };
-    let output = run(Some(&state), &envelope(Some(&state), PipelineInput::EffectResult { result }));
-    let row = output.snapshot.run_finished.iter().find(|row| row.action == "generate_title").unwrap();
+    let output = run(
+        Some(&state),
+        &envelope(Some(&state), PipelineInput::EffectResult { result }),
+    );
+    let row = output
+        .snapshot
+        .run_finished
+        .iter()
+        .find(|row| row.action == "generate_title")
+        .unwrap();
     assert_eq!(row.outcome, "fallback");
     assert_eq!(row.facts["http_status"], json!(403));
     assert_eq!(row.facts["http_message"], json!("denied"));

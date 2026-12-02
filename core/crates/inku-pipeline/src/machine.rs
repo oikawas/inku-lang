@@ -4967,12 +4967,15 @@ fn advance_impl(
             });
         }
         let unmarked_fallback = events.iter().any(|event| match stage {
-            LlmStage::GenerateTitle => event.tag == "title_ready" && event.payload["state"] == "fallback",
+            LlmStage::GenerateTitle => {
+                event.tag == "title_ready" && event.payload["state"] == "fallback"
+            }
             LlmStage::WriteDescriptionDdl => event.tag == "description_ddl_fallback",
             LlmStage::WriteImageDdl => event.tag == "image_ddl_fallback",
             _ => false,
         });
-        if unmarked_fallback && state.run_finished.len() > finished_before
+        if unmarked_fallback
+            && state.run_finished.len() > finished_before
             && let Some(finished) = state.run_finished.last_mut()
             && finished.action == stage.action_name()
         {

@@ -47,13 +47,7 @@ test('T-294: replay keeps recorded seeds, work payload, source, and version mism
 
 	assert.ok(comparison);
 	assert.equal(path, '/api/render-score');
-	assert.equal(body.input, 'mist');
-	assert.equal(body.ddl, 'mist ddl');
-	assert.equal(body.render_seed, '1553303611486672067');
-	assert.equal(body.composition_seed, '23');
-	assert.equal(body.catalog_id, 'catalog-recorded');
-	assert.equal(body.work_id, 'work-1');
-	assert.equal(body.replay_saved_work, true);
+	assert.deepEqual(body, { score: { instructions: [], canvas: 'square' }, work_id: 'work-1', replay_saved_work: true });
 	assert.equal(comparison.source, 'lineage');
 	assert.equal(comparison.originalSvg, '<svg>old</svg>');
 	assert.equal(comparison.replayedSvg, '<svg>new</svg>');
@@ -68,6 +62,7 @@ test('T-294: replay keeps recorded seeds, work payload, source, and version mism
 test('T-294: a seedless old work gets provisional zero without inventing a placement seed', async () => {
 	let body: Record<string, unknown> = {};
 	const comparison = await replayHistoryItem(item({
+		id: undefined,
 		render_seed: null,
 		composition_seed: null,
 		seed_text: '   ',

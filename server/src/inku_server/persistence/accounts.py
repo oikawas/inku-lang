@@ -870,6 +870,8 @@ class UserAccountDeleter:
                 session.query(table).filter(table.owner_id == user_id).delete(
                     synchronize_session=False
                 )
+            from .saved_context_bodies import prune_unreferenced
+            prune_unreferenced(session)
             from .batch_runs import batch_prefix
             session.query(AppSettingRow).filter(AppSettingRow.key.startswith(batch_prefix(user_id))).delete(
                 synchronize_session=False

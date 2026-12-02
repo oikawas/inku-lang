@@ -120,3 +120,11 @@ With `row_input`, `build` requires `host_options`, `performance_options`, and `r
 ## 7. Shared fixture
 
 [saved-context/](fixtures/saved-context/) holds pairs `<name>.request.json` and `<name>.answer.json`. Each host passes the request to its export and checks the answer byte for byte. To rewrite the core's answers, run the core test with `INKU_BLESS_SAVED_WORK=1` and read the difference before saving.
+
+## 8. Server migration with writers stopped
+
+Server registry v11 adds owner-scoped definition bodies and references from work links. The migration requires the `saved_work_context_v1` marker and compacts only v1 links. It counts and skips orphan links and other schemas; any refusal rolls back the entire transaction. It does not VACUUM.
+
+For deployment, stop all Server writers and install the new build. While stopped, set `INKU_DB_URL=sqlite:////absolute/path/inku.db` and run `python -c 'from inku_server import db; db.init_db()'` in the new build environment to install the v11 tables. The registry upgrade retains a pre-upgrade backup. Then, from `server/`, run `python scripts/migrate_saved_context_compact.py apply /absolute/path/inku.db /absolute/path/new-backup.db`. This script exclusively creates another pre-compaction backup and writes under `BEGIN IMMEDIATE`. Using `recover` with the same paths checks backup integrity and the completion marker. Verify success and the report before starting Server.
+
+An older build cannot read v2 or the v11 registry. To return to it, restore the pre-registry-upgrade backup while stopped; saves since that backup are lost. A rollback that keeps v2 requires a build that supports v11 and v2. Future plugin-name or Saijiki migrations must also handle the body and reference tables.

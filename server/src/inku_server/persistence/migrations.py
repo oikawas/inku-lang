@@ -105,9 +105,13 @@ _V9_VERSION = 9
 _V9_NAME = "history_search_text"
 _V9_MANIFEST = (*_V8_MANIFEST, "versioned-history-search-text-v1")
 _V9_CHECKSUM = hashlib.sha256(json.dumps(_V9_MANIFEST, separators=(",", ":")).encode("utf-8")).hexdigest()
-MIGRATION_VERSION = 10
-MIGRATION_NAME = "remove_legacy_history_fts"
-_MIGRATION_MANIFEST = (*_V9_MANIFEST, "remove-legacy-history-fts-v1")
+_V10_VERSION = 10
+_V10_NAME = "remove_legacy_history_fts"
+_V10_MANIFEST = (*_V9_MANIFEST, "remove-legacy-history-fts-v1")
+_V10_CHECKSUM = hashlib.sha256(json.dumps(_V10_MANIFEST, separators=(",", ":")).encode("utf-8")).hexdigest()
+MIGRATION_VERSION = 11
+MIGRATION_NAME = "saved_context_bodies"
+_MIGRATION_MANIFEST = (*_V10_MANIFEST, "saved-context-bodies-v1")
 MIGRATION_CHECKSUM = hashlib.sha256(json.dumps(_MIGRATION_MANIFEST, separators=(",", ":")).encode("utf-8")).hexdigest()
 IMAGE_HISTORY_COLUMNS = ("image_provenance", "image_ddl")
 DRAW_OPTIONS_HISTORY_COLUMNS = ("draw_route", "sketch_requested", "composition_requested")
@@ -402,6 +406,7 @@ def _verify_registry(connection: Connection) -> str:
         "SELECT version, name, checksum FROM schema_migrations ORDER BY version"
     ).fetchall()
     current = [(MIGRATION_VERSION, MIGRATION_NAME, MIGRATION_CHECKSUM)]
+    v10 = [(_V10_VERSION, _V10_NAME, _V10_CHECKSUM)]
     v9 = [(_V9_VERSION, _V9_NAME, _V9_CHECKSUM)]
     v8 = [(_V8_VERSION, _V8_NAME, _V8_CHECKSUM)]
     v7 = [(_V7_VERSION, _V7_NAME, _V7_CHECKSUM)]
@@ -420,8 +425,11 @@ def _verify_registry(connection: Connection) -> str:
     prefixes = ([], single_ddl, v3, v3 + single_ddl)
     older = [prefix + suffix + prior + before for prefix in prefixes for suffix in ([], image)
              for prior in ([], v6) for before in ([], v7)]
-    if rows in (current, v9 + current) or any(rows == base + v8 + v9 + current for base in older):
+    prior_v10 = [v10, v9 + v10] + [base + v8 + v9 + v10 for base in older]
+    if rows == current or any(rows == base + current for base in prior_v10):
         return "current"
+    if rows in prior_v10:
+        return "v10"
     if rows == v9 or any(rows == base + v8 + v9 for base in older):
         return "v9"
     if any(rows == base + v8 for base in older):
@@ -550,17 +558,17 @@ def _upgrade_history(*, engine: Engine, database_path: Path | None,
                     connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} TEXT")
             _require_image_history_schema(connection)
             works = nodes = 0
-            if previous_state not in ("v6", "v7", "v8", "v9"):
+            if previous_state not in ("v6", "v7", "v8", "v9", "v10"):
                 works = connection.exec_driver_sql("UPDATE history SET history_visibility = 'normal' WHERE history_visibility = 'lineage_only'").rowcount
                 nodes = connection.exec_driver_sql("UPDATE lineage_nodes SET state = 'active' WHERE state = 'lineage_only'").rowcount
             columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(history)")}
-            if previous_state not in ("v7", "v8", "v9"):
+            if previous_state not in ("v7", "v8", "v9", "v10"):
                 if set(DRAW_OPTIONS_HISTORY_COLUMNS) & columns:
                     raise MigrationStateError("older registry contains draw options history columns")
                 for name in DRAW_OPTIONS_HISTORY_COLUMNS:
                     connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} VARCHAR")
             _require_draw_options_history_schema(connection)
-            if previous_state not in ("v8", "v9"):
+            if previous_state not in ("v8", "v9", "v10"):
                 if set(TITLE_HISTORY_COLUMNS) & columns:
                     raise MigrationStateError("older registry contains the work title column")
                 for name in TITLE_HISTORY_COLUMNS:
@@ -568,7 +576,7 @@ def _upgrade_history(*, engine: Engine, database_path: Path | None,
                 _record_baseline(connection, _V8_VERSION, _V8_NAME, _V8_CHECKSUM)
             _require_title_history_schema(connection)
             from . import history_search_index
-            if previous_state != "v9":
+            if previous_state not in ("v9", "v10"):
                 history_search_index.install_schema(connection)
                 history_search_index.reconcile(connection)
                 _record_baseline(connection, _V9_VERSION, _V9_NAME, _V9_CHECKSUM)
@@ -577,6 +585,11 @@ def _upgrade_history(*, engine: Engine, database_path: Path | None,
                 history_search_index.refresh_update_trigger(connection)
                 history_search_index.reconcile(connection)
             _remove_history_fts(connection)
+            if previous_state != "v10":
+                _record_baseline(connection, _V10_VERSION, _V10_NAME, _V10_CHECKSUM)
+            from .schema import SavedContextBodyRow, SavedContextBodyRefRow
+            SavedContextBodyRow.__table__.create(connection)
+            SavedContextBodyRefRow.__table__.create(connection)
             require_integrity(connection)
             _record_baseline(connection)
             connection.commit()
@@ -643,7 +656,7 @@ def ensure_current_schema(
                 return MigrationOutcome(
                     mode="current", fts_enabled=False
                 )
-            if registry_state in ("single_ddl", "image", "v6", "v7", "v8", "v9"):
+            if registry_state in ("single_ddl", "image", "v6", "v7", "v8", "v9", "v10"):
                 _require_single_ddl_schema(connection)
                 return _upgrade_history(engine=engine, database_path=database_path,
                                         fts_enabled=state == "complete", previous_state=registry_state)

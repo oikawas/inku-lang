@@ -120,3 +120,11 @@ core の各 action が使う形は従来どおり v1 で、定義の本体を含
 ## 7. 共通 fixture
 
 [saved-context/](fixtures/saved-context/) の `<名>.request.json` と `<名>.answer.json` の組。各ホストは要求を自分の口に渡し、答えとバイトで一致することを確かめる。core の答えを書き直す時は `INKU_BLESS_SAVED_WORK=1` で core の試験を回し、差分を読んでから保存する。
+
+## 8. Server の停止中の移し
+
+Server の registry v11 は owner ごとに定義本体を共有する表と、作品の link からの参照を作る。移しは `saved_work_context_v1` の印を要求し、v1 の link だけを v2 にする。孤立 link と v1 以外は数えて飛ばし、断りが一つでもあれば transaction 全体を戻す。VACUUM はしない。
+
+配備時は Server の書き手を全て止め、新 build を入れる。止めたまま `INKU_DB_URL=sqlite:////絶対パス/inku.db` を明示して `python -c 'from inku_server import db; db.init_db()'` を新 build の環境で実行し、v11 の表を作る。registry の更新は移行前の backup を残す。次に `server/` から `python scripts/migrate_saved_context_compact.py apply /絶対パス/inku.db /絶対パス/未作成のbackup.db` を実行する。この script も移し前の backup を排他的に作り、`BEGIN IMMEDIATE` で書く。`recover` に同じ二つの path を渡すと backup の整合性と済みの印を確認できる。成功と結果を確かめてから Server を起こす。
+
+旧 build は v2 と v11 の registry を読めない。旧 build に戻す場合は、停止したまま registry 更新前の backup に戻す。その backup 後の保存は失われる。v2 対応の build に戻す場合は v11 と v2 を扱える版を使う。将来 plugin の名や歳時記の移しが必要になった場合、本体の表と参照を含めて扱う。

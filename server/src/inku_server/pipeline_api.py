@@ -941,7 +941,7 @@ class PipelineService:
                     raise HTTPException(404, "history_not_found")
                 kind, stored = "legacy", json.dumps(asdict(legacy), ensure_ascii=False).encode()
             else:
-                kind, stored = "saved", linked.fork_context_bytes
+                kind, stored = "saved", linked.usable_context_bytes
         elif body.execution_id:
             with self._lock:
                 run = self._runs.get((owner, body.execution_id))
@@ -1156,7 +1156,7 @@ class PipelineService:
         language = history.metadata.get("instruction_lang_resolved") or "ja"
         from .macro_catalog import work_plugin_context
         kind = "saved" if linked is not None else "legacy"
-        stored = linked.fork_context_bytes if linked is not None else json.dumps(asdict(history), ensure_ascii=False).encode()
+        stored = linked.usable_context_bytes if linked is not None else json.dumps(asdict(history), ensure_ascii=False).encode()
         context = work_plugin_context(work_kind=kind, language=str(language), config=self.config_for(owner, None),
                                       stored_bytes=stored)
         return build_ddl_export(
@@ -1294,14 +1294,14 @@ def linked_source_work(linked, derivation_kind="ddl_edit") -> dict:
     from .saved_work import saved_work
     history = asdict(linked.history)
     metadata = history.get("metadata") or {}
-    answer = saved_work({"action": "read", "bytes": linked.fork_context_bytes.decode("utf-8"),
+    answer = saved_work({"action": "read", "bytes": linked.usable_context_bytes.decode("utf-8"),
                          "derivation_kind": derivation_kind, "history": metadata})
     if answer.get("outcome") != "ok":
         raise CandidateHostError("linked_history_context_unavailable")
     inherit = answer["inherit"]
     return {
         **history, "saved_config": inherit["config"],
-        "plugin_context_bytes": linked.fork_context_bytes,
+        "plugin_context_bytes": linked.usable_context_bytes,
         "host_options": linked.host_options, "macro_catalog": linked.macro_catalog,
         **{key: inherit[key] for key in ("completion_ranges", "laws_layers", "laws_basis", "image_ddl", "image_provenance")
            if inherit.get(key) is not None},

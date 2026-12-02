@@ -878,7 +878,7 @@ class ProductPipelineEffects:
                          "wild": request.get("wild", False), "svg_profile": request.get("svg_profile", "display"),
                          "catalog_id": catalog_id, "color_map": colors,
                          "canvas_aspect_id": canvas, "canvas_height": height}
-            answer = saved_work({"action": "render_request", "bytes": linked.fork_context_bytes.decode("utf-8"),
+            answer = saved_work({"action": "render_request", "bytes": linked.usable_context_bytes.decode("utf-8"),
                                  "history": history, "overrides": overrides})
             if answer.get("outcome") != "ok":
                 raise CandidateHostError("linked_history_context_unavailable")

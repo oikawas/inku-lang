@@ -134,7 +134,7 @@ def test_saved_english_export_preserves_language_null_and_origin(monkeypatch):
     history = SimpleNamespace(source=None, metadata={"ddl_source_origin": "legacy_expanded"})
     stored = {"config": {"language": "en", "definitions": [], "macro_summaries": [], "compiler": None},
               "document": {"macro_locks": []}}
-    linked = SimpleNamespace(history=history, fork_context_bytes=json.dumps(stored).encode())
+    linked = SimpleNamespace(history=history, usable_context_bytes=json.dumps(stored).encode())
     service = PipelineService.__new__(PipelineService)
     service.store = SimpleNamespace(read_linked_history=lambda *_: linked)
     service.config_for = lambda *_: {"definitions": [], "macro_summaries": [],

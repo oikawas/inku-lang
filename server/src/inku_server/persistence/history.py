@@ -998,6 +998,8 @@ class HistoryPermanentDeleteWriter:
                 session.query(PipelineHistoryLinkRow).filter(
                     PipelineHistoryLinkRow.history_id.in_(deleted_ids)
                 ).delete(synchronize_session=False)
+                from .saved_context_bodies import prune_unreferenced
+                prune_unreferenced(session)
                 if saved_from:
                     self.drafts_left_fn(session, saved_from)
             for row in rows:
@@ -1273,6 +1275,8 @@ class HistoryListProjector:
             links = session.query(PipelineHistoryLinkRow).filter(
                 tuple_(PipelineHistoryLinkRow.owner_id, PipelineHistoryLinkRow.history_id).in_(link_keys),
             ).all()
+        from .saved_context_bodies import bodies_for_links
+        bodies_by_link = bodies_for_links(session, [(link.owner_id, link.history_id) for link in links])
         if rows:
             links_by_work = {(link.owner_id, link.history_id): link for link in links}
             for item, row in zip(items, rows, strict=True):
@@ -1288,6 +1292,7 @@ class HistoryListProjector:
                                 "ddl_digest": link.ddl_digest,
                                 "fork_context_bytes": link.fork_context_bytes,
                                 "fork_context_digest": link.fork_context_digest,
+                                "bodies": bodies_by_link[(link.owner_id, link.history_id)],
                             }
                         )
                     except VariationAuthorityAdapterError:
@@ -1324,7 +1329,7 @@ class HistoryListProjector:
         locked = locked_history_ids(session, [row.id for row in rows], ancestry=ancestry, links=links, ddls=ddls)
         for item, row in zip(items, rows, strict=True):
             item["description_locked"] = row.id in locked
-        self._attach_inherited_compositions(session, rows, items, ancestry, ddls, links, actor)
+        self._attach_inherited_compositions(session, rows, items, ancestry, ddls, links, bodies_by_link, actor)
         if not node_ids:
             return items
         node_by_id, ancestor_edges, readable_edges = ancestry
@@ -1355,7 +1360,7 @@ class HistoryListProjector:
         return items
 
     @staticmethod
-    def _attach_inherited_compositions(session, rows, items, ancestry, ddls, links, actor) -> None:
+    def _attach_inherited_compositions(session, rows, items, ancestry, ddls, links, bodies_by_link, actor) -> None:
         """The composition a work without its own record keeps from an ancestor
         (step 1d, 2026-11-13): that work's id and time, the kinds walked, and
         the record's answer and requested form. Not its targets, its colors or
@@ -1389,6 +1394,7 @@ class HistoryListProjector:
                             "variation_id": link.variation_id, "revision": link.revision,
                             "ddl_digest": link.ddl_digest, "fork_context_bytes": link.fork_context_bytes,
                             "fork_context_digest": link.fork_context_digest,
+                            "bodies": bodies_by_link[(link.owner_id, link.history_id)],
                         })
                     except VariationAuthorityAdapterError:
                         kept = {}

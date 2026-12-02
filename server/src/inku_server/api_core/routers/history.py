@@ -1204,7 +1204,7 @@ def api_history_post(
                     "config": linked.saved_config, "completion_ranges": linked.completion_ranges,
                     "laws_layers": linked.laws_layers, "laws_basis": linked.laws_basis,
                 }, context={"host_options": linked.host_options, "macro_catalog": linked.macro_catalog},
-                pipeline_diagnostics=diagnostics, parent_context=linked.fork_context_bytes, render=replay_render,
+                pipeline_diagnostics=diagnostics, parent_context=linked.usable_context_bytes, render=replay_render,
                 connection=session.connection())
             if body.count_generation and not saved.get("_idempotent_replay"):
                 if _db.increment_user_generation_count(actor["id"], session=session) is None:

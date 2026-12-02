@@ -101,6 +101,8 @@ def export_workpack_view(session_factory, actor: dict, ids: list[str], *, app_ve
                 [(work.user_id, work.id) for work in works]
             ))
         }
+        from .persistence.saved_context_bodies import bodies_for_links
+        bodies_by_link = bodies_for_links(session, [(link.owner_id, link.history_id) for link in linked.values()])
         node_ids = list(dict.fromkeys(row.lineage_node_id for row in works if row.lineage_node_id))
         nodes_by_id = {row.id: row for row in session.query(LineageNodeRow).filter(LineageNodeRow.id.in_(node_ids)).all()}
         nodes = [nodes_by_id[node_id] for node_id in node_ids if node_id in nodes_by_id]
@@ -134,7 +136,7 @@ def export_workpack_view(session_factory, actor: dict, ids: list[str], *, app_ve
                                   if name not in {"draw_route", "sketch_requested", "composition_requested", "catalog_mode", "title"}
                                   or getattr(work, name) is not None})
                 annotations.append({"history_id": work.id, "note": work.note, "for_revision": work.for_revision})
-                if (record := export_refinement(work, linked.get(work.id))) is not None:
+                if (record := export_refinement(work, linked.get(work.id), bodies_by_link[(work.user_id, work.id)])) is not None:
                     refinements.append(record)
             for work in loaded.values():
                 session.expunge(work)

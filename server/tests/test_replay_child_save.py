@@ -194,11 +194,12 @@ def test_managed_replay_child_replays_its_inherited_saved_policy(monkeypatch):
         from inku_server.persistence.schema import PipelineHistoryLinkRow
         with db.SessionLocal() as session:
             source_link = session.get(PipelineHistoryLinkRow, (user["id"], parent["id"]))
-            source_bytes = source_link.fork_context_bytes
+            stored_source = source_link.fork_context_bytes
+        source_bytes = store.read_linked_history(user["id"], parent["id"]).usable_context_bytes
         source_context = json.loads(source_bytes)
         built = core_saved_work({"action": "build", "snapshot": snapshot, "render": source_context["render"],
                                 "diagnostics": source_context["diagnostics"], "host": source_context["host"]})
-        assert built["bytes"].encode() == source_bytes
+        assert core_saved_work({"action": "compact", "bytes": built["bytes"]})["bytes"].encode() == stored_source
         from inku_server.persistence.schema import PipelineCandidateExecutionRow
         from inku_server.persistence.config import PersistenceConfig
         import time
@@ -239,7 +240,7 @@ def test_managed_replay_child_replays_its_inherited_saved_policy(monkeypatch):
             "render_defaults": {"canvas_height": render["options"]["canvas"]["height"], "clip": render["clip"]}})
         with db.SessionLocal() as session:
             stored = session.get(PipelineHistoryLinkRow, (guest["id"], imported["id"]))
-            assert stored.fork_context_bytes == expected["context"]["bytes"].encode("utf-8")
+            assert stored.fork_context_bytes == saved_work({"action": "compact", "bytes": expected["context"]["bytes"]})["bytes"].encode("utf-8")
             ack = session.query(VariationAuthorityActionRow).filter_by(
                 owner_id=guest["id"], variation_id=imported_link.variation_id).one()
             assert ack.revision == imported_link.revision == "1"
@@ -317,7 +318,7 @@ def test_managed_replay_child_replays_its_inherited_saved_policy(monkeypatch):
         child_context = json.loads(child_bytes)
         derived = core_saved_work({"action": "derive", "parent": source_bytes.decode(),
             "changes": {"diagnostics": child_context["diagnostics"], "render": child_context["render"]}})
-        assert derived["bytes"].encode() == child_bytes
+        assert core_saved_work({"action": "compact", "bytes": derived["bytes"]})["bytes"].encode() == child_bytes
         assert child["pipeline_diagnostics"]["render_diagnostics"] == preview["render_diagnostics"]
         replay = client.post("/api/render-score", json={**request, "work_id": child["id"],
             "score": child["score"]}, headers=headers)

@@ -176,7 +176,7 @@ class LinkedHistoryForkRecord:
     host_options: dict[str, object]
     macro_catalog: dict[str, object]
     pipeline_diagnostics: dict[str, object] | None
-    fork_context_bytes: bytes = b""
+    usable_context_bytes: bytes = b""
     completion_ranges: object | None = None
     # The layers the laws stage placed, which "change the layout" keeps (2026-10-20).
     laws_layers: object | None = None
@@ -628,14 +628,14 @@ def _validated_state_bytes(value: bytes) -> tuple[bytes, str]:
     return value, hashlib.sha256(value).hexdigest()
 
 
-def _read_saved_context(row: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, object] | None]:
+def _read_saved_context(row: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, object] | None, bytes]:
     from ..saved_work import saved_work
 
     try:
         encoded = bytes(row["fork_context_bytes"]).decode("utf-8")
     except (TypeError, UnicodeDecodeError) as error:
         raise VariationAuthorityAdapterError("stored history fork context is not UTF-8") from error
-    answer = saved_work({"action": "read", "bytes": encoded,
+    answer = saved_work({"action": "read", "bytes": encoded, "bodies": row.get("bodies", []),
                          "expected": {"digest": row["fork_context_digest"],
                                       "variation_id": row["variation_id"], "revision": row["revision"],
                                       "ddl_digest": row["ddl_digest"]}})
@@ -649,7 +649,7 @@ def _read_saved_context(row: Mapping[str, Any]) -> tuple[dict[str, Any], dict[st
     for key in _OPTIONAL_HOST_CONTEXT_KEYS:
         if key in host:
             projected[key] = host[key]
-    return projected, answer.get("diagnostics")
+    return projected, answer.get("diagnostics"), answer.get("bytes", encoded).encode("utf-8")
 
 
 def history_link_records(
@@ -657,7 +657,7 @@ def history_link_records(
 ) -> tuple[dict[str, object] | None, dict[str, object]]:
     """The diagnostics and the optional records (read and draw's, the tokens by
     stage) frozen on one history link, each record only when it was kept."""
-    payload, pipeline_diagnostics = _read_saved_context(row)
+    payload, pipeline_diagnostics, _ = _read_saved_context(row)
     records = {key: payload[key] for key in ("description_ddl", "catalog_reading", "provider_usage") if payload.get(key) is not None}
     from ..macro_catalog import plugin_offer_records
     offers = plugin_offer_records(payload["config"], payload.get("chunk_plugin_offers", []))
@@ -669,7 +669,7 @@ def history_link_records(
 def _linked_history_from_context(
     row: Mapping[str, Any], history: LegacyHistoryRecord
 ) -> LinkedHistoryForkRecord:
-    payload, pipeline_diagnostics = _read_saved_context(row)
+    payload, pipeline_diagnostics, usable_bytes = _read_saved_context(row)
     # An imported work with a null DDL still has an empty authority document.
     if hashlib.sha256((history.source or "").encode("utf-8")).hexdigest() != row["ddl_digest"]:
         raise VariationAuthorityAdapterError(
@@ -684,7 +684,7 @@ def _linked_history_from_context(
         host_options=payload["host_options"],
         macro_catalog=payload["macro_catalog"],
         pipeline_diagnostics=pipeline_diagnostics,
-        fork_context_bytes=bytes(row["fork_context_bytes"]),
+        usable_context_bytes=usable_bytes,
         completion_ranges=payload.get("completion_ranges"),
         laws_layers=payload.get("laws_layers"),
         laws_basis=payload.get("laws_basis"),
@@ -1077,7 +1077,9 @@ class VariationAuthorityStore:
                                                 render=render, parent_context=parent_context)
         if (answer["variation_id"], answer["revision"], answer["ddl_digest"]) != (variation_id, revision, ddl_digest):
             raise VariationAuthorityAdapterError("saved work context identity mismatch")
-        context_bytes, context_digest = answer["bytes"].encode("utf-8"), answer["digest"]
+        from .saved_context_bodies import compact, write_bodies
+        stored = compact(answer["bytes"])
+        context_bytes, context_digest = stored["bytes"].encode("utf-8"), stored["digest"]
         values = dict(owner_id=owner_id, history_id=history_id, variation_id=variation_id,
                       revision=revision, ddl_digest=ddl_digest,
                       fork_context_bytes=context_bytes,
@@ -1108,6 +1110,7 @@ class VariationAuthorityStore:
                     raise VariationAuthorityAdapterError("history link identity conflict")
                 return
             connection.execute(pipeline_history_links.insert().values(**values))
+            write_bodies(connection, owner_id, history_id, stored["bodies"])
 
     def history_link(self, owner_id: str, history_id: str, *, connection=None) -> dict | None:
         with (self.engine.connect() if connection is None else nullcontext(connection)) as connection:
@@ -1136,9 +1139,11 @@ class VariationAuthorityStore:
                     pipeline_history_links.c.history_id == history_id,
                 )
             ).mappings().one_or_none()
-        if row is None:
-            return None
-        return _linked_history_from_context(row, history)
+            if row is None:
+                return None
+            from .saved_context_bodies import bodies_for_links
+            bodies = bodies_for_links(connection, [(owner_id, history_id)])
+            return _linked_history_from_context({**row, "bodies": bodies[(owner_id, history_id)]}, history)
 
     def create_execution(
         self,

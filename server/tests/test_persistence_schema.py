@@ -53,6 +53,8 @@ AUTHORING_TABLE_NAMES = {
     "pipeline_candidate_executions",
     "provider_observations",
     "pipeline_history_links",
+    "saved_context_bodies",
+    "saved_context_body_refs",
 }
 EXPECTED_TABLE_NAMES = {
     "history",

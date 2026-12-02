@@ -21,19 +21,21 @@ def configured_render_defaults():
     return {"canvas_height": render["options"]["canvas"]["height"], "clip": render["clip"]}
 
 
-def export_refinement(work, link):
+def export_refinement(work, link, bodies=()):
     if link is None:
         return None
     try:
         raw = bytes(link.fork_context_bytes).decode("utf-8")
     except (TypeError, UnicodeDecodeError):
         return None
-    verified = saved_work({"action": "read", "bytes": raw,
+    verified = saved_work({"action": "read", "bytes": raw, "bodies": list(bodies),
         "expected": {"digest": link.fork_context_digest, "variation_id": link.variation_id,
                      "revision": link.revision, "ddl_digest": link.ddl_digest, "ddl": work.ddl}})
     if verified.get("outcome") != "ok":
+        if verified.get("code") in {"definition_missing", "definition_mismatch"}:
+            raise ValueError(f"saved work export refused: {verified['code']}")
         return None
-    answer = saved_work({"action": "export_refinement", "bytes": raw,
+    answer = saved_work({"action": "export_refinement", "bytes": verified.get("bytes", raw),
         "history": {"id": work.id, "catalog_mode": work.catalog_mode,
                     "draw_route": work.draw_route, "ui_lang": work.ui_lang}})
     return answer.get("record") if answer.get("outcome") == "ok" else None
@@ -69,11 +71,15 @@ def import_work(session, work, history, refinement, render_defaults):
                                          answer.get("context_skipped"), answer.get("context_skipped_reason"))
         return
     variation = answer["variation"]
+    from .persistence.saved_context_bodies import compact, write_bodies
+    stored = compact(context["bytes"])
     session.add(VariationAuthorityRow(owner_id=work.user_id, **variation,
                 description=work.source_text or work.input, updated_at=work.at))
     session.add(PipelineHistoryLinkRow(owner_id=work.user_id, history_id=work.id,
                 variation_id=variation_id, revision=context["revision"], ddl_digest=context["ddl_digest"],
-                fork_context_bytes=context["bytes"].encode("utf-8"), fork_context_digest=context["digest"]))
+                fork_context_bytes=stored["bytes"].encode("utf-8"), fork_context_digest=stored["digest"]))
     session.add(VariationAuthorityActionRow(**import_ack_values(
         work.user_id, work.id, variation_id, variation["revision"], variation["ddl_digest"],
         variation["authority_digest"], work.at)))
+    session.flush()
+    write_bodies(session, work.user_id, work.id, stored["bodies"])

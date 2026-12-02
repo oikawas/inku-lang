@@ -106,7 +106,7 @@ def test_saved_parent_inherit_uses_core_records_and_image_policy():
     request = case["request"]
     history = LegacyHistoryRecord(history_id="parent", description="words", source="ddl", score_json="{}",
                                   svg="", authority="ddl_authoritative", metadata=request["history"])
-    linked = SimpleNamespace(history=history, fork_context_bytes=request["bytes"].encode(),
+    linked = SimpleNamespace(history=history, usable_context_bytes=request["bytes"].encode(),
                              host_options={}, macro_catalog={})
     ddl_child = linked_source_work(linked, "ddl_edit")
     description_child = linked_source_work(linked, "description_edit")

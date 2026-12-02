@@ -7,6 +7,7 @@ from sqlalchemy import (
     Column,
     Float,
     ForeignKey,
+    ForeignKeyConstraint,
     Integer,
     Index,
     LargeBinary,
@@ -280,6 +281,26 @@ class PipelineHistoryLinkRow(Base):
     # older revision without this per-history copy.
     fork_context_bytes = Column(LargeBinary, nullable=False)
     fork_context_digest = Column(String, nullable=False)
+
+
+class SavedContextBodyRow(Base):
+    __tablename__ = "saved_context_bodies"
+    owner_id = Column(String, primary_key=True)
+    sha256 = Column(String, primary_key=True)
+    text = Column(Text, nullable=False)
+
+
+class SavedContextBodyRefRow(Base):
+    __tablename__ = "saved_context_body_refs"
+    __table_args__ = (
+        ForeignKeyConstraint(["owner_id", "history_id"],
+                             ["pipeline_history_links.owner_id", "pipeline_history_links.history_id"], ondelete="CASCADE"),
+        ForeignKeyConstraint(["owner_id", "sha256"],
+                             ["saved_context_bodies.owner_id", "saved_context_bodies.sha256"], ondelete="RESTRICT"),
+    )
+    owner_id = Column(String, primary_key=True)
+    history_id = Column(String, primary_key=True)
+    sha256 = Column(String, primary_key=True)
 
 
 class CoerceTraceCatalogRow(Base):

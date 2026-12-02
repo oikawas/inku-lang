@@ -772,7 +772,9 @@ private final class BatchIOSGutter: UIView {
         UIRectFill(CGRect(x: bounds.maxX - 1, y: rect.minY, width: 1, height: rect.height))
         let layout = editor.layoutManager
         let container = editor.textContainer
-        layout.ensureLayout(for: container)
+        let visible = CGRect(x: 0, y: editor.contentOffset.y - editor.textContainerInset.top,
+                             width: max(1, container.size.width), height: bounds.height)
+        layout.ensureLayout(forBoundingRect: visible, in: container)
         let length = (editor.text ?? "").utf16.count
         // The batch box numbers its first rows while empty (the Mac ruler's `emptyLineCount`).
         if length == 0, editor.style.emptyLineCount > 1, let font = editor.font {
@@ -788,8 +790,6 @@ private final class BatchIOSGutter: UIView {
             }
             return
         }
-        let visible = CGRect(x: 0, y: editor.contentOffset.y - editor.textContainerInset.top,
-                             width: max(1, container.size.width), height: bounds.height)
         let glyphs = layout.glyphRange(forBoundingRect: visible, in: container)
         let first = glyphs.length > 0
             ? editor.lineIndex.line(containing: layout.characterIndexForGlyph(at: glyphs.location))

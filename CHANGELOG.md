@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Shared core: Gemini composition requests use a simpler schema while retaining the existing answer validation. Fallback run records can retain HTTP failure details supplied by the host.
-
 - Swift: reduced work for editor line numbers, completion, highlighting, and language detection.
 
 - Swift: drawing animations on the waiting screen prepare only the frames they display.
@@ -907,6 +905,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.458 (2026-12-02 / Build 1534)
+
+- Shared core: Gemini composition requests use a simpler schema while retaining the existing answer validation. Fallback run records can retain HTTP failure details supplied by the host.
 
 ## v2.15.457 (2026-12-02 / Build 1533)
 

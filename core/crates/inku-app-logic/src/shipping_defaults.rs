@@ -96,6 +96,7 @@ const DEFAULT_STAGE1_ATTEMPT_TIMEOUT_SECONDS: f64 = 300.0;
 const DEFAULT_STAGE1_TOTAL_TIMEOUT_SECONDS: f64 = 540.0;
 
 /// A refusal: a stable `code` and a `reason` naming the field.
+#[derive(Debug)]
 pub struct Refused {
     pub code: &'static str,
     pub reason: String,

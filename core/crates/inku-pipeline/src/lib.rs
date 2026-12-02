@@ -54,19 +54,41 @@ mod identity_table_tests;
 mod object_word_tests;
 
 /// Recorded sketch states, including those kept by older works.
-pub const SKETCH_STATES: [&str; 7] = ["fine", "coarse", "fallback", "off", "not_applicable", "not_needed", "supplemented"];
+pub const SKETCH_STATES: [&str; 7] = [
+    "fine",
+    "coarse",
+    "fallback",
+    "off",
+    "not_applicable",
+    "not_needed",
+    "supplemented",
+];
 
 /// The ordered identifiers and kinds of the steps shown for a drawing route.
 #[must_use]
-pub fn draw_flow(route: &str, sketch: bool, composition: bool) -> Vec<(&'static str, &'static str)> {
+pub fn draw_flow(
+    route: &str,
+    sketch: bool,
+    composition: bool,
+) -> Vec<(&'static str, &'static str)> {
     let mut steps = vec![("description", "end")];
-    if sketch { steps.push(("sketch", "switch")); }
+    if sketch {
+        steps.push(("sketch", "switch"));
+    }
     if route == "stages" {
-        steps.extend([("fill", "fixed"), ("composition", "fixed"), ("colors", "fixed")]);
+        steps.extend([
+            ("fill", "fixed"),
+            ("composition", "fixed"),
+            ("colors", "fixed"),
+        ]);
     } else {
-        if composition { steps.push(("composition", "switch")); }
+        if composition {
+            steps.push(("composition", "switch"));
+        }
         steps.extend([("write", "fixed"), ("review", "fixed")]);
-        if composition { steps.push(("colors", "switch")); }
+        if composition {
+            steps.push(("colors", "switch"));
+        }
     }
     steps.push(("picture", "end"));
     steps

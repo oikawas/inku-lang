@@ -114,8 +114,15 @@ pub fn answer(action: &str, request: &Map<String, Value>) -> Option<Result<Value
     Some(match action {
         "pipeline_defaults" => pipeline_defaults(request),
         "editor_text_spans" => {
-            let text = request.get("text").and_then(Value::as_str).ok_or_else(|| refused("invalid", "text"))?;
-            let offsets: Vec<usize> = std::iter::once(0).chain(text.chars().scan(0usize, |at, c| { *at += c.len_utf16(); Some(*at) })).collect();
+            let Some(text) = request.get("text").and_then(Value::as_str) else {
+                return Some(Err(refused("invalid", "text")));
+            };
+            let offsets: Vec<usize> = std::iter::once(0)
+                .chain(text.chars().scan(0usize, |at, c| {
+                    *at += c.len_utf16();
+                    Some(*at)
+                }))
+                .collect();
             let convert = |rows: String| -> Vec<Value> {
                 let rows: Vec<Value> = serde_json::from_str(&rows).expect("core span JSON");
                 rows.iter().map(|r| {
@@ -124,15 +131,24 @@ pub fn answer(action: &str, request: &Map<String, Value>) -> Option<Result<Value
                     json!({"start":start,"end":end,"start_utf16":offsets[start],"end_utf16":offsets[end],"value":r[2]})
                 }).collect()
             };
-            Ok(json!({"outcome":"ok", "titles":convert(crate::ddl_title_lines(text.to_owned())), "labels":convert(crate::description_label_spans(text.to_owned()))}))
-        },
+            Ok(
+                json!({"outcome":"ok", "titles":convert(crate::ddl_title_lines(text.to_owned())), "labels":convert(crate::description_label_spans(text.to_owned()))}),
+            )
+        }
         "draw_flow" => {
             let route = request.get("route").and_then(Value::as_str).unwrap_or("");
-            if !["stages", "read_and_draw"].contains(&route) { Err(refused("invalid", "route")) }
-            else { Ok(json!({"outcome":"ok", "steps": inku_pipeline::draw_flow(route, request.get("sketch").and_then(Value::as_bool).unwrap_or(false), request.get("composition").and_then(Value::as_bool).unwrap_or(false))})) }
-        },
+            if !["stages", "read_and_draw"].contains(&route) {
+                Err(refused("invalid", "route"))
+            } else {
+                Ok(
+                    json!({"outcome":"ok", "steps": inku_pipeline::draw_flow(route, request.get("sketch").and_then(Value::as_bool).unwrap_or(false), request.get("composition").and_then(Value::as_bool).unwrap_or(false))}),
+                )
+            }
+        }
         "sketch_states" => Ok(json!({"outcome":"ok", "states":inku_pipeline::SKETCH_STATES})),
-        "editor_text_limits" => Ok(json!({"outcome":"ok", "work_title":inku_pipeline::work_title::MAX_WORK_TITLE_CHARS, "thesis":inku_pipeline::machine::MAX_THESIS_CHARS})),
+        "editor_text_limits" => Ok(
+            json!({"outcome":"ok", "work_title":inku_pipeline::work_title::MAX_WORK_TITLE_CHARS, "thesis":inku_pipeline::machine::MAX_THESIS_CHARS}),
+        ),
         "normalize_limits" => normalize_limits_action(request),
         "normalize_svg_limit" => normalize_svg_limit_action(request),
         _ => {

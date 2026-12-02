@@ -29,14 +29,19 @@ pub(crate) fn answer(action: &str, request: &Map<String, Value>) -> Option<Resul
             scalar += 1;
             utf16 += ch.len_utf16();
             if ch == '\r' && chars.peek() == Some(&'\n') {
-                chars.next(); scalar += 1; utf16 += 1;
+                chars.next();
+                scalar += 1;
+                utf16 += 1;
             }
             if matches!(ch, '\r' | '\n' | '\u{0085}' | '\u{2028}' | '\u{2029}') {
                 starts.push((scalar, utf16));
             }
         }
         let text = normalize(text);
-        let ranges: Vec<Value> = starts.into_iter().map(|(start, start_utf16)| json!({"start":start,"start_utf16":start_utf16})).collect();
+        let ranges: Vec<Value> = starts
+            .into_iter()
+            .map(|(start, start_utf16)| json!({"start":start,"start_utf16":start_utf16}))
+            .collect();
         let lines: Vec<Value> = text
             .split('\n')
             .enumerate()

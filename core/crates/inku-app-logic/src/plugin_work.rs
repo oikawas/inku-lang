@@ -706,8 +706,15 @@ fn migrate_ddl_v2_export(request: &Map<String, Value>) -> ResultValue {
     let first = call(&first_input);
     let mut journal = vec![json!({"kind":"definitions","input":first_input,"answer":first})];
     let entries = first["definitions"].as_array();
-    let fail = |code: &str, journal: Vec<Value>| Ok(json!({"outcome":"ok","error":code,"journal":journal}));
-    if first.get("error").is_some() || entries.is_none_or(|e| e.len() != definitions.len() || e.iter().any(|v| !v.is_object() || v.get("error").is_some())) {
+    let fail = |code: &str, journal: Vec<Value>| {
+        Ok(json!({"outcome":"ok","error":code,"journal":journal}))
+    };
+    if first.get("error").is_some()
+        || entries.is_none_or(|e| {
+            e.len() != definitions.len()
+                || e.iter().any(|v| !v.is_object() || v.get("error").is_some())
+        })
+    {
         return fail("invalid_export_definitions", journal);
     }
     let entries = entries.unwrap();
@@ -720,7 +727,13 @@ fn migrate_ddl_v2_export(request: &Map<String, Value>) -> ResultValue {
     journal.push(json!({"kind":"document","input":input,"answer":result}));
     let document = &result["document"];
     let migrated = result["definitions"].as_array();
-    if result.get("error").is_some() || !document.is_object() || document.get("error").is_some() || !document["document"].is_object() || migrated.is_none_or(|m| m.len() != plugins.len() || m.iter().any(|e| e.get("error").is_some())) {
+    if result.get("error").is_some()
+        || !document.is_object()
+        || document.get("error").is_some()
+        || !document["document"].is_object()
+        || migrated
+            .is_none_or(|m| m.len() != plugins.len() || m.iter().any(|e| e.get("error").is_some()))
+    {
         return fail("saijiki_export_migration_refused", journal);
     }
     let converted: Vec<Value> = migrated.unwrap().iter().zip(&plugins).map(|(m,p)| json!({"definition":m["definition"],"note":p.get("note").unwrap_or(&json!(""))})).collect();

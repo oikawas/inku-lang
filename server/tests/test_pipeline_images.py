@@ -365,3 +365,18 @@ def test_image_requires_vision_and_16384_tokens_for_write_review(image_host, mon
     for tag in ("select_image_catalog", "write_image_ddl", "review_image_ddl"):
         effects.provider_for("owner", context, [])({"tag": tag, "identity": {"attempt": 1}})
     assert limits == [2048, 16384, 16384]
+
+
+def test_upload_limits_and_formats_follow_core_policy():
+    binding = PipelineBinding()
+    policy = json.loads(binding.image_input_policy())
+    assert policy["upload_max_bytes"] == 32 * 1024 * 1024
+    assert policy["upload_formats"] == ["JPEG", "PNG", "GIF", "TIFF"]
+    policy["upload_max_bytes"] = 1
+    binding.image_input_policy = lambda: json.dumps(policy)
+    with pytest.raises(CandidateHostError, match="image_too_large"):
+        prepare_image(binding, _file())
+    policy["upload_max_bytes"] = 32 * 1024 * 1024
+    policy["upload_formats"] = ["PNG"]
+    with pytest.raises(CandidateHostError, match="image_invalid"):
+        prepare_image(binding, _file("JPEG"))

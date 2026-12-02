@@ -2,9 +2,7 @@
 
 自分の Mac（または Windows）の Docker Desktop で inku のコンテナを動かし、本人の ChatGPT サブスクリプションの利用枠（[ChatGPT でサインイン](chatgpt-plan.ja.md)）で描くまでの手順です。シングルユーザーモードで動かすので、ログイン画面もパスワードもありません。この PC の持ち主ひとりが使う構成です。
 
-コンテナはリポジトリ直下の `compose.yaml` で、手元のソースからビルドします。シングルユーザーモードはこの compose の既定です。ChatGPT の認証には、同じソースを PC 側でも使います。GHCR のリリース版イメージと API キーで動かす場合は [`deploy/README.md`](../../deploy/README.md) を参照してください。そちらは通常のログイン方式です。
-
-この手順は、コンテナで ChatGPT でサインインを使える版（v2.15.83 以降）を対象とします。
+コンテナはリポジトリ直下の `compose.yaml` で、手元のソースからビルドします。シングルユーザーモードはこの compose の既定です。ChatGPT の認証には、同じソースを PC 側でも使います。GHCR のリリース版イメージと API キーで動かす場合は [`deploy/README.md`](../../deploy/README.md) を参照してください。そちらは通常のログイン方式です。なお、Mac で Web サーバーを立てずに単体で使いたい場合は、スタンドアロンの macOS アプリ（[`SETUP.ja.md`](../../SETUP.ja.md)）を利用できます。
 
 ## 必要なもの
 
@@ -12,7 +10,7 @@ Mac:
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/)（起動しておく）
 - Git
-- [`uv`](https://docs.astral.sh/uv/)（Homebrew なら `brew install uv`）。ChatGPT の認証を PC 側で行うのに使う
+- [`uv`](https://docs.astral.sh/uv/)（Homebrew なら `brew install uv`）および Rust ツールチェーン（`core/rust-toolchain.toml` の版）。手順 4-3 で PC 側の認証用 wheel を組むのに使う
 - Google Chrome または Brave。認証のときに、このブラウザで ChatGPT のサインイン画面が開く
 - ChatGPT のサブスクリプション。アカウントごとの利用可否と使えるモデルは、実際に認可した後のモデル一覧で確かめる
 

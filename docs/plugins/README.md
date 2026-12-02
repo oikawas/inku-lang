@@ -1,6 +1,6 @@
 # V2 plugin examples
 
-These three installable examples follow the [authoring guide](../../PLUGIN.md) for `inku.plugin-package.v2`. Each zip holds `package.json` at its root and Saijiki PNGs. The examples are not bundled with the product.
+These three installable examples follow the [authoring guide](../../PLUGIN.md) for `inku.plugin-package.v2` and can be added to Server (Web) or the macOS app. Each zip holds `package.json` at its root and Saijiki PNGs. Switch the Settings dialog to "Detailed" mode to install or manage plugin packages in Web and macOS. The examples are not bundled with the product.
 
 - [Five water words (zip)](water-nihonga.zip) and [JSON](water-nihonga/package.json)
 - [Four sky words (zip)](sky-nihonga.zip) and [JSON](sky-nihonga/package.json)
@@ -32,7 +32,7 @@ The name `空` conflicts with a core word, so `Sky.Heavens` now uses `大空`. D
 
 ## DDL export examples
 
-Every `*.ddl.json` is `inku.ddl-export.v2`. Its `plugins` carry `{definition,note}` and its DDL calls visible names in braces. Import through Web's new DDL dialog or CLI `paint --input-mode ddl --file`; definitions apply to that one new work without installation.
+Every `*.ddl.json` is `inku.ddl-export.v2` (with `"saijiki": "inku.saijiki.v4"`). Its `plugins` carry `{definition,note}` and its DDL calls visible names in braces. Import through Web, macOS, or Android's new DDL dialog, or CLI `uv run --no-sync inku-cli paint --input-mode ddl --file`; definitions apply to that one new work without installation.
 
 - All words: [water in Japanese](water.ja.ddl.json) / [English](water.en.ddl.json), [sky in Japanese](sky.ja.ddl.json) / [English](sky.en.ddl.json), [autumn grasses in Japanese](akikusa.ja.ddl.json) / [English](akikusa.en.ddl.json)
 - Single words: [stream](water-stream.en.ddl.json), [ripples](water-ripples.en.ddl.json), [rings](water-rings.en.ddl.json) (Japanese counterparts are also present)

@@ -1,5 +1,7 @@
 # Printmaking implementation notes (v1.87)
 
+> Historical note: archived implementation notes from v1.87 (legacy Python renderer era). Current rendering lives in the shared Rust core (`core/crates/inku-render`, Render Engine 104).
+
 The existing extension points are `Weight` and `Instruction` in `schema.py`, the v1.71 `SurfaceSpec` / `CanvasGroundSpec` profile renderer, and `_texture_seed`, which already derives deterministic material variation from Score, kind, index, and `render_seed`. The v1.87 implementation reuses these paths and does not add an rh2 input.
 
 Stroke performance is server-side and deterministic: L0 intended geometry, L1 damped tracking, L2 one multi-octave latent energy signal shared by width and lateral deviation, L3 at most two sparse events, and L4 a tool grammar table. Rotring explicitly bypasses the engine. Variable width is encoded as one outline path; drypoint adds one one-sided burr polyline. Output uses 49 center samples (98 outline vertices), below the 200-point hard budget, and adds no per-line filter definitions.

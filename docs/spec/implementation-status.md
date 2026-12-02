@@ -10,258 +10,40 @@ canonical source; this replaces the 2026-07-28 ruling under which the inventory 
 
 The reference implementation currently includes:
 
-- FastAPI backend
-- SvelteKit frontend
-- native Android app
-- native Apple apps (macOS / iPadOS / iOS, SwiftUI)
-- authenticated users and admin user management
-- signed-in user profile editing
-- permission-group-aware settings visibility
-- DB file size display and SQLite backup settings
-- DB-backed history
-- star and trash history management
-- batch rendering
-- demo rendering
-- model/provider selection
-- color catalog selection
-- dark mode
-- plugin storage, system/user plugin directories, and `canvas-aspect`
-- SVG export and template-based PNG export
-- a live SVG profile (editable's groups with the display appearance) from the
-  render APIs, the CLI, and the Web and Android export menus, for hosts that
-  perform a work in time
-- CLI client foundation, benchmark summary output, and contact sheet generation
-- CLI history export by render hash for benchmark review contact sheets,
-  per-item JSON, and summary JSON
-- CLI DDL input mode for DDL-to-render parity: `inku-cli paint --input-mode ddl`
-  and `batch --input-mode ddl` call `/api/compose` directly and save through
-  `/api/history` when `--save-history` is set
-- CLI version/build reporting and server-owned color catalog lookup
-- CLI benchmark diagnostics for color delivery, negated colors, motif hint
-  arrival, and mathematical balance marker sample lines
-- progress mascot chosen in settings from two, `Incu` and `Yuragi`; single
-  drawing, DDL replay, batch, and demo all share the selected one
-- integrated DDL interpretation editor with Saijiki drawer, expanded dialog,
-  token/time display, and cancellable `/api/compose` replay
-- shared-Rust `inku-ddl` compiler foundation that preserves visible normalized DDL with source
-  spans and reaches a typed semantic document, generic macro locking/binding/finite expansion,
-  ownership conservation, and fail-closed diagnostics; the Server and Android product runtimes use it in production through the shared core pipeline
-- scene-tone color strategy, richer fallback Scores, sensory visibility
-  safeguards, and broader primitive use within the current schema
-- renderer material effects, wobble, rotation, arrangement paths, density/fade,
-  and canvas aspect support
+- FastAPI backend (SQLite migration registry v10)
+- SvelteKit frontend (fullscreen Library, CodeMirror 6 DDL editor, experimental 3D viewer)
+- native Android app (Kotlin + Jetpack Compose, Room schema v18)
+- native Apple apps (macOS / iPadOS / iOS, SwiftUI, GRDB schema v13)
+- authenticated users, single-user mode, permission groups (`admins`, `leaders`, `users`), admin/leader account management, and signed-in profile editing
+- DB file size display and WAL-safe SQLite backup settings
+- DB-backed history with stars, notes, work titles (`title`), trash, share ACLs, explicit-parent lineage, colophons, and Work packs (`.inkupack`)
+- two description authoring routes (default "In words" and structured "With a plan"), Sketch from life, two-step automatic color catalog selection, composition reading / laws / colors stages, works written from an image (Vision input), and direct DDL editing with known-hole completion (autonomous refinement and juxtaposition were removed from all apps on 2026-11-13)
+- batch rendering and demo rendering
+- model/provider selection (OpenAI API Platform, Sign in with ChatGPT, Claude API, Gemini API, NVIDIA NIM, Ollama, Ollama Cloud, LM Studio, MLX, and on-device LiteRT-LM)
+- color catalog selection (13 catalogs) and dark mode
+- shared-core canvas aspect registry (`inku.canvas-format-registry.v1`, consolidated from the former `canvas-aspect` plugin) and v2 plugin packages (`inku.plugin-package.v2`, bundled `Nature.leaves` 2.1.0, installable and managed in Web and macOS)
+- four SVG export profiles (`display`, `editable`, `compat`, `live`), template-based PNG export, and card, animation, and Work pack export
+- CLI client foundation, benchmark summaries and contact sheets, `--input-mode ddl` (`/api/compose`), `paint --image`, `plugin list / validate / preview`, render-hash history export, and version/build reporting
+- two progress mascots (`Incu` / `Yuragi`) chosen in settings and shared by single drawing, DDL replay, batch, and demo
+- shared Rust core (11 crates: `inku-app-logic`, `inku-pipeline`, `inku-ddl`, `inku-score`, `inku-render`, `inku-svg-raster`, `inku-display`, and host bindings) owning typed DDL compilation (Saijiki v4), generic Macro expansion, compact Scores (0.10–0.24), Render Engine 104, and Skia screen display (including `inku-display-gpu` for zoomed windows on Apple silicon macOS)
 
-The Android app is a Kotlin + Jetpack Compose native package with Room/SQLite
-as its local data layer.  It is a single-user application package rather than a
-multi-user server client.  The shared Rust core is the source of truth for DDL
-interpretation, Score resolution, SVG rendering, and render hash semantics; the
-Server, Web, and Android call it.  Server/web remains the development master for
-host-layer matters such as history metadata and canvas aspect values.  Android-specific UI
-decisions are allowed only when they are explicit mobile equivalents or
-documented omissions.
+The Android app is a Kotlin + Jetpack Compose native package with Room/SQLite (schema v18) as its local data layer. It is a single-user application package rather than a multi-user server client. The shared Rust core is the source of truth for DDL interpretation, Score resolution, SVG rendering, render hashes, shipping defaults, and saved-work rules; Server, Web, Android, and Apple all call the same core.
 
-Android local LLM support uses LiteRT-LM with Gemma 4 E2B as the on-device model
-(Gemma 4 E4B, once the higher-quality option, ran short of memory on a Pixel 9
-and was withdrawn on 2026-09-26).  Model license acceptance,
-download state, re-download, checksum validation, and model file paths are
-stored in Room.  The LiteRT-LM GPU backend is required; CPU fallback is not part
-of the Android behavior.
+Android local LLM support uses LiteRT-LM with Gemma 4 E2B as the on-device model (Gemma 4 E4B ran short of memory on Pixel 9 and was withdrawn on 2026-09-26). On-device Gemma models support **"With a plan" only** and skip composition reading. Model license acceptance, download state, re-download, checksum validation, and file paths live in Room. The LiteRT-LM GPU backend is required; CPU fallback is not part of Android behavior.
 
-Android simplifies model selection to one drawing model for instruction
-generation, instruction writing, and completion, while preserving server-compatible
-`stage1_model` and `stage2_model` fields in settings, JSON display, exported
-JSON, history records, and render metadata.  The Model Settings page exposes
-provider panels for adding services, editing service names and base URLs,
-adding or deleting API keys, fetching provider model lists, and choosing
-published models.  Connection kind is set when a service is created and is not
-edited from existing service panels.  Fetched candidate models are stored
-separately from the published models shown in the drawing model picker.
+Android simplifies model selection to one drawing model while keeping server-compatible `stage1_model` and `stage2_model` fields in settings, JSON, and history records. It offers mobile drawing controls (pinch zoom, pan, left/right swipe, double-tap presentation mode), a three-column thumbnail and list history view (trash, restore, permanent delete, bulk selection), launching the image tab from the standard camera, the experimental 3D viewer, work backups, and bundled `Nature.leaves` (including temporary plugin resolution when loading DDL files). SVG export covers all four profiles (display, editable, compat, live), and PNG export uses `1080px` and `2160px` defaults (Android caps height at 2160px with no `4320px`) through the platform share sheet. As a single-user device app it does not include Server user management, DB administration, permanent plugin administration, or server logs.
 
-The Android drawing view provides mobile-specific controls: pinch zoom, pan,
-left/right image swipes for history navigation, and double-tap presentation
-mode.  Presentation mode hides other UI, centers the image, rotates landscape
-canvases for portrait phones, and chooses the surrounding background from the
-rendered image background.  White-background images use the dark app
-background; black-background images use a light background.
+Android versioning is independent of the web build number: `android/VERSION` is the canonical source for `versionName` and `android/BUILD_NUMBER` for `versionCode` (starting historically at `1.48.0-android.1` and `148001` in the v1.48 generation; current values follow `android/VERSION`). See [ANDROID_SPEC](../../android/ANDROID_SPEC.md) for details.
 
-The Android history view offers a fixed three-column thumbnail grid and a list,
-with trash, restore, permanent deletion and bulk selection. As a single-user
-device app it does not offer the Server's user management, DB administration,
-plugin administration or server log controls. See [ANDROID_SPEC](../../android/ANDROID_SPEC.md)
-for current UI and specification details.
+The Apple apps (macOS, iPadOS, and iOS) are native SwiftUI apps built from four Swift packages (`InkuCore`, `InkuHost`, `InkuPersistence`, `InkuExport`) with GRDB/SQLite (schema v13) as the local data layer. As single-user device apps, they call the shared Rust core through UniFFI (XCFramework) and never call the Server API. The distributed macOS app is a Developer ID–signed, notarized Universal (arm64 / x86_64) `.dmg`. API keys and ChatGPT OAuth tokens are stored in Keychain, supporting OpenAI, Sign in with ChatGPT, Claude, Gemini, Ollama, LM Studio, and MLX. Screen display uses shared `inku-display` (Skia), with macOS on Apple silicon launching separate-process `inku-display-gpu` (Skia Graphite / Metal) for zoomed windows. They support all four SVG export profiles (including `live`), PNG, card, animation, and Work pack export, SQLite Backup API backups, the experimental 3D viewer, and macOS v2 plugin package management. Versioning is independent of Server/Web via `apple/VERSION` (`1.1.6`) and `apple/BUILD_NUMBER` (`22`). See [SWIFT_SPEC](../../apple/SWIFT_SPEC.md) for details.
 
-Android SVG/PNG export follows the server/web `CanvasPanel` intent.  SVG export
-is a menu with display, editable, compatibility, and live profiles.  PNG export is a
-menu backed by Room `export_templates`, with `1080px` and `2160px` Y-axis
-defaults (Android caps the height at 2160px and has no `4320px`; the author's decision of 2026-10-06).  Android opens the platform share sheet instead of browser
-downloads.
+History records carry `render_hash` (`rh3:<sha256>` — derived only from saved Score, seed, `wild`, engine, and color catalog, never SVG text) and the four-character uppercase `render_hash_short`; saved `rh2:` values and legacy 64-character hashes remain display-compatible. Web's fullscreen **Library** (which replaced the earlier 80%-viewport History Manager modal) provides work browsing, grouping by description, filtering, search, stars, trash, and bulk actions. The `#` identifier button copies the work ID (UUID), while `render_hash` is viewed and copied from the provenance drawer and JSON tab. The CLI resolves hash suffixes to export selected history items.
 
-Android render metadata includes `render_canvas_aspect_id` and
-`render_canvas_aspect_ratio`, derived from the same canvas aspect definitions
-ported from the server/web system plugin.  Android headless render and
-comparison tooling can run without the Compose UI and is used with the server
-CLI `--input-mode ddl` flow to compare DDL-to-render and Score-to-render
-parity.
+The JSON tab, paint/compose responses, history records, and saved artifact JSON include resolved `stage1_model` / `stage2_model`, render engine metadata (`render_engine_id`, `render_engine_version`), canvas aspect, color catalog, and `render_color_profile: { id: "srgb", name: "sRGB IEC61966-2.1", standard: "IEC 61966-2-1:1999" }` (color management is intentionally limited to sRGB).
 
-Android versioning is independent of the web build number.  `android/VERSION`
-is the canonical source for Android `versionName`, and `android/BUILD_NUMBER` is
-the canonical source for Android `versionCode` (starting historically at
-`1.48.0-android.1` and `148001` in the v1.48 generation; current values follow
-`android/VERSION`).  The Android Settings menu exposes version details including
-version name, version code, build number, build type, application id, and render
-engine version.
+In the Server settings dialog, the admin-only Model Settings tab manages adding/removing connection services, fetching provider model lists, and selecting published models. Connection kinds support `openai_compatible`, `anthropic`, `gemini`, and `mlx` (including local MLX on Apple devices), plus Sign in with ChatGPT (defined in shared-core `sign-in-services.json`). **Raw API keys stay server-side only**, encrypted in DB as `enc:v1:` (the browser only learns whether a key is set). Model references resolve deterministically in three steps — explicit provider prefix, unique catalog match, or stage default provider — never by guesswork (Intel OVMS, withdrawn on 2026-07-30, stays readable only for historical work labels). On screen, models are shown as `<provider> / <model>`, and per-user drawing and Vision model selections live in `user_accounts.model_settings`.
 
-The Apple apps (macOS, iPadOS, and iOS) are native SwiftUI packages backed by
-local SQLite. Like Android, they are single-user device apps that call the shared
-Rust core through UniFFI. See [SWIFT_SPEC](../../apple/SWIFT_SPEC.md) for Swift
-host-specific details.
-
-History records carry a server-side `render_hash`. New records use the `rh3:<sha256>` edition-id semantics from the render metadata section: saved Score plus explicit render conditions, not SVG text. Saved `rh2:` values and legacy 64-character hashes remain display-compatible as legacy. History APIs, paint/compose responses, the JSON tab, and saved artifact JSON expose both `render_hash` and the four-character uppercase `render_hash_short` for human reference.  The
-history manager shows the short hash without changing the thumbnail layout;
-clicking it copies the full hash.  The status bar also shows the current
-render's short hash beside the star action and copies the full hash when
-clicked.  After the web UI saves a render through the history API, it replaces
-the active result hash with the DB history record's hash so the value shown
-immediately after rendering matches the value shown when the same work is later
-selected from history.  The CLI can resolve hash suffixes, reject ambiguous
-short matches, and export selected or ranged history items for benchmark review.
-
-The history manager opens at 80% of the current viewport, leaving 10% margins
-on each side, and thumbnail cards show the description preview above a compact
-star/hash/action row.
-Description previews omit a leading numeric marker such as `#12`, and the compact
-thumbnail controls keep visible contrast in both light and dark modes.
-History manager pagination tracks overlapping fetches so the loading indicator
-is cleared when the final request completes.
-Thumbnail pagination measures the actual dialog thumbnail area and dynamically
-uses only the number of items that fit without a thumbnail scrollbar.
-The thumbnail star action is isolated from card selection, and page sizing uses
-measured card height to reduce unused space at the bottom of the dialog.
-The thumbnail action row places the star at the lower left, shows hash labels
-without `#`, and aligns hash button typography with the delete action.
-Starred thumbnails keep an explicit highlighted star state in dark mode.
-History-manager thumbnails do not open an enlarged hover preview, keeping the grid and selection interaction stable.
-The history manager header is compressed into two rows: title/view/count/pager
-on the first row and selection/filter/search controls on the second row.
-When thumbnail page size is recalculated from measured card dimensions, the
-current page number is preserved instead of jumping back to the first page.
-Per-item delete actions in the history manager use a compact trash icon button
-instead of a text label.
-
-The JSON tab, paint responses, history records, and saved artifact JSON include
-the resolved `stage1_model` / `stage2_model` used by the server.
-Current color management is intentionally limited to sRGB. The JSON tab,
-paint/compose responses, history records, and saved artifact JSON include
-`render_color_profile: { id: "srgb", name: "sRGB IEC61966-2.1", standard:
-"IEC 61966-2-1:1999" }`. Adobe RGB and other wide-gamut profiles remain future
-extension candidates and are not implemented in the current renderer.
-The JSON tab displays render metadata first, including model, build, color
-profile, render engine, canvas aspect, and color catalog fields, followed by the
-`score` payload.
-When a history item is reopened, the JSON tab displays the saved `stage1_model`
-and `stage2_model` from that history record.
-
-Paint, compose, history records, the JSON tab, and saved artifact JSON also
-include render engine metadata.  `render_engine_id` identifies the rendering
-core that performed the JSON Score, and `render_engine_version` identifies that
-engine's contract version.  These fields are included in the canonical
-`render_hash` payload so two works rendered with different engines remain
-traceable even when their input Score is otherwise similar.
-
-The settings dialog includes an admin-only Model Settings tab.  It stores the
-default provider and model of the drawing model (shared by instruction writing and completion) plus per-provider base URL and API
-key settings in server app settings.  The supported connection targets are
-OpenAI API Platform, Claude API, Gemini API, NVIDIA NIM, Ollama's
-OpenAI-compatible API, and Ollama Cloud, together with Sign in with ChatGPT
-as a sign-in service (whose label and definition live in the shared core's
-`sign-in-services.json`). Admin users can
-add and remove connection services from the model settings tab. Added services
-carry a service ID, display name, connection kind (`openai_compatible`,
-`anthropic`, or `gemini`), base URL, and optional initial API key. The add
-service dialog saves the new service to the server immediately when Add is
-pressed, so service panels do not include a redundant whole-panel save button.
-Model lists are fetched later through each service's model-list fetch action
-instead of being typed manually when the service is created.
-
-The service ID is the stable internal key used for DB connection settings,
-drawing-model provider references, API provider dispatch, and duplicate
-protection, so it is not editable after creation. The user-facing service name
-can be edited later.
-
-Each service panel can fetch its model list through the server. The server uses
-the saved base URL and API key to call the provider-specific models API and
-saves the returned model list back into that service definition without sending
-raw API keys to the browser. Fetch success or error messages are shown at the
-bottom of the published-model picker dialog.
-
-Raw API keys are kept server-side only. The UI uses
-`GET /api/settings/models` only to know whether a key is configured. Raw keys
-are never returned to the browser; when a key is already configured, the input
-shows "keep saved key" and is read-only. Entering a new key for an unset
-service changes that service action to save the key. `PUT /api/settings/models`
-distinguishes preserving, replacing, and clearing a provider key. Provider API
-keys are stored in the DB in encrypted `enc:v1:` form. The server uses
-`INKU_SECRET_KEY` when set, otherwise `INKU_SECRET_KEY_FILE` or
-`~/.local/share/inku/secret.key` as a local key file. Existing plaintext keys
-remain readable for compatibility and are migrated to encrypted storage on the
-next save. The Model Settings tab shows this rule next to the AI service
-connections heading: API keys are encrypted in the DB, are never displayed
-again, and keys configured through environment
-variables are treated as initial values.
-
-A model reference is resolved in three
-steps and never by guesswork: an explicit provider prefix wins
-(`openai:...`, `anthropic:...`, `gemini:...`, `nvidia:...`, `ollama:...`,
-`ollama-cloud:...`); otherwise, if *exactly one* configured provider
-lists that model ID, that provider is used; otherwise the stage's configured
-provider is used. Because a provider ID cannot contain a colon, the first colon
-is the only possible split point, so a model ID may carry any number of them
-(`qwen3.5:4b-q4_K_M`). A model ID offered by two providers — `gpt-oss:20b` is
-offered by both Ollama and Ollama Cloud — is deliberately *not* decided by the
-second step. The earlier fallbacks (a slash meaning NVIDIA, a `gemini-` prefix,
-and a catch-all provider) are gone: a bare string that no catalog lists now goes
-to the stage's provider instead of silently to one that answered `/health` long
-after it had stopped serving models. That provider, Intel OVMS, was withdrawn
-altogether on 2026-07-30; a withdrawn provider is dropped from stored settings on
-read, is offered nowhere, and raises rather than accepting a connection, while its
-model ids stay readable so works made on it are still named.
-
-Wherever a model is named on screen — the running indicator, the work's
-instruction-model and completion-model lines, the history table, the lineage node details — it is named as
-`<provider> / <model>`, because a model id alone does not say where it runs and,
-with `gpt-oss:20b` served by two providers, is not even unique. The model picker
-is the exception: its cards already sit under a provider heading.
-
-The web UI normalizes model IDs sent to `/api/paint`, `/api/interpret`, and
-`/api/compose` by combining the selected provider with the selected model, for
-example `openai:gpt-5.2`. Stored per-user model choices are provider/model
-pairs; the older single qualified string is still accepted on read and split
-into a pair. Demo description generation uses the same provider resolution path for
-OpenAI API Platform, Claude API, Gemini API, NVIDIA NIM, Ollama, and Ollama
-Cloud. Ollama Cloud declares its own concurrency ceiling, which the
-server enforces per provider rather than exposing as a setting.
-
-LLM server connection settings are global admin-managed settings.  Each user's
-choice of one drawing model shared by instruction writing and completion and a separate Vision model is
-stored in `user_accounts.model_settings`, saved from the model selection dialog's
-`LLM` and `Vision` tabs through `/api/auth/me/settings`, and restored on login.
-Settings normalization aligns the `stage2_model` provider and model with `stage1_model`.
-Both instruction writing and completion use the request's `stage1_model`, otherwise `stage2_model`,
-otherwise the user's drawing model. Compatibility keys and old works' model
-records remain. Admin users can also toggle
-which models are visible to users for each provider. Published-model selection
-is handled in a separate dialog that also contains model-list fetch, search,
-select-all, and clear-all controls. Checkbox changes inside that dialog are
-drafted locally and are sent to the server only when Save is pressed; Cancel or
-clicking outside the dialog discards them. The main settings tab summarizes
-only the currently published models. `GET /api/models` returns only published
-models for signed-in users, and the model selection dialog uses that filtered
-catalog.
-
-The status-bar PNG export templates default to Y-axis heights of `1080px`,
-`2160px`, and `4320px`. Older saved defaults of `1024px` and `2048px` are
-automatically replaced by the new defaults, while user-customized templates are
-preserved. The Japanese UI labels this dimension as `Y軸` / `Y軸の高さ`.
+Web status-bar PNG export templates default to Y-axis heights of `1080px`, `2160px`, and `4320px` (labeled `Y軸` / `Y軸の高さ` in Japanese UI), while preserving user-customized templates.
 
 ## Historical snapshots (v1.51–v1.71, 2026-07)
 

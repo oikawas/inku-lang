@@ -1,6 +1,6 @@
 # v2 プラグインの作例
 
-[作成ガイド](../../PLUGIN.ja.md) の `inku.plugin-package.v2` に従う、Server へ追加できる三つの見本です。各 zip は最上位の `package.json` と歳時記の PNG を含みます。見本のファイルは製品には同梱しません。
+[作成ガイド](../../PLUGIN.ja.md) の `inku.plugin-package.v2` に従う、Server（Web）や macOS アプリへ追加できる三つの見本です。各 zip は最上位の `package.json` と歳時記の PNG を含みます。Web・macOS アプリでパッケージを追加・管理するときは、設定ダイアログを「詳細」表示へ切り替えてください。見本のファイルは製品には同梱しません。
 
 - [水の五語（zip）](water-nihonga.zip)・[JSON](water-nihonga/package.json)
 - [空の四語（zip）](sky-nihonga.zip)・[JSON](sky-nihonga/package.json)
@@ -32,7 +32,7 @@
 
 ## DDL の書き出し見本
 
-各 `*.ddl.json` は `inku.ddl-export.v2` です。`plugins` は `{definition,note}` の並びで、v2 の見える名を括弧で呼びます。Web の新しい指示書の「読み込む」か CLI の `paint --input-mode ddl --file` で、一つの新しい作品だけに定義を渡せます。
+各 `*.ddl.json` は `inku.ddl-export.v2`（`"saijiki": "inku.saijiki.v4"` 付き）です。`plugins` は `{definition,note}` の並びで、v2 の見える名を括弧で呼びます。Web・macOS・Android の新しい指示書の「読み込む」か、CLI の `uv run --no-sync inku-cli paint --input-mode ddl --file` で、インストールせずに一つの新しい作品だけに定義を渡せます。
 
 - 全語：[水・日本語](water.ja.ddl.json)／[英語](water.en.ddl.json)、[空・日本語](sky.ja.ddl.json)／[英語](sky.en.ddl.json)、[秋草・日本語](akikusa.ja.ddl.json)／[英語](akikusa.en.ddl.json)
 - 単語：[水流](water-stream.ja.ddl.json)、[波紋](water-ripples.ja.ddl.json)、[水輪](water-rings.ja.ddl.json)（それぞれ `.en.ddl.json` もあります）

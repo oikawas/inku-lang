@@ -23,12 +23,12 @@
 | 日本語（正本） | 英語 | 用法 | 退けた訳・注 |
 |---|---|---|---|
 | 記述 | **description** | 名詞。動詞は write | ~~prompt~~（思想に反する） |
-| 構図と法則を変える | **Change the composition and laws** | 推敲の操作（2026-11-13 に「構図の形を変える」から改めた） | 画の型（7形）か主の法則（18）を選ぶ。macOS が読む鍵 `workActionCompositionForm` は旧名のまま |
+| 構図と法則を変える | **Change the composition and laws** | 推敲の操作（2026-11-13 に「構図の形を変える」から改めた） | 画の型（7形）か主の法則（18）を選ぶ。Web・macOS ともに鍵 `workActionComposition` を読む（旧鍵 `workActionCompositionForm` は参照互換のみ） |
 | 何を変えるか／変わらないもの／決め直すもの | **What to change / Stays / Decided again** | 「構図と法則を変える」の中の語 | — |
 | 一角／全面／帯 | **One corner / All over / Bands** | 画の型 | — |
 | 分ける線／格子 | **Dividing line / Grid** | 画の型 | — |
 | 群れと逸れ／不等辺の三角 | **Flock and stray / Unequal triangle** | 画の型 | — |
-| 画の型 | **Form** | 構図の記録の、画面全体の型（2026-11-13 に呼び名を揃えた） | 構図の形（操作の旧名「構図の形を変える」と、macOS の画面には残る） |
+| 画の型 | **Form** | 構図の記録の、画面全体の型（2026-11-13 に呼び名を揃えた） | 旧名「構図の形」は旧互換表記にのみ残る |
 | 命題 | **Thesis** | 構図の記録の、画が言うことの一文 | — |
 | 主の法則 | **Main law** | 構図の記録の、主に据えた法則 | — |
 | 法則 | **Laws** | 構図の記録の、物の置き方・並べ方を決める決まり。名で示し、記号（B1 など）は生成情報の詳細にだけ残す | — |
@@ -108,10 +108,11 @@
 | 奥書 | **colophon** | 名詞。**CLI サブコマンドと API パスも `colophon`**（v2.8.0） | ~~Okugaki~~（ローマ字残しは不採用。DB テーブル名・保存済み設定の鍵は凍結で残る） |
 | 詞書 | **headnote** | 名詞 | ~~caption~~、~~Kotobagaki~~（ラベルとして） |
 
-系譜の辺の札（web `derivation.ts` の写し。**正本は実装**で、本表は 2026-08-17 に写した）:
-タッチ = Touch ／ 構図 = Layout ／ 色 = Color ／ 解釈 = Reading ／ モデル = Model ／ 言語 = Language ／
-DDL編集 = DDL edit ／ 記述編集 = Description edit ／ 再描画 = Replay ／ キャンバス変更 = Canvas change ／
-変奏（旧） = Variation (retired) ／ 写生の区切り = Sketch grain ／ 支持体 = Ground ／ てざわり = Touches。
+系譜の辺の札（web `derivation.ts` の写し。**正本は実装**）:
+タッチ = Touch ／ 配置 = Layout ／ 色 = Color ／ 配色 = Color arrangement ／ 支持体 = Ground ／ てざわり = Touches ／
+解釈 = Reading ／ モデル = Model ／ 言語 = Language ／ DDL編集 = DDL edit ／ 記述編集 = Description edit ／ 再描画 = Replay ／
+キャンバス変更 = Canvas change ／ 構図と法則 = Composition and laws ／ はめ込み = Fit ／ 変奏（旧） = Variation (retired) ／
+写生の有無 = Sketch from life ／ 法則 = Laws ／ まとまりの手 = Chunk move。
 **注**: 辺の札は 1 語の短札という別の register で、`Layout` / `Color` は §3 の
 composition / color catalog と食い違って見える（→ §8）。
 

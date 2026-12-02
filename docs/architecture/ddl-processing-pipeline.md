@@ -1,198 +1,203 @@
-# DDL processing pipeline
+# DDL Processing Pipeline
 
-The normal Server, Web, Android, and Apple (macOS / iPad / iPhone) paths use the same shared-Rust authoring state machine, typed compiler, lowerer, renderer, and provider request bodies and answer reading (`provider_wire`). The 2026-09-14 cutover removed the old Python/Kotlin Fill the plan, intermediate filter, completion, and coerce (formerly Stage 1, Stage 1.5, Stage 2, and coerce) from the path of new works; there is no runtime selector and no Python fallback.
+Normal Server/Web, Android, and Apple (macOS / iPadOS / iOS) share the same Rust authoring state machine, typed compiler, lowerer, renderer, and provider wire layer (`provider_wire`). The former Python and Kotlin plan-filling, intermediate-filter, completion, and coerce paths (old Stage 1, Stage 1.5, Stage 2, and coerce) left the new-work path on 2026-09-14, with no runtime switch or Python fallback.
 
-## Stages and owners
+## Stages and Owners
 
-Drawing from a description has two routes: In words and With a plan. For a description drawn In words, the order is Sketch from life (optional), composition and laws (when selected), Writing (writing the instructions), Review (optional), colors (when composition and laws are selected), compile, and draw (see [SPEC.md](../../SPEC.md) §12.6.7). The table below covers both routes, image-start runs, and direct DDL.
+Drawing has four entry paths. Prose descriptions take either the default **"In words" (`read_and_draw`)** route or structured **"With a plan" (`stages`)**; **"From an image" (`image`)** and **Direct DDL** converge into the same shared state machine and deterministic compile-to-render pipeline (see [SPEC.md](../../SPEC.md) §12.6–§12.7).
 
-| Stage | Input → output | Contract | Owning module |
+| Stage | Input → Output | Contract | Owning Module |
 |---|---|---|---|
-| Host input | Description, image, or direct DDL → typed command | Description and image starts request model stages. The description reaches the core with leading numbers and bracketed comments cut, while the work keeps it as written (Server). Direct DDL is never sent back through prose | Server / Android / Apple pipeline host |
-| Authoring state machine | Snapshot + command/effect result → next snapshot + event + at most one effect | Deterministic. Provider transport and persistence leave core as typed effects; core decides retry, fallback, and authority transitions | `core/crates/inku-pipeline` |
-| Color catalog selection effect (optional) | Description + catalog candidates → catalog ID | Only for a description start with `catalog_mode=auto`. Failure or an exhausted budget falls back to `default`, records `auto_fallback_default`, and continues | `inku-pipeline` prompt/action; host provider adapter |
-| Sketch from life effect (optional) | Description → a supplement about place and light | Only when the author chooses it. It never rewrites the description; a failure continues as `fallback` with the description alone | `inku-pipeline` prompt/action; host provider adapter |
-| In words (Writing, Review, composition, laws, colors) | Description (+ Sketch from life) → composition and laws (when selected) → visible DDL → DDL corrected after Review → colors | The route where the model writes the instructions (visible DDL) directly. When composition and laws are selected, it decides them first, renders the written instructions for optional Review, and finishes with colors | `inku-pipeline/src/machine/written.rs`; `description_{ddl,composition,laws,colors}.rs`; host provider adapter |
-| Fill the plan effect (formerly Stage 1) | Description (+ Sketch from life) → underdrawing JSON → visible normalized DDL candidate | The model writes no DDL string; it returns only a closed-typed underdrawing. Core drops out-of-range values field by field and prints the underdrawing deterministically as DDL in the requested language. The model does not write Score or receive Macro bodies or hidden meaning | `inku-pipeline/src/prompts.rs`; `inku-ddl/src/work_plan.rs`; host provider adapter |
-| Fill the plan renormalization / residual adoption | A candidate the compiler does not fully accept → a replacement request, or a drawable residual | Within the same Fill the plan budget, core asks again with a new action carrying the description, the rejected DDL, and the reasons and spans. Once the budget is spent, the full candidate is proposed for saving unchanged only if the sealed execution projection has a drawable residual | `inku-pipeline/src/machine.rs` (`correct_stage1`, `residual_execution_preflight`) |
-| Composition reading effect (With a plan) | A settled underdrawing + description → where the layers go → DDL printed with numeric ranges | Reads from the description where the layers it gives no place go (`read_composition`, prompt `inku.composition-reading-prompt.v4`) and keeps only the values the canvas can show. With an on-device Vision model it reads nothing and uses the default places. It uses the Fill the plan model and, when it has none of its own, the color catalog selection's budget | `inku-pipeline/src/{composition_reading,composition}.rs` |
-| Laws stage effect (With a plan) | The composed document + a summary of the Score's layers → chosen laws → DDL with only the changed layers printed again in numbers | A reader chooses from laws of painting, design and music (`choose_laws`, prompt `inku.laws-prompt.v2`); the core checks the answer and asks again within the budget with the reasons it refused. When no law can be laid, the composition is committed as it is. The work keeps a laws record (`laws_layers`, `laws_basis`) | `inku-pipeline/src/{laws,laws_record}.rs`; `inku-ddl/src/work_plan.rs` |
-| Color stage effect (a Server default) | The document after the laws stage + an estimate of how it looks drawn → a chosen color arrangement → DDL with its colors rewritten | A reader chooses from laws of color (`choose_colors`, prompt `inku.colors-prompt.v2`) and is asked to choose again a color that would not show from the ground or with which the law would not hold. Colors and a ground the description names are kept. When no colors can be laid, the document after the laws stage is committed as it is | `inku-pipeline/src/{colors,appearance}.rs` |
-| Image-start effects (all apps) | Image reference + DDL guide → DDL a Vision model wrote → DDL corrected after Picture review | Sketch from life, underdrawing, composition, laws and colors are not used. The model may choose a catalog from the image, writes the DDL (`write_image_ddl`) and is asked once again with the compiler's findings; it then corrects the DDL once after comparing the host's drawing (`draw_image_review`) with the original image (`review_image_ddl`). The image never enters the core | `inku-pipeline/src/{image_ddl,machine/image}.rs`; host provider adapter |
-| CAS persistence | DDL candidate + revision → saved visible DDL | Source and authority advance only after a matching atomic save acknowledgment; core reparses the exact saved bytes. A new DDL (a commit from a description, a residual commit, a new direct DDL without a parent) declares the paper's ratio as its first sentence, and a commit from an image declares the image's ratio (DDL 26 onward, current DDL 31). A commit with composition and laws also prints each thing's title line (DDL 27 onward). Editing or redrawing a saved work adds none | Authority store / pipeline host |
-| Typed compiler | Visible DDL + definition locks → verified meaning + diagnostics | Verifies source, provenance, and Macro definitions, then performs bounded expansion. Ambiguity is not guessed by first/nearest/last. The lock is one of `canonical_ready` / `incomplete_known_hole` / `blocked_conflict` / `blocked_diagnostic`. A sentence without a shape that no hole holds is named by a blocking diagnostic with its span and left out (DDL engine 71 onward, current DDL engine 79) | `core/crates/inku-ddl` |
-| Completion (formerly Stage 2) | Known hole → patch candidate → author approval | Requested automatically, closed over the hole's span and digests. With no hole there is no completion LLM call. An approved patch is reparsed only after CAS save. A decline or failure keeps the saved DDL and waits for the author's edit | Shared state machine + host provider/store |
-| Intermediate filter (formerly Stage 1.5) | Verified meaning + composition seed → effective meaning | Deterministic and model-free; verifies its input and fixes the identity of effective meaning (the focus reinterpretation was removed on 2026-09-27 and explicit variation on 2026-10-04), and does not overwrite source meaning or explicit attributes | `core/crates/inku-ddl` |
-| Plan, resource selection, materialization | Verified effective meaning → symbolic Plan → compact Score recipe | Lowers once and checks demand against the hard policy and the operational budget before any instance is made. Selects the minimum Score version the work needs: compact output starts at 0.10 and rises to 0.11 through 0.24 with the forms the work uses (mirror 0.15, the thick side 0.16, intensity off flat fills 0.17, numeric fill ranges 0.18, cells for copies 0.19, joints 0.20, the free line 0.21, brushmarks 0.22, object templates 0.23, Saijiki v3 touches 0.24) | `core/crates/inku-ddl`; `core/crates/inku-score` |
-| Render Engine | Score + saved policy + seeds + resolved host options → SVG + metadata | Performs only when the options match those used for compilation. Samples from the recipe; a unit that cannot be clipped is omitted as its whole source and the performance is repeated. On a paper of another ratio than the declaration, the host's `canvas_fit` draws the work in a centred frame keeping its ratio (Render Engine 104). The same Score, seeds, and conditions reproduce the same performance | `core/crates/inku-render` |
-| History/lineage | DDL / Score / SVG / authority context → DB row/node/edge + history link | History retains that revision's source, config, seeds, catalog, budget, definition locks, the four diagnostic channels, the completion record, and the laws record; lineage is never inferred from similarity. A work written from an image keeps its source note and the core's record | Server DB / Android Room / Apple GRDB |
+| Host input | Description, image, or direct DDL → typed command | Strips leading sequence numbers and bracketed labels before entering core while retaining verbatim source on the work (label contents feed "In words" reading). Direct DDL is never converted back to prose | Server / Android / Apple pipeline host |
+| Authoring state machine | Snapshot + command / effect result → next snapshot + events + at most 1 effect | Deterministic. Externalizes provider calls, review-picture drawing, and atomic saves as typed effects; core decides retries, fallbacks, and authority transitions | `core/crates/inku-pipeline` |
+| Automatic work title effect (optional) | Description → short title | Runs on prose starts when `auto_title=true` (`inku.work-title-prompt.v1`). Failure falls back without blocking drawing | `inku-pipeline/src/work_title.rs` |
+| Color-catalog selection effect (optional) | Description or image + catalog candidates → catalog ID | For prose with `catalog_mode=auto`, runs in **two steps** (`catalog_reading`: read light/color with verified quotes → pick from anonymous 9-color swatches, or seed-select if empty with `catalog_seed`). One step for images. Exhaustion falls back to `default` | `inku-pipeline/src/catalog_reading.rs`; `inku-pipeline/src/machine/image.rs` |
+| In words (`read_and_draw`, Web/app default) | Description → reading (opt.) → composition & laws (opt.) → direct DDL → review (opt.) → colors (when composed) | Reads speaker viewpoint and core images with anchor checks (`read_description`), chooses 1 of 7 forms and 19 laws (`compose_description`), writes numeric DDL with law checks, C1–C6 card expansion, and one compiler retry, optionally revises against host-drawn `draw_image_review` (`review_description_ddl`), and finishes with `choose_colors` | `inku-pipeline/src/machine/description.rs`; `description_{ddl,composition,laws,colors}.rs` |
+| With a plan: sketch + underdrawing (`stages`) | Description → sketch (opt.) → underdrawing JSON → visible normalized DDL | Optional `generate_sketch` (failure continues with prose alone). Underdrawing (`inku.work-plan.v2`, capability matrix `v3`) uses closed enums only and prints deterministically to target-language DDL. Rejected candidates re-normalize within budget or propose drawable remainder via residual adoption | `inku-pipeline/src/machine.rs`; `prompts.rs`; `inku-ddl/src/work_plan.rs` |
+| With a plan: composition, laws, colors | Settled underdrawing DDL + description → DDL printed with numeric ranges, laws, and colors | Composition reading (`read_composition` v4) → laws stage (`choose_laws` v2, 19 laws, recording `laws_layers`/`laws_basis`) → color stage (`choose_colors` v2, 18 color laws). Default on Server, Apple, and Android cloud models (excluded on Android on-device local models) | `inku-pipeline/src/{composition_reading,composition,laws,laws_record,colors,appearance}.rs` |
+| From an image (`image`, all apps) | Image ref + DDL guide → Vision DDL → reviewed DDL | Skips sketch, underdrawing, composition, laws, and colors. Optional `select_image_catalog` → `write_image_ddl` (one compiler retry) → `draw_image_review` → `review_image_ddl`. Image bytes never enter the core | `inku-pipeline/src/{image_ddl,machine/image}.rs` |
+| CAS save | DDL candidate + revision → stored visible DDL | Advances source and authority only after matching atomic save acknowledgment, then re-parses saved bytes. New DDLs declare paper/image aspect ratio on line 1 (DDL 26+); composed "In words" commits also print per-thing title lines (DDL 27+) | Authority store / pipeline host |
+| Typed compiler | Visible DDL + definition locks → verified meaning + diagnostics | Verifies source, provenance, and plugin definitions (`inku.macro-definition.v2` / bundled `Nature.leaves` `2.1.0`) and runs bounded expansion over Saijiki v4 (16 categories + 11 relations). Lock is one of 4 states (`canonical_ready`, `incomplete_known_hole`, `blocked_conflict`, `blocked_diagnostic`) | `core/crates/inku-ddl` |
+| Completion (known holes) | Known hole → patch candidate → author approval | Never called when no hole exists. Proposes span- and digest-bounded patches; approved patches re-enter CAS save and re-parse (skipped on residual adoption and image-authored works) | Shared state machine + host provider/store |
+| Intermediate filter, Plan, resource selection, materialization | Verified meaning + `composition_seed` → compact Score (0.10–0.24) | Fixes effective-meaning identity without an LLM, runs pure resource-ceiling preflight before materialization, and lowers to the minimum compatible Score version (10 primitives, 13 color catalogs) | `core/crates/inku-ddl`; `core/crates/inku-score` |
+| Render Engine 104 | Score + policy + `render_seed` + host options → SVG + metadata | Supports 4 SVG profiles (`display`, `editable`, `compat`, `live`) and `canvas_fit`. Unclippable units trigger whole-source omission replay. Same Score, seed, and options reproduce the same performance | `core/crates/inku-render` |
+| History, lineage, sidecars | DDL / Score / SVG / authority context → DB rows, nodes, edges | Preserves exact revision source, config, seeds, catalog, budget, definition locks, 4 diagnostic families, completion record, laws records, and image provenance; never infers lineage from similarity | Server SQLite (v10) / Android Room (v18) / Apple GRDB (v13) |
 
-The decision-level contract is canonical in [SPEC.md](../../SPEC.md) §12.6–§12.8. The decision path of a single request lives in `description-to-svg.md`.
+Decision contracts are canonical in [SPEC.md](../../SPEC.md) §12.6–§12.8; step-by-step decision flow lives in `description-to-svg.md`.
 
-## Normal authoring
+## Normal Authoring
 
 ```mermaid
 flowchart TD
-    DESC["Description"]
-    DIRECT["Direct DDL"]
-    IMAGE_IN["Image\n(Web, CLI, Android, Apple)"]
-    HOST["Server / Android / Apple host"]
-    CORE["Shared-Rust authoring state machine"]
-    CATALOG["Color catalog selection effect\n(auto only)"]
-    SKETCH["Sketch from life effect\n(only when the author chooses it)"]
-    MODE{"Route?"}
-    WRITTEN["In words\ncomposition & laws (opt.) → Writing → Review (opt.) → colors (opt.)"]
-    S1["Fill the plan effect\nunderdrawing JSON → printed DDL"]
-    FIT{"Compiler fully accepts?"}
-    RETRY["Renormalization\n(same Fill the plan budget)"]
-    RESIDUAL{"Drawable residual?"}
-    COMP["Composition reading effect\nplaces printed as numeric ranges"]
-    LAWS["Laws stage effect\nchanged layers printed in numbers"]
-    COLORS["Color stage effect\n(a Server default)"]
-    IMG_WRITE["Write DDL from the image effect\nasked again once with findings"]
-    IMG_REVIEW["Picture review with the host's drawing\ncorrected once"]
-    DDL["Saved visible DDL\nauthority + revision\nratio declared first"]
-    COMPILER["Typed compiler\nlock + bounded Macro expansion"]
-    HOLE{"Known hole?"}
-    PROPOSAL["Completion patch candidate"]
-    APPROVAL{"Author approves?"}
-    S15["Intermediate filter"]
-    LOWER["Plan → resource selection → materialization"]
-    SCORE["Minimum compatible Score\ncompact 0.10 to 0.24"]
-    RENDER["Resource-aware Render Engine 104\nfitted on a paper of another ratio"]
-    SVG["SVG + diagnostics + metadata"]
-    HISTORY[("History / lineage / history link")]
-    FAIL["Stop (no new work)"]
+    subgraph ENTRY["Entry Paths (Shared Host Protocol)"]
+        DESC["Description input"]
+        IMAGE_IN["Image input\n(Web / CLI / Android / Apple)"]
+        DIRECT["Direct DDL"]
+    end
 
-    DESC --> HOST --> CORE
-    CORE -->|"provider effect"| CATALOG --> SKETCH --> MODE
-    MODE -->|"In words"| WRITTEN -->|"CAS save"| DDL
-    MODE -->|"With a plan"| S1
-    S1 --> FIT
-    FIT -->|"no, budget left"| RETRY --> S1
-    FIT -->|"no, budget spent"| RESIDUAL
-    RESIDUAL -->|"none"| FAIL
-    RESIDUAL -->|"yes: CAS-save the full candidate"| DDL
-    FIT -->|"yes"| COMP --> LAWS --> COLORS
-    COLORS -->|"CAS save"| DDL
-    IMAGE_IN --> HOST
-    CORE -->|"provider effects of an image start"| IMG_WRITE --> IMG_REVIEW
-    IMG_WRITE -->|"draws nothing"| FAIL
-    IMG_REVIEW -->|"CAS save"| DDL
-    DIRECT --> HOST
-    HOST -->|"CAS save of direct DDL"| DDL
+    subgraph DESC_PRE["Shared Prose Pre-Stages (Optional, Non-Blocking)"]
+        PRE_TITLE["Auto work title (work_title)"]
+        PRE_CAT["Two-step color catalog\n(catalog_reading → anonymous 9-color choice)"]
+    end
+
+    subgraph ROUTE_WORDS["Route A: In Words (read_and_draw, Web/App Default)"]
+        RD_READ["Reading / sketch (opt., anchor-checked)"]
+        RD_COMP["Composition & laws (opt., 7 forms / 19 laws)"]
+        RD_WRITE["Direct DDL write + 1 retry\n(law check, C1–C6 card expansion)"]
+        RD_REV["Review picture + visual revise (opt.)"]
+        RD_COL["Colors (when composed)"]
+    end
+
+    subgraph ROUTE_PLAN["Route B: With a Plan (stages, API/CLI Default / On-Device)"]
+        PL_SK["Sketch from life (opt.)"]
+        PL_S1["Underdrawing JSON → print DDL\n(budgeted re-normalization / residual adoption)"]
+        PL_COMP["Composition reading → Laws → Colors\n(default on Server / Apple / Android cloud)"]
+    end
+
+    subgraph ROUTE_IMG["Route C: From an Image (image)"]
+        IMG_CAT["Image color catalog (opt.)"]
+        IMG_WRITE["Vision DDL write + 1 retry"]
+        IMG_REV["Review picture + visual revise"]
+    end
+
+    subgraph SHARED_DET["Shared Deterministic Pipeline (Post-CAS Convergence)"]
+        DDL["Saved visible DDL\n(authority + revision + aspect / title lines)"]
+        COMPILER["Typed Compiler (inku-ddl engine 79)\n4-state lock + bounded Macro expansion"]
+        HOLE{"known hole?"}
+        COMPLETE["Completion patch candidate → author approval"]
+        EDIT["Retain DDL and await author edit"]
+        LOWER["Intermediate filter → Plan → resource select → materialize\n(compact Score 0.10–0.24)"]
+        RENDER["Render Engine 104\n(display / editable / compat / live, canvas_fit)"]
+        HISTORY[("History / Lineage / Sidecars")]
+        FAIL["Typed stop (no new work saved)"]
+    end
+
+    DESC --> PRE_TITLE --> PRE_CAT
+    PRE_CAT -->|"In words"| RD_READ --> RD_COMP --> RD_WRITE --> RD_REV --> RD_COL -->|"CAS save"| DDL
+    PRE_CAT -->|"With a plan"| PL_SK --> PL_S1
+    PL_S1 -->|"Full acceptance"| PL_COMP -->|"CAS save"| DDL
+    PL_S1 -->|"Residual adoption"| DDL
+    PL_S1 -->|"Unusable / budget spent"| FAIL
+
+    IMAGE_IN --> IMG_CAT --> IMG_WRITE --> IMG_REV -->|"CAS save"| DDL
+    IMG_WRITE -->|"Undrawable"| FAIL
+    DIRECT -->|"CAS save"| DDL
+
     DDL --> COMPILER --> HOLE
-    HOLE -->|"yes"| PROPOSAL --> APPROVAL
-    APPROVAL -->|"yes: CAS save + reparse"| DDL
-    APPROVAL -->|"no"| EDIT["Keep original DDL and wait for author editing"]
-    HOLE -->|"no"| S15 --> LOWER --> SCORE --> RENDER --> SVG --> HISTORY
+    HOLE -->|"Yes"| COMPLETE
+    COMPLETE -->|"Approved: CAS re-save"| DDL
+    COMPLETE -->|"Declined / failed"| EDIT
+    HOLE -->|"No"| LOWER --> RENDER --> HISTORY
 ```
 
-A provider patch remains a candidate; a host never adopts it directly. The host attempts provider transport once for each effect and returns the failure to core. The shared core's `provider_wire` (`inku.provider-wire.v1`) builds the request body and reads the answer; the host keeps only keys, HTTP, rate limits and observation. Core decides the next effect or a finite stop.
+Provider patches are proposals only and are never applied directly by the host. A host calls the provider once per effect and returns any failure to the core. Shared `provider_wire` (`inku.provider-wire.v1`) builds request payloads and parses replies; hosts hold only credentials, HTTP transport, rate limiting, and observations. The core decides the next effect or bounded termination.
 
-The composition reading, the laws stage and the color stage never stop the drawing on an unusable answer or a spent budget: the composition reading places the layers with the default reading and goes on (`composition_fallback`), and the laws stage and the color stage go on with the previous stage's document. A revision saved by residual adoption never starts known-hole completion; it carries `complete_with_omissions` and the original diagnostics through to the save. When there is a hole and a Score also exists, the host saves the safe performance before requesting completion (Server, Android and Apple alike). An image-start run does not complete unread lines after the commit (completion that does not see the image would be a guess).
+Composition reading, laws, and colors never abort a drawing on unusable replies or exhausted budgets: composition falls back to the default reading (`composition_fallback`), while laws and colors commit the prior stage's document. Residual adoption never opens hole completion and carries `complete_with_omissions` plus original diagnostics into persistence. When a hole exists alongside a valid Score, hosts save a safe performance before requesting completion (across Server, Android, and Apple). Neither image-authored nor "In words" runs auto-complete unread lines after commit.
 
-## API and platform boundary
+## API and Platform Boundaries
 
 ```mermaid
 sequenceDiagram
     participant C as Web / CLI / Android / Apple UI
-    participant H as Host adapter
-    participant A as Shared authoring core
-    participant L as LLM provider
-    participant P as Persistence
-    participant R as Shared renderer
+    participant H as Host Adapter (Python / Kotlin / Swift)
+    participant A as Shared Authoring Core (inku-app-logic / inku-pipeline)
+    participant L as LLM Provider
+    participant P as Persistence (SQLite / Room / GRDB)
+    participant R as Shared Renderer & Raster (inku-render / resvg)
 
-    C->>H: authoring command
-    H->>A: snapshot bytes + input envelope
-    loop while core returns an effect
-        alt provider effect
-            A-->>H: typed effect action
-            H->>L: one transport attempt
-            L-->>H: response or failure
-            H->>A: identity-preserving effect result
-        else save effect
-            A-->>H: CAS-save visible DDL
-            H->>P: atomic save (document + authority)
-            P-->>H: matching acknowledgment
-            H->>A: save result
+    C->>H: Authoring command
+    H->>A: Snapshot bytes + input envelope
+    loop While core returns an effect
+        alt Provider effect (provider_wire)
+            A-->>H: Typed effect action (with request payload)
+            H->>L: Single transport attempt (no host retry)
+            L-->>H: Response or transport failure
+            H->>A: Identity-preserving effect result
+        else Review-picture effect (draw_image_review)
+            A-->>H: Draft DDL, paper, dimensions
+            H->>R: image_review_svg → PNG raster
+            R-->>H: PNG reference
+            H->>A: image_review_drawn / undrawn
+        else Save effect (CAS)
+            A-->>H: Visible DDL + authority revision
+            H->>P: Atomic save (document + authority)
+            P-->>H: Matching save ack
+            H->>A: Save result
         end
-        H->>P: execution snapshot (CAS)
+        H->>P: Execution snapshot (CAS)
     end
-    A-->>H: compiled delivery (Score + diagnostics) or typed stop
-    H->>A: render input (trusted options + clip policy)
-    A->>R: render_delivery
+    A-->>H: Compiled delivery (Score + diagnostics) or typed stop
+    H->>A: Render input (trusted options + clip policy)
+    A->>R: render_delivery (Render Engine 104)
     R-->>A: SVG + metadata
-    A-->>H: step result + rendered
-    H->>P: history row + authority link + sidecar
-    H-->>C: response / view
+    A-->>H: Step result + rendered SVG
+    H->>P: History row + authority link + sidecar
+    H-->>C: Response / view
 ```
 
-The Server's Python adapter, Android's Kotlin/JNI adapter and Apple's (macOS / iPad / iPhone) Swift/UniFFI adapter are thin host boundaries and do not reimplement meaning. Android's normal UI reaches the shared core through `InkuRepository` → `AndroidWorkPipeline` → `SharedPipelineHost` → JNI, and Apple through `PipelineHost.swift` → UniFFI. In an image-start run, each host also performs, once, the effect that draws the review drawing (`draw_image_review`).
+The Server's Python adapter, Android's Kotlin/JNI adapter, and Apple's (macOS / iPadOS / iOS) Swift/UniFFI adapter are thin host layers that never duplicate semantics. Android routes through `InkuRepository` → `AndroidWorkPipeline` → `SharedPipelineHost` → JNI, and Apple routes through `PipelineHost.swift` → UniFFI. The `draw_image_review` effect is shared by both image-authored runs and "In words" visual review.
 
-Web and the CLI use the Server's same pipeline service through the existing HTTP APIs. `/api/interpret` projects the path up to the saved DDL, `/api/compose` from direct DDL to the performance, and `/api/paint` from the description to the performance (and a history save when `save_history` is set) into one response. When a completion proposal needs approval, these compatibility routes answer 409 with the current view, and the author's command moves to `/api/pipeline/executions/{id}/commands`.
+Web and CLI use the same server pipeline service through existing HTTP routes: `/api/interpret` runs through saved DDL, `/api/compose` from direct DDL through rendering, and `/api/paint` from description through rendering (plus history save when `save_history` is set). When patch approval is needed, compatibility routes return 409 with the current view and author commands continue via `/api/pipeline/executions/{id}/commands`.
 
-## Reentry points
+## Re-entry Points
 
-| Operation | Preserved | Reentry |
+| Action | Preserved | Re-entry Point |
 |---|---|---|
-| DDL edit | Authoring origin, CAS, and original history | With unchanged settings, the compiler after CAS-saving the author DDL. With changed settings, a parent-linked direct-DDL variation |
-| Approve or decline a proposal | Base revision and proposal digest | Approval revalidates the base and CAS-saves. A decline keeps the saved DDL |
-| Another composition | Saved visible DDL, source meaning, and drawing attributes | Intermediate filter / lowerer with a new `composition_seed`. Choosing the numeric ranges again reads the visible DDL alone (`pipeline_recompose`) |
-| Catalog / canvas change | Original variation remains unchanged | A parent-linked new variation with current options |
-| Replacing touches, ground or color arrangement | Saved Score, DDL, seeds and the description's authority | The shared core's `saved_variants` replaces one part of the saved Score, draws it again and saves a child (no run) |
-| Fit | Saved Score, version, instructions and seeds | Draws the saved Score into the frame of a paper of another ratio without changing its version (`fit_render`); the lineage records a `Fit` child |
-| Laws move (autonomous refinement, from a saved work; removed from all apps on 2026-11-13) | The parent's instructions and description, settings, seeds, colors, ratio and limits, the completion record and the laws record | Previously ran the laws stage again with the `SavedLaws` input; earlier children keep the `laws_change` derivation kind and records for read compatibility |
-| Juxtaposition (a refinement, and a move of autonomous refinement; removed from all apps on 2026-11-13) | The original work | Previously added a sentence chosen by the shared core's `juxtaposition` after the description to draw a `description_edit` child |
-| Chunk move (autonomous refinement, from a saved work; removed from all apps on 2026-11-13) | The parent's titled instructions (titles printed from its composition record when it has none), color catalog, seed, canvas ratio and `render_wild` | Previously drew instructions transformed by `chunk_moves` as a parent-linked direct DDL; earlier children keep the `chunk_move` kind |
-| Paint from the instructions before review (a work written from an image) | The original work and its record's `image_ddl.before_review` | Draws that text as the work's parent-linked DDL edit (`ddl_edit`) |
-| Derivation from an older work | The original history row is never changed | A new `legacy_description_fork` / `legacy_ddl_fork` variation through `legacy/{history_id}/fork` |
+| DDL edit | Authoring origin, CAS, original history | Same settings: CAS save of author DDL then compiler; changed settings: parent-linked direct-DDL variation |
+| Patch approval / decline | Base revision and proposal digest | Approval re-validates base and CAS-saves; decline keeps saved DDL |
+| Another composition (layout / place a thing) | Saved visible DDL, original meaning, render attributes | Works with titled chunks move one thing via `chunk_moves` (`place`) as a direct-DDL fork; others recompose numeric ranges via `pipeline_recompose` (By principle / By chance) |
+| Change composition and laws (form / main law / thesis) | Description, reading, things named by description | Re-enters "In words" with `composition_form`, `composition_main_law`, or `composition_thesis` (AI thesis proposals via `POST /api/composition/theses`) as `composition_form_change` |
+| Model comparison, sketch toggle, catalog / canvas change | Original variation untouched | New parent-linked variation with only the targeted option changed |
+| Touch / ground / color-arrangement variants | Saved Score, DDL, seeds, description lock | Shared core `saved_variants` swaps only the targeted Score slice and saves a child without starting an execution |
+| Canvas fit | Saved Score, version, DDL, seeds | Re-renders saved Score into a fitted frame on another paper (`fit_render`) as a `canvas_fit` child |
+| Paint from pre-review DDL (image work) | Original work and `image_ddl.before_review` | Runs that text as a parent-linked `ddl_edit` |
+| Work pack (`.inkupack`) import & legacy fork | Original history and saved authority | Work packs import with saved authority for further refinement; legacy works fork via `legacy/{history_id}/fork` |
 
-Selecting old history uses the context saved for that revision. It never infers from the latest snapshot of the same variation, and a corrupt sidecar is not repaired by recompiling.
+Note: AI autonomous refinement (`laws_change`, `chunk_move`) and juxtaposition (`juxtaposition`) were removed from all apps on 2026-11-13; they have no new-run entry points and remain read-compatible only for historical children and lineage edges. Selecting past history always uses that revision's persisted context rather than inferring from the latest snapshot.
 
-## Saved compatibility and platform boundaries
+## Persistence Compatibility and Platform Boundaries
 
-- Saved SVG is canonical for the original display; saved Scores and artifacts retain read compatibility.
-- Shared Rust determines the meaning of new work. Old works use their saved Score, SVG, and context; they are not replaced by reinterpreting old DDL.
-- Replay of a saved Score depends on its version. A compact Score (0.10 through 0.24) goes to the shared core's `render_saved` with the resource policy saved with it and a recomputed demand. An older Score below 0.10 first receives the structural compatibility of `saved_score_compat.py` (defaults for omitted geometry, a bridge between the fill spellings, removal of unresolvable relations, the recorded limits) and is then performed through the established checked performance. Neither reads a description or DDL.
-- Android camera DDL uses the shared Rust Fill the plan vocabulary projection. History displays saved description, DDL, and model information without inferring an unrecorded prompt.
-- The Server distribution includes the authoring pipeline and renderer in the same native wheel. Android connects to the same shared core through JNI, and Apple (macOS / iPad / iPhone) through UniFFI (an XCFramework).
-- Works written from an image (the image tab) are implemented on Server, Web, the CLI, Android, and the Apple (macOS / iPad / iPhone) apps.
+- Saved SVGs are the display record of their edition; old Scores and artifacts stay readable.
+- Shared Rust decides meaning for new works. Legacy works prioritize saved Score/SVG and saved context rather than reinterpreting old DDL.
+- Saved Score replay splits by version: compact Scores (0.10–0.24) go to shared core `render_saved` with saved resource policy and recomputed demand; Scores below 0.10 pass through `saved_score_compat.py` structural compatibility before checked performance. Neither re-reads descriptions or DDL.
+- Plugin vocabulary uses `inku.plugin-package.v2` / `inku.macro-definition.v2` (including bundled `Nature.leaves` `2.1.0`), validated and supplied by `inku-app-logic`; saved works retain definition and lock copies.
+- The Server ships `inku-app-logic`, authoring pipeline, renderer, and `resvg` in one native wheel (`inku-render-python`); Android binds via JNI and Apple (macOS / iPadOS / iOS) via UniFFI (XCFramework).
+- Image-authored works (the Image tab) are implemented across Server, Web, CLI, Android, and Apple.
 
-## Generation conditions and identity
+## Generation Conditions and Identity
 
-The direct inputs to `rh3` are Score, render seed, Lift the stroke limit (`wild`), engine identity, and the render color catalog ID. Other settings affect edition identity when they change Score or one of those direct inputs.
+The direct materials of `rh3` are Score, `render_seed`, `wild`, engine identity, and rendered color catalog ID. Other settings affect edition identity only when they change Score or direct materials.
 
-| Condition | Resolving layer | Persistence |
+| Condition | Resolved By | Stored In |
 |---|---|---|
 | Visible DDL source / authority / revision | Authoring state machine + CAS store | Snapshot / history link |
-| Macro definitions / catalog / canvas identity | Compiler lock input and resolved host options | Definition lock / config / history |
-| Color catalog (including automatic selection) | Color catalog selection effect and host color resolution | `catalog_id` / `catalog_mode` / `render_color_map` |
-| Sketch from life | The Sketch from life effect, or a supplement the author supplied or one already saved | The snapshot's `sketch` record / `sketch_text` / `sketch_state` |
-| Composition reading, laws and colors | The composition reading, laws stage and color stage effects (or the corresponding In words stages) print numbers and colors into the visible DDL (once printed, the DDL is canonical) | Visible DDL / `laws_layers` and `laws_basis` in the history-link sidecar / the sent-prompt record |
-| Canvas ratio declaration / fitting | The DDL's first sentence (DDL 26 onward) and the host's `canvas_fit` | The Score's `canvas.declared_ratio` and `canvas.fit` |
-| Image input | The image-start effects and the host's intake (the image stays in the run's memory) | `image_provenance` and `image_ddl` on the history row |
+| Macro definitions / catalog / canvas identity | Compiler lock verification, host option resolution | Definition lock / config / history |
+| Automatic work title | Optional `work_title` effect | History `title` column (Server DB v8+) |
+| Color catalog (incl. auto) | Two-step `catalog_reading` / image catalog effect + host resolution (13 catalogs) | `catalog_id` / `catalog_mode` / `render_color_map` |
+| Sketch / reading | `read_description` (In words), `generate_sketch` (With a plan), or author text | `sketch_text` / `sketch_state` / `description_ddl` |
+| Composition, laws, colors | Stage effects print numeric ranges, laws, and colors into visible DDL | Visible DDL / sidecar `laws_layers` & `laws_basis` / prompt records |
+| Declared aspect ratio / fit | Line 1 of DDL (DDL 26+) and host `canvas_fit` | Score `canvas.declared_ratio` / `canvas.fit` |
+| Image input | Image effects and temporary host memory store | History `image_provenance` / `image_ddl` |
 | `composition_seed` | Intermediate filter + lowerer | Config / render metadata |
 | Resource policy / operational budget | Materializer + checked performance | Score policy / history |
-| `render_seed` / Lift the stroke limit (`wild`) / concrete color map | Render Engine | Render metadata / history |
-| Model choice | Host transport for each provider effect | Effect metadata / history |
+| `render_seed` / `wild` / resolved color map | Render Engine 104 | Render metadata / history |
+| Model selection | Host transport per provider effect (one drawing model + separate Vision) | Effect metadata / history |
 
-## Implementation locations
+## Implementation Locations
 
-| Boundary | Main implementation |
+| Boundary | Primary Implementation |
 |---|---|
-| Shared state machine / byte protocol | `core/crates/inku-pipeline` (`machine.rs`, `machine/written.rs`, `machine/image.rs`, `protocol.rs`), `core/crates/inku-pipeline-uniffi` |
-| In words | `inku-pipeline/src/machine/written.rs`, `inku-pipeline/src/{description_ddl,description_composition,description_laws,description_colors}.rs` |
-| Composition reading, laws and colors (With a plan) | `inku-pipeline/src/{composition_reading,composition,recompose,laws,laws_record,colors,appearance}.rs` |
-| Works written from an image | `inku-pipeline/src/{image_ddl,machine/image}.rs` |
-| Provider request bodies and answer reading | `inku-pipeline/src/provider_wire.rs`, `provider_wire/chatgpt.rs` |
-| Rules of saved-work refinements | `inku-pipeline/src/{saved_variants,retouch,chunk_moves}.rs` |
-| Work identity | `inku-pipeline/src/identity.rs` |
-| Typed compiler / underdrawing / intermediate filter / lowerer / canvas ratio declaration | `core/crates/inku-ddl` (including `canvas_ratio.rs` and `completion_record.rs`) |
+| Shared app rules / unified facade | `core/crates/inku-app-logic` (`shipping_defaults.rs`, `pipeline_manifest.rs`, `saved_work.rs`, `plugin_package.rs`, `plugin_work.rs`, `workpack.rs`) |
+| Shared state machine / protocol / pre-stages | `core/crates/inku-pipeline` (`machine.rs`, `machine/description.rs`, `machine/image.rs`, `protocol.rs`, `catalog_reading.rs`, `work_title.rs`) |
+| In words / composition theses & rules | `inku-pipeline/src/{description_ddl,description_composition,description_laws,description_colors,composition_theses,composition_rules}.rs` |
+| Composition, laws, colors (With a plan) | `inku-pipeline/src/{composition_reading,composition,recompose,laws,laws_record,colors,appearance}.rs` |
+| Image-authored works | `inku-pipeline/src/{image_ddl,machine/image}.rs` |
+| Provider wire formatting & parsing | `inku-pipeline/src/provider_wire.rs`, `provider_wire/chatgpt.rs` |
+| Saved-work variants, moves, identity, 3D | `inku-pipeline/src/{saved_variants,retouch,chunk_moves,identity,ddl3d}.rs` |
+| Typed compiler / underdrawing / filter / lowerer | `core/crates/inku-ddl` (`work_plan.rs`, `canvas_ratio.rs`, `completion_record.rs`, `assets/saijiki-v4.json`, `assets/nature-leaves-v2/`) |
 | Score schema / compatibility / resource policy | `core/crates/inku-score` |
-| SVG performance | `core/crates/inku-render` |
-| Server host | `server/src/inku_server/pipeline_runtime.py`, `pipeline_api.py`, `pipeline_candidate.py`, `pipeline_product.py`, `pipeline_provider.py`, `pipeline_compat.py`, `pipeline_images.py` |
-| Older Score compatibility | `server/src/inku_server/saved_score_compat.py`, `render_engines/default/adapter.py` |
-| Android host | `android/.../pipeline/SharedAuthoringPipeline.kt`, `SharedPipelineHost.kt`, `AndroidWorkPipeline.kt`, `NativePipelineBridge.kt` |
-| Apple host | `apple/Packages/InkuHost/Sources/InkuHost/PipelineHost.swift`, `apple/Packages/InkuCore/` |
-| Product contract | [SPEC.md](../../SPEC.md) §12.6–§12.8, §12.11, §18, and §19 |
+| SVG rendering / raster / display | `core/crates/inku-render`, `inku-svg-raster`, `inku-display`, `inku-display-gpu` |
+| Server host | `server/src/inku_server/pipeline_{runtime,api,candidate,defaults,product,provider,compat,images}.py`, `saved_work.py`, `saved_score_compat.py` |
+| Android host | `android/.../pipeline/{SharedAuthoringPipeline,SharedPipelineHost,AndroidWorkPipeline,NativePipelineBridge}.kt`, `core/crates/inku-render-android` |
+| Apple host | `apple/Packages/InkuHost/Sources/InkuHost/PipelineHost.swift`, `apple/Packages/InkuCore/`, `core/crates/inku-pipeline-uniffi` |
+| Product contract | [SPEC.md](../../SPEC.md) §12.6–§12.8, §12.11, §18, §19 |

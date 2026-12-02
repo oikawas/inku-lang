@@ -1,6 +1,6 @@
-# Gallery
+# Gallery (early archived examples)
 
-A gallery of DDL descriptions and works painted from them (more recent examples are in [README.md](../../README.md)).
+An archive gallery of early DDL descriptions and works painted from them (Build 667, render engine 10, legacy Stage 1 / Stage 2, and earlier Saijiki wording). For recent works made with the current specification, see [README.md](../../README.md).
 
 **Under each picture is the sentence that was written (the headnote) and the instructions (normalized DDL) that grew out of it.** These works were written in Japanese; the original text is given with an English rendering.
 

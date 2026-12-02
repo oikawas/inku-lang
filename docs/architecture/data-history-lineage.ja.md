@@ -4,28 +4,37 @@
 
 ```mermaid
 flowchart LR
-    PAINT["サーバー側演奏\n(共有パイプライン)"]
-    ROW[("HistoryRow\nDB正本")]
-    LINK[("pipeline_history_links\nrevision + fork sidecar")]
-    SVG["保存済み表示用SVG"]
-    EXPORT["editable / compat / live再描画"]
-    FILES["自動作品ファイル"]
-    PACK["作品パック\n(.inkupack)"]
-    NODE[("LineageNodeRow")]
-    EDGE[("LineageEdgeRow")]
+    subgraph GEN["共有パイプライン演奏（Server / Android / Apple）"]
+        PAINT["共有コア演奏\ninku-pipeline + inku-ddl + inku-render"]
+    end
+
+    subgraph CANON["正本 DB（Server v10 / Android Room v18 / Apple GRDB v13）"]
+        ROW[("履歴行\nHistoryRow")]
+        LINK[("履歴リンク\npipeline_history_links")]
+        NODE[("系譜ノード\nLineageNodeRow")]
+        EDGE[("系譜辺\nLineageEdgeRow")]
+    end
+
+    subgraph DERIV["派生物（再生成可能・ポータブル）"]
+        SVG["保存済み display SVG\n（そのまま返す）"]
+        EXPORT["editable / compat / live 再描画\n+ PNG / Skia 表示"]
+        FILES["自動作品ファイル・サムネイル\n（ベストエフォート）"]
+        PACK["作品パック\n(.inkupack 正規 JSONL)"]
+    end
 
     PAINT -->|"記述・可視DDL・raw Score・SVG・メタデータ"| ROW
     PAINT -->|"variation・revision・source digest・診断"| LINK
     LINK -->|"1履歴 = 最大1 link"| ROW
-    ROW -->|"displayプロファイルはそのまま返す"| SVG
-    ROW -->|"保存Score + 現行エンジン"| EXPORT
-    ROW -.->|"ベストエフォート派生"| FILES
-    ROW -.->|"正規JSONL書き出し"| PACK
     ROW -->|"1履歴 = 1ノード"| NODE
-    NODE -->|"明示parent + derivation kindのみ"| EDGE
+    NODE -->|"明示 parent + derivation_kind"| EDGE
+
+    ROW -->|"display プロファイル"| SVG
+    ROW -->|"保存 Score + 現行エンジン"| EXPORT
+    ROW -.->|"非同期キュー"| FILES
+    ROW -.->|"共有コア書き出し"| PACK
 ```
 
-DB の履歴行には、入力、作品名（`title`）、可視 DDL、Score、サーバー生成 SVG、モデル・版・シード・色・時間・描画条件（`draw_route`・`sketch_requested`・`composition_requested`）、マーク、表示状態が入る。共有パイプラインで描いた作品では、`ddl` は保存・ACK された可視 DDL、`score` は共有 lowerer が作った raw compact Score であり、`render_limits` は作品の operational budget から導いた既存 4 上限の写しである。写生は `sketch_text` / `sketch_state`（`supplemented` / `not_needed` / `fallback` / `off`）に残る。
+DB の履歴行には、入力、作品名（サーバーの `title`）、可視 DDL、Score、生成 SVG、モデル・版・シード・色・時間・描画条件（`draw_route`・`sketch_requested`・`composition_requested`）、マーク、表示状態が入る。共有パイプラインで描いた作品では、`ddl` は保存・ACK された可視 DDL、`score` は共有 lowerer が作った raw compact Score であり、`render_limits` は作品の operational budget から導いた既存 4 上限の写しである。写生は `sketch_text` / `sketch_state`（`supplemented` / `not_needed` / `fallback` / `off`）に残る。
 
 画像から書いた作品は、来歴を `image_provenance`、コアの記録（画像の参照と元の画素数、宣言した比、近い紙、答えごとの段、見比べる前の DDL、描いた画の参照、除いた行）を `image_ddl` に持ち、`input` は空である。画像のバイト列と見比べの PNG はどの列にも入らない（レジストリ v5 以降）。
 
@@ -37,11 +46,11 @@ DB の履歴行には、入力、作品名（`title`）、可視 DDL、Score、�
 
 ```mermaid
 erDiagram
-    VARIATION_AUTHORITY ||--o{ VARIATION_AUTHORITY_ACTION : acknowledges
-    VARIATION_AUTHORITY ||--o{ PIPELINE_EXECUTION : latest_snapshot
-    VARIATION_AUTHORITY ||--o{ PIPELINE_HISTORY_LINK : performed_as
-    PIPELINE_HISTORY_LINK ||--|| HISTORY : links
-    PIPELINE_EXECUTION ||--o{ PROVIDER_OBSERVATION : developer_capture
+    VARIATION_AUTHORITY ||--o{ VARIATION_AUTHORITY_ACTIONS : acknowledges
+    VARIATION_AUTHORITY ||--o{ PIPELINE_CANDIDATE_EXECUTIONS : latest_snapshot
+    VARIATION_AUTHORITY ||--o{ PIPELINE_HISTORY_LINKS : performed_as
+    PIPELINE_HISTORY_LINKS ||--|| HISTORY : links
+    PIPELINE_CANDIDATE_EXECUTIONS ||--o{ PROVIDER_OBSERVATIONS : developer_capture
 
     VARIATION_AUTHORITY {
       string owner_id PK
@@ -56,14 +65,15 @@ erDiagram
       string parent_variation_id
       string parent_legacy_history_id
     }
-    VARIATION_AUTHORITY_ACTION {
+    VARIATION_AUTHORITY_ACTIONS {
       string owner_id PK
       string action_id PK
+      string variation_id
       string request_digest
       string revision
       string authority_digest
     }
-    PIPELINE_EXECUTION {
+    PIPELINE_CANDIDATE_EXECUTIONS {
       string owner_id PK
       string execution_id PK
       string variation_id
@@ -71,15 +81,16 @@ erDiagram
       blob state_bytes
       string state_digest
     }
-    PIPELINE_HISTORY_LINK {
+    PIPELINE_HISTORY_LINKS {
       string owner_id PK
       string history_id PK
       string variation_id
       string revision
       string ddl_digest
       blob fork_context_bytes
+      string fork_context_digest
     }
-    PROVIDER_OBSERVATION {
+    PROVIDER_OBSERVATIONS {
       string owner_id PK
       string execution_id PK
       string action_id PK
@@ -91,48 +102,48 @@ erDiagram
 
 共有パイプラインの状態は履歴行と別の表に置き、`persistence/variation_authority.py:VariationAuthorityStore` が所有する。
 
-- **variation authority** — variation ごとの現在の source、origin（`stage1_generated` / `user_authored_ddl`）、authority（`description_authoritative` / `ddl_authoritative` / `legacy_unknown`）、十進文字列の revision。変更はコアが提案した次状態を期待 revision の compare-and-set で保存したときだけ進み、authority は単調にしか進まない。
-- **action ACK** — 1 つの論理コミット操作の結果を記録する。同じ操作の再送は 2 回目の revision 変更を起こさず、同じ結果を返す。
-- **実行スナップショット** — コアのスナップショットとホストコンテキストを不透明なバイト列として sequence の compare-and-set で保存する。これは variation の最新状態であり、過去の revision を復元する材料ではない。
-- **history link** — 保存した 1 演奏を variation・revision・source digest へ結び、その時点の設定、ホストコンテキスト、Macro 定義、4 種の診断、レンダラー診断、`resource_execution`、補完の控え（`completion_ranges`）、法則の記録（`laws_layers`・`laws_basis`）をフォーク用 sidecar（v2）として不変に保存する。過去の作品を選ぶと、この sidecar を正として派生し、同じ variation の最新スナップショットで置き換えない。v1 sidecar は診断を持たない。sidecar が壊れていてもその作品だけに警告を出し、保存 DDL・Score・SVG の表示を続ける。
-- **プロバイダー観測** — 開発者モードで要求した実行だけ、プロバイダー送受信の原文を所有者・execution・action 単位で保存する。通常の履歴・応答・ログへは入らない。
+- **variation authority（`variation_authority`）** — variation ごとの現在の source、origin（`stage1_generated` / `user_authored_ddl`）、authority（`description_authoritative` / `ddl_authoritative` / `legacy_unknown`）、十進文字列の revision。変更はコアが提案した次状態を期待 revision の compare-and-set で保存したときだけ進み、authority は単調にしか進まない。
+- **action ACK（`variation_authority_actions`）** — 1 つの論理コミット操作の結果を記録する。同じ操作の再送は 2 回目の revision 変更を起こさず、同じ結果を返す。
+- **実行スナップショット（`pipeline_candidate_executions`）** — コアのスナップショットとホストコンテキストを不透明なバイト列として sequence の compare-and-set で保存する。これは variation の最新状態であり、過去の revision を復元する材料ではない。
+- **history link（`pipeline_history_links`）** — 保存した 1 演奏を variation・revision・source digest へ結び、その時点の設定、ホストコンテキスト、Macro 定義、4 種の診断、レンダラー診断、`resource_execution`、補完の控え（`completion_ranges`）、法則の記録（`laws_layers`・`laws_basis`）をフォーク用 sidecar（v2、`fork_context_digest` 付き）として不変に保存する。過去の作品を選ぶと、この sidecar を正として派生し、同じ variation の最新スナップショットで置き換えない。v1 sidecar は診断を持たない。sidecar が壊れていてもその作品だけに警告を出し、保存 DDL・Score・SVG の表示を続ける。
+- **プロバイダー観測（`provider_observations`）** — 開発者モードで要求した実行だけ、プロバイダー送受信の原文を所有者・execution・action 単位で保存する。通常の履歴・応答・ログへは入らない。
 
 旧作品（link を持たない履歴）は `legacy_unknown` として扱い、origin・authority を本文から推測しない。旧作品からの派生は元行を変えず、`parent_legacy_history_id` を持つ新しい variation になる。
 
 ## 移植可能な永続化境界
 
-サーバーは SQLAlchemy / SQLite、Android は Room / SQLite、Apple アプリ（macOS の `apple/Sources/InkuMac` および iPad / iPhone の `apple/Sources/InkuIOS`）は GRDB / SQLite を物理オーナーとして持つ。共通意味とホストマッピングの正本は [`persistence/README.ja.md`](../../persistence/README.ja.md) と [`persistence/contract.json`](../../persistence/contract.json) であり、同じ DB ファイル、テーブル名、列配置を要求しない。Apple 側は論理契約 v2 へ独立した物理スキーマ v13 をマッピングする。サーバー専用の認証・管理テーブルと端末専用のプロバイダー・モデル・キャッシュテーブルはホスト拡張であってパリティの欠落ではない。保存済み SVG、Score、ハッシュ、NULL の意味はこのマッピングによって変えない。Android は Room、Apple は実行・ACK テーブルに共有パイプラインの状態（authority、action ACK、不透明な実行スナップショット、履歴 revision の不変コンテキスト）を持ち、保存と ACK を原子的に確定する。ホスト間の受け渡しには作品パック（`.inkupack`、[`persistence/workpack.ja.md`](../../persistence/workpack.ja.md)）を使う。
+サーバーは SQLAlchemy / SQLite（スキーマ v10）、Android は Room / SQLite（スキーマ v18）、Apple アプリ（macOS の `apple/Sources/InkuMac` および iPad / iPhone の `apple/Sources/InkuIOS`）は GRDB / SQLite（スキーマ v13）を物理オーナーとして持つ。共通意味とホストマッピングの正本は [`persistence/README.ja.md`](../../persistence/README.ja.md) と [`persistence/contract.json`](../../persistence/contract.json) であり、同じ DB ファイル、テーブル名、列配置を要求しない。サーバー専用の認証・管理テーブルと端末専用のプロバイダー・モデル・キャッシュテーブルはホスト拡張であってパリティの欠落ではない。保存済み SVG、Score、ハッシュ、NULL の意味はこのマッピングによって変えない。
+
+- **Android（Room v18）** — 共有パイプラインの状態（authority、action ACK、不透明な実行スナップショット、履歴 revision の不変コンテキスト）を Room テーブルに持ち、保存と ACK を原子的に確定する。v10→v11 で共有パイプラインの状態、v11→v12 で要求時の `catalog_mode`、v12→v13 で DDL の NULL 許可、v13→v14 で DDL 本文の一本化を加え、v14→v15 で本文分離（`history_payloads`）、v15→v16 で描画条件（`draw_route`・`sketch_requested`・`composition_requested`）、v16→v17 で同一性列の NULL 許可、v17→v18 で作品注釈（`work_annotations`）へ進んだ（サーバーの `title` 列や `history_search` 索引とは独立した構成）。
+- **Apple（GRDB v13）** — `Packages/InkuPersistence` が論理契約 v2 へ独立した物理スキーマ v13（11 テーブル）をマッピングし、共有パイプラインの状態・履歴・系譜・注釈・未読語・プロバイダー流量状態を所有する。バックアップには SQLite Backup API を使い、作品パック（`WorkPackDatabase`・`WorkPackReader`）と歳時記 v3/v4・プラグイン名移行を備える。
+- **ホスト間移送** — ホスト間の受け渡しには作品パック（`.inkupack`、[`persistence/workpack.ja.md`](../../persistence/workpack.ja.md)）を使う。
 
 ## サーバー SQLite のライフサイクル
 
 ```mermaid
-flowchart LR
-    CONFIG["config.py\n両SQLite URLを先に検証"]
-    ENGINE["engine.py\nエンジン + 接続PRAGMA"]
-    FACADE["db.py\n互換・合成ファサード"]
-    MIGRATION["migrations.py\nレジストリ v10 / fingerprint / writer lock"]
-    SNAPSHOT["backup.py\nWAL安全なSQLiteスナップショット"]
-    INVARIANTS["invariants.py\nPK + 正本履歴ダイジェスト"]
-    SCHEMA["schema.py / ddl_migration.py / legacy_v3_*\n現行スキーマ / 手動移行 / 凍結復元"]
-    DOMAIN["ドメインオーナー群\naccounts / settings / history / lineage / search / variation_authority …"]
-    DB[("正本SQLite")]
+flowchart TD
+    START["起動準備\nconfig.py（URL 検証）→ engine.py（接続 PRAGMA）→ migrations.py（状態判定）"]
 
-    CONFIG --> ENGINE
-    FACADE --> MIGRATION
-    MIGRATION --> SNAPSHOT
-    MIGRATION --> INVARIANTS
-    MIGRATION --> SCHEMA
-    MIGRATION --> DB
-    DOMAIN --> DB
+    START -->|"新規 DB"| FRESH["1トランザクションで現行スキーマ作成\nレジストリ v10 を記録"]
+    START -->|"現行 DB（v10）"| CURR["版・チェックサム・旧列/旧FTS 不存在を検証\n（全件スキャンなし）"]
+    START -->|"v4〜v9 の DB"| SNAP["WAL 安全スナップショット作成（backup.py）\nmigration-backups/{stem}-pre-v{n}-{ns}.db"]
+    START -->|"v3 以前 / 未知 / 未来版 / 破損"| REFUSE["通常起動を拒否\nv3 以前は手動移行（ddl_migration.py）\nまたは凍結復元（legacy_restore.py）"]
+
+    SNAP --> STEP["順次移行 v5 → v6 → v7 → v8 → v9 → v10\n失敗時はロールバックしてスナップショットを保持"]
+    STEP --> INV["不変条件検証（invariants.py）"]
+
+    FRESH --> READY["通常稼働\ndb.py ファサード → persistence/* ドメインオーナー → 正本 SQLite"]
+    CURR --> READY
+    INV --> READY
 ```
 
-`db.py` は既存の import と呼び出し形状を保つファサードで、直接 SQL やマイグレーションのオーナーではない。`persistence/` の 36 オーナーモジュール（これに `__init__.py` を加える）が、設定・エンジン・スキーマ・マイグレーション・バックアップ・不変条件と、access、account、group、session、identity、settings、history、search（`search`・`history_search_index`）、lineage（`lineage`・`ancestry`）、奥書、feedback、batch_runs、composition_rules、variation authority、作品名（`work_title`）、作品パックの履歴欄（`workpack_history_fields`）、記述固定（`description_lock`）、単一の DDL 本文への手動移行（`ddl_migration`・`ddl_source`）、凍結 v3 の復元（`legacy_restore`・`legacy_v3_*`）、歳時記・プラグイン・保存作品の移行（`saijiki_migration`・`saijiki_v4_*`・`plugin_name_migration`・`saved_work_migration`）の変更理由ごとに分かれる。取り合わせの設定（`juxtaposition`）と、AI 自動推敲の実行状態を置いた正本の外の別 SQLite（`<name>-autonomous-runs.db`）は 2026-11-13 に外した。
+`db.py` は既存の import と呼び出し形状を保つファサードで、直接 SQL やマイグレーションのオーナーではない。`persistence/` の各オーナーモジュールが、設定・エンジン・スキーマ・マイグレーション・バックアップ・不変条件と、access、account、group、session、settings、history、search（`search`・`history_search_index`）、lineage（`lineage`・`ancestry`）、奥書、feedback、batch_runs、composition_rules、variation authority、作品名（`work_title`）、作品パックの履歴欄（`workpack_history_fields`）、記述固定（`description_lock`）、単一の DDL 本文への手動移行（`ddl_migration`・`ddl_source`）、凍結 v3 の復元（`legacy_restore`・`legacy_v3_*`）、歳時記・プラグイン・保存作品の移行（`saijiki_migration`・`saijiki_v4_*`・`plugin_name_migration`・`saved_work_migration`）の変更理由ごとに分かれる。取り合わせの設定（`juxtaposition`）と、AI 自動推敲の実行状態を置いた正本の外の別 SQLite（`<name>-autonomous-runs.db`）は 2026-11-13 に外した。
 
-起動時の経路は次のとおりである。新規 DB はスキーマとレジストリ v10 `remove_legacy_history_fts` を 1 トランザクションで作る。v4 以降の DB は通常起動で確認済みスナップショット（`migration-backups/<stem>-pre-v<n>-<ns>.db`）を作ってから順に段を上げる（v5 `image_input_provenance` で画像由来列、v6 `all_works_in_history` で履歴可視性の統一、v7 `draw_options_history` で描画条件列 `draw_route`・`sketch_requested`・`composition_requested`、v8 `work_title_history` で作品名 `title` 列、v9 `history_search_text` で版付き検索テキスト索引、v10 `remove_legacy_history_fts` で旧 FTS テーブルの撤去）。失敗すればロールバックし、スナップショットを残す。現行 DB（v10）は版・チェックサム、由来列と旧列の不存在、v9/v10 の検索テキスト方式（旧 FTS の不存在）を検査して通常起動し、全件照合を繰り返さない。
+起動時の経路は次のとおりである。新規 DB はスキーマとレジストリ v10 `remove_legacy_history_fts` を 1 トランザクションで作る。v4 以降の DB は通常起動で確認済みスナップショット（`migration-backups/<stem>-pre-v<n>-<ns>.db`）を作ってから順に段を上げる（v5 `image_input_provenance` で画像由来列、v6 `all_works_in_history` で履歴可視性の統一、v7 `draw_options_history` で描画条件列 `draw_route`・`sketch_requested`・`composition_requested`、v8 `work_title_history` で作品名 `title` 列、v9 `history_search_text` で版付き検索テキスト索引 `history_search`、v10 `remove_legacy_history_fts` で旧 FTS テーブルの撤去）。失敗すればロールバックし、スナップショットを残す。現行 DB（v10）は版・チェックサム、由来列と旧列の不存在、v9/v10 の検索テキスト方式（旧 FTS の不存在）を検査して通常起動し、全件照合を繰り返さない。
 
 旧二本文 DB（v3 以前）は手動移行必須として通常起動を拒否する。手動移行は既知の v3 フィンガープリントとレジストリを確認し、検証済みスナップショットが writer lock 下の移行前像と一致した場合だけ一つのトランザクションで本文を選択・旧列を削除する。全永続テーブルの保護値、history rowid、主キー、本文バイト、保存 link ダイジェスト、quick / foreign-key check を照合し、レジストリ v3 の記録を保持して v4 を加える。未知・部分状態・未来版・チェックサム不一致は拒否する。受入済みの古いバックアップは原本を保持した新しいコピーで凍結 v3 アダプターを通してから統合する。詳しくは [共通保存契約](../../persistence/README.ja.md) を参照。
 
-Android Room v18 は同じ論理契約 v2 を別の物理スキーマで満たす。v10→v11 で共有パイプラインの状態、v11→v12 で要求時の `catalog_mode`、v12→v13 で DDL の NULL 許可、v13→v14 で DDL 本文の一本化を加え、以降の v15〜v18 で描画条件・作品名・検索・共有契約の追加欄へ追従した。保存 Score・SVG と既存作品の保護値を保持する。v1–9 限定リセットは旧 DB と派生サムネイルを捨てるがモデルファイルを残す。未来版や読めない DB は変更しない。このライフサイクル差は移植可能な契約の欠落ではなく、ホスト・アダプターの明示的な所有範囲である。
+なお、Android Room の v1–9 限定リセットは旧 DB と派生サムネイルを捨てるがモデルファイルを残し、未来版や読めない DB は変更しない。このライフサイクル差は移植可能な契約の欠落ではなく、ホスト・アダプターの明示的な所有範囲である。
 
 ## 識別子の種類
 
@@ -150,15 +161,25 @@ Android Room v18 は同じ論理契約 v2 を別の物理スキーマで満た�
 ## 系譜
 
 ```mermaid
-flowchart TD
-    ROOT_H["History A"] --> ROOT_N["Node A / root"]
-    CHILD_H["History B"] --> CHILD_N["Node B"]
-    ROOT_N -->|"明示された derivation_kind"| EDGE["Edge A→B"]
-    EDGE --> CHILD_N
-    SAME_DH["同じ dh1"] -.->|"自動edgeにしない"| ROOT_N
-    SAME_RH["同じ rh3"] -.->|"自動edgeにしない"| CHILD_N
-    TIME["近い時刻・類似Score"] -.->|"自動edgeにしない"| EDGE
-    SAME_VAR["同じvariation"] -.->|"自動edgeにしない"| EDGE
+flowchart LR
+    subgraph ALLOWED["許可: 1トランザクションでの明示的作成"]
+        ROOT_H["History A"] --> ROOT_N["Node A（root）"]
+        CHILD_H["History B"] --> CHILD_N["Node B"]
+        ROOT_N -->|"明示 parent + derivation_kind"| EDGE["Edge A → B"]
+        EDGE --> CHILD_N
+    end
+
+    subgraph FORBIDDEN["禁止: 自動推論による辺の作成"]
+        SAME_DH["同じ dh1"]
+        SAME_RH["同じ rh3"]
+        TIME["近い時刻・類似 Score"]
+        SAME_VAR["同じ variation"]
+    end
+
+    SAME_DH -.->|"辺を作らない"| EDGE
+    SAME_RH -.->|"辺を作らない"| EDGE
+    TIME -.->|"辺を作らない"| EDGE
+    SAME_VAR -.->|"辺を作らない"| EDGE
 ```
 
 `db.add_item` は親があるのに kind が無い場合、または kind だけの場合を拒否する。親があれば同じユーザーの非 tombstone ノードを確認し、履歴・ノード・辺を 1 トランザクションで書く。類似度、時刻、ハッシュ一致、同じ variation であることから辺は作らない。共有パイプラインの派生（記述フォーク、DDL フォーク、旧作品からのフォーク）は、元作品の系譜ノードを明示的な親として渡したときだけ辺になり、kind を明示しなければ `description_edit` または `ddl_edit` になる。保存作品の差し替え・はめ込み・見比べる前の指示書からの子も、明示した親と kind でだけ辺になる。2026-11-13 に廃止した AI 自動推敲（法則の手・取り合わせの手・まとまりの手）の子は、辺の種類（`laws_change`・`chunk_move` など）と手の記録（`ai_move`）をそのまま残す。まとまりの手で確かめを通らなかった子は、`ai_move` の無い辺で系譜に残っている。
@@ -181,13 +202,15 @@ Android と Apple（macOS / iPad / iPhone）も同じ原則に従う。Room や 
 
 ```mermaid
 erDiagram
-    USER_ACCOUNT ||--o{ HISTORY : owns
-    USER_ACCOUNT ||--o{ LINEAGE_NODE : owns
-    USER_ACCOUNT ||--o{ LINEAGE_EDGE : owns
-    HISTORY ||--o| LINEAGE_NODE : represented_by
-    LINEAGE_NODE ||--o{ LINEAGE_EDGE : parent
-    LINEAGE_NODE ||--o| LINEAGE_EDGE : child
-    LINEAGE_NODE ||--o{ OKUGAKI : target
+    USER_ACCOUNTS ||--o{ HISTORY : owns
+    USER_ACCOUNTS ||--o{ LINEAGE_NODES : owns
+    USER_ACCOUNTS ||--o{ LINEAGE_EDGES : owns
+    HISTORY ||--o| LINEAGE_NODES : represented_by
+    HISTORY ||--o{ HISTORY_ACL : shared_with
+    HISTORY ||--o| HISTORY_SEARCH : indexed_by
+    LINEAGE_NODES ||--o{ LINEAGE_EDGES : parent
+    LINEAGE_NODES ||--o| LINEAGE_EDGES : child
+    LINEAGE_NODES ||--o{ OKUGAKI : target
 
     HISTORY {
       string id PK
@@ -199,32 +222,53 @@ erDiagram
       text score
       text svg
       string draw_route
-      int sketch_requested
-      int composition_requested
+      string sketch_requested
+      string composition_requested
       string description_hash
       string render_hash
       string lineage_node_id
       text image_provenance
       text image_ddl
     }
-    LINEAGE_NODE {
+    LINEAGE_NODES {
       string id PK
       string user_id FK
       string history_id
       string state
       string root_node_id
     }
-    LINEAGE_EDGE {
+    LINEAGE_EDGES {
       string id PK
       string parent_node_id FK
       string child_node_id FK
       string derivation_kind
       text metadata_json
     }
+    OKUGAKI {
+      string id PK
+      string user_id FK
+      string target_node_id FK
+      string model
+      string language
+      text body
+      string idempotency_key
+    }
+    HISTORY_ACL {
+      string id PK
+      string history_id FK
+      string subject_type
+      string subject_id
+      string permission
+    }
+    HISTORY_SEARCH {
+      string history_id PK
+      string rule_version
+      text search_text
+    }
 ```
 
-図は `HistoryRow`、`LineageNodeRow`、`LineageEdgeRow`、`OkugakiRow`（奥書テーブル。物理テーブル名・ORM クラス名は凍結で残る）に実在する主要属性を載せた。共有パイプラインの表は上の「共有パイプラインの状態」の図にある。
+図は `HistoryRow`（`sketch_requested`・`composition_requested` は文字列列）、`LineageNodeRow`、`LineageEdgeRow`、`OkugakiRow`（奥書テーブル。物理テーブル名 `okugaki`・ORM クラス名は凍結で残る）、`HistoryAclRow`、および版付き検索索引テーブル `history_search` の主要属性を示した。共有パイプラインの表は上の「共有パイプラインの状態」の図にある。
 
 ## 根拠対応
 
-`SYS-DB`, `SYS-FILES`, `DATA-AUTHORITY`, `DATA-MIGRATION`, `DATA-DH1`, `DATA-RH3`, `DATA-RH2`, `DATA-LINEAGE`, `DATA-FALLBACK`, `DATA-IMAGE`。実装根拠は `db.py`, `identity.py`, `persistence/schema.py`, `persistence/variation_authority.py`, `persistence/migrations.py`, `persistence/work_title.py`, `persistence/workpack_history_fields.py`, `persistence/history_search_index.py`, `pipeline_product.py:save_result`, `routers/history.py`, `test_lineage_acceptance.py`, `test_render_hash.py`, `test_persistence_variation_authority.py`。
+`SYS-DB`, `SYS-FILES`, `DATA-AUTHORITY`, `DATA-MIGRATION`, `DATA-DH1`, `DATA-RH3`, `DATA-RH2`, `DATA-LINEAGE`, `DATA-FALLBACK`, `DATA-IMAGE`。実装根拠は `db.py`, `identity.py`, `persistence/schema.py`, `persistence/variation_authority.py`, `persistence/migrations.py`, `persistence/work_title.py`, `persistence/workpack_history_fields.py`, `persistence/history_search_index.py`, `pipeline_product.py:save_result`, `routers/history.py`, `android/.../InkuDatabase.kt`, `apple/Packages/InkuPersistence/`, `test_lineage_acceptance.py`, `test_render_hash.py`, `test_persistence_variation_authority.py`。

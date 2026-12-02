@@ -1,6 +1,7 @@
 {
   "schema": "inku.ddl-export.v2",
   "language": "ja",
+  "saijiki": "inku.saijiki.v4",
   "ddl": "和紙。\n4本の｛すすき原｝。\n右端に大きな｛すすき｝を置く。",
   "plugins": [
     {

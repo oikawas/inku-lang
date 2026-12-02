@@ -3,113 +3,113 @@
 ## 4クライアントの責任差
 
 ```mermaid
-flowchart TB
-    USER["利用者"]
-    WEB["Web\nSvelteKit UI"]
-    CLI["CLI\nHTTP クライアント + 計測補助"]
-    ANDROID["Android\nKotlin UI + ホスト"]
-    MACOS["Apple（macOS / iPad / iPhone）\nSwiftUI + ホスト"]
-    API["サーバー公開 HTTP API"]
-    SERVER_HOST["サーバーパイプラインホスト\nPython"]
-    ANDROID_HOST["Android パイプラインホスト\nKotlin + JNI"]
-    MACOS_HOST["Apple パイプラインホスト\nSwift + UniFFI"]
-    CORE["共有 Rust コア\nパイプライン + コンパイラ + レンダラー\n+ provider wire + 推敲の規則 + 表示"]
-    SERVER_DB[("サーバー DB")]
-    ROOM[("Room DB")]
-    GRDB[("GRDB")]
+flowchart LR
+    USER["作者"]
+
+    subgraph SERVER_CLIENTS["サーバー依存クライアント（HTTP 経由）"]
+        WEB["Web\nSvelteKit UI"]
+        CLI["CLI\nHTTP クライアント + 計測補助"]
+        API["サーバー公開 HTTP API"]
+        SERVER_HOST["サーバーホスト\nPython + inku_render wheel"]
+        SERVER_DB[("正本 SQLite\n（v10）")]
+    end
+
+    subgraph DEVICE_CLIENTS["端末完結クライアント（サーバー不要）"]
+        ANDROID["Android\nKotlin UI + ホスト + JNI"]
+        ROOM[("Room DB\n（v18）")]
+        APPLE["Apple（macOS / iPad / iPhone）\nSwiftUI + InkuHost + UniFFI"]
+        GRDB[("GRDB\n（v13）")]
+    end
+
+    subgraph SHARED["共有 Rust コア（11 crate）"]
+        CORE["inku-app-logic + inku-pipeline\n+ inku-ddl + inku-render\n+ inku-display + inku-svg-raster"]
+    end
+
+    LLM["LLM プロバイダー\n（クラウド API / ChatGPT / ローカル LLM）"]
 
     USER --> WEB
     USER --> CLI
     USER --> ANDROID
-    USER --> MACOS
+    USER --> APPLE
+
     WEB -->|"HTTP"| API
     CLI -->|"HTTP のみ"| API
     API --> SERVER_HOST
-    SERVER_HOST -->|"native wheel"| CORE
-    ANDROID --> ANDROID_HOST
-    ANDROID_HOST -->|"JNI"| CORE
-    MACOS --> MACOS_HOST
-    MACOS_HOST -->|"UniFFI"| CORE
     SERVER_HOST --> SERVER_DB
-    ANDROID_HOST --> ROOM
-    MACOS_HOST --> GRDB
+    SERVER_HOST -->|"native wheel"| CORE
+    SERVER_HOST --> LLM
+
+    ANDROID --> ROOM
+    ANDROID -->|"JNI"| CORE
+    ANDROID --> LLM
+
+    APPLE --> GRDB
+    APPLE -->|"UniFFI"| CORE
+    APPLE --> LLM
 ```
 
-Web はサーバー作品を操作する参照 UI、CLI はサーバーの公開 API を測るクライアント、Android と Apple（macOS / iPad / iPhone）は端末内で全段を動かすホストである。記述から SVG までの意味の判断、保存作品の推敲の規則、プロバイダーへの要求本文と答えの読みは、サーバー・Android・Apple で同じ共有 Rust コアが持ち、ホストはプロバイダー通信、保存、UI だけを持つ。Android と Apple がサーバー API を通常パイプラインとして呼ぶ関係は無い。画像から書く作品はサーバー・Web・CLI と Android・Apple のアプリにある。
+Web はサーバー作品を操作する参照 UI、CLI はサーバーの公開 API を測るクライアント、Android と Apple（macOS / iPad / iPhone）は端末内で全段を動かすホストである。記述から SVG までの意味の判断、既定値とアプリ規則（`inku-app-logic`）、保存作品の推敲の規則、プロバイダーへの要求本文と答えの読み（`provider_wire`）は、サーバー・Android・Apple で同じ共有 Rust コアが持ち、ホストはプロバイダー通信、保存、UI だけを持つ。Android と Apple がサーバー API を通常パイプラインとして呼ぶ関係は無い。言葉で描く・型で描く・画像から描く・DDL 直接編集はいずれのホストでも同じ共有コアを通る。
 
 ## Web 内部
 
 ```mermaid
-flowchart TB
-    PAGE["+page.svelte\nルートライフサイクル・シェル状態・所有者配線"]
-    SESSION["features/session/state.svelte.ts\nログイン・プロフィール・実行主体・メンバー設定"]
-    WORK["features/work/state.svelte.ts\n単一作品入力・送信/再演/停止・結果・タイマー/トークン"]
-    BATCH["features/batch/state.svelte.ts\n一括記述・再開/再試行・実行 ID・進行"]
-    DEMO["features/demo/state.svelte.ts\nデモ設定・反復・実行 ID・現在結果"]
-    RUN["features/run/current-work.ts\n状態を持たない1回の Paint 操作・ストリーム投影"]
-    PIPELINE_CTRL["features/pipeline/{controller,api,diagnostics}.ts\n共有パイプライン実行のビュー・作者操作の転送・診断表示"]
-    HISTORY["features/history/*\nルート単位の一覧閲覧・系譜・更新と状態を持たない作品操作"]
-    VIEWPORT["features/canvas/viewport-state.svelte.ts\nルート単位のズーム・フィット・パン・入力処理"]
-    REFINE_SESSION["features/canvas/refinement-session.svelte.ts\n処理中・取消し・進行・候補"]
-    REFINE_COORD["features/canvas/refinement-coordinator.svelte.ts\n対象 ID・ファンアウト・採用・保存調停"]
-    REFINE_OPS["features/canvas/{refinement-fanout,refinement-actions}.ts\n状態を持たない推敲操作"]
-    SETTINGS["features/settings/state.svelte.ts\n型付き集約"]
-    SETTINGS_SLICES["features/settings/{navigation-state,server-administration,model-administration,user-administration}.svelte.ts\nルート単位の設定所有者"]
-    COMPONENTS["components/\nルート向けの入力・履歴・系譜・モーダルシェル"]
-    CANVAS_PANEL["CanvasPanel.svelte\nキャンバスタブ・オーバーレイ構成"]
-    CANVAS_ART["CanvasArtworkWorkspace.svelte\n現在の作品・操作子・書き出し・ズーム表示"]
-    CANVAS_REFINE["CanvasRefinementWorkspace.svelte\n状態を持たない推敲シェル"]
-    REFINE_VIEWS["Refinement{Adjust,ModelCompare,LanguageCompare}View.svelte\n機能局所の詳細ビュー"]
-    SETTINGS_MODAL["SettingsModal.svelte\n設定タブ構成"]
-    SETTINGS_VIEWS["features/settings/*Settings.svelte\n選択・モデル・プラグイン・書き出し・外観・DB・ランタイム・制限値・ユーザー"]
-    TRANSPORT["transport/api-fetch.ts\n認証済み HTTP 転送"]
-    REGISTRIES["persisted-settings.ts / user-settings.ts / render-payload.ts"]
-    LOCAL[("localStorage / IndexedDB")]
-    API["サーバー API"]
+flowchart LR
+    subgraph SHELL["ルートシェル"]
+        PAGE["+page.svelte\nライフサイクル・シェル状態・所有者配線"]
+    end
 
-    PAGE -->|"各1回生成"| SESSION
-    PAGE -->|"各1回生成"| WORK
-    PAGE -->|"各1回生成"| BATCH
-    PAGE -->|"各1回生成"| DEMO
-    PAGE -->|"各1回生成"| REFINE_COORD
-    PAGE -->|"各1回生成"| SETTINGS
-    PAGE -->|"各1回生成"| HISTORY
-    PAGE -->|"各1回生成"| VIEWPORT
-    PAGE --> COMPONENTS
+    subgraph OWNERS["ルート単位ドメイン所有者（各1回生成）"]
+        SESSION["session/state.svelte.ts\n認証・プロフィール・メンバー設定"]
+        WORK["work/state.svelte.ts\n単一作品入力・送信/再演/停止・画像タブ"]
+        PIPE_RUN["pipeline/{controller,api,diagnostics}.ts\n+ run/current-work.ts"]
+        BATCH_DEMO["batch/state.svelte.ts\n+ demo/state.svelte.ts"]
+        HISTORY["history/* + library/* + work-title/*\n一覧・系譜・更新・無状態作品操作"]
+        CANVAS_OWN["canvas/{viewport,refinement-session,\nrefinement-coordinator,refinement-fanout,refinement-actions}"]
+        SETTINGS["settings/state.svelte.ts\n集約 + 5スライス\n（navigation / server / model / user / chatgpt）"]
+    end
 
-    WORK -->|"記述・DDL・承認・辞退・フォーク"| PIPELINE_CTRL
-    WORK -->|"解決済み既定値 + 名前付き機能"| RUN
-    WORK -->|"1作品の Paint + 局所コールバック"| BATCH
-    WORK -->|"1作品の Paint + 局所コールバック"| DEMO
-    WORK -->|"選択・更新・系譜機能"| HISTORY
-    WORK -->|"フィット要求"| VIEWPORT
-    WORK --> REFINE_SESSION
-    REFINE_COORD -->|"型付き Work 部分集合"| WORK
-    REFINE_COORD --> REFINE_SESSION
-    REFINE_COORD --> REFINE_OPS
-    REFINE_COORD -->|"保存・再着席・親機能"| HISTORY
-    REFINE_COORD -->|"フィット機能"| VIEWPORT
+    subgraph VIEWS["機能局所ビューと補助機能"]
+        CANVAS_UI["CanvasPanel.svelte\n→ ArtworkWorkspace / GenerationInfo\n/ PresentationOverlay / RefinementWorkspace"]
+        REFINE_VIEWS["推敲 7 ビュー\nAdjust / Place / ColorCatalog / Ground\n/ Tool / ModelCompare / Composition"]
+        SETTINGS_UI["SettingsModal.svelte\n→ 機能局所 13 設定ビュー"]
+        AUX_FEATS["補助機能\nddl-editor（CodeMirror 6）/ experimental-3d\ncomposition-record / image-provenance / export"]
+    end
 
-    SETTINGS --> SETTINGS_SLICES
-    SETTINGS_SLICES --> TRANSPORT
+    subgraph IO["転送とブラウザ保存"]
+        TRANSPORT["transport/api-fetch.ts\n認証済み HTTP 転送"]
+        REGISTRIES["persisted-settings / user-settings\n/ render-payload"]
+        LOCAL[("localStorage / IndexedDB")]
+        API["サーバー API"]
+    end
+
+    PAGE --> SESSION
+    PAGE --> WORK
+    PAGE --> BATCH_DEMO
+    PAGE --> HISTORY
+    PAGE --> CANVAS_OWN
+    PAGE --> SETTINGS
+    PAGE --> CANVAS_UI
+    PAGE --> SETTINGS_UI
+    PAGE --> AUX_FEATS
+
+    WORK --> PIPE_RUN
+    WORK --> BATCH_DEMO
+    WORK --> HISTORY
+    WORK --> CANVAS_OWN
+    CANVAS_OWN --> HISTORY
+
+    CANVAS_UI --> REFINE_VIEWS
+    CANVAS_UI --> CANVAS_OWN
+    SETTINGS_UI --> SETTINGS
+
     SESSION --> TRANSPORT
-    RUN --> TRANSPORT
-    PIPELINE_CTRL --> TRANSPORT
+    PIPE_RUN --> TRANSPORT
     HISTORY --> TRANSPORT
-    REFINE_COORD --> TRANSPORT
-
-    COMPONENTS --> CANVAS_PANEL
-    CANVAS_PANEL --> CANVAS_ART
-    CANVAS_PANEL --> CANVAS_REFINE
-    CANVAS_REFINE --> REFINE_VIEWS
-    CANVAS_PANEL -->|"型付き所有者 + 名前付きコールバック"| REFINE_SESSION
-    COMPONENTS --> SETTINGS_MODAL
-    SETTINGS_MODAL --> SETTINGS_VIEWS
-    SETTINGS_VIEWS -->|"型付き設定スライス"| SETTINGS
-
+    CANVAS_OWN --> TRANSPORT
+    SETTINGS --> TRANSPORT
+    TRANSPORT --> API
     REGISTRIES --> LOCAL
     REGISTRIES --> API
-    TRANSPORT --> API
 ```
 
 ## Web の状態と永続化
@@ -135,9 +135,10 @@ flowchart TB
 | キャンバス現在作品ビュー | 現在の作品、四隅の操作子、状態の印、前後移動、書き出し、詞書、空の意匠、ズーム表示 | `CanvasArtworkWorkspace.svelte` が型付き表示プロパティと唯一の `CanvasViewportState` を受ける。`CanvasPanel` はタブ・オーバーレイ構成と共有作品選択を保持する |
 | キャンバス生成情報ビュー | 詳細・プロンプト・Score タブ、作品由来情報の表示、ドロワー固有のスクロール要素 | `CanvasGenerationInfo.svelte` が型付き表示プロパティを受けて描画する。開閉、外側クリック／Escape、タブ別スクロール記憶、共有 SVG 計測は `CanvasPanel` が所有する |
 | キャンバス鑑賞ビュー | 全画面の作品表示、詞書、前後移動・スター・詞書・閉じる操作子 | `CanvasPresentationOverlay.svelte` が最小限の作品の印と型付き表示プロパティ・コールバックを受けて描画する。開閉状態、ツールバー、Escape、現在の作品と更新は `CanvasPanel` が所有する |
-| キャンバス推敲作業場ビュー | 状態を持たない作業場シェルと調整・モデル比較・言語比較ビュー | `CanvasRefinementWorkspace.svelte` が3個の機能局所ビューを合成する。各ビューは自分の型付き状態・操作だけを受け、共有スタイルは機能スタイルシート1個に置く |
-| ルート単位設定集約とスライス | ナビゲーション・詳細、サーバー・プラグイン操作、モデルプロバイダー操作、ユーザー・グループ操作 | `createSettingsController` が4個のルート単位スライスを1回ずつ合成する。集約が唯一のドメイン入口で、スライス状態を複製しない |
-| 機能局所の設定ビュー | モデル選択・管理、プラグイン管理、書き出し、外観、DB、ランタイム、制限値、ユーザー | `SettingsModal.svelte` はタブシェル。各機能局所ビューは局所の下書きとマークアップだけを所有し、集約全体ではなく型付き部分機能を受ける |
+| キャンバス推敲作業場ビュー | 状態を持たない作業場シェルと7個の機能局所ビュー（`Adjust`・`Place`・`ColorCatalog`・`Ground`・`Tool`・`ModelCompare`・`Composition`） | `CanvasRefinementWorkspace.svelte` が7個の機能局所ビューを合成する（旧 `RefinementLanguageCompareView.svelte` は廃止）。各ビューは自分の型付き状態・操作だけを受け、共有スタイルは機能スタイルシート1個に置く |
+| ルート単位設定集約とスライス | ナビゲーション・詳細、サーバー・プラグイン操作、モデルプロバイダー操作、ユーザー・グループ操作、本人用 ChatGPT 連携（`chatgpt.svelte.ts`） | `createSettingsController` が5個のルート単位スライスを1回ずつ合成する。集約が唯一のドメイン入口で、スライス状態を複製しない |
+| 機能局所の設定ビュー | モデル選択・管理、ChatGPT、描画既定値、画像設定、プラグイン管理、書き出し・クリップボード書き出し、外観、DB、ランタイム、制限値、ユーザー（計13ビュー） | `SettingsModal.svelte` はタブシェル。各機能局所ビューは局所の下書きとマークアップだけを所有し、集約全体ではなく型付き部分機能を受ける |
+| 補助機能モジュール | DDL エディタ（`features/ddl-editor/`、CodeMirror 6）、実験的 3D 表示（`features/experimental-3d/`）、構図記録（`features/composition-record/`）、作品名（`features/work-title/`）、画像来歴（`features/image-provenance/`）、全画面ライブラリ（`features/library/`）、書き出し（`features/export/`） | 機能単位の閉じた状態と変換を持ち、ルートシェルへ直接肥大化させない |
 | localStorage | UI 言語、設定ダイアログ詳細度、筆致制限を外す（`wild`）、一括再試行、結果ログ、書き出し設定、表示向き | ブラウザ局所 |
 | IndexedDB | File System Access API のフォルダハンドル | structured clone が必要で localStorage 外 |
 | ユーザーサーバー設定 | カタログ、モデル検査等の `model_settings` スライス | ログインユーザー単位、`user-settings.ts` で集約 |
@@ -146,7 +147,7 @@ flowchart TB
 
 `+page.svelte` はルート構成シェルとなった。ルート単位所有者を各1回生成し、最上位ライフサイクル、認証画面切替、モーダル・ビュー表示、ビルド表示、短い所有者横断の投影、名前付き機能配線を保持する。`features/work/state.svelte.ts` が現在の単一作品状態と送信／再演／停止を所有し、`features/batch/state.svelte.ts` と `features/demo/state.svelte.ts` が各実行の非同期ライフサイクルを所有する。Work は両所有者へ1作品 Paint と局所コールバックだけを貸す。`features/run/current-work.ts` は状態を持たない1回の Paint 操作に留まる。`features/session/state.svelte.ts` が認証とメンバー設定を所有する。`features/canvas/refinement-coordinator.svelte.ts` が対象 ID と推敲調停を所有し、既存セッション・操作モジュールを再利用する。
 
-2026-09-13 に共有パイプラインへ接続し、`features/pipeline/` を加えた。`PipelineController` は1つのブラウザタブから見たサーバー所有の実行を表し、`POST /api/pipeline/variations` で始め、実行が落ち着くまで保存済みビューを読み直す。DDL の編集は `DdlEditorDialog` から送り、選択中の作品に応じて、共有パイプラインで保存した作品なら履歴リンクからのフォーク、旧作品なら `legacy/{id}/fork`、実行中の variation なら `author-ddl`、どれでもなければ direct DDL の新しい variation になる。補完案は `PipelineStatus` が保存済み DDL と変更案を並べて示し、作者の承認・辞退だけを `/executions/{id}/commands` へ送る。同じ `PipelineStatus` が当該リビジョンの診断を示す。
+2026-09-13 に共有パイプラインへ接続し、`features/pipeline/` を加えた。`PipelineController` は1つのブラウザタブから見たサーバー所有の実行を表し、`POST /api/pipeline/variations` で始め、実行が落ち着くまで保存済みビューを読み直す。DDL の編集は `DdlEditorDialog`（CodeMirror 6 ベースの `features/ddl-editor/`）から送り、選択中の作品に応じて、共有パイプラインで保存した作品なら履歴リンクからのフォーク、旧作品なら `legacy/{id}/fork`、実行中の variation なら `author-ddl`、どれでもなければ direct DDL の新しい variation になる。補完案は `PipelineStatus` が保存済み DDL と変更案を並べて示し、作者の承認・辞退だけを `/executions/{id}/commands` へ送る。同じ `PipelineStatus` が当該リビジョンの診断を示す。
 
 保存済み作品を選ぶと、共有パイプラインで保存した作品は履歴リンクから variation へ、それ以外は旧作品として `/legacy/{id}` へ対応づける。判別中・失敗・選択の失効を新規作品として扱わない。診断は `diagnostics.ts` が上流・下流・資源・relation・レンダラー・カタログの6経路に分けて表示する。画像タブ（2026-10-24）では、Work が `POST /api/pipeline/images` で画像を預け、`PipelineController.fromImage` で `kind: image` の variation を始める。実験的な 3D 表示は `features/experimental-3d/` が持つ。AI 自動推敲と取り合わせは 2026-11-13 に Web から外し、前の AI 自動推敲の子の手の記録は `features/history/ai-move.ts` が系譜のカードの詳細に出す。
 
@@ -180,22 +181,22 @@ Stage 7B では `CanvasPresentationOverlay.svelte` が全画面の作品表示�
 
 Stage 7C では `CanvasRefinementWorkspace.svelte` が背景幕、シェル、調整・候補表示、モデル・言語比較表示、推敲専用スタイルを所有する。`CanvasPanel` は出力・ビュー・開閉状態、推敲種別の永続化と DDL 起点補正、振幅・タッチ語所有権、Escape・閉じる、現在作品の URL、全操作を保持する。機能局所ビューは既存の型付き推敲セッション・モデル検査所有者、解決済み表示プロパティ、名前付きコールバックを受け取り、可変所有者や転送を追加しない。
 
-Stage 10 では行数ではなく変更理由に沿って5つの高変更面を収束させた。推敲作業場は状態を持たないシェル配下の3機能局所ビュー、キャンバス現在作品表示は1機能局所作業場、設定状態は1集約配下の4ルート単位スライス、設定表示はタブシェル配下の機能局所ビュー、ルートワークフローは Session・Work・Refinement の各1所有者になった。転送だけの層、rune 状態の複製、リクエスト、シリアライズ、ポーリング、追加の await 境界は導入しない。
+Stage 10 では行数ではなく変更理由に沿って5つの高変更面を収束させた。推敲作業場は状態を持たないシェル配下の機能局所ビュー群（現行7ビュー）、キャンバス現在作品表示は1機能局所作業場、設定状態は1集約配下のルート単位スライス群（現行5スライス）、設定表示はタブシェル配下の機能局所ビュー群（現行13ビュー）、ルートワークフローは Session・Work・Refinement の各1所有者になった。転送だけの層、rune 状態の複製、リクエスト、シリアライズ、ポーリング、追加の await 境界は導入しない。
 
-`features/settings/state.svelte.ts` の設定集約はナビゲーション、サーバー、モデルプロバイダー、ユーザー・グループのスライスを各1回生成する。ページはログイン済み実行主体と名前付き外部ローダーだけを渡す。`SettingsModal.svelte` はモーダル・タブ構成だけを行い、機能局所ビューへ型付き部分機能を渡す。アカウント・パスワード、API キー、プラグイン、書き出し、外観の下書きは描画する機能局所ビュー内だけに留まる。秘密値は既存操作境界だけを通り、集約状態、確認ダイアログ、エラーへ複製しない。
+`features/settings/state.svelte.ts` の設定集約はナビゲーション、サーバー、モデルプロバイダー、ユーザー・グループ、本人用 ChatGPT の5スライスを各1回生成する。ページはログイン済み実行主体と名前付き外部ローダーだけを渡す。`SettingsModal.svelte` はモーダル・タブ構成だけを行い、機能局所ビューへ型付き部分機能を渡す。アカウント・パスワード、API キー、プラグイン、書き出し、外観の下書きは描画する機能局所ビュー内だけに留まる。秘密値は既存操作境界だけを通り、集約状態、確認ダイアログ、エラーへ複製しない。
 
 ## CLI 境界
 
 - `ApiClient` は `urllib.request` で `/api/*` と `/health` だけを扱う。
 - ランタイムコードは `inku_server` を import しない。`inku_analysis` はラスタ化・解析用の共有パッケージで、サーバーパイプラインを迂回するものではない。
-- `paint` / `batch` の自然文モードは `/api/paint`、DDL モードは `/api/compose`、保存時は `/api/history` を利用する。どちらもサーバー内で共有パイプラインを通り、補完案の承認が要る場合は 409 と現在のビューを受ける。画像から描く `paint --image` は `/api/pipeline/images` で画像を預け、`/api/pipeline/variations`（`kind: image`）で始め、`/api/pipeline/executions/{id}/commands` で演奏を求める。作品の DDL 書き出しは `/api/pipeline/history/{id}/ddl-export` を使う。
+- `paint` / `batch` の自然文モードは `/api/paint`、DDL モードは `/api/compose`、保存時は `/api/history` を利用する。どちらもサーバー内で共有パイプラインを通り、補完案の承認が要る場合は 409 と現在のビューを受ける。画像から描く `paint --image` は `/api/pipeline/images` で画像を預け、`/api/pipeline/variations`（`kind: image`）で始め、`/api/pipeline/executions/{id}/commands` で演奏を求める。作品の DDL 書き出しは `/api/pipeline/history/{id}/ddl-export`、プラグイン検証・プレビューは `plugin --base-url ... validate|preview` を使う。
 - 機能試験の送信者として `test_cli_sender_census.py` に検査される。CLI テストがサーバーソースを読む箇所はテスト上の契約照合であり、製品ランタイム依存ではない。
 
 ## Android 境界
 
-- `InkuRepository` → `AndroidWorkPipeline` → `SharedAuthoringPipeline` / `SharedPipelineHost` → `NativePipelineBridge`（JNI）→ 共有 `inku-pipeline` / `inku-ddl` / `inku-render` → Room という端末内フロー。
+- `InkuRepository` → `AndroidWorkPipeline` → `SharedAuthoringPipeline` / `SharedPipelineHost` → `NativePipelineBridge`（JNI）→ 共有 `inku-app-logic` / `inku-pipeline` / `inku-ddl` / `inku-render` / `inku-display` / `inku-svg-raster` → Room（スキーマ v18）という端末内フロー。
 - `SharedPipelineHost` は1実行の呼出しを直列化し、コアが返した effect を実行する。プロバイダー effect は `SingleAttemptModelEffectProvider` が1回だけ送り、再試行・フォールバック・応答の判定は Rust に残す。可視 DDL と authority の CAS 保存、アクション ACK、実行スナップショットは `RoomSharedPipelineStore` が持つ。
-- `RoutingModelProvider` は端末内 LiteRT-LM、Gemini、Anthropic、OpenAI 互換の外部プロバイダーを選ぶ。OpenAI 互換・Anthropic・Gemini の要求本文と応答の読み方（temperature、thinking 量、スキーマ変換、出力上限）は JNI の `providerWire` から共有コアの `provider_wire`（`inku.provider-wire.v1`）を呼ぶ。ホストはコアの本文バイト列へ鍵を指定ヘッダーに足して送り、受けた本文をコアへ返す。鍵・HTTP・流量・観測はホスト、LiteRT-LM はホストに残る。ChatGPT でサインインの本文、SSE の流れの読み、失敗の分類、本人のモデル一覧の読みも、2026-10-17 から同じ `provider_wire` を使う（2026-11-15 から名は `service: "chatgpt"` を付けた `sign_in_request` 等。古い `chatgpt_*` の名はコアが断る）。
+- `RoutingModelProvider` は端末内 LiteRT-LM（Gemma 系、「型で描く」専用）、Gemini、Anthropic、OpenAI 互換の外部プロバイダーを選ぶ。OpenAI 互換・Anthropic・Gemini の要求本文と応答の読み方（temperature、thinking 量、スキーマ変換、出力上限）は JNI の `providerWire` から共有コアの `provider_wire`（`inku.provider-wire.v1`）を呼ぶ。ホストはコアの本文バイト列へ鍵を指定ヘッダーに足して送り、受けた本文をコアへ返す。鍵・HTTP・流量・観測はホスト、LiteRT-LM はホストに残る。ChatGPT でサインインの本文、SSE の流れの読み、失敗の分類、本人のモデル一覧の読みも、2026-10-17 から同じ `provider_wire` を使う（2026-11-15 から名は `service: "chatgpt"` を付けた `sign_in_request` 等。古い `chatgpt_*` の名はコアが断る）。
 - 端末内の Vision モデルでは構図を読まない（作者の決定 2026-10-17）。`composition.read` は `!isLocalVisionModel(modelId)` で、外部プロバイダーでは true を保つ。サーバーの常に true という設定との意図的な差であり、プロバイダー解決はサーバーに揃えたままとする。
 - 保存済み Score の再演は復元した資源ポリシーの下で `renderSaved` を使う。端末専用の旧 9:5 形式だけ `AndroidRenderHost`（JNI の `render`）を使う。
 - エンジン同一性とレンダラー参照は同梱 Rust コアから取得し、Kotlin に版リテラルを持たない。
@@ -203,15 +204,19 @@ Stage 10 では行数ではなく変更理由に沿って5つの高変更面を�
 - 記述からの実行は、サーバーと同じく構図の読みの後に法則の段（`choose_laws`）と配色の段（`choose_colors`）を通す（2026-10-21 から）。AI 自動推敲と取り合わせは 2026-11-13 に全アプリから外した。古い作品の記録は読む。
 - 記述ハッシュ `dh1`、描画ハッシュ `rh3`、正準 JSON、指示言語の正規化・判定は `NativePipelineBridge`（JNI）から共有コアを呼ぶ。Kotlin に同じ規則の写しは持たず、系譜の正準 JSON も同じ入口を使う。
 - 保存作品のてざわり・支持体・配色の候補と差し替えは、JNI の `savedVariants` から共有コアの `inku.saved-variants.v1` へ委譲する。Kotlin は JSON と大きな整数を保つ転送・保存を担い、規則の写しを持たない。配色の子はコアの `{color_arrangement_index, catalog_id}` を保存する。
+- プラグインの常駐インストールは持たず、DDL ファイル読込時に同梱定義を一時解決する（既定同梱の `Nature.leaves` は利用可能）。3D ビューア、作品バックアップ、標準カメラからの画像タブ起動を備える。
 - Kotlin が所有するのは UI、プロバイダー設定と通信、カメラ画像の前処理と端末内ローカル LLM、ホストオプション、Room・履歴、コアへ渡す JSON の転送である。保存済みのハッシュを書き換える移行は行わない。旧 Kotlin の型を埋める／中間フィルタ／補完（旧 Stage 1 / 1.5 / 2）と Score coerce は廃止済みで、ランタイムフォールバックは無い。
 
 ## Apple 境界（macOS / iPad / iPhone）
 
-- `apple/Sources/InkuMac/`（macOS）と `apple/Sources/InkuIOS/`（iPad / iPhone）の SwiftUI アプリ → `PipelineHost.swift`（`InkuHost`）→ UniFFI（XCFramework）→ 共有 `inku-pipeline` / `inku-ddl` / `inku-render` / `inku-display` / `inku-app-logic` → GRDB（`InkuPersistence`）という端末内フロー。サーバー API は呼ばない。
-- 作品の同一性（`dh1`・`rh3`・正準 JSON）、指示言語、記述ラベル、保存作品のてざわり・支持体・配色（`inku.saved-variants.v1`）、プロバイダーの要求本文と ChatGPT でサインインの要求・SSE・失敗の分類（`inku.provider-wire.v1`）は、UniFFI で共有コアを呼ぶ。Swift には同じ規則を写さない。
-- 記述からの実行は、構図の読みの後に法則の段と配色の段を持つ（サーバーの既定と同じ）。画像から書く作品も端末内ホストで実行する。
+- 4つの Swift パッケージ（`Packages/InkuCore`・`Packages/InkuHost`・`Packages/InkuPersistence`・`Packages/InkuExport`）を共有 UI（`Sources/InkuUI`）が束ね、プラットフォーム別のシェル（macOS の `Sources/InkuMac`、iPad / iPhone の `Sources/InkuIOS`）が起動する。
+- 実行フローは `SwiftUI（InkuUI）` → `PipelineHost.swift`（`InkuHost`）→ UniFFI（`InkuCore` の XCFramework）→ 共有 `inku-app-logic` / `inku-pipeline` / `inku-ddl` / `inku-render` / `inku-display` / `inku-svg-raster` → GRDB（`InkuPersistence`、スキーマ v13）という端末内完結フローであり、サーバー API は呼ばない。
+- プロバイダー通信は `InkuHost` が `URLSession` と Keychain（API キー・OAuth トークン保存）で担い、OpenAI・Sign in with ChatGPT・Anthropic・Gemini・Ollama・LM Studio・MLX に対応する。要求本文の組み立て、SSE の読み、失敗の分類はすべて UniFFI 経由で共有コアの `provider_wire`（`inku.provider-wire.v1`）を呼ぶ。
+- 作品の同一性（`dh1`・`rh3`・正準 JSON）、指示言語、記述ラベル、保存作品のてざわり・支持体・配色（`inku.saved-variants.v1`）、既定値と制限値（`shipping_defaults.rs`）、作品パック（`.inku`）の規則はすべて UniFFI で共有コアを呼ぶ。Swift には同じ規則の写しを持たない。
+- 記述からの実行は、言葉で描く・型で描くの両経路と構図の読み・法則の段・配色の段を持つ（サーバー既定と同一）。画像から書く作品も端末内ホストで実行する。
 - 通常の画面表示は `inku-display` の Skia。macOS 限定で、Apple silicon の拡大の窓は `inku-display-gpu` を別プロセスとして起動し、標準入出力で窓の要求とピクセルを受け渡す（GPU ドライバがそのプロセスを終わらせてもアプリは落ちない。100% の画は CPU のまま）。
-- Swift が所有するのは UI、プロバイダー設定と通信（URLSession・Keychain）、GRDB の保存、ホストオプション、OS のライフサイクルである。Apple アプリの版（`apple/VERSION` = `1.1.6`、`apple/BUILD_NUMBER` = `22`）はサーバー／Web と別に採番する。
+- `InkuExport` が SVG（`display`・`editable`・`compat`・`live` の4プロファイル）・PNG・カード・アニメーション・作品パック（`.inku`）の書き出しと取込を担う。macOS はさらに v2 プラグインパッケージ（JSON / zip）のインストール・管理と Web 登録済みの 3D ビューア資産（`Sources/InkuUI/Resources/ddl3d`）の埋め込み表示を持つ。
+- Swift が所有するのは UI、プロバイダー設定と通信（URLSession・Keychain）、GRDB の保存と SQLite Backup API によるバックアップ、ホストオプション、OS のライフサイクルである。Apple アプリの版（`apple/VERSION` = `1.1.6`、`apple/BUILD_NUMBER` = `22`）はサーバー／Web と別に採番する。
 
 ## i18n と UI トークン
 

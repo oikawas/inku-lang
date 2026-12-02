@@ -41,8 +41,8 @@ note・例文・絵・欄の順は変えない。2026-11-01に、十二の語が
    rm -f ../sky-nihonga.zip && zip -X -r ../sky-nihonga.zip package.json previews
    ```
 
-4. `inku-cli plugin preview ../akikusa-nihonga.zip --before 和紙。`で例文を種を変えて描いて見る（[CLI リファレンス](../../../manual/ja/cli-reference.md)）。
-   Webの設定「プラグイン」の「プラグインを追加」で検査する（「キャンセル」で追加せずに終われる）。
+4. `uv run --no-sync inku-cli plugin --base-url http://127.0.0.1:8100 preview ../akikusa-nihonga.zip --before 和紙。`（検証だけなら `validate`）で例文を種を変えて描いて見る（[CLI リファレンス](../../../manual/ja/cli-reference.md)）。
+   Web・macOS の設定を「詳細」表示にして「プラグイン」の「プラグインを追加」で検査する（「キャンセル」で追加せずに終われる）。
    定義だけなら、リポジトリの最上位で`scripts/rust-toolchain.sh run -q -p inku-ddl --example compile-score --locked --offline`に定義を渡して検査できる（[PLUGIN §7](../../../PLUGIN.ja.md)）。
 
 歳時記の絵（`previews/*.png`）は、このスクリプトでは作らない。各語の例文をServerで描き、枠（216×92の2倍）に切り出して置いた。
@@ -57,7 +57,7 @@ note・例文・絵・欄の順は変えない。2026-11-01に、十二の語が
 - **条件で分けない。** `repeat`の回数は0にできず、文を条件で選べない。輪や線ごとの違いは`cycle`の表で書く。
 - **位置は`cycle`で。** xとyを別の`vary`で選ぶと表が混ざる。位置の候補は整数を`vary`で選び、その数でxとyの`cycle`の表を引く。
 - **`散らす`は一つの指示。** `movement: scatter`と`count`で、一つの指示が多くの印を散らす（雨・雪）。`transform`で傾けられる。
-- **画材と太さ（歳時記 v3）。** 太さは`thinness`（`extra_fine`・`fine`・`thick`・`extra_thick`）で書く。`cycle`の表で画材を選ぶと、太さは表で運べない。
-- **物の箱は正方形に。** 縦長の箱（`aspect: "1:2"`など）の中で`transform`をかけた図形は、診断なしに描かれなかった（2026-10-31）。すすき・尾花は正方形の箱の中ほどに立たせた。
+- **画材と太さ（歳時記 v3 / v4）。** 作例の定義は歳時記 v3 の語彙で書かれており、現行の歳時記 v4 でもそのまま読める。太さは`thinness`（`extra_fine`・`fine`・`thick`・`extra_thick`）で書く。`cycle`の表で画材を選ぶと、太さは表で運べない。
+- **物の箱の比率（履歴メモ）。** 2026-10-31 の作例作成当時は縦長の箱（`aspect: "1:2"`など）の中で`transform`をかけた図形が描かれない制約があったため、すすき・尾花は正方形の箱の中ほどに立たせた。Render Engine 97 以降は非正方形の `aspect` 箱にも対応している（詳細は [PLUGIN §3.10](../../../PLUGIN.ja.md)）。
 - **物の色は主の色。** 色の引数の無い物の語では、色の語が最も多い literal の色（すすきの穂と茎の灰）を替える。葉の緑のような差し色は残る。
 - **物と図形の数。** 物は作品の図形の指示（64まで）に1つと数え、中身は作品全体の雛形の節の数と線などの痕の数の上限に入る。数の多い物は並べる数を抑える。

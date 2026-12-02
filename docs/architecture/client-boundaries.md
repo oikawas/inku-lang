@@ -3,113 +3,113 @@
 ## Different responsibilities
 
 ```mermaid
-flowchart TB
+flowchart LR
     USER["Author"]
-    WEB["Web\nSvelteKit UI"]
-    CLI["CLI\nHTTP client + bench instrument"]
-    ANDROID["Android\nKotlin UI + host"]
-    MACOS["Apple (macOS / iPad / iPhone)\nSwiftUI + host"]
-    API["Public Server HTTP API"]
-    SERVER_HOST["Server pipeline host\nPython"]
-    ANDROID_HOST["Android pipeline host\nKotlin + JNI"]
-    MACOS_HOST["Apple pipeline host\nSwift + UniFFI"]
-    CORE["Shared Rust core\npipeline + compiler + renderer\n+ provider wire + refinement rules + display"]
-    SERVER_DB[("Server DB")]
-    ROOM[("Room DB")]
-    GRDB[("GRDB")]
+
+    subgraph SERVER_CLIENTS["Server-backed clients (over HTTP)"]
+        WEB["Web\nSvelteKit UI"]
+        CLI["CLI\nHTTP client + bench instrument"]
+        API["Public Server HTTP API"]
+        SERVER_HOST["Server host\nPython + inku_render wheel"]
+        SERVER_DB[("Canonical SQLite\n(v10)")]
+    end
+
+    subgraph DEVICE_CLIENTS["Standalone device clients (no Server needed)"]
+        ANDROID["Android\nKotlin UI + host + JNI"]
+        ROOM[("Room DB\n(v18)")]
+        APPLE["Apple (macOS / iPad / iPhone)\nSwiftUI + InkuHost + UniFFI"]
+        GRDB[("GRDB\n(v13)")]
+    end
+
+    subgraph SHARED["Shared Rust core (11 crates)"]
+        CORE["inku-app-logic + inku-pipeline\n+ inku-ddl + inku-render\n+ inku-display + inku-svg-raster"]
+    end
+
+    LLM["LLM providers\n(Cloud APIs / ChatGPT / local LLMs)"]
 
     USER --> WEB
     USER --> CLI
     USER --> ANDROID
-    USER --> MACOS
+    USER --> APPLE
+
     WEB -->|"HTTP"| API
     CLI -->|"HTTP only"| API
     API --> SERVER_HOST
-    SERVER_HOST -->|"native wheel"| CORE
-    ANDROID --> ANDROID_HOST
-    ANDROID_HOST -->|"JNI"| CORE
-    MACOS --> MACOS_HOST
-    MACOS_HOST -->|"UniFFI"| CORE
     SERVER_HOST --> SERVER_DB
-    ANDROID_HOST --> ROOM
-    MACOS_HOST --> GRDB
+    SERVER_HOST -->|"native wheel"| CORE
+    SERVER_HOST --> LLM
+
+    ANDROID --> ROOM
+    ANDROID -->|"JNI"| CORE
+    ANDROID --> LLM
+
+    APPLE --> GRDB
+    APPLE -->|"UniFFI"| CORE
+    APPLE --> LLM
 ```
 
-Web is the reference UI for Server works. The CLI measures the public API. Android and Apple (macOS / iPad / iPhone) are hosts that run every stage on the device. The same shared Rust core makes every decision about meaning from the description to the SVG, owns the rules of saved-work refinements, and builds provider request bodies and reads their answers on the Server, Android and Apple alike; the hosts hold only provider transport, persistence, and UI. There is no ordinary Android or Apple path that calls the Server API as its pipeline. Works written from an image are available on Server, Web, the CLI, Android and Apple apps.
+Web is the reference UI for Server works. The CLI measures the public API. Android and Apple (macOS / iPad / iPhone) are hosts that run every stage on the device. The same shared Rust core makes every decision about meaning from the description to the SVG, owns shared defaults and application rules (`inku-app-logic`), owns saved-work refinement rules, and builds provider request bodies and reads their answers (`provider_wire`) on the Server, Android, and Apple alike; the hosts hold only provider transport, persistence, and UI. There is no ordinary Android or Apple path that calls the Server API as its pipeline. Drawing in words, drawing with a plan, drawing from an image, and direct DDL editing all pass through the same shared core on every host.
 
 ## Web internals
 
 ```mermaid
-flowchart TB
-    PAGE["+page.svelte\nroute lifecycle, shell state, and owner wiring"]
-    SESSION["features/session/state.svelte.ts\nlogin, profile, actor, and member preferences"]
-    WORK["features/work/state.svelte.ts\nsingle-work input, submit/replay/stop, result, timers, and tokens"]
-    BATCH["features/batch/state.svelte.ts\nbatch descriptions, resume/retry, run identity, and progress"]
-    DEMO["features/demo/state.svelte.ts\ndemo settings, repetition, run identity, and current result"]
-    RUN["features/run/current-work.ts\nstateless one-Paint operation and stream projection"]
-    PIPELINE_CTRL["features/pipeline/{controller,api,diagnostics}.ts\nview of shared-pipeline executions, forwarding of author commands, diagnostics display"]
-    HISTORY["features/history/*\nroute-instance browsing, lineage, mutations, and stateless work actions"]
-    VIEWPORT["features/canvas/viewport-state.svelte.ts\nroute-instance zoom, fit, pan, and input handling"]
-    REFINE_SESSION["features/canvas/refinement-session.svelte.ts\nbusy, cancellation, progress, and candidates"]
-    REFINE_COORD["features/canvas/refinement-coordinator.svelte.ts\ntarget identity, fan-out, adoption, and save orchestration"]
-    REFINE_OPS["features/canvas/{refinement-fanout,refinement-actions}.ts\nstateless refinement operations"]
-    SETTINGS["features/settings/state.svelte.ts\ntyped aggregate"]
-    SETTINGS_SLICES["features/settings/{navigation-state,server-administration,model-administration,user-administration}.svelte.ts\nroute-instance Settings owners"]
-    COMPONENTS["components/\nroute-facing input, history, lineage, and modal shells"]
-    CANVAS_PANEL["CanvasPanel.svelte\nCanvas tab and overlay composition"]
-    CANVAS_ART["CanvasArtworkWorkspace.svelte\ncurrent work, controls, export, and zoom view"]
-    CANVAS_REFINE["CanvasRefinementWorkspace.svelte\nstateless refinement shell"]
-    REFINE_VIEWS["Refinement{Adjust,ModelCompare,LanguageCompare}View.svelte\ncapability-local focused views"]
-    SETTINGS_MODAL["SettingsModal.svelte\nSettings tab composition"]
-    SETTINGS_VIEWS["features/settings/*Settings.svelte\nselection, model, plugin, export, appearance, database, runtime, limits, and users"]
-    TRANSPORT["transport/api-fetch.ts\nauthenticated HTTP transport"]
-    REGISTRIES["persisted-settings.ts / user-settings.ts / render-payload.ts"]
-    LOCAL[("localStorage / IndexedDB")]
-    API["Server API"]
+flowchart LR
+    subgraph SHELL["Route shell"]
+        PAGE["+page.svelte\nlifecycle, shell state, owner wiring"]
+    end
 
-    PAGE -->|"construct once"| SESSION
-    PAGE -->|"construct once"| WORK
-    PAGE -->|"construct once"| BATCH
-    PAGE -->|"construct once"| DEMO
-    PAGE -->|"construct once"| REFINE_COORD
-    PAGE -->|"construct once"| SETTINGS
-    PAGE -->|"construct once"| HISTORY
-    PAGE -->|"construct once"| VIEWPORT
-    PAGE --> COMPONENTS
+    subgraph OWNERS["Route-instance domain owners (constructed once)"]
+        SESSION["session/state.svelte.ts\nauth, profile, member prefs"]
+        WORK["work/state.svelte.ts\nsingle-work input, submit/replay/stop, image tab"]
+        PIPE_RUN["pipeline/{controller,api,diagnostics}.ts\n+ run/current-work.ts"]
+        BATCH_DEMO["batch/state.svelte.ts\n+ demo/state.svelte.ts"]
+        HISTORY["history/* + library/* + work-title/*\nbrowsing, lineage, mutations, stateless actions"]
+        CANVAS_OWN["canvas/{viewport,refinement-session,\nrefinement-coordinator,refinement-fanout,refinement-actions}"]
+        SETTINGS["settings/state.svelte.ts\naggregate + 5 slices\n(navigation / server / model / user / chatgpt)"]
+    end
 
-    WORK -->|"description, DDL, approve, decline, fork"| PIPELINE_CTRL
-    WORK -->|"resolved defaults + named capabilities"| RUN
-    WORK -->|"one-work Paint + focused callbacks"| BATCH
-    WORK -->|"one-work Paint + focused callbacks"| DEMO
-    WORK -->|"selection, refresh, and lineage capabilities"| HISTORY
-    WORK -->|"fit requests"| VIEWPORT
-    WORK --> REFINE_SESSION
-    REFINE_COORD -->|"typed Work subset"| WORK
-    REFINE_COORD --> REFINE_SESSION
-    REFINE_COORD --> REFINE_OPS
-    REFINE_COORD -->|"save, reseat, and parent capabilities"| HISTORY
-    REFINE_COORD -->|"fit capability"| VIEWPORT
+    subgraph VIEWS["Focused views and auxiliary features"]
+        CANVAS_UI["CanvasPanel.svelte\n→ ArtworkWorkspace / GenerationInfo\n/ PresentationOverlay / RefinementWorkspace"]
+        REFINE_VIEWS["7 refinement views\nAdjust / Place / ColorCatalog / Ground\n/ Tool / ModelCompare / Composition"]
+        SETTINGS_UI["SettingsModal.svelte\n→ 13 focused settings views"]
+        AUX_FEATS["Auxiliary features\nddl-editor (CodeMirror 6) / experimental-3d\ncomposition-record / image-provenance / export"]
+    end
 
-    SETTINGS --> SETTINGS_SLICES
-    SETTINGS_SLICES --> TRANSPORT
+    subgraph IO["Transport and browser storage"]
+        TRANSPORT["transport/api-fetch.ts\nauthenticated HTTP transport"]
+        REGISTRIES["persisted-settings / user-settings\n/ render-payload"]
+        LOCAL[("localStorage / IndexedDB")]
+        API["Server API"]
+    end
+
+    PAGE --> SESSION
+    PAGE --> WORK
+    PAGE --> BATCH_DEMO
+    PAGE --> HISTORY
+    PAGE --> CANVAS_OWN
+    PAGE --> SETTINGS
+    PAGE --> CANVAS_UI
+    PAGE --> SETTINGS_UI
+    PAGE --> AUX_FEATS
+
+    WORK --> PIPE_RUN
+    WORK --> BATCH_DEMO
+    WORK --> HISTORY
+    WORK --> CANVAS_OWN
+    CANVAS_OWN --> HISTORY
+
+    CANVAS_UI --> REFINE_VIEWS
+    CANVAS_UI --> CANVAS_OWN
+    SETTINGS_UI --> SETTINGS
+
     SESSION --> TRANSPORT
-    RUN --> TRANSPORT
-    PIPELINE_CTRL --> TRANSPORT
+    PIPE_RUN --> TRANSPORT
     HISTORY --> TRANSPORT
-    REFINE_COORD --> TRANSPORT
-
-    COMPONENTS --> CANVAS_PANEL
-    CANVAS_PANEL --> CANVAS_ART
-    CANVAS_PANEL --> CANVAS_REFINE
-    CANVAS_REFINE --> REFINE_VIEWS
-    CANVAS_PANEL -->|"typed owners and named callbacks"| REFINE_SESSION
-    COMPONENTS --> SETTINGS_MODAL
-    SETTINGS_MODAL --> SETTINGS_VIEWS
-    SETTINGS_VIEWS -->|"typed Settings slices"| SETTINGS
-
+    CANVAS_OWN --> TRANSPORT
+    SETTINGS --> TRANSPORT
+    TRANSPORT --> API
     REGISTRIES --> LOCAL
     REGISTRIES --> API
-    TRANSPORT --> API
 ```
 
 ## Web state and persistence
@@ -135,9 +135,10 @@ flowchart TB
 | Canvas current-work focused view | Current work, corner controls, status marks, navigation, export, caption, empty motif, and zoom presentation | `CanvasArtworkWorkspace.svelte` receives typed display props and the one `CanvasViewportState`; `CanvasPanel` retains tab/overlay composition and shared work selection |
 | Canvas generation-information focused view | Details, prompts, and score tabs; recorded-work presentation; and drawer-local scroll elements | `CanvasGenerationInfo.svelte` renders typed display props. `CanvasPanel` owns open/close, outside/Escape handling, per-tab scroll memory, and the shared SVG measurement |
 | Canvas presentation focused view | Fullscreen work image, caption, and navigation, star, caption, and close controls | `CanvasPresentationOverlay.svelte` renders a minimal work mark plus typed display props and callbacks. `CanvasPanel` owns open state, the toolbar, Escape, the current work, and mutations |
-| Canvas refinement workspace focused views | Stateless workspace shell plus adjust, model-comparison, and language-comparison views | `CanvasRefinementWorkspace.svelte` composes three capability-local views. Each view receives only its own typed state/actions; shared styles remain one feature stylesheet |
-| Route-instance Settings aggregate and slices | Navigation/detail, Server/plugin operations, model-provider operations, and user/group operations | `createSettingsController` composes four route-instance slices once. The aggregate is the only domain entry point and mirrors no slice state |
-| Focused Settings views | Model selection/administration, plugin administration, export, appearance, database, runtime, limits, and users | `SettingsModal.svelte` is a tab shell. Each focused view owns only its local drafts and markup and receives a typed sub-capability rather than the whole aggregate |
+| Canvas refinement workspace focused views | Stateless workspace shell plus 7 capability-local views (`Adjust`, `Place`, `ColorCatalog`, `Ground`, `Tool`, `ModelCompare`, `Composition`) | `CanvasRefinementWorkspace.svelte` composes 7 capability-local views (the old `RefinementLanguageCompareView.svelte` was removed). Each view receives only its own typed state/actions; shared styles remain one feature stylesheet |
+| Route-instance Settings aggregate and slices | Navigation/detail, Server/plugin operations, model-provider operations, user/group operations, and personal ChatGPT connection (`chatgpt.svelte.ts`) | `createSettingsController` composes 5 route-instance slices once. The aggregate is the only domain entry point and mirrors no slice state |
+| Focused Settings views | Model selection/administration, ChatGPT, draw defaults, image settings, plugin administration, export and clipboard export, appearance, database, runtime, limits, and users (13 views) | `SettingsModal.svelte` is a tab shell. Each focused view owns only its local drafts and markup and receives a typed sub-capability rather than the whole aggregate |
+| Auxiliary feature modules | DDL editor (`features/ddl-editor/`, CodeMirror 6), experimental 3D view (`features/experimental-3d/`), composition record (`features/composition-record/`), work title (`features/work-title/`), image provenance (`features/image-provenance/`), fullscreen Library (`features/library/`), export (`features/export/`) | Keep feature-scoped state and transformations isolated without bloating the route shell |
 | localStorage | UI language, Settings detail level, Lift the stroke limit (`wild`), batch retry, result log, export and orientation settings | Browser-local |
 | IndexedDB | File System Access folder handle | Needs structured clone, outside localStorage |
 | User Server settings | Catalog and model-inspection `model_settings` slices | Per login user through `user-settings.ts` |
@@ -146,7 +147,7 @@ flowchart TB
 
 `+page.svelte` is now the route composition shell: it constructs route-instance owners once, keeps top-level lifecycle, authenticated switching, modal/view visibility, build presentation, and short cross-owner projections, and wires named capabilities. `features/work/state.svelte.ts` owns current single-work state plus submit/replay/stop; `features/batch/state.svelte.ts` and `features/demo/state.svelte.ts` own their asynchronous run lifecycles. Work lends each owner only one-work Paint and focused callbacks. `features/run/current-work.ts` remains the stateless one-Paint operation. `features/session/state.svelte.ts` owns authentication and member preferences. `features/canvas/refinement-coordinator.svelte.ts` owns target identity and refinement orchestration while reusing the existing session and stateless action modules.
 
-The connection to the shared pipeline on 2026-09-13 added `features/pipeline/`. `PipelineController` represents a Server-owned execution as one browser tab sees it: it starts with `POST /api/pipeline/variations` and re-reads the saved view until the execution settles. DDL edits are sent from `DdlEditorDialog`; depending on the selected work, they become a fork from the history link (a work saved through the shared pipeline), `legacy/{id}/fork` (an older work), `author-ddl` (an active variation), or otherwise a new direct-DDL variation. `PipelineStatus` shows a completion proposal next to the saved DDL and sends only the author's approval or decline to `/executions/{id}/commands`; the same `PipelineStatus` shows that revision's diagnostics. Selecting a saved work maps a work saved through the shared pipeline to its variation through the history link, and any other work to `/legacy/{id}` as an older work. A pending, failed, or stale selection is never treated as a new work. `diagnostics.ts` displays diagnostics in six channels: upstream, downstream, resource, relation, renderer, and catalog. On the image tab (2026-10-24), Work deposits the image through `POST /api/pipeline/images` and starts a `kind: image` variation with `PipelineController.fromImage`. The experimental 3D view lives in `features/experimental-3d/`. Autonomous refinement and juxtaposition left the Web on 2026-11-13; `features/history/ai-move.ts` shows the move record of earlier autonomous-refinement children in the lineage card's details.
+The connection to the shared pipeline on 2026-09-13 added `features/pipeline/`. `PipelineController` represents a Server-owned execution as one browser tab sees it: it starts with `POST /api/pipeline/variations` and re-reads the saved view until the execution settles. DDL edits are sent from `DdlEditorDialog` (CodeMirror 6 under `features/ddl-editor/`); depending on the selected work, they become a fork from the history link (a work saved through the shared pipeline), `legacy/{id}/fork` (an older work), `author-ddl` (an active variation), or otherwise a new direct-DDL variation. `PipelineStatus` shows a completion proposal next to the saved DDL and sends only the author's approval or decline to `/executions/{id}/commands`; the same `PipelineStatus` shows that revision's diagnostics. Selecting a saved work maps a work saved through the shared pipeline to its variation through the history link, and any other work to `/legacy/{id}` as an older work. A pending, failed, or stale selection is never treated as a new work. `diagnostics.ts` displays diagnostics in six channels: upstream, downstream, resource, relation, renderer, and catalog. On the image tab (2026-10-24), Work deposits the image through `POST /api/pipeline/images` and starts a `kind: image` variation with `PipelineController.fromImage`. The experimental 3D view lives in `features/experimental-3d/`. Autonomous refinement and juxtaposition left the Web on 2026-11-13; `features/history/ai-move.ts` shows the move record of earlier autonomous-refinement children in the lineage card's details.
 
 The following Stage 5-7 paragraphs record the boundary after each historical cut. The Stage 10 paragraph and ownership table above describe the current converged boundary.
 
@@ -178,22 +179,22 @@ Stage 7B makes `CanvasPresentationOverlay.svelte` own the fullscreen work image,
 
 Stage 7C makes `CanvasRefinementWorkspace.svelte` own the backdrop, shell, adjust and candidate presentation, model and language comparison presentation, and refinement-only styles. `CanvasPanel` retains output/view/open state, refinement-kind persistence and DDL-origin correction, amplitude and touch-word ownership, Escape/close, the current work image URL, and all operations. The focused view receives the existing typed refinement-session and model-inspection owners plus resolved display props and named callbacks; it adds no mutable owner or transport.
 
-Stage 10 converges the five high-change Web surfaces by responsibility rather than size. The refinement workspace has three focused views under one stateless shell; Canvas current-work presentation has one focused workspace; Settings state is four internal route-instance slices behind one aggregate; Settings presentation is a tab shell over focused views; and the route delegates Session, Work, and Refinement workflows to one owner each. The split introduces no forwarding-only layer, copied rune state, request, serialization, polling, or additional await boundary.
+Stage 10 converges the five high-change Web surfaces by responsibility rather than size. The refinement workspace has capability-local views (currently 7) under one stateless shell; Canvas current-work presentation has one focused workspace; Settings state is route-instance slices (currently 5) behind one aggregate; Settings presentation is a tab shell over focused views (currently 13); and the route delegates Session, Work, and Refinement workflows to one owner each. The split introduces no forwarding-only layer, copied rune state, request, serialization, polling, or additional await boundary.
 
-The Settings aggregate in `features/settings/state.svelte.ts` constructs navigation, Server, model-provider, and user/group slices once. The page supplies the signed-in actor and named external loaders. `SettingsModal.svelte` now performs only modal/tab composition and passes typed sub-capabilities to focused views. Account/password, API-key, plugin, export, and appearance drafts remain only in the focused view that renders them. Secret values cross only their existing operation boundary and are not copied into aggregate state, confirmation, or error output.
+The Settings aggregate in `features/settings/state.svelte.ts` constructs navigation, Server, model-provider, user/group, and personal ChatGPT slices once. The page supplies the signed-in actor and named external loaders. `SettingsModal.svelte` now performs only modal/tab composition and passes typed sub-capabilities to focused views. Account/password, API-key, plugin, export, and appearance drafts remain only in the focused view that renders them. Secret values cross only their existing operation boundary and are not copied into aggregate state, confirmation, or error output.
 
 ## CLI boundary
 
 - `ApiClient` uses `urllib.request` for `/api/*` and `/health`.
 - Runtime code does not import `inku_server`. Shared `inku_analysis` is used for rasterization/analysis, not to bypass the Server pipeline.
-- Natural-language `paint`/`batch` uses `/api/paint`; DDL mode uses `/api/compose`; history persistence uses `/api/history`. Both go through the shared pipeline inside the Server and receive 409 with the current view when a completion proposal needs approval. Painting from an image (`paint --image`) deposits the image through `/api/pipeline/images`, starts with `/api/pipeline/variations` (`kind: image`), and asks for the performance through `/api/pipeline/executions/{id}/commands`. Exporting a work's DDL uses `/api/pipeline/history/{id}/ddl-export`.
+- Natural-language `paint`/`batch` uses `/api/paint`; DDL mode uses `/api/compose`; history persistence uses `/api/history`. Both go through the shared pipeline inside the Server and receive 409 with the current view when a completion proposal needs approval. Painting from an image (`paint --image`) deposits the image through `/api/pipeline/images`, starts with `/api/pipeline/variations` (`kind: image`), and asks for the performance through `/api/pipeline/executions/{id}/commands`. Exporting a work's DDL uses `/api/pipeline/history/{id}/ddl-export`, and plugin validation/preview uses `plugin --base-url ... validate|preview`.
 - `test_cli_sender_census.py` treats the CLI as the functional sender.
 
 ## Android boundary
 
-- Flow: `InkuRepository` → `AndroidWorkPipeline` → `SharedAuthoringPipeline` / `SharedPipelineHost` → `NativePipelineBridge` (JNI) → shared `inku-pipeline` / `inku-ddl` / `inku-render` → Room.
+- Flow: `InkuRepository` → `AndroidWorkPipeline` → `SharedAuthoringPipeline` / `SharedPipelineHost` → `NativePipelineBridge` (JNI) → shared `inku-app-logic` / `inku-pipeline` / `inku-ddl` / `inku-render` / `inku-display` / `inku-svg-raster` → Room (schema v18).
 - `SharedPipelineHost` serializes the calls for one execution and performs the effects the core returns. `SingleAttemptModelEffectProvider` sends each provider effect once; retry, fallback, and response judgment stay in Rust. `RoomSharedPipelineStore` holds the CAS save of visible DDL and authority, action acknowledgments, and execution snapshots.
-- `RoutingModelProvider` selects local LiteRT-LM, Gemini, Anthropic, or an OpenAI-compatible remote provider. Android calls the shared core's `provider_wire` (`inku.provider-wire.v1`) through JNI for pipeline and text request bodies and response parsing, including temperature, thinking, schema conversion, output limits and refusal redaction. Kotlin adds the key and owns HTTP, rate limits and observations. LiteRT-LM stays on the host. Since 2026-10-17, the Sign in with ChatGPT request bodies, SSE reading, failure classes and personal model-list reading use the same `provider_wire` (since 2026-11-15 as `sign_in_request` and the like with `service: "chatgpt"`; the core refuses the old `chatgpt_*` names).
+- `RoutingModelProvider` selects local LiteRT-LM (Gemma models, With a plan only), Gemini, Anthropic, or an OpenAI-compatible remote provider. Android calls the shared core's `provider_wire` (`inku.provider-wire.v1`) through JNI for pipeline and text request bodies and response parsing, including temperature, thinking, schema conversion, output limits and refusal redaction. Kotlin adds the key and owns HTTP, rate limits and observations. LiteRT-LM stays on the host. Since 2026-10-17, the Sign in with ChatGPT request bodies, SSE reading, failure classes and personal model-list reading use the same `provider_wire` (since 2026-11-15 as `sign_in_request` and the like with `service: "chatgpt"`; the core refuses the old `chatgpt_*` names).
 - On-device Vision models do not read composition (the author's decision, 2026-10-17). `composition.read` is `!isLocalVisionModel(modelId)` and stays true for external providers. This intentionally differs from Server's always-true setting; provider resolution remains aligned with Server.
 - Replay of a saved Score uses `renderSaved` under the restored resource policy. Only the device-only legacy 9:5 format uses `AndroidRenderHost` (the JNI `render`).
 - Engine identity and renderer reference come from the packaged Rust core; Kotlin keeps no version literal.
@@ -201,15 +202,19 @@ The Settings aggregate in `features/settings/state.svelte.ts` constructs navigat
 - Description runs go through the laws stage (`choose_laws`) and the color stage (`choose_colors`) after the composition reading, as on the Server (since 2026-10-21). Autonomous refinement and juxtaposition were removed from all apps on 2026-11-13. Old work records remain readable.
 - Description identity `dh1`, render identity `rh3`, canonical JSON, and instruction-language normalization/detection call the shared core through `NativePipelineBridge` (JNI). Kotlin holds no copy of these rules; lineage canonical JSON uses the same entry point.
 - Saved-work touch, ground and color-arrangement options and replacements delegate to shared-core `inku.saved-variants.v1` through JNI `savedVariants`. Kotlin transports and saves JSON with large integers intact and holds no rule copy. A color child saves the core's `{color_arrangement_index, catalog_id}`.
+- Android does not permanently install user plugins; it resolves bundled definitions temporarily when loading a DDL file (the bundled `Nature.leaves` plugin is available). It also includes the 3D viewer, work backups, and launching the image tab from the standard camera.
 - Kotlin owns the UI, provider settings and transport, camera image preparation and the on-device local LLM, host options, Room/history, and JSON transport to the core. No migration rewrites stored hashes. The old Kotlin Stage 1 / 1.5 / 2 and Score coerce are retired, with no runtime fallback.
 
 ## Apple boundary (macOS / iPad / iPhone)
 
-- Flow: `apple/Sources/InkuMac/` (macOS) and `apple/Sources/InkuIOS/` (iPad / iPhone) SwiftUI apps → `PipelineHost.swift` (`InkuHost`) → UniFFI (an XCFramework) → shared `inku-pipeline` / `inku-ddl` / `inku-render` / `inku-display` / `inku-app-logic` → GRDB (`InkuPersistence`). It never calls the Server API.
-- Work identity (`dh1`, `rh3`, canonical JSON), instruction language, description labels, saved-work touches, ground and color arrangement (`inku.saved-variants.v1`), and provider request bodies with the Sign in with ChatGPT requests, SSE and failure classes (`inku.provider-wire.v1`) call the shared core through UniFFI. Swift copies none of these rules.
-- Description runs carry the laws stage and the color stage after the composition reading (as the Server's default). Works written from an image also run on the device host.
+- Four Swift packages (`Packages/InkuCore`, `Packages/InkuHost`, `Packages/InkuPersistence`, `Packages/InkuExport`) sit beneath the shared UI (`Sources/InkuUI`), launched by platform shells (`Sources/InkuMac` for macOS and `Sources/InkuIOS` for iPad / iPhone).
+- Execution flow: `SwiftUI (InkuUI)` → `PipelineHost.swift` (`InkuHost`) → UniFFI (`InkuCore` XCFramework) → shared `inku-app-logic` / `inku-pipeline` / `inku-ddl` / `inku-render` / `inku-display` / `inku-svg-raster` → GRDB (`InkuPersistence`, schema v13). It runs entirely on the device and never calls the Server API.
+- Provider transport is owned by `InkuHost` using `URLSession` and Keychain (for API keys and OAuth tokens), supporting OpenAI, Sign in with ChatGPT, Anthropic, Gemini, Ollama, LM Studio, and MLX. Request-body construction, SSE reading, and failure classification all delegate through UniFFI to the shared core's `provider_wire` (`inku.provider-wire.v1`).
+- Work identity (`dh1`, `rh3`, canonical JSON), instruction language, description labels, saved-work touches, ground and color arrangement (`inku.saved-variants.v1`), shipping defaults and limits (`shipping_defaults.rs`), and Work pack (`.inku`) rules all call the shared core through UniFFI. Swift copies none of these rules.
+- Description runs support both In words and With a plan, including composition reading, laws, and colors (matching the Server defaults). Works written from an image also run on the device host.
 - Ordinary screen display uses Skia from `inku-display`. On macOS with Apple silicon only, zoomed windows start `inku-display-gpu` as a separate process and pass window requests and pixels through its standard input and output (a GPU driver that ends that process does not end the app; the 100% picture stays on the CPU).
-- Swift owns the UI, provider settings and transport (URLSession, Keychain), GRDB persistence, host options, and the OS lifecycle. The Apple apps' version (`apple/VERSION` = `1.1.6`, `apple/BUILD_NUMBER` = `22`) is numbered apart from Server/Web.
+- `InkuExport` handles SVG (`display`, `editable`, `compat`, and `live` profiles), PNG, cards, animations, and Work pack (`.inku`) export/import. macOS additionally supports installing and managing v2 plugin packages (JSON / zip) and bundling the Web-registered 3D viewer (`Sources/InkuUI/Resources/ddl3d`).
+- Swift owns the UI, provider settings and transport (URLSession, Keychain), GRDB persistence and SQLite Backup API backups, host options, and the OS lifecycle. The Apple apps' version (`apple/VERSION` = `1.1.6`, `apple/BUILD_NUMBER` = `22`) is numbered apart from Server/Web.
 
 ## Language and UI sources
 

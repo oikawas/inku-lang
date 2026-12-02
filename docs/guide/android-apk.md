@@ -16,13 +16,13 @@ Open the APK on your phone and, if required, allow installation of unknown apps 
 
 For Sign in with ChatGPT, complete personal authorization in Chrome from the Sign in with ChatGPT settings and acknowledge the usage notice. In Model settings, fetch your personal catalog, publish and save the models you want to use, then select a drawing model. Available models and limits depend on your plan. API-key providers remain available.
 
-For an on-device Gemma model, accept its license and download it separately. On Pixel 9, Gemma 4 E2B assigns locations even to layers whose description gives no location, so on-device composition reading is disabled. Its output is not guaranteed to match cloud models.
+For an on-device Gemma model, accept its license and download it separately. On-device Gemma models support "With a plan" only, and on Pixel 9 Gemma 4 E2B assigns locations even to layers whose description gives no location, so on-device composition reading is disabled. Its output is not guaranteed to match cloud models.
 
 Works are stored on the device. This guide describes distribution with the new public signing key; it does not claim acceptance on every device or model.
 
 ## Build a public APK from source
 
-Prepare Java 21, Python 3.11 or newer, Android SDK 36, NDK 29.0.14206865, the pinned Rust toolchain and Android target. Use clean source with finalized Android version and Build values.
+Prepare Java 21, Python 3.11 or newer, Android SDK 36, NDK 29.0.14206865, the pinned Rust toolchain, and the Android target (`aarch64-linux-android`). Use clean source with finalized Android version and Build values.
 
 ```sh
 cd android
@@ -30,6 +30,6 @@ rustup component add rust-docs --toolchain 1.99.1
 ./gradlew :app:assembleRelease -PinkuAndroidReproducibleRelease=true
 ```
 
-This option uses the finalized `android/BUILD_NUMBER` without changing it. Ordinary debug and development packaging keep their automatic Build increment. The release resolves its runtime dependencies and bundles upstream LICENSE and NOTICE files, including LiteRT-LM's complete JNI notices, together with the Rust dependency and standard-library license inventories. The pinned toolchain's standard-library copyright information requires `rust-docs`.
+This option uses the finalized `android/BUILD_NUMBER` without changing it. Ordinary debug and development packaging keep their automatic Build increment. The release resolves its runtime dependencies and bundles upstream LICENSE and NOTICE files (including LiteRT-LM's complete JNI notices, Skia, and resvg), together with the Rust dependency and standard-library license inventories. The pinned toolchain's standard-library copyright information requires `rust-docs`.
 
 Align the unsigned APK with the SDK's `zipalign`, then sign it with `apksigner` using a dedicated distribution key stored outside Git. Never put the private key or password in source, build logs or GitHub. Keep the key secure: future updates need it. Before publishing, verify the signature, non-debuggable flag, version and Build, arm64 native libraries and bundled notices.

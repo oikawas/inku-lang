@@ -135,6 +135,8 @@ export const en: LangPack = {
 		subscription_sharing_user_unavailable: 'The account could not be checked. Try again later.',
 		chatgpt_transport_unavailable: 'The ChatGPT connection was interrupted. Try again later.',
 		chatgpt_transport_timeout: 'ChatGPT did not answer within the time limit. Try again later.',
+		chatgpt_response_failed: "ChatGPT's response failed partway. Please try again.",
+		subscription_sharing_invalid_user: "This account can't use the ChatGPT plan here. Please sign in again.",
 		chatgpt_response_invalid: 'The ChatGPT response could not be used as drawing data. A protocol diagnosis is needed.',
 		chatgpt_response_too_large: 'The ChatGPT response could not be used as drawing data. A protocol diagnosis is needed.',
 		chatgpt_response_incomplete: 'The response did not finish. Partial output was discarded.',

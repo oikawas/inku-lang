@@ -8,6 +8,7 @@ import app.inku.mobile.data.db.LineageNodeEntity
 import app.inku.mobile.data.db.PipelineHistoryLinkEntity
 import app.inku.mobile.data.db.VariationAuthorityEntity
 import app.inku.mobile.data.db.WorkAnnotationEntity
+import app.inku.mobile.data.db.SavedContextStorage
 import app.inku.mobile.data.db.insert
 import app.inku.mobile.data.db.normalizeAnnotationNote
 import app.inku.mobile.pipeline.AndroidWorkPipeline
@@ -23,7 +24,11 @@ internal class WorkPackImport(private val database: InkuDatabase) {
         applyWorkPack(pack, pack.planFor(database), object : WorkPackSink {
             override suspend fun history(item: HistoryItemEntity) = database.historyDao().insert(item)
             override suspend fun authority(item: VariationAuthorityEntity) = database.sharedPipelineDao().insertAuthority(item)
-            override suspend fun link(item: PipelineHistoryLinkEntity) = database.sharedPipelineDao().insertHistoryLink(item)
+            override suspend fun link(item: PipelineHistoryLinkEntity) {
+                val answer = SavedContextStorage.compact(item.forkContextBytes.decodeToString())
+                database.sharedPipelineDao().insertHistoryLink(SavedContextStorage.storageLink(item, answer))
+                SavedContextStorage.writeBodies(database.openHelper.writableDatabase, item.ownerId, item.historyId, answer.getJSONArray("bodies"))
+            }
             override suspend fun node(item: LineageNodeEntity) = database.lineageDao().insertNode(item)
             override suspend fun edge(item: LineageEdgeEntity) = database.lineageDao().insertEdge(item)
             override suspend fun annotation(item: WorkAnnotationEntity) = database.workAnnotationDao().upsert(item)

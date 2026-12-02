@@ -22,6 +22,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         VariationAuthorityActionEntity::class,
         PipelineExecutionEntity::class,
         PipelineHistoryLinkEntity::class,
+        SavedContextBodyEntity::class,
+        SavedContextBodyRefEntity::class,
         WorkAnnotationEntity::class,
     ],
     version = InkuDatabase.SCHEMA_VERSION,
@@ -39,7 +41,7 @@ abstract class InkuDatabase : RoomDatabase() {
     abstract fun workAnnotationDao(): WorkAnnotationDao
 
     companion object {
-        const val SCHEMA_VERSION = 18
+        const val SCHEMA_VERSION = 19
         internal const val DB_NAME = "inku.sqlite"
 
         val MIGRATION_12_13: Migration = HistoryDdlNullableMigration
@@ -47,6 +49,9 @@ abstract class InkuDatabase : RoomDatabase() {
         val MIGRATION_14_15: Migration = HistoryPayloadsMigration
         val MIGRATION_16_17: Migration = HistoryNullableIdentityMigration
         val MIGRATION_17_18: Migration = WorkAnnotationsMigration
+        val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) = SavedContextStorage.createTables(db)
+        }
         val MIGRATION_15_16 = object : Migration(15, 16) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `history_items` ADD COLUMN `draw_route` TEXT")
@@ -186,7 +191,7 @@ abstract class InkuDatabase : RoomDatabase() {
                 InkuDatabase::class.java,
                 databaseName,
             ).openHelperFactory(LargeRowOpenHelperFactory())
-                .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
+                .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19)
                 .addCallback(FRESH_SCHEMA_CALLBACK).build()
         }
     }

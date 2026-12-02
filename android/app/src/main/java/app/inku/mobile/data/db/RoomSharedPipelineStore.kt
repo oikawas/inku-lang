@@ -280,7 +280,7 @@ class RoomSharedPipelineStore(
             database.historyDao().insert(history)
             database.lineageDao().insertNode(lineage.node)
             lineage.edge?.let { database.lineageDao().insertEdge(it) }
-            dao.insertHistoryLink(link)
+            insertCompactedHistoryLink(link)
         }
     }
 
@@ -303,7 +303,8 @@ class RoomSharedPipelineStore(
             val sourceLink = dao.getHistoryLink(input.ownerId, input.sourceHistoryId)
                 ?: throw SharedPipelinePersistenceException("replay source is not managed history")
             if (dao.getAuthority(input.ownerId, sourceLink.variationId) == null) throw VariationNotFoundException()
-            val sourceContext = readSavedContext(sourceHistory, sourceLink)
+            val sourceRead = readSavedContext(sourceHistory, sourceLink)
+            val sourceContext = sourceRead.context
             require(history.normalizedDdl == sourceHistory.normalizedDdl) {
                 "replay source DDL changed"
             }
@@ -327,7 +328,7 @@ class RoomSharedPipelineStore(
                 .put("diagnostics", JSONObject(input.pipelineDiagnosticsJson))
             if (canvasFit) changes.put("canvas_format_id", history.canvasAspect).put("canvas_fit", "contain")
             val answer = SavedWorkCore.call(JSONObject().put("action", "derive")
-                .put("parent", sourceLink.forkContextBytes.toString(Charsets.UTF_8)).put("changes", changes))
+                .put("parent", sourceRead.bytes).put("changes", changes))
             val bytes = answer.getString("bytes").toByteArray(Charsets.UTF_8)
             val link = PipelineHistoryLinkEntity(
                 ownerId = input.ownerId,
@@ -341,7 +342,7 @@ class RoomSharedPipelineStore(
             database.historyDao().insert(history)
             database.lineageDao().insertNode(lineage.node)
             lineage.edge?.let { database.lineageDao().insertEdge(it) }
-            dao.insertHistoryLink(link)
+            insertCompactedHistoryLink(link)
         }
     }
 
@@ -389,7 +390,8 @@ class RoomSharedPipelineStore(
                 ?: throw SharedPipelinePersistenceException("tool parent was not found")
             val parentLink = dao.getHistoryLink(replay.ownerId, parent.id)
                 ?: throw SharedPipelinePersistenceException("tool parent is not managed")
-            val context = readSavedContext(parent, parentLink)
+            val parentRead = readSavedContext(parent, parentLink)
+            val context = parentRead.context
             require(parent.normalizedDdl == input.parentSource && history.normalizedDdl == input.verifiedSource)
             val verified = app.inku.mobile.data.refinement.ToolChangePlanner.render(
                 app.inku.mobile.data.refinement.ToolChangePlanner.source(
@@ -437,11 +439,11 @@ class RoomSharedPipelineStore(
             val changes = JSONObject().put("variation_id", variationId).put("source", source).put("authority", frozen)
                 .put("host", host).put("render", savedRender(history)).put("diagnostics", diagnostics)
             val answer = SavedWorkCore.call(JSONObject().put("action", "derive")
-                .put("parent", parentLink.forkContextBytes.toString(Charsets.UTF_8)).put("changes", changes))
+                .put("parent", parentRead.bytes).put("changes", changes))
             val bytes = answer.getString("bytes").toByteArray(Charsets.UTF_8)
             database.historyDao().insert(history)
             database.lineageDao().insertNode(lineage.node)
-            dao.insertHistoryLink(PipelineHistoryLinkEntity(
+            insertCompactedHistoryLink(PipelineHistoryLinkEntity(
                 ownerId = replay.ownerId, historyId = history.id, variationId = answer.getString("variation_id"),
                 revision = answer.getString("revision"), ddlDigest = answer.getString("ddl_digest"),
                 forkContextBytes = bytes, forkContextDigest = answer.getString("digest"),
@@ -461,7 +463,8 @@ class RoomSharedPipelineStore(
                 ?: throw SharedPipelinePersistenceException("ground parent was not found")
             val parentLink = dao.getHistoryLink(replay.ownerId, parent.id)
                 ?: throw SharedPipelinePersistenceException("ground parent is not managed")
-            val context = readSavedContext(parent, parentLink)
+            val parentRead = readSavedContext(parent, parentLink)
+            val context = parentRead.context
             val verified = app.inku.mobile.data.refinement.GroundVariants.render(
                 parent.scoreJson, parent.normalizedDdl.orEmpty(), input.material, parent.instructionLangResolved,
             )
@@ -513,11 +516,11 @@ class RoomSharedPipelineStore(
             val changes = JSONObject().put("variation_id", variationId).put("source", expectedDdl).put("authority", frozen)
                 .put("host", host).put("render", savedRender(history)).put("diagnostics", diagnostics)
             val answer = SavedWorkCore.call(JSONObject().put("action", "derive")
-                .put("parent", parentLink.forkContextBytes.toString(Charsets.UTF_8)).put("changes", changes))
+                .put("parent", parentRead.bytes).put("changes", changes))
             val bytes = answer.getString("bytes").toByteArray(Charsets.UTF_8)
             database.historyDao().insert(history)
             database.lineageDao().insertNode(lineage.node)
-            dao.insertHistoryLink(PipelineHistoryLinkEntity(
+            insertCompactedHistoryLink(PipelineHistoryLinkEntity(
                 ownerId = replay.ownerId, historyId = history.id, variationId = answer.getString("variation_id"),
                 revision = answer.getString("revision"), ddlDigest = answer.getString("ddl_digest"),
                 forkContextBytes = bytes, forkContextDigest = answer.getString("digest"),
@@ -539,7 +542,7 @@ class RoomSharedPipelineStore(
             return ManagedHistoryRead(history = history, authority = "legacy_unknown")
         }
         return try {
-            val context = readSavedContext(history, link)
+            val context = readSavedContext(history, link).context
             ManagedHistoryRead(
                 history = history,
                 authority = context.objectField("authority").stringField("authority"),
@@ -636,18 +639,24 @@ class RoomSharedPipelineStore(
     }
 
 
-    private fun readSavedContext(history: HistoryItemEntity, link: PipelineHistoryLinkEntity): JSONObject {
+    private suspend fun insertCompactedHistoryLink(link: PipelineHistoryLinkEntity) {
+        val answer = SavedContextStorage.compact(link.forkContextBytes.decodeToString())
+        dao.insertHistoryLink(SavedContextStorage.storageLink(link, answer))
+        SavedContextStorage.writeBodies(database.openHelper.writableDatabase, link.ownerId, link.historyId, answer.getJSONArray("bodies"))
+    }
+
+    private data class ReadSavedContext(val context: JSONObject, val bytes: String)
+
+    private fun readSavedContext(history: HistoryItemEntity, link: PipelineHistoryLinkEntity): ReadSavedContext {
         val expected = JSONObject().put("digest", link.forkContextDigest).put("variation_id", link.variationId)
             .put("revision", link.revision).put("ddl_digest", link.ddlDigest).put("ddl", history.normalizedDdl)
         return try {
-            val request = JSONObject().put("action", "read")
-                .put("bytes", link.forkContextBytes.toString(Charsets.UTF_8)).put("expected", expected)
-            runCatching { JSONObject(history.renderMetadataJson).optJSONObject("pipeline_diagnostics") }.getOrNull()
-                ?.let { request.put("diagnostics", it) }
-            val answer = SavedWorkCore.call(request)
-            answer.getJSONObject("context").also { context ->
+            val diagnostics = runCatching { JSONObject(history.renderMetadataJson).optJSONObject("pipeline_diagnostics") }.getOrNull()
+            val answer = SavedContextStorage.read(database.openHelper.readableDatabase, link, expected, diagnostics)
+            val context = answer.getJSONObject("context").also { context ->
                 answer.optJSONObject("diagnostics")?.let { context.put("diagnostics", it) }
             }
+            ReadSavedContext(context, SavedContextStorage.usableBytes(answer, link))
         } catch (error: SavedWorkException) {
             throw SharedPipelinePersistenceException(error.code)
         }

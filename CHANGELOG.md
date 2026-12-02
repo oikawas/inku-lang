@@ -12,6 +12,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Swift: saved works share plugin definitions to reduce duplicated saved context data.
 
+- Android: saved contexts share plugin definitions in Room 19; existing works are compacted after the v1 upgrade, and core restores the use form when reading them.
+
 - Swift: drawing logs now open even when they contain older execution records.
 
 - Android: saved-work facts, inherited records, and decisions when editing an active instruction now follow the shared core. A DDL child of an image work retains its image label and input provenance; changes to plugin definitions or compiler policy create a child.

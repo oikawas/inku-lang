@@ -3,9 +3,10 @@ package app.inku.mobile.data.workpack
 import androidx.room.withTransaction
 import app.inku.mobile.BuildConfig
 import app.inku.mobile.data.db.InkuDatabase
+import app.inku.mobile.data.db.SavedContextStorage
+import app.inku.mobile.pipeline.SavedWorkException
 import app.inku.mobile.pipeline.AndroidWorkPipeline
 import app.inku.mobile.pipeline.NativePipelineBridge
-import app.inku.mobile.pipeline.SavedWorkCore
 import org.json.JSONObject
 
 internal class WorkPackExport(private val database: InkuDatabase) {
@@ -50,15 +51,9 @@ internal class WorkPackExport(private val database: InkuDatabase) {
             if (link != null && database.sharedPipelineDao().getAuthority(AndroidWorkPipeline.OWNER_ID, link.variationId) != null) {
                 val expected = JSONObject().put("digest", link.forkContextDigest).put("variation_id", link.variationId)
                     .put("revision", link.revision).put("ddl_digest", link.ddlDigest).put("ddl", item.normalizedDdl)
-                val readable = runCatching {
-                    SavedWorkCore.call(JSONObject().put("action", "read").put("bytes", link.forkContextBytes.decodeToString())
-                        .put("expected", expected))
-                }.isSuccess
                 val work = JSONObject().put("id", item.id).put("catalog_mode", item.catalogMode ?: JSONObject.NULL)
                     .put("draw_route", item.drawRoute ?: JSONObject.NULL).put("ui_lang", metadata.opt("ui_lang") ?: JSONObject.NULL)
-                val request = JSONObject().put("action", "export_refinement").put("bytes", link.forkContextBytes.decodeToString()).put("history", work)
-                val reply = if (readable) JSONObject(NativePipelineBridge.savedWork(request.toString().encodeToByteArray()).decodeToString())
-                    else JSONObject().put("outcome", "omit")
+                val reply = exportSavedRefinement(database.openHelper.readableDatabase, link, expected, work)
                 if (reply.optString("outcome") == "ok") {
                     val line = WorkPackEncoder.encode(JSONObject().put("kind", "refinement").put("record", reply.getJSONObject("record")))
                     if (line != null) refinementLines.add(line)
@@ -101,6 +96,19 @@ internal class WorkPackExport(private val database: InkuDatabase) {
         }
         output.toByteArray()
     }
+}
+
+internal fun exportSavedRefinement(db: androidx.sqlite.db.SupportSQLiteDatabase,
+    link: app.inku.mobile.data.db.PipelineHistoryLinkEntity, expected: JSONObject, work: JSONObject): JSONObject {
+    val readable = try {
+        SavedContextStorage.read(db, link, expected)
+    } catch (error: SavedWorkException) {
+        if (error.code == "definition_missing" || error.code == "definition_mismatch") throw error
+        return JSONObject().put("outcome", "omit")
+    }
+    val request = JSONObject().put("action", "export_refinement")
+        .put("bytes", SavedContextStorage.usableBytes(readable, link)).put("history", work)
+    return JSONObject(NativePipelineBridge.savedWork(request.toString().encodeToByteArray()).decodeToString())
 }
 
 internal fun workPackHistory(item: app.inku.mobile.data.db.HistoryItemEntity, node: app.inku.mobile.data.db.LineageNodeEntity?): JSONObject {

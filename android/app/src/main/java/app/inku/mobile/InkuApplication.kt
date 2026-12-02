@@ -7,6 +7,7 @@ import app.inku.mobile.data.db.RoomV10ResetCoordinator
 import app.inku.mobile.data.db.SaijikiMigration
 import app.inku.mobile.data.db.PluginNamesV2Migration
 import app.inku.mobile.data.db.SavedWorkContextMigration
+import app.inku.mobile.data.db.SavedContextCompactMigration
 import app.inku.mobile.data.db.RenderWildBackfill
 import app.inku.mobile.data.model.CanvasAspects
 import app.inku.mobile.pipeline.NativePipelineBridge
@@ -183,6 +184,15 @@ class InkuApplication : Application() {
             runCatching { filesDir.resolve("saved-work-context-v1-migration.json").writeText(savedReport.toString(1)) }
             Log.i(MIGRATION_LOG_TAG, "Saved work context migration: ${savedReport.optInt("updated")} updated, " +
                 "${savedReport.optInt("orphan_links")} orphan links, ${savedReport.optJSONArray("refused_records")?.length() ?: 0} refused")
+        }
+        val compactReport = runCatching { SavedContextCompactMigration().runOnce(db) }.getOrElse { error ->
+            Log.e(MIGRATION_LOG_TAG, "Saved context compact migration failed; nothing was written", error)
+            return
+        }
+        if (compactReport != null) {
+            runCatching { filesDir.resolve("saved-work-context-v2-migration.json").writeText(compactReport.toString(1)) }
+            Log.i(MIGRATION_LOG_TAG, "Saved context compact migration: ${compactReport.optInt("updated")} updated, " +
+                "${compactReport.optInt("orphan_links")} orphan links, ${compactReport.optInt("other_schemas")} other schemas, ${compactReport.optInt("refused")} refused")
         }
     }
 

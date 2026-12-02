@@ -40,6 +40,25 @@ class SavedWorkContextMigrationTest {
         db.execSQL("INSERT INTO pipeline_history_links VALUES (?,?,?,?,?,?,?)", arrayOf<Any>("u", "orphan", "v", "1", "d", byteArrayOf(1), "d"))
     }
 
+    @Test fun oldDatabaseWithoutV1MarkerUpgradesBeforeCompactAndRemainsReadable() {
+        HostSqlite().use { host ->
+            prepare(host, false)
+            InkuDatabase.MIGRATION_18_19.migrate(host.db)
+            assertNull(SavedContextCompactMigration().runOnce(host.db))
+            assertEquals(1, SavedWorkContextMigration().runOnce(host.db)!!.getInt("updated"))
+            val report = SavedContextCompactMigration().runOnce(host.db)!!
+            assertEquals(1, report.getInt("updated"))
+            assertEquals(1, report.getInt("orphan_links"))
+            host.db.query("SELECT owner_id,history_id,variation_id,revision,ddl_digest,fork_context_bytes,fork_context_digest FROM pipeline_history_links WHERE history_id='h'").use {
+                assertTrue(it.moveToFirst())
+                val link = PipelineHistoryLinkEntity(it.getString(0), it.getString(1), it.getString(2), it.getString(3), it.getString(4), it.getBlob(5), it.getString(6))
+                val answer = SavedContextStorage.read(host.db, link, JSONObject().put("digest", link.forkContextDigest))
+                assertEquals("inku.saved-work-context.v1", answer.getJSONObject("context").getString("schema"))
+            }
+            assertNull(SavedContextCompactMigration().runOnce(host.db))
+        }
+    }
+
     @Test fun upgradesAndFillsColumnsWhileKeepingOrphans() {
         HostSqlite().use { host ->
             prepare(host, false)

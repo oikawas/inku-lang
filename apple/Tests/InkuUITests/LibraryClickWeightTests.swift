@@ -5,6 +5,34 @@ import XCTest
 @testable import InkuUI
 
 @MainActor final class LibraryClickWeightTests: XCTestCase {
+    func testDescriptionGroupsRefreshOnDatabaseWriteAndReuseOnPage() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-description-cache-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let db = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
+        func save(_ index: Int) async throws {
+            let id = "work-\(index)", node = "node-\(index)"
+            let work = SavedWork(id: id, at: Int64(index), input: "description \(index)", score: "{}", svg: "<svg/>",
+                                 lineageNodeID: node)
+            try await db.save(work, node: LineageNode(id: node, historyID: id, at: Int64(index)))
+        }
+        for index in 1...3 { try await save(index) }
+        let library = LibraryModel()
+        library.layout = .list
+        library.pageSize = 1
+        library.grouping = .description
+        LibraryPerformanceProbe.reset()
+        LibraryPerformanceProbe.counting = true
+        defer { LibraryPerformanceProbe.counting = false }
+        await library.connect(database: db)
+        XCTAssertEqual(library.total, 3)
+        XCTAssertEqual(LibraryPerformanceProbe.descriptionGroupBuilds, 1)
+        await library.setPage(1)
+        XCTAssertEqual(LibraryPerformanceProbe.descriptionGroupBuilds, 1)
+        try await save(4)
+        await library.refresh()
+        XCTAssertEqual(library.total, 4)
+        XCTAssertEqual(LibraryPerformanceProbe.descriptionGroupBuilds, 2)
+    }
     func testPreviewRetryLoadsFullWorkAfterAnnotationFailure() async {
         enum ReadFailure: Error { case temporary }
         let preview = LibraryPreviewModel()

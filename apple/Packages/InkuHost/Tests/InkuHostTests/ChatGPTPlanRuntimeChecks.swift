@@ -5,6 +5,22 @@ import XCTest
 @testable import InkuHost
 
 final class ChatGPTPlanRuntimeChecks: XCTestCase {
+    func testCachedValidationRejectsReplacedSession() async throws {
+        let fixture = try RuntimeFixture(expired: false)
+        defer { fixture.remove() }
+        let runtime = ChatGPTPlanRuntime(store: fixture.store, http: RuntimeHTTP(blockRefresh: false))
+        let session = try await runtime.pin()
+        try await runtime.validate(session)
+        var replacement = try fixture.store.load()
+        replacement.profiles[fixture.activeID]?.generation += 1
+        try fixture.store.write(replacement)
+        do {
+            try await runtime.validate(session)
+            XCTFail("A replaced session was accepted")
+        } catch {
+            XCTAssertEqual((error as? HostError)?.code, "chatgpt_session_changed")
+        }
+    }
     func testStoreReloadsAfterAnotherStoreReplacesFile() throws {
         let fixture = try RuntimeFixture(expired: false)
         defer { fixture.remove() }

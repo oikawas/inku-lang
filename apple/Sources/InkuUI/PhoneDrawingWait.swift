@@ -29,6 +29,7 @@ final class PhoneDrawingWait {
     private(set) var layerCount: Int?
     private(set) var support: String?
     var commandCount: Int?
+    @ObservationIgnored private var lastScoreBytes: Data?
     @ObservationIgnored private(set) var assemblyRequest: Data?
     @ObservationIgnored private(set) var preflight: PhoneDrawingAssembly.Preflight?
     @ObservationIgnored private var assemblyPixels: UInt32?
@@ -58,7 +59,8 @@ final class PhoneDrawingWait {
             }
             instructions = view.visibleDDL
             if instructions != nil && instructionsAt == nil { instructionsAt = seconds }
-            if let bytes = view.scoreJSON, let score = try? ExactJSON(data: bytes) {
+            if let bytes = view.scoreJSON, bytes != lastScoreBytes, let score = try? ExactJSON(data: bytes) {
+                lastScoreBytes = bytes
                 commandCount = score["instructions"].array?.count ?? score["commands"].array?.count
                 if commandCount != nil && scoreAt == nil { scoreAt = seconds }
             }

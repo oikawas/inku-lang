@@ -20,6 +20,12 @@ public enum LibraryAnnotationMark: Sendable {
 
 /// One actor owns one SQLite writer. No database handle escapes this boundary.
 public actor InkuDatabase {
+    var libraryWriteGeneration = 0
+
+    public func libraryVersion() throws -> (generation: Int, dataVersion: Int) {
+        let version = try queue.read { try Int.fetchOne($0, sql: "PRAGMA data_version") ?? 0 }
+        return (libraryWriteGeneration, version)
+    }
     public static let currentSchemaVersion = 14
     private static let vacuumMarker = "swift-v9-vacuum-complete"
     public nonisolated let url: URL
@@ -327,6 +333,7 @@ public actor InkuDatabase {
     /// Inserts history and its lineage together; a collision always throws.
     public func save(_ work: SavedWork, node: LineageNode, edge: LineageEdge? = nil) throws {
         try queue.write { db in try Self.insert(work, node: node, edge: edge, in: db) }
+        libraryWriteGeneration &+= 1
     }
 
     public func work(id: String) throws -> SavedWork? {
@@ -688,7 +695,7 @@ public actor InkuDatabase {
 
     @discardableResult
     public func setStarred(ids: [String], starred: Bool) throws -> Int {
-        try queue.write { db in
+        let count = try queue.write { db in
             var count = 0
             for id in Set(ids) {
                 try db.execute(sql: "UPDATE history SET starred = ? WHERE id = ?", arguments: [starred, id])
@@ -696,6 +703,8 @@ public actor InkuDatabase {
             }
             return count
         }
+        libraryWriteGeneration &+= 1
+        return count
     }
 
     public func libraryAnnotation(id: String) throws -> LibraryAnnotation {
@@ -713,7 +722,7 @@ public actor InkuDatabase {
         switch mark {
         case .revision: column = "for_revision"
         }
-        return try queue.write { db in
+        let result = try queue.write { db in
             guard try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM history WHERE id = ?)", arguments: [id]) == true else {
                 throw PersistenceError.invalidRecord("work no longer exists")
             }
@@ -722,6 +731,8 @@ public actor InkuDatabase {
                            arguments: [id])
             return try Self.annotation(id: id, in: db)
         }
+        libraryWriteGeneration &+= 1
+        return result
     }
 
     public func setAnnotation(id: String, note: String? = nil, forRevision: Bool? = nil) throws {
@@ -742,11 +753,12 @@ public actor InkuDatabase {
                                arguments: [forRevision, id])
             }
         }
+        libraryWriteGeneration &+= 1
     }
 
     @discardableResult
     public func setTrashed(ids: [String], trashed: Bool) throws -> Int {
-        try queue.write { db in
+        let count = try queue.write { db in
             var count = 0
             for id in Set(ids) {
                 try db.execute(sql: "UPDATE history SET trashed = ? WHERE id = ? AND trashed <> ?",
@@ -755,6 +767,8 @@ public actor InkuDatabase {
             }
             return count
         }
+        libraryWriteGeneration &+= 1
+        return count
     }
 
     /// A tombstone retains the original node and every connection, never a substitute identity.
@@ -766,7 +780,7 @@ public actor InkuDatabase {
 
     public func permanentlyDeleteReturningIDs(ids: [String], requireTrashed: Bool = true,
                                              deletedAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) throws -> [String] {
-        try queue.write { db in
+        let result = try queue.write { db in
             var deleted: [String] = []
             var removedExecutions: [String: [String]] = [:]
             for id in Set(ids) {
@@ -805,6 +819,8 @@ public actor InkuDatabase {
             try SavedContextBodies.clean(db)
             return deleted
         }
+        libraryWriteGeneration &+= 1
+        return result
     }
 
     @discardableResult
@@ -1149,7 +1165,7 @@ public actor InkuDatabase {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let savePayload = try encoder.encode(EffectSave(work: work, node: node, edge: edge))
-        return try queue.write { db in
+        let result = try queue.write { db in
             let compact = try savedContext.map { try SavedContextBodies.compact($0) }
             let storedACK: Data
             if let compact {
@@ -1193,6 +1209,8 @@ public actor InkuDatabase {
             return EffectCommitResult(
                 execution: updated, acknowledgement: storedACK, wasAlreadyCommitted: false)
         }
+        if work != nil && !result.wasAlreadyCommitted { libraryWriteGeneration &+= 1 }
+        return result
     }
 
     private struct EffectSave: Codable {
@@ -1387,6 +1405,7 @@ public actor InkuDatabase {
         try retainLiveProviderRates(in: isolated)
         try isolated.read { try Self.validateRestore($0) }
         try isolated.backup(to: queue)
+        libraryWriteGeneration &+= 1
         restored = true
     }
 

@@ -93,8 +93,7 @@ public actor PipelineHost {
         }
         guard request.historyVisibility == "normal" else { throw HostError("invalid_history_visibility") }
         if let parentID = request.parentWorkID, request.retainedDocument == nil, request.retainedAuthority == nil,
-           let context = try? await savedPerformanceContext(workID: parentID) {
-            guard let parent = try await database.work(id: parentID) else { throw HostError("lineage_parent_unavailable") }
+           let (context, parent) = try? await savedPerformanceContextAndWork(workID: parentID) {
             let history = try ExactJSON(data: JSONEncoder().encode(parent))
             let answer = try SavedPerformance.core(.object(["action": .string("read"), "bytes": .string(context.text),
                 "derivation_kind": .string(request.derivationKind), "history": history]))
@@ -301,9 +300,8 @@ public actor PipelineHost {
     }
 
     public func savedAuthoringContext(workID: String) async throws -> SavedAuthoringContext {
-        let context = try await savedPerformanceContext(workID: workID)
-        guard context["config"].object != nil, context["render"].object != nil, context["authority"].object != nil,
-              let work = try await database.work(id: workID) else {
+        let (context, work) = try await savedPerformanceContextAndWork(workID: workID)
+        guard context["config"].object != nil, context["render"].object != nil, context["authority"].object != nil else {
             throw HostError("saved_authoring_context_unavailable")
         }
         let history = try ExactJSON(data: JSONEncoder().encode(work))
@@ -373,7 +371,7 @@ public actor PipelineHost {
     public func exportSVG(workID: String, profile: String) async throws -> String {
         guard ["display", "editable", "compat", "live"].contains(profile) else { throw HostError("invalid_svg_profile") }
         let work = try await restoreSavedWork(workID: workID)
-        let context = try await savedPerformanceContext(workID: workID)
+        let (context, _) = try await savedPerformanceContextAndWork(workID: workID, work: work)
         var request = try SavedPerformance.coreRenderRequest(work: work, context: context, renderSeed: nil, wild: nil)
         request["request"]["options"]["svg_profile"] = .string(profile)
         try Task.checkCancellation()
@@ -389,13 +387,19 @@ public actor PipelineHost {
     }
 
     public func savedPerformanceContext(workID: String) async throws -> ExactJSON {
+        try await savedPerformanceContextAndWork(workID: workID).0
+    }
+
+    private func savedPerformanceContextAndWork(workID: String, work suppliedWork: SavedWork? = nil) async throws -> (ExactJSON, SavedWork) {
         guard let bytes = try await database.performanceContext(workID: workID) else {
             throw HostError("saved_performance_context_unavailable")
         }
-        let work = try await restoreSavedWork(workID: workID)
+        let work: SavedWork
+        if let suppliedWork { work = suppliedWork }
+        else { work = try await restoreSavedWork(workID: workID) }
         let request: ExactJSON = .object(["action": .string("read"), "bytes": .string(String(decoding: bytes, as: UTF8.self)),
             "expected": .object(["ddl": .optional(work.ddl)])])
-        return try SavedPerformance.core(request).requiredObject("context")
+        return (try SavedPerformance.core(request).requiredObject("context"), work)
     }
 
     /// Supply stored material without decoding its plugin fields in the host.
@@ -416,7 +420,7 @@ public actor PipelineHost {
     public func prepareReplayComparison(work: SavedWork) async throws -> ReplayComparisonSnapshot {
         try Task.checkCancellation()
         try await checkReplayComparisonParent(work)
-        let context = try await savedPerformanceContext(workID: work.id)
+        let (context, _) = try await savedPerformanceContextAndWork(workID: work.id, work: work)
         let comparison = try SavedPerformance.replayComparisonRequest(work: work, context: context)
         try Task.checkCancellation()
         let rendered = try await renderSavedLimited(comparison.request.data, description: work.effectiveSourceText)
@@ -744,7 +748,6 @@ public actor PipelineHost {
     public func cancelAll() async throws {
         for driver in executions.values { _ = try await driver.cancel(progress: { _ in }) }
         executions.removeAll()
-        executionUsers.removeAll()
     }
 
     private func renderSavedLimited(_ input: Data, description: String) async throws -> ExactJSON {

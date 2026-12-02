@@ -92,7 +92,7 @@ extension InkuDatabase {
     /// `colorMaps` (catalog id to render color map) fills an older work that left `render_color_map` empty.
     public func importWorkPack(_ reader: WorkPackReader, renderDefaults: Data? = nil, colorMaps: Data? = nil) throws -> WorkPackDecision {
         let colorMaps = try colorMaps.map { try JSONSerialization.jsonObject(with: $0) }
-        return try queue.write { db in
+        let result = try queue.write { db in
             var plan = try packDecision(reader, db: db)
             func insert(_ object: [String: Any], columns: [String], table: String,
                         overrides: [String: DatabaseValue] = [:]) throws {
@@ -188,6 +188,8 @@ extension InkuDatabase {
             }
             return plan
         }
+        libraryWriteGeneration &+= 1
+        return result
     }
 }
 

@@ -5,6 +5,21 @@ import InkuPersistence
 @testable import InkuHost
 
 final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
+    func testCancelAllReleasesDatabaseExecutionUse() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-cancel-use-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let database = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
+        let host = PipelineHost(database: database, transport: ImmediateProvider(), credentials: EmptyCredentials())
+        let gate = CancelStartedGate()
+        let request = try fixture(.directDDL("place one red circle at center."))
+        let generation = Task { try await host.generate(request, onStarted: { id in await gate.enter(id) }) }
+        let id = await gate.waitForStart()
+        try await host.cancelAll()
+        await gate.resume()
+        _ = try? await generation.value
+        let result = try await host.discardUnsavedExecution(id: id)
+        XCTAssertNotEqual(result, .kept(.busy))
+    }
     func testDrawingLogsKeepLegacySaijikiRecord() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-log-legacy-\(UUID())")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -741,6 +756,29 @@ private actor CancelledObservationProvider: ObservedProviderTransport {
         metric.sent = true
         try await didFinish(.init(metric: metric))
         throw CancellationError()
+    }
+}
+
+private actor CancelStartedGate {
+    private var id: String?
+    private var startWaiter: CheckedContinuation<String, Never>?
+    private var resumeWaiter: CheckedContinuation<Void, Never>?
+
+    func enter(_ id: String) async {
+        self.id = id
+        startWaiter?.resume(returning: id)
+        startWaiter = nil
+        await withCheckedContinuation { resumeWaiter = $0 }
+    }
+
+    func waitForStart() async -> String {
+        if let id { return id }
+        return await withCheckedContinuation { startWaiter = $0 }
+    }
+
+    func resume() {
+        resumeWaiter?.resume()
+        resumeWaiter = nil
     }
 }
 

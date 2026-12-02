@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Swift: startup now checks only the database schema; the full-row check runs afterwards in the background in short reads, and a finding is shown on screen without stopping drawing or saving.
+
 - Swift: databases older than v9 no longer open, and backups that are too old show an explicit restore error.
 
 - Swift: ChatGPT availability check failures are reported as provider failures with diagnostics during drawing.

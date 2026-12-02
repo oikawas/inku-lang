@@ -56,9 +56,12 @@ public actor InkuDatabase {
             // Inspect existing bytes read-only before enabling any writer configuration.
             let inspection = try Self.readOnlyQueue(at: self.url)
             defer { try? inspection.close() }
-            try inspection.read { try Self.validateRestore($0) }
             let version = try inspection.read { try Int.fetchOne($0, sql: "PRAGMA user_version") ?? 0 }
-            if version < migrationLimit {
+            if version >= migrationLimit {
+                // A plain start checks the schema only. Every row is checked later by `verifyInBackground`.
+                try inspection.read { try Self.validateSchema($0) }
+            } else {
+                try inspection.read { try Self.validateRestore($0) }
                 let backupURL = artifacts.backup(version: version)
                 let backup = try DatabaseQueue(path: backupURL.path)
                 do {
@@ -1362,9 +1365,10 @@ public actor InkuDatabase {
         return ExecutionSnapshot(id: id, revision: next, snapshot: snapshot)
     }
 
-    private static func readOnlyQueue(at url: URL) throws -> DatabaseQueue {
+    private static func readOnlyQueue(at url: URL, busyTimeout: TimeInterval? = nil) throws -> DatabaseQueue {
         var configuration = Configuration()
         configuration.readonly = true
+        if let busyTimeout { configuration.busyMode = .timeout(busyTimeout) }
         configuration.foreignKeysEnabled = true
         return try DatabaseQueue(path: url.path, configuration: configuration)
     }
@@ -1447,18 +1451,70 @@ public actor InkuDatabase {
         }
     }
 
-    private static func validateRestore(_ db: Database) throws {
-        try validateSchema(db)
+    /// Rows checked per short read. Each chunk closes its read, so a writer waiting on the 5 second busy
+    /// timeout is never blocked for longer than one chunk (the journal is rollback, not WAL).
+    static let verificationChunkRows = 50
+    private static let verifiedTables = ["history", "lineage_edges", "auxiliary_colophons"]
+
+    /// Checks every row of the database on a separate read-only connection, in short reads, after startup.
+    /// It never touches the actor's queue. `integrity_check` is one statement and cannot be split.
+    /// Throws only when damage is found. If the database stays busy past the timeout there is no verdict, and it returns.
+    public nonisolated static func verifyInBackground(url: URL) async throws {
+        do { try await verifyChunked(url: url) }
+        catch let error as DatabaseError where error.resultCode == .SQLITE_BUSY || error.resultCode == .SQLITE_LOCKED { return }
+    }
+
+    private nonisolated static func verifyChunked(url: URL) async throws {
+        let reader = try readOnlyQueue(at: url, busyTimeout: 5)
+        defer { try? reader.close() }
+        try await reader.read { try validateIntegrity($0) }
+        for table in verifiedTables {
+            var cursor: Int64 = 0
+            while true {
+                try Task.checkCancellation()
+                let after = cursor
+                guard let next = try await reader.read({ try validateRows($0, table: table, after: after, limit: verificationChunkRows) }) else { break }
+                cursor = next
+                try await Task.sleep(nanoseconds: 5_000_000)
+            }
+        }
+        try await reader.read { try validateSmallTables($0) }
+    }
+
+    private static func validateIntegrity(_ db: Database) throws {
         guard try String.fetchAll(db, sql: "PRAGMA integrity_check") == ["ok"],
               try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").isEmpty else {
             throw PersistenceError.corruptDatabase
         }
-        let works = try SavedWork.fetchCursor(db)
-        while let work = try works.next() { try validate(work) }
-        let edges = try LineageEdge.fetchCursor(db)
-        while let edge = try edges.next() { try validateJSONObject(edge.metadataJSON) }
-        let colophons = try Row.fetchCursor(db, sql: "SELECT * FROM auxiliary_colophons")
-        while let row = try colophons.next() { try validate(colophon(row)) }
+    }
+
+    /// Validates up to `limit` rows after `after` (by rowid) and returns the last rowid, or nil when none are left.
+    private static func validateRows(_ db: Database, table: String, after: Int64, limit: Int) throws -> Int64? {
+        guard let last = try Int64.fetchOne(db, sql: """
+            SELECT max(rowid) FROM (SELECT rowid FROM \(table) WHERE rowid > ? ORDER BY rowid LIMIT ?)
+            """, arguments: [after, limit]) else { return nil }
+        let bounds: StatementArguments = [after, last]
+        switch table {
+        case "history":
+            let works = try SavedWork.fetchCursor(db, sql: "SELECT * FROM history WHERE rowid > ? AND rowid <= ?", arguments: bounds)
+            while let work = try works.next() { try validate(work) }
+            let inconsistent = try Int.fetchOne(db, sql: """
+                SELECT count(*) FROM history AS h LEFT JOIN lineage_nodes AS n ON n.id = h.lineage_node_id
+                WHERE h.rowid > ? AND h.rowid <= ?
+                AND h.lineage_node_id IS NOT NULL AND (n.id IS NULL OR n.history_id IS NULL OR n.history_id <> h.id)
+                """, arguments: bounds)
+            guard inconsistent == 0 else { throw PersistenceError.corruptDatabase }
+        case "lineage_edges":
+            let edges = try LineageEdge.fetchCursor(db, sql: "SELECT * FROM lineage_edges WHERE rowid > ? AND rowid <= ?", arguments: bounds)
+            while let edge = try edges.next() { try validateJSONObject(edge.metadataJSON) }
+        default:
+            let colophons = try Row.fetchCursor(db, sql: "SELECT * FROM auxiliary_colophons WHERE rowid > ? AND rowid <= ?", arguments: bounds)
+            while let row = try colophons.next() { try validate(colophon(row)) }
+        }
+        return last
+    }
+
+    private static func validateSmallTables(_ db: Database) throws {
         let invalidUnread = try Int.fetchOne(db, sql: """
             SELECT count(*) FROM unread_words WHERE length(word) = 0 OR length(word) > 120
             OR length(context) > 1000 OR frequency <= 0
@@ -1470,10 +1526,15 @@ public actor InkuDatabase {
             let data: Data = row["state_json"]
             try ProviderRateState.decode(data).validate()
         }
-        let inconsistent = try Int.fetchOne(db, sql: """
-            SELECT count(*) FROM history AS h LEFT JOIN lineage_nodes AS n ON n.id = h.lineage_node_id
-            WHERE h.lineage_node_id IS NOT NULL AND (n.id IS NULL OR n.history_id IS NULL OR n.history_id <> h.id)
-            """)
-        guard inconsistent == 0 else { throw PersistenceError.corruptDatabase }
+    }
+
+    private static func validateRestore(_ db: Database) throws {
+        try validateSchema(db)
+        try validateIntegrity(db)
+        for table in verifiedTables {
+            var cursor: Int64 = 0
+            while let next = try validateRows(db, table: table, after: cursor, limit: Int.max) { cursor = next }
+        }
+        try validateSmallTables(db)
     }
 }

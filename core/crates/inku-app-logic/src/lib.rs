@@ -698,10 +698,10 @@ fn saved_render_refusal(code: &str, message: &str) -> Vec<u8> {
 }
 
 fn limited_render_refusal(error: &inku_pipeline::core_boundary::BoundaryError) -> Vec<u8> {
-    if let inku_pipeline::core_boundary::BoundaryError::Render(render_error) = error {
-        if let Some(value) = inku_render::render::svg_limit_refusal(render_error) {
-            return serde_json::to_vec(&value).expect("SVG refusal serializes");
-        }
+    if let inku_pipeline::core_boundary::BoundaryError::Render(render_error) = error
+        && let Some(value) = inku_render::render::svg_limit_refusal(render_error)
+    {
+        return serde_json::to_vec(&value).expect("SVG refusal serializes");
     }
     saved_render_refusal(saved_render_error_code(error), &error.to_string())
 }

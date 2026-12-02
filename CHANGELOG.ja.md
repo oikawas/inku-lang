@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- Server: `server/scripts/migrate_draw_route_backfill.py` を追加した。読んだ記録（`description_ddl`）を持つのに描き方の経路が空の保存作品（経路の列ができる前に「読んで描く」で描いた作品）へ `read_and_draw` を書く。停止した DB に 1 回だけ走らせる。ほかの作品・列は変えない。
+
 - Swift：ChatGPT の利用可否の確認で失敗した場合も、描画の provider 失敗と診断として扱います。
 
 - Swift：作品の読み込み、ライブラリの説明別表示と描画時の送信処理で重複する仕事を減らしました。

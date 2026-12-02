@@ -15,7 +15,7 @@ fn positions_count_supplementary_characters_and_original_line_breaks() {
         json!({"start":1,"end":4,"start_utf16":2,"end_utf16":5,"value":"comment"})
     );
     assert_eq!(spans["titles"][0]["start_utf16"], 6);
-    let lines = ask(json!({"action":"batch_lines", "text":"😀\r\n次\u{2028}"}));
+    let lines = ask(json!({"action":"batch_line_positions", "text":"😀\r\n次\u{2028}"}));
     assert_eq!(
         lines["line_starts"],
         json!([{"start":0,"start_utf16":0},{"start":3,"start_utf16":4},{"start":5,"start_utf16":6}])

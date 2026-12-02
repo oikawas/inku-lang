@@ -12,7 +12,7 @@ pub(crate) fn normalize(text: &str) -> String {
 }
 
 pub(crate) fn answer(action: &str, request: &Map<String, Value>) -> Option<Result<Value, Refused>> {
-    if action != "batch_lines" {
+    if action != "batch_lines" && action != "batch_line_positions" {
         return None;
     }
     Some((|| {
@@ -47,6 +47,10 @@ pub(crate) fn answer(action: &str, request: &Map<String, Value>) -> Option<Resul
             .enumerate()
             .map(|(index, line)| json!({"line":index + 1,"text":trim_input_whitespace(line)}))
             .collect();
-        Ok(json!({"outcome":"ok","text":text,"lines":lines,"line_starts":ranges}))
+        if action == "batch_line_positions" {
+            Ok(json!({"outcome":"ok","text":text,"lines":lines,"line_starts":ranges}))
+        } else {
+            Ok(json!({"outcome":"ok","text":text,"lines":lines}))
+        }
     })())
 }

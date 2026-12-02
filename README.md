@@ -20,7 +20,7 @@ What the LLM outputs is not an image but **code in DDL, a drawing language peopl
 
 <p align="center"><sub>
 Input: 天つ風　雲の通ひ路　吹き閉ぢよ　をとめの姿　しばしとどめむ[古今和歌集・僧正遍昭・平安時代前期 9世紀]<br>
-(A waka by Archbishop Henjō, from the Kokin Wakashū, 10th century: "Winds of heaven, blow shut the paths through the clouds, and keep the maidens' forms here a little longer." Translation for this README.)<br>
+(A 9th-century waka by Archbishop Henjō, compiled in the Kokin Wakashū in 905: "Winds of heaven, blow shut the paths through the clouds, and keep the maidens' forms here a little longer." Translation for this README.)<br>
 Model GPT-6.1 Sol · color catalog Ink &amp; Season · seed 8569402127366273
 </sub></p>
 
@@ -143,9 +143,9 @@ Words of judgment or feeling, such as "beautifully" or "sadly", are not in the v
 
 **The LLM takes part only up to writing the DDL.** From DDL on, everything is deterministic: the same Score, the same seed, and the same drawing conditions give the same SVG. A different seed gives an SVG whose line tremor and placement differ a little.
 
-**There are two modes.** The web default is direct (shown in the UI as "Draw with words"). The LLM infers the background of the sentence, composes the picture, and writes the DDL, including the numbers for position and size. The result is a more figurative picture. In structured mode ("Draw with types"), the sentence is taken more mechanically: the LLM returns JSON built only from vocabulary enums, and the DDL is generated from it mechanically. The result leans toward the abstract.
+**There are two modes.** The default is direct (shown in the UI as "In words"). The LLM reads the background of the sentence, by default also chooses composition and colors, writes the DDL including numbers for position and size, and revises it once after seeing the rendered result. The result is a more figurative picture. In structured mode ("With a plan"), the sentence is taken more mechanically: the LLM returns JSON built only from vocabulary enums, and the DDL is generated from it mechanically. The result leans toward the abstract.
 
-The interpreting model can be chosen (OpenAI, Anthropic, Gemini, or a local LLM). No model is built into the app; each is called through an API. Sign in with ChatGPT (painting with your own ChatGPT plan's allowance) can also be used. A different model changes the output a great deal.
+The interpreting model can be chosen (OpenAI, Anthropic, Gemini, or a local LLM). No model is bundled with the app: cloud models are called through an API, and local models (Ollama, MLX, or downloaded LiteRT-LM on Android) run locally. Sign in with ChatGPT (painting with your own ChatGPT plan's allowance) can also be used. A different model changes the output a great deal.
 
 The compiler, the Score, the renderer, and the state machine of the drawing pipeline live in a **shared Rust core**. The server (Python), Android (Kotlin), and macOS (Swift) all call the same core, so the same DDL gives the same result everywhere.
 
@@ -231,7 +231,7 @@ On the night of the blackout, candles flickered to life in the apartment windows
 <p align="center">
   <img src="docs/assets/readme/candle-touches.en.gif" width="420" alt="The same picture of an apartment block, with candles lit in nine windows, changes its tool every 0.8 seconds. The original. A picture scored in fine slanting parallel lines. A picture in grainy, fine horizontal streaks. A picture with a gray wash spreading wide over the ground. Coarse-pixel windows on a bright pale blue and pink ground. A picture crossed by broad gray, white, and orange strokes of a knife">
 </p>
-<p align="center"><sub>Frames in order: the original (pen, watercolor) → etching → silverpoint → watercolor → computer → painting knife</sub></p>
+<p align="center"><sub>Frames in order: the original (pen, watercolor) → etching → silverpoint → watercolor → digital → painting knife</sub></p>
 <p align="center"><sub>Model GPT-6.1 Sol · color catalog Lantern &amp; Dew · seed 8069091770428325</sub></p>
 
 In the original picture, a large gray square stands for the apartment block on a black ground, and gray window rectangles are lined up on it, five across and four down. Nine of the windows glow with an orange or yellow oval of light, each with a small candle and a flame inside.
@@ -346,15 +346,15 @@ Instead, the SVG that was output is saved as it is, so the original output can a
 
 ## Getting started
 
+The easiest way to start is the macOS app with your own ChatGPT plan (or an API key). See [SETUP.md](SETUP.md) for the complete setup guide, including macOS installation, API key configuration, and cost notes.
+
 | How to use it | Steps |
 |---|---|
-| **On a Mac, with your own ChatGPT plan** (single user) | [Start with Docker Desktop](docs/guide/docker-desktop.md) |
+| **macOS app** (no server, Universal, macOS 15 or later) | [SETUP.md (macOS app)](SETUP.md#installing-the-macos-app) / [apple/README.md](apple/README.md) |
+| **On your own PC (Mac / Windows WSL 2) with your ChatGPT plan** (single user) | [Start with Docker Desktop](docs/guide/docker-desktop.md) |
 | **Run the Docker image on a server** (API keys, multiple users) | [`deploy/README.md`](deploy/README.md) |
-| **macOS app** (no server, Universal, macOS 15 or later) | [apple/README.md](apple/README.md) |
 | **Android app** (no server, Android 15 or later, arm64) | [Installing the APK](docs/guide/android-apk.md) |
-| **From source** | [SETUP.md](SETUP.md) |
-
-The easiest way is the macOS app with your own ChatGPT plan.
+| **API setup, local LLMs, and running from source** | [SETUP.md](SETUP.md) |
 
 There is no native Windows app for now. On Windows, run the Docker container (WSL 2) and use the web UI (Sign in with ChatGPT on Windows is untested).
 

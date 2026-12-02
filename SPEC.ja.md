@@ -1,6 +1,6 @@
 # inku — DDL (Drawing Description Language) — SPEC
 
-**Version: v1.92.0**
+**現行版の正本**: `web/APP_VERSION`（§2.1）
 
 この文書は inku / DDL 仕様の日本語正本である。英語公開版は
 [`SPEC.md`](SPEC.md) として、この文書の意図に基づき再構成・翻訳する。
@@ -23,14 +23,16 @@
 
 ### エコシステム命名規約
 
-派生プロジェクトは `inku-` プレフィックスで統一する：
+派生プロジェクト・コンポーネントは `inku-` プレフィックスまたはプラットフォーム識別子で統一する：
 
-- `inku-core` — Rustで実装された共通core。ServerとAndroidはRendererとTyped Compilerの両方を共有authoring pipelineから使用する
+- `inku-core` — Rust で実装された共有コア（`core/crates/` 配下のクレート群）。Server、Web 向けツール、Apple（macOS / iPadOS / iOS）、Android が Renderer・Typed Compiler・生成状態遷移を共有する
 - `inku-saijiki` — 語彙辞書、最小限かつ必要十分を目指す
 - `inku-plugin` — 描画拡張 plugin、語彙自体は拡張されない、一種のマクロセット
-- `inku-web` — コンテナベースのWeb UI 実装
-- `inku-android` — Android 実装、シングルユーザー専用、カメラ機能が付属
-- `inku-cli` — コマンドラインツール
+- `inku-server` — FastAPI ベースのサーバー実装（`server/`）
+- `inku-web` — コンテナベースの Web UI 実装（`web/`）
+- Apple クライアント（`apple/`、`app.inku.macos` / `app.inku.ios`） — SwiftUI による macOS / iPadOS / iOS 実装（サーバー不要、UniFFI で共有コアを使用）
+- `inku-android` — Android 実装（`android/`）、シングルユーザー専用、カメラ機能が付属
+- `inku-cli` — コマンドラインツール（`cli/`）
 
 ---
 
@@ -69,7 +71,7 @@ DDLは単にグラフィックを記述する言語ではなく、**視覚的な
 2. **揺らぎは仕様である** — LLMのアーキテクチャ的揺らぎをバグとして排除しない。揺らぎはミクロ（線の震え・滲み）とマクロ（構図・配置）の二つのスケールを持ち、どちらも演奏（Renderer）で実現される（Section 13.8 / 14.4）
 3. **感情語彙を排除する** — 「美しく」ではなく、数値と物理素材の語彙で記述
 4. **固定した大きさを持たない** — 大きさ、位置は基準辺に対する相対位置で示される。Pixelの絶対値は持たない。サイズはスケール可能で、壁にも画面にも適用可能。**縦横比も固定しない** — 画面の縦横比は作品世界を規定する制約である。DDL は、書いたときの比を「画面比W:H。」で宣言する（DDL 26、2026-10-23 作者。それまでの「比は DDL に書かない」決まりは廃止した）。宣言は、その比で組んだという記録であって、紙を縛らない。同じ DDL を別の比の紙にも描け、そのときは、はめ込むか、紙に合わせて描くかを選べる（§19）
-5. **出力は静止画** — 動かさない。見る人が動く。**⚠ 「面がどう在るか」は静止画の状態であって時間の経過ではない**（2026-08-12 作者裁定）。塗り・質感を語彙に持つときは**状態の名詞**で持つ（動詞の「塗る」ではなく名詞の「塗り」）。**動詞で持つと本原則と §3.1 の「配置する動作を中心とする」の両方に衝突する** —— `描く` が v1.92 で剪定されたのと同じ理由による。**ただし、痕の作り方を言う語（歳時記の次の版で加える「さばき」）は、筆の運び（速さなど、描く過程の時間）を言ってよい**（2026-09-29 作者裁定）。運びは痕の状態として静止画に残り、出力は静止画のままである。おもての語は引き続き状態の名詞で持つ
+5. **出力は静止画** — 動かさない。見る人が動く。**⚠ 「面がどう在るか」は静止画の状態であって時間の経過ではない**（2026-08-12 作者裁定）。塗り・質感を語彙に持つときは**状態の名詞**で持つ（動詞の「塗る」ではなく名詞の「塗り」）。**動詞で持つと本原則と §3.1 の「配置する動作を中心とする」の両方に衝突する** —— `描く` が v1.92 で剪定されたのと同じ理由による。**ただし、痕の作り方を言う語（歳時記の「さばき」）は、筆の運び（速さなど、描く過程の時間）を言ってよい**（2026-09-29 作者裁定）。運びは痕の状態として静止画に残り、出力は静止画のままである。おもての語は引き続き状態の名詞で持つ
 6. **文章を正規化されたDDLへ変換し、Typed Compilerで検証する設計を採る** — 入力は自由にすることが可能だが、DDLには明確な形式とルールがある。完全な自由形式はユーザーを圧倒する。適度な構造が創造を助ける。通常Server／Webは共有Typed Compilerへ接続し、現在の生成経路は §12 に記す
 7. **エンジンは後戻りしない** — 版木を彫り進めるように、描画エンジンは一方向にしか進まない。過去の版をシステムとして保持せず、選び直せるようにもしない。**残るのは刷り上がった作品（保存済み SVG）であって、彫る前の版木ではない**（§2.1）
 
@@ -83,7 +85,7 @@ DDLは単にグラフィックを記述する言語ではなく、**視覚的な
 
 保存済みの参照コーパスは、凍結した版の比較記録として保持する。凍結済み版の出力は更新せず、既存のcase IDも保持する。全体の移行実装が完了した明示的なcheckpointでは、一度だけ全件を更新し、前版との差をmanifestに記録する。途中のengine版上げ、DDL版上げ、または改名だけでは、参照コーパスの全件更新・現行版directoryの作成・generatorや手動比較の実行を義務にしない。変更のリスクに応じて局所的な確認を選ぶ。描画の保存記録はSVG、DDLの保存記録はDDLテキストまたはJSONの形式を維持する。
 
-SVGの共有数値formatterに渡す有限数値は、`MASTER_GRID_DECIMALS` が定めるmaster gridに従い、小数点以下最大6桁へ丸め、末尾の0と不要な小数点を除く（§19）。固定幅6桁は保証しない。0に丸まる負の数は`-0`でなく`0`と書く。この書式をformatterを通らないSVG内のすべての数字へ一般化しない。過去engineを選択して再演奏する機構は持たず、再演奏は常に最新engineで行う。過去の版を再現する作品は保存済みSVGを返す。版史の経緯と測定値は同文書のhistorical recordとして保持する。
+SVGの共有数値formatterに渡す有限数値は、共有 core が定める master grid に従い、小数点以下最大6桁へ丸め、末尾の0と不要な小数点を除く（§19）。固定幅6桁は保証しない。0に丸まる負の数は`-0`でなく`0`と書く。この書式をformatterを通らないSVG内のすべての数字へ一般化しない。過去engineを選択して再演奏する機構は持たず、再演奏は常に最新engineで行う。過去の版を再現する作品は保存済みSVGを返す。版史の経緯と測定値は同文書のhistorical recordとして保持する。
 
 記録されたengine版は来歴であり、再描画の入力にはしない。現在の版と異なる場合はUIで知らせる。DDLの再解釈も常に最新の処理を使い、新しいエディションを作る。保存済みSVG・Score・seed・エディションIDはそのまま保持する。
 
@@ -157,14 +159,14 @@ PNGは正本SVGを写す派生出力であり、縮小してもSVGの材質・�
 
 現行の `点描` はおもての `stipple`、`にじみ` はさばきの `bleeding` である。にじみは `ink_spread:"bleed"` として Wave / Perlin と独立に併用でき、単独では Perlin を加えず、強度語を増やさない通常の広がりを作る。v1 が入力として読んだ旧い語（点描の意味の`点`、`滲む` / `blurring`、`震える` / `trembling` / `trembles`、`中央` / `middle`）は、歳時記 v2 の移行で今の語へ書き換え、v2 は読まない（§3.3）。形の`点`は形の点だけを言う。保存済みScoreの`surface.texture="bleed"`と`variation.quality="pink"`は旧描画の意味を保持する。編集または再生成は新しいvariationへ進む。
 - **さばきカテゴリは墨や絵具の置き方を言う語**（歳時記 v2、2026-09-29）：濃い・程よい・薄い・にじみの4語で、面の質とは別の次元として、濃淡は道具ごとに付けられるがデジタルの線・輪郭には付けない。道具ごとの相対指定であり、絶対の濃さではない。程よい（2026-09-30 作者裁定）は道具の本来の濃さで置く語で、さばきの語の無い痕と同じに描く（Score の `normal`）。下絵（型を埋める工程）は、さばきを層ごとに必ず選ぶ（応答の型の必須の欄、2026-09-30）。任意の欄のままでは読み手が層の半分ほどでさばきを書かず、記述が言った淡さが落ちたためである。筆の運び（速さなど）を言う語は、このカテゴリに加えてよい（§2の5）。
-- **きめカテゴリ**：細かい・粗いは質感の単位の大きさ、密な・疎なは詰まり方、下塗りはその下に画材の塗りを敷く。3つの欄から各1語を選べる。同じ欄の2語は診断して外す。閉じた形の名前付き7質感に付け、ほかは `unsupported_surface_fineness`・`unsupported_surface_underlayer` で語だけを外す。Macro が出す痕には付けない。
+- **きめカテゴリ**：細かい・粗いは質感の単位の大きさ、密な・疎なは詰まり方、下塗りはその下に画材の塗りを敷く。3つの欄から各1語を選べる。同じ欄の2語は診断して外す。6つの閉じた形（半円・三日月を除く）の名前付き7質感に付け、ほかは `unsupported_surface_fineness`・`unsupported_surface_underlayer` で語だけを外す。Macro が出す痕には付けない。
 - **じカテゴリは支持体の名前のみ**（2026-08-15 新設・render engine 34）：**紙・和紙・薄墨地・木炭地・カンバス・画用紙・メゾチント の 7 語**で、`canvas.ground.material` の値になる。**おもてが閉じた図形の内側を言うのに対し、じはキャンバスそのものを言う** —— 記述では地の名を一文として「和紙。」「薄墨地。」のように書く。見出しを付けた「地: ...」「面: ...」の書き方は受理しない（2026-09-24）。面の質は「刷きの円」のように図形の修飾語として書く。**地は3つの部分でできている（render engine 80）。** 画面全体を塗る矩形（背景の色。薄墨地・木炭地・メゾチントは、その上に墨・木炭・版の色を重ねる）、タイルにしない広い明暗（柔らかい形を画面に1回だけ描く）、`<pattern>` のタイルの細かい肌理である。肌理は、倍数が画面の中で重ならない大きさの複数のタイルに分け（点のタイルは向きも変える）、タイルの端をまたぐ痕は反対の端にも書くので、1枚のタイルの繰り返しが目立たない。痕の濃さは下地の明るさから決め、暗い下地では明るい痕に返る。木炭地は木炭で擦って調子をつけた暗い灰の地、薄墨地は薄い墨を刷いた淡い灰の地、メゾチントは版で背景を覆う黒い地で、同じ背景の上で紙・薄墨地・木炭地・メゾチントの明度が段になる。地の層には変換をかけず、画面を塗る矩形は画面をちょうど覆う。**`<filter>` を 1 つも使わないので、3 つの SVG profile が同じ地を出す。****費用の歯止めは要素数ではなく地の層のバイト数である**（24 KB）。
 - **「ランダム」は記述者の入力としては禁止しない**。禁止されるのは Score / 正規化DDL の内部表現に無秩序を残すことであり、記述者が「ランダムに散らす」と書いた場合は指示書を書く送信が「画面全体に点々と」「ばらつく」「散らす」などの観察可能な配置へ解釈する。
-- **コアの色語彙は9色**（白・黒・青・赤・緑・灰・黄・橙・紫）であり、記述者が書ける抽象色を表す。色カタログはこの9色の解決先を差し替える server-owned metadata で、語彙の拡張ではない。**黄・橙・紫は v2.9.11 で加わった** — カタログの `palette` には黄が12色あるのに実描画は0.6%で、**出口となる語が存在しなかった**（公称13.6%との差はそこから生まれていた）。3語は他の抽象色と同格であり、`color_hint` は依然として抽象色に収まらないニュアンスの置き場である。 **v2.9.12（render engine 17）から、9色は作品ごとに1回だけカタログの `palette` から決定的に割り当てられる** — 材料は `(render_seed, catalog_id, 抽象色)` の3つだけで、有彩6語は OKLCh の色相帯（CIELAB は青と紫を分離できない）、無彩3役は `map` 値と同じhexを予約してから明度の近い順に取る。背景も同じ割当を通り、`color_hint` は帯を指す語彙表としてだけ働く（ASCII は単語境界で照合する）。 **v2.9.14（render engine 18）から、13のカタログはそれぞれ9キーの `map` を持ち、その9キーはすべてそのカタログ自身の `palette` から選ばれる** — palette は無彩ちょうど3・有彩ちょうど7で6帯すべてを埋めるので、記述が求めた帯は最近傍の色ではなくその帯から答えられる。**1帯だけは意図して空にしてある** — `sea_stone` は紫を持たず、`blue` と同じ `Night Sea` が代役に立つ。**v2.11.11 から、保存済み作品を描き直すときの色の正本は作品自身が持つ記録である** — 描画要求が作品を名指せば（`/api/render-svg` と `/api/render-score` の `work_id`、CLI の `--from-work`）、サーバーはその行の `render_color_map` で描き、カタログの今日の定義を読まない。**したがって改名されたカタログも退役したカタログも描ける**（id の解決を通らないので 422 にならない）。記録を持たない古い作品は現行の定義へ落ち、そこでも 422 を出さない。作品を名指さない要求は従来どおりで、**退役したカタログidは既定へ落ちず何も返さないので、そのidを指定した描画は既定カタログで描かれる**。
+- **コアの色語彙は9色**（白・黒・青・赤・緑・灰・黄・橙・紫）であり、記述者が書ける抽象色を表す。色カタログはこの9色の解決先を差し替える共有 core 所有の metadata（`core/crates/inku-pipeline/data/color-catalogs.json`）で、語彙の拡張ではない。**黄・橙・紫は v2.9.11 で加わった** — カタログの `palette` には黄が12色あるのに実描画は0.6%で、**出口となる語が存在しなかった**（公称13.6%との差はそこから生まれていた）。3語は他の抽象色と同格であり、`color_hint` は依然として抽象色に収まらないニュアンスの置き場である。 **v2.9.12（render engine 17）から、9色は作品ごとに1回だけカタログの `palette` から決定的に割り当てられる** — 材料は `(render_seed, catalog_id, 抽象色)` の3つだけで、有彩6語は OKLCh の色相帯（CIELAB は青と紫を分離できない）、無彩3役は `map` 値と同じhexを予約してから明度の近い順に取る。背景も同じ割当を通り、`color_hint` は帯を指す語彙表としてだけ働く（ASCII は単語境界で照合する）。 **v2.9.14（render engine 18）から、13のカタログ（`default` と名前付き12本）はそれぞれ9キーの `map` を持ち、その9キーはすべてそのカタログ自身の `palette` から選ばれる** — palette は無彩ちょうど3・有彩ちょうど7で6帯すべてを埋めるので、記述が求めた帯は最近傍の色ではなくその帯から答えられる。**1帯だけは意図して空にしてある** — `sea_stone` は紫帯の色を持たず、`blue` の `Deep Sea` とは別の暗青系 `Night Sea` を `purple` の代役に充てる。**v2.11.11 から、保存済み作品を描き直すときの色の正本は作品自身が持つ記録である** — 描画要求が作品を名指せば（`/api/render-svg` と `/api/render-score` の `work_id`、CLI の `--from-work`）、サーバーはその行の `render_color_map` で描き、カタログの今日の定義を読まない。**したがって改名されたカタログも退役したカタログも描ける**（id の解決を通らないので 422 にならない）。記録を持たない古い作品は現行の定義へ落ち、そこでも 422 を出さない。作品を名指さない要求は従来どおりで、**退役したカタログidは既定へ落ちず何も返さないので、そのidを指定した描画は既定カタログで描かれる**。
 
 **v1.92 で作者裁定により `描く` と `髪` を語彙から削除した。** v2.7.9 で**銀筆**（0.5px、手が引ける最も揺れない線）/ silverpoint と入れ替え。`hair` を記録した保存済み Score は読み込み時に `silverpoint` へ書き換えられ、seed 以外は変わらずに再演奏される。
 
-**色カタログの命名と調整**: カタログ id は素材・光・技法に基づく名称を使用する。 — `ink_season`・`fresco_study`・`open_air_light`・`ink_porcelain`・`cool_material`・`dye_earth`・`vivid_material`・`weathered_heritage`・`sea_stone`・`moss_bark`・`neon_plate`・`lantern_dew`。カタログの `map` 値は 9 抽象色の意味を保たねばならず、より強い同一性の色は構造色を置き換えるのではなく `palette` に置く。Build 265 の見直しは `open_air_light`・`dye_earth`・`desert_mineral`（v2.9.14 で退役）を調整対象として残した — 暗い背景・高彩度のアクセント・紙や砂の色調が静かな記述を支配しうるため、記述ごとの例外へ分岐せず中核の明度と彩度で調整する。Build 266 でその 3 つの中核色を明るくした。カタログの `sub` は英語 UI の説明文、`sub_ja` が日本語 UI の説明文である。パレット色名は `name` を英語の正規ラベルとし `name_ja` を持ちうる。日本語 UI は `English（日本語）` の形で表示し、英語 UI は `name` だけを表示する。
+**色カタログの命名と調整**: 既定の `default`（中立の基準）に加え、名前付き12カタログの id は素材・光・技法に基づく名称を使用する — `ink_season`・`fresco_study`・`open_air_light`・`ink_porcelain`・`cool_material`・`dye_earth`・`vivid_material`・`weathered_heritage`・`sea_stone`・`moss_bark`・`neon_plate`・`lantern_dew`（計13本）。カタログの `map` 値は 9 抽象色の意味を保たねばならず、より強い同一性の色は構造色を置き換えるのではなく `palette` に置く。Build 265 の見直しは `open_air_light`・`dye_earth`・`desert_mineral`（v2.9.14 で退役）を調整対象として残した — 暗い背景・高彩度のアクセント・紙や砂の色調が静かな記述を支配しうるため、記述ごとの例外へ分岐せず中核の明度と彩度で調整する。Build 266 でその 3 つの中核色を明るくした。カタログの `sub` は英語 UI の説明文、`sub_ja` が日本語 UI の説明文である。パレット色名は `name` を英語の正規ラベルとし `name_ja` を持ちうる。日本語 UI は `English（日本語）` の形で表示し、英語 UI は `name` だけを表示する。
 
 **render JSON が記録する描画文脈**: 描画・構成・JSON タブ・保存済み作品 JSON は、実際に使われた `stage1_model` / `stage2_model` に加えて `render_build_number`・`render_color_profile`・`render_engine_id`・`render_engine_version`・`ddl_version`・`ddl_engine_version`・`render_canvas_aspect`・`render_hash`・`render_hash_short`・`render_color_catalog_id`・`render_color_catalog_name`・`render_color_catalog_sub`・`render_color_map`・`instruction_lang_requested`・`instruction_lang_resolved`・`ui_lang`・`render_seed` を含む。resource-awareなScore 0.10演奏はさらに`resource_execution`へ、Scoreから再計算した需要、予算超過で省略した原子単位と原因、target省略に伴うrelation省略を記録する。hostが渡す色表の値が`#rrggbb`でなければ、描画coreはその値を描画に使わない。名前つきの色はその既定の色で、カタログの項目（`palette:<name>`）などは使わずに描画を続け、描画のmetadataの`render_warnings`に`{"kind": "invalid_color", "name": …}`を残す（値は残さない）。hostはこれを作品とともに表示し、ログに記録する。Serverはどの描画でもログに記録し、パイプラインの作品では警告があるときだけ診断に残して作品と一緒に保存し、`/api/render-score`の応答にも載せる。Webは作品の診断の一覧に出す。保存したScoreの再演をcoreが断ったときは、Serverはcoreの固定の種類で422を返し（Webはページの言語で理由を書く）、coreの説明をログに記録する。`ddl_version` と `ddl_engine_version` は、その絵を決めた DDL 層の版である。描画応答は必ず両方を積み、保存済み作品では版を記録する前に保存した古い行にだけ欠ける。抽象色と `palette:<name>` は SVG 描画に使った `#RRGGBB` へ展開して記録する。カタログの `map` / `swatches` / `palette` の全体は render JSON へ複製しない — 再演奏と監査に要る具体の記録は `render_color_map` だからである。`score.canvas` は楽譜レベルのキャンバス指示のままで、`render_canvas_aspect` はこの描画作品が実際に使ったキャンバス比を記録する。v2.13.14 から両者は食い違いうる — Score を書いていた旧 Stage 2 は、どの紙のために組むのかを告げられ、そこで宣言した比は「構図が何のために組まれたか」の記録として残り、実際に演奏した紙は `render_canvas_aspect*` が持つ。それ以前に保存した作品は両方に要求比が入っている。描き直しは演奏した紙を作品の行から読むので、古い作品は以前とまったく同じに描き直る。新しいメタデータでは `render_canvas_aspect_id` が明示のキャンバス比識別子、`render_canvas_aspect_ratio` が実際に描画した幅／高さの比を数値で持つ。`render_canvas_aspect` は互換のために残り、古い記録は応答の中でそこから新しい id と比を導いて補える。
 
@@ -183,7 +185,7 @@ PNGは正本SVGを写す派生出力であり、縮小してもSVGの材質・�
 
 歳時記の語と構文の修飾語は、記述者、読み手（指示書を書く送信）、compiler、rendererが共有する語である。語を足す・移す・改めるときは次に従う（2026-09-29 作者裁定）。
 
-Webの歳時記previewも現行カテゴリに合わせる。おもて9語は同じ輪郭に固有の面を描き、空だけは無痕とする。刷きは、帯が溶け合った一枚の膜を二度掃く図（render engine 90。膜の濃さは、面の不透明度の既定0.28に、さばきの倍率（程よいは1、濃いは1.35、薄いは0.55）、帯の0.5倍、膜の1.2倍を掛けた値で、程よいなら0.168。道具の不透明度は使わない）で、刷毛目は、帯を一本ずつ0.5倍で重ね、重なった所が濃い筋になる図（render engine 91）で説明する。さばき3語は道具に対する濃さを日英で説明し、同じ鉛筆の点描を左右に置いて、左の程よいに対する濃い・程よい・薄いの違いを示す。粒の数と配置を変えて濃さと取り違えない。きめ4語と下塗りも、同じ点描を左右に置いて、左の既定に対する違いを示す（render engine 89の倍率）。細かいは点を半分の大きさで4倍の数、粗いは2倍の大きさで4分の1の数に置き（覆う広さは変えない）、密な・疎なは同じ大きさの点を4倍・4分の1の数で置く。下塗りは右に画材の色を塗り、その上の点を白へ45%寄せて、不透明度を2倍（0.75まで）にする。previewは語の説明図であり、保存Scoreの演奏を変更しない。
+Webの歳時記previewも現行カテゴリに合わせる。おもて9語は同じ輪郭に固有の面を描き、空だけは無痕とする。刷きは、帯が溶け合った一枚の膜を二度掃く図（render engine 90。膜の濃さは、面の不透明度の既定0.28に、さばきの倍率（程よいは1、濃いは1.35、薄いは0.55）、帯の0.5倍、膜の1.2倍を掛けた値で、程よいなら0.168。道具の不透明度は使わない）で、刷毛目は、帯を一本ずつ0.5倍で重ね、重なった所が濃い筋になる図（render engine 91）で説明する。さばきの濃淡3語は道具に対する濃さを日英で説明し、同じ鉛筆の点描を左右に置いて、左の程よいに対する濃い・程よい・薄いの違いを示す。粒の数と配置を変えて濃さと取り違えない。きめ4語と下塗りも、同じ点描を左右に置いて、左の既定に対する違いを示す（render engine 89の倍率）。細かいは点を半分の大きさで4倍の数、粗いは2倍の大きさで4分の1の数に置き（覆う広さは変えない）、密な・疎なは同じ大きさの点を4倍・4分の1の数で置く。下塗りは右に画材の色を塗り、その上の点を白へ45%寄せて、不透明度を2倍（0.75まで）にする。previewは語の説明図であり、保存Scoreの演奏を変更しない。
 
 - **ありのままを描く**：可視DDLに書かれた語は、書かれたとおりに描く。compiler・lowerer・rendererは、組み合わせや前後の語を理由に、語を別の語や別の値へ読み替えない（例: 淡さを添えた面を、添えない面として描かない）。§8.4で、作者が書いた位置を焦点の候補へ読み替えるのをやめたのと同じ理由による。
 - **偏りは語彙で直す**：読み手の選び方が特定の語や組み合わせへ偏り、表現の幅を狭めるときは、原因を歳時記の語・カテゴリ・説明と、その投影（下絵の語の一覧・受理行列・応答の型）に求めて直す。描く段の補正や、歳時記の外の隠れ辞書では直さない。**ただし歳時記を無個性な中立にはしない** —— 完全に中立な語彙は芸術的に無意味であり、限られた語の選び方そのものが作品世界の性格をつくる（§1.1）。
@@ -284,7 +286,7 @@ MacroのConnectedは、先行するLineを`from`に指定し、任意の数値�
 
 揺らぎparameterはasset category `variation`のまま、任意のclosed `dimension`（`amplitude` / `frequency` / `quality` / `spread`）で候補を制限できる。例は`{"type":"semantic_ref","category":"variation","dimension":"amplitude"}`である。SemanticRefの`dimension`はvariation以外では禁止し、省略／Noneは旧category-only matchingとcanonical bytes / digestを保つ。Someはdefinition digestに含む。Flat Emitは`fluctuation_amplitude` / `fluctuation_frequency` / `fluctuation_quality` / `ink_spread`を使い、値は各dimensionに属する既存`SemanticRef { category: variation, id }`である。Field名は語義identityを変更しない。Definition、component `use`、binding、実行境界で同じ現行7語の分類を検査する。
 
-v1が保存済みMacroDefinitionのために受理した旧`variation:trembling`・`variation:blurring`・`place:middle`は、歳時記 v2 の移行でそれぞれ`swaying`・`ink_spread:bleeding`・`center`へ書き換え、v2は受理しない（2026-09-29 作者裁定）。blurringが描いたPinkの揺れはDDLから届かなくなり、保存済みScoreにだけ残る。本文変更は新しいdefinition version／digestで識別し、保存済みconfigを現在のcatalog定義へ差し替えない。ただし、歳時記の版の移行（§3.3）では、保存済みのMacro定義を新しい版の語へ書き換え、作品が持つlockを新しい定義へ移す（2026-09-29 作者裁定）。lockは、その定義が保存された時のdigest（定義の語を退いた歳時記で読んで求める）と一致する時だけ移す。同じ名前とversionで別のdigestの定義が渡されたら、それは別の定義なので、付け替えずに文書を断る（`lock_digest_mismatch`）。定義を保存せずlockだけを持つ古い作品のために、coreは以前のリリースが同梱した組み込みのNatureの定義の表（`inku-pipeline-uniffi/assets/nature-historical-definitions.json`、Serverの表と同じbytes）を持ち、渡された定義に合うものが無い時だけ、lockのdigestと一致する表の定義へ移す。名前とversionだけでは選ばない。表から移した定義は文書の答えの`recovered_definitions`に返り、作品に定義を保存するhostはそれを保存する（2026-11-01）。移行した定義は版を変えず、digestだけが変わる。同梱の`Nature.leaves`も同じ移行で書き換え、版は2.0.0のままである。
+v1が保存済みMacroDefinitionのために受理した旧`variation:trembling`・`variation:blurring`・`place:middle`は、歳時記 v2 の移行でそれぞれ`swaying`・`ink_spread:bleeding`・`center`へ書き換え、v2は受理しない（2026-09-29 作者裁定）。blurringが描いたPinkの揺れはDDLから届かなくなり、保存済みScoreにだけ残る。本文変更は新しいdefinition version／digestで識別し、保存済みconfigを現在のcatalog定義へ差し替えない。ただし、歳時記の版の移行（§3.3）では、保存済みのMacro定義を新しい版の語へ書き換え、作品が持つlockを新しい定義へ移す（2026-09-29 作者裁定）。lockは、その定義が保存された時のdigest（定義の語を退いた歳時記で読んで求める）と一致する時だけ移す。同じ名前とversionで別のdigestの定義が渡されたら、それは別の定義なので、付け替えずに文書を断る（`lock_digest_mismatch`）。定義を保存せずlockだけを持つ古い作品のために、coreは以前のリリースが同梱した組み込みのNatureの定義の表（`core/crates/inku-app-logic/assets/nature-historical-definitions.json`、Serverの表と同じbytes）を持ち、渡された定義に合うものが無い時だけ、lockのdigestと一致する表の定義へ移す。名前とversionだけでは選ばない。表から移した定義は文書の答えの`recovered_definitions`に返り、作品に定義を保存するhostはそれを保存する（2026-11-01）。移行操作自体は定義の版を変えず、digestだけが変わる（現行同梱の`Nature.leaves`は、下述の個数引数追加により 2.1.0 であり、`AutumnLeaves` のみ 2.0.0 である）。
 
 宣言parameterはすべて必須である。三parameterを宣言してcallerが一値だけならMissingCompatibleFact等のbinding errorとなる。一振幅parameterだけを宣言してEmitへ届けた場合は、§13.6の同じresolverが残る二slotを解決する。未宣言callerの推測overlay、generic variation一fieldからの三slot推測、parameter optional化は行わない。
 
@@ -312,7 +314,7 @@ Macroは意味解決後のinvocation順に実行する。照応だけのmention�
 
 旧`.inku-plugin.md`、`fires_on`、localized expansion template、旧Stage 1.5 / Stage 2 expanderは、新規pluginのsemantic canonとして退役した。Compatibility importerはapplication全体をerrorにせず`legacy_plugin_format` warningとper-macro `Imported | Omitted` outcomeを返す。旧作品は保存Score / expanded artifactを優先して表示し、旧expanderを恒久fallbackにしない。Artifact不足の`Omitted`をsilent partial renderや別図形へ変えない。
 
-Shared Rust compiler foundationはparse / validate / identity / lock / binding / deterministic expansionに加え、上記finite Emit（配置を持たないGroup内を含む）を通常lowerer経由でactual Scoreへ届ける。通常Server／Web／Android runtimeとbundled package catalogは接続済みである。Serverは、管理者がWebから追加する`inku.plugin-package.v2`（MacroDefinition v2の定義、日英のnote・例・絵をまとめたJSON。絵のPNGを同梱するzipでも渡せ、入っているものはzipで書き出せる）を、形・共有coreの定義検査・例文の描画の三つの検査に通ったときだけ導入し、新しい作品のcatalogへ同梱editionより先に入れる（`PLUGIN.md` §5.1）。保存済みの作品は使った定義の写しで描き直す。Androidの利用者package loaderは未実装である。macOSの設定にはpackage loaderがあるが、歳時記の旧資源と試験の追従は端末の改修で扱う。`PLUGIN.md`は本節に従う現行authoring guideであり、未実装loaderやdirectory追加手順をauthorityとしてはならない。
+Shared Rust compiler foundationはparse / validate / identity / lock / binding / deterministic expansionに加え、上記finite Emit（配置を持たないGroup内を含む）を通常lowerer経由でactual Scoreへ届ける。通常Server／Web／Android runtimeとbundled package catalogは接続済みである。Serverは、管理者がWebから追加する`inku.plugin-package.v2`（MacroDefinition v2の定義、日英のnote・例・絵をまとめたJSON。絵のPNGを同梱するzipでも渡せ、入っているものはzipで書き出せる）を、形・共有coreの定義検査・例文の描画の三つの検査に通ったときだけ導入し、新しい作品のcatalogへ同梱editionより先に入れる（`PLUGIN.ja.md` §5.1）。保存済みの作品は使った定義の写しで描き直す。Androidの利用者package loaderは未実装である。macOSの設定にはpackage loaderがあり、歳時記と新名へも追従済みである。`PLUGIN.ja.md`は本節に従う現行authoring guideであり、未実装loaderやdirectory追加手順をauthorityとしてはならない。
 
 Visible sourceの細さと大小は、同じdimensionの`SemanticRef` categoryを明示宣言したparameterへ、一意で完全なassignmentだけをbindingする。大小は既存のhead前修飾でqualified Macro headも認識する。Core由来の値はSaijiki asset metadataを持たず、元span / clause / atom / parameter / definitionへ結び、通常entity修飾として二重消費しない。Literal、外側parameter、definition-local component parameterの値はいずれも同じEmit fieldと通常lowererへ合流する。Missing / ambiguous bindingは既存上流error policy、未宣言caller factは既存lowering policyに従う。Bound parameterだけを新しいcontinuation predicateへ昇格せず、未宣言属性の自動overlay / fan-outを行わない。Source / owner integrity不良は両modeを停止する。
 
@@ -325,7 +327,7 @@ Render Engine は、`JSON Score + render options + server-owned color metadata` 
 `SVG + render metadata` を返す境界である。現行serverの`renderer.py`はdefault engineへのSVG-only互換facadeであり、
 薄いadapterが検証済みScoreと解決済みoptionを1個のrequestにしてnative `inku_render` bindingを呼ぶ。
 
-決定的な描画coreはRust crate `core/crates/inku-render`である。Serverはnative wheel、AndroidはJNI、Swiftクライアントの初期基盤はUniFFIを通して同じcoreを使う。SwiftはmacOS先行の単一利用者standalone hostとしてprovider、SQLite、OSのUIを所有し、ServerのDDL意味・retry判断を複製しない。Swift固有の仕様・現在の実装範囲と更新ルールの正本は[`apple/SWIFT_SPEC.ja.md`](apple/SWIFT_SPEC.ja.md)、build手順は[`apple/README.ja.md`](apple/README.ja.md)とする。共有coreの意味は本書、Swiftの仕様・履歴はAndroid同様に日本語正本と対応英語版へ記録する。
+決定的な描画coreはRust crate `core/crates/inku-render`である。Serverはnative wheel、AndroidはJNI、Appleクライアント（macOS / iPadOS / iOS）はUniFFIを通して同じcoreを使う。Swift実装は単一利用者standalone hostとしてprovider、SQLite、OSのUIを所有し、ServerのDDL意味・retry判断を複製しない。Swift固有の仕様・現在の実装範囲と更新ルールの正本は[`apple/SWIFT_SPEC.ja.md`](apple/SWIFT_SPEC.ja.md)、build手順は[`apple/README.ja.md`](apple/README.ja.md)とする。共有coreの意味は本書、Swiftの仕様・履歴はAndroid同様に日本語正本と対応英語版へ記録する。
 
 履歴、JSONタブ、CLI、ベンチマークが読む正規メタデータ形式は安定させる。`render_hash` は作品エディションIDで、SVG本文・入力文・正規化DDL・LLM応答本文は hash の主材料に含めない。
 
@@ -343,7 +345,7 @@ Render Engine は、`JSON Score + render options + server-owned color metadata` 
 
 ### 4.9 Reference vocabulary names
 
-`Nature.leaves`は、共有 core の `assets/nature-leaves-v2/package.json` と PNG を持つ `inku.plugin-package.v2` の同梱パッケージである。七つの情景の語の id は YoungLeaves、Undergrowth、SummerLeaves、AutumnLeaves、FallenLeaves、WitheredGrass、WitheredLeaves。日本語と英語の主の名・別名、note、定義、例、絵を同じ資産から host へ渡す。Server は同梱パッケージを切り替えられるが消せない。保存済みの作品はその lock にある定義で再演する。`Bamboo`、`Nature.雨`、`Nature.風`は将来または説明用の名であり、現在の定義ではない。
+`Nature.leaves`は、共有 core の `core/crates/inku-ddl/assets/nature-leaves-v2/package.json` と PNG を持つ `inku.plugin-package.v2` の同梱パッケージである。七つの情景の語の id は YoungLeaves、Undergrowth、SummerLeaves、AutumnLeaves、FallenLeaves、WitheredGrass、WitheredLeaves。日本語と英語の主の名・別名、note、定義、例、絵を同じ資産から host へ渡す。Server は同梱パッケージを切り替えられるが消せない。保存済みの作品はその lock にある定義で再演する。`Bamboo`、`Nature.雨`、`Nature.風`は将来または説明用の名であり、現在の定義ではない。
 
 ### 4.10 名前空間の規約
 
@@ -351,7 +353,7 @@ Render Engine は、`JSON Score + render options + server-owned color metadata` 
 
 ### 4.11 自由度の境界
 
-現行canonは「プラグインは語彙のマクロに限定する」である。自由度を広げるには別の作者裁定、schema / version、互換性設計が必要で、MacroDefinition v1へ暗黙に追加しない。
+現行canonは「プラグインは語彙のマクロに限定する」である。自由度を広げるには別の作者裁定、schema / version、互換性設計が必要で、MacroDefinition（v1 / v2）へ暗黙に追加しない。
 
 #### 「触れる」の形式の会計（v1.90.0）
 
@@ -532,7 +534,7 @@ Instruction Language Registry（`inku.instruction-language-registry.v1`、共有
 
 本節は運用面の記録であり、**英語経路が実際に何をしているか、それをどう測ったか**を残す。
 
-Build 403〜427 で英語の指示文経路を構造的なルーティングの先へ広げた。日本語と英語は Stage 1 プロンプト・Stage 1.5 の展開／フィルタ挙動・Stage 2 プロンプト・coerce のマーカー集合について、それぞれ別の言語ファイルを持つようになった。JSON Score schema・renderer・色カタログ・補修アルゴリズムは共有したままである。したがって**言語固有の挙動は、プロンプト・展開器・マーカー・補修入力の境界に留めてある**。
+Build 403〜427 の旧構成で英語の指示文経路を構造的なルーティングの先へ広げた（歴史的経緯。§6.5 のとおり旧 Stage 1.5 の展開／フィルタと Score coerce 層はその後退役し、現在は共有 Rust コアとプロンプト層で言語差を扱う）。当時の日本語と英語は Stage 1 プロンプト・Stage 1.5 の展開／フィルタ挙動・Stage 2 プロンプト・coerce のマーカー集合について別の言語ファイルを持ち、JSON Score schema・renderer・色カタログは共有していた。**言語固有の挙動をプロンプトと語彙定義の境界に留める**設計原則は現在も引き継がれている。
 
 英語経路は語ごとの翻訳を行うのではなく、**英語固有の言い回しを保つ**ように調整してある。`before`・`after`・`again and again`・`as if`・`at once` のような時間と関係の句、`diagonal`・`same beat`・`shifted` のような構図の手がかり、そして反射・霧・道・音・群れ・透明な出来事の語は、抽象的な視覚パラメータと焦点となる出来事の手がかりとして扱う。
 
@@ -610,9 +612,9 @@ DDLの語彙辞書は **Saijiki** と呼ぶ。英語版でもこの名称を維�
 
 **カテゴリ構造**
 
-歳時記は 16 カテゴリ（かたち・かたむき・てざわり・つらなり・**おもて**・さばき・きめ・したじ・**じ**・いろ・ゆらぎ・ばしょ・うごき・じゅん・わりあい・あいだ）に、ロード済みプラグインの名前空間付き語を加えて表示する。語彙の現行値は §3.1 の表と reference §1 を正とし、web の歳時記表示も同じ saijiki テーブルから配信される（v1.92: `GET /api/saijiki` + バンドル内蔵スナップショットの同期ストア）。
+歳時記は 16 カテゴリ（かたち・かたむき・てざわり・つらなり・**おもて**・さばき・きめ・ふとさ・おおきさ・**じ**・いろ・ゆらぎ・ばしょ・うごき・じゅん・わりあい）と関係（あいだ）に、ロード済みプラグインの語を加えて表示する。語彙の現行値は §3.1 の表と reference §1 を正とし、web の歳時記表示も同じ saijiki テーブルから配信される（v1.92: `GET /api/saijiki` + バンドル内蔵スナップショットの同期ストア）。
 
-カテゴリ名はひらがなを採用する。漢字は硬い。ひらがなは記述の敷居を下げる。英語版カテゴリ名は forms / angles / touches / continuity / **surfaces** / handling / fineness / underlayer / **grounds** / colors / movements / places / motions / order / proportions / relations とする。
+カテゴリ名はひらがなを採用する。漢字は硬い。ひらがなは記述の敷居を下げる。英語版カテゴリ名は forms / angles / touches / continuity / **surfaces** / handling / fineness / widths / sizes / **grounds** / colors / movements / places / motions / order / proportions と relations とする。
 
 **配置方針**
 
@@ -637,7 +639,7 @@ DDLの語彙辞書は **Saijiki** と呼ぶ。英語版でもこの名称を維�
 
 ### 7.7 差分の可視化（記述の推敲過程）
 
-7.2で言及した「新旧の差分を色で可視化」の原則：
+推敲における新旧の差分可視化の原則（§7.2 のとおり、プログラミングの diff を制作面の中心には置かない）：
 
 - プログラミングのdiffではなく、**文章を削ぎ落とすプロセスの可視化**として設計する
 - 変更・追加が視覚的にわかる
@@ -681,20 +683,20 @@ Web アプリが現行の参照インターフェースである。v1.72 で推�
 
 「支持体を変える」（2026-10-14 作者）は、作品の支持体（じ）だけを、その作品が使っていない支持体に差し替える独立した作品編集メニューであり、「配色を変える」の次に置く。開くとすぐ、歳時記のじの順に、支持体を指定した作品では残る6案、指定のない作品（地が `plain`）では7案を描く。保存済みScoreの `canvas.ground.material` だけを差し替えて描く。指示書の地の文はScoreへ素材の名だけを届けるので、これは指示書の地を替えて描いた地と同じになる。配置・色・タッチ・キャンバス・seed・描画上限は親作品のまま保ち、筆致制限を外すは今回の選択を使う。LLMは呼ばない。指示書を組み直さないのは、種の角度が文書全体から引き直され、地の外も動くからである。選んだ候補だけを `ground_change` の子として保存し、新旧の素材を記録する。子の指示書は地の文を新しい支持体の一文に差し替え、地の文が無ければ先頭に足す。足す一文の言語は作品に保存した指示言語とし、それが無ければ指示言語の共通の判定で決める（2026-10-17 作者）。候補と差し替えの規則は共有core（応答schema `inku.saved-variants.v1`）が持ち、Server・Android・Swiftは同じ規則を呼ぶ（2026-10-17）。保存時はServerが親から描き直し、送られたScoreや指示書は使わない。候補の保存・破棄と未保存のまま閉じない約束は、他の推敲ダイアログと同じとする。
 
-「てざわりを変える」（2026-10-14 作者）は、作品の文のてざわり（歳時記のてざわり：銀筆・鉛筆・ペン・チョーク・オイルパステル・ガッシュ・水彩・油彩・ペインティングナイフ・エッチング・デジタル）だけを別の筆記具に替える独立した作品編集メニューであり、「支持体を変える」の次に置く。ダイアログのラジオで「すべての文を同じ筆記具にする」（既定。案ごとに1つの筆記具を全文に当て、全文がすでにその筆記具である筆記具は出さない）か「文ごとに違う筆記具にする」（文ごとに今と違う筆記具を引く）を選ぶ。開いただけでは描かない。「4案を作る」を押すと選んだ方式で4案を描き、もう一度押すと並んでいる案を捨てて新しい4案に替える（2026-10-14 作者）。替えられる文は、図形を頭にし、筆記具を並びで決めていない文である（プラグイン語の文は替えない）。保存済みScoreの各命令の `weight` を、その命令の元の文（`owner.instruction_index`）に当てた筆記具に差し替えて描く。ある命令の筆記具を替えても他の命令の線は動かない（2026-10-14、5173で確かめた）。当てる筆記具は歳時記 v3 の11語から選ぶ。保存済みScoreが旧い6つの値（§3.3）で描いた文は、その値を歳時記 v2 の名で今の筆記具として示し、旧い値を新しく当てることはない。新しい5つの値を当てると、それより前の版のScoreは0.24.0に上がる。0.20.0より前のScoreでは、線を閉じた形の輪郭の最も近い点へつなぐ今の決まりに替わる（2026-10-31）。配置・色・支持体・キャンバス・seed・描画上限は親作品のまま保ち、筆致制限を外すは今回の選択を使う。LLMは呼ばない。子の指示書は共有coreの `retouch`（応答schema `inku.touch-change.v1`）が書く。文に書かれたてざわりの語は新しい語に置き換え、語の無い文（既定のペンで描かれる）には新しい語を図形の名の直前に書き足す（`チョークの円`、`chalk circles`）。coreは書き換えた指示書を読み直し、頼んだ文が頼んだ筆記具を読み、他の文が元のまま読めるときだけ答える。読めない案は出さない。選んだ候補だけを `tool_change` の子として保存し、方式（`tool_mode`）、文ごとの筆記具（`tools`）と替わった文（`changes`）を記録する。候補と差し替えの規則は共有core（応答schema `inku.saved-variants.v1`）が持ち、Server・Android・Swiftは同じ規則を呼ぶ（2026-10-17）。保存時はServerが親から描き直し、送られたScoreや指示書は使わない。候補の保存・破棄と未保存のまま閉じない約束は、他の推敲ダイアログと同じとする。
+「てざわりを変える」（2026-10-14 作者）は、作品の文のてざわり（歳時記のてざわり：銀筆・鉛筆・ペン・チョーク・オイルパステル・ガッシュ・水彩・油彩・ペインティングナイフ・エッチング・デジタル）だけを別の筆記具に替える独立した作品編集メニューであり、「支持体を変える」の次に置く。ダイアログのラジオで「すべての文を同じ筆記具にする」（既定。案ごとに1つの筆記具を全文に当て、全文がすでにその筆記具である筆記具は出さない）か「文ごとに違う筆記具にする」（文ごとに今と違う筆記具を引く）を選ぶ。開いただけでは描かない。「4案を作る」を押すと選んだ方式で4案を描き、もう一度押すと並んでいる案を捨てて新しい4案に替える（2026-10-14 作者）。替えられる文は、図形を頭にし、筆記具を並びで決めていない文である（プラグイン語の文は替えない）。保存済みScoreの各命令の `weight` を、その命令の元の文（`owner.instruction_index`）に当てた筆記具に差し替えて描く。ある命令の筆記具を替えても他の命令の線は動かない。当てる筆記具は歳時記 v3 の11語から選ぶ。保存済みScoreが旧い6つの値（§3.3）で描いた文は、その値を歳時記 v2 の名で今の筆記具として示し、旧い値を新しく当てることはない。新しい5つの値を当てると、それより前の版のScoreは0.24.0に上がる。0.20.0より前のScoreでは、線を閉じた形の輪郭の最も近い点へつなぐ今の決まりに替わる（2026-10-31）。配置・色・支持体・キャンバス・seed・描画上限は親作品のまま保ち、筆致制限を外すは今回の選択を使う。LLMは呼ばない。子の指示書は共有coreの `retouch`（応答schema `inku.touch-change.v1`）が書く。文に書かれたてざわりの語は新しい語に置き換え、語の無い文（既定のペンで描かれる）には新しい語を図形の名の直前に書き足す（`チョークの円`、`chalk circles`）。coreは書き換えた指示書を読み直し、頼んだ文が頼んだ筆記具を読み、他の文が元のまま読めるときだけ答える。読めない案は出さない。選んだ候補だけを `tool_change` の子として保存し、方式（`tool_mode`）、文ごとの筆記具（`tools`）と替わった文（`changes`）を記録する。候補と差し替えの規則は共有core（応答schema `inku.saved-variants.v1`）が持ち、Server・Android・Swiftは同じ規則を呼ぶ（2026-10-17）。保存時はServerが親から描き直し、送られたScoreや指示書は使わない。候補の保存・破棄と未保存のまま閉じない約束は、他の推敲ダイアログと同じとする。
 
 キャプションの表示可否はユーザーごとに永続する。前後の移動は、推敲ダイアログを開いたまま対象作品だけを変える。
 
 調整候補は**生成元の作品が所有する一時状態**であり、履歴・系譜・移動から作品を明示的に選ぶか、新しい生成や DDL 描画を始めると消える。未保存の候補がある間は推敲ダイアログを閉じられず、保存または破棄を選ぶ。候補の描画中もダイアログを閉じず、外側または Esc で閉じようとすると、停止してから閉じるよう知らせる。描画中と未保存の候補がある間は × を出さず、タブを閉じる・再読み込みする時も確認する。対象が変わると、対象が所有するモデル比較結果・読み取り差分・再演エラー・中間系譜の通知・系譜取得状態も戻る。実行中のモデル比較は中断し、系譜要求は最新のものだけが表示を更新できる。
 
-Web UI は直接的な操作ラベルを保ち、仕様の側は音楽のメタファーを保つ — 演奏は「タッチ」、構成は「配置」、解釈は「読み取り」として表示する。モデル比較は、作品編集メニューの `モデルを変える` から開く専用のビュー（ダイアログ）で、judge 値を表示しない。最大4つのモデルを明示的に選び、選んだ各モデルを全ての送信に使う。一部の送信のモデルを固定する比較は行わない。対象作品が使ったモデルは選べず、過去の作品で指示書のモデルと補完のモデルが異なる場合はどちらも選べない。禁止された選択は浮動ツールチップが説明する。未選択の代替モデルを走らせることはない。対象を変えると古い比較結果を消し、実行中の比較を中断する。描いた結果は色カタログを変えると同じ候補として並び、`+` で選んだものだけを保存する。保存した候補は実際に使ったモデルを`stage1_model`・`stage2_model`の両方の鍵へ記録する。過去の作品のモデル記録は書き換えない。
+Web UI は直接的な操作ラベルを保ち、仕様の側は音楽のメタファーを保つ — 演奏は「タッチ」、構成は「配置」、解釈は「読み取り」として表示する。モデル比較は、作品編集メニューの `モデルを変える` から開く専用のビュー（ダイアログ）で、judge 値を表示しない。最大4つのモデルを明示的に選び、選んだ各モデルを全ての送信に使う。一部の送信のモデルを固定する比較は行わない。対象作品が使ったモデルは選べず、過去の作品で指示書のモデルと補完のモデルが異なる場合はどちらも選べない（モデル選択画面の浮動ツールチップは 2026-11-12 に全廃し、ボタン内の状態表示で示す。§8.4）。未選択の代替モデルを走らせることはない。対象を変えると古い比較結果を消し、実行中の比較を中断する。描いた結果は色カタログを変えると同じ候補として並び、`+` で選んだものだけを保存する。保存した候補は実際に使ったモデルを`stage1_model`・`stage2_model`の両方の鍵へ記録する。過去の作品のモデル記録は書き換えない。
 
-作品タブのキャンバス右上に重ねた「推敲する」と系譜カードは、同じ作品編集メニューを提供する（「推敲する」は 2026-11-05 作者の指示でタブの行から移した）。軽い順に3つの群に分けた10項目とし、群ごとに小さな見出しと区切り線を置く — 「色と質感」（色カタログを変える、配色を変える、支持体を変える、てざわりを変える）、「形と指示書」（配置を変える、指示書エディタ）、「記述から描き直す」（記述を変える、構図と法則を変える、写生なし／ありで描き直す、モデルを変える）の順とする（2026-10-18 作者。それまでは群に分けず、配置を変えるを先頭にしていた。2026-11-13 に作者の判断で「取り合わせ」と、群「AIに任せる」の「AI自動推敲プロセス」を削除した。§削除した自律推敲の記録）。いつもLLMを呼ぶ項目（記述から描き直すの4項目）には小さな「LLM」の印を付ける。配置を変えると指示書エディタは、指示書に穴が残るときだけ補完でLLMを呼ぶので印を付けない。見出しは操作の対象でなく、矢印キーは項目だけを移る。メニューを開くだけでは描画・保存を行わない。「推敲する」は保存済みの表示中作品を対象とし、未保存プレビューでは保存を案内する。DDL直接生成作品では、記述を変える・構図と法則を変える・写生なし／ありで描き直す・モデルを変えるを出さない。「描画パラメータの編集」は、描いていたタッチと読み取りを2026-10-14に削除したので、項目ごと無くした。配置を変える、モデルを変えるは、対象作品の既存の推敲workspaceを開き、比較のロジックを複製しない。「配置を変える」は独立したダイアログで「原理に沿う／偶然に委ねる」を選び、1案または4案を明示的に描く。開くだけでは描かない。色カタログを変えるも独立したダイアログで、開くとすぐ、対象作品の色カタログを除く全色カタログで同じScoreを描いた候補をカタログ一覧の順に並べる（LLMを呼ばない）。モデルを変えるも同じ形のダイアログで、選んだモデルで描いた候補を並べ、描いている間は候補ごとの進み具合を示す。モデルを変えるの候補は、2026-11-13 から構図と法則を変えると同じ道で描く。対象の作品のパイプラインを fork し（`save_history: false`、`derivation_kind: model_comparison`）、対象の作品を描いた時の描き方（言葉で描くか型で描くか、写生、構図のあり・なし。入力の欄の今の値ではない）で描く。選んだ候補は `POST /api/pipeline/executions/{execution_id}/save` でその実行のまま子として保存するので、子に構図の記録が残る。保存の口は、実行の `derivation_kind` が要求と違えば 422 `invalid_candidate`、親が合わなければ 422 `candidate_parent_mismatch` で断り、metadata（`comparison_mode`・`compared_model`・`stage1_model`・`stage2_model`）は実行の設定から作る。記述が錠の親からの fork と保存は、構図の形と同じく 409 で断る。生成の数は、描いた候補ごとに数える（それまでは保存した候補だけを保存の時に数えていた）。これらのダイアログも、候補の保存と破棄、未保存の候補がある間は閉じない約束は、配置を変えると同じとする。記述と指示書の編集は対象作品から初期化したダイアログを開き、描画は `description_edit` または `ddl_edit` の子を保存する。保存せず閉じると入口の作品または系譜へ戻り、入力中の記述を置き換えない。子を保存した後は系譜で最新の子とその祖先を表示し、他の保存済みの枝も保持する。最新の子は品質順位を意味しない。推敲のビューはパネル配置を保ち、旧「手動推敲」モーダルにメニュー項目は無い。推敲マークは旗のアイコンと「推敲マーク」の名称で示し、編集操作と区別する。保存値 `for_revision` の意味は変更しない。
+作品タブのキャンバス右上に重ねた「推敲する」と系譜カードは、同じ作品編集メニューを提供する（「推敲する」は 2026-11-05 作者の指示でタブの行から移した）。軽い順に3つの群に分けた10項目とし、群ごとに小さな見出しと区切り線を置く — 「色と質感」（色カタログを変える、配色を変える、支持体を変える、てざわりを変える）、「形と指示書」（配置を変える、指示書エディタ）、「記述から描き直す」（記述を変える、構図と法則を変える、写生なし／ありで描き直す、モデルを変える）の順とする（2026-10-18 作者。それまでは群に分けず、配置を変えるを先頭にしていた。2026-11-13 に作者の判断で「取り合わせ」と、群「AIに任せる」の「AI自動推敲プロセス」を削除した。「削除した自律推敲の記録」を参照）。いつもLLMを呼ぶ項目（記述から描き直すの4項目）には小さな「LLM」の印を付ける。配置を変えると指示書エディタは、指示書に穴が残るときだけ補完でLLMを呼ぶので印を付けない。見出しは操作の対象でなく、矢印キーは項目だけを移る。メニューを開くだけでは描画・保存を行わない。「推敲する」は保存済みの表示中作品を対象とし、未保存プレビューでは保存を案内する。DDL直接生成作品では、記述を変える・構図と法則を変える・写生なし／ありで描き直す・モデルを変えるを出さない。「描画パラメータの編集」は、描いていたタッチと読み取りを2026-10-14に削除したので、項目ごと無くした。配置を変える、モデルを変えるは、対象作品の既存の推敲workspaceを開き、比較のロジックを複製しない。「配置を変える」は独立したダイアログで「原理に沿う／偶然に委ねる」を選び、1案または4案を明示的に描く。開くだけでは描かない。色カタログを変えるも独立したダイアログで、開くとすぐ、対象作品の色カタログを除く全色カタログで同じScoreを描いた候補をカタログ一覧の順に並べる（LLMを呼ばない）。モデルを変えるも同じ形のダイアログで、選んだモデルで描いた候補を並べ、描いている間は候補ごとの進み具合を示す。モデルを変えるの候補は、2026-11-13 から構図と法則を変えると同じ道で描く。対象の作品のパイプラインを fork し（`save_history: false`、`derivation_kind: model_comparison`）、対象の作品を描いた時の描き方（言葉で描くか型で描くか、写生、構図のあり・なし。入力の欄の今の値ではない）で描く。選んだ候補は `POST /api/pipeline/executions/{execution_id}/save` でその実行のまま子として保存するので、子に構図の記録が残る。保存の口は、実行の `derivation_kind` が要求と違えば 422 `invalid_candidate`、親が合わなければ 422 `candidate_parent_mismatch` で断り、metadata（`comparison_mode`・`compared_model`・`stage1_model`・`stage2_model`）は実行の設定から作る。記述が錠の親からの fork と保存は、構図の形と同じく 409 で断る。生成の数は、描いた候補ごとに数える（それまでは保存した候補だけを保存の時に数えていた）。これらのダイアログも、候補の保存と破棄、未保存の候補がある間は閉じない約束は、配置を変えると同じとする。記述と指示書の編集は対象作品から初期化したダイアログを開き、描画は `description_edit` または `ddl_edit` の子を保存する。保存せず閉じると入口の作品または系譜へ戻り、入力中の記述を置き換えない。子を保存した後は系譜で最新の子とその祖先を表示し、他の保存済みの枝も保持する。最新の子は品質順位を意味しない。推敲のビューはパネル配置を保ち、旧「手動推敲」モーダルにメニュー項目は無い。推敲マークは旗のアイコンと「推敲マーク」の名称で示し、編集操作と区別する。保存値 `for_revision` の意味は変更しない。
 
 主要な UI 領域:
 
 - **App rail**: 開閉トグル・ユーザーメニュー・プロフィール・設定・言語とテーマの操作を持つ小さなナビゲーション
-- **入力パネル**: 記述・バッチの各モード
+- **入力パネル**: 記述・画像・バッチの各モード
 - **DDL 表示／編集**: 描画の流れにはDDLを一つ表示し、語のハイライトと`DDL から描画`を備える。単一表示でDDLと系譜対象があり、生成・デモ・グリッド処理中でなければ箱を直接編集できる。本文のない作品では再描画を無効にする。箱と、行番号・インライン歳時記・短い構文ガイドを持つDDL編集ダイアログは共通の編集欄を使う
 - **Canvas パネル**: SVG 表示・ズーム・パン・出力タブ・作品条件ヘッダ・下部の作品操作と書き出し。Webのズームイン／アウト（ボタン・ホイール・キーボード）は、表示エリアの中心にある作品の位置を基準とする。パンした後もその位置を保ち、全体表示の倍率を通過しても中央へ戻さない。明示的な全体表示は作品を中央へ戻す。
 - **履歴ストリップ**: 最近の作品・ホバーのメタデータ・スター印・ページング。**サムネイルの下に添える情報は読み手が選ぶ** —— 世代・モデル・engine バージョン・ファイル容量から最大 3 つで、**0 個も選択可能**（何も選ばなければ絵だけが並ぶ）
@@ -814,7 +816,7 @@ UniFFI の `prepare_raster_fonts(font_files)` は、指定された字体ファ�
 
 別の構図は、数で書いた範囲（隅を除く）を、作者が選ぶ「原理に沿う」か「偶然に委ねる」で選び直し（§12.6.3）、記述にかたむきがあるときの具体角度と、`隅`の四候補を選び直す。`中心`は画面中央の領域で選び直さないので、数の範囲もかたむきも隅も無い作品では同じ絵になる。角度の数値化は共有lowererが`composition_seed`から行う。構図族、技法、色、タッチ、relation、要素数を発明・再選択してはならない。以前は`中心`を六つの焦点候補の一つへ読み替え、変奏がその焦点を動かしていたが、作者が書いた位置を別の意味に読み替えないため、2026-09-27に外した。動かす軸の無くなった変奏は、2026-10-04に廃止した（§12.13）。構図を決める機能は別に設計する。記述、正規化 DDL、明示属性は変えない。
 
-この二段が §8.2 の「事後選択を中心にする」の実体である。分散の広い生成系では外れも増えるが、外れの処理は governor による事前の平均化ではなく、並んだものから選ぶという人間の行為に委ねる。選ぶことは記述を推敲することと並ぶ創作の一部である。品質の最終判定もこの事後選択に属し、judge metric は受け入れゲートではなく回帰検知の参考値として扱う。
+この構図の再生成が §8.2 の「事後選択を中心にする」の実体である。分散の広い生成系では外れも増えるが、外れの処理は governor による事前の平均化ではなく、並んだものから選ぶという人間の行為に委ねる。選ぶことは記述を推敲することと並ぶ創作の一部である。品質の最終判定もこの事後選択に属し、judge metric は受け入れゲートではなく回帰検知の参考値として扱う。
 
 **UIラベル方針**: SPEC と内部設計では、記述 → 楽譜 → 演奏という音楽メタファーを維持する。一方、主要な操作ボタンでは、初めて触るユーザーが押した結果を予測しやすいように、メタファー語を直感的な操作語へ置き換える。UI上では `演奏` を `タッチ`、`構図` を `配置`、`解釈` を `読み取り` として扱う。現在画像から候補を作って選ぶ操作は Canvas 側の `推敲` タブに集約する。
 
@@ -842,9 +844,9 @@ UniFFI の `prepare_raster_fonts(font_files)` は、指定された字体ファ�
 
 モデル情報の正本は `core/crates/inku-pipeline/data/model_catalog.json` の1つにまとめる（共通フォーマット `inku.model-catalog.v2`。2026-10-13 作者）。全提供元と ChatGPT でサインインのモデルの用途・推奨度・平均秒数・概算コスト・日英コメントと札をここに持ち、Server が読んで API で配り、macOS と Android はビルドのときに同じファイルを同梱する。計測の反映は、このファイルを直して配備することで行う。ファイルが変わると、各環境が保存したモデルの同じ id へ正本の情報を丸ごと重ね直す（その環境での名前と、その環境の鍵で確かめた有料プラン限定の印は残す）。組み込みでない、管理者が足した提供元も、正本がその id を載せていれば同じように重ね直す（Mac local LLM の `local-mlx`。2026-10-15 作者）。その提供元の名前・接続先とモデルの一覧は環境のもののまま。管理者がモデル設定で手直しした評価は、次に正本が変わるまで残る。一覧を取り直して初めて出てきたモデルは、正本にある情報を受け取る（取り直しで提供されているので提供終了の印は受け取らない）。
 
-組み込み・退役した提供元の表、提供元とユーザーのモデル設定の既定値・正規化・更新、モデル参照の分解・修飾・引き当て、一覧の取り直しと検査は共有 core が決める。Server は環境変数・HTTP・DB・鍵の暗号化と復号を担当し、決定を API で返す。Web は一覧と参照を API から読み、取得中は一覧を出さず、失敗した時は再読込を示す。macOS と Android は各端末の現行実装を使う。
+組み込み・退役した提供元の表、提供元とユーザーのモデル設定の既定値・正規化・更新、モデル参照の分解・修飾・引き当て、一覧の取り直しと検査は共有 core が決める。Server は環境変数・HTTP・DB・鍵の暗号化と復号を担当し、決定を API で返す。Web は一覧と参照を API から読み、取得中は一覧を出さず、失敗した時は再読込を示す。Apple クライアント（macOS / iOS）と Android も同じ共有 core の `model_catalog`（`send_target`・`model_choices` 等、§12.5）を使い、各ホストは鍵保管・HTTP・UI 表示順を受け持つ。
 
-共通 core はこの JSON をビルド時に取り込み、札とモデル選択の判定を行い、Server が API で返す。計測を反映して 5173 に配備するときは `--server-native` が必要。
+共通 core はこの JSON をビルド時に取り込み、札とモデル選択の判定を行い、Server が API で返す。カタログを変更した場合は、共有 core の native wheel を再ビルドして反映する。
 
 モデルには札が付く。札の表（正本の `labels`）は日英の名前と、その札を持つモデルを公開できるかを並べ、その順が折りたたみの順になる：旧モデル・有料プラン限定・計測で応答なし・ノンサポート・提供終了。正本に書く札は旧モデル・有料プラン限定（Free プランで呼べないもの）・ノンサポート・提供終了で、有料プラン限定と提供終了は各環境が自分の鍵の確かめと一覧の取り直しで直す。計測で応答なし（用途のうち計測で応答した用途が1つも無い。2026-10-26 から推奨しないモデルとして公開できる）は core がモデルから決める。計測がないことだけでは札を付けず、普通の一覧に並べる。モデルは札のうち表で一番下のものの折りたたみに入り、すべての札が公開を許すときだけ公開できる。一覧の各モデルは決めた `labels` と `fold` を持ち、応答は札の表 `model_labels` を持つ（古い読み手のために真偽の欄 `eol`・`requires_subscription`・`not_supported`・`legacy` も並べる）。同じ決め方を `core/crates/inku-pipeline/data/model-catalog-cases.json` に並べ、Web・macOS・Android も同じ表で確かめる。
 
@@ -1054,12 +1056,12 @@ SPEC Section 5 の三層パイプラインに二段階変換を組み込むと�
 ```
 正規化DDL（例、実コーパス形式）:
 
-  中心に鉛筆の細い線をひとつ置く。線は細かく揺れる。
+  中心に鉛筆の細い線をひとつ置く。線は小さく揺れる。
 ```
 
 Typed DDL compilerでは、この例の第二文は第二のdrawable entityを作らない。`は` / `が`、または意味同等の英語determinerを伴うcanonical headが、一意な先行entityを再導入するとき、後続predicateを同じentity / instructionへ結ぶsource-preserving continuation edgeとなる。Target候補がない、複数ある、clause境界が不明瞭である、またはunknown / conflictを含む場合はtyped issueとしてfail closedし、first / nearest / lastで推測しない。
 
-Continuationはreintroduced head、subject marker / determiner、predicateの正確なsource spanとclause provenanceを保存する一方、canonical semantic bytesにはlocalized surfaceを含めない。Headとmarkerはcontinuation syntax、predicateの明示modifier / actionはtargetのstructured fieldとしてそれぞれexactly once配送され、元のquantity、position、relation、Ground、MacroInvocationを作り直さない。既存relationの`previous_one` / `previous_two`は明示relation edgeのtargetであり、このmarked-subject continuation targetとは別である。これはJSON Scoreより前のvisible typed semantic graphである。後節にあるJSON Score例はこのgraphそのものではなく、Score / Rendererへのloweringとdefault裁定はStep 10 gateの責務であり、本規則はそれらを開始しない。
+Continuationはreintroduced head、subject marker / determiner、predicateの正確なsource spanとclause provenanceを保存する一方、canonical semantic bytesにはlocalized surfaceを含めない。Headとmarkerはcontinuation syntax、predicateの明示modifier / actionはtargetのstructured fieldとしてそれぞれexactly once配送され、元のquantity、position、relation、Ground、MacroInvocationを作り直さない。既存relationの`previous_one` / `previous_two`は明示relation edgeのtargetであり、このmarked-subject continuation targetとは別である。これはJSON Scoreより前のvisible typed semantic graphである。後節にあるJSON Score例はこのgraphそのものではなく、Score / Rendererへのloweringとdefault裁定は共有lowererの責務であり、本規則はそれらを開始しない。
 
 たとえば`赤い円を中心に置く。`と`円を中心に置く。円は赤い。`は、同じ対象と明示指示へ一意に解決されるなら同じsource-independent canonical meaningを持つ。前者のinlineと後者のcontinuationのsource span、rhythm、continuation edge / target、binding、provenanceはそれぞれ保存され、full compiler-lock attestationは一致しなくてよい。
 
@@ -1182,13 +1184,13 @@ MLXのGemma 4は、[モデルの推奨生成設定](https://ai.google.dev/gemma/
 | Gemini | `promptTokenCount` | `candidatesTokenCount` + `thoughtsTokenCount` | `cachedContentTokenCount` |
 
 - 数える送信: その作品を描いたrunの送信のすべて。再試行、出力の上限で切れた応答、形の崩れた応答も、数の報告があれば数える。Geminiの送信前の`countTokens`、奥書、Visionの助言、デモの指示文は数えない。
-- 足し方: 時間と同じ記録の名（`provider_stage_record`。写生とカタログ選択は`stage1`、ほかに`composition`・`laws`・`colors`・`stage2`・`image`・`read_and_draw`）で、stageごとに送信の数・数の報告の無かった送信の数・入力・出力・キャッシュの入力を足す。
+- 足し方: 時間と同じ記録の名（`provider_stage_record`：`stage1`・`sketch`・`catalog`・`title`・`composition`・`laws`・`colors`・`stage2`・`image`・`read_and_draw`）で、stageごとに送信の数・数の報告の無かった送信の数・入力・出力・キャッシュの入力を足す。
 - 保存: 合計を作品の`tokens_in`・`tokens_out`に、stageごとの記録を作品の保存済みの文脈の`provider_usage`に置き、作品の読み出しと描画の応答に出す。描画の応答の`tokens_in_stage2`・`tokens_out_stage2`は`stage2`、`tokens_in_stage1`・`tokens_out_stage1`はそれ以外の全部。送信の無かった作品は0、どの送信も数を報告しなかった値はnull、2026-10-26より前の作品はnull（記録なし）。2026-11-27から、stageごとに、答えが出力の上限で切れた送信の数`output_limit_cuts`と、その後にcoreが思考を浅くする印を付けた送信の数`reduced_sends`も数える。無いstageは鍵を持たない。生成情報は、切れたstageをtokensの詳細の選び方に関わらず「出力の上限」の行に出す。
 - 表示: Webの生成情報の「tokens in / out」は合計を出す。アカウントの設定`generation_info_token_detail`（設定の表示の「生成情報のトークン数」、既定は「合計だけ」）が「詳細」なら、送信のあったstageごとに入力・出力と送信の数の行も出す。
 
 **描画の全ての送信（指示書を書く送信と補完）は同じモデルを使う（作者の決定、2026-09-30）。** 要求の`stage1_model`、無ければ`stage2_model`、どちらも無ければアカウントの描画モデルを全ての送信に使う。アカウントの設定を正規化すると、`stage2_provider`と`stage2_model`を`stage1_*`の値へ揃える。Visionは描画とは別のモデル設定を持つ（§8.4、`/api/models`のLLM/Visionカタログ）。APIの`stage1_model` / `stage2_model`の鍵と過去の作品のモデル記録は保持し、新しい描画では両方の鍵に同じ実使用モデルを記録する。
 
-**サーバーの資格情報で呼ぶモデルは、管理者が公開したものに限る（2026-09-26）。** `admins` 以外の利用者の生成、デモ指示、奥書、Vision 推敲の助言は、有効な provider がその用途の一覧に持ち、管理者が無効にしていないモデルだけを呼ぶ。それ以外を名指した要求は 403（生成は `model_not_offered`）で断る。提供終了と有料プラン限定の印が付いたモデルは公開に入れられない（2026-09-28）。以前は無効化が一覧から隠すだけで、名指した要求はサーバーの鍵で provider へ届いた。developer mode は判定に使わない —— 表示だけを変える設定であり、組み込みの Stage 既定は developer mode でしか表示されない provider にある。`admins` は公開前に試すため、構成済みの任意のモデルを呼べる。
+**サーバーの資格情報で呼ぶモデルは、管理者が公開したものに限る（2026-09-26）。** `admins` 以外の利用者の生成、デモ指示、奥書、Vision 推敲の助言は、有効な provider がその用途の一覧に持ち、管理者が無効にしていないモデルだけを呼ぶ。それ以外を名指した要求は 403（生成は `model_not_offered`）で断る。提供終了と有料プラン限定の印が付いたモデルは公開に入れられない（2026-09-28）。Ollama Cloud は一覧と詳細を誰にでも返すため、一覧取得のたびに各モデルを 2 件ずつ順に確認する：`/api/show` の 410 は提供終了（日付を `eol_date` とする）、鍵での 1 トークン呼び出しの 402 または 403 は有料プラン限定（Free プラン外は 402、2026-10-13）、200 でその印を外す。その他の応答（混雑・時間切れ・鍵の拒否や未設定）では確定せず既存の印を保つ。以前は無効化が一覧から隠すだけで、名指した要求はサーバーの鍵で provider へ届いた。developer mode は判定に使わない —— 表示だけを変える設定であり、組み込みの Stage 既定は developer mode でしか表示されない provider にある。`admins` は公開前に試すため、構成済みの任意のモデルを呼べる。
 
 指示書を書く工程（型を埋める・書く・画像から書くと、その前後の構図の読み・法則・配色）は記述や画像から可視DDLを作り、補完はcompilerが報告したknown holeに対する可視patch候補だけを作る。どれも同じモデルを使うが、各送信の制限された入力・prompt・必要な結果は分けたままとする。Scoreの構造化は共有Rustの決定的なlowererが行い、LLMへ委ねない。
 
@@ -1198,7 +1200,7 @@ MLXのGemma 4は、[モデルの推奨生成設定](https://ai.google.dev/gemma/
 
 型を埋める工程は自由記述を、書き手が観察・編集できる正規化 DDL へ有限に写す。原文の明示要素・数量・色・素材・関係を保ち、隠れた視覚要素や「美しい」解釈を追加しない。語彙、閉じた schema、制限値、出典をプロンプト lock として渡し、出力はその lock の内側だけを使う。これは I-640 で同期した有限 typed normalization 契約であり、特定のモデル名やモデル階級を正本にしない。
 
-**下絵（型を埋める工程のprompt `inku.typed-stage1-work-plan-prompt.v1`。実装の識別子は`work_plan`、2026-09-25より前の文書では「作品計画」）**：初回生成のLLMは可視DDLの文字列を書かず、閉じた型の下絵JSONを返す。下絵は単独図形命令の層（層の数は決めず、1層の痕の数は1〜240。2026-10-21 の作者決定までは層は最大8、痕の数は60まで）と地・背景からなり、各値は歳時記asset、parserの有限修飾語形、揺らぎの分類、Scoreの濃淡値から投影したenumである。値はその語の英語をそのまま使い（空白とハイフンは`_`）、欄の名も意味を言う（`position`・`handling`・`motion_spacing`など。下絵の型`inku.work-plan.v2`、歳時記 v2）。名前の付いた質感（刷き・刷毛目・粒・点描・平行線・交差線・メゾチント）の層は、任意の欄`fineness`（`fine_grained`・`coarse_grained`・`packed`・`sparse`）と`underlayer`（`underpainted`）を持てる（DDL 24）。受理行列では閉じた形の行だけがこの2欄の値を受け、検証は名前の付いた質感の無い層からこの2欄を外す（`requires_texture`）。面の値`brushmarks`（刷毛目、DDL 25）も、受理行列では閉じた形の行だけが受ける。型を埋める工程のsystem promptの決まり4は、きめ・したじの語の意味と、刷きと刷毛目の違い（帯が溶け合った膜と、重なって濃くなる筋。刷毛目は閉じた形だけ）を日英で述べる。形（と比率語）ごとに使える値は、compilerへ一文ずつ問い合わせて生成した受理行列`inku.work-plan-capabilities.v2`が定め、共有Rustの検証が正本になる（providerのdecoding強制には依存しない）。ただし縦長の形には、組み立ては通っても角度「垂直」を入れない。「垂直」は形を90°回す語なので、縦長の形が横に寝て、どちらも立った形を言う二つの語と逆の向きになるためである（I-710）。範囲外の値はfield単位で未指定、形の無い層はその層だけを除き、描画を止めない。正規化した下絵は要求言語の可視DDLへ決定的に印字され、その文字列だけが既存compilerへ渡る。受理行列と日英の性質試験により印字DDLは全層が診断なしでcompileされるので、初回生成の句が捨てられることはない。応答schemaはobject・array・string enum・有界integerだけを使い、既存の全provider輸送がそのまま運ぶ。保存済み実行の再生のため、`normalized_ddl`を持つ旧応答はそのまま読む。下絵は一時物で、正本は可視DDLとScoreである。作者の直接DDLと編集DDLは従来どおり全文法で解析し、下絵の型の部分集合に制限しない。提示した情景の語は下絵の `plugins`（括弧つきの主の名と、記述が数を書かなければ0とする数。最大4）に、物の語は層の `shape` に入る。情景の語は層の前に括弧つきの名で印字し、正の数があれば助数詞を添える。物の語は形の位置に印字する。提示が無ければ欄も決まりも足さない。コア語彙が主で、Macroは付加機能である。
+**下絵（型を埋める工程のprompt `inku.typed-stage1-work-plan-prompt.v1`。実装の識別子は`work_plan`、2026-09-25より前の文書では「作品計画」）**：初回生成のLLMは可視DDLの文字列を書かず、閉じた型の下絵JSONを返す。下絵は単独図形命令の層（層の数は決めず、1層の痕の数は1〜240。2026-10-21 の作者決定までは層は最大8、痕の数は60まで）と地・背景からなり、各値は歳時記asset、parserの有限修飾語形、揺らぎの分類、Scoreの濃淡値から投影したenumである。値はその語の英語をそのまま使い（空白とハイフンは`_`）、欄の名も意味を言う（`position`・`handling`・`motion_spacing`など。現行は歳時記 v4）。名前の付いた質感（刷き・刷毛目・粒・点描・平行線・交差線・メゾチント）の層は、任意の欄`fineness`（`fine_grained`・`coarse_grained`）、`density`（`packed`・`sparse`）、`underlayer`（`underpainted`）を持てる（DDL 24・歳時記 v4、§3.1）。受理行列では閉じた形の行だけがこれらの欄の値を受け、検証は名前の付いた質感の無い層から外す（`requires_texture`）。面の値`brushmarks`（刷毛目、DDL 25）も、受理行列では閉じた形の行だけが受ける。型を埋める工程のsystem promptの決まり4は、きめ・したじの語の意味と、刷きと刷毛目の違い（帯が溶け合った膜と、重なって濃くなる筋。刷毛目は閉じた形だけ）を日英で述べる。形（と比率語）ごとに使える値は、compilerへ一文ずつ問い合わせて生成した受理行列`inku.work-plan-capabilities.v3`が定め、共有Rustの検証が正本になる（providerのdecoding強制には依存しない）。ただし縦長の形には、組み立ては通っても角度「垂直」を入れない。「垂直」は形を90°回す語なので、縦長の形が横に寝て、どちらも立った形を言う二つの語と逆の向きになるためである（I-710）。範囲外の値はfield単位で未指定、形の無い層はその層だけを除き、描画を止めない。正規化した下絵は要求言語の可視DDLへ決定的に印字され、その文字列だけが既存compilerへ渡る。受理行列と日英の性質試験により印字DDLは全層が診断なしでcompileされるので、初回生成の句が捨てられることはない。応答schemaはobject・array・string enum・有界integerだけを使い、既存の全provider輸送がそのまま運ぶ。保存済み実行の再生のため、`normalized_ddl`を持つ旧応答はそのまま読む。下絵は一時物で、正本は可視DDLとScoreである。作者の直接DDLと編集DDLは従来どおり全文法で解析し、下絵の型の部分集合に制限しない。提示した情景の語は下絵の `plugins`（括弧つきの主の名と、記述が数を書かなければ0とする数。最大4）に、物の語は層の `shape` に入る。情景の語は層の前に括弧つきの名で印字し、正の数があれば助数詞を添える。物の語は形の位置に印字する。提示が無ければ欄も決まりも足さない。コア語彙が主で、Macroは付加機能である。
 
 下絵の痕が、画面がその下に見せる色に紛れるとき（背景が見える地では背景と同じ色だけで描く層、背景を覆う地（木炭地・メゾチント）では、地が背景の上に見せる色とのOKLabの色差が0.08未満の色だけで描く層）、型を埋める工程は候補を保持して読み手へ一度だけ返す（`background_feedback`）。返す要求の背景の選択肢からは、候補の痕の色を除く。覆う地のときは`background_feedback`に地（`ground`）を添え、地の選択肢からも背景を覆う地を除いて、地と背景を選び直してもらう。原記述が明示した痕の色は保つ（DDL engine 61。0.08は、カタログが別の色として並べる9色のうち最も近い2色の色差0.042〜0.121より少し小さい）。
 
@@ -1242,7 +1244,7 @@ MLXのGemma 4は、[モデルの推奨生成設定](https://ai.google.dev/gemma/
 - 継ぎ目（I-711 段C、2026-10-12 作者の判断）: 読みの継ぎ目（付ける層・相手・語。載る・中に・重なる・横切る・つながる、§14.4）は、検査で、層の番号が無いもの、記述が場所を言う付ける層、相手1つに2つ目の付ける層、2つ目の継ぎ目を持つ付ける層、輪になるもの、線・弧・自由線・点でない層のつながると雲形へのつながる、自由線を付ける層か相手にする載る・中に・重なる・横切る（自由線は端点でつながるものだけ、§14.10.4）を落とす。付ける層には継ぎ目の無い解きの範囲を書く（範囲で広がりを決め、位置は継ぎ目が決める）。ほかの層は付ける層を外して解き直し、相手は付ける層の重さを足し、付ける層の範囲の大きさの箱を語ごとに置いたまとまり（載るは相手の箱の上の辺の上に中央で、中には相手の箱の中、ほかは相手の箱の中心に）が紙に収まる範囲だけを候補にし（無ければ全部）、まとまりの箱で採点する。印字では付ける層を相手の直後へ移し、文の末に歳時記の句（`前の形に載る`・`resting on the previous shape`など）を付ける。解き直しが解けないときは継ぎ目なしで印字する。継ぎ目は読み（prompt v3、2026-10-13）が返し、検査で落とした継ぎ目は所見（`joint_stated`・`joint_partner_taken`・`joint_layer_taken`・`joint_cycle`・`joint_not_writable`）に残る。継ぎ目の無い読みでは、構図は前と変わらない。
 - 自由線の向き（I-715 段B2、DDL engine 60）: 構図を入れる下絵で、自由線の層にかたむきが無ければ、読みがその層に付けた動きから向きを書く。昇る（rising）は右上がり、降る（falling）は右下がり、流れる（flowing）は水平。書くのは能力表がその形に受ける向きだけで、一つの層に動きが2つあれば読みが先に言ったものを書く。下絵がかたむきを付けた層と、自由線でない層には書かない。番号は読みが見た下絵の層の番号で引く。解きは向きを読まないので、範囲は変わらない。自由線の重さは線・弧と同じく開いた痕の 0.5 とする。
 - 読みが使えないとき: 読みの要求が予算を使い切ったとき、読めない応答の再試行が尽きたとき、要求を組めないときは、既定の読み（関係なし、作者の既定、下絵の場所はすべて残す）で解く（出来事`composition_fallback`）。置ける範囲が無い、構図を入れた文書が組めないときは、構図を入れずに型を埋める工程が印字したままcommitする（出来事`composition_skipped`。2026-10-21までは組み合わせが上限を超えるとき（理由`combinations`）も）。残りを描く道（`stage1_residual_execution`）と、`normalized_ddl`を持つ保存済み応答の再生には構図を入れない。
-- 設定: `PipelineConfig.composition`（`{read}`）。無ければ構図を行わない。`read: false`は読みを送らず、既定の読みで解く。Serverの既定のmanifestは`{read: true}`で、保存した設定で描き直す作品はその設定のままである。Androidの新規設定は雲のモデルで`read: true`、端末のLiteRT Gemma 4 E2Bで`read: false`とする。
+- 設定: `PipelineConfig.composition`（`{read}`）。無ければ構図を行わない。`read: false`は読みを送らず、既定の読みで解く。Server と Apple クライアント（macOS / iOS）の既定 manifest は`{read: true}`で、保存した設定で描き直す作品はその設定のままである。Android の新規設定はクラウドモデルで`read: true`、端末のLiteRT Gemma 4 E2Bで`read: false`とする。
 - Serverは読みの時間を型を埋める工程と分けて`metrics.composition`に数え（履歴の列は増やさず、合計にだけ入る）、読みの失敗の段を`composition`と記録する。読みのsystem promptと送ったメッセージは、プロンプトのタブに出す（2026-10-13 作者の指示。§12.7.1 のプロンプトタブの段落）。
 - 構図は保存済みの作品を変えない。作品は構図を入れた可視DDLとScoreを保存し、構図の読みは保存しない。描き直しは保存したDDLを読み、「別の構図」は保存したDDLの数の範囲を選び直す（§12.6.3）。
 
@@ -1273,7 +1275,7 @@ MLXのGemma 4は、[モデルの推奨生成設定](https://ai.google.dev/gemma/
 
 物の語は四角と同じく置き場・大きさ・数・並べ方・傾きを変えられるが、語の形は替えられない。色の引数が無い物の語の色は固定する。情景の語には法則を当てない。
 
-法則の段を行う実行では、構図（§12.6.2）が層を置いた後、commitの前に**法則の段**を一度だけ置く。読み手は、絵画・意匠・音楽の法則から作品に使う法則と、法則ごとの値を選ぶ。座標と大きさは返さない。coreは構図を入れた文書の楽譜の写しに法則を当て、法則が変えた層だけを数の形（§18）で書き直す。ほかの層は、構図が印字したbytesのまま残す。法則は数で書き、構図の後に置き、全ての法則がそろうまで切っておく（2026-10-19 作者の判断）。法則は19（13の法則と6つのカード）。Serverの実行は既定でこの段を行う（19がそろった段B-5、2026-10-20）。macOS・Androidの設定には`laws`が無く、この段を行わない。
+法則の段を行う実行では、構図（§12.6.2）が層を置いた後、commitの前に**法則の段**を一度だけ置く。読み手は、絵画・意匠・音楽の法則から作品に使う法則と、法則ごとの値を選ぶ。座標と大きさは返さない。coreは構図を入れた文書の楽譜の写しに法則を当て、法則が変えた層だけを数の形（§18）で書き直す。ほかの層は、構図が印字したbytesのまま残す。法則は数で書き、構図の後に置き、全ての法則がそろうまで切っておく（2026-10-19 作者の判断）。法則は19（13の法則と6つのカード）。共有 `pipeline_manifest` により、構図あり（`composition_read: true`）の実行（Server・macOS・Android のクラウドモデル。Android 端末内ローカルモデルを除く）では既定でこの段を行う（19がそろった段B-5、2026-10-20）。
 
 - 法則: 置き場の法則はB1 黄金分割（辺を0.382 : 0.618で分ける線と、その4つの交点）・B2 白銀分割（1 : √2、0.414と0.586）・B3 三分割（1/3と2/3）・B4 調和の比（2:3は0.4と0.6、3:4は0.429と0.571）・B5 骨組み（2本の対角線と、中心の縦と横の線）・B7 天秤の均衡・B8 対称の均衡、大きさの法則はB6 主従、並びの法則はB9 等間隔の反復・B10 漸進・B12 拍の群で、ほかにB15 空気遠近と、手を決めるB21 統一と変化がある。カードはC1 疎密・C2 文様・C3 ポリリズム・C4 動機と変奏・C5 序破急・C6 真行草で、層の置き場と並びを作り直す。一つの層が取るのは、置き場の法則と並びの法則のそれぞれ一つまでで、カードを当てた層には、ほかの置き場・並びの法則とほかのカードを重ねない。大きさを変える法則（B6・B10・B12・B15・C4）は掛け合わせる。主の法則は一つで、B21は主にしない。法則の数は決めない（2026-10-21 作者決定。それまでは主を含めて2〜3）。主の層は選ばない（2026-10-21 作者決定。それまでは答えが主の層を一つ選んだ）。B6は大きさの基準の層（`main`）を、B7は釣り合わせる相手の層（`against`）を値で選ぶ。
 - 読み: 共有pipelineのeffect `choose_laws`（結果`laws_chosen`、prompt `inku.laws-prompt.v2`）。system promptは、決まりと、作品によらない全て（楽譜の層の表と色の表の見方、法則の一覧（法則ごとの典拠・法則・選ぶもの・値の例）、別の記述での答え全体の例、この答えの決まり（主の法則を一つと、それを支える法則。数は決めない））を持ち、1作品の痕は380、指示は60までと告げる。messageは作品ごとのもの（記述、構図を入れた文書の楽譜の層の表（層の番号・形・道具・数・色・塗り・並べ方・痕の占める矩形・痕1つの幅と高さを1層1行で）、地の色、runの色の観測から求めた9つの色の明るさ・彩度・色相の表（観測が無いrunでは出さない）、この作品で法則ごとに当てられる層（当てる層の無い法則と、推敲で使わない法則はその旨）とC4の回数の範囲）だけを送る。v2（2026-10-25）で、作品によらない部分をmessageからsystemへ移し、層と色の表を1行1つのJSONから表に替えた（同じsystem promptと応答schemaを送り手のcacheが保てるように）。答えは主の法則・記述そのものが数を書いた層だけ（層の番号と、数を書いた記述の部分をそのまま短く引いた語の組。そのような層が無ければ空の配列）・法則ごとの値・主の法則を選んだ理由で、値は決まった選択肢だけを使う（座標や数は書かない）。差し込みの形（プラグイン）と、ほかの形の中に塗り込める形は、置き場・大きさ・並びの法則を取らない。B5は線の層か2個以上の層、B6は閉じた形か弧の層、B9・B10・B12は2個以上の層、C5は6個以上の層、C6は3個以上の列か格子で点でない層（点は揺らげない）だけが取る。C4の回数の選択肢は3から、9と動かせる層の数の大きいほうまで。送る応答schemaは作品によらず一つで、全ての法則を並べ、層は整数とし、各objectの項目の順を`propertyOrdering`で名指す（2026-10-25。それまでは作品ごとに絞って送った）。coreは答えを、作品ごとに絞ったschema（選択肢を作品の層の番号と、法則ごとに当てられる層に絞り、当てる層の無い法則を入れない）に照らす。手のほかに当てられる法則が無い作品では要求を組まない。共有coreの`provider_wire`は、型を埋める工程・構図の読みと同じ温度の扱いで送り（温度を送る提供元には0.3）、Anthropicへはsystem promptを送り手のcacheに保たせる印（`cache_control`、5分）を付ける（2026-10-25）。再試行の予算は`laws_retry`（無ければ色カタログ選択の予算）。
@@ -1283,13 +1285,13 @@ MLXのGemma 4は、[モデルの推奨生成設定](https://ai.google.dev/gemma/
   - 大きさ: 主従は、従の痕を基準の層の痕の0.618、添えを0.382にする（基準は今の大きさ）。天秤は、釣り合わせる層と相手が閉じた形か弧なら、その層を、主従が大きさを決めた後の相手の0.382にする（主従が名指した層は主従の比、主従の基準の層は今の大きさのまま）。
   - 並び: 反復の列は、置き場の法則が置いた線（無ければ今の長い向き）に等しい間隔で並べる。格子は、今の広がりの各辺を長い辺（0.3より短ければ0.3）の0.382以上に広げて画面の縁0.06の内側に収めた範囲を、coreが敷き詰める列×行で埋める（印字する敷き詰めと同じ格子になる）。漸進は痕を一つずつに開き、大きさか間隔を、選んだ向きへ隣どうし同じ比で変える（端から端までの比は0.618か0.382。間隔の漸進は3個以上）。拍の群は痕を2〜4個ずつの群に開き、群の間を間隔の2倍にする（強拍なら、群の2つ目から後を0.618にする）。開いた列は、画面の縁0.06の内側の部分に縮める。
   - 間隔への合わせ: 並びの法則で並べた層は痕どうしを重ねず、痕の幅を間隔の0.8倍に収める。まず列・格子・開いた列を内側の枠（0.118〜0.882）へ伸ばし、足りなければ縮める。0.25倍より縮めないと収まらない層は、縮めずに元の大きさにする（密な層。2026-10-19 作者の判断）。置き場の法則で列にした層は元の重なりまで許し、縮めても0.25倍までとする。線は長さを変えない。
-  - カード（段B-4b）: カードは層を作り直す。C1 疎密は1〜2層を、選んだ場所（黄金分割か三分割の交点か中心。2つ目の層は0.02ずらす）の、選んだ広さ（短い辺の比）の正方形に散らし、数を今の1〜6倍にする（記述が数を書いた層は今の数のまま。痕が380を超える分は一つの比で減らす）。C2 文様は層を、上・中・下の帯（縦0〜0.382・0.309〜0.691・0.618〜1）か画面全体か、今の広がりを単位の1.5倍広げた範囲に、単位の格子で描き直す。青海波は3重の半円（区画の0.5・0.33・0.165の半径、塗らない）、七宝は円（塗らない）、市松は四角と鱗は三角（塗り、2色を交互に。列が偶数なら1列落とす）、亀甲は六角形（塗らない）。列と行は試作と同じ数え方で決め、区画は画面の整数比の百万分の一の格子の上の正確な正方形にし（coreは印字した範囲を同じ列×行で敷き詰める）、範囲の真ん中に置く。青海波は半区画ずらした2つの格子を、行を半行下げて1行減らし範囲の内に収める。亀甲は1行ずつの敷き詰めで書き（列の痕には筆の群れの揺らぎが当たるが、敷き詰めには当たらない）、区画が範囲の内に収まる行数（試作の行数まで）を範囲の真ん中に置き、奇数の行は半区画ずらして1つ少なくする。痕が380を超えるか、一つの格子が240（一つの指示の痕の上限）を超えるときは、単位を1.15倍ずつ広げる。文様の色が地と明るさで0.15未満しか違わなければ拒む（`invisible_color`）。C3 ポリリズムは2つの声部を、基×比の数で、軸（横・縦・斜め）の帯の両側0.05に等しい間隔で並べ（痕が間隔の0.8倍より広ければ縮める）、1つの層なら同じ物を2つの声部に分ける。それぞれの声部はその層の位置に描き、痕が380を超えれば拒む。C4 動機と変奏は層を、回数だけ道筋（横の列・斜め・黄金の渦）に一つずつ置き、変奏（φ^0.5倍の拡大と縮小、30度の回転、180度の鏡映、ずらした重ね）を順に当てる（向きは前の痕に足していく）。隣どうしが元の並びより重なれば、まず道筋を伸ばし、足りない分を縮める（下限0.25）。回数は、記述が数を書いた層では今の数、ほかは今の数から、今の数と9の大きいほうまでで、外れれば拒む。C5 序破急は6個以上の層を、向きに沿って序・破・急の三段の列にする（数は長さ×密度の比、急の密度は序の2〜4倍）。破は25度回すか、1.45倍にするか、色を替える。いちばん詰まった段に合わせて縮め、1個の段は点に置き、段の列は向きを保つ。C6 真行草は3〜54個の列か格子を一つずつに開き、長い向きの三つの帯か並びの順で、真（揺らぎ無し）・行（細かくゆるやかに波打つ、8度）・草（細かく・中ほど・大きく揺れる、14・24・36度）に描き分ける（回す向きと量は順で決まる）。55個以上の層は拒む（`c6_unopenable`）。カードが置く痕は、画面の縁へ寄せない。
-  - 空気遠近と手: 空気遠近は遠くの層を0.786倍にし、色を、runの色の観測の明るさで、地との差が0.2以上のうち最も差の小さい寒色か灰（青・緑・紫・灰）に替える（観測が無ければ色を変えない）。手は、`still`で揺らぎを無くし、`fine`で揺らぎの幅を細かく・間を遅くし、`keep`で変えない。
+  - カード（段B-4b）: カードは層を作り直す。C1 疎密は1〜2層を、選んだ場所（黄金分割か三分割の交点か中心。2つ目の層は0.02ずらす）の、選んだ広さ（短い辺の比）の正方形に散らし、数を今の1〜6倍にする（記述が数を書いた層は今の数のまま。痕が380を超える分は一つの比で減らす）。C2 文様は層を、上・中・下の帯（縦0〜0.382・0.309〜0.691・0.618〜1）か画面全体か、今の広がりを単位の1.5倍広げた範囲に、単位の格子で描き直す。青海波は3重の半円（区画の0.5・0.33・0.165の半径、塗らない）、七宝は円（塗らない）、市松は四角と鱗は三角（塗り、2色を交互に。列が偶数なら1列落とす）、亀甲は六角形（塗らない）。列と行は試作と同じ数え方で決め、区画は画面の整数比の百万分の一の格子の上の正確な正方形にし（coreは印字した範囲を同じ列×行で敷き詰める）、範囲の真ん中に置く。青海波は半区画ずらした2つの格子を、行を半行下げて1行減らし範囲の内に収める。亀甲は1行ずつの敷き詰めで書き（列の痕には筆の群れの揺らぎが当たるが、敷き詰めには当たらない）、区画が範囲の内に収まる行数（試作の行数まで）を範囲の真ん中に置き、奇数の行は半区画ずらして1つ少なくする。痕が380を超えるか、一つの格子が240（一つの指示の痕の上限）を超えるときは、単位を1.15倍ずつ広げる。文様の色が地と明るさで0.15未満しか違わなければ拒む（`invisible_color`）。C3 ポリリズムは2つの声部を、基×比の数で、軸（横・縦・斜め）の帯の両側0.05に等しい間隔で並べ（痕が間隔の0.8倍より広ければ縮める）、1つの層なら同じ物を2つの声部に分ける。それぞれの声部はその層の位置に描き、痕が380を超えれば拒む。C4 動機と変奏は層を、回数だけ道筋（横の列・斜め・黄金の渦）に一つずつ置き、変奏（φ^0.5倍の拡大と縮小、30度の回転、180度の鏡映、ずらした重ね）を順に当てる（向きは前の痕に足していく）。隣どうしが元の並びより重なれば、まず道筋を伸ばし、足りない分を縮める（下限0.25）。回数は、記述が数を書いた層では今の数、ほかは今の数から、今の数と9の大きいほうまでで、外れれば拒む。C5 序破急は6個以上の層を、向きに沿って序・破・急の三段の列にする（数は長さ×密度の比、急の密度は序の2〜4倍）。破は25度回すか、1.45倍にするか、色を替える。いちばん詰まった段に合わせて縮め、1個の段は点に置き、段の列は向きを保つ。C6 真行草は3〜54個の列か格子を一つずつに開き、長い向きの三つの帯か並びの順で、真（揺らぎ無し）・行（小さくゆるやかに波打つ、8度）・草（小さく・中ほど・大きく揺れる、14・24・36度）に描き分ける（回す向きと量は順で決まる）。55個以上の層は拒む（`c6_unopenable`）。カードが置く痕は、画面の縁へ寄せない。
+  - 空気遠近と手: 空気遠近は遠くの層を0.786倍にし、色を、runの色の観測の明るさで、地との差が0.2以上のうち最も差の小さい寒色か灰（青・緑・紫・灰）に替える（観測が無ければ色を変えない）。手は、`still`で揺らぎを無くし、`fine`で揺らぎの幅を小さく・間を遅くし、`keep`で変えない。
   - 当てられない答え: 色を変えた層が地と明るさで0.15未満しか違わないとき（`invisible_color`）、楽譜の指示が60を、痕が380を超えるとき（`too_many_instructions`・`too_many_marks`）、層が法則を取れないとき（相手が中心にある天秤、群が二つできない拍の群、3個に満たない間隔の漸進、列の向きに沿わない漸進の向きなど）は、検査と同じく理由を添えて送り直す。当て方の所見（列を伸ばした、縮めた、密な層を元の大きさにした、格子の最後の行が欠けた、疎密の数を減らした、文様の単位を広げた、動機の道筋を伸ばしたなど）は出来事に残す。
-- 印字: 法則が変えた層だけを、数の形で印字し直す。1か所に置いた形と束は数値の位置、2個以上の列と回っていない対は数値の端（対は2個の列）、1本の線と自由線は画面が見せる部分の両端の数値の端、格子は数値の範囲を敷き詰める文、散らしは数値の範囲で書く。B8で回っている対は、2つの文（それぞれ数値の位置と数値の角度。線は両端）にし、2つ目の向きを鏡に返す。大きさが変わった層は、形が読む数の寸法（半径・幅と高さ・一辺・弦長と矢高・長さ）を書き、大きさの語と比率の語を外す。数は小数点以下6桁まで。弧の矢高は、書いた弦長の半分を越えないように書く（半円の矢高を弦長と別々に丸めると半分を越えるときは、書いた弦長の半分を小数点以下6桁で切り捨てて書く）。英語の文が数値の位置・端・範囲の整数で終わるときは、その整数を小数点以下1桁で書く（`vertical 1.0.`。端末の古いcoreのため。DDL engine 71より前の数値の範囲の読みは、整数のすぐ後の点を小数点と読んでいた）。漸進と拍の群で開いた層は、痕1つにつき1文（1個を置く文）にする。カードが作り直した層は指示ごとに1文にし、数・形（C2の形。六角形は「六角形」の名詞）・数の寸法（大きさか形が変わったとき）・色（2色を交互にするときは「AとBを交互にして、」）・C2の面（塗らない文様は空、塗る文様は層の塗りの面か塗り。空か塗りにした面からは、きめ・したじの語を外し、質感の面を残すときは語も残す）・楽譜の揺らぎから書く手（細かく・大きく、ゆるやかに・小刻みに、揺れる・波打つ。中ほどは書かない）を書く。カードが痕の向きを変えた層は、両端で書く線のほかの全ての文で向きの語を外し、数値の角度（§18、0は書かない）を書く。弧に数値の角度を書くときは、弦長と矢高を書いて上弦・下弦の語を外す。手を変えた層は揺らぎの語を外すか細かく遅くし、色を変えた層は色の語を書き換える。対と開いた層、関係の外れた層には、継ぎ目の句を書かない。
+- 印字: 法則が変えた層だけを、数の形で印字し直す。1か所に置いた形と束は数値の位置、2個以上の列と回っていない対は数値の端（対は2個の列）、1本の線と自由線は画面が見せる部分の両端の数値の端、格子は数値の範囲を敷き詰める文、散らしは数値の範囲で書く。B8で回っている対は、2つの文（それぞれ数値の位置と数値の角度。線は両端）にし、2つ目の向きを鏡に返す。大きさが変わった層は、形が読む数の寸法（半径・幅と高さ・一辺・弦長と矢高・長さ）を書き、大きさの語と比率の語を外す。数は小数点以下6桁まで。弧の矢高は、書いた弦長の半分を越えないように書く（半円の矢高を弦長と別々に丸めると半分を越えるときは、書いた弦長の半分を小数点以下6桁で切り捨てて書く）。英語の文が数値の位置・端・範囲の整数で終わるときは、その整数を小数点以下1桁で書く（`vertical 1.0.`。端末の古いcoreのため。DDL engine 71より前の数値の範囲の読みは、整数のすぐ後の点を小数点と読んでいた）。漸進と拍の群で開いた層は、痕1つにつき1文（1個を置く文）にする。カードが作り直した層は指示ごとに1文にし、数・形（C2の形。六角形は「六角形」の名詞）・数の寸法（大きさか形が変わったとき）・色（2色を交互にするときは「AとBを交互にして、」）・C2の面（塗らない文様は空、塗る文様は層の塗りの面か塗り。空か塗りにした面からは、きめ・したじの語を外し、質感の面を残すときは語も残す）・楽譜の揺らぎから書く手（小さく・大きく、ゆるやかに・小刻みに、揺れる・波打つ。中ほどは書かない）を書く。カードが痕の向きを変えた層は、両端で書く線のほかの全ての文で向きの語を外し、数値の角度（§18、0は書かない）を書く。弧に数値の角度を書くときは、弦長と矢高を書いて旧上弦・下弦の語を外す。手を変えた層は揺らぎの語を外すか小さく遅くし、色を変えた層は色の語を書き換える。対と開いた層、関係の外れた層には、継ぎ目の句を書かない。
 - 確かめ: 印字した文書を、runのcommitと同じcompileで組む。数値の位置に置いた痕は画面に収まらなければならない（試作は画面が痕を切るのに任せていた）。変えた層の痕が画面からはみ出すときは、その層と当てた法則（手を除く）を名指す理由（`off_canvas`）で送り直す。1本の線を画面が見せる両端で書き、対を画面が痕を切れる2個の列で書くのも、このためである。canonicalに読めない文書、楽譜にならない文書、診断と省きが構図の文書より増える文書は使わない。確かめを通った文書は、型を埋める工程の理由のままcommitする。
 - 使えないとき: 要求を組めないとき（記述が無い、楽譜が一文に一つの層として読めない、手のほかに当てられる法則が無い）、予算を使い切ったとき、拒んだ答えの送り直しが尽きたとき、印字した文書が確かめを通らないときは、法則なしで構図の文書をcommitする（出来事`laws_fallback`。`failure`は`prompt`・`context`・`compile`か送りの失敗の種類で、送り直しが尽きたときは拒んだcodeを`detail`に持つ）。
-- 設定: `PipelineConfig.laws`（`LawsConfig`。今は欄が無く`{}`）。無ければ法則の段を行わない。構図を入れた文書が組めた実行だけで動き、構図を行わない実行や、構図を入れずにcommitする実行（`composition_skipped`）では動かない。構図の読みを送らない実行（`read: false`）では、既定の読みで置いた層に法則を当てる。Serverの既定の設定は`laws: {}`を持ち、`laws_retry`を置かない（色カタログ選択の予算で、構図の読みと同じ）。Serverは法則の段を型を埋める工程のmodelと上限で送り、時間と観測を`laws`として記録する（`elapsed_total_ms`に入り、`elapsed_stage1_ms`には入らない）。
+- 設定: `PipelineConfig.laws`（`LawsConfig`。今は欄が無く`{}`）。無ければ法則の段を行わない。構図を入れた文書が組めた実行だけで動き、構図を行わない実行や、構図を入れずにcommitする実行（`composition_skipped`）では動かない。構図の読みを送らない実行（`read: false`）では、既定の読みで置いた層に法則を当てる。Serverの既定の設定は`laws: {}`と`laws_retry`（既定は1回300秒・合計540秒、§12.8）を持つ。Serverは法則の段を型を埋める工程のmodelと上限で送り、時間と観測を`laws`として記録する（`elapsed_total_ms`に入り、`elapsed_stage1_ms`には入らない）。
 - 出来事`laws_chosen`は、選んだ法則（一覧の順）・主の法則・主の層（2026-10-21からは空の`null`。名前で読むhostのために欄を残す）・当ての所見（code・層・値）・読み手の理由（2026-10-20から）を持つ。
 - 法則の段は保存済みの作品を変えない。作品は、法則が印字した可視DDLとScoreを保存し、法則が置いた層の記録（§12.6.3の法則の層）と、法則の土台（下）を残す。
 - 法則の土台（`laws_basis`、schema `inku.laws-basis.v1`、2026-10-20）: 法則を当てて確定した実行は、snapshotに、法則を当てる前の構図の文書（`composed`）、その実行が確定した文書のdigest（`committed_digest`。可視DDLのsourceのUTF-8のsha256の16進で、配色の段があればその後の文書）、主の層（2026-10-21からの作品は空の`null`。それより前に保存した作品は答えの番号のまま読む）・主の法則・答えの法則ごとの値（`laws`）・理由（`reason`）を残す。法則の段が落ちた実行は残さない。hostは作品と一緒に法則の層の記録と並べて保存し、保存した作品から描く実行に渡す。指示書から描く実行（`direct_ddl`）は、受け取った土台をそのままsnapshotに返す。
@@ -1300,7 +1302,7 @@ MLXのGemma 4は、[モデルの推奨生成設定](https://ai.google.dev/gemma/
 
 物の語は定義に色の引数がある場合だけ塗り替えられる。見えない箱の仮の黒は層の描いた色として数えない。情景の語の色は替えない。
 
-配色の段を行う実行では、法則の段（§12.6.4）の後、commitの前に**配色の段**を一度だけ置く。法則が戻ったときや、法則の段の無い実行でも行う。法則の段と同じく、構図を入れた文書が組めた実行だけで動く。読み手は、作品に使う配色の法則（数は決めない。2026-10-21 作者決定。それまでは主を含めて1〜2）と、法則ごとの値を選ぶ。明るさ・座標・大きさは返さない。coreは法則の段が残した文書の楽譜の写しに法則を当て、配色が変えた層だけを印字し直す。記述が地の色を言っていない作品では、答えが地も選べる（2026-10-21 作者決定。それまでは地を替えなかった）。配色の段は、記述から描くServerの実行の既定である（2026-10-20 作者。それまではdeveloper modeの要求が求めたとき（`developer_colors_stage`、§12.7.1）だけ行った）。保存した作品から描く実行は、その作品が保存した設定のとおりに行うので、既定にする前に保存した作品の子は行わない。macOS・Androidの設定には`colors`が無く、この段を行わない。
+配色の段を行う実行では、法則の段（§12.6.4）の後、commitの前に**配色の段**を一度だけ置く。法則が戻ったときや、法則の段の無い実行でも行う。法則の段と同じく、構図を入れた文書が組めた実行だけで動く。読み手は、作品に使う配色の法則（数は決めない。2026-10-21 作者決定。それまでは主を含めて1〜2）と、法則ごとの値を選ぶ。明るさ・座標・大きさは返さない。coreは法則の段が残した文書の楽譜の写しに法則を当て、配色が変えた層だけを印字し直す。記述が地の色を言っていない作品では、答えが地も選べる（2026-10-21 作者決定。それまでは地を替えなかった）。配色の段は、共有 `pipeline_manifest` により構図あり（`composition_read: true`）の実行（Server・macOS・Android のクラウドモデル。Android 端末内ローカルモデルを除く）の既定である（2026-10-20 作者。それまではdeveloper modeの要求が求めたとき（`developer_colors_stage`、§12.7.1）だけ行った）。保存した作品から描く実行は、その作品が保存した設定のとおりに行うので、既定にする前に保存した作品の子は行わない。
 
 - 法則（18）: 法則の段から移した色の法則のB11 交互・B13 一方向の階調・B14 中心からの階調・B16 色の推移・B17 主調・従調・アクセント・B18 面積の対比・B19 明暗の対比・B20 寒暖の対比とカードのC7 襲の色目・C8 色の和音・C9 強い色の面積、新しく足したD1 色相の対比・D2 彩度の対比・D3 補色と同時対比・D4 濃淡の調和・D5 類似色の調和・D6 視覚の混色・D7 明暗の塊（ダウの濃淡）。主の法則は一つで、それを支える法則の数は決めない（2026-10-21 作者決定。それまでは一つまで）。一つの層に働く法則は、当てる層を値で選ぶ: C9・D1・D2・D5は`layer`、B19は`layers`（一つ以上）、B20は地が無彩の時の基準の`layer`（2026-10-21 作者決定。それまでは法則の段が決めた主の層に当てた）。
 - 描いた見え方: coreは描き手で楽譜の編集用SVGを描き（runの画面と、hostが作品を描く描きの種で）、層ごとの痕の覆い・幅・不透明度を読んで、描いた時の層の見え方を見積もる。層の痕が画面に占める割合、描いた時の地との明るさの差と彩度、接する層である。9つの色それぞれで楽譜を描き直して、各層をその色で描いた時の見え方も知る。画素の画にはしない（作者の判断「見積もりで」）。
@@ -1326,10 +1328,10 @@ MLXのGemma 4は、[モデルの推奨生成設定](https://ai.google.dev/gemma/
 - 記録: snapshotの`image_ddl`（画像の参照と元の画素数、宣言した比、近い紙、答えごとの段・promptのIDとdigest・聞き直しの答えか・直す行と描いた命令の数、見比べる前のDDL、描いた画の参照、除いた行）を、hostが作品と一緒に保存する。画像もSVGも持たない。
 - Server・Web: 記述の右隣の画像タブに、来歴、画像ファイル、サムネイル、Visionのモデル、色カタログ、キャンバス、描画するボタン、既存と同じ指示書エディタを置く。描き方・通す段・筆致制限を外すは出さない（筆致制限を外すはoff）。JPEG・PNG・GIF・TIFFをPillowで読み、GIFは先頭のframe、EXIFの向きを適用してRGBへ変換する。受取上限は32 MiB、縮小後はcoreの`sent`の寸法とJPEGの質を使い、coreのバイト上限を超えると拒否する。TIFFを含むサムネイルもServerが返す。2026-11-04以降、画像の指示書の言語は要求の`ja`・`en`を優先し、`auto`または省略ならUI言語、UI言語が未対応なら日本語とする。来歴は言語判定に使わない。それ以前の画像作品は日本語である。Webはキャンバスの既定を「画像の縦横比を使う」にする。画像から書いた作品を開くと、入力タブを画像タブにして来歴と指示書を示す（画像は持たないので、新しく描くには選び直す）。待つあいだは段ごとに「画像から色カタログを選んでいます…」「画像から指示書を書いています…」「指示書を直しています…」（聞き直しの答え）「画像と描いた画を見比べています…」と示し、`image_missing`・`image_invalid`・`image_too_large`・`image_model_not_vision`・`image_ddl_failed`・`image_ddl_undrawable`の理由を日英の文で示す。画像を選ぶと、来歴の欄にファイル名とExifの撮影の情報（撮影日時・カメラ・レンズ・F値・シャッター速度・ISO・焦点距離）を入れる。ExifはブラウザでJPEGのAPP1・PNGの`eXIf`・TIFFから読み、GPSの欄は読まないので位置は来歴に入らない。作者が書いた来歴は残し、自動で入れた来歴は次の画像で入れ替える。ブラウザだけの設定タブ`画像`で、ファイル名とExifをそれぞれ入れるかを選ぶ（どちらも既定でオン。localStorageに保ち、アカウントの開くタブには書き戻さない）。
 - 描画後の画像タブは、作品の`image_ddl.before_review`があるときだけ「見比べる前の指示書」を折りたたんで示す。「この指示書で子を描く」はその本文を既存のDDL編集の経路へ渡し、現在の作品を親にした子を作る。同じ本文でもDDL編集として扱い、元作品は変更しない。現在のDDLが編集中なら既存の上書き確認を使い、確認中に作品や草稿が変われば実行しない。見比べ前の記録の無い作品には欄を出さない。
-- 画像フォルダのバッチ（Web、2026-10-25 作者の依頼）: バッチタブの切り替えで`記述`（従来のまま）と`画像`を選ぶ。`画像`ではブラウザのダイアログでフォルダを選び（`<input webkitdirectory>`。ブラウザはパスの文字列からフォルダを読めず、`showDirectoryPicker`はhttpの5173で使えない。作者の選択）、JPEG・PNG・GIF・TIFFを、`.`で始まる名前を除き、フォルダ内のパスの自然順で1枚ずつ描く。各画像は画像タブと同じ経路（`POST /api/pipeline/images`、`kind=image`、Visionのモデル・色カタログ・キャンバス・`instruction_lang: auto`とUI言語、画像タブがその画像に書く来歴）で描いて保存する。1枚の失敗は記録して次へ進み、接続の切断と502〜504は中断にする。進み具合は画像ごとにフォルダ内のパス・大きさ・更新時刻を鍵として、フォルダ名ごとにブラウザのlocalStorageへ直近10個まで保ち、同じフォルダを選び直すと未完了（失敗を含む）から`続きから描く`を出す。`最初から描く`はそのフォルダの進み具合を捨てる。Serverは変えない。
+- 画像フォルダのバッチ（Web、2026-10-25 作者の依頼）: バッチタブの切り替えで`記述`（従来のまま）と`画像`を選ぶ。`画像`ではブラウザのダイアログでフォルダを選び（`<input webkitdirectory>`。ブラウザはパスの文字列からフォルダを読めず、`showDirectoryPicker`は非 HTTPS 環境で使えないため）、JPEG・PNG・GIF・TIFFを、`.`で始まる名前を除き、フォルダ内のパスの自然順で1枚ずつ描く。各画像は画像タブと同じ経路（`POST /api/pipeline/images`、`kind=image`、Visionのモデル・色カタログ・キャンバス・`instruction_lang: auto`とUI言語、画像タブがその画像に書く来歴）で描いて保存する。1枚の失敗は記録して次へ進み、接続の切断と502〜504は中断にする。進み具合は画像ごとにフォルダ内のパス・大きさ・更新時刻を鍵として、フォルダ名ごとにブラウザのlocalStorageへ直近10個まで保ち、同じフォルダを選び直すと未完了（失敗を含む）から`続きから描く`を出す。`最初から描く`はそのフォルダの進み具合を捨てる。Serverは変えない。
 - 画像のアップロードの警告（2026-10-25 作者の依頼）: 画像タブの`描画する`とバッチタブの画像の側の開始の前に、ログインのあと最初の1回だけ、作者の文の警告（画像データがAIにアップロードされ、扱いは指定したモデルとそのプロバイダの規約に準じる。センシティブなデータをアップロードしない）を確認ダイアログで出す。`了解して描画する`で描き、このブラウザにアカウントごとの印を残す。印はログイン（`completeAuthentication('login')`）で消す。`キャンセル`では描かない。切り替えは管理者の`その他（サーバー）`（`PUT /api/settings/image-upload-notice`、app settingsの`image_upload_notice_settings`、既定オン）で全員に効き、各ページは`/api/client-config`の`image_upload_notice`で読む。読めないときは出す側に倒す。
 - 受取APIは認証済み`POST /api/pipeline/images`（binary body）で、所有者別の一時`image_id`とサムネイル・寸法・近い紙を返す。`POST /api/pipeline/variations`の`kind: image`、`image_id`、`text`（来歴）、`canvas_format_id: image`（または登録の紙）から実行する。待機画像は15分で破棄し、開始に成功するとIDを消費する。同じ画像で描き直すとき、Webはブラウザのメモリに持つファイルを送り直す（ページを読み込み直すと持たないので、選び直しを求める）。実行終了で画像と比較PNGを解放し、workerの交代で画像が無い実行は`image_missing`を付けて停止する。
-- 保存と送り: 来歴は`image_provenance`、coreの記録は`image_ddl`として保存し、`input`・`source_text`・描画する記述は空にする。DDL編集と見た目の子は来歴を引き継ぐ。モデルはVision用途で入場を確認し、画像の3段は時間・送信記録を`image`へ分ける。書く回と見比べる回の出力枠は既定16384 token（`INKU_IMAGE_DDL_MAX_TOKENS`またはhost manifestの`provider.image_max_tokens`で変更）。記述を読む回と、記述からDDLを書く回・見直す回も同じ枠を使う。各effectの枠の種類と既定の値は共通coreが決め（`provider_wire`の`answer_budget`）、全てのホストが読む。出力の上限で切れた答え（2026-11-27）：hostはcoreの読み（`provider_failed`の`read`、失敗は`malformed_payload`）をそのまま返す。coreは失敗を`output_limit_reached`と名付け、その段の予算の残りの送り（コンパイラの問題点を添えた問い直しも含む）に、payloadの外の印`thinking: "reduced"`を付ける。actionの識別は変わらない。hostは印を`pipeline_request`へ渡し、coreはClaude 5のモデル（Mythos Previewを除く）の本文にだけ`output_config.effort: "low"`を足す。上限切れの後の段の最後の時間切れも`output_limit_reached`を持ち、途中の時間切れは持たない。画像要求と応答の開発記録は本文を保存せずSHA-256とバイト数だけを持つ。
+- 保存と送り: 来歴は`image_provenance`、coreの記録は`image_ddl`として保存し、`input`・`source_text`・描画する記述は空にする。DDL編集と見た目の子は来歴を引き継ぐ。モデルはVision用途で入場を確認し、画像の3段は時間・送信記録を`image`へ分ける。書く回と見比べる回の出力枠は既定16384 token（`INKU_IMAGE_DDL_MAX_TOKENS`またはhost manifestの`provider.image_max_tokens`で変更）。記述を読む回・構図と法則の回・記述からDDLを書く回・見直す回の4段も同じ16384 token枠（計6段共通）を使う。各effectの枠の種類と既定の値は共通coreが決め（`provider_wire`の`answer_budget`）、全てのホストが読む。出力の上限で切れた答え（2026-11-27）：hostはcoreの読み（`provider_failed`の`read`、失敗は`malformed_payload`）をそのまま返す。coreは失敗を`output_limit_reached`と名付け、その段の予算の残りの送り（コンパイラの問題点を添えた問い直しも含む）に、payloadの外の印`thinking: "reduced"`を付ける。actionの識別は変わらない。hostは印を`pipeline_request`へ渡し、coreはClaude 5のモデル（Mythos Previewを除く）の本文にだけ`output_config.effort: "low"`を足す。上限切れの後の段の最後の時間切れも`output_limit_reached`を持ち、途中の時間切れは持たない。画像要求と応答の開発記録は本文を保存せずSHA-256とバイト数だけを持つ。
 - バージョン: protocol（1.0.0）、binding、core APIのバージョンは変えない。ServerのPythonの出口に`pipeline_image_input_policy`・`pipeline_image_canvas`・`pipeline_image_review_svg`を足す（UniFFI・JNIの呼び出しは変えない）。
 
 ### 12.6.7 読んで描く作品（記述を読み、DDLを直接書く、2026-10-25）
@@ -1353,15 +1355,15 @@ Server の `composition_form` と `composition_main_law`（主の法則。B21 �
 - 語の説明ときめ（2026-11-18 作者選択）: 書く回と見比べの回に共通の頼む文の尾へ、歳時記の面・さばき・きめ・ゆらぎの説明を `# saijiki_word_meanings` として加える。画面の図を指す一文は外す。書く回の決まり 22 は、閉じた形の質感にきめの大きさ・詰まり方・下塗りを組み合わせられることを、細かい密な点描・粗い疎な刷毛目の例とともに示す。刷き・刷毛目では帯の幅と間隔が変わることも書く。読みの有無で同じ決まりを使う。
 - 確定: 残ったDDLをreason `description_ddl`でcommitする。権限は型を埋める工程の結果と同じく記述のまま（`propose_stage1_result_commit`）で、同じ作品を記述や直した読みから描き直せる。DDLを直すと、今の作品と同じく記述が錠になる。読めなかった行は確定の後に補完しない（§12.6.6と同じ）。読める答えが一つも無い実行は失敗し（`description_ddl_failed`）、何も描けないDDLの実行は止まる（`description_ddl_undrawable`）。事象は`description_reading_ready`・`description_ddl_fallback`・`description_review_fallback`・`description_review_skipped`。
 - 記録: snapshotの`description_ddl`（札を除いた記述、札、`reading_state`（`off`・`pending`・`read`・`supplied`・`fallback`）、読み（`core`・`items`・`note`・`viewpoint`）、作者に見せて直せる読みの文`reading_text`、錨で落としたもの、答えごとの記録（§12.6.6と同じ形に`figures`）、見比べる前のDDL、描いた画の参照、除いた行）を、hostが作品と一緒に保存する。画像もSVGも持たない。同じ実行で描き直すと、前の実行の記録は消える。
-- バージョン: protocol（1.0.0）、binding、core APIのバージョンは変えない。ServerのPythonの出口は足さない（UniFFI・JNIの呼び出しは変えない）。Android・macOSの選択・表示・保存は、後のstepで足す。
-- Server（2026-10-26）: run の選択肢`route`（`stages`・`read_and_draw`。`POST /api/pipeline/variations`・記述のfork・`/api/paint`・`inku-cli --route`）。省くと親の作品の`host_options`の描き方を引き継ぐ（新しい作品は`stages`）ので、親から描く子は親の描き方で描く。`read_and_draw`の記述の実行に`description_ddl: {"review": <描くモデルにVisionの用途があるか>}`を足し、`authoring`と`generate_from_description`に`route`と`source_labels`を渡す。3つの送信は答えの上限を画像タブと同じ8192 tokenにし、記録の段は`read_and_draw`（型を埋める工程・画像タブと混ぜない）。`review_description_ddl`だけが描いた画を添え、Visionの用途で送り、観測は本文のdigestだけを持つ。頼む文のタブの段は`reading`（送った本文も持つ）・`description_ddl`・`description_review`。記録`description_ddl`はvariationのview（欄`route`と一緒に）と保存した作品（作品の保存済みの文脈に）に出す。読みが`read`か`supplied`の作品は`reading_text`を写生の文（`sketch_state: supplemented`）として保存する。Webでは読み取り専用で表示する。
+- バージョン: protocol（1.0.0）、binding、core APIのバージョンは変えない。ServerのPythonの出口は足さない（UniFFI・JNIの呼び出しは変えない）。Android・macOSも選択・表示・保存に対応する（下の「構図と法則」の項）。
+- Server（2026-10-26）: run の選択肢`route`（`stages`・`read_and_draw`。`POST /api/pipeline/variations`・記述のfork・`/api/paint`・`inku-cli --route`）。省くと親の作品の`host_options`の描き方を引き継ぐ（新しい作品は`stages`）ので、親から描く子は親の描き方で描く。`read_and_draw`の記述の実行に`description_ddl: {"review": <描くモデルにVisionの用途があるか>}`を足し、`authoring`と`generate_from_description`に`route`と`source_labels`を渡す。3つの送信は答えの上限を画像タブと同じ16384 token（2026-11-27 に 8192 から拡大、§12.6.6）にし、記録の段は`read_and_draw`（型を埋める工程・画像タブと混ぜない）。`review_description_ddl`だけが描いた画を添え、Visionの用途で送り、観測は本文のdigestだけを持つ。頼む文のタブの段は`reading`（送った本文も持つ）・`description_ddl`・`description_review`。記録`description_ddl`はvariationのview（欄`route`と一緒に）と保存した作品（作品の保存済みの文脈に）に出す。読みが`read`か`supplied`の作品は`reading_text`を写生の文（`sketch_state: supplemented`）として保存する。Webでは読み取り専用で表示する。
 - Web（2026-10-26。表示は2026-10-27に改めた）: 記述タブとバッチの`次に描く条件`に、`描き方`（`read_and_draw`は`言葉で描く`、`stages`は`型で描く`。2026-10-26の`今の流れ`・`読んで描く`から作者が改めた。Webの既定は2026-10-27から`言葉で描く`で、左に置き、写生を通した状態で始まる。Server・CLIの要求の既定は`stages`で、作品の記録が無い場合のWebはタブの既定を使う）、`通す段`（`写生`と`構図・法則・配色`の札。名前はどちらの描き方でも同じ。配色は構図と法則と一緒に通り、配色だけを外す切り替えは無い。`型で描く`では3つとも必ず通るので、鍵の印で点いたままにする）、`流れ`（今の選び方で通る段を通る順に1行で出す）を置く。現在の選択は保存せず、作品を開くとその作品の描き方に合わせる。タブごとの既定は利用者設定に保存する。`言葉で描く`を選ぶと写生を点ける（`型で描く`の写生の既定は通さない）。読みは記述の欄の`写生（読み）`に出る。進みは「記述を読んでいます」→「指示書を書いています」（聞き直しは「指示書を直しています」）→「描いた画を見て直しています」→「作品を保存しています」。生成情報に描き方・読み・落とした項目・回の記録・見比べる前のDDLを出し、頼む文のタブに3つの段を出す。
 - 構図と法則（2026-10-26。試作read-draw-laws-20261026を製品にした。Server・Webは下の「構図と法則のServer・Web」の項。Androidは2026-10-27から、描く条件の`言葉で描く`と`構図・法則・配色`のスイッチで選べる。macOS でも選べる）: 読んで描くの実行は、入力の欄`composition`（`{"mode": "on"}`。既定の`off`は書かず、今の読んで描くとbytesが同じ）で、描く前に構図と法則を決める。`route: stages`での`on`は`invalid_policy`。読み（あり・なし・作者の読み）の後に、構図と法則の回`compose_description`（結果`description_composed`、prompt `inku.description-composition-prompt.v1`。JSON Schemaの文はsystemに足さない。法則の段の予算（`laws_retry`、無ければカタログの予算）を使う。型を埋める工程と同じ温度で送信し、Anthropicにはキャッシュの印を付ける）が、構図の命題・画の型（7つ。画面は短い名の一角・全面・帯・分ける線・格子・群れと逸れ・不等辺の三角で示し、2026-11-13 に呼び名を短い方へ揃えた。長い言い方は型の説明の1行に残る）・物（番号・何か・役・種類・記述か読みから引いた語）・主の法則・法則の値（物を番号で名指す）・理由を返す。構図の理論は構図の読み（§12.6.2）と、法則19の名・系譜・典拠・例は法則の段（§12.6.4）と共有し、法則と選ぶものの文は物の言葉で書く。物の数に上限は置かない（DDLの文の上限の64まで）。coreは答えを確かめる（型、物の番号、引いた語が記述か読みにあること、主の法則がlawsにあること、一つの物に置き場と並びの法則が一つずつまで、カードの物にほかの置き場・並びの法則やカードを重ねないこと、B6・B7の決まり）。拒めば理由を添えて一度聞き直し、使えなければ構図と法則なしで書く（`description_composition_fallback`）。使うときの事象は`description_composition_ready`。
 - 構図と法則で書く: 書く回と見比べは同じprompt IDのまま、決まり25〜29（構図と法則で組む、文ごとに物の番号を付ける、目標の数を守る、カードの物は1文で書く、物の細部を描き落とさない）と、本文の`composition`・`laws_text`・`targets`（coreが法則から計算した数の言葉）を足し、答えを`{"sentences": [{"thing", "text"}], "figures"}`にする。coreは文をつないでDDLにする。書いた後に、物ごとにその文の数が占める四角で法則を測る（位置は短辺の0.02、大きさの比は5%までを合うとする）。少しずれた物は、数だけをparserが読んだ原文の位置で書き換えて合わせる（動きは0.15、大きさは1.5倍まで。法則の線と同じ向きの線を重ねた束は、束の中心を線に置く）。大きくずれた物、どの文も描かない物、1文でないカードの物は、描けない行と一緒に一度聞き直す（`composition_feedback`）。合わせたDDLは、直す行が増えないときだけ使う。カード（C1〜C6）は、描き手の1文を数の欄を除いて下絵の層として読み、法則の段の作り（疎密の散らし、文様の格子と市松・鱗の奇数の列、ポリリズム、動機と変奏、序破急、真行草）で作って数の形で印字し、元の文と置き換える。作れないときは書いたまま残し、理由を記録する。見比べにはカードの物を描き手の1文で見せ、見比べの後にもう一度測り・合わせ・カードを作る。
 - 題の印字（DDL 27、2026-10-27）: 確定するとき、coreは物ごとに題の行（§12.4）を印字する。名は物の記述の語（`quote`。無ければ`what`）で、括弧の字（「」と`"`）を除く。同じ名が二つあれば、二つ目から名の後に数を付ける（「月」「月2」）。物が変わる所に空行と題の行を入れ、どの物にも入らない文が物の後に来る所には空行と名の無い題を入れる。題を入れると本文の上限を超えるときは、題を入れずに確定する。書く・見比べ・測り・配色は題の無い本文のまま進むので、頼む文は変わらない。
 - 構図と法則の記録: `description_ddl.composition`に、`state`（`pending`・`used`・`fallback`）とfallbackの理由、答え、目標の言葉、構図と法則の回の答えごとの記録、書く回と見比べの後の測り（`written`・`fit`・`fit_kept`・`after`。状態は`ok`・`off`・`far`・`fitted`・`clamped`・`off_canvas`・`unmeasurable`・`not_measured`）、カード（法則・物・元の文・作ったか・理由）、答えの文と物の番号、見比べに見せた文、確定したDDLの文ごとの物の番号（比の文の後の文ごと。題の行と空行は数えない）を持つ。
 - 構図と法則の後の配色（2026-10-26。試作read-draw-laws-20261026の配色の形Bを製品にした。Server・Webは下の「構図と法則のServer・Web」の項）: hostが`description_ddl`の欄`colors`（既定のfalseは書かず、bytesは今と同じ）をtrueにし、runの設定が配色（`colors`。見え方の見積もりの描きの種）を持つとき、構図と法則を使った実行は、確定の前（見比べの後。見比べの無い実行は書いた後）に配色の回`choose_colors`を通る。頼む文（`inku.colors-prompt.v2`）・答えの型・確かめ・予算・頼み直し・事象（`colors_chosen`・`colors_fallback`）は§12.6.5と同じ。DDLの文を一つずつ層と読み、数を除いて計画の層にし（位置・二点・範囲・回転・寸法・巡り・薄れを外す）、文ごとの数の書き方（点・範囲・二点・寸法・回転・薄れ）を足して印字の写しを作る。楽譜はrunのcompileのまま。runのcompileが省いた文（下流で省かれた文など）は層にせず、一字も変えずに残す（2026-10-26、Build 1344の実の作品で、省かれた文があると配色の文脈が作れずに使えなかったので直した）。層は描かれた文を順に0から数え、配色の見積もりと確かめはそう数え直した楽譜の写しで行う（作品はrunのcompileのまま描く）。文脈が作れないときの理由は`context`、頼む文が作れないときは`prompt`。頼む文の本文の後に、層ごとに描く物の番号と名の表（「## 層の物（読んで描くの構図と法則）」、英語は「## The things of the layers (read and draw's composition and laws)」）を足す（頼み直しの返事はその後に続く）。当ては文ごとに行う。色だけが変わる文は、色の語をparserが読んだ原文の位置で書き換える（日本語の形容詞「〜い」は「名詞＋の」、英語は頭の大文字を保つ。書き換えた文がその色と読めないときは印字し直す）。ほかの変わった文（巡り・推移・薄れ・襲・大きさ）は数の書き方つきで印字し直す（襲の下の色の文が前）。地は背景の文を印字し直し、背景の文が無ければ比の文の次に足す。変えない文は一字も変えない。当てたDDLが選んだ地と層ごとの色と薄れにcompileされ、直す行が増えないときだけ確定し、そうでなければ配色の前のDDLを確定する。記録は`description_ddl.composition.colors`（`state`（`used`・`fallback`）、fallbackの理由、主の法則、法則、地、変えた行（`line`・`how`（`color_word`・`printed`・`ground`・`ground_added`）・`before`・`after`））。書き換えた文の物の番号は元の文のものを引き継ぐ。
-- 構図と法則のServer・Web（2026-10-26）: runの選択肢`composition`（`off`・`on`。`POST /api/pipeline/variations`・記述のfork・`/api/paint`・`inku-cli --composition`）。描き方が`read_and_draw`で`on`のときだけ、hostは`authoring`と`generate_from_description`に`composition: {"mode": "on"}`を足す。`off`と今の流れでは欄を書かない。省くと親の作品の`host_options`を引き継ぐので、親から描く子は親の切り替えで描く。`compose_description`は描画モデル（`stage1_model`）で画像なしで送り、答えの上限は書く回と同じ8192 token、記録の段は`read_and_draw`。頼む文のタブは`description_composition`で、送った入力も残す。記録`description_ddl.composition`は作品の保存の文脈にそのまま入る。Webは記述タブとバッチの`次に描く条件`で、描き方が`読んで描く`のときだけ`構図と法則`（`なし`・`あり`。既定は`なし`）を描き方の隣に出す。タブごとの既定を利用者設定に保存し、作品を開くとその作品の要求の記録に合わせる。バッチの続きの条件にも入る。進みは読みの後に「構図と法則を決めています…」（聞き直しは「構図と法則を決め直しています…」）。生成の情報の「構図と法則」の節は、状態、命題、画の型、主の法則と法則、最後の測りの状態の数、理由、物、法則が決めた目標の言葉、合わなかった組、カード、文ごとの物（折りたたみ）を示す。Serverは読んで描くの設定`description_ddl`に`colors: true`を常に書くので、構図と法則を使った実行は確定の前に配色を選ぶ（作者の選んだ「ありの中で常に行う」。切り替えは無い。構図なし・今の流れ・画像・DDLは変わらない）。親から描く子も同じ設定で描く。`choose_colors`は今の流れの配色と同じく描画モデル（`stage1_model`）で送り、記録の段と頼む文のタブは今の流れと同じ`colors`。進みは「配色の選択中…」。生成の情報の「構図と法則」の節の「配色」は、状態（使えなかった理由を含む）、主の法則と法則（今の配色と同じ記号）、地、変えた文の数と書き方、変えた文の前後（折りたたみ）を示す。
+- 構図と法則のServer・Web（2026-10-26）: runの選択肢`composition`（`off`・`on`。`POST /api/pipeline/variations`・記述のfork・`/api/paint`・`inku-cli --composition`）。描き方が`read_and_draw`で`on`のときだけ、hostは`authoring`と`generate_from_description`に`composition: {"mode": "on"}`を足す。`off`と今の流れでは欄を書かない。省くと親の作品の`host_options`を引き継ぐので、親から描く子は親の切り替えで描く。`compose_description`は描画モデル（`stage1_model`）で画像なしで送り、答えの上限は書く回と同じ16384 token（2026-11-27 に 8192 から拡大）、記録の段は`read_and_draw`。頼む文のタブは`description_composition`で、送った入力も残す。記録`description_ddl.composition`は作品の保存の文脈にそのまま入る。Webは記述タブとバッチの`次に描く条件`で、`言葉で描く`のとき`通す段`に`構図・法則・配色`の切り替えを出す（出荷時既定は `on`、`release-defaults.json`。`型で描く`では常時オン）。タブごとの既定を利用者設定に保存し、作品を開くとその作品の要求の記録に合わせる。バッチの続きの条件にも入る。進みは読みの後に「構図と法則を決めています…」（聞き直しは「構図と法則を決め直しています…」）。生成の情報の「構図と法則」の節は、状態、命題、画の型、主の法則と法則、最後の測りの状態の数、理由、物、法則が決めた目標の言葉、合わなかった組、カード、文ごとの物（折りたたみ）を示す。Serverは読んで描くの設定`description_ddl`に`colors: true`を常に書くので、構図と法則を使った実行は確定の前に配色を選ぶ（作者の選んだ「ありの中で常に行う」。切り替えは無い。構図なし・今の流れ・画像・DDLは変わらない）。親から描く子も同じ設定で描く。`choose_colors`は今の流れの配色と同じく描画モデル（`stage1_model`）で送り、記録の段と頼む文のタブは今の流れと同じ`colors`。進みは「配色の選択中…」。生成の情報の「構図と法則」の節の「配色」は、状態（使えなかった理由を含む）、主の法則と法則（今の配色と同じ記号）、地、変えた文の数と書き方、変えた文の前後（折りたたみ）を示す。
 
 ### 12.7 第二段階（補完）と決定的な構造化
 
@@ -1379,7 +1381,7 @@ Server の `composition_form` と `composition_main_law`（主の法則。B21 �
 
 ChatGPT の失敗時は本文記録の設定にかかわらず、送信ごとに core の診断コード、安全な形式の provider 報告コード、HTTP status、param、request ID、読み取れた SSE 通知数、最後の通知種別を記録する。予期しない tool の診断には安全な tool 形状も含む。対応する作品状態と `provider-observations` で診断を確認できる。本文の閲覧には本文記録の設定が必要である。失敗分類と次の処理は既存の規則に従う。
 
-Serverは、写生、型を埋める工程（作品計画）、構図の読み、法則の段、配色の段、hole completion（補完）がproviderへ送ったsystem promptを、developer modeに関係なく実行のcontextへ残す。各段の最後の送信（再試行ではcompilerの指摘を含む最後の送信）だけを、prompt ID・digest・言語・試行番号とともに保つ。写生と構図の読みと法則の段と配色の段は、送ったメッセージも保つ（ほかの画面に出ないため。2026-10-13 作者の指示。法則の段と配色の段は2026-10-20から）。2026-10-26から、記述からの色カタログの選択（`catalog`）と、画像から書く作品の3つの要求（`image_catalog`・`image_ddl`・`image_review`。§12.6.6）も、送ったメッセージとともに残す。画像は残さず、文だけを残す。それまでは記録せずに送っていた（2026-10-26 作者の指摘）。所有者だけが`/api/pipeline/variations/{variation_id}/system-prompts`で読み、Webの生成情報のプロンプトタブは表示中の作品について、処理の順（色カタログの選択、画像の色カタログの選択・画像から書く・画像との見比べ、写生、型を埋める、構図の読み、法則の段、配色の段、補完）にこれを表示する。色カタログの選択は記述から色カタログを選んだ作品に、画像の3つは画像から書いた作品に出すので、それより前のそうした作品では記録が無いと示す。応答の`stages`はその実行が記録した段の一覧で、一覧にある段でmodelを呼ばなかったものはnull、一覧に無い段（2026-10-13より前の実行の写生と構図の読み、2026-10-20より前の実行の法則の段と配色の段）は記録の前として示す。この記録より前の実行は`recorded: false`として返す。現在のpromptから組み立て直したものを送った記録として示さない。記録は描画の意味、retry、promptを変えない。
+Serverは、写生、型を埋める工程（作品計画）、構図の読み、法則の段、配色の段、hole completion（補完）、読んで描くの4段（`reading`・`description_composition`・`description_ddl`・`description_review`）、作品名生成（`title`）、色カタログ読み取り（`catalog_reading`）、色カタログ選択（`catalog`）、および画像から書く3段（`image_catalog`・`image_ddl`・`image_review`）の計16段について、providerへ送ったsystem promptをdeveloper modeに関係なく実行のcontextへ残す。各段の最後の送信（再試行ではcompilerの指摘を含む最後の送信）だけを、prompt ID・digest・言語・試行番号とともに保つ。写生・構図の読み・法則の段・配色の段（2026-10-13 作者の指示。法則の段と配色の段は2026-10-20から）、記述からの色カタログ読み取り・選択（`catalog_reading`・`catalog`）・作品名生成（`title`）、読んで描くの読みと構図（`reading`・`description_composition`）、および画像から書く3段（2026-10-26から、§12.6.6。画像は残さず文だけを残す）は、送ったメッセージも保つ。所有者だけが`/api/pipeline/variations/{variation_id}/system-prompts`で読み、Webの生成情報のプロンプトタブは表示中の作品について、`catalog_reading`・`catalog`・`title`・`image_catalog`・`image_ddl`・`image_review`・`sketch`・`reading`・`description_composition`・`description_ddl`・`description_review`・`stage1`・`composition`・`laws`・`colors`・`stage2` の順にこれを表示する。色カタログの選択は記述から色カタログを選んだ作品に、画像の3つは画像から書いた作品に出すので、それより前のそうした作品では記録が無いと示す。応答の`stages`はその実行が記録した段の一覧で、一覧にある段でmodelを呼ばなかったものはnull、一覧に無い段（2026-10-13より前の実行の写生と構図の読み、2026-10-20より前の実行の法則の段と配色の段）は記録の前として示す。この記録より前の実行は`recorded: false`として返す。現在のpromptから組み立て直したものを送った記録として示さない。記録は描画の意味、retry、promptを変えない。
 
 実行中のviewは、modelの呼出し（写生、色カタログ選択、型を埋める工程、構図の読み、法則の段、配色の段、hole補完）を待つ間、`provider_attempt`を持つ。効果の種類（`action`）、1始まりの試行番号（`attempt`）、その段の再試行の方針の上限（`max_attempts`）、その試行の待ちと制限時間（`delay_ms`・`timeout_ms`、10進の文字列）は、共有coreが保存済みsnapshotから返す。hostは段と方針の対応を写さない。coreは時計を持たないので、Serverが自分で試行を始めたときだけ、始めた時刻に待ちと制限時間を足した締切`deadline_at`（epoch ms）を加える。再起動の前に始まった試行には付けない。`timeout_ms`はhostがその試行に置く締切である。hostが届けた答えは、hostの測った時間が`timeout_ms`を少し超えていても、実行の総予算の中なら読む（2026-11-07、I-733。それまでは、その答えを捨てて送り直していた）。Webの実行中の表示は、1回目を「応答待ち（1/4回目）」、2回目以降を「再試行中（2/4回目）」と示し、timeoutした1回目を遅い応答と見分けられるようにする。構図の読みの試行（`action`が`read_composition`）の間は、段の名を「構図の読み中…」とする（2026-10-13。読みは型を埋める工程の後、指示書のcommitの前に走り、層の合図を持たないので、前の段の名のまま待っていた）。法則の段の試行（`action`が`choose_laws`。構図の後、commitの前）の間は「法則の選択中…」、配色の段の試行（`action`が`choose_colors`。法則の段の後）の間は「配色の選択中…」とする（2026-10-20）。ほかの試行では段の名を変えない。
 
@@ -1412,15 +1414,15 @@ step は host facts を入力に取らない。host の事実が不明な時、`
 
 Server は provider へ送る前に、その execution の保存 context に送信印を原子的に書く。応答を適用する step と同時に印を消し、途中で Server が止まれば開き直しても送らず Web に取り消しを求める。印のない旧 execution は印なしとして読む。Server の実行 API は core の `view` と `next` も返し、Web は中断・承認・次の描画と通らなかった穴の表示に使う。穴の原文は全文を表示し、context に保存する控えだけ 8,192 文字に制限する。
 
-Androidはinku serverを介さず、Kotlin hostからproviderと共有Rust JNIへ接続する。通常の記述、直接DDL、batch／demo、推敲とカメラの送出は同じ共有pipelineを使用する。カメラ画像の前処理と端末内local LLMはhostに残し、得られた記述を正規入口へ渡す（記述生成モデルにDDLを書かせる「DDL直接」モードは2026-09-25に廃止した）。カメラの非画像provenanceは補完承認や再開をまたいで保持する。写生は作者が選んだときだけ共有pipelineの`generate_sketch`で呼び、旧写生文を元記述の代わりに挿入しない。可視patchは通常描画画面に現在のDDLと変更案を示して承認を受ける。iOS接続は今回のAndroid接続に含めず、別途保留する。
+Androidはinku serverを介さず、Kotlin hostからproviderと共有Rust JNIへ接続する。通常の記述、直接DDL、batch／demo、推敲とカメラの送出は同じ共有pipelineを使用する。カメラ画像の前処理と端末内local LLMはhostに残し、得られた記述を正規入口へ渡す（記述生成モデルにDDLを書かせる「DDL直接」モードは2026-09-25に廃止した）。カメラの非画像provenanceは補完承認や再開をまたいで保持する。写生は作者が選んだときだけ共有pipelineの`generate_sketch`で呼び、旧写生文を元記述の代わりに挿入しない。可視patchは通常描画画面に現在のDDLと変更案を示して承認を受ける。Apple クライアント（macOS および iOS / iPadOS の `InkuIOS`、`apple/`）も UniFFI を介して同じ共有コアに接続する（[`apple/SWIFT_SPEC.ja.md`](apple/SWIFT_SPEC.ja.md)）。
 
-Room v10からv11へ既存作品を保持して移行し、origin／authority／sourceの原子保存、action ACK、opaque execution、履歴revisionの不変contextを追加する。同じexecutionの保存再開は同じ演奏の履歴を重複作成しない。保存済みScoreの再演奏も元の短いDDLと当該revisionのauthorityを保持し、独立して保存した資源予算で検証する。新作用紙のIDと整数比は共有Rustの11形式を正本とする。Android専用だった`pixel9_landscape_safe`は端末の表示余白へ移し、旧作品の9:5比率と保存画像は保持する。旧端末設定からの新作用紙選択は既定の`square`とし、9:5を16:9へ別名化しない。
+AndroidのRoomはv10からv11への移行で既存作品を保持したまま、origin／authority／sourceの原子保存、action ACK、opaque execution、履歴revisionの不変contextを追加した（以降の移行と現行のv18は§22を参照）。同じexecutionの保存再開は同じ演奏の履歴を重複作成しない。保存済みScoreの再演奏も元の短いDDLと当該revisionのauthorityを保持し、独立して保存した資源予算で検証する。新作用紙のIDと整数比は共有Rustの11形式を正本とする。Android専用だった`pixel9_landscape_safe`は端末の表示余白へ移し、旧作品の9:5比率と保存画像は保持する。旧端末設定からの新作用紙選択は既定の`square`とし、9:5を16:9へ別名化しない。
 
 Variationの作成元は`stage1_generated`または`user_authored_ddl`として不変に保存し、authoring authorityは`description_authoritative`、`ddl_authoritative`、`legacy_unknown`のいずれかを単調に進める。記述から生成したvariationで、ユーザーがexact source bytesの変わるDDLを初めて確定するとDDL authorityへlockされる。同一bytesの確定はlockせず、確定後に以前のbytesへ戻しても記述authorityへ戻らない。Direct DDLは最初からDDL authorityである。すべての変更はdecimal-string revisionのcompare-and-set proposalであり、hostの一致するatomic save acknowledgmentを受け取るまでactive authorityとsourceを変えない。既存historyは`legacy_unknown`の由来を本文から推測せず、表示と保存済みSVGによる再演を維持する。旧DDLの変更は`user_authored_ddl`／`ddl_authoritative`、旧記述からの再生成は`stage1_generated`／`description_authoritative`の新variationへforkし、元historyと新旧関係を保存して元行を変更しない。共有pipelineで保存した過去の演奏を選んだ場合も、そのhistoryのsource、revision、seed、catalog、資源上限、definition lockを正とし、同じvariationの最新状態へ置き換えない。新しい演奏はraw compact Scoreとauthority revisionをhistory linkで結び、その時点のconfigとhost contextをfork用sidecarとして保存する。Sidecarのrevision／source digestがhistory linkと一致しなければforkを停止し、最新snapshotから推測しない。Core snapshot configは一つのvariation内で不変に保ち、既存variationから記述を生成し直す通常UI操作は、現在選択中のoptionsを渡した新variation／new editionとして保存する。
 
 系譜からの編集はhistory rowのownerを判別して対応するlinked forkを選び、旧forkを更新も置換もせず保持する。記述からのfork（`/variations/{id}/fork-description`）の元が最初の保存の前に止めたvariationなら、それを親にせず、その親（それも保存前なら、さらにその親）を親にし、親が無ければ親の無い新しいvariationとして始める（2026-10-13）。止めたvariationは保存したauthorityを持たないので、親にするとforkの最初の保存が断られ、Stage 1の送りを使った後に描画が止まっていた。Activeな`/executions/{id}/author-ddl`はsource、revision、optionsを受ける。同じ設定でsourceが変わる場合はrecord metadataを保存し、既存のCAS、origin、DDL authority lockを保つ。canvas／wildなど設定が変わる場合は、元のsource・config・authorityを変えず親関係を持つDDL authorityのdirect-DDL variationを新設する。sourceが不変でrecord metadataだけが変わる場合も既存resultを捨てずnew editionとして保存する。history sidecar v2はcoreの4診断、renderer診断、`resource_execution`を当該revision／sourceに不変保存し、通常の履歴表示へ戻す。v1には診断記録がない。sidecarが壊れていてもその作品だけにwarningを示し、保存DDL、Score、SVGの表示を続け、latestの推測や再compileをしない。
 
-DDL authorityのvariationの作品、`ddl_edit`で保存した作品、画像から書いた作品（`image_ddl`を持つ作品。記述が無く、DDLが作品を決める。§12.6.6）、およびそれらから記述を読み直さない派生（タッチ、配置、色、再描画、はめ込み、廃止した変奏など）で作った作品を「記述固定」とし、history itemと系譜nodeの`description_locked`で示す。記述を読み直す派生（`reinterpretation`、`description_edit`、`composition_form_change`、`sketch_grain_change`、`model_comparison`、`language_comparison`、`canvas_aspect_change`）で作った作品は固定しない。`replay`は派生の種別でなくDDLで判定する。親とDDLが違う`replay`は記述を読み直した描き直し（記述タブで記述を変えずに描いた作品は`replay`として保存されてきた）として固定せず、親とDDLが同じ`replay`はDDLを編集せずに描き直したものとして、自分のvariationがDDL authorityでも親が固定のときだけ固定する。記述固定の作品を親とする記述からの描き直しは、`/api/paint`・`/api/paint/stream`、記述を読み直す派生の`POST /api/history`、記述を書き換えた、または構図の形を変更するpipelineのforkのいずれも409 `description_locked`で断る。記述をそのまま使う新しいvariationへのforkだけを記述へ戻る道として残す。Webは記述タブを固定の表示にして描画を明示のforkに置き換え、記述を読み直す操作を理由付きで押せなくする。削除したAI自律推敲の法則の手（`laws_change`）とまとまりの手（`chunk_move`）の子は、保存したDDLから描いた子なので、今も固定である（§削除した自律推敲の記録）。
+DDL authorityのvariationの作品、`ddl_edit`で保存した作品、画像から書いた作品（`image_ddl`を持つ作品。記述が無く、DDLが作品を決める。§12.6.6）、およびそれらから記述を読み直さない派生（タッチ、配置、色、再描画、はめ込み、廃止した変奏など）で作った作品を「記述固定」とし、history itemと系譜nodeの`description_locked`で示す。記述を読み直す派生（`reinterpretation`、`description_edit`、`composition_form_change`、`sketch_grain_change`、`model_comparison`、`language_comparison`、`canvas_aspect_change`）で作った作品は固定しない。`replay`は派生の種別でなくDDLで判定する。親とDDLが違う`replay`は記述を読み直した描き直し（記述タブで記述を変えずに描いた作品は`replay`として保存されてきた）として固定せず、親とDDLが同じ`replay`はDDLを編集せずに描き直したものとして、自分のvariationがDDL authorityでも親が固定のときだけ固定する。記述固定の作品を親とする記述からの描き直しは、`/api/paint`・`/api/paint/stream`、記述を読み直す派生の`POST /api/history`、記述を書き換えた、または構図の形を変更するpipelineのforkのいずれも409 `description_locked`で断る。記述をそのまま使う新しいvariationへのforkだけを記述へ戻る道として残す。Webは記述タブを固定の表示にして描画を明示のforkに置き換え、記述を読み直す操作を理由付きで押せなくする。削除したAI自律推敲の法則の手（`laws_change`）とまとまりの手（`chunk_move`）の子は、保存したDDLから描いた子なので、今も固定である（「削除した自律推敲の記録」を参照）。
 
 型を埋める工程のtyped requestは、Saijikiから導出した有限語彙、解決済みcatalog/canvas identityと、§4.5で選んだ語の短い説明を持ち、応答schemaは§12.6の下絵だけを許し、LLMが可視DDLの文字列を直接書くことはない。保存済みvisible DDLのparseが補完可能なknown holeを検出したら、共通pipelineが補完要求を自動で作る。別のユーザー補完操作は要求せず、holeがなければ補完のLLMを呼ばない。ただし§12.8の型を埋める工程の候補の残部採用では追加LLM要求を始めず、保存ACK後に決定的な残部配送へ進む。有限文法外の語を含むclauseでも、compilerがexactな描画head、ground、またはbackground anchorとclause境界を確定できる場合は、そのclauseだけをknown holeにできる。Exactな境界を持たないUnknown、conflict、integrityエラーは補完対象にしない。後続の継続clauseがpatch可能な上流holeだけを原因として未確定なら、その継続診断はpatch後の再compileまで保留し、後続clause自体を書換え対象へ広げない。
 
@@ -1515,15 +1517,15 @@ sealed Rust の中間フィルタ v5 のtyped foundationとR1 / R2 / D1、direct
 
 このshared compiler subsetは、directとflat Macro Emitのangleをcircle / ellipse / cloudform / square / triangle / polygonのactual `Score.rotation`まで共有lowererで配達する。Squareもdirectとflat Macro Emitで同じangle resolverを通り、numeric配置だけは回転した宣言矩形をmust-fitし、named位置はmust-fitを追加しない。
 
-同じshared compiler subsetは有限な二段階のthinnessをdirectとflat Macro Emitからactual
+同じshared compiler subsetは有限な四段階のthinness（`extra_fine` / `fine` / `thick` / `extra_thick`、§13.4）をdirectとflat Macro Emitからactual
 `Instruction.thinness`へ届け、明示宣言した細さ・大小parameterも§4.6の経路へbindingする。
 
 
 全幅・半幅はキャンバスの横幅の100%・50%を回転前の寸法へ適用する。線は長さ、開弧は弦の長さ、閉じた図形は基準輪郭の横幅、雲形は宣言幅を使い、元の形と縦横比を保つ。回転後の横占有幅や筆致の外縁から再計測せず、端への接触や位置移動を追加しない。通常DDLと宣言済みflat Macro Emitの`proportion_width_extent`は共通の寸法解決を通る。
 
-半円は上へ膨らむ半円の開弧、上弦は右、下弦は左へ膨らむ半円の開弧とする。三日月は歳時記の細い月形の閉じた塗り面であり、一本の開弧に置き換えない。Score 0.2.0の`primitive: arc`、`arc_form: crescent`と`center`・`size`がその輪郭を表す。月形の基準は歳時記の三本の三次Bezier曲線で、寸法は曲線の実際の境界に基づく。省略された`arc_form`は従来の開弧の意味とcanonical bytesを保ち、保存済みScore 0.1.0を読み続ける。三日月の位置・回転・境界は共通rendererへ渡す。端点を要求するconnected/touchingへ閉じた三日月を渡すと不適合を診断する。
+半円は上へ膨らむ半円の開弧、三日月は歳時記の細い月形の閉じた塗り面であり、一本の開弧に置き換えない（歳時記 v4 ではどちらも「かたち」に属する。v3 以前の「上弦」（右膨らみ）・「下弦」（左膨らみ）は v4 で退役し、保存互換・移行で回転付き半円として扱う）。Score 0.2.0の`primitive: arc`、`arc_form: crescent`と`center`・`size`が三日月の輪郭を表す。月形の基準は歳時記の三本の三次Bezier曲線で、寸法は曲線の実際の境界に基づく。省略された`arc_form`は従来の開弧の意味とcanonical bytesを保ち、保存済みScore 0.1.0を読み続ける。三日月の位置・回転・境界は共通rendererへ渡す。端点を要求するconnected/touchingへ閉じた三日月を渡すと不適合を診断する。
 
-型を埋める工程の共有grammar projectionは、歳時記のわりあいにある弧形語を独立headにせず、対応する弧headの直前へ受理済みの名詞修飾として結ぶ。このprojectionは既存のわりあい語形と`arc_form`の適用関係を説明するだけであり、語彙、認識、lowering、描画機能を変更しない。
+歳時記 v3 以前で「わりあい」に置かれていた弧形語の修飾形については、共有 grammar projection が対応する弧 head の直前へ名詞修飾として結ぶ互換経路を保持している（歳時記 v4 の「わりあい」は縦長・横長・全幅・半幅の 4 語であり、半円・三日月は「かたち」に属する）。
 
 大きさの指定が重なるときは、原文の全候補を保持し、各候補を独立に物理寸法へ解決して小さい幅を採用する。明示寸法が形を指定する場合はその縦横比を一度だけ拡縮し、相対サイズを二重に掛けない。同じ大きさの重複もエラーとして示す。`ConflictingSizeSpecifications`は候補寸法と採用寸法を持ち、処置`Recovered`はStop/Continueの両方でその図形を描くことを表す。この例外は重複サイズだけであり、形の不整合、未対応属性、source/lockの整合性不良を回復可能にしない。これは共通compilerからScoreと診断までの接続であり、通常Server／Web／Androidがこの経路を使用し、Python／Kotlinはhost bindingとして別の意味分岐を持たない。
 
@@ -1571,8 +1573,8 @@ Score の coerce 層は、明示内容のScore schemaへの配送と安全だけ
 SVG の書き出しは 4 つのプロファイルを持つ。
 
 - `display`: 既定のサーバー描画 SVG。Web 表示・履歴・PNG 生成・作品の再構築に使う
-- `editable`: JSON Score とサーバー所有の色カタログメタデータから要求に応じて生成する。SVG-native editor での編集に向け、安定した ASCII の ID とレイヤー相当のグループを持つ。non-computer の solid fill は実体の base fill と standard SVG filter のむらを保つ
-- `compat`: 同じく要求に応じて生成し、定義済みportable subsetに制限する。filter と clip-path を使わない filter-free flat vector fallback で、広い互換性のため一部表現を単純化することがある。Computerは方眼の升の下地・5色の点描・白い走査線を保ち、Oilはclipした幅拡張を使わず既存のfilter-freeなpaint passで形とintensityを保つ。Display / Editableとのpixel一致は約束しない
+- `editable`: JSON Score とサーバー所有の色カタログメタデータから要求に応じて生成する。SVG-native editor での編集に向け、安定した ASCII の ID とレイヤー相当のグループを持つ。デジタル以外の solid fill は実体の base fill と standard SVG filter のむらを保つ
+- `compat`: 同じく要求に応じて生成し、定義済みportable subsetに制限する。filter と clip-path を使わない filter-free flat vector fallback で、広い互換性のため一部表現を単純化することがある。デジタルは方眼の升の下地・5色の点描・白い走査線を保ち、Oilはclipした幅拡張を使わず既存のfilter-freeなpaint passで形とintensityを保つ。Display / Editableとのpixel一致は約束しない
 - `live`: 同じく要求に応じて生成する。`editable` と同じ ID とグループの構造に、`display` と同じ質感の filter とタッチを持つ。作品を時間の中で演奏する host（命令ごとに描き進める、群として動かすなど）が、命令のグループ（`instruction_NNN_*`）を 1 つずつ描いて文書の順に重ねられるよう、タッチは content のグループではなく各命令のグループ（display でタッチが掛かる版面のトーンにも）に付け、その領域はキャンバス全体と各辺 2% を user space の絶対値で持つ。display のタッチも同じ領域を持つ（render engine 71から。それまでは content の外接範囲と各辺 2% で、細い線だけの作品などで変位した画素を切っていた）ので、display との画素の差は、タッチを命令のグループごとに掛けることによる小さなものだけである。描画の API（`svg_profile="live"`、`/api/history/{id}/svg?profile=live`）、CLI、Web と Android の書き出しメニューで取得する。
 
 DB が保存するのは `history.svg` の `display` SVG だけである。編集可能・互換・live の SVG は、DB の追加ペイロードとして保存するのではなく**ダウンロード時に生成し直す**。
@@ -1696,7 +1698,7 @@ DDLの揺らぎは、この意味での揺らぎである。
 
 **運動語彙（許容する）:**
 ```
-細かく揺れる、ゆるやかに波打つ、小刻みに揺れる、にじみ
+小さく揺れる、ゆるやかに波打つ、小刻みに揺れる、にじみ
 ```
 これらは物理的な運動の描写。外部から観察可能な振る舞い。作品そのものではなく、作品の振る舞いの記述。
 
@@ -1724,7 +1726,7 @@ DDLの揺らぎは、この意味での揺らぎである。
   ↓ 記述者が指定すると上書きされる
 
 [運動語彙による揺らぎ指定]（記述者が書ける）
-  細かく揺れる、ゆるやかに波打つ、小刻みに揺れる、にじみ
+  小さく揺れる、ゆるやかに波打つ、小刻みに揺れる、にじみ
   
   ↓ プラグインが明示されるとさらに上書きされる
 
@@ -1903,12 +1905,12 @@ Saijiki（歳時記）に「ゆらぎ（movements）」カテゴリを追加す�
 
 | 次元 | 語彙 |
 |---|---|
-| 振幅 | 細かく、大きく |
+| 振幅 | 小さく、大きく |
 | 周波数 | 小刻みに、ゆるやかに |
 | 質 | 揺れる、波打つ |
-| 広がり | にじみ |
+| 広がり（歳時記上は「さばき」） | にじみ |
 
-`にじみ`はゆらぎの一語であり、`ink_spread:"bleed"`を独立に届ける。DisplayとEditableでは輪郭と面の痕を合わせてから適用する。Compatでは痕を残してにじみを省き、`texture_degraded`に記録する。Wave / Perlinや点描surfaceと併用できるが、単独でPerlinを補わず、強度語を増やさない通常の広がりに留める。v1の`滲む` / `blurring`は、歳時記 v2 の移行でこの語へ書き換え、v2は読まない。
+`にじみ`は歳時記 v4 では「さばき（handling）」に置かれ、内部・Macro の `variation` カテゴリで `spread` 次元（`ink_spread:"bleed"`）として独立に届ける。DisplayとEditableでは輪郭と面の痕を合わせてから適用する。Compatでは痕を残してにじみを省き、`texture_degraded`に記録する。Wave / Perlinや点描surfaceと併用できるが、単独でPerlinを補わず、強度語を増やさない通常の広がりに留める。v1の`滲む` / `blurring`は、歳時記 v2 の移行でこの語へ書き換え、v2は読まない。
 
 **英語版「movements」:**
 
@@ -1917,7 +1919,7 @@ Saijiki（歳時記）に「ゆらぎ（movements）」カテゴリを追加す�
 | amplitude | narrowly, broadly |
 | frequency | tightly, loosely |
 | quality | swaying, undulating |
-| spread | bleeding |
+| spread (under `handling` in Saijiki) | bleeding |
 
 配置のばらつきは ゆらぎ ではなく、うごき（散らす）と arrangement（layout / path / jitter）が担う。
 
@@ -1925,7 +1927,7 @@ Shared compilerでは、通常DDLと宣言済みflat Macroが一つのresolver�
 
 ### 13.7 Nature plugin による現象の揺らぎ
 
-`Nature.leaves`は、若葉、下草、青葉、紅葉、落葉、枯草、枯葉の七つの同梱MacroDefinition v1をshared catalogから通常のlock / expansion境界へ接続する。definition は閉じたtyped parameter、bounded repeat、typed transform、deterministic bounded varyからcore meaningをemitし、raw Score field、renderer命令、noise algorithmを直接書かない。ServerとAndroidは同じcatalogを表示と解決に使う。
+`Nature.leaves`は、若葉、下草、青葉、紅葉、落葉、枯草、枯葉の七つの同梱MacroDefinition v2（`inku.plugin-package.v2`）をshared catalogから通常のlock / expansion境界へ接続する。definition は閉じたtyped parameter、bounded repeat、typed transform、deterministic bounded varyからcore meaningをemitし、raw Score field、renderer命令、noise algorithmを直接書かない。Server・Apple クライアント・Android は同じcatalogを表示と解決に使う。
 
 この接続は外部コードのruntime loaderや、`Nature`名前空間全体の公式registryを意味しない。プラグインのdata-only packageは§4のとおり登録できる。`Nature.雨`と`Nature.風`は概念例であり、同梱catalogのentryではない。v1.70 のhard-coded Nature展開はlegacy compatibilityであり、新規semantic canonや恒久fallbackではない。保存済みScore / expanded artifactを優先し、欠落を別図形へ黙って変えない。
 
@@ -1989,13 +1991,13 @@ JSON Score の `variation` フィールドは、次元ごとに分離した構�
 
 現行実装では、道筋の揺らぎを Renderer で polyline 化して表現する。痕の太さに対する振れは `fine=0.35` / `medium=0.6` / `broad=2.0` 倍とし、次の長さに対する振れの下限とする（render engine 28 以来の値）。
 
-道筋を振る揺らぎ（`wave`・`perlin`・`white`）は直線・弧・閉じた形・自由線に、`比 × 長さ ÷ 6 × (6 ÷ 周期の数)^0.5` を使う（render engine 103、2026-11-16 作者）。比は細かく0.032・中0.054・大きく0.135、周期はゆるやかに2・中6・小刻みに14。中に対しゆるやかは約1.7倍、小刻みは約0.65倍で、2026-10-16 の k=1 を改めた。痕の太さの振れとの大きい方を取り、`perlin` は波打つにそろえるため 1.7 倍してから長さの0.40を上限とする。雲形・三日月・点は従来のまま。直線は道筋に手の横揺れと身振りを足し、切れ目と手の出来事の見込みの数はゆらぎの有無で同じとする。接続先の中心線も描画と同じ手の揺れ（wild を含む）を持つ。ロットリングの線（保存済み Score のみ）は手の筆致を持たず、揺らぎがあれば同じ道筋を `<polyline>` で、無ければ `<line>` で描く。
+道筋を振る揺らぎ（`wave`・`perlin`・`white`）は直線・弧・閉じた形・自由線に、`比 × 長さ ÷ 6 × (6 ÷ 周期の数)^0.5` を使う（render engine 103、2026-11-16 作者）。比は小さく0.032・中0.054・大きく0.135、周期はゆるやかに2・中6・小刻みに14。中に対しゆるやかは約1.7倍、小刻みは約0.65倍で、2026-10-16 の k=1 を改めた。痕の太さの振れとの大きい方を取り、`perlin` は波打つにそろえるため 1.7 倍してから長さの0.40を上限とする。雲形・三日月・点は従来のまま。直線は道筋に手の横揺れと身振りを足し、切れ目と手の出来事の見込みの数はゆらぎの有無で同じとする。接続先の中心線も描画と同じ手の揺れ（wild を含む）を持つ。ロットリングの線（保存済み Score のみ）は手の筆致を持たず、揺らぎがあれば同じ道筋を `<polyline>` で、無ければ `<line>` で描く。
 
 開いた線と弧は、始点と終点を Score の位置に保ったまま、揺らぎを両端へ向けて0まで収める（render engine 76）。収める長さは線の0.16（手の筆致が端で細る範囲）と波の半周期の短い方で、そのあいだを cos の形で上げる。内側の揺らぎは変えない。種で決まる波の位相（v2.0.5）と perlin の値は端でほとんど0にならないので、端だけを固定すると最初と最後の一区間が横へ跳び、筆の細い端では鬚のような細い直線になっていた。多角形の辺は、角で次の辺へ続く筆致の途中なので、角まで揺らぎを保つ。
 
 `quality` の使い分けは以下を基本とする。
 
-- `perlin`: 「揺れる」「細かく揺れる」などの微細で不規則な線の揺らぎ
+- `perlin`: 「揺れる」「小さく揺れる」などの微細で不規則な線の揺らぎ
 - `wave`: 「ゆるやかに揺れる」「波打つ」などの低周期で読み取りやすいうねり
 - `pink`: 境界のぼかし。歳時記 v2 のDDLの語からは届かず、保存済みScoreに残る
 - `white`: 粗いノイズ的なばらつき
@@ -2070,9 +2072,9 @@ Android／Swiftにも「設定 → 制限値」のSVG生成上限があり、各
 
 #### 明示された個数の扱い（v2.7.6）
 
-Canonical meaningでは、記述に明示された個数をlosslessなsymbolic intentとして保持する。Step 11のpure ceiling preflightを、展開、配列確保、またはその他のO(count) materializationより前に適用する。`u32::MAX`等の巨大な要求値もclampや代表数へsilent rewriteしない。単独primitiveは予算内のsource順prefixだけをmaterializeして残りを診断し、構造上部分実行できない単位の拒否時だけallocation / materializationを0にする。
+Canonical meaningでは、記述に明示された個数をlosslessなsymbolic intentとして保持する。資源上限の純粋な事前検査（pure ceiling preflight）を、展開、配列確保、またはその他のO(count) materializationより前に適用する。`u32::MAX`等の巨大な要求値もclampや代表数へsilent rewriteしない。単独primitiveは予算内のsource順prefixだけをmaterializeして残りを診断し、構造上部分実行できない単位の拒否時だけallocation / materializationを0にする。
 
-以下は既存Score / coerce経路のcompatibility behaviorを記録したもので、上のsymbolic intentを再定義しない。Step 11 cutover前のruntime状態を新規semantic canonと取り違えない。
+以下は既存Score / coerce経路のcompatibility behaviorを記録したもので、上のsymbolic intentを再定義しない。旧runtime互換経路の挙動を新規semantic canonと取り違えない。
 
 | 要求 | 扱い |
 |---|---|
@@ -2127,7 +2129,7 @@ Canonical meaningでは、記述に明示された個数をlosslessなsymbolic i
 **第一段階（指示書を書く）の出力（正規化DDL、実コーパス形式）:**
 
 ```
-鉛筆の破線の横線を縦に三本並べる。線は細かく揺れる。
+鉛筆の破線の横線を縦に三本並べる。線は小さく揺れる。
 ```
 
 **同じ描画意図を表す旧形式Scoreの抜粋。新作では共有lowererが反復recipeへ下ろす。**
@@ -2170,7 +2172,7 @@ v2.3.0 で閉図形の塗りを領域 fill から**素材の筆致で内側を�
 
 rotring は領域 fill を維持し（`True` = ベタ塗り / `False` = 輪郭のみ）、走査線 3 本未満の微小図形は領域 fill に縮退する。`surface` 指定時は素材塗りを出さない（塗り = 素材の既定の埋め方、`surface` = 明示的な版表現）。
 
-**`surface.texture="grain"` は道具文法で作った粒を、面の外接矩形（粒の届く距離だけ広げた）と同じ大きさの1枚の `<pattern>` tile に置き、閉輪郭そのものを carrier path として `fill` から参照する（render engine 90。それまでは一辺0.08単位の固定tileを繰り返し、その周期が格子に見えた）。** tileは繰り返さない。粒の論理数は、density と、固定tileの時と同じ面積あたりの数（一辺0.08単位に既定で3）と、面の大きさで決まる。粒の形は面ごとに12個をdefsに作り、`<use>` で回して置く。`filter`・`clipPath` は加えないので、3つのSVG profile は同じ grain 構造を出す。
+**（render engine 90 当時の記録。現行の render engine 104 では §13.5 のとおり `feTurbulence` 方式へ差し替え済みで、SVG profile は `live` を含む 4 つである）** `surface.texture="grain"` は当時、道具文法で作った粒を面の外接矩形（粒の届く距離だけ広げた）と同じ大きさの1枚の `<pattern>` tile に置き、閉輪郭そのものを carrier path として `fill` から参照していた（それまでは一辺0.08単位の固定tileを繰り返し、その周期が格子に見えた）。tileは繰り返さない。粒の論理数は、density と、固定tileの時と同じ面積あたりの数（一辺0.08単位に既定で3）と、面の大きさで決まる。粒の形は面ごとに12個をdefsに作り、`<use>` で回して置く。`filter`・`clipPath` は加えなかったため、当時の3つのSVG profile は同じ grain 構造を出した。
 
 **⚠ v2.13.20（ddl engine 18）で 1 つ例外ができた** —— `surface.texture="solid"` は「素材の既定の埋め方」そのものを言う値なので、**版表現の層ではなく塗りの層へ行く**。おもての質 9 語がすべて `surface.texture` の値になり、塗りだけが `filled` へ行く非対称が消えた（`filled` は残り、coerce の枝が `solid` と `filled=true` を両方向に導出する）。あわせて surface の hatch / crosshatch を幾何直線から筆致の帯（`class="surface-stroke-v1"`）へ差し替え（中心線・角度・間隔・本数は不変、rotring は幾何直線のまま）、演奏されない variation を seed key から除外して不活性な variation の有無で演奏バイトが変わらないようにした（primitive 別の不活性判定。cloudform は輪郭生成器が quality / amplitude / frequency を常に消費するため不活性なのは dimensions のみ）。同一 Score + 同一 seed の演奏結果が変わるため render engine version を 9 へ更新した。
 
@@ -2318,7 +2320,7 @@ relation は記述者が指示書を書く送信または direct typed DDL で�
 
 輪郭は二段の決定的合成で生成する。すべて performance seed 従属であり、同一 seed は同一輪郭を再現する。
 
-1. **基底閉曲線**: 半径関数 r(θ) に周回連続な多オクターブ 1/f 信号を乗せた閉曲線。低周波成分が少数の大きなローブ(「大きく波打つ」)、高周波成分が細かな凹凸(「細かく揺れる」)を作る。ゆらぎ語彙がオクターブ配分に写像される
+1. **基底閉曲線**: 半径関数 r(θ) に周回連続な多オクターブ 1/f 信号を乗せた閉曲線。低周波成分が少数の大きなローブ(「大きく波打つ」)、高周波成分が細かな凹凸(「小さく揺れる」)を作る。ゆらぎ語彙がオクターブ配分に写像される
 2. **法線変位**: 基底曲線の弧長に沿った第二の周期信号で法線方向に変位させ、入り江・くびれ(州浜的な凹部)を作る。変位振幅は局所半径・曲率に対して幾何学的に制限し、自己交差を構造的に防ぐ(これは governor ではなく、既存「安全な描画」と同種の幾何保証である)
 
 輪郭のエッジ品質は筆致エンジン(道具文法)が担う——鉛筆の雲形とロットリングの雲形は別物である。内部は surface(wash / stipple / hatch 等)が満たす。`mode: carve` と組み合わせれば、黒地から不定形の光を彫り出せる。出力はベジェ当てはめを経て点数予算に従う。
@@ -2327,7 +2329,7 @@ relation は記述者が指示書を書く送信または direct typed DDL で�
 
 雲形が受け取る修飾はすべて既存語彙で表す:
 
-- **ゆらぎ** → 輪郭のオクターブ配分(細かく / 大きく / 波打つ / 揺れる / にじみ)
+- **ゆらぎ** → 輪郭のオクターブ配分(小さく / 大きく / 波打つ / 揺れる。にじみはさばき経由で `ink_spread`)
 - **わりあい** → 縦横比(縦長の雲形 / 横長・全幅の雲形——霞の帯はこれで書ける)
 - **てざわり** → 輪郭の筆致(道具文法)
 - **surface / いろ** → 内部の質感と色
@@ -2400,12 +2402,15 @@ relation は記述者が指示書を書く送信または direct typed DDL で�
 
 ### 15.1 開発軸
 
-**メイン軸**: Web UI（ブラウザ）+ Python FastAPI + LLM プロバイダ（Stage 別選択制、§12.5）
+**メイン軸**: Web UI（ブラウザ）+ Python FastAPI + LLM プロバイダ（描画モデル・Vision モデル選択制、§12.5）
 - 理由: 開発速度、デモのしやすさ、将来性
-- 開発は Mac 上で行い、負荷の掛かる試験は配備先のテスト専用コンテナで回す（§22）
+- 開発は Mac 上で行い、負荷の掛かる試験は Linux のテスト専用コンテナで回す（§22）
 
-**補完軸**: ネイティブ Android アプリ（Pixel 9 で検証）+ LiteRT-LM（Gemma 4 E2B）
-- server を正本とする後追い移植で、render engine の版を追随させる（現況は `android/ANDROID_SPEC.ja.md`）
+**補完軸（Apple クライアント）**: ネイティブ SwiftUI アプリ（macOS / iPadOS / iOS、`apple/`、正本は `apple/SWIFT_SPEC.ja.md`）
+- サーバー不要のスタンドアロン実装で、UniFFI を介して共有 Rust コアを呼び、macOS 向け署名・公証済み `.dmg` で配布する（版は `apple/VERSION` が独立に持つ）
+
+**補完軸（Android クライアント）**: ネイティブ Android アプリ（Pixel 9 で検証）+ LiteRT-LM（Gemma 4 E2B）
+- server を正本とする後追い移植で、共有 Rust コアを JNI で呼ぶ（現況は `android/ANDROID_SPEC.ja.md`）
 - 「ローカルLLMでも動く」差別化ポイントとして保持
 - Androidアプリの版は `android/VERSION` が独立に持つ
 
@@ -2494,7 +2499,7 @@ semantic schemaの新versionを意味しない。未指定位置は補わず、n
 
 - 書き方: 日本語は「回転A度」（`画面の横0.5、縦0.5の位置に、一辺0.1の回転30度の赤い四角を1個置く。`）、英語は`rotated A degrees`（`degree`も読む。`place one red square side length 0.1 rotated 30 degrees at horizontal 0.5, vertical 0.5.`）。数値の範囲・数値の端と同じく一つの字句として、語より先に読む（整数を個数として読まない）。日本語は句の頭か「の」「、」などの後に書き、「の」で形に付く。英語は数の寸法と同じく名詞の後に書き、語の大文字小文字を問わない。数のない「回転」「rotated」は、今までどおり種で選ぶ角度の語。
 - 値: 整数か小数（小数点以下6桁まで。日本語は全角の数字と小数点も読む）。符号と分数は書けない。0以上360未満で、外れたら`invalid_numeric_angle`（blocking）。
-- 意味: 楽譜の`rotation`をA度にする（楽譜と同じく時計回り、yは下向き）。一つの文の痕の全て（1個・列・敷き詰め・散らし）に効く。上弦・下弦の弧は、かたむきの語と同じく、その上に90度・270度を足す。意味の`numeric_angle`は`{"degrees":正確な有理数,"sense":"clockwise"}`で、数値の角度の無い文の意味・出典のbytesとdigestは変わらない。鏡写しの文に書いた数値の角度は、かたむきの語と同じに扱う。
+- 意味: 楽譜の`rotation`をA度にする（楽譜と同じく時計回り、yは下向き）。一つの文の痕の全て（1個・列・敷き詰め・散らし）に効く。旧歳時記の上弦・下弦の弧（保存互換）は、かたむきの語と同じく、その上に90度・270度を足す。意味の`numeric_angle`は`{"degrees":正確な有理数,"sense":"clockwise"}`で、数値の角度の無い文の意味・出典のbytesとdigestは変わらない。鏡写しの文に書いた数値の角度は、かたむきの語と同じに扱う。
 - 未対応と衝突: 点は角度を持たない（`unsupported_angle_for_primitive`）。かたむきの語と一緒に書いたり、二つ書いたりすると`conflicting_angles`。二つの点で書く1本の線・自由線は二つの点が向きを決めるので`numeric_segment_conflict`。Macroの呼び出しに書いたら`unbound_macro_caller_meaning`。
 - 作品計画（下絵）の語には入らず、作品計画は数値の角度のある文を読まない。数値の位置と同じく、「配置を変える」（§12.6.3）はその作品を選び直さない（法則の記録の層を除く）。Scoreの形は変わらない。
 
@@ -2523,9 +2528,9 @@ JSON Score は共有lowererが検証済みmeaningから作る機械可読の楽�
 - `color_hint`: カタログ色を解決するときの任意のヒントと、renderer が絵の性格として読む記述マーカー
 - `note`: 任意の、機械が書く処理注記。**描画には決して届かない** — 演奏 seed の許可リストの外に在り、Scoreを書いていた旧Stage 2 には決して出力しないよう指示していた（今のLLMはScoreを書かない）。coerce と API は診断をここへ記録する。診断が色の記述と取り違えられないようにするためである。**これは処理が走った順の履歴であり、最終的な Score や絵の現状を要約する欄ではない。** 後続処理が先行診断の結果を覆した場合も両方残りうるため、`note` の一節だけを現在の色・形・配置の証拠にしてはならない。**宣言順は 2 番目に置いてある** — 任意フィールドの充填率は宣言順の末尾へ向かって上がるからである
 - `at.region`: 任意の正規化された配置領域 `[x0,y0,x1,y1]`。renderer の seed が解決する
-- `relation`: 直前の命令に対する任意の観察可能な関係 — `along`・`not_touching`・`cutting`・`between`・`touching`。触れる関係は両端点を固定する
+- `relation`: 直前の命令に対する任意の観察可能な関係 — §14.2 の 11 語（`along`・`not_touching`・`cutting`・`between`・`touching`・`connected`・`resting_on`・`inside`・`overlapping`・`crossing`、および `mirror_relations` で運ぶ `mirrored`）。触れる関係は両端点を固定し、つながる関係は始点を前の終点へ移す
 
-**記述が明示した個数は、その後のいかなる読み取りより優先する。** Canonical meaningは値をlosslessなsymbolic intentとして保持する。Step 11のpure ceiling preflightは、展開、配列確保、またはその他のO(count) materializationより前に走る。`u32::MAX`等もclampや代表数へsilent rewriteせず、単独primitiveは予算内のsource順prefixを描画して要求数と実行数を診断する。現行runtimeに残る閾値と代表化はcompatibility behaviorであり、canonical countを別の値へ変えるsemantic authorityではない。
+**記述が明示した個数は、その後のいかなる読み取りより優先する。** Canonical meaningは値をlosslessなsymbolic intentとして保持する。資源上限の純粋な事前検査（pure ceiling preflight）は、展開、配列確保、またはその他のO(count) materializationより前に走る。`u32::MAX`等もclampや代表数へsilent rewriteせず、単独primitiveは予算内のsource順prefixを描画して要求数と実行数を診断する。現行runtimeに残る閾値と代表化はcompatibility behaviorであり、canonical countを別の値へ変えるsemantic authorityではない。
 
 **大きさには三つのauthorityがある。** `unspecified`、`explicit qualitative`、`explicit numeric geometry`を混同しない。現行の単独図形・反復配置で、個数と独立にcircle / square / ellipse / cloudform / triangle / polygonについて、normalのdiameter / side / widthをcanvas短辺の`6/25`（0.24）、ellipse / cloudformのheightをwidthの`3/5`とする。Lineのnormal lengthとArcのnormal chordも`6/25`、free_lineのnormal lengthは`11/20`（0.55）で、Arcのsagittaはchordの`1/4`、Pointのnormal diameterは`3/250`（0.012）である。現行の歳時記のおおきさ5語、ごく小さな・小さな・普通の大きさ・大きな・ごく大きなは、それぞれ倍率 `3/8`・`1/2`・`1`・`3/2`・`7/4` を使う。内部の `CoreModifierValue` の9値と幾何方針は保存済み Macro 定義などとの互換のため `3/4`・`5/4`・`2`・`8/3` も保持するが、これらは現行の歳時記語を増やさない。通常geometryへexact rationalとして一度だけ掛ける。Lineはlength、Arcはchordとsagittaを相似に、Pointはdiameterを拡縮する。既存`small`はstandard-smallであり、`普通の大きさ`というexplicit normalはunspecifiedへ畳まない。Explicit numeric geometryへqualitative sizeの倍率を掛けない。数値寸法・qualitative size・全幅／半幅を複数指定した場合は、それぞれを独立候補として保持し、`ConflictingSizeSpecifications`に候補と有効値を記録して代表寸法の最小値へ相似に回復する。元の指定と明示した縦横比を保ち、旧Stop / OmitAndContinueの両入力に同じ回復を適用する。自由なdegree同義語やhidden LLMで補わない。
 
@@ -2537,7 +2542,7 @@ Sizeとpositionを解決するcanonical policyの単一ownerは`inku-ddl`で、�
 
 CircleとPointの回転extentは同じ半径、ellipseは理想楕円、cloudformとsquareは宣言width / heightの矩形envelope、Line・free_line・Arcは最終的な有限端点・弧を使う（free_lineは道筋でなく始点と終点）。数値配置では短辺単位の宣言寸法を物理空間で回してcanvas各軸へ戻し、回転後extentだけをmust-fit判定する。回転前bboxで先に拒否せず、位置移動、縮小、count削減、別角度retryを行わない。Named位置は従来どおりmust-fitを追加せず寸法と`at.region`を保つ。Line / Arc / Squareのangleはdirectとflat Macro Emitの両方で同じresolverを通って`Score.rotation`へ届く。丸いPointの明示angleはunsupportedであり、別の回転形へ読み替えない。
 
-既存4 closed shapeのNamed Score instructionは`center` / `position`を持たず、解決済みの`radius` / `size`と`at.region`を持つ。Line / Arc / Pointは有限な基準geometryとsemantic anchorに加えて`at.region`を持ち、Rendererがそのanchorをregionへ移す。数値positionだけはanchorのunit intervalとshape extentのmust-fitを検査する。Named経路はregionをshape-safe範囲と交差させず、寸法の縮小、fit目的の再配置・再抽選、空intersection停止を行わない。
+6つの閉じた形（circle・ellipse・square・triangle・polygon・cloudform）のNamed Score instructionは`center` / `position`を持たず、解決済みの`radius` / `size`と`at.region`を持つ。Line / Arc / Pointは有限な基準geometryとsemantic anchorに加えて`at.region`を持ち、Rendererがそのanchorをregionへ移す。数値positionだけはanchorのunit intervalとshape extentのmust-fitを検査する。Named経路はregionをshape-safe範囲と交差させず、寸法の縮小、fit目的の再配置・再抽選、空intersection停止を行わない。
 
 作者A裁定では見切れを許す。Rendererが行うregion extentの短辺換算、performance seedによるanchor選択、基準点のunit-interval clamp（squareのtop-leftを含む）はそのままである。したがって座標補正が一切ない、またはshape全体が常に紙内に収まるという保証ではない。Engine 42では、point座標はcanvas各軸の正規化座標、size / radius / gapはcanvas短辺単位という既存wireを保ったまま、square / triangleのsemantic center、移動、回転pivot、performed bounds、relation、composite offset、arrangement fitを一つの物理短辺座標族で計算して各軸へ戻す。Engine 43ではLineの端点中点、Arcの弦中点、Pointの中心をsemantic anchorとする。Typed Arcは既存optional `position`へ弦中点を運び、field不在の旧Score Arcは円中心anchor・回転を保つ。Canvasを渡さない公開helperは従来の正規化座標互換を保つ。
 
@@ -2563,7 +2568,7 @@ Line / Arcはnormal appearanceで非fill、PointはCircleとは別identityの丸
 
 端点・接線・矢高の検証は、祖先グループの回転を含むすべての描画変換を合成したあとの**キャンバス座標で**行う。
 
-この 5 つ目の関係は、かつての緩い距離制約の一様な族を、**1 つの厳密な端点制約と引き換えにした**。その代わり、演奏された座標を Score へ凍結させることなく、二弧の葉のような閉じた有機的輪郭を書けるようになった。保留中の `continuing` 候補はこの版の外に在り、cloudform の面と地の表現が改善されてから再検討する。
+`touching` 関係は、かつての緩い距離制約の一様な族を、**1 つの厳密な端点制約と引き換えにした**。その代わり、演奏された座標を Score へ凍結させることなく、二弧の葉のような閉じた有機的輪郭を書けるようになった（その後、§14.2 のとおり `connected`・`resting_on`・`inside`・`overlapping`・`crossing`・`mirrored` を加えて現行 11 語となった）。保留中の `continuing` 候補は現行版の外に在る。
 
 システムは **DB の履歴レコードを正本として扱う。** SVG・JSON ファイル・PNG ファイルその他の作品は派生出力である。
 
@@ -2641,7 +2646,7 @@ Direct typed DDLは、JAの`半径N` / `直径N` / `幅N、高さN` / `一辺N`�
 
 痕のisotropic size、円・弧の半径、`radial`の環、`at.region`の広がり、clusterの帯、pathの交差軸のずれは、そのallocationまたはcanvas短辺を基準に画素へ直す。Circleをaspect-correctに保ち、ellipseは記述したaspectを保つ。置き場所・region中心・cluster中心は幅と高さに比例し、pathの進行量（`margin` / `span`）と`arrangement.margin`は各軸の割合を保つ。この決定は§18の単一`inku.geometry-resolution-policy.v1` ownerに従う。
 
-Direct typed DDLのfinite geometryには、JAの`長さN` / `弦長N、矢高N`と対応するEN `length N` / `chord N, sagitta N`も含む。Line / Arc / Pointは既存4 closed shapeと同じactual Score lowererへ入り、Pointは既存`半径N` / `直径N`を使う。JA `点`は独立noun headならPointであり、別の明確な形状headを修飾する同一phraseでは既存stipple surfaceのままである。名詞の前の修飾語は、寸法（寸法の語と数）の前にも後ろにも置ける。`赤い太いガッシュの長さ0.6の線`は`長さ0.6の赤い太いガッシュの線`と同じ意味で、`赤い半径0.1の円`・`赤い幅0.3、高さ0.2の四角`は`半径0.1の赤い円`・`幅0.3、高さ0.2の赤い四角`と同じScoreになる（DDL 20）。
+Direct typed DDLのfinite geometryには、JAの`長さN` / `弦長N、矢高N`と対応するEN `length N` / `chord N, sagitta N`も含む。Line / Arc / Pointは6つの閉じた形と同じactual Score lowererへ入り、Pointは既存`半径N` / `直径N`を使う。JA `点`は独立noun headならPointであり、別の明確な形状headを修飾する同一phraseでは既存stipple surfaceのままである。名詞の前の修飾語は、寸法（寸法の語と数）の前にも後ろにも置ける。`赤い太いガッシュの長さ0.6の線`は`長さ0.6の赤い太いガッシュの線`と同じ意味で、`赤い半径0.1の円`・`赤い幅0.3、高さ0.2の四角`は`半径0.1の赤い円`・`幅0.3、高さ0.2の赤い四角`と同じScoreになる（DDL 20）。
 
 ### 数値の解像度（マスターグリッド）
 
@@ -2737,7 +2742,7 @@ Web のデモの記述生成モデルには、ChatGPT でサインインして�
 
 `expanded_ddl`は旧エンジンの補完出力であり、現行エンジンとの100%互換を保証しない。移行はcompile・補完・再描画をせず、保存済みScore・SVG・版識別・権限・系譜・pipeline linkを保持する。通常の再描画は統合した`ddl`を共有pipelineへ渡し、現在の文書とauthorityを持つ新しい作品を保存する。旧作品の本文・保存描画をその操作で上書きしない。本文がない作品も保存Score/SVGで表示・再演できる。
 
-Serverの新規DBはschema registry v7 `draw_options_history`で作る。既存のv4 `single_history_ddl`・v5 `image_input_provenance`・v6 `all_works_in_history`は通常起動で確認済みsnapshot（`migration-backups/<stem>-pre-v7-<ns>.db`）を作り、nullableな`image_provenance`・`image_ddl`（v4のみ）と、描き方・写生・構図の要求を記録するnullableな`draw_route`・`sketch_requested`・`composition_requested`を一つのtransactionで追加する。v5以前から上げるときは`lineage_only`の作品・節を`normal`・`active`へ変える。既存行はNULLを保つ。旧二本文DBの通常起動は引き続き手動移行必須として拒否し、移行後は旧列の不存在と由来列・画像記録列・registry・FTSの整合を確認する。旧版への切り戻しには移行前DBと旧コードを組で復元する。旧backupの復元も原本を保持した明示的なコピーで行う。[移行入口と保護条件](persistence/README.ja.md#serverの手動移行)を参照。
+Serverの新規DBはschema registry v10 `remove_legacy_history_fts`で作る（v7 `draw_options_history` に続き、v8 `work_title_history` で作品名列、v9 `history_search_text` で検索用正規化列を追加し、v10 で旧 FTS テーブルを削除した）。既存の v4〜v9 DB は通常起動で確認済み snapshot（`migration-backups/<stem>-pre-v<n>-<ns>.db`）を作り、単一 transaction で現行 v10 まで順に移行する（v5 以前からは `lineage_only` の作品・節を `normal`・`active` へ変換し、既存行の新規列は NULL または仕様どおりの初期値を保つ）。旧二本文DBの通常起動は引き続き手動移行必須として拒否し、移行後は旧列の不存在と由来列・画像記録列・検索列・registry の整合を確認する。旧版への切り戻しには移行前DBと旧コードを組で復元する。旧backupの復元も原本を保持した明示的なコピーで行う。[移行入口と保護条件](persistence/README.ja.md#serverの手動移行)を参照。
 
 Serverの作品には通常履歴と系譜だけの区別を設けない。既存の`lineage_only`作品と節は、起動時に検証済みスナップショットを取ってからそれぞれ`normal`と`active`へ変え、作品と辺を保持する。削除済みの`tombstone`は残す。旧APIの履歴表示指定はモデルごとの余分な欄の扱いに従う。
 
@@ -2781,7 +2786,7 @@ WebとAPIでのパスワード変更は対象アカウントの現在のパス�
 
 **可視範囲と作品ごとの共有（v2.12.2）。** 何ができるか（権限グループ）と何が見えるかは別の軸である。**既定の見える範囲は所属が決める** —— `admins` は全部、`leaders` は自分の組織、`users` は自分の作品。そこへ**作品ごとの ACL が足す**。ACL の 1 行は**（作品・宛先の種類・宛先）の 3 つ組**で、権限は `read` と `write` の 2 つ。3 つ組にするのは、**同じ相手に対して作品ごとに違う権限を与えられるようにするため**である。**ACL は id だけを保存し、名前を 1 つも持たない** —— 利用者名も組織名も、変えれば共有はそのまま追従する。**判定はすべて可視述語 1 本を通す。生の SQL で書かれた経路も同じ述語を通す** —— 全文検索の経路が漏れると、**現れ方は「見えすぎる」ではなく「検索したときだけ見えない」**になるので、見えるようになる向きの検査では捕まらない。**書き込みの拒否は 403 ではなく 404 と「0 件」で表明する** —— 403 は「その作品は在る」と教えてしまう。**設定に ACL は無い**（個人設定は本人のみ、グローバル設定は `admins` のみ）。
 
-**作品が自分で言うグループ宛の共有（v2.13.36）。** 可視範囲の 3 つ目の入口である。**束で示したい相手が居るとき、ACL は 1 行ずつ書くしかない** —— 実際、本番の `history_acl` は今日まで 0 行である。**形は Linux のファイルシステムに寄せる** —— 所有者は `user_id`、グループは `share_group_id`、読み取りビットは `for_share`。**world に当たるものは作らない**（作者裁定・2026-08-17。「誰でも読める」は組織の外へ出す判断なので、旗のついでに入れてよいものではない）。**見えるのはビットが立ち、かつグループが一致するときだけ**である —— ビットだけは宛先の無い許可、グループだけは誰も開いていない宛先で、**どちらも単独では権限を意味しない。****宛先を省いて立てると所有者の組織グループが入る**（新しいファイルが作った人のグループを取るのと同じ）。**他組織を名指せるのは `admins` だけ**で、非 admin には 403 を返す。**ただしその 403 は名指したときにだけ掛かる** —— `chmod g+r` はグループの変更権を要求しないので、一度開いた作品を開き直すのに管理者権限を要求すると、**宛先を選んだ本人がそれを繰り返せなくなる**。**ビットを下ろしても宛先は残す** —— `chmod g-r` はグループを忘れない。消すと、次にビットが上がったときに黙って別の相手へ向き直る。**旗が広げるのは読み取りだけで、`_writable_by` は動かさない。****系譜の節点と辺は付いてくるが、奥書は付いてこない** —— 旗の節を ACL と同じ枝（作品 id を渡す呼び出し）へ置いたためで、`list_okugaki` は作品 id を渡していない唯一の呼び出しである。**判定は ACL と同じく可視述語 1 本を通し、生の SQL の経路も同じ節を持つ。**
+**作品が自分で言うグループ宛の共有（v2.13.36）。** 可視範囲の 3 つ目の入口である。**束で示したい相手が居るとき、ACL は 1 行ずつ書くしかない** —— v2.13.36 時点の実運用でも個別 ACL よりグループ単位の共有需要が主だった。**形は Linux のファイルシステムに寄せる** —— 所有者は `user_id`、グループは `share_group_id`、読み取りビットは `for_share`。**world に当たるものは作らない**（作者裁定・2026-08-17。「誰でも読める」は組織の外へ出す判断なので、旗のついでに入れてよいものではない）。**見えるのはビットが立ち、かつグループが一致するときだけ**である —— ビットだけは宛先の無い許可、グループだけは誰も開いていない宛先で、**どちらも単独では権限を意味しない。****宛先を省いて立てると所有者の組織グループが入る**（新しいファイルが作った人のグループを取るのと同じ）。**他組織を名指せるのは `admins` だけ**で、非 admin には 403 を返す。**ただしその 403 は名指したときにだけ掛かる** —— `chmod g+r` はグループの変更権を要求しないので、一度開いた作品を開き直すのに管理者権限を要求すると、**宛先を選んだ本人がそれを繰り返せなくなる**。**ビットを下ろしても宛先は残す** —— `chmod g-r` はグループを忘れない。消すと、次にビットが上がったときに黙って別の相手へ向き直る。**旗が広げるのは読み取りだけで、`_writable_by` は動かさない。****系譜の節点と辺は付いてくるが、奥書は付いてこない** —— 旗の節を ACL と同じ枝（作品 id を渡す呼び出し）へ置いたためで、`list_okugaki` は作品 id を渡していない唯一の呼び出しである。**判定は ACL と同じく可視述語 1 本を通し、生の SQL の経路も同じ節を持つ。**
 
 **系譜は持ち主をまたぐ（v2.12.2）。** 読める他人の作品を親にでき、根の id を継ぐので、**1 つの群が 2 人にまたがり、見える節点の数は見る人によって違う**。**読めない節点は本文を伏せて出し**、`deleted`（削除済み）と `not_permitted`（非公開）を**別の語で区別する** —— どちらも空の点線カードとして描かれるので、**札が無いと「もう無い」と「持ち主に頼めばよい」を見分けられない**。**辺の可視は子に従う。その帰結として、親の所有者も派生を見られない** —— 例外を作れば、親に従わせる案が退けられた理由がそのまま親の側で復活する。**共有された作品の奥書は、他人が書いたものも読める** —— 奥書を「作品への注釈」と読むためである。
 
@@ -2811,7 +2816,7 @@ Serverのschema lifecycleはversion付きmigration registryが所有する。fre
 
 `server/src/inku_server/db.py`は既存importとcall shapeを保つ互換・composition façadeである。物理schema、設定、engine、migration、invariant、backup、および認証・設定・履歴・検索・系譜などのdomain persistence ownerは`server/src/inku_server/persistence/`に分かれる。façadeの残存行数だけを理由に再分割せず、新しい永続化処理は対応するownerへ置く。
 
-Androidはこの論理契約を共有するがServer DBを開かない。Room v1–9からv10への移行では、通常のRoom singletonを開く前にv1–9だけを明示的に削除し、DB本体・journal・派生thumbnailを捨ててfresh v10を作る。SQLite外のdownload済みmodel fileは残す。既存v10〜v14は保持し（v10〜v13は明示的なRoom migrationで現行のv14へ上げる）、v14より新しいバージョン、non-empty v0、読めないDBはbyteを変更せずfail closedする。v10以後にgeneric destructive fallbackは設けず、明示的なRoom migrationまたは新しい作者裁定を要する。
+Androidはこの論理契約を共有するがServer DBを開かない。Room v1–9からv10への移行では、通常のRoom singletonを開く前にv1–9だけを明示的に削除し、DB本体・journal・派生thumbnailを捨ててfresh v10を作る。SQLite外のdownload済みmodel fileは残す。既存v10〜v18は保持し（v10〜v17は明示的なRoom migrationで現行のv18へ上げる）、v18より新しいバージョン、non-empty v0、読めないDBはbyteを変更せずfail closedする。v10以後にgeneric destructive fallbackは設けず、明示的なRoom migrationまたは新しい作者裁定を要する。
 
 DB 設定タブは現在のSQLite DBファイルサイズも示す。管理者はDBのレプリカバックアップを、日数の間隔・時刻・自動世代の最大数で設定できる。既定は7日・03:00・4世代。手動バックアップは即座に作れ、自動世代の上限とは別に保存される。backupとrestoreはSQLite file boundaryを使う。
 
@@ -2833,7 +2838,7 @@ DB 設定タブは現在のSQLite DBファイルサイズも示す。管理者�
 
 **作者のローカルサーバー固有の運用詳細は、意図してこの公開仕様に含めない。** それらは製品 repository 外の private internal documentation に集約する。
 
-アプリケーションは macOS で開発する。**負荷が継続する試験——試験一式の全走、摂動の全走、参照コーパスの焼き直し、ラスタ化、ベンチのラン、移植の JVM 試験——は配備先ホストのテスト専用コンテナで回す**（**試験の器は用途ごとに分かれる**）（手順は `AGENTS.md`）。実装物は従来どおり rsync で同期し、systemd サービスを再起動して配備先ホストで確認する。本番の Docker Compose イメージは、通常のソース変更ごとに作り直すのではなく、リリース候補などの節目で確認する。**テスト専用コンテナとリリースのイメージは別物である** —— リリースのイメージは試験の依存を持たないので（`uv sync --frozen --no-dev`）、試験の器は同じ土台に dev 依存を足した別のイメージになる。**測定について言えるのは「リリースと同じ土台の上で測っている」までで、「リリースと同一の環境で測っている」ではない。****凍結物（参照コーパス・移植の参照 fixture）は、リリースが走るのと同じ Linux で焼く** —— render engine 101 より前は、macOS の libm と glibc が sin/cos/hypot で 1 ULP 食い違い、量子化の網の外に在る値はそこで割れた。engine 101 からは core の超越関数が純 Rust の libm で決まるので、core の出力はホストの C ライブラリに左右されない（Python など core の外の計算は別）。それでも焼く場所の規則は続ける。**Git はソースの履歴のために使うのであって、ローカルサーバーとのファイル交換の手段としては使わない。**
+アプリケーションは macOS で開発する。**負荷が継続する試験——試験一式の全走、摂動の全走、参照コーパスの焼き直し、ラスタ化、ベンチのラン、移植の JVM 試験——は Linux のテスト専用コンテナで回す**（試験の器は用途ごとに分かれる）。本番の Docker Compose イメージは、通常のソース変更ごとに作り直すのではなく、リリース候補などの節目で確認する。**テスト専用コンテナとリリースのイメージは別物である** —— リリースのイメージは試験の依存を持たないので（`uv sync --frozen --no-dev`）、試験の器は同じ土台に dev 依存を足した別のイメージになる。**測定について言えるのは「リリースと同じ土台の上で測っている」までで、「リリースと同一の環境で測っている」ではない。****凍結物（参照コーパス・移植の参照 fixture）は、リリースが走るのと同じ Linux で焼く** —— render engine 101 より前は、macOS の libm と glibc が sin/cos/hypot で 1 ULP 食い違い、量子化の網の外に在る値はそこで割れた。engine 101 からは core の超越関数が純 Rust の libm（`libm` 0.2.16、`inku_score::math` 経由）で決まるので、core の出力はホストの C ライブラリに左右されない（Python など core の外の計算は別）。それでも焼く場所の規則は続ける。
 
 **engine の版ごとの記録は 2026-07-28 に [render engine の版史](docs/spec/render-engine-history.ja.md) へ移した。**
 リリース版史は過去の記録として保持する。現行の版・同一性・参照コーパス・保存とPNGの規則は本書 §2.1、新しい変更履歴は [CHANGELOG.ja.md](CHANGELOG.ja.md) を参照する。
@@ -2850,7 +2855,7 @@ CLI の設定はローカルで編集可能である。ベース URL・プロバ
 
 `inku-cli render-local` は、Serverを通さず指定したproduct checkoutのcoreでScoreを描くテスト用の入口である。`--core-root` の既定はCLIの属するcheckoutで、Gitのないarchive写しも指定できる。固定Rust toolchainと依存を事前に用意し、実行ごとにoffline差分ビルドしてソースの変更を反映する。`--from-work-file` はhistory-exportの作品JSONからScore・色表・種・wild・実際の紙の比と大きさ・profile・描画上限を引き継ぎ、保存SVGとバイト比較する。`--file` はScore JSONを読み、色表・種・紙の比・profile・wildを明示できる。色表を省けばcoreの既定を使う。保存Scoreのresource policyを保持し、`--limits` はその上限内の再演予算を指定する。`--output` にSVG、任意の `--png` に同じcoreのraster経路でPNGを書き、stdout JSONにパス・SVG bytesとSHA256・組立と描画それぞれの時間・checkoutとGit HEAD／未commit変更の有無・比較結果を出す。作品を保存・変更せず、render engineの版も変えない。
 
-描画モデルは`--stage1-provider` / `--stage1-model`で選び、全ての送信に同じ値を送る。`--stage2-provider` / `--stage2-model`は廃止し、設定ファイルの補完のモデルの鍵（`stage2_*`）は読まない・書かない。
+描画モデルは `--stage1-model`（`provider:model` 形式）で指定し、全ての送信に同じ値を送る（`--stage1-provider` は要約表示・設定保存用で、API へ直接は送らない）。`--stage2-provider` / `--stage2-model`は廃止し、設定ファイルの補完のモデルの鍵（`stage2_*`）は読まない・書かない。
 
 `inku-cli paint` と `inku-cli batch` は `--input-mode paint|ddl` に対応する。既定の `paint` モードは自然言語の入力を `/api/paint` へ送り、指示書を書く →（穴が残れば）補完 → compile（中間フィルタを含む）→ 描画のパイプライン全体を走らせる。`--input-mode ddl` は入力テキストを**既に正規化された DDL** として扱い、指示書を書く工程を飛ばして `/api/compose` へ送る。`--input-mode ddl --save-history` を使うと、CLI は compose の結果を `POST /api/history` で保存するので、出力は通常のサーバー履歴に現れる。`/api/compose` は compile（プラグインの書き下しと中間フィルタ）の後の**実効 DDL** を返し、CLI の出力と履歴はその実効 DDL を使う — DDL から描画までのベンチマークの対応を保つためである。
 
@@ -2901,16 +2906,16 @@ inku-lang/                 # github.com/oikawas/inku-lang
 ├── shared/                            # server と CLI が共有する解析パッケージ (inku_analysis)
 ├── core/                              # 共有 Rust core（DDL compiler / render engine / score / SVG raster）
 ├── persistence/                       # Server・Android・Swiftの論理 SQLite 永続化契約
-├── apple/                             # macOS先行のSwiftUI・共有Rust・GRDBクライアント基盤
+├── apple/                             # macOS / iPadOS / iOS 向け SwiftUI・共有 Rust・GRDB クライアント
 ├── docs/                              # 公開文書（architecture / spec / guide / history / i18n）
-├── manual/ja|en/                      # 利用者マニュアル（日英 8 対）
+├── manual/ja|en/                      # 利用者マニュアル（日英各 9 Markdown ファイル＋テンプレート）
 └── android/                           # ネイティブ Android 実装（正本: android/ANDROID_SPEC.ja.md）
 ```
 
 モジュール構成・API 経路・CLI サブコマンド・語彙定数の**現行値は本書に列挙しない**。次を正とする:
 
 - 語彙・定型句・マーカー・領域・weight 特性・検証閾値: **reference dump**（`GET /api/reference` / `inku-cli reference --md`。実装テーブルの機械生成鏡）
-- API 経路: `server/src/inku_server/api_core/routers/`（FastAPI ルート定義 13 本）と
+- API 経路: `server/src/inku_server/api_core/routers/`（FastAPI ルート定義 12 本）と
   `server/src/inku_server/api.py`（`app` の組み立て・ミドルウェア・`include_router`）
 - CLI サブコマンド: `inku-cli --help` および `manual/ja/cli-reference-for-ai.md`
 - 各パッケージの内部構成: `PROJECT_CONTEXT.ja.md` の「現在の製品状態」（**パッケージ README への委譲は 2026-08-02 にやめた**。`server/README.md` は空・`web/README.md` は SvelteKit の雛形・`cli/README.md` は使い方と `--help` の写しで、3 つとも内部構成を書いていなかった）

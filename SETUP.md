@@ -1,105 +1,283 @@
-# inku Setup
+# inku Setup Guide
 
-This document describes how to run the `inku` server, web UI, and CLI from a source distribution package.
+This guide walks you through installing `inku` and getting to your first drawing. It covers the macOS app, cross-platform API key and model setup, Docker deployments, and running the server, web UI, and CLI from source.
 
-## Package Contents
+> The canonical source is [`SETUP.ja.md`](SETUP.ja.md) in Japanese.
 
-The source tarball contains only public files tracked by Git.
+## 1. Choose How to Run inku
 
-Included:
+Pick the route that fits your environment:
 
-- `server/`: FastAPI backend
+| Route | Best for | Requirements | Where to go |
+|---|---|---|---|
+| **macOS app** | Fastest way to start on a Mac (no server) | macOS 15 or later | [Installing the macOS App](#installing-the-macos-app) |
+| **Docker (released images)** | Multi-user or always-on server on Linux / Mac / Windows | Docker Engine / Compose v2 | [Running in Containers (Docker)](#running-in-containers-docker) / [`deploy/README.md`](deploy/README.md) |
+| **Docker (build from source)** | Single-user web UI or Sign in with ChatGPT on your own PC | Docker Desktop / Git | [Running in Containers (Docker)](#running-in-containers-docker) / [Start with Docker Desktop](docs/guide/docker-desktop.md) |
+| **Android app** | Standalone use on an Android device (with camera input) | Android 15 or later (arm64) | [Installing the APK](docs/guide/android-apk.md) |
+| **From source** | Development, customization, and direct CLI use | Python 3.12+ / `uv` / Rust / Node.js | [Running from Source](#running-from-source-development-and-self-hosting) |
+
+Whichever route you choose, drawing from prose or images requires an LLM connection (an API key, Sign in with ChatGPT, or a local LLM). After installing, continue to [API Keys and Model Setup](#api-keys-and-model-setup-all-platforms).
+
+---
+
+## Installing the macOS App
+
+The macOS app bundles the shared Rust core as a standalone desktop application. No inku server or Python runtime is needed, and all works and settings stay on your Mac (there is no camera feature).
+
+- **OS requirement**: macOS 15 or later
+- **Architecture**: Universal binary (Apple Silicon `arm64` and Intel `x86_64`)
+- **Signing and notarization**: Developer ID signed (Hardened Runtime) and Apple notarized
+- **Note**: Real-hardware testing on Intel Macs and macOS 15 machines has not been completed.
+
+### Install and First Launch
+
+1. Download the latest `Inku-macOS-<version>.dmg` and its matching `.sha256` file from [GitHub Releases](https://github.com/oikawas/inku-lang/releases).
+2. Verify the checksum in Terminal (adjust the filename to the version you downloaded):
+
+```sh
+shasum -a 256 Inku-macOS-1.0.0.dmg
+```
+
+3. Open the `.dmg` and drag `Inku.app` into your `Applications` folder.
+4. Launch `Inku.app`.
+
+On first launch, the description box contains a sample sentence (`山の向こうに月が昇る`). To draw from prose, click "Open connection settings" above the generate button (or open Settings → "Model settings") and configure an API key, Sign in with ChatGPT, or a local LLM as described in the next section. Even without any model configured, you can test deterministic drawing (DDL → SVG) by opening a DDL file (`⌘O`) or entering DDL directly.
+
+### Data Storage, Updates, and Uninstall
+
+- **Works and settings**: Stored under `~/Library/Application Support/app.inku.macos/` (`inku.sqlite` for works, lineage, execution records, and rate-limit budgets; `thumbs.sqlite`; `providers.json`; `interface.json`; demo settings; batch records; `personal-chatgpt/` when Sign in with ChatGPT is used; and `drawing-logs/` when enabled).
+- **Credentials**: API keys are stored in the macOS login Keychain (service `app.inku.provider-credentials`) and never written to plain-text files. The encryption key for the Sign in with ChatGPT vault is kept in a separate Keychain item (service `app.inku.chatgpt-plan.vault-key`).
+- **Updates**: There is no auto-updater. Quit Inku and replace `Inku.app` in `Applications` with the newer `.dmg` copy. Your works and settings are preserved.
+- **Uninstall**: Remove `Inku.app`, the `~/Library/Application Support/app.inku.macos/` folder, and the Keychain entries above.
+
+### Building from Source (Developers)
+
+For building the macOS, iPadOS, and iOS apps from source (XcodeGen, Rust targets, signed `.dmg` packaging, and `--install`), see [`apple/README.md`](apple/README.md).
+
+---
+
+## API Keys and Model Setup (All Platforms)
+
+No cloud LLM is bundled with inku. Configure at least one provider (OpenAI, Anthropic / Claude, Google Gemini, Sign in with ChatGPT, or a local LLM). You can register several providers and switch models per work.
+
+### 1. Choosing a Service and Obtaining Credentials
+
+| Service | Authentication | How to prepare | Notes |
+|---|---|---|---|
+| **OpenAI API** | API key (`OPENAI_API_KEY`) | Sign in to [OpenAI Platform](https://platform.openai.com/), set up billing and spend limits, and create a key under API Keys. | Pay-as-you-go billing. Separate from a ChatGPT subscription allowance. |
+| **Sign in with ChatGPT** | Personal OAuth (no API key) | Requires an eligible ChatGPT subscription. **Never paste OAuth tokens into an API key field.** Always authorize through each app's dedicated "Sign in with ChatGPT" screen (or helper CLI). | Uses your own ChatGPT plan allowance. Available models and eligibility are confirmed in your account's model list after authorization. See [Sign in with ChatGPT](docs/guide/chatgpt-plan.md). |
+| **Anthropic (Claude) API** | API key (`ANTHROPIC_API_KEY`) | Sign in to [Anthropic Console](https://console.anthropic.com/), set up billing, and create a key under API Keys. | Pay-as-you-go billing. Separate from a Claude.ai subscription. |
+| **Google Gemini API** | API key (`GEMINI_API_KEY`) | Create an API key in [Google AI Studio](https://aistudio.google.com/) (manage quotas or paid billing in Google Cloud). | Some models offer a free tier with tighter rate limits. The built-in Gemini connection includes starter rate limits (30 RPM / 16,000 TPM / 14,400 RPD). |
+| **Local LLM** | No API key (Ollama / MLX / LiteRT-LM) | Install Ollama or another local runtime on your machine and pull a model (see "Using Local LLMs" below). | No API charges; speed and quality depend on your hardware and model. |
+
+> **Note**: `Ollama Cloud` (`OLLAMA_CLOUD_API_KEY`) is also included as a standard connection. `NVIDIA NIM` (`NVIDIA_API_KEY`) is marked `developer_only`, so it is hidden in normal use and appears only when `INKU_DEVELOPER_MODE=1`.
+
+### 2. Applying Credentials in Each App
+
+Across all platforms, the workflow is the same: **save credentials → fetch the model list and publish the models you want to use → select a model on the creation screen**.
+
+#### macOS App
+
+1. **For API keys**:
+   - Open Settings (`⌘,`) → "Model settings" and choose a provider card (OpenAI API Platform, Claude API, Gemini API, Ollama, etc.).
+   - Open "Connection settings", paste your API key, and click "Save" (stored in Keychain and never shown again; to replace it, click "Remove…" first and save a new key).
+   - Open "Select models" → "Fetch model list", check the models you want to use, and click "Save".
+2. **For Sign in with ChatGPT**:
+   - Open Settings → "Sign in with ChatGPT", explicitly enable and consent, and complete OAuth in your default browser (disabled by default).
+   - Open Settings → "Model settings" → "Sign in with ChatGPT" → "Select models" → "Refresh models" to select and save models.
+3. Choose the drawing model under "Next generation settings" on the creation screen.
+
+#### Web UI / Server (Docker or From Source)
+
+You can configure keys either through the **admin UI (recommended)** or through **environment variables (`.env` / `export`)**. When both exist for the same provider, **the value saved in the DB via the UI takes precedence over the environment variable**.
+
+1. **Register in the admin UI (encrypted in DB)**:
+   - Sign in as an administrator (or open the UI directly in single-user mode) and go to Settings → "Models".
+   - Select a provider, enter the API key, and save (stored encrypted in the DB and never displayed again).
+   - Open "Select models" → "Fetch model list", publish the models you want, and select them under `LLM` / `Vision` on the creation screen.
+2. **Supply via environment variables**:
+   - Use `export` in your shell when running from source, or `.env` with Docker Compose.
+   - **Container note**: Both `compose.yaml` and `deploy/compose.yaml` pass `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` (and developer-only `NVIDIA_API_KEY`) into the API container, **but do not forward `GEMINI_API_KEY` or `OLLAMA_CLOUD_API_KEY` by default**. When using Gemini in Docker, register the key in the Web admin UI (or add the variable to your compose file).
+3. **Use Sign in with ChatGPT**:
+   - Disabled by default. Enable `INKU_CHATGPT_PLAN_ENABLED=1` (plus `INKU_CHATGPT_SELF_HOSTED=1` for containers or separate hosts) and follow [Sign in with ChatGPT](docs/guide/chatgpt-plan.md) or [Start with Docker Desktop](docs/guide/docker-desktop.md). After importing credentials, publish your models under Settings → "Models" → "Sign in with ChatGPT".
+
+#### Android App
+
+- Open Settings → "Model settings" to enter and save API keys (encrypted with Android Keystore).
+- For Sign in with ChatGPT, open Settings → "Sign in with ChatGPT", complete OAuth in Chrome, then fetch and publish models in Settings → "Model settings".
+- For on-device models (LiteRT-LM / Gemma), accept the model license and download the model onto the device (on-device models run in "With a plan" mode without composition). See [Installing the APK](docs/guide/android-apk.md).
+
+#### CLI (`inku-cli`)
+
+- The CLI does not hold its own API keys; it uses the models configured and published on the target server.
+- Set default models with `inku-cli models`, or override for a single run with `--stage1-model openai:<model>` or `--stage1-model chatgpt:<slug>` (`provider:model` syntax).
+
+### 3. Using Local LLMs (Ollama, MLX, LiteRT-LM)
+
+inku connects to [Ollama](https://ollama.com) through its local OpenAI-compatible endpoint. In addition, both Web UI / Server and the macOS app support adding a custom **MLX (`mlx-vlm`)** connection, and the Android app includes on-device **LiteRT-LM**.
+
+> **Local LLM scope and measurements**: Installing, running, pulling models, and configuring endpoints for local LLMs are managed separately by the user. **The ten Ollama model measurements in the repository were taken on 2026-07-29 (Build 764) on the former Stage 1 / Stage 2 pipeline.** They have not been re-measured on the current "In words" / "With a plan" pipeline. The verified Ollama catalog contains no Vision model (the bundled `local-mlx` catalog includes Vision-capable entries).
+
+#### Basic Ollama Setup (Server / Docker / macOS)
+
+1. **Widen the context length**: Overflowing prompts are silently truncated by Ollama, leaving most instructions unread (the older Stage 2 prompt already ran 12,000–14,600 tokens). Start Ollama with a large context window:
+
+```sh
+export OLLAMA_CONTEXT_LENGTH=16384
+```
+
+2. **Pull a model**: Specify the quantization in the tag so upstream updates do not silently swap weights. The example below is from the older measurement, not a recommendation for the current pipeline:
+
+```sh
+ollama pull qwen3.5:4b-q4_K_M
+```
+
+3. **Point inku at Ollama**:
+   - On the same machine (source server or macOS app), the default `http://localhost:11434/v1` works with no API key.
+   - **From inside a Docker container**, `localhost` points to the container itself. `deploy/compose.yaml` already resolves `host.docker.internal`, so add this line to `.env` (for the root `compose.yaml`, also add `OLLAMA_BASE_URL` and `extra_hosts` to the compose file):
+
+```sh
+OLLAMA_BASE_URL=http://host.docker.internal:11434/v1
+```
+
+4. **Publish and select the model**:
+   - In the Web admin UI ("Models") or macOS "Model settings", fetch Ollama's model list and publish the model you pulled.
+   - Select that model under `LLM` on the creation screen (choose `Vision` separately if using image input).
+   - CPU-only execution works, though a GPU greatly reduces wait times.
+
+### 4. Estimated API Cost per Drawing and Precautions
+
+Generating one picture invokes the LLM **multiple times** depending on your mode and options.
+
+#### LLM Calls per Drawing (Normal Run, Without Retries)
+
+| Mode / Action | Calls | Breakdown |
+|---|---|---|
+| **In words** (default: sketch on, composition on, Vision-capable model) | **5 calls** | read (sketch) → composition & laws → write DDL → visual review & revise once → color choice (minimal config without sketch/composition/Vision: **1 call**) |
+| **With a plan** (structured mode) | **4–5 calls** | (optional sketch +1) → fill plan → read composition → laws → color choice (+1 if approving a hole completion) |
+| **From an image** (Vision) | **1–2 calls** | write DDL from image → visual review & revise |
+| Optional extra (auto color catalog) | **+1–2 calls** | Usually +2 for prose (color reading → catalog choice; +1 if seed-selected with no color cues), +1 for images |
+| Optional extra (auto work title) | **+1 call** | Automatic work title generation (off by default, prose only) |
+| **Manual DDL edits, catalog switches, layout redraws, replays** | **0 calls (free)** | Compilation and rendering run deterministically in the local Rust core |
+
+#### Approximate Cost per Drawing (Reference Only)
+
+The ranges below are reference measurements recorded in the bundled catalog (`core/crates/inku-pipeline/data/model_catalog.json`, as of November 2026) per LLM drawing:
+
+| Model Tier | Examples in Catalog | Reference Cost per Drawing (USD) | Reference Vision Cost (1 Image) |
+|---|---|---|---|
+| **Lightweight / fast** | `gpt-6-luna`, `gemini-3.5-flash-lite`, `claude-haiku-5-5` | approx. **$0.0006 – $0.003** | approx. $0.0001 – $0.0006 |
+| **Standard / mid-tier** | `gemini-3.8-flash`, `gpt-6.1-sol`, `claude-sonnet-5-5` | approx. **$0.008 – $0.03** | approx. $0.001 – $0.005 |
+| **Flagship / large** | `gemini-3.1-pro-preview`, `claude-opus-5-5` | approx. **$0.04 – $0.08** | approx. $0.007 – $0.012 |
+| **Sign in with ChatGPT** | Plan-offered models | **No per-token API charge** (uses ChatGPT plan allowance) | Same |
+| **Local LLM** | Ollama / MLX / LiteRT-LM | **No API charge** (local hardware and power only) | Same |
+
+> **Important Cost Precautions**
+> - Figures above are reference measurements from the repository catalog. **Always check each provider's current official pricing page for up-to-date rates.**
+> - Actual costs can be higher when retries occur (up to 4 attempts per stage by default), when using high-reasoning models, or when enabling sketch, composition, automatic titles, or long prompts.
+> - **Before running a batch or demo loop, draw a single test work first** to check spend and latency (for example, 50 drawings on a flagship model can total several US dollars).
+> - To prevent unexpected bills, **configure monthly spend limits in each provider's billing console** and set **rate limits (RPM / TPM / RPD)** inside inku's model settings.
+> - Once you have a first draft, editing DDL by hand, switching color catalogs, or redrawing placement incurs **zero additional API cost**.
+
+---
+
+## Running in Containers (Docker)
+
+Requires Docker Engine and Docker Compose v2. There are two container routes. **[`deploy/README.md`](deploy/README.md) is the authoritative guide** for production deployment, persistence, version pinning, HTTPS, and logs.
+
+### Pull the Released Images (No Build, Multi-User)
+
+Releases are published on GHCR (`ghcr.io/oikawas/inku-api` and `ghcr.io/oikawas/inku-web`, `amd64` and `arm64`). No build or source tarball is required.
+
+```sh
+mkdir inku && cd inku
+curl -O https://raw.githubusercontent.com/oikawas/inku-lang/main/deploy/compose.yaml
+curl -o .env https://raw.githubusercontent.com/oikawas/inku-lang/main/deploy/.env.example
+$EDITOR .env   # Fill in INKU_BOOTSTRAP_ADMIN_PASSWORD (8+ chars) and your LLM API key
+docker compose up -d
+```
+
+- **`INKU_BOOTSTRAP_ADMIN_PASSWORD` is required by `deploy/compose.yaml`.** Because it runs in multi-user mode (`INKU_SINGLE_USER=0`) with no self-service registration, it refuses to start when blank.
+- The web UI answers on `http://localhost:5173`, and the API binds to `http://127.0.0.1:8100` by default. Sign in as `admin` with the password from `.env`.
+- For HTTPS, see the [deployment guide](deploy/README.md#serving-over-https--https-で公開する).
+
+### Build from Source (Single-User Default)
+
+The `compose.yaml` at the repository root builds images locally from `server/Dockerfile` and `web/Dockerfile`. Use it to try a development version or Sign in with ChatGPT on your own machine.
+
+```sh
+docker compose up -d --build
+```
+
+- **The root `compose.yaml` defaults to single-user mode (`INKU_SINGLE_USER=1`).** It creates a local account automatically with no login screen, so `INKU_BOOTSTRAP_ADMIN_PASSWORD` may be left empty.
+- To run the root compose file with normal multi-user login instead, set `INKU_SINGLE_USER=0` and an 8-character-or-longer `INKU_BOOTSTRAP_ADMIN_PASSWORD`:
+
+```sh
+INKU_SINGLE_USER=0 INKU_BOOTSTRAP_ADMIN_PASSWORD='change-this-password' docker compose up -d --build
+```
+
+- The web UI answers on `http://localhost:5173` and the API on `http://localhost:8101` by default (`INKU_WEB_PORT` and `INKU_API_PORT` override these). The database and ChatGPT credentials persist in the `inku-data` volume.
+- For Sign in with ChatGPT inside Docker Desktop, see [Start with Docker Desktop](docs/guide/docker-desktop.md).
+
+---
+
+## Running from Source (Development and Self-Hosting)
+
+### Package Contents and Requirements
+
+The public repository and source distribution tarball contain only public files tracked by Git.
+
+Main directories and files included:
+
+- `core/`: shared Rust core (compiler, Score, renderer, pipeline state machine, Python/UniFFI bindings)
+- `server/`: FastAPI backend (`inku-server`, `inku-admin`, `inku-chatgpt`)
 - `web/`: SvelteKit frontend
-- `cli/`: `inku-cli`
-- `shared/`: the package the server and the CLI share
+- `cli/`: command-line tool (`inku-cli`)
+- `shared/`: Python package shared by the server and CLI
+- `apple/`: macOS / iPadOS / iOS client (SwiftUI)
+- `android/`: Android client (Kotlin)
+- `persistence/`: shared persistence contract and work-pack specification
 - `manual/`: user manuals
-- `docs/`: supporting material
-- `android/`: the Android application
-- `compose.yaml`, `server/Dockerfile`, `web/Dockerfile`, `.dockerignore`: the definitions that build containers from source
-- `deploy/`: the compose file and guide for deploying released images
-- `README*.md`, `SPEC*.md`, `SETUP*.md`, `CHANGELOG*.md`, `PROJECT_CONTEXT*.md`, `PLUGIN.md`, `LICENSE`
+- `docs/`: guides, architecture docs, and plugin examples
+- `scripts/`: Git setup and build helper scripts
+- `experiments/`: experimental components (such as the 3D viewer)
+- `compose.yaml`, `server/Dockerfile`, `web/Dockerfile`, `.dockerignore`, `deploy/`, `Makefile`
+- `README*.md`, `SPEC*.md`, `SETUP*.md`, `PLUGIN*.md`, `CHANGELOG*.md`, `PROJECT_CONTEXT*.md`, `LICENSE`
 
-Excluded:
+Excluded: `server/reference/` (the version-frozen development reference corpus), `.env` / `.env.local`, API keys and local credentials, SQLite databases, history, generated drawings, `cli/out/`, `node_modules/`, `.venv/`, and build caches.
 
-- `server/reference/` (the version-frozen development reference corpus)
-- `.env` / `.env.local`
-- API keys, local user data, local server details
-- SQLite databases, history data, generated drawings, `cli/out/`
-- `node_modules/`, `.venv/`, build caches
-
-## Requirements
-
-To run from source:
+Requirements to run from source:
 
 - Python 3.12 or newer (both `server` and `cli` declare `requires-python = ">=3.12"`)
-- `uv`
-- Rust (the version `core/rust-toolchain.toml` pins), used to build the native wheel of the shared core the server loads
-- Node.js 20 or newer is recommended
+- [`uv`](https://docs.astral.sh/uv/)
+- Rust (the version pinned in `core/rust-toolchain.toml`), used to build the shared core native wheel for the server and CLI
+- Node.js 22 or newer recommended (22.13+ is required for macOS reference extraction)
 - npm
-- The shared core native wheel for PNG export (see setup below)
 
-To run in containers:
+### About PNG Output
 
-- Docker Engine and Docker Compose v2
+PNG conversion runs exclusively through **resvg bundled in the shared core, with no fallback**. Without the native wheel, PNG export raises an exception instead of degrading silently. The active rasterizer backend and version are logged once at server startup.
 
-### About PNG output
+(CairoSVG previously served as a fallback, but it does not implement `feTurbulence`, `feDisplacementMap`, or `feGaussianBlur` and drops them without error, silently returning PNGs missing ground grain and material filters.)
 
-PNG conversion goes through **resvg alone. There is no fallback**. Where resvg is absent, PNG output raises instead of degrading quietly.
+### Unpacking and Git Setup
 
-CairoSVG used to stand behind it. It does not implement `feTurbulence` / `feDisplacementMap` / `feGaussianBlur`, and rather than failing it **drops them**: the ground grain and the material filters (pencil / crayon / chalk / brush_thick) vanished from the PNG, which came back looking clean. A rasterizer that quietly returns the wrong picture is worse than one that is missing. The backend in use and its version are logged once at server startup.
-
-## Unpack
+If using a source tarball:
 
 ```sh
 tar xzf inku-lang-source-<build>.tar.gz
 cd inku-lang-source-<build>
 ```
 
-## Working from a git clone
-
-`web/BUILD_NUMBER` is a shared counter, so two branches bumping it is never a
-real disagreement -- a merge driver keeps the larger number. Merge drivers live
-in `.git/config`, which is not versioned, so run this immediately after cloning:
+When working from a `git clone`, run the setup script immediately to register the merge driver for the shared `web/BUILD_NUMBER` counter:
 
 ```sh
 scripts/git/setup.sh
 ```
 
-Worktrees share `.git/config`, so one run covers all of them. If it was missed,
-`make test`, `make test-server`, `make test-cli`, and `make test-web` from the
-repository root apply the same setup idempotently before testing.
+Worktrees share `.git/config`, so running it once covers all of them. If missed, `make test`, `make test-server`, `make test-cli`, and `make test-web` at the repository root apply the same setup idempotently before running tests.
 
-## Running in Containers
-
-There are two container routes. **[`deploy/README.md`](deploy/README.md) is the authoritative deployment guide**; the first account, data persistence, version pinning, HTTPS and logs are covered there.
-
-### Pull the released images (no build)
-
-Releases are published as container images on GHCR (`ghcr.io/oikawas/inku-api` and `ghcr.io/oikawas/inku-web`, amd64 and arm64). This route builds nothing, so it does not need this tarball either.
-
-```sh
-mkdir inku && cd inku
-curl -O https://raw.githubusercontent.com/oikawas/inku-lang/main/deploy/compose.yaml
-curl -o .env https://raw.githubusercontent.com/oikawas/inku-lang/main/deploy/.env.example
-$EDITOR .env   # Fill in INKU_BOOTSTRAP_ADMIN_PASSWORD (8 characters or more) and your LLM API key
-docker compose up -d
-```
-
-The web UI answers on `http://localhost:5173`. By default, the API is published on the host's `http://127.0.0.1:8100` only. Sign in as `admin` with the password from `.env`. For HTTPS with released images, see the [deployment guide](deploy/README.md#serving-over-https--https-で公開する).
-
-### Build from this source
-
-The `compose.yaml` at the root of the tarball builds images from the source at hand, using `server/Dockerfile` and `web/Dockerfile`. Use it to check a version under development.
-
-```sh
-INKU_BOOTSTRAP_ADMIN_PASSWORD='change-this-password' docker compose up -d --build
-```
-
-The web UI answers on `http://localhost:5173` and the API is published on `http://localhost:8101` by default (`INKU_WEB_PORT` and `INKU_API_PORT` change these). The DB persists in the `inku-data` volume.
-
-**`INKU_BOOTSTRAP_ADMIN_PASSWORD` is required.** Both compose files refuse to start while it is blank, for the reason given in the next section: there is no self-service registration, so an empty DB with no initial admin offers no way to sign in.
-
-The sections below are the from-source route.
+---
 
 ## Server Setup
 
@@ -108,7 +286,7 @@ cd server
 uv sync
 ```
 
-The server loads the shared Rust core, which makes the drawing decisions, as a native wheel (`inku-render-python`). The wheel is not among the server's dependencies and the server cannot start without it, so build and install it after `uv sync`. Rebuild it the same way whenever `core/` changes. The container image builds and installs this wheel at image build time.
+The server loads the shared Rust core as a native wheel (`inku-render-python`). Because this wheel is not installed automatically by `uv sync` and the server cannot start without it, build and install it now—and rebuild it whenever `core/` changes (container images build it during image creation):
 
 ```sh
 uvx maturin==1.13.3 build --manifest-path ../core/crates/inku-render-python/Cargo.toml \
@@ -116,46 +294,52 @@ uvx maturin==1.13.3 build --manifest-path ../core/crates/inku-render-python/Carg
 uv pip install --python .venv/bin/python --no-deps /tmp/inku-native/*.whl
 ```
 
-Set an 8-character-or-longer password before the first startup, so that an initial admin user is created on the new DB.
+For first startup in normal multi-user mode, set an 8-character-or-longer password to bootstrap the initial admin account (default username `admin`). For local single-user trials, you may instead set `export INKU_SINGLE_USER=1`.
 
 ```sh
 export INKU_BOOTSTRAP_ADMIN_PASSWORD='change-this-password'
 ```
 
-inku has no self-service registration, and only an authenticated admin can create accounts. **An empty DB started without this initial admin offers no way to sign in.** If it was missed, set the password and restart: the account is created then. Nothing happens on a DB that already has users, so an existing password is never overwritten. A blank value counts as unset.
-If that password is lost, the web UI cannot hand it back and `.env` is no longer read. `inku-admin reset-password` sets it from inside the server's own environment — `docker compose exec api inku-admin reset-password --username admin` on the container route, or `uv run inku-admin reset-password --username admin` from this directory. It asks for the new password twice; `--password-stdin` reads it from the first line of standard input instead. Running it means holding the server's container or its files, which already means holding the database.
+inku has no self-service registration; only an authenticated admin can create accounts. **Starting an empty DB in normal mode without this variable leaves no way to sign in.** If missed, set the variable and restart. On a DB that already has users, nothing is overwritten (a blank value counts as unset).
 
-Optionally set the SQLite DB location. `INKU_DB_URL` accepts SQLite URLs only;
-a non-SQLite URL is rejected before engine creation. If unset, the Server
-creates a SQLite DB under the user's local data directory.
+If the admin password is lost, the web UI cannot recover it and `.env` is no longer read. Reset it from inside the server environment with `inku-admin reset-password` (when running from source, pass `uv run --no-sync` so `uv` does not uninstall the separately built native wheel):
+
+```sh
+# From source (inside server/)
+uv run --no-sync inku-admin reset-password --username admin
+
+# In Docker
+docker compose exec api inku-admin reset-password --username admin
+```
+
+You will be prompted twice (or pass `--password-stdin` to read from the first line of standard input).
+
+Optionally set the SQLite DB path. `INKU_DB_URL` accepts SQLite URLs only; non-SQLite URLs are rejected before engine creation. When unset, a SQLite DB is created under the user's local data directory.
 
 ```sh
 export INKU_DB_URL='sqlite:///./inku.db'
 ```
 
-API keys may be supplied through environment variables, or registered from the model settings UI after logging in as an admin user. API keys saved from the UI are encrypted in the DB and are never displayed again.
-
-For ChatGPT usage, follow the [dedicated startup, account consent and self-hosted transfer](docs/guide/chatgpt-plan.md). `INKU_CHATGPT_PLAN_ENABLED` defaults off; `INKU_CHATGPT_AUTH_DIR` selects protected storage on each host. Do not register OAuth tokens in API-key settings.
+Optionally export API keys for the providers you use (or register them later in the Web UI's model settings). For Sign in with ChatGPT, follow the dedicated startup instructions in [Sign in with ChatGPT](docs/guide/chatgpt-plan.md).
 
 ```sh
 export OPENAI_API_KEY='...'
 export ANTHROPIC_API_KEY='...'
 export GEMINI_API_KEY='...'
-export NVIDIA_API_KEY='...'
 ```
 
-Start the API server:
+Start the API server (pass `--no-sync` to keep the locally installed native wheel):
 
 ```sh
-uv run inku-server
+uv run --no-sync inku-server
 ```
 
-The default API URL is `http://127.0.0.1:8100`. To change the listen address:
+It listens on `http://127.0.0.1:8100` by default. To override the bind address or port:
 
 ```sh
 export INKU_SERVER_HOST='0.0.0.0'
 export INKU_SERVER_PORT='8100'
-uv run inku-server
+uv run --no-sync inku-server
 ```
 
 Health check:
@@ -163,6 +347,8 @@ Health check:
 ```sh
 curl http://127.0.0.1:8100/health
 ```
+
+---
 
 ## Web UI Setup
 
@@ -174,84 +360,22 @@ npm install
 npm run dev
 ```
 
-The development server uses `http://127.0.0.1:5173` by default. The Vite configuration proxies Web UI `/api` requests to the API server at `http://127.0.0.1:8100`.
+The development server binds to `0.0.0.0:5173` and is reachable at `http://localhost:5173`. Vite proxies `/api` requests to the API server at `http://127.0.0.1:8100`.
 
-For an HTTPS reverse proxy, set `INKU_ORIGIN` to the public HTTPS URL and set `INKU_SESSION_COOKIE_SECURE=1` for the API. If the public port differs from Vite's listen port, set `INKU_VITE_HMR_CLIENT_PORT` to the public port in Vite's startup environment.
+When serving the built Web UI (`node build`) behind an HTTPS reverse proxy, set Node's `ORIGIN` environment variable to the public HTTPS URL (Docker Compose maps `INKU_ORIGIN` to `ORIGIN`) and set `INKU_SESSION_COOKIE_SECURE=1` on the API server. If the public port differs from Vite's listen port, set `INKU_VITE_HMR_CLIENT_PORT` in Vite's startup environment.
 
-Production-like checks:
+Production-like type checks and build:
 
 ```sh
 npm run check
 npm run build
 ```
 
-## Using a local Ollama provider
-
-inku can connect to [Ollama](https://ollama.com) through its local OpenAI-compatible endpoint. This is a separately managed setup: the operator installs and runs Ollama, pulls a model, configures the endpoint, and chooses one drawing model for both stages. **It is not a claim that the whole of inku can be used without API keys or authentication settings.** Only the former Stage 1 / Stage 2 pair below has been measured. **It was measured on 2026-07-29 (Build 764), on the former pipeline,** when Stage 1 wrote the instructions directly and Stage 2 built them into a score. Today Stage 1 returns an underdrawing and Stage 2 only proposes completions for phrases that cannot be read through; both stages use the same model. The current setup has not been measured again. Vision can use the same compatibility path when Ollama serves a model that accepts image input, but the current verified local catalog contains no Vision model and the standard setup does not guarantee one.
-
-### 1. Widen the context length
-
-Install Ollama, then set its context length. **A Stage 2 prompt ran 12,000 to 14,600 tokens at the time of measurement, which does not fit in a short context. What overflows is dropped silently, so a reply comes back having read only a fraction of the instructions.**
-
-```sh
-export OLLAMA_CONTEXT_LENGTH=16384
-```
-
-### 2. Pull a drawing model
-
-Pull one model for Stage 1 and Stage 2. The example below uses a model from the old measurement; it is not a recommendation for the current pipeline.
-
-```sh
-ollama pull qwen3.5:4b-q4_K_M                      # 3.4GB
-```
-
-Budget memory for the selected model and context length.
-
-**Name the quantization in the tag.** A bare tag such as `qwen3.5:4b` is replaced upstream over time and comes loose from the notes in the model list.
-
-### 3. Point inku at it
-
-The default endpoint is `http://localhost:11434/v1`, so nothing needs setting when Ollama runs on the same machine. To change it:
-
-```sh
-export OLLAMA_BASE_URL='http://localhost:11434/v1'
-```
-
-**Inside a container, `localhost` is the container itself** and will not reach an Ollama running on the host. Name the host in `.env`:
-
-```sh
-OLLAMA_BASE_URL=http://host.docker.internal:11434/v1
-```
-
-That one line is all it takes: `deploy/compose.yaml` already resolves `host.docker.internal`.
-
-### 4. Choose one drawing model for both stages
-
-Sign in as an administrator, fetch Ollama's model list in model settings, and publish the model to use. Choose that model in `Stage 1/2` on the making screen's `Model selection`.
-
-| Purpose | Provider | Model |
-| --- | --- | --- |
-| Shared Stage 1/2 | Ollama | The drawing model pulled and published |
-
-The drawing model also serves automatic color catalog selection. Choose the image-reading model for Sketch from life separately in `Vision`.
-
-### Why the old measurement used this pair
-
-The reasons below are for the stages as they were when measured.
-
-**Stage 1** reads a description into instructions, so what matters is whether it writes sentences that stay inside the vocabulary. `qwen3.5:4b-q4_K_M` was the only model that held up in both Japanese and English, and it is also the smallest of the candidates. **Larger does not order better here.**
-
-**Stage 2** builds those instructions into a JSON Score, so what matters is how many of the written sentences reach a shape instruction. `ministral-3:8b-instruct-2512-q4_K_M` carries the most.
-
-Today's Stage 1 fills the fixed fields of an underdrawing with Saijiki words, so it cannot write a sentence outside the vocabulary at all, and Stage 2 is called only when a completion is needed. Which models suit the current setup has not been checked yet.
-
-The model list carries a note on each of the ten models measured, describing what these two readings found. Consult it when choosing something else you already have.
-
-**A GPU is not required, though it helps.** CPU alone works. How long a single drawing takes varies widely by machine.
+---
 
 ## CLI Setup
 
-Run this in another terminal:
+Run this in another terminal. PNG export requires the shared core native wheel (rebuild it whenever `core/` changes):
 
 ```sh
 cd cli
@@ -261,69 +385,82 @@ uvx maturin==1.13.3 build --manifest-path ../core/crates/inku-render-python/Carg
 uv pip install --python .venv/bin/python --no-deps /tmp/inku-native/*.whl
 ```
 
-PNG export requires the shared core wheel. Rebuild it whenever the core changes.
+The CLI connects to `http://127.0.0.1:8100` by default. To target another API URL, place `--base-url` **after the subcommand** or set `INKU_BASE_URL` (for subcommands under `inku-cli plugin`, place `--base-url` right after `plugin`). For HTTPS with a private CA, point `ca_file` in CLI settings or `INKU_CA_FILE` to the CA PEM file.
 
-The CLI connects to `http://127.0.0.1:8100` by default. Use `--base-url` or `INKU_BASE_URL` for another API URL.
-For HTTPS with a private CA, point the CLI to its PEM file with the `ca_file` setting or `INKU_CA_FILE`.
+Against a normal multi-user server, log in first (not needed in single-user mode; pass `--no-sync` to keep the installed native wheel):
 
 ```sh
-uv run inku-cli --base-url http://127.0.0.1:8100 me
+uv run --no-sync inku-cli login --username admin --base-url http://127.0.0.1:8100
+uv run --no-sync inku-cli me --base-url http://127.0.0.1:8100
 ```
 
 Drawing example:
 
 ```sh
-uv run inku-cli --base-url http://127.0.0.1:8100 paint "A single black line in white space."
+uv run --no-sync inku-cli paint "A single black line in white space." --base-url http://127.0.0.1:8100
 ```
 
 Save to server history:
 
 ```sh
-uv run inku-cli --base-url http://127.0.0.1:8100 paint "A blue circle in the upper right." --save-history
+uv run --no-sync inku-cli paint "A blue circle in the upper right." --save-history --base-url http://127.0.0.1:8100
 ```
+
+---
 
 ## Common Environment Variables
 
 | Variable | Purpose |
 | --- | --- |
 | `INKU_DB_URL` | SQLite DB URL. Non-SQLite URLs are rejected before engine creation; local SQLite is the default |
-| `INKU_BOOTSTRAP_ADMIN_PASSWORD` | Initial admin password for a new DB. Required to be able to sign in at all; blank counts as unset |
+| `INKU_SINGLE_USER` | Single-user mode (`1` to enable). Defaults to `0` in code and `deploy/compose.yaml`, and `1` in root `compose.yaml` |
+| `INKU_BOOTSTRAP_ADMIN_PASSWORD` | Initial admin password (8+ chars) for a new DB. Required in normal multi-user mode; blank counts as unset |
 | `INKU_BOOTSTRAP_ADMIN_USERNAME` | Initial admin username. Defaults to `admin` |
 | `INKU_SECRET_KEY` | Secret key used to encrypt saved API keys |
 | `INKU_SECRET_KEY_FILE` | File path for the generated secret key |
-| `INKU_SERVER_HOST` | `inku-server` listen host |
-| `INKU_SERVER_PORT` | `inku-server` listen port |
+| `INKU_SERVER_HOST` | `inku-server` listen host (defaults to `127.0.0.1`) |
+| `INKU_SERVER_PORT` | `inku-server` listen port (defaults to `8100`) |
+| `INKU_SESSION_COOKIE_SECURE` | Set to `1` to mark session cookies `Secure` (for HTTPS deployments) |
+| `INKU_CORS_ORIGINS` | Additional allowed CORS origins |
+| `INKU_DEVELOPER_MODE` | Set to `1` to enable developer-only views and providers (such as NVIDIA NIM). Defaults to `0` in code and `deploy/compose.yaml`, and `1` in root `compose.yaml` |
+| `INKU_CHATGPT_PLAN_ENABLED` | Set to `1` to enable Sign in with ChatGPT (off by default) |
+| `INKU_CHATGPT_SELF_HOSTED` | Set to `1` for self-hosted / container ChatGPT credential transfer mode |
+| `INKU_CHATGPT_AUTH_DIR` | Protected storage directory for ChatGPT credentials (defaults to `~/.config/ddl-server/chatgpt`, or `/data/chatgpt` in containers) |
 | `INKU_BASE_URL` | Default API URL for `inku-cli` |
-| `INKU_CA_FILE` | CA file for `inku-cli`. The `ca_file` setting takes precedence |
+| `INKU_CA_FILE` | CA certificate PEM path for `inku-cli` (`ca_file` setting takes precedence) |
 | `INKU_VITE_HMR_CLIENT_PORT` | Public port for Vite HMR in development (1–65535) |
-| `INKU_PIPELINE_CONFIG` | Location of the shared pipeline manifest (JSON). Without it, the built-in default is used. Host limits such as the worker count and retained executions can be changed there |
-| `INKU_LLM_REQUEST_TIMEOUT_SECONDS` | Deadline in seconds for shared-pipeline catalog selection and hole completion, and for legacy LLM requests. Defaults to 120. Normalized-DDL Stage 1 uses the dedicated limits below |
-| `INKU_LLM_RETRY_ATTEMPTS` | Maximum attempts within one LLM stage. Defaults to 4; the total time budget still stops further attempts |
-| `INKU_LLM_RETRY_BASE_DELAY` | Delay in seconds before a retry authorized by core. Defaults to 2 |
-| `INKU_LLM_STAGE1_ATTEMPT_TIMEOUT_SECONDS` | Per-attempt deadline for normalized-DDL Stage 1. Defaults to 300 seconds |
-| `INKU_LLM_STAGE1_TOTAL_TIMEOUT_SECONDS` | Finite total Stage 1 budget including retry delays. Defaults to 540 seconds; a value below the per-attempt deadline is raised to that deadline |
+| `INKU_PIPELINE_CONFIG` | Path to the shared pipeline manifest JSON. Uses built-in defaults if unset; overrides worker count, retained executions, definitions, etc. |
+| `INKU_LLM_REQUEST_TIMEOUT_SECONDS` | Per-request timeout in seconds for catalog selection, hole completion, and ordinary LLM calls (defaults to `120`) |
+| `INKU_LLM_RETRY_ATTEMPTS` | Maximum attempts within one LLM stage (defaults to `4`); bounded by the total timeout |
+| `INKU_LLM_RETRY_BASE_DELAY` | Base retry delay in seconds (defaults to `2`) |
+| `INKU_LLM_STAGE1_ATTEMPT_TIMEOUT_SECONDS` | Per-attempt timeout in seconds for primary generation stages (sketch, fill plan, composition, laws, colors, write, review; defaults to `300`) |
+| `INKU_LLM_STAGE1_TOTAL_TIMEOUT_SECONDS` | Total timeout budget including retry delays for primary generation stages (defaults to `540`; raised to the per-attempt timeout if lower) |
+| `INKU_IMAGE_DDL_MAX_TOKENS` | Output token cap for DDL writing and review stages (defaults to `16384`) |
 | `INKU_OUTPUT_DIR` | Automatic output-save directory |
-| `INKU_OUTPUT_PNG_SIZE` | Automatic output-save PNG Y-axis size |
-| `OPENAI_API_KEY` | OpenAI API key |
-| `ANTHROPIC_API_KEY` | Claude API key |
-| `GEMINI_API_KEY` | Gemini API key |
-| `NVIDIA_API_KEY` | NVIDIA API key |
-| `OLLAMA_BASE_URL` | Local Ollama endpoint. Defaults to `http://localhost:11434/v1` |
-| `OLLAMA_CONTEXT_LENGTH` | Context length, set on the Ollama side; inku does not read it. **It must be long enough to hold the prompts sent to the LLM** (see "Widen the context length") |
+| `INKU_OUTPUT_PNG_SIZE` | Automatic output-save PNG height |
+| `OPENAI_API_KEY` / `OPENAI_BASE_URL` | OpenAI API key and optional base URL override |
+| `ANTHROPIC_API_KEY` / `ANTHROPIC_BASE_URL` | Claude (Anthropic) API key and optional base URL override |
+| `GEMINI_API_KEY` / `GEMINI_BASE_URL` | Gemini API key and optional base URL override (register via Web UI when using containers) |
+| `OLLAMA_BASE_URL` / `OLLAMA_API_KEY` | Local Ollama endpoint (defaults to `http://localhost:11434/v1`) and optional API key |
+| `OLLAMA_CONTEXT_LENGTH` | Context length configured on the Ollama side (not read by inku); set high enough for full prompts (e.g. `16384`) |
+| `OLLAMA_CLOUD_API_KEY` / `OLLAMA_CLOUD_BASE_URL` | Ollama Cloud API key and base URL (defaults to `https://ollama.com/v1`) |
+| `NVIDIA_API_KEY` / `NVIDIA_BASE_URL` | Developer-only (`INKU_DEVELOPER_MODE=1`) NVIDIA NIM credentials |
 
-Used only when running in containers:
+Container-only variables:
 
 | Variable | Purpose |
 | --- | --- |
-| `INKU_IMAGE_TAG` | The image tag `deploy/compose.yaml` pulls. Defaults to `latest`; set it to pin a version |
-| `INKU_WEB_PORT` | Web UI bind address and port. In `deploy/compose.yaml` it accepts `[IP:]port` and defaults to `5173`. The HTTPS override removes this direct binding |
-| `INKU_API_PORT` | API bind address and port. In `deploy/compose.yaml` it accepts `[IP:]port` and defaults to `127.0.0.1:8100`. The source-build `compose.yaml` defaults to `8101` |
-| `INKU_ORIGIN` | The web UI origin. Defaults to `http://localhost:5173` |
+| `INKU_IMAGE_TAG` | Image tag pulled by `deploy/compose.yaml` (defaults to `latest`; set to pin a version) |
+| `INKU_WEB_PORT` | Web UI bind address and port (`[IP:]port` in `deploy/compose.yaml`, defaults to `5173`; removed by HTTPS override) |
+| `INKU_API_PORT` | API bind address and port (`127.0.0.1:8100` in `deploy/compose.yaml`; `8101` in root `compose.yaml`) |
+| `INKU_ORIGIN` | Web UI origin (defaults to `http://localhost:5173`) |
+| `INKU_API_MEM_LIMIT` | Memory limit for the API container (defaults to `4g`) |
 
-## Notes
+---
 
-- Do not place secrets in the distribution tarball.
-- If you use `.env`, create it locally and do not commit or redistribute it.
+## Operational Notes
+
+- Never place API keys, credentials, or `.env` files in distribution tarballs or Git commits.
+- `.env` is read automatically by Docker Compose; create it locally and do not commit or redistribute it.
 - Databases, history records, and generated drawings are runtime data and are not part of the source package.
-- If the Web UI is exposed beyond localhost, configure TLS, secure cookies, a reverse proxy, firewall rules, and user management for your deployment environment. For containers, [`deploy/README.md`](deploy/README.md) covers this under "Serving over HTTPS".
-- `.env` is also the file compose reads. The same rule applies: do not commit or redistribute it.
+- When exposing the Web UI beyond localhost, configure TLS (HTTPS), `INKU_SESSION_COOKIE_SECURE=1`, a reverse proxy, firewall rules, and user management. For container HTTPS setup, see [`deploy/README.md`](deploy/README.md#serving-over-https--https-で公開する).

@@ -912,7 +912,7 @@ Saved works also offer random or Vision autonomous refinement. The author sets t
 
 ## v2.15.458 (2026-12-02 / Build 1534)
 
-- Shared core: Gemini composition requests use a simpler schema while retaining the existing answer validation. Fallback run records can retain HTTP failure details supplied by the host.
+- Shared core: Gemini composition requests drop only the large bounds from the schema and keep the small ones, while retaining the existing answer validation. Fallback run records can retain HTTP failure details supplied by the host.
 
 ## v2.15.457 (2026-12-02 / Build 1533)
 

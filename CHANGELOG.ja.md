@@ -912,7 +912,7 @@ Anthropicの対象Claudeモデルは通常描画とVisionでも思考用8,192 to
 
 ## v2.15.458（2026-12-02 / Build 1534）
 
-- 共通 core：Gemini の構図の段で送る schema を簡潔にし、答えの検査は従来どおり保ちます。host が渡した HTTP の失敗理由は fallback の実行記録に残せます。
+- 共通 core：Gemini の構図の段で送る schema から大きい制約だけを除いて小さい制約は残し、答えの検査は従来どおり保ちます。host が渡した HTTP の失敗理由は fallback の実行記録に残せます。
 
 ## v2.15.457（2026-12-02 / Build 1533）
 

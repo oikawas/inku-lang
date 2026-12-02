@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Server: when a stage falls back after a provider HTTP failure, the run record now keeps the status and the provider's refusal message.
+
 - Swift: reduced work for editor line numbers, completion, highlighting, and language detection.
 
 - Swift: drawing animations on the waiting screen prepare only the frames they display.

@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -24,6 +25,38 @@ from .provider_rate_limits import ProviderRateBudget, RateAccountingUnavailable,
 from .chatgpt_store import ChatGPTError
 
 _logger = logging.getLogger(__name__)
+
+_HTTP_MESSAGE_CHARS = 1000
+_KEY_LIKE = re.compile(r"\b(?:sk|key|AIza)[-_A-Za-z0-9*]{6,}")
+_KEY_QUERY = re.compile(r"([?&](?:key|api_key|apikey|access_token)=)[^\s&\"']+", re.IGNORECASE)
+_BEARER = re.compile(r"\b(Bearer|Basic)\s+[-._~+/A-Za-z0-9=]+", re.IGNORECASE)
+
+
+def http_failure_message(body: str, secrets: tuple[str, ...] = ()) -> str:
+    """The provider's own reason for an HTTP refusal, safe to record.
+
+    A JSON ``error.message`` (Google, OpenAI, Anthropic) is used when there is
+    one, else the body text. The keys this send used, anything shaped like a
+    key, a key in a query and an Authorization value are replaced by ``***``
+    before the text is cut to 1,000 characters (the core's count).
+    """
+    text = body
+    try:
+        document = json.loads(body)
+    except ValueError:
+        document = None
+    if isinstance(document, dict):
+        error = document.get("error")
+        message = error.get("message") if isinstance(error, dict) else (error if isinstance(error, str) else document.get("message"))
+        if isinstance(message, str) and message.strip():
+            text = message
+    for secret in sorted({value for value in secrets if value}, key=len, reverse=True):
+        text = text.replace(secret, "***")
+    text = _BEARER.sub(r"\1 ***", text)
+    text = _KEY_QUERY.sub(r"\1***", text)
+    text = _KEY_LIKE.sub("***", text)
+    return text.strip()[:_HTTP_MESSAGE_CHARS]
+
 
 def provider_stage_record(tag: str) -> str:
     """The stage a provider action is timed and recorded under.
@@ -99,12 +132,15 @@ class SingleAttemptProvider:
         self._refusal: dict[str, Any] = {}
         self._response_format = "openai_chat"
         self._failure_body = ""
+        self._secrets: tuple[str, ...] = ()
         self._target: tuple[str, str] = ("", "")
         # What this send used, as the response reported it; None when it reported nothing.
         self.usage: dict | None = None
         self.thinking_sent: dict | None = None
         chatgpt_usage: list = []
         cut_read: dict | None = None
+        http_status: int | None = None
+        http_message: str | None = None
         effect = provider_wire.provider_effect(action["tag"])
         if effect is None:
             raise ValueError("unsupported provider effect")
@@ -162,6 +198,7 @@ class SingleAttemptProvider:
                 if connection["requires_api_key"] and not connection.get("api_key"):
                     self.failure_detail = "credentials_unavailable"
                     raise ValueError("provider credentials unavailable")
+                self._secrets = (str(connection.get("api_key") or ""),)
                 with provider_slot(provider_id, timeout=timeout, cancel=self.options.execution_cancel):
                     remaining = timeout - (time.monotonic() - started)
                     if remaining <= 0:
@@ -196,6 +233,9 @@ class SingleAttemptProvider:
             failure = provider_wire.classify_attempt_failure({"kind": "accounting_unavailable"})["failure"]
         except httpx.HTTPStatusError as error:
             status = error.response.status_code
+            http_status = status
+            # An image send's refusal may echo the image, so only text sends carry one.
+            http_message = None if action["tag"] in provider_wire.IMAGE_EFFECTS else http_failure_message(self._failure_body, self._secrets)
             failure = provider_wire.classify_attempt_failure({"kind": "http", "status": status,
                 "format": self._response_format, "body": self._failure_body})["failure"]
             # The pipeline records only the failure class; this line is where the
@@ -235,6 +275,10 @@ class SingleAttemptProvider:
         elapsed = str(elapsed_int)
         if failure is not None:
             failed = {"tag": "provider_failed", "identity": identity, "failure": failure, "elapsed_ms": elapsed}
+            if http_status is not None and not 200 <= http_status < 300 and 100 <= http_status <= 599:
+                failed["http_status"] = http_status
+                if http_message:
+                    failed["http_message"] = http_message
             if cut_read is not None and failure == "malformed_payload":
                 failed["read"] = cut_read
             return failed

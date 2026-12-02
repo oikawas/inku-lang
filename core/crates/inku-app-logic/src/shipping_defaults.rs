@@ -113,6 +113,19 @@ pub(crate) fn refused(code: &'static str, reason: impl Into<String>) -> Refused 
 pub fn answer(action: &str, request: &Map<String, Value>) -> Option<Result<Value, Refused>> {
     Some(match action {
         "pipeline_defaults" => pipeline_defaults(request),
+        "editor_text_spans" => {
+            let text = request.get("text").and_then(Value::as_str).ok_or_else(|| refused("invalid", "text"))?;
+            let offsets: Vec<usize> = std::iter::once(0).chain(text.chars().scan(0usize, |at, c| { *at += c.len_utf16(); Some(*at) })).collect();
+            let convert = |rows: String| -> Vec<Value> {
+                let rows: Vec<Value> = serde_json::from_str(&rows).expect("core span JSON");
+                rows.iter().map(|r| {
+                    let start = r[0].as_u64().unwrap() as usize;
+                    let end = r[1].as_u64().unwrap() as usize;
+                    json!({"start":start,"end":end,"start_utf16":offsets[start],"end_utf16":offsets[end],"value":r[2]})
+                }).collect()
+            };
+            Ok(json!({"outcome":"ok", "titles":convert(crate::ddl_title_lines(text.to_owned())), "labels":convert(crate::description_label_spans(text.to_owned()))}))
+        },
         "draw_flow" => {
             let route = request.get("route").and_then(Value::as_str).unwrap_or("");
             if !["stages", "read_and_draw"].contains(&route) { Err(refused("invalid", "route")) }

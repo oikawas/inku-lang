@@ -43,6 +43,11 @@ public struct SavedVariantRefusal: Error, LocalizedError, Sendable, Equatable {
 
 /// The single wire boundary for shared saved-variant rules.
 public enum SavedVariants {
+    public static func refinementMetadata(_ fields: [String: ExactJSON]) throws -> Data {
+        var request = fields
+        request["action"] = .string("refinement_metadata")
+        return try response(.object(request)).requiredObject("derivation_metadata").data
+    }
     public static func response(_ request: ExactJSON) throws -> ExactJSON {
         let result = try ExactJSON(data: InkuCore.savedVariants(request.data))
         guard result["schema"].string == "inku.saved-variants.v1" else {

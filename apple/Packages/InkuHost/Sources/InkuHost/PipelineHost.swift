@@ -453,9 +453,10 @@ public actor PipelineHost {
     }
 
     public func previewReplay(workID: String, renderSeed: String? = nil, wild: Bool? = nil,
-                              options replayOptions: ReplayOptions? = nil, derivationKind: String = "catalog_change") async throws -> PreparedCandidate {
+                              options replayOptions: ReplayOptions? = nil, derivationKind: String = "catalog_change",
+                              derivationMetadata: Data? = nil) async throws -> PreparedCandidate {
         let plan = try await makeSavedScoreReplayPlan(workID: workID, renderSeed: renderSeed, wild: wild,
-                                                     options: replayOptions, derivationKind: derivationKind)
+                                                     options: replayOptions, derivationKind: derivationKind, derivationMetadata: derivationMetadata)
         return try await previewSavedScoreReplay(plan)
     }
 

@@ -7,7 +7,7 @@
 import { formIds } from '../composition-record/composition-names.ts';
 import { shownRecordOf } from '../composition-record/record.ts';
 
-type Work = { at?: number | null; description_ddl?: unknown; composition_inherited?: unknown };
+type Work = { id?: string | null; at?: number | null; stage2_model?: string | null; description_ddl?: unknown; composition_inherited?: unknown };
 
 /** The form column a work stands in, its main law, and the kind it inherits its record through. */
 export function workComposition(work: Work): { form: string | null; mainLaw: string | null; inheritedVia: string | null } {
@@ -31,4 +31,31 @@ export function descriptionColumns<T extends Work>(items: readonly T[]): Descrip
 		...[...byForm.keys()].filter((form): form is string => form !== null && !known.includes(form)).sort(),
 		...(byForm.has(null) ? [null] : [])];
 	return order.map((form) => ({ form, items: [...(byForm.get(form) ?? [])].sort((a, b) => (a.at ?? 0) - (b.at ?? 0)) }));
+}
+
+export type DescriptionOrder = 'composition' | 'model' | 'chronological';
+
+/** A stored order, or the default (composition) for anything unknown. */
+export function descriptionOrderOf(value: unknown): DescriptionOrder {
+	return value === 'model' || value === 'chronological' ? value : 'composition';
+}
+
+export type DescriptionModelColumn<T> = { model: string | null; items: T[] };
+
+/** The columns by drawing model (stage 2): most works first, equal counts by model text, no record last. Oldest first in a column. */
+export function descriptionModelColumns<T extends Work>(items: readonly T[]): DescriptionModelColumn<T>[] {
+	const byModel = new Map<string | null, T[]>();
+	for (const item of items) {
+		const model = typeof item.stage2_model === 'string' && item.stage2_model.trim() ? item.stage2_model : null;
+		byModel.set(model, [...(byModel.get(model) ?? []), item]);
+	}
+	const named = [...byModel.keys()].filter((model): model is string => model !== null)
+		.sort((a, b) => (byModel.get(b)?.length ?? 0) - (byModel.get(a)?.length ?? 0) || (a < b ? -1 : a > b ? 1 : 0));
+	return [...named, ...(byModel.has(null) ? [null] : [])]
+		.map((model) => ({ model, items: [...(byModel.get(model) ?? [])].sort((a, b) => (a.at ?? 0) - (b.at ?? 0)) }));
+}
+
+/** All of a description's works in one run: newest first, equal times by id. */
+export function descriptionTimeline<T extends Work>(items: readonly T[]): T[] {
+	return [...items].sort((a, b) => (b.at ?? 0) - (a.at ?? 0) || (a.id ?? '').localeCompare(b.id ?? ''));
 }

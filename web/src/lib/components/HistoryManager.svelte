@@ -26,7 +26,7 @@
 	import { libraryArrowDestination, libraryPageTargetIndex } from '$lib/features/library/arrow-navigation';
 	import { LINEAGE_CHUNK_SIZE, visibleLineageCount } from '$lib/features/library/lineage-pagination';
 	import { groupedDisplayMode, type HistoryDisplayMode, type HistoryItem as StoredHistoryItem } from '$lib/historyManagerState.svelte';
-	import { descriptionColumns, workComposition } from '$lib/features/library/description-columns';
+	import { descriptionColumns, descriptionModelColumns, descriptionTimeline, workComposition, type DescriptionOrder } from '$lib/features/library/description-columns';
 	import CompositionFigure from '$lib/features/composition-record/CompositionFigure.svelte';
 	import { formName, lawName } from '$lib/features/composition-record/composition-names';
 	import { derivationKindLabel } from '$lib/derivation';
@@ -52,6 +52,8 @@
 		active: boolean;
 		historyDisplayMode?: HistoryDisplayMode;
 		onDisplayModeChange?: (mode: HistoryDisplayMode) => void;
+		descriptionOrder?: DescriptionOrder;
+		onDescriptionOrderChange?: (order: DescriptionOrder) => void;
 		singleUserMode?: boolean;
 		historyManagerView: 'active' | 'trash';
 		historyManagerTab: 'thumbs' | 'list';
@@ -130,6 +132,7 @@
 	let {
 		active,
 		historyDisplayMode = 'chronological', onDisplayModeChange = () => {},
+		descriptionOrder = 'composition', onDescriptionOrderChange = () => {},
 		singleUserMode = false,
 		historyManagerView,
 		historyManagerTab = $bindable('thumbs'),
@@ -962,6 +965,22 @@
 				</Tooltip>
 				</div>
 			</div>
+			{#if byDescription}
+				<div class="history-control-group">
+					<span>{t().historyDescriptionOrder}</span>
+					<div class="settings-tabs history-group-tabs">
+					<Tooltip placement="bottom-right" text={t().tooltipHistoryOrderComposition}>
+						<button class:active={descriptionOrder === 'composition'} onclick={() => onDescriptionOrderChange('composition')}>{t().historyOrderComposition}</button>
+					</Tooltip>
+					<Tooltip placement="bottom-right" text={t().tooltipHistoryOrderModel}>
+						<button class:active={descriptionOrder === 'model'} onclick={() => onDescriptionOrderChange('model')}>{t().historyOrderModel}</button>
+					</Tooltip>
+					<Tooltip placement="bottom-right" text={t().tooltipHistoryOrderChronological}>
+						<button class:active={descriptionOrder === 'chronological'} onclick={() => onDescriptionOrderChange('chronological')}>{t().historyOrderChronological}</button>
+					</Tooltip>
+					</div>
+				</div>
+			{/if}
 			<span class="history-manager-count">
 				{#if byDescription}
 					{groupDigits(lineageGroupTotal)} {t().historyDescriptionGroups}
@@ -1266,7 +1285,26 @@
 							{#if lineageMemberLoadingIds.includes(group.root_node_id)}
 								<div class="lineage-history-message">{t().historyLoading}</div>
 							{:else}
-								{#if byDescription}
+								{#if byDescription && descriptionOrder === 'chronological'}
+									<!-- By description, timeline: no columns, newest first, wrapping. -->
+									<div class="lineage-member-grid description-timeline">
+										{#each descriptionTimeline(lineageGroupItems[group.root_node_id] ?? []) as it (it.id ?? it.at)}{@render memberCard(it)}{/each}
+									</div>
+								{:else if byDescription && descriptionOrder === 'model'}
+									<!-- By description, model: one column per drawing model (stage 2), most works first, then no record. -->
+									<div class="description-columns">
+										{#each descriptionModelColumns(lineageGroupItems[group.root_node_id] ?? []) as column (column.model ?? '')}
+											<section class="description-column">
+												<h4 class="description-column-head" title={column.model ? historyModelFull(column.model) : undefined}>
+													{column.model ? shortModel(column.model) : t().historyDescriptionModelNoRecord}
+												</h4>
+												<div class="lineage-member-grid">
+													{#each column.items as it (it.id ?? it.at)}{@render memberCard(it)}{/each}
+												</div>
+											</section>
+										{/each}
+									</div>
+								{:else if byDescription}
 									<!-- By description (step 1e): one column per form, in the names table's order, then the works without a record. -->
 									<div class="description-columns">
 										{#each descriptionColumns(lineageGroupItems[group.root_node_id] ?? []) as column (column.form ?? '')}

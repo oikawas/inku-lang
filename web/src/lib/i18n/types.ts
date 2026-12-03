@@ -1383,6 +1383,14 @@ export interface LangPack {
 	historySelectDescription: string;
 	historySelectDescriptionTitle: string;
 	historyDescriptionNoRecord: string;
+	historyDescriptionOrder: string;
+	historyOrderComposition: string;
+	historyOrderModel: string;
+	historyOrderChronological: string;
+	historyDescriptionModelNoRecord: string;
+	tooltipHistoryOrderComposition: string;
+	tooltipHistoryOrderModel: string;
+	tooltipHistoryOrderChronological: string;
 	historyDescriptionChildOf: (kind: string) => string;
 	historyLineageGroups: string;
 	historyLineageGroupsDerivedOnly: string;

@@ -2,6 +2,7 @@ import type { PipelineHistoryDiagnostics } from '$lib/features/pipeline/diagnost
 import type { DescriptionDdlRecord } from '$lib/draw-route';
 import type { ProviderUsage } from '$lib/features/canvas/generation-info-tokens';
 import { trimBatchWhitespace } from './features/batch/batch-lines.ts';
+import { descriptionOrderOf, type DescriptionOrder } from './features/library/description-columns.ts';
 
 export const HISTORY_MANAGER_DEFAULT_PAGE_SIZE = 24;
 
@@ -175,6 +176,8 @@ export class HistoryManagerState {
 	view = $state<HistoryManagerView>('active');
 	tab = $state<HistoryManagerTab>('thumbs');
 	displayMode = $state<HistoryDisplayMode>('chronological');
+	/** How a description's works are laid out; kept in localStorage, never part of a groups request. */
+	descriptionOrder = $state<DescriptionOrder>('composition');
 	page = $state(0);
 	startOffset = $state(0);
 	focusRequest = $state<{ id: string; visit: number; rootId?: string | null } | null>(null);
@@ -229,8 +232,14 @@ export class HistoryManagerState {
 		try {
 			const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('inku-history-display-mode') : null;
 			if (stored === 'lineage' || stored === 'description') this.displayMode = stored;
+			this.descriptionOrder = descriptionOrderOf(typeof localStorage !== 'undefined' ? localStorage.getItem('inku-history-description-order') : null);
 		} catch {}
 	}
+
+	setDescriptionOrder = (order: DescriptionOrder): void => {
+		this.descriptionOrder = order;
+		try { localStorage.setItem('inku-history-description-order', order); } catch {}
+	};
 
 	setDisplayMode = (mode: HistoryDisplayMode): void => {
 		if (mode === this.displayMode) return;

@@ -3731,6 +3731,8 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			onWorkPackImported={historyManager.showImported}
 			historyDisplayMode={historyManager.displayMode}
 			onDisplayModeChange={historyManager.setDisplayMode}
+			descriptionOrder={historyManager.descriptionOrder}
+			onDescriptionOrderChange={historyManager.setDescriptionOrder}
 			{singleUserMode}
 			historyManagerLoadFailed={historyManager.loadFailed}
 			onRetryLoad={historyManager.retry}

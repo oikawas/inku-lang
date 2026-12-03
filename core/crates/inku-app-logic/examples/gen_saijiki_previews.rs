@@ -3,6 +3,10 @@ use regex::Regex;
 use serde_json::{Value, json};
 use std::{fs, path::Path};
 
+const PAPER_WIDTH: u32 = 1000;
+const PAPER_HEIGHT: u32 = 562;
+const PAPER_CLIP_ID: &str = "saijiki-preview-paper-clip";
+
 fn render(
     base: &Value,
     source: &str,
@@ -13,7 +17,7 @@ fn render(
     let mut compiler = base["snapshot"]["config"]["compiler"].clone();
     compiler["host"]["canvas_format_id"] = json!("hd_monitor");
     let mut options = base["input"]["payload"]["options"].clone();
-    options["canvas"] = json!({"width":1000,"height":562});
+    options["canvas"] = json!({"width":PAPER_WIDTH,"height":PAPER_HEIGHT});
     options["canvas_aspect_id"] = json!("hd_monitor");
     options["render_seed"] = json!(seed.as_u64().expect("seed").to_string());
     if paper {
@@ -61,7 +65,7 @@ fn bounds(svg: &str) -> Option<[u32; 4]> {
     let image = inku_svg_raster::rasterize(
         svg,
         inku_svg_raster::RasterOptions {
-            target_width: Some(1000),
+            target_width: Some(PAPER_WIDTH),
             target_height: None,
         },
     )
@@ -80,6 +84,21 @@ fn bounds(svg: &str) -> Option<[u32; 4]> {
         }
     }
     (x1 > x0 && y1 > y0).then_some([x0 as u32, y0 as u32, x1 as u32, y1 as u32])
+}
+
+fn clip_to_paper(svg: &str) -> String {
+    assert!(!svg.contains(PAPER_CLIP_ID), "paper clip id already used");
+    let start = svg.find('>').expect("SVG root opening tag") + 1;
+    let end = svg.rfind("</svg>").expect("SVG root closing tag");
+    format!(
+        "{}<defs><clipPath id=\"{}\" clipPathUnits=\"userSpaceOnUse\"><rect x=\"0\" y=\"0\" width=\"{}\" height=\"{}\"/></clipPath></defs><g clip-path=\"url(#{})\">{}</g></svg>",
+        &svg[..start],
+        PAPER_CLIP_ID,
+        PAPER_WIDTH,
+        PAPER_HEIGHT,
+        PAPER_CLIP_ID,
+        &svg[start..end]
+    )
 }
 
 pub fn generate() -> String {
@@ -106,6 +125,8 @@ pub fn generate() -> String {
         );
         let (mut svg, _) = render(base, ja, "ja", &entry["seed"], true);
         if entry["view"] == "crop" {
+            // The white raster uses the paper's original viewBox, so its pixels
+            // and the resulting bounds are already confined to the paper.
             let [x0, y0, x1, y1] =
                 bounds(&white).unwrap_or_else(|| panic!("{word}: no visible ink"));
             let (fw, fh, margin) = (216.0_f64, 92.0_f64, 0.08_f64 * 92.0);
@@ -127,6 +148,7 @@ pub fn generate() -> String {
             assert_eq!(entry["view"], "page", "{word}: invalid view");
         }
         svg = size.replacen(&svg, 1, "").into_owned();
+        svg = clip_to_paper(&svg);
         out.insert(
             word.clone(),
             json!({"example_ja":ja,"example_en":en,"svg":svg}),

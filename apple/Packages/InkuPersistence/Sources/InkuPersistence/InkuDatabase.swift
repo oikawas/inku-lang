@@ -7,6 +7,7 @@ public enum PersistenceError: Error, Sendable, Equatable {
     case invalidFileURL
     case invalidHostIdentifier
     case unknownSchema
+    case backupTooOld
     case corruptDatabase
     case invalidRecord(String)
     case revisionConflict
@@ -49,12 +50,19 @@ public actor InkuDatabase {
         self.migrationLimit = migrationLimit
         self.url = url.standardizedFileURL
         let exists = FileManager.default.fileExists(atPath: self.url.path)
+        var migrationBackup: URL?
+        let artifacts = MigrationArtifacts(directory: self.url.deletingLastPathComponent())
         if exists {
             // Inspect existing bytes read-only before enabling any writer configuration.
             let inspection = try Self.readOnlyQueue(at: self.url)
-            try inspection.read { try Self.validateRestore($0) }
-            if try inspection.read({ try Int.fetchOne($0, sql: "PRAGMA user_version") ?? 0 }) < 5 {
-                let backupURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-before-v5-\(UUID().uuidString).sqlite")
+            defer { try? inspection.close() }
+            let version = try inspection.read { try Int.fetchOne($0, sql: "PRAGMA user_version") ?? 0 }
+            if version >= migrationLimit {
+                // A plain start checks the schema only. Every row is checked later by `verifyInBackground`.
+                try inspection.read { try Self.validateSchema($0) }
+            } else {
+                try inspection.read { try Self.validateRestore($0) }
+                let backupURL = artifacts.backup(version: version)
                 let backup = try DatabaseQueue(path: backupURL.path)
                 do {
                     try inspection.backup(to: backup)
@@ -62,88 +70,13 @@ public actor InkuDatabase {
                     try backup.read { try Self.validateRestore($0) }
                     try backup.close()
                     try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: backupURL.path)
+                    migrationBackup = backupURL
                 } catch {
                     try? backup.close()
                     try? FileManager.default.removeItem(at: backupURL)
                     throw error
                 }
             }
-            if try inspection.read({ try Int.fetchOne($0, sql: "PRAGMA user_version") ?? 0 }) < 6 {
-                let backupURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-before-v6-\(UUID().uuidString).sqlite")
-                let backup = try DatabaseQueue(path: backupURL.path)
-                do {
-                    try inspection.backup(to: backup)
-                    try backup.writeWithoutTransaction { try $0.execute(sql: "PRAGMA journal_mode = DELETE") }
-                    try backup.read { try Self.validateRestore($0) }
-                    try backup.close()
-                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: backupURL.path)
-                } catch {
-                    try? backup.close()
-                    try? FileManager.default.removeItem(at: backupURL)
-                    throw error
-                }
-            }
-            if try inspection.read({ try Int.fetchOne($0, sql: "PRAGMA user_version") ?? 0 }) < 7 {
-                let backupURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-before-v7-\(UUID().uuidString).sqlite")
-                let backup = try DatabaseQueue(path: backupURL.path)
-                do {
-                    try inspection.backup(to: backup)
-                    try backup.writeWithoutTransaction { try $0.execute(sql: "PRAGMA journal_mode = DELETE") }
-                    try backup.read { try Self.validateRestore($0) }
-                    try backup.close()
-                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: backupURL.path)
-                } catch {
-                    try? backup.close()
-                    try? FileManager.default.removeItem(at: backupURL)
-                    throw error
-                }
-            }
-            if try inspection.read({ try Int.fetchOne($0, sql: "PRAGMA user_version") ?? 0 }) < 9 {
-                let backupURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-before-v9-\(UUID().uuidString).sqlite")
-                let backup = try DatabaseQueue(path: backupURL.path)
-                do {
-                    try inspection.backup(to: backup)
-                    try backup.writeWithoutTransaction { try $0.execute(sql: "PRAGMA journal_mode = DELETE") }
-                    try backup.read { try Self.validateRestore($0) }
-                    try backup.close()
-                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: backupURL.path)
-                } catch {
-                    try? backup.close()
-                    try? FileManager.default.removeItem(at: backupURL)
-                    throw error
-                }
-            }
-            if try inspection.read({ try Int.fetchOne($0, sql: "PRAGMA user_version") ?? 0 }) < 10 {
-                let backupURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-before-v10-\(UUID().uuidString).sqlite")
-                let backup = try DatabaseQueue(path: backupURL.path)
-                do {
-                    try inspection.backup(to: backup)
-                    try backup.writeWithoutTransaction { try $0.execute(sql: "PRAGMA journal_mode = DELETE") }
-                    try backup.read { try Self.validateRestore($0) }
-                    try backup.close()
-                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: backupURL.path)
-                } catch {
-                    try? backup.close()
-                    try? FileManager.default.removeItem(at: backupURL)
-                    throw error
-                }
-            }
-            if try inspection.read({ try Int.fetchOne($0, sql: "PRAGMA user_version") ?? 0 }) < 11 {
-                let backupURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-before-v11-\(UUID().uuidString).sqlite")
-                let backup = try DatabaseQueue(path: backupURL.path)
-                do {
-                    try inspection.backup(to: backup)
-                    try backup.writeWithoutTransaction { try $0.execute(sql: "PRAGMA journal_mode = DELETE") }
-                    try backup.read { try Self.validateRestore($0) }
-                    try backup.close()
-                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: backupURL.path)
-                } catch {
-                    try? backup.close()
-                    try? FileManager.default.removeItem(at: backupURL)
-                    throw error
-                }
-            }
-            try inspection.close()
         } else {
             try FileManager.default.createDirectory(
                 at: self.url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -156,85 +89,61 @@ public actor InkuDatabase {
                 String.fromDatabaseValue(values[0])?.lowercased(with: Locale(identifier: "en_US_POSIX"))
             })
         }
-        self.queue = try DatabaseQueue(path: self.url.path, configuration: configuration)
+        do {
+            self.queue = try DatabaseQueue(path: self.url.path, configuration: configuration)
+        } catch {
+            if let migrationBackup { try? FileManager.default.removeItem(at: migrationBackup) }
+            throw error
+        }
         if !exists {
             try queue.write { db in
                 try db.execute(sql: Self.schemaSQL(version: migrationLimit))
                 try db.execute(sql: "INSERT INTO schema_migrations(identifier) VALUES (?)", arguments: [Self.vacuumMarker])
             }
-        } else {
-            let reportURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-plugin-names-v6-\(UUID().uuidString).json")
-            let v7ReportURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-saijiki-v3-v7-\(UUID().uuidString).json")
-            let v10ReportURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-saijiki-v4-v10-\(UUID().uuidString).json")
-            let v13ReportURL = self.url.deletingLastPathComponent().appendingPathComponent(".inku-saved-context-v13-\(UUID().uuidString).json")
-            do { try queue.write { db in
-                try Self.migrate(db, reportURL: reportURL, v7ReportURL: v7ReportURL, v10ReportURL: v10ReportURL, v13ReportURL: v13ReportURL, migrationLimit: migrationLimit)
-            } } catch {
-                try? FileManager.default.removeItem(at: reportURL)
-                try? FileManager.default.removeItem(at: v7ReportURL)
-                try? FileManager.default.removeItem(at: v10ReportURL)
+        } else if let migrationBackup {
+            do {
+                try queue.write { db in
+                    try Self.migrate(db, artifacts: artifacts, migrationLimit: migrationLimit)
+                    try Self.validateRestore(db)
+                }
+            } catch {
+                try? FileManager.default.removeItem(at: migrationBackup)
+                artifacts.removeReports()
                 throw error
             }
+            try artifacts.removeOlder(keepingBackup: migrationBackup)
         }
         try queue.read { try Self.validateSchema($0) }
         self.vacuumDeferred = try !Self.compactV9(queue, at: self.url)
-        if exists, !self.vacuumDeferred {
-            try Self.removeOlderMigrationBackups(in: self.url.deletingLastPathComponent(), queue: queue)
+    }
+
+    private struct MigrationArtifacts {
+        let directory: URL
+        let id = UUID().uuidString
+        func backup(version: Int) -> URL { directory.appendingPathComponent(".inku-before-migration-v\(version)-\(id).sqlite") }
+        func report(_ version: Int) -> URL { directory.appendingPathComponent(".inku-migration-report-\(id)-v\(version).json") }
+        func removeReports() { for version in [10, 13, 14] { try? FileManager.default.removeItem(at: report(version)) } }
+        func removeOlder(keepingBackup: URL? = nil) throws {
+            let backupPattern = try NSRegularExpression(pattern: #"^\.inku-before-migration-v[0-9]+-([0-9A-Fa-f-]{36})\.sqlite$"#)
+            let reportPattern = try NSRegularExpression(pattern: #"^\.inku-migration-report-([0-9A-Fa-f-]{36})-v(10|13|14)\.json$"#)
+            for file in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]) {
+                let name = file.lastPathComponent
+                let range = NSRange(name.startIndex..., in: name)
+                let backupMatch = backupPattern.firstMatch(in: name, range: range)
+                let reportMatch = reportPattern.firstMatch(in: name, range: range)
+                guard let match = backupMatch ?? reportMatch, let idRange = Range(match.range(at: 1), in: name),
+                      UUID(uuidString: String(name[idRange])) != nil, String(name[idRange]) != id else { continue }
+                // A restore does not replace a migration backup.
+                if backupMatch != nil && keepingBackup == nil { continue }
+                let values = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+                guard values.isRegularFile == true, values.isSymbolicLink != true else { continue }
+                try FileManager.default.removeItem(at: file)
+            }
         }
     }
 
-    private static func migrate(_ db: Database, reportURL: URL, v7ReportURL: URL, v10ReportURL: URL, v13ReportURL: URL, migrationLimit: Int = currentSchemaVersion) throws {
-        if try Int.fetchOne(db, sql: "PRAGMA user_version") == 1 {
-            try Self.validateSchema(db)
-            try db.execute(sql: Self.resourceSQL("migration-v2"))
-        }
-        if try Int.fetchOne(db, sql: "PRAGMA user_version") == 2 {
-            try Self.validateSchema(db)
-            try db.execute(sql: Self.resourceSQL("migration-v3"))
-        }
-        if try Int.fetchOne(db, sql: "PRAGMA user_version") == 3 {
-            try Self.validateSchema(db)
-            try db.execute(sql: Self.resourceSQL("migration-v4"))
-        }
-        if try Int.fetchOne(db, sql: "PRAGMA user_version") == 4 {
-            try Self.validateSchema(db)
-            try db.execute(sql: Self.resourceSQL("migration-v5"))
-        }
-        if try Int.fetchOne(db, sql: "PRAGMA user_version") == 5 {
-            try Self.validateSchema(db)
-            let report = try PluginNamesMigration.run(db)
-            let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            try encoder.encode(report).write(to: reportURL, options: .atomic)
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: reportURL.path)
-            try db.execute(sql: Self.resourceSQL("migration-v6"))
-        }
-        if try Int.fetchOne(db, sql: "PRAGMA user_version") == 6 {
-            try Self.validateSchema(db)
-            let report = try SaijikiV3Migration.run(db)
-            try report.write(to: v7ReportURL, options: .atomic)
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: v7ReportURL.path)
-            try db.execute(sql: Self.resourceSQL("migration-v7"))
-        }
-        if try Int.fetchOne(db, sql: "PRAGMA user_version") == 7 {
-            try Self.validateSchema(db)
-            try db.execute(sql: Self.resourceSQL("migration-v8"))
-        }
-        if try Int.fetchOne(db, sql: "PRAGMA user_version") == 8 {
-            try Self.validateSchema(db)
-            try db.execute(sql: Self.resourceSQL("migration-v9-prepare"))
-            let records = try Row.fetchCursor(db, sql: "SELECT execution_id, effect_id, revision, snapshot, acknowledgement, save_payload FROM effect_acknowledgements")
-            while let record = try records.next() {
-                let snapshot: Data = record["snapshot"], payload: Data = record["save_payload"]
-                let id: String = record["execution_id"], effect: String = record["effect_id"]
-                let revision: Int64 = record["revision"], ack: Data = record["acknowledgement"]
-                try db.execute(sql: """
-                    INSERT INTO effect_acknowledgements_v9
-                    (execution_id, effect_id, revision, snapshot_sha256, acknowledgement, save_payload_sha256)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                    """, arguments: [id, effect, revision, Data(SHA256.hash(data: snapshot)), ack, Data(SHA256.hash(data: payload))])
-            }
-            try db.execute(sql: Self.resourceSQL("migration-v9"))
-        }
+    private static func migrate(_ db: Database, artifacts: MigrationArtifacts, migrationLimit: Int = currentSchemaVersion) throws {
+        let v10ReportURL = artifacts.report(10), v13ReportURL = artifacts.report(13)
         if try Int.fetchOne(db, sql: "PRAGMA user_version") == 9 {
             try Self.validateSchema(db)
             let report = try SaijikiV4Migration.run(db)
@@ -264,7 +173,7 @@ public actor InkuDatabase {
             try Self.validateSchema(db)
             try db.execute(sql: Self.resourceSQL("migration-v14"))
             let report = try SavedContextBodies.migrate(db)
-            let url = v13ReportURL.deletingLastPathComponent().appendingPathComponent(".inku-saved-context-v14-\(UUID().uuidString).json")
+            let url = artifacts.report(14)
             let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try encoder.encode(report).write(to: url, options: .atomic)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
@@ -290,31 +199,6 @@ public actor InkuDatabase {
         try queue.read { try validateRestore($0) }
         try queue.write { try $0.execute(sql: "INSERT INTO schema_migrations(identifier) VALUES (?)", arguments: [vacuumMarker]) }
         return true
-    }
-
-    private static func removeOlderMigrationBackups(in directory: URL, queue: DatabaseQueue) throws {
-        let urls = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .creationDateKey], options: [])
-        let pattern = try NSRegularExpression(pattern: #"^\.inku-before-v([0-9]+)-([0-9A-Fa-f-]{36})\.sqlite$"#)
-        var backups: [(url: URL, version: Int, created: Date)] = []
-        for url in urls {
-            let name = url.lastPathComponent
-            guard let match = pattern.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)),
-                  let versionRange = Range(match.range(at: 1), in: name), let version = Int(name[versionRange]),
-                  let uuidRange = Range(match.range(at: 2), in: name), UUID(uuidString: String(name[uuidRange])) != nil else { continue }
-            let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .creationDateKey])
-            guard values.isRegularFile == true, values.isSymbolicLink != true, let created = values.creationDate else { continue }
-            backups.append((url, version, created))
-        }
-        guard let latest = backups.filter({ $0.version == 9 }).max(by: { $0.created < $1.created }) else { return }
-        let older = backups.filter { $0.url != latest.url && $0.created < latest.created }
-        guard !older.isEmpty else { return }
-        do {
-            let saved = try readOnlyQueue(at: latest.url)
-            defer { try? saved.close() }
-            try saved.read { try validateRestore($0) }
-        } catch { return }
-        try queue.read { try validateRestore($0) }
-        for backup in older { try FileManager.default.removeItem(at: backup.url) }
     }
 
     public nonisolated static func applicationSupportURL(hostIdentifier: String) throws -> URL {
@@ -1380,7 +1264,11 @@ public actor InkuDatabase {
         }
         let original = try Self.readOnlyQueue(at: source)
         defer { try? original.close() }
-        try original.read { try Self.validateSchema($0) }
+        try original.read { db in
+            let version = try Int.fetchOne(db, sql: "PRAGMA user_version") ?? 0
+            if (1...8).contains(version) { throw PersistenceError.backupTooOld }
+            try Self.validateSchema(db)
+        }
         let temporary = FileManager.default.temporaryDirectory
             .appendingPathComponent("inku-restore-\(UUID().uuidString).sqlite")
         let isolated = try DatabaseQueue(path: temporary.path)
@@ -1390,14 +1278,11 @@ public actor InkuDatabase {
         }
         try original.backup(to: isolated)
         try isolated.read { try Self.validateRestore($0) }
-        let reportURL = url.deletingLastPathComponent().appendingPathComponent(".inku-plugin-names-v6-restore-\(UUID().uuidString).json")
-        let v7ReportURL = url.deletingLastPathComponent().appendingPathComponent(".inku-saijiki-v3-v7-restore-\(UUID().uuidString).json")
-        let v10ReportURL = url.deletingLastPathComponent().appendingPathComponent(".inku-saijiki-v4-v10-restore-\(UUID().uuidString).json")
-        let v13ReportURL = url.deletingLastPathComponent().appendingPathComponent(".inku-saved-context-v13-restore-\(UUID().uuidString).json")
+        let artifacts = MigrationArtifacts(directory: url.deletingLastPathComponent())
         var restored = false
-        defer { if !restored { try? FileManager.default.removeItem(at: reportURL); try? FileManager.default.removeItem(at: v7ReportURL); try? FileManager.default.removeItem(at: v10ReportURL) } }
+        defer { if !restored { artifacts.removeReports() } }
         try isolated.write { db in
-            try Self.migrate(db, reportURL: reportURL, v7ReportURL: v7ReportURL, v10ReportURL: v10ReportURL, v13ReportURL: v13ReportURL, migrationLimit: migrationLimit)
+            try Self.migrate(db, artifacts: artifacts, migrationLimit: migrationLimit)
         }
         try isolated.read { try Self.validateRestore($0) }
         _ = try Self.compactV9(isolated, at: temporary)
@@ -1407,6 +1292,9 @@ public actor InkuDatabase {
         try isolated.backup(to: queue)
         libraryWriteGeneration &+= 1
         restored = true
+        if [10, 13, 14].contains(where: { FileManager.default.fileExists(atPath: artifacts.report($0).path) }) {
+            try artifacts.removeOlder()
+        }
     }
 
     private static func insert(
@@ -1477,9 +1365,10 @@ public actor InkuDatabase {
         return ExecutionSnapshot(id: id, revision: next, snapshot: snapshot)
     }
 
-    private static func readOnlyQueue(at url: URL) throws -> DatabaseQueue {
+    private static func readOnlyQueue(at url: URL, busyTimeout: TimeInterval? = nil) throws -> DatabaseQueue {
         var configuration = Configuration()
         configuration.readonly = true
+        if let busyTimeout { configuration.busyMode = .timeout(busyTimeout) }
         configuration.foreignKeysEnabled = true
         return try DatabaseQueue(path: url.path, configuration: configuration)
     }
@@ -1540,21 +1429,15 @@ public actor InkuDatabase {
     }
 
     private static func validateSchema(_ db: Database) throws {
-        guard let version = try Int.fetchOne(db, sql: "PRAGMA user_version"), (1...currentSchemaVersion).contains(version) else {
+        guard let version = try Int.fetchOne(db, sql: "PRAGMA user_version"), (9...currentSchemaVersion).contains(version) else {
             throw PersistenceError.unknownSchema
         }
         let expected = try DatabaseQueue()
         try expected.write { try $0.execute(sql: schemaSQL(version: version)) }
         let expectedObjects = try expected.read { try schemaObjects(in: $0) }
-        var identifiers = ["swift-v1-contract-v2"]
-        if version >= 2 { identifiers.append("swift-v2-library-annotations") }
-        if version >= 3 { identifiers.append("swift-v3-provider-rate-state") }
-        if version >= 4 { identifiers.append("swift-v4-remove-export-mark") }
-        if version >= 5 { identifiers.append("swift-v5-show-lineage-works") }
-        if version >= 6 { identifiers.append("swift-v6-plugin-names-v2") }
-        if version >= 7 { identifiers.append("swift-v7-saijiki-v3") }
-        if version >= 8 { identifiers.append("swift-v8-draw-options") }
-        if version >= 9 { identifiers.append("swift-v9-effect-digests") }
+        var identifiers = ["swift-v1-contract-v2", "swift-v2-library-annotations", "swift-v3-provider-rate-state",
+                           "swift-v4-remove-export-mark", "swift-v5-show-lineage-works", "swift-v6-plugin-names-v2",
+                           "swift-v7-saijiki-v3", "swift-v8-draw-options", "swift-v9-effect-digests"]
         if version >= 10 { identifiers.append("swift-v10-saijiki-v4") }
         if version >= 11 { identifiers.append("swift-v11-execution-updated-at") }
         if version >= 12 { identifiers.append("swift-v12-imported-performance-contexts") }
@@ -1562,43 +1445,96 @@ public actor InkuDatabase {
         if version >= 14 { identifiers.append("swift-v14-saved-context-bodies") }
         guard try schemaObjects(in: db) == expectedObjects else { throw PersistenceError.unknownSchema }
         let actualIdentifiers = try String.fetchAll(db, sql: "SELECT identifier FROM schema_migrations ORDER BY identifier")
-        let completedIdentifiers = version >= 9 ? (identifiers + [vacuumMarker]).sorted() : identifiers
+        let completedIdentifiers = (identifiers + [vacuumMarker]).sorted()
         guard actualIdentifiers == identifiers.sorted() || actualIdentifiers == completedIdentifiers else {
             throw PersistenceError.unknownSchema
         }
     }
 
-    private static func validateRestore(_ db: Database) throws {
-        try validateSchema(db)
+    /// Rows checked per short read. Each chunk closes its read, so a writer waiting on the 5 second busy
+    /// timeout is never blocked for longer than one chunk (the journal is rollback, not WAL).
+    static let verificationChunkRows = 50
+    private static let verifiedTables = ["history", "lineage_edges", "auxiliary_colophons"]
+
+    /// Checks every row of the database on a separate read-only connection, in short reads, after startup.
+    /// It never touches the actor's queue. `integrity_check` is one statement and cannot be split.
+    /// Throws only when damage is found. If the database stays busy past the timeout there is no verdict, and it returns.
+    public nonisolated static func verifyInBackground(url: URL) async throws {
+        do { try await verifyChunked(url: url) }
+        catch let error as DatabaseError where error.resultCode == .SQLITE_BUSY || error.resultCode == .SQLITE_LOCKED { return }
+    }
+
+    private nonisolated static func verifyChunked(url: URL) async throws {
+        let reader = try readOnlyQueue(at: url, busyTimeout: 5)
+        defer { try? reader.close() }
+        try await reader.read { try validateIntegrity($0) }
+        for table in verifiedTables {
+            var cursor: Int64 = 0
+            while true {
+                try Task.checkCancellation()
+                let after = cursor
+                guard let next = try await reader.read({ try validateRows($0, table: table, after: after, limit: verificationChunkRows) }) else { break }
+                cursor = next
+                try await Task.sleep(nanoseconds: 5_000_000)
+            }
+        }
+        try await reader.read { try validateSmallTables($0) }
+    }
+
+    private static func validateIntegrity(_ db: Database) throws {
         guard try String.fetchAll(db, sql: "PRAGMA integrity_check") == ["ok"],
               try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").isEmpty else {
             throw PersistenceError.corruptDatabase
         }
-        let works = try SavedWork.fetchCursor(db)
-        while let work = try works.next() { try validate(work) }
-        let edges = try LineageEdge.fetchCursor(db)
-        while let edge = try edges.next() { try validateJSONObject(edge.metadataJSON) }
-        if (try Int.fetchOne(db, sql: "PRAGMA user_version") ?? 0) >= 2 {
-            let colophons = try Row.fetchCursor(db, sql: "SELECT * FROM auxiliary_colophons")
+    }
+
+    /// Validates up to `limit` rows after `after` (by rowid) and returns the last rowid, or nil when none are left.
+    private static func validateRows(_ db: Database, table: String, after: Int64, limit: Int) throws -> Int64? {
+        guard let last = try Int64.fetchOne(db, sql: """
+            SELECT max(rowid) FROM (SELECT rowid FROM \(table) WHERE rowid > ? ORDER BY rowid LIMIT ?)
+            """, arguments: [after, limit]) else { return nil }
+        let bounds: StatementArguments = [after, last]
+        switch table {
+        case "history":
+            let works = try SavedWork.fetchCursor(db, sql: "SELECT * FROM history WHERE rowid > ? AND rowid <= ?", arguments: bounds)
+            while let work = try works.next() { try validate(work) }
+            let inconsistent = try Int.fetchOne(db, sql: """
+                SELECT count(*) FROM history AS h LEFT JOIN lineage_nodes AS n ON n.id = h.lineage_node_id
+                WHERE h.rowid > ? AND h.rowid <= ?
+                AND h.lineage_node_id IS NOT NULL AND (n.id IS NULL OR n.history_id IS NULL OR n.history_id <> h.id)
+                """, arguments: bounds)
+            guard inconsistent == 0 else { throw PersistenceError.corruptDatabase }
+        case "lineage_edges":
+            let edges = try LineageEdge.fetchCursor(db, sql: "SELECT * FROM lineage_edges WHERE rowid > ? AND rowid <= ?", arguments: bounds)
+            while let edge = try edges.next() { try validateJSONObject(edge.metadataJSON) }
+        default:
+            let colophons = try Row.fetchCursor(db, sql: "SELECT * FROM auxiliary_colophons WHERE rowid > ? AND rowid <= ?", arguments: bounds)
             while let row = try colophons.next() { try validate(colophon(row)) }
-            let invalidUnread = try Int.fetchOne(db, sql: """
-                SELECT count(*) FROM unread_words WHERE length(word) = 0 OR length(word) > 120
-                OR length(context) > 1000 OR frequency <= 0
-                """)
-            guard invalidUnread == 0 else { throw PersistenceError.corruptDatabase }
         }
-        if (try Int.fetchOne(db, sql: "PRAGMA user_version") ?? 0) >= 3 {
-            for row in try Row.fetchAll(db, sql: "SELECT provider_id, state_json FROM provider_rate_state") {
-                let provider: String = row["provider_id"]
-                guard !provider.isEmpty else { throw PersistenceError.corruptDatabase }
-                let data: Data = row["state_json"]
-                try ProviderRateState.decode(data).validate()
-            }
-        }
-        let inconsistent = try Int.fetchOne(db, sql: """
-            SELECT count(*) FROM history AS h LEFT JOIN lineage_nodes AS n ON n.id = h.lineage_node_id
-            WHERE h.lineage_node_id IS NOT NULL AND (n.id IS NULL OR n.history_id IS NULL OR n.history_id <> h.id)
+        return last
+    }
+
+    private static func validateSmallTables(_ db: Database) throws {
+        let invalidUnread = try Int.fetchOne(db, sql: """
+            SELECT count(*) FROM unread_words WHERE length(word) = 0 OR length(word) > 120
+            OR length(context) > 1000 OR frequency <= 0
             """)
-        guard inconsistent == 0 else { throw PersistenceError.corruptDatabase }
+        guard invalidUnread == 0 else { throw PersistenceError.corruptDatabase }
+        for row in try Row.fetchAll(db, sql: "SELECT provider_id, state_json FROM provider_rate_state") {
+            let provider: String = row["provider_id"]
+            guard !provider.isEmpty else { throw PersistenceError.corruptDatabase }
+            let data: Data = row["state_json"]
+            try ProviderRateState.decode(data).validate()
+        }
+    }
+
+    private static func validateRestore(_ db: Database) throws {
+        try validateSchema(db)
+        try validateIntegrity(db)
+        for table in verifiedTables {
+            var cursor: Int64 = 0
+            while let next = try validateRows(db, table: table, after: cursor, limit: Int.max) { cursor = next }
+        }
+        try validateSmallTables(db)
     }
 }

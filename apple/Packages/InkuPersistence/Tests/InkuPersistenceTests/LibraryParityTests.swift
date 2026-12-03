@@ -203,30 +203,17 @@ struct LibraryParityTests {
         #expect(bounded?.nodes.count == 2 && bounded?.truncated == true)
     }
 
-    @Test func exactSchemaOneMigrationAndIsolatedLegacyRestore() async throws {
+    @Test func exactSchemaNineMigrationAndIsolatedLegacyRestore() async throws {
         let file = url()
         defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let baseline = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Sources/InkuPersistence/Resources/schema-v1.sql")
-        let old = try DatabaseQueue(path: file.path)
+        let old = try InkuDatabase(url: file, migrationLimit: 9)
         let (work, node) = record("legacy", at: 1)
-        try await old.write { db in
-            try db.execute(sql: String(contentsOf: baseline, encoding: .utf8))
-            try db.execute(sql: "INSERT INTO history(id,at,input,score,svg,ddl,render_seed,composition_seed,render_hash,description_hash,lineage_node_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)", arguments: [work.id, work.at, work.input, work.score, work.svg, work.ddl, work.renderSeed, work.compositionSeed, work.renderHash, work.descriptionHash, work.lineageNodeID])
-            try node.insert(db)
-            try db.execute(sql: "INSERT INTO execution_snapshots VALUES ('execution', 1, ?)", arguments: [Data([0, 255])])
-            try db.execute(sql: "INSERT INTO effect_acknowledgements VALUES ('execution', 'effect', 1, ?, ?, ?)",
-                           arguments: [Data([0, 255]), Data([9, 255]), Data([8])])
-        }
-        try old.close()
+        try await old.save(work, node: node)
         let legacyBackup = file.deletingLastPathComponent().appendingPathComponent("legacy-backup.sqlite")
-        try FileManager.default.copyItem(at: file, to: legacyBackup)
+        try await old.backup(to: legacyBackup)
         let backupBytes = try Data(contentsOf: legacyBackup)
         let db = try InkuDatabase(url: file)
         #expect(try await db.work(id: work.id) == work)
-        #expect(try await db.loadExecution(id: "execution")?.snapshot == Data([0, 255]))
-        #expect(try await db.acknowledgement(executionID: "execution", effectID: "effect") == Data([9, 255]))
         try await db.setAnnotation(id: work.id, note: "local comment", forRevision: true)
         let modernBackup = file.deletingLastPathComponent().appendingPathComponent("modern-backup.sqlite")
         try await db.backup(to: modernBackup)
@@ -241,8 +228,19 @@ struct LibraryParityTests {
         try forged.close()
         let forgedBytes = try Data(contentsOf: legacyBackup)
         #expect(throws: PersistenceError.unknownSchema) { try InkuDatabase(url: legacyBackup) }
-        #expect(try Data(contentsOf: legacyBackup) == forgedBytes)
         await #expect(throws: PersistenceError.unknownSchema) { try await db.restore(from: legacyBackup) }
+        #expect(try Data(contentsOf: legacyBackup) == forgedBytes)
         #expect(try await db.libraryPage().items.first?.annotation.note == "local comment")
+        for version in [1, 8] {
+            let ancient = file.deletingLastPathComponent().appendingPathComponent("ancient-\(version).sqlite")
+            let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().appendingPathComponent("Sources/InkuPersistence/Resources")
+            let names = ["schema-v1"] + (version == 8 ? (2...8).map { "migration-v\($0)" } : [])
+            let sql = try names.map { try String(contentsOf: resources.appendingPathComponent($0 + ".sql"), encoding: .utf8) }.joined(separator: "\n")
+            let source = try DatabaseQueue(path: ancient.path)
+            try await source.write { try $0.execute(sql: sql) }
+            try source.close()
+            await #expect(throws: PersistenceError.backupTooOld) { try await db.restore(from: ancient) }
+        }
     }
 }

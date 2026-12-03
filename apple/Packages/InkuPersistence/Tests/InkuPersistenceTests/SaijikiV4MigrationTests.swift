@@ -13,7 +13,7 @@ struct SaijikiV4MigrationTests {
         let database = try InkuDatabase(url: url)
         _ = database
         let files = try FileManager.default.contentsOfDirectory(at: url.deletingLastPathComponent(), includingPropertiesForKeys: nil)
-        let reportURL = try #require(files.first { $0.lastPathComponent.hasPrefix(".inku-saijiki-v4-v10-") })
+        let reportURL = try #require(files.first { $0.lastPathComponent.hasPrefix(".inku-migration-report-") && $0.lastPathComponent.hasSuffix("-v10.json") })
         let report = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: reportURL)) as? [String: Any])
         let seconds = try #require(report["seconds"] as? Double)
         print("V4 rehearsal report: \(reportURL.path), seconds=\(seconds)")
@@ -95,7 +95,7 @@ struct SaijikiV4MigrationTests {
         for id in ["already", "other", "mismatch", "refused"] { #expect(try await migrated.work(id: id)?.ddl == source) }
         try reader.close()
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-        let reportURL = try #require(files.first { $0.lastPathComponent.hasPrefix(".inku-saijiki-v4-v10-") })
+        let reportURL = try #require(files.first { $0.lastPathComponent.hasPrefix(".inku-migration-report-") && $0.lastPathComponent.hasSuffix("-v10.json") })
         let report = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: reportURL)) as? [String: Any])
         #expect(report["changed"] as? Int == 1)
         #expect(report["already"] as? Int == 1)
@@ -106,6 +106,6 @@ struct SaijikiV4MigrationTests {
         #expect(refs["qualified_name"] as? String == "Saved.Mark")
         #expect(refs["version"] as? String == "1.0.0")
         #expect(refs["paths"] as? [String] == ["$.body[0].fields.continuity"])
-        #expect(files.contains { $0.lastPathComponent.hasPrefix(".inku-before-v10-") })
+        #expect(files.contains { $0.lastPathComponent.hasPrefix(".inku-before-migration-v9-") })
     }
 }

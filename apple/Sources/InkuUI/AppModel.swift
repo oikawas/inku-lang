@@ -486,6 +486,13 @@ public final class AppModel {
                 try openDatabase(url)
             }.value
             self.database = database
+            // Startup checked the schema only. Every row is checked here on its own read-only connection in
+            // short reads, so drawing and saving are never held up. A finding is shown in the error field.
+            Task.detached(priority: .utility) { [weak self] in
+                do { try await InkuDatabase.verifyInBackground(url: url) }
+                catch is CancellationError { return }
+                catch { await self?.reportDatabaseVerificationFailure() }
+            }
             // A derived store: without it thumbnails are drawn and kept in memory, and nothing else stops.
             await thumbnails.connect(store: try? ThumbnailStore(url: ThumbnailStore.url(besideDatabase: url)), database: database)
             await thumbnails.synchronize()
@@ -3145,7 +3152,14 @@ public final class AppModel {
         status = "処理を完了できませんでした"
     }
 
+    private func reportDatabaseVerificationFailure() {
+        errorText = display.label("DB の検査で壊れた所が見つかりました。設定から backup で戻すことを考えてください。",
+                                  "The database check found damage. Consider restoring from a backup in Settings.")
+    }
     public func failureMessage(_ error: Error) -> String {
+        if (error as? PersistenceError) == .backupTooOld {
+            return display.label("この backup は古すぎるため戻せません。", "This backup is too old to restore.")
+        }
         if let workPackError = error as? WorkPackError {
             return workPackError.message(language: display.preferences.language)
         }

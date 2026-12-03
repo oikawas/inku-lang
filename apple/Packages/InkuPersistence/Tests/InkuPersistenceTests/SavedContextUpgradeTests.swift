@@ -63,14 +63,17 @@ struct SavedContextUpgradeTests {
         #expect(unchanged.0 == 12)
         #expect(unchanged.1 == "inku.swift-saved-performance.v1")
         try refusedCheck.close()
+        let refusedArtifacts = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix(".inku-migration-report-") || $0.lastPathComponent.hasPrefix(".inku-before-migration-") }
+        #expect(refusedArtifacts.isEmpty)
+        let migrated = try InkuDatabase(url: url)
         let reports = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-            .filter { $0.lastPathComponent.hasPrefix(".inku-saved-context-v13-") }
+            .filter { $0.lastPathComponent.hasPrefix(".inku-migration-report-") && $0.lastPathComponent.hasSuffix("-v13.json") }
         let reportURL = try #require(reports.first)
         let permissions = try FileManager.default.attributesOfItem(atPath: reportURL.path)[.posixPermissions] as? Int
         #expect(permissions == 0o600)
         let report = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: reportURL)) as? [String: Any])
-        #expect((report["refusals"] as? [[String: Any]])?.count == 1)
-        let migrated = try InkuDatabase(url: url)
+        #expect((report["refusals"] as? [[String: Any]])?.isEmpty == true)
         for id in ["run_0", "imported"] {
             let bytes = try await migrated.performanceContext(workID: id)
             let requiredBytes = try #require(bytes)

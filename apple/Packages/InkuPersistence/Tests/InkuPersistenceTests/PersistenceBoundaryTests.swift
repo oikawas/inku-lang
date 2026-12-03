@@ -4,7 +4,7 @@ import Testing
 @testable import InkuPersistence
 
 struct PersistenceBoundaryTests {
-    @Test func openingRejectsInvalidLaterHistoryWithoutWriting() async throws {
+    @Test func openingAcceptsInvalidLaterHistoryAndBackgroundVerificationReportsIt() async throws {
         let url = temporaryURL()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let original = try InkuDatabase(url: url)
@@ -12,11 +12,30 @@ struct PersistenceBoundaryTests {
             let (work, node) = record("work-\(index)", at: Int64(index))
             try await original.save(work, node: node)
         }
+        try await InkuDatabase.verifyInBackground(url: url)
         let raw = try DatabaseQueue(path: url.path)
         try await raw.write { try $0.execute(sql: "UPDATE history SET score = ? WHERE id = ?", arguments: ["invalid-json", "work-2"]) }
-        #expect(throws: (any Error).self) { try InkuDatabase(url: url) }
+        _ = try InkuDatabase(url: url)
+        await #expect(throws: (any Error).self) { try await InkuDatabase.verifyInBackground(url: url) }
         let persisted = try await raw.read { try String.fetchOne($0, sql: "SELECT score FROM history WHERE id = ?", arguments: ["work-2"]) }
         #expect(persisted == "invalid-json")
+    }
+
+    @Test func savingDuringBackgroundVerificationDoesNotFailWithBusy() async throws {
+        let url = temporaryURL()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let database = try InkuDatabase(url: url)
+        for index in 0..<400 {
+            let (work, node) = record("work-\(index)", at: Int64(index))
+            try await database.save(work, node: node)
+        }
+        let verifying = Task.detached { try await InkuDatabase.verifyInBackground(url: url) }
+        for index in 400..<440 {
+            let (work, node) = record("work-\(index)", at: Int64(index))
+            try await database.save(work, node: node)
+        }
+        try await verifying.value
+        #expect(try await database.list(limit: 1000, offset: 0).count == 440)
     }
 
     private func temporaryURL() -> URL {
@@ -146,7 +165,7 @@ struct PersistenceBoundaryTests {
         #expect(try Data(contentsOf: url) == bytes)
 
         let forgedVersion = try DatabaseQueue(path: url.path)
-        try await forgedVersion.write { try $0.execute(sql: "PRAGMA user_version = 1") }
+        try await forgedVersion.write { try $0.execute(sql: "PRAGMA user_version = 9") }
         try forgedVersion.close()
         let forgedBytes = try Data(contentsOf: url)
         #expect(throws: PersistenceError.unknownSchema) { try InkuDatabase(url: url) }

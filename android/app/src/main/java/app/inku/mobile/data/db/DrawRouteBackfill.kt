@@ -7,6 +7,9 @@ import org.json.JSONObject
  * Fill the drawing route of works read and drawn before it was recorded, once per database.
  * The rule is the Server's `draw_route_backfill.py`: an absent route and a saved context
  * with a present `description_ddl` mean `read_and_draw`. The context bytes are kept.
+ * In the stored context (`inku.saved-work-context.v2`) the marker is the object at
+ * `config.description_ddl` (core `pipeline_manifest.rs` sets it for a read_and_draw work).
+ * A non-null top-level `description_ddl` (the older shape) counts too.
  */
 internal class DrawRouteBackfill(private val now: () -> Long = System::currentTimeMillis) {
     fun runOnce(db: SupportSQLiteDatabase): JSONObject? {
@@ -30,8 +33,8 @@ internal class DrawRouteBackfill(private val now: () -> Long = System::currentTi
                     val context = runCatching { JSONObject(cursor.getBlob(1).decodeToString()) }.getOrNull()
                     when {
                         context == null -> unreadable++
-                        !context.has("description_ddl") || context.isNull("description_ddl") -> noDescription++
-                        else -> fill.add(cursor.getString(0))
+                        hasDescription(context) -> fill.add(cursor.getString(0))
+                        else -> noDescription++
                     }
                 }
             }
@@ -51,6 +54,10 @@ internal class DrawRouteBackfill(private val now: () -> Long = System::currentTi
             db.endTransaction()
         }
     }
+
+    private fun hasDescription(context: JSONObject): Boolean =
+        context.optJSONObject("config")?.optJSONObject("description_ddl") != null ||
+            (context.has("description_ddl") && !context.isNull("description_ddl"))
 
     companion object {
         const val DONE_SETTING = "draw_route_backfill_v1"

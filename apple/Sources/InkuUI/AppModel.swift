@@ -1746,7 +1746,7 @@ public final class AppModel {
             parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy)
         if kind == "model_comparison" {
             request.recordsDrawOptions = true
-            request.drawRoute = work.drawRoute ?? saved.drawRoute
+            request.drawRoute = work.drawRoute ?? saved.drawRoute ?? "stages"
             request.descriptionComposition = work.compositionRequested.map { $0 == "1" || $0 == "on" }
                 ?? (saved.descriptionDDL.flatMap { try? ExactJSON(data: $0) }?["composition"].object != nil)
             request.descriptionReview = config["description_ddl"]["review"].bool ?? false

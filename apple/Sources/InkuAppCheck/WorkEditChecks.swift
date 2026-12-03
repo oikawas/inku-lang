@@ -2,6 +2,7 @@ import Foundation
 import InkuHost
 import InkuPersistence
 import InkuUI
+import SQLite3
 
 @MainActor
 func runWorkEditChecks(nativeFixtureURL: URL? = nil) async throws {
@@ -55,6 +56,28 @@ func runWorkEditChecks(nativeFixtureURL: URL? = nil) async throws {
         try JSONEncoder().encode(settings).write(to: nativeFixtureURL.deletingLastPathComponent().appendingPathComponent("providers.json"), options: .atomic)
         print("Native modal fixture: \(nativeFixtureURL.path); description-authoritative parent \(parent.id). Mock provider localhost:1; no real transport/auth.")
     }
+
+    // Failure: a saved work with neither a route record nor description_ddl recorded a nil route in its model_comparison child.
+    // The parent's route is cleared in the file (the shape DB v15 leaves for a context without description_ddl).
+    var handle: OpaquePointer?
+    guard sqlite3_open(databaseURL.path, &handle) == SQLITE_OK,
+          sqlite3_exec(handle, "UPDATE history SET draw_route = NULL WHERE id = '\(parent.id)'", nil, nil, nil) == SQLITE_OK else {
+        throw CheckFailure.message("Could not clear the draw route of the fixture work")
+    }
+    sqlite3_close(handle)
+    guard let legacy = try await database.work(id: parent.id), legacy.drawRoute == nil,
+          try await reopened.savedConfiguration(workID: parent.id).descriptionDDL == nil else {
+        throw CheckFailure.message("Legacy-shaped fixture still has a route record or description_ddl")
+    }
+    let legacyComparison = try await reopened.makeRefinementRequest(work: legacy, kind: "model_comparison")
+    guard legacyComparison.drawRoute == "stages", legacyComparison.recordsDrawOptions == true else {
+        throw CheckFailure.message("model_comparison request for a work without a route record did not record stages: \(String(describing: legacyComparison.drawRoute))")
+    }
+    guard sqlite3_open(databaseURL.path, &handle) == SQLITE_OK,
+          sqlite3_exec(handle, "UPDATE history SET draw_route = '\(parent.drawRoute ?? "stages")' WHERE id = '\(parent.id)'", nil, nil, nil) == SQLITE_OK else {
+        throw CheckFailure.message("Could not restore the draw route of the fixture work")
+    }
+    sqlite3_close(handle)
 
     // Reopened edits retain saved drawing settings but use current plugin preferences.
     var next = settings

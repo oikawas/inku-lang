@@ -1233,8 +1233,9 @@ private fun DdlVocabularyBar(
 ) {
     val uiLanguage = LocalUiLanguage.current
     var activePreview by remember(uiLanguage, ddlLanguage) { mutableStateOf<SaijikiPreview?>(null) }
+    val generatedPreviews by rememberSaijikiPreviewEntries()
     fun selectPreview(group: SaijikiGroup, word: String) {
-        activePreview = previewForSaijikiWord(group, word, uiLanguage, ddlLanguage)
+        activePreview = previewForSaijikiWord(group, word, uiLanguage, ddlLanguage, generatedPreviews)
     }
     val alternativeTokens = remember(selectedWord) {
         selectedWord?.let { selected ->
@@ -1340,12 +1341,12 @@ private fun DdlVocabularyBar(
     }
 }
 
-private fun previewForSaijikiWord(group: SaijikiGroup, word: String, uiLanguage: UiLanguage, ddlLanguage: String): SaijikiPreview {
+private fun previewForSaijikiWord(group: SaijikiGroup, word: String, uiLanguage: UiLanguage, ddlLanguage: String, generated: Map<String, PreviewEntry>): SaijikiPreview {
     val category = SaijikiGenerated.CATEGORIES.firstOrNull { it.key == group.key }
     val index = category?.wordsJa?.indexOf(word)?.takeIf { it >= 0 }
         ?: category?.wordsEn?.indexOf(word)?.takeIf { it >= 0 } ?: -1
     val canonical = category?.wordsJa?.getOrNull(index) ?: word
-    return saijikiPreview(group.key, canonical, word, uiLanguage, ddlLanguage)
+    return saijikiPreview(group.key, canonical, word, uiLanguage, ddlLanguage, generated)
 }
 
 @Composable
@@ -1915,6 +1916,7 @@ private fun SaijikiPanel(state: InkuUiState, viewModel: InkuViewModel) {
     val ddlLanguage = InstructionLanguages.ofDdl(state.ddl, state.selectedHistory?.normalizedDdl,
         state.selectedHistory?.instructionLangResolved, uiLanguage.code)
     var activePreview by remember(uiLanguage, ddlLanguage) { mutableStateOf<SaijikiPreview?>(null) }
+    val generatedPreviews by rememberSaijikiPreviewEntries()
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = RoundedCornerShape(Dimens.radiusCard),
@@ -1929,7 +1931,7 @@ private fun SaijikiPanel(state: InkuUiState, viewModel: InkuViewModel) {
                     WrapRow(horizontal = Dimens.spaceM, vertical = Dimens.spaceM) {
                         group.words.forEach { word ->
                             MiniPill(word, onClick = {
-                                activePreview = previewForSaijikiWord(group, word, uiLanguage, ddlLanguage)
+                                activePreview = previewForSaijikiWord(group, word, uiLanguage, ddlLanguage, generatedPreviews)
                                 viewModel.insertDdlWord(word)
                             })
                         }

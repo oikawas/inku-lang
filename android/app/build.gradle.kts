@@ -97,7 +97,17 @@ val syncShareCardFont = tasks.register<Sync>("syncShareCardFont") {
         include("NotoSerifJP-Variable.ttf", "OFL.txt", "FONT-PROVENANCE.md")
     }
 }
+// The saijiki's drawn previews are generated in core; the app and its tests read this copy.
+val saijikiPreviewsSource = rootProject.file("../core/crates/inku-app-logic/data/saijiki-previews.generated.json")
+val saijikiPreviewAssets = layout.buildDirectory.dir("generated/saijikiPreviewAssets")
+val syncSaijikiPreviews = tasks.register<Sync>("syncSaijikiPreviews") {
+    into(saijikiPreviewAssets.map { it.dir("saijiki-previews") })
+    from(saijikiPreviewsSource)
+}
 tasks.withType<Test>().configureEach {
+    dependsOn(syncSaijikiPreviews)
+    systemProperty("inku.saijikiPreviews", saijikiPreviewsSource.absolutePath)
+    inputs.file(saijikiPreviewsSource)
     dependsOn(syncShareCardFont)
     systemProperty("inku.shareCardFontDir", shareCardFontAssets.get().dir("sharecard-font").asFile.absolutePath)
     systemProperty("inku.shareCardFontSourceDir", shareCardFontSource.absolutePath)
@@ -228,6 +238,7 @@ android {
     sourceSets.getByName("main") {
         assets.srcDir(ddl3dViewerAssets)
         assets.srcDir(shareCardFontAssets)
+        assets.srcDir(saijikiPreviewAssets)
         jniLibs.srcDir(rustGeneratedJniLibsDirectory)
     }
 
@@ -240,7 +251,7 @@ android {
     }
 }
 
-tasks.named("preBuild") { dependsOn(syncDdl3dViewer, syncShareCardFont) }
+tasks.named("preBuild") { dependsOn(syncDdl3dViewer, syncShareCardFont, syncSaijikiPreviews) }
 
 val rustNdkDirectory = androidComponents.sdkComponents.ndkDirectory
 val rustLibrary = rustTargetDirectory.map {

@@ -159,9 +159,6 @@ object Dimens {
     /** 248dp. The vocabulary bar's ceiling. */
     val vocabularyBarMaxHeight: Dp = 248.dp
 
-    /** 92dp. The drawn sample above a tapped word's effect. */
-    val vocabularyPreviewImageHeight: Dp = 92.dp
-
     /** 252dp. The preview inside the demo panel. */
     val demoPreviewMaxHeight: Dp = 252.dp
 

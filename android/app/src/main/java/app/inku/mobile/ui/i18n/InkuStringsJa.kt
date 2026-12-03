@@ -245,7 +245,7 @@ object InkuStringsJa : InkuStrings {
         "compiler_diagnostics" -> "確認または修正が必要な箇所があります"
         "host_commit_failed" -> "作品の保存を完了できませんでした"
         "compiler_boundary_failed" -> "DDLを楽譜へ変換できませんでした"
-        "svg_output_too_large" -> "描いたSVGが設定上限を超えたため、この作品は保存されませんでした"
+        "svg_output_too_large" -> "生成したSVGがサイズ上限を超えたため、作品は自動保存されません"
         "image_ddl_failed" -> "写真から指示書を書けませんでした"
         "image_ddl_undrawable" -> "写真から書いた指示書では何も描けませんでした"
         "description_ddl_problems", "description_ddl_failed" -> "記述から指示書を書けませんでした"

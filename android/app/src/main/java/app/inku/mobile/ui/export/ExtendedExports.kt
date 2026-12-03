@@ -7,12 +7,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
-import android.graphics.RectF
-import android.graphics.Typeface
 import androidx.core.content.FileProvider
 import app.inku.mobile.data.db.HistoryItemEntity
-import app.inku.mobile.data.db.renderingCatalogId
-import app.inku.mobile.data.model.ColorCatalogs
 import app.inku.mobile.render.RustArtworkRasterizer
 import java.io.File
 import kotlin.math.ceil
@@ -44,56 +40,14 @@ internal fun computeContactSheetLayout(itemCount: Int, cellPx: Int = 360, margin
 }
 
 internal suspend fun shareWorkCardPng(context: Context, item: HistoryItemEntity) {
+    // Everything here runs on Dispatchers.IO: the font is written out to filesDir
+    // and the card is drawn off the main thread.
     val file = withContext(Dispatchers.IO) {
-        val artwork = RustArtworkRasterizer().rasterize(item.displaySvg, targetHeight = 1080)
-        try {
-            val pad = 64
-            val footerHeight = 240
-            val cardW = artwork.width + pad * 2
-            val cardH = artwork.height + pad * 2 + footerHeight
-            val card = Bitmap.createBitmap(cardW, cardH, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(card)
-            canvas.drawColor(Color.rgb(248, 246, 241))
-
-            // Subtle frame around artwork
-            val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(218, 214, 206)
-                style = Paint.Style.STROKE
-                strokeWidth = 2f
-            }
-            val artRect = RectF(pad.toFloat(), pad.toFloat(), (pad + artwork.width).toFloat(), (pad + artwork.height).toFloat())
-            canvas.drawBitmap(artwork, null, artRect, Paint(Paint.FILTER_BITMAP_FLAG))
-            canvas.drawRect(artRect, framePaint)
-
-            val captionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(34, 34, 34)
-                textSize = 34f
-                typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
-            }
-            val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(110, 110, 110)
-                textSize = 24f
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-            }
-
-            val caption = item.originalInput.trim().replace("\n", " ").take(48)
-            val textY = artRect.bottom + 76f
-            if (caption.isNotEmpty()) {
-                canvas.drawText(caption, pad.toFloat(), textY, captionPaint)
-            }
-            val catalogName = ColorCatalogs.all.firstOrNull { it.id == item.renderingCatalogId }?.name ?: item.renderingCatalogId
-            val hashLabel = if (item.renderHash != null) "F${item.renderHashShort}  ·  " else ""
-            val metaLine = "${hashLabel}${catalogName}  ·  inku"
-            canvas.drawText(metaLine, pad.toFloat(), artRect.bottom + 146f, metaPaint)
-
-            val outDir = File(context.cacheDir, "exports").apply { mkdirs() }
-            val outFile = File(outDir, "inku-card-${item.renderHashShort.ifBlank { item.id.take(8) }}.png")
-            outFile.outputStream().use { card.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            card.recycle()
-            outFile
-        } finally {
-            artwork.recycle()
-        }
+        val card = composeShareCardSvg(item.displaySvg, shareCardHeadnote(item), seal = true)
+        val font = ensureShareCardFont(context)
+        val png = rasterizeShareCard(card, listOf(font.absolutePath)).toPngBytes()
+        val outDir = File(context.cacheDir, "exports").apply { mkdirs() }
+        File(outDir, "inku-card-${item.renderHashShort.ifBlank { item.id.take(8) }}.png").also { it.writeBytes(png) }
     }
     sharePngFile(context, file, "inku share card")
 }

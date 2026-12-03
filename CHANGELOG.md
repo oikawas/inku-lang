@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Android: the share card now takes the Server's form: the headnote wraps over several lines in Noto Serif JP, an "inku" seal sits at the lower right, and the old one-line footer (hash, colour catalogue name) is gone. The font is now bundled, so the app package is about 13.5 MB larger.
+
 - Android: the notice for a saved render refused at the SVG size limit now reads as the Web does, and a bad SVG limit setting gets its own sentence. The authority-transition check on save, the used-amount and sent-prompt records, the refinement metadata, the PNG capture date and the model recommendation tiers are now read from the shared core instead of Android's own copies; the screen-ratio display reads only the new `render_canvas_aspect_id` field.
 
 - macOS and iPhone: a saved work edited with "read and draw" now records that route and the chosen composition in the child, instead of recording `stages`.

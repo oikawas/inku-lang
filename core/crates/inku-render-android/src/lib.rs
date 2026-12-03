@@ -14,7 +14,7 @@ use std::ptr::null_mut;
 use inku_render::types::RenderRequest;
 use inku_svg_raster::RasterOptions;
 use jni::JNIEnv;
-use jni::objects::{JObject, JString, JValue};
+use jni::objects::{JObject, JObjectArray, JString, JValue};
 use jni::sys::{jlong, jobject, jstring};
 
 const RENDER_OUTPUT_CLASS: &str = "app/inku/mobile/render/NativeRenderOutput";
@@ -228,6 +228,125 @@ fn render_java_request(
     })
 }
 
+fn raster_output_object(
+    env: &mut JNIEnv<'_>,
+    output: &inku_svg_raster::RasterOutput,
+) -> Result<jobject, BindingError> {
+    let pixel_format = env.new_string(output.pixel_format).map_err(|error| {
+        BindingError::state(format!(
+            "pixel format Java string allocation failed: {error}"
+        ))
+    })?;
+    let pixels = env.byte_array_from_slice(&output.pixels).map_err(|error| {
+        BindingError::state(format!("pixel byte array allocation failed: {error}"))
+    })?;
+    let pixel_format_object = JObject::from(pixel_format);
+    let pixels_object = JObject::from(pixels);
+    env.new_object(
+        RASTER_OUTPUT_CLASS,
+        RASTER_OUTPUT_SIGNATURE,
+        &[
+            JValue::Int(output.width as i32),
+            JValue::Int(output.height as i32),
+            JValue::Int(output.stride as i32),
+            JValue::Object(&pixel_format_object),
+            JValue::Object(&pixels_object),
+        ],
+    )
+    .map(JObject::into_raw)
+    .map_err(|error| {
+        BindingError::state(format!("NativeRasterOutput construction failed: {error}"))
+    })
+}
+
+type FontCacheKey = Vec<(String, u64, std::time::SystemTime)>;
+
+/// One prepared font database per font-file set, reused while the files are
+/// unchanged (the Server's `font_database` cache, by path, size and mtime).
+fn cached_fonts(
+    font_files: &[String],
+) -> Result<std::sync::Arc<inku_svg_raster::PreparedFonts>, BindingError> {
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex, OnceLock};
+
+    type FontCache = HashMap<FontCacheKey, Arc<inku_svg_raster::PreparedFonts>>;
+    static CACHE: OnceLock<Mutex<FontCache>> = OnceLock::new();
+
+    let mut key = Vec::with_capacity(font_files.len());
+    for path in font_files {
+        let (size, modified) = std::fs::metadata(path)
+            .and_then(|metadata| Ok((metadata.len(), metadata.modified()?)))
+            .map_err(|error| BindingError::invalid(format!("font file {path}: {error}")))?;
+        key.push((path.clone(), size, modified));
+    }
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(found) = cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get(&key)
+    {
+        return Ok(Arc::clone(found));
+    }
+    let fonts = Arc::new(
+        inku_svg_raster::prepare_fonts(font_files)
+            .map_err(|error| BindingError::invalid(format!("font preparation failed: {error}")))?,
+    );
+    cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(key, Arc::clone(&fonts));
+    Ok(fonts)
+}
+
+fn java_string_array(
+    env: &mut JNIEnv<'_>,
+    array: &JObjectArray<'_>,
+) -> Result<Vec<String>, BindingError> {
+    let length = env
+        .get_array_length(array)
+        .map_err(|error| BindingError::invalid(format!("invalid font path array: {error}")))?;
+    let mut paths = Vec::with_capacity(length.max(0) as usize);
+    for index in 0..length {
+        let element = env
+            .get_object_array_element(array, index)
+            .map_err(|error| BindingError::invalid(format!("invalid font path: {error}")))?;
+        paths.push(java_string(env, JString::from(element))?);
+    }
+    Ok(paths)
+}
+
+/// Rasterize with text drawn from the named font files only (no system fonts).
+fn rasterize_with_font_files(
+    svg: &str,
+    options: RasterOptions,
+    font_files: &[String],
+) -> Result<inku_svg_raster::RasterOutput, BindingError> {
+    let fonts = cached_fonts(font_files)?;
+    inku_svg_raster::prepare_scene_with_fonts(svg, &fonts)
+        .and_then(|scene| scene.rasterize(options))
+        .map_err(|error| BindingError::invalid(format!("rasterize failed: {error}")))
+}
+
+/// Rasterize one SVG artifact with text drawn from the named font files only.
+#[unsafe(no_mangle)]
+#[allow(non_snake_case)]
+pub extern "system" fn Java_app_inku_mobile_render_NativeRenderBridge_rasterizeWithFonts(
+    env: JNIEnv<'_>,
+    _receiver: JObject<'_>,
+    svg: JString<'_>,
+    raster_options_json: JString<'_>,
+    font_paths: JObjectArray<'_>,
+) -> jobject {
+    jni_boundary(env, null_mut(), |env| {
+        let svg = java_string(env, svg)?;
+        let raster_options_json = java_string(env, raster_options_json)?;
+        let options = parse_raster_options(&raster_options_json)?;
+        let font_files = java_string_array(env, &font_paths)?;
+        let output = rasterize_with_font_files(&svg, options, &font_files)?;
+        raster_output_object(env, &output)
+    })
+}
+
 /// Rasterize one immutable SVG artifact into one explicit raw-pixel result.
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
@@ -244,31 +363,7 @@ pub extern "system" fn Java_app_inku_mobile_render_NativeRenderBridge_rasterize(
         let output = inku_svg_raster::rasterize(&svg, options)
             .map_err(|error| BindingError::invalid(format!("rasterize failed: {error}")))?;
 
-        let pixel_format = env.new_string(output.pixel_format).map_err(|error| {
-            BindingError::state(format!(
-                "pixel format Java string allocation failed: {error}"
-            ))
-        })?;
-        let pixels = env.byte_array_from_slice(&output.pixels).map_err(|error| {
-            BindingError::state(format!("pixel byte array allocation failed: {error}"))
-        })?;
-        let pixel_format_object = JObject::from(pixel_format);
-        let pixels_object = JObject::from(pixels);
-        env.new_object(
-            RASTER_OUTPUT_CLASS,
-            RASTER_OUTPUT_SIGNATURE,
-            &[
-                JValue::Int(output.width as i32),
-                JValue::Int(output.height as i32),
-                JValue::Int(output.stride as i32),
-                JValue::Object(&pixel_format_object),
-                JValue::Object(&pixels_object),
-            ],
-        )
-        .map(JObject::into_raw)
-        .map_err(|error| {
-            BindingError::state(format!("NativeRasterOutput construction failed: {error}"))
-        })
+        raster_output_object(env, &output)
     })
 }
 
@@ -295,6 +390,30 @@ pub extern "system" fn Java_app_inku_mobile_render_NativeRenderBridge_rasterizeB
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn noto_serif() -> String {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../server/src/inku_server/fonts/NotoSerifJP-Variable.ttf")
+            .to_string_lossy()
+            .into_owned()
+    }
+
+    #[test]
+    fn font_files_draw_text_that_the_fontless_raster_leaves_out() {
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="80"><text x="4" y="55" font-size="36" font-family="Noto Serif JP">文字 Hello</text></svg>"#;
+        let options = || RasterOptions {
+            target_width: None,
+            target_height: Some(80),
+        };
+        let fonts = [noto_serif()];
+        let with = rasterize_with_font_files(svg, options(), &fonts).expect("with fonts");
+        let again = rasterize_with_font_files(svg, options(), &fonts).expect("cached fonts");
+        let without = inku_svg_raster::rasterize(svg, options()).expect("without fonts");
+        assert!(with.pixels.iter().any(|byte| *byte != 0));
+        assert_eq!(with.pixels, again.pixels);
+        assert!(without.pixels.iter().all(|byte| *byte == 0));
+        assert!(rasterize_with_font_files(svg, options(), &["/no/such.ttf".into()]).is_err());
+    }
 
     fn request_json(render_seed: &str, composition_seed: &str) -> String {
         format!(

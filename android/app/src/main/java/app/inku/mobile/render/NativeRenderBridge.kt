@@ -25,6 +25,9 @@ interface RenderBridge {
     fun render(requestJson: String): NativeRenderOutput
     fun renderWithSvgLimit(requestJson: String, maxSvgBytes: Long): NativeRenderOutput = render(requestJson)
     fun rasterize(svg: String, rasterOptionsJson: String): NativeRasterOutput
+    /** Text is drawn from the named font files only; the files are read once per path set. */
+    fun rasterizeWithFonts(svg: String, rasterOptionsJson: String, fontPaths: Array<String>): NativeRasterOutput =
+        error("Font rasterization is unavailable on this bridge")
     fun rasterizeBitmap(svg: String, rasterOptionsJson: String): Bitmap =
         error("Bitmap rasterization is unavailable on this bridge")
 }
@@ -46,6 +49,7 @@ object NativeRenderBridge : RenderBridge {
     external override fun render(requestJson: String): NativeRenderOutput
     external override fun renderWithSvgLimit(requestJson: String, maxSvgBytes: Long): NativeRenderOutput
     external override fun rasterize(svg: String, rasterOptionsJson: String): NativeRasterOutput
+    external override fun rasterizeWithFonts(svg: String, rasterOptionsJson: String, fontPaths: Array<String>): NativeRasterOutput
     external override fun rasterizeBitmap(svg: String, rasterOptionsJson: String): Bitmap
 
     private const val LIBRARY_NAME = "inku_render_android"

@@ -40,4 +40,24 @@ class ExtendedExportsTest {
         assertTrue(appSource.contains("onExportShareCard"))
         assertTrue(appSource.contains("clipboardImageHeight"))
     }
+
+    @Test
+    fun headnoteIsSourceTextWhenNotEmptyOtherwiseOriginalInputUntrimmed() {
+        assertEquals(" src \n", shareCardHeadnote(" src \n", "orig"))
+        assertEquals(" orig ", shareCardHeadnote("", " orig "))
+        assertEquals(" orig ", shareCardHeadnote(null, " orig "))
+        assertEquals(" ", shareCardHeadnote(" ", "orig"))
+    }
+
+    @Test
+    fun shareCardIsComposedByTheCoreAndDrawnWithBundledFontNotByCanvas() {
+        val source = File("src/main/java/app/inku/mobile/ui/export/ExtendedExports.kt").readText()
+        val start = source.indexOf("internal suspend fun shareWorkCardPng")
+        val body = source.substring(start, source.indexOf("internal suspend fun shareContactSheetPng"))
+        assertTrue(body.contains("composeShareCardSvg(item.displaySvg, shareCardHeadnote(item), seal = true)"))
+        assertTrue(body.contains("ensureShareCardFont(context)"))
+        assertTrue(body.contains("Dispatchers.IO"))
+        assertTrue(!body.contains("Canvas"))
+        assertTrue(body.contains("inku-card-"))
+    }
 }

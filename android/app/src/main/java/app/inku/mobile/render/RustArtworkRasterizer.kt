@@ -28,6 +28,19 @@ class RustArtworkRasterizer(
         return bridge.rasterize(svg, optionsJson(targetWidth, targetHeight)).also(::validateRasterOutput)
     }
 
+    /** Raw raster whose text uses only the named font files (the share card's Noto Serif JP). */
+    fun rasterizeRawWithFonts(
+        svg: String,
+        fontPaths: List<String>,
+        targetWidth: Int? = null,
+        targetHeight: Int? = null,
+    ): NativeRasterOutput {
+        validateRequest(svg, targetWidth, targetHeight)
+        bridge.requireCompatibleNativePackage()
+        return bridge.rasterizeWithFonts(svg, optionsJson(targetWidth, targetHeight), fontPaths.toTypedArray())
+            .also(::validateRasterOutput)
+    }
+
     companion object {
         internal const val PIXEL_FORMAT_RGBA8_PREMULTIPLIED = "rgba8-premultiplied"
 

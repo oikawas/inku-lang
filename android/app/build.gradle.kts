@@ -87,7 +87,20 @@ val syncDdl3dViewer = tasks.register<Sync>("syncDdl3dViewer") {
         from(rootProject.file("../web/static/experimental/ddl-3d/$build")) { into(build) }
     }
 }
+// Noto Serif JP for the share card is the Apple package's file, copied at build
+// time and never committed a third time (the Server holds the other copy).
+val shareCardFontSource = rootProject.file("../apple/Packages/InkuExport/Sources/InkuExport/Resources")
+val shareCardFontAssets = layout.buildDirectory.dir("generated/shareCardFontAssets")
+val syncShareCardFont = tasks.register<Sync>("syncShareCardFont") {
+    into(shareCardFontAssets.map { it.dir("sharecard-font") })
+    from(shareCardFontSource) {
+        include("NotoSerifJP-Variable.ttf", "OFL.txt", "FONT-PROVENANCE.md")
+    }
+}
 tasks.withType<Test>().configureEach {
+    dependsOn(syncShareCardFont)
+    systemProperty("inku.shareCardFontDir", shareCardFontAssets.get().dir("sharecard-font").asFile.absolutePath)
+    systemProperty("inku.shareCardFontSourceDir", shareCardFontSource.absolutePath)
     // The 3D copy is compared with the Web registration it follows.
     dependsOn(syncDdl3dViewer)
     systemProperty("inku.ddl3dCopy", ddl3dViewerAssets.get().dir("ddl3d").asFile.absolutePath)
@@ -108,6 +121,8 @@ tasks.withType<Test>().configureEach {
         "inku.refinementMetadataCases" to "refinement-metadata-cases.json",
         "inku.renderRefusalCodes" to "render-refusal-codes.json",
         "inku.pngCaptureDateCases" to "png-capture-date.json",
+        "inku.cardSvgCases" to "card-svg-cases.json",
+        "inku.cardHeadnoteWrapCases" to "card-headnote-wrap.json",
     ).map { (property, name) -> property to rootProject.file("../fixtures/$name") }
     sharedFixtures.forEach { (property, file) -> systemProperty(property, file.absolutePath) }
     inputs.files(sharedFixtures.map { it.second })
@@ -198,6 +213,11 @@ android {
         jvmToolchain(21)
     }
 
+    // The share card font is read by length (openFd) before it is written out.
+    androidResources {
+        noCompress += "ttf"
+    }
+
     // MigrationTestHelper reads the exported schemas from the test APK's assets.
     sourceSets.getByName("androidTest") {
         assets.srcDir("$projectDir/schemas")
@@ -207,6 +227,7 @@ android {
     }
     sourceSets.getByName("main") {
         assets.srcDir(ddl3dViewerAssets)
+        assets.srcDir(shareCardFontAssets)
         jniLibs.srcDir(rustGeneratedJniLibsDirectory)
     }
 
@@ -219,7 +240,7 @@ android {
     }
 }
 
-tasks.named("preBuild") { dependsOn(syncDdl3dViewer) }
+tasks.named("preBuild") { dependsOn(syncDdl3dViewer, syncShareCardFont) }
 
 val rustNdkDirectory = androidComponents.sdkComponents.ndkDirectory
 val rustLibrary = rustTargetDirectory.map {

@@ -62,7 +62,9 @@ enum SavedPresentation {
 
     static func promptStage(for record: ExactJSON) -> String? {
         guard let action = record["action"].string else { return nil }
-        return ProviderWire.effectInfo(tag: action, promptID: record["prompt"]["prompt_id"].string)?["prompt_stage"].string
+        let send: ExactJSON = .object(["tag": .string(action), "identity": record["identity"], "payload": .object(["prompt": record["prompt"]])])
+        return PromptRecordPolicy.answer(send)?["stage"].string
+            ?? ProviderWire.effectInfo(tag: action, promptID: record["prompt"]["prompt_id"].string)?["prompt_stage"].string
     }
 
     static func replay(context: ExactJSON, rendered: ExactJSON) throws -> ExactJSON {

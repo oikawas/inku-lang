@@ -1241,7 +1241,7 @@ private actor ExecutionDriver {
                         // Persist the send claim before starting transport; restore can never infer a safe resend.
                         var claimed = state; claimed.pendingProviderAction = action.data
                         var prompts = (try claimed.prompts.map { try ExactJSON(data: $0).array } ?? nil) ?? []
-                        prompts.append(.object(["action": action["tag"], "identity": action["identity"], "prompt": action["payload"]["prompt"]]))
+                        prompts.append(PromptRecordPolicy.record(action))
                         claimed.prompts = ExactJSON.array(prompts).data
                         let record = try await database.compareAndSwapExecution(id: executionID(), expectedRevision: databaseRevision, snapshot: encoded(claimed))
                         state = claimed; databaseRevision = record.revision

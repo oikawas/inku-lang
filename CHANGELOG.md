@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- macOS and iPhone: nine reasons for refusing a saved drawing now use the same messages as the Web instead of English codes. The iPhone's drawing preparation guide uses the shared core to decide what is missing; when both the key and the selected model are missing, it first says the model is not listed. Refinement children record the catalogs before and after the change and the models compared. Saved-work transition checks, which parts of sent prompts are retained, PNG capture dates, and the three recommendation tiers now use the shared core instead of Swift copies. The Web text reference (ui-reference.json) was regenerated from v2.15.469.
+
 - macOS and iPhone: a saved work edited with "read and draw" now records that route and the chosen composition in the child, instead of recording `stages`.
 
 - macOS and iPhone: works read and drawn before the route was recorded now have their route filled in the local database (database version 15; a backup is made before the migration).

@@ -192,8 +192,8 @@
     "seed": 6902696091315721
   },
   "緑": {
-    "example_ja": "緑のごく大きな点を散らす。",
-    "example_en": "Scatter very large green points.",
+    "example_ja": "緑の大きな円を置く。",
+    "example_en": "Place a large green circle.",
     "view": "crop",
     "seed": 6902696091315722
   },
@@ -498,50 +498,50 @@
     "seed": 6902696091315772
   },
   "濃い": {
-    "example_ja": "左端に、鉛筆の程よい点描の大きな四角を置く。右端に、鉛筆の濃い点描の大きな四角を置く。",
-    "example_en": "Place a large moderate stipple pencil square at the left edge. Place a large dense stipple pencil square at the right edge.",
+    "example_ja": "画面の横0.25、縦0.5の位置に、鉛筆の程よい点描の大きな四角を置く。画面の横0.75、縦0.5の位置に、鉛筆の濃い点描の大きな四角を置く。",
+    "example_en": "Place a large moderate stipple pencil square at horizontal 0.25, vertical 0.5. Place a large dense stipple pencil square at horizontal 0.75, vertical 0.5.",
     "view": "crop",
     "seed": 6902696091315773
   },
   "程よい": {
-    "example_ja": "左端に、鉛筆の薄い点描の大きな四角を置く。右端に、鉛筆の程よい点描の大きな四角を置く。",
-    "example_en": "Place a large faint stipple pencil square at the left edge. Place a large moderate stipple pencil square at the right edge.",
+    "example_ja": "画面の横0.25、縦0.5の位置に、鉛筆の薄い点描の大きな四角を置く。画面の横0.75、縦0.5の位置に、鉛筆の程よい点描の大きな四角を置く。",
+    "example_en": "Place a large faint stipple pencil square at horizontal 0.25, vertical 0.5. Place a large moderate stipple pencil square at horizontal 0.75, vertical 0.5.",
     "view": "crop",
     "seed": 6902696091315774
   },
   "薄い": {
-    "example_ja": "左端に、鉛筆の程よい点描の大きな四角を置く。右端に、鉛筆の薄い点描の大きな四角を置く。",
-    "example_en": "Place a large moderate stipple pencil square at the left edge. Place a large faint stipple pencil square at the right edge.",
+    "example_ja": "画面の横0.25、縦0.5の位置に、鉛筆の程よい点描の大きな四角を置く。画面の横0.75、縦0.5の位置に、鉛筆の薄い点描の大きな四角を置く。",
+    "example_en": "Place a large moderate stipple pencil square at horizontal 0.25, vertical 0.5. Place a large faint stipple pencil square at horizontal 0.75, vertical 0.5.",
     "view": "crop",
     "seed": 6902696091315775
   },
   "細かい": {
-    "example_ja": "左端に、ペンの点描の大きな四角を置く。右端に、ペンの細かい点描の大きな四角を置く。",
-    "example_en": "Place a large pen stipple square at the left edge. Place a large pen fine-grained stipple square at the right edge.",
+    "example_ja": "画面の横0.25、縦0.5の位置に、ペンの点描の大きな四角を置く。画面の横0.75、縦0.5の位置に、ペンの細かい点描の大きな四角を置く。",
+    "example_en": "Place a large pen stipple square at horizontal 0.25, vertical 0.5. Place a large pen fine-grained stipple square at horizontal 0.75, vertical 0.5.",
     "view": "crop",
     "seed": 6902696091315776
   },
   "粗い": {
-    "example_ja": "左端に、ペンの点描の大きな四角を置く。右端に、ペンの粗い点描の大きな四角を置く。",
-    "example_en": "Place a large pen stipple square at the left edge. Place a large pen coarse-grained stipple square at the right edge.",
+    "example_ja": "画面の横0.25、縦0.5の位置に、ペンの点描の大きな四角を置く。画面の横0.75、縦0.5の位置に、ペンの粗い点描の大きな四角を置く。",
+    "example_en": "Place a large pen stipple square at horizontal 0.25, vertical 0.5. Place a large pen coarse-grained stipple square at horizontal 0.75, vertical 0.5.",
     "view": "crop",
     "seed": 6902696091315777
   },
   "密な": {
-    "example_ja": "左端に、ペンの点描の大きな四角を置く。右端に、ペンの密な点描の大きな四角を置く。",
-    "example_en": "Place a large pen stipple square at the left edge. Place a large pen packed stipple square at the right edge.",
+    "example_ja": "画面の横0.25、縦0.5の位置に、ペンの点描の大きな四角を置く。画面の横0.75、縦0.5の位置に、ペンの密な点描の大きな四角を置く。",
+    "example_en": "Place a large pen stipple square at horizontal 0.25, vertical 0.5. Place a large pen packed stipple square at horizontal 0.75, vertical 0.5.",
     "view": "crop",
     "seed": 6902696091315778
   },
   "疎な": {
-    "example_ja": "左端に、ペンの点描の大きな四角を置く。右端に、ペンの疎な点描の大きな四角を置く。",
-    "example_en": "Place a large pen stipple square at the left edge. Place a large pen sparse stipple square at the right edge.",
+    "example_ja": "画面の横0.25、縦0.5の位置に、ペンの点描の大きな四角を置く。画面の横0.75、縦0.5の位置に、ペンの疎な点描の大きな四角を置く。",
+    "example_en": "Place a large pen stipple square at horizontal 0.25, vertical 0.5. Place a large pen sparse stipple square at horizontal 0.75, vertical 0.5.",
     "view": "crop",
     "seed": 6902696091315779
   },
   "下塗り": {
-    "example_ja": "左端に、ペンの点描の大きな四角を置く。右端に、ペンの下塗り点描の大きな四角を置く。",
-    "example_en": "Place a large pen stipple square at the left edge. Place a large pen underpainted stipple square at the right edge.",
+    "example_ja": "画面の横0.25、縦0.5の位置に、ペンの点描の大きな四角を置く。画面の横0.75、縦0.5の位置に、ペンの下塗り点描の大きな四角を置く。",
+    "example_en": "Place a large pen stipple square at horizontal 0.25, vertical 0.5. Place a large pen underpainted stipple square at horizontal 0.75, vertical 0.5.",
     "view": "crop",
     "seed": 6902696091315780
   },

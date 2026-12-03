@@ -4,6 +4,7 @@
 	import { pluginDisplayName } from '$lib/plugin-names';
 	import { instructionLangOf, type ResolvedInstructionLang } from '$lib/instructionLang';
 	import type { PluginEntry } from '$lib/features/ddl-editor/types';
+	import { loadSaijikiPreviews } from '$lib/saijiki-preview-loader';
 
 	type SaijikiPreview = {
 		categoryKey: string;
@@ -49,6 +50,11 @@
 	function preview(categoryKey: string, canonical: string, word: string): SaijikiPreview {
 		const result = previewForWord(categoryKey, canonical, word, wordLang);
 		return { ...result, effect: saijikiDescription(categoryKey, canonical, getLang() === 'ja') };
+	}
+	async function showPreview(categoryKey: string, canonical: string, word: string): Promise<void> {
+		activePreview = preview(categoryKey, canonical, word);
+		await loadSaijikiPreviews();
+		if (activePreview?.categoryKey === categoryKey && activePreview.canonicalWord === canonical) activePreview = preview(categoryKey, canonical, word);
 	}
 
 	function selectWord(word: string, preview: SaijikiPreview): void {
@@ -125,9 +131,9 @@
 							<button
 								class="saijiki-chip"
 								onpointerdown={(e) => e.preventDefault()}
-								onclick={() => selectWord(word, preview(cat.key, canonicalWord, word))}
-								onpointerenter={() => (activePreview = preview(cat.key, canonicalWord, word))}
-								onfocus={() => (activePreview = preview(cat.key, canonicalWord, word))}
+								onclick={() => { selectWord(word, preview(cat.key, canonicalWord, word)); void showPreview(cat.key, canonicalWord, word); }}
+								onpointerenter={() => { void showPreview(cat.key, canonicalWord, word); }}
+								onfocus={() => { void showPreview(cat.key, canonicalWord, word); }}
 							>{word}</button>
 						{/each}
 					</div>
@@ -227,6 +233,7 @@
 		height: 100%;
 		object-fit: contain;
 	}
+	.saijiki-preview-art:has(:global(svg)) { background: #fffdf8; }
 	.saijiki-preview-copy {
 		display: flex;
 		flex-direction: column;

@@ -18,7 +18,8 @@
 	import { ddlWorkKey } from '$lib/features/ddl-editor/work-key';
 	import { pluginDisplayName } from '$lib/plugin-names';
 	import { hydrateSaijiki, hydrateSaijikiEn, hydrateSaijikiBundles, type SaijikiBundle } from '$lib/saijiki';
-	import { SURFACE_PREVIEWS, HANDLING_PREVIEWS, FINENESS_PREVIEWS, UNDERLAYER_PREVIEWS, localizePreview, shapeSvg, type PreviewEntry } from '$lib/saijiki-surface';
+	import { localizePreview } from '$lib/saijiki-surface';
+	import { saijikiPreviewEntry } from '$lib/saijiki-preview-loader';
 	import { instructionLangOf, resolveInstructionLang, type ResolvedInstructionLang } from '$lib/instructionLang';
 	import AppRail from '$lib/components/AppRail.svelte';
 	import AuthPanel from '$lib/components/AuthPanel.svelte';
@@ -288,127 +289,9 @@
 		// The effect is prose for the reader and the example is a fragment of
 		// DDL, so the two do not follow the same language when the DDL is not in
 		// the UI's -- see localizePreview.
-		const localized = (entry: PreviewEntry) => ({
-			...localizePreview(entry, { uiLang, wordLang }),
-			svg: entry.svg,
-		});
-		const lineSvg = (attrs = '', strokeWidth = 5, lineCap = 'round', stroke = '#2b2b2b') => `<svg viewBox="0 0 180 92" aria-hidden="true"><rect width="180" height="92" rx="6" fill="#fffdf8"/><path d="M22 56 C56 26 95 76 158 38" fill="none" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linecap="${lineCap}" ${attrs}/></svg>`;
-		const touchSvg = (kind: string) => {
-			const paths: Record<string, string> = {
-				silverpoint: '<path d="M22 54 C58 37 106 58 158 39" fill="none" stroke="#2b2b2b" stroke-width="1.2" stroke-linecap="round" opacity="0.72"/>',
-				pencil: '<path d="M22 54 C58 37 106 58 158 39" fill="none" stroke="#2b2b2b" stroke-width="2.4" opacity="0.58"/><path d="M22 56 C62 39 108 59 158 41" fill="none" stroke="#2b2b2b" stroke-width="0.8" stroke-dasharray="1 6" opacity="0.42"/><g fill="#2b2b2b" opacity="0.22"><circle cx="49" cy="48" r="1"/><circle cx="82" cy="51" r="0.8"/><circle cx="121" cy="47" r="1.1"/></g>',
-				pen: '<path d="M22 54 C58 37 106 58 158 39 L158 41 C106 60 58 39 22 55 Z" fill="#2b2b2b"/>',
-				chalk: '<path d="M22 56 C58 35 105 61 158 39" fill="none" stroke="#2b2b2b" stroke-width="7" opacity="0.38" stroke-dasharray="8 4 2 5"/><g fill="#2b2b2b" opacity="0.22"><circle cx="39" cy="53" r="1.8"/><circle cx="70" cy="47" r="1.3"/><circle cx="111" cy="51" r="1.6"/><circle cx="145" cy="43" r="1.4"/></g>',
-				oil_paint: '<path d="M20 58 C47 20 106 72 160 34 C132 62 65 56 20 58 Z" fill="#2b2b2b" opacity="0.9"/><path d="M27 56 C64 37 111 59 154 39" fill="none" stroke="#fffdf8" stroke-width="2" opacity="0.42"/><path d="M31 60 C68 44 112 63 151 45" fill="none" stroke="#8d5a42" stroke-width="1.4" opacity="0.52"/>',
-				computer: '<path d="M22 52 H34 V46 H46 V40 H58 V46 H70 V52 H82 V58 H94 V64 H106 V58 H118 V52 H130 V46 H142 V40 H158" fill="none" stroke="#2b2b2b" stroke-width="2.4" stroke-linejoin="round"/><path d="M22 36 H158 M22 68 H158" fill="none" stroke="#2b2b2b" stroke-width="0.9" stroke-dasharray="22 9" stroke-linecap="round" opacity="0.576"/>',
-				gouache: '<path d="M22 55 C54 30 108 64 158 38 C126 54 67 48 22 55 Z" fill="#2b2b2b"/><path d="M40 52 C70 42 108 57 146 42" fill="none" stroke="#fffdf8" stroke-width="1.1" opacity="0.35" stroke-dasharray="14 5 9 6"/>',
-				watercolor: '<path d="M22 57 C52 27 104 70 158 36 C130 62 66 54 22 57 Z" fill="#2b2b2b" opacity="0.3"/><path d="M64 54 C88 43 120 60 158 36 C140 55 104 61 64 54 Z" fill="#2b2b2b" opacity="0.22"/><path d="M22 57 C52 27 104 70 158 36 C130 62 66 54 22 57 Z" fill="none" stroke="#2b2b2b" stroke-width="1.8" opacity="0.5"/>',
-				oil_pastel: '<path d="M22 56 C58 35 105 61 158 39" fill="none" stroke="#2b2b2b" stroke-width="10" stroke-linecap="round" opacity="0.88"/><g fill="#fffdf8" opacity="0.75"><circle cx="31" cy="47.6" r="1"/><circle cx="44" cy="44.2" r="0.8"/><circle cx="57" cy="42.4" r="1.1"/><circle cx="73" cy="43.4" r="0.8"/><circle cx="90" cy="47.2" r="1"/><circle cx="108" cy="50.4" r="0.9"/><circle cx="126" cy="48.6" r="1.1"/><circle cx="144" cy="42.6" r="0.8"/><circle cx="36" cy="58.2" r="0.9"/><circle cx="52" cy="53.6" r="1.1"/><circle cx="68" cy="52.2" r="0.8"/><circle cx="85" cy="55.6" r="1"/><circle cx="101" cy="59.2" r="0.8"/><circle cx="118" cy="59.6" r="1.1"/><circle cx="137" cy="54.4" r="0.9"/><circle cx="152" cy="48.6" r="0.8"/></g><path d="M30 52 C62 40 104 57 150 42" fill="none" stroke="#fffdf8" stroke-width="1" opacity="0.3"/>',
-				painting_knife: '<path d="M20 50 C36 45 50 42 66 41 L68 49 C52 52 38 56 22 61 Z" fill="#2b2b2b" opacity="0.93"/><path d="M60 46 C78 46 94 48 110 51 L110 57 C94 56 78 56 61 57 Z" fill="#2b2b2b" opacity="0.84"/><path d="M104 51 C116 46 128 41 140 37 L142 43 C130 48 118 53 105 58 Z" fill="#2b2b2b" opacity="0.9"/><path d="M21 50 C36 45 50 42 66 41 M61 46 C78 46 94 48 110 51 M104 51 C116 46 128 41 140 37" fill="none" stroke="#fffdf8" stroke-width="1.2" opacity="0.6"/><path d="M140 38 L160 31 M141 40 L159 36 M141 42 L156 40" fill="none" stroke="#2b2b2b" stroke-width="1" opacity="0.6" stroke-linecap="round"/>',
-				etching: '<path d="M22 54 C58 36 106 58 158 38" fill="none" stroke="#2b2b2b" stroke-width="2.2" stroke-linecap="round"/><g fill="none" stroke="#2b2b2b" stroke-width="0.9" stroke-linecap="round" opacity="0.85"><path d="M52 66 L74 52"/><path d="M60 68 L82 54"/><path d="M68 70 L90 56"/><path d="M76 71 L98 57"/><path d="M84 72 L106 58"/><path d="M92 72 L114 58"/></g><g fill="#2b2b2b" opacity="0.6"><circle cx="118" cy="49.6" r="0.6"/><circle cx="41" cy="48.5" r="0.5"/></g>',
-			};
-			return shapeSvg(paths[kind] ?? paths.pen);
-		};
-		const angleSvg = (rotation: number, line = false) => shapeSvg(line
-			? `<g transform="rotate(${rotation} 90 46)"><path d="M42 46 H138" fill="none" stroke="#2b2b2b" stroke-width="6" stroke-linecap="round"/></g><circle cx="90" cy="46" r="2.5" fill="#c9c2b5"/>`
-			: `<g transform="rotate(${rotation} 90 46)"><rect x="58" y="29" width="64" height="34" fill="none" stroke="#2b2b2b" stroke-width="5" rx="2"/></g><circle cx="90" cy="46" r="2.5" fill="#c9c2b5"/>`);
-		const scatter = `<svg viewBox="0 0 180 92" aria-hidden="true"><rect width="180" height="92" rx="6" fill="#fffdf8"/><circle cx="42" cy="35" r="5" fill="#2b2b2b"/><circle cx="84" cy="58" r="4" fill="#2b2b2b"/><circle cx="122" cy="30" r="5" fill="#2b2b2b"/><circle cx="146" cy="65" r="3.5" fill="#2b2b2b"/><circle cx="62" cy="72" r="3.5" fill="#2b2b2b"/></svg>`;
-		const previews: Record<string, PreviewEntry> = {
-			円: { example: '中心に黒い円を置く', exampleEn: 'Place a black circle at center', svg: shapeSvg('<circle cx="90" cy="46" r="25" fill="none" stroke="#2b2b2b" stroke-width="5"/>') },
-			楕円: { example: '横長の楕円を置く', exampleEn: 'Place a wide ellipse', svg: shapeSvg('<ellipse cx="90" cy="46" rx="42" ry="22" fill="none" stroke="#2b2b2b" stroke-width="5"/>') },
-			三角: { example: '上に三角を置く', exampleEn: 'Place a triangle at the top', svg: shapeSvg('<path d="M90 20 L132 70 L48 70 Z" fill="none" stroke="#2b2b2b" stroke-width="5" stroke-linejoin="round"/>') },
-			四角: { example: '中心に四角を置く', exampleEn: 'Place a square at center', svg: shapeSvg('<rect x="58" y="24" width="64" height="44" fill="none" stroke="#2b2b2b" stroke-width="5" rx="2"/>') },
-			線: { example: '水平の線を引く', exampleEn: 'Draw a horizontal line', svg: lineSvg() },
-			弧: { example: '半円の弧を引く', exampleEn: 'Draw a semicircle arc', svg: shapeSvg('<path d="M44 58 Q90 18 136 58" fill="none" stroke="#2b2b2b" stroke-width="6" stroke-linecap="round"/>') },
-			// The product's own rotring free line (render seed 6902696091315696, a
-			// horizontal free line at center), its path scaled into the frame (I-715 B2).
-			自由線: { example: '右上がりの自由線を引く', exampleEn: 'Draw a rising free line', svg: shapeSvg('<path d="M22.0 60.3 L22.4 57.1 L23.2 54.0 L24.2 50.9 L25.6 48.0 L27.3 45.3 L29.2 42.7 L31.4 40.4 L33.8 38.2 L36.5 36.4 L39.3 34.8 L42.3 33.6 L45.3 32.6 L48.5 32.0 L51.7 31.7 L54.9 31.7 L58.1 32.1 L61.3 32.8 L64.3 33.8 L67.3 35.1 L70.0 36.8 L72.6 38.7 L76.4 41.7 L80.1 44.8 L83.8 47.8 L87.6 50.9 L91.3 53.9 L95.0 57.0 L99.2 55.0 L103.5 53.0 L107.7 51.0 L111.9 48.9 L116.2 46.9 L120.4 44.9 L124.6 42.9 L128.9 40.9 L133.1 38.9 L137.3 36.9 L141.6 34.8 L145.8 32.8 L147.8 37.4 L149.9 42.0 L151.9 46.6 L153.9 51.2 L156.0 55.7 L158.0 60.3" fill="none" stroke="#2b2b2b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>') },
-			雲形: { example: '中心に横長の雲形を置く', exampleEn: 'Place a wide cloudform at center', svg: shapeSvg('<path d="M45 52 C40 34 58 22 77 28 C90 15 111 22 113 36 C135 35 143 52 131 65 C116 76 96 66 82 72 C63 78 46 68 45 52 Z" fill="none" stroke="#2b2b2b" stroke-width="5" stroke-linejoin="round"/>') },
-			水平: { example: '水平の線を引く', exampleEn: 'Draw a horizontal line', svg: angleSvg(0, true) },
-			垂直: { example: '垂直の線を引く', exampleEn: 'Draw a vertical line', svg: angleSvg(90, true) },
-			斜め: { example: '斜めの四角を置く', exampleEn: 'Place a diagonal square', svg: angleSvg(45) },
-			右上がり: { example: '右上がりの線', exampleEn: 'A rising line', svg: angleSvg(-30, true) },
-			右下がり: { example: '右下がりの線', exampleEn: 'A falling line', svg: angleSvg(30, true) },
-			回転: { example: '回転の横長の四角', exampleEn: 'A rotated wide square', svg: angleSvg(30) },
-			銀筆: { example: '銀筆の細い線を引く', exampleEn: 'Draw a thin silverpoint line', svg: touchSvg('silverpoint') },
-			鉛筆: { example: '鉛筆の線を引く', exampleEn: 'Draw a pencil line', svg: touchSvg('pencil') },
-			ペン: { example: 'ペンの線を引く', exampleEn: 'Draw a pen line', svg: touchSvg('pen') },
-			チョーク: { example: '白いチョークの線', exampleEn: 'A white chalk line', svg: touchSvg('chalk') },
-			油彩: { example: '油彩の赤い線を引く', exampleEn: 'Draw a red oil paint line', svg: touchSvg('oil_paint') },
-			デジタル: { example: 'デジタルの線', exampleEn: 'A digital line', svg: touchSvg('computer') },
-			オイルパステル: { example: 'オイルパステルの線を引く', exampleEn: 'Draw an oil pastel line', svg: touchSvg('oil_pastel') },
-			ガッシュ: { example: 'ガッシュの線を引く', exampleEn: 'Draw a gouache line', svg: touchSvg('gouache') },
-			水彩: { example: '青い水彩の塗りの円を置く', exampleEn: 'Place a blue watercolor flat circle', svg: touchSvg('watercolor') },
-			ペインティングナイフ: { example: 'ペインティングナイフの赤い線を引く', exampleEn: 'Draw a red painting knife line', svg: touchSvg('painting_knife') },
-			エッチング: { example: 'エッチングの線を引く', exampleEn: 'Draw an etching line', svg: touchSvg('etching') },
-			実線: { example: '実線の線を引く', exampleEn: 'Draw a solid line', svg: lineSvg() },
-			破線: { example: '破線の弧', exampleEn: 'A dashed arc', svg: lineSvg('stroke-dasharray="14 9"') },
-			点線: { example: '点線の円を置く', exampleEn: 'Place a dotted circle', svg: lineSvg('stroke-dasharray="1 12"') },
-			// Surface, handling, fineness and underlayer follow the current Saijiki categories.
-			...HANDLING_PREVIEWS,
-			...FINENESS_PREVIEWS,
-			...UNDERLAYER_PREVIEWS,
-			白: { example: '白い円', exampleEn: 'A white circle', svg: shapeSvg('<rect x="48" y="18" width="84" height="56" fill="#2b2b2b" opacity="0.16"/><circle cx="90" cy="46" r="24" fill="#ffffff" stroke="#c9c2b5" stroke-width="4"/>') },
-			黒: { example: '黒い円', exampleEn: 'A black circle', svg: shapeSvg('<circle cx="90" cy="46" r="25" fill="#2b2b2b"/>') },
-			青: { example: '青い線', exampleEn: 'A blue line', svg: lineSvg('', 5, 'round', '#2c5fb8') },
-			赤: { example: '赤い三角', exampleEn: 'A red triangle', svg: shapeSvg('<path d="M90 20 L132 70 L48 70 Z" fill="none" stroke="#c9362d" stroke-width="6" stroke-linejoin="round"/>') },
-			緑: { example: '緑の点を散らす', exampleEn: 'Scatter green points', svg: scatter.replaceAll('#2b2b2b', '#2f8a4b') },
-			灰: { example: '灰色の四角', exampleEn: 'A gray square', svg: shapeSvg('<rect x="58" y="24" width="64" height="44" fill="none" stroke="#777777" stroke-width="6" rx="2"/>') },
-			黄: { example: '黄の円', exampleEn: 'A yellow circle', svg: shapeSvg('<circle cx="90" cy="46" r="25" fill="#d8a51d"/>') },
-			橙: { example: '橙色の楕円', exampleEn: 'An orange ellipse', svg: shapeSvg('<ellipse cx="90" cy="46" rx="38" ry="22" fill="#d66a28"/>') },
-			紫: { example: '紫の三角', exampleEn: 'A purple triangle', svg: shapeSvg('<path d="M90 20 L132 70 L48 70 Z" fill="#7650a6"/>') },
-			小さく: { example: '小さく揺れる線', exampleEn: 'A narrowly swaying line', svg: lineSvg() },
-			大きく: { example: '大きく波打つ線', exampleEn: 'A broadly undulating line', svg: shapeSvg('<path d="M20 48 C42 8 64 84 88 48 S134 8 160 48" fill="none" stroke="#2b2b2b" stroke-width="5" stroke-linecap="round"/>') },
-			揺れる: { example: '揺れる線', exampleEn: 'A swaying line', svg: lineSvg() },
-			波打つ: { example: '波打つ青い線', exampleEn: 'An undulating blue line', svg: shapeSvg('<path d="M20 48 C42 22 66 74 88 48 S134 22 160 48" fill="none" stroke="#2c5fb8" stroke-width="5" stroke-linecap="round"/>') },
-			にじみ: { example: 'にじみの黒い円を置く。', exampleEn: 'Place a bleeding black circle.', svg: shapeSvg('<defs><filter id="pblur"><feGaussianBlur stdDeviation="3"/></filter></defs><circle cx="90" cy="46" r="24" fill="#2b2b2b" opacity="0.72" filter="url(#pblur)"/><circle cx="90" cy="46" r="20" fill="#2b2b2b" opacity="0.62"/>') },
-			上: { example: '上に円を置く', exampleEn: 'Place a circle at the top', svg: shapeSvg('<circle cx="90" cy="25" r="14" fill="#2b2b2b"/><path d="M28 70 H152" stroke="#d7d1c4" stroke-width="2"/>') },
-			下: { example: '下に円を置く', exampleEn: 'Place a circle at the bottom', svg: shapeSvg('<path d="M28 22 H152" stroke="#d7d1c4" stroke-width="2"/><circle cx="90" cy="67" r="14" fill="#2b2b2b"/>') },
-			中心: { example: '中心に円を置く', exampleEn: 'Place a circle at center', svg: shapeSvg('<circle cx="90" cy="46" r="16" fill="#2b2b2b"/>') },
-			左端: { example: '左端に線を置く', exampleEn: 'Place a line at the left edge', svg: shapeSvg('<path d="M30 18 V74" stroke="#2b2b2b" stroke-width="7" stroke-linecap="round"/><path d="M90 16 V76" stroke="#d7d1c4" stroke-width="2"/>') },
-			右端: { example: '右端に線を置く', exampleEn: 'Place a line at the right edge', svg: shapeSvg('<path d="M90 16 V76" stroke="#d7d1c4" stroke-width="2"/><path d="M150 18 V74" stroke="#2b2b2b" stroke-width="7" stroke-linecap="round"/>') },
-			上端: { example: '上端に線を引く', exampleEn: 'Draw a line at the top edge', svg: shapeSvg('<path d="M30 18 H150" stroke="#2b2b2b" stroke-width="7" stroke-linecap="round"/><path d="M28 46 H152" stroke="#d7d1c4" stroke-width="2"/>') },
-			下端: { example: '下端に線を引く', exampleEn: 'Draw a line at the bottom edge', svg: shapeSvg('<path d="M28 46 H152" stroke="#d7d1c4" stroke-width="2"/><path d="M30 74 H150" stroke="#2b2b2b" stroke-width="7" stroke-linecap="round"/>') },
-			隅: { example: '隅に小さな円を置く', exampleEn: 'Place a small circle in a corner', svg: shapeSvg('<circle cx="36" cy="25" r="11" fill="#2b2b2b"/><circle cx="144" cy="67" r="11" fill="#2b2b2b" opacity="0.28"/>') },
-			置く: { example: '中心に円を置く', exampleEn: 'Place a circle at center', svg: shapeSvg('<circle cx="90" cy="46" r="22" fill="#2b2b2b"/>') },
-			並べる: { example: '円を横に並べる', exampleEn: 'Line up circles', svg: shapeSvg('<circle cx="55" cy="46" r="12" fill="#2b2b2b"/><circle cx="90" cy="46" r="12" fill="#2b2b2b"/><circle cx="125" cy="46" r="12" fill="#2b2b2b"/>') },
-			交互に: { example: '赤い円と青い線の組を、灰の弧と交互に5つ並べる。', exampleEn: 'Line up five, alternating a group of a red circle and a blue line with a gray arc.', svg: shapeSvg('<circle cx="28" cy="46" r="8" fill="#c9362d"/><path d="M20 54 L36 38" stroke="#2c5fb8" stroke-width="3"/><path d="M51 50 Q58 32 65 50" fill="none" stroke="#777777" stroke-width="3"/><circle cx="90" cy="46" r="8" fill="#c9362d"/><path d="M82 54 L98 38" stroke="#2c5fb8" stroke-width="3"/><path d="M115 50 Q122 32 129 50" fill="none" stroke="#777777" stroke-width="3"/><circle cx="154" cy="46" r="8" fill="#c9362d"/><path d="M146 54 L162 38" stroke="#2c5fb8" stroke-width="3"/>') },
-			順に: { example: '赤い円・青い線・灰の弧の順に繰り返して、八つ並べる。', exampleEn: 'Line up eight, repeating a red circle, a blue line, and a gray arc in order.', svg: shapeSvg('<circle cx="27" cy="46" r="7" fill="#c9362d"/><path d="M40 53 L48 39" stroke="#2c5fb8" stroke-width="3"/><path d="M54 50 Q61 32 68 50" fill="none" stroke="#777777" stroke-width="3"/><circle cx="78" cy="46" r="7" fill="#c9362d"/><path d="M91 53 L99 39" stroke="#2c5fb8" stroke-width="3"/><path d="M105 50 Q112 32 119 50" fill="none" stroke="#777777" stroke-width="3"/><circle cx="129" cy="46" r="7" fill="#c9362d"/><path d="M142 53 L150 39" stroke="#2c5fb8" stroke-width="3"/>') },
-			埋める: { example: '点で埋める', exampleEn: 'Fill with points', svg: shapeSvg('<circle cx="50" cy="28" r="5" fill="#2b2b2b"/><circle cx="80" cy="32" r="5" fill="#2b2b2b"/><circle cx="112" cy="29" r="5" fill="#2b2b2b"/><circle cx="62" cy="55" r="5" fill="#2b2b2b"/><circle cx="97" cy="58" r="5" fill="#2b2b2b"/><circle cx="132" cy="55" r="5" fill="#2b2b2b"/>') },
-			散らす: { example: '黒い点を散らす', exampleEn: 'Scatter black points', svg: scatter },
-			引く: { example: '線を引く', exampleEn: 'Draw a line', svg: lineSvg() },
-			敷き詰める: { example: '四角を敷き詰める', exampleEn: 'Tile squares', svg: shapeSvg('<g fill="none" stroke="#2b2b2b" stroke-width="3"><rect x="24" y="20" width="32" height="30"/><rect x="60" y="20" width="32" height="30"/><rect x="96" y="20" width="32" height="30"/><rect x="132" y="20" width="32" height="30"/><rect x="24" y="54" width="32" height="30"/><rect x="60" y="54" width="32" height="30"/><rect x="96" y="54" width="32" height="30"/><rect x="132" y="54" width="32" height="30"/></g>') },
-			縦長: { example: '縦長の楕円', exampleEn: 'A tall ellipse', svg: shapeSvg('<ellipse cx="90" cy="46" rx="20" ry="34" fill="none" stroke="#2b2b2b" stroke-width="5"/>') },
-			横長: { example: '横長の楕円', exampleEn: 'A wide ellipse', svg: shapeSvg('<ellipse cx="90" cy="46" rx="42" ry="18" fill="none" stroke="#2b2b2b" stroke-width="5"/>') },
-			全幅: { example: '全幅の線', exampleEn: 'A full-width line', svg: shapeSvg('<path d="M14 46 H166" stroke="#2b2b2b" stroke-width="6" stroke-linecap="round"/>') },
-			半幅: { example: '半幅の線', exampleEn: 'A half-width line', svg: shapeSvg('<path d="M45 46 H135" stroke="#2b2b2b" stroke-width="6" stroke-linecap="round"/><path d="M14 72 H166" stroke="#d7d1c4" stroke-width="2"/>') },
-			半円: { example: '半円の弧を引く', exampleEn: 'Draw a semicircle arc', svg: shapeSvg('<path d="M50 60 A40 40 0 0 1 130 60" fill="none" stroke="#2b2b2b" stroke-width="6" stroke-linecap="round"/>') },
-			三日月: { example: '三日月の弧を引く', exampleEn: 'Draw a crescent arc', svg: shapeSvg('<path d="M106 18 C76 24 62 52 82 74 C52 63 50 27 82 14 C92 12 100 14 106 18 Z" fill="#2b2b2b"/>') },
-			沿う: { example: `前の線に沿って`, exampleEn: `along the previous line`, svg: shapeSvg(`<path d="M24 56 C58 28 104 70 156 34" fill="none" stroke="#2b2b2b" stroke-width="5" stroke-linecap="round"/><circle cx="62" cy="45" r="5" fill="#c9362d"/><circle cx="94" cy="51" r="5" fill="#c9362d"/><circle cx="126" cy="43" r="5" fill="#c9362d"/>`) },
-			触れない: { example: `前の形に触れない`, exampleEn: `not touching the previous shape`, svg: shapeSvg(`<circle cx="78" cy="46" r="22" fill="none" stroke="#2b2b2b" stroke-width="5"/><circle cx="124" cy="46" r="10" fill="none" stroke="#c9362d" stroke-width="5"/>`) },
-			触れる: { example: `前の線に触れる`, exampleEn: `touching the previous line`, svg: shapeSvg(`<circle cx="78" cy="46" r="22" fill="none" stroke="#2b2b2b" stroke-width="5"/><circle cx="124" cy="46" r="24" fill="none" stroke="#c9362d" stroke-width="5"/>`) },
-			切る: { example: `前の線を切る`, exampleEn: `cutting the previous line`, svg: shapeSvg(`<path d="M38 46 H142" stroke="#2b2b2b" stroke-width="6" stroke-linecap="round"/><path d="M92 20 L78 72" stroke="#c9362d" stroke-width="6" stroke-linecap="round"/>`) },
-			間に: { example: `前の二つの間に`, exampleEn: `between the previous two`, svg: shapeSvg(`<circle cx="56" cy="46" r="14" fill="none" stroke="#2b2b2b" stroke-width="5"/><circle cx="124" cy="46" r="14" fill="none" stroke="#2b2b2b" stroke-width="5"/><circle cx="90" cy="46" r="8" fill="#c9362d"/>`) },
-			載る: { example: `前の形に載る`, exampleEn: `resting on the previous shape`, svg: shapeSvg(`<rect x="44" y="52" width="92" height="26" fill="none" stroke="#2b2b2b" stroke-width="5"/><circle cx="96" cy="40" r="12" fill="none" stroke="#c9362d" stroke-width="5"/>`) },
-			中に: { example: `前の形の中に`, exampleEn: `inside the previous shape`, svg: shapeSvg(`<circle cx="90" cy="46" r="32" fill="none" stroke="#2b2b2b" stroke-width="5"/><circle cx="98" cy="50" r="9" fill="#c9362d"/>`) },
-			重なる: { example: `前の形に重なる`, exampleEn: `overlapping the previous shape`, svg: shapeSvg(`<circle cx="76" cy="46" r="24" fill="none" stroke="#2b2b2b" stroke-width="5"/><circle cx="108" cy="46" r="24" fill="none" stroke="#c9362d" stroke-width="5"/>`) },
-			横切る: { example: `前の形を横切る`, exampleEn: `crossing the previous shape`, svg: shapeSvg(`<rect x="68" y="18" width="44" height="56" fill="none" stroke="#2b2b2b" stroke-width="5"/><path d="M36 50 H144" stroke="#c9362d" stroke-width="6" stroke-linecap="round"/>`) },
-			鏡写し: { example: '上に斜めの小さな赤い弧を置く。下に前の形と鏡写しの青い弧を置く。', exampleEn: 'Place a small diagonal red arc at top. Place a blue arc at bottom, mirrored with the previous shape.', svg: shapeSvg('<path d="M55 30 Q92 6 125 28" fill="none" stroke="#c9362d" stroke-width="5" stroke-linecap="round"/><path d="M55 62 Q92 86 125 64" fill="none" stroke="#2c5fb8" stroke-width="5" stroke-linecap="round"/>') },
-		};
-		const widths: Record<string, [number, string]> = { 'ごく細い': [1, 'very thin'], '細い': [2, 'thin'], '太い': [7, 'thick'], 'ごく太い': [11, 'very thick'] };
-		const sizes: Record<string, [number, string]> = { 'ごく小さな': [5, 'very small'], '小さな': [10, 'small'], '普通の大きさ': [16, 'normal-sized'], '大きな': [24, 'large'], 'ごく大きな': [32, 'very large'] };
-		if (categoryKey === 'futosa' && widths[canonicalWord]) {
-			const [width, english] = widths[canonicalWord];
-			return { ...base, ...localized({ example: `${canonicalWord}線を引く`, exampleEn: `Draw a ${english} line`, svg: lineSvg('', width) }) };
-		}
-		if (categoryKey === 'ookisa' && sizes[canonicalWord]) {
-			const [radius, english] = sizes[canonicalWord];
-			return { ...base, ...localized({ example: `${canonicalWord}円を置く`, exampleEn: `Place a ${english} circle`, svg: shapeSvg(`<circle cx="90" cy="46" r="${radius}" fill="#2b2b2b"/>`) }) };
-		}
-		const entry = categoryKey === 'omote' ? SURFACE_PREVIEWS[canonicalWord] : categoryKey === 'ji' ? undefined : previews[canonicalWord];
-		if (entry) return { ...base, ...localized(entry) };
-		// A word without a drawing of its own still shows a fragment of DDL that
-		// reads, rather than "use this word" (2026-10-15).
+		const generated = categoryKey === 'ji' ? undefined : saijikiPreviewEntry(canonicalWord);
+		if (generated) return { ...base, ...localizePreview({ example: generated.example_ja, exampleEn: generated.example_en }, { uiLang, wordLang }), svg: generated.svg };
+		const lineSvg = () => '<svg viewBox="0 0 180 92" aria-hidden="true"><rect width="180" height="92" rx="6" fill="#fffdf8"/><path d="M22 56 C56 26 95 76 158 38" fill="none" stroke="#2b2b2b" stroke-width="5" stroke-linecap="round"/></svg>';
 		const fallbackExamples: Record<string, { example: string; exampleEn: string }> = {
 			点: { example: '点を置く', exampleEn: 'Place a point' },
 			紙: { example: '紙。', exampleEn: 'Paper.' },

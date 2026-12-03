@@ -7,6 +7,7 @@ import { pluginDisplayName } from '../../plugin-names';
 import { resolveInstructionLang } from '../../instructionLang';
 import { ddlTitleName } from '../../ddl-titles';
 import { SAIJIKI, saijikiWordsFor } from '../../saijiki';
+import { loadSaijikiPreviews } from '../../saijiki-preview-loader';
 import type { CompositionRange } from '../../composition-ranges';
 import type { PluginEntry, PreviewForPlugin, PreviewForWord, SaijikiPreview } from './types';
 import { compositionChanged, externalDdlValue, hoveredRange, numericRangeEditing, openRangeAt, rangeEditorState, rangeFocusChanged, type RangeEditorStatus } from './codemirror-ranges';
@@ -89,6 +90,7 @@ type CompletionOptions = {
 
 /** Use the same live vocabulary and language rule as the editor's word panel. */
 export function ddlCompletions(options: () => CompletionOptions): CompletionSource {
+	let previewVersion = 0;
 	return (context) => {
 		if (context.state.readOnly || context.state.field(rangeEditorState).composing) return null;
 		const active = context.state.field(rangeEditorState).active;
@@ -99,12 +101,19 @@ export function ddlCompletions(options: () => CompletionOptions): CompletionSour
 		const prefix = context.matchBefore(/[｛{][^{}｛｝\n]*$/);
 		const documentText = context.state.doc.toString();
 		const lang = resolveInstructionLang(prefix ? documentText.slice(0, prefix.from) + documentText.slice(context.pos) : documentText, settings.isJapanese ? 'ja' : 'en');
-		const info = (read: () => SaijikiPreview) => () => {
+		const info = (read: () => SaijikiPreview, builtIn = false) => () => {
+			const version = ++previewVersion;
 			const preview = read();
 			settings.onPreview(preview);
 			const dom = document.createElement('div');
 			dom.style.whiteSpace = 'pre-line';
 			dom.textContent = preview.effect + '\n' + preview.example;
+			if (builtIn) void loadSaijikiPreviews().then(() => {
+				if (version !== previewVersion) return;
+				const loaded = read();
+				settings.onPreview(loaded);
+				dom.textContent = loaded.effect + '\n' + loaded.example;
+			});
 			return dom;
 		};
 		if (prefix) {
@@ -121,7 +130,7 @@ export function ddlCompletions(options: () => CompletionOptions): CompletionSour
 			return { from: prefix.from, options: candidates, filter: false };
 		}
 		const words: Completion[] = SAIJIKI.flatMap((category) => saijikiWordsFor(category.key, lang === 'ja').map((word, index) => ({
-			label: word, type: 'keyword', info: info(() => settings.previewForWord(category.key, category.words[index] ?? word, word, lang))
+			label: word, type: 'keyword', info: info(() => settings.previewForWord(category.key, category.words[index] ?? word, word, lang), true)
 		})));
 		return completeFromList(words)(context);
 	};
@@ -186,6 +195,7 @@ export function pluginHoverElement(content: { text: string; image?: string }, do
 
 export function createDdlEditor(parent: HTMLElement, value: string, initial: DdlEditorOptions): DdlEditorControl {
 	let options = initial;
+	let previewVersion = 0;
 	let view: EditorView | null = null;
 	let destroyed = false;
 	let pendingValue: string | null = null;
@@ -291,13 +301,17 @@ export function createDdlEditor(parent: HTMLElement, value: string, initial: Ddl
 				const token = update.state.field(ddlSyntax).tokens.find(({ from, to, part }) => from <= position && position <= to && part.kind !== 'plain');
 				const lang = resolveInstructionLang(update.state.doc.toString(), options.isJapanese ? 'ja' : 'en');
 				if (token?.part.kind === 'plugin-name' && token.part.known) {
+					previewVersion++;
 					const call = options.pluginCalls?.find(item => item.start_utf16 === token.from && item.end_utf16 === token.to);
 					const entry = options.pluginEntries.find((entry) => entry.qualified_name === call?.qualified_name);
 					if (entry) options.onPreview(options.previewForPlugin(entry, lang));
 				} else if (token?.part.kind === 'saijiki' && token.part.categoryKey) {
 					const category = SAIJIKI.find((entry) => entry.key === token.part.categoryKey);
 					const index = saijikiWordsFor(token.part.categoryKey, lang === 'ja').findIndex((word) => word.toLowerCase() === token.part.text.toLowerCase());
-					options.onPreview(options.previewForWord(token.part.categoryKey, category?.words[index] ?? token.part.text, token.part.text, lang));
+					const categoryKey = token.part.categoryKey, canonical = category?.words[index] ?? token.part.text, word = token.part.text;
+					const version = ++previewVersion;
+					options.onPreview(options.previewForWord(categoryKey, canonical, word, lang));
+					void loadSaijikiPreviews().then(() => { if (!destroyed && version === previewVersion) options.onPreview(options.previewForWord(categoryKey, canonical, word, lang)); });
 				}
 			}
 		})

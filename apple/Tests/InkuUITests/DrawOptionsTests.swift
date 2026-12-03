@@ -9,6 +9,24 @@ import XCTest
 @testable import InkuUI
 
 @MainActor final class DrawOptionsTests: XCTestCase {
+    func testLegacyModelReferenceSplitsOnlyAtAKnownProvider() throws {
+        let ollama = ProviderSettings(id: "ollama", baseURL: URL(string: "http://localhost:11434/v1")!, requiresAPIKey: false,
+                                      models: [ProviderModelSettings(id: "gpt-oss:20b")])
+        func legacy(_ reference: String) throws -> [String: Any] {
+            var settings = HostSettings(providers: [ollama])
+            settings.models.stage1Model = reference
+            return try DrawOptionsCore.legacySettings(settings, preferences: DisplayPreferences())
+        }
+        let bare = try legacy("gpt-oss:20b")
+        XCTAssertNil(bare["stage1_provider"])
+        XCTAssertNil(bare["stage1_model"])
+        let qualified = try legacy("ollama:gpt-oss:20b")
+        XCTAssertEqual(qualified["stage1_provider"] as? String, "ollama")
+        XCTAssertEqual(qualified["stage1_model"] as? String, "gpt-oss:20b")
+        let empty = try legacy("openai:")
+        XCTAssertNil(empty["stage1_provider"])
+    }
+
     func testDrawingDefaultsFileFailureAndRetry() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

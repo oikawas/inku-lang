@@ -67,14 +67,18 @@ enum DrawOptionsCore {
 
     static func legacySettings(_ settings: HostSettings, preferences: DisplayPreferences) throws -> [String: Any] {
         var legacy: [String: Any] = [:]
-        func putModel(_ value: String?, provider: String, model: String) {
-            guard let value, let colon = value.firstIndex(of: ":"), colon != value.startIndex else { return }
-            legacy[provider] = String(value[..<colon])
-            legacy[model] = String(value[value.index(after: colon)...])
+        let known = providers(settings)
+        // The core decides whether a reference carries a provider prefix (`model_catalog` `split_ref`).
+        func putModel(_ value: String?, provider: String, model: String) throws {
+            guard let value, !value.isEmpty else { return }
+            let split = try call("split_ref", ["ref": value, "providers": known])
+            guard let head = split["provider"] as? String, let rest = split["model"] as? String else { return }
+            legacy[provider] = head
+            legacy[model] = rest
         }
-        putModel(settings.models.stage1Model, provider: "stage1_provider", model: "stage1_model")
-        putModel(preferences.visionModelReference ?? preferences.legacyImageVisionModelReference,
-                 provider: "vision_provider", model: "vision_model")
+        try putModel(settings.models.stage1Model, provider: "stage1_provider", model: "stage1_model")
+        try putModel(preferences.visionModelReference ?? preferences.legacyImageVisionModelReference,
+                     provider: "vision_provider", model: "vision_model")
         if preferences.nextCatalogMode == "auto" { legacy["color_catalog_id"] = "auto" }
         else if let id = preferences.nextCatalogID { legacy["color_catalog_id"] = id }
         if let defaults = preferences.drawDefaults { legacy["draw_defaults"] = try object(defaults) }

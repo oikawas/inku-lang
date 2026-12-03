@@ -1,5 +1,7 @@
 import Foundation
 import ImageIO
+import InkuCore
+import InkuHost
 
 /// Only the named camera fields are read; GPS is never requested or copied.
 public enum ImageProvenance {
@@ -25,19 +27,30 @@ public enum ImageProvenance {
               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else { return first.joined(separator: " · ") }
         let tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any] ?? [:]
         let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
-        if let date = (exif[kCGImagePropertyExifDateTimeOriginal] ?? tiff[kCGImagePropertyTIFFDateTime]) as? String, !date.isEmpty { first.append(date) }
-        let make = tiff[kCGImagePropertyTIFFMake] as? String ?? ""
-        let camera = tiff[kCGImagePropertyTIFFModel] as? String ?? ""
-        let body = camera.lowercased().hasPrefix(make.lowercased()) ? camera : [make, camera].filter { !$0.isEmpty }.joined(separator: " ")
-        if !body.isEmpty { second.append(body) }
-        func number(_ value: Double) -> String {
-            let rounded = (value * 10).rounded() / 10
-            return rounded.rounded() == rounded ? String(format: "%.0f", rounded) : String(format: "%.1f", rounded)
+        var facts: [String: Any] = [:]
+        func textFact(_ key: String, _ value: Any?) {
+            guard let value = value as? String else { return }
+            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { facts[key] = trimmed }
         }
-        if let f = exif[kCGImagePropertyExifFNumber] as? Double, f > 0 { second.append("f/\(number(f))") }
-        if let s = exif[kCGImagePropertyExifExposureTime] as? Double, s > 0 { second.append(s < 0.5 ? "1/\(Int((1 / s).rounded())) s" : "\(number(s)) s") }
-        if let iso = (exif[kCGImagePropertyExifISOSpeedRatings] as? [Int])?.first, iso > 0 { second.append("ISO \(iso)") }
-        if let focal = exif[kCGImagePropertyExifFocalLength] as? Double, focal > 0 { second.append("\(number(focal)) mm") }
+        textFact("taken_at", exif[kCGImagePropertyExifDateTimeOriginal] ?? tiff[kCGImagePropertyTIFFDateTime])
+        textFact("make", tiff[kCGImagePropertyTIFFMake]); textFact("model", tiff[kCGImagePropertyTIFFModel])
+        textFact("lens", exif[kCGImagePropertyExifLensModel])
+        for (key, value) in [("f_number", exif[kCGImagePropertyExifFNumber]), ("exposure_time", exif[kCGImagePropertyExifExposureTime]),
+                             ("iso", (exif[kCGImagePropertyExifISOSpeedRatings] as? [NSNumber])?.first),
+                             ("focal_length", exif[kCGImagePropertyExifFocalLength])] {
+            if let value = value as? NSNumber { facts[key] = value }
+        }
+        if let answer = try? lines(facts) {
+            first.append(contentsOf: answer.0); second.append(contentsOf: answer.1)
+        }
         return [first, second].filter { !$0.isEmpty }.map { $0.joined(separator: " · ") }.joined(separator: "\n")
     }
+    static func lines(_ facts: [String: Any]) throws -> ([String], [String]) {
+        let request = try JSONSerialization.data(withJSONObject: ["action": "image_provenance_lines", "facts": facts])
+        let answer = try ExactJSON(data: InkuCore.savedWork(request))
+        guard answer["outcome"].string == "ok" else { throw HostError("image_provenance_invalid") }
+        return (answer["first"].array?.compactMap(\.string) ?? [], answer["second"].array?.compactMap(\.string) ?? [])
+    }
+
 }

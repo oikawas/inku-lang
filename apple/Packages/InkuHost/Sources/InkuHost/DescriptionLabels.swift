@@ -1,7 +1,7 @@
 import Foundation
 import InkuCore
 
-/// Shared core label rules, adapted only from scalar offsets to the editor's UTF-16 offsets.
+/// Shared core label rules, read with the editor's UTF-16 offsets (`editor_text_spans`).
 /// The author's leading numbers and bracketed comments are painted grey in the editors, left out of the meter,
 /// and a description made only of them cannot be drawn. Offsets are UTF-16, as in the Web and in NSTextView.
 public enum DescriptionLabels {
@@ -18,20 +18,11 @@ public enum DescriptionLabels {
 
     /// `excludedSpans`: every range the drawing does not read, in order of appearance.
     public static func excludedSpans(_ text: String) -> [Span] {
-        guard let data = try? InkuCore.descriptionLabelSpans(text),
-              let document = try? ExactJSON(data: data), let rows = document.array else { return [] }
-        let utf16Offsets = text.unicodeScalars.reduce(into: [0]) { offsets, scalar in
-            offsets.append(offsets.last! + (scalar.value > 0xFFFF ? 2 : 1))
-        }
+        guard let rows = try? EditorTextSpans.labels(text) else { return [] }
         var spans: [Span] = []
         for row in rows {
-            guard let fields = row.array, fields.count == 3,
-                  let start = fields[0].number.flatMap(Int.init), let end = fields[1].number.flatMap(Int.init),
-                  start >= 0, start <= end, end < utf16Offsets.count,
-                  let name = fields[2].string, let kind = Kind(rawValue: name) else {
-                return []
-            }
-            spans.append(Span(range: NSRange(location: utf16Offsets[start], length: utf16Offsets[end] - utf16Offsets[start]), kind: kind))
+            guard let kind = Kind(rawValue: row.value) else { return [] }
+            spans.append(Span(range: row.range, kind: kind))
         }
         return spans
     }

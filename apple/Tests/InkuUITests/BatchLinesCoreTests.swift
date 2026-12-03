@@ -1,4 +1,5 @@
 import Foundation
+import InkuCore
 import InkuHost
 import XCTest
 @testable import InkuUI
@@ -23,6 +24,35 @@ final class BatchLinesCoreTests: XCTestCase {
             XCTAssertEqual(index.starts, BatchEditorLineIndex(text).starts)
         }
     }
+    /// The core's `batch_line_positions` is the reference for the line starts of the editor's own index.
+    private func coreStarts(_ text: String) throws -> [Int] {
+        let request = try JSONSerialization.data(withJSONObject: ["action": "batch_line_positions", "text": text])
+        let answer = try XCTUnwrap(JSONSerialization.jsonObject(with: InkuCore.savedWork(request)) as? [String: Any])
+        XCTAssertEqual(answer["outcome"] as? String, "ok")
+        return try XCTUnwrap(answer["line_starts"] as? [[String: Any]]).map { try XCTUnwrap($0["start_utf16"] as? Int) }
+    }
+
+    func testLineIndexMatchesCoreLinePositions() throws {
+        let samples = ["", "a", "a\nb", "a\rb", "a\r\nb", "a\u{0085}b", "a\u{2028}b\u{2029}c", "\r\n\r\n", "x\r",
+                       "😀\r\n次\u{2028}", "e\u{301}\ne\u{301}\u{2029}", "👨‍👩‍👧\n🇯🇵\r雪\u{85}"]
+        for text in samples {
+            XCTAssertEqual(BatchEditorLineIndex(text).starts, try coreStarts(text), text.debugDescription)
+        }
+        var text = "😀\ne\u{301}\r\n雪\u{2028}x"
+        var index = BatchEditorLineIndex(text)
+        let edits: [(NSRange, String)] = [
+            (NSRange(location: 3, length: 0), "\r"), (NSRange(location: 4, length: 0), "\n"), (NSRange(location: 0, length: 2), ""),
+            (NSRange(location: 2, length: 0), "😀\u{2029}"), (NSRange(location: 1, length: 3), ""), (NSRange(location: 0, length: 0), "\u{85}e\u{301}"),
+        ]
+        for (range, replacement) in edits {
+            text = (text as NSString).replacingCharacters(in: range, with: replacement)
+            let length = (replacement as NSString).length
+            index = BatchEditorLineIndex(text, reusing: index, edit: InkuEditorPaintEdit(
+                range: NSRange(location: range.location, length: length), changeInLength: length - range.length))
+            XCTAssertEqual(index.starts, try coreStarts(text), text.debugDescription)
+        }
+    }
+
     func testPhysicalLineNumbersAndPaintabilityMatchPreviousRules() {
         let separators = ["\n", "\r", "\r\n", "\u{0085}", "\u{2028}", "\u{2029}"]
         for first in separators {

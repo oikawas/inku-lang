@@ -43,7 +43,12 @@ class CompositionAndPlaceTest {
 
     @Test
     fun compositionChoicesAndPlaceSlotsAreComplete() {
-        assertEquals(8, COMPOSITION_FORM_CHOICES.size)
+        val forms = compositionFormChoices(app.inku.mobile.pipeline.NativePipelineBridge.compositionNames())
+        assertEquals(8, forms.size)
+        assertNull(forms[0].id)
+        assertEquals("one_corner", forms[1].id)
+        assertEquals("分ける線", forms.first { it.id == "dividing_line" }.labelJa)
+        assertEquals("All over", forms.first { it.id == "all_over" }.labelEn)
         assertTrue(COMPOSITION_MAIN_LAW_CHOICES.size >= 8)
         assertEquals(0.5f to 0.5f, placeSlotPoint("center"))
         assertEquals(0.382f to 0.382f, placeSlotPoint("golden_ul"))

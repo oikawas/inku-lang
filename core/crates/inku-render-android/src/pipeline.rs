@@ -113,6 +113,17 @@ pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_compos
 
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
+pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_compositionNames(
+    env: JNIEnv<'_>,
+    _receiver: JObject<'_>,
+) -> jstring {
+    jni_boundary(env, null_mut(), |env| {
+        new_java_string(env, &inku_app_logic::composition_names())
+    })
+}
+
+#[unsafe(no_mangle)]
+#[allow(non_snake_case)]
 pub extern "system" fn Java_app_inku_mobile_pipeline_NativePipelineBridge_step(
     env: JNIEnv<'_>,
     _receiver: JObject<'_>,

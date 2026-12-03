@@ -634,6 +634,8 @@ interface InkuStrings {
     val ddlImportRequiresV2: String
     fun ddlImportedPlugins(names: String): String
     fun ddlImportMigrated(count: Int): String
+    /** The words and definition references the old Saijiki lacked, read as their closest words; a zero count leaves its phrase out. */
+    fun ddlImportApproximated(words: Int, references: Int): String
     val ddlExportWithPlugins: String
     val ddlExportWithPluginsNote: String
     val bundledPluginsSubtitle: String

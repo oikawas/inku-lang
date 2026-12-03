@@ -759,6 +759,13 @@ object InkuStringsJa : InkuStrings {
     override val ddlImportFile = "読込"
     override val ddlImportInvalid = "DDLファイルを読めませんでした"
     override fun ddlImportMigrated(count: Int) = "旧い歳時記から $count 箇所を書き換えました。"
+    override fun ddlImportApproximated(words: Int, references: Int): String {
+        val parts = listOfNotNull(
+            words.takeIf { it > 0 }?.let { "語 $it 箇所" },
+            references.takeIf { it > 0 }?.let { "定義の参照 $it 件" },
+        )
+        return if (parts.isEmpty()) "" else "旧い歳時記に無い" + parts.joinToString("と") + "は、近い語で読みました。"
+    }
     override val ddlImportRequiresV2 = "この書き出しは古い形式です。v2 で書き出し直してください。"
     override fun ddlImportedPlugins(names: String) = "DDLと一緒にプラグイン定義を読み込みました（$names）。次の新しい作品だけに使います。"
     override val ddlExportWithPlugins = "DDL（プラグイン定義付き）"

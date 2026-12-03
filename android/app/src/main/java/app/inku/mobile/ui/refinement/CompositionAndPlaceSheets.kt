@@ -63,16 +63,17 @@ data class CompositionChoice(
     val labelEn: String,
 )
 
-internal val COMPOSITION_FORM_CHOICES: List<CompositionChoice> = listOf(
-    CompositionChoice(null, "おまかせ", "Auto"),
-    CompositionChoice("one_corner", "一角", "One corner"),
-    CompositionChoice("all_over", "全面", "All-over"),
-    CompositionChoice("bands", "帯", "Bands"),
-    CompositionChoice("dividing_line", "分割線", "Dividing line"),
-    CompositionChoice("grid", "格子", "Grid"),
-    CompositionChoice("flock_and_stray", "群れと孤", "Flock & stray"),
-    CompositionChoice("unequal_triangle", "不等辺三角", "Unequal triangle"),
-)
+/** "Auto" plus the core's forms (`composition_names` forms[].name.ja/en), in the core's order. */
+internal fun compositionFormChoices(namesJson: String): List<CompositionChoice> {
+    val auto = CompositionChoice(null, "おまかせ", "Auto")
+    val forms = runCatching { JSONObject(namesJson).getJSONArray("forms") }.getOrNull() ?: return listOf(auto)
+    return listOf(auto) + (0 until forms.length()).mapNotNull { index ->
+        val form = forms.optJSONObject(index) ?: return@mapNotNull null
+        val name = form.optJSONObject("name") ?: return@mapNotNull null
+        val id = form.optString("id").takeIf(String::isNotEmpty) ?: return@mapNotNull null
+        CompositionChoice(id, name.optString("ja"), name.optString("en"))
+    }
+}
 
 internal val COMPOSITION_MAIN_LAW_CHOICES: List<CompositionChoice> = listOf(
     CompositionChoice(null, "おまかせ", "Auto"),
@@ -155,6 +156,7 @@ internal fun CompositionFormSheet(
 ) {
     val isEn = LocalUiLanguage.current.isEnglish
     val strings = LocalStrings.current
+    val formChoices = remember { compositionFormChoices(app.inku.mobile.pipeline.NativePipelineBridge.compositionNames()) }
     var selectedForm by remember(item.id) { mutableStateOf<String?>(null) }
     var selectedMainLaw by remember(item.id) { mutableStateOf<String?>(null) }
 
@@ -189,7 +191,7 @@ internal fun CompositionFormSheet(
                 horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
                 verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
             ) {
-                COMPOSITION_FORM_CHOICES.forEach { choice ->
+                formChoices.forEach { choice ->
                     val active = selectedForm == choice.id
                     Surface(
                         shape = RoundedCornerShape(100),

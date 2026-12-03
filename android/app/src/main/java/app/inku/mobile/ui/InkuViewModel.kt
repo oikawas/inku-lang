@@ -1485,6 +1485,8 @@ class InkuViewModel @JvmOverloads constructor(
             message = listOfNotNull(
                 parsed.names.takeIf { it.isNotEmpty() }?.let { strings().ddlImportedPlugins(it.joinToString(", ")) },
                 parsed.migratedChanges.takeIf { it > 0 }?.let { strings().ddlImportMigrated(it) },
+                (parsed.approximatedWords + parsed.approximatedDefinitionReferenceCount).takeIf { it > 0 }
+                    ?.let { strings().ddlImportApproximated(parsed.approximatedWords, parsed.approximatedDefinitionReferenceCount) },
             ).joinToString(" ").ifEmpty { null },
         )
         return true

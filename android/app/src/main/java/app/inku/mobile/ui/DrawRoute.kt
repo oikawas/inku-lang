@@ -1,5 +1,6 @@
 package app.inku.mobile.ui
 
+import app.inku.mobile.pipeline.SavedWorkCore
 import org.json.JSONObject
 import app.inku.mobile.ui.i18n.InkuStrings
 
@@ -8,18 +9,36 @@ enum class DrawRoute { ReadAndDraw, Stages }
 internal enum class DrawFlowKind { End, Switch, Fixed }
 internal data class DrawFlowStep(val label: String, val kind: DrawFlowKind)
 
+/** The core's `draw_flow` steps (`[[id, kind], ...]`); the words come from the id. An id with no word throws. */
 internal fun drawFlow(route: DrawRoute, sketch: Boolean, composition: Boolean, strings: InkuStrings): List<DrawFlowStep> {
-    val steps = mutableListOf(DrawFlowStep(strings.flowDescription, DrawFlowKind.End))
-    if (sketch) steps += DrawFlowStep(strings.flowSketch, DrawFlowKind.Switch)
-    if (route == DrawRoute.Stages) {
-        steps += listOf(DrawFlowStep(strings.flowFillPlan, DrawFlowKind.Fixed), DrawFlowStep(strings.flowComposition, DrawFlowKind.Fixed), DrawFlowStep(strings.flowColors, DrawFlowKind.Fixed))
-    } else {
-        if (composition) steps += DrawFlowStep(strings.flowComposition, DrawFlowKind.Switch)
-        steps += listOf(DrawFlowStep(strings.flowWrite, DrawFlowKind.Fixed), DrawFlowStep(strings.flowReview, DrawFlowKind.Fixed))
-        if (composition) steps += DrawFlowStep(strings.flowColors, DrawFlowKind.Switch)
+    val reply = SavedWorkCore.call(
+        JSONObject().put("action", "draw_flow")
+            .put("route", if (route == DrawRoute.Stages) "stages" else "read_and_draw")
+            .put("sketch", sketch).put("composition", composition),
+    )
+    val steps = reply.getJSONArray("steps")
+    return (0 until steps.length()).map { index ->
+        val step = steps.getJSONArray(index)
+        val id = step.getString(0)
+        val label = when (id) {
+            "description" -> strings.flowDescription
+            "sketch" -> strings.flowSketch
+            "fill" -> strings.flowFillPlan
+            "composition" -> strings.flowComposition
+            "colors" -> strings.flowColors
+            "write" -> strings.flowWrite
+            "review" -> strings.flowReview
+            "picture" -> strings.flowPicture
+            else -> throw IllegalStateException("draw_flow step without a word: $id")
+        }
+        val kind = when (val kindId = step.getString(1)) {
+            "end" -> DrawFlowKind.End
+            "switch" -> DrawFlowKind.Switch
+            "fixed" -> DrawFlowKind.Fixed
+            else -> throw IllegalStateException("draw_flow kind without a meaning: $kindId")
+        }
+        DrawFlowStep(label, kind)
     }
-    steps += DrawFlowStep(strings.flowPicture, DrawFlowKind.End)
-    return steps
 }
 
 internal fun descriptionDetails(record: JSONObject, strings: InkuStrings): List<Pair<String, String>> {

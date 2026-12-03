@@ -13,6 +13,7 @@ object NativePipelineBridge : SharedPipelineBinding {
     external override fun step(snapshotBytes: ByteArray, inputEnvelopeBytes: ByteArray): ByteArray
     external override fun canvasRegistry(): String
     external override fun compositionRanges(): String
+    external override fun compositionNames(): String
     external override fun resolvePalette(inputBytes: ByteArray): ByteArray
     external override fun resolveMacroCatalog(inputBytes: ByteArray): ByteArray
     external override fun renderSaved(inputBytes: ByteArray): ByteArray

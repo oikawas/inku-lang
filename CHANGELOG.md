@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Android: the composition form choices use the shared core's names, the DDL import now says when words or definition references missing from the old saijiki were read as their closest words, and works read and drawn before the route was recorded now show their route.
+
 - Swift: ChatGPT availability check failures are reported as provider failures with diagnostics during drawing.
 
 - Swift: reduced repeated work when loading works, grouping the library by description, and sending drawing requests.

@@ -1,30 +1,17 @@
 package app.inku.mobile.ui
 
 import app.inku.mobile.pipeline.NativePipelineBridge
-import org.json.JSONArray
+import app.inku.mobile.pipeline.SavedWorkCore
+import org.json.JSONObject
 
-// DDL title lines are read from the shared core's `ddl_title_lines` through JNI.
+// DDL title lines are read from the shared core's `ddl_title_lines` through JNI; their positions come from `editor_text_spans`.
 
-/** Where each title line stands in `text`, without its line break. */
+/** Where each title line stands in `text`, without its line break (the core's `editor_text_spans` UTF-16 offsets). */
 internal fun ddlTitleLineSpans(text: String): List<IntRange> = runCatching {
-    val lines = JSONArray(NativePipelineBridge.ddlTitleLines(text))
-    val scalarCount = text.codePointCount(0, text.length)
-    var scalar = 0
-    var utf16 = 0
-    fun advance(target: Int): Int {
-        val bounded = target.coerceIn(0, scalarCount)
-        require(bounded >= scalar)
-        while (scalar < bounded) {
-            utf16 += Character.charCount(text.codePointAt(utf16))
-            scalar++
-        }
-        return utf16
-    }
-    (0 until lines.length()).map { index ->
-        val line = lines.getJSONArray(index)
-        val start = advance(line.getInt(0))
-        val end = advance(line.getInt(1))
-        start until end
+    val titles = SavedWorkCore.call(JSONObject().put("action", "editor_text_spans").put("text", text)).getJSONArray("titles")
+    (0 until titles.length()).map { index ->
+        val title = titles.getJSONObject(index)
+        title.getInt("start_utf16") until title.getInt("end_utf16")
     }
 }.getOrDefault(emptyList())
 

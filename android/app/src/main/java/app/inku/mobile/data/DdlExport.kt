@@ -22,6 +22,7 @@ object DdlExport {
     data class Import(
         val ddl: String?, val plugins: List<ImportedPluginDefinition>, val names: List<String>,
         val ddlSourceOrigin: String? = null, val migratedChanges: Int = 0,
+        val approximatedWords: Int = 0, val approximatedDefinitionReferenceCount: Int = 0,
     )
 
     fun parse(text: String, fallbackLanguage: String = "ja"): Import {
@@ -32,6 +33,9 @@ object DdlExport {
         }
         val items = answer.getJSONArray("plugins")
         val names = answer.getJSONArray("names")
+        // Like the Swift host, an answer without the two approximation values is not a valid import.
+        val approximated = answer.optJSONArray("approximated_words")
+        if (approximated == null || !answer.has("approximated_definition_reference_count")) throw IllegalArgumentException("ddl_export_invalid")
         return Import(
             ddl = if (answer.isNull("ddl")) null else answer.getString("ddl"),
             plugins = (0 until items.length()).map { i -> items.getJSONObject(i).let {
@@ -40,6 +44,8 @@ object DdlExport {
             names = (0 until names.length()).map(names::getString),
             ddlSourceOrigin = if (answer.isNull("ddl_source_origin")) null else answer.optString("ddl_source_origin").ifEmpty { null },
             migratedChanges = answer.optInt("migrated_edits", 0),
+            approximatedWords = approximated.length(),
+            approximatedDefinitionReferenceCount = answer.getInt("approximated_definition_reference_count"),
         )
     }
 }

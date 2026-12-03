@@ -4,6 +4,7 @@
 	import { SAIJIKI, saijikiWordsFor, saijikiGroups, bundleLabel, saijikiDescription } from '$lib/saijiki';
 	import type { ResolvedInstructionLang } from '$lib/instructionLang';
 	import type { PluginEntry, PreviewForPlugin, PreviewForWord, SaijikiPreview } from '$lib/features/ddl-editor/types';
+	import { loadSaijikiPreviews } from '$lib/saijiki-preview-loader';
 
 	type Props = {
 		activePreview: SaijikiPreview | null;
@@ -38,6 +39,11 @@
 		const result = previewForWord(categoryKey, canonical, word, wordLang);
 		return { ...result, effect: saijikiDescription(categoryKey, canonical, uiIsJapanese) };
 	}
+	async function showPreview(categoryKey: string, canonical: string, word: string): Promise<void> {
+		activePreview = preview(categoryKey, canonical, word);
+		await loadSaijikiPreviews();
+		if (activePreview?.categoryKey === categoryKey && activePreview.canonicalWord === canonical) activePreview = preview(categoryKey, canonical, word);
+	}
 </script>
 
 <aside class="saijiki-inline">
@@ -63,8 +69,8 @@
 									{disabled}
 									onpointerdown={(e) => e.preventDefault()}
 									onclick={() => onInsertWord(word)}
-									onpointerenter={() => (activePreview = preview(cat.key, canonicalWord, word))}
-									onfocus={() => (activePreview = preview(cat.key, canonicalWord, word))}
+									onpointerenter={() => { void showPreview(cat.key, canonicalWord, word); }}
+									onfocus={() => { void showPreview(cat.key, canonicalWord, word); }}
 								>{word}</button>
 							{/each}
 						</div>
@@ -197,6 +203,7 @@
 		height: 100%;
 		object-fit: contain;
 	}
+	.saijiki-preview-art:has(:global(svg)) { background: #fffdf8; }
 	.saijiki-preview-copy {
 		display: flex;
 		flex-direction: column;

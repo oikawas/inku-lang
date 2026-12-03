@@ -1483,6 +1483,13 @@ private actor ExecutionDriver {
         let authority = try payload.requiredObject("authority")
         guard authority["expected_revision"] == snapshot["authority"]["revision"],
               payload["variation_id"] == snapshot["variation_id"] else { throw HostError("authority_conflict") }
+        let current: ExactJSON = .object(["protocol_version": snapshot["authority"]["protocol_version"],
+            "origin": snapshot["authority"]["origin"], "authority": snapshot["authority"]["authority"]])
+        let request: ExactJSON = .object(["action": .string("authority_commit_check"), "current": current,
+            "commit": .object(["origin": authority["next_state"]["origin"], "authority": authority["next_state"]["authority"],
+                               "expected_revision": authority["expected_revision"]]), "create_if_missing": .bool(false)])
+        let checked = try ExactJSON(data: InkuCore.savedWork(request.data))
+        guard checked["outcome"].string == "ok" else { throw HostError(checked["code"].string ?? "authority_conflict") }
         let acknowledgement: ExactJSON = .object(["tag": .string("visible_normalized_ddl_committed"), "identity": action["identity"],
                                                   "ddl_digest": payload["ddl_digest"], "revision": authority["next_state"]["revision"], "authority_digest": payload["authority_digest"]])
         let next = try await coreStep(.object(["tag": .string("effect_result"), "result": acknowledgement]))

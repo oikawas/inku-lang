@@ -1,0 +1,12 @@
+[
+  "resource_authority",
+  "performance_stopped",
+  "invalid_score",
+  "mark_too_large",
+  "output_too_large",
+  "svg_output_too_large",
+  "non_finite_value",
+  "invalid_saved_performance",
+  "internal_invariant",
+  "invalid_svg_limit"
+]

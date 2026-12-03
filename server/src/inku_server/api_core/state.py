@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from threading import BoundedSemaphore, Condition, Lock
 from fastapi import HTTPException
+from ..error_detail import RENDER_CAPACITY_FULL_DETAIL
 
 
 _SAVE_WORKERS = max(1, int(os.getenv("INKU_OUTPUT_SAVE_WORKERS", "2")))
@@ -158,10 +159,10 @@ _RENDER_TURN_WAIT_SECONDS = 30.0
 @contextmanager
 def _render_capacity(owner: str | None = None):
     if owner is not None and not _render_turns.acquire(owner, _RENDER_TURN_WAIT_SECONDS):
-        raise HTTPException(status_code=503, detail="render capacity is full", headers={"Retry-After": "1"})
+        raise HTTPException(status_code=503, detail=RENDER_CAPACITY_FULL_DETAIL, headers={"Retry-After": "1"})
     try:
         if not _render_slots.acquire():
-            raise HTTPException(status_code=503, detail="render capacity is full", headers={"Retry-After": "1"})
+            raise HTTPException(status_code=503, detail=RENDER_CAPACITY_FULL_DETAIL, headers={"Retry-After": "1"})
         try:
             yield
         finally:

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from ... import db as _db
+from ...error_detail import error_detail
 from ...persistence.settings import _SETTINGS_DEFAULTS
 from ..common import _unexpected_http_error, _unique_conflict
 from ..deps import _admin_user, _current_user, _session_token
@@ -236,7 +237,7 @@ def api_auth_me_settings(body: UserSettingsBody, actor: dict = Depends(_current_
             history_strip_fields=body.history_strip_fields,
         )
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
+        raise HTTPException(status_code=400, detail=error_detail(e)) from e
     if not user:
         raise HTTPException(status_code=404, detail="user not found")
     return UserAccountItem(**user)
@@ -289,7 +290,7 @@ def api_auth_me_profile(
             keep_session_token=token,
         )
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
+        raise HTTPException(status_code=400, detail=error_detail(e)) from e
     except IntegrityError as e:
         if _unique_conflict(e):
             raise HTTPException(status_code=409, detail="account already exists") from e
@@ -333,7 +334,7 @@ def api_auth_me_update_batch_prompt_history(
     try:
         items = _db.update_user_batch_prompt_history(actor["id"], body.items)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
+        raise HTTPException(status_code=400, detail=error_detail(e)) from e
     if items is None:
         raise HTTPException(status_code=404, detail="user not found")
     return BatchPromptHistoryResponse(items=items)
@@ -360,7 +361,7 @@ def api_auth_me_update_export_templates(
             [item.model_dump() for item in body.templates],
         )
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
+        raise HTTPException(status_code=400, detail=error_detail(e)) from e
     if templates is None:
         raise HTTPException(status_code=404, detail="user not found")
     return ExportTemplatesBody(templates=templates)
@@ -384,7 +385,7 @@ def api_auth_me_update_plugin_storage(
     try:
         storage = _db.update_user_plugin_storage(actor["id"], body.storage)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
+        raise HTTPException(status_code=400, detail=error_detail(e)) from e
     if storage is None:
         raise HTTPException(status_code=404, detail="user not found")
     return PluginStorageBody(storage=storage)
@@ -411,7 +412,7 @@ def api_auth_me_update_plugin_value(
     try:
         storage = _db.update_user_plugin_value(actor["id"], plugin_id, body.value)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
+        raise HTTPException(status_code=400, detail=error_detail(e)) from e
     if storage is None:
         raise HTTPException(status_code=404, detail="user not found")
     return PluginStorageBody(storage=storage)
@@ -435,7 +436,7 @@ def api_auth_me_update_demo_settings(
     try:
         settings = _db.update_user_demo_settings(actor["id"], body.model_dump())
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
+        raise HTTPException(status_code=400, detail=error_detail(e)) from e
     if settings is None:
         raise HTTPException(status_code=404, detail="user not found")
     return DemoSettingsBody(**settings)

@@ -27,7 +27,7 @@ test('SVG save refusal names the actual configured ceiling in both languages', (
 		assert.equal(describeApiErrorDetail(legacyDetail, 422, strings), strings.errorGeneratedSvgTooLarge(7));
 		assert.equal(describeApiErrorDetail({ code: 'svg_limit_binding_unavailable' }, 503, strings), strings.errorSvgLimitBindingUnavailable);
 		assert.equal(describeApiErrorDetail({ code: 'output_too_large' }, 422, strings), strings.errorScoreNotRenderable(strings.renderRefusalReason('output_too_large')));
-		assert.equal(describeApiErrorDetail('score is invalid: bad', 422, strings), strings.errorScoreInvalid('bad'));
+		assert.equal(describeApiErrorDetail({ code: 'score_invalid', message: 'score is invalid: bad', reason: 'bad' }, 422, strings), strings.errorScoreInvalid('bad'));
 		assert.equal(describeApiErrorDetail({ code: 'generated_svg_too_large' }, 422, strings), 'HTTP 422');
 	}
 });
@@ -89,19 +89,19 @@ test('a real provider failure keeps its localized stage, status, and provider me
 });
 
 test('the account deletions the server refuses read in the page language', () => {
-	assert.equal(describeApiErrorDetail('user has history', 409, ja), ja.errorUserHasWorks);
+	assert.equal(describeApiErrorDetail({ code: 'user_has_history', message: 'user has history' }, 409, ja), ja.errorUserHasWorks);
 	assert.equal(
-		describeApiErrorDetail("other accounts' works derive from this user's works", 409, ja),
+		describeApiErrorDetail({ code: 'user_is_lineage_origin', message: 'x' }, 409, ja),
 		ja.errorUserIsLineageOrigin
 	);
 });
 
 test('the last administrator and a withheld model read in the page language', () => {
-	assert.equal(describeApiErrorDetail('the last administrator cannot be removed', 409, ja), ja.errorLastAdministrator);
-	assert.equal(describeApiErrorDetail('current password is invalid', 400, ja), ja.errorCurrentPasswordInvalid);
+	assert.equal(describeApiErrorDetail({ code: 'last_administrator', message: 'x' }, 409, ja), ja.errorLastAdministrator);
+	assert.equal(describeApiErrorDetail({ code: 'current_password_invalid', message: 'x' }, 400, ja), ja.errorCurrentPasswordInvalid);
 	// The same refusal arrives as a string from the routes that call a model and
 	// as a code from the authoring pipeline.
-	assert.equal(describeApiErrorDetail('model is not offered on this server', 403, ja), ja.errorModelNotOffered);
+	assert.equal(describeApiErrorDetail({ code: 'model_not_offered', message: 'model is not offered on this server' }, 403, ja), ja.errorModelNotOffered);
 	assert.equal(
 		describeApiErrorDetail({ code: 'model_not_offered', message: 'model not offered' }, 403, ja),
 		ja.errorModelNotOffered
@@ -110,11 +110,11 @@ test('the last administrator and a withheld model read in the page language', ()
 
 test('a Score the server refuses reads with its headline in the page language', () => {
 	assert.equal(
-		describeApiErrorDetail('score is invalid: instructions.0: bad shape', 422, ja),
+		describeApiErrorDetail({ code: 'score_invalid', message: 'score is invalid: instructions.0: bad shape', reason: 'instructions.0: bad shape' }, 422, ja),
 		ja.errorScoreInvalid('instructions.0: bad shape')
 	);
 	assert.equal(
-		describeApiErrorDetail('score cannot be rendered: mark bounds exceed eight canvases', 422, ja),
+		describeApiErrorDetail({ code: 'score_not_renderable', message: 'x', reason: 'mark bounds exceed eight canvases' }, 422, ja),
 		ja.errorScoreNotRenderable('mark bounds exceed eight canvases')
 	);
 });

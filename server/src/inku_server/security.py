@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from threading import BoundedSemaphore, Lock
 import anyio
+from .error_detail import DB_WRITE_LOCKED_DETAIL
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -203,7 +204,6 @@ class CrossSiteWriteGuardMiddleware:
         await self.app(scope, receive, send)
 
 
-DB_WRITE_LOCKED_DETAIL = "db writes are locked"
 
 
 class DbWriteLockMiddleware:

@@ -14,6 +14,7 @@ from ...animation_export import build_animation, build_layer_animation
 from ...card_export import build_card
 from ...workpack_export import MAX_PACK, export_workpack_view
 from ...workpack_import import import_workpack, plan_workpack, read_workpack
+from ...error_detail import score_invalid_detail
 from ...limits import limits_as_dict
 from ...saved_score_compat import coerce_saved_score
 from ...schema import Score
@@ -899,14 +900,14 @@ def _derived_sketch_state(body: HistoryPostBody) -> str:
     )
 
 
-def _invalid_score_detail(error: ValidationError) -> str:
+def _invalid_score_detail(error: ValidationError) -> dict:
     """Where a sent Score is wrong, in one line: the first three places."""
     problems = [
         f"{'.'.join(str(part) for part in item['loc']) or 'score'}: {item['msg']}"
         for item in error.errors(include_url=False)
     ]
     more = f" (+{len(problems) - 3} more)" if len(problems) > 3 else ""
-    return f"score is invalid: {'; '.join(problems[:3])}{more}"
+    return score_invalid_detail(f"{'; '.join(problems[:3])}{more}")
 
 
 def _parent_laws_records(owner_id: str, parent_node_id: str) -> dict:

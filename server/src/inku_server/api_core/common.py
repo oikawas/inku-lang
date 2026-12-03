@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 from fastapi import HTTPException
 from ..build_info import build_number
+from ..error_detail import MODEL_NOT_OFFERED_DETAIL  # noqa: F401  (re-exported to the routes)
 from ..languages import SUPPORTED_INSTRUCTION_LANGS, normalize_instruction_lang, resolve_instruction_lang
 from ..verified_model_catalog import core_catalog
 from .. import db as _db
@@ -126,7 +127,6 @@ DESCRIPTION_LOCKED_DETAIL = {
     "message": "The parent work is held by its edited DDL; start a new variation from its description instead.",
 }
 
-MODEL_NOT_OFFERED_DETAIL = "model is not offered on this server"
 
 
 def _model_offered_to(actor: dict | None, model_ref: str | None, *, stage: str, purpose: str, settings: dict, operation: str | None = None,

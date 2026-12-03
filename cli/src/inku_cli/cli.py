@@ -352,6 +352,9 @@ class ApiClient:
             try:
                 parsed_error = json.loads(exc.read().decode("utf-8"))
                 message = parsed_error.get("detail") or parsed_error.get("message") or str(parsed_error)
+                # A refusal with a machine code answers {"code", "message"}.
+                if isinstance(message, dict):
+                    message = message.get("message") or message.get("code") or str(message)
             except Exception:
                 pass
             raise CliError(f"HTTP {exc.code}: {message}") from exc

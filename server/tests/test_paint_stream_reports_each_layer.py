@@ -7,6 +7,7 @@ are the production code.
 
 from __future__ import annotations
 
+from inku_server.error_detail import DESCRIPTION_ONLY_LABELS_DETAIL
 import json
 from types import SimpleNamespace
 
@@ -243,7 +244,7 @@ def test_a_plain_request_asks_after_its_caller_through_the_route(monkeypatch) ->
 
 
 def test_a_refusal_before_any_layer_keeps_its_http_status(monkeypatch) -> None:
-    service = _Service([], refuse=HTTPException(400, "description is only labels"))
+    service = _Service([], refuse=HTTPException(400, DESCRIPTION_ONLY_LABELS_DETAIL))
     response = _client(monkeypatch, service).post("/api/paint/stream", json={"description": "01. [出典]"})
     assert response.status_code == 400
 

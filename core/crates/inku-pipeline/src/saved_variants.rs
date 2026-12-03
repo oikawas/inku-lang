@@ -11,6 +11,9 @@
 //! instruction-language rule, and the color arrangement's metadata is
 //! `{color_arrangement_index, catalog_id}`, which Server rebuilds on saving.
 //!
+//! `refinement_metadata` also builds the plan metadata of a catalog change, a
+//! recomposition and a model comparison (K9 B1a), which every host writes.
+//!
 //! Every action is pure: the host reads the saved work, calls one action, and
 //! draws the returned Score with the parent's seed.
 
@@ -1055,6 +1058,23 @@ enum Request {
         work_id: String,
         cursor: Value,
     },
+    /// The plan metadata of a refinement child (`catalog_change`, `layout_change`
+    /// with a recomposition, `model_comparison`).
+    RefinementMetadata {
+        kind: String,
+        #[serde(default)]
+        catalog_id_from: Option<String>,
+        #[serde(default)]
+        catalog_id_to: Option<String>,
+        #[serde(default)]
+        composition_seed: Option<Value>,
+        #[serde(default)]
+        recompose_mode: Option<String>,
+        #[serde(default)]
+        stage1_model: Option<String>,
+        #[serde(default)]
+        stage2_model: Option<String>,
+    },
     ColorRender {
         svg: String,
         color_map: Map<String, Value>,
@@ -1062,6 +1082,63 @@ enum Request {
         index: Value,
         catalog_id: String,
     },
+}
+
+/// The `derivation_metadata` a host writes for a refinement child, whatever its
+/// language. A catalog change needs two different, non-empty catalog IDs (both are
+/// written on every host); a layout change keeps the new composition seed (a
+/// non-negative integer, or its decimal text) and the recompose mode; a model
+/// comparison keeps the model the work is drawn with again for both stages (the
+/// second defaults to the first).
+fn refinement_metadata(
+    kind: &str,
+    from: Option<String>,
+    to: Option<String>,
+    seed: Option<Value>,
+    mode: Option<String>,
+    stage1: Option<String>,
+    stage2: Option<String>,
+) -> Result<Value, Refusal> {
+    let bad = |detail: &str| refuse("invalid_metadata", detail.to_owned());
+    let metadata = match kind {
+        "catalog_change" => {
+            let from = from
+                .filter(|id| !id.is_empty())
+                .ok_or_else(|| bad("catalog_id_from"))?;
+            let to = to
+                .filter(|id| !id.is_empty())
+                .ok_or_else(|| bad("catalog_id_to"))?;
+            if from == to {
+                return Err(bad("catalog_id_to must differ from catalog_id_from"));
+            }
+            json!({"catalog_id_from": from, "catalog_id_to": to})
+        }
+        "layout_change" => {
+            let seed = match seed {
+                Some(Value::Number(n)) => n.as_u64(),
+                Some(Value::String(text)) if text.bytes().all(|b| b.is_ascii_digit()) => {
+                    text.parse::<u64>().ok()
+                }
+                _ => None,
+            }
+            .ok_or_else(|| bad("composition_seed"))?;
+            let mode = mode
+                .filter(|mode| matches!(mode.as_str(), "principled" | "chance"))
+                .ok_or_else(|| bad("recompose_mode"))?;
+            json!({"composition_seed": seed, "recompose_mode": mode})
+        }
+        "model_comparison" => {
+            let stage1 = stage1
+                .filter(|m| !m.is_empty())
+                .ok_or_else(|| bad("stage1_model"))?;
+            let stage2 = stage2
+                .filter(|m| !m.is_empty())
+                .unwrap_or_else(|| stage1.clone());
+            crate::composition_rules::model_comparison_metadata(&json!(stage1), &json!(stage2))
+        }
+        _ => return Err(refuse("invalid_metadata", "kind")),
+    };
+    Ok(json!({"derivation_metadata": metadata}))
 }
 
 fn answer(request: Request) -> Result<Value, Refusal> {
@@ -1097,6 +1174,23 @@ fn answer(request: Request) -> Result<Value, Refusal> {
             &mode,
             &tools,
             laws_layers.as_ref(),
+        ),
+        Request::RefinementMetadata {
+            kind,
+            catalog_id_from,
+            catalog_id_to,
+            composition_seed,
+            recompose_mode,
+            stage1_model,
+            stage2_model,
+        } => refinement_metadata(
+            &kind,
+            catalog_id_from,
+            catalog_id_to,
+            composition_seed,
+            recompose_mode,
+            stage1_model,
+            stage2_model,
         ),
         Request::GroundPlan { score } => Ok(ground_plan(&score)),
         Request::GroundRender {
@@ -1186,6 +1280,31 @@ mod tests {
 
     fn ask(value: Value) -> Value {
         serde_json::from_slice(&saved_variants_json(&serde_json::to_vec(&value).unwrap())).unwrap()
+    }
+
+    #[test]
+    fn refinement_metadata_matches_the_shared_fixture() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../fixtures/refinement-metadata-cases.json"
+        ))
+        .unwrap();
+        for case in fixture["cases"].as_array().unwrap() {
+            let answer = ask(case["request"].clone());
+            match case["refused"].as_str() {
+                Some(reason) => {
+                    assert_eq!(answer["outcome"], "refused", "{}", case["name"]);
+                    assert_eq!(answer["reason"], reason, "{}", case["name"]);
+                }
+                None => {
+                    assert_eq!(answer["outcome"], "ok", "{}", case["name"]);
+                    assert_eq!(
+                        answer["derivation_metadata"], case["result"]["derivation_metadata"],
+                        "{}",
+                        case["name"]
+                    );
+                }
+            }
+        }
     }
 
     fn asked(value: &Value) -> BTreeMap<usize, String> {

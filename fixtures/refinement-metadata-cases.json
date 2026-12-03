@@ -1,0 +1,121 @@
+{
+ "comment": "Refinement plan metadata (K9 B1a). Written from the shapes Web (refinement-coordinator, recomposition), Android (RefinementPlan, ComparisonPlan) and the CLI wrote by hand. The core's saved_variants action refinement_metadata answers the same; Web and the CLI build theirs by hand and are checked against this table.",
+ "cases": [
+  {
+   "name": "catalog change",
+   "request": {
+    "action": "refinement_metadata",
+    "kind": "catalog_change",
+    "catalog_id_from": "default",
+    "catalog_id_to": "ink_season"
+   },
+   "result": {
+    "derivation_metadata": {
+     "catalog_id_from": "default",
+     "catalog_id_to": "ink_season"
+    }
+   }
+  },
+  {
+   "name": "catalog change to the same catalog is refused",
+   "request": {
+    "action": "refinement_metadata",
+    "kind": "catalog_change",
+    "catalog_id_from": "default",
+    "catalog_id_to": "default"
+   },
+   "refused": "invalid_metadata"
+  },
+  {
+   "name": "catalog change with an empty catalog is refused",
+   "request": {
+    "action": "refinement_metadata",
+    "kind": "catalog_change",
+    "catalog_id_from": "",
+    "catalog_id_to": "ink_season"
+   },
+   "refused": "invalid_metadata"
+  },
+  {
+   "name": "layout change principled",
+   "request": {
+    "action": "refinement_metadata",
+    "kind": "layout_change",
+    "composition_seed": 4503599627370495,
+    "recompose_mode": "principled"
+   },
+   "result": {
+    "derivation_metadata": {
+     "composition_seed": 4503599627370495,
+     "recompose_mode": "principled"
+    }
+   }
+  },
+  {
+   "name": "layout change chance with a decimal text seed",
+   "request": {
+    "action": "refinement_metadata",
+    "kind": "layout_change",
+    "composition_seed": "17",
+    "recompose_mode": "chance"
+   },
+   "result": {
+    "derivation_metadata": {
+     "composition_seed": 17,
+     "recompose_mode": "chance"
+    }
+   }
+  },
+  {
+   "name": "layout change with an unknown mode is refused",
+   "request": {
+    "action": "refinement_metadata",
+    "kind": "layout_change",
+    "composition_seed": 1,
+    "recompose_mode": "random"
+   },
+   "refused": "invalid_metadata"
+  },
+  {
+   "name": "model comparison",
+   "request": {
+    "action": "refinement_metadata",
+    "kind": "model_comparison",
+    "stage1_model": "gpt-x",
+    "stage2_model": "gpt-x"
+   },
+   "result": {
+    "derivation_metadata": {
+     "comparison_mode": "common",
+     "compared_model": "gpt-x",
+     "stage1_model": "gpt-x",
+     "stage2_model": "gpt-x"
+    }
+   }
+  },
+  {
+   "name": "model comparison stage 2 defaults to stage 1",
+   "request": {
+    "action": "refinement_metadata",
+    "kind": "model_comparison",
+    "stage1_model": "claude-y"
+   },
+   "result": {
+    "derivation_metadata": {
+     "comparison_mode": "common",
+     "compared_model": "claude-y",
+     "stage1_model": "claude-y",
+     "stage2_model": "claude-y"
+    }
+   }
+  },
+  {
+   "name": "unknown kind is refused",
+   "request": {
+    "action": "refinement_metadata",
+    "kind": "tool_change"
+   },
+   "refused": "invalid_metadata"
+  }
+ ]
+}

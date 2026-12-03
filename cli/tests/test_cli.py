@@ -3777,3 +3777,15 @@ def test_replay_reports_the_versions_and_whether_the_picture_moved(monkeypatch, 
     same = _run_replay(monkeypatch, capsys, _replay_client(replayed_svg=REPLAY_WORK["svg"]))
     assert same["svg_equal"] is True
     assert same["saved_svg_sha256"] == hashlib.sha256(REPLAY_WORK["svg"].encode("utf-8")).hexdigest()
+
+
+def test_catalog_change_metadata_matches_the_shared_fixture():
+    from pathlib import Path
+    from inku_cli.cli import _catalog_change_metadata
+
+    fixture = json.loads((Path(__file__).resolve().parents[2] / "fixtures" / "refinement-metadata-cases.json").read_text())
+    cases = [c for c in fixture["cases"] if c["request"]["kind"] == "catalog_change" and "result" in c]
+    assert cases
+    for case in cases:
+        request = case["request"]
+        assert _catalog_change_metadata(request["catalog_id_from"], request["catalog_id_to"]) == case["result"]["derivation_metadata"]

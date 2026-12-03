@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { getContext, tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
-	import { isModelUnselectable, modelFold, modelFolds, modelFoldTitle, modelStatusLabel, modelStatusParts, modelRecommendation, modelSpeed, purposeUnsupported, recommendationTier, sortModels, type ModelFold } from '$lib/modelMeta';
+	import { isModelUnselectable, modelFold, modelFolds, modelFoldTitle, modelStatusLabel, modelStatusParts, modelRecommendation, modelSpeed, purposeUnsupported, recommendationTierOfLevel, sortModels, type ModelFold } from '$lib/modelMeta';
 	import { isSignInGroup, providerGroupLabel, type ModelOption, type Provider, type ProviderGroup } from '$lib/models';
 	import type { ChatGPTDraft, ChatGPTDraftEdit, ModelAdministration, ModelProviderSetting } from './model-administration.svelte';
 	import './model-administration-settings.css';
@@ -693,7 +693,7 @@
 							<div class="model-metadata-fields">
 										{#each ['recommendation_llm', 'recommendation_vision'] as key}
 											{@const recommendationKey = key as RecommendationKey}
-											<label><span>{t().settingsModelRecommendationFields[recommendationKey]}</span><select value={recommendationTier(Number(modelDraft(model)[recommendationKey] ?? 0))} onchange={(event) => setRecommendationTier(model, recommendationKey, Number(event.currentTarget.value))}><option value={0}>—</option>{#each [3, 2, 1] as tier}<option value={tier}>{tierStars(tier)}</option>{/each}</select></label>
+											<label><span>{t().settingsModelRecommendationFields[recommendationKey]}</span><select value={recommendationTierOfLevel(Number(modelDraft(model)[recommendationKey] ?? 0))} onchange={(event) => setRecommendationTier(model, recommendationKey, Number(event.currentTarget.value))}><option value={0}>—</option>{#each [3, 2, 1] as tier}<option value={tier}>{tierStars(tier)}</option>{/each}</select></label>
 										{/each}
 										{#each MEASURED_FIELDS as field (field.key)}
 											<label><span>{field.label}</span><input type="number" min="0" step="any" value={modelDraft(model)[field.key] ?? ''} oninput={(event) => setMeasured(model, field.key, event.currentTarget.value)} /></label>

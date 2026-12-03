@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { isModelUnselectable, modelFold, modelFoldTitle, modelFolds, modelSpeed, modelStatusLabel, modelStatusParts, purposeUnsupported, setModelLabelTable, sortModels } from './modelMeta';
+import { isModelUnselectable, modelRecommendationLevel, modelRecommendationTier, recommendationTierOfLevel, setRecommendationTierTable, modelFold, modelFoldTitle, modelFolds, modelSpeed, modelStatusLabel, modelStatusParts, purposeUnsupported, setModelLabelTable, sortModels } from './modelMeta';
 import type { ModelLabel, ModelOption } from './models';
 
 // The Server's model catalog and the cases every client checks itself against (2026-10-13).
@@ -77,4 +77,17 @@ test('measured means read as a reference and replace the old label; an unmeasure
 	assert.equal(modelSpeed(measured, true), 'LLM 平均 12.5秒 / Vision 平均 2.2秒（参考値）');
 	assert.equal(modelSpeed(measured, false), 'LLM mean 12.5 s / Vision mean 2.2 s (reference)');
 	assert.equal(modelSpeed({ id: 'x', label: 'x', speed_label: '中央値 11s' }, true), '中央値 11s');
+});
+
+test('tiers come from the core: its table, its per-model answers, and the shared cases', () => {
+	const shared = JSON.parse(readFileSync(new URL('../../../core/crates/inku-pipeline/data/model-catalog-cases.json', import.meta.url), 'utf8')) as {
+		tier_table: Record<string, number>; tier_cases: { level: number; tier: number }[];
+	};
+	setRecommendationTierTable(shared.tier_table);
+	for (const row of shared.tier_cases) assert.equal(recommendationTierOfLevel(row.level), row.tier, String(row.level));
+	for (const [key, selection] of Object.entries(fixtures.models)) {
+		const model = { ...JSON.parse(key), selection } as ModelOption;
+		const level = modelRecommendationLevel(model, 'llm', 'stage1');
+		assert.equal(modelRecommendationTier(model, 'llm', 'stage1'), recommendationTierOfLevel(level), key);
+	}
 });

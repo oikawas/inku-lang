@@ -704,6 +704,11 @@ def _model_label_table() -> list[dict]:
     return [dict(label) for label in MODEL_LABELS]
 
 
+def _recommendation_tiers() -> dict[str, int]:
+    from ..verified_model_catalog import core_catalog
+    return core_catalog("recommendation_tiers")["tiers"]
+
+
 def _model_assessment_keys() -> list[str]:
     from ..model_catalog import ASSESSMENT_KEYS
     return list(ASSESSMENT_KEYS)
@@ -727,6 +732,9 @@ class ModelSettingsResponse(BaseModel):
             "and whether it lets the model be published."
         ),
     )
+    recommendation_tiers: dict[str, int] = Field(default_factory=_recommendation_tiers,
+        description=("The shared core's tier (0 to 3) that each stored recommendation level (\"0\" to \"5\") prints as. "
+                     "A model's own tiers are in `selection.tiers`."))
     assessment_keys: list[str] = Field(default_factory=_model_assessment_keys,
         description="Model assessment fields shared by the model administration screen.")
     sign_in_services: list[dict] = Field(default_factory=_sign_in_services,

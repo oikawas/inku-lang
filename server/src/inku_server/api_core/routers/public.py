@@ -222,11 +222,15 @@ def _chatgpt_offered_models(actor: dict, settings: dict):
                                     operation="pipeline" if purpose == "llm" else "vision_advice",
                                     effect="generate_normalized_ddl", user_settings=actor.get("model_settings") or {},
                                     sign_in=sign_in, language="en")
-            choices[purpose] = {row["id"] for row in response["groups"].get("chatgpt", {}).get("models", []) if row["offered"]}
+            choices[purpose] = {row["id"]: row for row in response["groups"].get("chatgpt", {}).get("models", []) if row["offered"]}
     except (ChatGPTError, ValueError, KeyError):
         return True, None, None, None
-    return True, profile_id, generation, {purpose: [model for model in models if model["id"] in choices[purpose]]
-                                          for purpose in ("llm", "vision")}
+    # Each model carries the core's routing answer, as the other providers' models do.
+    return True, profile_id, generation, {
+        purpose: [{**model, "routing_available": choices[purpose][model["id"]]["available"],
+                   "routing_reason": choices[purpose][model["id"]]["reason"]}
+                  for model in models if model["id"] in choices[purpose]]
+        for purpose in ("llm", "vision")}
 
 
 @router.get("/api/models", response_model=ModelSettingsResponse, summary="Get model settings for the caller")

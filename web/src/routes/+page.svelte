@@ -50,7 +50,7 @@
 	import Tooltip from '$lib/components/Tooltip.svelte';
 	import { toggleHistoryStripField } from '$lib/historyStripFields';
 	import { modelDisplayName, modelShortName, modelStripName, qualifiedModelRef, splitModelReference, type Provider, type ProviderGroup, type ModelLabel } from '$lib/models';
-	import { setModelLabelTable } from '$lib/modelMeta';
+	import { setModelLabelTable, setRecommendationTierTable } from '$lib/modelMeta';
 	import { clearChatGPTReferences, clearModelReferences, configureModelReferences, disableModelReferences, loadModelReferences, refreshModelReferences, type ReferenceQuery } from '$lib/modelReferences';
 	import { t, getLang, initLang } from '$lib/i18n/index.svelte';
 	import { initMascot } from '$lib/mascot.svelte';
@@ -1156,7 +1156,7 @@
 		try {
 			const r = await apiFetch('/api/models', { cache: 'no-store' });
 			if (!r.ok) throw new Error(`HTTP ${r.status}`);
-			const data = await r.json() as { catalog: ProviderGroup[]; llm_catalog?: ProviderGroup[]; drawing_catalog?: ProviderGroup[]; vision_catalog?: ProviderGroup[]; chatgpt_plan_available?: boolean; sign_in_services?: { id: string; usage_url: string }[]; model_labels?: ModelLabel[]; settings: { model_settings?: UserModelSettings; model_defaults?: UserModelSettings } };
+			const data = await r.json() as { catalog: ProviderGroup[]; llm_catalog?: ProviderGroup[]; drawing_catalog?: ProviderGroup[]; vision_catalog?: ProviderGroup[]; chatgpt_plan_available?: boolean; sign_in_services?: { id: string; usage_url: string }[]; model_labels?: ModelLabel[]; recommendation_tiers?: Record<string, number>; settings: { model_settings?: UserModelSettings; model_defaults?: UserModelSettings } };
 			if (session.currentUser?.id !== userId || request !== modelCatalogRequest) return;
 			const groups = [data.catalog, data.llm_catalog, data.drawing_catalog, data.vision_catalog].flatMap((catalog) => catalog ?? []);
 			const queries: ReferenceQuery[] = groups.flatMap((group) => group.models.flatMap((model): ReferenceQuery[] => [
@@ -1192,6 +1192,7 @@
 			chatgptPlanAvailable = data.chatgpt_plan_available === true;
 			chatgptUsageUrl = data.sign_in_services?.find((service) => service.id === 'chatgpt')?.usage_url ?? null;
 			setModelLabelTable(data.model_labels);
+			setRecommendationTierTable(data.recommendation_tiers);
 			modelCatalogOwner = userId;
 			availableModelCatalog = data.drawing_catalog ?? data.llm_catalog ?? data.catalog;
 			demoPromptModelCatalog = demoInstructionModelGroups(availableModelCatalog);

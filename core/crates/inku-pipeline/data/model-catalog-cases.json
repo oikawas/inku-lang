@@ -18,11 +18,16 @@
   {"name": "retired older model that was measured", "model": {"purposes": ["llm"], "labels": ["legacy", "eol"], "comment_ja": "描画は遅い。"}, "labels": ["legacy", "eol"], "fold": "eol", "publishable": false}
  ],
  "selection_cases": [
-  {"name":"blocked subscription", "model":{"id":"x", "label":"x", "requires_subscription":true}, "unselectable":true, "purpose":"llm", "stage":"none", "level":0, "unsupported":false},
-  {"name":"measured no response remains selectable", "model":{"id":"x", "label":"x", "purposes":["llm"], "unsupported_purposes":["llm"], "recommendation_llm":4}, "unselectable":false, "purpose":"llm", "stage":"none", "level":4, "unsupported":true},
-  {"name":"stage falls back to llm", "model":{"id":"x", "label":"x", "recommendation_llm":4, "recommendation_stage1":2}, "unselectable":false, "purpose":"llm", "stage":"stage2", "level":4, "unsupported":false},
-  {"name":"both uses weaker stage", "model":{"id":"x", "label":"x", "recommendation_stage1":2, "recommendation_stage2":4}, "unselectable":false, "purpose":"llm", "stage":"both", "level":2, "unsupported":false}
+  {"name":"blocked subscription", "model":{"id":"x", "label":"x", "requires_subscription":true}, "unselectable":true, "purpose":"llm", "stage":"none", "level":0, "tier":0, "unsupported":false},
+  {"name":"measured no response remains selectable", "model":{"id":"x", "label":"x", "purposes":["llm"], "unsupported_purposes":["llm"], "recommendation_llm":4}, "unselectable":false, "purpose":"llm", "stage":"none", "level":4, "tier":3, "unsupported":true},
+  {"name":"stage falls back to llm", "model":{"id":"x", "label":"x", "recommendation_llm":4, "recommendation_stage1":2}, "unselectable":false, "purpose":"llm", "stage":"stage2", "level":4, "tier":3, "unsupported":false},
+  {"name":"both uses weaker stage", "model":{"id":"x", "label":"x", "recommendation_stage1":2, "recommendation_stage2":4}, "unselectable":false, "purpose":"llm", "stage":"both", "level":2, "tier":1, "unsupported":false}
  ],
+ "tier_cases": [
+  {"level":0, "tier":0}, {"level":0.5, "tier":0}, {"level":0.99, "tier":0}, {"level":1, "tier":1}, {"level":2, "tier":1}, {"level":2.5, "tier":1},
+  {"level":3, "tier":2}, {"level":3.5, "tier":2}, {"level":4, "tier":3}, {"level":5, "tier":3}, {"level":7, "tier":3}
+ ],
+ "tier_table": {"0":0, "1":1, "2":1, "3":2, "4":3, "5":3},
  "sort_cases": [
   {"name":"same rating uses name", "models":[{"id":"b", "label":"beta", "recommendation_llm":3},{"id":"a", "label":"alpha", "recommendation_llm":3}], "order":["a","b"]},
   {"name":"unavailable after available", "models":[{"id":"a", "label":"alpha", "eol":true},{"id":"b", "label":"beta"}], "order":["b","a"]},

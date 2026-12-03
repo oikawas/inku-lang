@@ -280,6 +280,8 @@ export const en: LangPack = {
 		unsupported_surface_brushmarks: 'Brushmarks goes only on the face of a closed shape (circle, ellipse, triangle, square, polygon, cloudform); on a line, an arc or a free line it is left out.',
 		fluctuation_amplitude_without_quality: 'Write an amplitude word (narrowly, broadly) with swaying or undulating. Alone it makes no sway.',
 		ambiguous_entity_ownership: 'Which shape these words belong to could not be decided.',
+		imported_plugin_not_installed: 'The imported definition is not installed on this device.',
+		imported_plugin_differs_from_installed: 'The imported definition differs from the installed definition.',
 	}[reason] ?? `Reason: ${reason}.`),
 	pipelineDiagnosticBudgetExceeded: (dimension, required, maximum) => `${dimension} required ${required}; the limit was ${maximum}.`,
 	pipelineDiagnosticPartialExecution: (requested, executed) => `Drew ${executed} of the ${requested} requested.`,

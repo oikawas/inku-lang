@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- Web：取り込んだ plugin の定義が導入されていない、または導入済みの定義と異なる時の診断を、「理由: imported_plugin_not_installed。」でなく文で表示します（macOS・iPhone と同じ文）。
+
 - Server・Web：Web が英語の文で見分けていた Server の断り（描画の混雑、説明が語だけ、アカウント削除・パスワードの断り、管理者が出していないモデル、書き込みのロック、不正な・描けない Score）の `detail` を、`{"code": ..., "message": <同じ英語の文>}` の形にし、Web は code で見分けます。Web は `svg_output_too_large`・`invalid_svg_limit` も自分の言葉で言い、SVG が大きすぎる時の文は Web の文を正としました。
 
 - macOS・iPhone：保存した作品を「読んで描く」で編集した子が、経路を `stages` と記録していたのを、選んだ経路と構図の記録にしました。

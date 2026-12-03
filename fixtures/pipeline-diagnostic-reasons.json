@@ -1,0 +1,81 @@
+{
+  "index_keys": [
+    {
+      "field": "source_instruction_index",
+      "label": "source_instruction"
+    },
+    {
+      "field": "instruction_index",
+      "label": "instruction"
+    },
+    {
+      "field": "target_instruction_index",
+      "label": "target_instruction"
+    },
+    {
+      "field": "anchor_index",
+      "label": "anchor"
+    },
+    {
+      "field": "target_anchor_index",
+      "label": "target_anchor"
+    },
+    {
+      "field": "placement_group_index",
+      "label": "placement_group"
+    },
+    {
+      "field": "group_index",
+      "label": "group"
+    }
+  ],
+  "reasons": [
+    "missing_entity_head",
+    "missing_action_entity",
+    "missing_position_entity",
+    "missing_layout_direction_entity",
+    "legacy_semantics_require_authored_canonical_definition",
+    "legacy_definition_replaced_by_canonical",
+    "invalid_canonical_definition",
+    "duplicate_qualified_name",
+    "catalog_entry_limit",
+    "fill_clip_limit_exceeded",
+    "fill_clip_unsupported",
+    "mirror_reference_omitted",
+    "mirror_body_mismatch",
+    "mirror_coincident_anchors",
+    "mirror_explicit_conflict",
+    "missing_joint_reference",
+    "joint_reference_omitted",
+    "unsupported_joint_geometry",
+    "numeric_joint_position_conflict",
+    "invalid_numeric_range",
+    "unsupported_numeric_range",
+    "conflicting_numeric_positions",
+    "named_and_numeric_position_conflict",
+    "invalid_numeric_segment",
+    "unsupported_numeric_segment",
+    "numeric_segment_conflict",
+    "invalid_numeric_angle",
+    "conflicting_fades",
+    "unsupported_fade",
+    "fade_direction_off_axis",
+    "unsupported_color_shift",
+    "color_shift_longer_than_count",
+    "shift_needs_colors",
+    "conflicting_surface_finenesses",
+    "conflicting_surface_densities",
+    "conflicting_surface_underlayers",
+    "unsupported_surface_fineness",
+    "unsupported_surface_underlayer",
+    "unsupported_surface_without_face",
+    "unsupported_fluctuation_on_point",
+    "unsupported_surface_intensity_for_digital",
+    "unsupported_continuity_without_line",
+    "unsupported_surface_brushmarks",
+    "fluctuation_amplitude_without_quality",
+    "ambiguous_entity_ownership",
+    "imported_plugin_not_installed",
+    "imported_plugin_differs_from_installed"
+  ]
+}

@@ -7,6 +7,12 @@ use serde_json::{Map, Value, json};
 
 type ResultValue = Result<Value, String>;
 
+/// The diagnostic reasons the core gives an imported plugin definition that is
+/// missing from, or differs from, the installed one. The hosts word both; see
+/// `fixtures/pipeline-diagnostic-reasons.json`.
+pub const IMPORTED_PLUGIN_NOT_INSTALLED: &str = "imported_plugin_not_installed";
+pub const IMPORTED_PLUGIN_DIFFERS_FROM_INSTALLED: &str = "imported_plugin_differs_from_installed";
+
 fn required<'a>(request: &'a Map<String, Value>, key: &str) -> Result<&'a str, String> {
     request
         .get(key)
@@ -441,8 +447,8 @@ fn work_plugin_context(request: &Map<String, Value>) -> ResultValue {
     });
     for (name, digest) in imported_ids {
         let reason = match installed.get(&name) {
-            None => "imported_plugin_not_installed",
-            Some(found) if found != &digest => "imported_plugin_differs_from_installed",
+            None => IMPORTED_PLUGIN_NOT_INSTALLED,
+            Some(found) if found != &digest => IMPORTED_PLUGIN_DIFFERS_FROM_INSTALLED,
             _ => continue,
         };
         diagnostics.push(json!({"source_id":"imported","qualified_name":name,"disposition":"used","reason":reason,"warnings":[],"findings":[]}));
@@ -794,6 +800,94 @@ mod ddl_body_contract_tests {
                     "U+{value:04X}"
                 );
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod diagnostic_reason_fixture_tests {
+    use super::{IMPORTED_PLUGIN_DIFFERS_FROM_INSTALLED, IMPORTED_PLUGIN_NOT_INSTALLED};
+    use std::collections::BTreeSet;
+    use std::path::Path;
+
+    fn rust_sources(dir: &Path, out: &mut String) {
+        for entry in std::fs::read_dir(dir).expect("read source dir") {
+            let path = entry.expect("dir entry").path();
+            if path.is_dir() {
+                rust_sources(&path, out);
+            } else if path.extension().is_some_and(|ext| ext == "rs") {
+                out.push_str(&std::fs::read_to_string(&path).expect("read source"));
+                out.push('\n');
+            }
+        }
+    }
+
+    fn snake(name: &str) -> String {
+        let mut out = String::new();
+        for (index, ch) in name.chars().enumerate() {
+            if ch.is_ascii_uppercase() {
+                if index > 0 {
+                    out.push('_');
+                }
+                out.push(ch.to_ascii_lowercase());
+            } else {
+                out.push(ch);
+            }
+        }
+        out
+    }
+
+    /// The hosts word the diagnostic reasons the core gives; the shared fixture
+    /// names every reason a host has copy for and the index fields their texts
+    /// point at. Each must still be something the core produces: a string it
+    /// writes, a serde name of one of its enum variants, or a field name.
+    #[test]
+    fn the_shared_diagnostic_fixture_names_only_what_the_core_produces() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../fixtures/pipeline-diagnostic-reasons.json"
+        ))
+        .expect("fixture parses");
+        let reasons: Vec<&str> = fixture["reasons"]
+            .as_array()
+            .expect("reasons")
+            .iter()
+            .map(|value| value.as_str().expect("reason"))
+            .collect();
+        let fields: Vec<&str> = fixture["index_keys"]
+            .as_array()
+            .expect("index_keys")
+            .iter()
+            .map(|value| value["field"].as_str().expect("field"))
+            .collect();
+        assert_eq!(fields.len(), 7);
+        assert_eq!(
+            reasons.iter().collect::<BTreeSet<_>>().len(),
+            reasons.len(),
+            "reasons are unique"
+        );
+
+        let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut source = String::new();
+        for entry in std::fs::read_dir(&crates).expect("read crates") {
+            let src = entry.expect("crate").path().join("src");
+            if src.is_dir() {
+                rust_sources(&src, &mut source);
+            }
+        }
+        let tokens: BTreeSet<String> = source
+            .split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_'))
+            .filter(|token| !token.is_empty())
+            .flat_map(|token| [token.to_owned(), snake(token)])
+            .collect();
+        for name in reasons.iter().chain(fields.iter()) {
+            assert!(tokens.contains(*name), "the core never produces {name}");
+        }
+
+        for reason in [
+            IMPORTED_PLUGIN_NOT_INSTALLED,
+            IMPORTED_PLUGIN_DIFFERS_FROM_INSTALLED,
+        ] {
+            assert!(reasons.contains(&reason), "{reason}");
         }
     }
 }

@@ -170,7 +170,7 @@ def init_db() -> None:
 
 
 def _backfill_draw_route() -> None:
-    """Run the one-time draw route backfill (marker draw_route_backfill_v1) before any request.
+    """Run the one-time draw route backfill (marker draw_route_backfill_v2) before any request.
 
     A failure rolls back and is retried at the next start; it must not stop the Server.
     """

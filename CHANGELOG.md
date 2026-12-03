@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Saved works with no recorded route but a kept read-and-draw setting (`config.description_ddl`) are now treated as read and drawn: the shared core's upgrade and pack import, and a second one-time Server backfill (v2), fill the route.
+
 - Android: the composition form choices use the shared core's names, the DDL import now says when words or definition references missing from the old saijiki were read as their closest words, and works read and drawn before the route was recorded now show their route.
 
 - Swift: startup now checks only the database schema; the full-row check runs afterwards in the background in short reads, and a finding is shown on screen without stopping drawing or saving.

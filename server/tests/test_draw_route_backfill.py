@@ -17,8 +17,11 @@ def _db(tmp_path):
     engine = create_engine(f"sqlite:///{path}")
     Base.metadata.create_all(engine)
 
-    def add(conn, work, route, with_description, trashed=0, body=None):
+    def add(conn, work, route, with_description, trashed=0, body=None, flag=False):
         value = dict(context)
+        value["config"] = {k: v for k, v in context.get("config", {}).items() if k != "description_ddl"}
+        if flag:
+            value["config"]["description_ddl"] = {"review": False, "colors": True}
         if with_description:
             value["description_ddl"] = {"state": "ok"}
         else:
@@ -38,6 +41,9 @@ def _db(tmp_path):
         add(conn, "stages", "stages", True)
         add(conn, "already", "read_and_draw", True)
         add(conn, "broken", None, True, body="not json")
+        add(conn, "flag-only", None, False, flag=True)
+        add(conn, "flag-only-empty", "", False, flag=True)
+        add(conn, "flag-null", None, False)
     engine.dispose()
     return path
 
@@ -53,16 +59,31 @@ def test_backfill_read_and_draw_route_matches_core_rule_and_is_idempotent(tmp_pa
         before = conn.execute("SELECT id, title, ddl, svg, trashed FROM history ORDER BY id").fetchall()
         links = conn.execute("SELECT * FROM pipeline_history_links ORDER BY history_id").fetchall()
         report = migrate(conn)
-        assert report["filled"] == 3
+        assert report["filled"] == 5
+        assert report["filled_from_record"] == 3
+        assert report["filled_from_config_flag"] == 2
         assert _routes(conn) == {
             "read-null": "read_and_draw", "read-empty": "read_and_draw", "read-trashed": "read_and_draw",
-            "plain-null": None, "stages": "stages", "already": "read_and_draw", "broken": None}
+            "plain-null": None, "stages": "stages", "already": "read_and_draw", "broken": None,
+            "flag-only": "read_and_draw", "flag-only-empty": "read_and_draw", "flag-null": None}
         assert conn.execute("SELECT id, title, ddl, svg, trashed FROM history ORDER BY id").fetchall() == before
         assert conn.execute("SELECT * FROM pipeline_history_links ORDER BY history_id").fetchall() == links
         assert conn.execute("SELECT 1 FROM app_settings WHERE key=?", (DONE_SETTING,)).fetchone()
         routes = _routes(conn)
         assert migrate(conn) == {"already_done": True}
         assert _routes(conn) == routes
+
+
+def test_v2_runs_once_on_a_database_that_holds_the_v1_marker(tmp_path):
+    path = _db(tmp_path)
+    with sqlite3.connect(path) as conn:
+        conn.execute("INSERT INTO app_settings(key,value,at) VALUES('draw_route_backfill_v1','{}',1)")
+        conn.commit()
+        assert DONE_SETTING == "draw_route_backfill_v2"
+        report = migrate(conn)
+        assert report["filled_from_config_flag"] == 2
+        assert _routes(conn)["flag-only"] == "read_and_draw"
+        assert migrate(conn) == {"already_done": True}
 
 
 def test_startup_path_runs_backfill_through_the_engine_connection():
@@ -80,8 +101,11 @@ def test_startup_path_runs_backfill_through_the_engine_connection():
     ids = {}
     owner = db.add_user(username=f"route-{tag}", email=f"route-{tag}@example.test", password="password-123",
                         permission_groups=["users"], group_id=None)["id"]
-    for name, described in (("read", True), ("plain", False)):
+    for name, described in (("read", True), ("flag", False), ("plain", False)):
         value = dict(context)
+        value["config"] = {k: v for k, v in context.get("config", {}).items() if k != "description_ddl"}
+        if name == "flag":
+            value["config"]["description_ddl"] = {"review": False, "colors": True}
         if described:
             value["description_ddl"] = {"state": "ok"}
         else:
@@ -101,5 +125,5 @@ def test_startup_path_runs_backfill_through_the_engine_connection():
         route = {name: conn.execute(text("SELECT draw_route FROM history WHERE id=:i"), {"i": i}).scalar()
                  for name, i in ids.items()}
         marker = conn.execute(text("SELECT 1 FROM app_settings WHERE key=:k"), {"k": DONE_SETTING}).scalar()
-    assert route == {"read": "read_and_draw", "plain": None}
+    assert route == {"read": "read_and_draw", "flag": "read_and_draw", "plain": None}
     assert marker == 1

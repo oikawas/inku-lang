@@ -163,7 +163,7 @@ func runWorkEditChecks(nativeFixtureURL: URL? = nil) async throws {
     guard await edit.draw(app: reopened), let edited = edit.result, edited.id != parent.id,
           edited.effectiveSourceText == "a blue square in the same open field", edited.sketchState == "supplemented",
           edited.stage1Model == "check:pinned-drawing", edited.stage2Model == "check:pinned-drawing",
-          edited.drawRoute == nil, edited.sketchRequested == nil, edited.compositionRequested == nil, edited.catalogMode == nil,
+          edited.drawRoute == "stages", edited.sketchRequested == "1", edited.compositionRequested == "1", edited.catalogMode == nil,
           try await database.edge(childNodeID: edited.lineageNodeID!)?.derivationKind == "description_edit",
           try await database.edge(childNodeID: edited.lineageNodeID!)?.parentNodeID == parent.lineageNodeID,
           try await database.work(id: parent.id) == parent else {

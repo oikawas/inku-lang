@@ -137,7 +137,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 	}
 
 	function refinementCanvasAspectId(): CanvasAspectId {
-		return normalizeCanvasAspectId(work.result?.render_canvas_aspect_id ?? work.result?.render_canvas_aspect ?? work.result?.score?.canvas ?? deps.render.canvasAspectId());
+		return normalizeCanvasAspectId(work.result?.render_canvas_aspect_id ?? work.result?.score?.canvas ?? deps.render.canvasAspectId());
 	}
 
 	async function composeVariationCandidate(compositionSeed: number, label: string, signal: AbortSignal, mode: RecomposeMode): Promise<VariationCandidate> {

@@ -1799,7 +1799,7 @@ function lineageCatalogId(node: LineageNode): string {
 }
 
 function lineageCanvasAspectId(node: LineageNode): CanvasAspectId {
-	return normalizeCanvasAspectId(node.history?.render_canvas_aspect_id ?? node.history?.render_canvas_aspect ?? node.history?.score?.canvas ?? effectiveCanvasAspectId());
+	return normalizeCanvasAspectId(node.history?.render_canvas_aspect_id ?? node.history?.score?.canvas ?? effectiveCanvasAspectId());
 }
 
 async function showNewLineageChild(historyId: string | null | undefined, nodeId: string | null | undefined): Promise<void> {
@@ -2573,7 +2573,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	const currentCanvasAspect = $derived(getCanvasAspectOption(effectiveCanvasAspectId()));
 	const displayCanvasAspect = $derived(svgAspect(work.result?.svg) ?? currentCanvasAspect);
 	const statusCanvasName = $derived.by(() => {
-		const canvasId = work.displayedHistoryItem?.render_canvas_aspect_id ?? work.displayedHistoryItem?.render_canvas_aspect ?? work.displayedHistoryItem?.score?.canvas ?? work.result?.render_canvas_aspect_id ?? work.result?.render_canvas_aspect ?? work.result?.score?.canvas ?? null;
+		const canvasId = work.displayedHistoryItem?.render_canvas_aspect_id ?? work.displayedHistoryItem?.score?.canvas ?? work.result?.render_canvas_aspect_id ?? work.result?.score?.canvas ?? null;
 		return canvasId ? getCanvasAspectOption(canvasId).label : '-';
 	});
 	// The digest, not the stored `<scheme>:<digest>`: the scheme is a property of

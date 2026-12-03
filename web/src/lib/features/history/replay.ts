@@ -60,7 +60,7 @@ export async function replayHistoryItem(
 			score: item.score, work_id: item.id, replay_saved_work: true,
 		} : {
 			input: item.input, ddl: item.ddl, score: item.score,
-			canvas_aspect: item.render_canvas_aspect_id ?? item.render_canvas_aspect
+			canvas_aspect: item.render_canvas_aspect_id
 				?? item.score?.canvas ?? defaults.effectiveCanvasAspectId,
 			render_seed: replaySeed,
 			composition_seed: item.composition_seed ?? null,

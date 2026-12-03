@@ -1599,7 +1599,6 @@ public final class AppModel {
         var requests: [GenerationRequest] = []
         var recompositions: [Recomposition?] = []
         for _ in 0..<count {
-            var metadata: ExactJSON = .object([:])
             var recomposition: Recomposition?
             var seed: UInt64
             repeat { seed = UInt64.random(in: 0...((UInt64(1) << 53) - 1)) } while usedSeeds.contains(seed)
@@ -1615,13 +1614,14 @@ public final class AppModel {
             // Server compose: the numeric ranges are chosen again with this option's exact configuration.
             recomposition = Recomposition.choose(configuration: configuration, source: ddl, mode: recomposeMode, seed: String(seed),
                                                  lawsRecords: saved.lawsRecords)
-            metadata = .object(["composition_seed": .number(String(seed)), "recompose_mode": .string(recomposeMode.rawValue)])
+            let metadata = try SavedVariants.refinementMetadata(["kind": .string("layout_change"),
+                "composition_seed": .number(String(seed)), "recompose_mode": .string(recomposeMode.rawValue)])
             // A recomposed option is a new direct DDL from the saved work; unchanged ranges keep its document.
             let chosen = recomposition?.source
             let retains = chosen == nil
             request.authoring = .directDDL(chosen ?? ddl); request.models = models; request.saveHistory = false
             request.retainedDocument = retains ? document : nil; request.retainedAuthority = retains ? saved.authorityJSON : nil
-            request.derivationMetadata = metadata.data
+            request.derivationMetadata = metadata
             requests.append(request)
             recompositions.append(recomposition)
             // A redraw of the saved DDL keeps the parent's completion range and laws records (Server fork).
@@ -1768,14 +1768,20 @@ public final class AppModel {
                                                      lawsRecords: saved.lawsRecords)
             recomposed = recomposition.source
             if let chosen = recomposed { request.authoring = .directDDL(chosen) }
-            var metadata = (try? request.derivationMetadata.map { try ExactJSON(data: $0) } ?? nil) ?? .object([:])
-            if metadata.object == nil { metadata = .object([:]) }
-            metadata["composition_seed"] = .number(fresh); metadata["recompose_mode"] = .string("principled")
-            request.derivationMetadata = metadata.data
         }
         if let modelReference {
             guard !modelReference.isEmpty else { throw HostError("model_reference_missing") }
             request.models.stage1Model = modelReference; request.models.stage2Model = modelReference
+        }
+        if kind == "layout_change" {
+            request.derivationMetadata = try SavedVariants.refinementMetadata(["kind": .string(kind),
+                "composition_seed": .number(fresh), "recompose_mode": .string("principled")])
+        } else if kind == "model_comparison" {
+            request.derivationMetadata = try SavedVariants.refinementMetadata(["kind": .string(kind),
+                "stage1_model": .string(request.models.stage1Model), "stage2_model": .string(request.models.stage2Model)])
+        } else if kind == "catalog_change" {
+            request.derivationMetadata = try SavedVariants.refinementMetadata(["kind": .string(kind),
+                "catalog_id_from": .string(catalogID), "catalog_id_to": .string(chosenCatalog)])
         }
         if formChange || kind == "model_comparison" {
             guard let parentNodeID = work.lineageNodeID else { throw HostError("lineage_parent_unavailable") }
@@ -2047,7 +2053,12 @@ public final class AppModel {
         let savedOptions = try ExactJSON(data: context.renderOptions)
         guard let canvasID = work.renderCanvasAspectID ?? savedOptions["canvas_aspect_id"].string else { throw HostError("saved_canvas_unavailable") }
         let options = try bootstrap.replayOptions(catalogID: catalogID, canvasID: canvasID)
-        let candidate = try await host.previewReplay(workID: work.id, options: options, derivationKind: "catalog_change")
+        guard let oldCatalogID = work.renderColorCatalogID ?? work.catalogID ?? savedOptions["catalog_id"].string else {
+            throw HostError("saved_refinement_options_unavailable")
+        }
+        let metadata = try SavedVariants.refinementMetadata(["kind": .string("catalog_change"),
+            "catalog_id_from": .string(oldCatalogID), "catalog_id_to": .string(catalogID)])
+        let candidate = try await host.previewReplay(workID: work.id, options: options, derivationKind: "catalog_change", derivationMetadata: metadata)
         try Task.checkCancellation()
         guard generationToken == token else { throw CancellationError() }
         return candidate
@@ -2978,6 +2989,7 @@ public final class AppModel {
                                                  lastOperation: nil, revocationConfirmed: nil)?.guide == true
         facts.signedIn = signedIn
         facts.modelAvailable = SettingsModel.isRegisteredModelAvailable(reference, purpose: camera ? "vision" : "llm", settings: settings, facts: routingFacts)
+        facts.readinessState = SettingsModel.modelReadiness(reference, purpose: camera ? "vision" : "llm", settings: settings, facts: routingFacts)
         var shortcut: PhoneDrawGuide.Shortcut?
         if signedIn, let publication = try? await personalPlanRuntime().publication() {
             if publication.models.isEmpty {
@@ -3180,11 +3192,16 @@ public final class AppModel {
         if (error as? HostError)?.code == "touch_change_unavailable" {
             return display.localized("この作品のてざわりを替えられません。")
         }
-        if (error as? HostError)?.code == "svg_too_large" {
+        if ["svg_too_large", "svg_output_too_large"].contains((error as? HostError)?.code ?? "") {
             if let limit = (error as? HostError)?.svgLimitMiB {
                 return DrawingFailureMessage.svgLimitText(limit, language: display.preferences.language)
             }
             return display.localized("生成SVGが設定した容量の上限を超えました。設定→制限値で上限を変更できます。")
+        }
+        if let code = (error as? HostError)?.code,
+           ["resource_authority", "performance_stopped", "invalid_score", "mark_too_large", "output_too_large",
+            "non_finite_value", "invalid_saved_performance", "internal_invariant", "invalid_svg_limit"].contains(code) {
+            return display.webCopy("renderRefusalReason." + code, code)
         }
         return error.localizedDescription
     }

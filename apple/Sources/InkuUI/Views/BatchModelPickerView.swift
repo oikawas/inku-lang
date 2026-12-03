@@ -192,7 +192,7 @@ struct BatchModelPickerView: View {
                 HStack {
                     ModelPurposeBadgesView(entry: entry, language: model.display.preferences.language)
                     Spacer(minLength: 0)
-                    Text(ModelGuidance.recommendation(sharedRecommendationLevel(entry)))
+                    Text(ModelGuidance.recommendationForTier(sharedRecommendationLevel(entry)))
                         .inkuFont(11).foregroundStyle(.secondary)
                 }
             }
@@ -223,7 +223,8 @@ struct BatchModelPickerView: View {
             SettingsModel.registeredModelTarget(provider.id + ":" + entry.id, purpose: purpose, settings: $0, facts: facts)
         }
         guard entry.isSelectable, target?["available"] as? Bool == true else {
-            let message = target?["reason"] as? String == "api_key_missing"
+            let state = settings.flatMap { SettingsModel.modelReadiness(provider.id + ":" + entry.id, purpose: purpose, settings: $0, facts: facts) }
+            let message = state == "api_key_missing"
                 ? display.webCopy("settingsModelApiKeyUnset", "APIキー未設定")
                 : display.localized("この操作は現在使用できません。")
             return (false, message)
@@ -246,16 +247,16 @@ struct BatchModelPickerView: View {
     }
 
     private func sharedRecommendationLevel(_ entry: ProviderModelSettings) -> Int {
-        entry.catalogLevel(purpose: selectedPurpose, stage: selectedPurpose == "vision" ? "none" : "both") ?? 0
+        entry.catalogTier(purpose: selectedPurpose, stage: selectedPurpose == "vision" ? "none" : "both") ?? 0
     }
 
     private func recommendationRows(_ entry: ProviderModelSettings) -> [(String, String)] {
-        if selectedPurpose == "vision" { return [("オススメ度", ModelGuidance.recommendation(entry.catalogLevel(purpose: "vision")))] }
+        if selectedPurpose == "vision" { return [("オススメ度", ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "vision")))] }
         if entry.recommendationStage1 != nil || entry.recommendationStage2 != nil {
-            return [(model.display.label("指示書を書く工程のオススメ度", "Recommendation for writing the instructions"), ModelGuidance.recommendation(entry.catalogLevel(purpose: "llm", stage: "stage1"))),
-                    (model.display.label("補完のオススメ度", "Recommendation for completion"), ModelGuidance.recommendation(entry.catalogLevel(purpose: "llm", stage: "stage2")))]
+            return [(model.display.label("指示書を書く工程のオススメ度", "Recommendation for writing the instructions"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage1"))),
+                    (model.display.label("補完のオススメ度", "Recommendation for completion"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage2")))]
         }
-        return [("オススメ度", ModelGuidance.recommendation(entry.catalogLevel(purpose: "llm")))]
+        return [("オススメ度", ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm")))]
     }
 
     private func purposes(_ entry: ProviderModelSettings) -> String {

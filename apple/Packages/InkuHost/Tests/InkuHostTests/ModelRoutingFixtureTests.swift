@@ -3,6 +3,21 @@ import XCTest
 @testable import InkuHost
 
 final class ModelRoutingFixtureTests: XCTestCase {
+    func testReadinessCases() throws {
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<6 { root.deleteLastPathComponent() }
+        let fixture = try ExactJSON(data: Data(contentsOf: root.appendingPathComponent("core/crates/inku-pipeline/data/model-routing-cases.json")))
+        let cases = try XCTUnwrap(fixture["readiness_cases"].array)
+        XCTAssertEqual(cases.count, 16)
+        for row in cases {
+            let request = row["request"]
+            let result = try SharedModelCatalog.readiness(groups: try XCTUnwrap(request["groups"].array),
+                selected: try XCTUnwrap(request["selected"].string), planAvailable: request["plan_available"].bool ?? false)
+            XCTAssertEqual(result["state"], row["expected"]["state"], row["name"].string ?? "")
+            XCTAssertEqual(result["alternative"], row["expected"]["alternative"], row["name"].string ?? "")
+            XCTAssertEqual(result["provider"], row["expected"]["provider"], row["name"].string ?? "")
+        }
+    }
     private func merged(_ base: [String: Any], _ change: [String: Any]) -> [String: Any] {
         var result = base
         for (key, value) in change {

@@ -8,8 +8,9 @@ public enum SharedModelCatalog {
             public let unselectable: Bool
             public let unsupported: [String: Bool]
             public let levels: [String: [String: Double]]
+            public let tiers: [String: [String: Int]]
             public let sortKeys: [String: [String: String]]
-            private enum CodingKeys: String, CodingKey { case unselectable, unsupported, levels; case sortKeys = "sort_keys" }
+            private enum CodingKeys: String, CodingKey { case unselectable, unsupported, levels, tiers; case sortKeys = "sort_keys" }
         }
         public let labels: [String]
         public let fold: String?
@@ -29,6 +30,16 @@ public enum SharedModelCatalog {
         var answers: [Data: Decision] = [:]
     }
     private static let cache = Cache()
+    public static let recommendationTiers: [String: Int] = {
+        let request = Data(#"{"schema":"inku.model-catalog-request.v1","action":"recommendation_tiers"}"#.utf8)
+        let answer = try! ExactJSON(data: InkuCore.modelCatalog(request))
+        return (answer["tiers"].object ?? [:]).compactMapValues { $0.number.flatMap(Int.init) }
+    }()
+    public static func readiness(groups: [ExactJSON], selected: String, planAvailable: Bool) throws -> ExactJSON {
+        let request: ExactJSON = .object(["schema": .string("inku.model-catalog-request.v1"), "action": .string("model_readiness"),
+            "groups": .array(groups), "selected": .string(selected), "plan_available": .bool(planAvailable)])
+        return try ExactJSON(data: InkuCore.modelCatalog(request.data))
+    }
     private static let infoData: Data = {
         let request = Data(#"{"schema":"inku.model-catalog-request.v1","action":"catalog"}"#.utf8)
         return InkuCore.modelCatalog(request)

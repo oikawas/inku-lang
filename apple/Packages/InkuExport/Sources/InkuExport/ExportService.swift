@@ -143,6 +143,16 @@ public struct ExportFailure: LocalizedError, Sendable {
 }
 
 public enum ExportService {
+    static func stampPNG(_ png: Data, date: Date, timeZone: TimeZone = .current) throws -> Data {
+        let request: ExactJSON = .object(["action": .string("png_stamp_capture_date"), "png_base64": .string(png.base64EncodedString()),
+            "epoch_ms": .number(String(Int64((date.timeIntervalSince1970 * 1000).rounded()))),
+            "utc_offset_minutes": .integer(timeZone.secondsFromGMT(for: date) / 60)])
+        let result = try ExactJSON(data: InkuCore.savedWork(request.data))
+        guard result["outcome"].string == "ok", let encoded = result["png_base64"].string, let data = Data(base64Encoded: encoded) else {
+            throw ExportFailure("PNG capture date could not be written")
+        }
+        return data
+    }
     public static let maximumImagePixels = 144_000_000
     public static let maximumAnimationPixels = 600_000_000
 
@@ -193,8 +203,7 @@ public enum ExportService {
                 case .png:
                     let image = try ExportRaster.image(svg: source.work.svg, height: options.pixelHeight, white: options.pngAlphaWhite)
                     // The work's own generation time, not the export time, as Web's downloadPNG stamps it.
-                    data = PNGCaptureDate.stamp(try png(image),
-                                                date: Date(timeIntervalSince1970: Double(source.work.at) / 1000))
+                    data = try stampPNG(png(image), date: Date(timeIntervalSince1970: Double(source.work.at) / 1000))
                 case .ddl: data = try ddl(source)
                 case .shareCard: data = try png(ExportSheets.card(source: source, options: options))
                 default: throw ExportFailure("この形式を単独の作品として書き出せません。")

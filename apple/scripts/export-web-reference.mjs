@@ -37,8 +37,9 @@ async function copyFor(language) {
     ['pipelineDiagnosticReason', 'reason', 'diagnosticReason.'],
     ['pipelineDiagnosticPart', 'kind', 'diagnosticPart.'],
     ['placeRefused', 'reason', 'placeRefused.'],
+    ['renderRefusalReason', 'code', 'renderRefusalReason.'],
   ]) {
-    const pattern = new RegExp(`${functionName}:\\s*\\(${argument}\\)\\s*=>\\s*\\((\\{[\\s\\S]*?\\})\\[${argument}\\]`);
+    const pattern = new RegExp(`${functionName}:\\s*\\(${argument}\\)\\s*=>\\s*\\((\\{[\\s\\S]*?\\})\\s*\\)?\\[${argument}\\]`);
     const matched = script(source).match(pattern);
     if (!matched) throw new Error(`diagnostic vocabulary missing: ${functionName}`);
     const vocabulary = vm.runInContext(`(${matched[1]})`, context, { timeout: 5000 });

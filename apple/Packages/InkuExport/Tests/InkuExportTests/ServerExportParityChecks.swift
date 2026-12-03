@@ -17,11 +17,11 @@ final class ServerExportParityChecks: XCTestCase, @unchecked Sendable {
         // Web pngMetadata.ts withPngCaptureDate under node with TZ set, same input bytes.
         for (zone, expected) in [("Asia/Tokyo", "4d32620078748edfb40d4640a1d821647d2e8c5db460b7e29daa3ede58d8ae5b"),
                                  ("America/Los_Angeles", "def07f46bc08c5df96f2997ff70f6c804edfedc583088df408df2101fa66d1f5")] {
-            let stamped = PNGCaptureDate.stamp(png, date: date, timeZone: TimeZone(identifier: zone)!)
+            let stamped = try ExportService.stampPNG(png, date: date, timeZone: TimeZone(identifier: zone)!)
             XCTAssertEqual(stamped.count, 257, zone)
             XCTAssertEqual(digest(stamped), expected, zone)
         }
-        XCTAssertEqual(PNGCaptureDate.stamp(Data("not a png".utf8), date: date), Data("not a png".utf8))
+        XCTAssertEqual(try ExportService.stampPNG(Data("not a png".utf8), date: date), Data("not a png".utf8))
 
         // The export path stamps the work's own time, and ImageIO reads it back as EXIF.
         let svg = #"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" viewBox="0 0 8 8"><rect width="8" height="8" fill="red"/></svg>"#

@@ -453,9 +453,10 @@ public actor PipelineHost {
     }
 
     public func previewReplay(workID: String, renderSeed: String? = nil, wild: Bool? = nil,
-                              options replayOptions: ReplayOptions? = nil, derivationKind: String = "catalog_change") async throws -> PreparedCandidate {
+                              options replayOptions: ReplayOptions? = nil, derivationKind: String = "catalog_change",
+                              derivationMetadata: Data? = nil) async throws -> PreparedCandidate {
         let plan = try await makeSavedScoreReplayPlan(workID: workID, renderSeed: renderSeed, wild: wild,
-                                                     options: replayOptions, derivationKind: derivationKind)
+                                                     options: replayOptions, derivationKind: derivationKind, derivationMetadata: derivationMetadata)
         return try await previewSavedScoreReplay(plan)
     }
 
@@ -1241,7 +1242,7 @@ private actor ExecutionDriver {
                         // Persist the send claim before starting transport; restore can never infer a safe resend.
                         var claimed = state; claimed.pendingProviderAction = action.data
                         var prompts = (try claimed.prompts.map { try ExactJSON(data: $0).array } ?? nil) ?? []
-                        prompts.append(.object(["action": action["tag"], "identity": action["identity"], "prompt": action["payload"]["prompt"]]))
+                        prompts.append(PromptRecordPolicy.record(action))
                         claimed.prompts = ExactJSON.array(prompts).data
                         let record = try await database.compareAndSwapExecution(id: executionID(), expectedRevision: databaseRevision, snapshot: encoded(claimed))
                         state = claimed; databaseRevision = record.revision
@@ -1483,6 +1484,13 @@ private actor ExecutionDriver {
         let authority = try payload.requiredObject("authority")
         guard authority["expected_revision"] == snapshot["authority"]["revision"],
               payload["variation_id"] == snapshot["variation_id"] else { throw HostError("authority_conflict") }
+        let current: ExactJSON = .object(["protocol_version": snapshot["authority"]["protocol_version"],
+            "origin": snapshot["authority"]["origin"], "authority": snapshot["authority"]["authority"]])
+        let request: ExactJSON = .object(["action": .string("authority_commit_check"), "current": current,
+            "commit": .object(["origin": authority["next_state"]["origin"], "authority": authority["next_state"]["authority"],
+                               "expected_revision": authority["expected_revision"]]), "create_if_missing": .bool(false)])
+        let checked = try ExactJSON(data: InkuCore.savedWork(request.data))
+        guard checked["outcome"].string == "ok" else { throw HostError(checked["code"].string ?? "authority_conflict") }
         let acknowledgement: ExactJSON = .object(["tag": .string("visible_normalized_ddl_committed"), "identity": action["identity"],
                                                   "ddl_digest": payload["ddl_digest"], "revision": authority["next_state"]["revision"], "authority_digest": payload["authority_digest"]])
         let next = try await coreStep(.object(["tag": .string("effect_result"), "result": acknowledgement]))

@@ -18,6 +18,8 @@ from xml.sax.saxutils import escape
 
 from inku_analysis.rasterizer import svg_to_png
 
+from .saved_work import saved_work
+
 # The bundled face. resvg matches ``font-family`` against the font's typographic
 # family name (name ID 16) -- name ID 1 of this variable font reads
 # "Noto Serif JP ExtraLight" and matching against it draws nothing at all, so the
@@ -90,64 +92,23 @@ def _work_body(svg: str) -> str:
     return body[:close] if close >= 0 else body
 
 
-def _char_width(char: str) -> float:
-    """Advance in em. Full-width forms take a full em, everything else half."""
-    code = ord(char)
-    if (
-        0x1100 <= code <= 0x115F
-        or 0x2E80 <= code <= 0xA4CF
-        or 0xAC00 <= code <= 0xD7A3
-        or 0xF900 <= code <= 0xFAFF
-        or 0xFE30 <= code <= 0xFE6F
-        or 0xFF00 <= code <= 0xFF60
-        or 0xFFE0 <= code <= 0xFFE6
-    ):
-        return 1.0
-    return 0.5
+def headnote_lines(text: str, *, max_em: float) -> list[str]:
+    """The headnote's lines, at most ``MAX_HEADNOTE_LINES``, as the core breaks them.
 
-
-def wrap_headnote(text: str, *, max_em: float) -> list[str]:
-    """Break the headnote into lines that fit ``max_em`` ems.
-
-    Japanese breaks between characters and Latin between words, so a run of
-    non-full-width characters is kept together until it no longer fits.
+    A character is what the eye sees as one (a grapheme), so a kana with a
+    combining mark or an emoji sequence is never split. The core also puts the
+    ellipsis on the last line when the text is cut, and the same rule serves every
+    host (``fixtures/card-headnote-wrap.json``).
     """
-    lines: list[str] = []
-    for paragraph in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
-        if not paragraph.strip():
-            continue
-        line, width = "", 0.0
-        token, token_width = "", 0.0
-
-        def flush_token(line: str, width: float, token: str, token_width: float):
-            if not token:
-                return line, width
-            if width + token_width > max_em and line:
-                lines.append(line)
-                return token, token_width
-            return line + token, width + token_width
-
-        for char in paragraph:
-            advance = _char_width(char)
-            if advance == 1.0 or char.isspace():
-                line, width = flush_token(line, width, token, token_width)
-                token, token_width = "", 0.0
-                if char.isspace() and not line:
-                    continue
-                if width + advance > max_em and line:
-                    lines.append(line)
-                    line, width = "", 0.0
-                    if char.isspace():
-                        continue
-                line += char
-                width += advance
-            else:
-                token += char
-                token_width += advance
-        line, width = flush_token(line, width, token, token_width)
-        if line:
-            lines.append(line)
-    return lines
+    answer = saved_work({
+        "action": "card_headnote_lines",
+        "text": text,
+        "max_em": max_em,
+        "max_lines": MAX_HEADNOTE_LINES,
+    })
+    if answer.get("outcome") != "ok":
+        raise ValueError(f"card headnote core refused: {answer.get('code')}: {answer.get('reason')}")
+    return answer["lines"]
 
 
 def compose_card_svg(
@@ -171,11 +132,7 @@ def _compose(svg: str, *, headnote: str, seal: bool) -> tuple[str, int, int]:
     width = CARD_WIDTH
     content_width = width - MARGIN * 2
 
-    lines = wrap_headnote(headnote or "", max_em=content_width / HEADNOTE_SIZE)
-    truncated = len(lines) > MAX_HEADNOTE_LINES
-    if truncated:
-        lines = lines[:MAX_HEADNOTE_LINES]
-        lines[-1] = lines[-1][:-1] + "…" if len(lines[-1]) > 1 else "…"
+    lines = headnote_lines(headnote or "", max_em=content_width / HEADNOTE_SIZE)
 
     viewbox, aspect = _work_viewbox(svg)
     fitted_width = float(content_width)

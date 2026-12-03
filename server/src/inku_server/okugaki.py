@@ -11,7 +11,6 @@ import base64
 import hashlib
 import json
 import os
-import re
 from collections import OrderedDict
 from datetime import datetime
 from threading import Lock
@@ -19,156 +18,54 @@ from time import monotonic
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
-from inku_analysis import composition_family
 from inku_analysis.rasterizer import svg_to_png
 
 from .model_settings import provider_for_model
+from .saved_work import saved_work
 from .vision_client import check_vision_access, vision_connection, vision_text
 
 DEFAULT_MODEL = os.getenv("INKU_OKUGAKI_MODEL", "meta/llama-3.2-90b-vision-instruct")
 _VISION_RESPONSE_CACHE: OrderedDict[str, tuple[float, str]] = OrderedDict()
 _VISION_RESPONSE_CACHE_LOCK = Lock()
-_EVALUATION_WORDS = {
-    "ja": ("良い", "美しい", "成功", "失敗", "洗練", "優れ", "劣る", "最高", "最悪", "完成"),
-    "en": ("good", "beautiful", "successful", "failure", "refined", "superior", "inferior", "best", "worst", "perfect"),
-}
 
 
-def _instruction_features(score: dict[str, Any]) -> dict[str, Any]:
-    instructions = [item for item in score.get("instructions") or [] if isinstance(item, dict)]
-    primitives: set[str] = set()
-    colors: set[str] = set()
-    densities: set[str] = set()
-    angles: set[str] = set()
-    paths: set[str] = set()
-    retained: set[str] = set()
-    for item in instructions:
-        primitive = str(item.get("primitive") or "unknown")
-        color = str(item.get("color") or "unknown")
-        primitives.add(primitive)
-        colors.add(color)
-        arrangement = item.get("arrangement") if isinstance(item.get("arrangement"), dict) else {}
-        density = str(arrangement.get("density") or "none")
-        path = str(arrangement.get("path") or arrangement.get("layout") or "none")
-        densities.add(density)
-        paths.add(path)
-        rotation = item.get("rotation")
-        if isinstance(rotation, (int, float)):
-            angles.add(f"rotation:{float(rotation) % 360:g}")
-        start, end = item.get("from"), item.get("to")
-        if (
-            isinstance(start, (list, tuple))
-            and isinstance(end, (list, tuple))
-            and len(start) >= 2
-            and len(end) >= 2
-        ):
-            dx, dy = float(end[0]) - float(start[0]), float(end[1]) - float(start[1])
-            if abs(dx) > abs(dy):
-                angles.add("horizontal")
-            elif abs(dy) > abs(dx):
-                angles.add("vertical")
-            else:
-                angles.add("diagonal")
-        retained.add(f"{primitive}:{color}:{density}:{path}")
-    return {
-        "composition_family": composition_family(score),
-        "primitives": sorted(primitives),
-        "colors": sorted(colors),
-        "densities": sorted(densities),
-        "angles": sorted(angles),
-        "arrangement_paths": sorted(paths),
-        "score_elements": sorted(retained),
-        "instruction_count": len(instructions),
-    }
-
-
-def _set_delta(before: dict[str, Any], after: dict[str, Any], key: str) -> dict[str, list[str]]:
-    old, new = set(before.get(key) or []), set(after.get(key) or [])
-    return {"added": sorted(new - old), "removed": sorted(old - new), "retained": sorted(old & new)}
-
-
-def feature_delta(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "composition_family": {
-            "before": before.get("composition_family"),
-            "after": after.get("composition_family"),
-            "changed": before.get("composition_family") != after.get("composition_family"),
-        },
-        **{
-            key: _set_delta(before, after, key)
-            for key in ("primitives", "colors", "densities", "angles", "arrangement_paths", "score_elements")
-        },
-        "instruction_count": {
-            "before": before.get("instruction_count", 0),
-            "after": after.get("instruction_count", 0),
-        },
-    }
-
-
-def deterministic_invariants(generations: list[dict[str, Any]]) -> dict[str, Any]:
-    available = [item["features"] for item in generations if item.get("features")]
-    if not available:
-        return {}
-    result: dict[str, Any] = {}
-    families = {item["composition_family"] for item in available}
-    if len(families) == 1:
-        result["composition_family"] = next(iter(families))
-    for key in ("primitives", "colors", "densities", "angles", "arrangement_paths", "score_elements"):
-        common = set(available[0].get(key) or [])
-        for item in available[1:]:
-            common &= set(item.get(key) or [])
-        result[key] = sorted(common)
-    counts = {item.get("instruction_count", 0) for item in available}
-    if len(counts) == 1:
-        result["instruction_count"] = next(iter(counts))
-    return result
+def _core(request: dict[str, Any]) -> dict[str, Any]:
+    """Ask the core for an okugaki rule; its facts are the same on every host."""
+    answer = saved_work(request)
+    if answer.get("outcome") != "ok":
+        raise ValueError(f"okugaki core refused: {answer.get('code')}: {answer.get('reason')}")
+    return answer
 
 
 def build_fact_sheet(branch: dict[str, Any]) -> dict[str, Any]:
-    nodes = branch["nodes"]
-    edges = branch["edges"]
-    generations: list[dict[str, Any]] = []
-    for index, node in enumerate(nodes):
-        history = node.get("history")
-        score = history.get("score") if isinstance(history, dict) else None
-        features = _instruction_features(score) if isinstance(score, dict) else None
-        generation = {
-            "index": index,
-            "node_id": node["id"],
+    nodes = []
+    for node in branch["nodes"]:
+        history = node.get("history") if isinstance(node.get("history"), dict) else {}
+        score = history.get("score")
+        nodes.append({
+            "id": node["id"],
             "state": node["state"],
             "at": node["at"],
             "child_count": node.get("child_count", 0),
-            "branch_split": node.get("child_count", 0) > 1,
-            "caption": (history or {}).get("source_text") or (history or {}).get("input"),
-            "features": features,
-        }
-        if index:
-            edge = edges[index - 1]
-            generation["derivation"] = {
-                "kind": edge["derivation_kind"],
-                "metadata": edge.get("metadata") or {},
-            }
-            before = generations[index - 1].get("features")
-            if before and features:
-                generation["feature_delta"] = feature_delta(before, features)
-        generations.append(generation)
-    return {
-        "target_node_id": nodes[-1]["id"],
-        "branch_snapshot": [item["id"] for item in nodes],
-        "generations": generations,
-        "invariants": deterministic_invariants(generations),
-    }
+            "source_text": history.get("source_text"),
+            "input": history.get("input"),
+            "score": score if isinstance(score, dict) else None,
+        })
+    edges = [
+        {"derivation_kind": edge["derivation_kind"], "metadata": edge.get("metadata")}
+        for edge in branch["edges"]
+    ]
+    return _core({"action": "colophon_fact_sheet", "nodes": nodes, "edges": edges})["fact_sheet"]
 
 
 def build_generation_request(fact_sheet: dict[str, Any], index: int, prior_observations: list[str]) -> dict[str, Any]:
     """Build a prefix-only request. Tests rely on this structural boundary."""
-    current = fact_sheet["generations"][index]
-    return {
-        "generation_index": index,
-        "known_generations": fact_sheet["generations"][: index + 1],
-        "prior_observations": prior_observations[:index],
-        "current": current,
-    }
+    return _core({
+        "action": "colophon_request",
+        "fact_sheet": fact_sheet,
+        "index": index,
+        "prior_observations": prior_observations,
+    })["request"]
 
 
 def _png_data_url(svg: str, *, width: int = 512, height: int = 512) -> str:
@@ -265,6 +162,19 @@ def _vision_cache_key(
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _generation_instruction(language: str, request: dict[str, Any], *, paired: bool) -> str:
+    facts = json.dumps(request, ensure_ascii=False, sort_keys=True)
+    if language == "ja":
+        note = "画像は左が前世代、右が現世代です。両者の見える差を読んでください。" if paired else "画像は現世代です。見える物理だけを読んでください。"
+        return note + "\n現在までに知り得る事実:\n" + facts
+    note = (
+        "The image places the previous generation on the left and the current generation on the right. Describe their visible difference."
+        if paired
+        else "The image is the current generation. Describe only its visible physical features."
+    )
+    return note + "\nFacts available up to this generation:\n" + facts
+
+
 def _vision_chat(
     *,
     model: str,
@@ -278,12 +188,8 @@ def _vision_chat(
     check_vision_access(connection, model_id, settings=settings)
     if "invariant_prompt" in request:
         instruction = str(request["invariant_prompt"])
-    elif language == "ja":
-        image_note = "画像は左が前世代、右が現世代です。両者の見える差を読んでください。" if len(images) > 0 and request.get("generation_index", 0) else "画像は現世代です。見える物理だけを読んでください。"
-        instruction = image_note + "\n現在までに知り得る事実:\n" + json.dumps(request, ensure_ascii=False, sort_keys=True)
     else:
-        image_note = "The image places the previous generation on the left and the current generation on the right. Describe their visible difference." if len(images) > 0 and request.get("generation_index", 0) else "The image is the current generation. Describe only its visible physical features."
-        instruction = image_note + "\nFacts available up to this generation:\n" + json.dumps(request, ensure_ascii=False, sort_keys=True)
+        instruction = _generation_instruction(language, request, paired=len(images) > 0 and bool(request.get("generation_index", 0)))
     cache_key = _vision_cache_key(
         provider=provider,
         model_id=model_id,
@@ -318,33 +224,11 @@ def _invariant_prompt(language: str, invariants: dict[str, Any]) -> str:
 
 
 def evaluation_warnings(body: str, language: str) -> list[str]:
-    found: list[str] = []
-    lowered = body.lower()
-    for word in _EVALUATION_WORDS.get(language, ()):
-        if (word.lower() if language == "en" else word) in lowered:
-            found.append(f"evaluation_word:{word}")
-    if re.search(r"\b\d+(?:\.\d+)?\s*(?:/|点|stars?|score)", body, re.IGNORECASE):
-        found.append("numeric_evaluation")
-    return found
+    return _core({"action": "colophon_warnings", "body": body, "language": language})["warnings"]
 
 
 def _first_person(text: str, language: str) -> str:
-    clean = text.strip()
-    echoed_guidance = (
-        "画像は左が前世代、右が現世代です。両者の見える差を読んでください。",
-        "画像は現世代です。見える物理だけを読んでください。",
-        "The image places the previous generation on the left and the current generation on the right. Describe their visible difference.",
-        "The image is the current generation. Describe only its visible physical features.",
-    )
-    for prefix in echoed_guidance:
-        if clean.startswith(prefix):
-            clean = clean[len(prefix):].lstrip()
-            break
-    if not clean:
-        clean = "見える差を特定できなかった。" if language == "ja" else "no visible difference could be identified."
-    if language == "ja":
-        return clean if any(marker in clean for marker in ("私", "わたし")) else f"私には、{clean}"
-    return clean if re.search(r"\bI\b|\bme\b|\bmy\b", clean, re.IGNORECASE) else f"I see {clean}"
+    return _core({"action": "colophon_first_person", "text": text, "language": language})["text"]
 
 
 def generate_okugaki(

@@ -9,6 +9,7 @@ use inku_pipeline::protocol::{ProtocolError, error_bytes};
 
 mod authority_commit;
 mod batch_lines;
+mod colophon;
 mod color_catalogs;
 mod description_groups;
 mod description_labels;

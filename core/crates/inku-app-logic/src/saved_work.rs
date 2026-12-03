@@ -15,6 +15,11 @@
 //! | `import_work` | the history columns, context and variation of an imported work; with the host's `color_maps`, an empty `render_color_map` from the work's catalog; a work with no recorded route but a `description_ddl` (or a `config.description_ddl` flag object) is `read_and_draw` (the same rule as the `upgrade` fill) |
 //! | `authority_commit_check` | whether a host may write a variation authority commit: the stored row and the commit's origin, authority and expected revision in, `{outcome:ok, step}` or `{outcome:refused, code}` out (the revision compare stays the host's) |
 //! | `usage_totals`, `usage_add`, `system_prompt_record` | a work's provider usage totals, one send added to its stage's usage, and the system prompt (and, for every stage but Stage 1 and 2, the message) a send keeps; the Server's records, with Android and Swift keeping their own (no tokens) |
+//! | `colophon_fact_sheet` | the okugaki fact sheet of a lineage branch: `nodes[{id,state,at,child_count,source_text,input,score}]` and `edges[{derivation_kind,metadata}]` (edge `i-1` joins node `i-1` to node `i`) in, `{fact_sheet:{target_node_id,branch_snapshot,generations,invariants}}` out; a primitive or color that is not a non-empty string reads `unknown`, and a place that is not a number reads as absent without refusing |
+//! | `colophon_request` | the prefix-only request of generation `index` from a `fact_sheet` and the `prior_observations`: `{request:{generation_index,known_generations,prior_observations,current}}` |
+//! | `colophon_first_person` | a reading (`text`, `language`) with the echoed guidance removed and the first-person opening added: `{text}` |
+//! | `colophon_warnings` | the evaluation words and numeric evaluation found in a `body` of that `language`: `{warnings}` |
+//! | `card_headnote_lines` | the share card's headnote lines: `text`, `max_em` and `max_lines` (default 6) in, `{lines,truncated}` out; a character is a grapheme cluster (width of its first scalar), a cut text ends its last line with an ellipsis in place of that line's last cluster |
 //! | `history_id_search` | whether a search term is matched against work IDs |
 //! | `pipeline_defaults` | the shipping defaults of the retry budgets, limits and sizes (`inku_app_logic::shipping_defaults`) |
 //! | `normalize_limits` | the render limits rounded (`mode` `round`) or refused (`refuse`) |
@@ -230,6 +235,31 @@ fn dispatch(input: &[u8]) -> Check<Value> {
         "usage_add" => crate::provider_usage::add_answer(&request).map_err(invalid),
         "system_prompt_record" => crate::provider_usage::prompt_answer(&request)
             .map_err(|(code, reason)| refuse(code, reason)),
+        "colophon_fact_sheet"
+        | "colophon_request"
+        | "colophon_first_person"
+        | "colophon_warnings" => crate::colophon::answer(action, &request)
+            .unwrap_or_else(|| Err("action".into()))
+            .map_err(invalid),
+        "card_headnote_lines" => {
+            let text = text(&request, "text").ok_or_else(|| invalid("text must be a string"))?;
+            let max_em = request
+                .get("max_em")
+                .and_then(Value::as_f64)
+                .filter(|value| value.is_finite() && *value > 0.0)
+                .ok_or_else(|| invalid("max_em must be a positive number"))?;
+            let max_lines = match request.get("max_lines") {
+                None | Some(Value::Null) => 6,
+                Some(value) => value
+                    .as_u64()
+                    .filter(|count| *count >= 1)
+                    .ok_or_else(|| invalid("max_lines must be a positive integer"))?
+                    as usize,
+            };
+            let (lines, truncated) =
+                inku_pipeline::card_headnote::headnote_lines(text, max_em, max_lines);
+            Ok(json!({"outcome":"ok","lines":lines,"truncated":truncated}))
+        }
         "edit_decision" => crate::edit_decision::answer(&request).map_err(invalid),
         "png_stamp_capture_date" => crate::png_provenance::answer(&request).map_err(invalid),
         "pipeline_view" => {

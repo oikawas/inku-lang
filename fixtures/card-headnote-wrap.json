@@ -1,0 +1,183 @@
+{
+ "about": "Share card headnote line breaking. A character is a grapheme cluster with the width of its first scalar (full-width forms 1 em, others 0.5 em). max_lines defaults to 6. Read by core, Server, Swift and Android tests.",
+ "cases": [
+  {
+   "name": "full-width run breaks every four characters",
+   "text": "あいうえおかきく",
+   "max_em": 4,
+   "lines": [
+    "あいうえ",
+    "おかきく"
+   ],
+   "truncated": false
+  },
+  {
+   "name": "a kana with a combining voiced mark counts once",
+   "text": "がぎぐげご",
+   "max_em": 4,
+   "lines": [
+    "がぎぐげ",
+    "ご"
+   ],
+   "truncated": false
+  },
+  {
+   "name": "a family emoji sequence counts once and is half width",
+   "text": "👨‍👩‍👧 👨‍👩‍👧 👨‍👩‍👧 👨‍👩‍👧 👨‍👩‍👧 👨‍👩‍👧",
+   "max_em": 2,
+   "lines": [
+    "👨‍👩‍👧 👨‍👩‍👧 ",
+    "👨‍👩‍👧 👨‍👩‍👧 ",
+    "👨‍👩‍👧 👨‍👩‍👧"
+   ],
+   "truncated": false
+  },
+  {
+   "name": "a flag counts once and is half width",
+   "text": "🇯🇵🇯🇵🇯🇵🇯🇵🇯🇵 ab 🇯🇵",
+   "max_em": 2,
+   "lines": [
+    "🇯🇵🇯🇵🇯🇵🇯🇵🇯🇵",
+    "ab 🇯🇵"
+   ],
+   "truncated": false
+  },
+  {
+   "name": "half-width runs stay whole and full-width characters break",
+   "text": "ab日本語cd",
+   "max_em": 3,
+   "lines": [
+    "ab日本",
+    "語cd"
+   ],
+   "truncated": false
+  },
+  {
+   "name": "leading and repeated spaces",
+   "text": "  hello   world  ",
+   "max_em": 3,
+   "lines": [
+    "hello ",
+    "world "
+   ],
+   "truncated": false
+  },
+  {
+   "name": "ideographic space is a full-width space",
+   "text": "あ　い　う",
+   "max_em": 2,
+   "lines": [
+    "あ　",
+    "い　",
+    "う"
+   ],
+   "truncated": false
+  },
+  {
+   "name": "CRLF, CR and blank paragraphs",
+   "text": "あい\r\n\r\nうえ\rお\n   \nか",
+   "max_em": 4,
+   "lines": [
+    "あい",
+    "うえ",
+    "お",
+    "か"
+   ],
+   "truncated": false
+  },
+  {
+   "name": "a long word is kept whole",
+   "text": "supercalifragilistic ok",
+   "max_em": 4,
+   "lines": [
+    "supercalifragilistic",
+    "ok"
+   ],
+   "truncated": false
+  },
+  {
+   "name": "U+001F is a space",
+   "text": "abc\u001fdef",
+   "max_em": 1.5,
+   "lines": [
+    "abc",
+    "def"
+   ],
+   "truncated": false
+  },
+  {
+   "name": "NEL is a space",
+   "text": "abcdef",
+   "max_em": 1.5,
+   "lines": [
+    "abc",
+    "def"
+   ],
+   "truncated": false
+  },
+  {
+   "name": "empty and blank text",
+   "text": "  \n\n  ",
+   "max_em": 4,
+   "lines": [],
+   "truncated": false
+  },
+  {
+   "name": "cut text ends with an ellipsis",
+   "text": "あいうえおかきくけこさしすせそたちつてとなにぬねの",
+   "max_em": 2,
+   "max_lines": 3,
+   "lines": [
+    "あい",
+    "うえ",
+    "お…"
+   ],
+   "truncated": true
+  },
+  {
+   "name": "the cut line loses its last grapheme",
+   "text": "あいうえおかきくけこさしすせそ",
+   "max_em": 2,
+   "max_lines": 2,
+   "lines": [
+    "あい",
+    "う…"
+   ],
+   "truncated": true
+  },
+  {
+   "name": "a cut line that is one combining cluster is only the ellipsis",
+   "text": "あいゔえお",
+   "max_em": 1,
+   "max_lines": 3,
+   "lines": [
+    "あ",
+    "い",
+    "…"
+   ],
+   "truncated": true
+  },
+  {
+   "name": "one line of one cluster is only the ellipsis",
+   "text": "あいう",
+   "max_em": 1,
+   "max_lines": 1,
+   "lines": [
+    "…"
+   ],
+   "truncated": true
+  },
+  {
+   "name": "exactly the limit is not cut",
+   "text": "あいうえおか",
+   "max_em": 2,
+   "max_lines": 3,
+   "lines": [
+    "あい",
+    "うえ",
+    "おか"
+   ],
+   "truncated": false
+  }
+ ]
+}

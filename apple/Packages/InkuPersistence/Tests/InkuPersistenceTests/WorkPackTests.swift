@@ -110,6 +110,7 @@ final class WorkPackTests: XCTestCase {
         let raw = try DatabaseQueue(path: url.path)
         try await raw.write { db in
             try db.execute(sql: """
+                DELETE FROM schema_migrations WHERE identifier = 'swift-v15-draw-route-backfill';
                 DROP TABLE saved_context_body_refs;
                 DROP TABLE saved_context_bodies;
                 DELETE FROM schema_migrations WHERE identifier = 'swift-v14-saved-context-bodies';

@@ -119,7 +119,7 @@ final class CompositionUpdateTests: XCTestCase, @unchecked Sendable {
         _ = try await before.compareAndSwapExecution(id: "candidate", expectedRevision: nil, snapshot: JSONEncoder().encode(stored))
         var handle: OpaquePointer?
         XCTAssertEqual(sqlite3_open(url.path, &handle), SQLITE_OK)
-        let sql = "DROP TABLE saved_context_body_refs; DROP TABLE saved_context_bodies; DELETE FROM schema_migrations WHERE identifier = 'swift-v14-saved-context-bodies'; PRAGMA user_version = 13;"
+        let sql = "DELETE FROM schema_migrations WHERE identifier = 'swift-v15-draw-route-backfill'; DROP TABLE saved_context_body_refs; DROP TABLE saved_context_bodies; DELETE FROM schema_migrations WHERE identifier = 'swift-v14-saved-context-bodies'; PRAGMA user_version = 13;"
         XCTAssertEqual(sqlite3_exec(handle, sql, nil, nil, nil), SQLITE_OK)
         sqlite3_close(handle)
         let after = try InkuDatabase(url: url)

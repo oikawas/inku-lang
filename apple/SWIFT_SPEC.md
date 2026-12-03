@@ -1,5 +1,9 @@
 # inku Swift Implementation Specification
 
+## 2026-12-03 DB v15 and shared tables (K9 A2)
+
+DB v15 fills `history.draw_route` with `read_and_draw` for works with an empty route whose saved context has a non-null top-level `description_ddl`, or a non-null object at `config.description_ddl` (the Server's `draw_route_backfill` rule); only that column is written and the migration report counts the works filled and skipped. The host no longer guesses the route from the context. The composition forms, the image upload limit and formats, the title and label UTF-16 spans, the drawing flow's step ids and the legacy model-reference split now come from the core; the editor's batch line index stays in Swift and a test compares it with `batch_line_positions`.
+
 ## 2026-12-02 Saved contexts and DB v14
 
 Saved context plugin definition bodies are shared by their content SHA-256 and stored with their references in one transaction. The core expands them into the usable form on read. The migration compacts v13 v1 contexts, leaving refused rows unchanged and reporting them. It does not VACUUM.

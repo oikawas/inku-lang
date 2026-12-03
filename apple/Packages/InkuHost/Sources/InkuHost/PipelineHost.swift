@@ -328,7 +328,7 @@ public actor PipelineHost {
             lawsRecords: LawsRecords.of(inherit)?.data,
             imageDDL: inherit["image_ddl"].object == nil ? nil : inherit["image_ddl"].data,
             imageProvenance: inherit["image_provenance"].string,
-            drawRoute: work.drawRoute ?? (context["description_ddl"].object == nil ? "stages" : "read_and_draw"),
+            drawRoute: work.drawRoute,
             descriptionDDL: context["description_ddl"].object == nil ? nil : context["description_ddl"].data,
             catalogReading: context["catalog_reading"].object == nil ? nil : context["catalog_reading"].data)
     }

@@ -12,7 +12,7 @@
 //! | `upgrade` | rewrites a Server v1–v3, Android v2 or Swift performance v1 context |
 //! | `render_request` | the request `render_saved` redraws a saved work with |
 //! | `export_refinement` | the work pack `refinement` record of a saved work |
-//! | `import_work` | the history columns, context and variation of an imported work; with the host's `color_maps`, an empty `render_color_map` from the work's catalog |
+//! | `import_work` | the history columns, context and variation of an imported work; with the host's `color_maps`, an empty `render_color_map` from the work's catalog; a work with no recorded route but a `description_ddl` is `read_and_draw` (the same rule as the `upgrade` fill) |
 //! | `history_id_search` | whether a search term is matched against work IDs |
 //! | `pipeline_defaults` | the shipping defaults of the retry budgets, limits and sizes (`inku_app_logic::shipping_defaults`) |
 //! | `normalize_limits` | the render limits rounded (`mode` `round`) or refused (`refuse`) |
@@ -983,7 +983,14 @@ fn derived_draw_facts(
     image_ddl: bool,
 ) -> Map<String, Value> {
     let mut facts = Map::new();
-    let route = route.filter(|route| ["stages", "read_and_draw"].contains(route));
+    // A work with no recorded route but a description record was read and drawn.
+    let route = route
+        .filter(|route| ["stages", "read_and_draw"].contains(route))
+        .or_else(|| {
+            description_ddl
+                .filter(|record| !record.is_null())
+                .map(|_| "read_and_draw")
+        });
     facts.insert("draw_route".into(), route.map_or(Value::Null, |r| json!(r)));
     facts.insert(
         "catalog_mode".into(),
@@ -1297,11 +1304,8 @@ fn upgrade_android(
     if let Some(diagnostics) = present(old, "pipeline_diagnostics") {
         context.insert("diagnostics".into(), diagnostics.clone());
     }
-    let route = text(&metadata, "route")
-        .map(str::to_owned)
-        .or_else(|| present(&metadata, "description_ddl").map(|_| "read_and_draw".to_owned()));
     let fill = FillSource {
-        route,
+        route: text(&metadata, "route").map(str::to_owned),
         catalog_mode: text(history, "catalog_mode")
             .or_else(|| {
                 old["host_options"]

@@ -624,3 +624,113 @@ fn pipeline_manifest_answers_through_saved_work() {
         retired["request"]["parent"]["color_map"]
     );
 }
+
+#[test]
+fn import_route_is_filled_from_the_description_record() {
+    // The mac pack work has a description record; its options route is removed first.
+    let route_of = |edit: &dyn Fn(&mut Value)| {
+        let mut work = request("import-mac-b409");
+        work["refinement"]["options"]
+            .as_object_mut()
+            .unwrap()
+            .remove("route");
+        edit(&mut work);
+        let answer = call(&work);
+        ok(&answer)["history"]["draw_route"].clone()
+    };
+    assert_eq!(route_of(&|_| {}), "read_and_draw");
+    // No route and no description record: nothing is derived.
+    assert_eq!(
+        route_of(&|work| {
+            work["refinement"]
+                .as_object_mut()
+                .unwrap()
+                .remove("description_ddl");
+        }),
+        Value::Null
+    );
+    // An option route is kept, and a recorded history route wins over both.
+    assert_eq!(
+        route_of(&|work| work["refinement"]["options"]["route"] = json!("stages")),
+        "stages"
+    );
+    assert_eq!(
+        route_of(&|work| {
+            work["refinement"]["options"]["route"] = json!("stages");
+            work["history"]["draw_route"] = json!("read_and_draw");
+        }),
+        "read_and_draw"
+    );
+    assert_eq!(
+        route_of(&|work| work["history"]["draw_route"] = json!("stages")),
+        "stages"
+    );
+}
+
+#[test]
+fn upgrades_fill_the_route_from_the_description_record_in_every_host() {
+    let strip = |work: &mut Value, path: &[&str]| {
+        let mut at = &mut work["context"];
+        for key in path {
+            at = &mut at[*key];
+        }
+        let object = at.as_object_mut().unwrap();
+        object.remove("route");
+    };
+    let fill_of = |name: &str, edit: &dyn Fn(&mut Value)| {
+        let mut work = request(name);
+        edit(&mut work);
+        let answer = call(&work);
+        ok(&answer)["history_fill"]["draw_route"].clone()
+    };
+    // Server: the old route is in host_options; the description record is in the context.
+    assert_eq!(
+        fill_of("upgrade-server-v3-imported", &|w| strip(
+            w,
+            &["host_options"]
+        )),
+        "read_and_draw"
+    );
+    assert_eq!(
+        fill_of("upgrade-server-v3-imported", &|w| {
+            strip(w, &["host_options"]);
+            w["context"]
+                .as_object_mut()
+                .unwrap()
+                .remove("description_ddl");
+        }),
+        Value::Null
+    );
+    // Swift: the old route is a top-level field.
+    assert_eq!(
+        fill_of("upgrade-swift-imported", &|w| strip(w, &[])),
+        "read_and_draw"
+    );
+    assert_eq!(
+        fill_of("upgrade-swift-imported", &|w| {
+            strip(w, &[]);
+            w["context"]
+                .as_object_mut()
+                .unwrap()
+                .remove("description_ddl");
+        }),
+        Value::Null
+    );
+    // Android: the old route is in the render metadata text of the history.
+    let android = |keep_route: bool, keep_ddl: bool| {
+        fill_of("upgrade-android-v2", &|w| {
+            let text = w["facts"]["history"]["render_metadata"].as_str().unwrap();
+            let mut metadata: Value = serde_json::from_str(text).unwrap();
+            if !keep_route {
+                metadata.as_object_mut().unwrap().remove("route");
+            }
+            if !keep_ddl {
+                metadata.as_object_mut().unwrap().remove("description_ddl");
+            }
+            w["facts"]["history"]["render_metadata"] = json!(metadata.to_string());
+        })
+    };
+    assert_eq!(android(true, true), "read_and_draw");
+    assert_eq!(android(false, true), "read_and_draw");
+    assert_eq!(android(false, false), Value::Null);
+}

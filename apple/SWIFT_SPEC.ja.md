@@ -1,5 +1,9 @@
 # inku Swift 実装仕様
 
+## 2026-12-03 DB v15 と共通の表（K9 A2）
+
+DB v15 は、経路が空で、保存文脈の最上位の `description_ddl` が null でないか `config.description_ddl` が null でない object の作品の `history.draw_route` を `read_and_draw` にする（Server の `draw_route_backfill` と同じ規則）。書くのはこの列だけで、移行の報告に埋めた数と飛ばした数を書く。host は文脈から経路を推測しなくなった。構図の形、画像の上限と形式、題・ラベルの UTF-16 の範囲、描く道筋の段の id、旧い設定のモデル参照の切りは core から読む。入力欄の行頭は Swift のままで、試験で `batch_line_positions` と照らす。
+
 ## 2026-12-02 保存文脈と DB v14
 
 保存文脈の plugin 定義本体は内容の SHA-256 ごとに共有し、参照と共に同じ transaction で保存する。読み出しは core で使う形へ戻す。v13 の v1 文脈を移し、断られた行はそのまま残して報告する。VACUUM は行わない。
@@ -1231,7 +1235,7 @@ comment、mark、trash／復元、明示した完全削除、複数選択、系�
 
 履歴の世代はServerと同じくrootを1とし、primary parentのedgeごとに1加算する。削除済みの祖先も数え、nodeのない作品は独立作品と表示する。初期表示は世代とmodel、保存済みの表示項目は保持する。世代をvariationの種類や幅で代用しない。libraryでは表示中の作品と複数選択のcheckbox、系譜では表示作品と範囲を決めるfocusを区別する。記述のないDDL作品は保存DDLの先頭行を表示名へ使い、保存本文を補わない。hash、comment、mark、親子への移動はcardとmenuから操作できる。
 
-Swift物理schemaのv4の移行は、10table構成を保ち、local annotationの廃止した書き出し印`for_share`を削除する（現行の版はv14。下の「保存、読出し、保存Scoreの再演奏」と[共通保存契約](../persistence/contract.json)の`hosts.swift`）。正本は[bundled migration](Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v4.sql)と[schema export](../persistence/reference/swift-schema-v4.json)。この v4 移行は過去の記録であり、現在は v9 未満の DB を開かない。未知schemaは引き続き拒否する。backup／restoreは全10tableを対象とし、v9 以上の旧 backup は隔離 snapshot を移行してから復元し、v9 未満は古すぎるとして拒否する。復元先の送信予算・待機期限も保守的に引き継ぎ、古い作品backupで当日の上限をリセットしない。Server／Android DBや旧作品JSONのimportは含めない。
+Swift物理schemaのv4の移行は、10table構成を保ち、local annotationの廃止した書き出し印`for_share`を削除する（現行の版はv15。下の「保存、読出し、保存Scoreの再演奏」と[共通保存契約](../persistence/contract.json)の`hosts.swift`）。正本は[bundled migration](Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v4.sql)と[schema export](../persistence/reference/swift-schema-v4.json)。この v4 移行は過去の記録であり、現在は v9 未満の DB を開かない。未知schemaは引き続き拒否する。backup／restoreは全10tableを対象とし、v9 以上の旧 backup は隔離 snapshot を移行してから復元し、v9 未満は古すぎるとして拒否する。復元先の送信予算・待機期限も保守的に引き継ぎ、古い作品backupで当日の上限をリセットしない。Server／Android DBや旧作品JSONのimportは含めない。
 
 ### 比較・推敲・奥書と自動実行
 
@@ -1370,7 +1374,7 @@ provider requestの開始前にpending claimを保存し、旧responseが取消�
 
 ### 保存、読出し、保存Scoreの再演奏
 
-保存の意味は[共通保存契約](../persistence/README.ja.md)、[contract.json](../persistence/contract.json)、[論理projection v2](../persistence/reference/logical-projection-v2.sql)に従う。Swiftの物理schemaは独立しており、現行は v14 である。[bundled SQL の v1 土台](Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql)と順次 migration、[schema export](../persistence/reference/swift-schema-v14.json)、[record mapping](Packages/InkuPersistence/Sources/InkuPersistence/Records.swift)を参照する。物理schemaの版をportable契約や他hostのschema版と同一視しない。
+保存の意味は[共通保存契約](../persistence/README.ja.md)、[contract.json](../persistence/contract.json)、[論理projection v2](../persistence/reference/logical-projection-v2.sql)に従う。Swiftの物理schemaは独立しており、現行は v15 である。[bundled SQL の v1 土台](Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql)と順次 migration、[schema export](../persistence/reference/swift-schema-v14.json)、[record mapping](Packages/InkuPersistence/Sources/InkuPersistence/Records.swift)を参照する。物理schemaの版をportable契約や他hostのschema版と同一視しない。
 
 保存・表示・編集・再演奏の指示書本文は`ddl`だけとする。optionalな`ddl_source_origin`は旧本文を採用した由来であり、第二の本文やauthorityではない。NULLと空文字、未知のstate／fallbackやJSON項目、元の改行と空白を保持する。`source_text`がNULLの作品は表示時に`input`へfallbackできるが、保存値を変更しない。seedは十進TEXT、`at`はUnix epoch millisecondsで保持する。
 

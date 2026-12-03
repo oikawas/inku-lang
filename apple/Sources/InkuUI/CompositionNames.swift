@@ -1,13 +1,12 @@
 import Foundation
 import InkuCore
+import InkuHost
 
 /// Composition vocabulary comes from the same core as the saved records.
 @MainActor public enum CompositionNames {
     private static let table = (try? JSONSerialization.jsonObject(with: InkuCore.compositionNames())) as? [String: Any] ?? [:]
 
-    public static var formIDs: [String] {
-        (table["forms"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
-    }
+    public static var formIDs: [String] { CompositionForm.all }
 
     public static var mainLawIDs: [String] {
         (table["laws"] as? [[String: Any]] ?? []).filter { $0["main"] as? Bool == true }.compactMap { $0["code"] as? String }

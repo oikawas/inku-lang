@@ -103,7 +103,8 @@ struct SavedContextBodiesTests {
         var refinement = try #require(exported.first { $0["kind"] as? String == "refinement" })
         refinement.removeValue(forKey: "kind")
         let priorRequest: [String: Any] = ["action": "export_refinement", "bytes": bytes,
-                                           "history": ["id": "first", "catalog_mode": NSNull(), "draw_route": NSNull()]]
+                                           "history": ["id": "first", "catalog_mode": NSNull(), "draw_route": "read_and_draw"]]
+        // v15 filled the route of this work: its context holds a description's reading.
         let prior = try #require(JSONSerialization.jsonObject(with: InkuCore.savedWork(JSONSerialization.data(withJSONObject: priorRequest))) as? [String: Any])
         var expected = try #require(prior["record"] as? [String: Any])
         var config = try #require(expected["config"] as? [String: Any])

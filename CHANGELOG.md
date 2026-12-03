@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- macOS and iPhone: works read and drawn before the route was recorded now have their route filled in the local database (database version 15; a backup is made before the migration).
+- macOS and iPhone: an old setting that holds a model name with a colon but no provider prefix (such as `gpt-oss:20b`) is no longer split into a wrong provider and model.
 - Android: the composition form choices use the shared core's names, the DDL import now says when words or definition references missing from the old saijiki were read as their closest words, and works read and drawn before the route was recorded now show their route.
 
 - Swift: startup now checks only the database schema; the full-row check runs afterwards in the background in short reads, and a finding is shown on screen without stopping drawing or saving.

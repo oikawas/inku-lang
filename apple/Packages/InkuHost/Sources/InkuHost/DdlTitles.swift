@@ -4,19 +4,7 @@ import InkuCore
 /// Core title rules; display callers fall back to unmodified text if core cannot read it.
 public enum DdlTitles {
     private static func rows(_ text: String) throws -> [(NSRange, String)] {
-        let json = try ExactJSON(data: Data(InkuCore.ddlTitleLines(text).utf8))
-        guard let rows = json.array else { throw HostError("provider_core_invalid") }
-        let offsets = text.unicodeScalars.reduce(into: [0]) { values, scalar in
-            values.append(values.last! + (scalar.value > 0xFFFF ? 2 : 1))
-        }
-        return try rows.map { row in
-            guard let values = row.array, values.count == 3,
-                  let start = values[0].number.flatMap(Int.init), let end = values[1].number.flatMap(Int.init),
-                  start >= 0, end >= start, end < offsets.count, let name = values[2].string else {
-                throw HostError("provider_core_invalid")
-            }
-            return (NSRange(location: offsets[start], length: offsets[end] - offsets[start]), name)
-        }
+        try EditorTextSpans.titles(text).map { ($0.range, $0.value) }
     }
 
     public static func name(_ line: String) -> String? {

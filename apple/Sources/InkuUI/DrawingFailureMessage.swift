@@ -191,6 +191,9 @@ public enum ChatGPTStatusCopy {
         return language == "en" ? entry.1 : entry.0
     }
 
+    /// The codes this table words; a test compares them with `fixtures/chatgpt-status-codes.json`.
+    static var codes: Set<String> { Set(table.keys) }
+
     private static let table: [String: (String, String)] = [
         "chatgpt_models_loading": ("モデル一覧を取得しています…",
             "Loading models…"),

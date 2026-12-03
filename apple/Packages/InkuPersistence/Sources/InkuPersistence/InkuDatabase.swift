@@ -27,7 +27,7 @@ public actor InkuDatabase {
         let version = try queue.read { try Int.fetchOne($0, sql: "PRAGMA data_version") ?? 0 }
         return (libraryWriteGeneration, version)
     }
-    public static let currentSchemaVersion = 14
+    public static let currentSchemaVersion = 15
     private static let vacuumMarker = "swift-v9-vacuum-complete"
     public nonisolated let url: URL
     private let migrationLimit: Int
@@ -122,10 +122,10 @@ public actor InkuDatabase {
         let id = UUID().uuidString
         func backup(version: Int) -> URL { directory.appendingPathComponent(".inku-before-migration-v\(version)-\(id).sqlite") }
         func report(_ version: Int) -> URL { directory.appendingPathComponent(".inku-migration-report-\(id)-v\(version).json") }
-        func removeReports() { for version in [10, 13, 14] { try? FileManager.default.removeItem(at: report(version)) } }
+        func removeReports() { for version in [10, 13, 14, 15] { try? FileManager.default.removeItem(at: report(version)) } }
         func removeOlder(keepingBackup: URL? = nil) throws {
             let backupPattern = try NSRegularExpression(pattern: #"^\.inku-before-migration-v[0-9]+-([0-9A-Fa-f-]{36})\.sqlite$"#)
-            let reportPattern = try NSRegularExpression(pattern: #"^\.inku-migration-report-([0-9A-Fa-f-]{36})-v(10|13|14)\.json$"#)
+            let reportPattern = try NSRegularExpression(pattern: #"^\.inku-migration-report-([0-9A-Fa-f-]{36})-v(10|13|14|15)\.json$"#)
             for file in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]) {
                 let name = file.lastPathComponent
                 let range = NSRange(name.startIndex..., in: name)
@@ -174,6 +174,15 @@ public actor InkuDatabase {
             try db.execute(sql: Self.resourceSQL("migration-v14"))
             let report = try SavedContextBodies.migrate(db)
             let url = artifacts.report(14)
+            let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            try encoder.encode(report).write(to: url, options: .atomic)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        }
+        if migrationLimit >= 15, try Int.fetchOne(db, sql: "PRAGMA user_version") == 14 {
+            try Self.validateSchema(db)
+            let report = try DrawRouteBackfill.migrate(db)
+            try db.execute(sql: Self.resourceSQL("migration-v15"))
+            let url = artifacts.report(15)
             let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try encoder.encode(report).write(to: url, options: .atomic)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
@@ -1292,7 +1301,7 @@ public actor InkuDatabase {
         try isolated.backup(to: queue)
         libraryWriteGeneration &+= 1
         restored = true
-        if [10, 13, 14].contains(where: { FileManager.default.fileExists(atPath: artifacts.report($0).path) }) {
+        if [10, 13, 14, 15].contains(where: { FileManager.default.fileExists(atPath: artifacts.report($0).path) }) {
             try artifacts.removeOlder()
         }
     }
@@ -1407,7 +1416,9 @@ public actor InkuDatabase {
         if version == 12 { return twelfth }
         let thirteenth = twelfth + "\n" + (try resourceSQL("migration-v13"))
         if version == 13 { return thirteenth }
-        return thirteenth + "\n" + (try resourceSQL("migration-v14"))
+        let fourteenth = thirteenth + "\n" + (try resourceSQL("migration-v14"))
+        if version == 14 { return fourteenth }
+        return fourteenth + "\n" + (try resourceSQL("migration-v15"))
     }
 
     private struct SchemaObject: Equatable {
@@ -1443,6 +1454,7 @@ public actor InkuDatabase {
         if version >= 12 { identifiers.append("swift-v12-imported-performance-contexts") }
         if version >= 13 { identifiers.append("swift-v13-saved-work-context") }
         if version >= 14 { identifiers.append("swift-v14-saved-context-bodies") }
+        if version >= 15 { identifiers.append("swift-v15-draw-route-backfill") }
         guard try schemaObjects(in: db) == expectedObjects else { throw PersistenceError.unknownSchema }
         let actualIdentifiers = try String.fetchAll(db, sql: "SELECT identifier FROM schema_migrations ORDER BY identifier")
         let completedIdentifiers = (identifiers + [vacuumMarker]).sorted()

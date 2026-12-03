@@ -1,10 +1,15 @@
 import Foundation
+import InkuCore
 
 /// The composition forms a "change the composition form" refinement may ask for (Web `composition-form.ts`
 /// `COMPOSITION_FORMS`, Server `pipeline_product.py`). The core decides the form from them through
 /// `authoring.composition.form`.
 public enum CompositionForm {
-    public static let all = ["one_corner", "all_over", "bands", "dividing_line", "grid", "flock_and_stray", "unequal_triangle"]
+    /// Read once from the core's composition vocabulary (`InkuCore.compositionNames()`), in the core's order.
+    public static let all: [String] = {
+        guard let table = (try? JSONSerialization.jsonObject(with: InkuCore.compositionNames())) as? [String: Any] else { return [] }
+        return (table["forms"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
+    }()
     public static let derivationKind = "composition_form_change"
 
     /// Server `pipeline_product.py`: a form is accepted only when drawing in words with composition on, and only one

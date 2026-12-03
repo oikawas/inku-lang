@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import InkuCore
 import InkuPersistence
 
 public struct AuxiliaryPrompt: Sendable, Equatable {
@@ -135,13 +136,11 @@ public actor AuxiliaryProvider {
         let run = try await transport.beginAuxiliaryRun(modelReference: model, settings: settings)
         let at = Int64(Date().timeIntervalSince1970 * 1000)
         let facts = try Self.factSheet(branch)
-        let generations = facts["generations"].array!
         var observations: [String] = []
         for (index, node) in branch.nodes.enumerated() {
             try Task.checkCancellation()
-            let request: ExactJSON = .object([
-                "generation_index": .integer(index), "known_generations": .array(Array(generations.prefix(index + 1))),
-                "prior_observations": .array(observations.map(ExactJSON.string)), "current": generations[index]])
+            let request = try Self.core(.object(["action": .string("colophon_request"), "fact_sheet": facts,
+                "index": .integer(index), "prior_observations": .array(observations.map(ExactJSON.string))]))["request"]
             var svgs: [String] = []
             if index > 0, let previous = branch.nodes[index - 1].work?.svg, !previous.isEmpty { svgs.append(previous) }
             if let current = node.work?.svg, !current.isEmpty { svgs.append(current) }
@@ -153,7 +152,7 @@ public actor AuxiliaryProvider {
                 message: message, images: images, temperature: 0.35, maximumTokens: 260, purpose: .okugaki),
                 model: model, language: language, settings: settings, run: run)
             try Task.checkCancellation()
-            observations.append(Self.firstPerson(observation, language: language))
+            observations.append(try Self.core(.object(["action": .string("colophon_first_person"), "text": .string(observation), "language": .string(language)])).requiredString("text"))
         }
         let invariantPrompt = Self.invariantMessage(facts["invariants"], language: language)
         let conclusion = try await cachedRead(prompt: AuxiliaryPrompt(system: Self.colophonSystem(language),
@@ -161,10 +160,11 @@ public actor AuxiliaryProvider {
             language: language, settings: settings, run: run)
         try Task.checkCancellation()
         let formatter = DateFormatter(); formatter.dateFormat = "yyyy-MM-dd"
-        formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.timeZone = TimeZone(identifier: "Asia/Tokyo")
+        formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.timeZone = .current
         let date = formatter.string(from: Date(timeIntervalSince1970: Double(at) / 1000))
         let signature = language == "en" ? "Reader: \(model) / \(date)" : "読み手: \(model) / \(date)"
-        let body = (observations + [Self.firstPerson(conclusion, language: language), signature]).joined(separator: "\n\n")
+        let reading = try Self.core(.object(["action": .string("colophon_first_person"), "text": .string(conclusion), "language": .string(language)])).requiredString("text")
+        let body = (observations + [reading, signature]).joined(separator: "\n\n")
         return ColophonDraft(id: UUID().uuidString, targetNodeID: target.id, branchSnapshot: branch.nodes.map(\.id),
             model: model, at: at, language: language, generatedBody: body, adoptedBody: nil,
             signature: signature, warnings: Self.evaluationWarnings(body, language: language), factSheetJSON: facts.text)
@@ -239,7 +239,7 @@ public actor AuxiliaryProvider {
             : "あなたは作品系譜を読む一人称の鑑賞者です。見える物理と観察できる変化だけを、「私には〜と見える」「私は〜と読んだ」の形で述べてください。評価、点数、順位、推薦、作者の意図や感情の断定、後の完成へ向かう目的論を含めないでください。詞書は補助情報に限り、引用・言い換え・物語化をせず、形、色、位置、密度、動きの見える差を具体的に述べ、短い一段落だけを返してください。"
     }
 
-    private static func generationMessage(_ request: ExactJSON, language: String, hasImage: Bool) -> String {
+    static func generationMessage(_ request: ExactJSON, language: String, hasImage: Bool) -> String {
         let paired = hasImage && (request["generation_index"].number.flatMap(Int.init) ?? 0) > 0
         if language == "en" {
             return (paired ? "The image places the previous generation on the left and the current generation on the right. Describe their visible difference."
@@ -250,173 +250,38 @@ public actor AuxiliaryProvider {
                 : "画像は現世代です。見える物理だけを読んでください。") + "\n現在までに知り得る事実:\n" + request.pythonText
     }
 
-    private static func invariantMessage(_ invariants: ExactJSON, language: String) -> String {
+    static func invariantMessage(_ invariants: ExactJSON, language: String) -> String {
         (language == "en"
          ? "In one first-person paragraph, verbalize only the following mechanically computed invariants. Do not add causality, intent, evaluation, scores, or a story of progress. Facts:\n"
          : "次の機械抽出された不変量だけを、一人称の短い結びとして言語化してください。因果、意図、評価、点数、進歩の物語を加えないでください。\n") + invariants.pythonText
     }
 
-    private static func firstPerson(_ text: String, language: String) -> String {
-        var clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let echoed = ["画像は左が前世代、右が現世代です。両者の見える差を読んでください。", "画像は現世代です。見える物理だけを読んでください。",
-                      "The image places the previous generation on the left and the current generation on the right. Describe their visible difference.",
-                      "The image is the current generation. Describe only its visible physical features."]
-        if let prefix = echoed.first(where: clean.hasPrefix) { clean = String(clean.dropFirst(prefix.count)).trimmingCharacters(in: .whitespacesAndNewlines) }
-        if clean.isEmpty { clean = language == "en" ? "no visible difference could be identified." : "見える差を特定できなかった。" }
-        if language == "en" {
-            return clean.range(of: "\\bI\\b|\\bme\\b|\\bmy\\b", options: [.regularExpression, .caseInsensitive]) != nil ? clean : "I see " + clean
-        }
-        return clean.contains("私") || clean.contains("わたし") ? clean : "私には、" + clean
+    static func core(_ request: ExactJSON) throws -> ExactJSON {
+        let answer = try ExactJSON(data: InkuCore.savedWork(request.data))
+        guard answer["outcome"].string == "ok" else { throw HostError(answer["code"].string ?? "colophon_invalid") }
+        return answer
     }
 
     public static func evaluationWarnings(_ body: String, language: String) -> [String] {
-        let words = language == "en" ? ["good", "beautiful", "successful", "failure", "refined", "superior", "inferior", "best", "worst", "perfect"]
-            : ["良い", "美しい", "成功", "失敗", "洗練", "優れ", "劣る", "最高", "最悪", "完成"]
-        var warnings = words.filter { body.lowercased().contains($0.lowercased()) }.map { "evaluation_word:" + $0 }
-        if body.range(of: "\\b\\d+(?:\\.\\d+)?\\s*(?:/|点|stars?|score)", options: [.regularExpression, .caseInsensitive]) != nil {
-            warnings.append("numeric_evaluation")
-        }
-        return warnings
+        let answer = try? core(.object(["action": .string("colophon_warnings"), "body": .string(body), "language": .string(language)]))
+        return answer?["warnings"].array?.compactMap(\.string) ?? []
     }
-
-    private static let featureSets = ["primitives", "colors", "densities", "angles", "arrangement_paths", "score_elements"]
 
     public static func factSheet(_ branch: LineageGraph) throws -> ExactJSON {
-        var generations: [ExactJSON] = []
-        for (index, item) in branch.nodes.enumerated() {
-            let features = try item.work.map { try instructionFeatures(ExactJSON(data: Data($0.score.utf8))) }
-            let caption = item.work.map { ($0.sourceText?.isEmpty == false ? $0.sourceText : nil) ?? $0.input }
-            var generation: ExactJSON = .object([
-                "index": .integer(index), "node_id": .string(item.id), "state": .string(item.node.state),
-                "at": .integer(item.node.at), "child_count": .integer(item.childCount),
-                "branch_split": .bool(item.childCount > 1), "caption": .optional(caption), "features": features ?? .null])
-            if index > 0, let edge = branch.edges.first(where: { $0.childNodeID == item.id }) {
-                generation["derivation"] = .object(["kind": .string(edge.derivationKind),
-                                                    "metadata": try ExactJSON(data: Data(edge.metadataJSON.utf8))])
-                if let features, generations[index - 1]["features"].object != nil {
-                    generation["feature_delta"] = delta(generations[index - 1]["features"], features)
-                }
-            }
-            generations.append(generation)
+        let nodes: [ExactJSON] = try branch.nodes.map { item in
+            let work = item.work
+            return .object(["id": .string(item.id), "state": .string(item.node.state), "at": .integer(item.node.at),
+                "child_count": .integer(item.childCount), "source_text": .optional(work?.sourceText),
+                "input": .optional(work?.input), "score": try work.map { try ExactJSON(data: Data($0.score.utf8)) } ?? .null])
         }
-        let available = generations.map { $0["features"] }.filter { $0.object != nil }
-        var invariants: ExactJSON = .object([:])
-        if let first = available.first {
-            if available.allSatisfy({ $0["composition_family"] == first["composition_family"] }) {
-                invariants["composition_family"] = first["composition_family"]
-            }
-            for key in featureSets {
-                var common = Set(first[key].array?.compactMap(\.string) ?? [])
-                for feature in available.dropFirst() { common.formIntersection(feature[key].array?.compactMap(\.string) ?? []) }
-                invariants[key] = .array(common.sorted().map(ExactJSON.string))
-            }
-            if available.allSatisfy({ $0["instruction_count"] == first["instruction_count"] }) {
-                invariants["instruction_count"] = first["instruction_count"]
-            }
+        var edges: [ExactJSON] = []
+        for node in branch.nodes.dropFirst() {
+            guard let edge = branch.edges.first(where: { $0.childNodeID == node.id }) else { throw HostError("colophon_lineage_edge_missing") }
+            edges.append(.object(["derivation_kind": .string(edge.derivationKind), "metadata": try ExactJSON(data: Data(edge.metadataJSON.utf8))]))
         }
-        return .object(["target_node_id": .optional(branch.nodes.last?.id),
-                        "branch_snapshot": .array(branch.nodes.map { .string($0.id) }),
-                        "generations": .array(generations), "invariants": invariants])
+        return try core(.object(["action": .string("colophon_fact_sheet"), "nodes": .array(nodes), "edges": .array(edges)]))["fact_sheet"]
     }
 
-    private static func delta(_ before: ExactJSON, _ after: ExactJSON) -> ExactJSON {
-        var result: ExactJSON = .object([
-            "composition_family": .object(["before": before["composition_family"], "after": after["composition_family"],
-                                            "changed": .bool(before["composition_family"] != after["composition_family"])]),
-            "instruction_count": .object(["before": before["instruction_count"], "after": after["instruction_count"]])])
-        for key in featureSets {
-            let old = Set(before[key].array?.compactMap(\.string) ?? [])
-            let new = Set(after[key].array?.compactMap(\.string) ?? [])
-            result[key] = .object(["added": .array(new.subtracting(old).sorted().map(ExactJSON.string)),
-                                   "removed": .array(old.subtracting(new).sorted().map(ExactJSON.string)),
-                                   "retained": .array(old.intersection(new).sorted().map(ExactJSON.string))])
-        }
-        return result
-    }
-
-    private static func instructionFeatures(_ score: ExactJSON) -> ExactJSON {
-        let instructions = (score["instructions"].array ?? []).filter { $0.object != nil }
-        var sets = Dictionary(uniqueKeysWithValues: featureSets.map { ($0, Set<String>()) })
-        for item in instructions {
-            let primitive = nonempty(item["primitive"].string) ?? "unknown"
-            let color = nonempty(item["color"].string) ?? "unknown"
-            let density = nonempty(item["arrangement"]["density"].string) ?? "none"
-            let path = nonempty(item["arrangement"]["path"].string) ?? nonempty(item["arrangement"]["layout"].string) ?? "none"
-            sets["primitives"]!.insert(primitive); sets["colors"]!.insert(color)
-            sets["densities"]!.insert(density); sets["arrangement_paths"]!.insert(path)
-            sets["score_elements"]!.insert("\(primitive):\(color):\(density):\(path)")
-            if let rawRotation = item["rotation"].number.flatMap(Double.init) {
-                let rotation = (rawRotation.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
-                sets["angles"]!.insert("rotation:" + String(format: "%g", locale: Locale(identifier: "en_US_POSIX"), rotation))
-            }
-            if let start = pair(item["from"]), let end = pair(item["to"]) {
-                let dx = abs(end.0 - start.0), dy = abs(end.1 - start.1)
-                sets["angles"]!.insert(dx > dy ? "horizontal" : dy > dx ? "vertical" : "diagonal")
-            }
-        }
-        var result = ExactJSON.object(sets.mapValues { .array($0.sorted().map(ExactJSON.string)) })
-        result["composition_family"] = .string(compositionFamily(instructions))
-        result["instruction_count"] = .integer(instructions.count)
-        return result
-    }
-
-    private static func nonempty(_ value: String?) -> String? { value?.isEmpty == false ? value : nil }
-    private static func number(_ value: ExactJSON) -> Double? { (value.number ?? value.string).flatMap(Double.init) }
-    private static func pair(_ value: ExactJSON) -> (Double, Double)? {
-        guard let array = value.array, array.count >= 2, let x = number(array[0]), let y = number(array[1]) else { return nil }
-        return (x, y)
-    }
-    private static func center(_ item: ExactJSON) -> (Double, Double)? {
-        if let center = pair(item["center"]) { return center }
-        if let position = pair(item["position"]) {
-            let size = pair(item["size"])
-            return (position.0 + (size?.0 ?? 0) / 2, position.1 + (size?.1 ?? 0) / 2)
-        }
-        if let start = pair(item["from"]), let end = pair(item["to"]) { return ((start.0 + end.0) / 2, (start.1 + end.1) / 2) }
-        if let region = item["at"]["region"].array, region.count == 4,
-           let x0 = number(region[0]), let y0 = number(region[1]), let x1 = number(region[2]), let y1 = number(region[3]) {
-            return ((x0 + x1) / 2, (y0 + y1) / 2)
-        }
-        return nil
-    }
-    private static func compositionFamily(_ instructions: [ExactJSON]) -> String {
-        var votes: [String: Int] = [:]
-        var order: [String] = []
-        var centers: [(Double, Double)] = []
-        func vote(_ name: String, _ count: Int) {
-            if votes[name] == nil { order.append(name) }
-            votes[name, default: 0] += count
-        }
-        for item in instructions {
-            if let location = center(item) { centers.append(location) }
-            guard item["arrangement"].object != nil else { continue }
-            switch item["arrangement"]["path"].string {
-            case "diagonal": vote("diagonal_band", 2)
-            case "right_half": vote("one_sided_focus", 2)
-            case "top_to_bottom": vote("vertical_rhythm", 2)
-            case "left_to_right": vote("horizontal_strata", 2)
-            case "wave": vote("dispersal", 1)
-            default: break
-            }
-            switch item["arrangement"]["layout"].string {
-            case "vertical": vote("vertical_rhythm", 1)
-            case "horizontal": vote("horizontal_strata", 1)
-            case "radial": vote("radial_concentric", 2)
-            case "scatter", "grid": vote("dispersal", 1)
-            default: break
-            }
-        }
-        if !centers.isEmpty {
-            let x = centers.reduce(0) { $0 + $1.0 } / Double(centers.count)
-            let y = centers.reduce(0) { $0 + $1.1 } / Double(centers.count)
-            if (0.42...0.58).contains(x), (0.42...0.58).contains(y) { vote("central_stillness", 2) }
-            if x < 0.25 || x > 0.75 || y < 0.25 || y > 0.75 { vote("edge_retreat", 2) }
-            else if x < 0.4 || x > 0.6 { vote("one_sided_focus", 2) }
-        }
-        return order.dropFirst().reduce(order.first ?? "dispersal") { best, name in
-            (votes[name] ?? 0) > (votes[best] ?? 0) ? name : best
-        }
-    }
 }
 
 /// Vision and demo text use the same core wire boundary as the pipeline.

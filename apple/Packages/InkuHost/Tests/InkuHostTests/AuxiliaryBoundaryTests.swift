@@ -138,6 +138,7 @@ struct AuxiliaryBoundaryTests {
         #expect(draft.branchSnapshot == ["node-root", "node-child"])
         #expect(draft.generatedBody.hasPrefix("I see red circle") && draft.adoptedBody == nil)
         let facts = try ExactJSON(data: Data(draft.factSheetJSON.utf8))
+        #expect(facts["generations"].array?[1]["derivation"]["kind"].string == "catalog_change")
         #expect(facts["invariants"]["primitives"] == .array([.string("circle")]))
         #expect(facts["invariants"]["colors"] == .array([]))
         #expect(facts["invariants"]["composition_family"].string == "central_stillness")

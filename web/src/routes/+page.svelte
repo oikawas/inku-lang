@@ -1371,9 +1371,13 @@
 		// A sign-in warns again before the first picture is painted.
 		if (source === 'login' && session.currentUser) forgetUploadNotice(String(session.currentUser.id));
 		// The strip's first page needs neither the paper sizes nor the model
-		// list, so it is read alongside them; the first work still opens after
-		// both, as before. It waited for the slowest of them first (11-28
-		// review E3: on 5173 the model list is 0.12 s and its references follow).
+		// list, so it is read alongside them. The first work opens as soon as
+		// the strip is read and the paper sizes are known; it does not wait for
+		// the model list (5.9 s on 5173, 2026-12-03). What the list fills in
+		// afterwards is display only (model names through the references), and
+		// the work's own draw choices are not replaced by it: the user's draw
+		// defaults were applied from /api/auth/me before this runs, so the
+		// list's repeat of them leaves the opened work's choices alone.
 		const historyLoaded = Promise.all([history.fetchOffset(0), history.fetchTrashPage()]);
 		historyLoaded.catch(() => {});
 		try {
@@ -1383,7 +1387,7 @@
 			console.warn('failed to load settings defaults', error);
 		}
 		await loadCanvasFormats();
-		await Promise.all([
+		const loads = Promise.all([
 			loadAvailableModels(),
 			settings.userAdministration.load(),
 			settings.loadStatus(),
@@ -1395,9 +1399,11 @@
 			loadClientConfig(),
 			...(source === 'login' ? [loadColorCatalogs()] : [])
 		]);
-		demo.reconcilePromptModel(demoPromptModelCatalog, availableModelsLoaded);
+		loads.catch(() => {});
 		await historyLoaded;
 		if (historyItems.length > 0) loadIteration(0);
+		await loads;
+		demo.reconcilePromptModel(demoPromptModelCatalog, availableModelsLoaded);
 	}
 
 	function resetAfterSignedOut(): void {

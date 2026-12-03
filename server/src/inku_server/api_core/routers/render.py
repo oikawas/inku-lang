@@ -564,7 +564,7 @@ def _render_color_arrangement_for_work(
         raise HTTPException(status_code=422, detail="saved work has no performance seed to preserve its drawing")
     result = _render_authorized_score(RenderScoreRequest(
         score=work["score"], input=work.get("input") or "", ddl=work.get("ddl"),
-        catalog_id=catalog_id, canvas_aspect=work.get("render_canvas_aspect_id") or work.get("render_canvas_aspect"),
+        catalog_id=catalog_id, canvas_aspect=work.get("render_canvas_aspect_id"),
         render_seed=render_seed, composition_seed=work.get("composition_seed"),
         wild=wild is True,
     ), actor, snapshot)
@@ -620,7 +620,7 @@ def _render_ground_variant_for_work(
     result = _render_authorized_score(RenderScoreRequest(
         score=changed["score"], input=work.get("input") or "", ddl=ddl,
         catalog_id=work.get("render_color_catalog_id") or work.get("catalog_id"),
-        canvas_aspect=work.get("render_canvas_aspect_id") or work.get("render_canvas_aspect"),
+        canvas_aspect=work.get("render_canvas_aspect_id"),
         render_seed=render_seed, composition_seed=work.get("composition_seed"),
         wild=wild is True,
     ), actor, work)
@@ -651,7 +651,7 @@ def _render_canvas_fit_for_work(
     try:
         fitted = _variants(
             "fit_render", score=work.get("score"),
-            drawn_on=work.get("render_canvas_aspect_id") or work.get("render_canvas_aspect"),
+            drawn_on=work.get("render_canvas_aspect_id"),
             paper=paper,
         )
     except SavedVariantRefused as error:
@@ -733,7 +733,7 @@ def _render_tool_variant_for_work(
     result = _render_authorized_score(RenderScoreRequest(
         score=changed["score"], input=work.get("input") or "", ddl=ddl,
         catalog_id=work.get("render_color_catalog_id") or work.get("catalog_id"),
-        canvas_aspect=work.get("render_canvas_aspect_id") or work.get("render_canvas_aspect"),
+        canvas_aspect=work.get("render_canvas_aspect_id"),
         render_seed=render_seed, composition_seed=work.get("composition_seed"),
         wild=wild is True,
     ), actor, work)
@@ -774,7 +774,7 @@ def _saved_work_replay_request(work: dict) -> RenderScoreRequest:
     return RenderScoreRequest(
         work_id=work["id"], score=work["score"], input=work.get("input") or "", ddl=work.get("ddl"),
         catalog_id=work.get("catalog_id"),
-        canvas_aspect=work.get("render_canvas_aspect_id") or work.get("render_canvas_aspect"),
+        canvas_aspect=work.get("render_canvas_aspect_id"),
         render_seed=0 if seed is None else seed,
         composition_seed=work.get("composition_seed"),
         wild=bool(work.get("render_wild")),

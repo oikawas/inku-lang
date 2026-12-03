@@ -39,7 +39,7 @@ export function noteEntryFor(
 	const catalog = work.render_color_catalog_name
 		? work.render_color_catalog_name
 		: deps.catalogName(work.render_color_catalog_id ?? work.catalog_id);
-	const aspect = work.render_canvas_aspect ?? work.render_canvas_aspect_id ?? "";
+	const aspect = work.render_canvas_aspect_id ?? "";
 	const ratio = work.render_canvas_aspect_ratio;
 	const engineName = [work.render_engine_id, work.render_engine_version].filter(Boolean).join(" ");
 	const models = [work.stage1_model, work.stage2_model].filter(Boolean).join(" -> ");

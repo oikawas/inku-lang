@@ -105,6 +105,19 @@ fn labels(model: &Value, source: &Value) -> Vec<String> {
 fn number(model: &Value, key: &str) -> Option<f64> {
     model.get(key).and_then(Value::as_f64)
 }
+/// The tier a recommendation level prints as (the author, 2026-10-13): the stored
+/// levels keep their five steps, and 4-5 read as 3, 3 as 2, 1-2 as 1, below 1 as 0.
+pub fn recommendation_tier(level: f64) -> u8 {
+    if level >= 4.0 {
+        3
+    } else if level >= 3.0 {
+        2
+    } else if level >= 1.0 {
+        1
+    } else {
+        0
+    }
+}
 fn level(model: &Value, purpose: &str, stage: &str) -> f64 {
     let llm = number(model, "recommendation_llm")
         .or_else(|| number(model, "recommendation_level"))
@@ -161,15 +174,18 @@ fn labelled(model: &Value, source: &Value) -> Value {
         .iter()
         .any(|row| row["publishable"] == false && tags.iter().any(|tag| row["id"] == *tag));
     let mut levels = Map::new();
+    let mut tiers = Map::new();
     let mut sort_keys = Map::new();
     let name_key = sort_name(model);
     for p in ["none", "llm", "vision"] {
         let mut stages = Map::new();
+        let mut tier_stages = Map::new();
         let mut keys = Map::new();
         for s in ["none", "stage1", "stage2", "both"] {
             let value = level(model, p, s);
             let unsupported = p != "none" && contains(model.get("unsupported_purposes"), p);
             stages.insert(s.to_owned(), json!(value));
+            tier_stages.insert(s.to_owned(), json!(recommendation_tier(value)));
             keys.insert(
                 s.to_owned(),
                 json!(format!(
@@ -182,13 +198,14 @@ fn labelled(model: &Value, source: &Value) -> Value {
             );
         }
         levels.insert(p.to_owned(), Value::Object(stages));
+        tiers.insert(p.to_owned(), Value::Object(tier_stages));
         sort_keys.insert(p.to_owned(), Value::Object(keys));
     }
     object.insert("fold".into(), tags.last().map_or(Value::Null, |s| json!(s)));
     object.insert("labels".into(), json!(tags));
     object.insert("selection".into(), json!({"unselectable": blocked,
         "unsupported": {"llm": contains(model.get("unsupported_purposes"), "llm"), "vision": contains(model.get("unsupported_purposes"), "vision")},
-        "levels": levels, "sort_keys": sort_keys}));
+        "levels": levels, "tiers": tiers, "sort_keys": sort_keys}));
     Value::Object(object)
 }
 fn internal(record: &Value) -> Value {
@@ -1076,8 +1093,15 @@ pub(crate) fn model_catalog_inside(request: &Value, input: &[u8]) -> Vec<u8> {
     }
     let source = catalog();
     let result = match request.get("action").and_then(Value::as_str) {
-        Some("send_target" | "model_choices" | "initial_model_selection" | "url_valid") => {
-            routing::run(request)
+        Some(
+            "send_target"
+            | "model_choices"
+            | "model_readiness"
+            | "initial_model_selection"
+            | "url_valid",
+        ) => routing::run(request),
+        Some("recommendation_tiers") => {
+            json!({"tiers": (0..=5).map(|level| (level.to_string(), json!(recommendation_tier(f64::from(level))))).collect::<Map<_, _>>()})
         }
         Some("provider_metadata") => {
             json!({"recommendation":&provider_settings::METADATA[4..9], "measurement":&provider_settings::METADATA[11..15],
@@ -1810,7 +1834,24 @@ mod tests {
                 result["selection"]["levels"][p][s].as_f64(),
                 row["level"].as_f64()
             );
+            assert_eq!(
+                result["selection"]["tiers"][p][s].as_u64(),
+                row["tier"].as_u64(),
+                "{}",
+                row["name"]
+            );
         }
+        for row in array(cases.get("tier_cases")) {
+            assert_eq!(
+                u64::from(recommendation_tier(row["level"].as_f64().unwrap())),
+                row["tier"].as_u64().unwrap(),
+                "{}",
+                row["level"]
+            );
+        }
+        let table = model_catalog_inside(&json!({"action":"recommendation_tiers"}), b"");
+        let table: Value = serde_json::from_slice(&table).unwrap();
+        assert_eq!(table["tiers"], cases["tier_table"]);
         for row in array(cases.get("sort_cases")) {
             let mut models: Vec<_> = array(row.get("models"))
                 .iter()

@@ -10,6 +10,8 @@ export type ModelOption = {
 		unselectable: boolean;
 		unsupported: Record<'llm' | 'vision', boolean>;
 		levels: Record<'none' | 'llm' | 'vision', Record<'none' | 'stage1' | 'stage2' | 'both', number>>;
+		// The tier (0 to 3) each level prints as, worked out by the core.
+		tiers: Record<'none' | 'llm' | 'vision', Record<'none' | 'stage1' | 'stage2' | 'both', number>>;
 		sort_keys: Record<'none' | 'llm' | 'vision', Record<'none' | 'stage1' | 'stage2' | 'both', string>>;
 	};
 	notes?: string;

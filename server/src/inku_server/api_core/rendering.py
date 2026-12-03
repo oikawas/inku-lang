@@ -291,7 +291,7 @@ def _render_score_svg(
     # paper the picture was drawn on.
     canvas = _validated_canvas_aspect_override(canvas_aspect)
     if canvas is None and work is not None:
-        recorded = work.get("render_canvas_aspect_id") or work.get("render_canvas_aspect")
+        recorded = work.get("render_canvas_aspect_id")
         if recorded is not None:
             canvas = normalize_canvas_aspect_id(str(recorded))
     render_metadata, resolved_catalog_id, color_source = _color_render_metadata(

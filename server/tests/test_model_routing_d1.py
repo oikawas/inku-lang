@@ -48,6 +48,19 @@ def test_shared_routing_fixture():
             raise AssertionError(case['name']) from error
 
 
+def test_shared_readiness_cases():
+    path = Path(__file__).resolve().parents[2] / 'core/crates/inku-pipeline/data/model-routing-cases.json'
+    cases = json.loads(path.read_text())['readiness_cases']
+    assert len(cases) >= 12
+    for case in cases:
+        request = {'schema': 'inku.model-catalog-request.v1', 'action': 'model_readiness', **case['request']}
+        result = json.loads(inku_render.pipeline_model_catalog(json.dumps(request).encode()))
+        try:
+            _contains(result, case['expected'])
+        except AssertionError as error:
+            raise AssertionError(case['name']) from error
+
+
 def test_routing_context_never_passes_credentials(monkeypatch):
     monkeypatch.setattr(model_settings, 'decrypt_secret', lambda value: value)
     monkeypatch.setenv('INKU_TEST_ROUTE_KEY', 'environment-secret')
@@ -127,3 +140,18 @@ def test_model_inspection_can_probe_unpublished_model_without_changing_publicati
     settings_api._apply_model_access('ollama-cloud', settings, models)
     assert seen == ['unpublished-test']
     assert settings == original
+
+
+def test_the_sign_in_models_of_the_model_list_carry_the_routing_answer(monkeypatch):
+    from inku_server import chatgpt_models, chatgpt_provider, chatgpt_runtime
+    from inku_server.api_core.routers import public
+
+    monkeypatch.setattr(chatgpt_runtime, 'check_owner', lambda owner, **_: None)
+    monkeypatch.setattr(chatgpt_provider, 'pin', lambda owner: ('profile', 1))
+    monkeypatch.setattr(chatgpt_models, 'saved_publication', lambda *_: {"models": [
+        {"id": "plan-model", "label": "Plan", "enabled": True, "purposes": ["llm", "vision"]}]})
+    available, _profile, _generation, offered = public._chatgpt_offered_models({"id": "owner"}, {})
+    assert available is True
+    for purpose in ("llm", "vision"):
+        assert [(model["id"], model["routing_available"], model["routing_reason"]) for model in offered[purpose]] == [
+            ("plan-model", True, None)]

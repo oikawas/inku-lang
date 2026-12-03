@@ -447,3 +447,13 @@ def test_history_projection_preserves_raw_seed_wild_and_falsy_hash_branches() ->
     assert item["render_wild"] is False
     assert history.render_hash_short(None) is None
     assert history.render_hash_short("") is None
+
+
+def test_a_row_with_only_the_older_canvas_column_is_read_with_the_new_field_filled() -> None:
+    # Readers (the Web and the Server's render routes) read only render_canvas_aspect_id,
+    # so a work saved before that column existed must come back with it filled.
+    only_old = db._row_to_dict(_row(score=object(), render_canvas_aspect="wide", render_canvas_aspect_id=None))
+    assert only_old["render_canvas_aspect_id"] == "wide"
+    both = db._row_to_dict(_row(score=object(), render_canvas_aspect="square", render_canvas_aspect_id="wide"))
+    assert both["render_canvas_aspect_id"] == "wide"
+    assert both["render_canvas_aspect"] == "square"

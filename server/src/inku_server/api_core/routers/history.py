@@ -399,7 +399,7 @@ def _line_animation_request(owner: str, item: dict, show_ddl: bool) -> dict:
     if "saved_config" in work and policy:
         compiler["hard_resource_policy"] = policy["hard_policy"]
         compiler["operational_resource_budget"] = policy["operational_budget"]
-    canvas_id = item.get("render_canvas_aspect_id") or item.get("render_canvas_aspect") or "square"
+    canvas_id = item.get("render_canvas_aspect_id") or "square"
     entry = next((entry for entry in service.binding.canvas_registry["registry"]["formats"] if entry["id"] == canvas_id), None)
     if entry is None:
         raise ValueError("unknown_canvas_format")

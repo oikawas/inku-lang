@@ -29,6 +29,7 @@
 //! | `editor_text_limits` | work-title and composition-thesis character limits |
 //! | `sketch_states` | recorded sketch state identifiers, including legacy states |
 //! | `migrate_ddl_v2_export` | migrate a portable export and return its result and both journal entries |
+//! | `png_stamp_capture_date` | a PNG (`png_base64`) with its generation date (`epoch_ms`, `utc_offset_minutes`) written as `eXIf` and `tEXt` "Creation Time" chunks after IHDR |
 //! | `color_catalogs` | all catalogs, renames, swatches and render color maps |
 //! | `color_catalog` | resolve a current or renamed catalog ID |
 //! | `pipeline_manifest` | build a pipeline config and render template from host selections |
@@ -230,6 +231,7 @@ fn dispatch(input: &[u8]) -> Check<Value> {
         "system_prompt_record" => crate::provider_usage::prompt_answer(&request)
             .map_err(|(code, reason)| refuse(code, reason)),
         "edit_decision" => crate::edit_decision::answer(&request).map_err(invalid),
+        "png_stamp_capture_date" => crate::png_provenance::answer(&request).map_err(invalid),
         "pipeline_view" => {
             let raw = request.get("snapshot").ok_or_else(|| invalid("snapshot"))?;
             let snapshot: inku_pipeline::machine::PipelineSnapshot = match raw {

@@ -44,6 +44,7 @@ def test_public_model_catalog_only_exposes_key_presence(monkeypatch):
     response = TestClient(app).get("/api/models")
     assert response.status_code == 200
     body = response.json()
+    assert body["recommendation_tiers"] == CASES["tier_table"]
     assert "fixture-private-key" not in response.text and "api_key_hint" not in response.text
     for catalog in ("catalog", "llm_catalog", "drawing_catalog", "vision_catalog"):
         assert all(type(group["api_key_set"]) is bool for group in body[catalog])
@@ -80,6 +81,8 @@ def test_core_selection_and_validation_cases():
         assert selection["unselectable"] == case["unselectable"], case["name"]
         assert selection["unsupported"][case["purpose"]] == case["unsupported"], case["name"]
         assert selection["levels"][case["purpose"]][case["stage"]] == case["level"], case["name"]
+        assert selection["tiers"][case["purpose"]][case["stage"]] == case["tier"], case["name"]
+    assert core_catalog("recommendation_tiers")["tiers"] == CASES["tier_table"]
     for case in CASES["sort_cases"]:
         answer = core_catalog("sort", models=case["models"], purpose="llm")
         assert [model["id"] for model in answer["models"]] == case["order"], case["name"]
@@ -186,3 +189,4 @@ def test_a_model_first_met_in_a_fetched_list_takes_what_the_catalog_knows(monkey
     assert fetched["gpt-6-sol"]["comment_ja"] == catalog["gpt-6-sol"]["comment_ja"]
     # Listed again means offered: the catalog's end-of-life mark is not taken.
     assert not fetched["dall-e-3"].get("eol")
+

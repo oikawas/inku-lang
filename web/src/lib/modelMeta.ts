@@ -36,9 +36,27 @@ export function modelRecommendationLevel(
 
 // The card prints three tiers (the author, 2026-10-13). The stored levels keep
 // their five steps -- the measurements were scored on them and they still order
-// the cards -- and read as 4-5 recommended, 3 standard, 1-2 modest.
-export function recommendationTier(level: number): number {
-	return level >= 4 ? 3 : level >= 3 ? 2 : level >= 1 ? 1 : 0;
+// the cards -- and the core reads them as 4-5 recommended, 3 standard, 1-2 modest.
+// Each model carries its tiers in `selection.tiers`.
+export function modelRecommendationTier(
+	model: ModelOption,
+	purpose?: ModelPurpose,
+	stage?: ModelStage
+): number {
+	return model.selection?.tiers[purpose ?? 'none'][stage ?? 'none'] ?? 0;
+}
+
+// The core's tier for each stored level ("0" to "5"), for a level the model
+// administration screen has only in a draft. It arrives with every model list
+// as `recommendation_tiers`.
+let tierTable: Record<string, number> = {};
+
+export function setRecommendationTierTable(tiers: Record<string, number> | undefined): void {
+	if (tiers && Object.keys(tiers).length > 0) tierTable = tiers;
+}
+
+export function recommendationTierOfLevel(level: number): number {
+	return tierTable[String(Math.min(5, Math.max(0, Math.trunc(level))))] ?? 0;
 }
 
 export function modelRecommendationStars(
@@ -46,7 +64,7 @@ export function modelRecommendationStars(
 	purpose?: ModelPurpose,
 	stage?: ModelStage
 ): string {
-	const tier = recommendationTier(modelRecommendationLevel(model, purpose, stage));
+	const tier = modelRecommendationTier(model, purpose, stage);
 	return tier > 0 ? `${'★'.repeat(tier)}${'☆'.repeat(3 - tier)}` : '—';
 }
 
@@ -55,7 +73,7 @@ export function modelRecommendation(
 	purpose?: ModelPurpose,
 	stage?: ModelStage
 ): string {
-	const tier = recommendationTier(modelRecommendationLevel(model, purpose, stage));
+	const tier = modelRecommendationTier(model, purpose, stage);
 	return tier > 0 ? `${modelRecommendationStars(model, purpose, stage)} (${tier}/3)` : '—';
 }
 

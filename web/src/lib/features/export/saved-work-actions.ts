@@ -114,7 +114,7 @@ export function makeSavedWorkExportActions(deps: SavedWorkExportActionsDeps) {
 	}
 
 	function exportActionsFor(item: HistoryItem) {
-		const aspect = normalizeCanvasAspectId(item.render_canvas_aspect_id ?? item.render_canvas_aspect ?? item.score?.canvas ?? DEFAULT_CANVAS_ASPECT_ID);
+		const aspect = normalizeCanvasAspectId(item.render_canvas_aspect_id ?? item.score?.canvas ?? DEFAULT_CANVAS_ASPECT_ID);
 		return createExportActions({
 			result: () => ({
 				svg: item.svg,

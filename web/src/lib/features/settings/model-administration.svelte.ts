@@ -1,5 +1,5 @@
 import { t } from '$lib/i18n/index.svelte';
-import { setModelLabelTable } from '$lib/modelMeta';
+import { setModelLabelTable, setRecommendationTierTable } from '$lib/modelMeta';
 import { type ModelLabel, type ModelOption, type Provider, type ProviderGroup } from '$lib/models';
 import type { ApiFetch } from '$lib/transport/api-fetch';
 import type { SettingsActor } from './navigation-state.svelte';
@@ -180,8 +180,9 @@ export function createModelAdministration<TActor extends SettingsActor>(
 
 	// The Server response is authoritative for both catalog metadata and stored
 	// provider settings; never retain a locally assembled approximation after a save.
-	function acceptModelResponse(data: { catalog: ProviderGroup[]; settings: ModelSettings; model_labels?: ModelLabel[]; assessment_keys?: (keyof ModelOption)[] }, status: string): void {
+	function acceptModelResponse(data: { catalog: ProviderGroup[]; settings: ModelSettings; model_labels?: ModelLabel[]; recommendation_tiers?: Record<string, number>; assessment_keys?: (keyof ModelOption)[] }, status: string): void {
 		setModelLabelTable(data.model_labels);
+		setRecommendationTierTable(data.recommendation_tiers);
 		if (data.assessment_keys) assessmentKeys = data.assessment_keys;
 		modelCatalog = data.catalog;
 		modelSettings = data.settings;

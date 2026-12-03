@@ -1192,8 +1192,8 @@
 							<div><dt>{model.label ?? t().historyModelHeader}</dt><dd>{model.full}</dd></div>
 						{/each}
 						<div><dt>{t().historyCatalogHeader}</dt><dd>{catalogName(previewItem.catalog_id)}</dd></div>
-						{#if previewItem.render_canvas_aspect_id || previewItem.render_canvas_aspect}
-							<div><dt>{t().historyCanvasHeader}</dt><dd>{getCanvasAspectOption(previewItem.render_canvas_aspect_id ?? previewItem.render_canvas_aspect).label}</dd></div>
+						{#if previewItem.render_canvas_aspect_id}
+							<div><dt>{t().historyCanvasHeader}</dt><dd>{getCanvasAspectOption(previewItem.render_canvas_aspect_id).label}</dd></div>
 						{/if}
 						{#if previewItem.elapsed_ms != null}
 							<div><dt>{t().historySecondsHeader}</dt><dd>{groupDigits(previewItem.elapsed_ms / 1000, 1)} s</dd></div>

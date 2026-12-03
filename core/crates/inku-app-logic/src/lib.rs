@@ -25,6 +25,7 @@ mod plugin_name_migration;
 mod plugin_package;
 mod plugin_picture;
 mod plugin_work;
+mod png_provenance;
 mod provider_usage;
 mod saijiki_migration;
 mod saved_row;

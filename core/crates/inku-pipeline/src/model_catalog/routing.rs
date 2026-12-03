@@ -435,10 +435,72 @@ fn model_choices(request: &Value) -> Value {
     json!({"purpose":purpose,"groups":groups,"sign_in_first":sign_in_first})
 }
 
+/// How ready the selected model is, from the groups a host lists: `groups` is
+/// `[{id, requires_api_key?, api_key_set?, models:[{ref, available?, reason?,
+/// unselectable?}]}]` (`available`/`reason` are the routing answer of
+/// `model_choices` for that model, absent while unknown), `selected` is the
+/// chosen reference and `plan_available` whether the ChatGPT plan is usable.
+/// The answer is `{state, provider?, alternative}`; wording and which action
+/// to offer (settings or choose again) stay with the host, which also owns the
+/// loading state and a device's own download state.
+fn model_readiness(request: &Value) -> Value {
+    let Some(groups) = request["groups"].as_array() else {
+        return refused("invalid_groups");
+    };
+    let Some(selected) = request["selected"].as_str() else {
+        return refused("invalid_selected");
+    };
+    let plan_available = request["plan_available"] == true;
+    let key_missing = |group: &Value| {
+        group["id"] != "chatgpt"
+            && group["requires_api_key"] == true
+            && group["api_key_set"] == false
+    };
+    let models: Vec<(&Value, &Value)> = groups
+        .iter()
+        .flat_map(|group| {
+            array(group.get("models"))
+                .iter()
+                .map(move |model| (group, model))
+        })
+        .collect();
+    let chosen = models.iter().find(|(_, model)| model["ref"] == selected);
+    let state = |state: &str| json!({"state":state,"alternative":false});
+    if selected.starts_with("chatgpt:") {
+        if !plan_available {
+            return state("chatgpt_unavailable");
+        }
+        if chosen.is_none() {
+            return state("chatgpt_unpublished");
+        }
+    }
+    if models.is_empty() {
+        return state("no_models");
+    }
+    let Some((group, model)) = chosen else {
+        return state("not_offered");
+    };
+    if model["reason"] == "api_key_missing" || key_missing(group) {
+        let alternative = models.iter().any(|(other, candidate)| {
+            other["id"] != group["id"]
+                && candidate["available"] != false
+                && !key_missing(other)
+                && candidate["unselectable"] != true
+                && (other["id"] != "chatgpt" || plan_available)
+        });
+        return json!({"state":"api_key_missing","provider":group["id"],"alternative":alternative});
+    }
+    if model["available"] == false {
+        return state("unavailable");
+    }
+    state("ready")
+}
+
 pub(super) fn run(request: &Value) -> Value {
     match request["action"].as_str().unwrap_or("") {
         "send_target" => send_target(request, true),
         "model_choices" => model_choices(request),
+        "model_readiness" => model_readiness(request),
         "url_valid" => match request["url"].as_str() {
             Some(url) => json!({"valid":url_valid(url)}),
             None => refused("invalid_url"),
@@ -499,6 +561,22 @@ mod tests {
             }
         } else {
             assert_eq!(actual, expected, "{path}");
+        }
+    }
+
+    #[test]
+    fn shared_readiness_cases_are_answered_by_the_core() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../data/model-routing-cases.json")).unwrap();
+        let cases = fixture["readiness_cases"].as_array().unwrap();
+        assert!(cases.len() >= 12);
+        for case in cases {
+            let mut request = case["request"].clone();
+            request["schema"] = json!("inku.model-catalog-request.v1");
+            request["action"] = json!("model_readiness");
+            let bytes = serde_json::to_vec(&request).unwrap();
+            let answer: Value = serde_json::from_slice(&model_catalog_json(&bytes)).unwrap();
+            contains_expected(&answer, &case["expected"], case["name"].as_str().unwrap());
         }
     }
 

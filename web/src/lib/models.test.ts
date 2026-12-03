@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { modelReadiness, missingApiKey } from './model-readiness.ts';
+import { classifyReadiness, modelReadiness, missingApiKey } from './model-readiness.ts';
 import { modelDisplayName, modelShortName, modelStripName, pickerSelection, splitModelReference, type ProviderGroup } from './models.ts';
 
 const GROUPS: ProviderGroup[] = [
@@ -106,4 +106,18 @@ test('drawing readiness distinguishes unpublished models, missing keys, sign-in 
  assert.deepEqual(modelReadiness('ready', [], '', false, false), {kind:'no_models_user',action:null});
  const unavailable = [{id:'custom', label:'Custom', models:[{id:'x', label:'x', qualified_id:'custom:x', routing_available:false, routing_reason:'provider_url_invalid'}]}] as ProviderGroup[];
  assert.deepEqual(modelReadiness('ready', unavailable, 'custom:x', true, false), {kind:'unavailable',action:'choose'});
+});
+
+// The same cases the core answers (`model_readiness`); the Web classifies the same way.
+test('readiness is classified as the core classifies it', () => {
+ const fixture = JSON.parse(readFileSync(new URL('../../../core/crates/inku-pipeline/data/model-routing-cases.json', import.meta.url), 'utf8')) as {
+  readiness_cases: { name: string; request: { groups: Parameters<typeof classifyReadiness>[0]; selected: string; plan_available: boolean }; expected: { state: string; provider?: string; alternative: boolean } }[];
+ };
+ assert.ok(fixture.readiness_cases.length >= 12);
+ for (const row of fixture.readiness_cases) {
+  const answer = classifyReadiness(row.request.groups, row.request.selected, row.request.plan_available);
+  assert.equal(answer.state, row.expected.state, row.name);
+  assert.equal(answer.alternative, row.expected.alternative, row.name);
+  assert.equal(answer.provider, row.expected.provider, row.name);
+ }
 });

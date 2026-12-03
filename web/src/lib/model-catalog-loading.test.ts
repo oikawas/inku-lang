@@ -21,7 +21,7 @@ const moduleSource = `export function create(fetcher) {
   let chatgptPlanAvailable = false, chatgptUsageUrl = null, modelCatalogOwner = 'actor', stage1Provider = 'openai', stage1Model = 'x', stage2Provider = 'openai', stage2Model = 'x', visionProvider = 'openai', visionModel = 'x', okugakiModel = 'openai:x';
   const session = {currentUser:{id:'actor'}}, apiFetch = fetcher;
   const console = {warn() {}};
-  const clearModelReferences = () => {}, configureModelReferences = () => {}, loadModelReferences = async () => {}, refreshModelReferences = async () => {}, setModelLabelTable = () => {};
+  const clearModelReferences = () => {}, configureModelReferences = () => {}, loadModelReferences = async () => {}, refreshModelReferences = async () => {}, setModelLabelTable = () => {}, setRecommendationTierTable = () => {};
   const clearChatGPTReferences = () => {};
   const getLang = () => 'en';
   const qualifiedModelRef = (provider, model) => provider + ':' + model, demoInstructionModelGroups = groups => groups;

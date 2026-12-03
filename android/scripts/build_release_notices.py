@@ -114,6 +114,12 @@ def main():
     write("INKU-LICENSE.txt", (ROOT / "LICENSE").read_bytes())
     for name in ("LICENSE-MIT", "LICENSE-APACHE", "INKU_PATCHES.md"):
         write(f"resvg/{name}", (ROOT / "core/vendor/resvg" / name).read_bytes())
+    font_source = ROOT / "apple/Packages/InkuExport/Sources/InkuExport/Resources"
+    for name in ("OFL.txt", "FONT-PROVENANCE.md"):
+        font_file = font_source / name
+        if not font_file.is_file():
+            raise ValueError(f"Noto Serif JP notice is missing: {name}")
+        write(f"noto-serif-jp/{name}", font_file.read_bytes())
     bundle_android(write)
     rust_output = output / "RUST_THIRD_PARTY_NOTICES.txt"
     subprocess.run([sys.executable, str(ROOT / "server/scripts/build_rust_notices.py"),
@@ -145,6 +151,9 @@ def main():
         "Exact sources: https://crates.io/api/v1/crates/<name>/<version>/download\n"
         "cesu8 1.1.0, jni-sys-macros 0.4.1 and r-efi 6.0.0 have no standalone\n"
         "license file in their archive; their declared MIT option is selected.\n"
+        "Noto Serif JP is bundled unmodified for share-card text. It is licensed under\n"
+        "the SIL Open Font License 1.1 (noto-serif-jp/OFL.txt); source:\n"
+        "https://github.com/notofonts/noto-cjk (provenance: noto-serif-jp/FONT-PROVENANCE.md)\n"
         "The resvg patch and its licenses are included; modified source is in\n"
         f"https://github.com/oikawas/inku-lang/tree/android-v{(ROOT / 'android/VERSION').read_text().strip()}/core/vendor/resvg\n"
         "Model weights are not included. Downloaded Gemma models have their own\n"

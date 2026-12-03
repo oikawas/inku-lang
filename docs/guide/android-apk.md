@@ -30,6 +30,6 @@ rustup component add rust-docs --toolchain 1.99.1
 ./gradlew :app:assembleRelease -PinkuAndroidReproducibleRelease=true
 ```
 
-This option uses the finalized `android/BUILD_NUMBER` without changing it. Ordinary debug and development packaging keep their automatic Build increment. The release resolves its runtime dependencies and bundles upstream LICENSE and NOTICE files (including LiteRT-LM's complete JNI notices, Skia, and resvg), together with the Rust dependency and standard-library license inventories. The pinned toolchain's standard-library copyright information requires `rust-docs`.
+This option uses the finalized `android/BUILD_NUMBER` without changing it. Ordinary debug and development packaging keep their automatic Build increment. The release resolves its runtime dependencies and bundles upstream LICENSE and NOTICE files (including LiteRT-LM's complete JNI notices, Skia, resvg, and Noto Serif JP), together with the Rust dependency and standard-library license inventories. The pinned toolchain's standard-library copyright information requires `rust-docs`.
 
 Align the unsigned APK with the SDK's `zipalign`, then sign it with `apksigner` using a dedicated distribution key stored outside Git. Never put the private key or password in source, build logs or GitHub. Keep the key secure: future updates need it. Before publishing, verify the signature, non-debuggable flag, version and Build, arm64 native libraries and bundled notices.

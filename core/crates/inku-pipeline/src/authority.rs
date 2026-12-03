@@ -367,6 +367,115 @@ pub enum AuthorityTransitionResult {
     },
 }
 
+/// What a host's compare-and-set write may do after its own revision check.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CommitStep {
+    /// No stored row and the host creates one.
+    Create,
+    /// A stored row the commit may advance.
+    Advance,
+    /// No stored row and the host does not create one (the host answers its own failure).
+    NoRow,
+}
+
+/// Why a host must not write a commit. The host keeps the error type and wording.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CommitRefusal {
+    InitialTransitionInvalid,
+    ProtocolMismatch,
+    OriginImmutable,
+    DescriptionAuthorityTransitionInvalid,
+    DdlAuthorityLocked,
+    LegacyUnknownNeedsDecision,
+    StoredAuthorityUnknown,
+}
+
+impl CommitRefusal {
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::InitialTransitionInvalid => "initial_transition_invalid",
+            Self::ProtocolMismatch => "protocol_mismatch",
+            Self::OriginImmutable => "origin_immutable",
+            Self::DescriptionAuthorityTransitionInvalid => {
+                "description_authority_transition_invalid"
+            }
+            Self::DdlAuthorityLocked => "ddl_authority_locked",
+            Self::LegacyUnknownNeedsDecision => "legacy_unknown_needs_decision",
+            Self::StoredAuthorityUnknown => "stored_authority_unknown",
+        }
+    }
+}
+
+/// A stored authority row as a host read it. The strings are the raw stored values.
+#[derive(Clone, Copy, Debug)]
+pub struct StoredAuthorityFacts<'a> {
+    pub protocol_version: &'a str,
+    pub origin: &'a str,
+    pub authority: &'a str,
+}
+
+/// The origin, authority and expected revision of a host's commit action.
+#[derive(Clone, Copy, Debug)]
+pub struct CommitAuthorityFacts<'a> {
+    pub origin: &'a str,
+    pub authority: &'a str,
+    pub expected_revision: &'a str,
+}
+
+/// The rule a host applies before it writes a commit (Server and Android keep the
+/// same table). The caller compares the expected revision with the stored one first;
+/// this checks only the transition. A first row is `stage1_generated` with either
+/// authority or `user_authored_ddl` with `ddl_authoritative`, at revision `"0"`.
+pub fn check_commit_transition(
+    current: Option<StoredAuthorityFacts<'_>>,
+    commit: CommitAuthorityFacts<'_>,
+    create_if_missing: bool,
+) -> Result<CommitStep, CommitRefusal> {
+    let Some(current) = current else {
+        if !create_if_missing {
+            return Ok(CommitStep::NoRow);
+        }
+        let allowed = matches!(
+            (commit.origin, commit.authority),
+            ("stage1_generated", "description_authoritative")
+                | ("stage1_generated", "ddl_authoritative")
+                | ("user_authored_ddl", "ddl_authoritative")
+        );
+        return if commit.expected_revision == "0" && allowed {
+            Ok(CommitStep::Create)
+        } else {
+            Err(CommitRefusal::InitialTransitionInvalid)
+        };
+    };
+    if current.protocol_version != VARIATION_AUTHORITY_PROTOCOL_ID {
+        return Err(CommitRefusal::ProtocolMismatch);
+    }
+    if current.origin != commit.origin {
+        return Err(CommitRefusal::OriginImmutable);
+    }
+    match current.authority {
+        "description_authoritative" => {
+            if matches!(
+                commit.authority,
+                "description_authoritative" | "ddl_authoritative"
+            ) {
+                Ok(CommitStep::Advance)
+            } else {
+                Err(CommitRefusal::DescriptionAuthorityTransitionInvalid)
+            }
+        }
+        "ddl_authoritative" => {
+            if commit.authority == "ddl_authoritative" {
+                Ok(CommitStep::Advance)
+            } else {
+                Err(CommitRefusal::DdlAuthorityLocked)
+            }
+        }
+        "legacy_unknown" => Err(CommitRefusal::LegacyUnknownNeedsDecision),
+        _ => Err(CommitRefusal::StoredAuthorityUnknown),
+    }
+}
+
 mod decimal_u64 {
     use super::*;
 

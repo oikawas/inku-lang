@@ -1,0 +1,1481 @@
+{
+ "comment": "Provider usage (K9 B1a). Expected values come from the Server's _add_provider_usage and usage_result before the core owned them. steps are applied in order to an empty record. prompt_cases are written by hand: every prompt stage keeps its message except stage1 and stage2 (the union of the Server's and Android's former sets).",
+ "cases": [
+  {
+   "name": "nothing sent",
+   "steps": [],
+   "provider_usage": null,
+   "totals": {
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "tokens_in_stage1": 0,
+    "tokens_out_stage1": 0,
+    "tokens_in_stage2": 0,
+    "tokens_out_stage2": 0,
+    "provider_usage": null
+   }
+  },
+  {
+   "name": "one reported send",
+   "steps": [
+    {
+     "stage": "stage1",
+     "used": {
+      "input_tokens": 10,
+      "output_tokens": 20,
+      "cached_input_tokens": null
+     },
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    }
+   ],
+   "provider_usage": {
+    "stage1": {
+     "sends": 1,
+     "unreported_sends": 0,
+     "input_tokens": 10,
+     "output_tokens": 20,
+     "cached_input_tokens": null
+    }
+   },
+   "totals": {
+    "tokens_in": 10,
+    "tokens_out": 20,
+    "tokens_in_stage1": 10,
+    "tokens_out_stage1": 20,
+    "tokens_in_stage2": 0,
+    "tokens_out_stage2": 0,
+    "provider_usage": {
+     "stage1": {
+      "sends": 1,
+      "unreported_sends": 0,
+      "input_tokens": 10,
+      "output_tokens": 20,
+      "cached_input_tokens": null
+     }
+    }
+   }
+  },
+  {
+   "name": "cached tokens",
+   "steps": [
+    {
+     "stage": "stage1",
+     "used": {
+      "input_tokens": 10,
+      "output_tokens": 20,
+      "cached_input_tokens": 4
+     },
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    }
+   ],
+   "provider_usage": {
+    "stage1": {
+     "sends": 1,
+     "unreported_sends": 0,
+     "input_tokens": 10,
+     "output_tokens": 20,
+     "cached_input_tokens": 4
+    }
+   },
+   "totals": {
+    "tokens_in": 10,
+    "tokens_out": 20,
+    "tokens_in_stage1": 10,
+    "tokens_out_stage1": 20,
+    "tokens_in_stage2": 0,
+    "tokens_out_stage2": 0,
+    "provider_usage": {
+     "stage1": {
+      "sends": 1,
+      "unreported_sends": 0,
+      "input_tokens": 10,
+      "output_tokens": 20,
+      "cached_input_tokens": 4
+     }
+    }
+   }
+  },
+  {
+   "name": "unreported only",
+   "steps": [
+    {
+     "stage": "stage1",
+     "used": null,
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    }
+   ],
+   "provider_usage": {
+    "stage1": {
+     "sends": 1,
+     "unreported_sends": 1,
+     "input_tokens": null,
+     "output_tokens": null,
+     "cached_input_tokens": null
+    }
+   },
+   "totals": {
+    "tokens_in": null,
+    "tokens_out": null,
+    "tokens_in_stage1": null,
+    "tokens_out_stage1": null,
+    "tokens_in_stage2": 0,
+    "tokens_out_stage2": 0,
+    "provider_usage": {
+     "stage1": {
+      "sends": 1,
+      "unreported_sends": 1,
+      "input_tokens": null,
+      "output_tokens": null,
+      "cached_input_tokens": null
+     }
+    }
+   }
+  },
+  {
+   "name": "reported and unreported",
+   "steps": [
+    {
+     "stage": "stage1",
+     "used": {
+      "input_tokens": 10,
+      "output_tokens": 20,
+      "cached_input_tokens": null
+     },
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    },
+    {
+     "stage": "stage1",
+     "used": null,
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    }
+   ],
+   "provider_usage": {
+    "stage1": {
+     "sends": 2,
+     "unreported_sends": 1,
+     "input_tokens": 10,
+     "output_tokens": 20,
+     "cached_input_tokens": null
+    }
+   },
+   "totals": {
+    "tokens_in": 10,
+    "tokens_out": 20,
+    "tokens_in_stage1": 10,
+    "tokens_out_stage1": 20,
+    "tokens_in_stage2": 0,
+    "tokens_out_stage2": 0,
+    "provider_usage": {
+     "stage1": {
+      "sends": 2,
+      "unreported_sends": 1,
+      "input_tokens": 10,
+      "output_tokens": 20,
+      "cached_input_tokens": null
+     }
+    }
+   }
+  },
+  {
+   "name": "stage2 only",
+   "steps": [
+    {
+     "stage": "stage2",
+     "used": {
+      "input_tokens": 7,
+      "output_tokens": 9,
+      "cached_input_tokens": null
+     },
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    }
+   ],
+   "provider_usage": {
+    "stage2": {
+     "sends": 1,
+     "unreported_sends": 0,
+     "input_tokens": 7,
+     "output_tokens": 9,
+     "cached_input_tokens": null
+    }
+   },
+   "totals": {
+    "tokens_in": 7,
+    "tokens_out": 9,
+    "tokens_in_stage1": 0,
+    "tokens_out_stage1": 0,
+    "tokens_in_stage2": 7,
+    "tokens_out_stage2": 9,
+    "provider_usage": {
+     "stage2": {
+      "sends": 1,
+      "unreported_sends": 0,
+      "input_tokens": 7,
+      "output_tokens": 9,
+      "cached_input_tokens": null
+     }
+    }
+   }
+  },
+  {
+   "name": "stage1 and stage2",
+   "steps": [
+    {
+     "stage": "stage1",
+     "used": {
+      "input_tokens": 10,
+      "output_tokens": 20,
+      "cached_input_tokens": null
+     },
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    },
+    {
+     "stage": "stage2",
+     "used": {
+      "input_tokens": 3,
+      "output_tokens": 4,
+      "cached_input_tokens": null
+     },
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    },
+    {
+     "stage": "sketch",
+     "used": {
+      "input_tokens": 1,
+      "output_tokens": 2,
+      "cached_input_tokens": null
+     },
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    }
+   ],
+   "provider_usage": {
+    "stage1": {
+     "sends": 1,
+     "unreported_sends": 0,
+     "input_tokens": 10,
+     "output_tokens": 20,
+     "cached_input_tokens": null
+    },
+    "stage2": {
+     "sends": 1,
+     "unreported_sends": 0,
+     "input_tokens": 3,
+     "output_tokens": 4,
+     "cached_input_tokens": null
+    },
+    "sketch": {
+     "sends": 1,
+     "unreported_sends": 0,
+     "input_tokens": 1,
+     "output_tokens": 2,
+     "cached_input_tokens": null
+    }
+   },
+   "totals": {
+    "tokens_in": 14,
+    "tokens_out": 26,
+    "tokens_in_stage1": 11,
+    "tokens_out_stage1": 22,
+    "tokens_in_stage2": 3,
+    "tokens_out_stage2": 4,
+    "provider_usage": {
+     "stage1": {
+      "sends": 1,
+      "unreported_sends": 0,
+      "input_tokens": 10,
+      "output_tokens": 20,
+      "cached_input_tokens": null
+     },
+     "stage2": {
+      "sends": 1,
+      "unreported_sends": 0,
+      "input_tokens": 3,
+      "output_tokens": 4,
+      "cached_input_tokens": null
+     },
+     "sketch": {
+      "sends": 1,
+      "unreported_sends": 0,
+      "input_tokens": 1,
+      "output_tokens": 2,
+      "cached_input_tokens": null
+     }
+    }
+   }
+  },
+  {
+   "name": "partial usage keys",
+   "steps": [
+    {
+     "stage": "stage1",
+     "used": {
+      "input_tokens": 5,
+      "output_tokens": null
+     },
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    }
+   ],
+   "provider_usage": {
+    "stage1": {
+     "sends": 1,
+     "unreported_sends": 0,
+     "input_tokens": 5,
+     "output_tokens": null,
+     "cached_input_tokens": null
+    }
+   },
+   "totals": {
+    "tokens_in": 5,
+    "tokens_out": null,
+    "tokens_in_stage1": 5,
+    "tokens_out_stage1": null,
+    "tokens_in_stage2": 0,
+    "tokens_out_stage2": 0,
+    "provider_usage": {
+     "stage1": {
+      "sends": 1,
+      "unreported_sends": 0,
+      "input_tokens": 5,
+      "output_tokens": null,
+      "cached_input_tokens": null
+     }
+    }
+   }
+  },
+  {
+   "name": "cut and reduced",
+   "steps": [
+    {
+     "stage": "read_and_draw",
+     "used": {
+      "input_tokens": 10,
+      "output_tokens": 24576,
+      "cached_input_tokens": null
+     },
+     "cut": true,
+     "reduced": false,
+     "thinking_sent": null
+    },
+    {
+     "stage": "read_and_draw",
+     "used": {
+      "input_tokens": 10,
+      "output_tokens": 900,
+      "cached_input_tokens": null
+     },
+     "cut": false,
+     "reduced": true,
+     "thinking_sent": null
+    },
+    {
+     "stage": "colors",
+     "used": {
+      "input_tokens": 5,
+      "output_tokens": 50,
+      "cached_input_tokens": null
+     },
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": null
+    }
+   ],
+   "provider_usage": {
+    "read_and_draw": {
+     "sends": 2,
+     "unreported_sends": 0,
+     "input_tokens": 20,
+     "output_tokens": 25476,
+     "cached_input_tokens": null,
+     "output_limit_cuts": 1,
+     "reduced_sends": 1
+    },
+    "colors": {
+     "sends": 1,
+     "unreported_sends": 0,
+     "input_tokens": 5,
+     "output_tokens": 50,
+     "cached_input_tokens": null
+    }
+   },
+   "totals": {
+    "tokens_in": 25,
+    "tokens_out": 25526,
+    "tokens_in_stage1": 25,
+    "tokens_out_stage1": 25526,
+    "tokens_in_stage2": 0,
+    "tokens_out_stage2": 0,
+    "provider_usage": {
+     "read_and_draw": {
+      "sends": 2,
+      "unreported_sends": 0,
+      "input_tokens": 20,
+      "output_tokens": 25476,
+      "cached_input_tokens": null,
+      "output_limit_cuts": 1,
+      "reduced_sends": 1
+     },
+     "colors": {
+      "sends": 1,
+      "unreported_sends": 0,
+      "input_tokens": 5,
+      "output_tokens": 50,
+      "cached_input_tokens": null
+     }
+    }
+   }
+  },
+  {
+   "name": "thinking labels deduplicated",
+   "steps": [
+    {
+     "stage": "stage1",
+     "used": null,
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": {
+      "fields": [
+       {
+        "param": "reasoning_effort",
+        "value": "low"
+       },
+       {
+        "param": "budget",
+        "value": 2048
+       }
+      ],
+      "default": "auto"
+     }
+    },
+    {
+     "stage": "stage1",
+     "used": null,
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": {
+      "fields": [
+       {
+        "param": "reasoning_effort",
+        "value": "low"
+       }
+      ],
+      "default": "auto"
+     }
+    }
+   ],
+   "provider_usage": {
+    "stage1": {
+     "sends": 2,
+     "unreported_sends": 2,
+     "input_tokens": null,
+     "output_tokens": null,
+     "cached_input_tokens": null,
+     "thinking_sent": [
+      "reasoning_effort=low",
+      "budget=2048",
+      "default:auto"
+     ]
+    }
+   },
+   "totals": {
+    "tokens_in": null,
+    "tokens_out": null,
+    "tokens_in_stage1": null,
+    "tokens_out_stage1": null,
+    "tokens_in_stage2": 0,
+    "tokens_out_stage2": 0,
+    "provider_usage": {
+     "stage1": {
+      "sends": 2,
+      "unreported_sends": 2,
+      "input_tokens": null,
+      "output_tokens": null,
+      "cached_input_tokens": null,
+      "thinking_sent": [
+       "reasoning_effort=low",
+       "budget=2048",
+       "default:auto"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "empty thinking record",
+   "steps": [
+    {
+     "stage": "stage2",
+     "used": null,
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": {
+      "fields": [],
+      "default": null
+     }
+    }
+   ],
+   "provider_usage": {
+    "stage2": {
+     "sends": 1,
+     "unreported_sends": 1,
+     "input_tokens": null,
+     "output_tokens": null,
+     "cached_input_tokens": null,
+     "thinking_sent": []
+    }
+   },
+   "totals": {
+    "tokens_in": null,
+    "tokens_out": null,
+    "tokens_in_stage1": 0,
+    "tokens_out_stage1": 0,
+    "tokens_in_stage2": null,
+    "tokens_out_stage2": null,
+    "provider_usage": {
+     "stage2": {
+      "sends": 1,
+      "unreported_sends": 1,
+      "input_tokens": null,
+      "output_tokens": null,
+      "cached_input_tokens": null,
+      "thinking_sent": []
+     }
+    }
+   }
+  },
+  {
+   "name": "thinking value object",
+   "steps": [
+    {
+     "stage": "stage1",
+     "used": {
+      "input_tokens": 1,
+      "output_tokens": 1,
+      "cached_input_tokens": null
+     },
+     "cut": false,
+     "reduced": false,
+     "thinking_sent": {
+      "fields": [
+       {
+        "param": "thinking",
+        "value": {
+         "type": "enabled"
+        }
+       }
+      ],
+      "default": null
+     }
+    }
+   ],
+   "provider_usage": {
+    "stage1": {
+     "sends": 1,
+     "unreported_sends": 0,
+     "input_tokens": 1,
+     "output_tokens": 1,
+     "cached_input_tokens": null,
+     "thinking_sent": [
+      "thinking={\"type\":\"enabled\"}"
+     ]
+    }
+   },
+   "totals": {
+    "tokens_in": 1,
+    "tokens_out": 1,
+    "tokens_in_stage1": 1,
+    "tokens_out_stage1": 1,
+    "tokens_in_stage2": 0,
+    "tokens_out_stage2": 0,
+    "provider_usage": {
+     "stage1": {
+      "sends": 1,
+      "unreported_sends": 0,
+      "input_tokens": 1,
+      "output_tokens": 1,
+      "cached_input_tokens": null,
+      "thinking_sent": [
+       "thinking={\"type\":\"enabled\"}"
+      ]
+     }
+    }
+   }
+  }
+ ],
+ "prompt_cases": [
+  {
+   "name": "select_description_catalog keeps stage catalog",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     }
+    },
+    "send": {
+     "tag": "select_description_catalog",
+     "identity": {
+      "action_id": "a",
+      "attempt": "2",
+      "request_digest": "r"
+     },
+     "payload": {
+      "prompt": {
+       "system": "system select_description_catalog",
+       "prompt_id": "id.select_description_catalog",
+       "prompt_digest": "dddddddd",
+       "instruction_language": "ja",
+       "message": "message select_description_catalog"
+      }
+     }
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": true,
+    "stage": "catalog",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     },
+     "catalog": {
+      "system": "system select_description_catalog",
+      "prompt_id": "id.select_description_catalog",
+      "prompt_digest": "dddddddd",
+      "instruction_language": "ja",
+      "attempt": 2,
+      "message": "message select_description_catalog"
+     }
+    }
+   }
+  },
+  {
+   "name": "select_description_catalog keeps stage catalog_reading",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     }
+    },
+    "send": {
+     "tag": "select_description_catalog",
+     "identity": {
+      "action_id": "a",
+      "attempt": "2",
+      "request_digest": "r"
+     },
+     "payload": {
+      "prompt": {
+       "system": "system select_description_catalog",
+       "prompt_id": "inku.description-color-reading-prompt.v1",
+       "prompt_digest": "dddddddd",
+       "instruction_language": "ja",
+       "message": "message select_description_catalog"
+      }
+     }
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": true,
+    "stage": "catalog_reading",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     },
+     "catalog_reading": {
+      "system": "system select_description_catalog",
+      "prompt_id": "inku.description-color-reading-prompt.v1",
+      "prompt_digest": "dddddddd",
+      "instruction_language": "ja",
+      "attempt": 2,
+      "message": "message select_description_catalog"
+     }
+    }
+   }
+  },
+  {
+   "name": "select_image_catalog keeps stage image_catalog",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     }
+    },
+    "send": {
+     "tag": "select_image_catalog",
+     "identity": {
+      "action_id": "a",
+      "attempt": "2",
+      "request_digest": "r"
+     },
+     "payload": {
+      "prompt": {
+       "system": "system select_image_catalog",
+       "prompt_id": "id.select_image_catalog",
+       "prompt_digest": "dddddddd",
+       "instruction_language": "ja",
+       "message": "message select_image_catalog"
+      }
+     }
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": true,
+    "stage": "image_catalog",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     },
+     "image_catalog": {
+      "system": "system select_image_catalog",
+      "prompt_id": "id.select_image_catalog",
+      "prompt_digest": "dddddddd",
+      "instruction_language": "ja",
+      "attempt": 2,
+      "message": "message select_image_catalog"
+     }
+    }
+   }
+  },
+  {
+   "name": "write_image_ddl keeps stage image_ddl",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     }
+    },
+    "send": {
+     "tag": "write_image_ddl",
+     "identity": {
+      "action_id": "a",
+      "attempt": "2",
+      "request_digest": "r"
+     },
+     "payload": {
+      "prompt": {
+       "system": "system write_image_ddl",
+       "prompt_id": "id.write_image_ddl",
+       "prompt_digest": "dddddddd",
+       "instruction_language": "ja",
+       "message": "message write_image_ddl"
+      }
+     }
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": true,
+    "stage": "image_ddl",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     },
+     "image_ddl": {
+      "system": "system write_image_ddl",
+      "prompt_id": "id.write_image_ddl",
+      "prompt_digest": "dddddddd",
+      "instruction_language": "ja",
+      "attempt": 2,
+      "message": "message write_image_ddl"
+     }
+    }
+   }
+  },
+  {
+   "name": "review_image_ddl keeps stage image_review",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     }
+    },
+    "send": {
+     "tag": "review_image_ddl",
+     "identity": {
+      "action_id": "a",
+      "attempt": "2",
+      "request_digest": "r"
+     },
+     "payload": {
+      "prompt": {
+       "system": "system review_image_ddl",
+       "prompt_id": "id.review_image_ddl",
+       "prompt_digest": "dddddddd",
+       "instruction_language": "ja",
+       "message": "message review_image_ddl"
+      }
+     }
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": true,
+    "stage": "image_review",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     },
+     "image_review": {
+      "system": "system review_image_ddl",
+      "prompt_id": "id.review_image_ddl",
+      "prompt_digest": "dddddddd",
+      "instruction_language": "ja",
+      "attempt": 2,
+      "message": "message review_image_ddl"
+     }
+    }
+   }
+  },
+  {
+   "name": "generate_sketch keeps stage sketch",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     }
+    },
+    "send": {
+     "tag": "generate_sketch",
+     "identity": {
+      "action_id": "a",
+      "attempt": "2",
+      "request_digest": "r"
+     },
+     "payload": {
+      "prompt": {
+       "system": "system generate_sketch",
+       "prompt_id": "id.generate_sketch",
+       "prompt_digest": "dddddddd",
+       "instruction_language": "ja",
+       "message": "message generate_sketch"
+      }
+     }
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": true,
+    "stage": "sketch",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     },
+     "sketch": {
+      "system": "system generate_sketch",
+      "prompt_id": "id.generate_sketch",
+      "prompt_digest": "dddddddd",
+      "instruction_language": "ja",
+      "attempt": 2,
+      "message": "message generate_sketch"
+     }
+    }
+   }
+  },
+  {
+   "name": "generate_normalized_ddl keeps stage stage1",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     }
+    },
+    "send": {
+     "tag": "generate_normalized_ddl",
+     "identity": {
+      "action_id": "a",
+      "attempt": "2",
+      "request_digest": "r"
+     },
+     "payload": {
+      "prompt": {
+       "system": "system generate_normalized_ddl",
+       "prompt_id": "id.generate_normalized_ddl",
+       "prompt_digest": "dddddddd",
+       "instruction_language": "ja",
+       "message": "message generate_normalized_ddl"
+      }
+     }
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": true,
+    "stage": "stage1",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     },
+     "stage1": {
+      "system": "system generate_normalized_ddl",
+      "prompt_id": "id.generate_normalized_ddl",
+      "prompt_digest": "dddddddd",
+      "instruction_language": "ja",
+      "attempt": 2
+     }
+    }
+   }
+  },
+  {
+   "name": "read_composition keeps stage composition",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     }
+    },
+    "send": {
+     "tag": "read_composition",
+     "identity": {
+      "action_id": "a",
+      "attempt": "2",
+      "request_digest": "r"
+     },
+     "payload": {
+      "prompt": {
+       "system": "system read_composition",
+       "prompt_id": "id.read_composition",
+       "prompt_digest": "dddddddd",
+       "instruction_language": "ja",
+       "message": "message read_composition"
+      }
+     }
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": true,
+    "stage": "composition",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     },
+     "composition": {
+      "system": "system read_composition",
+      "prompt_id": "id.read_composition",
+      "prompt_digest": "dddddddd",
+      "instruction_language": "ja",
+      "attempt": 2,
+      "message": "message read_composition"
+     }
+    }
+   }
+  },
+  {
+   "name": "choose_laws keeps stage laws",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     }
+    },
+    "send": {
+     "tag": "choose_laws",
+     "identity": {
+      "action_id": "a",
+      "attempt": "2",
+      "request_digest": "r"
+     },
+     "payload": {
+      "prompt": {
+       "system": "system choose_laws",
+       "prompt_id": "id.choose_laws",
+       "prompt_digest": "dddddddd",
+       "instruction_language": "ja",
+       "message": "message choose_laws"
+      }
+     }
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": true,
+    "stage": "laws",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     },
+     "laws": {
+      "system": "system choose_laws",
+      "prompt_id": "id.choose_laws",
+      "prompt_digest": "dddddddd",
+      "instruction_language": "ja",
+      "attempt": 2,
+      "message": "message choose_laws"
+     }
+    }
+   }
+  },
+  {
+   "name": "choose_colors keeps stage colors",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     }
+    },
+    "send": {
+     "tag": "choose_colors",
+     "identity": {
+      "action_id": "a",
+      "attempt": "2",
+      "request_digest": "r"
+     },
+     "payload": {
+      "prompt": {
+       "system": "system choose_colors",
+       "prompt_id": "id.choose_colors",
+       "prompt_digest": "dddddddd",
+       "instruction_language": "ja",
+       "message": "message choose_colors"
+      }
+     }
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": true,
+    "stage": "colors",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     },
+     "colors": {
+      "system": "system choose_colors",
+      "prompt_id": "id.choose_colors",
+      "prompt_digest": "dddddddd",
+      "instruction_language": "ja",
+      "attempt": 2,
+      "message": "message choose_colors"
+     }
+    }
+   }
+  },
+  {
+   "name": "complete_visible_ddl_holes keeps stage stage2",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     }
+    },
+    "send": {
+     "tag": "complete_visible_ddl_holes",
+     "identity": {
+      "action_id": "a",
+      "attempt": "2",
+      "request_digest": "r"
+     },
+     "payload": {
+      "prompt": {
+       "system": "system complete_visible_ddl_holes",
+       "prompt_id": "id.complete_visible_ddl_holes",
+       "prompt_digest": "dddddddd",
+       "instruction_language": "ja",
+       "message": "message complete_visible_ddl_holes"
+      }
+     }
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": true,
+    "stage": "stage2",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     },
+     "stage2": {
+      "system": "system complete_visible_ddl_holes",
+      "prompt_id": "id.complete_visible_ddl_holes",
+      "prompt_digest": "dddddddd",
+      "instruction_language": "ja",
+      "attempt": 2
+     }
+    }
+   }
+  },
+  {
+   "name": "read_description keeps stage reading",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     }
+    },
+    "send": {
+     "tag": "read_description",
+     "identity": {
+      "action_id": "a",
+      "attempt": "2",
+      "request_digest": "r"
+     },
+     "payload": {
+      "prompt": {
+       "system": "system read_description",
+       "prompt_id": "id.read_description",
+       "prompt_digest": "dddddddd",
+       "instruction_language": "ja",
+       "message": "message read_description"
+      }
+     }
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": true,
+    "stage": "reading",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     },
+     "reading": {
+      "system": "system read_description",
+      "prompt_id": "id.read_description",
+      "prompt_digest": "dddddddd",
+      "instruction_language": "ja",
+      "attempt": 2,
+      "message": "message read_description"
+     }
+    }
+   }
+  },
+  {
+   "name": "compose_description keeps stage description_composition",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     }
+    },
+    "send": {
+     "tag": "compose_description",
+     "identity": {
+      "action_id": "a",
+      "attempt": "2",
+      "request_digest": "r"
+     },
+     "payload": {
+      "prompt": {
+       "system": "system compose_description",
+       "prompt_id": "id.compose_description",
+       "prompt_digest": "dddddddd",
+       "instruction_language": "ja",
+       "message": "message compose_description"
+      }
+     }
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": true,
+    "stage": "description_composition",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     },
+     "description_composition": {
+      "system": "system compose_description",
+      "prompt_id": "id.compose_description",
+      "prompt_digest": "dddddddd",
+      "instruction_language": "ja",
+      "attempt": 2,
+      "message": "message compose_description"
+     }
+    }
+   }
+  },
+  {
+   "name": "write_description_ddl keeps stage description_ddl",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     }
+    },
+    "send": {
+     "tag": "write_description_ddl",
+     "identity": {
+      "action_id": "a",
+      "attempt": "2",
+      "request_digest": "r"
+     },
+     "payload": {
+      "prompt": {
+       "system": "system write_description_ddl",
+       "prompt_id": "id.write_description_ddl",
+       "prompt_digest": "dddddddd",
+       "instruction_language": "ja",
+       "message": "message write_description_ddl"
+      }
+     }
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": true,
+    "stage": "description_ddl",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     },
+     "description_ddl": {
+      "system": "system write_description_ddl",
+      "prompt_id": "id.write_description_ddl",
+      "prompt_digest": "dddddddd",
+      "instruction_language": "ja",
+      "attempt": 2,
+      "message": "message write_description_ddl"
+     }
+    }
+   }
+  },
+  {
+   "name": "review_description_ddl keeps stage description_review",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     }
+    },
+    "send": {
+     "tag": "review_description_ddl",
+     "identity": {
+      "action_id": "a",
+      "attempt": "2",
+      "request_digest": "r"
+     },
+     "payload": {
+      "prompt": {
+       "system": "system review_description_ddl",
+       "prompt_id": "id.review_description_ddl",
+       "prompt_digest": "dddddddd",
+       "instruction_language": "ja",
+       "message": "message review_description_ddl"
+      }
+     }
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": true,
+    "stage": "description_review",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     },
+     "description_review": {
+      "system": "system review_description_ddl",
+      "prompt_id": "id.review_description_ddl",
+      "prompt_digest": "dddddddd",
+      "instruction_language": "ja",
+      "attempt": 2,
+      "message": "message review_description_ddl"
+     }
+    }
+   }
+  },
+  {
+   "name": "generate_title keeps stage title",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     }
+    },
+    "send": {
+     "tag": "generate_title",
+     "identity": {
+      "action_id": "a",
+      "attempt": "2",
+      "request_digest": "r"
+     },
+     "payload": {
+      "prompt": {
+       "system": "system generate_title",
+       "prompt_id": "id.generate_title",
+       "prompt_digest": "dddddddd",
+       "instruction_language": "ja",
+       "message": "message generate_title"
+      }
+     }
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": true,
+    "stage": "title",
+    "system_prompts": {
+     "keep": {
+      "x": 1
+     },
+     "title": {
+      "system": "system generate_title",
+      "prompt_id": "id.generate_title",
+      "prompt_digest": "dddddddd",
+      "instruction_language": "ja",
+      "attempt": 2,
+      "message": "message generate_title"
+     }
+    }
+   }
+  },
+  {
+   "name": "a prompt without a message keeps none",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": null,
+    "send": {
+     "tag": "generate_sketch",
+     "identity": {
+      "action_id": "a",
+      "attempt": "1",
+      "request_digest": "r"
+     },
+     "payload": {
+      "prompt": {
+       "system": "system generate_sketch",
+       "prompt_id": "id.generate_sketch",
+       "prompt_digest": "dddddddd",
+       "instruction_language": "ja"
+      }
+     }
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": true,
+    "stage": "sketch",
+    "system_prompts": {
+     "sketch": {
+      "system": "system generate_sketch",
+      "prompt_id": "id.generate_sketch",
+      "prompt_digest": "dddddddd",
+      "instruction_language": "ja",
+      "attempt": 1
+     }
+    }
+   }
+  },
+  {
+   "name": "a later attempt replaces an earlier one",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": {
+     "stage1": {
+      "attempt": 1,
+      "system": "old"
+     }
+    },
+    "send": {
+     "tag": "generate_normalized_ddl",
+     "identity": {
+      "action_id": "a",
+      "attempt": "2",
+      "request_digest": "r"
+     },
+     "payload": {
+      "prompt": {
+       "system": "system generate_normalized_ddl",
+       "prompt_id": "id.generate_normalized_ddl",
+       "prompt_digest": "dddddddd",
+       "instruction_language": "ja",
+       "message": "message generate_normalized_ddl"
+      }
+     }
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": true,
+    "stage": "stage1",
+    "system_prompts": {
+     "stage1": {
+      "system": "system generate_normalized_ddl",
+      "prompt_id": "id.generate_normalized_ddl",
+      "prompt_digest": "dddddddd",
+      "instruction_language": "ja",
+      "attempt": 2
+     }
+    }
+   }
+  },
+  {
+   "name": "a local effect records nothing",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": {
+     "keep": 1
+    },
+    "send": {
+     "tag": "render_candidate",
+     "identity": {
+      "attempt": "1"
+     },
+     "payload": {}
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": false,
+    "system_prompts": {
+     "keep": 1
+    }
+   }
+  },
+  {
+   "name": "an action without a prompt records nothing",
+   "request": {
+    "action": "system_prompt_record",
+    "system_prompts": null,
+    "send": {
+     "tag": "generate_title",
+     "identity": {
+      "attempt": "1"
+     },
+     "payload": {}
+    }
+   },
+   "result": {
+    "outcome": "ok",
+    "recorded": false,
+    "system_prompts": {}
+   }
+  }
+ ]
+}

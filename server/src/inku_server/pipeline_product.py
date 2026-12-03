@@ -188,20 +188,13 @@ def sketch_request_for(kind: str, options: dict) -> dict:
     return {"mode": options.get("sketch") or "off"}
 
 
-_USAGE_COUNTS = ("input_tokens", "output_tokens", "cached_input_tokens")
-
-
-def _thinking_labels(thinking: dict | None) -> list[str]:
-    if not isinstance(thinking, dict):
-        return []
-    labels = []
-    for field in thinking.get("fields", []):
-        value = field["value"]
-        text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, separators=(",", ":"))
-        labels.append(f'{field["param"]}={text}')
-    if thinking.get("default") is not None:
-        labels.append(f'default:{thinking["default"]}')
-    return labels
+def _core_answer(request: dict) -> dict:
+    """One saved-work action of the core, which owns the usage and prompt record rules."""
+    from .saved_work import saved_work
+    answer = saved_work(request)
+    if answer.get("outcome") != "ok":
+        raise ValueError(f"{request['action']} core: {answer!r}")
+    return answer
 
 
 def _add_provider_usage(context: dict, stage: str, used: dict | None, *, cut: bool = False,
@@ -212,26 +205,13 @@ def _add_provider_usage(context: dict, stage: str, used: dict | None, *, cut: bo
     reported no usage is counted apart, so a total is known to be partial.
     A send whose answer was cut at the output limit, and one the core sent
     with reduced thinking, are counted apart too, under keys a stage without
-    one does not carry (2026-11-27, for the generation information).
+    one does not carry (2026-11-27, for the generation information). The
+    core's `usage_add` holds the rule.
     """
-    entry = context.setdefault("provider_usage", {}).setdefault(
-        stage, {"sends": 0, "unreported_sends": 0, **dict.fromkeys(_USAGE_COUNTS)})
-    entry["sends"] += 1
-    if thinking_sent is not None:
-        labels = entry.setdefault("thinking_sent", [])
-        for label in _thinking_labels(thinking_sent):
-            if label not in labels:
-                labels.append(label)
-    if cut:
-        entry["output_limit_cuts"] = entry.get("output_limit_cuts", 0) + 1
-    if reduced:
-        entry["reduced_sends"] = entry.get("reduced_sends", 0) + 1
-    if used is None:
-        entry["unreported_sends"] += 1
-        return
-    for key in _USAGE_COUNTS:
-        if used.get(key) is not None:
-            entry[key] = (entry[key] or 0) + int(used[key])
+    answer = _core_answer({"action": "usage_add", "provider_usage": context.get("provider_usage"),
+                           "stage": stage, "used": used, "cut": cut, "reduced": reduced,
+                           "thinking_sent": thinking_sent})
+    context["provider_usage"] = answer["provider_usage"]
 
 
 def usage_result(record: dict) -> dict:
@@ -239,20 +219,11 @@ def usage_result(record: dict) -> dict:
 
     Stage 2 is hole completion and Stage 1 every other send, so the two add up to
     the work's total. A work that sent nothing used 0; a count no send reported
-    is None.
+    is None. The core's `usage_totals` holds the rule.
     """
-    def total(key: str, stages: list[dict]) -> int | None:
-        known = [entry[key] for entry in stages if entry[key] is not None]
-        if known:
-            return sum(known)
-        return None if any(entry["sends"] for entry in stages) else 0
-    everything = list(record.values())
-    stage2 = [entry for name, entry in record.items() if name == "stage2"]
-    stage1 = [entry for name, entry in record.items() if name != "stage2"]
-    return {"tokens_in": total("input_tokens", everything), "tokens_out": total("output_tokens", everything),
-            "tokens_in_stage1": total("input_tokens", stage1), "tokens_out_stage1": total("output_tokens", stage1),
-            "tokens_in_stage2": total("input_tokens", stage2), "tokens_out_stage2": total("output_tokens", stage2),
-            "provider_usage": deepcopy(record) if record else None}
+    answer = _core_answer({"action": "usage_totals", "provider_usage": record})
+    del answer["outcome"]
+    return answer
 
 
 def _stage1_elapsed_ms(metrics: dict) -> int:
@@ -273,11 +244,6 @@ _SYSTEM_PROMPT_STAGE_NAMES = [
     provider_effect("select_description_catalog", "inku.description-color-reading-prompt.v1")["prompt_stage"],
     *(provider_effect(tag)["prompt_stage"] for tag in _PROMPT_TAGS),
 ]
-# The stages whose message the tab shows as sent too (2026-10-13): no other
-# view shows what the sketch, the composition reading, the laws stage, the
-# color stage and read and draw's reading were given.
-_MESSAGE_STAGES = {"sketch", "composition", "laws", "colors", "reading", "description_composition",
-                   "catalog", "catalog_reading", "image_catalog", "image_ddl", "image_review", "title"}
 # The stages an execution saved before 2026-10-13 kept.
 _EARLIER_STAGES = ["stage1", "stage2"]
 
@@ -286,30 +252,23 @@ def record_system_prompt(context: dict, action: dict) -> None:
     """Keep the system prompt this action sends, as it is sent.
 
     The last attempt of a stage replaces an earlier one, so a retry that
-    carried compiler feedback is what the work shows. The sketch, the
-    composition reading, the laws stage and the color stage keep the message
-    they sent as well. The record lives
-    in the execution's saved context and is read only by its owner.
+    carried compiler feedback is what the work shows. Every stage but Stage 1
+    and Stage 2 keeps the message it sent as well (the core's
+    `system_prompt_record`, the union of the Server's and Android's former
+    sets, 2026-12-03). The record lives in the execution's saved context and is
+    read only by its owner. An action without a prompt draws as before.
     """
     prompt = (action.get("payload") or {}).get("prompt")
-    prompt_id = prompt.get("prompt_id") if isinstance(prompt, dict) else None
-    effect = provider_effect(action["tag"], prompt_id if isinstance(prompt_id, str) else None)
-    stage = effect["prompt_stage"] if effect else None
-    # A record for the reader: an action without a prompt draws as before.
-    if stage is None or not isinstance(prompt, dict):
+    if not isinstance(prompt, dict):
         return
-    record = {
-        "system": prompt["system"],
-        "prompt_id": prompt["prompt_id"],
-        "prompt_digest": prompt["prompt_digest"],
-        "instruction_language": prompt["instruction_language"],
-        "attempt": int(action["identity"]["attempt"]),
-    }
-    # The record never stops a send: a prompt without a message keeps none.
-    message = prompt.get("message")
-    if stage in _MESSAGE_STAGES and isinstance(message, str):
-        record["message"] = message
-    context.setdefault("system_prompts", {})[stage] = record
+    answer = _core_answer({
+        "action": "system_prompt_record", "system_prompts": context.get("system_prompts"),
+        "send": {"tag": action["tag"], "identity": {"attempt": action["identity"]["attempt"]},
+                 "payload": {"prompt": prompt}},
+    })
+    if answer["recorded"]:
+        stage = answer["stage"]
+        context.setdefault("system_prompts", {})[stage] = answer["system_prompts"][stage]
 
 
 def system_prompts_view(context: dict) -> dict:

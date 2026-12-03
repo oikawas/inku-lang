@@ -7,6 +7,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use inku_pipeline::protocol::{ProtocolError, error_bytes};
 
+mod authority_commit;
 mod batch_lines;
 mod color_catalogs;
 mod description_groups;
@@ -24,6 +25,7 @@ mod plugin_name_migration;
 mod plugin_package;
 mod plugin_picture;
 mod plugin_work;
+mod provider_usage;
 mod saijiki_migration;
 mod saved_row;
 mod saved_work;

@@ -13,6 +13,7 @@ import { RefinementSessionState, type RefineKind, type VariationCandidate } from
 import { saveRefinementCandidates } from '$lib/features/canvas/refinement-actions';
 import { otherCatalogIds, planRefinementCandidates, runRefinementFanout } from '$lib/features/canvas/refinement-fanout';
 import { layoutCandidateResult, requestLayoutComposition, type RecomposeMode, type LayoutComposeResponse } from './recomposition.ts';
+import { catalogChangeMetadata, modelComparisonMetadata } from './refinement-metadata.ts';
 import { PipelineApi } from '../pipeline/api';
 import { PipelineController } from '../pipeline/controller';
 import { compositionChangeOptions, thesisHead, type CompositionChange, type CompositionRequest } from './composition-form';
@@ -201,7 +202,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 				lineage_node_id: null,
 				lineage_parent_node_id: deps.lineageParentId(),
 				derivation_kind: deps.lineageParentId() ? "catalog_change" : null,
-				derivation_metadata: { catalog_id_from: fromCatalogId, catalog_id_to: catalogId },
+				derivation_metadata: catalogChangeMetadata(fromCatalogId, catalogId),
 			},
 		};
 	}
@@ -305,7 +306,7 @@ export function createRefinementCoordinator(deps: RefinementCoordinatorDeps) {
 		const composition = recorded?.composition ?? compositionModeOf(shown);
 		const sketch = recorded?.sketch ?? (route === 'read_and_draw' ? 'on' : 'off');
 		const overrides = refinementRenderOverrides();
-		const metadata = { comparison_mode: 'common', compared_model: model, stage1_model: model, stage2_model: model };
+		const metadata = modelComparisonMetadata(model);
 		const api = new PipelineApi(apiFetch);
 		const pipeline = new PipelineController(api, () => ({}), () => {}, undefined, (view) => {
 			onProgress(view.progress ? { event: 'progress', ...view.progress } : null);

@@ -4026,7 +4026,12 @@ def _refine_from_saved_instructions(client: ApiClient, target: dict[str, Any], k
         "catalog_id": catalog_id,
     })
     data.setdefault("ddl", ddl)
-    return data, {"catalog_id_from": current, "catalog_id_to": catalog_id}
+    return data, _catalog_change_metadata(current, catalog_id)
+
+
+def _catalog_change_metadata(catalog_id_from: Any, catalog_id_to: str) -> dict[str, Any]:
+    """Both catalogs, as every host records a catalog change (fixtures/refinement-metadata-cases.json)."""
+    return {"catalog_id_from": catalog_id_from, "catalog_id_to": catalog_id_to}
 
 
 def _refinement_history_body(target: dict[str, Any], data: dict[str, Any], kind: str, metadata: dict[str, Any]) -> dict[str, Any]:

@@ -578,9 +578,10 @@ fn metadata(
         );
     }
     if kind == "model_comparison" {
-        return Ok(
-            json!({"comparison_mode": "common", "compared_model": get("stage1_model"), "stage1_model": get("stage1_model"), "stage2_model": get("stage2_model")}),
-        );
+        return Ok(model_comparison_metadata(
+            &get("stage1_model"),
+            &get("stage2_model"),
+        ));
     }
     if kind != "composition_form_change"
         || (get("composition_form").is_null()
@@ -655,4 +656,10 @@ pub fn composition_rules_json(input: &[u8]) -> Vec<u8> {
                 .into_bytes()
         }
     }
+}
+
+/// The metadata of a model comparison edge: the one model the work was drawn with
+/// again, under `compared_model`. Every host writes these four members.
+pub fn model_comparison_metadata(stage1_model: &Value, stage2_model: &Value) -> Value {
+    json!({"comparison_mode": "common", "compared_model": stage1_model, "stage1_model": stage1_model, "stage2_model": stage2_model})
 }

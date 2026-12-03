@@ -13,18 +13,17 @@ import pytest
 from PIL import Image
 
 from inku_analysis.rasterizer import svg_to_png
-from inku_server import card_export
 from inku_server.card_export import (
     headnote_lines,
     FONT_FAMILY,
     FONT_PATH,
-    HEADNOTE_LINE_HEIGHT,
     build_card,
     card_size,
     compose_card_svg,
 )
 
 SVG_NS = "{http://www.w3.org/2000/svg}"
+CARD_WIDTH, MARGIN, HEADNOTE_LINE_HEIGHT, GAP, FOOTER_ROW = 1080, 12, 36, 24, 28
 
 WORK = (
     '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" '
@@ -49,12 +48,12 @@ def _elements(document: str) -> dict[str, ElementTree.Element]:
 
 def _picture_side() -> int:
     """The square WORK fills the card's width less the margin on both sides."""
-    return card_export.CARD_WIDTH - 2 * card_export.MARGIN
+    return CARD_WIDTH - 2 * MARGIN
 
 
 def _headnote_band(line_count: int) -> tuple[int, int]:
     """Rows the headnote occupies under the square WORK, from the module's constants."""
-    top = card_export.MARGIN + _picture_side() + card_export.GAP
+    top = MARGIN + _picture_side() + GAP
     return top, top + line_count * HEADNOTE_LINE_HEIGHT
 
 
@@ -149,17 +148,16 @@ WIDE_WORK = WORK.replace('width="1000" height="1000" viewBox="0 0 1000 1000"',
 
 
 def _expected_height(picture_height: float, lines: int, seal: bool = True) -> int:
-    m = card_export
-    return round(m.MARGIN + picture_height + m.GAP + lines * HEADNOTE_LINE_HEIGHT
-                 + (m.FOOTER_ROW if seal else 0) + m.MARGIN)
+    return round(MARGIN + picture_height + GAP + lines * HEADNOTE_LINE_HEIGHT
+                 + (FOOTER_ROW if seal else 0) + MARGIN)
 
 
 @pytest.mark.parametrize(("work", "picture_height"), [(WORK, 1056), (WIDE_WORK, 1056 / 1.6)])
 def test_t4_the_picture_spans_the_width_and_the_band_sits_under_it(work, picture_height):
     found = _elements(compose_card_svg(work, headnote=HEADNOTE))
     picture = found["inku_card_work"]
-    assert float(picture.get("x")) == card_export.MARGIN
-    assert float(picture.get("y")) == card_export.MARGIN
+    assert float(picture.get("x")) == MARGIN
+    assert float(picture.get("y")) == MARGIN
     assert float(picture.get("width")) == _picture_side()
     assert float(picture.get("height")) == pytest.approx(picture_height, abs=0.01)
     png = build_card(work, headnote=HEADNOTE)

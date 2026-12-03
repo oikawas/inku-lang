@@ -33,6 +33,7 @@ mod saijiki_migration;
 mod saved_row;
 mod saved_work;
 mod settings_rules;
+mod share_card;
 pub mod shipping_defaults;
 mod standalone;
 mod zip_reader;

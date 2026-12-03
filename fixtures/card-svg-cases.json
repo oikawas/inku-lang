@@ -1,0 +1,101 @@
+{
+  "schema": "inku.card-svg-cases.v1",
+  "cases": [
+    {
+      "id": "square",
+      "request": {
+        "action": "card_svg",
+        "work_svg": "<svg viewBox=\"0 0 1000 1000\"><circle r=\"4\"/></svg>",
+        "headnote": "詞書 & <注>",
+        "seal": true
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"1080\" height=\"1168\" viewBox=\"0 0 1080 1168\"><rect id=\"inku_card_ground\" x=\"0\" y=\"0\" width=\"1080\" height=\"1168\" fill=\"#fbfaf7\"/><svg id=\"inku_card_work\" x=\"12.00\" y=\"12.00\" width=\"1056.00\" height=\"1056.00\" viewBox=\"0 0 1000 1000\" preserveAspectRatio=\"xMidYMid meet\"><circle r=\"4\"/></svg><g id=\"inku_card_headnote\"><text x=\"12\" y=\"1120.00\" font-family=\"Noto Serif JP\" font-size=\"21.33\" fill=\"#1b1a17\">詞書 &amp; &lt;注&gt;</text></g><text id=\"inku_card_seal\" x=\"1068\" y=\"1148\" font-family=\"Noto Serif JP\" font-size=\"14.67\" fill=\"#6b6558\" text-anchor=\"end\" letter-spacing=\"2.67\">inku</text></svg>",
+      "width": 1080,
+      "height": 1168
+    },
+    {
+      "id": "portrait",
+      "request": {
+        "action": "card_svg",
+        "work_svg": "<?xml version=\"1.0\"?><svg viewBox=\"0 0 800 1600\"><path d=\"M0 1\"/></svg>",
+        "headnote": "夕空",
+        "seal": false
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"1080\" height=\"2196\" viewBox=\"0 0 1080 2196\"><rect id=\"inku_card_ground\" x=\"0\" y=\"0\" width=\"1080\" height=\"2196\" fill=\"#fbfaf7\"/><svg id=\"inku_card_work\" x=\"12.00\" y=\"12.00\" width=\"1056.00\" height=\"2112.00\" viewBox=\"0 0 800 1600\" preserveAspectRatio=\"xMidYMid meet\"><path d=\"M0 1\"/></svg><g id=\"inku_card_headnote\"><text x=\"12\" y=\"2176.00\" font-family=\"Noto Serif JP\" font-size=\"21.33\" fill=\"#1b1a17\">夕空</text></g></svg>",
+      "width": 1080,
+      "height": 2196
+    },
+    {
+      "id": "wide",
+      "request": {
+        "action": "card_svg",
+        "work_svg": "<svg viewBox=\"0,0,1600,900\"><rect/></svg>",
+        "headnote": "wide words",
+        "seal": true
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"1080\" height=\"706\" viewBox=\"0 0 1080 706\"><rect id=\"inku_card_ground\" x=\"0\" y=\"0\" width=\"1080\" height=\"706\" fill=\"#fbfaf7\"/><svg id=\"inku_card_work\" x=\"12.00\" y=\"12.00\" width=\"1056.00\" height=\"594.00\" viewBox=\"0,0,1600,900\" preserveAspectRatio=\"xMidYMid meet\"><rect/></svg><g id=\"inku_card_headnote\"><text x=\"12\" y=\"658.00\" font-family=\"Noto Serif JP\" font-size=\"21.33\" fill=\"#1b1a17\">wide words</text></g><text id=\"inku_card_seal\" x=\"1068\" y=\"686\" font-family=\"Noto Serif JP\" font-size=\"14.67\" fill=\"#6b6558\" text-anchor=\"end\" letter-spacing=\"2.67\">inku</text></svg>",
+      "width": 1080,
+      "height": 706
+    },
+    {
+      "id": "no_note",
+      "request": {
+        "action": "card_svg",
+        "work_svg": "<svg width=\"1000\" height=\"1000\"><path/></svg>",
+        "headnote": "",
+        "seal": false
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"1080\" height=\"1080\" viewBox=\"0 0 1080 1080\"><rect id=\"inku_card_ground\" x=\"0\" y=\"0\" width=\"1080\" height=\"1080\" fill=\"#fbfaf7\"/><svg id=\"inku_card_work\" x=\"12.00\" y=\"12.00\" width=\"1056.00\" height=\"1056.00\" viewBox=\"0 0 1000 1000\" preserveAspectRatio=\"xMidYMid meet\"><path/></svg></svg>",
+      "width": 1080,
+      "height": 1080
+    },
+    {
+      "id": "long",
+      "request": {
+        "action": "card_svg",
+        "work_svg": "<svg viewBox=\"0 0 10 100\"><circle/></svg>",
+        "headnote": "雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海",
+        "seal": true
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"1080\" height=\"3460\" viewBox=\"0 0 1080 3460\"><rect id=\"inku_card_ground\" x=\"0\" y=\"0\" width=\"1080\" height=\"3460\" fill=\"#fbfaf7\"/><svg id=\"inku_card_work\" x=\"12.00\" y=\"12.00\" width=\"1056.00\" height=\"3168.00\" viewBox=\"0 0 10 100\" preserveAspectRatio=\"xMidYMid meet\"><circle/></svg><g id=\"inku_card_headnote\"><text x=\"12\" y=\"3232.00\" font-family=\"Noto Serif JP\" font-size=\"21.33\" fill=\"#1b1a17\">雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲</text><text x=\"12\" y=\"3268.00\" font-family=\"Noto Serif JP\" font-size=\"21.33\" fill=\"#1b1a17\">の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の</text><text x=\"12\" y=\"3304.00\" font-family=\"Noto Serif JP\" font-size=\"21.33\" fill=\"#1b1a17\">海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海</text><text x=\"12\" y=\"3340.00\" font-family=\"Noto Serif JP\" font-size=\"21.33\" fill=\"#1b1a17\">雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲</text><text x=\"12\" y=\"3376.00\" font-family=\"Noto Serif JP\" font-size=\"21.33\" fill=\"#1b1a17\">の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の</text><text x=\"12\" y=\"3412.00\" font-family=\"Noto Serif JP\" font-size=\"21.33\" fill=\"#1b1a17\">海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の海雲の…</text></g><text id=\"inku_card_seal\" x=\"1068\" y=\"3440\" font-family=\"Noto Serif JP\" font-size=\"14.67\" fill=\"#6b6558\" text-anchor=\"end\" letter-spacing=\"2.67\">inku</text></svg>",
+      "width": 1080,
+      "height": 3460
+    },
+    {
+      "id": "fraction",
+      "request": {
+        "action": "card_svg",
+        "work_svg": "<svg viewBox=\"2 3 700 370\"><g/></svg>",
+        "headnote": "複合文字 が 😀",
+        "seal": true
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"1080\" height=\"670\" viewBox=\"0 0 1080 670\"><rect id=\"inku_card_ground\" x=\"0\" y=\"0\" width=\"1080\" height=\"670\" fill=\"#fbfaf7\"/><svg id=\"inku_card_work\" x=\"12.00\" y=\"12.00\" width=\"1056.00\" height=\"558.17\" viewBox=\"2 3 700 370\" preserveAspectRatio=\"xMidYMid meet\"><g/></svg><g id=\"inku_card_headnote\"><text x=\"12\" y=\"622.17\" font-family=\"Noto Serif JP\" font-size=\"21.33\" fill=\"#1b1a17\">複合文字 が 😀</text></g><text id=\"inku_card_seal\" x=\"1068\" y=\"650\" font-family=\"Noto Serif JP\" font-size=\"14.67\" fill=\"#6b6558\" text-anchor=\"end\" letter-spacing=\"2.67\">inku</text></svg>",
+      "width": 1080,
+      "height": 670
+    },
+    {
+      "id": "fallback",
+      "request": {
+        "action": "card_svg",
+        "work_svg": "<g>raw</g>",
+        "headnote": "\n",
+        "seal": false
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"1080\" height=\"1080\" viewBox=\"0 0 1080 1080\"><rect id=\"inku_card_ground\" x=\"0\" y=\"0\" width=\"1080\" height=\"1080\" fill=\"#fbfaf7\"/><svg id=\"inku_card_work\" x=\"12.00\" y=\"12.00\" width=\"1056.00\" height=\"1056.00\" viewBox=\"0 0 1000 1000\" preserveAspectRatio=\"xMidYMid meet\"><g>raw</g></svg></svg>",
+      "width": 1080,
+      "height": 1080
+    },
+    {
+      "id": "tall",
+      "request": {
+        "action": "card_svg",
+        "work_svg": "<svg viewBox=\"-2 -3 1 9\"><rect/></svg>",
+        "headnote": "one\ntwo\nthree\nfour\nfive\nsix\nseven",
+        "seal": false
+      },
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"1080\" height=\"3432\" viewBox=\"0 0 1080 3432\"><rect id=\"inku_card_ground\" x=\"0\" y=\"0\" width=\"1080\" height=\"3432\" fill=\"#fbfaf7\"/><svg id=\"inku_card_work\" x=\"12.00\" y=\"12.00\" width=\"1056.00\" height=\"3168.00\" viewBox=\"-2 -3 1 9\" preserveAspectRatio=\"xMidYMid meet\"><rect/></svg><g id=\"inku_card_headnote\"><text x=\"12\" y=\"3232.00\" font-family=\"Noto Serif JP\" font-size=\"21.33\" fill=\"#1b1a17\">one</text><text x=\"12\" y=\"3268.00\" font-family=\"Noto Serif JP\" font-size=\"21.33\" fill=\"#1b1a17\">two</text><text x=\"12\" y=\"3304.00\" font-family=\"Noto Serif JP\" font-size=\"21.33\" fill=\"#1b1a17\">three</text><text x=\"12\" y=\"3340.00\" font-family=\"Noto Serif JP\" font-size=\"21.33\" fill=\"#1b1a17\">four</text><text x=\"12\" y=\"3376.00\" font-family=\"Noto Serif JP\" font-size=\"21.33\" fill=\"#1b1a17\">five</text><text x=\"12\" y=\"3412.00\" font-family=\"Noto Serif JP\" font-size=\"21.33\" fill=\"#1b1a17\">si…</text></g></svg>",
+      "width": 1080,
+      "height": 3432
+    }
+  ]
+}

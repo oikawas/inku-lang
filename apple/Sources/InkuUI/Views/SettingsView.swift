@@ -797,7 +797,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             }.labelsHidden()
             .inkuChoicePickerStyle()
             if display.preferences.clipboardFormat == "card" {
-                Text(display.webCopy("clipboardFormatCardNote", "カードの形と印は、「エクスポート」の共有カードの設定を使います。カード形式は保存した作品だけコピーできます。"))
+                Text(display.webCopy("clipboardFormatCardNote", "カードの印は、「エクスポート」の共有カードの設定を使います。カード形式は保存した作品だけコピーできます。"))
                     .inkuFont(13).foregroundStyle(.secondary)
             }
             }

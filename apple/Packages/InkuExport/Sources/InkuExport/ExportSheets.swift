@@ -3,76 +3,6 @@ import CoreText
 import Foundation
 
 enum ExportSheets {
-    static func card(source: ExportSource, options: ExportOptions) throws -> CGImage {
-        let layoutW = 1080.0, layoutH = options.cardLayout == "portrait" ? 1350.0 : 1080.0
-        let height = options.pixelHeight
-        let width = Int((layoutW * Double(height) / layoutH).rounded(.toNearestOrEven))
-        let context = try ExportRaster.bitmap(width: width, height: height)
-        let scale = Double(height) / layoutH
-        context.scaleBy(x: scale, y: scale)
-        fill(context, CGRect(x: 0, y: 0, width: layoutW, height: layoutH), "fbfaf7")
-        var lines = wrapHeadnote(source.work.effectiveSourceText, maximumEM: 936.0 / 32)
-        if lines.count > 6 {
-            lines = Array(lines.prefix(6))
-            lines[5] = lines[5].count > 1 ? String(lines[5].dropLast()) + "…" : "…"
-        }
-        let footer = layoutH - 72
-        let headnoteTop = footer - 22 - 40 - Double(lines.count * 54)
-        let frameTop = 72.0
-        let frameBottom = headnoteTop - (lines.isEmpty ? 0 : 40)
-        let frameHeight = max(1, frameBottom - frameTop)
-        let svg = try SVGDocument(source.work.svg)
-        let ratio = svg.width / svg.height
-        let workW = min(936, frameHeight * ratio), workH = min(936, frameHeight * ratio) / ratio
-        let artHeight = max(1, Int((workH * scale).rounded()))
-        let image = try ExportRaster.image(svg: source.work.svg, height: artHeight)
-        context.draw(image, in: CGRect(x: (layoutW - workW) / 2, y: layoutH - frameTop - (frameHeight - workH) / 2 - workH, width: workW, height: workH))
-        let face = try cardFont(size: 32)
-        for (index, line) in lines.enumerated() {
-            drawText(line, context: context, x: 72, baseline: layoutH - (headnoteTop + Double(54 * (index + 1)) - 12), font: face, color: "1b1a17")
-        }
-        let footerFace = try cardFont(size: 22)
-        let digits = source.work.renderSeed?.filter(\.isNumber) ?? ""
-        if !digits.isEmpty {
-            let tail = String(digits.suffix(4)); let padded = String(repeating: "0", count: max(0, 4 - tail.count)) + tail
-            drawText("seed " + padded, context: context, x: 72, baseline: layoutH - footer, font: footerFace, color: "6b6558", tracking: 2)
-        }
-        if options.cardSeal { drawText("inku", context: context, x: layoutW - 72, baseline: layoutH - footer, font: footerFace, color: "6b6558", tracking: 4, rightAligned: true) }
-        guard let result = context.makeImage() else { throw ExportFailure("共有カードを作れませんでした。") }
-        return result
-    }
-
-    static func wrapHeadnote(_ text: String, maximumEM: Double) -> [String] {
-        func advance(_ character: Character) -> Double {
-            let n = character.unicodeScalars.first?.value ?? 0
-            return (0x1100...0x115F).contains(n) || (0x2E80...0xA4CF).contains(n) || (0xAC00...0xD7A3).contains(n) || (0xF900...0xFAFF).contains(n) || (0xFE30...0xFE6F).contains(n) || (0xFF00...0xFF60).contains(n) || (0xFFE0...0xFFE6).contains(n) ? 1 : 0.5
-        }
-        var result: [String] = []
-        for paragraph in text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n").components(separatedBy: "\n") {
-            guard !paragraph.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
-            var line = "", token = "", lineWidth = 0.0, tokenWidth = 0.0
-            func flush() {
-                guard !token.isEmpty else { return }
-                if lineWidth + tokenWidth > maximumEM, !line.isEmpty { result.append(line); line = ""; lineWidth = 0 }
-                line += token; lineWidth += tokenWidth; token = ""; tokenWidth = 0
-            }
-            for character in paragraph {
-                let width = advance(character)
-                if width == 1 || character.isWhitespace {
-                    flush()
-                    if character.isWhitespace, line.isEmpty { continue }
-                    if lineWidth + width > maximumEM, !line.isEmpty {
-                        result.append(line); line = ""; lineWidth = 0
-                        if character.isWhitespace { continue }
-                    }
-                    line.append(character); lineWidth += width
-                } else { token.append(character); tokenWidth += width }
-            }
-            flush(); if !line.isEmpty { result.append(line) }
-        }
-        return result
-    }
-
     static func build(sources: [ExportSource], options: ExportOptions) throws -> [ExportArtifact] {
         var artifacts: [ExportArtifact] = []
         try emit(sources: sources, options: options) { artifacts.append($0) }
@@ -167,14 +97,6 @@ enum ExportSheets {
             if let ddl = work.ddl, !ddl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { lines += ["ddl:", "```", ddl, "```"] }
         }
         return lines.joined(separator: "\n") + "\n"
-    }
-
-    private static func cardFont(size: Double) throws -> CTFont {
-        guard let url = Bundle.module.url(forResource: "NotoSerifJP-Variable", withExtension: "ttf"),
-              let provider = CGDataProvider(url: url as CFURL), let graphics = CGFont(provider) else { throw ExportFailure("共有カードの同梱フォントを読み込めませんでした。") }
-        let font = CTFontCreateWithGraphicsFont(graphics, size, nil, nil)
-        let descriptor = CTFontDescriptorCreateWithAttributes([kCTFontVariationAttribute: [NSNumber(value: 0x77676874): NSNumber(value: 400)]] as CFDictionary)
-        return CTFontCreateCopyWithAttributes(font, size, nil, descriptor)
     }
 
     private static func color(_ hex: String) -> CGColor {

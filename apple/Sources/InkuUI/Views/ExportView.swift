@@ -158,9 +158,6 @@ struct ExportView: View {
                     }
                     if options.format == .shareCard {
                         if selection.count != 1 { Text(model.display.localized("共有カードは1作品を選択してください。")).foregroundStyle(.red) }
-                        Picker(model.display.localized("用紙"), selection: $options.cardLayout) {
-                            Text(model.display.localized("正方形（1:1）")).tag("square"); Text(model.display.localized("縦長（4:5）")).tag("portrait")
-                        }
                         Toggle(model.display.localized("inkuの署名"), isOn: $options.cardSeal)
                     }
                     if options.format == .reviewSheet || options.format == .aiSheet {

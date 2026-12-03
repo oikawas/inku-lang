@@ -137,7 +137,6 @@ struct ExportSettingsView: View {
             }
             if page == "card" {
             Section(model.display.webCopy("settingsCardExportTitle", "カード書き出し")) {
-                Picker(model.display.webCopy("settingsCardLayout", "版面"), selection: $configuration.options.cardLayout) { Text(model.display.localized("正方形（1:1）")).tag("square"); Text(model.display.localized("縦長（4:5）")).tag("portrait") }
                 Toggle(model.display.webCopy("settingsCardSeal", "「inku」の刻印を入れる"), isOn: $configuration.options.cardSeal)
             }
             }

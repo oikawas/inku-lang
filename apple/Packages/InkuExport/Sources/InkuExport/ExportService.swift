@@ -66,7 +66,6 @@ public struct ExportOptions: Codable, Sendable, Equatable {
     public var pixelHeight = 1080
     /// Stable saved-option polarity: true paints white. UI transparency switches adapt at the host boundary.
     public var pngAlphaWhite = false
-    public var cardLayout = "square"
     public var cardSeal = true
     public var transition = "crossfade"
     public var holdSeconds = 1.5
@@ -78,7 +77,7 @@ public struct ExportOptions: Codable, Sendable, Equatable {
     public init() {}
 
     enum CodingKeys: String, CodingKey {
-        case format, svgProfile, pixelHeight, pngAlphaWhite, cardLayout, cardSeal, transition, holdSeconds
+        case format, svgProfile, pixelHeight, pngAlphaWhite, cardSeal, transition, holdSeconds
         case showDDL, layerIntervalSeconds, layerReplay, title, subtitle
     }
     public init(from decoder: Decoder) throws {
@@ -88,7 +87,6 @@ public struct ExportOptions: Codable, Sendable, Equatable {
         svgProfile = try values.decodeIfPresent(String.self, forKey: .svgProfile) ?? svgProfile
         pixelHeight = try values.decodeIfPresent(Int.self, forKey: .pixelHeight) ?? pixelHeight
         pngAlphaWhite = try values.decodeIfPresent(Bool.self, forKey: .pngAlphaWhite) ?? pngAlphaWhite
-        cardLayout = try values.decodeIfPresent(String.self, forKey: .cardLayout) ?? cardLayout
         cardSeal = try values.decodeIfPresent(Bool.self, forKey: .cardSeal) ?? cardSeal
         transition = try values.decodeIfPresent(String.self, forKey: .transition) ?? transition
         holdSeconds = try values.decodeIfPresent(Double.self, forKey: .holdSeconds) ?? holdSeconds
@@ -104,7 +102,6 @@ public struct ExportOptions: Codable, Sendable, Equatable {
         var value = self
         if !["display", "editable", "compat", "live"].contains(value.svgProfile) { value.svgProfile = "display" }
         value.pixelHeight = min(12000, max(64, value.pixelHeight))
-        if !["square", "portrait"].contains(value.cardLayout) { value.cardLayout = "square" }
         if !["cut", "crossfade", "fade_white", "slide"].contains(value.transition) { value.transition = "crossfade" }
         if !["restart", "reverse", "once"].contains(value.layerReplay) { value.layerReplay = "restart" }
         value.holdSeconds = value.holdSeconds.isFinite ? min(30, max(0.1, value.holdSeconds)) : 1.5
@@ -205,7 +202,7 @@ public enum ExportService {
                     // The work's own generation time, not the export time, as Web's downloadPNG stamps it.
                     data = try stampPNG(png(image), date: Date(timeIntervalSince1970: Double(source.work.at) / 1000))
                 case .ddl: data = try ddl(source)
-                case .shareCard: data = try png(ExportSheets.card(source: source, options: options))
+                case .shareCard: data = try png(cardImage(source: source, options: options))
                 default: throw ExportFailure("この形式を単独の作品として書き出せません。")
                 }
                 try receive(ExportArtifact(name: prefix + "." + options.format.fileExtension, data: data))
@@ -227,7 +224,6 @@ public enum ExportService {
         if options.format == .svg {
             guard ["canonical", "display", "editable", "compat", "live"].contains(options.svgProfile) else { throw ExportFailure("SVGプロファイルが不明です。") }
         }
-        if options.format == .shareCard, !["square", "portrait"].contains(options.cardLayout) { throw ExportFailure("共有カードの用紙が不明です。") }
         if options.format == .apng || options.format == .gif {
             guard ["cut", "crossfade", "fade_white", "slide"].contains(options.transition),
                   ["restart", "reverse", "once"].contains(options.layerReplay),
@@ -252,6 +248,18 @@ public enum ExportService {
             "summaries": .array(source.pluginSummaries.map(ExactJSON.string)), "locks": .array(source.pluginLocks),
             "exported_from": .object(["build_number": .optional(buildNumber), "render_engine_version": .optional(source.work.renderEngineVersion)])]))
         return try result.requiredObject("file").data
+    }
+
+    static func cardImage(source: ExportSource, options: ExportOptions) throws -> CGImage {
+        let text = source.work.sourceText.flatMap { $0.isEmpty ? nil : $0 } ?? source.work.input
+        let request: ExactJSON = .object(["action": .string("card_svg"), "work_svg": .string(source.work.svg),
+                                         "headnote": .string(text), "seal": .bool(options.cardSeal)])
+        let result = try ExactJSON(data: InkuCore.savedWork(request.data))
+        guard result["outcome"].string == "ok", let svg = result["svg"].string,
+              let font = AnimationEncoder.fontURL else { throw ExportFailure("共有カードを作れませんでした。") }
+        let fonts = try InkuCore.prepareRasterFonts([font.path])
+        let scene = try fonts.prepareSVG(svg)
+        return try ExportRaster.image(scene: scene, height: options.pixelHeight)
     }
 
     static func png(_ image: CGImage) throws -> Data {

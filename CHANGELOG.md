@@ -930,6 +930,10 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+## v2.15.473 (2026-12-04 / Build 1549)
+
+- Web: saijiki previews now clip shapes placed at the edge of the paper at the paper's edge.
+
 ## v2.15.472 (2026-12-03 / Build 1548)
 
 - Saijiki previews now use actual core drawings, and some examples have been rewritten as complete drawable instructions.

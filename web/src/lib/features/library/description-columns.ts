@@ -59,3 +59,10 @@ export function descriptionModelColumns<T extends Work>(items: readonly T[]): De
 export function descriptionTimeline<T extends Work>(items: readonly T[]): T[] {
 	return [...items].sort((a, b) => (b.at ?? 0) - (a.at ?? 0) || (a.id ?? '').localeCompare(b.id ?? ''));
 }
+
+/** A model's display text ("Provider / model") split for a two-line column head; no " / " means the model line only. */
+export function modelHeadParts(display: string): { model: string; provider: string | null } {
+	const at = display.indexOf(' / ');
+	if (at < 0) return { model: display, provider: null };
+	return { model: display.slice(at + 3).trim() || display, provider: display.slice(0, at).trim() || null };
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { HistoryManagerState, works } from './history-manager-harness.ts';
-import { descriptionColumns, descriptionModelColumns, descriptionTimeline, workComposition } from './features/library/description-columns.ts';
+import { descriptionColumns, descriptionModelColumns, descriptionTimeline, modelHeadParts, workComposition } from './features/library/description-columns.ts';
 import { formIds } from './features/composition-record/composition-names.ts';
 
 test('description mode opens without a chronological listing request', async () => {
@@ -55,4 +55,9 @@ test('the description order is remembered; an unknown value falls back to compos
 		store.set('inku-history-description-order', 'bogus');
 		assert.equal(new HistoryManagerState(async () => new Response('{}'), () => {}).descriptionOrder, 'composition');
 	} finally { delete (globalThis as Record<string, unknown>).localStorage; }
+});
+
+test('model column head splits "provider / model" into two lines; a bare value is the model line only', () => {
+	assert.deepEqual(modelHeadParts('Claude API (Cloud) / claude-haiku-5-5'), { model: 'claude-haiku-5-5', provider: 'Claude API (Cloud)' });
+	assert.deepEqual(modelHeadParts('gpt-6.1-sol'), { model: 'gpt-6.1-sol', provider: null });
 });

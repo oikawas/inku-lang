@@ -26,7 +26,7 @@
 	import { libraryArrowDestination, libraryPageTargetIndex } from '$lib/features/library/arrow-navigation';
 	import { LINEAGE_CHUNK_SIZE, visibleLineageCount } from '$lib/features/library/lineage-pagination';
 	import { groupedDisplayMode, type HistoryDisplayMode, type HistoryItem as StoredHistoryItem } from '$lib/historyManagerState.svelte';
-	import { descriptionColumns, descriptionModelColumns, descriptionTimeline, workComposition, type DescriptionOrder } from '$lib/features/library/description-columns';
+	import { descriptionColumns, descriptionModelColumns, descriptionTimeline, modelHeadParts, workComposition, type DescriptionOrder } from '$lib/features/library/description-columns';
 	import CompositionFigure from '$lib/features/composition-record/CompositionFigure.svelte';
 	import { formName, lawName } from '$lib/features/composition-record/composition-names';
 	import { derivationKindLabel } from '$lib/derivation';
@@ -1294,9 +1294,11 @@
 									<!-- By description, model: one column per drawing model (stage 2), most works first, then no record. -->
 									<div class="description-columns">
 										{#each descriptionModelColumns(lineageGroupItems[group.root_node_id] ?? []) as column (column.model ?? '')}
+											{@const head = column.model ? modelHeadParts(shortModel(column.model)) : null}
 											<section class="description-column">
-												<h4 class="description-column-head" title={column.model ? historyModelFull(column.model) : undefined}>
-													{column.model ? shortModel(column.model) : t().historyDescriptionModelNoRecord}
+												<h4 class="description-column-head description-model-head" title={column.model ? historyModelFull(column.model) : undefined}>
+													<span class="description-model-name">{head ? head.model : t().historyDescriptionModelNoRecord}</span>
+													{#if head?.provider}<span class="description-model-provider">{head.provider}</span>{/if}
 												</h4>
 												<div class="lineage-member-grid">
 													{#each column.items as it (it.id ?? it.at)}{@render memberCard(it)}{/each}
@@ -1561,6 +1563,9 @@
 	.description-columns { display: flex; gap: 10px; overflow-x: auto; padding: 0 10px 12px; border-top: 1px solid var(--border); background: var(--bg); }
 	.description-column { flex: 0 0 160px; min-width: 0; }
 	.description-column-head { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; color: var(--fg2); font-size: var(--ui-font-size-12); font-weight: 500; white-space: nowrap; }
+	.description-model-head { flex-direction: column; align-items: stretch; gap: 0; }
+	.description-model-head > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.description-model-provider { color: var(--fg3); font-size: var(--ui-font-size-10); }
 	/* A column stacks its works top to bottom, oldest first, in both tabs (the lineage lane's row does not apply). */
 	.lineage-history-list .description-column .lineage-member-grid { display: flex; flex-direction: column; gap: 8px; overflow: visible; padding: 6px 0 0; border-top: 0; background: none; }
 	.lineage-history-list .description-column .lineage-member { flex: 0 0 auto; }
@@ -1597,6 +1602,8 @@
 		background: color-mix(in srgb, var(--accent) 5%, var(--bg));
 	}
 	.lineage-history-list.thumbs-mode .lineage-member { flex: 0 0 142px; scroll-snap-align: start; }
+	/* By description, timeline: no lane; the works wrap to the width, newest first. */
+	.lineage-history-list.thumbs-mode .lineage-member-grid.description-timeline { flex-wrap: wrap; overflow-x: visible; scroll-snap-type: none; background: var(--bg); }
 	/* The same badge the history strip puts on the work shown on the canvas;
 	   in a lineage lane it takes the generation number's place. */
 	.lineage-current-badge {

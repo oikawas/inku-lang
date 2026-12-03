@@ -10,8 +10,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Android: the share card now takes the Server's form: the headnote wraps over several lines in Noto Serif JP, an "inku" seal sits at the lower right, and the old one-line footer (hash, colour catalogue name) is gone. The font is now bundled, so the app package is about 13.5 MB larger.
 
-- Saijiki previews now use actual core drawings, and some examples have been rewritten as complete drawable instructions.
-
 - Android: the notice for a saved render refused at the SVG size limit now reads as the Web does, and a bad SVG limit setting gets its own sentence. The authority-transition check on save, the used-amount and sent-prompt records, the refinement metadata, the PNG capture date and the model recommendation tiers are now read from the shared core instead of Android's own copies; the screen-ratio display reads only the new `render_canvas_aspect_id` field.
 
 - macOS and iPhone: nine reasons for refusing a saved drawing now use the same messages as the Web instead of English codes. The iPhone's drawing preparation guide uses the shared core to decide what is missing; when both the key and the selected model are missing, it first says the model is not listed. Refinement children record the catalogs before and after the change and the models compared. Saved-work transition checks, which parts of sent prompts are retained, PNG capture dates, and the three recommendation tiers now use the shared core instead of Swift copies. The Web text reference (ui-reference.json) was regenerated from v2.15.469.
@@ -929,6 +927,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.472 (2026-12-03 / Build 1548)
+
+- Saijiki previews now use actual core drawings, and some examples have been rewritten as complete drawable instructions.
 
 ## v2.15.471 (2026-12-03 / Build 1547)
 

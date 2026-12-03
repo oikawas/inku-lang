@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Saved works with no recorded route but a kept read-and-draw setting (`config.description_ddl`) are now treated as read and drawn: the shared core's upgrade and pack import, and a second one-time Server backfill (v2), fill the route.
-
 - Android: the composition form choices use the shared core's names, the DDL import now says when words or definition references missing from the old saijiki were read as their closest words, and works read and drawn before the route was recorded now show their route.
 
 - Swift: startup now checks only the database schema; the full-row check runs afterwards in the background in short reads, and a finding is shown on screen without stopping drawing or saving.
@@ -917,6 +915,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.466 (2026-12-03 / Build 1542)
+
+- Saved works with no recorded route but a kept read-and-draw setting (`config.description_ddl`) are now treated as read and drawn: the shared core's upgrade and pack import, and a second one-time Server backfill (v2), fill the route.
 
 ## v2.15.465 (2026-12-03 / Build 1541)
 

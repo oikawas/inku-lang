@@ -54,9 +54,11 @@ import InkuUI
             let reading: ExactJSON = .object(["reading": .object(["note": .string(""), "brightness": axis,
                 "vividness": axis, "warmth": axis, "colors": .array([])]), "dropped_axes": .integer(0),
                 "dropped_colors": .integer(0), "reading_text": .string("")])
+            // The acknowledgement keeps the v2 record without definition bodies; core derive needs the restored one.
+            guard let restored = try await database.performanceContext(workID: work.id) else { throw CheckFailure.message("missing saved performance context") }
             let parentExecution = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
             let parentID = parentExecution + "_0"
-            let derivedRequest: ExactJSON = .object(["action": .string("derive"), "parent": .string(performance.text),
+            let derivedRequest: ExactJSON = .object(["action": .string("derive"), "parent": .string(try ExactJSON(data: restored).text),
                 "changes": .object(["variation_id": .string(parentExecution),
                     "records": .object(["catalog_reading": reading])])])
             let derived = try ExactJSON(data: InkuCore.savedWork(derivedRequest.data))
@@ -152,7 +154,7 @@ import InkuUI
     }
 }
 
-private actor ReadAndDrawCheckProvider: ProviderTransport {
+actor ReadAndDrawCheckProvider: ProviderTransport {
     let composed: Bool
     private(set) var actions: [ExactJSON] = []
     init(composed: Bool) { self.composed = composed }

@@ -1839,6 +1839,8 @@ public final class AppModel {
                "to_sketch_mode": .string(sketchMode)]).data
         try Task.checkCancellation()
         if chosen.route == "read_and_draw" {
+            // Record the route, composition and catalog mode in the child's row; without this core records "stages".
+            request.recordsDrawOptions = true
             request.drawRoute = "read_and_draw"; request.descriptionComposition = chosen.composition == "on"
             request.descriptionReview = SettingsModel.isRegisteredModelAvailable(request.models.stage1Model, purpose: "vision", settings: drawing, facts: routingFacts)
         }

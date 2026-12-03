@@ -1202,7 +1202,6 @@
 "系譜を持つ保存作品を選択してください。" = "Choose a saved work with a lineage.";
 "奥書を追記しました。" = "Appended the colophon.";
 "少なくとも1つの推敲要素を選んでください。" = "Choose at least one refinement element.";
-"推敲方針: " = "Refinement intent: ";
 "補助モデルの処理を完了できませんでした。" = "The auxiliary model operation could not be completed.";
 "この作品には比較用の保存設定がありません: %@" = "This work has no saved settings for comparison: %@";
 "スターを更新しました" = "Updated the star";

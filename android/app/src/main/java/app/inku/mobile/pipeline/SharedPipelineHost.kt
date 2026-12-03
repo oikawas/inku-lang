@@ -545,32 +545,29 @@ class SharedPipelineHost(
         }
     }
 
-    /** Keep the last attempted prompt of each sent stage in this execution's sidecar. */
+    /**
+     * Keep the last attempted prompt of each sent stage in this execution's
+     * sidecar. The core's `system_prompt_record` decides the stage and which
+     * stages keep their message too.
+     */
     private fun recordSentPrompt(session: Session, action: JSONObject) {
-        val tag = action.requiredString("tag")
-        val prompt = action.optJSONObject("payload")?.optJSONObject("prompt") ?: return
-        val stage = app.inku.mobile.llm.SharedProviderWire.effectInfo(tag, prompt.optString("prompt_id")).optString("prompt_stage")
-            .takeIf { it.isNotEmpty() && it != "null" } ?: return
-        // A malformed or older action must not turn a completed model call into
-        // a pipeline failure merely because its observational record is absent.
-        val required = listOf("system", "prompt_id", "prompt_digest", "instruction_language")
-        if (required.any { prompt.optString(it).isEmpty() }) return
-        val attempt = action.optJSONObject("identity")?.optInt("attempt", -1)?.takeIf { it >= 0 } ?: return
-        val record = JSONObject()
-            .put("system", prompt.requiredString("system"))
-            .put("prompt_id", prompt.requiredString("prompt_id"))
-            .put("prompt_digest", prompt.requiredString("prompt_digest"))
-            .put("instruction_language", prompt.requiredString("instruction_language"))
-            .put("attempt", attempt)
-        if (stage in MESSAGE_STAGES) {
-            prompt.optString("message").takeIf(String::isNotEmpty)?.let { record.put("message", it) }
-        }
         val context = JSONObject(session.hostContextJson)
-        val prompts = context.optJSONObject("system_prompts") ?: JSONObject()
+        val request = JSONObject().put("action", "system_prompt_record")
+            .put("system_prompts", context.optJSONObject("system_prompts") ?: JSONObject())
+            .put("send", action)
+        // A malformed or older action (`prompt_incomplete`) must not turn a
+        // completed model call into a pipeline failure merely because its
+        // observational record is absent.
+        val answer = try {
+            SavedWorkCore.call(request)
+        } catch (_: SavedWorkException) {
+            return
+        }
+        if (!answer.optBoolean("recorded", false)) return
         if (context.optJSONArray("system_prompt_stages") == null) {
             context.put("system_prompt_stages", JSONArray(listOf("sketch", "stage1", "composition", "stage2")))
         }
-        session.hostContextJson = context.put("system_prompts", prompts.put(stage, record)).toString()
+        session.hostContextJson = context.put("system_prompts", answer.getJSONObject("system_prompts")).toString()
     }
 
     /**
@@ -600,19 +597,21 @@ class SharedPipelineHost(
     }
 
     /**
-     * Counts, under the run's host context `output_limits`, the sends of a
-     * stage whose answer the core read as cut at the output limit and the
-     * sends the core marked for reduced thinking, with the keys of the
-     * server's `provider_usage` (2026-11-27). A stage without either is not written.
+     * Adds one send to its stage in the run's host context `provider_usage`
+     * (the core's `usage_add`, the keys of the server's record). Tokens are not
+     * counted here (`used` and `thinking_sent` are null).
      */
     private fun recordOutputLimit(session: Session, stage: String, cut: Boolean, reduced: Boolean) {
-        if (!cut && !reduced) return
         val context = JSONObject(session.hostContextJson)
-        val limits = context.optJSONObject("output_limits") ?: JSONObject()
-        val entry = limits.optJSONObject(stage) ?: JSONObject()
-        if (cut) entry.put("output_limit_cuts", entry.optInt("output_limit_cuts", 0) + 1)
-        if (reduced) entry.put("reduced_sends", entry.optInt("reduced_sends", 0) + 1)
-        session.hostContextJson = context.put("output_limits", limits.put(stage, entry)).toString()
+        val request = JSONObject().put("action", "usage_add")
+            .put("provider_usage", context.optJSONObject("provider_usage") ?: JSONObject())
+            .put("stage", stage)
+            .put("used", JSONObject.NULL)
+            .put("cut", cut)
+            .put("reduced", reduced)
+            .put("thinking_sent", JSONObject.NULL)
+        val usage = SavedWorkCore.call(request).getJSONObject("provider_usage")
+        session.hostContextJson = context.put("provider_usage", usage).toString()
     }
 
     /**
@@ -1113,7 +1112,5 @@ class SharedPipelineHost(
         val TERMINAL_PHASES = setOf("completed", "needs_user_edit", "failed", "cancelled")
         /** The phases web reads as a stop with a reason (`attention.ts`). */
         val STOPPED_PHASES = setOf("needs_user_edit", "failed")
-        /** The server's `_MESSAGE_STAGES`: the stages whose sent message is kept too. */
-        val MESSAGE_STAGES = setOf("catalog_reading", "catalog", "sketch", "composition", "laws", "colors", "reading", "description_composition", "description_ddl", "description_review")
     }
 }

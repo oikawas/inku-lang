@@ -245,7 +245,7 @@ object InkuStringsJa : InkuStrings {
         "compiler_diagnostics" -> "確認または修正が必要な箇所があります"
         "host_commit_failed" -> "作品の保存を完了できませんでした"
         "compiler_boundary_failed" -> "DDLを楽譜へ変換できませんでした"
-        "svg_output_too_large" -> "生成したSVGがサイズ上限を超えたため、作品は自動保存されません"
+        "svg_output_too_large" -> "SVGが設定上限を超えたため、この作品は保存されませんでした"
         "image_ddl_failed" -> "写真から指示書を書けませんでした"
         "image_ddl_undrawable" -> "写真から書いた指示書では何も描けませんでした"
         "description_ddl_problems", "description_ddl_failed" -> "記述から指示書を書けませんでした"
@@ -290,10 +290,11 @@ object InkuStringsJa : InkuStrings {
         "invalid_score" -> "Scoreが描ける形ではありません"
         "mark_too_large" -> "大きすぎる印があります"
         "output_too_large" -> "描いたSVGが大きすぎます"
-        "svg_output_too_large" -> "生成したSVGがサイズ上限を超えたため、作品は自動保存されません"
+        "svg_output_too_large" -> "SVGが設定上限を超えたため、この作品は保存されませんでした"
         "non_finite_value" -> "数でない値（無限大など）があります"
         "invalid_saved_performance" -> "保存された内容を読めません"
         "internal_invariant" -> "描画coreの内部で問題が起きました"
+        "invalid_svg_limit" -> "SVGの上限設定が正しくありません"
         else -> code.replace('_', ' ')
     }
     override val pipelineOmissions: (Int) -> String = { count -> "省略した配置・関係: $count 件。ほかの部分は描画を続けます。" }

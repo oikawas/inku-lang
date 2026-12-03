@@ -30,6 +30,15 @@ internal object SharedSavedVariants {
         fun rawScore(): String = rawValue("score")
     }
 
+    /**
+     * The core's `refinement_metadata`: the record a refinement or model
+     * comparison keeps as its derivation metadata. Integers read back as Long.
+     */
+    fun refinementMetadata(fields: String): Map<String, Any?> {
+        val answer = call("refinement_metadata", fields).value.getJSONObject("derivation_metadata")
+        return metadata(answer).mapValues { (_, value) -> if (value is Int) value.toLong() else value }
+    }
+
     fun q(value: String): String = JSONObject.quote(value)
 
     fun stringMap(values: Map<String, String>): String = JSONObject(values).toString()

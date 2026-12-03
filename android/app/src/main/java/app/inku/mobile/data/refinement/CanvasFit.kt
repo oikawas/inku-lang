@@ -9,7 +9,7 @@ import org.json.JSONObject
 /** Android's saved canvas field is the local counterpart of render_canvas_aspect_id. */
 fun recordedCanvasAspect(item: HistoryItemEntity): String? {
     val metadata = JSONObject(item.renderMetadataJson)
-    return listOf("render_canvas_aspect_id", "render_canvas_aspect").firstNotNullOfOrNull { key ->
+    return "render_canvas_aspect_id".let { key ->
         metadata.optString(key).takeUnless { metadata.isNull(key) || it.isBlank() }
     } ?: item.canvasAspect?.takeIf { it.isNotBlank() }
         ?: runCatching {

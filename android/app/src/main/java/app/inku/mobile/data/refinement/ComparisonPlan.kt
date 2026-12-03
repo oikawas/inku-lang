@@ -55,11 +55,9 @@ object ComparisonPlanner {
         canvasAspect = parent.canvasAspect,
         seeds = PaintSeeds(),
         derivationKind = MODEL_COMPARISON_KIND,
-        derivationMetadata = mapOf(
-            "comparison_mode" to MODEL_COMPARISON_MODE,
-            "compared_model" to model,
-            "stage1_model" to model,
-            "stage2_model" to model,
+        derivationMetadata = SharedSavedVariants.refinementMetadata(
+            "\"kind\":\"model_comparison\",\"stage1_model\":${SharedSavedVariants.q(model)}," +
+                "\"stage2_model\":${SharedSavedVariants.q(model)}",
         ),
         stage1Model = model,
         stage2Model = model,

@@ -746,7 +746,7 @@ class AndroidWorkPipeline(
                 resultOptions.has("draw_route") -> "description"
                 else -> "direct_ddl"
             })
-            .put("metrics", JSONObject(execution.metrics)).put("provider_usage", JSONObject())
+            .put("metrics", JSONObject(execution.metrics)).put("provider_usage", hostContext.optJSONObject("provider_usage") ?: JSONObject())
             .put("image_ddl", inheritedImageDdl ?: JSONObject.NULL)
             .put("image_provenance", if (hasImageDdl) resultOptions.optString("original_input", execution.authoringContext.description) else JSONObject.NULL)
             .put("sketch_request", JSONObject().put("mode", if (resultOptions.optBoolean("sketch_requested")) "on" else "off"))
@@ -805,7 +805,18 @@ class AndroidWorkPipeline(
         }
         // The stages whose answer was cut at the output limit, for the generation
         // information (2026-11-27). Written after the hash, which it is not part of.
-        hostContext.optJSONObject("output_limits")?.takeIf { it.length() > 0 }?.let { metadata.put("output_limits", it) }
+        hostContext.optJSONObject("provider_usage")?.let { usage ->
+            val limits = JSONObject()
+            for (stage in usage.keys()) {
+                val entry = usage.optJSONObject(stage) ?: continue
+                if (!entry.has("output_limit_cuts") && !entry.has("reduced_sends")) continue
+                val kept = JSONObject()
+                if (entry.has("output_limit_cuts")) kept.put("output_limit_cuts", entry.get("output_limit_cuts"))
+                if (entry.has("reduced_sends")) kept.put("reduced_sends", entry.get("reduced_sends"))
+                limits.put(stage, kept)
+            }
+            if (limits.length() > 0) metadata.put("output_limits", limits)
+        }
         return PaintResult(
             originalInput = if (hasImageDdl)
                 resultOptions.optString("original_input", execution.authoringContext.description) else row.getString("input"),

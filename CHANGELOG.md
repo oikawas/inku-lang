@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Android: the notice for a saved render refused at the SVG size limit now reads as the Web does, and a bad SVG limit setting gets its own sentence. The authority-transition check on save, the used-amount and sent-prompt records, the refinement metadata, the PNG capture date and the model recommendation tiers are now read from the shared core instead of Android's own copies; the screen-ratio display reads only the new `render_canvas_aspect_id` field.
+
 - macOS and iPhone: a saved work edited with "read and draw" now records that route and the chosen composition in the child, instead of recording `stages`.
 
 - macOS and iPhone: works read and drawn before the route was recorded now have their route filled in the local database (database version 15; a backup is made before the migration).

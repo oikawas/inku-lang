@@ -250,7 +250,7 @@ object InkuStringsEn : InkuStrings {
         "compiler_diagnostics" -> "some parts need review or editing"
         "host_commit_failed" -> "the work could not be saved"
         "compiler_boundary_failed" -> "the DDL could not be converted into a score"
-        "svg_output_too_large" -> "the SVG exceeds the size limit; the work is not saved automatically"
+        "svg_output_too_large" -> "the drawn SVG exceeded the configured limit, so this work was not saved"
         "image_ddl_failed" -> "instructions could not be written from the photo"
         "image_ddl_undrawable" -> "the instructions written from the photo drew nothing"
         "description_ddl_problems", "description_ddl_failed" -> "instructions could not be written from the description"
@@ -295,10 +295,11 @@ object InkuStringsEn : InkuStrings {
         "invalid_score" -> "the Score is not in a drawable form"
         "mark_too_large" -> "a mark is too large"
         "output_too_large" -> "the drawn SVG is too large"
-        "svg_output_too_large" -> "the SVG exceeds the size limit; the work is not saved automatically"
+        "svg_output_too_large" -> "the drawn SVG exceeded the configured limit, so this work was not saved"
         "non_finite_value" -> "a value is not a finite number"
         "invalid_saved_performance" -> "the saved content cannot be read"
         "internal_invariant" -> "something went wrong inside the drawing core"
+        "invalid_svg_limit" -> "the SVG size limit setting is not valid"
         else -> code.replace('_', ' ')
     }
     override val pipelineOmissions: (Int) -> String = { count -> "Omitted placements or relations: $count. The other parts continue drawing." }

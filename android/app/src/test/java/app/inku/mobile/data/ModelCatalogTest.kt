@@ -38,6 +38,17 @@ class ModelCatalogTest {
         }
     }
 
+    @Test fun sharedTierCasesAreTheCoreTiers() {
+        val cases = JSONObject(File(System.getProperty("inku.modelCatalogCases")).readText()).getJSONArray("tier_cases")
+        for (index in 0 until cases.length()) {
+            val case = cases.getJSONObject(index)
+            val model = catalog.classify(JSONObject().put("id", "tier").put("label", "tier").put("recommendation_llm", case.getDouble("level")))
+            val tier = case.getInt("tier")
+            assertEquals("level ${case.get("level")}", if (tier == 0) "—" else "★".repeat(tier) + "☆".repeat(3 - tier),
+                app.inku.mobile.ui.modelRecommendationStars(model, "llm"))
+        }
+    }
+
     @Test fun sharedSortCasesUseTheCoreSortKeys() {
         val cases = JSONObject(File(System.getProperty("inku.modelCatalogCases")).readText()).getJSONArray("sort_cases")
         for (index in 0 until cases.length()) {

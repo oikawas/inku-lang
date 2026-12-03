@@ -166,7 +166,9 @@ object RefinementPlanner {
                 canvasAspect = parent.canvasAspect,
                 seeds = PaintSeeds(compositionSeed = seed),
                 derivationKind = element.derivationKind,
-                derivationMetadata = mapOf("composition_seed" to seed, "recompose_mode" to recomposeMode.id),
+                derivationMetadata = SharedSavedVariants.refinementMetadata(
+                    "\"kind\":\"layout_change\",\"composition_seed\":$seed,\"recompose_mode\":${SharedSavedVariants.q(recomposeMode.id)}",
+                ),
                 recomposeMode = recomposeMode,
             )
         }
@@ -184,9 +186,9 @@ object RefinementPlanner {
                 canvasAspect = parent.canvasAspect,
                 seeds = parent.seeds,
                 derivationKind = element.derivationKind,
-                derivationMetadata = mapOf(
-                    "catalog_id_from" to parent.catalogId,
-                    "catalog_id_to" to to,
+                derivationMetadata = SharedSavedVariants.refinementMetadata(
+                    "\"kind\":\"catalog_change\",\"catalog_id_from\":${SharedSavedVariants.q(parent.catalogId)}," +
+                        "\"catalog_id_to\":${SharedSavedVariants.q(to)}",
                 ),
             )
         }

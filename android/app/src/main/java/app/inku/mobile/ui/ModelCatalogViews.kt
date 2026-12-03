@@ -46,13 +46,10 @@ import org.json.JSONObject
 
 /** Matches the Web picker: purpose first, then the legacy score for old catalog rows. */
 internal fun modelRecommendationStars(model: CatalogModel, purpose: String? = null, stage: String? = null): String {
-    val raw = modelRecommendationLevel(model, purpose, stage)
-    val tier = when {
-        raw >= 4.0 -> 3
-        raw >= 3.0 -> 2
-        raw >= 1.0 -> 1
-        else -> 0
-    }
+    // The 0-3 tier is the core's (`selection.tiers`, same shape as `levels`).
+    val p = purpose.takeIf { it == "llm" || it == "vision" } ?: "none"
+    val s = stage.takeIf { it == "stage1" || it == "stage2" || it == "both" } ?: "none"
+    val tier = model.selection.getJSONObject("tiers").getJSONObject(p).getInt(s)
     return if (tier == 0) "—" else "★".repeat(tier) + "☆".repeat(3 - tier)
 }
 

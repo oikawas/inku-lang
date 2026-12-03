@@ -7,6 +7,7 @@ import app.inku.mobile.data.lineage.LineagePlanner
 import app.inku.mobile.pipeline.AuthoringContext
 import app.inku.mobile.pipeline.PipelineCommitStore
 import app.inku.mobile.pipeline.PipelineExecutionStore
+import app.inku.mobile.pipeline.NativePipelineBridge
 import app.inku.mobile.pipeline.SavedWorkCore
 import app.inku.mobile.pipeline.SavedWorkException
 import java.math.BigInteger
@@ -782,11 +783,6 @@ class RoomSharedPipelineStore(
         private val U64_MAX = BigInteger("18446744073709551615")
         private val ORIGINS = setOf("stage1_generated", "user_authored_ddl")
         private val AUTHORITIES = setOf("description_authoritative", "ddl_authoritative", "legacy_unknown")
-        private val INITIAL_PAIRS = setOf(
-            "stage1_generated" to "description_authoritative",
-            "stage1_generated" to "ddl_authoritative",
-            "user_authored_ddl" to "ddl_authoritative",
-        )
         private val DERIVATION_KINDS = setOf(
             "new",
             "legacy_ddl_fork",
@@ -889,28 +885,50 @@ class RoomSharedPipelineStore(
             )
         }
 
-        private fun requireInitialTransition(commit: Commit) {
-            require(commit.expectedRevision == "0" && (commit.origin to commit.authority) in INITIAL_PAIRS) {
-                "new variation has an invalid initial transition"
-            }
-        }
+        // The transition rule lives in the core (`authority_commit_check`); the
+        // refusal wording stays here. The revision compare stays with the host.
+        private fun requireInitialTransition(commit: Commit) = checkAuthorityCommit(null, commit)
 
-        // A description-led variation may become DDL-led; a DDL-led one never
-        // goes back, and the origin never changes.
-        private fun validateTransition(current: VariationAuthorityEntity, commit: Commit) {
-            require(current.protocolVersion == AUTHORITY_PROTOCOL) { "stored authority protocol mismatch" }
-            require(current.origin == commit.origin) { "variation origin is immutable" }
-            when (current.authority) {
-                "description_authoritative" -> require(
-                    commit.authority == "description_authoritative" || commit.authority == "ddl_authoritative",
-                ) { "invalid description authority transition" }
-                "ddl_authoritative" -> require(commit.authority == "ddl_authoritative") {
-                    "DDL authority cannot be unlocked"
-                }
-                "legacy_unknown" -> throw SharedPipelinePersistenceException(
+        private fun validateTransition(current: VariationAuthorityEntity, commit: Commit) =
+            checkAuthorityCommit(current, commit)
+
+        private fun checkAuthorityCommit(current: VariationAuthorityEntity?, commit: Commit) {
+            val request = JSONObject()
+                .put("action", "authority_commit_check")
+                .put(
+                    "current",
+                    current?.let {
+                        JSONObject()
+                            .put("protocol_version", it.protocolVersion)
+                            .put("origin", it.origin)
+                            .put("authority", it.authority)
+                    } ?: JSONObject.NULL,
+                )
+                .put(
+                    "commit",
+                    JSONObject()
+                        .put("origin", commit.origin)
+                        .put("authority", commit.authority)
+                        .put("expected_revision", commit.expectedRevision),
+                )
+                .put("create_if_missing", true)
+            // The refusal is read as a value (it carries a code only), so the
+            // bridge is called directly rather than through `SavedWorkCore`.
+            val reply = JSONObject(NativePipelineBridge.savedWork(request.toString().encodeToByteArray()).decodeToString())
+            if (reply.getString("outcome") != "refused") return
+            throw when (val code = reply.getString("code")) {
+                "initial_transition_invalid" ->
+                    IllegalArgumentException("new variation has an invalid initial transition")
+                "protocol_mismatch" -> IllegalArgumentException("stored authority protocol mismatch")
+                "origin_immutable" -> IllegalArgumentException("variation origin is immutable")
+                "description_authority_transition_invalid" ->
+                    IllegalArgumentException("invalid description authority transition")
+                "ddl_authority_locked" -> IllegalArgumentException("DDL authority cannot be unlocked")
+                "legacy_unknown_needs_decision" -> SharedPipelinePersistenceException(
                     "legacy_unknown requires an explicit compatibility decision",
                 )
-                else -> throw SharedPipelinePersistenceException("stored authority is unknown")
+                "stored_authority_unknown" -> SharedPipelinePersistenceException("stored authority is unknown")
+                else -> IllegalStateException("authority commit check refused: $code")
             }
         }
 

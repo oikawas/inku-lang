@@ -7225,7 +7225,7 @@ internal fun generationInfoSections(item: HistoryItemEntity, savedContext: JSONO
                     ),
                 ),
                 *catalogReadingRows(savedContext ?: JSONObject()).toTypedArray(),
-                GenerationInfoRow(GenerationInfoField.CanvasAspect, columnOrMetadata(item.canvasAspect, "render_canvas_aspect")),
+                GenerationInfoRow(GenerationInfoField.CanvasAspect, columnOrMetadata(item.canvasAspect, "render_canvas_aspect_id")),
                 GenerationInfoRow(GenerationInfoField.CanvasRatio, metadataValue("render_canvas_aspect_ratio")),
             ),
             generationInfoColorMapEntries(item.renderMetadataJson),
@@ -7619,8 +7619,10 @@ private fun renderJsonText(item: HistoryItemEntity): String {
     payload.putFrom(metadata, "render_color_profile")
     payload.putFrom(metadata, "render_engine_id")
     payload.putFrom(metadata, "render_engine_version")
-    payload.putFrom(metadata, "render_canvas_aspect", item.canvasAspect)
-    payload.putFrom(metadata, "render_canvas_aspect_id", item.canvasAspect)
+    // The old key is written from the new one; only `render_canvas_aspect_id` is read.
+    val canvasAspectId = JSONObject().also { it.putFrom(metadata, "render_canvas_aspect_id", item.canvasAspect) }.opt("render_canvas_aspect_id")
+    payload.put("render_canvas_aspect", canvasAspectId)
+    payload.put("render_canvas_aspect_id", canvasAspectId)
     payload.putFrom(metadata, "render_canvas_aspect_ratio", CanvasAspects.ratioFor(item.canvasAspect))
     payload.put("render_hash", item.renderHash)
     payload.put("render_hash_short", item.renderHashShort)

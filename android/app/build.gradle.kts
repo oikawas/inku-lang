@@ -102,6 +102,15 @@ tasks.withType<Test>().configureEach {
     systemProperty("inku.workPackFixtures", workPackFixtures.absolutePath)
     inputs.files(workPackFixtures.resolve("workpack-minimal.inkupack"), workPackFixtures.resolve("workpack-refinement.inkupack"))
     inputs.file(lineageGenerationsFixture)
+    val sharedFixtures = listOf(
+        "inku.authorityCommitCheckCases" to "authority-commit-check.json",
+        "inku.providerUsageCases" to "provider-usage-cases.json",
+        "inku.refinementMetadataCases" to "refinement-metadata-cases.json",
+        "inku.renderRefusalCodes" to "render-refusal-codes.json",
+        "inku.pngCaptureDateCases" to "png-capture-date.json",
+    ).map { (property, name) -> property to rootProject.file("../fixtures/$name") }
+    sharedFixtures.forEach { (property, file) -> systemProperty(property, file.absolutePath) }
+    inputs.files(sharedFixtures.map { it.second })
     systemProperty("inku.modelCatalogSource", rootProject.file("../core/crates/inku-pipeline/data/model_catalog.json").absolutePath)
     systemProperty("inku.modelCatalogCases", rootProject.file("../core/crates/inku-pipeline/data/model-catalog-cases.json").absolutePath)
     systemProperty("inku.modelRoutingCases", rootProject.file("../core/crates/inku-pipeline/data/model-routing-cases.json").absolutePath)

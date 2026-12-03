@@ -3,7 +3,7 @@ import InkuHost
 
 /// Web features/pipeline/diagnostics.ts: a diagnostic's location, reason, and disposition.
 @MainActor enum PipelineDiagnosticText {
-    private static let indices = [("source_instruction_index", "source_instruction"), ("instruction_index", "instruction"), ("target_instruction_index", "target_instruction"), ("anchor_index", "anchor"), ("target_anchor_index", "target_anchor"), ("placement_group_index", "placement_group"), ("group_index", "group")]
+    static let indices = [("source_instruction_index", "source_instruction"), ("instruction_index", "instruction"), ("target_instruction_index", "target_instruction"), ("anchor_index", "anchor"), ("target_anchor_index", "target_anchor"), ("placement_group_index", "placement_group"), ("group_index", "group")]
     private static func kind(_ value: ExactJSON) -> String? { value.string ?? value["kind"].string }
     private static func index(_ value: ExactJSON, depth: Int = 0) -> (String, Int)? {
         guard value.object != nil, depth < 30 else { return nil }
@@ -42,14 +42,7 @@ import InkuHost
         }
         let name = reason(value)
         let fallback = display.label("理由: \(name)。", "Reason: \(name).")
-        let reasonText: String
-        switch name {
-        case "imported_plugin_not_installed":
-            reasonText = display.label("取り込んだ定義はこの機器に導入されていません。", "The imported definition is not installed on this device.")
-        case "imported_plugin_differs_from_installed":
-            reasonText = display.label("取り込んだ定義は導入済みの定義と異なります。", "The imported definition differs from the installed definition.")
-        default: reasonText = display.webCopy("diagnosticReason." + name, fallback)
-        }
+        let reasonText = display.webCopy("diagnosticReason." + name, fallback)
         if channel == "catalog" {
             let id = value["qualified_name"].string
             let word = pluginWords.first { $0.id == id }

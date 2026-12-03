@@ -12,7 +12,7 @@
 //! | `upgrade` | rewrites a Server v1–v3, Android v2 or Swift performance v1 context |
 //! | `render_request` | the request `render_saved` redraws a saved work with |
 //! | `export_refinement` | the work pack `refinement` record of a saved work |
-//! | `import_work` | the history columns, context and variation of an imported work; with the host's `color_maps`, an empty `render_color_map` from the work's catalog; a work with no recorded route but a `description_ddl` is `read_and_draw` (the same rule as the `upgrade` fill) |
+//! | `import_work` | the history columns, context and variation of an imported work; with the host's `color_maps`, an empty `render_color_map` from the work's catalog; a work with no recorded route but a `description_ddl` (or a `config.description_ddl` flag object) is `read_and_draw` (the same rule as the `upgrade` fill) |
 //! | `history_id_search` | whether a search term is matched against work IDs |
 //! | `pipeline_defaults` | the shipping defaults of the retry budgets, limits and sizes (`inku_app_logic::shipping_defaults`) |
 //! | `normalize_limits` | the render limits rounded (`mode` `round`) or refused (`refuse`) |
@@ -980,16 +980,20 @@ fn derived_draw_facts(
     route: Option<&str>,
     catalog_mode: Option<&str>,
     description_ddl: Option<&Value>,
+    config: Option<&Value>,
     image_ddl: bool,
 ) -> Map<String, Value> {
     let mut facts = Map::new();
-    // A work with no recorded route but a description record was read and drawn.
+    // A work with no recorded route but a description record, or the `read_and_draw` flag
+    // `config.description_ddl` (an object, written only for that route), was read and drawn.
     let route = route
         .filter(|route| ["stages", "read_and_draw"].contains(route))
         .or_else(|| {
-            description_ddl
-                .filter(|record| !record.is_null())
-                .map(|_| "read_and_draw")
+            let record = description_ddl.is_some_and(|record| !record.is_null());
+            let flag = config
+                .and_then(|config| config.get("description_ddl"))
+                .is_some_and(Value::is_object);
+            (record || flag).then_some("read_and_draw")
         });
     facts.insert("draw_route".into(), route.map_or(Value::Null, |r| json!(r)));
     facts.insert(
@@ -1072,6 +1076,7 @@ fn upgrade(request: &Map<String, Value>) -> Check<Value> {
             route.as_deref(),
             catalog_mode.as_deref(),
             context.get("description_ddl"),
+            context.get("config"),
             context.contains_key("image_ddl"),
         );
         let fill: Map<String, Value> = DRAW_FACTS
@@ -1788,6 +1793,7 @@ fn import_work(request: &Map<String, Value>) -> Check<Value> {
         options.and_then(|o| text(o, "route")),
         options.and_then(|o| text(o, "catalog_mode")),
         refinement.and_then(|row| present(row, "description_ddl")),
+        refinement.and_then(|row| row.get("config")),
         refinement.is_some_and(|row| present(row, "image_ddl").is_some()),
     );
     let mut columns = merge_draw_facts(history, &derived);

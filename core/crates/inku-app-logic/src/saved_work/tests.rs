@@ -646,6 +646,10 @@ fn import_route_is_filled_from_the_description_record() {
                 .as_object_mut()
                 .unwrap()
                 .remove("description_ddl");
+            work["refinement"]["config"]
+                .as_object_mut()
+                .unwrap()
+                .remove("description_ddl");
         }),
         Value::Null
     );
@@ -665,6 +669,73 @@ fn import_route_is_filled_from_the_description_record() {
         route_of(&|work| work["history"]["draw_route"] = json!("stages")),
         "stages"
     );
+}
+
+#[test]
+fn import_route_is_filled_from_the_config_flag_alone() {
+    let route_of = |flag: bool| {
+        let mut work = request("import-mac-b409");
+        let refinement = work["refinement"].as_object_mut().unwrap();
+        refinement["options"]
+            .as_object_mut()
+            .unwrap()
+            .remove("route");
+        refinement.remove("description_ddl");
+        refinement["config"]["description_ddl"] = if flag {
+            json!({"review": false, "colors": true})
+        } else {
+            Value::Null
+        };
+        ok(&call(&work))["history"]["draw_route"].clone()
+    };
+    assert_eq!(route_of(true), "read_and_draw");
+    assert_eq!(route_of(false), Value::Null);
+}
+
+#[test]
+fn upgrades_fill_the_route_from_the_config_flag_alone_in_every_host() {
+    let fill_of = |name: &str, flag: bool| {
+        let mut work = request(name);
+        if let Some(options) = work["context"]["host_options"].as_object_mut() {
+            options.remove("route");
+        }
+        if let Some(context) = work["context"].as_object_mut() {
+            context.remove("route");
+            context.remove("description_ddl");
+        }
+        if name == "upgrade-android-v2" {
+            let text = work["facts"]["history"]["render_metadata"]
+                .as_str()
+                .unwrap();
+            let mut metadata: Value = serde_json::from_str(text).unwrap();
+            let object = metadata.as_object_mut().unwrap();
+            object.remove("route");
+            object.remove("description_ddl");
+            work["facts"]["history"]["render_metadata"] = json!(metadata.to_string());
+        }
+        let key = if name == "upgrade-swift-imported" {
+            "configuration"
+        } else {
+            "config"
+        };
+        let config = work["context"][key].as_object_mut().unwrap();
+        config.remove("description_ddl");
+        if flag {
+            config.insert(
+                "description_ddl".into(),
+                json!({"review": false, "colors": true}),
+            );
+        }
+        ok(&call(&work))["history_fill"]["draw_route"].clone()
+    };
+    for name in [
+        "upgrade-server-v3-imported",
+        "upgrade-swift-imported",
+        "upgrade-android-v2",
+    ] {
+        assert_eq!(fill_of(name, true), "read_and_draw", "{name}");
+        assert_eq!(fill_of(name, false), Value::Null, "{name}");
+    }
 }
 
 #[test]
@@ -698,6 +769,10 @@ fn upgrades_fill_the_route_from_the_description_record_in_every_host() {
                 .as_object_mut()
                 .unwrap()
                 .remove("description_ddl");
+            w["context"]["config"]
+                .as_object_mut()
+                .unwrap()
+                .remove("description_ddl");
         }),
         Value::Null
     );
@@ -710,6 +785,10 @@ fn upgrades_fill_the_route_from_the_description_record_in_every_host() {
         fill_of("upgrade-swift-imported", &|w| {
             strip(w, &[]);
             w["context"]
+                .as_object_mut()
+                .unwrap()
+                .remove("description_ddl");
+            w["context"]["configuration"]
                 .as_object_mut()
                 .unwrap()
                 .remove("description_ddl");
@@ -726,6 +805,10 @@ fn upgrades_fill_the_route_from_the_description_record_in_every_host() {
             }
             if !keep_ddl {
                 metadata.as_object_mut().unwrap().remove("description_ddl");
+                w["context"]["config"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("description_ddl");
             }
             w["facts"]["history"]["render_metadata"] = json!(metadata.to_string());
         })

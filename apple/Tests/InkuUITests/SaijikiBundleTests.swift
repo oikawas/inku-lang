@@ -3,6 +3,24 @@ import InkuHost
 @testable import InkuUI
 
 final class SaijikiBundleTests: XCTestCase {
+    func testGeneratedPreviewsReachDisplayedWords() throws {
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { root.deleteLastPathComponent() }
+        let path = root.appendingPathComponent("core/crates/inku-app-logic/data/saijiki-previews.generated.json")
+        let generated = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: path)) as? [String: [String: String]])
+        let bootstrap = try Bootstrap()
+        let words = bootstrap.saijiki.filter { $0.id != "ji" }.flatMap(\.words)
+        XCTAssertEqual(generated.count, 100)
+        for (surface, entry) in generated {
+            let matches = words.filter { $0.japanese == surface && !$0.referenceOnly }
+            XCTAssertFalse(matches.isEmpty, surface)
+            for word in matches {
+                XCTAssertEqual(word.preview?.svg, entry["svg"], word.id)
+                XCTAssertEqual(word.preview?.exampleJa, entry["example_ja"], word.id)
+                XCTAssertEqual(word.preview?.exampleEn, entry["example_en"], word.id)
+            }
+        }
+    }
     func testWebGroupsIncludeRelationsAndAspectRatioInTheirPlaces() throws {
         let bootstrap = try Bootstrap()
         let appleRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -32,7 +50,7 @@ final class SaijikiBundleTests: XCTestCase {
         }
         let places = try XCTUnwrap(bootstrap.saijiki.first { $0.id == "basho" })
         XCTAssertTrue(Set(places.words.map(\.japanese)).isDisjoint(with: ["始点", "終点", "途中"]))
-        XCTAssertEqual(bootstrap.saijiki.flatMap(\.words).filter { !$0.referenceOnly && !$0.id.hasPrefix("aida:") }.count,
+        XCTAssertEqual(bootstrap.saijiki.flatMap(\.words).filter { !$0.referenceOnly && (!$0.id.hasPrefix("aida:") || $0.preview != nil) }.count,
                        bootstrap.productReference.saijikiPreviews.count)
     }
 

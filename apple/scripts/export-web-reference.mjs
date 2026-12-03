@@ -111,8 +111,9 @@ const preview = page.match(/^\tfunction saijikiPreview\([\s\S]*?^\t\}/m)?.[0];
 if (!preview) throw new Error('saijiki_preview_unavailable');
 const surface = await sourceFile('web/src/lib/saijiki-surface.ts');
 const languageSource = await sourceFile('web/src/lib/instructionLang.ts');
+const generatedPreviews = JSON.parse(await sourceFile('core/crates/inku-app-logic/data/saijiki-previews.generated.json'));
 const vocabulary = JSON.parse(await readFile(path.join(resources, 'saijiki.json'), 'utf8'));
-const previewContext = vm.createContext({ uiLanguage: 'ja' });
+const previewContext = vm.createContext({ uiLanguage: 'ja', saijikiPreviewEntry: (word) => generatedPreviews[word] });
 vm.runInContext(script(languageSource) + '\n' + script(surface) + '\n' +
   'function getLang() { return globalThis.uiLanguage; }\n' + script(preview) +
   '\nglobalThis.previewFor = saijikiPreview;', previewContext, { timeout: 5000 });
@@ -129,6 +130,17 @@ for (const category of vocabulary.categories) {
       exampleJa: japanese.example, exampleEn: english.example,
     };
   }
+}
+for (const word of vocabulary.relations) {
+  if (!generatedPreviews[word.surface_ja]) continue;
+  previewContext.uiLanguage = 'ja';
+  const japanese = previewContext.previewFor('aida', word.surface_ja, word.surface_ja, 'ja');
+  previewContext.uiLanguage = 'en';
+  const english = previewContext.previewFor('aida', word.surface_ja, word.surface_en ?? word.surface_ja, 'en');
+  saijikiPreviews[`aida:${word.surface_ja}`] = {
+    svg: japanese.svg, effectJa: word.description?.ja ?? japanese.effect, effectEn: word.description?.en ?? english.effect,
+    exampleJa: japanese.example, exampleEn: english.example,
+  };
 }
 
 const figuresSource = await sourceFile('web/src/lib/features/composition-record/figures.ts');

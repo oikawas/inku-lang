@@ -94,6 +94,10 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
         guard let value = SharedModelCatalog.decision(for: self).selection.levels[purpose]?[stage], value > 0 else { return nil }
         return Int(value)
     }
+    public func catalogTier(purpose: String, stage: String = "none") -> Int? {
+        guard let value = SharedModelCatalog.decision(for: self).selection.tiers[purpose]?[stage], value > 0 else { return nil }
+        return value
+    }
     public func catalogSortKey(purpose: String = "none", stage: String = "none") -> String {
         guard let key = SharedModelCatalog.decision(for: self).selection.sortKeys[purpose]?[stage] else {
             preconditionFailure("Core model catalog sort key unavailable")

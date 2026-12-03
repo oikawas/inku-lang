@@ -41,6 +41,7 @@ struct PhoneDrawGuide: Equatable, Sendable {
         var chatGPT = false
         var signedIn = false
         var modelAvailable = false
+        var readinessState: String?
     }
 
     /// A model this iPhone can draw with now, and whether choosing it also publishes it to the ChatGPT connection.
@@ -69,6 +70,20 @@ struct PhoneDrawGuide: Equatable, Sendable {
                 else if facts.requiresKey { steps.append(Step(kind: .key, done: facts.keyConfigured)) }
                 steps.append(Step(kind: .model, done: facts.modelAvailable))
             }
+        }
+        if let state = facts.readinessState {
+            let problem: Step.Kind?
+            switch state {
+            case "ready": problem = nil
+            case "chatgpt_unavailable": problem = .signIn
+            case "api_key_missing": problem = .key
+            case "no_models" where facts.reference.isEmpty: problem = .chosen
+            case "not_offered" where facts.reference.isEmpty: problem = .chosen
+            case "not_offered" where !facts.providerRegistered: problem = .connection
+            default: problem = .model
+            }
+            if let problem, !steps.contains(where: { $0.kind == problem }) { steps.append(Step(kind: problem, done: false)) }
+            steps = steps.map { Step(kind: $0.kind, done: $0.kind != problem) }
         }
         self.steps = steps
         let ready = steps.allSatisfy(\.done)

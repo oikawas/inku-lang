@@ -419,7 +419,7 @@ struct ProviderModelsSheet: View {
                     Picker(model.display.localized("オススメ度"), selection: recommendationBinding(item.id)) {
                         Text("—").tag(0)
                         ForEach([3, 2, 1], id: \.self) { tier in
-                            Text(ModelGuidance.recommendation(tier == 3 ? 5 : tier == 2 ? 3 : 2)).tag(tier)
+                            Text(ModelGuidance.recommendationForTier(tier)).tag(tier)
                         }
                     }.labelsHidden()
                 }
@@ -460,7 +460,9 @@ struct ProviderModelsSheet: View {
     private func recommendationBinding(_ modelID: String) -> Binding<Int> {
         Binding(get: { ModelGuidance.recommendationTier(draft.model(modelID: modelID)?.recommendationLevel) }, set: { tier in
             guard var item = draft.model(modelID: modelID) else { return }
-            item.recommendationLevel = tier == 0 ? nil : tier == 3 ? 5 : tier == 2 ? 3 : 2
+            item.recommendationLevel = SharedModelCatalog.recommendationTiers.compactMap { key, value in
+                value == tier && tier > 0 ? Int(key) : nil
+            }.max()
             draft.updateModel(item)
         })
     }

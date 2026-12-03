@@ -153,14 +153,17 @@ public struct ModelGuidance: Sendable {
     }
 
     public static func recommendation(_ level: Int?) -> String {
-        let tier = recommendationTier(level)
+        recommendationForTier(recommendationTier(level))
+    }
+    public static func recommendationForTier(_ tier: Int?) -> String {
+        let tier = tier ?? 0
         guard tier > 0 else { return "—" }
         return String(repeating: "★", count: tier) + String(repeating: "☆", count: 3 - tier) + " (\(tier)/3)"
     }
 
     public static func recommendationTier(_ level: Int?) -> Int {
         guard let level = Self.level(level) else { return 0 }
-        return level >= 4 ? 3 : level >= 3 ? 2 : 1
+        return SharedModelCatalog.recommendationTiers[String(level)] ?? 0
     }
 
     private static func level(_ value: Int?) -> Int? {

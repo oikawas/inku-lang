@@ -2989,6 +2989,7 @@ public final class AppModel {
                                                  lastOperation: nil, revocationConfirmed: nil)?.guide == true
         facts.signedIn = signedIn
         facts.modelAvailable = SettingsModel.isRegisteredModelAvailable(reference, purpose: camera ? "vision" : "llm", settings: settings, facts: routingFacts)
+        facts.readinessState = SettingsModel.modelReadiness(reference, purpose: camera ? "vision" : "llm", settings: settings, facts: routingFacts)
         var shortcut: PhoneDrawGuide.Shortcut?
         if signedIn, let publication = try? await personalPlanRuntime().publication() {
             if publication.models.isEmpty {

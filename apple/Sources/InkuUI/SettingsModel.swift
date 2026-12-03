@@ -124,6 +124,21 @@ public final class SettingsModel {
             keys: facts.keys, signIn: facts.signIn)
     }
 
+    nonisolated static func modelReadiness(_ reference: String, purpose: String, settings: HostSettings, facts: ProviderRoutingFacts) -> String? {
+        let groups: [ExactJSON] = settings.providers.map { provider in
+            let models: [ExactJSON] = registeredModels(for: provider, purpose: purpose, facts: facts).map { entry in
+                let ref = provider.id + ":" + entry.id
+                let target = registeredModelTarget(ref, purpose: purpose, settings: settings, facts: facts)
+                return .object(["ref": .string(ref), "available": .bool(target?["available"] as? Bool == true),
+                    "reason": (target?["reason"] as? String).map(ExactJSON.string) ?? .null,
+                    "unselectable": .bool(!entry.isSelectable)])
+            }
+            return .object(["id": .string(provider.id), "requires_api_key": .bool(provider.requiresAPIKey),
+                "api_key_set": .bool(facts.keys[provider.id] == true), "models": .array(models)])
+        }
+        return (try? SharedModelCatalog.readiness(groups: groups, selected: reference, planAvailable: facts.plan != nil))?["state"].string
+    }
+
     public nonisolated static func isBatchModelAvailable(_ reference: String, settings: HostSettings, facts: ProviderRoutingFacts = .init()) -> Bool {
         isModelAvailable(reference, settings: settings, facts: facts)
     }

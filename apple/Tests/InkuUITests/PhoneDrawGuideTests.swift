@@ -30,6 +30,11 @@ final class PhoneDrawGuideTests: XCTestCase {
         let none = PhoneDrawGuide(purpose: .camera, facts: PhoneDrawGuide.Facts(), shortcut: nil)
         XCTAssertEqual(none.steps, [.init(kind: .chosen, done: false)])
         XCTAssertFalse(none.ready)
+        var classified = openAI(key: false)
+        classified.readinessState = "not_offered"
+        XCTAssertEqual(PhoneDrawGuide(purpose: .describe, facts: classified, shortcut: nil).problem?.kind, .model)
+        classified.readinessState = "api_key_missing"
+        XCTAssertEqual(PhoneDrawGuide(purpose: .describe, facts: classified, shortcut: nil).problem?.kind, .key)
     }
 
     func testFetchCatalogShortcutIsKeptWhenNotReady() {

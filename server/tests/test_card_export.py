@@ -15,6 +15,7 @@ from PIL import Image
 from inku_analysis.rasterizer import svg_to_png
 from inku_server import card_export
 from inku_server.card_export import (
+    headnote_lines,
     FONT_FAMILY,
     FONT_PATH,
     HEADNOTE_LINE_HEIGHT,
@@ -189,3 +190,24 @@ def test_the_family_written_into_the_svg_is_the_one_the_bundled_file_answers_to(
     """resvg matches on the typographic family name; a mismatch draws nothing."""
     assert FONT_PATH.exists()
     assert f'font-family="{FONT_FAMILY}"' in compose_card_svg( WORK, headnote=HEADNOTE)
+
+
+def test_the_headnote_breaks_as_the_shared_fixture_says():
+    """One fixture serves the core, the Server, Swift and Android."""
+    import json
+    from pathlib import Path
+
+    fixture = json.loads((Path(__file__).resolve().parents[2] / "fixtures" / "card-headnote-wrap.json").read_text())
+    for case in fixture["cases"]:
+        if "max_lines" in case:
+            continue
+        assert headnote_lines(case["text"], max_em=case["max_em"]) == case["lines"], case["name"]
+
+
+def test_the_card_uses_the_original_text_before_the_input():
+    """The route sets ``source_text or input``; the card takes whatever it is given."""
+    import inspect
+
+    from inku_server.api_core.routers import history
+
+    assert 'item.get("source_text") or item.get("input")' in inspect.getsource(history.api_history_export_card)

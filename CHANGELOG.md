@@ -10,6 +10,10 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Android: the notice for a saved render refused at the SVG size limit now reads as the Web does, and a bad SVG limit setting gets its own sentence. The authority-transition check on save, the used-amount and sent-prompt records, the refinement metadata, the PNG capture date and the model recommendation tiers are now read from the shared core instead of Android's own copies; the screen-ratio display reads only the new `render_canvas_aspect_id` field.
 
+- Server: the colophon (okugaki) of a lineage whose score holds a primitive or color that is not text, or a place that is not a number, is no longer refused; such a primitive or color is read as `unknown` and such a place is skipped. The facts table and the warning words now come from the shared core.
+
+- Server: the share card breaks the headnote by what the eye sees as one character (a kana with a combining mark, an emoji sequence or a flag counts once), so the lines differ from before only for text with such characters; the headnote is now the work's original text when it has one, else its input, so it changes for works whose two differ.
+
 - macOS and iPhone: a saved work edited with "read and draw" now records that route and the chosen composition in the child, instead of recording `stages`.
 
 - macOS and iPhone: works read and drawn before the route was recorded now have their route filled in the local database (database version 15; a backup is made before the migration).

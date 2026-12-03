@@ -5,6 +5,7 @@
 pub mod appearance;
 pub mod authority;
 pub mod byte_envelope;
+pub mod card_headnote;
 pub mod catalog_reading;
 mod catalog_reading_text;
 pub mod chunk_moves;

@@ -1,0 +1,967 @@
+{
+ "about": "colophon_fact_sheet cases: request nodes and edges in, fact_sheet out. Read by the core test; hosts that keep the rules themselves must give the same answers.",
+ "cases": [
+  {
+   "name": "a branch with a split, a derivation and a changed score",
+   "nodes": [
+    {
+     "id": "n1",
+     "state": "active",
+     "at": 1000,
+     "child_count": 2,
+     "source_text": "first",
+     "input": "first input",
+     "score": {
+      "instructions": [
+       {
+        "primitive": "circle",
+        "color": "black",
+        "center": [
+         0.5,
+         0.5
+        ],
+        "arrangement": {
+         "density": "low",
+         "path": "none"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "n2",
+     "state": "active",
+     "at": 2000,
+     "child_count": 0,
+     "source_text": "",
+     "input": "second input",
+     "score": {
+      "instructions": [
+       {
+        "primitive": "circle",
+        "color": "black",
+        "center": [
+         0.5,
+         0.5
+        ],
+        "arrangement": {
+         "density": "low",
+         "path": "none"
+        }
+       },
+       {
+        "primitive": "line",
+        "color": "red",
+        "from": [
+         0,
+         0
+        ],
+        "to": [
+         1,
+         0.2
+        ],
+        "rotation": 45.5,
+        "arrangement": {
+         "density": "high",
+         "layout": "horizontal"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "edges": [
+    {
+     "derivation_kind": "touch_change",
+     "metadata": {
+      "note": "x"
+     }
+    }
+   ],
+   "fact_sheet": {
+    "branch_snapshot": [
+     "n1",
+     "n2"
+    ],
+    "generations": [
+     {
+      "at": 1000,
+      "branch_split": true,
+      "caption": "first",
+      "child_count": 2,
+      "features": {
+       "angles": [],
+       "arrangement_paths": [
+        "none"
+       ],
+       "colors": [
+        "black"
+       ],
+       "composition_family": "central_stillness",
+       "densities": [
+        "low"
+       ],
+       "instruction_count": 1,
+       "primitives": [
+        "circle"
+       ],
+       "score_elements": [
+        "circle:black:low:none"
+       ]
+      },
+      "index": 0,
+      "node_id": "n1",
+      "state": "active"
+     },
+     {
+      "at": 2000,
+      "branch_split": false,
+      "caption": "second input",
+      "child_count": 0,
+      "derivation": {
+       "kind": "touch_change",
+       "metadata": {
+        "note": "x"
+       }
+      },
+      "feature_delta": {
+       "angles": {
+        "added": [
+         "horizontal",
+         "rotation:45.5"
+        ],
+        "removed": [],
+        "retained": []
+       },
+       "arrangement_paths": {
+        "added": [
+         "horizontal"
+        ],
+        "removed": [],
+        "retained": [
+         "none"
+        ]
+       },
+       "colors": {
+        "added": [
+         "red"
+        ],
+        "removed": [],
+        "retained": [
+         "black"
+        ]
+       },
+       "composition_family": {
+        "after": "horizontal_strata",
+        "before": "central_stillness",
+        "changed": true
+       },
+       "densities": {
+        "added": [
+         "high"
+        ],
+        "removed": [],
+        "retained": [
+         "low"
+        ]
+       },
+       "instruction_count": {
+        "after": 2,
+        "before": 1
+       },
+       "primitives": {
+        "added": [
+         "line"
+        ],
+        "removed": [],
+        "retained": [
+         "circle"
+        ]
+       },
+       "score_elements": {
+        "added": [
+         "line:red:high:horizontal"
+        ],
+        "removed": [],
+        "retained": [
+         "circle:black:low:none"
+        ]
+       }
+      },
+      "features": {
+       "angles": [
+        "horizontal",
+        "rotation:45.5"
+       ],
+       "arrangement_paths": [
+        "horizontal",
+        "none"
+       ],
+       "colors": [
+        "black",
+        "red"
+       ],
+       "composition_family": "horizontal_strata",
+       "densities": [
+        "high",
+        "low"
+       ],
+       "instruction_count": 2,
+       "primitives": [
+        "circle",
+        "line"
+       ],
+       "score_elements": [
+        "circle:black:low:none",
+        "line:red:high:horizontal"
+       ]
+      },
+      "index": 1,
+      "node_id": "n2",
+      "state": "active"
+     }
+    ],
+    "invariants": {
+     "angles": [],
+     "arrangement_paths": [
+      "none"
+     ],
+     "colors": [
+      "black"
+     ],
+     "densities": [
+      "low"
+     ],
+     "primitives": [
+      "circle"
+     ],
+     "score_elements": [
+      "circle:black:low:none"
+     ]
+    },
+    "target_node_id": "n2"
+   }
+  },
+  {
+   "name": "a node with no score has no features and no delta",
+   "nodes": [
+    {
+     "id": "n1",
+     "state": "tombstone",
+     "at": 1,
+     "score": null
+    },
+    {
+     "id": "n2",
+     "state": "active",
+     "at": 2,
+     "input": "i",
+     "score": {
+      "instructions": [
+       {
+        "primitive": "circle",
+        "color": "black",
+        "center": [
+         0.5,
+         0.5
+        ],
+        "arrangement": {
+         "density": "low",
+         "path": "none"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "n3",
+     "state": "active",
+     "at": 3,
+     "input": "j",
+     "score": {
+      "instructions": [
+       {
+        "primitive": "circle",
+        "color": "black",
+        "center": [
+         0.5,
+         0.5
+        ],
+        "arrangement": {
+         "density": "low",
+         "path": "none"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "edges": [
+    {
+     "derivation_kind": "ddl_edit",
+     "metadata": null
+    },
+    {
+     "derivation_kind": "touch_change",
+     "metadata": {}
+    }
+   ],
+   "fact_sheet": {
+    "branch_snapshot": [
+     "n1",
+     "n2",
+     "n3"
+    ],
+    "generations": [
+     {
+      "at": 1,
+      "branch_split": false,
+      "caption": null,
+      "child_count": 0,
+      "features": null,
+      "index": 0,
+      "node_id": "n1",
+      "state": "tombstone"
+     },
+     {
+      "at": 2,
+      "branch_split": false,
+      "caption": "i",
+      "child_count": 0,
+      "derivation": {
+       "kind": "ddl_edit",
+       "metadata": {}
+      },
+      "features": {
+       "angles": [],
+       "arrangement_paths": [
+        "none"
+       ],
+       "colors": [
+        "black"
+       ],
+       "composition_family": "central_stillness",
+       "densities": [
+        "low"
+       ],
+       "instruction_count": 1,
+       "primitives": [
+        "circle"
+       ],
+       "score_elements": [
+        "circle:black:low:none"
+       ]
+      },
+      "index": 1,
+      "node_id": "n2",
+      "state": "active"
+     },
+     {
+      "at": 3,
+      "branch_split": false,
+      "caption": "j",
+      "child_count": 0,
+      "derivation": {
+       "kind": "touch_change",
+       "metadata": {}
+      },
+      "feature_delta": {
+       "angles": {
+        "added": [],
+        "removed": [],
+        "retained": []
+       },
+       "arrangement_paths": {
+        "added": [],
+        "removed": [],
+        "retained": [
+         "none"
+        ]
+       },
+       "colors": {
+        "added": [],
+        "removed": [],
+        "retained": [
+         "black"
+        ]
+       },
+       "composition_family": {
+        "after": "central_stillness",
+        "before": "central_stillness",
+        "changed": false
+       },
+       "densities": {
+        "added": [],
+        "removed": [],
+        "retained": [
+         "low"
+        ]
+       },
+       "instruction_count": {
+        "after": 1,
+        "before": 1
+       },
+       "primitives": {
+        "added": [],
+        "removed": [],
+        "retained": [
+         "circle"
+        ]
+       },
+       "score_elements": {
+        "added": [],
+        "removed": [],
+        "retained": [
+         "circle:black:low:none"
+        ]
+       }
+      },
+      "features": {
+       "angles": [],
+       "arrangement_paths": [
+        "none"
+       ],
+       "colors": [
+        "black"
+       ],
+       "composition_family": "central_stillness",
+       "densities": [
+        "low"
+       ],
+       "instruction_count": 1,
+       "primitives": [
+        "circle"
+       ],
+       "score_elements": [
+        "circle:black:low:none"
+       ]
+      },
+      "index": 2,
+      "node_id": "n3",
+      "state": "active"
+     }
+    ],
+    "invariants": {
+     "angles": [],
+     "arrangement_paths": [
+      "none"
+     ],
+     "colors": [
+      "black"
+     ],
+     "composition_family": "central_stillness",
+     "densities": [
+      "low"
+     ],
+     "instruction_count": 1,
+     "primitives": [
+      "circle"
+     ],
+     "score_elements": [
+      "circle:black:low:none"
+     ]
+    },
+    "target_node_id": "n3"
+   }
+  },
+  {
+   "name": "a primitive and a color that are not text read as unknown",
+   "nodes": [
+    {
+     "id": "n1",
+     "state": "active",
+     "at": 1,
+     "input": "x",
+     "score": {
+      "instructions": [
+       {
+        "primitive": 5,
+        "color": true,
+        "arrangement": {
+         "density": "low",
+         "path": "wave"
+        }
+       },
+       {
+        "primitive": "",
+        "color": null
+       }
+      ]
+     }
+    }
+   ],
+   "edges": [],
+   "fact_sheet": {
+    "branch_snapshot": [
+     "n1"
+    ],
+    "generations": [
+     {
+      "at": 1,
+      "branch_split": false,
+      "caption": "x",
+      "child_count": 0,
+      "features": {
+       "angles": [],
+       "arrangement_paths": [
+        "none",
+        "wave"
+       ],
+       "colors": [
+        "unknown"
+       ],
+       "composition_family": "dispersal",
+       "densities": [
+        "low",
+        "none"
+       ],
+       "instruction_count": 2,
+       "primitives": [
+        "unknown"
+       ],
+       "score_elements": [
+        "unknown:unknown:low:wave",
+        "unknown:unknown:none:none"
+       ]
+      },
+      "index": 0,
+      "node_id": "n1",
+      "state": "active"
+     }
+    ],
+    "invariants": {
+     "angles": [],
+     "arrangement_paths": [
+      "none",
+      "wave"
+     ],
+     "colors": [
+      "unknown"
+     ],
+     "composition_family": "dispersal",
+     "densities": [
+      "low",
+      "none"
+     ],
+     "instruction_count": 2,
+     "primitives": [
+      "unknown"
+     ],
+     "score_elements": [
+      "unknown:unknown:low:wave",
+      "unknown:unknown:none:none"
+     ]
+    },
+    "target_node_id": "n1"
+   }
+  },
+  {
+   "name": "places that are not numbers are skipped and the sheet is still made",
+   "nodes": [
+    {
+     "id": "n1",
+     "state": "active",
+     "at": 1,
+     "input": "x",
+     "score": {
+      "instructions": [
+       {
+        "primitive": "line",
+        "color": "black",
+        "at": {
+         "region": [
+          "a",
+          0,
+          1,
+          1
+         ]
+        },
+        "from": [
+         "a",
+         0
+        ],
+        "to": [
+         1,
+         1
+        ],
+        "arrangement": {
+         "layout": "vertical"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "edges": [],
+   "fact_sheet": {
+    "branch_snapshot": [
+     "n1"
+    ],
+    "generations": [
+     {
+      "at": 1,
+      "branch_split": false,
+      "caption": "x",
+      "child_count": 0,
+      "features": {
+       "angles": [],
+       "arrangement_paths": [
+        "vertical"
+       ],
+       "colors": [
+        "black"
+       ],
+       "composition_family": "vertical_rhythm",
+       "densities": [
+        "none"
+       ],
+       "instruction_count": 1,
+       "primitives": [
+        "line"
+       ],
+       "score_elements": [
+        "line:black:none:vertical"
+       ]
+      },
+      "index": 0,
+      "node_id": "n1",
+      "state": "active"
+     }
+    ],
+    "invariants": {
+     "angles": [],
+     "arrangement_paths": [
+      "vertical"
+     ],
+     "colors": [
+      "black"
+     ],
+     "composition_family": "vertical_rhythm",
+     "densities": [
+      "none"
+     ],
+     "instruction_count": 1,
+     "primitives": [
+      "line"
+     ],
+     "score_elements": [
+      "line:black:none:vertical"
+     ]
+    },
+    "target_node_id": "n1"
+   }
+  },
+  {
+   "name": "places written as text numbers count",
+   "nodes": [
+    {
+     "id": "n1",
+     "state": "active",
+     "at": 1,
+     "input": "x",
+     "score": {
+      "instructions": [
+       {
+        "primitive": "circle",
+        "color": "black",
+        "at": {
+         "region": [
+          "0.4",
+          "0.4",
+          "0.6",
+          "0.6"
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "edges": [],
+   "fact_sheet": {
+    "branch_snapshot": [
+     "n1"
+    ],
+    "generations": [
+     {
+      "at": 1,
+      "branch_split": false,
+      "caption": "x",
+      "child_count": 0,
+      "features": {
+       "angles": [],
+       "arrangement_paths": [
+        "none"
+       ],
+       "colors": [
+        "black"
+       ],
+       "composition_family": "central_stillness",
+       "densities": [
+        "none"
+       ],
+       "instruction_count": 1,
+       "primitives": [
+        "circle"
+       ],
+       "score_elements": [
+        "circle:black:none:none"
+       ]
+      },
+      "index": 0,
+      "node_id": "n1",
+      "state": "active"
+     }
+    ],
+    "invariants": {
+     "angles": [],
+     "arrangement_paths": [
+      "none"
+     ],
+     "colors": [
+      "black"
+     ],
+     "composition_family": "central_stillness",
+     "densities": [
+      "none"
+     ],
+     "instruction_count": 1,
+     "primitives": [
+      "circle"
+     ],
+     "score_elements": [
+      "circle:black:none:none"
+     ]
+    },
+    "target_node_id": "n1"
+   }
+  },
+  {
+   "name": "rotation reads like Python's g format after a modulo of 360",
+   "nodes": [
+    {
+     "id": "n1",
+     "state": "active",
+     "at": 1,
+     "input": "x",
+     "score": {
+      "instructions": [
+       {
+        "primitive": "a",
+        "color": "b",
+        "rotation": 45.5
+       },
+       {
+        "primitive": "a",
+        "color": "b",
+        "rotation": -90
+       },
+       {
+        "primitive": "a",
+        "color": "b",
+        "rotation": 1e-05
+       },
+       {
+        "primitive": "a",
+        "color": "b",
+        "rotation": true
+       },
+       {
+        "primitive": "a",
+        "color": "b",
+        "rotation": 720
+       },
+       {
+        "primitive": "a",
+        "color": "b",
+        "rotation": "30"
+       },
+       {
+        "primitive": "a",
+        "color": "b",
+        "rotation": 12.3456789
+       },
+       {
+        "primitive": "a",
+        "color": "b",
+        "from": [
+         0,
+         0
+        ],
+        "to": [
+         1,
+         1
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "edges": [],
+   "fact_sheet": {
+    "branch_snapshot": [
+     "n1"
+    ],
+    "generations": [
+     {
+      "at": 1,
+      "branch_split": false,
+      "caption": "x",
+      "child_count": 0,
+      "features": {
+       "angles": [
+        "diagonal",
+        "rotation:0",
+        "rotation:1",
+        "rotation:12.3457",
+        "rotation:1e-05",
+        "rotation:270",
+        "rotation:45.5"
+       ],
+       "arrangement_paths": [
+        "none"
+       ],
+       "colors": [
+        "b"
+       ],
+       "composition_family": "central_stillness",
+       "densities": [
+        "none"
+       ],
+       "instruction_count": 8,
+       "primitives": [
+        "a"
+       ],
+       "score_elements": [
+        "a:b:none:none"
+       ]
+      },
+      "index": 0,
+      "node_id": "n1",
+      "state": "active"
+     }
+    ],
+    "invariants": {
+     "angles": [
+      "diagonal",
+      "rotation:0",
+      "rotation:1",
+      "rotation:12.3457",
+      "rotation:1e-05",
+      "rotation:270",
+      "rotation:45.5"
+     ],
+     "arrangement_paths": [
+      "none"
+     ],
+     "colors": [
+      "b"
+     ],
+     "composition_family": "central_stillness",
+     "densities": [
+      "none"
+     ],
+     "instruction_count": 8,
+     "primitives": [
+      "a"
+     ],
+     "score_elements": [
+      "a:b:none:none"
+     ]
+    },
+    "target_node_id": "n1"
+   }
+  },
+  {
+   "name": "the path falls back to layout and a tie goes to the family that voted first",
+   "nodes": [
+    {
+     "id": "n1",
+     "state": "active",
+     "at": 1,
+     "input": "x",
+     "score": {
+      "instructions": [
+       {
+        "primitive": "a",
+        "color": "b",
+        "arrangement": {
+         "layout": "radial"
+        }
+       },
+       {
+        "primitive": "a",
+        "color": "b",
+        "arrangement": {
+         "path": "diagonal"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "edges": [],
+   "fact_sheet": {
+    "branch_snapshot": [
+     "n1"
+    ],
+    "generations": [
+     {
+      "at": 1,
+      "branch_split": false,
+      "caption": "x",
+      "child_count": 0,
+      "features": {
+       "angles": [],
+       "arrangement_paths": [
+        "diagonal",
+        "radial"
+       ],
+       "colors": [
+        "b"
+       ],
+       "composition_family": "radial_concentric",
+       "densities": [
+        "none"
+       ],
+       "instruction_count": 2,
+       "primitives": [
+        "a"
+       ],
+       "score_elements": [
+        "a:b:none:diagonal",
+        "a:b:none:radial"
+       ]
+      },
+      "index": 0,
+      "node_id": "n1",
+      "state": "active"
+     }
+    ],
+    "invariants": {
+     "angles": [],
+     "arrangement_paths": [
+      "diagonal",
+      "radial"
+     ],
+     "colors": [
+      "b"
+     ],
+     "composition_family": "radial_concentric",
+     "densities": [
+      "none"
+     ],
+     "instruction_count": 2,
+     "primitives": [
+      "a"
+     ],
+     "score_elements": [
+      "a:b:none:diagonal",
+      "a:b:none:radial"
+     ]
+    },
+    "target_node_id": "n1"
+   }
+  }
+ ]
+}

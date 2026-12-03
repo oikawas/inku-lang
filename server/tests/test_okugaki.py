@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import base64
+import json
 import struct
 import uuid
+from pathlib import Path
 
 from inku_server import db
 from inku_server.okugaki import (
@@ -10,7 +12,11 @@ from inku_server.okugaki import (
     _vision_thumbnail_data_url,
     build_fact_sheet,
     build_generation_request,
-    deterministic_invariants,
+    evaluation_warnings,
+    _first_person,
+    _generation_instruction,
+    _invariant_prompt,
+    _system_prompt,
     generate_okugaki,
 )
 
@@ -120,12 +126,19 @@ def test_branch_fact_sheet_handles_legacy_visibility_and_tombstone():
 
 
 def test_invariants_are_deterministic_and_generation_requests_are_prefix_only():
-    generations = [
-        {"features": {"composition_family": "central_stillness", "primitives": ["circle"], "colors": ["black"], "densities": ["low"], "angles": [], "arrangement_paths": ["none"], "score_elements": ["circle:black:low:none"], "instruction_count": 1}},
-        {"features": {"composition_family": "central_stillness", "primitives": ["circle", "line"], "colors": ["black"], "densities": ["low"], "angles": ["horizontal"], "arrangement_paths": ["none"], "score_elements": ["circle:black:low:none", "line:black:low:none"], "instruction_count": 2}},
-    ]
-    assert deterministic_invariants(generations) == deterministic_invariants(list(generations))
-    assert deterministic_invariants(generations)["primitives"] == ["circle"]
+    circle = {"primitive": "circle", "color": "black", "center": [0.5, 0.5], "arrangement": {"density": "low", "path": "none"}}
+    line = {"primitive": "line", "color": "black", "from": [0, 0], "to": [1, 0.2], "arrangement": {"density": "low", "path": "none"}}
+    branch = {
+        "nodes": [
+            {"id": "a", "state": "active", "at": 1, "history": {"input": "x", "score": {"instructions": [circle]}}},
+            {"id": "b", "state": "active", "at": 2, "history": {"input": "y", "score": {"instructions": [circle, line]}}},
+        ],
+        "edges": [{"derivation_kind": "touch_change"}],
+    }
+    sheet = build_fact_sheet(branch)
+    assert sheet == build_fact_sheet(branch)
+    assert sheet["invariants"]["primitives"] == ["circle"]
+    assert sheet["generations"][1]["feature_delta"]["primitives"]["added"] == ["line"]
     fact_sheet = {"generations": [{"node_id": "root"}, {"node_id": "middle"}, {"node_id": "future"}]}
     request = build_generation_request(fact_sheet, 1, ["root reading", "unused future reading"])
     encoded = str(request)
@@ -213,3 +226,32 @@ def test_the_routes_say_colophon_and_no_longer_say_okugaki():
     assert "/api/lineage/{node_id}/colophon" in paths
     assert "/api/colophon/{colophon_id}" in paths
     assert not [path for path in paths if "okugaki" in path], "ローマ字のパスが残っている"
+
+
+def test_a_score_with_odd_values_still_gets_a_fact_sheet():
+    # Not-text primitive and color read as unknown, and places that are not numbers are skipped.
+    odd = {"primitive": 5, "color": True, "at": {"region": ["a", 0, 1, 1]}, "from": ["a", 0], "to": [1, 1], "rotation": -90}
+    branch = {"nodes": [{"id": "a", "state": "active", "at": 1, "history": {"input": "x", "score": {"instructions": [odd]}}}], "edges": []}
+    features = build_fact_sheet(branch)["generations"][0]["features"]
+    assert features["primitives"] == ["unknown"] and features["colors"] == ["unknown"]
+    assert features["angles"] == ["rotation:270"]
+    assert features["composition_family"] == "dispersal"
+
+
+def test_warnings_and_first_person_come_from_the_core():
+    assert evaluation_warnings("A perfect 5 stars", "en") == ["evaluation_word:perfect", "numeric_evaluation"]
+    assert _first_person("", "ja") == "私には、見える差を特定できなかった。"
+    assert _first_person("The image is the current generation. Describe only its visible physical features. a circle", "en") == "I see a circle"
+
+
+def test_okugaki_prompts_match_the_shared_fixture_verbatim():
+    fixture = json.loads((Path(__file__).resolve().parents[2] / "fixtures" / "okugaki-prompts.json").read_text())
+    for language in ("ja", "en"):
+        assert _system_prompt(language) == fixture["system"][language]
+        facts = {"generation_index": 1}
+        encoded = json.dumps(facts, ensure_ascii=False, sort_keys=True)
+        assert _generation_instruction(language, facts, paired=True) == fixture["generation"][language]["paired"] + encoded
+        assert _generation_instruction(language, facts, paired=False) == fixture["generation"][language]["single"] + encoded
+        invariants = {"instruction_count": 1}
+        encoded = json.dumps(invariants, ensure_ascii=False, sort_keys=True)
+        assert _invariant_prompt(language, invariants) == fixture["invariant"][language] + encoded

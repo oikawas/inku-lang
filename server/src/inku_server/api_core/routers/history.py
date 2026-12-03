@@ -517,9 +517,10 @@ def api_history_export_card(
         with _render_capacity(actor["id"]):
             payload = build_card(
                 svg,
-                # The headnote is the description the author typed; ja.ts calls the
-                # canvas overlay of this same text 詞書.
-                headnote=str(item.get("input") or ""),
+                # The headnote is the description the author typed (the original text
+                # when the work has one, else its input); ja.ts calls the canvas
+                # overlay of this same text 詞書.
+                headnote=str(item.get("source_text") or item.get("input") or ""),
                 seal=body.seal,
                 pixel_height=body.height,
             )

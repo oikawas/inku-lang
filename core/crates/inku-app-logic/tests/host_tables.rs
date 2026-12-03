@@ -170,3 +170,18 @@ fn image_effects_agree_with_the_chatgpt_policy() {
     table.sort_unstable();
     assert_eq!(policy, table);
 }
+
+#[test]
+fn authority_commit_check_matches_the_shared_fixture() {
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../../../fixtures/authority-commit-check.json"
+    ))
+    .expect("fixture");
+    let cases = fixture["cases"].as_array().expect("cases");
+    assert!(cases.len() > 60);
+    for case in cases {
+        let bytes = serde_json::to_vec(&case["request"]).expect("request");
+        let answer: Value = serde_json::from_slice(&inku_app_logic::saved_work(bytes)).unwrap();
+        assert_eq!(answer, case["result"], "{}", case["name"]);
+    }
+}

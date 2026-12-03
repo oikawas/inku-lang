@@ -62,13 +62,6 @@ _ORIGINS = frozenset({"stage1_generated", "user_authored_ddl"})
 _AUTHORITIES = frozenset(
     {"description_authoritative", "ddl_authoritative", "legacy_unknown"}
 )
-_INITIAL_PAIRS = frozenset(
-    {
-        ("stage1_generated", "description_authoritative"),
-        ("stage1_generated", "ddl_authoritative"),
-        ("user_authored_ddl", "ddl_authoritative"),
-    }
-)
 _DERIVATION_KINDS = frozenset(
     {
         "new",
@@ -544,27 +537,54 @@ def _validate_initial_context(
             )
 
 
+# The core owns the rule (`authority_commit_check`); the host keeps the error
+# wording. The compare of the expected revision with the stored one stays here.
+_COMMIT_REFUSALS = {
+    "initial_transition_invalid": "new candidate variation has an invalid initial transition",
+    "protocol_mismatch": "stored authority protocol mismatch",
+    "origin_immutable": "variation origin is immutable",
+    "description_authority_transition_invalid": "invalid description authority transition",
+    "ddl_authority_locked": "DDL authority cannot be unlocked",
+    "legacy_unknown_needs_decision": (
+        "legacy_unknown requires an author-approved compatibility decision"
+    ),
+    "stored_authority_unknown": "stored authority is unknown",
+}
+
+
+def _check_commit(
+    current: Mapping[str, Any] | None, commit: _Commit, create_if_missing: bool
+) -> str:
+    from ..saved_work import saved_work
+
+    answer = saved_work(
+        {
+            "action": "authority_commit_check",
+            "current": None
+            if current is None
+            else {
+                "protocol_version": current["protocol_version"],
+                "origin": current["origin"],
+                "authority": current["authority"],
+            },
+            "commit": {
+                "origin": commit.origin,
+                "authority": commit.authority,
+                "expected_revision": commit.expected_revision,
+            },
+            "create_if_missing": create_if_missing,
+        }
+    )
+    if answer.get("outcome") == "ok":
+        return answer["step"]
+    code = answer.get("code")
+    if answer.get("outcome") == "refused" and code in _COMMIT_REFUSALS:
+        raise VariationAuthorityAdapterError(_COMMIT_REFUSALS[code])
+    raise VariationAuthorityAdapterError(f"authority commit check failed: {answer!r}")
+
+
 def _transition_allowed(current: Mapping[str, Any], commit: _Commit) -> None:
-    if current["protocol_version"] != AUTHORITY_PROTOCOL:
-        raise VariationAuthorityAdapterError("stored authority protocol mismatch")
-    if current["origin"] != commit.origin:
-        raise VariationAuthorityAdapterError("variation origin is immutable")
-    before = current["authority"]
-    after = commit.authority
-    if before == "description_authoritative" and after in {
-        "description_authoritative",
-        "ddl_authoritative",
-    }:
-        return
-    if before == "ddl_authoritative":
-        if after != "ddl_authoritative":
-            raise VariationAuthorityAdapterError("DDL authority cannot be unlocked")
-        return
-    if before == "legacy_unknown":
-        raise VariationAuthorityAdapterError(
-            "legacy_unknown requires an author-approved compatibility decision"
-        )
-    raise VariationAuthorityAdapterError("stored authority is unknown")
+    _check_commit(current, commit, False)
 
 
 def _committed_result(commit: _Commit) -> dict[str, object]:
@@ -1482,13 +1502,7 @@ class VariationAuthorityStore:
             if current is None:
                 if not create_if_missing:
                     return _failed_result(commit, None)
-                if commit.expected_revision != "0" or (
-                    commit.origin,
-                    commit.authority,
-                ) not in _INITIAL_PAIRS:
-                    raise VariationAuthorityAdapterError(
-                        "new candidate variation has an invalid initial transition"
-                    )
+                _check_commit(None, commit, True)
                 resolved_context = (
                     authoring_context or VariationAuthoringContext()
                 )

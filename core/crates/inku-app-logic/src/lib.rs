@@ -7,6 +7,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use inku_pipeline::protocol::{ProtocolError, error_bytes};
 
+mod authority_commit;
 mod batch_lines;
 mod color_catalogs;
 mod description_groups;

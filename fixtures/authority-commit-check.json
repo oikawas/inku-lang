@@ -1,0 +1,1340 @@
+{
+ "comment": "Variation authority commit checks (K9 B1a). Expected results are written from the rule Server _transition_allowed and Android validateTransition shared before the core owned it. The revision compare stays with the host.",
+ "cases": [
+  {
+   "name": "first row stage1_generated description_authoritative revision 0",
+   "request": {
+    "action": "authority_commit_check",
+    "current": null,
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "description_authoritative",
+     "expected_revision": "0"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "ok",
+    "step": "create"
+   }
+  },
+  {
+   "name": "first row stage1_generated description_authoritative revision 3",
+   "request": {
+    "action": "authority_commit_check",
+    "current": null,
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "description_authoritative",
+     "expected_revision": "3"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "initial_transition_invalid"
+   }
+  },
+  {
+   "name": "no row stage1_generated description_authoritative not created",
+   "request": {
+    "action": "authority_commit_check",
+    "current": null,
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "description_authoritative",
+     "expected_revision": "0"
+    },
+    "create_if_missing": false
+   },
+   "result": {
+    "outcome": "ok",
+    "step": "no_row"
+   }
+  },
+  {
+   "name": "first row stage1_generated ddl_authoritative revision 0",
+   "request": {
+    "action": "authority_commit_check",
+    "current": null,
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "ddl_authoritative",
+     "expected_revision": "0"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "ok",
+    "step": "create"
+   }
+  },
+  {
+   "name": "first row stage1_generated ddl_authoritative revision 3",
+   "request": {
+    "action": "authority_commit_check",
+    "current": null,
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "ddl_authoritative",
+     "expected_revision": "3"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "initial_transition_invalid"
+   }
+  },
+  {
+   "name": "no row stage1_generated ddl_authoritative not created",
+   "request": {
+    "action": "authority_commit_check",
+    "current": null,
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "ddl_authoritative",
+     "expected_revision": "0"
+    },
+    "create_if_missing": false
+   },
+   "result": {
+    "outcome": "ok",
+    "step": "no_row"
+   }
+  },
+  {
+   "name": "first row stage1_generated legacy_unknown revision 0",
+   "request": {
+    "action": "authority_commit_check",
+    "current": null,
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "legacy_unknown",
+     "expected_revision": "0"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "initial_transition_invalid"
+   }
+  },
+  {
+   "name": "first row stage1_generated legacy_unknown revision 3",
+   "request": {
+    "action": "authority_commit_check",
+    "current": null,
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "legacy_unknown",
+     "expected_revision": "3"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "initial_transition_invalid"
+   }
+  },
+  {
+   "name": "no row stage1_generated legacy_unknown not created",
+   "request": {
+    "action": "authority_commit_check",
+    "current": null,
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "legacy_unknown",
+     "expected_revision": "0"
+    },
+    "create_if_missing": false
+   },
+   "result": {
+    "outcome": "ok",
+    "step": "no_row"
+   }
+  },
+  {
+   "name": "first row user_authored_ddl description_authoritative revision 0",
+   "request": {
+    "action": "authority_commit_check",
+    "current": null,
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "description_authoritative",
+     "expected_revision": "0"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "initial_transition_invalid"
+   }
+  },
+  {
+   "name": "first row user_authored_ddl description_authoritative revision 3",
+   "request": {
+    "action": "authority_commit_check",
+    "current": null,
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "description_authoritative",
+     "expected_revision": "3"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "initial_transition_invalid"
+   }
+  },
+  {
+   "name": "no row user_authored_ddl description_authoritative not created",
+   "request": {
+    "action": "authority_commit_check",
+    "current": null,
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "description_authoritative",
+     "expected_revision": "0"
+    },
+    "create_if_missing": false
+   },
+   "result": {
+    "outcome": "ok",
+    "step": "no_row"
+   }
+  },
+  {
+   "name": "first row user_authored_ddl ddl_authoritative revision 0",
+   "request": {
+    "action": "authority_commit_check",
+    "current": null,
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "ddl_authoritative",
+     "expected_revision": "0"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "ok",
+    "step": "create"
+   }
+  },
+  {
+   "name": "first row user_authored_ddl ddl_authoritative revision 3",
+   "request": {
+    "action": "authority_commit_check",
+    "current": null,
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "ddl_authoritative",
+     "expected_revision": "3"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "initial_transition_invalid"
+   }
+  },
+  {
+   "name": "no row user_authored_ddl ddl_authoritative not created",
+   "request": {
+    "action": "authority_commit_check",
+    "current": null,
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "ddl_authoritative",
+     "expected_revision": "0"
+    },
+    "create_if_missing": false
+   },
+   "result": {
+    "outcome": "ok",
+    "step": "no_row"
+   }
+  },
+  {
+   "name": "first row user_authored_ddl legacy_unknown revision 0",
+   "request": {
+    "action": "authority_commit_check",
+    "current": null,
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "legacy_unknown",
+     "expected_revision": "0"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "initial_transition_invalid"
+   }
+  },
+  {
+   "name": "first row user_authored_ddl legacy_unknown revision 3",
+   "request": {
+    "action": "authority_commit_check",
+    "current": null,
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "legacy_unknown",
+     "expected_revision": "3"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "initial_transition_invalid"
+   }
+  },
+  {
+   "name": "no row user_authored_ddl legacy_unknown not created",
+   "request": {
+    "action": "authority_commit_check",
+    "current": null,
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "legacy_unknown",
+     "expected_revision": "0"
+    },
+    "create_if_missing": false
+   },
+   "result": {
+    "outcome": "ok",
+    "step": "no_row"
+   }
+  },
+  {
+   "name": "stored stage1_generated/description_authoritative commit stage1_generated/description_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "description_authoritative"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "description_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "ok",
+    "step": "advance"
+   }
+  },
+  {
+   "name": "stored stage1_generated/ddl_authoritative commit stage1_generated/description_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "ddl_authoritative"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "description_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "ddl_authority_locked"
+   }
+  },
+  {
+   "name": "stored stage1_generated/legacy_unknown commit stage1_generated/description_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "legacy_unknown"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "description_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "legacy_unknown_needs_decision"
+   }
+  },
+  {
+   "name": "stored stage1_generated/unlocked_mystery commit stage1_generated/description_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "unlocked_mystery"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "description_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "stored_authority_unknown"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/description_authoritative commit stage1_generated/description_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "description_authoritative"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "description_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/ddl_authoritative commit stage1_generated/description_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "ddl_authoritative"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "description_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/legacy_unknown commit stage1_generated/description_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "legacy_unknown"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "description_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/unlocked_mystery commit stage1_generated/description_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "unlocked_mystery"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "description_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored stage1_generated/description_authoritative commit stage1_generated/ddl_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "description_authoritative"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "ddl_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "ok",
+    "step": "advance"
+   }
+  },
+  {
+   "name": "stored stage1_generated/ddl_authoritative commit stage1_generated/ddl_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "ddl_authoritative"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "ddl_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "ok",
+    "step": "advance"
+   }
+  },
+  {
+   "name": "stored stage1_generated/legacy_unknown commit stage1_generated/ddl_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "legacy_unknown"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "ddl_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "legacy_unknown_needs_decision"
+   }
+  },
+  {
+   "name": "stored stage1_generated/unlocked_mystery commit stage1_generated/ddl_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "unlocked_mystery"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "ddl_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "stored_authority_unknown"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/description_authoritative commit stage1_generated/ddl_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "description_authoritative"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "ddl_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/ddl_authoritative commit stage1_generated/ddl_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "ddl_authoritative"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "ddl_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/legacy_unknown commit stage1_generated/ddl_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "legacy_unknown"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "ddl_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/unlocked_mystery commit stage1_generated/ddl_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "unlocked_mystery"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "ddl_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored stage1_generated/description_authoritative commit stage1_generated/legacy_unknown",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "description_authoritative"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "legacy_unknown",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "description_authority_transition_invalid"
+   }
+  },
+  {
+   "name": "stored stage1_generated/ddl_authoritative commit stage1_generated/legacy_unknown",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "ddl_authoritative"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "legacy_unknown",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "ddl_authority_locked"
+   }
+  },
+  {
+   "name": "stored stage1_generated/legacy_unknown commit stage1_generated/legacy_unknown",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "legacy_unknown"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "legacy_unknown",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "legacy_unknown_needs_decision"
+   }
+  },
+  {
+   "name": "stored stage1_generated/unlocked_mystery commit stage1_generated/legacy_unknown",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "unlocked_mystery"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "legacy_unknown",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "stored_authority_unknown"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/description_authoritative commit stage1_generated/legacy_unknown",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "description_authoritative"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "legacy_unknown",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/ddl_authoritative commit stage1_generated/legacy_unknown",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "ddl_authoritative"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "legacy_unknown",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/legacy_unknown commit stage1_generated/legacy_unknown",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "legacy_unknown"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "legacy_unknown",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/unlocked_mystery commit stage1_generated/legacy_unknown",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "unlocked_mystery"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "legacy_unknown",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored stage1_generated/description_authoritative commit user_authored_ddl/description_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "description_authoritative"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "description_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored stage1_generated/ddl_authoritative commit user_authored_ddl/description_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "ddl_authoritative"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "description_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored stage1_generated/legacy_unknown commit user_authored_ddl/description_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "legacy_unknown"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "description_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored stage1_generated/unlocked_mystery commit user_authored_ddl/description_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "unlocked_mystery"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "description_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/description_authoritative commit user_authored_ddl/description_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "description_authoritative"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "description_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "ok",
+    "step": "advance"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/ddl_authoritative commit user_authored_ddl/description_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "ddl_authoritative"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "description_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "ddl_authority_locked"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/legacy_unknown commit user_authored_ddl/description_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "legacy_unknown"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "description_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "legacy_unknown_needs_decision"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/unlocked_mystery commit user_authored_ddl/description_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "unlocked_mystery"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "description_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "stored_authority_unknown"
+   }
+  },
+  {
+   "name": "stored stage1_generated/description_authoritative commit user_authored_ddl/ddl_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "description_authoritative"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "ddl_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored stage1_generated/ddl_authoritative commit user_authored_ddl/ddl_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "ddl_authoritative"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "ddl_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored stage1_generated/legacy_unknown commit user_authored_ddl/ddl_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "legacy_unknown"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "ddl_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored stage1_generated/unlocked_mystery commit user_authored_ddl/ddl_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "unlocked_mystery"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "ddl_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/description_authoritative commit user_authored_ddl/ddl_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "description_authoritative"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "ddl_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "ok",
+    "step": "advance"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/ddl_authoritative commit user_authored_ddl/ddl_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "ddl_authoritative"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "ddl_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "ok",
+    "step": "advance"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/legacy_unknown commit user_authored_ddl/ddl_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "legacy_unknown"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "ddl_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "legacy_unknown_needs_decision"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/unlocked_mystery commit user_authored_ddl/ddl_authoritative",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "unlocked_mystery"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "ddl_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "stored_authority_unknown"
+   }
+  },
+  {
+   "name": "stored stage1_generated/description_authoritative commit user_authored_ddl/legacy_unknown",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "description_authoritative"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "legacy_unknown",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored stage1_generated/ddl_authoritative commit user_authored_ddl/legacy_unknown",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "ddl_authoritative"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "legacy_unknown",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored stage1_generated/legacy_unknown commit user_authored_ddl/legacy_unknown",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "legacy_unknown"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "legacy_unknown",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored stage1_generated/unlocked_mystery commit user_authored_ddl/legacy_unknown",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "stage1_generated",
+     "authority": "unlocked_mystery"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "legacy_unknown",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "origin_immutable"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/description_authoritative commit user_authored_ddl/legacy_unknown",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "description_authoritative"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "legacy_unknown",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "description_authority_transition_invalid"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/ddl_authoritative commit user_authored_ddl/legacy_unknown",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "ddl_authoritative"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "legacy_unknown",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "ddl_authority_locked"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/legacy_unknown commit user_authored_ddl/legacy_unknown",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "legacy_unknown"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "legacy_unknown",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "legacy_unknown_needs_decision"
+   }
+  },
+  {
+   "name": "stored user_authored_ddl/unlocked_mystery commit user_authored_ddl/legacy_unknown",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v1",
+     "origin": "user_authored_ddl",
+     "authority": "unlocked_mystery"
+    },
+    "commit": {
+     "origin": "user_authored_ddl",
+     "authority": "legacy_unknown",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "stored_authority_unknown"
+   }
+  },
+  {
+   "name": "protocol mismatch",
+   "request": {
+    "action": "authority_commit_check",
+    "current": {
+     "protocol_version": "inku.variation-authority.v0",
+     "origin": "stage1_generated",
+     "authority": "description_authoritative"
+    },
+    "commit": {
+     "origin": "stage1_generated",
+     "authority": "description_authoritative",
+     "expected_revision": "1"
+    },
+    "create_if_missing": true
+   },
+   "result": {
+    "outcome": "refused",
+    "code": "protocol_mismatch"
+   }
+  }
+ ]
+}

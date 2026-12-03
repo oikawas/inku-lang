@@ -13,6 +13,7 @@
 //! | `render_request` | the request `render_saved` redraws a saved work with |
 //! | `export_refinement` | the work pack `refinement` record of a saved work |
 //! | `import_work` | the history columns, context and variation of an imported work; with the host's `color_maps`, an empty `render_color_map` from the work's catalog; a work with no recorded route but a `description_ddl` (or a `config.description_ddl` flag object) is `read_and_draw` (the same rule as the `upgrade` fill) |
+//! | `authority_commit_check` | whether a host may write a variation authority commit: the stored row and the commit's origin, authority and expected revision in, `{outcome:ok, step}` or `{outcome:refused, code}` out (the revision compare stays the host's) |
 //! | `history_id_search` | whether a search term is matched against work IDs |
 //! | `pipeline_defaults` | the shipping defaults of the retry budgets, limits and sizes (`inku_app_logic::shipping_defaults`) |
 //! | `normalize_limits` | the render limits rounded (`mode` `round`) or refused (`refuse`) |
@@ -222,6 +223,7 @@ fn dispatch(input: &[u8]) -> Check<Value> {
             let envelope: Value = serde_json::from_slice(&output).map_err(|_| invalid("output"))?;
             Ok(json!({"outcome":"ok","envelope":envelope,"svg":svg}))
         }
+        "authority_commit_check" => crate::authority_commit::answer(&request).map_err(invalid),
         "edit_decision" => crate::edit_decision::answer(&request).map_err(invalid),
         "pipeline_view" => {
             let raw = request.get("snapshot").ok_or_else(|| invalid("snapshot"))?;

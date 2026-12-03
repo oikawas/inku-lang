@@ -257,6 +257,7 @@ func runWorkEditChecks(nativeFixtureURL: URL? = nil) async throws {
           try await database.list().count == count, try await database.work(id: parent.id) == parent else {
         throw CheckFailure.message("Late saved-edit completion changed the workspace or saved a child")
     }
+    try await checkReadAndDrawEditRoute()
     print("Work edit passed: reopened saved description child; current plugin preferences, preserved parent configuration and pinned drawing models; fresh sketch on and omitted sketch off; locked source refusal; cancellation drains with no late child or workspace change. Mock transport + real Rust core only.")
 }
 
@@ -316,4 +317,34 @@ private actor WorkEditProvider: ProviderTransport {
         return ExactJSON.object(["tag": .string(isSketch ? "sketch_generated" : "normalized_ddl_generated"),
             "identity": action["identity"], "response": .string(body), "elapsed_ms": .string("1")]).data
     }
+}
+
+/// Failure: a saved description work edited by "read and draw" was recorded as `stages` (the child row lacked the draw options).
+@MainActor private func checkReadAndDrawEditRoute() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-work-edit-route-" + UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    for composed in [false, true] {
+        let provider = ReadAndDrawCheckProvider(composed: composed)
+        let app = AppModel(databaseURL: folder.appendingPathComponent("\(composed).sqlite"), transport: provider)
+        await app.initialize()
+        let model = ProviderModelSettings(id: "fixture", purposes: ["llm", "vision"])
+        let service = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid")!, requiresAPIKey: false, models: [model])
+        try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "fixture:fixture", stage2Model: "fixture:fixture")))
+        app.selectNextDrawingModel("fixture:fixture")
+        app.inputMode = "description"; app.descriptionText = "紫の にほへる妹 人妻ゆゑに"; app.language = "ja"; app.seedText = "42"
+        app.descriptionComposition = composed
+        await app.generate()
+        guard app.errorText == nil, let parent = app.selectedWork, parent.drawRoute == "read_and_draw" else {
+            throw CheckFailure.message("Read-and-draw edit parent did not draw: \(app.errorText ?? app.status)")
+        }
+        let edit = WorkEditModel(work: parent, mode: .description)
+        await edit.initialize(app: app)
+        edit.draftText = "紫の にほへる妹 人妻ゆゑに 野守は見ずや"
+        guard await edit.draw(app: app), let child = edit.result, child.id != parent.id,
+              child.drawRoute == "read_and_draw", child.compositionRequested == (composed ? "1" : "0") else {
+            throw CheckFailure.message("Read-and-draw edit child did not record its route: \(edit.errorText ?? app.errorText ?? app.status)")
+        }
+    }
+    print("Work edit route: a read-and-draw edit records read_and_draw with the chosen composition (on and off); fake provider, no sends.")
 }

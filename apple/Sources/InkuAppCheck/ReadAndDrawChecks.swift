@@ -154,7 +154,7 @@ import InkuUI
     }
 }
 
-private actor ReadAndDrawCheckProvider: ProviderTransport {
+actor ReadAndDrawCheckProvider: ProviderTransport {
     let composed: Bool
     private(set) var actions: [ExactJSON] = []
     init(composed: Bool) { self.composed = composed }

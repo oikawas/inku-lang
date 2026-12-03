@@ -193,28 +193,21 @@ def api_notice_text(
         raise HTTPException(status_code=404, detail="Notice not found") from None
 
 
-@router.get("/api/models", response_model=ModelSettingsResponse, summary="Get model settings for the caller")
-def api_models(actor: dict = Depends(_current_user)) -> ModelSettingsResponse:
-    """Return the model catalogs offered to the signed-in caller and the caller's model settings.
+def _chatgpt_offered_models(actor: dict, settings: dict):
+    """Return (available, profile_id, generation, offered) for the caller's Sign in with ChatGPT.
 
-    The drawing (llm) and vision catalogs are returned. When the caller is signed in with
-    ChatGPT, its group comes first in both, listing the published models for each purpose,
-    with its labels in both languages and its abbreviation from the shared core. Requires a
-    signed-in user; responds 401 when there is no valid session.
+    `offered` maps "llm" and "vision" to the published, enabled models the shared core offers
+    for that purpose, or is None when the caller has no usable sign-in publication.
     """
-    settings = _db.get_model_settings()
-    developer_mode = _env_flag("INKU_DEVELOPER_MODE")
-    drawing = model_provider_catalog(settings, include_disabled=False, include_developer=developer_mode, purpose="llm")
-    vision = model_provider_catalog(settings, include_disabled=False, include_developer=developer_mode, purpose="vision")
-    profile_id = generation = None
-    chatgpt_available = False
     from ...chatgpt_runtime import check_owner
     from ...chatgpt_provider import pin
     from ...chatgpt_models import saved_publication
     from ...chatgpt_store import ChatGPTError
     try:
         check_owner(actor["id"])
-        chatgpt_available = True
+    except (ChatGPTError, ValueError, KeyError):
+        return False, None, None, None
+    try:
         profile_id, generation = pin(actor["id"])
         models = [model for model in saved_publication(actor["id"], profile_id, generation)["models"] if model["enabled"]]
         from ...model_settings import routing_context
@@ -230,13 +223,30 @@ def api_models(actor: dict = Depends(_current_user)) -> ModelSettingsResponse:
                                     effect="generate_normalized_ddl", user_settings=actor.get("model_settings") or {},
                                     sign_in=sign_in, language="en")
             choices[purpose] = {row["id"] for row in response["groups"].get("chatgpt", {}).get("models", []) if row["offered"]}
-        drawing, vision = (
-            sign_in_provider_groups(target, [{"service": "chatgpt",
-                                              "models": [model for model in models if model["id"] in choices[purpose]]}])
-            for purpose, target in (("llm", drawing), ("vision", vision))
-        )
     except (ChatGPTError, ValueError, KeyError):
-        profile_id = generation = None
+        return True, None, None, None
+    return True, profile_id, generation, {purpose: [model for model in models if model["id"] in choices[purpose]]
+                                          for purpose in ("llm", "vision")}
+
+
+@router.get("/api/models", response_model=ModelSettingsResponse, summary="Get model settings for the caller")
+def api_models(actor: dict = Depends(_current_user)) -> ModelSettingsResponse:
+    """Return the model catalogs offered to the signed-in caller and the caller's model settings.
+
+    The drawing (llm) and vision catalogs are returned. When the caller is signed in with
+    ChatGPT, its group comes first in both, listing the published models for each purpose,
+    with its labels in both languages and its abbreviation from the shared core. Requires a
+    signed-in user; responds 401 when there is no valid session.
+    """
+    settings = _db.get_model_settings()
+    developer_mode = _env_flag("INKU_DEVELOPER_MODE")
+    base_llm = model_provider_catalog(settings, include_disabled=False, include_developer=developer_mode, purpose="llm")
+    vision = model_provider_catalog(settings, include_disabled=False, include_developer=developer_mode, purpose="vision")
+    drawing = base_llm
+    chatgpt_available, profile_id, generation, offered = _chatgpt_offered_models(actor, settings)
+    if offered is not None:
+        drawing, vision = (sign_in_provider_groups(target, [{"service": "chatgpt", "models": offered[purpose]}])
+                           for purpose, target in (("llm", drawing), ("vision", vision)))
     key_status = public_model_settings(settings, include_developer=developer_mode)["providers"]
     def with_key_status(groups):
         return [{**group, "api_key_set": bool(key_status.get(group["id"], {}).get("api_key_set", False))}
@@ -244,12 +254,8 @@ def api_models(actor: dict = Depends(_current_user)) -> ModelSettingsResponse:
     return ModelSettingsResponse(
         drawing_catalog=with_key_status(drawing), chatgpt_profile_id=profile_id, chatgpt_generation=generation,
         chatgpt_plan_available=chatgpt_available,
-        catalog=with_key_status(model_provider_catalog(
-            settings, include_disabled=False, include_developer=developer_mode, purpose="llm"
-        )),
-        llm_catalog=with_key_status(model_provider_catalog(
-            settings, include_disabled=False, include_developer=developer_mode, purpose="llm"
-        )),
+        catalog=with_key_status(base_llm),
+        llm_catalog=with_key_status(base_llm),
         vision_catalog=with_key_status(vision),
         settings={"model_settings": actor.get("model_settings") or {}, "model_defaults": default_user_model_settings()},
     )
@@ -285,12 +291,17 @@ def api_model_references(body: ModelReferencesRequest, actor: dict = Depends(_cu
     clean = normalize_model_settings(_db.get_model_settings())
     groups = [{"id": provider["id"], "label": provider["label"], "active": provider["active"],
                "models": provider["models"]} for provider in clean["providers"].values()]
-    offered = api_models(actor)
-    chatgpt_groups = [group for group in [*(offered.drawing_catalog or []), *(offered.vision_catalog or [])]
-                      if group.get("id") == "chatgpt"]
-    if chatgpt_groups:
-        models = {model["id"]: model for group in chatgpt_groups for model in group["models"]}
-        groups.append({**chatgpt_groups[0], "models": list(models.values())})
+    settings = _db.get_model_settings()
+    _available, _profile_id, _generation, offered = _chatgpt_offered_models(actor, settings)
+    if offered is not None:
+        key_status = public_model_settings(settings, include_developer=_env_flag("INKU_DEVELOPER_MODE"))["providers"]
+        api_key_set = bool(key_status.get("chatgpt", {}).get("api_key_set", False))
+        chatgpt_groups = [group for purpose in ("llm", "vision")
+                          for group in sign_in_provider_groups([], [{"service": "chatgpt", "models": offered[purpose]}])
+                          if group.get("id") == "chatgpt"]
+        if chatgpt_groups:
+            models = {model["id"]: model for group in chatgpt_groups for model in group["models"]}
+            groups.append({**chatgpt_groups[0], "api_key_set": api_key_set, "models": list(models.values())})
     providers = {group["id"]: group for group in groups}
     language = {"language": body.language} if body.language else {}
     results = core_catalog("reference_batch", providers=providers,

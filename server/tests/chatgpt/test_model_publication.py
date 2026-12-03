@@ -95,6 +95,13 @@ def test_personal_publication_routes_offer_only_saved_models_and_reject_stale_or
         drawing = public.api_models(actor)
         assert [entry["id"] for entry in drawing.drawing_catalog[0]["models"]] == ["luna"]
         assert [entry["id"] for entry in drawing.vision_catalog[0]["models"]] == ["luna"]
+        refs = public.api_model_references(public.ModelReferencesRequest(language="ja", queries=[
+            public.ModelReferenceQuery(action="qualify_ref", provider="chatgpt", ref="luna"),
+            public.ModelReferenceQuery(action="split_ref", ref="luna"),
+            public.ModelReferenceQuery(action="resolve_display", ref="chatgpt:luna")]), actor)
+        assert refs.results[0]["ref"] == "chatgpt:luna"
+        assert (refs.results[2]["provider_label"], refs.results[2]["provider_abbreviation"], refs.results[2]["display_name"]) == (
+            "ChatGPT でサインイン", "SIWC", "SIWC / luna")
         assert all(provider["id"] != "chatgpt" for provider in drawing.catalog + drawing.llm_catalog)
         assert "chatgpt" not in shared_settings["providers"]
         assert offered("owner", "luna") and not offered("owner", "other")

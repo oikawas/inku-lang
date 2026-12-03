@@ -164,19 +164,26 @@ fn sign_in_state(
     }
 }
 
-fn send_target(request: &Value, inspection_ignores_publication: bool) -> Value {
-    let (purpose, plan_allowed) = match operation(request) {
-        Ok(v) => v,
-        Err(e) => return refused(e),
-    };
+/// What one request fixes for every model it asks about: built once, then
+/// borrowed by each per-model decision.
+struct Route {
+    purpose: &'static str,
+    plan_allowed: bool,
+    providers: Value,
+    settings: Value,
+    fallback: String,
+    fallback_model: String,
+    builtin: Vec<Value>,
+    groups: std::cell::RefCell<std::collections::HashMap<(String, &'static str), Vec<Value>>>,
+}
+
+fn route(request: &Value) -> Result<Route, Value> {
+    let (purpose, plan_allowed) = operation(request).map_err(refused)?;
     let stage = match request["stage"].as_str() {
         Some(stage @ ("stage1" | "stage2" | "vision")) => stage,
-        _ => return refused("invalid_stage"),
+        _ => return Err(refused("invalid_stage")),
     };
-    let providers = match providers(request) {
-        Ok(v) => v,
-        Err(e) => return refused(e),
-    };
+    let providers = providers(request).map_err(refused)?;
     if !request["keys"].is_object()
         || request["keys"]
             .as_object()
@@ -184,11 +191,11 @@ fn send_target(request: &Value, inspection_ignores_publication: bool) -> Value {
             .values()
             .any(|v| !v.is_boolean())
     {
-        return refused("invalid_keys");
+        return Err(refused("invalid_keys"));
     }
     let user = &request["user_settings"];
     if !user.is_null() && !user.is_object() {
-        return refused("invalid_user_settings");
+        return Err(refused("invalid_user_settings"));
     }
     let defaults = user_defaults();
     let provider_key = format!("{stage}_provider");
@@ -197,22 +204,78 @@ fn send_target(request: &Value, inspection_ignores_publication: bool) -> Value {
         .as_str()
         .filter(|s| !s.is_empty())
         .or_else(|| defaults[&provider_key].as_str())
-        .unwrap_or("");
+        .unwrap_or("")
+        .to_owned();
     let fallback_model = user[&model_key]
         .as_str()
         .filter(|s| !s.is_empty())
         .or_else(|| defaults[&model_key].as_str())
-        .unwrap_or("");
+        .unwrap_or("")
+        .to_owned();
+    let builtin = provider_definitions("server")
+        .into_iter()
+        .chain(provider_definitions(
+            request["host"].as_str().unwrap_or("server"),
+        ))
+        .collect();
+    let settings = json!({"providers":providers});
+    Ok(Route {
+        purpose,
+        plan_allowed,
+        providers,
+        settings,
+        fallback,
+        fallback_model,
+        builtin,
+        groups: Default::default(),
+    })
+}
+
+impl Route {
+    fn groups(&self, provider: &str, purpose: &'static str) -> Vec<Value> {
+        self.groups
+            .borrow_mut()
+            .entry((provider.to_owned(), purpose))
+            .or_insert_with(|| {
+                provider_catalog(&self.settings, &json!([provider]), false, true, purpose)
+            })
+            .clone()
+    }
+}
+
+fn send_target(request: &Value, inspection_ignores_publication: bool) -> Value {
+    let route = match route(request) {
+        Ok(route) => route,
+        Err(refusal) => return refusal,
+    };
     let reference = match request.get("ref") {
-        None | Some(Value::Null) => fallback_model,
-        Some(Value::String(s)) if s.is_empty() => fallback_model,
+        None | Some(Value::Null) => route.fallback_model.as_str(),
+        Some(Value::String(s)) if s.is_empty() => route.fallback_model.as_str(),
         Some(Value::String(s)) => s,
         _ => return refused("invalid_ref"),
     };
+    send_target_with(request, &route, reference, inspection_ignores_publication)
+}
+
+fn send_target_with(
+    request: &Value,
+    route: &Route,
+    reference: &str,
+    inspection_ignores_publication: bool,
+) -> Value {
+    let Route {
+        purpose,
+        plan_allowed,
+        providers,
+        fallback,
+        fallback_model,
+        ..
+    } = route;
+    let (purpose, plan_allowed) = (*purpose, *plan_allowed);
     if reference == "chatgpt" || reference == "chatgpt:" {
         return json!({"provider":"chatgpt","model":"","purpose":purpose,"offered":false,"available":false,"reason":"provider_selection_required","connection":null});
     }
-    let resolved = resolve_ref(reference, &providers, fallback, fallback_model);
+    let resolved = resolve_ref(reference, providers, fallback, fallback_model);
     let provider = resolved["provider"].as_str().unwrap_or("");
     let model = resolved["model"].as_str().unwrap_or("");
     if provider.is_empty() || model.is_empty() {
@@ -224,15 +287,9 @@ fn send_target(request: &Value, inspection_ignores_publication: bool) -> Value {
         return json!({"provider":provider,"model":model,"purpose":purpose,"offered":offered,"available":reason.is_none(),"reason":reason,"connection":connection});
     }
     let row = &providers[provider];
-    let builtin = provider_definitions("server")
-        .into_iter()
-        .chain(provider_definitions(
-            request["host"].as_str().unwrap_or("server"),
-        ))
-        .find(|p| p["id"] == provider);
-    let fallback_definition = builtin
-        .as_ref()
-        .or_else(|| retired_providers().iter().find(|p| p["id"] == provider));
+    let builtin = route.builtin.iter().find(|p| p["id"] == provider);
+    let fallback_definition =
+        builtin.or_else(|| retired_providers().iter().find(|p| p["id"] == provider));
     if !row.is_object() && fallback_definition.is_none() {
         return json!({"provider":provider,"model":model,"purpose":purpose,"offered":false,"available":false,"reason":"provider_not_found","connection":null});
     }
@@ -260,8 +317,7 @@ fn send_target(request: &Value, inspection_ignores_publication: bool) -> Value {
         "api_profile":kind, "base_url":if allowed_url {json!(base)} else {Value::Null}, "requires_api_key":requires_key,
         "rate_limits":provider_settings::limits(&row["rate_limits"], provider),
         "max_concurrency":definition["max_concurrency"].as_u64().unwrap_or(0)});
-    let settings = json!({"providers":providers});
-    let groups = provider_catalog(&settings, &json!([provider]), false, true, purpose);
+    let groups = route.groups(provider, purpose);
     let offered_for_purpose = |groups: &[Value]| {
         groups
             .iter()
@@ -270,14 +326,7 @@ fn send_target(request: &Value, inspection_ignores_publication: bool) -> Value {
     };
     let camera_requires_llm = request["host"] == "android" && request["operation"] == "camera";
     let offered = offered_for_purpose(&groups)
-        && (!camera_requires_llm
-            || offered_for_purpose(&provider_catalog(
-                &settings,
-                &json!([provider]),
-                false,
-                true,
-                "llm",
-            )));
+        && (!camera_requires_llm || offered_for_purpose(&route.groups(provider, "llm")));
     let reason = if !row.is_object() || row["active"] == false {
         Some("provider_not_found")
     } else if !offered
@@ -327,6 +376,10 @@ fn model_choices(request: &Value) -> Value {
     if !request["user_settings"].is_null() && !request["user_settings"].is_object() {
         return refused("invalid_user_settings");
     }
+    let route = match route(request) {
+        Ok(route) => route,
+        Err(refusal) => return refusal,
+    };
     let order: Vec<&str> = providers
         .as_object()
         .unwrap()
@@ -352,9 +405,7 @@ fn model_choices(request: &Value) -> Value {
             if model_id.is_empty() {
                 continue;
             }
-            let mut query = request.clone();
-            query["ref"] = json!(format!("{id}:{model_id}"));
-            let target = send_target(&query, false);
+            let target = send_target_with(request, &route, &format!("{id}:{model_id}"), false);
             let blocked = model["selection"]["unselectable"] == true;
             let reason = if blocked {
                 json!("model_unselectable")
@@ -375,9 +426,7 @@ fn model_choices(request: &Value) -> Value {
             let Some(id) = model["id"].as_str().filter(|id| !id.is_empty()) else {
                 continue;
             };
-            let mut query = request.clone();
-            query["ref"] = json!(format!("chatgpt:{id}"));
-            let target = send_target(&query, false);
+            let target = send_target_with(request, &route, &format!("chatgpt:{id}"), false);
             models.push(json!({"id":id,"label":id,"ref":format!("chatgpt:{id}"),"offered":target["offered"],"available":target["available"],"reason":target["reason"]}));
         }
         groups.insert("chatgpt".into(), json!({"id":"chatgpt","label":sign_in::label(sign_in::chatgpt(), language),"models":models}));

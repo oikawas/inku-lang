@@ -1,21 +1,37 @@
 import Foundation
+import InkuCore
 
 /// Presentation vocabulary shared with web/src/lib/draw-route.ts and sketch.ts.
 enum DrawPresentation {
     struct Step { let label: String; let kind: String }
+    /// The steps' ids and kinds come from the core (`saved_work` `draw_flow`), remembered per combination because the
+    /// view body asks on every pass; the wording per id stays here.
+    private static let wording: [String: (ja: String, en: String)] = [
+        "description": ("記述", "Description"), "sketch": ("写生", "Sketch from life"), "fill": ("型を埋める", "Fill the plan"),
+        "composition": ("構図と法則", "Composition and laws"), "colors": ("配色", "Colors"), "write": ("書く", "Writing"),
+        "review": ("見比べ", "Review"), "picture": ("画", "Picture"),
+    ]
+    nonisolated(unsafe) private static var remembered: [String: [(id: String, kind: String)]] = [:]
+    private static let lock = NSLock()
+
+    private static func coreFlow(route: String, sketch: Bool, composition: Bool) -> [(id: String, kind: String)] {
+        let key = "\(route)|\(sketch)|\(composition)"
+        lock.lock(); defer { lock.unlock() }
+        if let known = remembered[key] { return known }
+        let request: [String: Any] = ["action": "draw_flow", "route": route, "sketch": sketch, "composition": composition]
+        guard let data = try? JSONSerialization.data(withJSONObject: request),
+              let answer = try? JSONSerialization.jsonObject(with: InkuCore.savedWork(data)) as? [String: Any],
+              answer["outcome"] as? String == "ok", let rows = answer["steps"] as? [[String]] else { return [] }
+        let steps = rows.compactMap { $0.count == 2 ? (id: $0[0], kind: $0[1]) : nil }
+        remembered[key] = steps
+        return steps
+    }
+
     static func flow(route: String, sketch: Bool, composition: Bool, japanese: Bool) -> [Step] {
-        func step(_ ja: String, _ en: String, _ kind: String) -> Step { Step(label: japanese ? ja : en, kind: kind) }
-        var result = [step("記述", "Description", "end")]
-        if sketch { result.append(step("写生", "Sketch from life", "switch")) }
-        if route == "stages" {
-            result += [step("型を埋める", "Fill the plan", "fixed"), step("構図と法則", "Composition and laws", "fixed"), step("配色", "Colors", "fixed")]
-        } else {
-            if composition { result.append(step("構図と法則", "Composition and laws", "switch")) }
-            result += [step("書く", "Writing", "fixed"), step("見比べ", "Review", "fixed")]
-            if composition { result.append(step("配色", "Colors", "switch")) }
+        coreFlow(route: route, sketch: sketch, composition: composition).map { row in
+            let words = wording[row.id]
+            return Step(label: words.map { japanese ? $0.ja : $0.en } ?? row.id, kind: row.kind)
         }
-        result.append(step("画", "Picture", "end"))
-        return result
     }
     static func readingNote(_ state: String?, japanese: Bool) -> String {
         let pair: (String, String)

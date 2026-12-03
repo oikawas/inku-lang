@@ -22,13 +22,23 @@ public struct PreparedImageInput: Sendable {
 }
 
 public enum ImageInput {
-    public static let maximumRawBytes = 32 * 1024 * 1024
+    /// The upload limit and accepted formats come from the core's `image_input_policy` (`upload_max_bytes`,
+    /// `upload_formats`); only the format-name to UTType table is the host's.
+    private struct UploadPolicy: Sendable { let maximumBytes: Int; let types: Set<String> }
+    private static let upload: UploadPolicy = {
+        let policy = (try? JSONSerialization.jsonObject(with: Data(InkuCore.imageInputPolicy().utf8))) as? [String: Any] ?? [:]
+        let known: [String: UTType] = ["JPEG": .jpeg, "PNG": .png, "GIF": .gif, "TIFF": .tiff]
+        return UploadPolicy(maximumBytes: policy["upload_max_bytes"] as? Int ?? 0,
+                            types: Set((policy["upload_formats"] as? [String] ?? []).compactMap { known[$0]?.identifier }))
+    }()
+    public static var maximumRawBytes: Int { upload.maximumBytes }
+    private static var acceptedTypes: Set<String> { upload.types }
     public static func prepare(_ raw: Data) throws -> PreparedImageInput {
         guard !raw.isEmpty else { throw HostError("image_invalid") }
         guard raw.count <= maximumRawBytes else { throw HostError("image_too_large") }
         guard let source = CGImageSourceCreateWithData(raw as CFData, nil),
               let type = CGImageSourceGetType(source) as String?,
-              [UTType.jpeg.identifier, UTType.png.identifier, UTType.gif.identifier, UTType.tiff.identifier].contains(type),
+              acceptedTypes.contains(type),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let rawWidth = properties[kCGImagePropertyPixelWidth] as? Int,
               let rawHeight = properties[kCGImagePropertyPixelHeight] as? Int,

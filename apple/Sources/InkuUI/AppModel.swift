@@ -3191,11 +3191,16 @@ public final class AppModel {
         if (error as? HostError)?.code == "touch_change_unavailable" {
             return display.localized("この作品のてざわりを替えられません。")
         }
-        if (error as? HostError)?.code == "svg_too_large" {
+        if ["svg_too_large", "svg_output_too_large"].contains((error as? HostError)?.code ?? "") {
             if let limit = (error as? HostError)?.svgLimitMiB {
                 return DrawingFailureMessage.svgLimitText(limit, language: display.preferences.language)
             }
             return display.localized("生成SVGが設定した容量の上限を超えました。設定→制限値で上限を変更できます。")
+        }
+        if let code = (error as? HostError)?.code,
+           ["resource_authority", "performance_stopped", "invalid_score", "mark_too_large", "output_too_large",
+            "non_finite_value", "invalid_saved_performance", "internal_invariant", "invalid_svg_limit"].contains(code) {
+            return display.webCopy("renderRefusalReason." + code, code)
         }
         return error.localizedDescription
     }

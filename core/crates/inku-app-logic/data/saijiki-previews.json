@@ -144,8 +144,8 @@
     "seed": 6902696091315713
   },
   "エッチング": {
-    "example_ja": "エッチングの線を引く",
-    "example_en": "Draw an etching line",
+    "example_ja": "エッチングの点描の大きな四角を置く。",
+    "example_en": "Place a large etching stipple square.",
     "view": "crop",
     "seed": 6902696091315714
   },
@@ -270,26 +270,26 @@
     "seed": 6902696091315734
   },
   "左端": {
-    "example_ja": "左端に線を置く",
-    "example_en": "Place a line at the left edge",
+    "example_ja": "左端に大きな円を置く。",
+    "example_en": "Place a large circle at the left edge.",
     "view": "page",
     "seed": 6902696091315735
   },
   "右端": {
-    "example_ja": "右端に線を置く",
-    "example_en": "Place a line at the right edge",
+    "example_ja": "右端に大きな円を置く。",
+    "example_en": "Place a large circle at the right edge.",
     "view": "page",
     "seed": 6902696091315736
   },
   "上端": {
-    "example_ja": "上端に線を引く",
-    "example_en": "Draw a line at the top edge",
+    "example_ja": "上端に大きな円を置く。",
+    "example_en": "Place a large circle at the top edge.",
     "view": "page",
     "seed": 6902696091315737
   },
   "下端": {
-    "example_ja": "下端に線を引く",
-    "example_en": "Draw a line at the bottom edge",
+    "example_ja": "下端に大きな円を置く。",
+    "example_en": "Place a large circle at the bottom edge.",
     "view": "page",
     "seed": 6902696091315738
   },
@@ -324,14 +324,14 @@
     "seed": 6902696091315743
   },
   "埋める": {
-    "example_ja": "円を三つの赤い点で埋める。",
-    "example_en": "Fill a circle with three red points.",
+    "example_ja": "画面の横0.5、縦0.5の位置に、空の大きな円を置く。画面の横0.5、縦0.5の位置に、大きな円を20個の小さな赤い円で埋める。",
+    "example_en": "Place a large empty circle at horizontal 0.5, vertical 0.5. Fill a large circle at horizontal 0.5, vertical 0.5 with 20 small red circles.",
     "view": "crop",
     "seed": 6902696091315744
   },
   "散らす": {
-    "example_ja": "黒い点を散らす",
-    "example_en": "Scatter black points",
+    "example_ja": "大きな黒い円を散らす。",
+    "example_en": "Scatter large black circles.",
     "view": "crop",
     "seed": 6902696091315745
   },
@@ -360,14 +360,14 @@
     "seed": 6902696091315749
   },
   "全幅": {
-    "example_ja": "全幅の線を引く。",
-    "example_en": "Draw a full-width line.",
+    "example_ja": "画面の横0.5、縦0.25の位置に、ペンの全幅のごく太い線を引く。画面の横0.5、縦0.75の位置に、ペンの半幅のごく太い線を引く。",
+    "example_en": "Draw a very thick full-width pen line at horizontal 0.5, vertical 0.25. Draw a very thick half-width pen line at horizontal 0.5, vertical 0.75.",
     "view": "crop",
     "seed": 6902696091315750
   },
   "半幅": {
-    "example_ja": "半幅の線を引く。",
-    "example_en": "Draw a half-width line.",
+    "example_ja": "画面の横0.5、縦0.25の位置に、ペンの全幅のごく太い線を引く。画面の横0.5、縦0.75の位置に、ペンの半幅のごく太い線を引く。",
+    "example_en": "Draw a very thick full-width pen line at horizontal 0.5, vertical 0.25. Draw a very thick half-width pen line at horizontal 0.5, vertical 0.75.",
     "view": "crop",
     "seed": 6902696091315751
   },
@@ -438,8 +438,8 @@
     "seed": 6902696091315762
   },
   "鏡写し": {
-    "example_ja": "上に斜めの小さな赤い弧を置く。下に前の形と鏡写しの青い弧を置く。",
-    "example_en": "Place a small diagonal red arc at top. Place a blue arc at bottom, mirrored with the previous shape.",
+    "example_ja": "上に斜めの大きな赤い三角を置く。下に前の形と鏡写しの青い大きな三角を置く。",
+    "example_en": "Place a large diagonal red triangle at top. Place a large blue triangle at bottom, mirrored with the previous shape.",
     "view": "crop",
     "seed": 6902696091315763
   },
@@ -570,32 +570,32 @@
     "seed": 6902696091315784
   },
   "ごく小さな": {
-    "example_ja": "ごく小さな円を置く",
-    "example_en": "Place a very small circle",
+    "example_ja": "画面の横0.25、縦0.5の位置に、普通の大きさの円を置く。画面の横0.75、縦0.5の位置に、ごく小さな円を置く。",
+    "example_en": "Place a normal-sized circle at horizontal 0.25, vertical 0.5. Place a very small circle at horizontal 0.75, vertical 0.5.",
     "view": "crop",
     "seed": 6902696091315785
   },
   "小さな": {
-    "example_ja": "小さな円を置く",
-    "example_en": "Place a small circle",
+    "example_ja": "画面の横0.25、縦0.5の位置に、普通の大きさの円を置く。画面の横0.75、縦0.5の位置に、小さな円を置く。",
+    "example_en": "Place a normal-sized circle at horizontal 0.25, vertical 0.5. Place a small circle at horizontal 0.75, vertical 0.5.",
     "view": "crop",
     "seed": 6902696091315786
   },
   "普通の大きさ": {
-    "example_ja": "普通の大きさ円を置く",
-    "example_en": "Place a normal-sized circle",
+    "example_ja": "画面の横0.25、縦0.5の位置に、普通の大きさの円を置く。画面の横0.75、縦0.5の位置に、小さな円を置く。",
+    "example_en": "Place a normal-sized circle at horizontal 0.25, vertical 0.5. Place a small circle at horizontal 0.75, vertical 0.5.",
     "view": "crop",
     "seed": 6902696091315787
   },
   "大きな": {
-    "example_ja": "大きな円を置く",
-    "example_en": "Place a large circle",
+    "example_ja": "画面の横0.25、縦0.5の位置に、普通の大きさの円を置く。画面の横0.75、縦0.5の位置に、大きな円を置く。",
+    "example_en": "Place a normal-sized circle at horizontal 0.25, vertical 0.5. Place a large circle at horizontal 0.75, vertical 0.5.",
     "view": "crop",
     "seed": 6902696091315788
   },
   "ごく大きな": {
-    "example_ja": "ごく大きな円を置く",
-    "example_en": "Place a very large circle",
+    "example_ja": "画面の横0.25、縦0.5の位置に、普通の大きさの円を置く。画面の横0.75、縦0.5の位置に、ごく大きな円を置く。",
+    "example_en": "Place a normal-sized circle at horizontal 0.25, vertical 0.5. Place a very large circle at horizontal 0.75, vertical 0.5.",
     "view": "crop",
     "seed": 6902696091315789
   }

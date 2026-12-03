@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from inku_server.error_detail import RENDER_CAPACITY_FULL_DETAIL
 import base64
 import hashlib
 import json
@@ -39,7 +40,7 @@ def test_image_review_waits_for_capacity_and_records_timeout(monkeypatch):
     def review(*args, **kwargs):
         calls.append(1)
         if len(calls) == 1:
-            raise HTTPException(503, "render capacity is full")
+            raise HTTPException(503, RENDER_CAPACITY_FULL_DETAIL)
         return ({"sha256": "image"}, "data")
     monkeypatch.setattr(pipeline_images, "review_drawing", review)
     action = {"identity": {"action_id": "a"}}
@@ -47,7 +48,7 @@ def test_image_review_waits_for_capacity_and_records_timeout(monkeypatch):
         assert service._image_review(run, action)["tag"] == "image_review_drawn"
         assert len(calls) == 2
         monkeypatch.setattr(state, "_RENDER_TURN_WAIT_SECONDS", 0)
-        monkeypatch.setattr(pipeline_images, "review_drawing", lambda *a, **k: (_ for _ in ()).throw(HTTPException(503, "render capacity is full")))
+        monkeypatch.setattr(pipeline_images, "review_drawing", lambda *a, **k: (_ for _ in ()).throw(HTTPException(503, RENDER_CAPACITY_FULL_DETAIL)))
         assert service._image_review(run, action)["tag"] == "image_review_undrawn"
         assert run.context["image_review_skipped"] == "render_capacity"
     finally:

@@ -3062,7 +3062,7 @@ def test_an_invalid_score_is_answered_with_where_it_is_wrong(auth_context, caplo
         refused = client.post("/api/history", json=payload, headers=headers)
 
     assert refused.status_code == 422
-    assert refused.json()["detail"].startswith("score is invalid: instructions.0")
+    assert refused.json()["detail"]["code"] == "score_invalid" and refused.json()["detail"]["message"].startswith("score is invalid: instructions.0")
     assert "history score render failed" not in caplog.text
 
 
@@ -3113,7 +3113,7 @@ def test_a_score_the_render_core_refuses_is_answered_with_its_reason(auth_contex
         refused = client.post("/api/history", json=payload, headers=headers)
 
     assert refused.status_code == 422
-    assert refused.json()["detail"] == "score cannot be rendered: mark bounds exceed eight canvases"
+    assert refused.json()["detail"] == {"code": "score_not_renderable", "message": "score cannot be rendered: mark bounds exceed eight canvases", "reason": "mark bounds exceed eight canvases"}
     assert "render failed" not in caplog.text
 
 

@@ -60,8 +60,8 @@ export function createApiFetch(
 			// Retry that one condition here; every other status is passed through.
 			if (response.status === 401) onUnauthorized?.(path);
 			if (response.status !== 503 || attempt >= RENDER_CAPACITY_RETRIES) return response;
-			const body = await response.clone().text().catch(() => '');
-			if (!body.includes('render capacity is full')) return response;
+			const body = await response.clone().json().catch(() => null);
+			if (body?.detail?.code !== 'render_capacity_full') return response;
 
 			// Slots free in well under the Retry-After of 1s the server suggests,
 			// so back off in shorter steps but never longer than it asked for.

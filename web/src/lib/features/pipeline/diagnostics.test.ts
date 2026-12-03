@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { en } from '../../i18n/en.ts';
 import { ja } from '../../i18n/ja.ts';
-import { formatPipelineDiagnostic } from './diagnostics.ts';
+import { DIAGNOSTIC_INDEX_FIELDS, formatPipelineDiagnostic } from './diagnostics.ts';
 
 test('resource omission names its owner, limit, omitted part, and continued drawing', () => {
 	const actual = formatPipelineDiagnostic({
@@ -246,4 +247,31 @@ test('fineness, underlayer and an amplitude alone are said in words, in each lan
 		assert.match(formatPipelineDiagnostic(downstream, en), english);
 		assert.doesNotMatch(formatPipelineDiagnostic(downstream, en), /Reason:/);
 	}
+});
+
+const shared = JSON.parse(readFileSync(new URL('../../../../../fixtures/pipeline-diagnostic-reasons.json', import.meta.url), 'utf8')) as {
+	index_keys: { field: string; label: string }[];
+	reasons: string[];
+};
+
+test('the diagnostic index fields are the shared ones, in the same order', () => {
+	assert.deepEqual(
+		DIAGNOSTIC_INDEX_FIELDS.map(([field, label]) => ({ field, label })),
+		shared.index_keys,
+	);
+});
+
+test('every shared diagnostic reason has its own sentence in both languages', () => {
+	for (const language of [ja, en]) {
+		for (const reason of shared.reasons) {
+			const text = language.pipelineDiagnosticReason(reason);
+			assert.ok(text && text !== language.pipelineDiagnosticReason('__unknown_reason__'), reason);
+			assert.ok(!text.includes(reason), reason);
+		}
+	}
+});
+
+test('an imported definition that is missing or changed is said in words', () => {
+	assert.equal(ja.pipelineDiagnosticReason('imported_plugin_not_installed'), '取り込んだ定義はこの機器に導入されていません。');
+	assert.equal(en.pipelineDiagnosticReason('imported_plugin_differs_from_installed'), 'The imported definition differs from the installed definition.');
 });

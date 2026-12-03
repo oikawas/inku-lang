@@ -12,6 +12,13 @@ from typing import Any
 
 from sqlalchemy import or_, select, text
 
+from ..error_detail import (
+    CURRENT_PASSWORD_INVALID_DETAIL,
+    LAST_ADMINISTRATOR_DETAIL,
+    USER_HAS_HISTORY_DETAIL,
+    USER_IS_LINEAGE_ORIGIN_DETAIL,
+    CodedValueError,
+)
 from .access import has_permission_group
 from .schema import (
     AppSettingRow,
@@ -49,7 +56,7 @@ _OWNER_KEYED_PIPELINE_ROWS = (
 )
 
 
-class LastAdministratorError(ValueError):
+class LastAdministratorError(CodedValueError):
     """The change would leave no account in `admins`.
 
     Nothing inside the product can undo that: the settings that grant `admins`
@@ -58,7 +65,7 @@ class LastAdministratorError(ValueError):
     """
 
     def __init__(self) -> None:
-        super().__init__("the last administrator cannot be removed")
+        super().__init__(LAST_ADMINISTRATOR_DETAIL)
 
 
 def hash_password(password: str) -> str:
@@ -655,7 +662,7 @@ class UserAccountUpdater:
                 if not admin_override and (
                     not current_password or not self.verify_password_fn(current_password, row.password_hash)
                 ):
-                    raise ValueError("current password is invalid")
+                    raise CodedValueError(CURRENT_PASSWORD_INVALID_DETAIL)
             if username is not None:
                 username = username.strip()
                 if not username:
@@ -718,7 +725,7 @@ class CurrentUserProfileUpdater:
                 if not current_password or not self.verify_password_fn(
                     current_password, row.password_hash
                 ):
-                    raise ValueError("current password is invalid")
+                    raise CodedValueError(CURRENT_PASSWORD_INVALID_DETAIL)
                 row.password_hash = self.hash_password_fn(password)
                 # The device that made the change stays signed in; any other
                 # may be the reason for it.
@@ -805,7 +812,7 @@ class UserAccountDeleter:
                     .filter(self.owned_by_fn(target_owner, HistoryRow.user_id))
                     .first()
                 ):
-                    raise ValueError("user has history")
+                    raise CodedValueError(USER_HAS_HISTORY_DETAIL)
             # The ownership test `owned_by_fn` applies, written out because it
             # has to be an expression a subquery can carry.
             target_nodes = select(LineageNodeRow.id).where(LineageNodeRow.user_id == user_id)
@@ -831,7 +838,7 @@ class UserAccountDeleter:
                     OkugakiRow.target_node_id.in_(target_nodes),
                 ).first()
             ):
-                raise ValueError("other accounts' works derive from this user's works")
+                raise CodedValueError(USER_IS_LINEAGE_ORIGIN_DETAIL)
             if cascade:
                 deleted_history_ids = [
                     item_id

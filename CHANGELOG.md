@@ -9,6 +9,11 @@ This file records changes chronologically. If a historical note conflicts with t
 ## Unreleased
 
 - Server: the prompt tab now also shows the message that was sent to the description DDL and its review stages, as it already did for the other stages.
+
+- Web: a pipeline diagnostic about an imported plugin definition that is not installed, or differs from the installed one, now reads as a sentence (as on macOS and iPhone) instead of "Reason: imported_plugin_not_installed.".
+
+- Server and Web: the Server's refusals that the Web used to tell apart by their English sentence (render capacity full, description only labels, account deletion and password refusals, withheld model, locked writes, invalid or undrawable Score) now answer `{"code": ..., "message": <the same sentence>}` as `detail`, and the Web reads the code. The Web also says `svg_output_too_large` and `invalid_svg_limit` in its own words, and the SVG-too-large sentence is the Web's.
+
 - macOS and iPhone: a saved work edited with "read and draw" now records that route and the chosen composition in the child, instead of recording `stages`.
 
 - macOS and iPhone: works read and drawn before the route was recorded now have their route filled in the local database (database version 15; a backup is made before the migration).

@@ -638,6 +638,22 @@ const MAX_SAVED_RENDER_INPUT_BYTES: usize = 16 * 1024 * 1024;
 // Only the added Server transport caps metadata JSON; the old ABI is unchanged.
 const MAX_SAVED_RENDER_METADATA_BYTES: usize = 64 * 1024 * 1024;
 
+/// Every `error` code `render_saved` and its SVG-limited form can answer. The
+/// hosts' copy tables must say each one; `fixtures/render-refusal-codes.json`
+/// holds the same list for the Web, Android and Swift tests.
+pub const SAVED_RENDER_REFUSAL_CODES: [&str; 10] = [
+    "resource_authority",
+    "performance_stopped",
+    "invalid_score",
+    "mark_too_large",
+    "output_too_large",
+    "svg_output_too_large",
+    "non_finite_value",
+    "invalid_saved_performance",
+    "internal_invariant",
+    "invalid_svg_limit",
+];
+
 /// The stable code a host receives when the core does not draw a saved Score.
 ///
 /// `invalid_saved_performance` stays the code for input the core cannot read
@@ -782,6 +798,42 @@ pub fn render_saved_svg_limited(input_bytes: Vec<u8>, max_svg_bytes: u64) -> Nat
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saved_render_refusal_codes_match_the_shared_fixture_and_the_source() {
+        let fixture: Vec<String> = serde_json::from_str(include_str!(
+            "../../../../fixtures/render-refusal-codes.json"
+        ))
+        .expect("fixture is a list of codes");
+        assert_eq!(fixture, SAVED_RENDER_REFUSAL_CODES);
+
+        // Every code the source can produce is in the list: the match arms of
+        // `saved_render_error_code` and each direct `refusal(..)` call.
+        let source = include_str!("lib.rs");
+        let body = source
+            .split("fn saved_render_error_code")
+            .nth(1)
+            .and_then(|rest| rest.split("\n}\n").next())
+            .expect("the code mapping is in this file");
+        let mut produced: Vec<&str> = body.split('"').skip(1).step_by(2).collect();
+        for marker in ["refusal(\"", "saved_render_refusal(\""] {
+            for piece in source.split(marker).skip(1) {
+                produced.push(piece.split('"').next().unwrap());
+            }
+        }
+        for code in produced {
+            assert!(
+                SAVED_RENDER_REFUSAL_CODES.contains(&code) || code.is_empty() || code.contains(' '),
+                "{code} is not in SAVED_RENDER_REFUSAL_CODES"
+            );
+        }
+        for code in SAVED_RENDER_REFUSAL_CODES {
+            assert!(
+                source.matches(&format!("\"{code}\"")).count() >= 2,
+                "{code}"
+            );
+        }
+    }
 
     #[test]
     fn run_progress_refuses_unreadable_snapshot_at_binding_boundary() {

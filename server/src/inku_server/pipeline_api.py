@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Query, Req
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .error_detail import DESCRIPTION_ONLY_LABELS_DETAIL, detail_code
 from .description_labels import pipeline_description, source_labels
 from .description_whitespace import trim_description_whitespace
 from .pipeline_candidate import CandidateExecution, CandidateHostError, PipelineBinding
@@ -58,7 +59,6 @@ def _edit_decision(old_config, new_config, old_options, new_options, old_source,
         raise CandidateHostError("edit_decision_refused")
     return answer["decision"]
 
-_LABEL_ONLY_DESCRIPTION = "description is only labels"
 # How far a description fork walks up past variations stopped before their
 # first save to find the parent it names (2026-10-13).
 _UNSAVED_PARENT_STEPS = 8
@@ -76,7 +76,7 @@ def _wait_for_render_capacity(render: Callable[[], object]):
         try:
             return render()
         except HTTPException as error:
-            if error.status_code != 503 or error.detail != "render capacity is full":
+            if error.status_code != 503 or detail_code(error.detail) != "render_capacity_full":
                 raise
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -119,7 +119,7 @@ def _drawn_description(text: str) -> str:
     """
     drawn = pipeline_description(text)
     if trim_description_whitespace(text) and not trim_description_whitespace(drawn):
-        raise HTTPException(400, _LABEL_ONLY_DESCRIPTION)
+        raise HTTPException(400, DESCRIPTION_ONLY_LABELS_DETAIL)
     return drawn
 
 
@@ -572,7 +572,7 @@ class PipelineService:
                 run.image_data[reference["sha256"]] = data_url
                 return {"tag": "image_review_drawn", "identity": action["identity"], "drawing": reference}
         except HTTPException as error:
-            if error.status_code == 503 and error.detail == "render capacity is full":
+            if error.status_code == 503 and detail_code(error.detail) == "render_capacity_full":
                 run.context["image_review_skipped"] = "render_capacity"
             _logger.warning("pipeline_image_review_undrawn execution_id=%s", run.view()["execution_id"])
         except Exception:

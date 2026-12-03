@@ -78,18 +78,21 @@ function budgetReason(value: JsonObject, strings: LangPack): string | null {
 	);
 }
 
+/** The index fields a diagnostic can carry, in the order they are read (`fixtures/pipeline-diagnostic-reasons.json`). */
+export const DIAGNOSTIC_INDEX_FIELDS = [
+	['source_instruction_index', 'source_instruction'],
+	['instruction_index', 'instruction'],
+	['target_instruction_index', 'target_instruction'],
+	['anchor_index', 'anchor'],
+	['target_anchor_index', 'target_anchor'],
+	['placement_group_index', 'placement_group'],
+	['group_index', 'group'],
+] as const;
+
 function firstIndex(value: unknown): { kind: string; index: number } | null {
 	const item = object(value);
 	if (!item) return null;
-	for (const [field, label] of [
-		['source_instruction_index', 'source_instruction'],
-		['instruction_index', 'instruction'],
-		['target_instruction_index', 'target_instruction'],
-		['anchor_index', 'anchor'],
-		['target_anchor_index', 'target_anchor'],
-		['placement_group_index', 'placement_group'],
-		['group_index', 'group'],
-	] as const) {
+	for (const [field, label] of DIAGNOSTIC_INDEX_FIELDS) {
 		if (typeof item[field] === 'number') return { kind: label, index: item[field] };
 	}
 	for (const child of [item.owner, item.value, item.unit, item.disposition]) {

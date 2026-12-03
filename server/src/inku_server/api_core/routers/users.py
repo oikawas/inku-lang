@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from ... import db as _db
+from ...error_detail import error_detail
 from ...persistence.accounts import LastAdministratorError
 from ..common import _unexpected_http_error, _unique_conflict
 from ..deps import _user_manager
@@ -89,7 +90,7 @@ def api_user_groups_create(body: UserGroupCreateBody, actor: dict = Depends(_use
     try:
         return UserGroupItem(**_db.add_user_group(body.name))
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
+        raise HTTPException(status_code=400, detail=error_detail(e)) from e
     except IntegrityError as e:
         if _unique_conflict(e):
             raise HTTPException(status_code=409, detail="group already exists") from e
@@ -114,7 +115,7 @@ def api_user_groups_update(
     try:
         group = _db.update_user_group(group_id, body.name)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
+        raise HTTPException(status_code=400, detail=error_detail(e)) from e
     except IntegrityError as e:
         if _unique_conflict(e):
             raise HTTPException(status_code=409, detail="group already exists") from e
@@ -141,7 +142,7 @@ def api_user_groups_delete(
     try:
         found = _db.delete_user_group(group_id)
     except ValueError as e:
-        raise HTTPException(status_code=409, detail=str(e)) from e
+        raise HTTPException(status_code=409, detail=error_detail(e)) from e
     if not found:
         raise HTTPException(status_code=404, detail="group not found")
     return {"ok": True}
@@ -177,7 +178,7 @@ def api_users_create(body: UserAccountCreateBody, actor: dict = Depends(_user_ma
             group_id=body.group_id,
         )
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
+        raise HTTPException(status_code=400, detail=error_detail(e)) from e
     except IntegrityError as e:
         if _unique_conflict(e):
             raise HTTPException(status_code=409, detail="account already exists") from e
@@ -214,9 +215,9 @@ def api_users_update(
     except LastAdministratorError as e:
         # A conflict with the server's state, not a malformed request: the
         # same change succeeds once another account holds `admins`.
-        raise HTTPException(status_code=409, detail=str(e)) from e
+        raise HTTPException(status_code=409, detail=error_detail(e)) from e
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
+        raise HTTPException(status_code=400, detail=error_detail(e)) from e
     except IntegrityError as e:
         if _unique_conflict(e):
             raise HTTPException(status_code=409, detail="account already exists") from e
@@ -249,7 +250,7 @@ def api_users_delete(
     try:
         found = _db.delete_user(user_id, cascade=cascade, actor=actor)
     except ValueError as e:
-        raise HTTPException(status_code=409, detail=str(e)) from e
+        raise HTTPException(status_code=409, detail=error_detail(e)) from e
     if not found:
         raise HTTPException(status_code=404, detail="user not found")
     return {"ok": True}

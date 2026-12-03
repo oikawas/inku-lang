@@ -41,7 +41,7 @@ def test_the_last_administrator_cannot_be_demoted_or_deleted(fresh_db) -> None:
     deleted = client.delete(f"/api/users/{admin['id']}", headers=headers)
 
     assert (demoted.status_code, deleted.status_code) == (409, 409)
-    assert demoted.json()["detail"] == "the last administrator cannot be removed"
+    assert demoted.json()["detail"] == {"code": "last_administrator", "message": "the last administrator cannot be removed"}
     assert db.has_permission_group(db.get_user(admin["id"]), "admins")
 
     db.add_user("second-admin", "second@example.test", "password-2", ["admins"], None)

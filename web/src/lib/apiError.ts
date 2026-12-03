@@ -10,9 +10,6 @@ type ProviderFailure = {
 
 type JsonObject = Record<string, unknown>;
 
-const SCORE_INVALID = 'score is invalid: ';
-const SCORE_NOT_RENDERABLE = 'score cannot be rendered: ';
-
 function object(value: unknown): JsonObject | null {
 	return value !== null && typeof value === 'object' && !Array.isArray(value)
 		? value as JsonObject
@@ -56,10 +53,40 @@ function pipelineActionMessage(detail: JsonObject, strings: LangPack): string | 
 		: strings.pipelineRequestFailed;
 }
 
-const RENDER_REFUSALS = new Set([
+/**
+ * The codes the render core refuses a saved Score with
+ * (`fixtures/render-refusal-codes.json`, which a core test keeps equal to the
+ * core's own set). The copy table must say every one of them.
+ */
+export const RENDER_REFUSAL_CODES: readonly string[] = [
 	'resource_authority', 'performance_stopped', 'invalid_score', 'mark_too_large',
-	'output_too_large', 'non_finite_value', 'invalid_saved_performance', 'internal_invariant',
-]);
+	'output_too_large', 'svg_output_too_large', 'non_finite_value', 'invalid_saved_performance',
+	'internal_invariant', 'invalid_svg_limit',
+];
+const RENDER_REFUSALS = new Set(RENDER_REFUSAL_CODES);
+
+/**
+ * The refusals the Server answers as `{code, message}` (the message is the
+ * English sentence kept for other readers); the page says them in its own
+ * language by code.
+ */
+const SERVER_REFUSAL_COPY: Record<string, (strings: LangPack, detail: JsonObject) => string> = {
+	render_capacity_full: (strings) => strings.errorRenderBusy,
+	description_only_labels: (strings) => strings.errorDescriptionOnlyLabels,
+	// The account deletions and changes the server refuses.
+	user_has_history: (strings) => strings.errorUserHasWorks,
+	user_is_lineage_origin: (strings) => strings.errorUserIsLineageOrigin,
+	last_administrator: (strings) => strings.errorLastAdministrator,
+	current_password_invalid: (strings) => strings.errorCurrentPasswordInvalid,
+	model_not_offered: (strings) => strings.errorModelNotOffered,
+	db_writes_locked: (strings) => strings.errorDbWriteLocked,
+	// A Score the server will not take or the render core will not draw: the
+	// headline in the page's language, the reason as the validator or the core
+	// wrote it.
+	score_invalid: (strings, detail) => strings.errorScoreInvalid(typeof detail.reason === 'string' ? detail.reason : ''),
+	score_not_renderable: (strings, detail) => strings.errorScoreNotRenderable(typeof detail.reason === 'string' ? detail.reason : ''),
+};
+export const SERVER_REFUSAL_CODES: readonly string[] = Object.keys(SERVER_REFUSAL_COPY);
 
 /** Turn a Server failure detail into one human-readable line. */
 export function describeDrawingApiErrorDetail(detail: unknown, status: number, strings: LangPack, describe = describeApiErrorDetail): string {
@@ -76,26 +103,9 @@ export function describeApiErrorDetail(detail: unknown, status: number, strings:
 	if (imageCode === 'image_too_large') return strings.imageTooLarge;
 	if (imageCode === 'image_model_not_vision') return strings.imageVisionRequired;
 	if (imageCode === 'image_ddl_failed' || imageCode === 'image_ddl_undrawable') return strings.imageDdlFailed;
-	if (detail === 'render capacity is full') return strings.errorRenderBusy;
-	if (detail === 'description is only labels') return strings.errorDescriptionOnlyLabels;
-	// The account deletions the server refuses, said in the page's language.
-	if (detail === 'user has history') return strings.errorUserHasWorks;
-	if (detail === "other accounts' works derive from this user's works") return strings.errorUserIsLineageOrigin;
-	if (detail === 'the last administrator cannot be removed') return strings.errorLastAdministrator;
-	if (detail === 'current password is invalid') return strings.errorCurrentPasswordInvalid;
-	// A model the administrator has not offered: a string from the routes that
-	// call one directly, a code from the authoring pipeline.
-	if (detail === 'model is not offered on this server') return strings.errorModelNotOffered;
-	if (detail === 'db writes are locked') return strings.errorDbWriteLocked;
-	// A Score the server will not take or the render core will not draw: the
-	// headline in the page's language, the reason as the validator or the core
-	// wrote it.
-	if (typeof detail === 'string' && detail.startsWith(SCORE_INVALID)) {
-		return strings.errorScoreInvalid(detail.slice(SCORE_INVALID.length));
-	}
-	if (typeof detail === 'string' && detail.startsWith(SCORE_NOT_RENDERABLE)) {
-		return strings.errorScoreNotRenderable(detail.slice(SCORE_NOT_RENDERABLE.length));
-	}
+	const refusal = object(detail);
+	const refusalCopy = typeof refusal?.code === 'string' ? SERVER_REFUSAL_COPY[refusal.code] : undefined;
+	if (refusal && refusalCopy) return refusalCopy(strings, refusal);
 	if (typeof detail === 'string' && detail) return detail;
 
 	const structured = object(detail);
@@ -108,7 +118,6 @@ export function describeApiErrorDetail(detail: unknown, status: number, strings:
 	}
 	if (structured?.code === 'svg_limit_binding_unavailable') return strings.errorSvgLimitBindingUnavailable;
 	if (typeof structured?.code === 'string' && (structured.code.startsWith('chatgpt_') || structured.code.startsWith('subscription_sharing_') || structured.code.startsWith('chatpass_'))) return strings.chatgptStatus(structured.code);
-	if (structured?.code === 'model_not_offered') return strings.errorModelNotOffered;
 	// A redraw from the description of a work its edited DDL holds.
 	if (structured?.code === 'description_locked') return strings.descriptionLockedReason;
 	// A work saved in the words of the retired Saijiki (v1), before its migration.

@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import get_args
 from fastapi import HTTPException
+from ..error_detail import score_not_renderable_detail
 from ..color_catalogs import DEFAULT_COLOR_CATALOG_ID, get_color_catalog, render_color_map_for_catalog
 from ..layer_versions import DDL_ENGINE_VERSION, DDL_VERSION
 from ..limits import (
@@ -249,7 +250,7 @@ def _render_refusals_as_422():
         if not message.startswith(_RENDER_REFUSAL_PREFIX):
             raise
         reason = message[len(_RENDER_REFUSAL_PREFIX):]
-        raise HTTPException(status_code=422, detail=f"score cannot be rendered: {reason}") from error
+        raise HTTPException(status_code=422, detail=score_not_renderable_detail(reason)) from error
 
 
 def _render_score_svg(

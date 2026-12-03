@@ -9,6 +9,8 @@ type FetchCall = {
 	init: RequestInit | undefined;
 };
 
+const CAPACITY_BODY = JSON.stringify({ detail: { code: 'render_capacity_full', message: 'render capacity is full' } });
+
 function response(status: number, body = '', headers?: HeadersInit): Response {
 	return new Response(body, { status, headers });
 }
@@ -59,8 +61,8 @@ test('only a capacity 503 retries, using bounded Retry-After and exponential bac
 	const apiFetch = createApiFetch({
 		fetch: sequenceFetch(
 		[
-			response(503, 'render capacity is full'),
-			response(503, 'render capacity is full', { 'Retry-After': '0.05' }),
+			response(503, CAPACITY_BODY),
+			response(503, CAPACITY_BODY, { 'Retry-After': '0.05' }),
 			final
 		],
 		calls
@@ -98,7 +100,7 @@ test('an unrelated 503 is returned without sleeping or retrying', async () => {
 test('persistent capacity pressure makes at most four requests', async () => {
 	const calls: FetchCall[] = [];
 	const waits: number[] = [];
-	const exhausted = Array.from({ length: 4 }, () => response(503, 'render capacity is full'));
+	const exhausted = Array.from({ length: 4 }, () => response(503, CAPACITY_BODY));
 	const final = exhausted[3];
 	const apiFetch = createApiFetch({
 		fetch: sequenceFetch(exhausted, calls),
@@ -118,7 +120,7 @@ test('invalid, zero, and negative Retry-After values use the normal backoff', as
 		const apiFetch = createApiFetch({
 			fetch: sequenceFetch(
 				[
-					response(503, 'render capacity is full', { 'Retry-After': retryAfter }),
+					response(503, CAPACITY_BODY, { 'Retry-After': retryAfter }),
 					response(200)
 				],
 				[]
@@ -137,7 +139,7 @@ test('an abort during the default wait rejects with AbortError', async () => {
 	const controller = new AbortController();
 	const calls: FetchCall[] = [];
 	const apiFetch = createApiFetch({
-		fetch: sequenceFetch([response(503, 'render capacity is full')], calls)
+		fetch: sequenceFetch([response(503, CAPACITY_BODY)], calls)
 	});
 	const pending = apiFetch('/api/render', { signal: controller.signal });
 	queueMicrotask(() => controller.abort());

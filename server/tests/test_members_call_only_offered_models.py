@@ -38,7 +38,7 @@ def test_a_member_cannot_name_a_model_no_provider_offers(monkeypatch) -> None:
     monkeypatch.setattr(public, "_generate_demo_instruction", lambda *_args, **_kwargs: "a pond at dusk")
     asked = {"seed_phrase": "pond", "model": unlisted}
     refused = client.post("/api/demo/instruction", json=asked, headers=member)
-    assert (refused.status_code, refused.json()["detail"]) == (403, "model is not offered on this server")
+    assert (refused.status_code, refused.json()["detail"]) == (403, {"code": "model_not_offered", "message": "model is not offered on this server"})
     # Administrators choose what to offer, and try a model before offering it.
     assert client.post("/api/demo/instruction", json=asked, headers=admin).status_code == 200
 

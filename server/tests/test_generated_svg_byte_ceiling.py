@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from inku_server.error_detail import RENDER_CAPACITY_FULL_DETAIL
 import json
 from contextlib import nullcontext
 from copy import deepcopy
@@ -147,7 +148,7 @@ def test_a_full_server_retry_wakes_when_a_slot_is_released(monkeypatch):
     def render():
         tries.append(time.monotonic())
         if not slots.acquire():
-            raise HTTPException(503, "render capacity is full")
+            raise HTTPException(503, RENDER_CAPACITY_FULL_DETAIL)
         slots.release()
         return "drawn"
 

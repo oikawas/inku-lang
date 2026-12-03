@@ -79,7 +79,7 @@ test('the server tells the page which refusal this is', () => {
 	// in apiError.ts, so it is run here, and the page is held to calling it.
 	for (const strings of [ja, en]) {
 		assert.equal(
-			describeApiErrorDetail('description is only labels', 400, strings),
+			describeApiErrorDetail({ code: 'description_only_labels', message: 'description is only labels' }, 400, strings),
 			strings.errorDescriptionOnlyLabels
 		);
 	}

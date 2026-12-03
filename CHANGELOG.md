@@ -12,6 +12,8 @@ This file records changes chronologically. If a historical note conflicts with t
 - macOS and iPhone: an old setting that holds a model name with a colon but no provider prefix (such as `gpt-oss:20b`) is no longer split into a wrong provider and model.
 - Android: the composition form choices use the shared core's names, the DDL import now says when words or definition references missing from the old saijiki were read as their closest words, and works read and drawn before the route was recorded now show their route.
 
+- Android: the notices after a DDL import (plugin definitions read, changes migrated from the older saijiki, words read as their closest words) and the failure notice are now shown in the DDL editor next to the import button; before, they were set where the editor does not show them.
+
 - Swift: startup now checks only the database schema; the full-row check runs afterwards in the background in short reads, and a finding is shown on screen without stopping drawing or saving.
 
 - Swift: databases older than v9 no longer open, and backups that are too old show an explicit restore error.

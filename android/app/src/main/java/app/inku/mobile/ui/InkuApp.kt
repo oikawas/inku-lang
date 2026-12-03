@@ -1029,6 +1029,10 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
                         Text(S.drawFromDdl)
                     }
                 }
+                state.ddlImportNotice?.let {
+                    Text(it, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 DdlSelectedVocabularyHeader(selectedWord)
                 state.selectedHistory?.let { item ->
                     Row(

@@ -308,6 +308,8 @@ data class InkuUiState(
     /** Definitions read with an `inku.ddl-export.v2` file, held for the next new work. */
     val importedPlugins: List<ImportedPluginDefinition> = emptyList(),
     val importedPluginNames: List<String> = emptyList(),
+    /** The notice after a DDL import (or its failure), shown only in the DDL editor; [message] is shared with other screens. */
+    val ddlImportNotice: String? = null,
     val bundledPluginWordsJa: List<String> = emptyList(),
     val bundledPluginWordsEn: List<String> = emptyList(),
     val isDrawing: Boolean = false,
@@ -1469,9 +1471,16 @@ class InkuViewModel @JvmOverloads constructor(
      */
     fun importDdlFile(text: String): Boolean {
         val parsed = runCatching { DdlExport.parse(text, if (state.value.uiLanguage.isEnglish) "en" else "ja") }.getOrElse {
-            localState.value = localState.value.copy(message = if (it.message == "ddl_export_requires_v2") strings().ddlImportRequiresV2 else strings().ddlImportInvalid)
+            val failure = if (it.message == "ddl_export_requires_v2") strings().ddlImportRequiresV2 else strings().ddlImportInvalid
+            localState.value = localState.value.copy(message = failure, ddlImportNotice = failure)
             return false
         }
+        val notice = listOfNotNull(
+            parsed.names.takeIf { it.isNotEmpty() }?.let { strings().ddlImportedPlugins(it.joinToString(", ")) },
+            parsed.migratedChanges.takeIf { it > 0 }?.let { strings().ddlImportMigrated(it) },
+            (parsed.approximatedWords + parsed.approximatedDefinitionReferenceCount).takeIf { it > 0 }
+                ?.let { strings().ddlImportApproximated(parsed.approximatedWords, parsed.approximatedDefinitionReferenceCount) },
+        ).joinToString(" ").ifEmpty { null }
         localState.value = localState.value.copy(
             ddl = parsed.ddl.orEmpty(),
             ddlEditedAfterGeneration = true,
@@ -1482,18 +1491,14 @@ class InkuViewModel @JvmOverloads constructor(
             historyDescriptionLocked = null,
             importedPlugins = parsed.plugins,
             importedPluginNames = parsed.names,
-            message = listOfNotNull(
-                parsed.names.takeIf { it.isNotEmpty() }?.let { strings().ddlImportedPlugins(it.joinToString(", ")) },
-                parsed.migratedChanges.takeIf { it > 0 }?.let { strings().ddlImportMigrated(it) },
-                (parsed.approximatedWords + parsed.approximatedDefinitionReferenceCount).takeIf { it > 0 }
-                    ?.let { strings().ddlImportApproximated(parsed.approximatedWords, parsed.approximatedDefinitionReferenceCount) },
-            ).joinToString(" ").ifEmpty { null },
+            message = notice,
+            ddlImportNotice = notice,
         )
         return true
     }
 
     fun ddlImportFailed() {
-        localState.value = localState.value.copy(message = strings().ddlImportInvalid)
+        localState.value = localState.value.copy(message = strings().ddlImportInvalid, ddlImportNotice = strings().ddlImportInvalid)
     }
 
     /** The work's SVG in [profile]; editable and compat are drawn again from its Score. */
@@ -2628,12 +2633,12 @@ class InkuViewModel @JvmOverloads constructor(
     }
 
     fun openDdlEditor() {
-        localState.value = localState.value.copy(ddlEditorOpen = true, message = null)
+        localState.value = localState.value.copy(ddlEditorOpen = true, message = null, ddlImportNotice = null)
     }
 
     fun openLineageDdlEditor(item: HistoryItemEntity) {
         applyHistorySelection(item, AppTab.Lineage)
-        localState.value = localState.value.copy(ddlEditorOpen = true, message = null)
+        localState.value = localState.value.copy(ddlEditorOpen = true, message = null, ddlImportNotice = null)
         refreshLineage()
     }
 

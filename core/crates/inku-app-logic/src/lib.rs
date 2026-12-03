@@ -15,6 +15,7 @@ mod description_labels;
 #[cfg(not(target_os = "android"))]
 mod description_meter;
 mod edit_decision;
+mod image_provenance;
 pub mod input_whitespace;
 mod lineage_window;
 mod macro_catalog;

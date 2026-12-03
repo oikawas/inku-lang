@@ -30,6 +30,8 @@
 //! | `sketch_states` | recorded sketch state identifiers, including legacy states |
 //! | `migrate_ddl_v2_export` | migrate a portable export and return its result and both journal entries |
 //! | `png_stamp_capture_date` | a PNG (`png_base64`) with its generation date (`epoch_ms`, `utc_offset_minutes`) written as `eXIf` and `tEXt` "Creation Time" chunks after IHDR |
+//! | `image_exif_facts` | the shooting facts (`taken_at`, `make`, `model`, `lens`, `f_number`, `exposure_time`, `iso`, `focal_length`; `facts` null when none) of a JPEG, PNG (`eXIf`) or TIFF given as `image_base64`; the GPS directory is never opened |
+//! | `image_provenance_lines` | the note parts of those `facts`: `first` (capture time) and `second` (camera, `f/`, shutter, `ISO`, `mm`); the host adds its file name label and joins with " · " |
 //! | `color_catalogs` | all catalogs, renames, swatches and render color maps |
 //! | `color_catalog` | resolve a current or renamed catalog ID |
 //! | `pipeline_manifest` | build a pipeline config and render template from host selections |
@@ -232,6 +234,10 @@ fn dispatch(input: &[u8]) -> Check<Value> {
             .map_err(|(code, reason)| refuse(code, reason)),
         "edit_decision" => crate::edit_decision::answer(&request).map_err(invalid),
         "png_stamp_capture_date" => crate::png_provenance::answer(&request).map_err(invalid),
+        "image_exif_facts" => crate::image_provenance::facts_answer(&request).map_err(invalid),
+        "image_provenance_lines" => {
+            crate::image_provenance::lines_answer(&request).map_err(invalid)
+        }
         "pipeline_view" => {
             let raw = request.get("snapshot").ok_or_else(|| invalid("snapshot"))?;
             let snapshot: inku_pipeline::machine::PipelineSnapshot = match raw {

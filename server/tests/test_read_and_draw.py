@@ -237,7 +237,9 @@ def test_a_description_is_read_written_seen_and_saved_with_its_reading(host):
     stages = prompts.json()
     assert stages["reading"]["message"] == sent[0]["message"]
     assert stages["description_ddl"]["system"] and stages["description_review"]["system"]
-    assert stages["stage1"] is None and "message" not in stages["description_ddl"]
+    # The description DDL stages keep the message they were sent too (2026-12-03, the
+    # union of the Server's and Android's sets).
+    assert stages["stage1"] is None and isinstance(stages["description_ddl"]["message"], str)
 
 
 def test_without_a_sketch_the_description_is_written_without_a_reading(host):

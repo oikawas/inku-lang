@@ -89,24 +89,6 @@ fn plugin_facts(snapshot: &Value, input: &Value, source: &str) -> Result<(Value,
     Ok((json!(work), value["plugins"].clone()))
 }
 
-fn usage_total(entries: &[&Value], key: &str) -> Value {
-    let mut seen = false;
-    let mut total = 0_i64;
-    let mut sent = false;
-    for entry in entries {
-        sent |= entry["sends"].as_i64().unwrap_or(0) > 0;
-        if let Some(n) = entry[key].as_i64() {
-            seen = true;
-            total += n;
-        }
-    }
-    if seen || !sent {
-        json!(total)
-    } else {
-        Value::Null
-    }
-}
-
 pub(crate) fn project(snapshot: &Value, input: &Value) -> Result<Value, String> {
     let settings = &input["host_options"];
     let performance = &input["performance_options"];
@@ -186,17 +168,7 @@ pub(crate) fn project(snapshot: &Value, input: &Value) -> Result<Value, String> 
         .as_object()
         .cloned()
         .unwrap_or_default();
-    let all: Vec<&Value> = usage.values().collect();
-    let stage1: Vec<&Value> = usage
-        .iter()
-        .filter(|(name, _)| name.as_str() != "stage2")
-        .map(|(_, v)| v)
-        .collect();
-    let stage2: Vec<&Value> = usage
-        .iter()
-        .filter(|(name, _)| name.as_str() == "stage2")
-        .map(|(_, v)| v)
-        .collect();
+    let totals = crate::provider_usage::totals(&usage);
     let mut result = json!({
       "ddl":source,"score":score,"input":input_text,"source_text":source_text,"description_hash":description_hash,
       "stage1_model":settings["stage1_model"],"stage2_model":settings["stage2_model"],"catalog_mode":settings["catalog_mode"],
@@ -211,10 +183,6 @@ pub(crate) fn project(snapshot: &Value, input: &Value) -> Result<Value, String> 
       "elapsed_stage1_ms":elapsed("stage1")+elapsed("sketch")+elapsed("catalog"),"elapsed_stage2_ms":elapsed("stage2"),
     });
     let extra = json!({
-      "tokens_in":usage_total(&all,"input_tokens"),"tokens_out":usage_total(&all,"output_tokens"),
-      "tokens_in_stage1":usage_total(&stage1,"input_tokens"),"tokens_out_stage1":usage_total(&stage1,"output_tokens"),
-      "tokens_in_stage2":usage_total(&stage2,"input_tokens"),"tokens_out_stage2":usage_total(&stage2,"output_tokens"),
-      "provider_usage":if usage.is_empty(){Value::Null}else{json!(usage)},
       "pipeline_variation_id":snapshot["variation_id"],"pipeline_revision":snapshot["authority"]["revision"],
       "render_hash":render_hash,"render_hash_short":render_hash[render_hash.len()-4..].to_uppercase(),
       "image_provenance":input["image_provenance"],"interpretation_seed":input["interpretation_seed"],"seed_text":input["seed_text"],
@@ -224,6 +192,7 @@ pub(crate) fn project(snapshot: &Value, input: &Value) -> Result<Value, String> 
         .as_object_mut()
         .expect("row object")
         .extend(extra.as_object().expect("extra").clone());
+    result.as_object_mut().expect("row object").extend(totals);
     let out = result.as_object_mut().expect("row object");
     if snapshot["title"]["state"] == "generated"
         && snapshot["title"]["text"]

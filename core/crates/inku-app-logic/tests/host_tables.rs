@@ -185,3 +185,49 @@ fn authority_commit_check_matches_the_shared_fixture() {
         assert_eq!(answer, case["result"], "{}", case["name"]);
     }
 }
+
+fn saved(request: &Value) -> Value {
+    let bytes = serde_json::to_vec(request).expect("request");
+    serde_json::from_slice(&inku_app_logic::saved_work(bytes)).expect("answer")
+}
+
+#[test]
+fn provider_usage_matches_the_shared_fixture() {
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../../../fixtures/provider-usage-cases.json"
+    ))
+    .expect("fixture");
+    for case in fixture["cases"].as_array().expect("cases") {
+        let mut record = Value::Null;
+        for step in case["steps"].as_array().expect("steps") {
+            let mut request = step.clone();
+            request["action"] = json!("usage_add");
+            request["provider_usage"] = record.clone();
+            let answer = saved(&request);
+            assert_eq!(answer["outcome"], "ok", "{}", case["name"]);
+            record = answer["provider_usage"].clone();
+        }
+        let usage = if record.is_null() { json!({}) } else { record };
+        assert_eq!(
+            if usage.as_object().unwrap().is_empty() {
+                Value::Null
+            } else {
+                usage.clone()
+            },
+            case["provider_usage"],
+            "{}",
+            case["name"]
+        );
+        let totals = saved(&json!({"action": "usage_totals", "provider_usage": usage}));
+        for (key, expected) in case["totals"].as_object().expect("totals") {
+            assert_eq!(&totals[key], expected, "{} {key}", case["name"]);
+        }
+    }
+    for case in fixture["prompt_cases"].as_array().expect("prompt cases") {
+        assert_eq!(saved(&case["request"]), case["result"], "{}", case["name"]);
+    }
+    let incomplete = saved(&json!({"action": "system_prompt_record", "send": {
+        "tag": "generate_title", "identity": {"attempt": "1"},
+        "payload": {"prompt": {"system": "s"}}}}));
+    assert_eq!(incomplete["code"], "prompt_incomplete");
+}

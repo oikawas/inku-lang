@@ -69,6 +69,34 @@ class SignInServicesTest {
         assertEquals(15, checked)
     }
 
+    /**
+     * The rows `failure scope: ` (the core's `sign_in_auth_failure_scope`), asked from the request Android builds
+     * out of its own values. The malformed-generation row has no Android form (the store holds a number), so its
+     * request goes to the core as it is.
+     */
+    @Test fun theFailureScopeRowsAreAnsweredFromTheHostRequest() {
+        val cases = JSONObject(File(System.getProperty("inku.signInCases")).readText()).getJSONArray("cases")
+        var checked = 0
+        for (index in 0 until cases.length()) {
+            val row = cases.getJSONObject(index)
+            val name = row.getString("name")
+            if (!name.startsWith("failure scope: ")) continue
+            val request = row.getJSONObject("request")
+            val fields = if (name.endsWith("malformed generation")) JSONObject(request.toString()).also { it.remove("schema"); it.remove("action"); it.remove("service") }
+            else {
+                val run = request.getJSONObject("run")
+                val active = request.optJSONObject("active")
+                app.inku.mobile.llm.chatGptFailureScopeRequest(request.getString("code"),
+                    app.inku.mobile.llm.ChatGptSessionRef(run.getString("profile_id"), run.getLong("generation")),
+                    active?.getString("profile_id"), active?.getLong("generation"), active?.getString("state"))
+            }
+            val answer = catalogRequest("sign_in_auth_failure_scope", fields.put("service", "chatgpt"))
+            assertEquals(name, row.getJSONObject("answer").getBoolean("connection"), answer.getBoolean("connection"))
+            checked++
+        }
+        assertEquals(9, checked)
+    }
+
     private fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).map(::getJSONObject)
 
     /** Step 5: every shared row of the procedures (a request and its answer) through the JNI core. */

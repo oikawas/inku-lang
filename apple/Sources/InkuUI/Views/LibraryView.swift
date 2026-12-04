@@ -1255,7 +1255,7 @@ struct LibraryView: View {
                     .inkuTooltip(display.tooltip("作品プレビュー", serverKey: "historyPreviewTitle"))
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(model.workPresentationTitle(group.representative.work))
+                    Text(model.groupRepresentativeTitle(group.representative.work))
                         .inkuFont(12, weight: .semibold).lineLimit(phoneLayout ? nil : 1)
                     Text(groupSummary(group)).inkuFont(10).foregroundStyle(.tertiary).lineLimit(phoneLayout ? nil : 1)
                     if current {
@@ -2146,6 +2146,12 @@ private struct LibraryGridCard: View, Equatable {
                 if let label {
                     Text(label).inkuFont(12, weight: .semibold).foregroundStyle(.tertiary)
                 }
+                // HistoryManager.svelte:1405 `.thumb-title`: the author's title, only when the work has one.
+                if let title = work.title {
+                    Text(title).inkuFont(12, weight: .semibold).foregroundStyle(.primary).lineLimit(1).truncationMode(.tail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .inkuTooltip(display.tooltipValue(title))
+                }
                 LibraryExpandableTitle(work: work, display: display, size: 14)
                     .id(work.id)
                     .foregroundStyle(.secondary)
@@ -2338,6 +2344,10 @@ private struct PhoneLibraryRow: View, Equatable {
                     .overlay { ArtworkThumbnail(work: work, thumbnails: thumbnails, fills: true) }
                     .clipShape(RoundedRectangle(cornerRadius: 4))
                 VStack(alignment: .leading, spacing: 3) {
+                    // HistoryManager.svelte:1405: the author's title leads the description, only when there is one.
+                    if let name = work.title {
+                        Text(name).inkuFont(15, weight: .semibold).lineLimit(1).truncationMode(.tail).foregroundStyle(.primary)
+                    }
                     Text(title).inkuFont(15).fixedSize(horizontal: false, vertical: true).foregroundStyle(.primary)
                     ViewThatFits(in: .horizontal) {
                         summary(vertical: false).fixedSize(horizontal: true, vertical: false)

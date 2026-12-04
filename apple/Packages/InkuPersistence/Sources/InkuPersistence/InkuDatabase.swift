@@ -13,6 +13,13 @@ public enum PersistenceError: Error, Sendable, Equatable {
     case revisionConflict
     case effectConflict
     case backupAlreadyExists
+    case workTitle(WorkTitleFailure)
+}
+
+/// Why the core's work-title rule refused a title.
+public enum WorkTitleFailure: Sendable, Equatable {
+    case tooLong
+    case controlCharacter
 }
 
 public enum LibraryAnnotationMark: Sendable {
@@ -27,7 +34,7 @@ public actor InkuDatabase {
         let version = try queue.read { try Int.fetchOne($0, sql: "PRAGMA data_version") ?? 0 }
         return (libraryWriteGeneration, version)
     }
-    public static let currentSchemaVersion = 16
+    public static let currentSchemaVersion = 17
     private static let vacuumMarker = "swift-v9-vacuum-complete"
     public nonisolated let url: URL
     private let migrationLimit: Int
@@ -190,6 +197,10 @@ public actor InkuDatabase {
         if migrationLimit >= 16, try Int.fetchOne(db, sql: "PRAGMA user_version") == 15 {
             try Self.validateSchema(db)
             try db.execute(sql: Self.resourceSQL("migration-v16"))
+        }
+        if migrationLimit >= 17, try Int.fetchOne(db, sql: "PRAGMA user_version") == 16 {
+            try Self.validateSchema(db)
+            try db.execute(sql: Self.resourceSQL("migration-v17"))
         }
     }
 
@@ -578,6 +589,24 @@ public actor InkuDatabase {
                 return work
             }
         }
+    }
+
+    /// Sets or clears a work's title. The core's `work_title` rule decides: a trimmed empty text clears it,
+    /// a title over 100 characters or with a control character throws and nothing is written.
+    /// Returns the stored title (nil when cleared), or nil in `found` when no such work exists.
+    public func setTitle(id: String, title: String?) throws -> (found: Bool, title: String?) {
+        let kept: String?
+        switch try InkuCore.workTitle(title ?? "") {
+        case .title(let value): kept = value
+        case .tooLong: throw PersistenceError.workTitle(.tooLong)
+        case .controlCharacter: throw PersistenceError.workTitle(.controlCharacter)
+        }
+        let found = try queue.write { db -> Bool in
+            try db.execute(sql: "UPDATE history SET title = ? WHERE id = ?", arguments: [kept, id])
+            return db.changesCount > 0
+        }
+        if found { libraryWriteGeneration &+= 1 }
+        return (found, found ? kept : nil)
     }
 
     @discardableResult
@@ -1447,7 +1476,9 @@ public actor InkuDatabase {
         if version == 14 { return fourteenth }
         let fifteenth = fourteenth + "\n" + (try resourceSQL("migration-v15"))
         if version == 15 { return fifteenth }
-        return fifteenth + "\n" + (try resourceSQL("migration-v16"))
+        let sixteenth = fifteenth + "\n" + (try resourceSQL("migration-v16"))
+        if version == 16 { return sixteenth }
+        return sixteenth + "\n" + (try resourceSQL("migration-v17"))
     }
 
     private struct SchemaObject: Equatable {
@@ -1485,6 +1516,7 @@ public actor InkuDatabase {
         if version >= 14 { identifiers.append("swift-v14-saved-context-bodies") }
         if version >= 15 { identifiers.append("swift-v15-draw-route-backfill") }
         if version >= 16 { identifiers.append("swift-v16-execution-checked-revision") }
+        if version >= 17 { identifiers.append("swift-v17-work-title") }
         guard try schemaObjects(in: db) == expectedObjects else { throw PersistenceError.unknownSchema }
         let actualIdentifiers = try String.fetchAll(db, sql: "SELECT identifier FROM schema_migrations ORDER BY identifier")
         let completedIdentifiers = (identifiers + [vacuumMarker]).sorted()

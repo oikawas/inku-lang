@@ -175,6 +175,32 @@ public enum InkuCore {
     public static var rasterAPIVersion: String { InkuCoreBindings.rasterApiVersion() }
     public static var canvasRegistry: Data { Data(InkuCoreBindings.canvasRegistry().utf8) }
 
+    /// The work-title rule, owned by the core (`normalize_work_title`): trimmed, empty means no title,
+    /// at most 100 characters, no control character or line break.
+    public enum WorkTitleOutcome: Sendable, Equatable {
+        case title(String?)
+        case tooLong
+        case controlCharacter
+    }
+
+    public static func workTitle(_ text: String) throws -> WorkTitleOutcome {
+        let answer: String
+        do { answer = try InkuCoreBindings.workTitle(text: text) }
+        catch InkuCoreBindings.CoreCallFailure.InternalInvariant { throw CoreFailure.internalInvariant }
+        guard let object = try? JSONSerialization.jsonObject(with: Data(answer.utf8)) as? [String: Any] else {
+            throw CoreFailure.internalInvariant
+        }
+        switch object["error"] as? String {
+        case "too_long": return .tooLong
+        case "control_character": return .controlCharacter
+        case nil:
+            if let title = object["title"] as? String { return .title(title) }
+            if object["title"] is NSNull { return .title(nil) }
+            throw CoreFailure.internalInvariant
+        default: throw CoreFailure.internalInvariant
+        }
+    }
+
     public static func descriptionHash(_ text: String) throws -> String {
         do { return try InkuCoreBindings.descriptionHash(text: text) }
         catch InkuCoreBindings.CoreCallFailure.InternalInvariant { throw CoreFailure.internalInvariant }

@@ -93,6 +93,6 @@ class NavigationReviewWiringTest {
     fun aStoppedChatGptCallIsACancellationNotATransportFailure() {
         val manager = projectFile("app/src/main/java/app/inku/mobile/llm/ChatGptPlanManager.kt").readText()
         val generate = manager.substring(manager.indexOf("override suspend fun generate"), manager.indexOf("private fun reportFailure"))
-        assertTrue(generate.indexOf("if (!currentCoroutineContext().isActive) throw CancellationException") < generate.indexOf("reportFailure(ref, safe.code)"))
+        assertTrue(generate.indexOf("if (!currentCoroutineContext().isActive) throw CancellationException") < generate.indexOf("reportFailure(ref, safe.code, request.executionId)"))
     }
 }

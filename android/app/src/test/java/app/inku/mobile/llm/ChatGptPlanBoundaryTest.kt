@@ -614,8 +614,10 @@ class ChatGptPlanBoundaryTest {
             val errorEvent = JSONObject().put("type", "error").put("code", code).put("message", "Plan usage unavailable")
                 .put("param", JSONObject.NULL).put("sequence_number", 3)
             withPlan({ "data: $errorEvent\n\n" }) { manager, ref, http ->
-                val error = runCatching { manager.generate(request(ref)) }.exceptionOrNull() as ChatGptException
+                val error = runCatching { manager.generate(request(ref).copy(executionId = "run-1")) }.exceptionOrNull() as ChatGptException
                 assertEquals(code, error.code)
+                // The run's own record, and (the same registration) the connection's status.
+                assertEquals(code, manager.state.value.runFailures["run-1"])
                 assertEquals(if (code == limit) "provider_rejected" else "transport_unavailable", failureOf(error))
                 assertEquals(code, manager.state.value.errorCode)
                 if (code == limit) {

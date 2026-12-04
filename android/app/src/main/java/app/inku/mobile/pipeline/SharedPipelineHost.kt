@@ -496,7 +496,7 @@ class SharedPipelineHost(
             val actionTag = action.requiredString("tag")
             fun publishTracked() { runCatching { onRunProgress(executionId, tracker.value()) } }
             var lastKb = -1L
-            val resultJson = providerEffect.performObserved(actionKey, session.models,
+            val resultJson = providerEffect.performObserved(actionKey, session.models.copy(executionId = executionId),
                 onUsage = { input, output ->
                     tracker.usage(actionTag, input, output)
                     publishTracked()

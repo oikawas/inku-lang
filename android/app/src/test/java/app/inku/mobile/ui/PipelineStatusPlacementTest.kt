@@ -63,5 +63,13 @@ class PipelineStatusPlacementTest {
             coreShowProviderCause = true, providerFailure = failure.copy(stage = "read_and_draw"))
         assertTrue(pipelineAttentionFromView(description, InkuStringsJa).contains("モデルの応答が制限時間内に返りませんでした"))
         assertFalse(pipelineAttentionFromView(description.copy(coreShowProviderCause = false), InkuStringsJa).contains("モデルの応答"))
+        // A ChatGPT failure of the run stands in for the generic cause, after one space (Web, macOS); without the cause it adds nothing.
+        val base1 = pipelineAttentionFromView(description.copy(providerFailure = null, coreShowProviderCause = true), InkuStringsJa)
+        val withCode = pipelineAttentionFromView(description, InkuStringsJa, "chatgpt_quota")
+        assertEquals("処理の結果を確認してください。 " + InkuStringsJa.pipelineAttentionReason("description_ddl_failed") + " " + InkuStringsJa.chatGptError("chatgpt_quota"), withCode)
+        assertFalse(withCode.contains("モデルの応答"))
+        assertEquals(withCode, pipelineAttentionFromView(description.copy(providerFailure = null), InkuStringsJa, "chatgpt_quota"))
+        assertFalse(base1.contains(InkuStringsJa.chatGptError("chatgpt_quota")))
+        assertFalse(pipelineAttentionFromView(description.copy(coreShowProviderCause = false), InkuStringsJa, "chatgpt_quota").contains(InkuStringsJa.chatGptError("chatgpt_quota")))
     }
 }

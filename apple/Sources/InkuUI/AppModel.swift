@@ -1164,6 +1164,11 @@ public final class AppModel {
         return LibraryWorkPresentation.title(work, untitled: display.localized("無題"))
     }
 
+    /// Web `HistoryManager.svelte:1273`: a lineage group is named by its representative's title, else by what a work is named.
+    public func groupRepresentativeTitle(_ work: SavedWork) -> String {
+        work.title ?? workPresentationTitle(work)
+    }
+
     public func loadWorkActionState(_ work: SavedWork) async {
         await loadWorkActionStates(workIDs: [work.id])
     }
@@ -1279,6 +1284,7 @@ public final class AppModel {
             parentClipPolicy: parent == nil ? nil : selectedContext?.clipPolicy)
         if mode == "description" { applyDescriptionRoute(&request, settings: nextGenerationHostSettings) }
         request.recordsDrawOptions = mode == "description" && parentWorkID == nil && derivationKind == "new" ? true : nil
+        request.autoTitle = request.recordsDrawOptions == true && display.preferences.autoTitle
         request.captureProviderIO = developerModeEnabled && display.preferences.captureProviderIO == true
         // Server `start`: a direct DDL drawn from the selected saved work carries its completion range record.
         if mode == "ddl", parentWorkID != nil, parentWorkID == selectedWorkID {
@@ -1368,6 +1374,7 @@ public final class AppModel {
         let useWild = wild, route = drawRoute, composition = descriptionComposition
         let review = SettingsModel.isRegisteredModelAvailable(capturedSettings.models.stage1Model, purpose: "vision", settings: capturedSettings, facts: routingFacts)
         let captureIO = developerModeEnabled && display.preferences.captureProviderIO == true
+        let autoTitleSetting = display.preferences.autoTitle
         let catalogChoices = bootstrap.catalogs.map(\.id).filter { $0 != chosenCatalog }
         let task = Task.detached {
             struct Key: Hashable { let language: String; let catalog: String }
@@ -1399,6 +1406,7 @@ public final class AppModel {
                         request.drawRoute = route; request.descriptionComposition = composition; request.descriptionReview = review
                     }
                     request.recordsDrawOptions = true; request.captureProviderIO = captureIO
+                    request.autoTitle = autoTitleSetting
                     templates[key] = (request, actualSeed)
                 }
                 request.authoring = .description(entry.1, autoCatalog: mode == "auto", sketch: sketchMode == "on" ? .on : .off)
@@ -1425,6 +1433,7 @@ public final class AppModel {
             catalogMode: catalogMode == "auto" ? "auto" : "fixed", sketch: sketchMode == "on" ? .on : .off,
             route: drawRoute, readsImages: drawRoute == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(settings.models.stage1Model, purpose: "vision", settings: settings, facts: routingFacts))
         applyDescriptionRoute(&request, settings: settings)
+        request.autoTitle = display.preferences.autoTitle
         return request
     }
 
@@ -2961,6 +2970,7 @@ public final class AppModel {
             request.descriptionReview = SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: requestSettings, facts: routingFacts)
         }
         request.recordsDrawOptions = true
+        request.autoTitle = display.preferences.autoTitle
         request.captureProviderIO = developerModeEnabled && display.preferences.captureProviderIO == true
         return request
     }

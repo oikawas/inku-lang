@@ -37,6 +37,8 @@ data class ModelRequest(
     val imageJpeg: ByteArray? = null,
     /** Non-secret registration pinned when this shared-pipeline run began. */
     val chatGptSession: ChatGptSessionRef? = null,
+    /** The shared-pipeline run this request belongs to (null outside a run); a ChatGPT failure is kept under it. */
+    val executionId: String? = null,
     /** The demo's free-text instruction, whose Claude budget follows Server's demo route. */
     val demoInstruction: Boolean = false,
     /**

@@ -25,6 +25,9 @@ public struct DisplayPreferences: Codable, Sendable, Equatable {
     public var captionPosition = "left"
     public var historyFields: Set<String> = ["generation", "model"]
     public var keepGenerationInfo = true
+    /// Web `auto_title` (account `model_settings`): a new work drawn from a description is given a title written from it
+    /// first, with one more LLM request. Off by default; here it is a local preference like `keepGenerationInfo`.
+    public var autoTitle = false
     public var sketchExpanded: Bool?
     public var compositionExpanded: Bool?
     public var showTooltips = true

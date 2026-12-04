@@ -56,6 +56,10 @@ import InkuHost
         if phone {
             Section { saveExplanation }
             phoneSections
+            // The automatic title is the account's, not a tab's (Web DrawDefaultsSettings `data-setting="auto_title"`).
+            Section {
+                Toggle(copy("autoTitleLabel", "作品名を自動で付ける"), isOn: autoTitleBinding)
+            } header: { Text(copy("workTitleLabel", "作品名")) } footer: { Text(copy("autoTitleHint", "記述から新しく描く作品に、描く前に記述から作品名を付けます（LLMを1回呼びます）。推敲で作った作品は親の作品名を引き継ぎます。")) }
         } else {
             presenters(wideBody)
         }
@@ -219,8 +223,23 @@ import InkuHost
                     saveMessage(tab)
                 }.padding(.vertical, 8)
             }
+            VStack(alignment: .leading, spacing: 8) {
+                Text(copy("workTitleLabel", "作品名")).inkuFont(14, weight: .semibold)
+                Text(copy("autoTitleHint", "記述から新しく描く作品に、描く前に記述から作品名を付けます（LLMを1回呼びます）。推敲で作った作品は親の作品名を引き継ぎます。"))
+                    .inkuFont(12).foregroundStyle(.secondary)
+                Picker(copy("autoTitleLabel", "作品名を自動で付ける"), selection: autoTitleBinding) {
+                    Text(copy("drawDefaultsOff", "オフ")).tag(false)
+                    Text(copy("drawDefaultsOn", "オン")).tag(true)
+                }
+            }.padding(.vertical, 8)
         }
     }
+
+    /// Web `autoTitleSettings.setEnabled`: saved at once, off by default.
+    private var autoTitleBinding: Binding<Bool> {
+        Binding(get: { model.display.preferences.autoTitle }, set: { model.display.preferences.autoTitle = $0 })
+    }
+
     /// The model the tab draws with: its unsaved edit, or else the saved or release default the other rows show.
     private func shownModel(_ tab: String) -> String {
         let models = options(tab).models

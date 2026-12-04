@@ -156,6 +156,14 @@ public struct GenerationRequest: Codable, Sendable {
     public var lawsRecords: Data?
     /// Only a parentless direct DDL asks core to record the paper it is authored for.
     public var declareCanvas: Bool?
+    /// The author's "title new works automatically" setting. Only a new description that is saved asks the core to
+    /// name it first (Web `current-work.ts`); a refinement takes its parent's title instead.
+    public var autoTitle: Bool?
+    /// Server `pipeline_api.py:680`: a description, no parent, kept in history, and the setting on. The core omits a false.
+    public var asksForAutoTitle: Bool {
+        if case .description = authoring, autoTitle == true, parentWorkID == nil, saveHistory { return true }
+        return false
+    }
     public init(authoring: GenerationAuthoring, configuration: Data, renderOptions: Data, clipPolicy: Data,
                 models: ModelSelection = .init(), providers: [ProviderSettings] = [],
                 renderColorMaps: [String: Data] = [:],

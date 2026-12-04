@@ -68,10 +68,21 @@ import InkuPersistence
         XCTAssertEqual(app.drawDefaults["describe"]?.models.stage2, "chatgpt:gpt-6.1-terra")
         XCTAssertEqual(app.drawDefaults["describe"]?.canvasAspect, release["describe"]?.canvasAspect)
         XCTAssertEqual(app.drawDefaults["image"], release["image"])
-        XCTAssertTrue(AppModel.shouldAdoptPhoneChatGPTDefault(available: false, keyMissing: false, terraInCatalog: true))
-        XCTAssertTrue(AppModel.shouldAdoptPhoneChatGPTDefault(available: true, keyMissing: true, terraInCatalog: true))
-        XCTAssertFalse(AppModel.shouldAdoptPhoneChatGPTDefault(available: true, keyMissing: false, terraInCatalog: true))
-        XCTAssertFalse(AppModel.shouldAdoptPhoneChatGPTDefault(available: false, keyMissing: false, terraInCatalog: false))
+        XCTAssertTrue(AppModel.shouldAdoptPhoneChatGPTDefault(available: false, keyMissing: false, candidateInCatalog: true))
+        XCTAssertTrue(AppModel.shouldAdoptPhoneChatGPTDefault(available: true, keyMissing: true, candidateInCatalog: true))
+        XCTAssertFalse(AppModel.shouldAdoptPhoneChatGPTDefault(available: true, keyMissing: false, candidateInCatalog: true))
+        XCTAssertFalse(AppModel.shouldAdoptPhoneChatGPTDefault(available: false, keyMissing: false, candidateInCatalog: false))
+    }
+
+    // Failure: the catalog loses the preferred model and the iPhone has no default to start from.
+    func testPhoneChatGPTDefaultFallsBackToTheCatalog() {
+        let sol = ChatGPTPlanModel(id: "gpt-6.1-sol", label: "Sol"), terra = ChatGPTPlanModel(id: PhoneChatGPTDefault.preferredModelID, label: "Terra")
+        let vision = ChatGPTPlanModel(id: "vision-only", label: "V")
+        let purposes: (String) -> [String] = { $0 == "vision-only" ? ["vision"] : ["llm", "vision"] }
+        XCTAssertEqual(PhoneChatGPTDefault.pick([sol, terra], purposes: purposes, wanted: "llm")?.id, PhoneChatGPTDefault.preferredModelID)
+        XCTAssertEqual(PhoneChatGPTDefault.pick([vision, sol], purposes: purposes, wanted: "llm")?.id, "gpt-6.1-sol")
+        XCTAssertNil(PhoneChatGPTDefault.pick([vision], purposes: purposes, wanted: "llm"))
+        XCTAssertNil(PhoneChatGPTDefault.pick([], purposes: purposes, wanted: "llm"))
     }
 
     func testPhoneDrawingUsesDefaultsAndPreservesWorkspace() async throws {

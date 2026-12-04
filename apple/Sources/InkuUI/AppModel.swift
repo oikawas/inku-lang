@@ -2793,8 +2793,10 @@ public final class AppModel {
         guard display.preferences.drawDefaults == nil else { return }
         var options = drawDefaults
         options["describe"]?.route = "stages"
-        options["describe"]?.models.stage1 = "chatgpt:gpt-6.1-terra"
-        options["describe"]?.models.stage2 = "chatgpt:gpt-6.1-terra"
+        // Before the catalog is known the preferred model is the start; `adoptPhoneChatGPTDefaultIfNeeded` replaces it
+        // from the catalog when that model is not offered.
+        options["describe"]?.models.stage1 = PhoneChatGPTDefault.preferredReference
+        options["describe"]?.models.stage2 = PhoneChatGPTDefault.preferredReference
         drawDefaults = options
         drawSelections["describe"] = options["describe"]
     }
@@ -2812,17 +2814,18 @@ public final class AppModel {
         return (!settings.providers.isEmpty, missing, chatGPT, signedIn, SettingsModel.isModelAvailable(reference, settings: settings, facts: routingFacts))
     }
 
-    static func shouldAdoptPhoneChatGPTDefault(available: Bool, keyMissing: Bool, terraInCatalog: Bool) -> Bool {
-        (!available || keyMissing) && terraInCatalog
+    static func shouldAdoptPhoneChatGPTDefault(available: Bool, keyMissing: Bool, candidateInCatalog: Bool) -> Bool {
+        (!available || keyMissing) && candidateInCatalog
     }
 
     func adoptPhoneChatGPTDefaultIfNeeded() async throws {
         let availability = await phoneDrawingAvailability()
         let runtime = try personalPlanRuntime()
         let publication = try await runtime.publication()
-        let modelID = "gpt-6.1-terra"
-        guard Self.shouldAdoptPhoneChatGPTDefault(available: availability.available, keyMissing: availability.keyMissing,
-                                                 terraInCatalog: publication.models.contains { $0.id == modelID }) else { return }
+        let candidate = PhoneChatGPTDefault.pick(publication.models, purposes: publication.purposes(of:), wanted: "llm")
+        guard let modelID = candidate?.id,
+              Self.shouldAdoptPhoneChatGPTDefault(available: availability.available, keyMissing: availability.keyMissing,
+                                                  candidateInCatalog: true) else { return }
         try await publishPhoneChatGPTModel(modelID, purpose: "llm", runtime: runtime, publication: publication)
         await refreshRoutingFacts()
         guard SettingsModel.isModelAvailable("chatgpt:" + modelID, settings: settings, facts: routingFacts) else { return }
@@ -2875,10 +2878,10 @@ public final class AppModel {
         if signedIn, let publication = try? await personalPlanRuntime().publication() {
             if publication.models.isEmpty {
                 // The catalog fetch after sign-in failed once and never retries: offer to fetch it first.
-                shortcut = .init(reference: "chatgpt:gpt-6.1-terra", modelName: "ChatGPT", publishes: true, fetchesCatalog: true)
+                shortcut = .init(reference: PhoneChatGPTDefault.preferredReference, modelName: "ChatGPT", publishes: true, fetchesCatalog: true)
             }
             let wanted = camera ? "vision" : "llm"
-            let terra = "gpt-6.1-terra"
+            let terra = PhoneChatGPTDefault.preferredModelID
             let pick = publication.models.first { $0.id == terra }
                 ?? publication.models.first { publication.published.contains($0.id) && publication.purposes(of: $0.id).contains(wanted) }
             if let pick {
@@ -2900,9 +2903,7 @@ public final class AppModel {
         if shortcut.fetchesCatalog {
             let runtime = try personalPlanRuntime()
             let publication = try await runtime.refreshPublication()
-            let terra = "gpt-6.1-terra"
-            guard let pick = publication.models.first(where: { $0.id == terra })
-                    ?? publication.models.first(where: { publication.purposes(of: $0.id).contains(wanted) }) else {
+            guard let pick = PhoneChatGPTDefault.pick(publication.models, purposes: publication.purposes(of:), wanted: wanted) else {
                 throw HostError("chatgpt_models_unavailable")
             }
             reference = "chatgpt:" + pick.id
@@ -3170,5 +3171,16 @@ extension AppModel {
                 self.status = "はめ込みを保存しました"
             }
         } catch { report(error); return false }
+    }
+}
+
+
+/// The iPhone's ChatGPT start for drawing: the preferred model when the catalog offers it, otherwise the catalog's
+/// first model that can draw, so a catalog without the preferred model still gives a usable default.
+enum PhoneChatGPTDefault {
+    static let preferredModelID = "gpt-6.1-terra"
+    static var preferredReference: String { "chatgpt:" + preferredModelID }
+    static func pick(_ models: [ChatGPTPlanModel], purposes: (String) -> [String], wanted: String) -> ChatGPTPlanModel? {
+        models.first { $0.id == preferredModelID } ?? models.first { purposes($0.id).contains(wanted) }
     }
 }

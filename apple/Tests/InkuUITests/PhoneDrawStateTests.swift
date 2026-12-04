@@ -195,7 +195,12 @@ import InkuPersistence
         }
         let waiting = await transport.waiting
         XCTAssertTrue(waiting)
-        try await Task.sleep(for: .milliseconds(50))
+        // The state the next assertions read: the execution is already saved while the completion is held.
+        var held = try await database.list()
+        for _ in 0..<200 where held.isEmpty {
+            try await Task.sleep(for: .milliseconds(10)); held = try await database.list()
+        }
+        XCTAssertFalse(held.isEmpty)
         XCTAssertTrue(wait.running)
         XCTAssertNil(wait.completion)
         XCTAssertNil(wait.failure)

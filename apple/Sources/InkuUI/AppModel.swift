@@ -538,6 +538,7 @@ public final class AppModel {
                 library.layout = layout
             }
             if let grouping = LibraryModel.Grouping(rawValue: display.libraryGrouping) { library.grouping = grouping }
+            library.descriptionOrder = display.libraryDescriptionOrder
             await library.connect(database: database)
             try await reloadWorks()
             // Web completeAuthentication opens the first normal history item once at startup.

@@ -112,6 +112,8 @@ public final class LibraryModel {
     public var grouping: Grouping = .timeline {
         didSet { if grouping != oldValue { changedPresentation(wasGrouped: oldValue != .timeline) } }
     }
+    /// How "by description" lays a description's works out (Web `descriptionOrder`); a view-only choice.
+    public var descriptionOrder: DescriptionOrder = .composition
     public var grouped: Bool {
         get { grouping != .timeline }
         set { grouping = newValue ? .lineage : .timeline }

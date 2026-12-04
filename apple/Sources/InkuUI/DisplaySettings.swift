@@ -80,6 +80,8 @@ public struct DisplayPreferences: Codable, Sendable, Equatable {
     public var libraryLayout: String?
     public var libraryGrouped: Bool?
     public var libraryGrouping: String?
+    /// Web `inku-history-description-order`: how a description's works are laid out inside "by description".
+    public var libraryDescriptionOrder: String?
     public var resolvedLibraryGrouping: String {
         if let libraryGrouping, ["timeline", "lineage", "description"].contains(libraryGrouping) { return libraryGrouping }
         return libraryGrouped == true ? "lineage" : "timeline"
@@ -231,6 +233,12 @@ public final class DisplaySettings {
     public var libraryGrouping: String {
         if preferences.libraryGrouping != nil { return preferences.resolvedLibraryGrouping }
         return libraryGrouped == true ? "lineage" : "timeline"
+    }
+    public var libraryDescriptionOrder: DescriptionOrder { DescriptionOrder.of(preferences.libraryDescriptionOrder) }
+    public func rememberLibraryDescriptionOrder(_ order: DescriptionOrder) {
+        guard libraryDescriptionOrder != order else { return }
+        preferences.libraryDescriptionOrder = order.rawValue
+        persist()
     }
     public func rememberLibraryGrouping(_ grouping: String) {
         guard libraryGrouping != grouping else { return }

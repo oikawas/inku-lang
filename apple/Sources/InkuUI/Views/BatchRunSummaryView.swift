@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Web `BatchRunSummary.svelte` (3e28db5fd): two or three small tiles in a wrapping row, each a small upper-case label
+/// Web `BatchRunSummary.svelte` (3e28db5fd): three to five small tiles in a wrapping row, each a small upper-case label
 /// over a value with even digits: the line among the plan, the time since the batch started, and, once a work is
-/// saved, the average time of a work. Each tile carries the sentence form as its tooltip and spoken name.
+/// saved, the average time of a work and the forecast of the time left and the end clock. Each tile carries the sentence form as its tooltip and spoken name.
 @MainActor
 struct BatchRunSummaryView: View {
     let summary: BatchRunSummary
@@ -14,8 +14,8 @@ struct BatchRunSummaryView: View {
                 let elapsed = context.date.timeIntervalSince(startedAt)
                 // `.batch-run-summary`: flex-wrap with a 4 px row gap and a 12 px column gap.
                 ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .top, spacing: 12) { tiles(elapsed: elapsed) }
-                    VStack(alignment: .leading, spacing: 4) { tiles(elapsed: elapsed) }
+                    HStack(alignment: .top, spacing: 12) { tiles(elapsed: elapsed, now: context.date) }
+                    VStack(alignment: .leading, spacing: 4) { tiles(elapsed: elapsed, now: context.date) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, 6)
@@ -23,7 +23,7 @@ struct BatchRunSummaryView: View {
         }
     }
 
-    @ViewBuilder private func tiles(elapsed: TimeInterval) -> some View {
+    @ViewBuilder private func tiles(elapsed: TimeInterval, now: Date) -> some View {
         tile(display.webCopy("batchTileLine", "行"), value: "\(summary.current) / \(summary.planTotal)",
              sentence: BatchProgressCopy.rowOfTotal(current: summary.current, total: summary.planTotal, display: display))
         tile(display.webCopy("batchTileElapsed", "開始から"), value: BatchProgressCopy.clock(elapsed),
@@ -31,6 +31,15 @@ struct BatchRunSummaryView: View {
         if let average = summary.averageWork {
             tile(display.webCopy("batchTileAverage", "1 枚の平均"), value: BatchProgressCopy.clock(average),
                  sentence: BatchProgressCopy.average(average, display: display))
+        }
+        if let forecast = BatchProgressCopy.forecast(average: summary.averageWork, current: summary.current, total: summary.planTotal,
+                                                      workStartedAt: summary.workStartedAt, now: now) {
+            let minutes = BatchProgressCopy.remainingMinutes(forecast.remaining)
+            let clock = BatchProgressCopy.endClock(forecast.endsAt, now: now)
+            tile(display.webCopy("batchTileRemaining", "残りの予測"), value: BatchProgressCopy.remainingValue(minutes: minutes, display: display),
+                 sentence: BatchProgressCopy.remaining(minutes: minutes, display: display))
+            tile(display.webCopy("batchTileEndsAt", "終了の予測"), value: clock,
+                 sentence: BatchProgressCopy.endsAt(clock: clock, display: display))
         }
     }
 

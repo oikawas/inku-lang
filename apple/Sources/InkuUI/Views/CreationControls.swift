@@ -253,6 +253,25 @@ private struct CanvasActionStyle: ViewModifier {
     }
 }
 
+/// CanvasPanel.svelte:998-1008: the work tab's round "generation info" button, repeated on the lineage tab (where the work
+/// tab's controls are hidden). It runs the same action, so the one drawer opens and closes from either tab.
+@MainActor
+struct LineageGenerationInfoButton: View {
+    let display: DisplaySettings
+    let work: SavedWork?
+    let browsingDisabled: Bool
+    let generationInfoOpen: Bool
+    let onWorkAction: (SavedWork, String) -> Void
+
+    var body: some View {
+        Button { if let work { onWorkAction(work, "info") } } label: { Image(systemName: "info.circle") }
+            .buttonStyle(InkuFloatingCircleButtonStyle(active: generationInfoOpen))
+            .accessibilityLabel(display.localized("生成情報"))
+            .disabled(work == nil || browsingDisabled)
+            .inkuTooltip(display.tooltip("選択中作品の生成情報を表示"))
+    }
+}
+
 /// CanvasArtworkWorkspace.svelte:168-182: one badge per layer that fell back, top right, each naming why.
 @MainActor
 struct CanvasFallbackBadges: View {

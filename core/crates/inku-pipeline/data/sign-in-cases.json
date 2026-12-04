@@ -1089,7 +1089,8 @@
      "confirm": true,
      "enabled": true
     },
-    "status": "chatgpt_connected"
+    "status": "chatgpt_connected",
+    "model_choice": true
    }
   },
   {
@@ -1132,7 +1133,8 @@
      "confirm": true,
      "enabled": true
     },
-    "status": "chatgpt_scope_required"
+    "status": "chatgpt_scope_required",
+    "model_choice": false
    }
   },
   {
@@ -1176,7 +1178,52 @@
      "confirm": true,
      "enabled": true
     },
-    "status": "chatgpt_quota"
+    "status": "chatgpt_quota",
+    "model_choice": true
+   }
+  },
+  {
+   "name": "view: usage limit reached without the plan scope",
+   "request": {
+    "schema": "inku.model-catalog-request.v1",
+    "action": "sign_in_connection_view",
+    "service": "chatgpt",
+    "connection": {
+     "active_profile_id": "profile-aaaa1111",
+     "profiles": [
+      {
+       "id": "profile-aaaa1111",
+       "label": "me@example.com / aaaa1111",
+       "state": "quota",
+       "scopes": [
+        "openid"
+       ]
+      }
+     ],
+     "pending_registrations": []
+    }
+   },
+   "answer": {
+    "schema": "inku.model-catalog.v1",
+    "outcome": "ok",
+    "attempt_actions": [],
+    "guide": false,
+    "label": "me@example.com / aaaa1111",
+    "manage_usage": {
+     "url": "https://chatgpt.com/settings/usage"
+    },
+    "notice": "chatgpt_disconnect_in_settings",
+    "primary": {
+     "action": "retry",
+     "enabled": true
+    },
+    "sign_out": {
+     "action": "sign_out",
+     "confirm": true,
+     "enabled": true
+    },
+    "status": "chatgpt_quota",
+    "model_choice": false
    }
   },
   {
@@ -1216,7 +1263,8 @@
      "enabled": true
     },
     "sign_out": null,
-    "status": "chatgpt_reauthentication_required"
+    "status": "chatgpt_reauthentication_required",
+    "model_choice": false
    }
   },
   {
@@ -1253,7 +1301,8 @@
      "enabled": true
     },
     "sign_out": null,
-    "status": "chatgpt_signed_out"
+    "status": "chatgpt_signed_out",
+    "model_choice": false
    }
   },
   {
@@ -1291,7 +1340,8 @@
      "enabled": true
     },
     "sign_out": null,
-    "status": "chatgpt_account_changed"
+    "status": "chatgpt_account_changed",
+    "model_choice": false
    }
   },
   {
@@ -1328,7 +1378,8 @@
     "notice": null,
     "primary": null,
     "sign_out": null,
-    "status": "chatgpt_exported"
+    "status": "chatgpt_exported",
+    "model_choice": false
    }
   },
   {
@@ -1375,7 +1426,8 @@
      "confirm": true,
      "enabled": true
     },
-    "status": "chatgpt_connected"
+    "status": "chatgpt_connected",
+    "model_choice": true
    }
   },
   {
@@ -1417,7 +1469,8 @@
      "confirm": true,
      "enabled": false
     },
-    "status": "chatgpt_connected"
+    "status": "chatgpt_connected",
+    "model_choice": true
    }
   },
   {
@@ -1466,7 +1519,8 @@
     "notice": null,
     "primary": null,
     "sign_out": null,
-    "status": "chatgpt_signed_out"
+    "status": "chatgpt_signed_out",
+    "model_choice": false
    }
   },
   {
@@ -1511,7 +1565,8 @@
     "notice": null,
     "primary": null,
     "sign_out": null,
-    "status": "chatgpt_signed_out"
+    "status": "chatgpt_signed_out",
+    "model_choice": false
    }
   },
   {
@@ -1546,7 +1601,8 @@
      "enabled": true
     },
     "sign_out": null,
-    "status": "chatgpt_signed_out"
+    "status": "chatgpt_signed_out",
+    "model_choice": false
    }
   },
   {
@@ -1585,7 +1641,8 @@
      "enabled": true
     },
     "sign_out": null,
-    "status": "chatgpt_revocation_unconfirmed"
+    "status": "chatgpt_revocation_unconfirmed",
+    "model_choice": false
    }
   },
   {
@@ -1624,7 +1681,8 @@
      "enabled": true
     },
     "sign_out": null,
-    "status": "chatgpt_signed_out"
+    "status": "chatgpt_signed_out",
+    "model_choice": false
    }
   },
   {
@@ -1666,7 +1724,8 @@
      "confirm": true,
      "enabled": true
     },
-    "status": "chatgpt_transport_unavailable"
+    "status": "chatgpt_transport_unavailable",
+    "model_choice": true
    }
   },
   {
@@ -1696,7 +1755,8 @@
      "enabled": true
     },
     "sign_out": null,
-    "status": "chatgpt_signed_out"
+    "status": "chatgpt_signed_out",
+    "model_choice": false
    }
   },
   {

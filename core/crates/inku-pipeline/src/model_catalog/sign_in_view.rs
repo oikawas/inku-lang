@@ -38,6 +38,8 @@ pub(super) fn kept_registration(profiles: &[Value], active: &Value) -> Option<Va
 /// one registration, and one action for each state). Signing out stands
 /// apart, for a registration that holds tokens, with the note that ChatGPT's
 /// settings can remove inku's connection; nothing is deleted here.
+/// `model_choice` allows model selection when `guide` is true, or when the
+/// kept registration has reached its quota but still has the use scope.
 fn connection_view(request: &Value, service: &Value) -> Value {
     let scope = service["use_scope"].as_str().unwrap_or("");
     let connection = &request["connection"];
@@ -112,6 +114,7 @@ fn connection_view(request: &Value, service: &Value) -> Value {
     } else {
         Value::Null
     };
+    let guide = state == "connected" && allowed && !changed;
     json!({"status": status,
         "label": profile.as_ref().map_or(Value::Null, |p| p["label"].clone()),
         "primary": primary,
@@ -119,7 +122,8 @@ fn connection_view(request: &Value, service: &Value) -> Value {
         "sign_out": sign_out,
         "notice": notice,
         "manage_usage": {"url": service["usage_url"]},
-        "guide": state == "connected" && allowed && !changed})
+        "guide": guide,
+        "model_choice": guide || (state == "quota" && allowed)})
 }
 
 fn unselectable(row: &Value) -> bool {

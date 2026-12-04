@@ -1896,7 +1896,7 @@ mod tests {
     fn shared_sign_in_cases_answer_through_the_json_entry() {
         let cases: Value =
             serde_json::from_str(include_str!("../data/sign-in-cases.json")).unwrap();
-        assert_eq!(array(cases.get("cases")).len(), 50);
+        assert_eq!(array(cases.get("cases")).len(), 51);
         let mut answers = Map::new();
         for row in array(cases.get("cases")) {
             let actual: Value = serde_json::from_slice(&model_catalog_json(

@@ -20,7 +20,7 @@ class SignInServicesTest {
 
     @Test fun sharedSignInCasesUseTheActualJniCore() {
         val cases = JSONObject(File(System.getProperty("inku.signInCases")).readText()).getJSONArray("cases")
-        assertEquals(50, cases.length())
+        assertEquals(51, cases.length())
         for (index in 0 until cases.length()) {
             val row = cases.getJSONObject(index)
             val answer = JSONObject(NativePipelineBridge.modelCatalog(row.getJSONObject("request").toString().toByteArray())
@@ -65,7 +65,7 @@ class SignInServicesTest {
             checked++
         }
         // One connection per device: the rows Android states, including another account signing in.
-        assertEquals(14, checked)
+        assertEquals(15, checked)
     }
 
     private fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).map(::getJSONObject)

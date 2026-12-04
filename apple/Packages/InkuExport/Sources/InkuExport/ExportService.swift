@@ -151,7 +151,16 @@ public enum ExportService {
         return data
     }
     public static let maximumImagePixels = 144_000_000
-    public static let maximumAnimationPixels = 600_000_000
+    /// The total pixel budget of a GIF/APNG (all frames are held in memory until Finalize).
+    /// iPhone and iPad hold it to 150 million pixels (about 600 MB); macOS keeps 600 million.
+    public static let maximumAnimationPixels = animationPixelLimit(isIOS: isIOSBuild)
+    #if os(iOS)
+    static let isIOSBuild = true
+    #else
+    static let isIOSBuild = false
+    #endif
+    static func animationPixelLimit(isIOS: Bool) -> Int { isIOS ? 150_000_000 : 600_000_000 }
+    static func animationPixelLimitPhrase(_ limit: Int) -> String { limit == 150_000_000 ? "1億5000万画素" : "6億画素" }
 
     /// Cancellation follows the detached worker; no database or provider is read.
     public static func prepare(sources: [ExportSource], options: ExportOptions) async throws -> [ExportArtifact] {

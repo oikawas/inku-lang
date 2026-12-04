@@ -38,6 +38,23 @@ final class ExportBoundaryTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(AnimationEncoder.order(frameCount: 4, replay: "reverse"), [3, 0, 1, 2, 3, 2, 1, 0])
     }
 
+    // Failure: an iPhone animation over 150 million total pixels is not refused (jetsam), or the macOS 600 million limit changes.
+    func testAnimationPixelBudgetIsLowerOnIOSAndUnchangedOnMac() throws {
+        XCTAssertEqual(ExportService.animationPixelLimit(isIOS: true), 150_000_000)
+        XCTAssertEqual(ExportService.animationPixelLimit(isIOS: false), 600_000_000)
+        XCTAssertEqual(ExportService.maximumAnimationPixels, ExportService.animationPixelLimit(isIOS: ExportService.isIOSBuild))
+        let ios = ExportService.animationPixelLimit(isIOS: true), mac = ExportService.animationPixelLimit(isIOS: false)
+        // 20 frames of 10 million pixels = 200 million: over the iPhone budget, inside the Mac budget.
+        XCTAssertThrowsError(try AnimationEncoder.checkPixelBudget(width: 4000, height: 2500, count: 20, limit: ios)) { error in
+            XCTAssertEqual((error as? ExportFailure)?.message, "この解像度とフレーム数はアニメーションの上限（1億5000万画素）を超えます。")
+        }
+        XCTAssertNoThrow(try AnimationEncoder.checkPixelBudget(width: 4000, height: 2500, count: 20, limit: mac))
+        XCTAssertNoThrow(try AnimationEncoder.checkPixelBudget(width: 4000, height: 2500, count: 15, limit: ios))
+        XCTAssertThrowsError(try AnimationEncoder.checkPixelBudget(width: 4000, height: 2500, count: 61, limit: mac)) { error in
+            XCTAssertEqual((error as? ExportFailure)?.message, "この解像度とフレーム数はアニメーションの上限（6億画素）を超えます。")
+        }
+    }
+
     func testLineAnimationRefusalPreservesCodeAndReason() throws {
         let response = try ExactJSON(data: Data(#"{"error":"render_refused","message":"render identity mismatch: ResolvedCatalog"}"#.utf8))
         XCTAssertThrowsError(try AnimationEncoder.checkCoreResponse(response, workID: "work")) { error in

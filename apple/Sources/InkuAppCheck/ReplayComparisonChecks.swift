@@ -24,10 +24,13 @@ func runReplayComparisonChecks() async throws {
     let database = try InkuDatabase(url: databaseURL)
     let executionID = String(original.id[..<separator])
     let effectID = "save-render:" + String(original.id[original.id.index(after: separator)...])
-    guard let acknowledgement = try await database.acknowledgement(executionID: executionID, effectID: effectID) else {
+    guard try await database.acknowledgement(executionID: executionID, effectID: effectID) != nil else {
         throw CheckFailure.message("Replay comparison source has no saved performance")
     }
-    let context = try ExactJSON(data: acknowledgement).requiredObject("performance")
+    // The acknowledgement keeps the v2 record without definition bodies; the fixtures and core render_request need
+    // the restored context, which the fixtures store whole.
+    guard let restoredData = try await database.performanceContext(workID: original.id) else { throw CheckFailure.message("missing saved performance context") }
+    let context = try ExactJSON(data: restoredData)
     var legacy = original
     legacy.renderSeed = nil; legacy.seedText = " \u{3000}\u{00a0}"; legacy.compositionSeed = nil
     legacy.renderEngineVersion = nil

@@ -9,6 +9,9 @@ public struct UnreadWordsView: View {
     @State private var loading = false
     @State private var error: String?
     @State private var requestID = UUID()
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
     public init(model: AppModel) { self.model = model }
 
     public var body: some View {
@@ -32,6 +35,58 @@ public struct UnreadWordsView: View {
             if !items.isEmpty {
                 Text(model.display.webCopyFormat("settingsUnreadWordsCount", "%@語", items.count))
                     .inkuFont(11).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
+                if usesRows { rows } else { table }
+            }
+        }.task { await reload() }
+    }
+
+    /// A compact-width SwiftUI `Table` keeps only its first column, so the iPhone shows each word as a row that
+    /// carries the same four fields (word, frequency, last record with the first record, up to three contexts).
+    private var usesRows: Bool {
+        #if os(iOS)
+        horizontalSizeClass == .compact
+        #else
+        false
+        #endif
+    }
+
+    private var rows: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(items) { item in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(item.word).fontWeight(.semibold).textSelection(.enabled)
+                            Spacer(minLength: 8)
+                            Text(rowFrequency(item.frequency)).monospacedDigit().foregroundStyle(.secondary)
+                        }
+                        Text(rowRecorded(last: timestamp(item.lastAt), first: timestamp(item.firstAt)))
+                            .foregroundStyle(.secondary).inkuFont(11)
+                        ForEach(item.contexts, id: \.self) { context in
+                            Text(context).foregroundStyle(.secondary).inkuFont(11).lineLimit(2).textSelection(.enabled)
+                        }
+                    }
+                    .padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+                    Divider()
+                }
+            }
+        }
+        .inkuFont(12).frame(maxHeight: 440)
+    }
+
+    private func rowFrequency(_ frequency: Int) -> String {
+        Self.rowFrequency(frequency, label: model.display.webCopy("settingsUnreadWordsFrequency", "頻度"))
+    }
+    private func rowRecorded(last: String, first: String) -> String {
+        Self.rowRecorded(last: last, first: first, lastLabel: model.display.webCopy("settingsUnreadWordsLastSeen", "最終記録"),
+                         firstLabel: model.display.webCopy("settingsUnreadWordsFirstSeen", "初回記録"))
+    }
+    nonisolated static func rowFrequency(_ frequency: Int, label: String) -> String { label + " " + String(frequency) }
+    nonisolated static func rowRecorded(last: String, first: String, lastLabel: String, firstLabel: String) -> String {
+        lastLabel + ": " + last + " (" + firstLabel + ": " + first + ")"
+    }
+
+    private var table: some View {
                 Table(items) {
                     TableColumn(model.display.webCopy("settingsUnreadWordsWord", "語")) { item in
                         Text(item.word).fontWeight(.semibold).textSelection(.enabled)
@@ -53,8 +108,6 @@ public struct UnreadWordsView: View {
                     }.width(min: 260, ideal: 360)
                 }
                 .inkuFont(12).frame(minHeight: 260, maxHeight: 440)
-            }
-        }.task { await reload() }
     }
 
     private func date(_ milliseconds: Int64) -> Date { Date(timeIntervalSince1970: Double(milliseconds) / 1000) }

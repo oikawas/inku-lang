@@ -168,21 +168,31 @@ private enum DemoModelPicker: String, Identifiable {
         }.buttonStyle(.bordered)
     }
 
-    private var demoStatistics: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let end = automation.demoEndedAt ?? context.date
-            let elapsed = max(0, Int(end.timeIntervalSince(automation.demoStartedAt ?? end)))
-            let remaining = max(0, automation.demoDuration - elapsed)
-            VStack(alignment: .leading, spacing: 5) {
-                Text(model.display.localizedFormat("作品 %ld · 経過 %ld秒 · 残り %ld秒", automation.demoCount, elapsed, remaining)).monospacedDigit()
-                if let wait = automation.demoWaitUntil {
-                    Text(model.display.localizedFormat("次の生成まで %ld秒", max(0, Int(ceil(wait.timeIntervalSince(context.date)))))).monospacedDigit()
-                }
-                Text(model.display.localized("描画トークン（記録分）") + ": " + tokens(automation.demoCurrentMetrics)
-                    + " · " + model.display.localized("合計") + ": " + tokens(automation.demoTotalMetrics))
-                Text(model.display.localized("記述生成のトークン: 記録なし")).foregroundStyle(.secondary)
-            }.inkuFont(12).textSelection(.enabled)
+    /// Only a demo that has started and not ended changes its figures every second. Once it is idle or ended nothing
+    /// redraws, so a selection of the statistics text stays.
+    nonisolated static func demoStatisticsTick(startedAt: Date?, endedAt: Date?) -> Bool { startedAt != nil && endedAt == nil }
+
+    @ViewBuilder private var demoStatistics: some View {
+        if Self.demoStatisticsTick(startedAt: automation.demoStartedAt, endedAt: automation.demoEndedAt) {
+            TimelineView(.periodic(from: .now, by: 1)) { context in demoStatisticsText(at: context.date) }
+        } else {
+            demoStatisticsText(at: automation.demoEndedAt ?? .now)
         }
+    }
+
+    private func demoStatisticsText(at date: Date) -> some View {
+        let end = automation.demoEndedAt ?? date
+        let elapsed = max(0, Int(end.timeIntervalSince(automation.demoStartedAt ?? end)))
+        let remaining = max(0, automation.demoDuration - elapsed)
+        return VStack(alignment: .leading, spacing: 5) {
+            Text(model.display.localizedFormat("作品 %ld · 経過 %ld秒 · 残り %ld秒", automation.demoCount, elapsed, remaining)).monospacedDigit()
+            if let wait = automation.demoWaitUntil {
+                Text(model.display.localizedFormat("次の生成まで %ld秒", max(0, Int(ceil(wait.timeIntervalSince(date)))))).monospacedDigit()
+            }
+            Text(model.display.localized("描画トークン（記録分）") + ": " + tokens(automation.demoCurrentMetrics)
+                + " · " + model.display.localized("合計") + ": " + tokens(automation.demoTotalMetrics))
+            Text(model.display.localized("記述生成のトークン: 記録なし")).foregroundStyle(.secondary)
+        }.inkuFont(12).textSelection(.enabled)
     }
 
     private func tokens(_ metrics: [ProviderAttemptMetric]) -> String {

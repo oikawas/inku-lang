@@ -243,6 +243,32 @@ Bounded CLI checks use `apple/scripts/check-core.sh` and `swift run --package-pa
 
 `--image-opus-only` sends a request to a real provider API and may incur charges. `--refinement-only` no longer checks retired refinement kinds.
 
+AppCheck options still in use (2026-12-04, after step 5d). "Sends" means a request to a real provider API. A row marked "fails" names the reason; every other row passes on the current main.
+
+| Option | What it checks | Sends |
+|---|---|---|
+| `--laws-colors-host-only` | Laws and colors stages through the real core, fallback, saved prompts and metrics | no |
+| `--colors-ground-host-only` | The chosen ground reaches the host and replays unchanged | no |
+| `--composition-host-only` | Composition reading, save, retry and fallback with the real core | no |
+| `--provider-settings-core-only <cases.json>` | Shared provider settings cases and the isolated migration (pass `server/tests/data/provider-settings-cases.json`) | no |
+| `--catalog-reading-host-only` | Catalog reading choice and prompts saved with the work | no |
+| `--history-model-name-only` | Shared history model-name cases | no |
+| `--library-parity-only` | History strip tile states while a search is read | no |
+| `--saijiki-v3-only` | Saijiki v2 and v3 exports migrate to v4 | no |
+| `--saijiki-v3-display-only <fresh folder>` | The 11 tool words draw and pass display support (the folder must not hold `works.sqlite`) | no |
+| `--replay-comparison-only` | Replay compares SVGs without saving, selecting or changing history | no |
+| `--saved-output-availability-only` | Saved prompt journals are reported recorded, not recorded or unavailable | no |
+| `--png-preferences-parity-only` | PNG and animation export preferences | no |
+| `--automation-only`, `--comparison-only`, `--authoring-only`, `--plugin-only`, `--raster-only <SVG path>` | Batch, comparison, authoring, plugin and raster paths | no |
+| `--lineage-presentation-only` | Lineage routes, map return, export scopes, detach | no |
+| `--provider-progress-only`, `--model-guidance-only`, `--composition-progress-only` | Progress presentation and model suitability | no |
+| `--display-only <SVG path>`, `--canvas-detail-only`, `--thumbnails-only <SVG path>`, `--ddl3d-only` | Display (Skia), zoomed windows, thumbnails and the 3D viewer copy | no |
+| `--tooltips-leftovers-only` | Tooltip parity with the Web and the leftover UI items | no. Fails: the Web gained 19 tooltip sites since the table was last updated (BatchRunSummary, CanvasPanel, CompositionChips, CompositionSection, HistoryManager, InputPanel, RefinementCompositionView, RefinementModelSelection, RefinementPlaceView, WorkThesisLine, WorkTitleLine); each needs a port decision |
+| `--fanout-demo-parity-only` | Demo interval boundaries and next-four layout candidates | no. Fails before step 5d: "Layout fixture did not prepare four" |
+| `--image-opus-only` | One real image run | yes (real provider, may incur charges) |
+
+Retired in step 5a: `--saved-context-upgrade-dry-run`, `--saved-variants-inventory`, `--work-identity-inventory`, `--read-and-draw-replay-only`. Options not listed here are kept for a concrete failure and are not part of the routine set.
+
 ### The iPad and iPhone app
 
 The iOS app (target `InkuIOS`, bundle ID `app.inku.ios`, iOS 18 or later) installs on iPad and iPhone. On iPad it opens the same screens and menus as the Mac in one window. On iPhone the library is home, and you can draw from words or a photo you take there. From home you can also open the viewer, page through works, switch to 3D, share images, and import work packs. See [Using the iPhone app](../manual/en/iphone-app.md) for instructions and the [Swift specification](SWIFT_SPEC.md) for implementation details.

@@ -24,3 +24,16 @@ struct ContinuedRunProgress {
         return Int64(done * Self.unitsPerRow + withinRow)
     }
 }
+
+/// A continued-processing task is told it has completed once. The expiration handler (which first waits for the runs
+/// to stop) and the progress loop both end a task, so each asks here first and only the first may call
+/// `setTaskCompleted`.
+@MainActor
+final class ContinuedCompletion {
+    private var claimed = false
+    func claim() -> Bool {
+        guard !claimed else { return false }
+        claimed = true
+        return true
+    }
+}

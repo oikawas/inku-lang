@@ -28,3 +28,15 @@ final class ContinuedRunProgressTests: XCTestCase {
         XCTAssertEqual(value, 2990)
     }
 }
+
+/// Failure: the expiration handler and the progress loop both complete a continued task (two `setTaskCompleted`).
+@MainActor
+final class ContinuedCompletionTests: XCTestCase {
+    func testOnlyTheFirstClaimMayComplete() {
+        let completion = ContinuedCompletion()
+        XCTAssertTrue(completion.claim())
+        XCTAssertFalse(completion.claim())
+        XCTAssertFalse(completion.claim())
+        XCTAssertTrue(ContinuedCompletion().claim(), "a new task has its own claim")
+    }
+}

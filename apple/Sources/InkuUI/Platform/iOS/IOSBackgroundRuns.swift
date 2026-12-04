@@ -116,12 +116,20 @@ final class IOSBackgroundRunKeeper {
 
     @available(iOS 26.0, *)
     private func follow(_ task: BGContinuedProcessingTask, model: AppModel, title: String) {
+        // The task started after the app had already left: the grace stop and its background task would still end the
+        // run 25 seconds later although the continued task now keeps it going.
+        graceStop?.cancel(); graceStop = nil
+        endBackgroundTask()
+        continuedLoop?.cancel()
         continued = task; continuedPending = false
+        let completion = ContinuedCompletion()
         task.expirationHandler = { [weak self] in
             Task { @MainActor in
+                // The loop must not complete the task while the runs are being stopped.
+                if self?.continued === task { self?.continuedLoop?.cancel() }
                 model.markPhoneBackgroundStop(); await model.stopEveryRun()
-                task.setTaskCompleted(success: false)
-                self?.continued = nil; self?.continuedLoop = nil
+                if completion.claim() { task.setTaskCompleted(success: false) }
+                if self?.continued === task { self?.continued = nil; self?.continuedLoop = nil }
             }
         }
         continuedLoop = Task { @MainActor [weak self] in
@@ -133,9 +141,11 @@ final class IOSBackgroundRunKeeper {
                 task.updateTitle(title, subtitle: progress.subtitle)
                 try? await Task.sleep(for: .seconds(1))
             }
+            // Cancelled: the expiration handler owns the completion. A newer task owns `continued` now.
+            guard !Task.isCancelled else { return }
             task.progress.completedUnitCount = task.progress.totalUnitCount
-            task.setTaskCompleted(success: true)
-            self?.continued = nil; self?.continuedLoop = nil
+            if completion.claim() { task.setTaskCompleted(success: true) }
+            if self?.continued === task { self?.continued = nil; self?.continuedLoop = nil }
         }
     }
 

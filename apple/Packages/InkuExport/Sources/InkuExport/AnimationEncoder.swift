@@ -19,6 +19,12 @@ enum AnimationEncoder {
     }
 
     static var fontURL: URL? { Bundle.module.url(forResource: "NotoSerifJP-Variable", withExtension: "ttf") }
+    static func checkPixelBudget(width: Int, height: Int, count: Int, limit: Int) throws {
+        guard width * height <= limit / count else {
+            throw ExportFailure("この解像度とフレーム数はアニメーションの上限（\(ExportService.animationPixelLimitPhrase(limit))）を超えます。")
+        }
+    }
+
     static func order(frameCount: Int, replay: String) -> [Int] {
         guard frameCount > 0 else { return [] }
         let forward = [frameCount - 1] + Array(0..<frameCount)
@@ -57,9 +63,7 @@ enum AnimationEncoder {
         let steps = options.pixelHeight <= 1080 ? 6 : options.pixelHeight <= 2160 ? 4 : 2
         let transitions = options.transition == "cut" ? 0 : steps
         let count = single ? layerOrder.count : sources.count + (sources.count - 1) * transitions
-        guard width * height <= ExportService.maximumAnimationPixels / count else {
-            throw ExportFailure("この解像度とフレーム数はアニメーションの上限（6億画素）を超えます。")
-        }
+        try checkPixelBudget(width: width, height: height, count: count, limit: ExportService.maximumAnimationPixels)
         let holdMS = max(100, Int((1000 * (single ? options.layerIntervalSeconds : options.holdSeconds)).rounded(.toNearestOrEven)))
         let data = NSMutableData()
         let gif = options.format == .gif

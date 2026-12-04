@@ -312,6 +312,10 @@ struct CreationView: View {
     @State private var pendingPhoneAction: (SavedWork, String)?
     @State private var phoneConditionsOpen = false
     @State private var lineageMounted = false
+    nonisolated static let lineageKeepSeconds: Double = 60
+    nonisolated static func shouldUnmountLineage(tab: String, awaySeconds: Double) -> Bool {
+        tab != "lineage" && awaySeconds >= lineageKeepSeconds
+    }
     @State private var phoneCanvasAppearance = 0
     /// The 3D view's bridge; each appearance of the view mounts a new viewer through it.
     @State private var ddl3d = Ddl3DController()
@@ -406,6 +410,14 @@ struct CreationView: View {
             }
         }
         .onDisappear { batchWorkspace.invalidateReads() }
+        // The lineage stays mounted for a short while after its tab is left (a quick return keeps its place), then goes,
+        // so it no longer reloads on every save and library notice while the work tab is in front.
+        .task(id: ui.workspaceTab) {
+            guard lineageMounted, ui.workspaceTab != "lineage" else { return }
+            try? await Task.sleep(for: .seconds(Self.lineageKeepSeconds))
+            guard !Task.isCancelled, Self.shouldUnmountLineage(tab: ui.workspaceTab, awaySeconds: Self.lineageKeepSeconds) else { return }
+            lineageMounted = false
+        }
         .onChange(of: model.imageInput?.jpeg, initial: true) { _, data in imagePreview = data.flatMap(PlatformImage.load(data:)) }
         .onChange(of: model.savedImageDDL, initial: true) { _, data in savedImageRecord = data.flatMap { try? ExactJSON(data: $0) } }
         .task(id: model.providerSettingsRevision) {

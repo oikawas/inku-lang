@@ -31,10 +31,16 @@ private actor CountingHTTP: ProviderHTTPClient {
 private actor InFlightHTTP: ProviderHTTPClient {
     private(set) var current = 0
     private(set) var peak = 0
+    /// Requests are held until `releaseAt` are in flight together (a latch, so a request that finishes first does not
+    /// strand the others). A transport that admits fewer never reaches it, and the hold ends at `limit` polls.
+    private var released = false
+    private let releaseAt: Int
+    init(releaseAt: Int) { self.releaseAt = releaseAt }
     func send(_ request: URLRequest, maximumBytes: Int, onBytes: @escaping @Sendable (Int) -> Void,
               onResponse: @escaping ProviderHTTPReadHandler) async throws -> ProviderHTTPResponse {
         current += 1; peak = max(peak, current)
-        try await Task.sleep(for: .milliseconds(150))
+        if current >= releaseAt { released = true }
+        for _ in 0..<30 where !released { try await Task.sleep(for: .milliseconds(5)) }
         current -= 1
         let value: ExactJSON = .object(["choices": .array([.object(["message": .object(["content": .string("{\"composition\":\"fixture\"}")])])])])
         onResponse(.init(status: 200, data: value.data, sent: true, complete: true, truncated: false))
@@ -119,7 +125,7 @@ final class ProviderFailureParityChecks: XCTestCase, @unchecked Sendable {
     // until one of two slots is free; other providers are not slowed.
     func testOllamaCloudTakesTwoRequestsAtOnce() async throws {
         for (id, expected) in [("ollama-cloud", 2), ("ollama", 3)] {
-            let http = InFlightHTTP()
+            let http = InFlightHTTP(releaseAt: 3)
             let transport = URLSessionProviderTransport(http: http,
                 database: try InkuDatabase(url: folder.appendingPathComponent(id + ".sqlite")))
             let provider = ProviderSettings(id: id, baseURL: URL(string: "https://fixture.invalid/v1")!, requiresAPIKey: false, models: [.init(id: "m")])

@@ -59,7 +59,9 @@ func runSavedOutputAvailabilityChecks() async throws {
     let acknowledgement = try await database.acknowledgement(executionID: executionID, effectID: originalEffect)
     guard let acknowledgement, let originalExecution = try await database.loadExecution(id: executionID),
           let root = parent.lineageNodeID else { throw CheckFailure.message("Saved-output parent context missing") }
-    var legacyContext = try ExactJSON(data: acknowledgement)["performance"]
+    // The acknowledgement keeps the v2 record without definition bodies; the fixture stores the restored context whole.
+    guard let restoredParent = try await database.performanceContext(workID: parent.id) else { throw CheckFailure.message("Saved-output parent context missing") }
+    var legacyContext = try ExactJSON(data: restoredParent)
     legacyContext["host"]["presentation"] = .null
     var legacy = parent
     legacy.id = executionID + "_999999"; legacy.lineageNodeID = UUID().uuidString; legacy.at -= 1

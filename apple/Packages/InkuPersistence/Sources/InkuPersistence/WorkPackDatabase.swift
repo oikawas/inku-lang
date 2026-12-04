@@ -116,41 +116,14 @@ extension InkuDatabase {
             let historyColumns = try workPackColumns("history", in: db)
             let nodeColumns = try workPackColumns("lineage_nodes", in: db)
             let edgeColumns = try workPackColumns("lineage_edges", in: db)
-            try reader.forEach(kind: "history", keys: plan.workIDs) {
-                try insert($0, columns: historyColumns, table: "history")
-            }
-            // The reply's node_roots is an object; preserve the file order from the validated identity rows.
-            let nodeIDs = reader.records.filter { $0.kind == "lineage_node" && plan.nodeRoots[$0.key] != nil }.map(\.key)
-            try reader.forEach(kind: "lineage_node", keys: nodeIDs) {
-                try insert($0, columns: nodeColumns, table: "lineage_nodes", overrides: ["root_node_id": .null])
-            }
-            for id in nodeIDs {
-                try db.execute(sql: "UPDATE lineage_nodes SET root_node_id = ? WHERE id = ?", arguments: [plan.nodeRoots[id], id])
-            }
-            try reader.forEach(kind: "lineage_edge", keys: plan.edgeIDs) {
-                try insert($0, columns: edgeColumns, table: "lineage_edges")
-            }
-            try reader.forEach(kind: "annotation", keys: plan.annotationIDs) { row in
-                let id = row["history_id"] as! String
-                let note = (row["note"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-                try db.execute(sql: "INSERT INTO library_annotations (history_id,note,for_revision) VALUES (?,?,?)", arguments: [id, note, (row["for_revision"] as! NSNumber).int64Value])
-            }
-            try reader.forEach(kind: "colophon", keys: plan.colophonIDs) { row in
-                let target = row["target_node_id"] as! String
-                let model = row["model"] as! String, language = row["language"] as! String
-                let at = (row["at"] as! NSNumber).int64Value
-                let formatter = DateFormatter(); formatter.dateFormat = "yyyy-MM-dd"
-                formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.timeZone = TimeZone(identifier: "Asia/Tokyo")
-                let date = formatter.string(from: Date(timeIntervalSince1970: Double(at) / 1000))
-                let signature = row["signature"] as? String ?? (language == "en" ? "Reader: \(model) / \(date)" : "読み手: \(model) / \(date)")
-                try db.execute(sql: "INSERT INTO auxiliary_colophons (id,target_node_id,branch_snapshot,model,at,language,generated_body,adopted_body,signature,warnings_json,fact_sheet_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)", arguments: [row["id"] as! String, target, row["branch_snapshot"] as! String, model, at, language, row["generated_body"] as? String ?? row["body"] as! String, row["adopted_body"] as? String, signature, row["warnings_json"] as! String, row["fact_sheet_json"] as! String])
-            }
             var refinements: [String: [String: Any]] = [:]
             try reader.forEach(kind: "refinement", keys: plan.refinementIDs) { row in
                 if let id = row["history_id"] as? String { refinements[id] = row }
             }
+            // One pass per work: insert the row, then let the core fill its derived columns from the same object.
             try reader.forEach(kind: "history", keys: plan.workIDs) { history in
                 guard let id = history["id"] as? String else { throw WorkPackError.invalid("history id") }
+                try insert(history, columns: historyColumns, table: "history")
                 var request: [String: Any] = ["action": "import_work", "history": history,
                     "variation_id": UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()]
                 if let colorMaps { request["color_maps"] = colorMaps }
@@ -185,6 +158,40 @@ extension InkuDatabase {
                 } else if refinements[id] != nil {
                     plan.refinementContextsSkipped += 1
                 }
+            }
+            // The reply's node_roots is an object; preserve the file order from the validated identity rows.
+            let nodeIDs = reader.records.filter { $0.kind == "lineage_node" && plan.nodeRoots[$0.key] != nil }.map(\.key)
+            try reader.forEach(kind: "lineage_node", keys: nodeIDs) {
+                try insert($0, columns: nodeColumns, table: "lineage_nodes", overrides: ["root_node_id": .null])
+            }
+            for id in nodeIDs {
+                try db.execute(sql: "UPDATE lineage_nodes SET root_node_id = ? WHERE id = ?", arguments: [plan.nodeRoots[id], id])
+            }
+            try reader.forEach(kind: "lineage_edge", keys: plan.edgeIDs) {
+                try insert($0, columns: edgeColumns, table: "lineage_edges")
+            }
+            try reader.forEach(kind: "annotation", keys: plan.annotationIDs) { row in
+                guard let id = row["history_id"] as? String, let forRevision = row["for_revision"] as? NSNumber else {
+                    throw WorkPackError.invalid("annotation")
+                }
+                let note = (row["note"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+                try db.execute(sql: "INSERT INTO library_annotations (history_id,note,for_revision) VALUES (?,?,?)", arguments: [id, note, forRevision.int64Value])
+            }
+            try reader.forEach(kind: "colophon", keys: plan.colophonIDs) { row in
+                guard let colophonID = row["id"] as? String, let target = row["target_node_id"] as? String,
+                      let model = row["model"] as? String, let language = row["language"] as? String,
+                      let atNumber = row["at"] as? NSNumber,
+                      let branchSnapshot = row["branch_snapshot"] as? String,
+                      let generatedBody = (row["generated_body"] as? String) ?? (row["body"] as? String),
+                      let warnings = row["warnings_json"] as? String, let factSheet = row["fact_sheet_json"] as? String else {
+                    throw WorkPackError.invalid("colophon")
+                }
+                let at = atNumber.int64Value
+                let formatter = DateFormatter(); formatter.dateFormat = "yyyy-MM-dd"
+                formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.timeZone = TimeZone(identifier: "Asia/Tokyo")
+                let date = formatter.string(from: Date(timeIntervalSince1970: Double(at) / 1000))
+                let signature = row["signature"] as? String ?? (language == "en" ? "Reader: \(model) / \(date)" : "読み手: \(model) / \(date)")
+                try db.execute(sql: "INSERT INTO auxiliary_colophons (id,target_node_id,branch_snapshot,model,at,language,generated_body,adopted_body,signature,warnings_json,fact_sheet_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)", arguments: [colophonID, target, branchSnapshot, model, at, language, generatedBody, row["adopted_body"] as? String, signature, warnings, factSheet])
             }
             return plan
         }

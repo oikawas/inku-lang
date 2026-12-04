@@ -39,6 +39,29 @@ struct ExportSettingsView: View {
         _savedTemplates = State(initialValue: ExportTemplate.normalized(model.display.preferences.exportTemplates))
     }
 
+    /// The status bar PNG menu and the macOS wording exist only on the Mac; iPhone and iPad name the export screen instead.
+    var templatesDescription: String {
+        if let phone = Self.phoneWording(isMac: Self.isMac) { return model.display.label(phone.templatesJA, phone.templatesEN) }
+        return model.display.webCopy("settingsExportTemplatesDescription", "ステータスバーのPNGメニューに表示する保存形式を管理します。Y軸の高さをピクセル数で指定します。")
+    }
+
+    var additionalSettingsTitle: String {
+        if let phone = Self.phoneWording(isMac: Self.isMac) { return model.display.label(phone.additionalJA, phone.additionalEN) }
+        return model.display.label("macOSの補助設定", "Additional macOS settings")
+    }
+
+    #if os(macOS)
+    nonisolated static let isMac = true
+    #else
+    nonisolated static let isMac = false
+    #endif
+
+    nonisolated static func phoneWording(isMac: Bool) -> (templatesJA: String, templatesEN: String, additionalJA: String, additionalEN: String)? {
+        isMac ? nil : ("書き出し画面に表示するPNGの保存形式を管理します。Y軸の高さをピクセル数で指定します。",
+                       "Manage the PNG save formats shown on the export screen. The y-axis height is specified in pixels.",
+                       "書き出しの追加設定", "Additional export settings")
+    }
+
     var body: some View {
         @Bindable var display = model.display
         return Group {
@@ -61,7 +84,7 @@ struct ExportSettingsView: View {
             }
             if page == "png" {
             Section(model.display.webCopy("settingsExportTemplatesTitle", "PNG保存テンプレート")) {
-                Text(model.display.webCopy("settingsExportTemplatesDescription", "ステータスバーのPNGメニューに表示する保存形式を管理します。Y軸の高さをピクセル数で指定します。"))
+                Text(templatesDescription)
                     .inkuFont(13).foregroundStyle(.secondary)
                 ForEach($templates) { $template in
                     VStack(alignment: .leading, spacing: 8) {
@@ -91,7 +114,7 @@ struct ExportSettingsView: View {
                        isOn: $display.preferences.singleWorkPNGTransparent)
             }
             Section {
-                DisclosureGroup(model.display.label("macOSの補助設定", "Additional macOS settings")) {
+                DisclosureGroup(additionalSettingsTitle) {
                     Picker(model.display.localized("形式"), selection: $configuration.options.format) {
                         ForEach(SavedExportFormat.allCases, id: \.self) { Text(model.display.localized($0.title)).tag($0) }
                     }

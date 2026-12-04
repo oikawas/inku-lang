@@ -470,9 +470,7 @@ class ChatGptPlanManager internal constructor(
     private fun reportFailure(ref: ChatGptSessionRef, code: String): Unit = edit.withLock {
         val value = store.read()
         val profile = value.getJSONObject("profiles").optJSONObject(ref.profileId)
-        if (value.optString("active") == ref.profileId && profile != null &&
-            (profile.optLong("generation") == ref.generation || profile.optLong("generation") == ref.generation + 1 &&
-                profile.optString("state") in setOf("quota", "reauthentication_required"))) updateView(code)
+        if (chatGptFailureShowsOnView(value.optString("active"), ref, profile?.optLong("generation"), profile?.optString("state"))) updateView(code)
     }
 
     /** A usage limit the answer named pauses the registration (the core's `pause`). */
@@ -482,3 +480,8 @@ class ChatGptPlanManager internal constructor(
         updateView()
     }
 }
+
+/** Whether a failure from `ref`'s run is shown on the view now: the registration is the active one, and its generation is the run's (or one above, renewed into quota / reauthentication). */
+internal fun chatGptFailureShowsOnView(activeId: String, ref: ChatGptSessionRef, generation: Long?, state: String?): Boolean =
+    activeId == ref.profileId && generation != null &&
+        (generation == ref.generation || generation == ref.generation + 1 && state in setOf("quota", "reauthentication_required"))

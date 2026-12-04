@@ -75,7 +75,6 @@ object InkuStringsJa : InkuStrings {
     override val chatGptPending = "Chromeで認証してください。完了したらinkuへ戻ってください。"
     override val chatGptConnected = "接続済み"
     override val chatGptNotConnected = "未接続"
-    override val chatGptPlanDisabled = "プランの利用はまだ許可されていません。"
     override val chatGptOpenModels = "モデル設定を開く"
     override val chatGptUsingPlan = "ChatGPTプランを使用中"
     override val chatGptAccountChanged = "前と違うアカウントです。新しい登録でサインインしてください。"

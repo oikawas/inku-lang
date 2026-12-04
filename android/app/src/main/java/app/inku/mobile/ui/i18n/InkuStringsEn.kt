@@ -82,7 +82,6 @@ object InkuStringsEn : InkuStrings {
     override val chatGptPending = "Complete authorization in Chrome, then return to inku."
     override val chatGptConnected = "Connected"
     override val chatGptNotConnected = "Not connected"
-    override val chatGptPlanDisabled = "ChatGPT plan usage has not been authorized yet."
     override val chatGptOpenModels = "Open model settings"
     override val chatGptUsingPlan = "Using ChatGPT plan"
     override val chatGptAccountChanged = "This is a different account. Sign in with a new registration."

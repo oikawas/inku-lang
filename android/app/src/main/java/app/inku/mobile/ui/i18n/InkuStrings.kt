@@ -101,7 +101,6 @@ interface InkuStrings {
     val chatGptPending: String
     val chatGptConnected: String
     val chatGptNotConnected: String
-    val chatGptPlanDisabled: String
     val chatGptOpenModels: String
     val chatGptUsingPlan: String
     /** The status `chatgpt_account_changed`: another account signed in with the saved registration. */

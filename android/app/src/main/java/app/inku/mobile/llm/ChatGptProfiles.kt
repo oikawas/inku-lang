@@ -36,6 +36,8 @@ data class ChatGptPlanView(
      * actions and each registration's status, as the Web's settings show them.
      */
     val connection: JSONObject? = null,
+    /** A ChatGPT failure of a drawing run, by the run's execution id: always kept, whatever the connection says. */
+    val runFailures: Map<String, String> = emptyMap(),
 ) {
     val active: ChatGptProfileView? get() = profiles.firstOrNull { it.id == activeProfileId }
 
@@ -44,6 +46,13 @@ data class ChatGptPlanView(
 }
 
 /** The request for the core's `sign_in_connection_view` (Web `ChatGPTSettings.svelte`). */
+/** The core's `sign_in_auth_failure_scope` input: whether a failure of `run` is also the connection's own status now. */
+internal fun chatGptFailureScopeRequest(code: String, run: ChatGptSessionRef, activeProfileId: String?, generation: Long?, state: String?): JSONObject =
+    JSONObject().put("code", code)
+        .put("run", JSONObject().put("profile_id", run.profileId).put("generation", run.generation))
+        .put("active", if (activeProfileId.isNullOrEmpty() || generation == null) JSONObject.NULL
+            else JSONObject().put("profile_id", activeProfileId).put("generation", generation).put("state", state ?: ""))
+
 internal fun chatGptConnectionRequest(
     profiles: List<ChatGptProfileView>, pendingRegistrations: List<ChatGptPendingRegistration>, activeProfileId: String?,
     pending: Boolean, errorCode: String?, revocationUnconfirmed: Boolean,

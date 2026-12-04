@@ -31,7 +31,7 @@ internal fun pipelineStatusPresentation(state: InkuUiState, strings: InkuStrings
     val view = state.pipelineView
     val attention = when {
         view?.interruptedSend == true -> strings.pipelineInterruptedSend
-        view?.phaseReason != null -> pipelineAttentionFromView(view, strings)
+        view?.phaseReason != null -> pipelineAttentionFromView(view, strings, state.chatGptPlan.runFailures[view.executionId])
         else -> null
     }
     val resume = if (view?.coreCanResume != null) view.coreCanResume else if (view?.coreSnapshotJson != null && view.coreHostFactsJson != null) {
@@ -50,12 +50,15 @@ internal fun savedPipelineRevision(state: InkuUiState): Boolean = runCatching {
         metadata.optString("pipeline_revision") == state.pipelineView?.revision
 }.getOrDefault(false)
 
-internal fun pipelineAttentionFromView(view: PipelineView, strings: InkuStrings): String {
+/** [chatGptCode]: the ChatGPT failure this run met (`ChatGptPlanView.runFailures`), replaces the generic cause, as Web and macOS do. */
+internal fun pipelineAttentionFromView(view: PipelineView, strings: InkuStrings, chatGptCode: String? = null): String {
     val reason = view.phaseReason ?: return strings.pipelineNeedsAttention
     if (view.coreMessageKey == "imageDdlFailed") return "${strings.pipelineNeedsAttention} ${strings.pipelineAttentionReason(reason)}"
     if (reason == "svg_output_too_large" && view.svgOutputLimitMiB != null) return strings.svgOutputTooLarge(view.svgOutputLimitMiB)
     if (view.coreShowProviderCause == null) return pipelineAttentionText(reason, null, strings, view.svgOutputLimitMiB)
     val text = "${strings.pipelineNeedsAttention} ${strings.pipelineAttentionReason(view.coreMessageKey ?: reason)}"
+    // The ChatGPT reason stands in for the generic cause, after one space (Web `attention.ts`, macOS `DrawingFailureMessage`).
+    if (chatGptCode != null && view.coreShowProviderCause) return text + " " + strings.chatGptError(chatGptCode)
     val failure = view.providerFailure.takeIf { view.coreShowProviderCause } ?: return text
     return text + strings.pipelineFailureCause(failure.failure, failure.attempt, failure.detail)
 }

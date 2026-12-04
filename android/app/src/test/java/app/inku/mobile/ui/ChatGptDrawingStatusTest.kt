@@ -1,8 +1,6 @@
 package app.inku.mobile.ui
 
 import app.inku.mobile.llm.ChatGptPlanView
-import app.inku.mobile.llm.ChatGptSessionRef
-import app.inku.mobile.llm.chatGptFailureShowsOnView
 import app.inku.mobile.ui.i18n.InkuStringsJa
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -10,7 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// I-738: the status beside a ChatGPT model while drawing, and when a failure reaches the view.
+// I-738: the status beside a ChatGPT model while drawing (when a failure reaches the connection is the shared `failure scope` rows, in SignInServicesTest).
 class ChatGptDrawingStatusTest {
     private val S = InkuStringsJa
 
@@ -41,17 +39,5 @@ class ChatGptDrawingStatusTest {
         assertFalse(chatGptModelChoice(choicePlan(false)))
         assertFalse(chatGptModelChoice(choicePlan(null)))
         assertFalse(chatGptModelChoice(ChatGptPlanView()))
-    }
-
-    private val ref = ChatGptSessionRef("p", 5)
-
-    @Test fun failureReachesTheViewOnlyForTheSameRegistrationAndGeneration() {
-        assertTrue(chatGptFailureShowsOnView("p", ref, 5, "connected"))
-        assertFalse(chatGptFailureShowsOnView("other", ref, 5, "connected"))
-        assertFalse(chatGptFailureShowsOnView("p", ref, null, null))
-        assertTrue(chatGptFailureShowsOnView("p", ref, 6, "quota"))
-        assertTrue(chatGptFailureShowsOnView("p", ref, 6, "reauthentication_required"))
-        assertFalse(chatGptFailureShowsOnView("p", ref, 6, "connected"))
-        assertFalse(chatGptFailureShowsOnView("p", ref, 7, "quota"))
     }
 }

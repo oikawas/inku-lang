@@ -38,6 +38,8 @@ data class PipelineModelSelection(
     val stage1MaxTokens: Int = 2048,
     val holeMaxTokens: Int = 2048,
     val chatGptSession: app.inku.mobile.llm.ChatGptSessionRef? = null,
+    /** The run these models belong to, set by the host for one effect (a failure is kept per run). */
+    val executionId: String? = null,
     // The budget of reading a description or an image and writing its DDL is
     // the shared core's (`provider_wire` `answer_budget`), not kept here.
 )

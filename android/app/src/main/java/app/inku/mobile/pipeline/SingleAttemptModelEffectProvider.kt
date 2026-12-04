@@ -96,6 +96,7 @@ class SingleAttemptModelEffectProvider(
                         timeoutMs = timeoutMs,
                         pipelineAction = prompt.requiredString("action_name"),
                         chatGptSession = models.chatGptSession,
+                        executionId = models.executionId,
                         pipelineImages = pipelineImages,
                         onReceivedBytes = { bytes -> runCatching { onReceived(bytes) } },
                         thinking = action.optString("thinking").takeIf { it.isNotEmpty() },

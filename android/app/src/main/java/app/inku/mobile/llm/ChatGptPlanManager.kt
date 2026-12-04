@@ -82,6 +82,16 @@ class ChatGptPlanManager internal constructor(
         runCatching { diagnostic(ChatGptDiagnostic.line(trace.stage, trace.status, error)) }
     }
 
+    /**
+     * A ChatGPT failure of a drawing run, by the run's execution id. It is always kept, even when
+     * the registration or its generation has changed since the run began (the run's screen shows it);
+     * `errorCode` below is the connection's own status and takes a run's failure only when the core's
+     * `sign_in_auth_failure_scope` says so. Oldest entries go past [MAX_RUN_FAILURES].
+     */
+    private val runFailures = java.util.Collections.synchronizedMap(object : LinkedHashMap<String, String>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > MAX_RUN_FAILURES
+    })
+
     init { updateView() }
 
     private fun seconds(): Double = now() / 1000.0
@@ -115,6 +125,7 @@ class ChatGptPlanManager internal constructor(
                 models = cache?.let { (0 until it.length()).map { i -> it.getJSONObject(i).let { model -> ChatGptModel(model.getString("id"), model.getString("label")) } } },
                 publishedModels = active?.stringList("published_models") ?: emptyList(),
                 activeSession = active?.takeIf { it.has("sub") }?.sessionRef(),
+                runFailures = synchronized(runFailures) { runFailures.toMap() },
                 connection = catalogRequest("sign_in_connection_view",
                     chatGptConnectionRequest(finished, unfinished, activeId, pending, errorCode, revocationUnconfirmed)),
             )
@@ -356,7 +367,7 @@ class ChatGptPlanManager internal constructor(
             if (logFailure) logFailure(DiagnosticTrace().apply { enter("catalog") }, error)
             val safe = error as? ChatGptException ?: chatGptTransportFailure(error)
             updateView()
-            reportFailure(ref, safe.code); throw safe
+            reportFailure(ref, safe.code, null); throw safe
         }
     }
 
@@ -381,6 +392,7 @@ class ChatGptPlanManager internal constructor(
             val done = runFlow("sign_out", JSONObject().put("profile_id", id))
             http.cancelAll()
             val confirmed = done.optBoolean("revocation_confirmed")
+            runFailures.clear()
             updateView(revocationUnconfirmed = !confirmed)
             return confirmed
         } catch (cancelled: CancellationException) { updateView(revocationUnconfirmed = true); throw cancelled }
@@ -458,7 +470,7 @@ class ChatGptPlanManager internal constructor(
             // its `chatgpt_transport`: a timeout is not a dropped connection.
             val safe = error as? ChatGptException ?: chatGptTransportFailure(error)
             pauseForFailure(ref, safe.code)
-            reportFailure(ref, safe.code)
+            reportFailure(ref, safe.code, request.executionId)
             throw safe
         }
     }
@@ -467,10 +479,21 @@ class ChatGptPlanManager internal constructor(
     private fun chatGptTransportFailure(error: Exception): ChatGptException =
         chatGptTransport(if (error is SocketTimeoutException) "timeout" else "unavailable")
 
-    private fun reportFailure(ref: ChatGptSessionRef, code: String): Unit = edit.withLock {
+    /**
+     * A failure of the run that pinned `ref`. The run's own record (`runFailures`) always takes it;
+     * the connection's status (`errorCode`, and so the core's `sign_in_connection_view` `code`) takes it
+     * only when the core's `sign_in_auth_failure_scope` answers `connection`. A failure with no run
+     * (the model list's refresh) has no record of its own.
+     */
+    private fun reportFailure(ref: ChatGptSessionRef, code: String, executionId: String?): Unit = edit.withLock {
+        if (executionId != null) runFailures[executionId] = code
         val value = store.read()
-        val profile = value.getJSONObject("profiles").optJSONObject(ref.profileId)
-        if (chatGptFailureShowsOnView(value.optString("active"), ref, profile?.optLong("generation"), profile?.optString("state"))) updateView(code)
+        val activeId = value.optString("active").takeIf(String::isNotEmpty)
+        val profile = activeId?.let { value.getJSONObject("profiles").optJSONObject(it) }
+        val connection = ChatGptCore.call("sign_in_auth_failure_scope", chatGptFailureScopeRequest(
+            code, ref, activeId, profile?.optLong("generation"), profile?.optString("state"))).getBoolean("connection")
+        if (connection) updateView(code)
+        else if (executionId != null) mutableState.value = mutableState.value.copy(runFailures = synchronized(runFailures) { runFailures.toMap() })
     }
 
     /** A usage limit the answer named pauses the registration (the core's `pause`). */
@@ -481,7 +504,4 @@ class ChatGptPlanManager internal constructor(
     }
 }
 
-/** Whether a failure from `ref`'s run is shown on the view now: the registration is the active one, and its generation is the run's (or one above, renewed into quota / reauthentication). */
-internal fun chatGptFailureShowsOnView(activeId: String, ref: ChatGptSessionRef, generation: Long?, state: String?): Boolean =
-    activeId == ref.profileId && generation != null &&
-        (generation == ref.generation || generation == ref.generation + 1 && state in setOf("quota", "reauthentication_required"))
+private const val MAX_RUN_FAILURES = 32

@@ -80,7 +80,8 @@ func runTooltipAndLeftoverChecks() async throws {
         bubbles += text.components(separatedBy: ".inkuTooltip(").count - 1
     }
     // The export menus' SVG/PNG items are menu items too; InkuTooltip's one is the iOS stand-in, which has no bubble.
-    guard helps == ["SavedWorkActionState.swift": 4, "LineageView.swift": 3, "LibraryView.swift": 3,
+    // SavedWorkActionState.swift's 5 are all work-menu items (the description edit, the composition form, the sketch, the model, and the layout Section's Button).
+    guard helps == ["SavedWorkActionState.swift": 5, "LineageView.swift": 3, "LibraryView.swift": 3,
                     "LibraryPreviewPanel.swift": 2, "SavedWorkExportMenu.swift": 1, "IOSInkuTooltipModifier.swift": 1] else {
         throw CheckFailure.message("`.help` outside menu items: \(helps)")
     }

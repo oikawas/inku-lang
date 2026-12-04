@@ -628,6 +628,34 @@ pub(super) fn run(r: &Value) -> Value {
         "chatgpt_auth_quota_failure" => {
             json!({"pause":r["code"] == chatgpt()["failures"]["usage_limit_code"]})
         }
+        // Whether a drawing's failure also shows in the connection's own
+        // status (the state field, the connection answer's `code`). The run's
+        // own screen always shows the failure, so this part does not answer
+        // that. A registration's generation rises on signing in again, on a
+        // refresh failure that needs reauthentication, on signing out and on
+        // a transfer; a usage limit (pause or resume) and a token refresh do
+        // not raise it. So a failure belongs to the connection only when the
+        // registration is the one the run fixed at its start and its
+        // generation is unchanged, or has risen once because this run's
+        // refresh moved it to `reauthentication_required`. `code` is not read.
+        // A malformed request (no run, no active, a generation that is not a
+        // non-negative integer) answers false, as the other parts read a
+        // missing field as empty.
+        "chatgpt_auth_failure_scope" => {
+            let (run, active) = (&r["run"], &r["active"]);
+            let same_profile =
+                run["profile_id"].is_string() && active["profile_id"] == run["profile_id"];
+            let connection = same_profile
+                && match (active["generation"].as_u64(), run["generation"].as_u64()) {
+                    (Some(now), Some(then)) => {
+                        now == then
+                            || (then.checked_add(1) == Some(now)
+                                && active["state"] == "reauthentication_required")
+                    }
+                    _ => false,
+                };
+            json!({"connection":connection})
+        }
         "chatgpt_auth_save_check" => {
             let previous = &r["previous"];
             let expected = &r["expected_generation"];

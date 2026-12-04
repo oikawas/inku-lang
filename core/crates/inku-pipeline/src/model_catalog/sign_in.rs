@@ -130,7 +130,7 @@ pub(crate) const NATIVE: [&str; 4] = [
 /// The actions a host may send under `sign_in_<rest>` with a `service`
 /// (step 6). The others (`auth_tokens`, `auth_select`, `catalog`, ...) are
 /// parts the core's own procedures use; no host sends them.
-pub(crate) const PUBLIC: [&str; 23] = [
+pub(crate) const PUBLIC: [&str; 24] = [
     "flow_start",
     "flow_next",
     "publication",
@@ -145,6 +145,7 @@ pub(crate) const PUBLIC: [&str; 23] = [
     "auth_publication_active",
     "auth_operation",
     "auth_quota_failure",
+    "auth_failure_scope",
     "auth_attempt",
     "auth_endpoint",
     "request",

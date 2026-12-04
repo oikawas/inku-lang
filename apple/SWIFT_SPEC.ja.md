@@ -175,7 +175,7 @@ binding／protocolの版は同梱Rust coreのversion report、描画層の版は
 - 名札：接続の名は、coreの記述の名札を表示の言語で使う（設定の節・ChatGPTの頁の見出し・モデル設定のカード・公開モデル選択の題）。モデル名の表示だけは、coreの`resolve_display`の`display_name`と`strip_label`を使い、ChatGPTは `SIWC / <id>` と表示する。端末に保存したmodel labelは画面に出さずAPIのidを使い、保存値は書き換えない。
 - 文言：接続の名を言う字を替えた（「ChatGPT でサインインを有効にする」、有効・無効にした知らせ、失敗の文の既定・無効・起動入口・未接続。未接続は「ChatGPT でサインインしてください。」）。利用者のプランそのものを言う字（「本人のChatGPTプランで描画できます。…」など）は替えない。記述タブのモデルの横の使用量の頁へのリンクは「利用枠を管理」（Webの`chatgptManageUsage`）にし、頁のURLはcoreの記述から読む。使われていなかった訳の2行（「個人ChatGPTプラン」「Personal ChatGPTのモデルは…」）を消した。
 - 変わらない物：id `chatgpt`、モデル名`chatgpt:…`、失敗の印、送信・保存・作品の記録。Webのコピー（`ui-reference.json`）の`chatgptPlanLabel`は名札に使わなくなった（Webの文言の写しは、WebのServerの変更と合わせて書き出し直す）。
-- 確かめ：共通の試験データ`sign-in-cases.json`の21行を、アプリと同じ口（`InkuCore.modelCatalog`）で通し、答えの全体を照らす（`InkuAppCheck --sign-in-only`）。
+- 確かめ：共通の試験データ`sign-in-cases.json`の60行を、アプリと同じ口（`InkuCore.modelCatalog`）で通し、答えの全体を照らす（`InkuAppCheck --sign-in-only`）。
 
 ## 2026-11-20 iPhone の画面の文字
 

@@ -16,11 +16,15 @@ struct BatchModelPickerView: View {
     @State private var selectionError: String?
     @State private var committing = false
 
-    private var groups: [ProviderSettings] {
-        // Core `provider_groups`: the sign-in connection first, then the saved order.
-        ProviderCoreSettings.orderedBySignIn(settings?.providers ?? [])
-            .filter { !SettingsModel.registeredModels(for: $0, purpose: selectedPurpose, facts: model.routingFacts).isEmpty }
+    @State private var memo = PickerTable()
+
+    /// The provider-to-models table, asked of core once per settings, routing facts and purpose
+    /// (not once per read in the body).
+    private var table: PickerTable {
+        memo.refresh(settings: settings, facts: model.routingFacts, purpose: selectedPurpose)
+        return memo
     }
+    private var groups: [ProviderSettings] { table.groups }
     private var selectedPurpose: String { purpose }
     private var selectedReference: String { draftReference }
     init(model: AppModel, initialReference: String? = nil, immediateSelection: Bool = false,
@@ -233,13 +237,14 @@ struct BatchModelPickerView: View {
     }
 
     private func sortedModels(for provider: ProviderSettings) -> [ProviderModelSettings] {
-        let models = SettingsModel.registeredModels(for: provider, purpose: selectedPurpose, facts: model.routingFacts)
-        return ProviderModelOrdering.picker(models, purpose: selectedPurpose, chatGPT: provider.kind == .chatGPTPlan)
+        table.sorted[provider.id] ?? []
     }
 
     private func entry(for reference: String, purpose: String? = nil) -> (provider: ProviderSettings, model: ProviderModelSettings)? {
+        let wanted = purpose ?? selectedPurpose
+        let kept = wanted == selectedPurpose ? table : PickerTable.made(settings: settings, facts: model.routingFacts, purpose: wanted)
         for provider in settings?.providers ?? [] {
-            if let model = SettingsModel.registeredModels(for: provider, purpose: purpose ?? selectedPurpose, facts: model.routingFacts).first(where: { provider.id + ":" + $0.id == reference }) {
+            if let model = kept.registered[provider.id]?.first(where: { provider.id + ":" + $0.id == reference }) {
                 return (provider, model)
             }
         }
@@ -290,5 +295,45 @@ struct BatchModelPickerView: View {
         let warning = entry.isNotRecommended(for: selectedPurpose) ? [Self.notRecommended(language: model.display.preferences.language)] : []
         return (warning + entry.resolvedLabels.map { $0.name(language: model.display.preferences.language) }
                 + rows.map { model.display.localized($0.0) + ": " + $0.1 }).joined(separator: ". ")
+    }
+}
+
+/// What core offers per provider for one purpose, kept until the settings, routing facts or purpose change.
+@MainActor
+final class PickerTable {
+    private var key: Key?
+    private(set) var groups: [ProviderSettings] = []
+    private(set) var registered: [String: [ProviderModelSettings]] = [:]
+    private(set) var sorted: [String: [ProviderModelSettings]] = [:]
+    private(set) var builds = 0
+
+    private struct Key: Equatable {
+        let settings: HostSettings?
+        let facts: ProviderRoutingFacts
+        let purpose: String
+    }
+
+    static func made(settings: HostSettings?, facts: ProviderRoutingFacts, purpose: String) -> PickerTable {
+        let table = PickerTable()
+        table.refresh(settings: settings, facts: facts, purpose: purpose)
+        return table
+    }
+
+    func refresh(settings: HostSettings?, facts: ProviderRoutingFacts, purpose: String) {
+        let next = Key(settings: settings, facts: facts, purpose: purpose)
+        guard next != key else { return }
+        key = next
+        builds += 1
+        var registered: [String: [ProviderModelSettings]] = [:]
+        var sorted: [String: [ProviderModelSettings]] = [:]
+        for provider in settings?.providers ?? [] {
+            let models = SettingsModel.registeredModels(for: provider, purpose: purpose, facts: facts)
+            registered[provider.id] = models
+            sorted[provider.id] = ProviderModelOrdering.picker(models, purpose: purpose, chatGPT: provider.kind == .chatGPTPlan)
+        }
+        self.registered = registered
+        self.sorted = sorted
+        // Core `provider_groups`: the sign-in connection first, then the saved order.
+        groups = ProviderCoreSettings.orderedBySignIn(settings?.providers ?? []).filter { !(registered[$0.id] ?? []).isEmpty }
     }
 }

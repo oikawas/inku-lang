@@ -1,4 +1,5 @@
 import Foundation
+import InkuPersistence
 import XCTest
 @testable import InkuHost
 
@@ -12,8 +13,8 @@ final class ProviderObservationTransportChecks: XCTestCase, @unchecked Sendable 
         let models = ModelSelection(stage1Model: "fixture:offered", stage2Model: "fixture:unused")
         let action = Self.action(secret: "fixture-system")
         let connectionSink = ObservationSink(url: folder.appendingPathComponent("connection.json"))
-        let connection = URLSessionProviderTransport(usageURL: folder.appendingPathComponent("connection-usage.json"),
-            http: ObservationCannotConnectHTTP())
+        let connection = URLSessionProviderTransport(http: ObservationCannotConnectHTTP(),
+            database: try InkuDatabase(url: folder.appendingPathComponent("connection.sqlite")))
         let local = ProviderSettings(id: "fixture", baseURL: URL(string: "http://127.0.0.1:1/private-path")!, requiresAPIKey: false, models: [.init(id: "offered", purposes: ["llm", "vision"])])
         let failed = try ExactJSON(data: await connection.performObserved(action: action, models: models, providers: [local],
             credentials: ObservationCredentials(secret: nil), observation: .init(),
@@ -43,8 +44,8 @@ final class ProviderObservationTransportChecks: XCTestCase, @unchecked Sendable 
             "message": .string("Denied " + secret + " and " + secretLike + ". " + String(repeating: "x", count: 300)),
             "private": .string("must-not-persist-response-body")])]).data
         let refusalSink = ObservationSink(url: folder.appendingPathComponent("refusal.json"))
-        let refusal = URLSessionProviderTransport(usageURL: folder.appendingPathComponent("refusal-usage.json"),
-            http: ObservationRefusalHTTP(body: refusalBody))
+        let refusal = URLSessionProviderTransport(http: ObservationRefusalHTTP(body: refusalBody),
+            database: try InkuDatabase(url: folder.appendingPathComponent("refusal.sqlite")))
         let remote = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid/private-api/v1")!, models: [.init(id: "offered", purposes: ["llm", "vision"])])
         let rejected = try ExactJSON(data: await refusal.performObserved(action: action, models: models, providers: [remote],
             credentials: ObservationCredentials(secret: secret), observation: .init(),
@@ -85,7 +86,7 @@ final class ProviderObservationTransportChecks: XCTestCase, @unchecked Sendable 
         let models = ModelSelection(stage1Model: "fixture:offered", stage2Model: "fixture:must-not-route", stage1MaxTokens: 777, holeMaxTokens: 333)
         let jsonSink = ObservationSink(url: folder.appendingPathComponent("json.json"))
         let jsonHTTP = ObservationJSONHTTP(recordURL: jsonSink.url, secret: secret)
-        let ordinary = URLSessionProviderTransport(usageURL: folder.appendingPathComponent("usage.json"), http: jsonHTTP)
+        let ordinary = URLSessionProviderTransport(http: jsonHTTP, database: try InkuDatabase(url: folder.appendingPathComponent("usage.sqlite")))
         let result = try ExactJSON(data: await ordinary.performObserved(action: action, models: models, providers: [provider],
             credentials: ObservationCredentials(secret: secret), observation: .init(captureRaw: true),
             willSend: { try await jsonSink.save($0) }, didFinish: { try await jsonSink.save($0) }, onBytes: { _ in }))
@@ -148,7 +149,7 @@ final class ProviderObservationTransportChecks: XCTestCase, @unchecked Sendable 
         XCTAssertEqual(sseCount, 1)
 
         let blockedHTTP = ObservationJSONHTTP(recordURL: folder.appendingPathComponent("not-created.json"), secret: secret)
-        let blocked = URLSessionProviderTransport(usageURL: folder.appendingPathComponent("blocked-usage.json"), http: blockedHTTP)
+        let blocked = URLSessionProviderTransport(http: blockedHTTP, database: try InkuDatabase(url: folder.appendingPathComponent("blocked.sqlite")))
         do {
             _ = try await blocked.performObserved(action: action, models: models, providers: [provider], credentials: ObservationCredentials(secret: secret),
                 observation: .init(captureRaw: true), willSend: { _ in throw HostError("fixture_sink_failed") },

@@ -81,7 +81,7 @@ public actor AuxiliaryProvider {
     private struct CacheValue { let at: Date; let response: String }
     private var observationsCache: [CacheKey: CacheValue] = [:]
 
-    public init(transport: any AuxiliaryTransport = URLSessionProviderTransport(),
+    public init(transport: any AuxiliaryTransport,
                 credentials: any CredentialStore = KeychainCredentialStore()) {
         self.transport = transport; self.credentials = credentials
     }

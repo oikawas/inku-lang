@@ -11,7 +11,6 @@ final class AuxiliaryAdmissionChecks: XCTestCase, @unchecked Sendable {
         let database = try InkuDatabase(url: folder.appendingPathComponent("test.sqlite"))
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let environment = ProviderRateEnvironment(clock: { now }, sleep: { _ in try Task.checkCancellation() })
-        let absent = folder.appendingPathComponent("absent.json")
         let prompt = AuxiliaryPrompt(system: "system", message: "message", temperature: 0.9, maximumTokens: 16, timeoutSeconds: 10, purpose: .demo)
         for mode in AuxiliaryAdmissionHTTP.Mode.allCases {
             let gemini = mode != .unlimited
@@ -20,7 +19,7 @@ final class AuxiliaryAdmissionChecks: XCTestCase, @unchecked Sendable {
                 rateLimits: .init(requestsPerMinute: 0, tokensPerMinute: gemini ? 1000 : 0, requestsPerDay: mode == .success ? 1 : 0),
                 models: [.init(id: "fixture", purposes: ["llm", "vision"])])
             let http = AuxiliaryAdmissionHTTP(mode: mode, database: database, providerID: provider.id)
-            let transport = URLSessionProviderTransport(usageURL: absent, http: http, database: database, environment: environment)
+            let transport = URLSessionProviderTransport(http: http, database: database, environment: environment)
             do {
                 let answer = try await transport.performAuxiliary(prompt: prompt, modelReference: provider.id + ":fixture",
                     settings: HostSettings(providers: [provider]), credentials: AuxiliaryAdmissionCredentials(), onBytes: { _ in })
@@ -39,7 +38,7 @@ final class AuxiliaryAdmissionChecks: XCTestCase, @unchecked Sendable {
             XCTAssertEqual(state.daily, mode == .count429 ? 0 : 1)
             if mode == .success {
                 XCTAssertEqual(state.events.first?.tokens, 85)
-                let pipelineBudget = ProviderRateBudget(database: database, legacyURL: absent, environment: environment)
+                let pipelineBudget = ProviderRateBudget(database: database, environment: environment)
                 do {
                     _ = try await pipelineBudget.reserve(provider: provider, inputTokens: 1, deadline: now.addingTimeInterval(1))
                     XCTFail("Text and drawing must share the daily budget")

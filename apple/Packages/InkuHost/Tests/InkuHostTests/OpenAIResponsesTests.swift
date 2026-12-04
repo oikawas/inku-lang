@@ -89,7 +89,7 @@ final class OpenAIResponsesTests: XCTestCase, @unchecked Sendable {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-openai-response-" + UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: folder) }
             let http = OpenAIResponseHTTP(data: raw.data)
-            let transport = URLSessionProviderTransport(usageURL: folder.appendingPathComponent("usage.json"), http: http)
+            let transport = URLSessionProviderTransport(http: http, database: try InkuDatabase(url: folder.appendingPathComponent("works.sqlite")))
             let data = try await transport.perform(action: Self.action, models: .init(stage1Model: "openai:gpt-6.1-sol"),
                 providers: [Self.provider], credentials: OpenAIResponseCredentials(), onBytes: { _ in })
             let result = try ExactJSON(data: data)
@@ -113,7 +113,7 @@ final class OpenAIResponsesTests: XCTestCase, @unchecked Sendable {
         let raw: ExactJSON = .object(["status": .string("completed"), "output": .array([Self.call]),
             "usage": .object(["input_tokens": .integer(12), "prompt_tokens": .integer(999), "output_tokens": .integer(7), "total_tokens": .integer(19)])])
         let http = OpenAIResponseHTTP(data: raw.data)
-        let transport = URLSessionProviderTransport(usageURL: folder.appendingPathComponent("usage.json"), http: http, database: database)
+        let transport = URLSessionProviderTransport(http: http, database: database)
         let sink = OpenAIResponseObservationSink()
         let data = try await transport.performObserved(action: Self.action, models: .init(stage1Model: "openai:gpt-6.1-sol"),
             providers: [provider], credentials: OpenAIResponseCredentials(), observation: .init(),

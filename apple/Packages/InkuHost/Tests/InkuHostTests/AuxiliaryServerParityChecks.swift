@@ -1,4 +1,5 @@
 import Foundation
+import InkuPersistence
 import XCTest
 @testable import InkuHost
 
@@ -10,10 +11,13 @@ final class AuxiliaryServerParityChecks: XCTestCase, @unchecked Sendable {
     private static let answer = #"{"choices":[{"message":{"role":"assistant","content":"a quiet pond"}}]}"#
 
     private func run(_ server: LoopbackHTTP, purpose: AuxiliaryPrompt.Purpose) async throws -> String {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-auxiliary-parity-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
         let provider = ProviderSettings(id: "local", baseURL: URL(string: "http://127.0.0.1:\(server.port)/v1")!, requiresAPIKey: false,
                                         models: [.init(id: "m", purposes: ["llm", "vision"])])
         let prompt = AuxiliaryPrompt(system: "s", message: "m", temperature: 0.9, maximumTokens: 16, timeoutSeconds: 10, purpose: purpose)
-        return try await URLSessionProviderTransport().performAuxiliary(prompt: prompt, modelReference: "local:m",
+        return try await URLSessionProviderTransport(database: InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))).performAuxiliary(prompt: prompt, modelReference: "local:m",
             settings: HostSettings(providers: [provider]), credentials: NoCredentials(), onBytes: { _ in })
     }
 

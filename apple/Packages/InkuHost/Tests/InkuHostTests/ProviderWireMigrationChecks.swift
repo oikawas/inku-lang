@@ -1,4 +1,5 @@
 import Foundation
+import InkuPersistence
 import XCTest
 @testable import InkuHost
 
@@ -166,8 +167,8 @@ final class ProviderWireMigrationChecks: XCTestCase {
                 baseURL: URL(string: format == "openai_responses" ? "https://api.openai.com/v1" : "https://fixture.invalid/v1")!,
                 requiresAPIKey: false, rateLimits: .init(requestsPerMinute: 0, tokensPerMinute: 0, requestsPerDay: 0),
                 models: [.init(id: "fixture", purposes: ["llm", "vision"])])
-            let transport = URLSessionProviderTransport(usageURL: folder.appendingPathComponent("\(index).json"),
-                http: WireFixtureHTTP(status: status, body: Data(input["body"].string!.utf8)))
+            let transport = URLSessionProviderTransport(http: WireFixtureHTTP(status: status, body: Data(input["body"].string!.utf8)),
+                database: try InkuDatabase(url: folder.appendingPathComponent("\(index).sqlite")))
             let models = ModelSelection(stage1Model: provider.id + ":fixture", stage2Model: provider.id + ":fixture")
             let result = try ExactJSON(data: await transport.perform(action: SchemaOrderFixture.action(SchemaOrderFixture.unordered),
                 models: models, providers: [provider], credentials: WireFixtureCredentials(), onBytes: { _ in }))

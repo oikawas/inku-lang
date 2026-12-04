@@ -3,12 +3,6 @@ import CoreText
 import Foundation
 
 enum ExportSheets {
-    static func build(sources: [ExportSource], options: ExportOptions) throws -> [ExportArtifact] {
-        var artifacts: [ExportArtifact] = []
-        try emit(sources: sources, options: options) { artifacts.append($0) }
-        return artifacts
-    }
-
     static func emit(sources: [ExportSource], options: ExportOptions, receive: (ExportArtifact) throws -> Void) throws {
         let ai = options.format == .aiSheet
         let capacity = ai ? 12 : 28

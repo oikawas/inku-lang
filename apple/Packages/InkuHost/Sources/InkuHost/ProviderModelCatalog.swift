@@ -22,7 +22,7 @@ public enum ProviderModelCatalog {
 
     /// Every page of the list (Anthropic `limit`/`after_id`, Gemini `pageSize`/`pageToken`, one page otherwise).
     /// Server sends the key header only when a key exists, and refuses an empty list.
-    public static func fetch(provider: ProviderSettings, firstURL: URL, key: String?, send: Send) async throws -> [FetchedProviderModel] {
+    public static func fetch(provider: ProviderSettings, key: String?, send: Send) async throws -> [FetchedProviderModel] {
         guard provider.kind != .chatGPTPlan else { throw HostError("personal_plan_model_catalog_requires_runtime") }
         let kind = provider.apiProfile == "mlx" ? "mlx" : provider.kind.rawValue
         let plan = try ProviderCoreSettings.call("model_list_start", ["kind": kind, "base_url": provider.baseURL.absoluteString, "api_key": key ?? ""])

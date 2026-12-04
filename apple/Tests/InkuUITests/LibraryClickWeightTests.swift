@@ -83,11 +83,11 @@ import XCTest
         var provider = ProviderSettings(id: "test", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
             models: [.init(id: "drawing"), .init(id: "vision", purposes: ["llm", "vision"])])
         try await app.updateHostSettings(HostSettings(providers: [provider]))
-        app.selectNextDrawingModel("test:drawing")
+        try? await app.selectSharedDrawingModel("test:drawing")
         XCTAssertTrue(app.hasAvailableNextDrawingModel)
         XCTAssertTrue(app.hasAvailableBatchDrawingModel)
         XCTAssertFalse(app.descriptionCanReview)
-        app.selectNextDrawingModel("test:vision")
+        try? await app.selectSharedDrawingModel("test:vision")
         XCTAssertTrue(app.hasAvailableNextDrawingModel)
         XCTAssertTrue(app.descriptionCanReview)
         provider.enabledModels = ["vision": false]
@@ -113,5 +113,28 @@ import XCTest
         let image = try app.prepareRecordedOptions(first, isImage: true)
         XCTAssertNotNil(image["models"])
         XCTAssertNotNil(app.cachedRecordedOptions(workID: first.id, isImage: true))
+    }
+
+    func testRecordedOptionsAreClearedAfterRestoreAndWorkPackImport() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-cache-reset-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let app = AppModel(databaseURL: folder.appendingPathComponent("works.sqlite"))
+        await app.initialize()
+        let database = try app.auxiliaryDatabase()
+        let backup = folder.appendingPathComponent("backup.sqlite")
+        try await database.backup(to: backup)
+        let work = SavedWork(id: "same-id", at: 1, input: "fixture", score: "{}", svg: "<svg/>", renderWild: true)
+        _ = try app.prepareRecordedOptions(work, isImage: false)
+        XCTAssertNotNil(app.cachedRecordedOptions(workID: work.id, isImage: false))
+        await app.restore(from: backup)
+        XCTAssertNil(app.errorText)
+        XCTAssertNil(app.cachedRecordedOptions(workID: work.id, isImage: false))
+
+        _ = try app.prepareRecordedOptions(work, isImage: false)
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { root.deleteLastPathComponent() }
+        let pack = try WorkPackReader(url: root.appendingPathComponent("persistence/fixtures/workpack-minimal.inkupack"))
+        _ = try await app.importWorkPack(pack)
+        XCTAssertNil(app.cachedRecordedOptions(workID: work.id, isImage: false))
     }
 }

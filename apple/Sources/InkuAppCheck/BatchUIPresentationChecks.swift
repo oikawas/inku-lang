@@ -24,18 +24,18 @@ import InkuUI
     app.wild = false; app.display.preferences.batchRetries = 0
     // Failure: a saved unregistered fixture reference became a selectable new batch model.
     if !failureNoticeOnly {
-        app.selectNextDrawingModel("check:mock-ui")
+        try? await app.selectSharedDrawingModel("check:mock-ui")
         guard !app.hasAvailableBatchDrawingModel, app.nextBatchDrawingModelReference.isEmpty,
               SettingsModel.batchModels(for: service).map(\.id) == ["pinned"] else {
             throw CheckFailure.message("Unregistered batch model leaked into choices or summary")
         }
         do {
-            _ = try app.requestForBatchDescription("must not run", sketchMode: "off")
+            _ = try app.requestForCurrentInput(inputMode: "description", source: "", description: "must not run", catalogModeOverride: app.catalogMode, sketchOverride: .off)
             throw CheckFailure.message("Unregistered batch model was accepted")
         } catch let error as HostError where error.code == "drawing_model_not_available" {}
     }
-    app.selectNextDrawingModel("check:pinned")
-    let sketchRequest = try app.requestForBatchDescription("A moon over a hill", sketchMode: "on")
+    try? await app.selectSharedDrawingModel("check:pinned")
+    let sketchRequest = try app.requestForCurrentInput(inputMode: "description", source: "", description: "A moon over a hill", catalogModeOverride: app.catalogMode, sketchOverride: .on)
     guard case .description("A moon over a hill", true, .on) = sketchRequest.authoring,
           sketchRequest.parentWorkID == nil, sketchRequest.derivationKind == "new",
           app.inputMode == "ddl", app.sketchMode == "supplied", app.catalogMode == "auto" else {
@@ -43,7 +43,7 @@ import InkuUI
     }
     // Batch options are independent of the Creation tab's supplied sketch and auto catalog.
     app.activeDrawTab = "batch_text"
-    app.selectNextDrawingModel("check:pinned")
+    try? await app.selectSharedDrawingModel("check:pinned")
     app.selectDrawRoute("stages")
     app.catalogMode = "fixed"; app.catalogID = catalog.id; app.canvasID = canvas.id
     app.sketchMode = "off"; app.wild = false
@@ -118,7 +118,7 @@ import InkuUI
           try Data(contentsOf: journalURL) == oldBytes, app.works.count == 1 else {
         throw CheckFailure.message("History restore changed the saved journal or works")
     }
-    app.selectNextDrawingModel("check:changed")
+    try? await app.selectSharedDrawingModel("check:changed")
     await provider.allowResume()
     await recovered.resumeBatch(app: app)
     let modelReferences = await provider.modelReferences

@@ -26,8 +26,7 @@ func runComparisonChecks() async throws {
     let catalogs = Array(model.catalogs.filter { $0.id != original.catalogID }.prefix(2))
     guard catalogs.count == 2 else { throw CheckFailure.message("Comparison needs two bundled catalogs") }
     // The comparison opens with every other catalog chosen; this check compares two.
-    comparison.selectedCatalogIDs = []
-    catalogs.forEach { comparison.selectCatalog($0.id, selected: true) }
+    comparison.selectedCatalogIDs = Set(catalogs.map(\.id))
     let originalStatus = model.status
     await comparison.generate(app: model)
     guard comparison.candidates.count == 2, comparison.failures.isEmpty,
@@ -65,7 +64,7 @@ func runComparisonChecks() async throws {
     let provider = ProviderSettings(id: "check", baseURL: URL(string: "http://localhost:1/v1")!, requiresAPIKey: false,
                                     models: ["model", "m1", "m2", "m3", "m4"].map { ProviderModelSettings(id: $0) })
     try await model.updateHostSettings(HostSettings(providers: [provider], models: ModelSelection(stage1Model: "check:model", stage2Model: "check:model")))
-    model.selectNextDrawingModel("check:model")
+    try? await model.selectSharedDrawingModel("check:model")
     await model.generate()
     guard model.errorText == nil, let described = model.selectedWork, !model.sourceLocked else { throw CheckFailure.message("Description source failed") }
     let variation = described

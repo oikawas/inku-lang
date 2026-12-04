@@ -345,8 +345,7 @@ public struct ContentView: View {
         PhoneShellView(model: model, tab: phoneTab, runStatus: automation.running ? automation.status : model.status, onHome: openLibrary) {
             creationView(phone: true)
         } library: {
-            LibraryView(model: model, preview: libraryPreview, onEditWork: openWorkEdit, onAdjustWork: { openRefinement($0) },
-                        onReplayWork: openReplay, onWorkAction: openWorkAction,
+            LibraryView(model: model, preview: libraryPreview, onWorkAction: openWorkAction,
                         writingLocked: model.isBusy || automation.isOccupied,
                         onSelectionExport: openSelectionExport, onImportWorkPack: chooseWorkPack, phoneLayout: true,
                         onPhoneCreate: { showCreation(tab: "artwork") }, onPhoneCamera: { cameraRequest += 1 },
@@ -402,7 +401,7 @@ public struct ContentView: View {
     private func creationView(phone: Bool) -> some View {
         CreationView(model: model, history: history, automation: automation, maintenance: maintenance, ui: ui,
                      batchWorkspace: $batchWorkspace, phoneLayout: phone,
-                     onEditWork: openWorkEdit, onAdjustWork: { openRefinement($0) }, onReplayWork: openReplay,
+                     onReplayWork: openReplay,
                      onWorkAction: openWorkAction, onLineageExport: openLineageExport,
                      onPresentWork: { Task { await preparePresentation() } },
                      onWorkspaceWorkChange: { work in
@@ -414,8 +413,7 @@ public struct ContentView: View {
 
     /// Web HistoryManager.svelte:1311 covers the window (`position: fixed; inset: 0`).
     private var libraryOverlay: some View {
-        LibraryView(model: model, preview: libraryPreview, onEditWork: openWorkEdit, onAdjustWork: { openRefinement($0) },
-                    onReplayWork: openReplay, onWorkAction: openWorkAction,
+        LibraryView(model: model, preview: libraryPreview, onWorkAction: openWorkAction,
                     writingLocked: model.isBusy || automation.isOccupied, onClose: closeLibrary,
                     onSelectionExport: openSelectionExport, onImportWorkPack: chooseWorkPack)
             .disabled(importing)
@@ -664,12 +662,6 @@ public struct ContentView: View {
             model.descriptionText = "山の向こうに月が昇る"
         }
     }
-    private func remember(_ change: (inout DisplayPreferences) -> Void) {
-        var next = model.display.preferences
-        change(&next)
-        if next != model.display.preferences { model.display.preferences = next }
-    }
-
     /// R6: guidance to the connection settings while the drawing model's service has no stored API key.
     private func refreshDrawingKeyState() async {
         ui.drawingKeyMissing = await model.drawingModelKeyMissing()
@@ -707,10 +699,8 @@ public struct ContentView: View {
                 .environment(model.display)
                 .inkuDialogFrame(.workEdit)
         case .refinement(let session):
-            RefinementView(model: model, work: session.work, onCommitted: refinementCommitted, onConfigureModels: { destination in
-                dialog = nil
-                openSettings(SettingsSection(rawValue: destination) ?? .models)
-            }, onClose: overlaidDialogClose).id(session.id).environment(model.display).inkuDialogFrame(.comparison)
+            RefinementView(model: model, work: session.work, onCommitted: refinementCommitted,
+                           onClose: overlaidDialogClose).id(session.id).environment(model.display).inkuDialogFrame(.comparison)
         case .replay(let session):
             ReplayComparisonView(model: model, work: session.work)
                 .id(session.id)
@@ -739,7 +729,7 @@ public struct ContentView: View {
                                   onClose: overlaidDialogClose).id(session.id).environment(model.display)
                 .inkuDialogFrame(.comparison)
         case .colophon(let session):
-            AuxiliaryView(model: model, mode: .colophon, work: session.work).id(session.id).environment(model.display)
+            AuxiliaryView(model: model, work: session.work).id(session.id).environment(model.display)
                 .inkuDialogFrame(.auxiliary)
         case .information(let session):
             CreationWorkInfoView(model: model, work: session.work).id(session.id).environment(model.display)

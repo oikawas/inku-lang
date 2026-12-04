@@ -53,9 +53,6 @@ struct LibraryView: View {
     @Bindable var preview: LibraryPreviewModel
     @Environment(\.inkuTextScale) private var textScale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    let onEditWork: (SavedWork, WorkEditMode) -> Void
-    let onAdjustWork: (SavedWork) -> Void
-    let onReplayWork: (SavedWork) -> Void
     let onWorkAction: (SavedWork, String) -> Void
     var writingLocked = false
     /// Web `onClose` ("制作に戻る"). The button is shown only when the owner can close the library.

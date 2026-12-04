@@ -209,18 +209,6 @@ private struct InkuStopButtonFace<Label: View>: View {
     }
 }
 
-/// The stop button still at one time and theme, on a fixed panel color, so its pulse can be looked at.
-public enum StopButtonSnapshot {
-    @MainActor public static func image(dark: Bool, at time: Double, scale: Double = 4) -> CGImage? {
-        let renderer = ImageRenderer(content: InkuStopButtonFace(label: Text("停止"), still: time)
-            .environment(\.colorScheme, dark ? .dark : .light)
-            .frame(width: 120, height: 48)
-            .background(dark ? Color(white: 0.16) : Color.white))
-        renderer.scale = scale
-        return renderer.cgImage
-    }
-}
-
 /// Web `.paint-btn`, with the full-width `.block` variant used by drawing forms.
 struct InkuPaintButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled

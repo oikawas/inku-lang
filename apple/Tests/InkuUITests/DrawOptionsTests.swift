@@ -110,7 +110,7 @@ import XCTest
         let service = ProviderSettings(id: "choice", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
             models: [.init(id: "drawing"), .init(id: "saved"), .init(id: "vision", purposes: ["vision"])])
         try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "choice:saved", stage2Model: "choice:saved")))
-        app.selectNextDrawingModel("choice:drawing")
+        try? await app.selectSharedDrawingModel("choice:drawing")
         app.wild = true
         let ddlRequest = try app.requestForCurrentInput(inputMode: "ddl", source: "place one red circle at center.")
         XCTAssertEqual(ddlRequest.models.stage1Model, "choice:drawing")
@@ -128,7 +128,7 @@ import XCTest
         await app.clearPreview()
         XCTAssertEqual(app.drawSelections["describe"], chosen)
         app.activeDrawTab = "image"
-        app.selectImageVisionModel("choice:vision"); app.catalogID = chosen.catalog.id; app.imageCanvasID = chosen.canvasAspect
+        app.selectImageVisionModel("choice:vision"); app.catalogID = chosen.catalog.id; app.canvasID = chosen.canvasAspect
         let imageChoice = try XCTUnwrap(app.drawSelections["image"])
         let context = try XCTUnwrap(CGContext(data: nil, width: 20, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
@@ -254,7 +254,6 @@ import XCTest
     func testLegacyDefaultsOnlyCarryModelAndCatalog() throws {
         var preferences = DisplayPreferences()
         preferences.nextCatalogID = "ink"; preferences.nextCatalogMode = "auto"
-        preferences.nextCanvasID = "a4"; preferences.defaultWild = true
         preferences.visionModelReference = "custom-c:vision"
         let providers = ["custom-a", "custom-c"].map { ProviderSettings(id: $0, baseURL: URL(string: "http://localhost:1/v1")!) }
         let settings = HostSettings(providers: providers, models: ModelSelection(stage1Model: "custom-a:model"))

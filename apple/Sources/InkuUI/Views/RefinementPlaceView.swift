@@ -12,7 +12,6 @@ private final class PlaceRefinementModel {
     var previewID: String?
     var running = false
     var error: String?
-    var status = ""
     init(work: SavedWork, boxes: ExactJSON) {
         self.work = work; units = boxes["units"].array ?? []; freeLines = boxes["free_lines"].bool == true
     }
@@ -97,7 +96,7 @@ struct RefinementPlaceView: View {
                 RefinementOption(id: $0.id, work: $0.work, label: $0.label, selected: $0.selected, saved: $0.savedWork != nil, observation: $0.prepared)
             }, previewID: place.previewID, maxColumns: 2, busy: place.running || model.isBusy,
                 placeholder: model.display.webCopy("placeEmpty", "置き場を押すと、候補がここに並びます。"),
-                errors: [place.error].compactMap { $0 }, status: place.status,
+                errors: [place.error].compactMap { $0 }, status: "",
                 onPreview: { place.previewID = $0 }, onSelect: { id, selected in
                     if let index = place.candidates.firstIndex(where: { $0.id == id }) { place.candidates[index].selected = selected }
                 }, onDiscard: onClose, onSave: { Task {

@@ -160,7 +160,7 @@ public enum ExportService {
         return try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
     }
 
-    public static func render(sources: [ExportSource], options: ExportOptions) throws -> [ExportArtifact] {
+    static func render(sources: [ExportSource], options: ExportOptions) throws -> [ExportArtifact] {
         var artifacts: [ExportArtifact] = []
         try emit(sources: sources, options: options) { artifacts.append($0) }
         return artifacts

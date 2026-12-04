@@ -11,7 +11,6 @@ final class ProviderRateLimitChecks: XCTestCase, @unchecked Sendable {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-rate-budget-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let absent = folder.appendingPathComponent("absent-legacy.json")
         let clock = RateCheckClock(date: ISO8601DateFormatter().date(from: "2026-10-03T06:59:59Z")!)
         let databaseURL = folder.appendingPathComponent("works.sqlite")
         try Self.makeV9(databaseURL)
@@ -37,8 +36,8 @@ final class ProviderRateLimitChecks: XCTestCase, @unchecked Sendable {
         // One transport uses the normal API and one the durable observation API.
         let race = Self.provider("race", limits: .init(requestsPerMinute: 2, requestsPerDay: 10))
         let raceHTTP = RateCheckHTTP(database: firstDB, providerID: race.id, mode: .ordinary)
-        let a = URLSessionProviderTransport(usageURL: absent, http: raceHTTP, database: firstDB, environment: clock.environment)
-        let b = URLSessionProviderTransport(usageURL: absent, http: raceHTTP, database: secondDB, environment: clock.environment)
+        let a = URLSessionProviderTransport(http: raceHTTP, database: firstDB, environment: clock.environment)
+        let b = URLSessionProviderTransport(http: raceHTTP, database: secondDB, environment: clock.environment)
         let sink = RateCheckSink(url: folder.appendingPathComponent("observation.json"))
         async let normal = a.perform(action: Self.action("normal"), models: Self.models(race.id), providers: [race], credentials: RateCheckCredentials(), onBytes: { _ in })
         async let observed = b.performObserved(action: Self.action("observed"), models: Self.models(race.id), providers: [race], credentials: RateCheckCredentials(),
@@ -55,7 +54,7 @@ final class ProviderRateLimitChecks: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(observedRecords.count, 2)
         XCTAssertEqual(observedRecords.last?.metric.stage, .composition)
 
-        let limiter = ProviderRateBudget(database: firstDB, legacyURL: absent, environment: clock.environment)
+        let limiter = ProviderRateBudget(database: firstDB, environment: clock.environment)
         let window = Self.provider("window", limits: .init(requestsPerMinute: 10, tokensPerMinute: 1_000))
         for _ in 0..<9 { _ = try await limiter.reserve(provider: window, inputTokens: 10, deadline: clock.now.addingTimeInterval(1_000)) }
         await expectLimited { _ = try await limiter.reserve(provider: window, inputTokens: 10, deadline: clock.now.addingTimeInterval(1)) }
@@ -108,14 +107,14 @@ final class ProviderRateLimitChecks: XCTestCase, @unchecked Sendable {
         // Real transport admission rejects a one-request TPM oversize before HTTP.
         let tiny = Self.provider("tiny", limits: .init(tokensPerMinute: 1))
         let tinyHTTP = RateCheckHTTP(database: firstDB, providerID: tiny.id, mode: .ordinary)
-        let tinyTransport = URLSessionProviderTransport(usageURL: absent, http: tinyHTTP, database: firstDB, environment: clock.environment)
+        let tinyTransport = URLSessionProviderTransport(http: tinyHTTP, database: firstDB, environment: clock.environment)
         let oversized = try ExactJSON(data: await tinyTransport.perform(action: Self.action("tiny"), models: Self.models(tiny.id), providers: [tiny], credentials: RateCheckCredentials(), onBytes: { _ in }))
         XCTAssertEqual(oversized["failure"].string, "rate_limited")
         let tinyCount = await tinyHTTP.generations; XCTAssertEqual(tinyCount, 0)
 
         let countedProvider = Self.provider("gemini-count", kind: .gemini, limits: .init(tokensPerMinute: 1_000))
         let countedHTTP = RateCheckHTTP(database: firstDB, providerID: countedProvider.id, mode: .gemini)
-        let countedTransport = URLSessionProviderTransport(usageURL: absent, http: countedHTTP, database: firstDB, environment: clock.environment)
+        let countedTransport = URLSessionProviderTransport(http: countedHTTP, database: firstDB, environment: clock.environment)
         let counted = try ExactJSON(data: await countedTransport.perform(action: Self.action("counted"), models: Self.models(countedProvider.id), providers: [countedProvider], credentials: RateCheckCredentials(), onBytes: { _ in }))
         XCTAssertEqual(counted["tag"].string, "composition_read")
         let countedState = try await state(firstDB, countedProvider.id)
@@ -123,7 +122,7 @@ final class ProviderRateLimitChecks: XCTestCase, @unchecked Sendable {
         let counts = await countedHTTP.counts; XCTAssertEqual(counts, 1)
         let missingProvider = Self.provider("gemini-missing", kind: .gemini, limits: .init(tokensPerMinute: 1_000))
         let missingHTTP = RateCheckHTTP(database: firstDB, providerID: missingProvider.id, mode: .missingCount)
-        let missingTransport = URLSessionProviderTransport(usageURL: absent, http: missingHTTP, database: firstDB, environment: clock.environment)
+        let missingTransport = URLSessionProviderTransport(http: missingHTTP, database: firstDB, environment: clock.environment)
         let missing = try ExactJSON(data: await missingTransport.perform(action: Self.action("missing"), models: Self.models(missingProvider.id), providers: [missingProvider], credentials: RateCheckCredentials(), onBytes: { _ in }))
         XCTAssertEqual(missing["failure"].string, "rate_limited")
         let missingGenerations = await missingHTTP.generations; XCTAssertEqual(missingGenerations, 0)
@@ -133,7 +132,7 @@ final class ProviderRateLimitChecks: XCTestCase, @unchecked Sendable {
                                     ("array-count", .arrayCount, "malformed_payload")] {
             let provider = Self.provider(id, kind: .gemini, limits: .init(tokensPerMinute: 1_000))
             let http = RateCheckHTTP(database: firstDB, providerID: id, mode: mode)
-            let transport = URLSessionProviderTransport(usageURL: absent, http: http, database: firstDB, environment: clock.environment)
+            let transport = URLSessionProviderTransport(http: http, database: firstDB, environment: clock.environment)
             let result = try ExactJSON(data: await transport.perform(action: Self.action(id), models: Self.models(id), providers: [provider], credentials: RateCheckCredentials(), onBytes: { _ in }))
             XCTAssertEqual(result["failure"].string, failure)
             let generations = await http.generations; XCTAssertEqual(generations, 0)
@@ -149,7 +148,7 @@ final class ProviderRateLimitChecks: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(ProviderRateBudget.retryAfter(nil, raw: utf32, now: clock.now), 125)
         let retryProvider = Self.provider("retry", limits: .init(requestsPerDay: 2))
         let retryHTTP = RateCheckHTTP(database: firstDB, providerID: retryProvider.id, mode: .retry429)
-        let retryTransport = URLSessionProviderTransport(usageURL: absent, http: retryHTTP, database: firstDB, environment: clock.environment)
+        let retryTransport = URLSessionProviderTransport(http: retryHTTP, database: firstDB, environment: clock.environment)
         for index in 0..<2 {
             let refusal = try ExactJSON(data: await retryTransport.perform(action: Self.action("retry-\(index)"), models: Self.models(retryProvider.id), providers: [retryProvider], credentials: RateCheckCredentials(), onBytes: { _ in }))
             XCTAssertEqual(refusal["failure"].string, "rate_limited")
@@ -162,38 +161,11 @@ final class ProviderRateLimitChecks: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(retryState.daily, 2)
         XCTAssertEqual(retryState.notBefore, clock.now.timeIntervalSince1970 + 99)
 
-        // Legacy JSON is preserved; UTC-pruned Gemini day counts are never guessed as zero.
-        let legacyURL = folder.appendingPathComponent("legacy.json")
-        let legacyClock = RateCheckClock(date: ISO8601DateFormatter().date(from: "2026-10-03T06:59:59Z")!)
-        let legacy: ExactJSON = .object(["reservations": .object(["gemini": .array([.object(["id": .string("legacy-unsent"),
-            "at": .number(String(legacyClock.now.timeIntervalSinceReferenceDate - 1)), "tokens": .integer(100)])])]),
-            "cooldowns": .object(["gemini": .number(String(legacyClock.now.timeIntervalSinceReferenceDate))])])
-        try legacy.data.write(to: legacyURL)
-        var legacyGemini = gemini; legacyGemini.rateLimits = .init(requestsPerDay: 2)
-        let heldGemini = legacyGemini
-        let legacyBudget = ProviderRateBudget(database: firstDB, legacyURL: legacyURL, environment: legacyClock.environment)
-        await expectLimited { _ = try await legacyBudget.reserve(provider: heldGemini, inputTokens: 0, deadline: legacyClock.now.addingTimeInterval(2)) }
-        let imported = try await state(secondDB, "gemini")
-        XCTAssertEqual(imported.day, "2026-10-02"); XCTAssertEqual(imported.daily, 2)
-        XCTAssertEqual(imported.events.first?.id, "legacy-unsent")
-        XCTAssertEqual(try Data(contentsOf: legacyURL), legacy.data)
-        legacyClock.advance(1)
-        _ = try await legacyBudget.reserve(provider: legacyGemini, inputTokens: 0, deadline: legacyClock.now.addingTimeInterval(2))
-        let midnight = try await state(secondDB, "gemini")
-        XCTAssertEqual(midnight.day, "2026-10-03"); XCTAssertEqual(midnight.daily, 1)
-        XCTAssertEqual(try ProviderRateBudget.day(legacyClock.now.addingTimeInterval(-1), kind: .openAICompatible), "2026-10-03")
-
-        let brokenJSON = folder.appendingPathComponent("broken.json"); try Data("{".utf8).write(to: brokenJSON)
         let brokenProvider = Self.provider("broken")
-        let brokenHTTP = RateCheckHTTP(database: firstDB, providerID: brokenProvider.id, mode: .ordinary)
-        let broken = URLSessionProviderTransport(usageURL: brokenJSON, http: brokenHTTP, database: firstDB, environment: clock.environment)
-        let invalid = try ExactJSON(data: await broken.perform(action: Self.action("broken"), models: Self.models(brokenProvider.id), providers: [brokenProvider], credentials: RateCheckCredentials(), onBytes: { _ in }))
-        XCTAssertEqual(invalid["failure"].string, "transport_unavailable")
-        let brokenCount = await brokenHTTP.generations; XCTAssertEqual(brokenCount, 0)
         let blockedURL = folder.appendingPathComponent("write-failure.sqlite"), blockedDB = try InkuDatabase(url: blockedURL)
         try Self.executeSQL(blockedURL, "CREATE TRIGGER fixture_write_failure BEFORE INSERT ON provider_rate_state BEGIN SELECT RAISE(ABORT, 'fixture'); END;")
         let blockedHTTP = RateCheckHTTP(database: blockedDB, providerID: brokenProvider.id, mode: .ordinary)
-        let blocked = URLSessionProviderTransport(usageURL: absent, http: blockedHTTP, database: blockedDB, environment: clock.environment)
+        let blocked = URLSessionProviderTransport(http: blockedHTTP, database: blockedDB, environment: clock.environment)
         let notSaved = try ExactJSON(data: await blocked.perform(action: Self.action("write-failed"), models: Self.models(brokenProvider.id), providers: [brokenProvider], credentials: RateCheckCredentials(), onBytes: { _ in }))
         XCTAssertEqual(notSaved["failure"].string, "transport_unavailable")
         let blockedCount = await blockedHTTP.generations; XCTAssertEqual(blockedCount, 0)

@@ -124,9 +124,10 @@ private actor BatchJournalStore {
         struct Marker: Decodable { let version: Int? }
         let marker = try JSONDecoder().decode(Marker.self, from: data)
         guard let version = marker.version else {
-            let journal = try JSONDecoder().decode(BatchJournal.self, from: data)
-            previous = journal; version2 = false
-            return journal
+            let destination = url.deletingLastPathComponent().appendingPathComponent("batch-journal.v1-\(UUID().uuidString).json")
+            do { try FileManager.default.moveItem(at: url, to: destination) }
+            catch { throw HostError("batch_journal_invalid") }
+            return nil
         }
         guard version == 2 else { throw HostError("batch_journal_invalid") }
         let header = try JSONDecoder().decode(BatchJournalV2.self, from: data)

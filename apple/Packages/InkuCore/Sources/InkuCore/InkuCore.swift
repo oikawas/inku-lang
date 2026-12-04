@@ -279,11 +279,6 @@ public enum InkuCore {
         InkuCoreBindings.recompose(inputBytes: input)
     }
 
-    /// `inku.touch-change.v1` for `{config, source, tools}`. Empty tools read the changeable sentences.
-    public static func retouch(_ input: Data) -> Data {
-        InkuCoreBindings.retouch(inputBytes: input)
-    }
-
     public static func savedVariants(_ input: Data) -> Data {
         InkuCoreBindings.savedVariants(inputBytes: input)
     }
@@ -369,10 +364,6 @@ public enum InkuCore {
         return (output.jsonBytes, output.svg)
     }
 
-    public static func renderSaved(_ input: Data) -> Data {
-        InkuCoreBindings.renderSaved(inputBytes: input)
-    }
-
     public static func renderSavedSvgLimited(_ input: Data, maxSvgBytes: UInt64) -> (json: Data, svg: String?) {
         let output = InkuCoreBindings.renderSavedSvgLimited(inputBytes: input, maxSvgBytes: maxSvgBytes)
         return (output.jsonBytes, output.svg)
@@ -388,10 +379,6 @@ public enum InkuCore {
 
     public static func explainPluginDiagnostics(_ input: Data) -> Data {
         InkuCoreBindings.explainPluginDiagnostics(inputBytes: input)
-    }
-
-    public static func migrateSaijikiV1(_ input: Data) -> Data {
-        InkuCoreBindings.migrateSaijikiV1(inputBytes: input)
     }
 
     public static func migrateSaijikiV2(_ input: Data) -> Data {

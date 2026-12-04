@@ -159,9 +159,11 @@ private func expectedReplayComparisonSVG(work: SavedWork, context: ExactJSON, se
         "history": history, "overrides": .object(["render_seed": .string(seed)])])
     let answer = try ExactJSON(data: InkuCore.savedWork(input.data))
     guard answer["outcome"].string == "ok" else { throw CheckFailure.message("Replay request refused: \(answer["reason"].string ?? "")") }
-    let rendered = try ExactJSON(data: InkuCore.renderSaved(answer["request"].data))
+    let output = InkuCore.renderSavedSvgLimited(answer["request"].data, maxSvgBytes: InkuCore.svgConsumerMaximumBytes)
+    let rendered = try ExactJSON(data: output.json)
     if let error = rendered["error"].string { throw CheckFailure.message("Replay fixture render failed: \(error)") }
-    return try rendered.requiredString("svg")
+    guard let svg = output.svg else { throw CheckFailure.message("Replay fixture SVG missing") }
+    return svg
 }
 
 private actor ReplayComparisonProvider: ProviderTransport {

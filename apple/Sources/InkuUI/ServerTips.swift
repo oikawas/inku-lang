@@ -136,14 +136,4 @@ public extension DisplaySettings {
         return localized(fallback)
     }
 
-    func tooltipFormat(_ fallback: String, serverKey: String? = nil, _ arguments: CVarArg...) -> String {
-        guard preferences.showTooltips else { return "" }
-        if let key = serverKey ?? ServerTips.sourceKey(for: fallback),
-           let value = ServerTips.template(key, language: preferences.language, argumentCount: arguments.count) {
-            // Exported function templates use %@ even for numeric counts.
-            return String(format: value, locale: Locale(identifier: preferences.language),
-                          arguments: arguments.map { String(describing: $0) })
-        }
-        return String(format: localized(fallback), locale: Locale(identifier: preferences.language), arguments: arguments)
-    }
 }

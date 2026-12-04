@@ -1,5 +1,4 @@
 import Foundation
-import CryptoKit
 import InkuCore
 import InkuHost
 import InkuPersistence
@@ -16,7 +15,7 @@ import InkuUI
         let model = ProviderModelSettings(id: "fixture", purposes: vision ? ["llm", "vision"] : ["llm"])
         let service = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid")!, requiresAPIKey: false, models: [model])
         try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "fixture:fixture", stage2Model: "fixture:fixture")))
-        app.selectNextDrawingModel("fixture:fixture")
+        try? await app.selectSharedDrawingModel("fixture:fixture")
         app.inputMode = "description"; app.descriptionText = "🌙 紫の にほへる妹 [大海人皇子] 人妻ゆゑに"; app.language = "ja"; app.seedText = "42"
         app.descriptionComposition = composed
         guard app.drawRoute == "read_and_draw", app.sketchMode == "on" else { throw CheckFailure.message("read and draw defaults") }
@@ -96,7 +95,7 @@ import InkuUI
         await app.selectWork(work)
         guard app.drawRoute == "read_and_draw", app.descriptionComposition == composed,
               try await database.work(id: work.id) == before else { throw CheckFailure.message("opening changed saved work or route") }
-        let batch = try app.requestForBatchDescription("紫の にほへる妹", sketchMode: "on")
+        let batch = try app.requestForCurrentInput(inputMode: "description", source: "", description: "紫の にほへる妹", catalogModeOverride: app.catalogMode, sketchOverride: .on)
         let demo = try app.requestForDemoDescription("紫の にほへる妹", sketchMode: "on")
         guard batch.drawRoute == "read_and_draw", batch.descriptionComposition == composed,
               demo.drawRoute == "read_and_draw", demo.descriptionComposition == composed else { throw CheckFailure.message("batch or demo did not capture drawing conditions") }
@@ -109,7 +108,6 @@ import InkuUI
     }
     print("Read and draw: 3/5 fake calls with Vision, 2 without Vision, review PNG, saved reading and route, reopening; no provider calls.")
 }
-
 /// Web `generateCompositionFormCandidates` and `save_composition_form`: a candidate of a decided form is drawn unsaved,
 /// with the work's sketch, models, catalog and seed, and saving it keeps that execution as the child (no new drawing).
 @MainActor private func checkCompositionForm(app: AppModel, work: SavedWork, provider: ReadAndDrawCheckProvider,
@@ -186,17 +184,3 @@ actor ReadAndDrawCheckProvider: ProviderTransport {
         return ExactJSON.object(["tag": .string(result), "identity": value["identity"], "response": .string(response), "elapsed_ms": .string("1")]).data
     }
 }
-
-/// A work made by the untouched baseline is read and replayed only in its isolated temporary database.
-@MainActor func runReadAndDrawBaselineReplay(databaseURL: URL) async throws {
-    guard databaseURL.isFileURL, ["/private/tmp/", "/tmp/"].contains(where: { databaseURL.resolvingSymlinksInPath().path.hasPrefix($0) }) else { throw CheckFailure.message("Expected isolated temporary database") }
-    let database = try InkuDatabase(url: databaseURL)
-    guard let original = try await database.list().first else { throw CheckFailure.message("Baseline work missing") }
-    let host = PipelineHost(database: database, credentials: ReadAndDrawReplayCredentials())
-    let replay = try await host.replay(workID: original.id)
-    guard replay.ddl == original.ddl, replay.score == original.score, replay.svg == original.svg,
-          try await database.work(id: original.id) == original else { throw CheckFailure.message("Baseline replay changed DDL, Score, SVG or original") }
-    func hash(_ text: String) -> String { SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined() }
-    print("Baseline replay unchanged: DDL=\(hash(original.ddl ?? "")) Score=\(hash(original.score)) SVG=\(hash(original.svg)); no provider calls.")
-}
-private struct ReadAndDrawReplayCredentials: CredentialStore { func key(for credentialID: String) async throws -> String? { nil } }

@@ -52,7 +52,7 @@ private func checkDescriptionForkPluginPreferences(folder: URL) async throws {
                                     models: [ProviderModelSettings(id: "model")])
     try await model.updateHostSettings(HostSettings(providers: [provider],
         models: ModelSelection(stage1Model: "check:model", stage2Model: "check:model")))
-    model.selectNextDrawingModel("check:model")
+    try? await model.selectSharedDrawingModel("check:model")
     model.inputMode = "description"; model.drawRoute = "stages"; model.sketchMode = "off"
     model.language = "ja"; model.catalogID = "default"; model.canvasID = "square"; model.seedText = "42"
     model.descriptionText = "若葉を中心に置く"

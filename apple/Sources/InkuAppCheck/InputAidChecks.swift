@@ -20,16 +20,13 @@ func runInputAidChecks() async throws {
     }
     fresh.preferences.nextCatalogID = "kept-catalog"
     fresh.preferences.nextCatalogMode = "auto"
-    fresh.preferences.nextCanvasID = "kept-canvas"
-    fresh.preferences.nextWild = true
     fresh.preferences.settingsTab = "export"
     fresh.preferences.workspaceTab = "lineage"
     fresh.preferences.inputTab = "batch"
     fresh.preferences.libraryLayout = "list"
     fresh.preferences.libraryGrouped = true
     fresh.preferences.comparisonModels = ["a:one", "b:two"]
-    var expectedPreferences = fresh.preferences
-    expectedPreferences.nextCanvasID = nil; expectedPreferences.nextWild = nil
+    let expectedPreferences = fresh.preferences
     var persisted = false
     for _ in 0..<100 {
         let reread = DisplaySettings()
@@ -61,12 +58,17 @@ func runInputAidChecks() async throws {
     // Legacy auto catalog is read; old paper and wild defaults are not migrated.
     let database = folder.appendingPathComponent("inku.sqlite")
     let provider = InputAidProvider()
-    try JSONEncoder().encode({ () -> DisplayPreferences in
+    let savedPreferences = try JSONEncoder().encode({ () -> DisplayPreferences in
         var saved = DisplayPreferences()
-        saved.nextCatalogID = "removed-catalog"; saved.nextCanvasID = "removed-paper"
-        saved.nextCatalogMode = "auto"; saved.nextWild = false; saved.defaultWild = true
+        saved.nextCatalogID = "removed-catalog"
+        saved.nextCatalogMode = "auto"
         return saved
-    }()).write(to: folder.appendingPathComponent("interface.json"))
+    }())
+    guard var legacyPreferences = try JSONSerialization.jsonObject(with: savedPreferences) as? [String: Any] else {
+        throw CheckFailure.message("Invalid preference fixture")
+    }
+    legacyPreferences["nextCanvasID"] = "removed-paper"; legacyPreferences["nextWild"] = false; legacyPreferences["defaultWild"] = true
+    try JSONSerialization.data(withJSONObject: legacyPreferences).write(to: folder.appendingPathComponent("interface.json"))
     let gone = AppModel(databaseURL: database, transport: provider)
     await gone.initialize()
     gone.selectDrawRoute("stages"); gone.sketchMode = "off"
@@ -105,7 +107,7 @@ func runInputAidChecks() async throws {
         providers: [ProviderSettings(id: "check", baseURL: URL(string: "http://localhost:1/v1")!, requiresAPIKey: false,
                                      label: "Offline input-aid fixture", models: [ProviderModelSettings(id: "aid", label: "LLM", purposes: ["llm"])])],
         models: ModelSelection(stage1Model: "check:aid", stage2Model: "check:aid")))
-    relaunched.selectNextDrawingModel("check:aid")
+    try? await relaunched.selectSharedDrawingModel("check:aid")
     relaunched.inputMode = "description"
     relaunched.descriptionText = "1. [メモだけ]\n［下書き］"
     guard !relaunched.canGenerateDescription else { throw CheckFailure.message("A comment-only description was drawable") }

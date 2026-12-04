@@ -20,7 +20,7 @@ func runCompositionProgressChecks() async throws {
                                    models: ["pinned", "comparison-stage1", "holes-only", "later"].map { ProviderModelSettings(id: $0) })
     try await app.updateHostSettings(HostSettings(providers: [service],
         models: ModelSelection(stage1Model: "check:pinned", stage2Model: "check:pinned")))
-    app.selectNextDrawingModel("check:pinned")
+    try? await app.selectSharedDrawingModel("check:pinned")
     app.inputMode = "description"; app.descriptionText = compositionProgressDescription; app.seedText = "0"
     let defaultRequest = try app.requestForCurrentInput()
     guard try ExactJSON(data: defaultRequest.configuration)["composition"]["read"].bool == true else {
@@ -41,7 +41,7 @@ func runCompositionProgressChecks() async throws {
         && app.status == "構図の応答を受信中"
         && InkuLocalization.string(composing.stageTitleKey, language: "en") == "Composition reading"
         && InkuLocalization.message(app.status, language: "en") == "Receiving the composition reply"
-    app.selectNextDrawingModel("check:later")
+    try? await app.selectSharedDrawingModel("check:later")
     await first.release()
     await retry.waitUntilEntered()
     let retried = try await waitForCompositionProgress(app, stage: .composition, attempt: 2)

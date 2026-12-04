@@ -31,13 +31,16 @@ func runThumbnailChecks(svg: String) async throws {
     // Through the app: the store is the file beside the database, and the launch pass bakes every work.
     let app = AppModel(databaseURL: url)
     await app.initialize()
-    await app.thumbnails.passFinished()
     let storeURL = folder.appendingPathComponent("thumbs.sqlite")
-    guard ThumbnailStore.url(besideDatabase: url) == storeURL, FileManager.default.fileExists(atPath: storeURL.path),
-          await app.thumbnails.currentStatistics().bakedInBackground == 3 else {
-        throw fail("The launch pass did not bake the three works into thumbs.sqlite: \(await app.thumbnails.currentStatistics())")
+    guard ThumbnailStore.url(besideDatabase: url) == storeURL, FileManager.default.fileExists(atPath: storeURL.path) else {
+        throw fail("The thumbnail store was not created beside the database")
     }
     let store = try ThumbnailStore(url: storeURL)
+    let launchDeadline = ContinuousClock.now + .seconds(30)
+    while try await store.count(scale: 2) != 3 {
+        guard ContinuousClock.now < launchDeadline else { throw fail("The launch pass did not bake the three works") }
+        try await Task.sleep(for: .milliseconds(10))
+    }
     guard try await store.count(scale: 2) == 3, try await store.storedHashes(scale: 2) == ["thumb-a": "hash-a", "thumb-b": "hash-b", "thumb-c": nil] else {
         throw fail("The store does not hold one 2x thumbnail per work with its render hash: \(try await store.storedHashes(scale: 2))")
     }
@@ -65,7 +68,14 @@ func runThumbnailChecks(svg: String) async throws {
     // A thumbnail baked from another SVG is baked again by the launch pass, and only that one.
     try await store.put(historyID: "thumb-b", scale: 2, png: Data([0]), sourceRenderHash: "older")
     await next.synchronize()
-    await next.passFinished()
+    let refreshDeadline = ContinuousClock.now + .seconds(30)
+    while true {
+        let hash = try await store.thumbnail(historyID: "thumb-b", scale: 2)?.sourceRenderHash
+        let baked = await next.currentStatistics().bakedInBackground
+        if hash == "hash-b", baked == 1 { break }
+        guard ContinuousClock.now < refreshDeadline else { throw fail("The stale thumbnail was not rebuilt") }
+        try await Task.sleep(for: .milliseconds(10))
+    }
     statistics = await next.currentStatistics()
     guard statistics.bakedInBackground == 1, try await store.thumbnail(historyID: "thumb-b", scale: 2)?.sourceRenderHash == "hash-b" else {
         throw fail("The stale thumbnail was not the one baked again: \(statistics)")

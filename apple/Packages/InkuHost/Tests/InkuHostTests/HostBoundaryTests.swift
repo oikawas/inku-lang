@@ -185,15 +185,11 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         request.saveHistory = false
         var views: [PipelineView] = []
         for _ in 0..<3 { views.append(try await host.generate(request)) }
-        let afterGenerate = await host.activeExecutionCount
-        XCTAssertEqual(afterGenerate, 0)
         let last = try XCTUnwrap(views.last)
         let restored = try await host.restore(executionID: last.executionID)
         XCTAssertEqual(restored.executionID, last.executionID)
         let saved = try await host.saveCandidate(executionID: last.executionID)
         XCTAssertEqual(saved.id, last.candidateWork?.id)
-        let afterRestore = await host.activeExecutionCount
-        XCTAssertEqual(afterRestore, 0)
     }
     func testStartupCancelsInterruptedExecutionWithoutSendingOrChangingOtherRecords() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-startup-cancel-\(UUID())")

@@ -137,9 +137,6 @@ public actor ArtworkThumbnails {
         prefetchTask = Task(priority: .utility) { await self.runPrefetch(targets, protecting: protected) }
     }
 
-    /// Waits for the current prefetch. For checks.
-    public func prefetchFinished() async { await prefetchTask?.value }
-
     private func runPrefetch(_ works: [SavedWork], protecting protected: Set<String>) async {
         // Entries the screen uses from here on are its own and stay too.
         let since = memory.currentUse()
@@ -192,7 +189,6 @@ public actor ArtworkThumbnails {
             prefetchWaiters.remove(at: index).continuation.resume(returning: false)
         }
     }
-    func decoderWaiterCountForChecks() -> Int { displayWaiters.count + prefetchWaiters.count }
 
     /// Hands the slot to the screen's next decode, then to a prefetch while few run, else frees it.
     func releaseDecoder() {
@@ -253,9 +249,6 @@ public actor ArtworkThumbnails {
         pass = Task(priority: .utility) { await self.runPass(generation: requestedGeneration) }
     }
 
-    /// Waits for the current launch pass. For checks.
-    public func passFinished() async { await pass?.value }
-
     /// Drops the thumbnails of works that are no longer stored (Server `prune_orphans`).
     @discardableResult
     public func pruneOrphans() async -> Int {
@@ -278,9 +271,6 @@ public actor ArtworkThumbnails {
     }
 
     public func currentStatistics() -> Statistics { statistics }
-
-    /// Starts the decode peak again from what is running now. For checks.
-    public func resetPeaks() { statistics.maxDecodesInFlight = statistics.decodesInFlight }
 
     private func runPass(generation requestedGeneration: UInt64) async {
         guard let store, let database else { return }
@@ -325,10 +315,6 @@ public actor ArtworkThumbnails {
         backgroundInFlight[key] = BackgroundLoad(token: token, task: task, waiters: 1)
         await task.value
         if backgroundInFlight[key]?.token == token { backgroundInFlight[key] = nil }
-    }
-
-    func backgroundWaiterCountForChecks(id: String, renderHash: String?) -> Int {
-        backgroundInFlight[Self.key(id, renderHash)]?.waiters ?? 0
     }
 
     private func performBackgroundBake(id: String, svg: String, renderHash: String?, generation requestedGeneration: UInt64) async {

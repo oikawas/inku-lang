@@ -3,28 +3,8 @@ import InkuHost
 import InkuPersistence
 import Observation
 
-public enum RefinementKind: String, CaseIterable, Hashable, Sendable {
-    case layout = "layout_change"
-
-    /// Only the separate layout dialog remains after retiring the parameters dialog.
-    public static var availableKinds: [Self] { [.layout] }
-
-    public var titleKey: String {
-        switch self {
-        case .layout: "配置を変える"
-        }
-    }
-
-    public var symbol: String {
-        switch self {
-        case .layout: "square.grid.2x2"
-        }
-    }
-}
-
 public struct RefinementCandidate: Identifiable, Sendable {
     public let prepared: PreparedCandidate
-    public let kind: RefinementKind
     public let number: Int
     public var selected = false
     public var savedWork: SavedWork?
@@ -45,7 +25,6 @@ public struct RefinementSlot: Identifiable, Sendable {
 @MainActor @Observable
 public final class RefinementModel {
     public let work: SavedWork
-    public let kind = RefinementKind.layout
     public private(set) var initialized = false
     public private(set) var initializing = false
     public private(set) var sourceIsLocked = false
@@ -141,7 +120,6 @@ public final class RefinementModel {
         let parent = work
         // Web refinement-coordinator: either option count commits the checked options first (2026-10-17).
         let selection = candidates.filter { $0.selected && $0.savedWork == nil }
-        let selectedKind = kind
         let selectedMode = recomposeMode
         let selectedWild = parent.renderWild ?? false
         let selectedModel: String? = app.nextDrawingModelReference
@@ -174,7 +152,7 @@ public final class RefinementModel {
                     try Task.checkCancellation()
                     try await app.validateSavedAdjustmentParent(parent)
                     guard self.runID == run, !self.closed, !self.stopping else { throw CancellationError() }
-                    let plans = try await app.makeDrawingAdjustmentPlans(work: parent, kind: selectedKind.rawValue,
+                    let plans = try await app.makeDrawingAdjustmentPlans(work: parent,
                         count: count,
                         wildOverride: selectedWild, modelReference: selectedModel, recomposeMode: selectedMode)
                     try Task.checkCancellation()
@@ -197,7 +175,7 @@ public final class RefinementModel {
                             try Task.checkCancellation()
                             guard self.runID == run, !self.closed, !self.stopping else { throw CancellationError() }
                             // Options keep their requested order whichever lands first.
-                            self.candidates.append(RefinementCandidate(prepared: candidate, kind: selectedKind, number: index + 1,
+                            self.candidates.append(RefinementCandidate(prepared: candidate, number: index + 1,
                                                                        recomposition: plans[index].recomposition))
                             self.candidates.sort { $0.number < $1.number }
                             self.slots[index].state = .ready

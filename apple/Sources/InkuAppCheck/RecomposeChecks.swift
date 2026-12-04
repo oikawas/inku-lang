@@ -16,9 +16,6 @@ import InkuUI
                                     models: [ProviderModelSettings(id: "m")])
     try await app.updateHostSettings(HostSettings(providers: [provider], models: ModelSelection(stage1Model: "check:m", stage2Model: "check:m")))
 
-    // Failure: a retired parameter still appears in the remaining layout dialog.
-    guard RefinementKind.availableKinds == [.layout] else { throw CheckFailure.message("Layout still offers \(RefinementKind.availableKinds)") }
-
     let ranged = """
     Paper.
     Fill the background with white.
@@ -34,7 +31,7 @@ import InkuUI
     var report: [String] = []
     let succeeded = await app.performComparison(status: "recompose check") { token in
         // Failure: an option drew the saved ranges again instead of choosing them by principle.
-        let principled = try await app.makeDrawingAdjustmentPlans(work: parent, kind: "layout_change", count: 4)
+        let principled = try await app.makeDrawingAdjustmentPlans(work: parent, count: 4)
         var candidates: [PreparedCandidate] = []
         for plan in principled {
             guard let recomposition = plan.recomposition, recomposition.mode == .principled, recomposition.recomposed,
@@ -55,13 +52,13 @@ import InkuUI
             throw CheckFailure.message("Adopted layout child lost recompose_mode or composition_seed")
         }
         // Failure: chance was not asked, or answered outside recomposed / same_ranges.
-        let chance = try await app.makeDrawingAdjustmentPlans(work: parent, kind: "layout_change", count: 4, recomposeMode: .chance)
+        let chance = try await app.makeDrawingAdjustmentPlans(work: parent, count: 4, recomposeMode: .chance)
         guard chance.allSatisfy({ plan in plan.recomposition.map { $0.mode == .chance && ($0.recomposed || $0.reason == "same_ranges") } ?? false }) else {
             throw CheckFailure.message("Chance options: \(chance.map { String(describing: $0.recomposition) })")
         }
         report.append("chance recomposed \(chance.filter { $0.recomposition!.recomposed }.count)/4")
         // Failure: a work without ranges did not say why, or did not keep its document.
-        let kept = try await app.makeDrawingAdjustmentPlans(work: still, kind: "layout_change", count: 1)
+        let kept = try await app.makeDrawingAdjustmentPlans(work: still, count: 1)
         guard let recomposition = kept[0].recomposition, !recomposition.recomposed, recomposition.reason == "nothing_to_move",
               recomposition.lines(display: app.display) == ["この作品には構図の範囲が無い。", "指示書は変えず、配置の seed を変えて描き直しました。"] else {
             throw CheckFailure.message("Unranged option: \(String(describing: kept[0].recomposition))")

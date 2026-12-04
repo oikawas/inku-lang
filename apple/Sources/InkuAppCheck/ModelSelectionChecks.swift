@@ -25,7 +25,7 @@ import InkuUI
     app.seedText = "42"
 
     // A picker choice must reach the same fresh request that batch and demo capture.
-    app.selectNextDrawingModel(chosen)
+    try? await app.selectSharedDrawingModel(chosen)
     let edged = try app.requestForCurrentInput(description: "\u{FEFF}　\u{200B}雪\u{200B}　\u{FEFF}")
     guard case .description("\u{200B}雪\u{200B}", _, _) = edged.authoring,
           edged.description == "\u{200B}雪\u{200B}" else {
@@ -42,7 +42,7 @@ import InkuUI
         throw CheckFailure.message("The next drawing-model choice changed authoritative Settings defaults")
     }
 
-    app.selectNextDrawingModel(subsequent)
+    try? await app.selectSharedDrawingModel(subsequent)
     app.descriptionText = "one blue circle at center"
     let demo = try app.makeDemoRequest(template: captured, description: "two red circles", randomizeSeed: false)
     guard captured.models.stage1Model == chosen, captured.models.stage2Model == chosen,
@@ -54,8 +54,8 @@ import InkuUI
         throw CheckFailure.message("A fresh generation request did not adopt the new next-model choice")
     }
 
-    app.selectNextDrawingModel("unconfigured-provider:rejected")
-    app.selectNextDrawingModel("selection-check:unregistered")
+    try? await app.selectSharedDrawingModel("unconfigured-provider:rejected")
+    try? await app.selectSharedDrawingModel("selection-check:unregistered")
     let afterInvalidChoice = try app.requestForCurrentInput()
     let persisted = try JSONDecoder().decode(HostSettings.self, from: Data(contentsOf: directory.appendingPathComponent("providers.json")))
     guard app.nextDrawingModelReference == subsequent,

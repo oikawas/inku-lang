@@ -18,7 +18,7 @@ import InkuUI
                                    models: ["pinned", "unused-stage2"].map { ProviderModelSettings(id: $0) })
     try await app.updateHostSettings(HostSettings(providers: [service],
         models: ModelSelection(stage1Model: "composition-check:pinned", stage2Model: "composition-check:pinned")))
-    app.selectNextDrawingModel("composition-check:pinned")
+    try? await app.selectSharedDrawingModel("composition-check:pinned")
     app.inputMode = "description"; app.descriptionText = compositionCheckDescription
     app.language = "en"; app.seedText = "42"
     var request = try app.requestForCurrentInput()
@@ -159,7 +159,7 @@ private func compositionTransportGates(_ action: ExactJSON, models: ModelSelecti
                                        credentials: CompositionEmptyCredentials) async throws {
     // An empty selection fails before credential lookup or URLSession I/O, but
     // only after the ordinary transport recognizes the new composition action.
-    let ordinary = URLSessionProviderTransport(usageURL: folder.appendingPathComponent("unused-budget.json"))
+    let ordinary = URLSessionProviderTransport(database: try InkuDatabase(url: folder.appendingPathComponent("unused-budget.sqlite")))
     let rejected = try ExactJSON(data: await ordinary.perform(action: action.data, models: ModelSelection(), providers: [],
                                                             credentials: credentials, onBytes: { _ in }))
     guard rejected["tag"].string == "provider_failed", rejected["identity"] == action["identity"] else {
@@ -184,7 +184,7 @@ func runCompositionPersonalPlanGateChecks() async throws {
 
 private func compositionPersonalPlanGate(_ action: ExactJSON, models: ModelSelection, folder: URL,
                                          credentials: CompositionEmptyCredentials) async throws {
-    let ordinary = URLSessionProviderTransport(usageURL: folder.appendingPathComponent("unused-personal-budget.json"))
+    let ordinary = URLSessionProviderTransport(database: try InkuDatabase(url: folder.appendingPathComponent("unused-personal-budget.sqlite")))
     let http = CompositionNoHTTP()
     let runtime = ChatGPTPlanRuntime(directory: folder.appendingPathComponent("empty-personal-vault"), http: http)
     let route = PersonalPlanRoutingTransport(ordinary: ordinary, runtime: runtime)

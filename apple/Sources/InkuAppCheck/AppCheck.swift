@@ -14,19 +14,6 @@ func captureParityPrompt(_ action: ExactJSON) {
 struct AppCheck {
     @MainActor
     static func main() async throws {
-        if let index = CommandLine.arguments.firstIndex(of: "--saved-context-upgrade-dry-run") {
-            guard CommandLine.arguments.indices.contains(index + 1) else {
-                throw CheckFailure.message("Expected database path")
-            }
-            let url = URL(fileURLWithPath: CommandLine.arguments[index + 1])
-            let report = try InkuDatabase.savedContextUpgradeDryRun(at: url)
-            print(String(decoding: report, as: UTF8.self))
-            return
-        }
-        if let index = CommandLine.arguments.firstIndex(of: "--read-and-draw-replay-only") {
-            guard CommandLine.arguments.indices.contains(index + 1) else { throw CheckFailure.message("Expected temporary baseline database") }
-            try await runReadAndDrawBaselineReplay(databaseURL: URL(fileURLWithPath: CommandLine.arguments[index + 1])); return
-        }
         if CommandLine.arguments.contains("--read-and-draw-only") { try await runReadAndDrawChecks(); return }
         if let index = CommandLine.arguments.firstIndex(of: "--chatgpt-policy-only") {
             guard CommandLine.arguments.indices.contains(index + 2) else { throw CheckFailure.message("Expected ChatGPT wire and addendum cases") }
@@ -74,25 +61,12 @@ struct AppCheck {
             try await runSharedSavedVariantChecks(casesURL: URL(fileURLWithPath: CommandLine.arguments[index + 1]),
                 folder: URL(fileURLWithPath: CommandLine.arguments[index + 2])); return
         }
-        if let index = CommandLine.arguments.firstIndex(of: "--saved-variants-inventory") {
-            guard CommandLine.arguments.indices.contains(index + 3) else { throw CheckFailure.message("Expected disposable database, product root and fresh output") }
-            try await runSavedVariantsInventory(databaseURL: URL(fileURLWithPath: CommandLine.arguments[index + 1]),
-                productURL: URL(fileURLWithPath: CommandLine.arguments[index + 2]),
-                outputURL: URL(fileURLWithPath: CommandLine.arguments[index + 3])); return
-        }
         if let index = CommandLine.arguments.firstIndex(of: "--shared-core-step1-only") {
             guard CommandLine.arguments.indices.contains(index + 1) else { throw CheckFailure.message("Missing shared case directory") }
             try await runSharedCoreStep1Checks(casesDirectory: URL(fileURLWithPath: CommandLine.arguments[index + 1])); return
         }
-        if let index = CommandLine.arguments.firstIndex(of: "--work-identity-inventory") {
-            guard CommandLine.arguments.indices.contains(index + 2) else {
-                throw CheckFailure.message("Expected a disposable identity-check.sqlite copy and an output JSON path")
-            }
-            try await runWorkIdentityInventory(databaseURL: URL(fileURLWithPath: CommandLine.arguments[index + 1]),
-                outputURL: URL(fileURLWithPath: CommandLine.arguments[index + 2])); return
-        }
         if CommandLine.arguments.contains("--png-preferences-parity-only") {
-            try runPNGPreferencesParityChecks(); return
+            try await runPNGPreferencesParityChecks(); return
         }
         if CommandLine.arguments.contains("--fanout-demo-parity-only") {
             try await runFanoutDemoParityChecks(); return
@@ -394,7 +368,7 @@ struct AppCheck {
         let model = AppModel(databaseURL: databaseURL, transport: transport)
         await model.initialize()
         model.inputMode = "description"
-        model.selectNextDrawingModel("local:boundary-check")
+        try? await model.selectSharedDrawingModel("local:boundary-check")
         model.descriptionText = "a red circle"
         model.seedText = "42"
         guard model.errorText == nil, model.canGenerate else {

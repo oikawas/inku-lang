@@ -53,39 +53,6 @@ final class ThumbnailRestoreRaceTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(statistics.failed, 0)
     }
 
-    func testDuplicateBackgroundBakeDoesNotStartTwice() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("inku-thumb-duplicate-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let db = try InkuDatabase(url: root.appendingPathComponent("works.sqlite"))
-        let store = try ThumbnailStore(url: root.appendingPathComponent("thumbs.sqlite"))
-        let baker = DelayedThumbnailBaker()
-        defer { Task { await baker.releaseOld() } }
-        let thumbnails = ArtworkThumbnails(backgroundBaker: { try await baker.bake($0) })
-        await thumbnails.connect(store: store, database: db)
-        let work = SavedWork(id: "work", at: 1, input: "old", score: "{}", svg: "old", renderHash: "old")
-        let first = await thumbnails.startSavedBake(work)
-        for _ in 0..<200 {
-            if await baker.oldStarted { break }
-            try await Task.sleep(for: .milliseconds(5))
-        }
-        let started = await baker.oldStarted
-        XCTAssertTrue(started)
-        let second = await thumbnails.startSavedBake(work)
-        for _ in 0..<200 {
-            if await thumbnails.backgroundWaiterCountForChecks(id: work.id, renderHash: work.renderHash) == 2 { break }
-            try await Task.sleep(for: .milliseconds(5))
-        }
-        let waiters = await thumbnails.backgroundWaiterCountForChecks(id: work.id, renderHash: work.renderHash)
-        XCTAssertEqual(waiters, 2)
-        let calls = await baker.oldCalls
-        XCTAssertEqual(calls, 1)
-        await baker.releaseOld()
-        await first.value
-        await second.value
-        let saved = try await store.thumbnail(historyID: work.id, scale: 2)
-        XCTAssertEqual(saved?.png, Data("old".utf8))
-    }
-
     func testLatePreRestoreBakeCannotReplaceRestoredThumbnail() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("inku-thumb-restore-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -112,7 +79,10 @@ final class ThumbnailRestoreRaceTests: XCTestCase, @unchecked Sendable {
         try await replacement.backup(to: backup)
         try await db.restore(from: backup)
         await thumbnails.synchronize()
-        await thumbnails.passFinished()
+        for _ in 0..<200 {
+            if try await store.thumbnail(historyID: "work", scale: 2)?.sourceRenderHash == "new" { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
         await baker.releaseOld()
         await oldTask.value
         let saved = try await store.thumbnail(historyID: "work", scale: 2)

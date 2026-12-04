@@ -20,11 +20,9 @@ struct ColorCatalogView: View {
 
     @Environment(\.inkuPhoneLayout) private var phone
 
-    private var allowsDescriptionAuto: Bool { true }
     private var selectedCatalog: ColorCatalogOption? { model.catalogs.first { $0.id == draftCatalogID } }
     private var canConfirm: Bool {
         !model.isBusy && selectedCatalog != nil && ["fixed", "auto"].contains(draftMode)
-            && (draftMode != "auto" || allowsDescriptionAuto)
     }
 
     var body: some View {
@@ -43,7 +41,7 @@ struct ColorCatalogView: View {
             GeometryReader { geometry in
                 ScrollView {
                     LazyVStack(spacing: 8) {
-                        if allowsDescriptionAuto { automaticCard }
+                        automaticCard
                         ForEach(model.catalogs) { catalog in
                             catalogCard(catalog, width: geometry.size.width)
                         }

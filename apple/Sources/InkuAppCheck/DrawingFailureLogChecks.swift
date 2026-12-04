@@ -16,7 +16,7 @@ func runDrawingFailureLogChecks() async throws {
     let service = ProviderSettings(id: "check", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
                                    models: [ProviderModelSettings(id: "pinned")])
     try await app.updateHostSettings(HostSettings(providers: [service], models: ModelSelection(stage1Model: "check:pinned", stage2Model: "check:pinned")))
-    app.selectNextDrawingModel("check:pinned")
+    try? await app.selectSharedDrawingModel("check:pinned")
     app.inputMode = "description"; app.drawRoute = "stages"; app.descriptionText = "A red circle above black dots scattered at the bottom"
     app.seedText = "42"; app.sketchMode = "off"; app.catalogMode = "fixed"
     let maintenance = LocalMaintenance(); maintenance.connect(app: app)

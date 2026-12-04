@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- macOS and iPhone: older batch journals are kept under a different name and the batch starts empty. When a DDL import includes plugin definitions or a Saijiki migration, a notice appears near Open in the DDL editor.
+
 - macOS and iPhone: share cards now follow the shape of the artwork; the square and portrait choices and seed display have been removed. Colophon signature dates use the device time zone, and camera notes round numbers using the shared core. Saijiki relation words now show diagrams and examples, and four words gained diagrams.
 
 - Android: the controls at the top of the DDL editor window (such as Close) overlapped the status bar and could not be tapped; the window now stays clear of the status and navigation bars.

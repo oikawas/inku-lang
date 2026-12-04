@@ -295,16 +295,12 @@ struct Bootstrap: @unchecked Sendable {
                  catalogID: String, canvasID: String, seed: String, wild: Bool,
                  settings: HostSettings, parentWorkID: String? = nil, derivationKind: String = "new",
                  catalogMode: String = "fixed", sketch: SketchRequest = .off,
-                 variationAmplitude: String? = nil, variationSeed: String? = nil,
                  savedConfiguration: Data? = nil, importedPlugins: [ImportedMacroDefinition] = [],
                  compositionSeed: String? = nil, batchInvariant: BatchInvariant? = nil,
                  batchSelectedCatalog: String? = nil, route: String = "stages", readsImages: Bool = false,
                  canvasFit: String? = nil, parentCompositionSeed: String? = nil,
                  parentCatalogID: String? = nil, parentColorMap: Data? = nil,
                  parentRenderOptions: Data? = nil, parentClipPolicy: Data? = nil) throws -> GenerationRequest {
-        guard variationAmplitude == nil, variationSeed == nil else {
-            throw HostError("variation_retired")
-        }
         if derivationKind != "new" { try CoreDerivations.requireWritable(derivationKind) }
         let selectedID: String
         if catalogMode == "random" {

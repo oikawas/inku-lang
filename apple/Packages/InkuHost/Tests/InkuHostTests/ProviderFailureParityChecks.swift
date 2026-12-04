@@ -77,7 +77,7 @@ final class ProviderFailureParityChecks: XCTestCase, @unchecked Sendable {
         let server = try await LoopbackHTTP([(200, #"{"choices":[{"message":{"content":""# + String(repeating: "x", count: 400) + #""}}]}"#)])
         let provider = ProviderSettings(id: "local", baseURL: URL(string: "http://127.0.0.1:\(server.port)/v1")!, requiresAPIKey: false,
                                         models: [.init(id: "m")])
-        let transport = URLSessionProviderTransport(maximumResponseBytes: 64, usageURL: folder.appendingPathComponent("usage.json"), http: nil)
+        let transport = URLSessionProviderTransport(maximumResponseBytes: 64, http: nil, database: try InkuDatabase(url: folder.appendingPathComponent("works.sqlite")))
         let oversized = try await perform(transport, provider, id: "big")
         XCTAssertEqual(oversized["failure"].string, "provider_rejected")
         let zero = try await perform(transport, provider, id: "zero", timeout: "0")
@@ -91,7 +91,7 @@ final class ProviderFailureParityChecks: XCTestCase, @unchecked Sendable {
     func testRateWaitRunsToTheAttemptDeadlineAndCountPrecedesDailyRefusal() async throws {
         let database = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
         let http = CountingHTTP()
-        let transport = URLSessionProviderTransport(usageURL: folder.appendingPathComponent("usage.json"), http: http, database: database)
+        let transport = URLSessionProviderTransport(http: http, database: database)
         let minute = ProviderSettings(id: "minute", baseURL: URL(string: "https://fixture.invalid/v1")!, requiresAPIKey: false,
                                       rateLimits: .init(requestsPerMinute: 1, tokensPerMinute: 0, requestsPerDay: 0), models: [.init(id: "m")])
         let first = try await perform(transport, minute, id: "first")
@@ -120,7 +120,7 @@ final class ProviderFailureParityChecks: XCTestCase, @unchecked Sendable {
     func testOllamaCloudTakesTwoRequestsAtOnce() async throws {
         for (id, expected) in [("ollama-cloud", 2), ("ollama", 3)] {
             let http = InFlightHTTP()
-            let transport = URLSessionProviderTransport(usageURL: folder.appendingPathComponent(id + ".json"), http: http,
+            let transport = URLSessionProviderTransport(http: http,
                 database: try InkuDatabase(url: folder.appendingPathComponent(id + ".sqlite")))
             let provider = ProviderSettings(id: id, baseURL: URL(string: "https://fixture.invalid/v1")!, requiresAPIKey: false, models: [.init(id: "m")])
             async let a = perform(transport, provider, id: id + "-a")

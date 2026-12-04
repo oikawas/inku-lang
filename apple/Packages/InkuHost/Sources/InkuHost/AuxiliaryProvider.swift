@@ -54,18 +54,10 @@ extension AuxiliaryTransport {
 
 extension URLSessionProviderTransport: AuxiliaryTransport {}
 
-public struct AuxiliaryAdvice: Codable, Sendable, Equatable {
-    public let observation: String
-    public let nextDirection: String
-    public let suggestedKind: String
-    public let model: String
-}
-
 public typealias ColophonDraft = ColophonRecord
 
 /// The auxiliary reader never mutates a work or selects a preferred generation.
 public actor AuxiliaryProvider {
-    public static let allowedKinds = ["catalog_change", "layout_change"]
     private let transport: any AuxiliaryTransport
     private let credentials: any CredentialStore
     private struct CacheKey: Hashable {
@@ -81,7 +73,7 @@ public actor AuxiliaryProvider {
     private struct CacheValue { let at: Date; let response: String }
     private var observationsCache: [CacheKey: CacheValue] = [:]
 
-    public init(transport: any AuxiliaryTransport = URLSessionProviderTransport(),
+    public init(transport: any AuxiliaryTransport,
                 credentials: any CredentialStore = KeychainCredentialStore()) {
         self.transport = transport; self.credentials = credentials
     }
@@ -99,31 +91,6 @@ public actor AuxiliaryProvider {
             .trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”‘’"))
         guard !text.isEmpty else { throw HostError("empty_demo_instruction") }
         return text
-    }
-
-    public func refineAdvice(instruction: String, direction: String, enabledKinds: [String], png: Data,
-                             modelReference: String? = nil, language: String, settings: HostSettings) async throws -> AuxiliaryAdvice {
-        let kinds = enabledKinds.filter(Self.allowedKinds.contains)
-        guard !kinds.isEmpty, enabledKinds.allSatisfy(Self.allowedKinds.contains),
-              !instruction.isEmpty, instruction.unicodeScalars.count <= Int(PipelineDefaults.value["input"]["max_characters"].number!)!,
-              direction.unicodeScalars.count <= 2000, png.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]) else {
-            throw HostError("invalid_refinement_advice_request")
-        }
-        let model = try Self.model(modelReference, settings: settings)
-        let payload: ExactJSON = .object([
-            "instruction": .string(instruction), "user_direction": .string(direction),
-            "allowed_suggested_kinds": .array(kinds.map(ExactJSON.string)),
-            "constraints": .object(["no_score": .bool(true), "no_ranking": .bool(true),
-                                    "no_accept_reject": .bool(true), "human_makes_final_choice": .bool(true)])])
-        let message = (language == "en" ? "Observe this generation and return bounded refinement advice. Context:\n"
-                       : "この世代を観察し、限定された推敲助言を返してください。文脈:\n") + payload.pythonText
-        let prompt = AuxiliaryPrompt(system: Self.adviceSystem(language), message: message,
-                                     images: [Self.imageURL(png)], temperature: 0.35, maximumTokens: 320)
-        let run = try await transport.beginAuxiliaryRun(modelReference: model, settings: settings)
-        let raw = try await transport.performAuxiliary(prompt: prompt, modelReference: model,
-                                                      settings: settings, credentials: credentials, run: run, onBytes: { _ in })
-        try Task.checkCancellation()
-        return try Self.parseAdvice(raw, kinds: kinds, model: model)
     }
 
     /// Reads each prefix before the next one exists in a prompt, including deleted nodes.
@@ -202,35 +169,10 @@ public actor AuxiliaryProvider {
     }
     private static func imageURL(_ png: Data) -> String { "data:image/png;base64," + png.base64EncodedString() }
 
-    public static func parseAdvice(_ raw: String, kinds: [String], model: String) throws -> AuxiliaryAdvice {
-        guard kinds.allSatisfy(Self.allowedKinds.contains) else { throw HostError("invalid_refinement_advice") }
-        let body: Substring
-        if let first = raw.firstIndex(of: "{"), let last = raw.lastIndex(of: "}"), first < last { body = raw[first...last] }
-        else { body = Substring(raw) }
-        let parsed = try ExactJSON(data: Data(body.utf8))
-        guard parsed.object != nil, let firstKind = kinds.first else { throw HostError("invalid_refinement_advice") }
-        let observation = (parsed["observation"].string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let direction = (parsed["next_direction"].string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let suggested = (parsed["suggested_kind"].string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !observation.isEmpty, !direction.isEmpty else { throw HostError("empty_refinement_advice") }
-        return AuxiliaryAdvice(observation: scalarPrefix(observation, 2000), nextDirection: scalarPrefix(direction, 2000),
-                               suggestedKind: kinds.contains(suggested) ? suggested : firstKind, model: model)
-    }
-
-    private static func scalarPrefix(_ text: String, _ length: Int) -> String {
-        String(String.UnicodeScalarView(text.unicodeScalars.prefix(length)))
-    }
-
     public static func demoSystem(_ language: String) -> String {
         language == "en"
             ? "Generate one short, concrete visual prompt for inku. Return only the prompt text. Keep it under 40 words. Use sensory detail and a clear scene, but do not explain."
             : "inkuのデモ描画に使う短い指示文を1つ生成してください。返答は指示文のみ。40語以内。情景、質感、動きが感じられる具体的な文章にし、説明は不要です。"
-    }
-
-    public static func adviceSystem(_ language: String) -> String {
-        language == "en"
-            ? "You are a visual adviser in a bounded artwork-refinement loop. Observe only visible facts and alignment with the supplied instruction. Never score, rank, accept, reject, praise, or condemn. Suggest one concrete direction to try next without claiming it is better. Return JSON only with observation, next_direction, and suggested_kind."
-            : "あなたは世代数を限定した作品推敲ループの視覚的助言者です。画像に見える事実と、与えられた指示との対応だけを観察してください。点数、順位、合否、称賛、否定を行わず、より良いと断定せずに次に試す具体的な方向を一つ提案してください。observation、next_direction、suggested_kindを持つJSONだけを返してください。"
     }
 
     public static func colophonSystem(_ language: String) -> String {
@@ -280,18 +222,5 @@ public actor AuxiliaryProvider {
             edges.append(.object(["derivation_kind": .string(edge.derivationKind), "metadata": try ExactJSON(data: Data(edge.metadataJSON.utf8))]))
         }
         return try core(.object(["action": .string("colophon_fact_sheet"), "nodes": .array(nodes), "edges": .array(edges)]))["fact_sheet"]
-    }
-
-}
-
-/// Vision and demo text use the same core wire boundary as the pipeline.
-public enum AuxiliaryWire {
-    public static func request(prompt: AuxiliaryPrompt, provider: ProviderSettings, model: String, key: String?) throws -> URLRequest {
-        var request = try ProviderWire.prepareText(prompt: prompt, provider: provider, model: model, key: key).request
-        request.timeoutInterval = prompt.timeoutSeconds
-        return request
-    }
-    public static func responseText(_ data: Data, kind: ProviderKind, purpose: AuxiliaryPrompt.Purpose = .vision) throws -> String {
-        try ProviderWire.answer(ProviderWire.readResponse(data, format: ProviderWire.format(kind), text: true))
     }
 }

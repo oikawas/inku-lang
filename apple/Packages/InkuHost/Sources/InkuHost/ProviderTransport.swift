@@ -24,19 +24,14 @@ protocol ParsedProviderTransport: ProviderTransport {
 public final class URLSessionProviderTransport: ObservedProviderTransport, ParsedProviderTransport, Sendable {
     private let budget: ProviderRateBudget
     private let http: (any ProviderHTTPClient)?
-    private let legacyUsageURL: URL
     public let maximumResponseBytes: Int
-    public convenience init(maximumResponseBytes: Int = 1_048_576, usageURL: URL? = nil) {
-        self.init(maximumResponseBytes: maximumResponseBytes, usageURL: usageURL, http: nil, database: nil)
+    public convenience init(database: InkuDatabase, maximumResponseBytes: Int = 1_048_576) {
+        self.init(maximumResponseBytes: maximumResponseBytes, http: nil, database: database)
     }
-    public convenience init(database: InkuDatabase, maximumResponseBytes: Int = 1_048_576, usageURL: URL? = nil) {
-        self.init(maximumResponseBytes: maximumResponseBytes, usageURL: usageURL, http: nil, database: database)
-    }
-    init(maximumResponseBytes: Int = 1_048_576, usageURL: URL? = nil, http: (any ProviderHTTPClient)?,
-         database: InkuDatabase? = nil, environment: ProviderRateEnvironment = .live) {
+    init(maximumResponseBytes: Int = 1_048_576, http: (any ProviderHTTPClient)?,
+         database: InkuDatabase, environment: ProviderRateEnvironment = .live) {
         self.maximumResponseBytes = max(1, maximumResponseBytes)
-        self.legacyUsageURL = usageURL ?? Self.defaultUsageURL
-        self.budget = ProviderRateBudget(database: database, legacyURL: legacyUsageURL, environment: environment)
+        self.budget = ProviderRateBudget(database: database, environment: environment)
         self.http = http
     }
     private static func makeSession() -> URLSession {
@@ -46,12 +41,8 @@ public final class URLSessionProviderTransport: ObservedProviderTransport, Parse
         return URLSession(configuration: configuration, delegate: RejectRedirects(), delegateQueue: nil)
     }
     public func withRateDatabase(_ database: InkuDatabase) -> URLSessionProviderTransport {
-        URLSessionProviderTransport(maximumResponseBytes: maximumResponseBytes, usageURL: legacyUsageURL,
+        URLSessionProviderTransport(maximumResponseBytes: maximumResponseBytes,
                                     http: http, database: database, environment: budget.environment)
-    }
-    private static var defaultUsageURL: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("app.inku", isDirectory: true).appendingPathComponent("provider-usage.json")
     }
 
     public func perform(action: Data, models: ModelSelection, providers: [ProviderSettings],

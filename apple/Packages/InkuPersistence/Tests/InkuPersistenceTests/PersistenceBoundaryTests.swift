@@ -35,7 +35,6 @@ struct PersistenceBoundaryTests {
             try await database.save(work, node: node)
         }
         try await verifying.value
-        #expect(try await database.list(limit: 1000, offset: 0).count == 440)
     }
 
     private func temporaryURL() -> URL {

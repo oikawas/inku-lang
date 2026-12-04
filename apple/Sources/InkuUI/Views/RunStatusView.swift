@@ -150,12 +150,7 @@ struct VariationLanesView: View {
         let label = index < labels.count ? labels[index] : ""
         let other = display.preferences.mascot == "yuragi" ? "incu" : "yuragi"
         return VStack(spacing: 2) {
-            Group {
-                switch state {
-                case .done, .waiting, .running:
-                    StaggeredLaneMascot(kind: other, state: state)
-                }
-            }.frame(minHeight: 34)
+            StaggeredLaneMascot(kind: other, state: state).frame(minHeight: 34)
             Text(named && !label.isEmpty ? label : String(index + 1))
                 .inkuFont(named ? 10 : 11)
                 .foregroundStyle(state == .done ? Color.secondary : Color.secondary.opacity(0.8))

@@ -3,8 +3,6 @@
 import InkuHost
 
 public enum RefinementFanout {
-    public static let defaultLimit = 4
-
     public static func validatedLimit(_ value: Int) throws -> Int {
         guard (1...16).contains(value) else { throw HostError("invalid_refinement_fanout_limit") }
         return value

@@ -18,7 +18,7 @@ func runWorkEditChecks(nativeFixtureURL: URL? = nil) async throws {
                                    models: ["original", "pinned-drawing"].map { ProviderModelSettings(id: $0, purposes: ["llm"]) })
     let settings = HostSettings(providers: [provider], models: ModelSelection(stage1Model: "check:original", stage2Model: "check:original"))
     try await app.updateHostSettings(settings)
-    app.selectNextDrawingModel("check:original")
+    try? await app.selectSharedDrawingModel("check:original")
     app.inputMode = "description"
     app.descriptionText = "a red circle in an open field"
     app.sketchMode = "on"
@@ -28,15 +28,12 @@ func runWorkEditChecks(nativeFixtureURL: URL? = nil) async throws {
     guard app.errorText == nil, let first = app.selectedWork, first.sketchState == "supplemented" else {
         throw CheckFailure.message("Work-edit parent fixture did not draw: \(app.errorText ?? app.status)")
     }
-    await app.replay(first)
-    guard app.errorText == nil, let parent = app.selectedWork, parent.id != first.id else {
-        throw CheckFailure.message("Work-edit saved replay fixture failed")
-    }
+    let parent = first
     let reopened = AppModel(databaseURL: databaseURL, transport: transport)
     await reopened.initialize()
     reopened.selectDrawRoute("stages"); reopened.sketchMode = "off"
     await reopened.selectWork(parent)
-    guard !reopened.sourceLocked, await reopened.canEditSavedWork(parent) else {
+    guard !reopened.sourceLocked else {
         throw CheckFailure.message("Fixture must reopen a description-authoritative saved work without a live editor execution")
     }
     let database = try InkuDatabase(url: databaseURL)
@@ -85,12 +82,12 @@ func runWorkEditChecks(nativeFixtureURL: URL? = nil) async throws {
     next.models.stage2Model = "check:pinned-drawing"
     next.plugins = PluginPreferences(disabledPackageIDs: Set(reopened.pluginWords.compactMap(\.packageID)))
     try await reopened.updateHostSettings(next)
-    reopened.selectNextDrawingModel("check:pinned-drawing")
+    try? await reopened.selectSharedDrawingModel("check:pinned-drawing")
     reopened.canvasID = reopened.canvases.first(where: { $0.id != parent.renderCanvasAspectID })!.id
     reopened.catalogID = reopened.catalogs.first(where: { $0.id != parent.catalogID })!.id
     reopened.seedText = "999"
     reopened.wild = false
-    reopened.selectNextDrawingModel("check:original")
+    try? await reopened.selectSharedDrawingModel("check:original")
     let windowEdit = WorkEditModel(work: parent, mode: .description)
     let windowSketch = WorkEditModel(work: parent, mode: .sketch)
     let windowForm = CompositionFormModel(work: parent)
@@ -117,7 +114,7 @@ func runWorkEditChecks(nativeFixtureURL: URL? = nil) async throws {
           }), reopened.nextDrawingModelReference == "check:original" else {
         throw CheckFailure.message("Refinement request did not retain its window model independently of the next model and parent")
     }
-    reopened.selectNextDrawingModel("check:pinned-drawing")
+    try? await reopened.selectSharedDrawingModel("check:pinned-drawing")
     let unchanged = try await reopened.makeSavedWorkEditRequest(work: parent, mode: .description, description: parent.effectiveSourceText)
     guard case .description(_, false, .supplied(let prose)) = unchanged.authoring, prose == parent.sketchText else {
         throw CheckFailure.message("Unchanged description did not preserve its saved sketch prose")
@@ -135,7 +132,6 @@ func runWorkEditChecks(nativeFixtureURL: URL? = nil) async throws {
         throw CheckFailure.message("Saved edit did not trim description edges using core whitespace")
     }
     let edit = WorkEditModel(work: parent, mode: .description)
-    reopened.display.preferences.defaultWild = true
     await edit.initialize(app: reopened)
     guard !edit.inheritWild, edit.wildOverride == (parent.renderWild ?? false) else { throw CheckFailure.message("Work edit did not use the recorded wild value") }
     var otherParent = parent
@@ -143,7 +139,6 @@ func runWorkEditChecks(nativeFixtureURL: URL? = nil) async throws {
     let otherEdit = WorkEditModel(work: otherParent, mode: .description)
     await otherEdit.initialize(app: reopened)
     guard !otherEdit.inheritWild, !otherEdit.wildOverride else { throw CheckFailure.message("Work edit did not use the parent's off value") }
-    reopened.display.preferences.defaultWild = false
     edit.wildOverride = parent.renderWild ?? false
     edit.draftText = "  a blue square in the same open field  "
     let request = try await reopened.makeSavedWorkEditRequest(work: parent, mode: .description, description: edit.draftText)
@@ -201,7 +196,6 @@ func runWorkEditChecks(nativeFixtureURL: URL? = nil) async throws {
     }
     let count = try await database.list().count
     let calls = await transport.calls
-    guard !(await reopened.canEditSavedWork(locked)) else { throw CheckFailure.message("Locked saved source advertised description editing") }
     do {
         _ = try await reopened.makeSavedWorkEditRequest(work: locked, mode: .sketch, description: locked.effectiveSourceText, sketchMode: "on")
         throw CheckFailure.message("Locked saved source accepted sketch regeneration")
@@ -331,7 +325,7 @@ private actor WorkEditProvider: ProviderTransport {
         let model = ProviderModelSettings(id: "fixture", purposes: ["llm", "vision"])
         let service = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid")!, requiresAPIKey: false, models: [model])
         try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "fixture:fixture", stage2Model: "fixture:fixture")))
-        app.selectNextDrawingModel("fixture:fixture")
+        try? await app.selectSharedDrawingModel("fixture:fixture")
         app.inputMode = "description"; app.descriptionText = "紫の にほへる妹 人妻ゆゑに"; app.language = "ja"; app.seedText = "42"
         app.descriptionComposition = composed
         await app.generate()

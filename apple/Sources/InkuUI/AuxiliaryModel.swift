@@ -8,23 +8,11 @@ import UniformTypeIdentifiers
 
 /// The colophon only; the image advice (no caller since the AI refinement process replaced it) and that process are
 /// gone (author 2026-11-13).
-public enum AuxiliaryMode: String, CaseIterable, Sendable { case colophon }
-
 @MainActor
 @Observable
 public final class AuxiliaryModel {
-    public static let directionLimit = 160
     public var modelReference = ""
     public var language = "ja"
-    private var directionValue = ""
-    public var direction: String {
-        get { directionValue }
-        set { directionValue = Self.boundedDirection(newValue) }
-    }
-    public var amplitude = "medium"
-    public var inheritWild = true
-    public var wildOverride = false
-    public var enabledKinds: Set<String> = Set(AuxiliaryProvider.allowedKinds)
     public var draftText = ""
     public private(set) var colophonDraft: ColophonDraft?
     public private(set) var storedColophons: [ColophonDraft] = []
@@ -47,7 +35,7 @@ public final class AuxiliaryModel {
 
     public init(provider: AuxiliaryProvider? = nil) { self.provider = provider }
 
-    public func initialize(app: AppModel, work: SavedWork? = nil, mode: AuxiliaryMode = .colophon) async {
+    public func initialize(app: AppModel, work: SavedWork? = nil) async {
         guard !running, !selectingSource else { return }
         if provider == nil {
             do { provider = try app.auxiliaryProvider() }
@@ -61,10 +49,9 @@ public final class AuxiliaryModel {
         sourceWorkID = work?.id
         sourceWork = work
         let settings = await app.hostSettings()
-        let savedReference = mode == .colophon ? app.display.preferences.colophonModelReference : app.display.preferences.auxiliaryVisionModelReference
+        let savedReference = app.display.preferences.colophonModelReference
         if modelReference.isEmpty { modelReference = Self.defaultVisionModel(saved: savedReference, settings: settings, facts: app.routingFacts) }
         language = app.display.preferences.language
-        enabledKinds.formIntersection(AuxiliaryProvider.allowedKinds)
         do { database = try app.auxiliaryDatabase() }
         catch { errorText = error.localizedDescription; return }
         if let work {
@@ -77,7 +64,7 @@ public final class AuxiliaryModel {
             }
         }
         guard sourceWorkID == work?.id else { return }
-        if mode == .colophon { await refreshColophonPath() }
+        await refreshColophonPath()
         await reloadStored(app: app)
     }
 
@@ -87,19 +74,6 @@ public final class AuxiliaryModel {
         return settings.providers.lazy.compactMap { provider in
             SettingsModel.registeredModels(for: provider, purpose: "vision", facts: facts).first(where: \.isSelectable).map { provider.id + ":" + $0.id }
         }.first ?? ""
-    }
-
-    /// Match the Web textarea's UTF-16 maximum without splitting a visible character.
-    public static func boundedDirection(_ value: String) -> String {
-        var end = value.startIndex
-        var length = 0
-        for character in value {
-            let nextLength = length + String(character).utf16.count
-            guard nextLength <= directionLimit else { break }
-            length = nextLength
-            end = value.index(after: end)
-        }
-        return String(value[..<end])
     }
 
     /// The displayed count and the reading use the same fixed root-to-target snapshot.
@@ -129,13 +103,12 @@ public final class AuxiliaryModel {
         }
     }
 
-    public func selectModel(_ reference: String, app: AppModel, mode: AuxiliaryMode) async throws {
+    public func selectModel(_ reference: String, app: AppModel) async throws {
         guard !running, !selectingSource, SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: await app.hostSettings(), facts: app.routingFacts) else {
             throw HostError("vision_model_not_available")
         }
         modelReference = reference
-        if mode == .colophon { app.display.preferences.colophonModelReference = reference }
-        else { app.display.preferences.auxiliaryVisionModelReference = reference }
+        app.display.preferences.colophonModelReference = reference
     }
 
     public func generateColophon(app: AppModel) async {
@@ -165,16 +138,6 @@ public final class AuxiliaryModel {
             await reloadStored(app: app)
             status = "奥書を追記しました。"
         }
-    }
-
-    public func saveColophon(app: AppModel) async {
-        guard let database, let record = colophonDraft else { return }
-        do {
-            guard draftText == record.generatedBody else { throw HostError("colophon_is_immutable") }
-            try await database.insertColophon(record)
-            status = "奥書を追記しました。"
-            await reloadStored(app: app)
-        } catch { errorText = error.localizedDescription }
     }
 
     public func deleteColophon(_ id: String, app: AppModel) async {
@@ -217,23 +180,18 @@ public final class AuxiliaryModel {
     }
 
     /// The thumbnail is an observation input; the saved SVG is never rewritten.
-    nonisolated static func png(svgs: [String], visionAdvice: Bool = false, visionSide: UInt32 = 768) async throws -> Data? {
+    nonisolated static func png(svgs: [String]) async throws -> Data? {
         let clean = svgs.filter { !$0.isEmpty }
         guard !clean.isEmpty else { return nil }
         let task = Task.detached {
             try Task.checkCancellation()
-            let source: String
-            let width: UInt32
-            let height: UInt32
-            if visionAdvice { source = clean[0]; width = visionSide; height = visionSide }
-            else {
-                let count = min(2, clean.count)
-                let images = clean.prefix(count).enumerated().map { index, svg in
-                    "<image href=\"data:image/svg+xml;base64,\(Data(svg.utf8).base64EncodedString())\" x=\"\(index * 512)\" y=\"0\" width=\"512\" height=\"512\" preserveAspectRatio=\"xMidYMid meet\"/>"
-                }.joined()
-                source = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"\(count * 512)\" height=\"512\" viewBox=\"0 0 \(count * 512) 512\"><rect width=\"\(count * 512)\" height=\"512\" fill=\"white\"/>\(images)</svg>"
-                width = count == 1 ? 512 : 768; height = count == 1 ? 512 : 384
-            }
+            let count = min(2, clean.count)
+            let images = clean.prefix(count).enumerated().map { index, svg in
+                "<image href=\"data:image/svg+xml;base64,\(Data(svg.utf8).base64EncodedString())\" x=\"\(index * 512)\" y=\"0\" width=\"512\" height=\"512\" preserveAspectRatio=\"xMidYMid meet\"/>"
+            }.joined()
+            let source = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"\(count * 512)\" height=\"512\" viewBox=\"0 0 \(count * 512) 512\"><rect width=\"\(count * 512)\" height=\"512\" fill=\"white\"/>\(images)</svg>"
+            let width: UInt32 = count == 1 ? 512 : 768
+            let height: UInt32 = count == 1 ? 512 : 384
             let raster = try InkuCore.rasterize(svg: source, targetWidth: width, targetHeight: height)
             guard let image = raster.makeCGImage() else { throw ArtworkError.imageUnavailable }
             let data = NSMutableData()

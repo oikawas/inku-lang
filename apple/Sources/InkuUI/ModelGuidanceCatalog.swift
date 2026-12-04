@@ -12,10 +12,6 @@ public struct ModelGuidanceCatalog: Decodable, Sendable {
 
     public static let bundled: ModelGuidanceCatalog? = try? loadBundled()
 
-    public static func bundledManifestData() throws -> Data {
-        PipelineDefaults.value.data
-    }
-
     public static func loadBundled() throws -> ModelGuidanceCatalog {
         var catalog = try JSONDecoder().decode(ModelGuidanceCatalog.self, from: SharedModelCatalog.catalogData)
         guard catalog.schema == "inku.model-catalog.v2", catalog.labelDefinitions == ModelCatalogLabels.definitions else {

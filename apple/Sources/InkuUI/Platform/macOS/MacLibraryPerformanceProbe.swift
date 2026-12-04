@@ -33,8 +33,7 @@ extension LibraryPerformanceProbe {
             ZStack {
                 LineageView(model: model, onWorkAction: { _, _ in }, onExport: { _ in })
                     .modifier(InkuCoveredView(covered: true, hidden: true))
-                LibraryView(model: model, preview: preview, onEditWork: { _, _ in }, onAdjustWork: { _ in },
-                            onReplayWork: { _ in }, onWorkAction: { _, _ in }, onClose: {})
+                LibraryView(model: model, preview: preview, onWorkAction: { _, _ in }, onClose: {})
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(InkuColor.bg)
             }

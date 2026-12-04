@@ -32,22 +32,6 @@ func runAuthoringChecks() async throws {
           await transport.calls == 0 else {
         throw CheckFailure.message("Bundled definitions, pinned digests or pure DDL drawing missing")
     }
-    let rowCount = model.works.count
-    await model.checkDDL()
-    guard model.errorText == nil, model.works.count == rowCount else { throw CheckFailure.message("Draft inspection mutated history") }
-
-    // Failure: replay copied the old image and ignored the requested catalog/canvas.
-    model.catalogID = model.catalogs.first(where: { $0.id != macroWork.catalogID })!.id
-    model.canvasID = model.canvases.first(where: { $0.widthRatio != $0.heightRatio })!.id
-    model.seedText = "43"
-    model.wild = true
-    await model.replayWithCurrentOptions()
-    guard model.errorText == nil, let replayed = model.selectedWork,
-          replayed.id != macroWork.id, replayed.score == macroWork.score,
-          replayed.renderSeed == "43", replayed.renderWild == true,
-          replayed.renderColorCatalogID == model.catalogID, replayed.renderCanvasAspectID == model.canvasID else {
-        throw CheckFailure.message("Saved Score replay ignored explicit conditions: \(model.errorText ?? model.status)")
-    }
     let db = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
     guard try await db.work(id: macroWork.id) == macroWork else { throw CheckFailure.message("Replay changed its canonical parent") }
 
@@ -65,7 +49,7 @@ func runAuthoringChecks() async throws {
                                     models: [ProviderModelSettings(id: "model")])
     try await model.updateHostSettings(HostSettings(providers: [provider],
         models: ModelSelection(stage1Model: "check:model", stage2Model: "check:model")))
-    model.selectNextDrawingModel("check:model")
+    try? await model.selectSharedDrawingModel("check:model")
     await model.generate()
     guard let parent = model.selectedWork, model.errorText == nil, !model.sourceLocked else {
         throw CheckFailure.message("Description did not retain authoring authority: \(model.errorText ?? model.status), transport calls \(await transport.calls), tag \(await transport.lastTag), route \(model.drawRoute), busy \(model.isBusy)")
@@ -84,7 +68,7 @@ func runAuthoringChecks() async throws {
     var withoutSettings = HostSettings(providers: [provider], models: ModelSelection(stage1Model: "check:model", stage2Model: "check:model"))
     withoutSettings.plugins = PluginPreferences(disabledPackageIDs: ["Nature.leaves"])
     try await without.updateHostSettings(withoutSettings)
-    without.selectNextDrawingModel("check:model")
+    try? await without.selectSharedDrawingModel("check:model")
     await without.generate()
     guard await withoutTransport.stageOnePrompt == stageOnePrompt else {
         throw CheckFailure.message("Unmentioned plugin changed Stage 1 prompt bytes")
@@ -106,20 +90,15 @@ func runAuthoringChecks() async throws {
     model.ddlText = "place one red circle at center. many square."
     await model.generate()
     guard model.errorText == nil, model.authoringPhase == "awaiting_patch_approval",
-          model.visibleDDL.contains("many"), model.patchCandidate.contains("8"), !model.holeIDs.isEmpty else {
+          model.visibleDDL.contains("many"), model.patchCandidate.contains("8") else {
         throw CheckFailure.message("Hole proposal did not await approval: \(model.errorText ?? model.status)")
     }
-    await model.declinePatch()
-    guard model.authoringPhase == "needs_user_edit", model.patchProposalJSON.isEmpty,
-          model.visibleDDL.contains("many") else { throw CheckFailure.message("Decline mutated committed source") }
-    await model.completeHoles()
-    guard model.authoringPhase == "awaiting_patch_approval" else { throw CheckFailure.message("Explicit completion retry did not propose a patch") }
     await model.approvePatch()
     guard model.errorText == nil, model.authoringPhase == "completed", model.selectedWork?.ddl?.contains("8 square") == true,
           model.sourceLocked, !(await model.outputSnapshot()).prompt.isEmpty else {
         throw CheckFailure.message("Approved patch did not commit/render: \(model.errorText ?? model.status)")
     }
-    print("Authoring passed: 7 canonical macros and digest locks; read-only draft check; saved Score replay conditions; committed revision/source lock/lineage; hole propose/decline/retry/approve; sent prompts. No external provider calls.")
+    print("Authoring passed: 7 canonical macros and digest locks; committed revision/source lock/lineage; hole proposal and approval; sent prompts. No external provider calls.")
 }
 
 private actor AuthoringProvider: ProviderTransport {

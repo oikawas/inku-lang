@@ -75,18 +75,7 @@ func runReleaseParityChecks() async throws {
     guard drawnCanvas.0 == expectedWidth, drawnCanvas.1 == 1000, drawnCanvas.2 == "ja" else {
         throw CheckFailure.message("New 16:9 work canvas/language \(drawnCanvas), expected \(expectedWidth)x1000 ja")
     }
-    model.canvasID = model.canvases.first(where: { $0.widthRatio == 9 && $0.heightRatio == 16 })?.id ?? wide.id
-    await model.replayWithCurrentOptions()
-    guard model.errorText == nil, let replayed = model.selectedWork, replayed.id != drawn.id else {
-        throw CheckFailure.message("Replay with another paper failed: \(model.errorText ?? model.status)")
-    }
-    let replayedCanvas = try await canvas(replayed)
-    let tall = model.canvases.first(where: { $0.id == model.canvasID })!
-    let expectedReplay = Int((1000.0 * Double(tall.widthRatio) / Double(tall.heightRatio)).rounded(.toNearestOrEven))
-    guard replayedCanvas.0 == expectedReplay, replayedCanvas.1 == 1000 else {
-        throw CheckFailure.message("Replay canvas \(replayedCanvas), expected \(expectedReplay)x1000")
-    }
-    print("Release parity passed: tolerant interface.json; demo model kept; auto instruction language; 16:9 new \(expectedWidth)x1000 and replay \(expectedReplay)x1000. No external provider calls.")
+    print("Release parity passed: tolerant interface.json; demo model kept; auto instruction language; 16:9 new \(expectedWidth)x1000. No external provider calls.")
 }
 
 private actor NoProviderTransport: ProviderTransport {

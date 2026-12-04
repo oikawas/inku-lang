@@ -32,13 +32,9 @@ public struct DrawingAdjustmentPlan: Sendable {
     public let stage1Model: String?
     public let stage2Model: String?
     fileprivate let parent: SavedWork
-    fileprivate let operation: Operation
+    fileprivate let request: GenerationRequest
     /// The ranges a layout option chose again (Server `recomposition`); nil for other adjustments.
     public var recomposition: Recomposition?
-    fileprivate enum Operation: Sendable {
-        case replay(SavedScoreReplayPlan)
-        case author(GenerationRequest)
-    }
 }
 
 @MainActor
@@ -105,10 +101,6 @@ public final class AppModel {
         get { drawSelections[activeDrawTab] ?? DrawOptionsCore.release[activeDrawTab] ?? .empty }
         set { drawSelections[activeDrawTab] = newValue }
     }
-    public var imageCanvasID: String {
-        get { currentDrawOptions.canvasAspect }
-        set { currentDrawOptions.canvasAspect = newValue }
-    }
     public private(set) var imageProvenance = ""
     public private(set) var imageProvenanceTyped = false
     public var imageFileName = ""
@@ -163,7 +155,6 @@ public final class AppModel {
         request.descriptionReview = SettingsModel.isRegisteredModelAvailable(request.models.stage1Model, purpose: "vision", settings: settings, facts: routingFacts)
     }
     public var sketchText = ""
-    public var selectedHoleIDs: Set<String> = []
     public private(set) var works: [SavedWork] = []
     public private(set) var restorationRevision: UInt64 = 0
     public private(set) var selectedWorkID: String?
@@ -229,7 +220,6 @@ public final class AppModel {
     public private(set) var authoringOrigin = ""
     public private(set) var authoringPhase = ""
     public private(set) var diagnosticsJSON = ""
-    public private(set) var holeIDs: [String] = []
     public private(set) var patchProposalJSON = ""
     public private(set) var patchCandidate = ""
     public private(set) var completionIssues: [HoleCompletionIssue] = []
@@ -396,7 +386,6 @@ public final class AppModel {
     }
     public var canCommitDDL: Bool { !isBusy && !isPreview && !ddlText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (currentExecutionID != nil || selectedContext != nil) }
     public var canEditCurrentDDL: Bool { !isBusy && !isPreview && (currentExecutionID != nil || selectedContext != nil) }
-    public var canCompleteHoles: Bool { !isBusy && currentExecutionID != nil && !holeIDs.isEmpty && !settings.providers.isEmpty && ddlText == visibleDDL }
     var hasDrawingConnection: Bool { !settings.providers.isEmpty }
     public var hasAvailableNextDrawingModel: Bool {
         hasNextDrawingModel && (drawingAvailability[nextDrawingModelReference]?.drawing ?? false)
@@ -515,7 +504,7 @@ public final class AppModel {
             self.host = host
             self.settingsStore = store
             await refreshRoutingFacts()
-            synchronizeNextDrawingModel(previousSettings: nil)
+            synchronizeNextDrawingModel()
             pruneComparisonModels()
             self.bootstrap = bootstrap
             self.productReference = bootstrap.productReference
@@ -655,8 +644,6 @@ public final class AppModel {
         currentView = nil
         selectedContext = nil
         savedImageDDL = nil
-        holeIDs = []
-        selectedHoleIDs = []
         patchProposalJSON = ""
         patchCandidate = ""
         completionIssues = []
@@ -742,36 +729,6 @@ public final class AppModel {
         descriptionText = work.effectiveSourceText
     }
 
-    public func replay(_ work: SavedWork) async {
-        guard !isBusy, let host else { return }
-        _ = await performSerialized(status: "再演奏中") { [weak self] token in
-            guard let self else { return }
-            await self.runReplay(work: work, host: host, token: token)
-        }
-    }
-
-    private func runReplay(work: SavedWork, host: PipelineHost, token: UUID) async {
-        do {
-            let result = try await host.replay(workID: work.id)
-            await notifySavedWork(result)
-            guard generationToken == token, !Task.isCancelled else { return }
-            try await reloadWorks()
-            if runFollowed {
-                let context = try? await host.savedAuthoringContext(workID: result.id)
-                if runFollowed {
-                    displayWork(result)
-                    selectedContext = context
-                    currentExecutionID = nil
-                    currentView = nil
-                }
-            }
-            status = "再演奏を保存しました"
-        } catch {
-            guard generationToken == token, !Task.isCancelled else { return }
-            report(error)
-        }
-    }
-
     private func finishOperation(token: UUID) {
         guard generationToken == token else { return }
         if stopping || activeOperation?.isCancelled == true { providerProgress?.finish(.cancelled, at: Date()) }
@@ -847,11 +804,6 @@ public final class AppModel {
 
     public func nextGenerationSettings() async -> HostSettings { nextGenerationHostSettings }
 
-    public func selectNextDrawingModel(_ reference: String) {
-        guard !isBusy, SettingsModel.isModelAvailable(reference, settings: settings, facts: routingFacts) else { return }
-        nextDrawingModelReference = reference
-    }
-
     public func selectSharedDrawingModel(_ reference: String) async throws {
         guard !isBusy, SettingsModel.isModelAvailable(reference, settings: settings, facts: routingFacts) else { throw HostError("drawing_model_not_available") }
         nextDrawingModelReference = reference
@@ -910,7 +862,7 @@ public final class AppModel {
         if kept != saved { display.preferences.comparisonModels = kept }
     }
 
-    private func synchronizeNextDrawingModel(previousSettings: HostSettings?) {
+    private func synchronizeNextDrawingModel() {
         refreshDrawingAvailability()
         providerSettingsRevision += 1
     }
@@ -927,10 +879,9 @@ public final class AppModel {
         }
         _ = try bootstrap?.macroCatalogValue(language: instructionLanguage(for: currentInputText), settings: settings, importedPlugins: importedDDL?.plugins ?? [])
         settings = try await settingsStore.save(settings)
-        let previousSettings = self.settings
         self.settings = settings
         await refreshRoutingFacts()
-        synchronizeNextDrawingModel(previousSettings: previousSettings)
+        synchronizeNextDrawingModel()
         pruneComparisonModels()
         if let bootstrap {
             pluginWords = bootstrap.pluginWords.filter { settings.plugins?.isEnabled($0.packageID ?? "") ?? true }
@@ -949,12 +900,6 @@ public final class AppModel {
         changed.drawingLimits = limits
         if let svgLimitMiB { changed.svgLimitMiB = svgLimitMiB }
         try await updateHostSettings(changed)
-    }
-
-    public func setCredential(_ key: String?, credentialID: String) async throws {
-        guard !isBusy else { throw HostError("settings_busy_or_unavailable") }
-        try await credentials.setKey(key, for: credentialID)
-        await refreshRoutingFacts()
     }
 
     func refreshRoutingFacts() async {
@@ -1400,14 +1345,6 @@ public final class AppModel {
         return request
     }
 
-    public func requestForBatchDescription(_ description: String, sketchMode: String) throws -> GenerationRequest {
-        guard hasAvailableBatchDrawingModel else { throw HostError("drawing_model_not_available") }
-        guard ["off", "on"].contains(sketchMode) else { throw HostError("invalid_batch_sketch_mode") }
-        return try requestForCurrentInput(inputMode: "description", source: "", description: description,
-            parentWorkID: nil, derivationKind: "new", catalogModeOverride: catalogMode,
-            sketchOverride: sketchMode == "on" ? .on : .off)
-    }
-
     func makeBatchRows(_ entries: [(Int, String)], sketchMode: String, batchRunID: String) async throws -> [BatchRow] {
         guard ["off", "on"].contains(sketchMode) else { throw HostError("invalid_batch_sketch_mode") }
         guard let bootstrap else { throw HostError("installation_unavailable") }
@@ -1567,12 +1504,11 @@ public final class AppModel {
     }
 
     /// Allocate the entire round before any drawing, keeping saved colors, locks, policies and source authority.
-    public func makeDrawingAdjustmentPlans(work: SavedWork, kind: String, count: Int,
+    public func makeDrawingAdjustmentPlans(work: SavedWork, count: Int,
                                            wildOverride: Bool? = nil,
                                            modelReference: String? = nil,
                                            recomposeMode: Recomposition.Mode = .principled) async throws -> [DrawingAdjustmentPlan] {
         guard !isPreview, !stopping, let host else { throw HostError("authoring_busy_or_unavailable") }
-        guard kind == "layout_change" else { throw HostError("unknown_refinement_kind") }
         guard [1, 4].contains(count) else { throw HostError("invalid_adjustment_count") }
         let drawing = nextGenerationHostSettings
         let selected = currentDrawOptions
@@ -1606,7 +1542,7 @@ public final class AppModel {
             var request = try bootstrap.request(inputMode: "ddl", source: ddl, description: description,
                 language: source.instructionLangResolved ?? "ja", catalogID: selected.catalog.id, canvasID: canvas,
                 seed: renderSeed, wild: wildOverride ?? source.renderWild ?? baseOptions["wild"].bool ?? false, settings: drawing,
-                parentWorkID: source.id, derivationKind: kind, catalogMode: "fixed", savedConfiguration: saved.configuration,
+                parentWorkID: source.id, derivationKind: "layout_change", catalogMode: "fixed", savedConfiguration: saved.configuration,
                 compositionSeed: String(seed), parentCompositionSeed: source.compositionSeed,
                 parentCatalogID: source.renderColorCatalogID ?? source.catalogID,
                 parentColorMap: source.renderColorMap.map { Data($0.utf8) }, parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy)
@@ -1632,20 +1568,16 @@ public final class AppModel {
         try Task.checkCancellation()
         return zip(requests, recompositions).map { request, recomposition in
             DrawingAdjustmentPlan(stage1Model: request.models.stage1Model,
-                stage2Model: request.models.stage2Model.isEmpty ? nil : request.models.stage2Model, parent: source, operation: .author(request),
+                stage2Model: request.models.stage2Model.isEmpty ? nil : request.models.stage2Model, parent: source, request: request,
                 recomposition: recomposition)
         }
     }
 
     public func prepareDrawingAdjustmentCandidate(plan: DrawingAdjustmentPlan, token: UUID) async throws -> PreparedCandidate {
-        guard generationToken == token, !stopping, let host else { throw CancellationError() }
+        guard generationToken == token, !stopping, host != nil else { throw CancellationError() }
         _ = try await checkedSavedAdjustmentParent(plan.parent)
         try Task.checkCancellation()
-        let candidate: PreparedCandidate
-        switch plan.operation {
-        case .replay(let replay): candidate = try await host.previewSavedScoreReplay(replay)
-        case .author(let request): candidate = try await generateCandidate(request: request, token: token, comparison: false)
-        }
+        let candidate = try await generateCandidate(request: plan.request, token: token, comparison: false)
         try Task.checkCancellation()
         guard generationToken == token, !stopping else { throw CancellationError() }
         return candidate
@@ -1672,7 +1604,7 @@ public final class AppModel {
             authoringAuthority = context.authority; authoringOrigin = context.origin; authoringRevision = context.revision
             authoringPhase = "completed"
             currentExecutionID = nil; currentView = nil
-            holeIDs = []; selectedHoleIDs = []; patchProposalJSON = ""; patchCandidate = ""; completionIssues = []
+            patchProposalJSON = ""; patchCandidate = ""; completionIssues = []
             status = "選択した候補を保存しました"
         } catch { report(error) }
         return saved
@@ -1853,13 +1785,6 @@ public final class AppModel {
         let pinned = try await pinPersonalPlanRequests([request])[0]
         try Task.checkCancellation()
         return pinned
-    }
-
-    /// Menu availability is read from saved authority, never inferred from a model label or DDL contents.
-    public func canEditSavedWork(_ work: SavedWork) async -> Bool {
-        guard !isBusy, !isPreview, hasNextDrawingModel else { return false }
-        let available = (try? await savedWorkEditContext(work)) != nil
-        return available && !isBusy && !isPreview && hasNextDrawingModel
     }
 
     private func savedWorkEditContext(_ work: SavedWork) async throws -> SavedAuthoringContext {
@@ -2263,8 +2188,6 @@ public final class AppModel {
         patchProposalJSON = ""
         patchCandidate = ""
         completionIssues = []
-        holeIDs = []
-        selectedHoleIDs = []
         diagnosticsJSON = ""
         errorText = nil
         inputMode = activeDrawTab == "image" ? "image" : "description"
@@ -2285,12 +2208,6 @@ public final class AppModel {
                 _ = await runAutomation(request: request)
             } catch { report(error) }
         }
-    }
-
-    public func completeHoles() async {
-        guard canCompleteHoles, let id = currentExecutionID else { return }
-        let selected = selectedHoleIDs.isEmpty ? holeIDs : holeIDs.filter { selectedHoleIDs.contains($0) }
-        await performCommand(executionID: id, command: .completeHoles(expectedRevision: authoringRevision, holeIDs: selected), kind: "ddl_edit")
     }
 
     public func approvePatch() async {
@@ -2357,54 +2274,6 @@ public final class AppModel {
             }
         }
     }
-
-    public func replayWithCurrentOptions() async {
-        guard !isBusy, let work = selectedWork, let host, let bootstrap else { return }
-        do {
-            let seed = seedText.isEmpty ? String(UInt64.random(in: 0...((UInt64(1) << 53) - 1))) : seedText
-            let options = try bootstrap.replayOptions(catalogID: catalogID, canvasID: canvasID)
-            _ = await performSerialized(status: "再演奏中") { [weak self] _ in
-                guard let self else { return }
-                let result = try await host.replay(workID: work.id, renderSeed: seed, wild: self.wild, options: options)
-                await self.notifySavedWork(result)
-                try Task.checkCancellation()
-                try await self.reloadWorks()
-                if self.runFollowed {
-                    let context = try await host.savedAuthoringContext(workID: result.id)
-                    if self.runFollowed {
-                        self.displayWork(result)
-                        self.selectedContext = context
-                        self.currentView = nil
-                        self.currentExecutionID = nil
-                    }
-                }
-                self.status = "再演奏を保存しました"
-            }
-        } catch { report(error) }
-    }
-
-    public func checkDDL() async {
-        guard !isBusy, let bootstrap else { return }
-        do {
-            let request = try requestForCurrentInput(inputMode: "ddl", parentWorkID: selectedWorkID, derivationKind: "ddl_edit")
-            let config = try ExactJSON(data: request.configuration)
-            let catalog = try bootstrap.macroCatalog(language: instructionLanguage(for: ddlText), settings: settings, importedPlugins: importedDDL?.plugins ?? [])
-            let entries = catalog["entries"] as? [[String: Any]] ?? []
-            let locks = try Bootstrap.bytes(entries.map { item in
-                ["qualified_name": item["qualified_name"]!, "version": item["version"]!, "digest": item["digest"]!, "aliases": item["aliases"] ?? []]
-            })
-            let locksJSON = try ExactJSON(data: locks)
-            var document = selectedContext?.document.flatMap { try? ExactJSON(data: $0) } ?? .object([
-                "source": .string(ddlText), "language": .string(language), "macro_locks": locksJSON, "saijiki": .string(SaijikiEdition.current),
-            ])
-            document["source"] = .string(ddlText)
-            let input = ExactJSON.object(["document": document, "definitions": config["definitions"], "compiler": config["compiler"]]).data
-            let result = await Task.detached { InkuCore.compile(input) }.value
-            diagnosticsJSON = try Self.pretty(result)
-            status = "DDLを検査しました（未確定）"
-        } catch { report(error) }
-    }
-
 
     /// The iPhone's direct share card reads a saved snapshot only; it never starts or stops a drawing.
     public func preparePhoneShareCard(workID: String) async throws -> ExportArtifact {
@@ -2563,6 +2432,10 @@ public final class AppModel {
             workActionReadsInFlight = []
             workActionReadToken = UUID()
             pluginWorkContexts.removeAll()
+            recordedOptionsByWork.removeAll()
+            compositionBoxCache.removeAll()
+            compositionBoxToken = UUID()
+            colorArrangementCursors.removeAll()
             await library.resetAfterRestore()
             await thumbnails.synchronize()
             restorationRevision &+= 1
@@ -2586,6 +2459,10 @@ public final class AppModel {
         guard let bootstrap else { throw HostError("installation_unavailable") }
         let result = try await auxiliaryDatabase().importWorkPack(reader, renderDefaults: bootstrap.workPackRenderDefaults(),
                                                                    colorMaps: bootstrap.workPackColorMaps())
+        recordedOptionsByWork.removeAll()
+        compositionBoxCache.removeAll()
+        compositionBoxToken = UUID()
+        colorArrangementCursors.removeAll()
         await library.resetAfterRestore()
         await thumbnails.synchronize()
         try await reloadWorks()
@@ -2837,9 +2714,7 @@ public final class AppModel {
         authoringAuthority = view.authority
         authoringOrigin = view.origin
         authoringPhase = view.phase
-        holeIDs = view.holeIDs
         completionIssues = view.completionIssues
-        selectedHoleIDs.formIntersection(Set(holeIDs))
         if let bytes = view.patchProposalJSON {
             if formattedPatch?.bytes != bytes {
                 let text = (try? Self.pretty(bytes)) ?? String(decoding: bytes, as: UTF8.self)

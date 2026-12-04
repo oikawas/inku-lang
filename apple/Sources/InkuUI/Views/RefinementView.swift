@@ -14,7 +14,6 @@ public struct RefinementView: View {
     private let onClose: (@MainActor () -> Void)?
 
     public init(model: AppModel, work: SavedWork, onCommitted: @escaping @MainActor (SavedWork) -> Void = { _ in },
-                onConfigureModels _: @escaping @MainActor (String) -> Void = { _ in },
                 onClose: (@MainActor () -> Void)? = nil) {
         self.model = model; self.onCommitted = onCommitted
         self.onClose = onClose
@@ -52,7 +51,7 @@ public struct RefinementView: View {
                     if !refinement.saving {
                         VariationLanesView(display: model.display, states: refinement.slots.map {
                             switch $0.state { case .waiting: .waiting; case .running: .running; case .ready, .failed: .done }
-                        }, labels: refinement.slots.map { _ in model.display.localized(refinement.kind.titleKey) })
+                        }, labels: refinement.slots.map { _ in model.display.localized("配置を変える") })
                     }
                 }
             }

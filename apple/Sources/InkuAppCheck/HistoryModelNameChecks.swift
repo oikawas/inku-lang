@@ -14,7 +14,9 @@ func runHistoryModelNameChecks() throws {
     for row in cases {
         guard let owner = row["owner"] as? String, let name = row["name"] as? String,
               let expected = row["strip_label"] as? String else { throw CheckFailure.message("Malformed model display case") }
-        let actual = ModelNaming.stripLabel(owner: owner, name: name, abbreviation: row["owner_abbreviation"] as? String)
+        let answer = try ProviderCoreSettings.call("strip_label", ["owner": owner, "name": name,
+            "owner_abbreviation": row["owner_abbreviation"] as? String as Any? ?? NSNull()])
+        let actual = answer["strip_label"] as? String ?? name
         guard actual == expected else { throw CheckFailure.message("History model \(owner)/\(name): \(actual) != \(expected)") }
     }
     guard ModelNaming().resolve("chatgpt:gpt-6-luna").provider == "chatgpt" else {

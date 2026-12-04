@@ -76,12 +76,6 @@ public struct ModelNaming: Sendable {
         return displayResolution(reference)["strip_label"] as? String ?? reference
     }
 
-    /// Shared core action used for fixture checks of history-strip labels.
-    public static func stripLabel(owner: String, name: String, abbreviation: String? = nil) -> String {
-        let answer = try? ProviderCoreSettings.call("strip_label", ["owner": owner, "name": name, "owner_abbreviation": abbreviation as Any? ?? NSNull()])
-        return answer?["strip_label"] as? String ?? name
-    }
-
     // MARK: HistoryManager.svelte
 
     public struct Line: Sendable, Equatable {

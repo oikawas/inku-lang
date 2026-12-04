@@ -10,7 +10,7 @@ final class ReadAndDrawTransportChecks: XCTestCase, @unchecked Sendable {
         defer { try? FileManager.default.removeItem(at: folder) }
         let db = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
         let http = ReadAndDrawWireHTTP()
-        let transport = URLSessionProviderTransport(usageURL: folder.appendingPathComponent("none.json"), http: http, database: db)
+        let transport = URLSessionProviderTransport(http: http, database: db)
         let provider = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid/v1")!, requiresAPIKey: false,
                                         models: [.init(id: "first", purposes: ["llm", "vision"]), .init(id: "second", purposes: ["llm", "vision"])])
         let models = ModelSelection(stage1Model: "fixture:first", stage2Model: "fixture:second", stage1MaxTokens: 123, holeMaxTokens: 456)
@@ -42,7 +42,7 @@ final class ReadAndDrawTransportChecks: XCTestCase, @unchecked Sendable {
         let db = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
         let cut = #"{"stop_reason":"max_tokens","usage":{"output_tokens":24576},"content":[{"type":"thinking","thinking":""}]}"#
         let http = ReadAndDrawWireHTTP(answer: cut)
-        let transport = URLSessionProviderTransport(usageURL: folder.appendingPathComponent("none.json"), http: http, database: db)
+        let transport = URLSessionProviderTransport(http: http, database: db)
         let provider = ProviderSettings(id: "anthropic", kind: .anthropic, baseURL: URL(string: "https://api.anthropic.com")!, requiresAPIKey: false,
                                         models: [.init(id: "claude-opus-5-5", purposes: ["llm", "vision"])])
         let models = ModelSelection(stage1Model: "anthropic:claude-opus-5-5", stage2Model: "anthropic:claude-opus-5-5")

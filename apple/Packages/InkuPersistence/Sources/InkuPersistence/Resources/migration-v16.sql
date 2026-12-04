@@ -1,6 +1,9 @@
-ALTER TABLE execution_snapshots ADD COLUMN checked_revision INTEGER;
-UPDATE execution_snapshots SET checked_revision = revision
+CREATE TABLE execution_checks (
+    execution_id TEXT PRIMARY KEY NOT NULL REFERENCES execution_snapshots(id) ON DELETE CASCADE,
+    revision INTEGER NOT NULL CHECK (revision >= 0)
+);
+INSERT INTO execution_checks (execution_id, revision)
+SELECT id, revision FROM execution_snapshots
 WHERE rowid NOT IN (SELECT rowid FROM execution_snapshots ORDER BY rowid DESC LIMIT 100);
-CREATE INDEX index_execution_snapshots_unchecked ON execution_snapshots(id, revision) WHERE checked_revision IS NOT revision;
 INSERT INTO schema_migrations(identifier) VALUES ('swift-v16-execution-checked-revision');
 PRAGMA user_version = 16;

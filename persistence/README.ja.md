@@ -43,7 +43,7 @@ Androidの`render_seed`、`composition_seed`、`render_wild`は専用列が正�
 
 ## 現行runtimeと確認の順序
 
-Swift の現行物理 schema は [v16](reference/swift-schema-v16.json)。v16 は実行記録に起動時に検査した revision の印を持ち、検査が済んだ実行を読み直さない。v15 は経路の無い作品のうち保存文脈に記述の読みがあるものの経路を補い、その列だけを書く。v14 は保存文脈の定義本体を参照で共有し、読み出す時に共通 core で展開する。v13 は保存文脈を共通 core の形に移行する。v12 は取り込んだ作品の推敲の文脈を作品 ID ごとに保持する。v11 は実行記録の最終書込時刻を追加し、既存の行には移行時刻を入れる。v10 は検証した控えを作って歳時記 v3 の作品を v4 へ移し、effect の二つの digest と過去の実行記録を保持する。以下の旧版への移行説明は当時の記録である。
+Swift の現行物理 schema は [v16](reference/swift-schema-v16.json)。v16 は起動時に検査した revision の印を小さな別の表に持ち、検査が済んだ実行を読み直さない。v15 は経路の無い作品のうち保存文脈に記述の読みがあるものの経路を補い、その列だけを書く。v14 は保存文脈の定義本体を参照で共有し、読み出す時に共通 core で展開する。v13 は保存文脈を共通 core の形に移行する。v12 は取り込んだ作品の推敲の文脈を作品 ID ごとに保持する。v11 は実行記録の最終書込時刻を追加し、既存の行には移行時刻を入れる。v10 は検証した控えを作って歳時記 v3 の作品を v4 へ移し、effect の二つの digest と過去の実行記録を保持する。以下の旧版への移行説明は当時の記録である。
 
 ServerはSQLAlchemy/SQLite、AndroidはRoom/SQLiteの物理schemaを所有する。Serverの`db.init_db()`はcomposition façadeであり、新規DBを現行schemaで作り、旧二本文DBは明示的な手動DDL移行が必要として通常起動を拒否する。移行後の起動でもregistry/checksum、必要列、廃止列の不存在、FTSを確認する。凍結した旧schema/adapterは旧backupの隔離復元に使い、新規DBの定義で旧schemaを代用しない。
 

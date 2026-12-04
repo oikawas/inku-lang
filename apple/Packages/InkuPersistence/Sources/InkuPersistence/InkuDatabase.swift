@@ -975,7 +975,7 @@ public actor InkuDatabase {
     /// Executions whose `revision` has not been inspected at startup yet, newest first. Only id and revision are read.
     public func uncheckedExecutions() throws -> [(id: String, revision: Int64)] {
         try queue.read { db in
-            try Row.fetchAll(db, sql: "SELECT id, revision FROM execution_snapshots WHERE checked_revision IS NOT revision ORDER BY rowid DESC")
+            try Row.fetchAll(db, sql: "SELECT s.id, s.revision FROM execution_snapshots s LEFT JOIN execution_checks c ON c.execution_id = s.id WHERE c.revision IS NOT s.revision ORDER BY s.rowid DESC")
                 .map { (id: $0["id"], revision: $0["revision"]) }
         }
     }
@@ -983,7 +983,10 @@ public actor InkuDatabase {
     /// Records that `revision` was inspected. It writes nothing if the revision has moved on since it was read.
     public func markExecutionChecked(id: String, revision: Int64) throws {
         try queue.write { db in
-            try db.execute(sql: "UPDATE execution_snapshots SET checked_revision = ? WHERE id = ? AND revision = ?", arguments: [revision, id, revision])
+            try db.execute(sql: """
+                INSERT INTO execution_checks (execution_id, revision) SELECT id, revision FROM execution_snapshots WHERE id = ? AND revision = ?
+                ON CONFLICT(execution_id) DO UPDATE SET revision = excluded.revision
+                """, arguments: [id, revision])
         }
     }
 
@@ -1024,7 +1027,7 @@ public actor InkuDatabase {
                 guard let updated: Int64 = row["updated_at"], updated < olderThan else { return .kept(.tooRecent) }
             }
             if hasBackup {
-                let differentSnapshot = try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT id, revision, snapshot, updated_at FROM main.execution_snapshots WHERE id = ? EXCEPT SELECT id, revision, snapshot, updated_at FROM cleanup_backup.execution_snapshots WHERE id = ?)", arguments: [id, id]) == true
+                let differentSnapshot = try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT * FROM main.execution_snapshots WHERE id = ? EXCEPT SELECT * FROM cleanup_backup.execution_snapshots WHERE id = ?)", arguments: [id, id]) == true
                 let differentEffects = try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT * FROM main.effect_acknowledgements WHERE execution_id = ? EXCEPT SELECT * FROM cleanup_backup.effect_acknowledgements WHERE execution_id = ?)", arguments: [id, id]) == true
                 if differentSnapshot || differentEffects { return .kept(.tooRecent) }
             }

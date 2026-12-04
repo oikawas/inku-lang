@@ -111,8 +111,7 @@ final class WorkPackTests: XCTestCase {
         try await raw.write { db in
             try db.execute(sql: """
                 DELETE FROM schema_migrations WHERE identifier = 'swift-v16-execution-checked-revision';
-                DROP INDEX index_execution_snapshots_unchecked;
-                ALTER TABLE execution_snapshots DROP COLUMN checked_revision;
+                DROP TABLE execution_checks;
                 DELETE FROM schema_migrations WHERE identifier = 'swift-v15-draw-route-backfill';
                 DROP TABLE saved_context_body_refs;
                 DROP TABLE saved_context_bodies;

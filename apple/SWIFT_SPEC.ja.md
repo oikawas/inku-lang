@@ -2,7 +2,7 @@
 
 ## 2026-12-04 DB v16 と起動時の中断の探し（step 5b）
 
-DB v16 は `execution_snapshots` に `checked_revision` を足し、部分索引 `index_execution_snapshots_unchecked`（`WHERE checked_revision IS NOT revision`）を付ける。移行は最新 100 行（rowid の降順）を除く行を `checked_revision = revision` にする。起動の中断の探しは、この欄が `revision` と違う行だけを読み、検査が済んだ行を読んだ時の revision で印づける（revision が進んでいれば何も書かない）。印を書くのは検査の後だけで、中断した実行を取り消した時は revision が進むので、次の起動でもう 1 回読まれる。`hasSavedWorks`・`executionHasSavedWork` は `id` の範囲引きで、別の実行の作品を拾わない。
+DB v16 は小さな表 `execution_checks`（`execution_id` が主キーで `execution_snapshots(id)` を `ON DELETE CASCADE` で参照、`revision`）を足す。`execution_snapshots` の行は書き換えない。移行は最新 100 行（rowid の降順）を除く行の `(id, revision)` を入れる。起動の中断の探しは、`execution_snapshots` と `execution_checks` を LEFT JOIN して revision が違う行（印の無い行を含む）の id と revision だけを読み（snapshot の欄は読まない）、検査が済んだ行を読んだ時の revision で印づける（revision が進んでいれば何も書かない）。印を書くのは検査の後だけで、中断した実行を取り消した時は revision が進むので、次の起動でもう 1 回読まれる。`hasSavedWorks`・`executionHasSavedWork` は `id` の範囲引きで、別の実行の作品を拾わない。
 
 ## 2026-12-03 DB v15 と共通の表（K9 A2）
 

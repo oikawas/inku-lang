@@ -30,8 +30,9 @@ struct ExecutionCheckedRevisionTests {
         // Only the newest 100 rows (rowid 31...130) stay unchecked, so an interrupted run among them is still found.
         let unchecked = try await database.uncheckedExecutions().map(\.id)
         #expect(unchecked == (30..<130).reversed().map { "run-\($0)" })
-        let marked = try await raw.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM execution_snapshots WHERE checked_revision = revision") }
+        let marked = try await raw.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM execution_checks c JOIN execution_snapshots s ON s.id = c.execution_id AND s.revision = c.revision") }
         #expect(marked == 30)
+        #expect(try await raw.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM execution_checks") } == 30)
     }
 
     @Test func checkedRowsAreNotReadAgainUntilTheRevisionMovesOn() async throws {
@@ -55,5 +56,18 @@ struct ExecutionCheckedRevisionTests {
         #expect(try await database.uncheckedExecutions().isEmpty)
         // A mark never touches the stored record.
         #expect(try await database.loadExecution(id: "a") == moved)
+    }
+
+    @Test func deletingAnExecutionDeletesItsCheckRow() async throws {
+        let (directory, url) = try makeURL()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let database = try InkuDatabase(url: url)
+        let raw = try DatabaseQueue(path: url.path)
+        defer { try? raw.close() }
+        let run = try await database.compareAndSwapExecution(id: "gone", expectedRevision: nil, snapshot: Data("{}".utf8))
+        try await database.markExecutionChecked(id: run.id, revision: run.revision)
+        #expect(try await raw.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM execution_checks") } == 1)
+        #expect(try await database.discardUnsavedExecution(id: "gone") == .discarded)
+        #expect(try await raw.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM execution_checks") } == 0)
     }
 }

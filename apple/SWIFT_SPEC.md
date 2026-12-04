@@ -2,7 +2,7 @@
 
 ## 2026-12-04 DB v16 and the startup search for interrupted runs (step 5b)
 
-DB v16 adds `checked_revision` to `execution_snapshots` with a partial index `index_execution_snapshots_unchecked` (`WHERE checked_revision IS NOT revision`). The migration sets `checked_revision = revision` for every row except the newest 100 (by descending rowid). The startup search for interrupted runs reads only the rows whose mark differs from `revision`, and marks an inspected row with the revision it read (nothing is written if the revision has moved on). The mark is written only after the inspection; cancelling an interrupted run advances its revision, so it is read once more at the next start. `hasSavedWorks` and `executionHasSavedWork` look ids up by range, so they never pick up another run's works.
+DB v16 adds a small table `execution_checks` (`execution_id` primary key referencing `execution_snapshots(id)` with `ON DELETE CASCADE`, and `revision`); `execution_snapshots` rows are not rewritten. The migration inserts `(id, revision)` for every row except the newest 100 (by descending rowid). The startup search for interrupted runs LEFT JOINs the two tables and reads only the id and revision of rows whose mark is missing or differs (never the snapshot column), and marks an inspected row with the revision it read (nothing is written if the revision has moved on). The mark is written only after the inspection; cancelling an interrupted run advances its revision, so it is read once more at the next start. `hasSavedWorks` and `executionHasSavedWork` look ids up by range, so they never pick up another run's works.
 
 ## 2026-12-03 DB v15 and shared tables (K9 A2)
 

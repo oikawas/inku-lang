@@ -20,7 +20,7 @@
     "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v15.sql",
     "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v16.sql"
   ],
-  "sql_sha256": "8dbb273b9a059e9796814632e022532763aa63724b7ebfaaaee7d2014589deca",
+  "sql_sha256": "025e080a1c121a67d8bb2d7215819a8a3a62b97ae99d8ad285a0d85ffb8b46d6",
   "tables": {
     "auxiliary_colophons": {
       "columns": {
@@ -145,6 +145,30 @@
       ],
       "create_sql": "CREATE TABLE \"effect_acknowledgements\" (\n    execution_id TEXT NOT NULL REFERENCES execution_snapshots(id),\n    effect_id TEXT NOT NULL,\n    revision INTEGER NOT NULL CHECK (revision >= 0),\n    snapshot_sha256 BLOB NOT NULL CHECK (length(snapshot_sha256) = 32),\n    acknowledgement BLOB NOT NULL,\n    save_payload_sha256 BLOB NOT NULL CHECK (length(save_payload_sha256) = 32),\n    PRIMARY KEY (execution_id, effect_id)\n)"
     },
+    "execution_checks": {
+      "columns": {
+        "execution_id": {
+          "affinity": "TEXT",
+          "nullable": false,
+          "primary_key": true
+        },
+        "revision": {
+          "affinity": "INTEGER",
+          "nullable": false,
+          "primary_key": false
+        }
+      },
+      "indices": [
+        {
+          "name": "sqlite_autoindex_execution_checks_1",
+          "unique": true,
+          "columnNames": [
+            "execution_id"
+          ]
+        }
+      ],
+      "create_sql": "CREATE TABLE execution_checks (\n    execution_id TEXT PRIMARY KEY NOT NULL REFERENCES execution_snapshots(id) ON DELETE CASCADE,\n    revision INTEGER NOT NULL CHECK (revision >= 0)\n)"
+    },
     "execution_snapshots": {
       "columns": {
         "id": {
@@ -166,22 +190,9 @@
           "affinity": "INTEGER",
           "nullable": true,
           "primary_key": false
-        },
-        "checked_revision": {
-          "affinity": "INTEGER",
-          "nullable": true,
-          "primary_key": false
         }
       },
       "indices": [
-        {
-          "name": "index_execution_snapshots_unchecked",
-          "unique": false,
-          "columnNames": [
-            "id",
-            "revision"
-          ]
-        },
         {
           "name": "sqlite_autoindex_execution_snapshots_1",
           "unique": true,
@@ -190,7 +201,7 @@
           ]
         }
       ],
-      "create_sql": "CREATE TABLE execution_snapshots (\n    id TEXT PRIMARY KEY NOT NULL,\n    revision INTEGER NOT NULL CHECK (revision >= 0),\n    snapshot BLOB NOT NULL\n, updated_at INTEGER, checked_revision INTEGER)"
+      "create_sql": "CREATE TABLE execution_snapshots (\n    id TEXT PRIMARY KEY NOT NULL,\n    revision INTEGER NOT NULL CHECK (revision >= 0),\n    snapshot BLOB NOT NULL\n, updated_at INTEGER)"
     },
     "history": {
       "columns": {

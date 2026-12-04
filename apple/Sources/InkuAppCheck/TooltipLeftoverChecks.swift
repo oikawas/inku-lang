@@ -36,7 +36,7 @@ func runTooltipAndLeftoverChecks() async throws {
     }
     let equal = counts.values.map(\.equal).reduce(0, +)
     let excluded = counts.values.map(\.excluded).reduce(0, +)
-    guard tooltipParityTable.count == 201, missing.isEmpty, excluded == 20, equal == 181 else {
+    guard tooltipParityTable.count == 201, missing.isEmpty, excluded == 18, equal == 183 else {
         throw CheckFailure.message("Tooltip parity: \(tooltipParityTable.count) sites, \(equal) equal, \(excluded) excluded, missing \(missing)")
     }
     // Failure (T2b): the Web gained or lost a tooltip and the table did not follow (10-15 to 11-06 it fell 21 behind

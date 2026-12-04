@@ -59,4 +59,38 @@ import XCTest
         XCTAssertEqual(ScoreVersionDisplay.text(scoreJSON: #"{"instructions":[]}"#, notRecorded: "記録なし"), "記録なし")
         XCTAssertEqual(ScoreVersionDisplay.text(scoreJSON: #"{"version":"0.24.0","instructions":[]}"#, notRecorded: "記録なし"), "0.24.0")
     }
+
+    private func local(_ day: Int, _ hour: Int, _ minute: Int) -> Date {
+        Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: day, hour: hour, minute: minute))!
+    }
+
+    /// elapsed.test.ts "batch forecast counts the works after the current one and what is left of the current one".
+    func testForecastCountsTheWorksAfterAndWhatIsLeftOfTheCurrentOne() {
+        let now = local(27, 14, 0)
+        XCTAssertNil(BatchProgressCopy.forecast(average: nil, current: 2, total: 10, workStartedAt: now, now: now))
+        XCTAssertNil(BatchProgressCopy.forecast(average: 60, current: 0, total: 10, workStartedAt: nil, now: now))
+        XCTAssertNil(BatchProgressCopy.forecast(average: 60, current: 3, total: 0, workStartedAt: nil, now: now))
+        // line 3 of 10, 20 s into a 60 s mean: 7 more works plus 40 s.
+        let forecast = BatchProgressCopy.forecast(average: 60, current: 3, total: 10, workStartedAt: now.addingTimeInterval(-20), now: now)
+        XCTAssertEqual(forecast, BatchProgressCopy.Forecast(remaining: 7 * 60 + 40, endsAt: now.addingTimeInterval(460)))
+        // past the mean, the current work adds nothing.
+        XCTAssertEqual(BatchProgressCopy.forecast(average: 60, current: 10, total: 10, workStartedAt: now.addingTimeInterval(-90), now: now)?.remaining, 0)
+        XCTAssertEqual(BatchProgressCopy.forecast(average: 60, current: 9, total: 10, workStartedAt: nil, now: now)?.remaining, 120)
+    }
+
+    /// elapsed.test.ts "batch forecast shows whole minutes rounded up and the local end time".
+    func testForecastShowsWholeMinutesRoundedUpAndTheLocalEndClock() {
+        XCTAssertEqual([0, 0.001, 60, 60.001, 460].map(BatchProgressCopy.remainingMinutes), ["0", "1", "1", "2", "8"])
+        let now = local(27, 14, 0)
+        XCTAssertEqual(BatchProgressCopy.endClock(local(27, 15, 7), now: now), "15:07")
+        XCTAssertEqual(BatchProgressCopy.endClock(local(28, 1, 5), now: now), "11/28 1:05")
+        let display = DisplaySettings()
+        display.preferences.language = "ja"
+        XCTAssertEqual(BatchProgressCopy.remainingValue(minutes: "8", display: display), "8 分")
+        XCTAssertEqual(BatchProgressCopy.remaining(minutes: "8", display: display), "1 枚の平均から、残り約 8 分")
+        XCTAssertEqual(BatchProgressCopy.endsAt(clock: "15:07", display: display), "1 枚の平均から、終了は 15:07 ごろ")
+        display.preferences.language = "en"
+        XCTAssertEqual(BatchProgressCopy.remainingValue(minutes: "8", display: display), "8 min")
+        XCTAssertEqual(BatchProgressCopy.remaining(minutes: "8", display: display), "about 8 min left, from the average per work")
+    }
 }

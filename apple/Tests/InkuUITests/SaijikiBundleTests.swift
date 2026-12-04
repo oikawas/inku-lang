@@ -10,12 +10,14 @@ final class SaijikiBundleTests: XCTestCase {
         let generated = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: path)) as? [String: [String: String]])
         let bootstrap = try Bootstrap()
         let words = bootstrap.saijiki.filter { $0.id != "ji" }.flatMap(\.words)
-        XCTAssertEqual(generated.count, 100)
+        XCTAssertEqual(generated.count, 104)
+        let genericSVG = try XCTUnwrap(bootstrap.productReference.saijikiPreviews["katachi:点"]?.svg)
         for (surface, entry) in generated {
             let matches = words.filter { $0.japanese == surface && !$0.referenceOnly }
             XCTAssertFalse(matches.isEmpty, surface)
             for word in matches {
                 XCTAssertEqual(word.preview?.svg, entry["svg"], word.id)
+                XCTAssertNotEqual(word.preview?.svg, genericSVG, word.id)
                 XCTAssertEqual(word.preview?.exampleJa, entry["example_ja"], word.id)
                 XCTAssertEqual(word.preview?.exampleEn, entry["example_en"], word.id)
             }

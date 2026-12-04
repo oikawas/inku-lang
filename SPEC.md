@@ -3005,7 +3005,7 @@ The Saijiki carries a category called ゆらぎ (movements).
 | spread (under `handling` in Saijiki) | bleeding |
 
 In Saijiki v4, `bleeding` (`にじみ`) lives under `handling` (`さばき`), and is delivered independently as the `spread` dimension (`ink_spread:"bleed"`) inside the compiler and Macro `variation` category.
-Display and Editable apply it after combining the contour and surface marks. The filter's region is the paper grown by 12 units, cut (render engine 105) to the painted box of the mark (its strokes, its child filters' regions and its user-space clip-paths included) grown by the halo's reach (9 units at a 1000-unit canvas, plus a small margin); a mark whose box cannot be worked out keeps the paper region.
+Display and Editable apply it after combining the contour and surface marks. The filter's region is the paper grown by 12 units, cut (render engine 105) to the painted box of the mark (its strokes, its child filters' regions and its user-space clip-paths included) grown by the halo's reach (9 units at a 1000-unit canvas, plus a small margin); a mark whose box cannot be worked out keeps the paper region. The noise has no `stitchTiles`; its base frequency is written as the number engine 104's stitch gave at one pixel per unit (each axis moved to a whole number of periods over the 104 region's width), so the picture is the 104 one at that size and does not depend on the size it is drawn at.
 Compat preserves the marks, omits ink spread, and reports `texture_degraded`.
 It combines with Wave, Perlin, and the stipple surface, but does not add Perlin by itself
 or introduce an intensity word. v1's `滲む` / `blurring` is rewritten to it by the

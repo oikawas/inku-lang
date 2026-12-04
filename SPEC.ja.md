@@ -1916,7 +1916,7 @@ Saijiki（歳時記）に「ゆらぎ（movements）」カテゴリを追加す�
 | 質 | 揺れる、波打つ |
 | 広がり（歳時記上は「さばき」） | にじみ |
 
-`にじみ`は歳時記 v4 では「さばき（handling）」に置かれ、内部・Macro の `variation` カテゴリで `spread` 次元（`ink_spread:"bleed"`）として独立に届ける。DisplayとEditableでは輪郭と面の痕を合わせてから適用する。filterの範囲は、紙の四方に12単位を足した広さを、痕の描かれる箱（線の太さ・子のfilterの範囲・user spaceのclip-pathを含む）に滲みの届く距離（1000単位の画面で9単位と少しの余り）を足した広さで切ったもの（render engine 105）で、箱が求められない痕は紙の広さのままにする。Compatでは痕を残してにじみを省き、`texture_degraded`に記録する。Wave / Perlinや点描surfaceと併用できるが、単独でPerlinを補わず、強度語を増やさない通常の広がりに留める。v1の`滲む` / `blurring`は、歳時記 v2 の移行でこの語へ書き換え、v2は読まない。
+`にじみ`は歳時記 v4 では「さばき（handling）」に置かれ、内部・Macro の `variation` カテゴリで `spread` 次元（`ink_spread:"bleed"`）として独立に届ける。DisplayとEditableでは輪郭と面の痕を合わせてから適用する。filterの範囲は、紙の四方に12単位を足した広さを、痕の描かれる箱（線の太さ・子のfilterの範囲・user spaceのclip-pathを含む）に滲みの届く距離（1000単位の画面で9単位と少しの余り）を足した広さで切ったもの（render engine 105）で、箱が求められない痕は紙の広さのままにする。雑音は `stitchTiles` を使わず、基準の周波数を、104 の stitch が等倍で出していた値（104 の範囲の幅で、軸ごとに周期の整数倍へ寄せた値）の数で書く。等倍では 104 の画と同じで、描く大きさに依らない。Compatでは痕を残してにじみを省き、`texture_degraded`に記録する。Wave / Perlinや点描surfaceと併用できるが、単独でPerlinを補わず、強度語を増やさない通常の広がりに留める。v1の`滲む` / `blurring`は、歳時記 v2 の移行でこの語へ書き換え、v2は読まない。
 
 **英語版「movements」:**
 

@@ -59,6 +59,40 @@ fn region(mark: &Element, context: MarkContext<'_>, definitions: &[&[Element]]) 
     [left, top, right - left, bottom - top]
 }
 
+/// The turbulence's base frequency on each axis, as render engine 104's
+/// stitched noise had it when drawn at one pixel per unit (render engine 105).
+///
+/// Engine 104 wrote `stitchTiles="stitch"`, and resvg takes the stitch tile
+/// from the filter's region (`filter/mod.rs:362-373`, `:997`) and moves each
+/// base frequency to a whole number of periods over that tile
+/// (`turbulence.rs:261-262`, `adjusted_frequency` at `:277-288`). Engine 105
+/// shrinks the region, which would move the tile and so the noise. The noise
+/// is written instead without stitching and with the frequency the 104 region
+/// gave: the tile is that region (the paper grown by 12 units) as resvg's
+/// integer box at one pixel per unit, a width of `ceil` of the `f32` width. At
+/// that size the picture is the 104 one; it no longer depends on the size the
+/// picture is drawn at, which 104's did. (A stitch's wrap never acts while the
+/// tile starts at the paper's edge, so the frequency is all there is to keep.)
+fn noise_frequency(base: f64, tile: [f64; 2]) -> [f64; 2] {
+    // resvg reads the attribute as an `f32`.
+    let base = f64::from(base as f32);
+    tile.map(|extent| {
+        let extent = f64::from((extent as f32).ceil().max(1.0));
+        if base.abs() < 1.0e-12 {
+            return base;
+        }
+        let low = (extent * base).floor() / extent;
+        let high = (extent * base).ceil() / extent;
+        if base / low < high / base { low } else { high }
+    })
+}
+
+/// A frequency written with nine decimals, trailing zeros dropped.
+fn frequency_text(value: f64) -> String {
+    let text = format!("{value:.9}");
+    text.trim_end_matches('0').trim_end_matches('.').to_owned()
+}
+
 fn filter(
     instruction: &Instruction,
     context: MarkContext<'_>,
@@ -76,13 +110,25 @@ fn filter(
         .attr("width", format_number(region[2]))
         .attr("height", format_number(region[3]))
         .attr("color-interpolation-filters", "sRGB");
+    let [x0, y0, x1, y1] = context.canvas.paper();
+    let grown = 24.0 * scale;
+    let base: f64 = format_number(0.026 / scale.max(1.0e-9))
+        .parse()
+        .expect("a formatted number");
+    let [frequency_x, frequency_y] = noise_frequency(base, [(x1 - x0) + grown, (y1 - y0) + grown]);
     filter.push(
         Element::new("feTurbulence")
             .attr("type", "fractalNoise")
-            .attr("baseFrequency", format_number(0.026 / scale.max(1.0e-9)))
+            .attr(
+                "baseFrequency",
+                format!(
+                    "{} {}",
+                    frequency_text(frequency_x),
+                    frequency_text(frequency_y)
+                ),
+            )
             .attr("numOctaves", "2")
             .attr("seed", seed.to_string())
-            .attr("stitchTiles", "stitch")
             .attr("result", "inkSpreadNoise"),
     );
     filter.push(
@@ -158,4 +204,26 @@ pub(crate) fn wrap(
     group.push(defs);
     group.push(painted);
     group
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn noise_frequency_matches_the_stitched_one_of_engine_104() {
+        // A 1000 x 1000 paper: the region is 1024 wide, and 0.026 * 1024 =
+        // 26.6 periods moves to 27 (27 / 1024), the value the stitched tile
+        // gave in the check against engine 104.
+        let [x, y] = noise_frequency(0.026, [1024.0, 1024.0]);
+        assert_eq!(frequency_text(x), "0.026367188");
+        assert_eq!(frequency_text(y), "0.026367188");
+        // The axes are separate: 0.026 * 1224 = 31.8 moves to 32.
+        let [x, y] = noise_frequency(0.026, [1024.0, 1224.0]);
+        assert_eq!(frequency_text(x), "0.026367188");
+        assert_eq!(
+            frequency_text(y),
+            format!("{:.9}", 32.0 / 1224.0).trim_end_matches('0')
+        );
+    }
 }

@@ -457,7 +457,7 @@ before sign-in.
 
 ## engine 105 — ink spread region (I-733)
 
-The ink spread's filter was laid over the whole paper for every mark, so a work with many spread marks drew slowly in the vendored resvg (35 s for one work with 80). The region is now the mark's painted box grown by the halo's reach, cut to the old region; a mark whose box cannot be worked out keeps the old region. The picture does not change beyond rounding at the region's edge. Redraws of works with ink spread change in their SVG text; saved SVGs do not. See [SPEC.md](../../SPEC.md).
+The ink spread's filter was laid over the whole paper for every mark, so a work with many spread marks drew slowly in the vendored resvg (35 s for one work with 80). The region is now the mark's painted box grown by the halo's reach, cut to the old region; a mark whose box cannot be worked out keeps the old region. The noise drops `stitchTiles` (resvg takes the stitch tile from the filter region, so a smaller region would have moved the noise) and writes its base frequency as a number, the value engine 104's stitch gave at one pixel per unit; the picture matches engine 104 at that size and no longer depends on the size it is drawn at. Redraws of works with ink spread change in their SVG text; saved SVGs do not. See [SPEC.md](../../SPEC.md).
 
 ## engine 104 — Grain, stipple and aquatint
 

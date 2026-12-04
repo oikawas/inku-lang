@@ -49,7 +49,14 @@ func runTooltipAndLeftoverChecks() async throws {
     while let file = walker?.nextObject() as? URL {
         guard file.pathExtension == "svelte" else { continue }
         let text = try String(contentsOf: file, encoding: .utf8)
-        let found = site.numberOfMatches(in: text, range: NSRange(text.startIndex..., in: text))
+        // A `title=` inside a tag that starts with a capital letter is a Svelte component's prop (`<WorkTitleLine title=...>`),
+        // not a tooltip: the nearest `<` before it decides, across lines.
+        let found = site.matches(in: text, range: NSRange(text.startIndex..., in: text)).filter { match in
+            guard let range = Range(match.range, in: text), text[range].hasPrefix("title=") else { return true }
+            guard let open = text[..<range.lowerBound].lastIndex(of: "<") else { return true }
+            let next = text.index(after: open)
+            return !(next < text.endIndex && text[next].isUppercase)
+        }.count
         if found > 0 { webCounts[file.deletingPathExtension().lastPathComponent, default: 0] += found }
     }
     let tableCounts = Dictionary(grouping: tooltipParityTable, by: \.component).mapValues(\.count)

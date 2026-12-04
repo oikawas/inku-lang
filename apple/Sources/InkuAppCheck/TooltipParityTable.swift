@@ -133,7 +133,6 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "HistoryThumbnail.svelte:78", swift: "Views/ArtworkCanvas.swift", marker: "tooltipValue(label)"),
     .init(web: "InputPanel.svelte:263", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipInputTabSingle\""),
     .init(web: "InputPanel.svelte:296", swift: "Views/DrawingConditionRows.swift", marker: "tooltipValue(value)"),
-    .init(web: "InputPanel.svelte:301", swift: "Views/DrawingConditionRows.swift", marker: "serverKey: \"chatgptManageUsage\""),
     .init(web: "InputPanel.svelte:301", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipInputModel\""),
     .init(web: "InputPanel.svelte:307", swift: "Views/DrawingConditionRows.swift", marker: "tooltipValue(value)"),
     .init(web: "InputPanel.svelte:308", swift: "Views/CreationView.swift", marker: "tip(\"次の作品の配色を選びます。\")"),

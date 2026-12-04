@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """List every Web tooltip site, the way the macOS tooltip parity table counts them.
 
-A site is each `<Tooltip` (its `text=`) and each `title=` in a `.svelte` file under `web/src`, in file order.
+A site is each `<Tooltip` (its `text=`) and each `title=` in a `.svelte` file under `web/src`, in file order,
+except a `title=` that is a prop of a component tag (the nearest `<` before it is followed by a capital letter).
 This is the same rule the table's header names (originally 173 sites at Build1162). The macOS check
 (`InkuAppCheck --tooltips-leftovers-only`) counts the same sites per component and compares them with the
 table, so a tooltip added to the Web fails the check until the table has a row for it.
@@ -69,11 +70,19 @@ def attribute(text: str, start: int) -> str:
     return text[index:index + 120]
 
 
+def component_prop(text: str, start: int) -> bool:
+    """True when this `title=` is a prop of a Svelte component (the nearest `<` before it is followed by a capital)."""
+    open_at = text.rfind("<", 0, start)
+    return open_at >= 0 and open_at + 1 < len(text) and text[open_at + 1].isupper()
+
+
 def sites(rev: str | None) -> list[dict[str, object]]:
     found = []
     for path, text in sources(rev):
         component = Path(path).name
         for match in SITE.finditer(text):
+            if match.group().startswith("title=") and component_prop(text, match.start()):
+                continue
             line = text.count("\n", 0, match.start()) + 1
             value = attribute(text, match.start())
             found.append({

@@ -6,8 +6,10 @@ import Testing
 @testable import InkuPersistence
 
 struct SaijikiV4MigrationTests {
-    @Test func rehearsalOnExplicitCopy() async throws {
-        guard let path = ProcessInfo.processInfo.environment["INKU_SAIJIKI_V4_REHEARSAL_COPY"] else { return }
+    /// Counted as skipped, not passed, when no rehearsal copy is named.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["INKU_SAIJIKI_V4_REHEARSAL_COPY"] != nil, "Set INKU_SAIJIKI_V4_REHEARSAL_COPY to a copy under /private/tmp"))
+    func rehearsalOnExplicitCopy() async throws {
+        let path = try #require(ProcessInfo.processInfo.environment["INKU_SAIJIKI_V4_REHEARSAL_COPY"])
         guard path.hasPrefix("/private/tmp/") else { throw PersistenceError.invalidFileURL }
         let url = URL(fileURLWithPath: path).standardizedFileURL
         let database = try InkuDatabase(url: url)

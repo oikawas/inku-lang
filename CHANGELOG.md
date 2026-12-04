@@ -8,6 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- macOS and iPhone: the local database moves to version 16 (a backup is made before the migration). At startup the app no longer reads the drawing records it has already inspected again, so launching reads fewer drawing records. Looking up the works of one drawing run no longer scans the whole library, and importing a work pack stops reading each work twice.
 - macOS and iPhone: older batch journals are kept under a different name and the batch starts empty. When a DDL import includes plugin definitions or a Saijiki migration, a notice appears near Open in the DDL editor.
 
 - macOS and iPhone: share cards now follow the shape of the artwork; the square and portrait choices and seed display have been removed. Colophon signature dates use the device time zone, and camera notes round numbers using the shared core. Saijiki relation words now show diagrams and examples, and four words gained diagrams.

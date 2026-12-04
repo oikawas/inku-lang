@@ -154,6 +154,8 @@ import InkuUI
     let service = ProviderSettings(id: "laws-check", baseURL: URL(string: "http://127.0.0.1:1/v1")!, requiresAPIKey: false,
         models: [.init(id: "pinned")])
     try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "laws-check:pinned", stage2Model: "laws-check:pinned")))
+    // The drawing model is the saved draw default, not the provider settings alone.
+    try? await app.selectSharedDrawingModel("laws-check:pinned")
     app.inputMode = "description"; app.descriptionText = "円がひとつ浮かび、下に点が散らばる"
     app.language = "ja"; app.seedText = "7"; app.sketchMode = "off"
     let database = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))

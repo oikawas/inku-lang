@@ -24,7 +24,7 @@ def test_the_core_answers_each_shared_sign_in_case(case):
 
 
 def test_the_shared_cases_are_all_read():
-    assert len(CASES) == 51
+    assert len(CASES) == 60
 
 
 # The sign-in's procedures, step for step (SIWC step 5): each request a host sends and the

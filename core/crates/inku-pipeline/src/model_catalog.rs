@@ -1139,6 +1139,7 @@ pub(crate) fn model_catalog_inside(request: &Value, input: &[u8]) -> Vec<u8> {
             | "chatgpt_auth_publication_active"
             | "chatgpt_auth_resume_quota"
             | "chatgpt_auth_quota_failure"
+            | "chatgpt_auth_failure_scope"
             | "chatgpt_auth_save_check"
             | "chatgpt_auth_pending_check"
             | "chatgpt_auth_display"
@@ -1896,7 +1897,7 @@ mod tests {
     fn shared_sign_in_cases_answer_through_the_json_entry() {
         let cases: Value =
             serde_json::from_str(include_str!("../data/sign-in-cases.json")).unwrap();
-        assert_eq!(array(cases.get("cases")).len(), 51);
+        assert_eq!(array(cases.get("cases")).len(), 60);
         let mut answers = Map::new();
         for row in array(cases.get("cases")) {
             let actual: Value = serde_json::from_slice(&model_catalog_json(

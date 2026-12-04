@@ -3756,6 +3756,209 @@
     "outcome": "refused",
     "reason": "unknown_sign_in_service"
    }
+  },
+  {
+   "name": "failure scope: same generation, connected",
+   "request": {
+    "schema": "inku.model-catalog-request.v1",
+    "action": "sign_in_auth_failure_scope",
+    "service": "chatgpt",
+    "code": "chatgpt_quota",
+    "run": {
+     "profile_id": "profile-aaaa1111",
+     "generation": 3
+    },
+    "active": {
+     "profile_id": "profile-aaaa1111",
+     "generation": 3,
+     "state": "connected"
+    }
+   },
+   "answer": {
+    "schema": "inku.model-catalog.v1",
+    "outcome": "ok",
+    "connection": true
+   }
+  },
+  {
+   "name": "failure scope: same generation, usage limit",
+   "request": {
+    "schema": "inku.model-catalog-request.v1",
+    "action": "sign_in_auth_failure_scope",
+    "service": "chatgpt",
+    "code": "chatgpt_quota",
+    "run": {
+     "profile_id": "profile-aaaa1111",
+     "generation": 3
+    },
+    "active": {
+     "profile_id": "profile-aaaa1111",
+     "generation": 3,
+     "state": "quota"
+    }
+   },
+   "answer": {
+    "schema": "inku.model-catalog.v1",
+    "outcome": "ok",
+    "connection": true
+   }
+  },
+  {
+   "name": "failure scope: one higher, reauthentication required",
+   "request": {
+    "schema": "inku.model-catalog-request.v1",
+    "action": "sign_in_auth_failure_scope",
+    "service": "chatgpt",
+    "code": "chatgpt_quota",
+    "run": {
+     "profile_id": "profile-aaaa1111",
+     "generation": 3
+    },
+    "active": {
+     "profile_id": "profile-aaaa1111",
+     "generation": 4,
+     "state": "reauthentication_required"
+    }
+   },
+   "answer": {
+    "schema": "inku.model-catalog.v1",
+    "outcome": "ok",
+    "connection": true
+   }
+  },
+  {
+   "name": "failure scope: one higher, usage limit",
+   "request": {
+    "schema": "inku.model-catalog-request.v1",
+    "action": "sign_in_auth_failure_scope",
+    "service": "chatgpt",
+    "code": "chatgpt_quota",
+    "run": {
+     "profile_id": "profile-aaaa1111",
+     "generation": 3
+    },
+    "active": {
+     "profile_id": "profile-aaaa1111",
+     "generation": 4,
+     "state": "quota"
+    }
+   },
+   "answer": {
+    "schema": "inku.model-catalog.v1",
+    "outcome": "ok",
+    "connection": false
+   }
+  },
+  {
+   "name": "failure scope: one higher, connected (signed in again)",
+   "request": {
+    "schema": "inku.model-catalog-request.v1",
+    "action": "sign_in_auth_failure_scope",
+    "service": "chatgpt",
+    "code": "chatgpt_quota",
+    "run": {
+     "profile_id": "profile-aaaa1111",
+     "generation": 3
+    },
+    "active": {
+     "profile_id": "profile-aaaa1111",
+     "generation": 4,
+     "state": "connected"
+    }
+   },
+   "answer": {
+    "schema": "inku.model-catalog.v1",
+    "outcome": "ok",
+    "connection": false
+   }
+  },
+  {
+   "name": "failure scope: two higher, reauthentication required",
+   "request": {
+    "schema": "inku.model-catalog-request.v1",
+    "action": "sign_in_auth_failure_scope",
+    "service": "chatgpt",
+    "code": "chatgpt_quota",
+    "run": {
+     "profile_id": "profile-aaaa1111",
+     "generation": 3
+    },
+    "active": {
+     "profile_id": "profile-aaaa1111",
+     "generation": 5,
+     "state": "reauthentication_required"
+    }
+   },
+   "answer": {
+    "schema": "inku.model-catalog.v1",
+    "outcome": "ok",
+    "connection": false
+   }
+  },
+  {
+   "name": "failure scope: another registration",
+   "request": {
+    "schema": "inku.model-catalog-request.v1",
+    "action": "sign_in_auth_failure_scope",
+    "service": "chatgpt",
+    "code": "chatgpt_quota",
+    "run": {
+     "profile_id": "profile-aaaa1111",
+     "generation": 3
+    },
+    "active": {
+     "profile_id": "profile-bbbb2222",
+     "generation": 3,
+     "state": "connected"
+    }
+   },
+   "answer": {
+    "schema": "inku.model-catalog.v1",
+    "outcome": "ok",
+    "connection": false
+   }
+  },
+  {
+   "name": "failure scope: no active registration",
+   "request": {
+    "schema": "inku.model-catalog-request.v1",
+    "action": "sign_in_auth_failure_scope",
+    "service": "chatgpt",
+    "code": "chatgpt_quota",
+    "run": {
+     "profile_id": "profile-aaaa1111",
+     "generation": 3
+    },
+    "active": null
+   },
+   "answer": {
+    "schema": "inku.model-catalog.v1",
+    "outcome": "ok",
+    "connection": false
+   }
+  },
+  {
+   "name": "failure scope: malformed generation",
+   "request": {
+    "schema": "inku.model-catalog-request.v1",
+    "action": "sign_in_auth_failure_scope",
+    "service": "chatgpt",
+    "code": "chatgpt_quota",
+    "run": {
+     "profile_id": "profile-aaaa1111",
+     "generation": "3"
+    },
+    "active": {
+     "profile_id": "profile-aaaa1111",
+     "generation": 3,
+     "state": "connected"
+    }
+   },
+   "answer": {
+    "schema": "inku.model-catalog.v1",
+    "outcome": "ok",
+    "connection": false
+   }
   }
  ]
 }

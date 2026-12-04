@@ -719,7 +719,7 @@ public actor InkuDatabase {
     public func hasSavedWorks(executionID: String) throws -> Bool {
         let prefix = executionID + "_"
         return try queue.read { db in
-            let ids = try String.fetchAll(db, sql: "SELECT id FROM history WHERE substr(id, 1, ?) = ?", arguments: [prefix.count, prefix])
+            let ids = try String.fetchAll(db, sql: "SELECT id FROM history WHERE id >= ? AND id < ?", arguments: [prefix, Self.executionIDUpperBound(prefix)])
             return ids.contains { id in
                 let suffix = id.dropFirst(prefix.count)
                 return !suffix.isEmpty && suffix.utf8.allSatisfy { (48...57).contains($0) }
@@ -1019,9 +1019,12 @@ public actor InkuDatabase {
         try queue.read { try String.fetchAll($0, sql: "SELECT id FROM execution_snapshots WHERE updated_at < ?", arguments: [olderThan]) }
     }
 
+    /// `prefix` ends with "_" (0x5F). Every id that starts with it sorts below the prefix with "`" (0x60) in place of "_" under BINARY collation.
+    private static func executionIDUpperBound(_ prefix: String) -> String { String(prefix.dropLast()) + "\u{60}" }
+
     private static func executionHasSavedWork(id: String, snapshot: Data, in db: Database) throws -> Bool {
         let prefix = id + "_"
-        let ids = try String.fetchAll(db, sql: "SELECT id FROM history WHERE substr(id, 1, ?) = ?", arguments: [prefix.count, prefix])
+        let ids = try String.fetchAll(db, sql: "SELECT id FROM history WHERE id >= ? AND id < ?", arguments: [prefix, executionIDUpperBound(prefix)])
         if ids.contains(where: { let suffix = $0.dropFirst(prefix.count); return !suffix.isEmpty && suffix.allSatisfy { $0.isASCII && $0.isNumber } }) { return true }
         if let object = try? JSONSerialization.jsonObject(with: snapshot) as? [String: Any],
            let workID = object["savedWorkID"] as? String,

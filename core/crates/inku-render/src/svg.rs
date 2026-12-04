@@ -182,6 +182,25 @@ impl Document {
         }
     }
 
+    /// The filters and clip-paths defined so far (copies), for a box walk that
+    /// resolves a child's reference.
+    #[cfg(feature = "geometry-export")]
+    pub(crate) fn reference_definitions(&self) -> Vec<Element> {
+        match self.root.children.first() {
+            Some(Node::Element(defs)) if defs.name == "defs" => defs
+                .children
+                .iter()
+                .filter_map(|node| match node {
+                    Node::Element(element) if matches!(element.name(), "filter" | "clipPath") => {
+                        Some(element.clone())
+                    }
+                    _ => None,
+                })
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+
     /// Add a definition unless one with the same id is already there (the
     /// grain tiles that every face of one instruction shares, render engine 104).
     #[cfg(feature = "geometry-export")]

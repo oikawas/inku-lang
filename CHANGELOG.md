@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Drawing (render engine 105): the ink spread's filter region is now the mark's painted box grown by the halo's reach, cut to the paper region it had, instead of the whole paper for every mark. A work with many spread marks draws much faster in the vendored resvg. A mark whose box cannot be worked out keeps the old region. Reperformance of works with ink spread changes in SVG text; saved SVGs do not.
+
 - macOS and iPhone: fixed several rough edges. iPhone and iPad refuse a layer-replay GIF or APNG export above 150 million pixels in total (about 600 MB) with the existing "too large" message instead of risking the system ending the app; macOS keeps its limit. Export settings no longer show macOS wording on iPhone and iPad. The unread words table shows frequency, last record and contexts on iPhone. The demo statistics text can be selected while the demo is idle or ended. Leaving the lineage tab for a minute stops it from reloading behind the work tab. Continued drawing in the background reports completion once, and a run that starts after the app has left is no longer stopped 25 seconds later. The default ChatGPT model for drawing on iPhone falls back to the catalog when the preferred one is gone. A v1 export refused on DDL import now says "This export uses an old format. Export it again as v2." as the Web does.
 
 - macOS and iPhone: reduced the work behind several screens (redrawing composition figures, typing a model memo, calculation while zooming the canvas, redrawing on hovering a Saijiki word, the model picker and settings reopening, the generation information, and the duplicate check before an export). Looks and operations are unchanged.

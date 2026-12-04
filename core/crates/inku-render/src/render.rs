@@ -726,7 +726,15 @@ fn paint_object_body(
             } else {
                 mark
             };
-            let mark = crate::ink_spread::wrap(mark, instruction, context);
+            let mark = crate::ink_spread::wrap(
+                mark,
+                instruction,
+                context,
+                &[
+                    material_definitions.as_slice(),
+                    surface_definitions.as_slice(),
+                ],
+            );
             allowance.spend(
                 std::iter::once(&mark)
                     .chain(&material_definitions[definitions_start.0..])
@@ -1414,7 +1422,15 @@ fn render_attempt(
             let mut mark = if closed_arc_pair_spread_marks.contains(&performed_index) {
                 mark
             } else {
-                crate::ink_spread::wrap(mark, single, context)
+                crate::ink_spread::wrap(
+                    mark,
+                    single,
+                    context,
+                    &[
+                        material_definitions.as_slice(),
+                        surface_definitions.as_slice(),
+                    ],
+                )
             };
             allowance.spend(
                 std::iter::once(&mark)

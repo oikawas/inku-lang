@@ -75,6 +75,9 @@ fn closed_arc_pair_gets_one_outer_spread_and_absent_field_adds_nothing() {
     );
     assert!(spread.contains("class=\"closed-arc-pair-fill-v1\""));
     assert_eq!(spread.matches("class=\"ink-spread-v1\"").count(), 1);
+    // The pair fill's own filter is defined elsewhere, and still bounds it.
+    let [x, y, width, height] = first_filter_region(&spread);
+    assert!(x > -12.0 && y > -12.0 && x + width < 1012.0 && y + height < 1012.0);
 
     let legacy = render_svg(
         r#"{"instructions":[{"primitive":"line","from":[0.1,0.5],
@@ -97,4 +100,36 @@ fn compat_keeps_the_mark_and_reports_omitted_ink_spread() {
     assert!(svg.contains("<path"));
     assert!(!svg.contains("<filter"));
     assert!(!svg.contains("ink-spread"));
+}
+
+fn first_filter_region(svg: &str) -> [f64; 4] {
+    let start = svg
+        .find("<filter id=\"ink-spread-")
+        .expect("a spread filter");
+    let tag = &svg[start..svg[start..].find('>').unwrap() + start];
+    let read = |name: &str| -> f64 {
+        let key = format!(" {name}=\"");
+        let from = tag.find(&key).unwrap() + key.len();
+        tag[from..from + tag[from..].find('"').unwrap()]
+            .parse()
+            .unwrap()
+    };
+    [read("x"), read("y"), read("width"), read("height")]
+}
+
+#[test]
+fn spread_region_is_cut_to_the_mark_inside_the_paper_region() {
+    let svg = render_svg(
+        r#"{"version":"0.12.0","instructions":[
+          {"primitive":"circle","center":[0.5,0.5],"radius":0.1,
+           "filled":true,"ink_spread":"bleed"}
+        ]}"#,
+    );
+    let [x, y, width, height] = first_filter_region(&svg);
+    // The paper region of a 1000 unit canvas is -12 .. 1012.
+    assert!(x > -12.0 && y > -12.0, "{x} {y}");
+    assert!(x + width < 1012.0 && y + height < 1012.0);
+    // It still holds the circle (400 .. 600) and the halo's 9 unit reach.
+    assert!(x <= 400.0 - 9.0 && y <= 400.0 - 9.0);
+    assert!(x + width >= 600.0 + 9.0 && y + height >= 600.0 + 9.0);
 }

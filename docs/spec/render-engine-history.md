@@ -171,7 +171,7 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `104` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `render_engine_version` | the drawing engine | `105` | **the same Score and seed perform differently, or the performable vocabulary grows** |
 | `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `79` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
 | `ddl_version` | the DDL language itself (grammar, keywords) | `31` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
 | Score `version` | the JSON Score schema | `0.24.0` | the schema's structure changes |
@@ -454,6 +454,10 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 105 — ink spread region (I-733)
+
+The ink spread's filter was laid over the whole paper for every mark, so a work with many spread marks drew slowly in the vendored resvg (35 s for one work with 80). The region is now the mark's painted box grown by the halo's reach, cut to the old region; a mark whose box cannot be worked out keeps the old region. The picture does not change beyond rounding at the region's edge. Redraws of works with ink spread change in their SVG text; saved SVGs do not. See [SPEC.md](../../SPEC.md).
 
 ## engine 104 — Grain, stipple and aquatint
 

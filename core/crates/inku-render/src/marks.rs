@@ -850,10 +850,20 @@ pub(crate) fn render_closed_arc_pair_fill(
     let mut material = accepted_fills::closed_contour_group(follower, follower_context);
     material.push(fill);
     group.push(material);
+    // The group's filter is defined by the caller, after this returns; the
+    // spread's region reads it, so it is made here for that read only.
+    let held = if follower.ink_spread == Some(crate::types::InkSpread::Bleed)
+        && let Ok(geometry) = MarkGeometry::of(follower)
+    {
+        accepted_fills::closed_contour_definitions(follower, geometry, follower_context)
+    } else {
+        Vec::new()
+    };
     Ok(Some(crate::ink_spread::wrap(
         group,
         follower,
         follower_context,
+        &[held.as_slice()],
     )))
 }
 

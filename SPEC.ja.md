@@ -145,7 +145,7 @@ PNGは正本SVGを写す派生出力であり、縮小してもSVGの材質・�
 
 キャンバス形式は語彙でもpluginでもなく、shared core の `inku.canvas-format-registry.v1` が所有する resolved host option である。11形式は `square` / `golden` / `a4` / `b4` / `pillar` / `oban` / `wide` / `byobu` / `vertical` / `sd_monitor` / `hd_monitor` とし、形式の ID は visible DDL やmacro定義へ書かない。形式は描く紙であり、DDL が書くのは、その DDL を組んだ比の宣言「画面比W:H。」である（§19、DDL 26）。
 
-歳時記 v4（DDL 31、DDL engine 79）の受理行列は `inku.work-plan-capabilities.v3` で、型で描くの詰まり方は `density` 欄に入る。Score 0.24.0・render engine 104 は変わらない。Macro の意味の参照の類の名は v3 の `ratio`・`variation`・`underlayer` を保ち、作者と読み手に見える類だけを移す。
+歳時記 v4（DDL 31、DDL engine 79）の受理行列は `inku.work-plan-capabilities.v3` で、型で描くの詰まり方は `density` 欄に入る。Score 0.24.0・render engine 105 は変わらない。Macro の意味の参照の類の名は v3 の `ratio`・`variation`・`underlayer` を保ち、作者と読み手に見える類だけを移す。
 
 線・弧・自由線に書いた点描・平行線・交差線・メゾチントは、診断を出してその語を外す。Score に残さず、型で描くの受理行列からも外す。線・自由線の「塗り」、デジタルの線・輪郭のさばき・面の語・線の種類、点に書いた揺れの語も、診断を出してその語だけを外す。点は描く。弧と閉じた形に書いた破線・点線は全ての道具で `unsupported_continuity_without_line` を出してその語だけを外し、線・自由線は今のまま。
 
@@ -1916,7 +1916,7 @@ Saijiki（歳時記）に「ゆらぎ（movements）」カテゴリを追加す�
 | 質 | 揺れる、波打つ |
 | 広がり（歳時記上は「さばき」） | にじみ |
 
-`にじみ`は歳時記 v4 では「さばき（handling）」に置かれ、内部・Macro の `variation` カテゴリで `spread` 次元（`ink_spread:"bleed"`）として独立に届ける。DisplayとEditableでは輪郭と面の痕を合わせてから適用する。Compatでは痕を残してにじみを省き、`texture_degraded`に記録する。Wave / Perlinや点描surfaceと併用できるが、単独でPerlinを補わず、強度語を増やさない通常の広がりに留める。v1の`滲む` / `blurring`は、歳時記 v2 の移行でこの語へ書き換え、v2は読まない。
+`にじみ`は歳時記 v4 では「さばき（handling）」に置かれ、内部・Macro の `variation` カテゴリで `spread` 次元（`ink_spread:"bleed"`）として独立に届ける。DisplayとEditableでは輪郭と面の痕を合わせてから適用する。filterの範囲は、紙の四方に12単位を足した広さを、痕の描かれる箱（線の太さ・子のfilterの範囲・user spaceのclip-pathを含む）に滲みの届く距離（1000単位の画面で9単位と少しの余り）を足した広さで切ったもの（render engine 105）で、箱が求められない痕は紙の広さのままにする。Compatでは痕を残してにじみを省き、`texture_degraded`に記録する。Wave / Perlinや点描surfaceと併用できるが、単独でPerlinを補わず、強度語を増やさない通常の広がりに留める。v1の`滲む` / `blurring`は、歳時記 v2 の移行でこの語へ書き換え、v2は読まない。
 
 **英語版「movements」:**
 
@@ -2178,7 +2178,7 @@ v2.3.0 で閉図形の塗りを領域 fill から**素材の筆致で内側を�
 
 rotring は領域 fill を維持し（`True` = ベタ塗り / `False` = 輪郭のみ）、走査線 3 本未満の微小図形は領域 fill に縮退する。`surface` 指定時は素材塗りを出さない（塗り = 素材の既定の埋め方、`surface` = 明示的な版表現）。
 
-**（render engine 90 当時の記録。現行の render engine 104 では §13.5 のとおり `feTurbulence` 方式へ差し替え済みで、SVG profile は `live` を含む 4 つである）** `surface.texture="grain"` は当時、道具文法で作った粒を面の外接矩形（粒の届く距離だけ広げた）と同じ大きさの1枚の `<pattern>` tile に置き、閉輪郭そのものを carrier path として `fill` から参照していた（それまでは一辺0.08単位の固定tileを繰り返し、その周期が格子に見えた）。tileは繰り返さない。粒の論理数は、density と、固定tileの時と同じ面積あたりの数（一辺0.08単位に既定で3）と、面の大きさで決まる。粒の形は面ごとに12個をdefsに作り、`<use>` で回して置く。`filter`・`clipPath` は加えなかったため、当時の3つのSVG profile は同じ grain 構造を出した。
+**（render engine 90 当時の記録。現行の render engine 105 では §13.5 のとおり `feTurbulence` 方式へ差し替え済みで、SVG profile は `live` を含む 4 つである）** `surface.texture="grain"` は当時、道具文法で作った粒を面の外接矩形（粒の届く距離だけ広げた）と同じ大きさの1枚の `<pattern>` tile に置き、閉輪郭そのものを carrier path として `fill` から参照していた（それまでは一辺0.08単位の固定tileを繰り返し、その周期が格子に見えた）。tileは繰り返さない。粒の論理数は、density と、固定tileの時と同じ面積あたりの数（一辺0.08単位に既定で3）と、面の大きさで決まる。粒の形は面ごとに12個をdefsに作り、`<use>` で回して置く。`filter`・`clipPath` は加えなかったため、当時の3つのSVG profile は同じ grain 構造を出した。
 
 **⚠ v2.13.20（ddl engine 18）で 1 つ例外ができた** —— `surface.texture="solid"` は「素材の既定の埋め方」そのものを言う値なので、**版表現の層ではなく塗りの層へ行く**。おもての質 9 語がすべて `surface.texture` の値になり、塗りだけが `filled` へ行く非対称が消えた（`filled` は残り、coerce の枝が `solid` と `filled=true` を両方向に導出する）。あわせて surface の hatch / crosshatch を幾何直線から筆致の帯（`class="surface-stroke-v1"`）へ差し替え（中心線・角度・間隔・本数は不変、rotring は幾何直線のまま）、演奏されない variation を seed key から除外して不活性な variation の有無で演奏バイトが変わらないようにした（primitive 別の不活性判定。cloudform は輪郭生成器が quality / amplitude / frequency を常に消費するため不活性なのは dimensions のみ）。同一 Score + 同一 seed の演奏結果が変わるため render engine version を 9 へ更新した。
 

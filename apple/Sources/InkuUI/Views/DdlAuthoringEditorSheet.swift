@@ -84,6 +84,7 @@ struct DdlAuthoringEditorSheet: View {
 struct NewDdlAuthoringSheet: View {
     @Bindable var model: AppModel
     var onPendingReview: () -> Void
+    @Environment(DDLImportController.self) private var importer
     @Environment(\.dismiss) private var dismiss
     @State private var draft = ""
     @State private var importedDocument: DDLPackageImport?
@@ -110,19 +111,18 @@ struct NewDdlAuthoringSheet: View {
                 HStack(spacing: 18) {
                     VStack(alignment: .leading, spacing: 5) {
                         Button(model.display.localized("DDLファイルを読み込む…"), systemImage: "doc.badge.arrow.up") { showImport = true }
-                        if let importedDocument, !importedDocument.names.isEmpty {
-                            Text(model.display.localized("この新しい作品に定義を持ち込みます: ") + importedDocument.names.joined(separator: ", "))
-                                .inkuFont(12).textSelection(.enabled)
+                        let notice = importer.visibleMessage(app: model, imported: importedDocument)
+                        if !notice.isEmpty {
+                            Text(notice).inkuFont(12).foregroundStyle(.secondary).textSelection(.enabled)
                         }
-                        if let count = importedDocument?.migratedEdits {
-                            Text(model.display.webCopyFormat("ddlImportMigrated", "旧い歳時記から %@ 箇所を書き換えました。", count))
-                                .inkuFont(12).textSelection(.enabled)
+                        if let importError {
+                            Text(model.display.message(importError)).inkuFont(12).foregroundStyle(.red).textSelection(.enabled)
                         }
                     }
                 }.disabled(model.isBusy || importing)
             } actions: {
                 VStack(alignment: .trailing, spacing: 8) {
-                    if let error = importError ?? model.errorText {
+                    if let error = model.errorText {
                         Text(model.display.message(error)).inkuFont(12).foregroundStyle(.red).textSelection(.enabled)
                     }
                     HStack(spacing: 8) {

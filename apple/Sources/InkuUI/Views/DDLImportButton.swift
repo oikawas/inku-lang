@@ -118,14 +118,19 @@ final class DDLImportController {
         importedDocument = nil
     }
 
-    func visibleMessage(app model: AppModel) -> String {
-        guard let importedSource else { return message }
-        guard model.selectedWorkID == nil, !model.isPreview, model.inputMode == "ddl",
-              Set(model.importedMacroNames) == appliedNames else { return "" }
-        // Definitions remain active while editing this draft. A plain-DDL success is
-        // only useful while that imported source is still displayed.
-        guard !importedNames.isEmpty || model.ddlText == importedSource else { return "" }
-        return message
+    func visibleMessage(app model: AppModel, imported: DDLPackageImport?) -> String {
+        guard let imported else { return "" }
+        var parts: [String] = []
+        if !imported.names.isEmpty {
+            let names = imported.names.joined(separator: model.display.preferences.language == "ja" ? "、" : ", ")
+            let count = imported.names.count
+            parts.append(model.display.label("プラグイン定義 \(count) 件（\(names)）を読み込みました。この作品だけで使います。",
+                "Loaded \(count) plugin definition\(count == 1 ? "" : "s") (\(names)), used for this work only."))
+        }
+        if let count = imported.migratedEdits {
+            parts.append(model.display.webCopyFormat("ddlImportMigrated", "旧い歳時記から %@ 箇所を書き換えました。", count))
+        }
+        return parts.joined(separator: " ")
     }
 
     private struct ImportContext: Equatable {

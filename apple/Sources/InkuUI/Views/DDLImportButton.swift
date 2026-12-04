@@ -12,7 +12,7 @@ enum DDLImportErrorText {
         case "ddl_import_too_large": return display.localized("DDLファイルは4MiB以下で読み込んでください。")
         case "ddl_import_invalid_utf8": return display.localized("UTF-8のテキストファイルを選択してください。")
         case "ddl_export_without_ddl": return display.localized("このDDL packageには指示書がありません。")
-        case "ddl_export_requires_v2": return display.label("元の作品から v2 で書き出し直してください。", "Export the original work again in v2 format.")
+        case "ddl_export_requires_v2": return display.webCopy("ddlImportRequiresV2", "この書き出しは古い形式です。v2 で書き出し直してください。")
         case "ddl_export_too_many_plugins": return display.localized("持ち込めるプラグイン定義は64件までです。")
         case "ddl_export_invalid", "ddl_export_invalid_plugin", "imported_macro_catalog_incomplete", "edition_unknown", "migration_refused": return display.localized("プラグイン定義を確認できませんでした。元の作品からもう一度書き出してください。")
         case "authoring_busy", "ddl_import_busy_or_unavailable": return display.localized("描画の準備が完了してから読み込んでください。")

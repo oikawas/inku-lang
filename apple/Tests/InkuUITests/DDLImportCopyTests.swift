@@ -14,7 +14,10 @@ import InkuHost
                 XCTAssertFalse(message.isEmpty)
             }
         }
-        XCTAssertEqual(DDLImportErrorText.message(HostError("ddl_export_requires_v2"), display: display), "Export the original work again in v2 format.")
+        // Failure: the v1 export refusal says something other than the Web's sentence.
+        XCTAssertEqual(DDLImportErrorText.message(HostError("ddl_export_requires_v2"), display: display), "This export uses an old format. Export it again as v2.")
+        display.preferences.language = "ja"
+        XCTAssertEqual(DDLImportErrorText.message(HostError("ddl_export_requires_v2"), display: display), "この書き出しは古い形式です。v2 で書き出し直してください。")
     }
     func testMigratedCountUsesWebCopyAndEnglishSingular() {
         let display = DisplaySettings()

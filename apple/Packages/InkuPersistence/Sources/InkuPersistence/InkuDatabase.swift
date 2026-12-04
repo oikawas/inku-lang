@@ -1397,6 +1397,18 @@ public actor InkuDatabase {
         return try DatabaseQueue(path: url.path, configuration: configuration)
     }
 
+    /// The connection for the long background check. It must not be opened SQLITE_OPEN_READONLY: with the rollback
+    /// journal, a writer's BEGIN IMMEDIATE on another connection fails at once with SQLITE_IOERR_LOCK (extended 3850)
+    /// while such a connection holds a long read, instead of waiting in the busy handler. A normally opened connection
+    /// made query-only cannot write, and makes a writer wait up to its 5 second busy timeout.
+    private static func backgroundReader(at url: URL, busyTimeout: TimeInterval) throws -> DatabaseQueue {
+        var configuration = Configuration()
+        configuration.busyMode = .timeout(busyTimeout)
+        configuration.foreignKeysEnabled = true
+        configuration.prepareDatabase { db in try db.execute(sql: "PRAGMA query_only = ON") }
+        return try DatabaseQueue(path: url.path, configuration: configuration)
+    }
+
     private static func resourceSQL(_ name: String) throws -> String {
         guard let resource = Bundle.module.url(forResource: name, withExtension: "sql") else {
             throw PersistenceError.unknownSchema
@@ -1495,7 +1507,7 @@ public actor InkuDatabase {
     }
 
     private nonisolated static func verifyChunked(url: URL) async throws {
-        let reader = try readOnlyQueue(at: url, busyTimeout: 5)
+        let reader = try backgroundReader(at: url, busyTimeout: 5)
         defer { try? reader.close() }
         try await reader.read { try validateIntegrity($0) }
         for table in verifiedTables {

@@ -246,6 +246,40 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(olderAfterSecond, older)
     }
 
+    func testStartupMarksARecordThatNeedsTheSaijikiMigrationAndDoesNotReadItAgain() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-startup-old-saijiki-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let database = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
+        let transport = ImmediateProvider()
+        let host = PipelineHost(database: database, transport: transport, credentials: EmptyCredentials())
+        let generated = try await host.generate(fixture(.directDDL("place one red circle at center.")))
+        let loadedCurrent = try await database.loadExecution(id: generated.executionID)
+        let current = try XCTUnwrap(loadedCurrent)
+        var wrapper = try XCTUnwrap(JSONSerialization.jsonObject(with: current.snapshot) as? [String: Any])
+        let bytes = try XCTUnwrap(Data(base64Encoded: try XCTUnwrap(wrapper["snapshot"] as? String)))
+        var core = try ExactJSON(data: bytes)
+        core["document"]["saijiki"] = .string("inku.saijiki.v3")
+        wrapper["snapshot"] = core.data.base64EncodedString()
+        let old = try await database.compareAndSwapExecution(id: "old-saijiki", expectedRevision: nil,
+            snapshot: JSONSerialization.data(withJSONObject: wrapper))
+        // The core refuses this snapshot as invalid, and it cannot be cancelled.
+        XCTAssertThrowsError(try PipelineProjection.read(snapshot: core.data, facts: .object([
+            "svg_refusal": .bool(false), "saved_revision": .bool(false), "provider_failure": .bool(false)]))) { error in
+            XCTAssertEqual((error as? HostError)?.detail, "invalid/snapshot")
+        }
+        let before = try await database.uncheckedExecutions().map(\.id)
+        XCTAssertTrue(before.contains(old.id))
+        await host.cancelInterruptedExecutionsAtStartup()
+        let marked = try await database.uncheckedExecutions().map(\.id)
+        XCTAssertFalse(marked.contains(old.id), "a record the core refuses as an invalid snapshot is marked inspected")
+        let after = try await database.loadExecution(id: old.id)
+        XCTAssertEqual(after, old)
+        // The second start does not read it again: nothing is left to inspect.
+        await host.cancelInterruptedExecutionsAtStartup()
+        let again = try await database.uncheckedExecutions().map(\.id)
+        XCTAssertFalse(again.contains(old.id))
+    }
+
     private func interruptedSnapshot(at url: URL, description: String) async throws -> ExecutionSnapshot {
         let originalDB = try InkuDatabase(url: url)
         let transport = CancelledObservationProvider()

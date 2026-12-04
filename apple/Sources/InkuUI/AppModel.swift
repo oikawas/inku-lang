@@ -475,13 +475,6 @@ public final class AppModel {
                 try openDatabase(url)
             }.value
             self.database = database
-            // Startup checked the schema only. Every row is checked here on its own read-only connection in
-            // short reads, so drawing and saving are never held up. A finding is shown in the error field.
-            Task.detached(priority: .utility) { [weak self] in
-                do { try await InkuDatabase.verifyInBackground(url: url) }
-                catch is CancellationError { return }
-                catch { await self?.reportDatabaseVerificationFailure() }
-            }
             // A derived store: without it thumbnails are drawn and kept in memory, and nothing else stops.
             await thumbnails.connect(store: try? ThumbnailStore(url: ThumbnailStore.url(besideDatabase: url)), database: database)
             await thumbnails.synchronize()
@@ -500,7 +493,15 @@ public final class AppModel {
             self.managedTransport = routed
             let host = PipelineHost(database: database, transport: routed, credentials: credentials,
                                     svgLimitBytes: { try await store.svgLimitBytes() })
+            // The search for interrupted runs writes marks, so it finishes before the long background read starts.
             await host.cancelInterruptedExecutionsAtStartup()
+            // Startup checked the schema only. Every row is checked here on its own read-only connection in
+            // short reads, so drawing and saving are never held up. A finding is shown in the error field.
+            Task.detached(priority: .utility) { [weak self] in
+                do { try await InkuDatabase.verifyInBackground(url: url) }
+                catch is CancellationError { return }
+                catch { await self?.reportDatabaseVerificationFailure() }
+            }
             self.host = host
             self.settingsStore = store
             await refreshRoutingFacts()

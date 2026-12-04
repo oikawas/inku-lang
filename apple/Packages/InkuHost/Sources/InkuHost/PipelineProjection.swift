@@ -49,7 +49,10 @@ enum PipelineProjection {
                                          "host_facts": facts])
         let result = try ExactJSON(data: InkuCore.savedWork(request.data))
         guard result["outcome"].string == "ok", result["view"].object != nil,
-              result["next"].object != nil else { throw HostError("pipeline_view_failed") }
+              result["next"].object != nil else {
+            let detail = [result["code"].string, result["reason"].string].compactMap { $0 }.joined(separator: "/")
+            throw HostError("pipeline_view_failed", detail: detail.isEmpty ? nil : detail)
+        }
         return result
     }
 }

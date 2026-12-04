@@ -169,30 +169,52 @@ public actor PipelineHost {
     }
 
     /// Run before publishing the host. Cancel interrupted work from drawing logs not inspected yet, without resuming effects.
-    /// A log is marked inspected only after its check, at the revision that was read.
+    /// A log is marked inspected only after its check, at the revision that was read. A log the core refuses as an
+    /// invalid snapshot (one that still needs the Saijiki migration) cannot be cancelled, so it counts as inspected too.
     public func cancelInterruptedExecutionsAtStartup() async {
         let logger = Logger(subsystem: "app.inku", category: "drawing")
         let targets: [(id: String, revision: Int64)]
         do { targets = try await database.uncheckedExecutions() }
         catch {
-            logger.error("Could not list interrupted drawing executions at startup")
+            logger.error("Could not list drawing executions to inspect at startup: \(Self.describe(error))")
             return
         }
         for (id, _) in targets {
             if Task.isCancelled { return }
+            guard executions[id] == nil, executionUsers[id] == nil else { continue }
+            let record: ExecutionSnapshot
+            let interrupted: Bool
             do {
-                guard executions[id] == nil, executionUsers[id] == nil,
-                      let record = try await database.loadExecution(id: id) else { continue }
-                if try interruptedAtStartup(record) {
+                guard let loaded = try await database.loadExecution(id: id) else { continue }
+                record = loaded
+            } catch {
+                logger.error("Could not read a drawing execution at startup: \(Self.describe(error))")
+                continue
+            }
+            do { interrupted = try interruptedAtStartup(record) }
+            catch let error as HostError where error.code == "pipeline_view_failed" && error.detail == "invalid/snapshot" {
+                interrupted = false
+            } catch {
+                logger.error("Could not inspect a drawing execution at startup: \(Self.describe(error))")
+                continue
+            }
+            if interrupted {
+                do {
                     // Cancelling moves the revision, so the cancelled state is inspected once at the next start.
                     _ = try await cancel(executionID: id)
-                } else {
-                    try await database.markExecutionChecked(id: id, revision: record.revision)
+                } catch {
+                    logger.error("Could not cancel an interrupted drawing execution at startup: \(Self.describe(error))")
                 }
-            } catch {
-                logger.error("Could not cancel interrupted drawing execution at startup")
+            } else {
+                do { try await database.markExecutionChecked(id: id, revision: record.revision) }
+                catch { logger.error("Could not mark a drawing execution as inspected at startup: \(Self.describe(error))") }
             }
         }
+    }
+
+    private static func describe(_ error: Error) -> String {
+        if let host = error as? HostError { return "HostError code=\(host.code)" + (host.detail.map { " detail=\($0)" } ?? "") }
+        return String(describing: type(of: error)) + ": " + String(describing: error)
     }
 
     private func interruptedAtStartup(_ record: ExecutionSnapshot) throws -> Bool {

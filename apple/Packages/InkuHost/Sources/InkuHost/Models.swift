@@ -9,7 +9,10 @@ import InkuCore
 public struct HostError: Error, LocalizedError, Sendable, Equatable {
     public let code: String
     public let svgLimitMiB: Int?
-    public init(_ code: String, svgLimitMiB: Int? = nil) { self.code = code; self.svgLimitMiB = svgLimitMiB }
+    /// The core's refusal as `code/reason` when the host could only report a generic code. Not part of equality.
+    public let detail: String?
+    public init(_ code: String, svgLimitMiB: Int? = nil, detail: String? = nil) { self.code = code; self.svgLimitMiB = svgLimitMiB; self.detail = detail }
+    public static func == (lhs: HostError, rhs: HostError) -> Bool { lhs.code == rhs.code && lhs.svgLimitMiB == rhs.svgLimitMiB }
     public var errorDescription: String? {
         if code == "saijiki_migration_required" {
             return "この作品は旧い歳時記の語で保存されていて、移行が済むまで開けません。"

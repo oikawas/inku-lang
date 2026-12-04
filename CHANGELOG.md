@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Shared core: added the part `sign_in_auth_failure_scope`, which answers whether a drawing failure also belongs in the connection's own status. It answers true only for the same registration whose generation is unchanged, or one higher because the run moved it to reauthentication required; a usage limit does not change the generation. The run's own screen always shows the failure. Android and the Apple apps will switch to it in following changes.
-
 - macOS and iPhone: the batch progress row gains the Web's "Est. left" and "Est. end" tiles (shown once the average time of a work is known; the end time is in the device's time zone, with the date in front when it falls on another day). The library's "by description" gains the Web's order switch (form, model, timeline): the model columns are headed with the provider and model on two lines (the full name as a tooltip), columns are 160 wide, a form the names table does not know gets its own column before "no record", and the chosen order is remembered. On macOS and iPad the lineage tab gains the work tab's round generation-information button, which opens the same drawer; iPhone already has it in the work menu.
 - Android: the ChatGPT status shown while drawing now uses the same wording as macOS, iPhone and the Web (it comes from the shared core), and a failure shows as one line instead of the status and the failure side by side. For example, a registration moved to another host reads "The receiving host renews this account." and one without plan permission reads "Connected. Plan usage needs your permission.".
 - Android: whether the model selection button can be pressed while drawing is now decided by the shared core's answer, as on the other hosts. The behavior changes only for a registration with a broken generation that has reached its usage limit: the button can now be pressed, and sending is refused.
@@ -950,6 +948,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.478 (2026-12-04 / Build 1554)
+
+- Shared core: added the part `sign_in_auth_failure_scope`, which answers whether a drawing failure also belongs in the connection's own status. It answers true only for the same registration whose generation is unchanged, or one higher because the run moved it to reauthentication required; a usage limit does not change the generation. The run's own screen always shows the failure. Android and the Apple apps will switch to it in following changes.
 
 ## v2.15.477 (2026-12-04 / Build 1553)
 

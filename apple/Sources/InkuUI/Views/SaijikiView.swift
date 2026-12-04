@@ -8,7 +8,7 @@ public struct SaijikiView: View {
     @Environment(\.inkuPhoneLayout) private var phone
     private let inline: Bool
     private let onClose: (() -> Void)?
-    @State private var selection: Selection?
+    @State private var pick = SaijikiPick()
     @FocusState private var focusedSelection: Selection?
 
     public init(model: AppModel, onInsertWord: ((String) -> Void)? = nil, wordLanguage: String? = nil, inline: Bool = false,
@@ -25,7 +25,7 @@ public struct SaijikiView: View {
             if inline { inlineBody } else { fullBody }
         }
         .onChange(of: focusedSelection) { _, value in
-            if let value { selection = value }
+            if let value { pick.selection = value }
         }
     }
 
@@ -53,8 +53,12 @@ public struct SaijikiView: View {
 
     /// The drawer keeps the paper example above its vocabulary; the editor retains its own layout.
     private var drawerPreview: some View {
+        SaijikiSelectionReader(pick: pick) { selection in drawerPreview(for: selection) }
+    }
+
+    private func drawerPreview(for selection: Selection?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let preview = selectedPreview {
+            if let preview = preview(for: selection) {
                 SaijikiPreviewView(svg: preview.svg, imageURL: preview.imageURL, imageData: preview.imageData, renderer: model.renderer)
                     .frame(height: 92).inkuFixedWidth(216).frame(maxWidth: .infinity).id(preview.id)
                 Text(preview.title).inkuFont(13, weight: .semibold)
@@ -64,7 +68,7 @@ public struct SaijikiView: View {
                         .inkuFont(10).foregroundStyle(.secondary)
                 }
                 if !preview.insertable {
-                    Text(referenceOnlyHint)
+                    Text(referenceOnlyHint(selection))
                         .inkuFont(10).foregroundStyle(.secondary)
                 }
             } else {
@@ -219,30 +223,21 @@ public struct SaijikiView: View {
         }
     }
 
+    /// A chip reads the selection itself, so hovering a word redraws the chips and the preview but not this whole screen.
     private func wordChip(_ title: String, selection value: Selection) -> some View {
-        Button {
-            selection = value
-            insertSelection(value)
-        } label: {
-            Text(title).inkuFont(inline ? 12 : 13).multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, inline ? 5 : 8).padding(.vertical, inline ? 3 : 5)
-                .background(.quaternary.opacity(selection == value ? 0.5 : 0.2), in: RoundedRectangle(cornerRadius: 5))
-                .overlay(RoundedRectangle(cornerRadius: 5)
-                    .stroke(selection == value ? Color.accentColor : Color.secondary.opacity(0.3)))
-        }
-        .buttonStyle(.plain)
-        .focused($focusedSelection, equals: value)
-        .onHover { hovering in if hovering { selection = value } }
-        .inkuTooltip(model.display.tooltipValue(hint))
-        .accessibilityAddTraits(selection == value ? .isSelected : [])
+        SaijikiWordChip(title: title, value: value, inline: inline, pick: pick, focus: $focusedSelection,
+                        tooltip: model.display.tooltipValue(hint)) { insertSelection(value) }
     }
 
     private var previewPane: some View {
+        SaijikiSelectionReader(pick: pick) { selection in previewPane(for: selection) }
+    }
+
+    private func previewPane(for selection: Selection?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    if let preview = selectedPreview {
+                    if let preview = preview(for: selection) {
                         SaijikiPreviewView(svg: preview.svg, imageURL: preview.imageURL, imageData: preview.imageData, renderer: model.renderer)
                             .frame(maxWidth: .infinity).frame(height: 92).id(preview.id)
                         Text(preview.title).inkuFont(14, weight: .semibold)
@@ -257,7 +252,7 @@ public struct SaijikiView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         if !preview.insertable {
-                            Text(referenceOnlyHint)
+                            Text(referenceOnlyHint(selection))
                                 .inkuFont(12).foregroundStyle(.secondary)
                         }
                     } else {
@@ -272,8 +267,6 @@ public struct SaijikiView: View {
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(.quaternary))
     }
 
-    private var selectedPreview: Preview? { preview(for: selection) }
-
     func insertSelection(_ value: Selection) {
         guard let onInsertWord, let preview = preview(for: value), preview.insertable, !model.isBusy else { return }
         onInsertWord(preview.title)
@@ -282,7 +275,7 @@ public struct SaijikiView: View {
     private func preview(for selection: Selection?) -> Preview? {
         switch selection {
         case .builtin(let id):
-            guard let word = model.saijiki.lazy.flatMap(\.words).first(where: { $0.id == id }) else { return nil }
+            guard let word = model.saijikiWordsByID[id] else { return nil }
             return Preview(id: id, title: name(word),
                 effect: word.effect(language: uiLanguage),
                 example: word.preview?.example(language: offeredLanguage) ?? "", svg: word.preview?.svg,
@@ -305,7 +298,7 @@ public struct SaijikiView: View {
     private func name(_ word: SaijikiWord) -> String {
         offeredLanguage == "ja" ? word.japanese : word.english ?? word.japanese
     }
-    private var referenceOnlyHint: String {
+    private func referenceOnlyHint(_ selection: Selection?) -> String {
         if case .builtin("ji:画面比") = selection {
             return model.display.localized("画面比の宣言は、比の数を添えてDDLの先頭に書きます。")
         }
@@ -357,5 +350,47 @@ private struct SaijikiFlowLayout: Layout {
             x += size.width + spacing; rowHeight = max(rowHeight, size.height)
         }
         return (CGSize(width: width, height: y + rowHeight), sizes, positions)
+    }
+}
+
+/// The hovered or chosen word, kept outside the screen's own state: only the chips and the preview read it.
+@MainActor @Observable final class SaijikiPick {
+    var selection: SaijikiView.Selection?
+}
+
+/// Reads the selection in its own body, so a change redraws only the preview it wraps.
+private struct SaijikiSelectionReader<Content: View>: View {
+    let pick: SaijikiPick
+    let content: (SaijikiView.Selection?) -> Content
+    var body: some View { content(pick.selection) }
+}
+
+private struct SaijikiWordChip: View {
+    let title: String
+    let value: SaijikiView.Selection
+    let inline: Bool
+    let pick: SaijikiPick
+    let focus: FocusState<SaijikiView.Selection?>.Binding
+    let tooltip: String
+    let insert: () -> Void
+
+    var body: some View {
+        let selected = pick.selection == value
+        Button {
+            pick.selection = value
+            insert()
+        } label: {
+            Text(title).inkuFont(inline ? 12 : 13).multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, inline ? 5 : 8).padding(.vertical, inline ? 3 : 5)
+                .background(.quaternary.opacity(selected ? 0.5 : 0.2), in: RoundedRectangle(cornerRadius: 5))
+                .overlay(RoundedRectangle(cornerRadius: 5)
+                    .stroke(selected ? Color.accentColor : Color.secondary.opacity(0.3)))
+        }
+        .buttonStyle(.plain)
+        .focused(focus, equals: value)
+        .onHover { hovering in if hovering, pick.selection != value { pick.selection = value } }
+        .inkuTooltip(tooltip)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

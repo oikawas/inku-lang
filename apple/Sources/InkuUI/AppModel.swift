@@ -205,8 +205,13 @@ public final class AppModel {
     public private(set) var catalogs: [ColorCatalogOption] = []
     public private(set) var canvases: [CanvasOption] = []
     public private(set) var saijiki: [SaijikiCategory] = [] {
-        didSet { saijikiRevision &+= 1; ddlHighlighter = DdlHighlighter(saijiki: saijiki); completionCache = nil }
+        didSet {
+            saijikiRevision &+= 1; ddlHighlighter = DdlHighlighter(saijiki: saijiki); completionCache = nil
+            saijikiWordsByID = Dictionary(saijiki.flatMap(\.words).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        }
     }
+    /// Every built-in word by id (the first of equal ids), built when the vocabulary changes.
+    @ObservationIgnored private(set) var saijikiWordsByID: [String: SaijikiWord] = [:]
     public private(set) var pluginWords: [PluginWord] = [] { didSet { completionCache = nil } }
     private(set) var saijikiRevision = 0
     @ObservationIgnored private(set) var ddlHighlighter = DdlHighlighter(saijiki: [])

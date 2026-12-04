@@ -168,21 +168,27 @@ public actor PipelineHost {
         return try await driver.cancel(progress: { _ in })
     }
 
-    /// Run before publishing the host. Cancel interrupted work from the most recent drawing logs without resuming effects.
+    /// Run before publishing the host. Cancel interrupted work from drawing logs not inspected yet, without resuming effects.
+    /// A log is marked inspected only after its check, at the revision that was read.
     public func cancelInterruptedExecutionsAtStartup() async {
         let logger = Logger(subsystem: "app.inku", category: "drawing")
-        let ids: [String]
-        do { ids = try await database.listExecutionIDs() }
+        let targets: [(id: String, revision: Int64)]
+        do { targets = try await database.uncheckedExecutions() }
         catch {
             logger.error("Could not list interrupted drawing executions at startup")
             return
         }
-        for id in ids {
+        for (id, _) in targets {
             if Task.isCancelled { return }
             do {
-                guard let record = try await database.loadExecution(id: id),
-                      try interruptedAtStartup(record), executions[id] == nil, executionUsers[id] == nil else { continue }
-                _ = try await cancel(executionID: id)
+                guard executions[id] == nil, executionUsers[id] == nil,
+                      let record = try await database.loadExecution(id: id) else { continue }
+                if try interruptedAtStartup(record) {
+                    // Cancelling moves the revision, so the cancelled state is inspected once at the next start.
+                    _ = try await cancel(executionID: id)
+                } else {
+                    try await database.markExecutionChecked(id: id, revision: record.revision)
+                }
             } catch {
                 logger.error("Could not cancel interrupted drawing execution at startup")
             }

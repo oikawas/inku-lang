@@ -213,7 +213,8 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         }
         let recent = try await database.compareAndSwapExecution(
             id: recentInterrupted.id, expectedRevision: nil, snapshot: recentInterrupted.snapshot)
-        // The two interrupted records straddle the drawing log’s 100-record cutoff.
+        // The older interrupted record stands for one the v16 migration already marked inspected (outside the newest 100).
+        try await database.markExecutionChecked(id: older.id, revision: older.revision)
         for index in 0..<(99 - unchanged.count) {
             _ = try await database.compareAndSwapExecution(id: "unrelated-\(index)", expectedRevision: nil, snapshot: Data("{}".utf8))
         }
@@ -232,6 +233,17 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         }
         let sends = await nextTransport.calls
         XCTAssertEqual(sends, 0)
+        // The pre-marked record is not read. The cancelled record moved on to a new revision, so it is read once more
+        // at the next start, found finished, and marked then. Records whose inspection failed stay unmarked.
+        let remaining = try await database.uncheckedExecutions().map(\.id)
+        XCTAssertFalse(remaining.contains(older.id))
+        XCTAssertTrue(remaining.contains(recent.id))
+        await next.cancelInterruptedExecutionsAtStartup()
+        let afterSecond = try await database.uncheckedExecutions().map(\.id)
+        XCTAssertFalse(afterSecond.contains(recent.id))
+        XCTAssertFalse(afterSecond.contains(older.id))
+        let olderAfterSecond = try await database.loadExecution(id: older.id)
+        XCTAssertEqual(olderAfterSecond, older)
     }
 
     private func interruptedSnapshot(at url: URL, description: String) async throws -> ExecutionSnapshot {

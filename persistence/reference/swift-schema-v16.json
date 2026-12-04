@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "contract_version": 2,
   "sql_source": "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql",
   "sql_migration_sources": [
@@ -17,9 +17,10 @@
     "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v12.sql",
     "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v13.sql",
     "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v14.sql",
-    "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v15.sql"
+    "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v15.sql",
+    "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v16.sql"
   ],
-  "sql_sha256": "99dc1645d265fd7956bca166254f60f7c91b01075f752e4417b45b1b771e4cfa",
+  "sql_sha256": "8dbb273b9a059e9796814632e022532763aa63724b7ebfaaaee7d2014589deca",
   "tables": {
     "auxiliary_colophons": {
       "columns": {
@@ -165,9 +166,22 @@
           "affinity": "INTEGER",
           "nullable": true,
           "primary_key": false
+        },
+        "checked_revision": {
+          "affinity": "INTEGER",
+          "nullable": true,
+          "primary_key": false
         }
       },
       "indices": [
+        {
+          "name": "index_execution_snapshots_unchecked",
+          "unique": false,
+          "columnNames": [
+            "id",
+            "revision"
+          ]
+        },
         {
           "name": "sqlite_autoindex_execution_snapshots_1",
           "unique": true,
@@ -176,7 +190,7 @@
           ]
         }
       ],
-      "create_sql": "CREATE TABLE execution_snapshots (\n    id TEXT PRIMARY KEY NOT NULL,\n    revision INTEGER NOT NULL CHECK (revision >= 0),\n    snapshot BLOB NOT NULL\n, updated_at INTEGER)"
+      "create_sql": "CREATE TABLE execution_snapshots (\n    id TEXT PRIMARY KEY NOT NULL,\n    revision INTEGER NOT NULL CHECK (revision >= 0),\n    snapshot BLOB NOT NULL\n, updated_at INTEGER, checked_revision INTEGER)"
     },
     "history": {
       "columns": {

@@ -27,7 +27,7 @@ public actor InkuDatabase {
         let version = try queue.read { try Int.fetchOne($0, sql: "PRAGMA data_version") ?? 0 }
         return (libraryWriteGeneration, version)
     }
-    public static let currentSchemaVersion = 15
+    public static let currentSchemaVersion = 16
     private static let vacuumMarker = "swift-v9-vacuum-complete"
     public nonisolated let url: URL
     private let migrationLimit: Int
@@ -186,6 +186,10 @@ public actor InkuDatabase {
             let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try encoder.encode(report).write(to: url, options: .atomic)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        }
+        if migrationLimit >= 16, try Int.fetchOne(db, sql: "PRAGMA user_version") == 15 {
+            try Self.validateSchema(db)
+            try db.execute(sql: Self.resourceSQL("migration-v16"))
         }
     }
 
@@ -968,6 +972,21 @@ public actor InkuDatabase {
         }
     }
 
+    /// Executions whose `revision` has not been inspected at startup yet, newest first. Only id and revision are read.
+    public func uncheckedExecutions() throws -> [(id: String, revision: Int64)] {
+        try queue.read { db in
+            try Row.fetchAll(db, sql: "SELECT id, revision FROM execution_snapshots WHERE checked_revision IS NOT revision ORDER BY rowid DESC")
+                .map { (id: $0["id"], revision: $0["revision"]) }
+        }
+    }
+
+    /// Records that `revision` was inspected. It writes nothing if the revision has moved on since it was read.
+    public func markExecutionChecked(id: String, revision: Int64) throws {
+        try queue.write { db in
+            try db.execute(sql: "UPDATE execution_snapshots SET checked_revision = ? WHERE id = ? AND revision = ?", arguments: [revision, id, revision])
+        }
+    }
+
     public enum KeepExecutionReason: Sendable, Equatable { case linked, busy, revisionMoved, tooRecent }
     public enum DiscardExecutionResult: Sendable, Equatable { case discarded, absent, kept(KeepExecutionReason) }
 
@@ -1005,7 +1024,7 @@ public actor InkuDatabase {
                 guard let updated: Int64 = row["updated_at"], updated < olderThan else { return .kept(.tooRecent) }
             }
             if hasBackup {
-                let differentSnapshot = try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT * FROM main.execution_snapshots WHERE id = ? EXCEPT SELECT * FROM cleanup_backup.execution_snapshots WHERE id = ?)", arguments: [id, id]) == true
+                let differentSnapshot = try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT id, revision, snapshot, updated_at FROM main.execution_snapshots WHERE id = ? EXCEPT SELECT id, revision, snapshot, updated_at FROM cleanup_backup.execution_snapshots WHERE id = ?)", arguments: [id, id]) == true
                 let differentEffects = try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT * FROM main.effect_acknowledgements WHERE execution_id = ? EXCEPT SELECT * FROM cleanup_backup.effect_acknowledgements WHERE execution_id = ?)", arguments: [id, id]) == true
                 if differentSnapshot || differentEffects { return .kept(.tooRecent) }
             }
@@ -1411,7 +1430,9 @@ public actor InkuDatabase {
         if version == 13 { return thirteenth }
         let fourteenth = thirteenth + "\n" + (try resourceSQL("migration-v14"))
         if version == 14 { return fourteenth }
-        return fourteenth + "\n" + (try resourceSQL("migration-v15"))
+        let fifteenth = fourteenth + "\n" + (try resourceSQL("migration-v15"))
+        if version == 15 { return fifteenth }
+        return fifteenth + "\n" + (try resourceSQL("migration-v16"))
     }
 
     private struct SchemaObject: Equatable {
@@ -1448,6 +1469,7 @@ public actor InkuDatabase {
         if version >= 13 { identifiers.append("swift-v13-saved-work-context") }
         if version >= 14 { identifiers.append("swift-v14-saved-context-bodies") }
         if version >= 15 { identifiers.append("swift-v15-draw-route-backfill") }
+        if version >= 16 { identifiers.append("swift-v16-execution-checked-revision") }
         guard try schemaObjects(in: db) == expectedObjects else { throw PersistenceError.unknownSchema }
         let actualIdentifiers = try String.fetchAll(db, sql: "SELECT identifier FROM schema_migrations ORDER BY identifier")
         let completedIdentifiers = (identifiers + [vacuumMarker]).sorted()

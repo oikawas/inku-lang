@@ -1,5 +1,9 @@
 # inku Swift Implementation Specification
 
+## 2026-12-04 DB v16 and the startup search for interrupted runs (step 5b)
+
+DB v16 adds `checked_revision` to `execution_snapshots` with a partial index `index_execution_snapshots_unchecked` (`WHERE checked_revision IS NOT revision`). The migration sets `checked_revision = revision` for every row except the newest 100 (by descending rowid). The startup search for interrupted runs reads only the rows whose mark differs from `revision`, and marks an inspected row with the revision it read (nothing is written if the revision has moved on). The mark is written only after the inspection; cancelling an interrupted run advances its revision, so it is read once more at the next start. `hasSavedWorks` and `executionHasSavedWork` look ids up by range, so they never pick up another run's works.
+
 ## 2026-12-03 DB v15 and shared tables (K9 A2)
 
 DB v15 fills `history.draw_route` with `read_and_draw` for works with an empty route whose saved context has a non-null top-level `description_ddl`, or a non-null object at `config.description_ddl` (the Server's `draw_route_backfill` rule); only that column is written and the migration report counts the works filled and skipped. The host no longer guesses the route from the context. The composition forms, the image upload limit and formats, the title and label UTF-16 spans, the drawing flow's step ids and the legacy model-reference split now come from the core; the editor's batch line index stays in Swift and a test compares it with `batch_line_positions`.
@@ -1374,7 +1378,7 @@ Restoring a saved execution is read-only and never automatically repeats an inte
 
 ### Storage, reading, and saved Score replay
 
-Storage semantics follow the [portable persistence contract](../persistence/README.md), [contract.json](../persistence/contract.json), and [logical projection v2](../persistence/reference/logical-projection-v2.sql). Swift has an independent physical schema, currently v14, built from the [bundled v1 SQL](Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql) and successive migrations; see also the [schema export](../persistence/reference/swift-schema-v14.json) and [record mapping](Packages/InkuPersistence/Sources/InkuPersistence/Records.swift). Its physical schema version is not interchangeable with the portable contract or other hosts' schema versions.
+Storage semantics follow the [portable persistence contract](../persistence/README.md), [contract.json](../persistence/contract.json), and [logical projection v2](../persistence/reference/logical-projection-v2.sql). Swift has an independent physical schema, currently v16, built from the [bundled v1 SQL](Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql) and successive migrations; see also the [schema export](../persistence/reference/swift-schema-v16.json) and [record mapping](Packages/InkuPersistence/Sources/InkuPersistence/Records.swift). Its physical schema version is not interchangeable with the portable contract or other hosts' schema versions.
 
 `ddl` is the only instruction body used for saving, display, editing, and replay. Optional `ddl_source_origin` records adoption of a legacy body; it is neither a second body nor authoring authority. NULL versus empty strings, unknown states/fallbacks and JSON fields, and original whitespace and line endings are preserved. When `source_text` is NULL, readers can display `input` without changing the stored value. Seeds are decimal TEXT; `at` is Unix epoch milliseconds.
 

@@ -53,7 +53,7 @@ struct DrawRouteBackfillTests {
         _ = try InkuDatabase(url: url)
         let raw = try DatabaseQueue(path: url.path)
         defer { try? raw.close() }
-        #expect(try await raw.read { try Int.fetchOne($0, sql: "PRAGMA user_version") } == 15)
+        #expect(try await raw.read { try Int.fetchOne($0, sql: "PRAGMA user_version") } == 16)
         #expect(try await raw.read { try String.fetchAll($0, sql: "SELECT identifier FROM schema_migrations WHERE identifier = 'swift-v15-draw-route-backfill'") }.count == 1)
         let routes = try await raw.read { db in
             Dictionary(uniqueKeysWithValues: try Row.fetchAll(db, sql: "SELECT id, draw_route FROM history").map { ($0["id"] as String, $0["draw_route"] as String?) })

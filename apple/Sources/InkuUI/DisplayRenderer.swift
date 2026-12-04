@@ -157,7 +157,7 @@ public final class DisplayRenderer: Sendable {
                 do {
                     guard Self.drawsWithSkia else { return continuation.finish() }
                     if cancelled.withLock({ $0 }) { throw CancellationError() }
-                    let hash = Array(SHA256.hash(data: Data(svg.utf8)))
+                    let hash = digest(of: svg)
                     if cancelled.withLock({ $0 }) { throw CancellationError() }
                     if let gpu {
                         let image = try gpu.window(svg: svg, digest: hash, region: region) { cancelled.withLock { $0 } }
@@ -184,6 +184,18 @@ public final class DisplayRenderer: Sendable {
                 }
             }
         }
+    }
+
+    private struct DigestMemo: Sendable { var svg = ""; var hash: [UInt8] = [] }
+    private let digestMemo = OSAllocatedUnfairLock(initialState: DigestMemo())
+
+    /// SHA-256 of the SVG, taken once per SVG: window requests of one work come in bursts while zooming.
+    /// The memo is keyed by the full text (equality, not a length), so another work never gets a stale hash.
+    func digest(of svg: String) -> [UInt8] {
+        if let kept = digestMemo.withLock({ $0.hash.isEmpty || $0.svg != svg ? nil : $0.hash }) { return kept }
+        let hash = Array(SHA256.hash(data: Data(svg.utf8)))
+        digestMemo.withLock { $0 = DigestMemo(svg: svg, hash: hash) }
+        return hash
     }
 
     public func diagnostics() -> Diagnostics { state.withLock { $0.diagnostics } }

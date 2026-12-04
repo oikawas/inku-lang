@@ -449,9 +449,6 @@
 "診断" = "Diagnostics";
 "DDLファイルを読み込む…" = "Import DDL file…";
 "DDLファイルを読み込む" = "Import DDL file";
-"DDLを読み込みました。" = "DDL imported.";
-"この新しい作品に定義を持ち込みます: %@" = "Definitions imported for this new work: %@";
-"読み込みを中止しました。" = "Import cancelled.";
 "DDLファイルは4MiB以下で読み込んでください。" = "Choose a DDL file no larger than 4 MiB.";
 "UTF-8のテキストファイルを選択してください。" = "Choose a UTF-8 text file.";
 "このDDL packageには指示書がありません。" = "This DDL package contains no DDL source.";
@@ -917,7 +914,6 @@
 "リセット" = "Reset";
 "もう一度保存" = "Save again";
 "値を変えるとすぐに保存します。記述と記述のバッチは次に「新規作成」を押すと反映されます。" = "Changes are saved right away. The description and description batch use them when you next press New.";
-"この新しい作品に定義を持ち込みます: " = "Definitions carried into this new work: ";
 "画像" = "Image";
 "カード" = "Card";
 "実行時間: %ld分" = "Duration: %ld minutes";

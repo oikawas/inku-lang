@@ -30,13 +30,9 @@ final class DDLImportController {
     private(set) var isCancelling = false
     /// The file dialog is open (`isReading` holds too); the reading status waits for the file.
     private(set) var isChoosing = false
-    private(set) var message = ""
     private(set) var importedDocument: DDLPackageImport?
     @ObservationIgnored private var operation: Task<Void, Never>?
     @ObservationIgnored private weak var openDialogs: InkuFileDialogs?
-    @ObservationIgnored private var importedSource: String?
-    @ObservationIgnored private var importedNames: [String] = []
-    @ObservationIgnored private var appliedNames: Set<String> = []
 
     /// The file dialog, then the same path as a drop. `isReading` holds from the dialog's opening, as the modal panel did.
     func read(app model: AppModel, dialogs: InkuFileDialogs, enabled: Bool = true, onImported: (@MainActor () -> Void)? = nil) {
@@ -81,19 +77,12 @@ final class DDLImportController {
                 guard context == ImportContext(app: model) else { throw HostError("ddl_import_context_changed") }
                 if onImported == nil { try model.applyDDLImport(imported) }
                 self.importedDocument = imported
-                self.importedSource = imported.source
-                self.importedNames = imported.names
-                self.appliedNames = Set(model.importedMacroNames)
-                self.message = imported.names.isEmpty ? "DDLを読み込みました。" : "この新しい作品に定義を持ち込みます: " + imported.names.joined(separator: ", ")
-                if let count = imported.migratedEdits {
-                    self.message += " " + model.display.webCopyFormat("ddlImportMigrated", "旧い歳時記から %@ 箇所を書き換えました。", count)
-                }
                 // Navigation guards include isReading; release it before the success callback.
                 self.isReading = false
                 onImported?()
-            } catch is CancellationError { self.message = "読み込みを中止しました。" }
+            } catch is CancellationError { }
             catch {
-                guard !Task.isCancelled else { self.message = "読み込みを中止しました。"; return }
+                guard !Task.isCancelled else { return }
                 model.errorText = DDLImportErrorText.message(error, display: model.display)
             }
         }
@@ -114,7 +103,6 @@ final class DDLImportController {
     }
 
     func clearMessage() {
-        message = ""; importedSource = nil; importedNames = []; appliedNames = []
         importedDocument = nil
     }
 

@@ -1,7 +1,8 @@
-"""One stopped-writer normalization of pre-0.10 saved Scores.
+"""One-time normalization of pre-0.10 saved Scores before API startup.
 
-Run once after taking a backup, before installing the direct-core Server.
-This module deliberately does not run on import.
+Server initialization calls this after its registered schema migrations and
+before accepting requests. The explicit CLI is also available for a stopped
+database after a backup; this module does not run merely on import.
 """
 from __future__ import annotations
 
@@ -49,7 +50,7 @@ def migrate(connection: sqlite3.Connection) -> dict:
         except (TypeError, ValueError):
             settings = None
         settings_limits = limits_from_settings(settings)
-        counts: Counter[str] = Counter()
+        counts: Counter[str] = Counter({"candidates": 0, "rewritten": 0, "refused": 0})
         refused = []
         rows = connection.execute("SELECT id,score,score_pre_coerce,render_limits,instruction_lang_resolved FROM history").fetchall()
         for row_id, raw, pre, stored_limits, lang in rows:

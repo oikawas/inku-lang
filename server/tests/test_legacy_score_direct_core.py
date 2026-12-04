@@ -67,3 +67,31 @@ def test_new_old_score_is_not_clamped_by_python_limits(author):
     assert response.status_code == 200, response.text
     assert response.json()["score"] == score
     assert response.json()["render_limits"]["represented_count_max"] == 60
+
+
+def test_legacy_endpoints_and_history_export_enforce_svg_byte_limit(author, monkeypatch):
+    from inku_server.api_core import rendering
+
+    headers, user = author
+    score = {"version": "0.1.0", "instructions": [
+        {"primitive": "circle", "center": [0.5, 0.5], "radius": 0.15, "weight": "silverpoint"}
+    ]}
+    saved = client.post("/api/history", headers=headers,
+                        json={"score": score, "input": "test", "at": 2, "save_artifacts": False})
+    assert saved.status_code == 200, saved.text
+    ident = saved.json()["id"]
+    try:
+        monkeypatch.setattr(rendering, "_generated_svg_limit_bytes", lambda: 64)
+        requests = [
+            ("post", "/api/render-svg", {"score": score}),
+            ("post", "/api/render-score", {"score": score, "input": "test"}),
+            ("post", "/api/history", {"score": score, "input": "test", "at": 3, "save_artifacts": False}),
+            ("get", f"/api/history/{ident}/svg?profile=editable", None),
+        ]
+        for method, path, body in requests:
+            response = client.request(method, path, headers=headers, json=body)
+            assert response.status_code == 422, (path, response.text)
+            assert response.json()["detail"]["code"] == "generated_svg_too_large"
+            assert response.json()["detail"]["limit_bytes"] == 64
+    finally:
+        db.delete_items(user["id"], [ident])

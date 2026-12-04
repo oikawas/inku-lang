@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from types import SimpleNamespace
 
 import pytest
 
@@ -97,3 +98,92 @@ def test_backfill_uses_each_rows_recorded_limits(tmp_path):
         counts = {row[0]: json.loads(row[1])["instructions"][0]["arrangement"]["count"]
                   for row in db.execute("SELECT id,score FROM history")}
         assert counts == {"low": 40, "high": 80}
+
+
+def test_database_without_legacy_scores_is_marked_done_with_zero_counts(tmp_path):
+    with sqlite3.connect(tmp_path / "modern.db") as db:
+        db.executescript("""
+            CREATE TABLE app_settings(key TEXT PRIMARY KEY, value TEXT, at INTEGER);
+            CREATE TABLE history(id TEXT PRIMARY KEY, score TEXT, score_pre_coerce TEXT,
+                render_limits TEXT, instruction_lang_resolved TEXT, svg TEXT);
+            INSERT INTO history VALUES('modern', '{"version":"0.10.0","instructions":[]}', NULL, NULL, 'ja', '<svg/>');
+        """)
+        assert migrate(db) == {"candidates": 0, "rewritten": 0, "refused": 0, "refusals": []}
+        assert migrate(db) == {"already_done": True}
+
+
+def test_init_db_completes_legacy_backfill_before_later_startup(monkeypatch):
+    from inku_server import db
+
+    order = []
+    monkeypatch.setattr(db, "ensure_current_schema", lambda **_: SimpleNamespace(
+        fts_enabled=True, mode="current"))
+    monkeypatch.setattr(db, "_backfill_legacy_scores", lambda: order.append("legacy"))
+    monkeypatch.setattr(db, "_backfill_draw_route", lambda: order.append("route"))
+    monkeypatch.setattr(db, "_refresh_planner_statistics", lambda: order.append("statistics"))
+    db.init_db()
+    assert order == ["legacy", "route", "statistics"]
+
+
+def test_failed_legacy_backfill_stops_init_before_other_startup(monkeypatch):
+    from inku_server import db
+
+    order = []
+    monkeypatch.setattr(db, "ensure_current_schema", lambda **_: SimpleNamespace(
+        fts_enabled=True, mode="current"))
+
+    def fail():
+        raise RuntimeError("backfill failed")
+
+    monkeypatch.setattr(db, "_backfill_legacy_scores", fail)
+    monkeypatch.setattr(db, "_backfill_draw_route", lambda: order.append("route"))
+    monkeypatch.setattr(db, "_refresh_planner_statistics", lambda: order.append("statistics"))
+    with pytest.raises(RuntimeError, match="backfill failed"):
+        db.init_db()
+    assert order == []
+
+
+def test_startup_backfill_runs_and_retries_only_if_not_marked(tmp_path, monkeypatch):
+    from sqlalchemy import create_engine
+    from inku_server import db
+
+    path = tmp_path / "startup.db"
+    with sqlite3.connect(path) as connection:
+        connection.executescript("""
+            CREATE TABLE app_settings(key TEXT PRIMARY KEY, value TEXT, at INTEGER);
+            CREATE TABLE history(id TEXT PRIMARY KEY, score TEXT, score_pre_coerce TEXT,
+                render_limits TEXT, instruction_lang_resolved TEXT, svg TEXT);
+            INSERT INTO history VALUES('old', '{"version":"0.1.0","instructions":[]}', NULL, NULL, 'ja', '<svg/>');
+        """)
+    engine = create_engine(f"sqlite:///{path}")
+    monkeypatch.setattr(db, "engine", engine)
+    try:
+        db._backfill_legacy_scores()
+        with sqlite3.connect(path) as connection:
+            before = connection.execute("SELECT * FROM history").fetchall()
+            report = json.loads(connection.execute("SELECT value FROM app_settings WHERE key=?", (DONE_SETTING,)).fetchone()[0])
+            assert report["rewritten"] == 1
+        db._backfill_legacy_scores()
+        with sqlite3.connect(path) as connection:
+            assert connection.execute("SELECT * FROM history").fetchall() == before
+    finally:
+        engine.dispose()
+
+
+def test_startup_backfill_propagates_migration_failure(tmp_path, monkeypatch):
+    from sqlalchemy import create_engine
+    from inku_server import db
+    from inku_server.persistence import legacy_score_backfill
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'failure.db'}")
+    monkeypatch.setattr(db, "engine", engine)
+
+    def fail(_connection):
+        raise RuntimeError("migration could not finish")
+
+    monkeypatch.setattr(legacy_score_backfill, "migrate", fail)
+    try:
+        with pytest.raises(RuntimeError, match="migration could not finish"):
+            db._backfill_legacy_scores()
+    finally:
+        engine.dispose()

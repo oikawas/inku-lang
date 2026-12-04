@@ -165,8 +165,32 @@ def init_db() -> None:
     if outcome.mode == "registered_upgrade":
         _logger.info("history normalization: works=%d nodes=%d; verified snapshot=%s",
                      outcome.normalized_works, outcome.normalized_nodes, outcome.snapshot.path if outcome.snapshot else None)
+    _backfill_legacy_scores()
     _backfill_draw_route()
     _refresh_planner_statistics()
+
+
+def _backfill_legacy_scores() -> None:
+    """Finish the one-time Score migration before the API accepts requests.
+
+    Unlike the optional draw-route backfill, failure must stop startup: the
+    old runtime normalizer is gone and an incomplete migration is not safe to
+    serve. The transaction and marker make retries and concurrent starts safe.
+    """
+    if engine.dialect.name != "sqlite":
+        raise RuntimeError("legacy Score migration requires the canonical SQLite database")
+    from .persistence import legacy_score_backfill
+
+    connection = engine.raw_connection()
+    try:
+        report = legacy_score_backfill.migrate(connection)
+        if not report.get("already_done"):
+            _logger.info("legacy Score backfill: %s", report)
+    except Exception:
+        _logger.exception("legacy Score backfill failed; Server startup is stopped")
+        raise
+    finally:
+        connection.close()
 
 
 def _backfill_draw_route() -> None:

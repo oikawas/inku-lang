@@ -1,5 +1,9 @@
 # inku Swift 実装仕様
 
+## 2026-12-04 バッチの予測・記述ごとの並び・系譜の生成情報ボタン（吹き出しの照合 段 2）
+
+Web にあって Swift に無かった 3 機能を、Web の規則を Swift に写して足した（Web は今の TypeScript のまま。core・Web・Server は変えない）。バッチのタイルに「残りの予測」「終了の予測」を足した（`BatchProgressCopy.forecast`・`remainingMinutes`・`endClock`。元は `features/batch/elapsed.ts`）。保存された作品の平均があり今の行が 1 以上の時に出て、1 秒ごとに更新する。残りは、今の 1 枚の後の枚数 × 平均に、今の 1 枚の平均の残りを足した値（平均を超えたら 0）で、分は切り上げ、終了は端末の時区の H:mm、日が違えば先頭に M/D を付ける。ライブラリの「記述ごと」に並べ方の切り替え（構図・モデル・時系列。`DescriptionOrder`・`DescriptionColumns`。元は `features/library/description-columns.ts`）を足した。形は「まとめ方」と同じ（Mac・iPad はセグメント、iPhone はヘッダーのメニューの Picker）で、「記述ごと」の時だけ出し、選んだ並べ方は表示設定の `libraryDescriptionOrder` に `libraryGrouping` と並べて覚える（既定と未知の値は構図）。今の 3 つの違いは Web に揃えた：名前の表に無い型は別の列（文字の昇順、「記録なし」の前）、列幅 160、列の見出しに型の図。モデルの列の見出しは `ModelNaming` の表示名を `modelHeadParts` で提供元とモデルの 2 行にし、吹き出しに完全な名を出す。iPhone の連続表示の順（`visibleIDs`）は選んだ並べ方に従う。Mac・iPad の系譜のタブに、作品のタブと同じ丸い「生成情報」ボタンを出し（右から 178、下から 14。系譜は下に 64pt の余白を空ける）、作品のタブのボタンと同じ処理を呼ぶ。iPhone は「作品の操作」のメニューに「生成情報」が既にあり、toolbar はタブに依らない。吹き出しの表は 201 行で、一致 188、除外 13（残りの 3 は段 3 の作品名）。試験：`BatchProgressCopyTests`（`elapsed.test.ts` の予測の事例）、`DescriptionColumnsTests`（`history-manager-description-mode.test.ts` の並びの事例）。
+
 ## 2026-12-04 吹き出しの対応表（tooltips-parity 段 1）
 
 照合は、部品のタグの引数である `title=`（直前の `<` の次が大文字、例 `<WorkTitleLine title=...>`）を数えない。`apple/scripts/list-web-tooltips.py` も同じ規則にした。Web の対応先が吹き出しでなく `<a>` の本文だった行（`InputPanel.svelte:301`）は表から消した。部品はあって吹き出しが無かった 4 か所に吹き出しを足した：構図のチップ「型」「主の法則」（目標側・候補側。比べる相手があれば相手の値を添える）、止まった「構図と法則を変える」ボタン（編集した DDL の作品の時だけ理由を出す。Web と同じ）、構図の画面のモデル名（全文）。表は Web の 201 か所に対して 201 行で、一致 181、除外 20。除外のうち 10 は Web にあってアプリにまだ無い機能で、移す段を理由に書いた。「記述ごと」タブの吹き出しの文は Web の `tooltipHistoryDescriptionGrouped` に揃えた。

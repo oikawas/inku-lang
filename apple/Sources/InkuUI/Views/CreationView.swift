@@ -1529,6 +1529,15 @@ struct CreationView: View {
         .overlay(alignment: .topTrailing) {
             if ui.generationInfoOpen, inlinePanel == nil, !phoneLayout, let work = workspaceWork { generationInfoDrawer(work) }
         }
+        .overlay(alignment: .bottomTrailing) {
+            // CanvasPanel.svelte:1273: `.lineage-generation-info-control`, 178 from the right and 14 up, left of where the work tab's
+            // four controls sit; the lineage keeps a 64 pt margin under it.
+            if ui.workspaceTab == "lineage", workspaceWork != nil, inlinePanel == nil, !phoneLayout, display.visible("detail_status") {
+                LineageGenerationInfoButton(display: display, work: workspaceWork, browsingDisabled: browsingDisabled,
+                                            generationInfoOpen: ui.generationInfoOpen, onWorkAction: onWorkAction)
+                    .padding(.trailing, 178).padding(.bottom, 14)
+            }
+        }
         .overlay {
             if !phoneLayout, inlinePanel == nil, ui.workspaceTab != "lineage" {
                 CreationRefinementMenuOverlay(model: model, ui: ui, work: workspaceWork, saved: hasSavedWorkspaceWork,
@@ -1549,6 +1558,7 @@ struct CreationView: View {
                         }, onDetach: {
                             batchWorkspace.showHistory(); model.detachLineage(); ui.workspaceTab = "artwork"
                         }))
+                .padding(.bottom, phoneLayout ? 0 : 64)
                 .background(InkuColor.bg)
                 .padding(.horizontal, display.visible("history") && !phoneLayout ? 68 : 0)
                 // Native scroll views can still receive pointer events while their SwiftUI

@@ -62,7 +62,7 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "CanvasPanel.svelte:822", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipCanvasNavLatest\""),
     .init(web: "CanvasPanel.svelte:825", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipCanvasNavNewer\""),
     .init(web: "CanvasPanel.svelte:961", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipCanvasNavOldest\""),
-    .init(web: "CanvasPanel.svelte:1000", excluded: "段 2 で移す（tooltips-parity-20261204）"),
+    .init(web: "CanvasPanel.svelte:1000", swift: "Views/CreationControls.swift", marker: "display.tooltip(\"選択中作品の生成情報を表示\")"),
     .init(web: "CanvasPanel.svelte:964", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipCanvasNavOlder\""),
     .init(web: "DdlEditor.svelte:128", swift: "Views/DdlEditorPane.swift", marker: "serverKey: \"tooltipDdlLang\""),
     .init(web: "DdlViewer.svelte:74", swift: "Views/CreationControls.swift", marker: "serverKey: \"tooltipDdlLang\""),

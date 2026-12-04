@@ -1144,6 +1144,38 @@
         "kind": "size",
         "radius": 32
       }
+    },
+    "多角形": {
+      "example_ja": "中心に多角形を置く",
+      "example_en": "Place a polygon at center",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M90.0 20.0 L115.7 38.7 L105.9 68.8 L74.1 68.8 L64.3 38.7 Z\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linejoin=\"round\"/>"
+      }
+    },
+    "左上がり": {
+      "example_ja": "左上がりの線",
+      "example_en": "A left-rising line",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<g transform=\"rotate(30 90 46)\"><path d=\"M42 46 H138\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/></g><circle cx=\"90\" cy=\"46\" r=\"2.5\" fill=\"#c9c2b5\"/><circle cx=\"131.6\" cy=\"70.0\" r=\"5\" fill=\"#c9362d\"/>"
+      }
+    },
+    "左下がり": {
+      "example_ja": "左下がりの線",
+      "example_en": "A left-falling line",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<g transform=\"rotate(-30 90 46)\"><path d=\"M42 46 H138\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/></g><circle cx=\"90\" cy=\"46\" r=\"2.5\" fill=\"#c9c2b5\"/><circle cx=\"131.6\" cy=\"22.0\" r=\"5\" fill=\"#c9362d\"/>"
+      }
+    },
+    "つながる": {
+      "example_ja": "前の形につながる",
+      "example_en": "connected to the previous shape",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M26 62 L90 40\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M90 40 L154 56\" fill=\"none\" stroke=\"#c9362d\" stroke-width=\"5\" stroke-linecap=\"round\"/>"
+      }
     }
   }
 }

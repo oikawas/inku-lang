@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- macOS and iPhone: the composition chips for form and main law, the held "Change composition and law" button (for a work whose DDL was edited) and the model name in the composition form now show tooltips as on the Web, and the "by description" tab's tooltip uses the Web's sentence. The tooltip parity check no longer counts a component's `title=` prop as a tooltip.
+
 - macOS and iPhone: fixed several rough edges. iPhone and iPad refuse a layer-replay GIF or APNG export above 150 million pixels in total (about 600 MB) with the existing "too large" message instead of risking the system ending the app; macOS keeps its limit. Export settings no longer show macOS wording on iPhone and iPad. The unread words table shows frequency, last record and contexts on iPhone. The demo statistics text can be selected while the demo is idle or ended. Leaving the lineage tab for a minute stops it from reloading behind the work tab. Continued drawing in the background reports completion once, and a run that starts after the app has left is no longer stopped 25 seconds later. The default ChatGPT model for drawing on iPhone falls back to the catalog when the preferred one is gone. A v1 export refused on DDL import now says "This export uses an old format. Export it again as v2." as the Web does.
 
 - macOS and iPhone: reduced the work behind several screens (redrawing composition figures, typing a model memo, calculation while zooming the canvas, redrawing on hovering a Saijiki word, the model picker and settings reopening, the generation information, and the duplicate check before an export). Looks and operations are unchanged.

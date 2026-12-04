@@ -263,7 +263,7 @@ UI差分の限定確認は`--library-browsing-only`、`--lineage-presentation-on
 | `--lineage-presentation-only` | 系譜の経路、地図からの戻り、書き出しの範囲、切り離し | なし |
 | `--provider-progress-only`、`--model-guidance-only`、`--composition-progress-only` | 進みの表示とモデルの向き不向き | なし |
 | `--display-only <SVG path>`、`--canvas-detail-only`、`--thumbnails-only <SVG path>`、`--ddl3d-only` | 表示（Skia）、拡大した窓、サムネイル、3Dビューアの写し | なし |
-| `--tooltips-leftovers-only` | Webとの吹き出しの対応と、残りのUI項目 | なし。失敗：表を最後に直した後にWebの吹き出しが19か所増えた（BatchRunSummary、CanvasPanel、CompositionChips、CompositionSection、HistoryManager、InputPanel、RefinementCompositionView、RefinementModelSelection、RefinementPlaceView、WorkThesisLine、WorkTitleLine）。1か所ずつ移すかを決める必要がある |
+| `--tooltips-leftovers-only` | Webとの吹き出しの対応と、残りのUI項目 | なし。表はWebの201か所を覆う（一致181、除外20）。除外のうち10か所は、Webにあってアプリにまだ無い機能（バッチの残り・終了予定のタイル、系譜のタブの生成情報のボタン、記述ごとの並び、作品名）で、移す段を理由に書いてある |
 | `--fanout-demo-parity-only` | デモの間隔の境界と、次の4案の配置 | なし。step 5dの前から失敗：「Layout fixture did not prepare four」 |
 | `--image-opus-only` | 本物の画像の1回の実行 | あり（本物のprovider、費用がかかりうる） |
 

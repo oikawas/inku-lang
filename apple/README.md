@@ -263,7 +263,7 @@ AppCheck options still in use (2026-12-04, after step 5d). "Sends" means a reque
 | `--lineage-presentation-only` | Lineage routes, map return, export scopes, detach | no |
 | `--provider-progress-only`, `--model-guidance-only`, `--composition-progress-only` | Progress presentation and model suitability | no |
 | `--display-only <SVG path>`, `--canvas-detail-only`, `--thumbnails-only <SVG path>`, `--ddl3d-only` | Display (Skia), zoomed windows, thumbnails and the 3D viewer copy | no |
-| `--tooltips-leftovers-only` | Tooltip parity with the Web and the leftover UI items | no. Fails: the Web gained 19 tooltip sites since the table was last updated (BatchRunSummary, CanvasPanel, CompositionChips, CompositionSection, HistoryManager, InputPanel, RefinementCompositionView, RefinementModelSelection, RefinementPlaceView, WorkThesisLine, WorkTitleLine); each needs a port decision |
+| `--tooltips-leftovers-only` | Tooltip parity with the Web and the leftover UI items | no. The table covers the Web's 201 sites (181 matched, 20 excluded); 10 of the excluded sites are features the Web has and the app does not yet (batch remaining/end-time tiles, the lineage tab's generation-information button, the description library's order, work titles), each marked with the step that ports it. |
 | `--fanout-demo-parity-only` | Demo interval boundaries and next-four layout candidates | no. Fails before step 5d: "Layout fixture did not prepare four" |
 | `--image-opus-only` | One real image run | yes (real provider, may incur charges) |
 

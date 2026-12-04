@@ -575,7 +575,7 @@ struct LibraryView: View {
                      display.tooltip(library.layout == .grid ? "2作品以上の系譜を、起点から世代順に並べます。単独作品は時系列で表示できます。" : "同じ系譜の作品をまとめて表示します。",
                                      serverKey: "tooltipHistoryLineageGrouped")),
                     (LibraryModel.Grouping.description, display.webCopy("historyDescriptionMode", fallback: "記述ごと"),
-                     display.label("同じ記述の作品をまとめます。", "Group works by description.")),
+                     display.tooltip("同じ記述の作品を、画の型ごとの列にまとめます（番号と出典の違いは見ません）", serverKey: "tooltipHistoryDescriptionGrouped")),
                 ], selection: Binding(get: { library.grouping }, set: { library.grouping = $0 }))
             }
             Text(countText).inkuFont(12).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).fixedSize()

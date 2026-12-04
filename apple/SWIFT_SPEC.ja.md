@@ -1,5 +1,9 @@
 # inku Swift 実装仕様
 
+## 2026-12-04 吹き出しの対応表（tooltips-parity 段 1）
+
+照合は、部品のタグの引数である `title=`（直前の `<` の次が大文字、例 `<WorkTitleLine title=...>`）を数えない。`apple/scripts/list-web-tooltips.py` も同じ規則にした。Web の対応先が吹き出しでなく `<a>` の本文だった行（`InputPanel.svelte:301`）は表から消した。部品はあって吹き出しが無かった 4 か所に吹き出しを足した：構図のチップ「型」「主の法則」（目標側・候補側。比べる相手があれば相手の値を添える）、止まった「構図と法則を変える」ボタン（編集した DDL の作品の時だけ理由を出す。Web と同じ）、構図の画面のモデル名（全文）。表は Web の 201 か所に対して 201 行で、一致 181、除外 20。除外のうち 10 は Web にあってアプリにまだ無い機能で、移す段を理由に書いた。「記述ごと」タブの吹き出しの文は Web の `tooltipHistoryDescriptionGrouped` に揃えた。
+
 ## 2026-12-04 DB v16 と起動時の中断の探し（step 5b）
 
 DB v16 は小さな表 `execution_checks`（`execution_id` が主キーで `execution_snapshots(id)` を `ON DELETE CASCADE` で参照、`revision`）を足す。`execution_snapshots` の行は書き換えない。移行は最新 100 行（rowid の降順）を除く行の `(id, revision)` を入れる。起動の中断の探しは、`execution_snapshots` と `execution_checks` を LEFT JOIN して revision が違う行（印の無い行を含む）の id と revision だけを読み（snapshot の欄は読まない）、検査が済んだ行を読んだ時の revision で印づける（revision が進んでいれば何も書かない）。印を書くのは検査の後だけで、中断した実行を取り消した時は revision が進むので、次の起動でもう 1 回読まれる。探しは裏の検査より先に走る（AppModel）。裏の検査の長い読みに当たると印の書きが落ちたためだ。裏の検査は、通常に開いた query-only の接続を使う。SQLITE_OPEN_READONLY で開いた接続は、rollback journal では、別の接続の BEGIN IMMEDIATE を busy の待ちに入れず、すぐ SQLITE_IOERR_LOCK で落とす。core が `invalid/snapshot` と拒む記録（歳時記の移行がまだ要る物など）は取り消せないので、検査済みとして印を書く。`hasSavedWorks`・`executionHasSavedWork` は `id` の範囲引きで、別の実行の作品を拾わない。

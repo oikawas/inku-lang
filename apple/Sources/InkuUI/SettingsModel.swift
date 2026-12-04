@@ -162,19 +162,31 @@ public final class SettingsModel {
         host = await model.hostSettings()
         routingFacts = model.routingFacts
         if !host.providers.contains(where: { $0.id == selectedProviderID }) { selectedProviderID = orderedProviders.first?.id }
-        await inspectAllCredentials()
+        // A save only bumps the settings revision; the keys are asked again from the Keychain when the page is
+        // entered (or after `markCredentialsStale`), not for every service on each save.
+        await inspectAllCredentials(onlyUnknown: credentialsFresh)
     }
-    public func inspectAllCredentials() async {
+    /// The next `load` asks the Keychain about every service again (the page was left).
+    public func markCredentialsStale() { credentialsFresh = false }
+    @ObservationIgnored private var credentialsFresh = false
+
+    /// Asks the Keychain about each service. The shown states stay until the answers are complete (they are
+    /// not blanked first); with `onlyUnknown`, a service whose state is already known is not asked again.
+    public func inspectAllCredentials(onlyUnknown: Bool = false) async {
         let providers = orderedProviders
         var states: [String: Bool] = [:]
-        credentialStates = [:]
-        credentialConfigured = false
+        if onlyUnknown {
+            for provider in providers { if let known = credentialStates[provider.id] { states[provider.id] = known } }
+        }
         do {
-            for provider in providers { states[provider.id] = try await credentials.isConfigured(for: provider.credentialID) }
+            for provider in providers where states[provider.id] == nil {
+                states[provider.id] = try await credentials.isConfigured(for: provider.credentialID)
+            }
             guard providers == orderedProviders else { return }
             credentialStates = states
             routingFacts.keys = states
             credentialConfigured = selectedProviderID.flatMap { states[$0] } ?? false
+            credentialsFresh = true
         } catch { self.error = "APIキーの状態を確認できません。" }
     }
     public func inspectCredential() async {

@@ -69,7 +69,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             if phoneLayout { phoneBody } else { wideBody }
         }
         .task(id: section == .models ? model.providerSettingsRevision : nil) {
-            guard section == .models else { return }
+            guard section == .models else { settings.markCredentialsStale(); return }
             await settings.load(model: model)
         }
         .onAppear {

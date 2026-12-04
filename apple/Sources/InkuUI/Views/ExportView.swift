@@ -366,7 +366,8 @@ struct ExportView: View {
             do {
                 var urls: [URL] = []
                 var matches: Bool?; var outcome: String?
-                try ExportService.emit(sources: sources, options: options) { artifact in
+                // `validate` already ran on these sources and options before the destination was asked.
+                try ExportService.emit(sources: sources, options: options, validated: true) { artifact in
                     try Task.checkCancellation()
                     let url = singleFile ? destination : bundle.appendingPathComponent(artifact.name)
                     try artifact.data.write(to: url, options: singleFile ? .atomic : .withoutOverwriting)

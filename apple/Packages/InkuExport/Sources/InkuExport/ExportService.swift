@@ -179,9 +179,12 @@ public enum ExportService {
         }
     }
 
-    public static func emit(sources: [ExportSource], options: ExportOptions, receive: (ExportArtifact) throws -> Void) throws {
+    /// `validated` says the caller has just run `validate` on these same sources and options (the export screen
+    /// does, to name the files and ask for a destination), so the full parse of every work is not done twice.
+    public static func emit(sources: [ExportSource], options: ExportOptions, validated: Bool = false,
+                            receive: (ExportArtifact) throws -> Void) throws {
         try Task.checkCancellation()
-        try validate(sources: sources, options: options)
+        if !validated { try validate(sources: sources, options: options) }
         switch options.format {
         case .apng, .gif:
             let result = try AnimationEncoder.encode(sources: sources, options: options)

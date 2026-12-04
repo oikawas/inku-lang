@@ -158,6 +158,21 @@ final class ExportBoundaryTests: XCTestCase, @unchecked Sendable {
         let cardImage = try XCTUnwrap(CGImageSourceCreateImageAtIndex(decoder, 0, nil))
         XCTAssertGreaterThan(cardImage.width, 0); XCTAssertEqual(cardImage.height, 300)
     }
+
+    // Failure: a broken SVG gets written because emit no longer checks it on its own.
+    func testBrokenSVGIsRefusedBeforeAnythingIsEmitted() {
+        let broken = source("<svg", id: "broken")
+        let options = ExportOptions()
+        var received: [String] = []
+        XCTAssertThrowsError(try ExportService.validate(sources: [source(), broken], options: options))
+        XCTAssertThrowsError(try ExportService.emit(sources: [source(), broken], options: options) { received.append($0.name) })
+        XCTAssertTrue(received.isEmpty)
+        // After the caller's own validation the good works are still written.
+        let good = [source(id: "g1"), source(id: "g2")]
+        XCTAssertNoThrow(try ExportService.validate(sources: good, options: options))
+        XCTAssertNoThrow(try ExportService.emit(sources: good, options: options, validated: true) { received.append($0.name) })
+        XCTAssertEqual(received.count, 2)
+    }
 }
 
 private final class DisplaySVGDescriptionDecoder: NSObject, XMLParserDelegate {
@@ -185,4 +200,5 @@ private final class DisplaySVGDescriptionDecoder: NSObject, XMLParserDelegate {
         if depth == 2, elementName == "desc" { descriptionIndex = nil }
         depth -= 1
     }
+
 }

@@ -1,602 +1,1181 @@
 {
-  "円": {
-    "example_ja": "中心に黒い円を置く",
-    "example_en": "Place a black circle at center",
-    "view": "crop",
-    "seed": 6902696091315690
-  },
-  "楕円": {
-    "example_ja": "横長の楕円を置く",
-    "example_en": "Place a wide ellipse",
-    "view": "crop",
-    "seed": 6902696091315691
-  },
-  "三角": {
-    "example_ja": "上に三角を置く",
-    "example_en": "Place a triangle at the top",
-    "view": "crop",
-    "seed": 6902696091315692
-  },
-  "四角": {
-    "example_ja": "中心に四角を置く",
-    "example_en": "Place a square at center",
-    "view": "crop",
-    "seed": 6902696091315693
-  },
-  "線": {
-    "example_ja": "水平の線を引く",
-    "example_en": "Draw a horizontal line",
-    "view": "crop",
-    "seed": 6902696091315694
-  },
-  "弧": {
-    "example_ja": "半円の弧を引く",
-    "example_en": "Draw a semicircle arc",
-    "view": "crop",
-    "seed": 6902696091315695
-  },
-  "自由線": {
-    "example_ja": "右上がりの自由線を引く",
-    "example_en": "Draw a rising free line",
-    "view": "crop",
-    "seed": 6902696091315696
-  },
-  "雲形": {
-    "example_ja": "中心に横長の雲形を置く",
-    "example_en": "Place a wide cloudform at center",
-    "view": "crop",
-    "seed": 6902696091315697
-  },
-  "水平": {
-    "example_ja": "水平の線を引く",
-    "example_en": "Draw a horizontal line",
-    "view": "crop",
-    "seed": 6902696091315698
-  },
-  "垂直": {
-    "example_ja": "垂直の線を引く",
-    "example_en": "Draw a vertical line",
-    "view": "crop",
-    "seed": 6902696091315699
-  },
-  "斜め": {
-    "example_ja": "斜めの四角を置く",
-    "example_en": "Place a diagonal square",
-    "view": "crop",
-    "seed": 6902696091315700
-  },
-  "右上がり": {
-    "example_ja": "右上がりの線を引く。",
-    "example_en": "Draw a rising line.",
-    "view": "crop",
-    "seed": 6902696091315701
-  },
-  "右下がり": {
-    "example_ja": "右下がりの線を引く。",
-    "example_en": "Draw a falling line.",
-    "view": "crop",
-    "seed": 6902696091315702
-  },
-  "回転": {
-    "example_ja": "回転の横長の四角を置く。",
-    "example_en": "Place a rotated wide square.",
-    "view": "crop",
-    "seed": 6902696091315703
-  },
-  "銀筆": {
-    "example_ja": "銀筆の細い線を引く",
-    "example_en": "Draw a thin silverpoint line",
-    "view": "crop",
-    "seed": 6902696091315704
-  },
-  "鉛筆": {
-    "example_ja": "鉛筆の線を引く",
-    "example_en": "Draw a pencil line",
-    "view": "crop",
-    "seed": 6902696091315705
-  },
-  "ペン": {
-    "example_ja": "ペンの線を引く",
-    "example_en": "Draw a pen line",
-    "view": "crop",
-    "seed": 6902696091315706
-  },
-  "チョーク": {
-    "example_ja": "黒いチョークの線を引く。",
-    "example_en": "Draw a black chalk line.",
-    "view": "crop",
-    "seed": 6902696091315707
-  },
-  "油彩": {
-    "example_ja": "油彩の赤い線を引く",
-    "example_en": "Draw a red oil paint line",
-    "view": "crop",
-    "seed": 6902696091315708
-  },
-  "デジタル": {
-    "example_ja": "デジタルの線を引く。",
-    "example_en": "Draw a digital line.",
-    "view": "crop",
-    "seed": 6902696091315709
-  },
-  "オイルパステル": {
-    "example_ja": "オイルパステルの線を引く",
-    "example_en": "Draw an oil pastel line",
-    "view": "crop",
-    "seed": 6902696091315710
-  },
-  "ガッシュ": {
-    "example_ja": "ガッシュの線を引く",
-    "example_en": "Draw a gouache line",
-    "view": "crop",
-    "seed": 6902696091315711
-  },
-  "水彩": {
-    "example_ja": "青い水彩の塗りの円を置く",
-    "example_en": "Place a blue watercolor flat circle",
-    "view": "crop",
-    "seed": 6902696091315712
-  },
-  "ペインティングナイフ": {
-    "example_ja": "ペインティングナイフの赤い線を引く",
-    "example_en": "Draw a red painting knife line",
-    "view": "crop",
-    "seed": 6902696091315713
-  },
-  "エッチング": {
-    "example_ja": "エッチングの点描の大きな四角を置く。",
-    "example_en": "Place a large etching stipple square.",
-    "view": "crop",
-    "seed": 6902696091315714
-  },
-  "実線": {
-    "example_ja": "実線の線を引く",
-    "example_en": "Draw a solid line",
-    "view": "crop",
-    "seed": 6902696091315715
-  },
-  "破線": {
-    "example_ja": "ごく太い破線の線を引く。",
-    "example_en": "Draw a very thick dashed line.",
-    "view": "crop",
-    "seed": 6902696091315716
-  },
-  "点線": {
-    "example_ja": "ごく太い点線の線を引く。",
-    "example_en": "Draw a very thick dotted line.",
-    "view": "crop",
-    "seed": 6902696091315717
-  },
-  "白": {
-    "example_ja": "黒い大きな四角を置く。白い小さな円を置く。",
-    "example_en": "Place a large black square. Place a small white circle.",
-    "view": "crop",
-    "seed": 6902696091315718
-  },
-  "黒": {
-    "example_ja": "黒い大きな円を置く。",
-    "example_en": "Place a large black circle.",
-    "view": "crop",
-    "seed": 6902696091315719
-  },
-  "青": {
-    "example_ja": "青い大きな線を引く。",
-    "example_en": "Draw a large blue line.",
-    "view": "crop",
-    "seed": 6902696091315720
-  },
-  "赤": {
-    "example_ja": "赤い大きな三角を置く。",
-    "example_en": "Place a large red triangle.",
-    "view": "crop",
-    "seed": 6902696091315721
-  },
-  "緑": {
-    "example_ja": "緑の大きな円を置く。",
-    "example_en": "Place a large green circle.",
-    "view": "crop",
-    "seed": 6902696091315722
-  },
-  "灰": {
-    "example_ja": "灰色の大きな四角を置く。",
-    "example_en": "Place a large gray square.",
-    "view": "crop",
-    "seed": 6902696091315723
-  },
-  "黄": {
-    "example_ja": "黄の大きな円を置く。",
-    "example_en": "Place a large yellow circle.",
-    "view": "crop",
-    "seed": 6902696091315724
-  },
-  "橙": {
-    "example_ja": "橙色の大きな楕円を置く。",
-    "example_en": "Place a large orange ellipse.",
-    "view": "crop",
-    "seed": 6902696091315725
-  },
-  "紫": {
-    "example_ja": "紫の大きな三角を置く。",
-    "example_en": "Place a large purple triangle.",
-    "view": "crop",
-    "seed": 6902696091315726
-  },
-  "小さく": {
-    "example_ja": "小さく揺れる線を引く。",
-    "example_en": "Draw a narrowly swaying line.",
-    "view": "crop",
-    "seed": 6902696091315727
-  },
-  "大きく": {
-    "example_ja": "大きく波打つ線を引く。",
-    "example_en": "Draw a broadly undulating line.",
-    "view": "crop",
-    "seed": 6902696091315728
-  },
-  "揺れる": {
-    "example_ja": "揺れる線を引く。",
-    "example_en": "Draw a swaying line.",
-    "view": "crop",
-    "seed": 6902696091315729
-  },
-  "波打つ": {
-    "example_ja": "波打つ青い線を引く。",
-    "example_en": "Draw an undulating blue line.",
-    "view": "crop",
-    "seed": 6902696091315730
-  },
-  "にじみ": {
-    "example_ja": "にじみの黒い円を置く。",
-    "example_en": "Place a bleeding black circle.",
-    "view": "crop",
-    "seed": 6902696091315731
-  },
-  "上": {
-    "example_ja": "上に円を置く",
-    "example_en": "Place a circle at the top",
-    "view": "page",
-    "seed": 6902696091315732
-  },
-  "下": {
-    "example_ja": "下に円を置く",
-    "example_en": "Place a circle at the bottom",
-    "view": "page",
-    "seed": 6902696091315733
-  },
-  "中心": {
-    "example_ja": "中心に円を置く",
-    "example_en": "Place a circle at center",
-    "view": "page",
-    "seed": 6902696091315734
-  },
-  "左端": {
-    "example_ja": "左端に大きな円を置く。",
-    "example_en": "Place a large circle at the left edge.",
-    "view": "page",
-    "seed": 6902696091315735
-  },
-  "右端": {
-    "example_ja": "右端に大きな円を置く。",
-    "example_en": "Place a large circle at the right edge.",
-    "view": "page",
-    "seed": 6902696091315736
-  },
-  "上端": {
-    "example_ja": "上端に大きな円を置く。",
-    "example_en": "Place a large circle at the top edge.",
-    "view": "page",
-    "seed": 6902696091315737
-  },
-  "下端": {
-    "example_ja": "下端に大きな円を置く。",
-    "example_en": "Place a large circle at the bottom edge.",
-    "view": "page",
-    "seed": 6902696091315738
-  },
-  "隅": {
-    "example_ja": "隅に小さな円を置く",
-    "example_en": "Place a small circle in a corner",
-    "view": "page",
-    "seed": 6902696091315739
-  },
-  "置く": {
-    "example_ja": "中心に円を置く",
-    "example_en": "Place a circle at center",
-    "view": "crop",
-    "seed": 6902696091315740
-  },
-  "並べる": {
-    "example_ja": "円を横に並べる",
-    "example_en": "Line up circles",
-    "view": "crop",
-    "seed": 6902696091315741
-  },
-  "交互に": {
-    "example_ja": "赤い円と青い線の組を、灰の弧と交互に5つ並べる。",
-    "example_en": "Line up five, alternating a group of a red circle and a blue line with a gray arc.",
-    "view": "crop",
-    "seed": 6902696091315742
-  },
-  "順に": {
-    "example_ja": "赤い円・青い線・灰の弧の順に繰り返して、八つ並べる。",
-    "example_en": "Line up eight, repeating a red circle, a blue line, and a gray arc in order.",
-    "view": "crop",
-    "seed": 6902696091315743
-  },
-  "埋める": {
-    "example_ja": "画面の横0.5、縦0.5の位置に、空の大きな円を置く。画面の横0.5、縦0.5の位置に、大きな円を20個の小さな赤い円で埋める。",
-    "example_en": "Place a large empty circle at horizontal 0.5, vertical 0.5. Fill a large circle at horizontal 0.5, vertical 0.5 with 20 small red circles.",
-    "view": "crop",
-    "seed": 6902696091315744
-  },
-  "散らす": {
-    "example_ja": "大きな黒い円を散らす。",
-    "example_en": "Scatter large black circles.",
-    "view": "crop",
-    "seed": 6902696091315745
-  },
-  "引く": {
-    "example_ja": "線を引く",
-    "example_en": "Draw a line",
-    "view": "crop",
-    "seed": 6902696091315746
-  },
-  "敷き詰める": {
-    "example_ja": "四角を敷き詰める",
-    "example_en": "Tile squares",
-    "view": "crop",
-    "seed": 6902696091315747
-  },
-  "縦長": {
-    "example_ja": "縦長の楕円を置く。",
-    "example_en": "Place a tall ellipse.",
-    "view": "crop",
-    "seed": 6902696091315748
-  },
-  "横長": {
-    "example_ja": "横長の楕円を置く。",
-    "example_en": "Place a wide ellipse.",
-    "view": "crop",
-    "seed": 6902696091315749
-  },
-  "全幅": {
-    "example_ja": "画面の横0.5、縦0.25の位置に、ペンの全幅のごく太い線を引く。画面の横0.5、縦0.75の位置に、ペンの半幅のごく太い線を引く。",
-    "example_en": "Draw a very thick full-width pen line at horizontal 0.5, vertical 0.25. Draw a very thick half-width pen line at horizontal 0.5, vertical 0.75.",
-    "view": "crop",
-    "seed": 6902696091315750
-  },
-  "半幅": {
-    "example_ja": "画面の横0.5、縦0.25の位置に、ペンの全幅のごく太い線を引く。画面の横0.5、縦0.75の位置に、ペンの半幅のごく太い線を引く。",
-    "example_en": "Draw a very thick full-width pen line at horizontal 0.5, vertical 0.25. Draw a very thick half-width pen line at horizontal 0.5, vertical 0.75.",
-    "view": "crop",
-    "seed": 6902696091315751
-  },
-  "半円": {
-    "example_ja": "半円の弧を引く",
-    "example_en": "Draw a semicircle arc",
-    "view": "crop",
-    "seed": 6902696091315752
-  },
-  "三日月": {
-    "example_ja": "三日月の弧を引く",
-    "example_en": "Draw a crescent arc",
-    "view": "crop",
-    "seed": 6902696091315753
-  },
-  "沿う": {
-    "example_ja": "中心に、太い黒い線を1個置く。上に、前の線に沿って、太い赤い線を1個置く。",
-    "example_en": "Place one thick black line at center. Place one thick red line at top along the previous line.",
-    "view": "crop",
-    "seed": 6902696091315754
-  },
-  "触れない": {
-    "example_ja": "黒い線を中心に置く。赤い円を置く、前の形に触れない。",
-    "example_en": "Place a black line at center. Place a red circle, not touching the previous shape.",
-    "view": "crop",
-    "seed": 6902696091315755
-  },
-  "触れる": {
-    "example_ja": "黒い線を中心に引く。赤い線を引く、前の線に触れる。",
-    "example_en": "Draw a black line at center. Draw a red line at center, touching the previous line.",
-    "view": "crop",
-    "seed": 6902696091315756
-  },
-  "切る": {
-    "example_ja": "黒い線を中心に引く。赤い線を引く、前の線を切る。",
-    "example_en": "Draw a black line at center. Draw a red line at center, cutting the previous line.",
-    "view": "crop",
-    "seed": 6902696091315757
-  },
-  "間に": {
-    "example_ja": "左端に黒い円を置く。右端に黒い円を置く。前の二つの間に赤い円を置く。",
-    "example_en": "Place a black circle at left-edge. Place a black circle at right-edge. Place a red circle at center between the previous two.",
-    "view": "crop",
-    "seed": 6902696091315758
-  },
-  "載る": {
-    "example_ja": "黒い線を中心に置く。赤い円を置く、前の形に載る。",
-    "example_en": "Place a black line at center. Place a red circle, resting on the previous shape.",
-    "view": "crop",
-    "seed": 6902696091315759
-  },
-  "中に": {
-    "example_ja": "黒い線を中心に置く。赤い円を置く、前の形の中に。",
-    "example_en": "Place a black line at center. Place a red circle, inside the previous shape.",
-    "view": "crop",
-    "seed": 6902696091315760
-  },
-  "重なる": {
-    "example_ja": "黒い線を中心に置く。赤い円を置く、前の形に重なる。",
-    "example_en": "Place a black line at center. Place a red circle, overlapping the previous shape.",
-    "view": "crop",
-    "seed": 6902696091315761
-  },
-  "横切る": {
-    "example_ja": "黒い線を中心に置く。赤い円を置く、前の形を横切る。",
-    "example_en": "Place a black line at center. Place a red circle, crossing the previous shape.",
-    "view": "crop",
-    "seed": 6902696091315762
-  },
-  "鏡写し": {
-    "example_ja": "上に斜めの大きな赤い三角を置く。下に前の形と鏡写しの青い大きな三角を置く。",
-    "example_en": "Place a large diagonal red triangle at top. Place a large blue triangle at bottom, mirrored with the previous shape.",
-    "view": "crop",
-    "seed": 6902696091315763
-  },
-  "空": {
-    "example_ja": "空の四角を置く",
-    "example_en": "Place an empty square",
-    "view": "crop",
-    "seed": 6902696091315764
-  },
-  "塗り": {
-    "example_ja": "塗りの四角を置く",
-    "example_en": "Place a flat square",
-    "view": "crop",
-    "seed": 6902696091315765
-  },
-  "刷き": {
-    "example_ja": "刷きの四角を置く",
-    "example_en": "Place a sweep square",
-    "view": "crop",
-    "seed": 6902696091315766
-  },
-  "刷毛目": {
-    "example_ja": "刷毛目の四角を置く",
-    "example_en": "Place a brushmarks square",
-    "view": "crop",
-    "seed": 6902696091315767
-  },
-  "粒": {
-    "example_ja": "粒の四角を置く",
-    "example_en": "Place a grain square",
-    "view": "crop",
-    "seed": 6902696091315768
-  },
-  "点描": {
-    "example_ja": "点描のごく大きな円を置く。",
-    "example_en": "Place a very large stipple circle.",
-    "view": "crop",
-    "seed": 6902696091315769
-  },
-  "平行線": {
-    "example_ja": "平行線の四角を置く",
-    "example_en": "Place a hatch square",
-    "view": "crop",
-    "seed": 6902696091315770
-  },
-  "交差線": {
-    "example_ja": "交差線の四角を置く",
-    "example_en": "Place a crosshatch square",
-    "view": "crop",
-    "seed": 6902696091315771
-  },
-  "メゾチント": {
-    "example_ja": "メゾチントの四角を置く",
-    "example_en": "Place a mezzotint square",
-    "view": "crop",
-    "seed": 6902696091315772
-  },
-  "濃い": {
-    "example_ja": "画面の横0.25、縦0.5の位置に、鉛筆の程よい点描の大きな四角を置く。画面の横0.75、縦0.5の位置に、鉛筆の濃い点描の大きな四角を置く。",
-    "example_en": "Place a large moderate stipple pencil square at horizontal 0.25, vertical 0.5. Place a large dense stipple pencil square at horizontal 0.75, vertical 0.5.",
-    "view": "crop",
-    "seed": 6902696091315773
-  },
-  "程よい": {
-    "example_ja": "画面の横0.25、縦0.5の位置に、鉛筆の薄い点描の大きな四角を置く。画面の横0.75、縦0.5の位置に、鉛筆の程よい点描の大きな四角を置く。",
-    "example_en": "Place a large faint stipple pencil square at horizontal 0.25, vertical 0.5. Place a large moderate stipple pencil square at horizontal 0.75, vertical 0.5.",
-    "view": "crop",
-    "seed": 6902696091315774
-  },
-  "薄い": {
-    "example_ja": "画面の横0.25、縦0.5の位置に、鉛筆の程よい点描の大きな四角を置く。画面の横0.75、縦0.5の位置に、鉛筆の薄い点描の大きな四角を置く。",
-    "example_en": "Place a large moderate stipple pencil square at horizontal 0.25, vertical 0.5. Place a large faint stipple pencil square at horizontal 0.75, vertical 0.5.",
-    "view": "crop",
-    "seed": 6902696091315775
-  },
-  "細かい": {
-    "example_ja": "画面の横0.25、縦0.5の位置に、ペンの点描の大きな四角を置く。画面の横0.75、縦0.5の位置に、ペンの細かい点描の大きな四角を置く。",
-    "example_en": "Place a large pen stipple square at horizontal 0.25, vertical 0.5. Place a large pen fine-grained stipple square at horizontal 0.75, vertical 0.5.",
-    "view": "crop",
-    "seed": 6902696091315776
-  },
-  "粗い": {
-    "example_ja": "画面の横0.25、縦0.5の位置に、ペンの点描の大きな四角を置く。画面の横0.75、縦0.5の位置に、ペンの粗い点描の大きな四角を置く。",
-    "example_en": "Place a large pen stipple square at horizontal 0.25, vertical 0.5. Place a large pen coarse-grained stipple square at horizontal 0.75, vertical 0.5.",
-    "view": "crop",
-    "seed": 6902696091315777
-  },
-  "密な": {
-    "example_ja": "画面の横0.25、縦0.5の位置に、ペンの点描の大きな四角を置く。画面の横0.75、縦0.5の位置に、ペンの密な点描の大きな四角を置く。",
-    "example_en": "Place a large pen stipple square at horizontal 0.25, vertical 0.5. Place a large pen packed stipple square at horizontal 0.75, vertical 0.5.",
-    "view": "crop",
-    "seed": 6902696091315778
-  },
-  "疎な": {
-    "example_ja": "画面の横0.25、縦0.5の位置に、ペンの点描の大きな四角を置く。画面の横0.75、縦0.5の位置に、ペンの疎な点描の大きな四角を置く。",
-    "example_en": "Place a large pen stipple square at horizontal 0.25, vertical 0.5. Place a large pen sparse stipple square at horizontal 0.75, vertical 0.5.",
-    "view": "crop",
-    "seed": 6902696091315779
-  },
-  "下塗り": {
-    "example_ja": "画面の横0.25、縦0.5の位置に、ペンの点描の大きな四角を置く。画面の横0.75、縦0.5の位置に、ペンの下塗り点描の大きな四角を置く。",
-    "example_en": "Place a large pen stipple square at horizontal 0.25, vertical 0.5. Place a large pen underpainted stipple square at horizontal 0.75, vertical 0.5.",
-    "view": "crop",
-    "seed": 6902696091315780
-  },
-  "ごく細い": {
-    "example_ja": "ごく細い線を引く",
-    "example_en": "Draw a very thin line",
-    "view": "crop",
-    "seed": 6902696091315781
-  },
-  "細い": {
-    "example_ja": "細い線を引く",
-    "example_en": "Draw a thin line",
-    "view": "crop",
-    "seed": 6902696091315782
-  },
-  "太い": {
-    "example_ja": "太い線を引く",
-    "example_en": "Draw a thick line",
-    "view": "crop",
-    "seed": 6902696091315783
-  },
-  "ごく太い": {
-    "example_ja": "ごく太い線を引く",
-    "example_en": "Draw a very thick line",
-    "view": "crop",
-    "seed": 6902696091315784
-  },
-  "ごく小さな": {
-    "example_ja": "画面の横0.25、縦0.5の位置に、普通の大きさの円を置く。画面の横0.75、縦0.5の位置に、ごく小さな円を置く。",
-    "example_en": "Place a normal-sized circle at horizontal 0.25, vertical 0.5. Place a very small circle at horizontal 0.75, vertical 0.5.",
-    "view": "crop",
-    "seed": 6902696091315785
-  },
-  "小さな": {
-    "example_ja": "画面の横0.25、縦0.5の位置に、普通の大きさの円を置く。画面の横0.75、縦0.5の位置に、小さな円を置く。",
-    "example_en": "Place a normal-sized circle at horizontal 0.25, vertical 0.5. Place a small circle at horizontal 0.75, vertical 0.5.",
-    "view": "crop",
-    "seed": 6902696091315786
-  },
-  "普通の大きさ": {
-    "example_ja": "画面の横0.25、縦0.5の位置に、普通の大きさの円を置く。画面の横0.75、縦0.5の位置に、小さな円を置く。",
-    "example_en": "Place a normal-sized circle at horizontal 0.25, vertical 0.5. Place a small circle at horizontal 0.75, vertical 0.5.",
-    "view": "crop",
-    "seed": 6902696091315787
-  },
-  "大きな": {
-    "example_ja": "画面の横0.25、縦0.5の位置に、普通の大きさの円を置く。画面の横0.75、縦0.5の位置に、大きな円を置く。",
-    "example_en": "Place a normal-sized circle at horizontal 0.25, vertical 0.5. Place a large circle at horizontal 0.75, vertical 0.5.",
-    "view": "crop",
-    "seed": 6902696091315788
-  },
-  "ごく大きな": {
-    "example_ja": "画面の横0.25、縦0.5の位置に、普通の大きさの円を置く。画面の横0.75、縦0.5の位置に、ごく大きな円を置く。",
-    "example_en": "Place a normal-sized circle at horizontal 0.25, vertical 0.5. Place a very large circle at horizontal 0.75, vertical 0.5.",
-    "view": "crop",
-    "seed": 6902696091315789
+  "fallback_words": [
+    "点",
+    "紙",
+    "和紙",
+    "薄墨地",
+    "木炭地",
+    "カンバス",
+    "画用紙",
+    "メゾチント",
+    "画面比",
+    "ゆるやかに",
+    "小刻みに"
+  ],
+  "entries": {
+    "円": {
+      "example_ja": "中心に黒い円を置く",
+      "example_en": "Place a black circle at center",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<circle cx=\"90\" cy=\"46\" r=\"25\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/>"
+      }
+    },
+    "楕円": {
+      "example_ja": "横長の楕円を置く",
+      "example_en": "Place a wide ellipse",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<ellipse cx=\"90\" cy=\"46\" rx=\"42\" ry=\"22\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/>"
+      }
+    },
+    "三角": {
+      "example_ja": "上に三角を置く",
+      "example_en": "Place a triangle at the top",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M90 20 L132 70 L48 70 Z\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linejoin=\"round\"/>"
+      }
+    },
+    "四角": {
+      "example_ja": "中心に四角を置く",
+      "example_en": "Place a square at center",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<rect x=\"58\" y=\"24\" width=\"64\" height=\"44\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" rx=\"2\"/>"
+      }
+    },
+    "線": {
+      "example_ja": "水平の線を引く",
+      "example_en": "Draw a horizontal line",
+      "drawing": {
+        "kind": "line",
+        "attrs": "",
+        "width": 5,
+        "cap": "round",
+        "stroke": "#2b2b2b"
+      }
+    },
+    "弧": {
+      "example_ja": "半円の弧を引く",
+      "example_en": "Draw a semicircle arc",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M44 58 Q90 18 136 58\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/>"
+      }
+    },
+    "自由線": {
+      "example_ja": "右上がりの自由線を引く",
+      "example_en": "Draw a rising free line",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M22.0 60.3 L22.4 57.1 L23.2 54.0 L24.2 50.9 L25.6 48.0 L27.3 45.3 L29.2 42.7 L31.4 40.4 L33.8 38.2 L36.5 36.4 L39.3 34.8 L42.3 33.6 L45.3 32.6 L48.5 32.0 L51.7 31.7 L54.9 31.7 L58.1 32.1 L61.3 32.8 L64.3 33.8 L67.3 35.1 L70.0 36.8 L72.6 38.7 L76.4 41.7 L80.1 44.8 L83.8 47.8 L87.6 50.9 L91.3 53.9 L95.0 57.0 L99.2 55.0 L103.5 53.0 L107.7 51.0 L111.9 48.9 L116.2 46.9 L120.4 44.9 L124.6 42.9 L128.9 40.9 L133.1 38.9 L137.3 36.9 L141.6 34.8 L145.8 32.8 L147.8 37.4 L149.9 42.0 L151.9 46.6 L153.9 51.2 L156.0 55.7 L158.0 60.3\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"4\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"
+      }
+    },
+    "雲形": {
+      "example_ja": "中心に横長の雲形を置く",
+      "example_en": "Place a wide cloudform at center",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M45 52 C40 34 58 22 77 28 C90 15 111 22 113 36 C135 35 143 52 131 65 C116 76 96 66 82 72 C63 78 46 68 45 52 Z\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linejoin=\"round\"/>"
+      }
+    },
+    "水平": {
+      "example_ja": "水平の線を引く",
+      "example_en": "Draw a horizontal line",
+      "drawing": {
+        "kind": "angle",
+        "rotation": 0,
+        "line": true
+      }
+    },
+    "垂直": {
+      "example_ja": "垂直の線を引く",
+      "example_en": "Draw a vertical line",
+      "drawing": {
+        "kind": "angle",
+        "rotation": 90,
+        "line": true
+      }
+    },
+    "斜め": {
+      "example_ja": "斜めの四角を置く",
+      "example_en": "Place a diagonal square",
+      "drawing": {
+        "kind": "angle",
+        "rotation": 45,
+        "line": false
+      }
+    },
+    "右上がり": {
+      "example_ja": "右上がりの線",
+      "example_en": "A rising line",
+      "drawing": {
+        "kind": "angle",
+        "rotation": -30,
+        "line": true
+      }
+    },
+    "右下がり": {
+      "example_ja": "右下がりの線",
+      "example_en": "A falling line",
+      "drawing": {
+        "kind": "angle",
+        "rotation": 30,
+        "line": true
+      }
+    },
+    "回転": {
+      "example_ja": "回転の横長の四角",
+      "example_en": "A rotated wide square",
+      "drawing": {
+        "kind": "angle",
+        "rotation": 30,
+        "line": false
+      }
+    },
+    "銀筆": {
+      "example_ja": "銀筆の細い線を引く",
+      "example_en": "Draw a thin silverpoint line",
+      "drawing": {
+        "kind": "touch",
+        "fragment": "<path d=\"M22 54 C58 37 106 58 158 39\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"1.2\" stroke-linecap=\"round\" opacity=\"0.72\"/>"
+      }
+    },
+    "鉛筆": {
+      "example_ja": "鉛筆の線を引く",
+      "example_en": "Draw a pencil line",
+      "drawing": {
+        "kind": "touch",
+        "fragment": "<path d=\"M22 54 C58 37 106 58 158 39\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"2.4\" opacity=\"0.58\"/><path d=\"M22 56 C62 39 108 59 158 41\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"0.8\" stroke-dasharray=\"1 6\" opacity=\"0.42\"/><g fill=\"#2b2b2b\" opacity=\"0.22\"><circle cx=\"49\" cy=\"48\" r=\"1\"/><circle cx=\"82\" cy=\"51\" r=\"0.8\"/><circle cx=\"121\" cy=\"47\" r=\"1.1\"/></g>"
+      }
+    },
+    "ペン": {
+      "example_ja": "ペンの線を引く",
+      "example_en": "Draw a pen line",
+      "drawing": {
+        "kind": "touch",
+        "fragment": "<path d=\"M22 54 C58 37 106 58 158 39 L158 41 C106 60 58 39 22 55 Z\" fill=\"#2b2b2b\"/>"
+      }
+    },
+    "チョーク": {
+      "example_ja": "白いチョークの線",
+      "example_en": "A white chalk line",
+      "drawing": {
+        "kind": "touch",
+        "fragment": "<path d=\"M22 56 C58 35 105 61 158 39\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"7\" opacity=\"0.38\" stroke-dasharray=\"8 4 2 5\"/><g fill=\"#2b2b2b\" opacity=\"0.22\"><circle cx=\"39\" cy=\"53\" r=\"1.8\"/><circle cx=\"70\" cy=\"47\" r=\"1.3\"/><circle cx=\"111\" cy=\"51\" r=\"1.6\"/><circle cx=\"145\" cy=\"43\" r=\"1.4\"/></g>"
+      }
+    },
+    "油彩": {
+      "example_ja": "油彩の赤い線を引く",
+      "example_en": "Draw a red oil paint line",
+      "drawing": {
+        "kind": "touch",
+        "fragment": "<path d=\"M20 58 C47 20 106 72 160 34 C132 62 65 56 20 58 Z\" fill=\"#2b2b2b\" opacity=\"0.9\"/><path d=\"M27 56 C64 37 111 59 154 39\" fill=\"none\" stroke=\"#fffdf8\" stroke-width=\"2\" opacity=\"0.42\"/><path d=\"M31 60 C68 44 112 63 151 45\" fill=\"none\" stroke=\"#8d5a42\" stroke-width=\"1.4\" opacity=\"0.52\"/>"
+      }
+    },
+    "デジタル": {
+      "example_ja": "デジタルの線",
+      "example_en": "A digital line",
+      "drawing": {
+        "kind": "touch",
+        "fragment": "<path d=\"M22 52 H34 V46 H46 V40 H58 V46 H70 V52 H82 V58 H94 V64 H106 V58 H118 V52 H130 V46 H142 V40 H158\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"2.4\" stroke-linejoin=\"round\"/><path d=\"M22 36 H158 M22 68 H158\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"0.9\" stroke-dasharray=\"22 9\" stroke-linecap=\"round\" opacity=\"0.576\"/>"
+      }
+    },
+    "オイルパステル": {
+      "example_ja": "オイルパステルの線を引く",
+      "example_en": "Draw an oil pastel line",
+      "drawing": {
+        "kind": "touch",
+        "fragment": "<path d=\"M22 56 C58 35 105 61 158 39\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"10\" stroke-linecap=\"round\" opacity=\"0.88\"/><g fill=\"#fffdf8\" opacity=\"0.75\"><circle cx=\"31\" cy=\"47.6\" r=\"1\"/><circle cx=\"44\" cy=\"44.2\" r=\"0.8\"/><circle cx=\"57\" cy=\"42.4\" r=\"1.1\"/><circle cx=\"73\" cy=\"43.4\" r=\"0.8\"/><circle cx=\"90\" cy=\"47.2\" r=\"1\"/><circle cx=\"108\" cy=\"50.4\" r=\"0.9\"/><circle cx=\"126\" cy=\"48.6\" r=\"1.1\"/><circle cx=\"144\" cy=\"42.6\" r=\"0.8\"/><circle cx=\"36\" cy=\"58.2\" r=\"0.9\"/><circle cx=\"52\" cy=\"53.6\" r=\"1.1\"/><circle cx=\"68\" cy=\"52.2\" r=\"0.8\"/><circle cx=\"85\" cy=\"55.6\" r=\"1\"/><circle cx=\"101\" cy=\"59.2\" r=\"0.8\"/><circle cx=\"118\" cy=\"59.6\" r=\"1.1\"/><circle cx=\"137\" cy=\"54.4\" r=\"0.9\"/><circle cx=\"152\" cy=\"48.6\" r=\"0.8\"/></g><path d=\"M30 52 C62 40 104 57 150 42\" fill=\"none\" stroke=\"#fffdf8\" stroke-width=\"1\" opacity=\"0.3\"/>"
+      }
+    },
+    "ガッシュ": {
+      "example_ja": "ガッシュの線を引く",
+      "example_en": "Draw a gouache line",
+      "drawing": {
+        "kind": "touch",
+        "fragment": "<path d=\"M22 55 C54 30 108 64 158 38 C126 54 67 48 22 55 Z\" fill=\"#2b2b2b\"/><path d=\"M40 52 C70 42 108 57 146 42\" fill=\"none\" stroke=\"#fffdf8\" stroke-width=\"1.1\" opacity=\"0.35\" stroke-dasharray=\"14 5 9 6\"/>"
+      }
+    },
+    "水彩": {
+      "example_ja": "青い水彩の塗りの円を置く",
+      "example_en": "Place a blue watercolor flat circle",
+      "drawing": {
+        "kind": "touch",
+        "fragment": "<path d=\"M22 57 C52 27 104 70 158 36 C130 62 66 54 22 57 Z\" fill=\"#2b2b2b\" opacity=\"0.3\"/><path d=\"M64 54 C88 43 120 60 158 36 C140 55 104 61 64 54 Z\" fill=\"#2b2b2b\" opacity=\"0.22\"/><path d=\"M22 57 C52 27 104 70 158 36 C130 62 66 54 22 57 Z\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"1.8\" opacity=\"0.5\"/>"
+      }
+    },
+    "ペインティングナイフ": {
+      "example_ja": "ペインティングナイフの赤い線を引く",
+      "example_en": "Draw a red painting knife line",
+      "drawing": {
+        "kind": "touch",
+        "fragment": "<path d=\"M20 50 C36 45 50 42 66 41 L68 49 C52 52 38 56 22 61 Z\" fill=\"#2b2b2b\" opacity=\"0.93\"/><path d=\"M60 46 C78 46 94 48 110 51 L110 57 C94 56 78 56 61 57 Z\" fill=\"#2b2b2b\" opacity=\"0.84\"/><path d=\"M104 51 C116 46 128 41 140 37 L142 43 C130 48 118 53 105 58 Z\" fill=\"#2b2b2b\" opacity=\"0.9\"/><path d=\"M21 50 C36 45 50 42 66 41 M61 46 C78 46 94 48 110 51 M104 51 C116 46 128 41 140 37\" fill=\"none\" stroke=\"#fffdf8\" stroke-width=\"1.2\" opacity=\"0.6\"/><path d=\"M140 38 L160 31 M141 40 L159 36 M141 42 L156 40\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"1\" opacity=\"0.6\" stroke-linecap=\"round\"/>"
+      }
+    },
+    "エッチング": {
+      "example_ja": "エッチングの線を引く",
+      "example_en": "Draw an etching line",
+      "drawing": {
+        "kind": "touch",
+        "fragment": "<path d=\"M22 54 C58 36 106 58 158 38\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><g fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"0.9\" stroke-linecap=\"round\" opacity=\"0.85\"><path d=\"M52 66 L74 52\"/><path d=\"M60 68 L82 54\"/><path d=\"M68 70 L90 56\"/><path d=\"M76 71 L98 57\"/><path d=\"M84 72 L106 58\"/><path d=\"M92 72 L114 58\"/></g><g fill=\"#2b2b2b\" opacity=\"0.6\"><circle cx=\"118\" cy=\"49.6\" r=\"0.6\"/><circle cx=\"41\" cy=\"48.5\" r=\"0.5\"/></g>"
+      }
+    },
+    "実線": {
+      "example_ja": "実線の線を引く",
+      "example_en": "Draw a solid line",
+      "drawing": {
+        "kind": "line",
+        "attrs": "",
+        "width": 5,
+        "cap": "round",
+        "stroke": "#2b2b2b"
+      }
+    },
+    "破線": {
+      "example_ja": "破線の弧",
+      "example_en": "A dashed arc",
+      "drawing": {
+        "kind": "line",
+        "attrs": "stroke-dasharray=\"14 9\"",
+        "width": 5,
+        "cap": "round",
+        "stroke": "#2b2b2b"
+      }
+    },
+    "点線": {
+      "example_ja": "点線の円を置く",
+      "example_en": "Place a dotted circle",
+      "drawing": {
+        "kind": "line",
+        "attrs": "stroke-dasharray=\"1 12\"",
+        "width": 5,
+        "cap": "round",
+        "stroke": "#2b2b2b"
+      }
+    },
+    "濃い": {
+      "example_ja": "鉛筆の濃い点描の四角を置く",
+      "example_en": "Place a dense stipple pencil square",
+      "drawing": {
+        "kind": "surface",
+        "parts": [
+          {
+            "kind": "dabs",
+            "count": 21,
+            "radius": 2.1,
+            "opacity": 0.66,
+            "salt": 4.5,
+            "x0": 51,
+            "x1": 89,
+            "fill": "#2b2b2b"
+          },
+          {
+            "kind": "dabs",
+            "count": 21,
+            "radius": 2.1,
+            "opacity": 0.8910000000000001,
+            "salt": 4.5,
+            "x0": 91,
+            "x1": 129,
+            "fill": "#2b2b2b"
+          },
+          {
+            "kind": "divider"
+          }
+        ]
+      }
+    },
+    "程よい": {
+      "example_ja": "鉛筆の程よい点描の四角を置く",
+      "example_en": "Place a moderate stipple pencil square",
+      "drawing": {
+        "kind": "surface",
+        "parts": [
+          {
+            "kind": "dabs",
+            "count": 21,
+            "radius": 2.1,
+            "opacity": 0.66,
+            "salt": 4.5,
+            "x0": 51,
+            "x1": 89,
+            "fill": "#2b2b2b"
+          },
+          {
+            "kind": "dabs",
+            "count": 21,
+            "radius": 2.1,
+            "opacity": 0.66,
+            "salt": 4.5,
+            "x0": 91,
+            "x1": 129,
+            "fill": "#2b2b2b"
+          },
+          {
+            "kind": "divider"
+          }
+        ]
+      }
+    },
+    "薄い": {
+      "example_ja": "鉛筆の薄い点描の四角を置く",
+      "example_en": "Place a faint stipple pencil square",
+      "drawing": {
+        "kind": "surface",
+        "parts": [
+          {
+            "kind": "dabs",
+            "count": 21,
+            "radius": 2.1,
+            "opacity": 0.66,
+            "salt": 4.5,
+            "x0": 51,
+            "x1": 89,
+            "fill": "#2b2b2b"
+          },
+          {
+            "kind": "dabs",
+            "count": 21,
+            "radius": 2.1,
+            "opacity": 0.36300000000000004,
+            "salt": 4.5,
+            "x0": 91,
+            "x1": 129,
+            "fill": "#2b2b2b"
+          },
+          {
+            "kind": "divider"
+          }
+        ]
+      }
+    },
+    "細かい": {
+      "example_ja": "ペンの細かい点描の四角を置く",
+      "example_en": "Place a pen fine-grained stipple square",
+      "drawing": {
+        "kind": "surface",
+        "parts": [
+          {
+            "kind": "dabs",
+            "count": 21,
+            "radius": 2.1,
+            "opacity": 0.66,
+            "salt": 4.5,
+            "x0": 51,
+            "x1": 89,
+            "fill": "#2b2b2b"
+          },
+          {
+            "kind": "dabs",
+            "count": 84,
+            "radius": 1.05,
+            "opacity": 0.66,
+            "salt": 4.5,
+            "x0": 91,
+            "x1": 129,
+            "fill": "#2b2b2b"
+          },
+          {
+            "kind": "divider"
+          }
+        ]
+      }
+    },
+    "粗い": {
+      "example_ja": "ペンの粗い点描の四角を置く",
+      "example_en": "Place a pen coarse-grained stipple square",
+      "drawing": {
+        "kind": "surface",
+        "parts": [
+          {
+            "kind": "dabs",
+            "count": 21,
+            "radius": 2.1,
+            "opacity": 0.66,
+            "salt": 4.5,
+            "x0": 51,
+            "x1": 89,
+            "fill": "#2b2b2b"
+          },
+          {
+            "kind": "dabs",
+            "count": 5,
+            "radius": 4.2,
+            "opacity": 0.66,
+            "salt": 4.5,
+            "x0": 91,
+            "x1": 129,
+            "fill": "#2b2b2b"
+          },
+          {
+            "kind": "divider"
+          }
+        ]
+      }
+    },
+    "密な": {
+      "example_ja": "ペンの密な点描の四角を置く",
+      "example_en": "Place a pen packed stipple square",
+      "drawing": {
+        "kind": "surface",
+        "parts": [
+          {
+            "kind": "dabs",
+            "count": 21,
+            "radius": 2.1,
+            "opacity": 0.66,
+            "salt": 4.5,
+            "x0": 51,
+            "x1": 89,
+            "fill": "#2b2b2b"
+          },
+          {
+            "kind": "dabs",
+            "count": 84,
+            "radius": 2.1,
+            "opacity": 0.66,
+            "salt": 4.5,
+            "x0": 91,
+            "x1": 129,
+            "fill": "#2b2b2b"
+          },
+          {
+            "kind": "divider"
+          }
+        ]
+      }
+    },
+    "疎な": {
+      "example_ja": "ペンの疎な点描の四角を置く",
+      "example_en": "Place a pen sparse stipple square",
+      "drawing": {
+        "kind": "surface",
+        "parts": [
+          {
+            "kind": "dabs",
+            "count": 21,
+            "radius": 2.1,
+            "opacity": 0.66,
+            "salt": 4.5,
+            "x0": 51,
+            "x1": 89,
+            "fill": "#2b2b2b"
+          },
+          {
+            "kind": "dabs",
+            "count": 5,
+            "radius": 2.1,
+            "opacity": 0.66,
+            "salt": 4.5,
+            "x0": 91,
+            "x1": 129,
+            "fill": "#2b2b2b"
+          },
+          {
+            "kind": "divider"
+          }
+        ]
+      }
+    },
+    "下塗り": {
+      "example_ja": "ペンの下塗りの点描の四角を置く",
+      "example_en": "Place a pen underpainted stipple square",
+      "drawing": {
+        "kind": "surface",
+        "parts": [
+          {
+            "kind": "dabs",
+            "count": 21,
+            "radius": 2.1,
+            "opacity": 0.66,
+            "salt": 4.5,
+            "x0": 51,
+            "x1": 89,
+            "fill": "#2b2b2b"
+          },
+          {
+            "kind": "literal",
+            "value": "<rect x=\"91\" y=\"20\" width=\"39\" height=\"52\" fill=\"#2b2b2b\"/>"
+          },
+          {
+            "kind": "dabs",
+            "count": 21,
+            "radius": 2.1,
+            "opacity": 0.75,
+            "salt": 4.5,
+            "x0": 91,
+            "x1": 129,
+            "fill": "#8a8a8a"
+          },
+          {
+            "kind": "divider"
+          }
+        ]
+      }
+    },
+    "白": {
+      "example_ja": "白い円",
+      "example_en": "A white circle",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<rect x=\"48\" y=\"18\" width=\"84\" height=\"56\" fill=\"#2b2b2b\" opacity=\"0.16\"/><circle cx=\"90\" cy=\"46\" r=\"24\" fill=\"#ffffff\" stroke=\"#c9c2b5\" stroke-width=\"4\"/>"
+      }
+    },
+    "黒": {
+      "example_ja": "黒い円",
+      "example_en": "A black circle",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<circle cx=\"90\" cy=\"46\" r=\"25\" fill=\"#2b2b2b\"/>"
+      }
+    },
+    "青": {
+      "example_ja": "青い線",
+      "example_en": "A blue line",
+      "drawing": {
+        "kind": "line",
+        "attrs": "",
+        "width": 5,
+        "cap": "round",
+        "stroke": "#2c5fb8"
+      }
+    },
+    "赤": {
+      "example_ja": "赤い三角",
+      "example_en": "A red triangle",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M90 20 L132 70 L48 70 Z\" fill=\"none\" stroke=\"#c9362d\" stroke-width=\"6\" stroke-linejoin=\"round\"/>"
+      }
+    },
+    "緑": {
+      "example_ja": "緑の点を散らす",
+      "example_en": "Scatter green points",
+      "drawing": {
+        "kind": "scatter",
+        "color": "#2f8a4b"
+      }
+    },
+    "灰": {
+      "example_ja": "灰色の四角",
+      "example_en": "A gray square",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<rect x=\"58\" y=\"24\" width=\"64\" height=\"44\" fill=\"none\" stroke=\"#777777\" stroke-width=\"6\" rx=\"2\"/>"
+      }
+    },
+    "黄": {
+      "example_ja": "黄の円",
+      "example_en": "A yellow circle",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<circle cx=\"90\" cy=\"46\" r=\"25\" fill=\"#d8a51d\"/>"
+      }
+    },
+    "橙": {
+      "example_ja": "橙色の楕円",
+      "example_en": "An orange ellipse",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<ellipse cx=\"90\" cy=\"46\" rx=\"38\" ry=\"22\" fill=\"#d66a28\"/>"
+      }
+    },
+    "紫": {
+      "example_ja": "紫の三角",
+      "example_en": "A purple triangle",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M90 20 L132 70 L48 70 Z\" fill=\"#7650a6\"/>"
+      }
+    },
+    "小さく": {
+      "example_ja": "小さく揺れる線",
+      "example_en": "A narrowly swaying line",
+      "drawing": {
+        "kind": "line",
+        "attrs": "",
+        "width": 5,
+        "cap": "round",
+        "stroke": "#2b2b2b"
+      }
+    },
+    "大きく": {
+      "example_ja": "大きく波打つ線",
+      "example_en": "A broadly undulating line",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M20 48 C42 8 64 84 88 48 S134 8 160 48\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linecap=\"round\"/>"
+      }
+    },
+    "揺れる": {
+      "example_ja": "揺れる線",
+      "example_en": "A swaying line",
+      "drawing": {
+        "kind": "line",
+        "attrs": "",
+        "width": 5,
+        "cap": "round",
+        "stroke": "#2b2b2b"
+      }
+    },
+    "波打つ": {
+      "example_ja": "波打つ青い線",
+      "example_en": "An undulating blue line",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M20 48 C42 22 66 74 88 48 S134 22 160 48\" fill=\"none\" stroke=\"#2c5fb8\" stroke-width=\"5\" stroke-linecap=\"round\"/>"
+      }
+    },
+    "にじみ": {
+      "example_ja": "にじみの黒い円を置く。",
+      "example_en": "Place a bleeding black circle.",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<defs><filter id=\"pblur\"><feGaussianBlur stdDeviation=\"3\"/></filter></defs><circle cx=\"90\" cy=\"46\" r=\"24\" fill=\"#2b2b2b\" opacity=\"0.72\" filter=\"url(#pblur)\"/><circle cx=\"90\" cy=\"46\" r=\"20\" fill=\"#2b2b2b\" opacity=\"0.62\"/>"
+      }
+    },
+    "上": {
+      "example_ja": "上に円を置く",
+      "example_en": "Place a circle at the top",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<circle cx=\"90\" cy=\"25\" r=\"14\" fill=\"#2b2b2b\"/><path d=\"M28 70 H152\" stroke=\"#d7d1c4\" stroke-width=\"2\"/>"
+      }
+    },
+    "下": {
+      "example_ja": "下に円を置く",
+      "example_en": "Place a circle at the bottom",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M28 22 H152\" stroke=\"#d7d1c4\" stroke-width=\"2\"/><circle cx=\"90\" cy=\"67\" r=\"14\" fill=\"#2b2b2b\"/>"
+      }
+    },
+    "中心": {
+      "example_ja": "中心に円を置く",
+      "example_en": "Place a circle at center",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<circle cx=\"90\" cy=\"46\" r=\"16\" fill=\"#2b2b2b\"/>"
+      }
+    },
+    "左端": {
+      "example_ja": "左端に線を置く",
+      "example_en": "Place a line at the left edge",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M30 18 V74\" stroke=\"#2b2b2b\" stroke-width=\"7\" stroke-linecap=\"round\"/><path d=\"M90 16 V76\" stroke=\"#d7d1c4\" stroke-width=\"2\"/>"
+      }
+    },
+    "右端": {
+      "example_ja": "右端に線を置く",
+      "example_en": "Place a line at the right edge",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M90 16 V76\" stroke=\"#d7d1c4\" stroke-width=\"2\"/><path d=\"M150 18 V74\" stroke=\"#2b2b2b\" stroke-width=\"7\" stroke-linecap=\"round\"/>"
+      }
+    },
+    "上端": {
+      "example_ja": "上端に線を引く",
+      "example_en": "Draw a line at the top edge",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M30 18 H150\" stroke=\"#2b2b2b\" stroke-width=\"7\" stroke-linecap=\"round\"/><path d=\"M28 46 H152\" stroke=\"#d7d1c4\" stroke-width=\"2\"/>"
+      }
+    },
+    "下端": {
+      "example_ja": "下端に線を引く",
+      "example_en": "Draw a line at the bottom edge",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M28 46 H152\" stroke=\"#d7d1c4\" stroke-width=\"2\"/><path d=\"M30 74 H150\" stroke=\"#2b2b2b\" stroke-width=\"7\" stroke-linecap=\"round\"/>"
+      }
+    },
+    "隅": {
+      "example_ja": "隅に小さな円を置く",
+      "example_en": "Place a small circle in a corner",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<circle cx=\"36\" cy=\"25\" r=\"11\" fill=\"#2b2b2b\"/><circle cx=\"144\" cy=\"67\" r=\"11\" fill=\"#2b2b2b\" opacity=\"0.28\"/>"
+      }
+    },
+    "置く": {
+      "example_ja": "中心に円を置く",
+      "example_en": "Place a circle at center",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<circle cx=\"90\" cy=\"46\" r=\"22\" fill=\"#2b2b2b\"/>"
+      }
+    },
+    "並べる": {
+      "example_ja": "円を横に並べる",
+      "example_en": "Line up circles",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<circle cx=\"55\" cy=\"46\" r=\"12\" fill=\"#2b2b2b\"/><circle cx=\"90\" cy=\"46\" r=\"12\" fill=\"#2b2b2b\"/><circle cx=\"125\" cy=\"46\" r=\"12\" fill=\"#2b2b2b\"/>"
+      }
+    },
+    "交互に": {
+      "example_ja": "赤い円と青い線の組を、灰の弧と交互に5つ並べる。",
+      "example_en": "Line up five, alternating a group of a red circle and a blue line with a gray arc.",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<circle cx=\"28\" cy=\"46\" r=\"8\" fill=\"#c9362d\"/><path d=\"M20 54 L36 38\" stroke=\"#2c5fb8\" stroke-width=\"3\"/><path d=\"M51 50 Q58 32 65 50\" fill=\"none\" stroke=\"#777777\" stroke-width=\"3\"/><circle cx=\"90\" cy=\"46\" r=\"8\" fill=\"#c9362d\"/><path d=\"M82 54 L98 38\" stroke=\"#2c5fb8\" stroke-width=\"3\"/><path d=\"M115 50 Q122 32 129 50\" fill=\"none\" stroke=\"#777777\" stroke-width=\"3\"/><circle cx=\"154\" cy=\"46\" r=\"8\" fill=\"#c9362d\"/><path d=\"M146 54 L162 38\" stroke=\"#2c5fb8\" stroke-width=\"3\"/>"
+      }
+    },
+    "順に": {
+      "example_ja": "赤い円・青い線・灰の弧の順に繰り返して、八つ並べる。",
+      "example_en": "Line up eight, repeating a red circle, a blue line, and a gray arc in order.",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<circle cx=\"27\" cy=\"46\" r=\"7\" fill=\"#c9362d\"/><path d=\"M40 53 L48 39\" stroke=\"#2c5fb8\" stroke-width=\"3\"/><path d=\"M54 50 Q61 32 68 50\" fill=\"none\" stroke=\"#777777\" stroke-width=\"3\"/><circle cx=\"78\" cy=\"46\" r=\"7\" fill=\"#c9362d\"/><path d=\"M91 53 L99 39\" stroke=\"#2c5fb8\" stroke-width=\"3\"/><path d=\"M105 50 Q112 32 119 50\" fill=\"none\" stroke=\"#777777\" stroke-width=\"3\"/><circle cx=\"129\" cy=\"46\" r=\"7\" fill=\"#c9362d\"/><path d=\"M142 53 L150 39\" stroke=\"#2c5fb8\" stroke-width=\"3\"/>"
+      }
+    },
+    "埋める": {
+      "example_ja": "点で埋める",
+      "example_en": "Fill with points",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<circle cx=\"50\" cy=\"28\" r=\"5\" fill=\"#2b2b2b\"/><circle cx=\"80\" cy=\"32\" r=\"5\" fill=\"#2b2b2b\"/><circle cx=\"112\" cy=\"29\" r=\"5\" fill=\"#2b2b2b\"/><circle cx=\"62\" cy=\"55\" r=\"5\" fill=\"#2b2b2b\"/><circle cx=\"97\" cy=\"58\" r=\"5\" fill=\"#2b2b2b\"/><circle cx=\"132\" cy=\"55\" r=\"5\" fill=\"#2b2b2b\"/>"
+      }
+    },
+    "散らす": {
+      "example_ja": "黒い点を散らす",
+      "example_en": "Scatter black points",
+      "drawing": {
+        "kind": "scatter",
+        "color": "#2b2b2b"
+      }
+    },
+    "引く": {
+      "example_ja": "線を引く",
+      "example_en": "Draw a line",
+      "drawing": {
+        "kind": "line",
+        "attrs": "",
+        "width": 5,
+        "cap": "round",
+        "stroke": "#2b2b2b"
+      }
+    },
+    "敷き詰める": {
+      "example_ja": "四角を敷き詰める",
+      "example_en": "Tile squares",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<g fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"3\"><rect x=\"24\" y=\"20\" width=\"32\" height=\"30\"/><rect x=\"60\" y=\"20\" width=\"32\" height=\"30\"/><rect x=\"96\" y=\"20\" width=\"32\" height=\"30\"/><rect x=\"132\" y=\"20\" width=\"32\" height=\"30\"/><rect x=\"24\" y=\"54\" width=\"32\" height=\"30\"/><rect x=\"60\" y=\"54\" width=\"32\" height=\"30\"/><rect x=\"96\" y=\"54\" width=\"32\" height=\"30\"/><rect x=\"132\" y=\"54\" width=\"32\" height=\"30\"/></g>"
+      }
+    },
+    "縦長": {
+      "example_ja": "縦長の楕円",
+      "example_en": "A tall ellipse",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<ellipse cx=\"90\" cy=\"46\" rx=\"20\" ry=\"34\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/>"
+      }
+    },
+    "横長": {
+      "example_ja": "横長の楕円",
+      "example_en": "A wide ellipse",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<ellipse cx=\"90\" cy=\"46\" rx=\"42\" ry=\"18\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/>"
+      }
+    },
+    "全幅": {
+      "example_ja": "全幅の線",
+      "example_en": "A full-width line",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M14 46 H166\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/>"
+      }
+    },
+    "半幅": {
+      "example_ja": "半幅の線",
+      "example_en": "A half-width line",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M45 46 H135\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M14 72 H166\" stroke=\"#d7d1c4\" stroke-width=\"2\"/>"
+      }
+    },
+    "半円": {
+      "example_ja": "半円の弧を引く",
+      "example_en": "Draw a semicircle arc",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M50 60 A40 40 0 0 1 130 60\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/>"
+      }
+    },
+    "三日月": {
+      "example_ja": "三日月の弧を引く",
+      "example_en": "Draw a crescent arc",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M106 18 C76 24 62 52 82 74 C52 63 50 27 82 14 C92 12 100 14 106 18 Z\" fill=\"#2b2b2b\"/>"
+      }
+    },
+    "沿う": {
+      "example_ja": "前の線に沿って",
+      "example_en": "along the previous line",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M24 56 C58 28 104 70 156 34\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linecap=\"round\"/><circle cx=\"62\" cy=\"45\" r=\"5\" fill=\"#c9362d\"/><circle cx=\"94\" cy=\"51\" r=\"5\" fill=\"#c9362d\"/><circle cx=\"126\" cy=\"43\" r=\"5\" fill=\"#c9362d\"/>"
+      }
+    },
+    "触れない": {
+      "example_ja": "前の形に触れない",
+      "example_en": "not touching the previous shape",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<circle cx=\"78\" cy=\"46\" r=\"22\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/><circle cx=\"124\" cy=\"46\" r=\"10\" fill=\"none\" stroke=\"#c9362d\" stroke-width=\"5\"/>"
+      }
+    },
+    "触れる": {
+      "example_ja": "前の線に触れる",
+      "example_en": "touching the previous line",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<circle cx=\"78\" cy=\"46\" r=\"22\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/><circle cx=\"124\" cy=\"46\" r=\"24\" fill=\"none\" stroke=\"#c9362d\" stroke-width=\"5\"/>"
+      }
+    },
+    "切る": {
+      "example_ja": "前の線を切る",
+      "example_en": "cutting the previous line",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M38 46 H142\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M92 20 L78 72\" stroke=\"#c9362d\" stroke-width=\"6\" stroke-linecap=\"round\"/>"
+      }
+    },
+    "間に": {
+      "example_ja": "前の二つの間に",
+      "example_en": "between the previous two",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<circle cx=\"56\" cy=\"46\" r=\"14\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/><circle cx=\"124\" cy=\"46\" r=\"14\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/><circle cx=\"90\" cy=\"46\" r=\"8\" fill=\"#c9362d\"/>"
+      }
+    },
+    "載る": {
+      "example_ja": "前の形に載る",
+      "example_en": "resting on the previous shape",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<rect x=\"44\" y=\"52\" width=\"92\" height=\"26\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/><circle cx=\"96\" cy=\"40\" r=\"12\" fill=\"none\" stroke=\"#c9362d\" stroke-width=\"5\"/>"
+      }
+    },
+    "中に": {
+      "example_ja": "前の形の中に",
+      "example_en": "inside the previous shape",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<circle cx=\"90\" cy=\"46\" r=\"32\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/><circle cx=\"98\" cy=\"50\" r=\"9\" fill=\"#c9362d\"/>"
+      }
+    },
+    "重なる": {
+      "example_ja": "前の形に重なる",
+      "example_en": "overlapping the previous shape",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<circle cx=\"76\" cy=\"46\" r=\"24\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/><circle cx=\"108\" cy=\"46\" r=\"24\" fill=\"none\" stroke=\"#c9362d\" stroke-width=\"5\"/>"
+      }
+    },
+    "横切る": {
+      "example_ja": "前の形を横切る",
+      "example_en": "crossing the previous shape",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<rect x=\"68\" y=\"18\" width=\"44\" height=\"56\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\"/><path d=\"M36 50 H144\" stroke=\"#c9362d\" stroke-width=\"6\" stroke-linecap=\"round\"/>"
+      }
+    },
+    "鏡写し": {
+      "example_ja": "上に斜めの小さな赤い弧を置く。下に前の形と鏡写しの青い弧を置く。",
+      "example_en": "Place a small diagonal red arc at top. Place a blue arc at bottom, mirrored with the previous shape.",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M55 30 Q92 6 125 28\" fill=\"none\" stroke=\"#c9362d\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M55 62 Q92 86 125 64\" fill=\"none\" stroke=\"#2c5fb8\" stroke-width=\"5\" stroke-linecap=\"round\"/>"
+      }
+    },
+    "空": {
+      "example_ja": "空の四角を置く",
+      "example_en": "Place an empty square",
+      "drawing": {
+        "kind": "surface",
+        "parts": [
+          {
+            "kind": "literal",
+            "value": ""
+          }
+        ]
+      }
+    },
+    "塗り": {
+      "example_ja": "塗りの四角を置く",
+      "example_en": "Place a flat square",
+      "drawing": {
+        "kind": "surface",
+        "parts": [
+          {
+            "kind": "literal",
+            "value": "<rect x=\"50\" y=\"20\" width=\"80\" height=\"52\" rx=\"2\" fill=\"#2b2b2b\"/>"
+          }
+        ]
+      }
+    },
+    "刷き": {
+      "example_ja": "刷きの四角を置く",
+      "example_en": "Place a sweep square",
+      "drawing": {
+        "kind": "surface",
+        "parts": [
+          {
+            "kind": "literal",
+            "value": "<defs><filter id=\"surface-sweep\"><feGaussianBlur stdDeviation=\"2.4\"/></filter></defs><g filter=\"url(#surface-sweep)\" stroke=\"#2b2b2b\" stroke-width=\"15\" stroke-linecap=\"round\"><g opacity=\"0.6\"><path d=\"M44 26 H136\"/><path d=\"M44 39 H136\"/><path d=\"M44 52 H136\"/><path d=\"M44 65 H136\"/></g><g opacity=\"0.6\" transform=\"rotate(6 90 46)\"><path d=\"M44 22 H136\"/><path d=\"M44 35 H136\"/><path d=\"M44 48 H136\"/><path d=\"M44 61 H136\"/><path d=\"M44 74 H136\"/></g></g>"
+          }
+        ]
+      }
+    },
+    "刷毛目": {
+      "example_ja": "刷毛目の四角を置く",
+      "example_en": "Place a brushmarks square",
+      "drawing": {
+        "kind": "surface",
+        "parts": [
+          {
+            "kind": "literal",
+            "value": "<g stroke=\"#2b2b2b\" stroke-linecap=\"round\"><g><path stroke-width=\"13\" stroke-opacity=\"0.5\" d=\"M44 24 H136\"/><path stroke-width=\"11\" stroke-opacity=\"0.5\" d=\"M44 33 H136\"/><path stroke-width=\"14\" stroke-opacity=\"0.5\" d=\"M44 42 H136\"/><path stroke-width=\"12\" stroke-opacity=\"0.5\" d=\"M44 51 H136\"/><path stroke-width=\"13\" stroke-opacity=\"0.5\" d=\"M44 60 H136\"/><path stroke-width=\"11\" stroke-opacity=\"0.5\" d=\"M44 69 H136\"/></g><g transform=\"rotate(6 90 46)\"><path stroke-width=\"12\" stroke-opacity=\"0.5\" d=\"M44 20 H136\"/><path stroke-width=\"14\" stroke-opacity=\"0.5\" d=\"M44 29 H136\"/><path stroke-width=\"11\" stroke-opacity=\"0.5\" d=\"M44 38 H136\"/><path stroke-width=\"13\" stroke-opacity=\"0.5\" d=\"M44 47 H136\"/><path stroke-width=\"12\" stroke-opacity=\"0.5\" d=\"M44 56 H136\"/><path stroke-width=\"14\" stroke-opacity=\"0.5\" d=\"M44 65 H136\"/><path stroke-width=\"11\" stroke-opacity=\"0.5\" d=\"M44 74 H136\"/></g></g>"
+          }
+        ]
+      }
+    },
+    "粒": {
+      "example_ja": "粒の四角を置く",
+      "example_en": "Place a grain square",
+      "drawing": {
+        "kind": "surface",
+        "parts": [
+          {
+            "kind": "dabs",
+            "count": 78,
+            "radius": 1.3,
+            "opacity": 0.5,
+            "salt": 1.7,
+            "x0": 51,
+            "x1": 129,
+            "fill": "#2b2b2b"
+          }
+        ]
+      }
+    },
+    "点描": {
+      "example_ja": "点描の円を置く",
+      "example_en": "Place a stipple square",
+      "drawing": {
+        "kind": "surface",
+        "parts": [
+          {
+            "kind": "dabs",
+            "count": 34,
+            "radius": 2.6,
+            "opacity": 0.62,
+            "salt": 5.3,
+            "x0": 51,
+            "x1": 129,
+            "fill": "#2b2b2b"
+          }
+        ]
+      }
+    },
+    "平行線": {
+      "example_ja": "平行線の四角を置く",
+      "example_en": "Place a hatch square",
+      "drawing": {
+        "kind": "surface",
+        "parts": [
+          {
+            "kind": "hatch",
+            "angles": [
+              45
+            ],
+            "spacing": 8,
+            "width": 2,
+            "opacity": 0.62
+          }
+        ]
+      }
+    },
+    "交差線": {
+      "example_ja": "交差線の四角を置く",
+      "example_en": "Place a crosshatch square",
+      "drawing": {
+        "kind": "surface",
+        "parts": [
+          {
+            "kind": "hatch",
+            "angles": [
+              45,
+              115
+            ],
+            "spacing": 9,
+            "width": 2,
+            "opacity": 0.5
+          }
+        ]
+      }
+    },
+    "メゾチント": {
+      "example_ja": "メゾチントの四角を置く",
+      "example_en": "Place a mezzotint square",
+      "drawing": {
+        "kind": "surface",
+        "parts": [
+          {
+            "kind": "dabs",
+            "count": 26,
+            "radius": 1.5,
+            "opacity": 0.28,
+            "salt": 2.3,
+            "x0": 51,
+            "x1": 76,
+            "fill": "#2b2b2b"
+          },
+          {
+            "kind": "dabs",
+            "count": 26,
+            "radius": 1.5,
+            "opacity": 0.56,
+            "salt": 6.1,
+            "x0": 77,
+            "x1": 103,
+            "fill": "#2b2b2b"
+          },
+          {
+            "kind": "dabs",
+            "count": 26,
+            "radius": 1.5,
+            "opacity": 0.84,
+            "salt": 9.7,
+            "x0": 104,
+            "x1": 129,
+            "fill": "#2b2b2b"
+          }
+        ]
+      }
+    },
+    "ごく細い": {
+      "example_ja": "ごく細い線を引く",
+      "example_en": "Draw a very thin line",
+      "drawing": {
+        "kind": "line",
+        "attrs": "",
+        "width": 1,
+        "cap": "round",
+        "stroke": "#2b2b2b"
+      }
+    },
+    "細い": {
+      "example_ja": "細い線を引く",
+      "example_en": "Draw a thin line",
+      "drawing": {
+        "kind": "line",
+        "attrs": "",
+        "width": 2,
+        "cap": "round",
+        "stroke": "#2b2b2b"
+      }
+    },
+    "太い": {
+      "example_ja": "太い線を引く",
+      "example_en": "Draw a thick line",
+      "drawing": {
+        "kind": "line",
+        "attrs": "",
+        "width": 7,
+        "cap": "round",
+        "stroke": "#2b2b2b"
+      }
+    },
+    "ごく太い": {
+      "example_ja": "ごく太い線を引く",
+      "example_en": "Draw a very thick line",
+      "drawing": {
+        "kind": "line",
+        "attrs": "",
+        "width": 11,
+        "cap": "round",
+        "stroke": "#2b2b2b"
+      }
+    },
+    "ごく小さな": {
+      "example_ja": "ごく小さな円を置く",
+      "example_en": "Place a very small circle",
+      "drawing": {
+        "kind": "size",
+        "radius": 5
+      }
+    },
+    "小さな": {
+      "example_ja": "小さな円を置く",
+      "example_en": "Place a small circle",
+      "drawing": {
+        "kind": "size",
+        "radius": 10
+      }
+    },
+    "普通の大きさ": {
+      "example_ja": "普通の大きさ円を置く",
+      "example_en": "Place a normal-sized circle",
+      "drawing": {
+        "kind": "size",
+        "radius": 16
+      }
+    },
+    "大きな": {
+      "example_ja": "大きな円を置く",
+      "example_en": "Place a large circle",
+      "drawing": {
+        "kind": "size",
+        "radius": 24
+      }
+    },
+    "ごく大きな": {
+      "example_ja": "ごく大きな円を置く",
+      "example_en": "Place a very large circle",
+      "drawing": {
+        "kind": "size",
+        "radius": 32
+      }
+    },
+    "多角形": {
+      "example_ja": "中心に多角形を置く",
+      "example_en": "Place a polygon at center",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M90.0 20.0 L115.7 38.7 L105.9 68.8 L74.1 68.8 L64.3 38.7 Z\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linejoin=\"round\"/>"
+      }
+    },
+    "左上がり": {
+      "example_ja": "左上がりの線",
+      "example_en": "A left-rising line",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<g transform=\"rotate(30 90 46)\"><path d=\"M42 46 H138\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/></g><circle cx=\"90\" cy=\"46\" r=\"2.5\" fill=\"#c9c2b5\"/><circle cx=\"131.6\" cy=\"70.0\" r=\"5\" fill=\"#c9362d\"/>"
+      }
+    },
+    "左下がり": {
+      "example_ja": "左下がりの線",
+      "example_en": "A left-falling line",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<g transform=\"rotate(-30 90 46)\"><path d=\"M42 46 H138\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"6\" stroke-linecap=\"round\"/></g><circle cx=\"90\" cy=\"46\" r=\"2.5\" fill=\"#c9c2b5\"/><circle cx=\"131.6\" cy=\"22.0\" r=\"5\" fill=\"#c9362d\"/>"
+      }
+    },
+    "つながる": {
+      "example_ja": "前の形につながる",
+      "example_en": "connected to the previous shape",
+      "drawing": {
+        "kind": "shape",
+        "fragment": "<path d=\"M26 62 L90 40\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M90 40 L154 56\" fill=\"none\" stroke=\"#c9362d\" stroke-width=\"5\" stroke-linecap=\"round\"/>"
+      }
+    }
   }
 }

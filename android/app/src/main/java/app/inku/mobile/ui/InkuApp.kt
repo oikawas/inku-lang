@@ -972,6 +972,8 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
         Surface(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .imePadding()
                 .padding(Dimens.spaceL),
             shape = RoundedCornerShape(Dimens.radiusCard),

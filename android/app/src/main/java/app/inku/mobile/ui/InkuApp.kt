@@ -5639,15 +5639,13 @@ private fun JSONObject?.rows(key: String): List<JSONObject> =
 
 private fun JSONObject.optStringOrNull(key: String): String? = if (isNull(key)) null else optString(key).takeIf(String::isNotEmpty)
 
-/** The status beside a ChatGPT model while drawing (unchanged in step 2). */
-private fun chatGptConnectionStatus(plan: app.inku.mobile.llm.ChatGptPlanView, strings: InkuStrings): String = when {
-    plan.pending -> strings.chatGptPending
-    plan.active == null || plan.active?.status == "signed_out" -> strings.chatGptNotConnected
-    plan.active?.status == "quota" -> strings.chatGptError("subscription_sharing_usage_limit_exceeded")
-    plan.active?.status == "reauthentication_required" -> strings.chatGptError("chatgpt_reauthentication_required")
-    !plan.canUsePlan -> strings.chatGptPlanDisabled
-    else -> strings.chatGptConnected
-}
+/**
+ * The status beside a ChatGPT model while drawing: the core's `status` as the other hosts word it
+ * (I-738). A failure is the status itself (the core answers its code), so one line, as macOS shows
+ * only the failure's text (`AppModel.swift` `receive(_ diagnostic:)`, `DrawingFailureMessage.swift`).
+ */
+internal fun chatGptDrawingStatus(plan: app.inku.mobile.llm.ChatGptPlanView, strings: InkuStrings): String =
+    if (plan.canUsePlan) strings.chatGptUsingPlan else chatGptCardStatus(plan, strings)
 
 /** Explicit Chrome launch, without logging the authorization URL. */
 private fun openChatGptBrowser(context: Context, url: String): Boolean = try {
@@ -5660,9 +5658,10 @@ private fun ChatGptDrawingStatus(state: InkuUiState, viewModel: InkuViewModel) {
     if (!state.selectedModelId.startsWith("chatgpt:")) return
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
-        Text(if (state.chatGptPlan.canUsePlan) S.chatGptUsingPlan else chatGptConnectionStatus(state.chatGptPlan, S), style = MaterialTheme.typography.labelMedium)
+        val failed = state.chatGptPlan.errorCode
+        if (failed != null) Text(S.chatGptError(failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        else Text(chatGptDrawingStatus(state.chatGptPlan, S), style = MaterialTheme.typography.labelMedium)
         state.chatGptPlan.active?.label?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
-        state.chatGptPlan.errorCode?.let { Text(S.chatGptError(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         TextButton(onClick = { if (!openChatGptBrowser(context, app.inku.mobile.data.SignInServices.usageUrl("chatgpt"))) viewModel.chatGptBrowserUnavailable() }) { Text(S.chatGptManageUsage) }
     }
 }

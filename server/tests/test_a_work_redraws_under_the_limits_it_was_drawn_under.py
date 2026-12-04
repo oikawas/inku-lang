@@ -305,11 +305,7 @@ def test_t99_every_render_path_names_the_limits_source(author, monkeypatch):
 
 
 def test_t100_the_request_outranks_the_work_row(author):
-    """A caller naming limits is naming them for this render, work or no work.
-
-    The other order reads as "the work's ceiling can never be departed from",
-    which would leave no way to preview a work under a smaller budget.
-    """
+    """A named request is reported ahead of the row, without changing a legacy Score."""
     headers, _user, created = author
     item = _save(headers, created)
     assert item["render_limits"]["represented_count_max"] == 120

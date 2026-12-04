@@ -293,7 +293,7 @@ UI、provider通信、Room、履歴はAndroid hostが所有し、`dh1`・`rh3`�
 - **`npm run test:unit`** — web の純関数の単体テスト（Node の `node:test`。依存を足していない）。
 - **`scripts/check_docs.py`** — 公開文書の内部参照と、日英の見出し形状と、**英語側の禁止語**（`GLOSSARY.md` §5-1 の 4 語。バックティックの中は識別子として除く）。
 
-**決定的な層**は`core/crates/inku-ddl/`・`core/crates/inku-pipeline/`・`core/crates/inku-score/`・`core/crates/inku-render/`・`core/crates/inku-svg-raster/`・native request境界・`saved_score_compat.py`・`render_engines/default/`・`renderer.py`・`schema.py`・`saijiki.py`・`language_support/{ja,en}.py`である。出力へ影響する変更は、変えた挙動を観測する直接検査で確かめ、凍結corpusは明示checkpointで作る。native request/outputを変えないと証明したhost-only変更は比例した直接検査を使う。描画内部ではRust coreがplanning、geometry、mark、surface、layer、SVG emission、決定的seed派生、演奏metadataを所有する。raster crateはSVGから明示pixelを作るpresentationだけを所有する。PythonとAndroidが所有するのはhost adapter、解決済み入力、保存／identityとUI固有変換である。
+**決定的な層**は`core/crates/inku-ddl/`・`core/crates/inku-pipeline/`・`core/crates/inku-score/`・`core/crates/inku-render/`・`core/crates/inku-svg-raster/`・native request境界・`persistence/legacy_score_backfill.py`・`render_engines/default/`・`renderer.py`・`schema.py`・`saijiki.py`・`language_support/{ja,en}.py`である。出力へ影響する変更は、変えた挙動を観測する直接検査で確かめ、凍結corpusは明示checkpointで作る。native request/outputを変えないと証明したhost-only変更は比例した直接検査を使う。描画内部ではRust coreがplanning、geometry、mark、surface、layer、SVG emission、決定的seed派生、演奏metadataを所有する。raster crateはSVGから明示pixelを作るpresentationだけを所有する。PythonとAndroidが所有するのはhost adapter、解決済み入力、保存／identityとUI固有変換である。
 
 **CI は 3 本の workflow を持つ。**
 `reference-corpus` は凍結コーパスの再生成を照合するが、手動dispatchでだけ走る。通常のpush・PRでは `checks` が

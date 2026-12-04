@@ -68,7 +68,7 @@ flowchart LR
 - **Investigating request-delivery repair** — the goal was to decide by measurement whether the duty of "delivering what was written" should stay in a boundary layer (coerce). For new works, the shared lowerer delivers explicit content once, never corrects an undeliverable meaning into another field, and omits the smallest unit that cannot hold with a diagnostic (`SPEC.md` §12.7, §12.8).
 - **On hold: moving request delivery upstream** — the layers envisioned as destinations (a deterministic transcription layer, the old Stage 2 prompt) were themselves replaced by the shared compiler in the cutover.
 
-These three items have no bearing on the compatibility path for older works and Scores (`saved_score_compat.py`). The compatibility path performs none of the old coerce's delivery or style repair; it applies only structural defaults and the recorded limits.
+These three items have no bearing on the one-time migration of older works and Scores. The migration performs none of the old coerce's delivery or style repair; it applies only structural defaults and the recorded limits. Normal redraw passes the Score directly to core.
 
 ## Items whose shape the cutover settled
 

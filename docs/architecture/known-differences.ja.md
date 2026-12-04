@@ -35,7 +35,8 @@
 - SPEC の「Renderer は非決定的」「同じ Score から違う SVG」は、render seed を変えた演奏の説明である。Project Context と実装の契約は「同じ Score + 同じシード + 同じ描画条件は同じ作品」。本群は後者を再現性の表現に使う。
 - `SPEC.ja.md` は 2026-12-02 の改訂でアプリ版正本（`web/APP_VERSION` = `v2.15.453`）に基準を揃えた。過去スナップショットに見られる独立文書版（旧 `v1.92.0` など）は履歴上の表記である。
 - 2026-11-04 に工程名が改称された。旧「Stage 1」は型で描くの「型を埋める」、旧「Stage 1.5」は「中間フィルタ」、旧「Stage 2」は「補完」と呼ぶ。あわせて、言葉で描く（`read_and_draw`、`description_ddl`、SPEC §12.6.7）の工程として「書く」と「見比べ」が加わっている。旧実装の「Stage 2」は DDL から Score を作る LLM 段を指したが、現行の「補完」は known hole への可視パッチ候補だけを作る LLM 段を指す。Score の構造化は共有 Rust の lowerer が行う。
-- 「coerce」は旧 Score 互換の文脈（`coerce_saved_score`）と保存済み観測記録（`coerce/observability.py`）にだけ残り、新作の制作段ではない。
+- 「coerce」は旧 Score の一度きりの移行と保存済み観測記録（`coerce/observability.py`）に残る。通常の再描画では Score を core に直接渡す。
+- 0.10 未満や版なしの Score を新たに送る場合、Server は旧い Python の個数・資源上限の丸めをしない。例えば arrangement の count 600 は、そのまま core に渡る。旧応答の `render_limits`・出どころは残るが、この plain render の Score を丸めたことを意味しない。移行済み保存 Score は移行時に記録済み上限、無ければその時の Server 設定を使って一度だけ整える。
 - 「写生」（英語は必ず `Sketch from life`、単独の `Sketch` は使わない）は、旧 Stage 0.5（記述の代わりに写生文を後段へ渡す層）と、現行の任意 effect（記述の横に場所と光を補う）で意味が異なる。旧作品の `fine` / `coarse` は前者の記録である。
 
 ## 集中が疑われる箇所

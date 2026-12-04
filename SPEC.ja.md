@@ -164,7 +164,7 @@ PNGは正本SVGを写す派生出力であり、縮小してもSVGの材質・�
 - **「ランダム」は記述者の入力としては禁止しない**。禁止されるのは Score / 正規化DDL の内部表現に無秩序を残すことであり、記述者が「ランダムに散らす」と書いた場合は指示書を書く送信が「画面全体に点々と」「ばらつく」「散らす」などの観察可能な配置へ解釈する。
 - **コアの色語彙は9色**（白・黒・青・赤・緑・灰・黄・橙・紫）であり、記述者が書ける抽象色を表す。色カタログはこの9色の解決先を差し替える共有 core 所有の metadata（`core/crates/inku-pipeline/data/color-catalogs.json`）で、語彙の拡張ではない。**黄・橙・紫は v2.9.11 で加わった** — カタログの `palette` には黄が12色あるのに実描画は0.6%で、**出口となる語が存在しなかった**（公称13.6%との差はそこから生まれていた）。3語は他の抽象色と同格であり、`color_hint` は依然として抽象色に収まらないニュアンスの置き場である。 **v2.9.12（render engine 17）から、9色は作品ごとに1回だけカタログの `palette` から決定的に割り当てられる** — 材料は `(render_seed, catalog_id, 抽象色)` の3つだけで、有彩6語は OKLCh の色相帯（CIELAB は青と紫を分離できない）、無彩3役は `map` 値と同じhexを予約してから明度の近い順に取る。背景も同じ割当を通り、`color_hint` は帯を指す語彙表としてだけ働く（ASCII は単語境界で照合する）。 **v2.9.14（render engine 18）から、13のカタログ（`default` と名前付き12本）はそれぞれ9キーの `map` を持ち、その9キーはすべてそのカタログ自身の `palette` から選ばれる** — palette は無彩ちょうど3・有彩ちょうど7で6帯すべてを埋めるので、記述が求めた帯は最近傍の色ではなくその帯から答えられる。**1帯だけは意図して空にしてある** — `sea_stone` は紫帯の色を持たず、`blue` の `Deep Sea` とは別の暗青系 `Night Sea` を `purple` の代役に充てる。**v2.11.11 から、保存済み作品を描き直すときの色の正本は作品自身が持つ記録である** — 描画要求が作品を名指せば（`/api/render-svg` と `/api/render-score` の `work_id`、CLI の `--from-work`）、サーバーはその行の `render_color_map` で描き、カタログの今日の定義を読まない。**したがって改名されたカタログも退役したカタログも描ける**（id の解決を通らないので 422 にならない）。記録を持たない古い作品は現行の定義へ落ち、そこでも 422 を出さない。作品を名指さない要求は従来どおりで、**退役したカタログidは既定へ落ちず何も返さないので、そのidを指定した描画は既定カタログで描かれる**。
 
-**v1.92 で作者裁定により `描く` と `髪` を語彙から削除した。** v2.7.9 で**銀筆**（0.5px、手が引ける最も揺れない線）/ silverpoint と入れ替え。`hair` を記録した保存済み Score は読み込み時に `silverpoint` へ書き換えられ、seed 以外は変わらずに再演奏される。
+**v1.92 で作者裁定により `描く` と `髪` を語彙から削除した。** v2.7.9 で**銀筆**（0.5px、手が引ける最も揺れない線）/ silverpoint と入れ替え。Server の 0.10 未満の保存 Score は一度きりの移行で `hair` を `silverpoint` に整える。移行後に届く `hair` は core が断る。
 
 **色カタログの命名と調整**: 既定の `default`（中立の基準）に加え、名前付き12カタログの id は素材・光・技法に基づく名称を使用する — `ink_season`・`fresco_study`・`open_air_light`・`ink_porcelain`・`cool_material`・`dye_earth`・`vivid_material`・`weathered_heritage`・`sea_stone`・`moss_bark`・`neon_plate`・`lantern_dew`（計13本）。カタログの `map` 値は 9 抽象色の意味を保たねばならず、より強い同一性の色は構造色を置き換えるのではなく `palette` に置く。Build 265 の見直しは `open_air_light`・`dye_earth`・`desert_mineral`（v2.9.14 で退役）を調整対象として残した — 暗い背景・高彩度のアクセント・紙や砂の色調が静かな記述を支配しうるため、記述ごとの例外へ分岐せず中核の明度と彩度で調整する。Build 266 でその 3 つの中核色を明るくした。カタログの `sub` は英語 UI の説明文、`sub_ja` が日本語 UI の説明文である。パレット色名は `name` を英語の正規ラベルとし `name_ja` を持ちうる。日本語 UI は `English（日本語）` の形で表示し、英語 UI は `name` だけを表示する。
 
@@ -1562,7 +1562,7 @@ renderer は JSON Score を SVG へ変換する。視覚的な実体化を持つ
 
 現行の標準実装は共有Rust rendererであり、platform-independentなRust crate `core/crates/inku-render`が演奏の正本である。Scoreの構造と意味は共有Rustを正本とし、Pythonは保存形式の読取互換、host側canvas/profileの解決、fresh seedの発行、engine registryを所有する。薄い`render_engines/default/adapter.py`は、検証済みScoreと解決済みoptionを1個の正規JSON requestへまとめ、独立した`inku-render-python` CPython wheelを1回だけ呼び、SVGとmetadataを一緒に受け取る。AndroidはKotlin hostで共有coreのScore、canvas、色map、profile、seedを解決し、薄い`inku-render-android` JNIを同じ粗いrequestで呼ぶ。`renderer.py`はSVGだけを必要とする既存Server callerの互換facadeであり、第二の描画実装ではない。
 
-過去作品の再演の互換例外は、描画不能を防ぐための必要最小限とする（2026-10-06 作者判断）。旧Serverの見た目へ一致させるために、hostがScoreの`at.region`を0〜1へクランプしたり、境界の順序を並べ替えたりする処理は撤廃する。版の無い旧形式を含むScore 0.10未満も、保存された範囲値をそのまま共有Rendererへ渡す。保存Score・SVGは書き換えず、旧Serverから再演したSVGとのバイト一致や見た目の完全一致を保証しない。通常DDLの数値範囲の検査、共有Renderer自身の演奏時の座標解決、描画に必要な旧形式の読取互換と資源上限は維持する。
+過去作品の再演の互換例外は、描画不能を防ぐための必要最小限とする（2026-10-06 作者判断）。旧Serverの見た目へ一致させるために、hostがScoreの`at.region`を0〜1へクランプしたり、境界の順序を並べ替えたりする処理は撤廃する。版の無い旧形式を含むScore 0.10未満も、保存された範囲値をそのまま共有Rendererへ渡す。0.10未満の保存 Score は一度だけ整え、元を空いている score_pre_coerce に残す。保存 SVG は書き換えず、旧Serverから再演したSVGとのバイト一致や見た目の完全一致を保証しない。通常DDLの数値範囲の検査と共有Renderer自身の演奏時の座標解決は維持する。
 
 Rust core内では、host-neutralなrequest/output型と粗い`render`境界から、決定的seed、performance planning、arrangement／placement／relation、純粋な幾何、mark／stroke／surface／support、ground／presence layer／palette、SVG documentへ一方向に依存する。host SDKやPython runtimeへ依存せず、engine identityとrenderer-owned referenceもcoreが持つ。Engine 40のPython実装やruntime fallbackは持たず、過去のEngine 40 corpusは履歴根拠としてのみ保持する。この境界はServerの出力意味論を固定したままAndroidと将来のclientへ同じcoreを渡すportability boundaryである。Android bindingはEngine 42で統合済みであり、Android固有のKotlin rendererへfallbackしない。
 
@@ -1807,7 +1807,7 @@ Web は「筆致制限を外す」のタブごとの既定値をユーザーの�
 
 | weight | 揺らぎの質 | 特性 |
 |---|---|---|
-| silverpoint | almost_none | ほぼ揺らぎなし（正確）。手の道具でもっとも細く（0.5px）、もっとも揺れない線。※v1.92 に `hair` の名で語彙から削剪したが、v2.7.9 で銀筆と改名して語彙へ戻した。保存済み Score の `hair` は読み込み時に `silverpoint` へ置換する |
+| silverpoint | almost_none | ほぼ揺らぎなし（正確）。手の道具でもっとも細く（0.5px）、もっとも揺れない線。※v1.92 に `hair` の名で語彙から削剪したが、v2.7.9 で銀筆と改名して語彙へ戻した。Server の保存済み旧 Score の `hair` は一度きりの移行で `silverpoint` に置換する |
 | pencil | perlin_fine | パーリン寄り（手の連続性）、薄い副線、微細な粒 |
 | pen | perlin_minimal | わずかなパーリン。基準となる標準線 |
 | chalk | perlin_plus_noise | パーリン + 粉っぽいかすれ、blur |

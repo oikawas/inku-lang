@@ -159,7 +159,7 @@ Web と CLI は既存 HTTP API を通してサーバーの同じパイプライ�
 
 - 保存済み SVG は当時の表示の正本であり、旧 Score と旧成果物は読取り互換を保つ。
 - 新しい作品の意味は共有 Rust が決定する。旧作品は保存済み Score／SVG と保存時のコンテキストを優先し、旧 DDL を再解釈して置き換えない。
-- 保存済み Score の再演は版で分かれる。compact Score（0.10〜0.24）は共有コアの `render_saved` へ、保存時の資源ポリシーと再計算した需要を渡す。0.10 未満の旧 Score は `saved_score_compat.py` の構造互換を当ててから従来の checked performance で演奏する。どちらも記述や DDL を読まない。
+- 保存済み Score の再演は版で分かれる。compact Score（0.10〜0.24）は共有コアの `render_saved` へ、保存時の資源ポリシーと再計算した需要を渡す。0.10 未満は一度きりの移行で整え、その後は core の checked performance へ直接渡す。どちらも記述や DDL を読まない。
 - プラグイン語彙は `inku.plugin-package.v2` / `inku.macro-definition.v2`（同梱 `Nature.leaves` `2.1.0`）を共有コアの `inku-app-logic` が検証・供給し、保存作品には定義とロックの写しが残る。
 - サーバーは配布用の同じネイティブ wheel（`inku-render-python`）に `inku-app-logic`・オーサリングパイプライン・レンダラー・`resvg` を含める。Android は同じ共有コアへ JNI で、Apple（macOS / iPadOS / iOS）は UniFFI（XCFramework）で接続する。
 - 画像から書く作品（画像タブ）はサーバー・Web・CLI・Android・Apple の全クライアントで実装済みである。
@@ -197,7 +197,7 @@ Web と CLI は既存 HTTP API を通してサーバーの同じパイプライ�
 | 型付きコンパイラ / 下絵 / 中間フィルタ / lowerer | `core/crates/inku-ddl`（`work_plan.rs`, `canvas_ratio.rs`, `completion_record.rs`, `assets/saijiki-v4.json`, `assets/nature-leaves-v2/`） |
 | Score スキーマ / 互換性 / 資源ポリシー | `core/crates/inku-score` |
 | SVG 演奏 / ラスタ化 / 画面表示 | `core/crates/inku-render`, `inku-svg-raster`, `inku-display`, `inku-display-gpu` |
-| サーバーホスト | `server/src/inku_server/pipeline_{runtime,api,candidate,defaults,product,provider,compat,images}.py`, `saved_work.py`, `saved_score_compat.py` |
+| サーバーホスト | `server/src/inku_server/pipeline_{runtime,api,candidate,defaults,product,provider,compat,images}.py`, `saved_work.py`, `persistence/legacy_score_backfill.py` |
 | Android ホスト | `android/.../pipeline/{SharedAuthoringPipeline,SharedPipelineHost,AndroidWorkPipeline,NativePipelineBridge}.kt`, `core/crates/inku-render-android` |
 | Apple ホスト | `apple/Packages/InkuHost/Sources/InkuHost/PipelineHost.swift`, `apple/Packages/InkuCore/`, `core/crates/inku-pipeline-uniffi` |
 | 製品契約 | [SPEC.ja.md](../../SPEC.ja.md) §12.6–§12.8、§12.11、§18、§19 |

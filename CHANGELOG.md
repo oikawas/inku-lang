@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- macOS and iPhone: reduced the work behind several screens (redrawing composition figures, typing a model memo, calculation while zooming the canvas, redrawing on hovering a Saijiki word, the model picker and settings reopening, the generation information, and the duplicate check before an export). Looks and operations are unchanged.
+
 - macOS and iPhone: the local database moves to version 16 (a backup is made before the migration). At startup the app no longer reads the drawing records it has already inspected again, so launching reads fewer drawing records. Looking up the works of one drawing run no longer scans the whole library, and importing a work pack stops reading each work twice. The startup search for interrupted drawings now finishes before the background database check starts and marks the old records it cannot read (those that still need the Saijiki migration) as inspected, so they are no longer reported on every launch. The background check no longer makes a save made during it fail with a disk I/O error; the save waits for it instead.
 - macOS and iPhone: older batch journals are kept under a different name and the batch starts empty. When a DDL import includes plugin definitions or a Saijiki migration, a notice appears near Open in the DDL editor.
 

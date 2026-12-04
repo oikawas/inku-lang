@@ -117,7 +117,19 @@ public struct ProviderModelsDraft: Sendable, Equatable {
 
     public mutating func updateModel(_ model: ProviderModelSettings) {
         guard let index = models.firstIndex(where: { $0.id == model.id }) else { return }
-        models[index] = model
+        // Typing a memo (speed label or comments) cannot change what is offered, so it must not
+        // round-trip every model through core on each keystroke.
+        var memoless = model
+        memoless.speedLabel = models[index].speedLabel
+        memoless.commentJA = models[index].commentJA
+        memoless.commentEN = models[index].commentEN
+        if memoless == models[index] {
+            updating = true
+            defer { updating = false }
+            models[index] = model
+        } else {
+            models[index] = model
+        }
     }
 
 }

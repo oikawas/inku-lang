@@ -31,6 +31,9 @@ struct CompositionSection: View {
                         if model.workActionState(for: work)?.showsDescriptionActions == true {
                             Button(display.webCopy("workActionComposition", "構図と法則を変える")) { onAction(work, "composition-form") }
                                 .disabled(disabled || model.workActionState(for: work)?.canReadDescription != true)
+                                // CompositionSection.svelte:89: the reason shows only for a work whose DDL was edited.
+                                .inkuTooltip(model.workActionState(for: work) == .lockedDescription
+                                             ? display.tooltip("編集した指示書で確定した作品です。記述を読み直す操作は使えません。", serverKey: "descriptionLockedReason") : "")
                         }
                         Button(display.webCopy("canvasVaryComposition", "配置を変える")) { onAction(work, "layout") }
                             .disabled(disabled || model.workActionState(for: work)?.canVaryLayout == false)

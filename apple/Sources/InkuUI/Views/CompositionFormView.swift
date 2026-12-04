@@ -188,6 +188,8 @@ public struct CompositionFormView: View {
                 Text(form.modelReference.isEmpty || !model.refinementModelAvailable(form.modelReference)
                      ? model.refinementModelName(form.modelReference) : naming.displayName(form.modelReference))
                     .inkuFont(14).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                    .inkuTooltip(model.display.tooltipValue(form.modelReference.isEmpty || !model.refinementModelAvailable(form.modelReference)
+                                                              ? model.refinementModelName(form.modelReference) : naming.displayName(form.modelReference)))
                 Button(model.display.webCopy("editButton", "変更")) { showModelPicker = true }
                     .buttonStyle(InkuGhostButtonStyle()).disabled(form.running || model.isBusy)
             }

@@ -135,17 +135,18 @@ private struct RefinementTargetCard: View {
               VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 4) {
                     Text(model.display.webCopy("compositionTargetNow", "今"))
-                    if let form = answer["form"].string { chip(form, CompositionNames.formName(form, language: model.display.preferences.language)) }
-                    if let law = answer["main_law"].string { chip(law, CompositionNames.lawName(law, language: model.display.preferences.language)) }
+                    if let form = answer["form"].string { chip(form, CompositionNames.formName(form, language: model.display.preferences.language), title: compositionChipTitle(.form, display: model.display, against: nil)) }
+                    if let law = answer["main_law"].string { chip(law, CompositionNames.lawName(law, language: model.display.preferences.language), title: compositionChipTitle(.law, display: model.display, against: nil)) }
                 }.inkuFont(11).foregroundStyle(.secondary)
                 if let thesis = answer["thesis"].string { Text(thesis).inkuFont(11).fixedSize(horizontal: false, vertical: true) }
               }
             }
     }
 
-    private func chip(_ id: String, _ text: String) -> some View {
+    private func chip(_ id: String, _ text: String, title: String) -> some View {
         HStack(spacing: 3) { CompositionFigure(id: id).frame(width: 16, height: 16); Text(text).lineLimit(1) }
             .padding(.horizontal, 5).padding(.vertical, 2).overlay(Capsule().stroke(InkuColor.border2))
+            .inkuTooltip(title)
     }
 }
 
@@ -347,10 +348,12 @@ struct RefinementOptionsGrid: View {
                     if let form = answer["form"].string {
                         Text(CompositionNames.formName(form, language: model.display.preferences.language))
                             .foregroundStyle(compare != nil && compare?["answer"]["form"].string != form ? Color.accentColor : Color.secondary)
+                            .inkuTooltip(compositionChipTitle(.form, display: model.display, against: compare))
                     }
                     if let law = answer["main_law"].string {
                         Text(CompositionNames.lawName(law, language: model.display.preferences.language))
                             .foregroundStyle(compare != nil && compare?["answer"]["main_law"].string != law ? Color.accentColor : Color.secondary)
+                            .inkuTooltip(compositionChipTitle(.law, display: model.display, against: compare))
                     }
                 }.inkuFont(10)
                 if let thesis = answer["thesis"].string { Text(thesis).inkuFont(10).lineLimit(showReason ? nil : 2) }
@@ -371,4 +374,17 @@ struct RefinementOptionsGrid: View {
             .accessibilityValue(model.display.localized(option.selected ? "選択済み" : "未選択"))
             .inkuTooltip(option.saved ? model.display.tooltip("保存済み") : "")
     }
+}
+
+private enum CompositionChipTerm { case form, law }
+
+/// CompositionChips.svelte:20-21: the term (画の型・主の法則), and against a target the target's value ("画の型（対象: 相手の型）").
+@MainActor private func compositionChipTitle(_ term: CompositionChipTerm, display: DisplaySettings, against target: ExactJSON?) -> String {
+    let language = display.preferences.language
+    let name = term == .form ? display.webCopy("compositionFormTerm", "画の型") : display.webCopy("compositionMainLawTerm", "主の法則")
+    guard let target else { return display.tooltipValue(name) }
+    let value = term == .form ? target["answer"]["form"].string.map { CompositionNames.formName($0, language: language) }
+        : target["answer"]["main_law"].string.map { CompositionNames.lawName($0, language: language) }
+    guard let value else { return display.tooltipValue(name) }
+    return display.tooltipValue(display.webCopyFormat("compositionChipVersusTarget", "%@（対象: %@）", name, value))
 }

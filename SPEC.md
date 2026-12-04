@@ -155,7 +155,7 @@ The core vocabulary consists of sixteen Saijiki categories plus relations. The s
 
 Polygon, left-rising and left-falling appear in the Saijiki display and reader vocabulary. Start, end and partway do not appear in the places or reader lists; they are read in relation phrases such as “connected to the start of the previous line”. Their reading when written alone remains the same as in v3.
 
-Saijiki v4 uses DDL 31, DDL engine 79 and `inku.work-plan-capabilities.v3`, with `density` for texture packing in the work plan. Score remains 0.24.0 and render engine 104. Macro semantic reference categories retain v3 names `ratio`, `variation` and `underlayer`; only the categories visible to authors and readers move.
+Saijiki v4 uses DDL 31, DDL engine 79 and `inku.work-plan-capabilities.v3`, with `density` for texture packing in the work plan. Score remains 0.24.0 and render engine 105. Macro semantic reference categories retain v3 names `ratio`, `variation` and `underlayer`; only the categories visible to authors and readers move.
 
 Stipple, hatch, crosshatch and mezzotint on a line, arc or free line are diagnosed and omitted from Score and the work plan matrix. Flat on lines and free lines, handling, surface and continuity on digital lines and outlines, and sway on points are also diagnosed and omitted while the mark remains. Dashed and dotted on arcs and closed shapes are omitted for all tools with `unsupported_continuity_without_line`; lines and free lines retain their behavior.
 
@@ -3005,7 +3005,7 @@ The Saijiki carries a category called ゆらぎ (movements).
 | spread (under `handling` in Saijiki) | bleeding |
 
 In Saijiki v4, `bleeding` (`にじみ`) lives under `handling` (`さばき`), and is delivered independently as the `spread` dimension (`ink_spread:"bleed"`) inside the compiler and Macro `variation` category.
-Display and Editable apply it after combining the contour and surface marks.
+Display and Editable apply it after combining the contour and surface marks. The filter's region is the paper grown by 12 units, cut (render engine 105) to the painted box of the mark (its strokes, its child filters' regions and its user-space clip-paths included) grown by the halo's reach (9 units at a 1000-unit canvas, plus a small margin); a mark whose box cannot be worked out keeps the paper region. The noise has no `stitchTiles`; its base frequency is written as the number engine 104's stitch gave at one pixel per unit (each axis moved to a whole number of periods over the 104 region's width), so the picture is the 104 one at that size and does not depend on the size it is drawn at.
 Compat preserves the marks, omits ink spread, and reports `texture_degraded`.
 It combines with Wave, Perlin, and the stipple surface, but does not add Perlin by itself
 or introduce an intensity word. v1's `滲む` / `blurring` is rewritten to it by the

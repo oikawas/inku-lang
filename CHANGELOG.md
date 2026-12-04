@@ -945,6 +945,10 @@ Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal 
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
 
+## v2.15.476 (2026-12-04 / Build 1552)
+
+- Drawing (render engine 105): the ink spread's filter region is now the mark's painted box grown by the halo's reach, cut to the paper region it had, instead of the whole paper for every mark. A work with many spread marks draws much faster in the vendored resvg. A mark whose box cannot be worked out keeps the old region. The noise no longer uses `stitchTiles`, which takes its tile from the region and would have moved the noise; its base frequency is written as a number, the value engine 104's stitch gave at one pixel per unit, so the picture matches engine 104 there and no longer depends on the size it is drawn at. Reperformance of works with ink spread changes in SVG text; saved SVGs do not.
+
 ## v2.15.475 (2026-12-04 / Build 1551)
 
 - Normalize old Server Scores once at startup, then render them directly through the shared core. Migrated works are expected to look unchanged. Server startup stops if the migration fails.

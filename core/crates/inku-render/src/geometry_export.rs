@@ -181,7 +181,8 @@ fn mark_appearance(
         }
     }
     if !overridden {
-        mark = crate::ink_spread::wrap(mark, instruction, context);
+        let held = document.reference_definitions();
+        mark = crate::ink_spread::wrap(mark, instruction, context, &[held.as_slice()]);
     }
     if context.use_filters {
         if let Some(seed) = context.render_seed {

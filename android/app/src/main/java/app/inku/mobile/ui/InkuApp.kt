@@ -5644,6 +5644,10 @@ private fun JSONObject.optStringOrNull(key: String): String? = if (isNull(key)) 
  * (I-738). A failure is the status itself (the core answers its code), so one line, as macOS shows
  * only the failure's text (`AppModel.swift` `receive(_ diagnostic:)`, `DrawingFailureMessage.swift`).
  */
+/** Whether the model selection can be opened: the core's `model_choice` (the plan is usable, or the usage limit was reached on a registration allowed the plan). */
+internal fun chatGptModelChoice(plan: app.inku.mobile.llm.ChatGptPlanView): Boolean =
+    plan.connection?.optBoolean("model_choice") == true
+
 internal fun chatGptDrawingStatus(plan: app.inku.mobile.llm.ChatGptPlanView, strings: InkuStrings): String =
     if (plan.canUsePlan) strings.chatGptUsingPlan else chatGptCardStatus(plan, strings)
 
@@ -5679,7 +5683,7 @@ private fun ChatGptModelCard(state: InkuUiState, viewModel: InkuViewModel) {
                 Text(S.publishedModels, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(S.modelPublishedCount(plan.publishedModels.size), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
             }
-            PrimarySmallButton(S.modelSelection, onClick = { picker = true }, enabled = session != null && (plan.canUsePlan || plan.active?.let { it.status == "quota" && it.planAllowed } == true))
+            PrimarySmallButton(S.modelSelection, onClick = { picker = true }, enabled = session != null && chatGptModelChoice(plan))
         }
         if (plan.publishedModels.isEmpty()) Text(S.noPublishedModels, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         else WrapRow(horizontal = Dimens.spaceM, vertical = Dimens.spaceM) {

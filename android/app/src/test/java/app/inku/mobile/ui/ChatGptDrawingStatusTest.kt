@@ -32,6 +32,17 @@ class ChatGptDrawingStatusTest {
         assertEquals(S.chatGptAccountChanged, chatGptDrawingStatus(plan("chatgpt_account_changed"), S))
     }
 
+    private fun choicePlan(modelChoice: Boolean?) = ChatGptPlanView(
+        connection = JSONObject().apply { if (modelChoice != null) put("model_choice", modelChoice) })
+
+    /** The core's `model_choice` (guide; quota allowed the plan; quota not allowed; connected not allowed; not connected). */
+    @Test fun modelChoiceIsTheCoresAnswer() {
+        assertTrue(chatGptModelChoice(choicePlan(true)))
+        assertFalse(chatGptModelChoice(choicePlan(false)))
+        assertFalse(chatGptModelChoice(choicePlan(null)))
+        assertFalse(chatGptModelChoice(ChatGptPlanView()))
+    }
+
     private val ref = ChatGptSessionRef("p", 5)
 
     @Test fun failureReachesTheViewOnlyForTheSameRegistrationAndGeneration() {

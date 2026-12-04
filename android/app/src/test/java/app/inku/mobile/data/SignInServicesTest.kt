@@ -49,7 +49,7 @@ class SignInServicesTest {
             val profiles = connection.optJSONArray("profiles").objects().map { profile ->
                 val scopes = profile.optJSONArray("scopes").strings()
                 app.inku.mobile.llm.ChatGptProfileView(profile.getString("id"), profile.getString("label"), profile.getString("state"),
-                    planAllowed = "chatgpt.tokens.use.direct" in scopes, scopes = scopes)
+                    scopes = scopes)
             }
             val pending = connection.optJSONArray("pending_registrations").objects().map {
                 app.inku.mobile.llm.ChatGptPendingRegistration(it.getString("id"), if (it.isNull("client_id")) null else it.getString("client_id"))
@@ -62,6 +62,7 @@ class SignInServicesTest {
                 if (request.isNull("code")) null else request.optString("code"), unconfirmed))
             assertEquals(name, canonical(row.getJSONObject("answer")), canonical(answer))
             assertEquals(name, row.getJSONObject("answer").getBoolean("guide"), ChatGptPlanView(connection = answer).canUsePlan)
+            assertEquals(name, row.getJSONObject("answer").getBoolean("model_choice"), app.inku.mobile.ui.chatGptModelChoice(ChatGptPlanView(connection = answer)))
             checked++
         }
         // One connection per device: the rows Android states, including another account signing in.

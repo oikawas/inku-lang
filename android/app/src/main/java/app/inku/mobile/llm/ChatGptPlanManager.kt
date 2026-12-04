@@ -101,7 +101,7 @@ class ChatGptPlanManager internal constructor(
             val coreProfiles = read.getJSONObject("profiles")
             val finished = coreProfiles.keys().asSequence().map { id ->
                 val item = profiles.getJSONObject(id)
-                ChatGptProfileView(id, item.optString("label"), item.optString("state"), item.planAllowed(), item.stringList("scopes"))
+                ChatGptProfileView(id, item.optString("label"), item.optString("state"), item.stringList("scopes"))
             }.toList()
             val pendingStore = read.getJSONObject("registrations_pending")
             val unfinished = pendingStore.keys().asSequence().map { id ->

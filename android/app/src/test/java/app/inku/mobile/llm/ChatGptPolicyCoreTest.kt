@@ -61,14 +61,6 @@ class ChatGptPolicyCoreTest {
         assertEquals("kept-token", hostStore(coreStore(store)).getJSONObject("profiles").getJSONObject("fixture").getString("retained_id_token"))
     }
 
-    @Test fun directScopeAloneAllowsThePlan() {
-        val profile = JSONObject().put("generation", 1).put("state", "connected")
-            .put("scopes", JSONArray().put("chatgpt.tokens.use.direct"))
-        assertTrue(profile.planAllowed())
-        profile.put("scopes", JSONArray().put("resource.invoke"))
-        assertFalse(profile.planAllowed())
-    }
-
     @Test fun androidPolicyBridgeMatchesBothFixtureSets() {
         val directory = requireNotNull(File(requireNotNull(System.getProperty("inku.identityCases"))).parentFile)
         val wire = JSONObject(directory.resolve("provider-wire-cases.json").readText()).getJSONArray("chatgpt")

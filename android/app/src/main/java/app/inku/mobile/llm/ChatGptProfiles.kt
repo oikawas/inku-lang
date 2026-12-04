@@ -13,7 +13,7 @@ data class ChatGptSessionRef(val profileId: String, val generation: Long)
 data class ChatGptModel(val id: String, val label: String)
 
 data class ChatGptProfileView(
-    val id: String, val label: String, val status: String, val planAllowed: Boolean,
+    val id: String, val label: String, val status: String,
     val scopes: List<String> = emptyList(),
 )
 
@@ -143,9 +143,5 @@ internal fun ChatGptCredentialStore.hostId(): String = synchronized(this) {
 internal fun JSONObject.stringList(key: String): List<String> = optJSONArray(key)?.let { array ->
     (0 until array.length()).map { array.getString(it) }
 } ?: emptyList()
-
-internal fun JSONObject.planAllowed(): Boolean =
-    runCatching { ChatGptCore.call("sign_in_auth_session", JSONObject().put("profile", ChatGptCore.toCore(this).put("state", "connected"))
-        .put("generation", optLong("generation"))); true }.getOrDefault(false)
 
 internal fun JSONObject.sessionRef(): ChatGptSessionRef = ChatGptSessionRef(getString("id"), getLong("generation"))

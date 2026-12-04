@@ -92,19 +92,3 @@ enum SavedContextUpgrade {
         return report
     }
 }
-
-extension InkuDatabase {
-    public nonisolated static func savedContextUpgradeDryRun(at url: URL) throws -> Data {
-        var configuration = Configuration()
-        configuration.readonly = true
-        let queue = try DatabaseQueue(path: url.path, configuration: configuration)
-        let version = try queue.read { try Int.fetchOne($0, sql: "PRAGMA user_version") }
-        guard version == 11 || version == 12 else {
-            throw PersistenceError.invalidRecord("saved-context dry run requires schema v11 or v12")
-        }
-        let report = try queue.read { try SavedContextUpgrade.inspect($0, apply: false) }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return try encoder.encode(report)
-    }
-}

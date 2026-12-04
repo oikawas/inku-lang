@@ -241,6 +241,8 @@ UI差分の限定確認は`--library-browsing-only`、`--lineage-presentation-on
 
 限定したCLI確認は、artifactと固定辞書の準備後の`apple/scripts/check-core.sh`と`swift run --package-path apple InkuAppCheck`です。具体差分に必要なものだけを選びます。`--model-selection-only`は保存default・開始時snapshotの分離、`--work-edit-only`は保存親の編集・写生・DDL authority・取消し、`--replay-comparison-only`はprovider不要の再現比較の保存／表示不変を扱います。ほかに`--authoring-only`、`--comparison-only`、`--automation-only`、`--plugin-only`、`--raster-only <SVG path>`があります。旧`--refinement-only`の無変更variation確認は過去実装の確認であり、新variationを退役した現行の受入証拠へ流用しません。native画面、実providerと実機の受入は別です。変更が防ぐ具体的な失敗に合わせて必要な確認だけを選択してください。
 
+`--image-opus-only`は本物のprovider APIに送信し、料金が発生する場合があります。`--refinement-only`から退役した推敲の種類の確認は除いています。
+
 ### iPadとiPhoneのアプリ
 
 iOS のアプリ（target `InkuIOS`、bundle ID `app.inku.ios`、iOS 18 以降）は、iPad と iPhone に入ります。iPad は Mac と同じ画面とメニューを 1 枚の窓で開きます。iPhone はライブラリをホームとして開き、言葉や撮影した写真から描けます。ホームから見る画面を開き、作品をめくる、3D に切り替える、共有する、作品パックを取り込むといった操作ができます。操作の手順は [iPhone アプリの使い方](../manual/ja/iphone-app.md)、実装の詳細は [Swift 仕様](SWIFT_SPEC.ja.md) を参照してください。

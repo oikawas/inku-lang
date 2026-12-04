@@ -241,6 +241,8 @@ The focused request-budget check is `swift test --package-path apple/Packages/In
 
 Bounded CLI checks use `apple/scripts/check-core.sh` and `swift run --package-path apple InkuAppCheck` after preparing artifacts and pinned dictionaries. Select only the check needed for a concrete failure. Model selection separates defaults/captured requests; work editing covers saved parents, sketch, DDL authority and cancellation; replay comparison checks provider-free persistence/display preservation. Other selectors include `--authoring-only`, `--comparison-only`, `--automation-only`, `--plugin-only` and `--raster-only <SVG path>`. The older `--refinement-only` no-op-variation check describes a past implementation and does not establish acceptance after new variation was retired. Native screens, real providers and devices need separate evidence.
 
+`--image-opus-only` sends a request to a real provider API and may incur charges. `--refinement-only` no longer checks retired refinement kinds.
+
 ### The iPad and iPhone app
 
 The iOS app (target `InkuIOS`, bundle ID `app.inku.ios`, iOS 18 or later) installs on iPad and iPhone. On iPad it opens the same screens and menus as the Mac in one window. On iPhone the library is home, and you can draw from words or a photo you take there. From home you can also open the viewer, page through works, switch to 3D, share images, and import work packs. See [Using the iPhone app](../manual/en/iphone-app.md) for instructions and the [Swift specification](SWIFT_SPEC.md) for implementation details.

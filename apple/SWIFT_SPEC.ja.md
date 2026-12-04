@@ -449,7 +449,7 @@ ChatGPTプラン設定では接続状態を再確認でき、接続解除とは�
 
 法則・配色の答えの型と意味は共有coreが持つ。macOSは、法則の答えに主の層を補わず、配色の法則が選んだ層と任意の`ground`を回答JSONのままcoreへ返す。記述が地の色を言ったかの判定・新しい地で見えるかの確認・背景の文の印字もcoreに任せ、その完成文書を保存・再演奏する。
 
-新しい作品の`laws_chosen`・`colors_chosen`・`laws_basis`の`main_layer`は欄を残した`null`で、`colors_chosen.ground`は地を替えなければ`null`。自動推敲はbasisの`main_layer`をJSON値のまま`record`へ渡し、辺の`ai_move.laws.main_layer`にも`null`を保存する。辺の既存の履歴情報と追加分を合わせた完成JSONを保存し、nullを削除の指示とは扱わない。古いbasisの番号は読め、その親の記録を上書きしない。`--laws-colors-host-only`・`--saved-laws-stages-only`・`--auxiliary-provenance-only`はこの受け渡しを確認し、`--colors-ground-host-only`は地を選んだcoreの文書とScoreが保存・再演奏で保たれることを確認する。hostの試験にcoreの座標や配色理論の答えを持たない。
+新しい作品の`laws_chosen`・`colors_chosen`・`laws_basis`の`main_layer`は欄を残した`null`で、`colors_chosen.ground`は地を替えなければ`null`。自動推敲はbasisの`main_layer`をJSON値のまま`record`へ渡し、辺の`ai_move.laws.main_layer`にも`null`を保存する。辺の既存の履歴情報と追加分を合わせた完成JSONを保存し、nullを削除の指示とは扱わない。古いbasisの番号は読め、その親の記録を上書きしない。`--laws-colors-host-only`は保存されたbasisの継承を確認し、`--colors-ground-host-only`は地を選んだcoreの文書とScoreが保存・再演奏で保たれることを確認する。hostの試験にcoreの座標や配色理論の答えを持たない。
 
 ## 2026-10-21 構図の読みの提示を版の字に依存せず確かめる
 
@@ -465,7 +465,7 @@ ChatGPTプラン設定では接続状態を再確認でき、接続解除とは�
 - runはAppModelが1つずつ回し、画面を閉じても続く。進み具合は作品DBと別の、DB名に対応する`.autonomous-runs.json`へatomic writeで残す。作品の正本は作品と辺の記録。次の起動で走行中のrunを`interrupted`にし、最後の`kept`を履歴へ出す。自動でLLM送信を再開しない。
 - 画面はWebと同じ順に、題・説明・固定注記・モデル・使う手・手数と「筆致制限を外す」・方向性・開始を出す。実行中は試みごとの小さな画・手番・手・結果・見える差・一文か主の法則・理由、終端後は終わり方と最後の子を開くボタンを出す。Webの`aiRefine*`を同梱し直し、常駐先の文だけ「サーバー」から「アプリ」へ適応する。
 - 旧Vision方式の自動実行と`aiRefine`の設定は廃止する。前の作品の`autonomous_refine_mode`（vision／random）や`vision_*`はそのまま読める。10-18節の自動推敲の方式・確認は、その時点の履歴である。
-- `--shared-autonomous-refine-only <cases>`は`server/tests/data/autonomous-refine-cases.json`の全行をUniFFI経由で照合する。`--auxiliary-provenance-only`は偽providerと一時SQLiteで両方の手・辺・可視差・履歴昇格・停止・再起動を確かめる。`--saved-laws-stages-only`は保存設定の配色あり・なしで、法則の手の送信順と、指示書を書く送信・構図の読みを再送しないことを確かめる。実providerと作者の画面受入は別に確認する。
+- かつて自動推敲と保存済み法則の手に使った AppCheck の option は退役した。実providerと作者の画面受入は別に確認する。
 
 ## 2026-10-20 作品編集メニューの「取り合わせ」
 
@@ -477,7 +477,7 @@ Webの「取り合わせ」（Build 1282。決まりはBuild 1294で共有core�
 - Visionへは、作品の画（768×768のPNG、画像助言と同じ作り方）を添え、温度0.35、上限1200で送る。頼む言葉は画面の言葉。モデルは設定のVisionモデルが既定で、ダイアログで選ぶと設定にも保存する。coreが答えを断ったら、その理由を添えて1回だけ送り直し、2回目も断られたら理由を出して止まる。
 - 一文を選んで「この記述で描く」を押すと、coreの`joined`（保存した記述にラベルごと一文を足したもの）から、「記述を変える」と同じ道で子を描いて保存する。辺の記録は`edited_from_history_id`と、Webの`juxtapositionMetadata`と同じ`juxtaposition`の7欄（`sentence`・`history_ids`・`rank`・`reason`・`position`・`candidates`・`model`）。「筆致制限を外す」・色カタログ・キャンバスは親のまま。「選び直す」は、このダイアログで出した一文をすべて除いて頼み直す。
 - 同梱の`ui-reference.json`はBuild 1294から作り直した。取り合わせの鍵のほか、Webの履歴の絞り込みの札（「スターのみ」→「スター」、「推敲マークのみ」→「推敲」、「グループ共有のみ」→「共有」と、その吹き出し）の変化も入った。
-- 確かめ：`--shared-juxtaposition-only <cases>`は、共通の表`server/tests/data/juxtaposition-cases.json`のgather 5行・check 8行・prompt 2行を、Swiftの要求の組み立てを通してcoreに頼み、表と比べる。`--juxtaposition-only`は、候補の元の除き方、DBの読み出し、1回の送り直し、子の記録と系譜の下で同じ一文を出さないことを、偽の送り口と一時的なSQLiteで見る。
+- 取り合わせの旧 AppCheck は退役した。
 
 ## 2026-10-18 3DのPNG・GLBの保存が始まらない不具合を直す
 
@@ -503,7 +503,7 @@ Web（`cc0972a71`、Build 1271。群分けは Build 1269・1270）に合わせ�
 - 作品編集メニュー（作品ヘッダ、ライブラリ、系譜カードと詳細）は、軽い順に4つの群に分け、群ごとに見出しを置く。群の間の区切り線はメニューが引く。「色と質感」（色カタログ・配色・支持体・てざわり）、「形と指示書」（配置・指示書エディタ）、「記述から描き直す」（記述・写生なし／あり・モデル。2026-10-20に取り合わせを足した。上の節）、「AIに任せる」（AI自動推敲プロセス）の順とする。見出しは Web の `workActionGroup*` を引く。
 - いつも LLM を呼ぶ4項目（記述・写生・モデル・AI自動推敲。2026-10-20 から取り合わせも）には、項目の右に「LLM」のバッジを付ける。読み上げは `workActionLlmMarkLabel`。配置と指示書エディタは、穴が残るときだけ LLM を呼ぶので付けない。DDLから直接描いた作品では、「記述から描き直す」の群を見出しごと出さない。
 - `ui-reference.json` を Build 1271 から作り直した。日英とも4鍵が消え、5鍵が増えた。ほかの文言の差は無い。
-- 確かめ：`--auxiliary-provenance-only`（Vision の2世代と助言の採用、記述ロック・DDL直接の親。乱数で要素を選ぶ道は無い）と、`--input-aids-only`（覚えた方式を読み捨てて、ほかの選択を保つ）。群の見出し・区切り・バッジの見え方は、作者が画面で確かめる。
+- 確かめ：`--input-aids-only`は覚えた方式を読み捨てて、ほかの選択を保つことを見る。旧画像助言の AppCheck は退役した。群の見出し・区切り・バッジの見え方は作者が画面で確かめる。
 - AI自動推敲そのものは作り直しが計画されていて、macOS も段4で共有 core の上に作り直す予定。今回は廃止と並べ替えだけにした。群「AIに任せる」の名前と項目は変わる見込み。
 
 ## 2026-10-18 3Dビューアの配布物をWebの1か所だけに置く
@@ -1323,7 +1323,7 @@ ChatGPT プランの操作判定が共有 core に揃い、言葉で描く4操�
 
 描画要素の限定mock／共通core確認は、2^53を超える語句seed、seed0の配置fallback、保存Score／色／DDLとprovider0件、固定4案、現行変奏の同一性、読み取りmodel、採用前の通常履歴保持、二重採用・再表示後のDDL child、編集edge補助項目と旧Codable、停止の遅い応答を確認した。Rustの語句seedと新しいPyO3から実Server helperへの限定確認も成功した。Debug Universal appの一時DBでは、タッチ1案のseed表示と破棄、配置4案から選択2案だけの保存（通常履歴2件から4件）、640px幅の比較画面、候補への自動scroll、変奏の「動いたもの: なし」、閉じた後に準備中表示が残らないことを確認した。実provider・全幅・VoiceOver・作者受入は別の確認である。
 
-追加の`--replay-comparison-only`は実Rust・一時SQLite・provider0件で、保存／現行SVG・版、seedの優先順と暫定0、未設定composition、履歴・系譜・表示・execution不変、古い親／tokenと停止後の応答拒否を確認した。`--auxiliary-provenance-only`は実Rustとmockで、2世代のVision来歴、randomへの古い助言混入防止、親子・中間作品・固定条件と呼出し予算を確認した。Release Universalのnative画面では制作と系譜の保存情報から比較を開き、狭い画面で両画像と版をscrollして確認した。close後もhistory2件・節点2件・edge1件・execution2件の全行が一致した。
+追加の`--replay-comparison-only`は実Rust・一時SQLite・provider0件で、保存／現行SVG・版、seedの優先順と暫定0、未設定composition、履歴・系譜・表示・execution不変、古い親／tokenと停止後の応答拒否を確認した。当時の`--auxiliary-provenance-only`（現在は退役）は実Rustとmockで、2世代のVision来歴、randomへの古い助言混入防止、親子・中間作品・固定条件と呼出し予算を確認した。Release Universalのnative画面では制作と系譜の保存情報から比較を開き、狭い画面で両画像と版をscrollして確認した。close後もhistory2件・節点2件・edge1件・execution2件の全行が一致した。
 
 Rust 1.95のmacOS host proc-macro stripによるLINKEDIT alignment失敗は、release buildのhost build dependencyだけ`strip="none"`へ変更して回避した。target archiveの最適化とstrip設定は保持し、最新Mac coreとunsigned Release Universal appの両CPU buildが成功した。最低OS14を保持する。これはIntel実機、macOS14実機、最新iOS artifactやRelease性能の受入ではない。
 

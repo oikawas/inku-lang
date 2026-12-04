@@ -1160,6 +1160,11 @@ public final class AppModel {
         return LibraryWorkPresentation.title(work, untitled: display.localized("無題"))
     }
 
+    /// Web `HistoryManager.svelte:1273`: a lineage group is named by its representative's title, else by what a work is named.
+    public func groupRepresentativeTitle(_ work: SavedWork) -> String {
+        work.title ?? workPresentationTitle(work)
+    }
+
     public func loadWorkActionState(_ work: SavedWork) async {
         await loadWorkActionStates(workIDs: [work.id])
     }

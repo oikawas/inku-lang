@@ -2,53 +2,106 @@ import InkuHost
 import InkuPersistence
 import SwiftUI
 
-/// One description's works, in the core form order; inherited records keep their own marker.
+/// One description's works, laid out as Web `HistoryManager.svelte` does: in columns by form (the core form order, other forms,
+/// then no record), in columns by drawing model (most works first), or in one newest-first run. Inherited records keep
+/// their own marker.
 @MainActor
 struct DescriptionLibraryGroup: View {
     @Bindable var model: AppModel
     let group: LibraryGroup
     let members: [InkuPersistence.LibraryItem]
     let records: [String: CompositionRecordSnapshot]
+    let naming: ModelNaming
+    var order: DescriptionOrder = .composition
     let onOpen: (SavedWork) -> Void
     let onPreview: (SavedWork) -> Void
     var selecting = false
     var contextMenu: ((SavedWork) -> AnyView)? = nil
     private var language: String { model.display.preferences.language }
-    private var forms: [String] { CompositionNames.formIDs + [""] }
 
-    static func orderedIDs(members: [InkuPersistence.LibraryItem], records: [String: CompositionRecordSnapshot]) -> [String] {
-        (CompositionNames.formIDs + [""]).flatMap { form in
-            members.filter { item in
-                let value = records[item.id].flatMap { ($0.own ?? $0.inherited)?["answer"]["form"].string } ?? ""
-                return (CompositionNames.formIDs.contains(value) ? value : "") == form
-            }.map(\.id)
+    /// What the column rules read: the shown record's form (own, else the ancestor's) and the drawing model.
+    static func entries(members: [InkuPersistence.LibraryItem], records: [String: CompositionRecordSnapshot]) -> [DescriptionEntry] {
+        members.map { item in
+            let form = records[item.id].flatMap { ($0.own ?? $0.inherited)?["answer"]["form"].string }?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return DescriptionEntry(id: item.id, at: item.work.at, form: form?.isEmpty == false ? form : nil, model: item.work.stage2Model)
         }
     }
 
+    /// The ids in the order the chosen layout shows them, for the iPhone's continuous viewing order.
+    static func orderedIDs(members: [InkuPersistence.LibraryItem], records: [String: CompositionRecordSnapshot], order: DescriptionOrder) -> [String] {
+        DescriptionColumns.orderedIDs(entries(members: members, records: records), order: order, knownForms: CompositionNames.formIDs)
+    }
+
     var body: some View {
+        let entries = Self.entries(members: members, records: records)
+        let byID = Dictionary(members.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         VStack(alignment: .leading, spacing: 8) {
             Text(group.representative.work.effectiveSourceText).inkuFont(13, weight: .semibold).lineLimit(2)
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 10) {
-                    ForEach(forms, id: \.self) { form in
-                        let items = members.filter { formID($0.work) == form }
-                        if !items.isEmpty {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(form.isEmpty ? model.display.webCopy("historyDescriptionNoRecord", "構図の記録なし") : CompositionNames.formName(form, language: language))
-                                    .inkuFont(11, weight: .semibold).foregroundStyle(.secondary)
-                                ForEach(items) { item in
-                                    if let contextMenu {
-                                        itemButton(item).contextMenu { contextMenu(item.work) }
-                                    } else {
-                                        itemButton(item)
-                                    }
-                                }
-                            }.frame(width: 120, alignment: .topLeading)
-                        }
+            switch order {
+            case .chronological:
+                // Web `.description-timeline`: no columns, newest first, wrapping.
+                WrappingHStack(spacing: 10) {
+                    ForEach(DescriptionColumns.timeline(entries), id: \.self) { id in
+                        if let item = byID[id] { memberCard(item) }
                     }
                 }
+            case .model:
+                columns(DescriptionColumns.byModel(entries), byID: byID) { key in modelHead(key) }
+            case .composition:
+                columns(DescriptionColumns.byForm(entries, knownForms: CompositionNames.formIDs), byID: byID) { key in formHead(key) }
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Web `.description-column`: 160 wide, a head and the works under it.
+    private func columns<Head: View>(_ columns: [DescriptionColumn], byID: [String: InkuPersistence.LibraryItem],
+                                     @ViewBuilder head: @escaping (String?) -> Head) -> some View {
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(columns, id: \.key) { column in
+                    VStack(alignment: .leading, spacing: 6) {
+                        head(column.key)
+                        ForEach(column.ids, id: \.self) { id in
+                            if let item = byID[id] { memberCard(item) }
+                        }
+                    }.frame(width: 160, alignment: .topLeading)
+                }
+            }
+        }
+    }
+
+    /// Web `description-column-head`: the form's figure (16) and name; "no record" is words only.
+    private func formHead(_ form: String?) -> some View {
+        HStack(spacing: 6) {
+            if let form {
+                CompositionFigure(id: form).frame(width: 16, height: 16)
+                Text(CompositionNames.formName(form, language: language))
+            } else {
+                Text(model.display.webCopy("historyDescriptionNoRecord", "構図の記録なし"))
+            }
+        }.inkuFont(11, weight: .semibold).foregroundStyle(.secondary).lineLimit(1)
+    }
+
+    /// Web `description-model-head`: the model on one line and its provider under it; the tooltip is the full name.
+    private func modelHead(_ reference: String?) -> some View {
+        let parts = reference.map { DescriptionColumns.modelHeadParts(naming.shortModel($0)) }
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(parts?.model ?? model.display.webCopy("historyDescriptionModelNoRecord", "モデルの記録なし"))
+                .inkuFont(11, weight: .semibold).foregroundStyle(.secondary).lineLimit(1)
+            if let provider = parts?.provider {
+                Text(provider).inkuFont(10).foregroundStyle(.tertiary).lineLimit(1)
+            }
+        }
+        .inkuTooltip(model.display.tooltipValue(reference.map(naming.displayName) ?? ""))
+    }
+
+    @ViewBuilder private func memberCard(_ item: InkuPersistence.LibraryItem) -> some View {
+        if let contextMenu {
+            itemButton(item).contextMenu { contextMenu(item.work) }
+        } else {
+            itemButton(item)
+        }
     }
 
     private func itemButton(_ item: InkuPersistence.LibraryItem) -> some View {
@@ -68,12 +121,6 @@ struct DescriptionLibraryGroup: View {
                                             }
                                         }
                                     }.buttonStyle(.plain).onTapGesture(count: 2) { onOpen(item.work) }.id(item.id)
-    }
-
-    private func formID(_ work: SavedWork) -> String {
-        guard let record = records[work.id], let form = (record.own ?? record.inherited)?["answer"]["form"].string,
-              CompositionNames.formIDs.contains(form) else { return "" }
-        return form
     }
 
     private func childLabel(_ kind: String?) -> String {

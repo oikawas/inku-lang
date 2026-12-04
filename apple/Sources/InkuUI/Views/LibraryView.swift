@@ -117,7 +117,8 @@ struct LibraryView: View {
     private var visibleIDs: [String] {
         if phoneLayout && library.grouping == .description {
             return library.groups.flatMap {
-                DescriptionLibraryGroup.orderedIDs(members: library.groupMembers[$0.id] ?? [], records: library.descriptionCompositions)
+                DescriptionLibraryGroup.orderedIDs(members: library.groupMembers[$0.id] ?? [], records: library.descriptionCompositions,
+                                                   order: library.descriptionOrder)
             }
         }
         if phoneLayout && library.grouping == .lineage {
@@ -437,6 +438,13 @@ struct LibraryView: View {
                         Text(display.webCopy("historyLineageMode", "系譜ごと")).tag(LibraryModel.Grouping.lineage)
                         Text(display.webCopy("historyDescriptionMode", "記述ごと")).tag(LibraryModel.Grouping.description)
                     }
+                    if library.grouping == .description {
+                        Picker(display.webCopy("historyDescriptionOrder", "並べ方"), selection: $library.descriptionOrder) {
+                            Text(display.webCopy("historyOrderComposition", "構図")).tag(DescriptionOrder.composition)
+                            Text(display.webCopy("historyOrderModel", "モデル")).tag(DescriptionOrder.model)
+                            Text(display.webCopy("historyOrderChronological", "時系列")).tag(DescriptionOrder.chronological)
+                        }
+                    }
                     Picker(display.webCopy("historyDisplayFormat", "表示形式"), selection: $library.layout) {
                         Text(display.webCopy("historyThumbsTab", "サムネイル")).tag(LibraryLayout.grid)
                         Text(display.webCopy("historyListTab", "リスト")).tag(LibraryLayout.list)
@@ -577,6 +585,18 @@ struct LibraryView: View {
                     (LibraryModel.Grouping.description, display.webCopy("historyDescriptionMode", fallback: "記述ごと"),
                      display.tooltip("同じ記述の作品を、画の型ごとの列にまとめます（番号と出典の違いは見ません）", serverKey: "tooltipHistoryDescriptionGrouped")),
                 ], selection: Binding(get: { library.grouping }, set: { library.grouping = $0 }))
+            }
+            if library.grouping == .description {
+                controlGroup(display.webCopy("historyDescriptionOrder", fallback: "並べ方")) {
+                    LibrarySegmentTabs(options: [
+                        (DescriptionOrder.composition, display.webCopy("historyOrderComposition", fallback: "構図"),
+                         display.tooltip("記述の中の作品を、画の型ごとの列に並べます", serverKey: "tooltipHistoryOrderComposition")),
+                        (DescriptionOrder.model, display.webCopy("historyOrderModel", fallback: "モデル"),
+                         display.tooltip("記述の中の作品を、描画のモデルごとの列に並べます（作品の多いモデルが左）", serverKey: "tooltipHistoryOrderModel")),
+                        (DescriptionOrder.chronological, display.webCopy("historyOrderChronological", fallback: "時系列"),
+                         display.tooltip("記述の中の作品を、新しい順に列を分けず並べます", serverKey: "tooltipHistoryOrderChronological")),
+                    ], selection: Binding(get: { library.descriptionOrder }, set: { library.descriptionOrder = $0 }))
+                }
             }
             Text(countText).inkuFont(12).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).fixedSize()
             LibraryLoadingIndicator(library: library)
@@ -810,7 +830,7 @@ struct LibraryView: View {
                         phoneScrollMarker
                         ForEach(library.groups) { group in
                             DescriptionLibraryGroup(model: model, group: group, members: library.groupMembers[group.id] ?? [],
-                                records: library.descriptionCompositions,
+                                records: library.descriptionCompositions, naming: naming, order: library.descriptionOrder,
                                 onOpen: { work in if !(phoneLayout && phoneSelecting) { openInWorkTab(work) } }, onPreview: { work in
                                     if phoneLayout && phoneSelecting { library.toggleSelection(work.id) } else { openWork(work) }
                                 }, selecting: phoneLayout && phoneSelecting,

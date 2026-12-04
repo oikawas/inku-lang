@@ -203,7 +203,6 @@
 		height: 100%;
 		object-fit: contain;
 	}
-	.saijiki-preview-art:has(:global(svg)) { background: #fffdf8; }
 	.saijiki-preview-copy {
 		display: flex;
 		flex-direction: column;

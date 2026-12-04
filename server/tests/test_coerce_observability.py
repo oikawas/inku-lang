@@ -13,7 +13,7 @@ from inku_server.api_core.rendering import _add_history_item
 from inku_server.api_core.models import HistoryPostBody
 from inku_server.api_core.routers.history import api_history_post
 from inku_server.limits import DEFAULT_LIMITS
-from inku_server.saved_score_compat import coerce_saved_score
+from inku_server.persistence._legacy_score_normalizer import coerce_saved_score
 from inku_server.schema import Score
 
 
@@ -78,12 +78,12 @@ def test_t320_migrated_legacy_row_stays_unobserved_not_complete_zero(tmp_path, m
 
 
 def test_t317_save_captures_hidden_trace_non_save_writes_nothing_and_replay_is_immutable():
-    from inku_server.api_core.rendering import _capture_history_coerce_observability
+    from inku_server.coerce.observability import capture_context
 
     actor, group = _actor()
     try:
         score = Score.model_validate({"background": "white", "instructions": []})
-        trace = _capture_history_coerce_observability(score, lang="en")
+        trace = capture_context(score, ddl=None, lang="en")
         post = coerce_saved_score(
             score,
             limits=DEFAULT_LIMITS,
@@ -113,7 +113,7 @@ def test_t317_save_captures_hidden_trace_non_save_writes_nothing_and_replay_is_i
         db.delete_user(actor["id"])
         db.delete_user_group(group["id"])
 
-def test_t316_history_api_output_stays_public_while_private_trace_is_saved(monkeypatch):
+def test_history_api_keeps_score_as_sent_without_new_coercion_trace(monkeypatch):
     from inku_server.api_core import rendering
 
     monkeypatch.setattr(rendering, "_submit_thumbnail_build", lambda _item: None)
@@ -155,15 +155,15 @@ def test_t316_history_api_output_stays_public_while_private_trace_is_saved(monke
         with db.SessionLocal() as session:
             row = session.get(db.HistoryRow, saved.id)
             assert row is not None
-            assert row.score_pre_coerce is not None
-            assert row.coerce_trace is not None
+            assert row.score_pre_coerce is None
+            assert row.coerce_trace is None
     finally:
         db.delete_items(actor["id"], [saved.id] if saved is not None else [])
         db.delete_user(actor["id"])
         db.delete_user_group(group["id"])
 
 
-def test_t317_history_api_persists_private_capture_without_a_public_trace_field():
+def test_history_api_does_not_create_a_new_coercion_capture():
     actor, group = _actor()
     saved = None
     try:
@@ -180,10 +180,10 @@ def test_t317_history_api_persists_private_capture_without_a_public_trace_field(
         with db.SessionLocal() as session:
             row = session.get(db.HistoryRow, saved.id)
             assert row is not None
-            assert row.score_pre_coerce is not None
-            assert row.coerce_trace_version == 1
-            assert row.coerce_catalog_digest is not None
-            assert json.loads(row.coerce_trace)["complete"] is True
+            assert row.score_pre_coerce is None
+            assert row.coerce_trace_version is None
+            assert row.coerce_catalog_digest is None
+            assert row.coerce_trace is None
         assert "coerce_trace" not in saved.model_dump()
     finally:
         db.delete_items(actor["id"], [saved.id] if saved is not None else [])

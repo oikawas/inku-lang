@@ -40,7 +40,7 @@ class DefaultRenderEngine:
 
     def render(
         self,
-        score: Score,
+        score: Score | dict,
         *,
         color_map: dict[str, str] | None = None,
         catalog_id: str | None = None,

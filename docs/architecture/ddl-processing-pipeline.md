@@ -159,7 +159,7 @@ Note: AI autonomous refinement (`laws_change`, `chunk_move`) and juxtaposition (
 
 - Saved SVGs are the display record of their edition; old Scores and artifacts stay readable.
 - Shared Rust decides meaning for new works. Legacy works prioritize saved Score/SVG and saved context rather than reinterpreting old DDL.
-- Saved Score replay splits by version: compact Scores (0.10–0.24) go to shared core `render_saved` with saved resource policy and recomputed demand; Scores below 0.10 pass through `saved_score_compat.py` structural compatibility before checked performance. Neither re-reads descriptions or DDL.
+- Saved Score replay splits by version: compact Scores (0.10–0.24) go to shared core `render_saved` with saved resource policy and recomputed demand. Scores below 0.10 are normalized once and then passed directly to checked performance. Neither re-reads descriptions or DDL.
 - Plugin vocabulary uses `inku.plugin-package.v2` / `inku.macro-definition.v2` (including bundled `Nature.leaves` `2.1.0`), validated and supplied by `inku-app-logic`; saved works retain definition and lock copies.
 - The Server ships `inku-app-logic`, authoring pipeline, renderer, and `resvg` in one native wheel (`inku-render-python`); Android binds via JNI and Apple (macOS / iPadOS / iOS) via UniFFI (XCFramework).
 - Image-authored works (the Image tab) are implemented across Server, Web, CLI, Android, and Apple.
@@ -197,7 +197,7 @@ The direct materials of `rh3` are Score, `render_seed`, `wild`, engine identity,
 | Typed compiler / underdrawing / filter / lowerer | `core/crates/inku-ddl` (`work_plan.rs`, `canvas_ratio.rs`, `completion_record.rs`, `assets/saijiki-v4.json`, `assets/nature-leaves-v2/`) |
 | Score schema / compatibility / resource policy | `core/crates/inku-score` |
 | SVG rendering / raster / display | `core/crates/inku-render`, `inku-svg-raster`, `inku-display`, `inku-display-gpu` |
-| Server host | `server/src/inku_server/pipeline_{runtime,api,candidate,defaults,product,provider,compat,images}.py`, `saved_work.py`, `saved_score_compat.py` |
+| Server host | `server/src/inku_server/pipeline_{runtime,api,candidate,defaults,product,provider,compat,images}.py`, `saved_work.py`, `persistence/legacy_score_backfill.py` |
 | Android host | `android/.../pipeline/{SharedAuthoringPipeline,SharedPipelineHost,AndroidWorkPipeline,NativePipelineBridge}.kt`, `core/crates/inku-render-android` |
 | Apple host | `apple/Packages/InkuHost/Sources/InkuHost/PipelineHost.swift`, `apple/Packages/InkuCore/`, `core/crates/inku-pipeline-uniffi` |
 | Product contract | [SPEC.md](../../SPEC.md) §12.6–§12.8, §12.11, §18, §19 |

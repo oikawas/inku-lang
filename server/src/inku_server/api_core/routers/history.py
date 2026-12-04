@@ -9,15 +9,12 @@ import json
 import re
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Path, Query, Request, Response, UploadFile
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field
 from ...animation_export import build_animation, build_layer_animation
 from ...card_export import build_card
 from ...workpack_export import MAX_PACK, export_workpack_view
 from ...workpack_import import import_workpack, plan_workpack, read_workpack
-from ...error_detail import score_invalid_detail
 from ...limits import limits_as_dict
-from ...saved_score_compat import coerce_saved_score
-from ...schema import Score
 from ...sketch import SketchDetail, normalize_sketch_grain, sketch_state_of
 from ...description_whitespace import trim_description_whitespace
 from ...persistence.work_title import WorkTitleError, normalize_title
@@ -33,7 +30,7 @@ from ..state import _render_capacity
 from ..thumbnails import submit_thumbnail_build
 from ..rendering import _submit_history_artifact_rebuild
 from ..models import HistoryItem, HistoryListResponse, HistoryPostBody
-from ..rendering import _COMPACT_SCORE_VERSIONS, _capture_history_coerce_observability, _effective_limits, _add_history_item, _output_save_settings, _render_metadata, _render_score_svg, _render_with_metadata, _resolved_catalog_id, _score_canvas_aspect_value, _score_with_canvas, _validated_canvas_aspect_override, _validated_svg_profile
+from ..rendering import _COMPACT_SCORE_VERSIONS, _effective_limits, _add_history_item, _output_save_settings, _render_metadata, _render_score_svg, _render_with_metadata, _resolved_catalog_id, _score_canvas_aspect_value, _score_with_canvas, _validated_canvas_aspect_override, _validated_svg_profile
 
 
 router = APIRouter(dependencies=[Depends(_current_user)])
@@ -901,16 +898,6 @@ def _derived_sketch_state(body: HistoryPostBody) -> str:
     )
 
 
-def _invalid_score_detail(error: ValidationError) -> dict:
-    """Where a sent Score is wrong, in one line: the first three places."""
-    problems = [
-        f"{'.'.join(str(part) for part in item['loc']) or 'score'}: {item['msg']}"
-        for item in error.errors(include_url=False)
-    ]
-    more = f" (+{len(problems) - 3} more)" if len(problems) > 3 else ""
-    return score_invalid_detail(f"{'; '.join(problems[:3])}{more}")
-
-
 def _parent_laws_records(owner_id: str, parent_node_id: str) -> dict:
     """The laws records of the owner's work at one lineage node, or none."""
     from ...persistence.variation_authority import VariationAuthorityStore
@@ -1146,26 +1133,10 @@ def api_history_post(
             "ui_lang": body.ui_lang,
         }
     else:
-        # A Score that does not validate is the sender's to fix: say where, the way a
-        # malformed body is answered. It used to fall into the handler below, which
-        # answered "history score render failed" and logged a traceback as if the
-        # server had broken.
-        try:
-            # Site 2 of 5.
-            limits = _effective_limits()
-            pre_coerce_score = Score.model_validate(body.score)
-            coerce_observability = _capture_history_coerce_observability(
-                pre_coerce_score,
-                lang=body.instruction_lang_resolved,
-            )
-            score = coerce_saved_score(
-                pre_coerce_score,
-                limits=limits,
-                lang=body.instruction_lang_resolved,
-                trace=coerce_observability,
-            )
-        except ValidationError as e:
-            raise HTTPException(status_code=422, detail=_invalid_score_detail(e)) from e
+        # The core validates legacy Scores as sent, without host normalization.
+        limits = _effective_limits()
+        score = body.score
+        coerce_observability = None
         try:
             catalog_id = _resolved_catalog_id(body.catalog_id)
             canvas_aspect = _validated_canvas_aspect_override(body.canvas_aspect)

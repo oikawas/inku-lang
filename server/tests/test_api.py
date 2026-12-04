@@ -3062,7 +3062,8 @@ def test_an_invalid_score_is_answered_with_where_it_is_wrong(auth_context, caplo
         refused = client.post("/api/history", json=payload, headers=headers)
 
     assert refused.status_code == 422
-    assert refused.json()["detail"]["code"] == "score_invalid" and refused.json()["detail"]["message"].startswith("score is invalid: instructions.0")
+    assert refused.json()["detail"]["code"] == "score_invalid"
+    assert "no-such-shape" in refused.json()["detail"]["reason"]
     assert "history score render failed" not in caplog.text
 
 

@@ -85,7 +85,7 @@ flowchart LR
 
     subgraph NATIVE["Native binding and shared core"]
         BINDING["PipelineBinding\ninku_render wheel (_native)"]
-        SAVED["saved_score_compat.py\n+ default/adapter.py (below 0.10)"]
+        SAVED["default/adapter.py (below 0.10)"]
         CORE["Shared Rust core\ninku-app-logic + inku-pipeline\n+ inku-ddl + inku-render + inku-svg-raster"]
     end
 
@@ -121,7 +121,7 @@ The canonical path is router → `pipeline_compat.py` (or HTTP `/api/pipeline`) 
 
 Replacing a saved work's touches, ground or color arrangement, fitting it (`/api/render-tool-variant`, `/api/render-ground-variant`, `/api/render-color-arrangement` with their `plan` routes, `/api/render-canvas-fit`), reading composition ranges (`/api/composition/ranges`), and importing or migrating DDL exports (`/api/ddl-export/import`, `/api/ddl-export/migrate-v2`) call the shared core's rules (`saved_variants`, `inku-app-logic` `saved_work`, etc.) through the native wheel without creating a pipeline run. Juxtaposition and autonomous refinement were removed on 2026-11-13. The move record on the edges of earlier autonomous-refinement children (`ai_move`) and the derivation kinds `laws_change` and `chunk_move` remain, and their held description still applies.
 
-Only replay of an older Score below 0.10 goes through the structural compatibility of `saved_score_compat.py` and then `api_core/rendering.py` → the `render_engines` registry → `default/adapter.py` → one `render` call in the native wheel. `renderer.py` is a compatibility façade for existing callers that need SVG only, and it delegates to the same registry. The old `interpreter.py`, `composer.py`, `ddl_expander.py`, `coerce/compose.py`, and `coerce/normalize.py` have been deleted; all that remains in `coerce/` is compatibility for saved observation records (`observability.py`).
+Scores below 0.10 are normalized once; replay passes them directly through `api_core/rendering.py` → the `render_engines` registry → `default/adapter.py` → one `render` call in the native wheel. `renderer.py` is a compatibility façade for existing callers that need SVG only, and it delegates to the same registry. The old `interpreter.py`, `composer.py`, `ddl_expander.py`, `coerce/compose.py`, and `coerce/normalize.py` have been deleted; all that remains in `coerce/` is compatibility for saved observation records (`observability.py`).
 
 ## Persistence surface
 
@@ -285,7 +285,7 @@ The automated gate's `EXPECTED_ROUTE_COUNT` in `test_route_authorization.py` and
 - `/api/pipeline/variations` starts a variation from a description, direct DDL or an image (`kind: image`, with the temporary ID `/api/pipeline/images` holds); `/executions/{id}/commands` accepts author commands (approve, decline, request completion, regenerate, perform, cancel), and `/executions/{id}/author-ddl` accepts DDL edits. A DDL edit that changes settings leaves the original intact and creates a parent-linked variation. `/variations/{id}/fork-description` makes a child with a changed description, and `/completion-range-states` returns the completion ranges' states the DDL editor shows.
 - Replacing a saved work's parts (`/api/render-tool-variant` and the like) and fitting it (`/api/render-canvas-fit`) draw a child with the shared core's `saved_variants`, without a run.
 - `/api/pipeline/history/{id}` returns the variation and revision of a work saved through the shared pipeline, and `/history/{id}/fork` derives from that moment's configuration, host context, and Macro definitions. `/history/{id}/ddl-export` exports the work's visible DDL together with the plugin definitions it names. `/legacy/{id}` and `/legacy/{id}/fork` read an older work without a link and derive from it without changing the original row.
-- `/api/render-score` and `/api/render-svg` branch on the Score version: compact Scores go through `ProductPipelineEffects.replay`, and those below 0.10 through `saved_score_compat.py`.
+- `/api/render-score` and `/api/render-svg` branch on the Score version: compact Scores go through `ProductPipelineEffects.replay`, and those below 0.10 directly to core plain render.
 - Provider/model selection resolves the request, the user's Stage settings, and the manifest default through `resolved_stage_model`.
 
 ## Evidence mapping
@@ -296,6 +296,6 @@ The automated gate's `EXPECTED_ROUTE_COUNT` in `test_route_authorization.py` and
 | Pipeline host | `PIPE-HOST`, `PIPE-LIMITS`, `API-LIMIT`, `PIPE-IMAGE` | `pipeline_runtime.py`, `pipeline_api.py`, `pipeline_candidate.py`, `pipeline_product.py`, `pipeline_settings.py`, `pipeline_defaults.py`, `pipeline_images.py` |
 | Replacements | `PIPE-REFINE` | `routers/render.py` |
 | Shared Rust core | `SYS-CORE`, `PIPE-MACHINE`, `PIPE-TYPED-DDL`, `PIPE-LOWER`, `PIPE-RENDER`, `PIPE-WIRE`, `PIPE-DISPLAY` | `core/Cargo.toml`, each crate's `Cargo.toml` and `lib.rs` |
-| Older Score compatibility | `PIPE-COMPAT` | `saved_score_compat.py`, `render_engines/default/adapter.py` |
+| Older Score compatibility | `PIPE-COMPAT` | `persistence/legacy_score_backfill.py`, `render_engines/default/adapter.py` |
 | Persistence | `PIPE-HISTORY`, `SYS-DB`, `DATA-MIGRATION`, `DATA-AUTHORITY` | `pipeline_product.py:save_result`, `db.py`, `persistence/*`, `provider_observation.py` |
 | Shared rasterizer | `SYS-FILES` | `shared/src/inku_analysis/rasterizer.py`, `api_core/thumbnails.py` |

@@ -30,14 +30,13 @@ def test_the_weight_enum_replaced_the_name_rather_than_adding_one() -> None:
     assert "oil_paint" in weights
 
 
-def test_saved_hair_scores_replay_as_silverpoint() -> None:
-    assert _score("hair").instructions[0].weight == "silverpoint"
-    assert _score("hair").instructions[0].weight != Score.model_validate(
-        {"instructions": [{"primitive": "line", "from": [0.2, 0.5], "to": [0.8, 0.5]}]}
-    ).instructions[0].weight
+def test_hair_requires_the_one_time_saved_score_migration() -> None:
+    with pytest.raises(ValidationError):
+        _score("hair")
+    assert _score("silverpoint").instructions[0].weight == "silverpoint"
 
 
-def test_only_the_compatibility_spelling_is_replaced() -> None:
+def test_other_spellings_remain_invalid() -> None:
     for spelling in ("Hair", "hairs", "silver-point", "silver point", "metalpoint"):
         with pytest.raises(ValidationError):
             _score(spelling)

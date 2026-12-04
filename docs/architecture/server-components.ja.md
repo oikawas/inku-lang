@@ -85,7 +85,7 @@ flowchart LR
 
     subgraph NATIVE["ネイティブ結合と共有コア"]
         BINDING["PipelineBinding\ninku_render wheel（_native）"]
-        SAVED["saved_score_compat.py\n+ default/adapter.py（0.10未満）"]
+        SAVED["default/adapter.py（0.10未満）"]
         CORE["共有 Rust コア\ninku-app-logic + inku-pipeline\n+ inku-ddl + inku-render + inku-svg-raster"]
     end
 
@@ -121,7 +121,7 @@ flowchart LR
 
 保存作品のてざわり・支持体・配色の差し替えとはめ込み（`/api/render-tool-variant`、`/api/render-ground-variant`、`/api/render-color-arrangement` と各 `plan`、`/api/render-canvas-fit`）、構図の範囲（`/api/composition/ranges`）、DDL の取込・移行（`/api/ddl-export/import`、`/api/ddl-export/migrate-v2`）は、実行を作らずにネイティブ wheel 経由で共有コアの規則（`saved_variants`、`inku-app-logic` の `saved_work` 等）を呼ぶ。取り合わせと AI 自動推敲は 2026-11-13 に外した。前の AI 自動推敲の子の辺の手の記録（`ai_move`）と、派生の種類 `laws_change`・`chunk_move` は残り、記述固定もそのまま効く。
 
-0.10未満の旧 Score の再演だけは `saved_score_compat.py` の構造互換を通り、`api_core/rendering.py` → `render_engines` レジストリ → `default/adapter.py` → ネイティブ wheel の `render` を1回呼ぶ。`renderer.py` は SVG だけを必要とする既存呼出し元の互換ファサードで、同じレジストリへ委譲する。旧 `interpreter.py`、`composer.py`、`ddl_expander.py`、`coerce/compose.py`、`coerce/normalize.py` は削除済みで、`coerce/` に残るのは保存済み観測記録の互換（`observability.py`）だけである。
+0.10未満の旧 Score は一度きりの移行で整え、再演ではそのまま `api_core/rendering.py` → `render_engines` レジストリ → `default/adapter.py` → ネイティブ wheel の `render` を1回呼ぶ。`renderer.py` は SVG だけを必要とする既存呼出し元の互換ファサードで、同じレジストリへ委譲する。旧 `interpreter.py`、`composer.py`、`ddl_expander.py`、`coerce/compose.py`、`coerce/normalize.py` は削除済みで、`coerce/` に残るのは保存済み観測記録の互換（`observability.py`）だけである。
 
 ## 永続化面
 
@@ -287,7 +287,7 @@ flowchart LR
 - `/api/pipeline/variations` は記述、direct DDL、画像（`kind: image`、`/api/pipeline/images` が預けた一時 ID）から variation を始め、`/executions/{id}/commands` が作者の操作（承認・辞退・補完要求・再生成・演奏・取消し）を、`/executions/{id}/author-ddl` が DDL 編集を受ける。設定が変わる DDL 編集は元を変えず親付きの variation を新設する。`/variations/{id}/fork-description` は記述を変えた子を、`/completion-range-states` は DDL エディタが示す補完の範囲の状態を返す。
 - 保存作品の差し替え（`/api/render-tool-variant` 等）とはめ込み（`/api/render-canvas-fit`）は共有コアの `saved_variants` で、実行を作らずに子を描く。
 - `/api/pipeline/history/{id}` は共有パイプラインで保存した作品の variation・リビジョンを返し、`/history/{id}/fork` はその時点の設定・ホストコンテキスト・Macro 定義から派生する。`/history/{id}/ddl-export` は作品の可視 DDL を、それが名指すプラグイン定義とともに書き出す。`/legacy/{id}` と `/legacy/{id}/fork` はリンクを持たない旧作品を読み、元行を変えずに派生する。
-- `/api/render-score` と `/api/render-svg` は Score の版で分かれ、compact Score は `ProductPipelineEffects.replay`、0.10未満は `saved_score_compat.py` を通る。
+- `/api/render-score` と `/api/render-svg` は Score の版で分かれ、compact Score は `ProductPipelineEffects.replay`、0.10未満は core の plain render に直接渡す。
 - プロバイダー／モデルはリクエスト指定、ユーザーの段ごとの設定、マニフェストの既定を `resolved_stage_model` で解決する。
 
 ## 根拠対応
@@ -298,6 +298,6 @@ flowchart LR
 | パイプラインホスト | `PIPE-HOST`, `PIPE-LIMITS`, `API-LIMIT`, `PIPE-IMAGE` | `pipeline_runtime.py`, `pipeline_api.py`, `pipeline_candidate.py`, `pipeline_product.py`, `pipeline_settings.py`, `pipeline_defaults.py`, `pipeline_images.py` |
 | 差し替え | `PIPE-REFINE` | `routers/render.py` |
 | 共有 Rust コア | `SYS-CORE`, `PIPE-MACHINE`, `PIPE-TYPED-DDL`, `PIPE-LOWER`, `PIPE-RENDER`, `PIPE-WIRE`, `PIPE-DISPLAY` | `core/Cargo.toml`, 各 crate の `Cargo.toml` と `lib.rs` |
-| 旧 Score 互換 | `PIPE-COMPAT` | `saved_score_compat.py`, `render_engines/default/adapter.py` |
+| 旧 Score 互換 | `PIPE-COMPAT` | `persistence/legacy_score_backfill.py`, `render_engines/default/adapter.py` |
 | 永続化 | `PIPE-HISTORY`, `SYS-DB`, `DATA-MIGRATION`, `DATA-AUTHORITY` | `pipeline_product.py:save_result`, `db.py`, `persistence/*`, `provider_observation.py` |
 | 共有ラスタライザ | `SYS-FILES` | `shared/src/inku_analysis/rasterizer.py`, `api_core/thumbnails.py` |

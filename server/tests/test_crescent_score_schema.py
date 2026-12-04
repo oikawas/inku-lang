@@ -4,7 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from inku_server.limits import DEFAULT_LIMITS
-from inku_server.saved_score_compat import coerce_saved_score
+from inku_server.persistence._legacy_score_normalizer import coerce_saved_score
 from inku_server.schema import Instruction, Score
 
 
@@ -66,7 +66,7 @@ def test_crescent_requires_the_score_edition_that_introduced_it() -> None:
         )
 
 
-def test_crescent_coercion_preserves_its_physical_box() -> None:
+def test_one_time_normalization_preserves_the_crescent_physical_box() -> None:
     crescent = Instruction.model_validate(
         {
             "primitive": "arc",

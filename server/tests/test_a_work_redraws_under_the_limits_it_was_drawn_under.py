@@ -1,35 +1,7 @@
-"""T-95..T-104 of 契約 a-work-redraws-under-the-limits-it-was-drawn-under (ledger I-154).
+"""Limit-source metadata and the one-time legacy normalizer.
 
-Two defects, one contract.
-
-  replay    the limits a work was drawn under are recorded on its row, and
-            nothing read them back. The same request that restored the work's
-            colors from that row redrew it at whatever ceiling the installation
-            happens to hold today -- measured 2026-08-16 as a work recorded at
-            `represented_count_max: 120` coming back drawn at 60, with
-            `render_color_source: "snapshot"` in the same answer (T-95..T-101).
-
-  silence   nine settings bound how much ink a work may carry and two of them
-            could say so. Lowering one halved a picture -- 2,149,767 bytes to
-            1,038,689 -- while `render_limit_notes` stayed None on both and the
-            note inside the Score did not differ by a byte (T-102..T-104).
-
-What each stage can get wrong, and what catches it here:
-
-  source    a redraw that reads only the colors off the row (T-95); a row with
-            no record answered as if nobody had named a work (T-96); a fresh
-            drawing answered as if a row had been read (T-97);
-  reporting `render_limits` alone, which names numbers but not where they came
-            from, so a faithful replay and today's settings read identically
-            (T-99);
-  request   a caller raising a ceiling the administrator lowered (T-101);
-  naming    a limit that took effect without saying which one it was (T-102),
-            and one that says so when it did not (T-103);
-  spill     the plugin budget reading a module constant instead of the setting,
-            so the warning it writes states a number no administrator set
-            (T-104). Since the shared compiler (2026-09-14) the budget reaches
-            the compiler itself, so T-104 reads the number a new drawing ran
-            under and where it came from.
+Unlike compact replay, the plain legacy render now sends the Score unchanged;
+the host settings reported here do not clamp a newly supplied legacy Score.
 """
 
 from __future__ import annotations
@@ -53,7 +25,7 @@ from inku_server.api_core.rendering import (
     LIMITS_SOURCE_WORK_UNRECORDED,
 )
 from inku_server.limits import DEFAULT_LIMITS, LIMIT_FIELD_NAMES, Limits, using_limits
-from inku_server.saved_score_compat import coerce_saved_score
+from inku_server.persistence._legacy_score_normalizer import coerce_saved_score
 
 client = TestClient(app)
 
@@ -65,6 +37,7 @@ CROWD_SCORE = {
     "instructions": [
         {
             "primitive": "ellipse",
+            "center": [0.5, 0.5],
             "at": {"region": [0.05, 0.05, 0.95, 0.95]},
             "size": [0.01, 0.01],
             "arrangement": {"count": CROWD, "layout": "scatter"},
@@ -190,26 +163,19 @@ def _named(notes: list[str]) -> set[str]:
 # --------------------------------------------------------------------------
 
 
-def test_t95_a_work_is_redrawn_under_the_limits_it_was_drawn_under(author, stored_limits):
-    """The defect, reproduced and then measured the other way round.
-
-    The work is saved at the defaults, so its row records 120. The setting then
-    drops to 60 -- and the redraw names the work, which is the whole of what a
-    client has to do. Before this contract the answer came back at 60 with the
-    colors restored from the very same row.
-    """
+def test_legacy_work_reports_recorded_limits_without_rewriting_score(author, stored_limits):
+    """The source is reported while a newly supplied legacy Score stays intact."""
     headers, _user, created = author
     item = _save(headers, created)
     assert item["render_limits"]["represented_count_max"] == 120
 
     stored_limits(LOWERED)
 
-    # A drawing nobody named still follows today's setting -- the control that
-    # separates "the row was read" from "the setting never bound at all".
-    assert _counts(_render_score(headers)["score"]) == [60]
+    # The raw Score is no longer clamped by the host's settings.
+    assert _counts(_render_score(headers)["score"]) == [CROWD]
 
     redrawn = _render_score(headers, work_id=item["id"])
-    assert _counts(redrawn["score"]) == [120], "the redraw must use the work's own ceiling"
+    assert _counts(redrawn["score"]) == [CROWD], "legacy scores reach core unchanged"
     assert redrawn["render_limits_source"] == LIMITS_SOURCE_WORK
     assert redrawn["render_limits"]["represented_count_max"] == 120
     # The two halves of the same row. The colors were already restored from it
@@ -223,12 +189,7 @@ def test_t95_a_work_is_redrawn_under_the_limits_it_was_drawn_under(author, store
 
 
 def test_t96_a_work_without_a_record_names_its_own_state(author, stored_limits):
-    """`work_unrecorded` is not `settings` with extra words.
-
-    Both draw at today's numbers. Only one of them was asked to replay a work
-    and could not, and a client that cannot tell them apart cannot tell a
-    faithful redraw from a drawing that lost its ceiling.
-    """
+    """The source distinguishes a missing record from a fresh request."""
     headers, _user, created = author
     item = _save(headers, created)
     _forget_the_recorded_limits(item["id"])
@@ -238,7 +199,7 @@ def test_t96_a_work_without_a_record_names_its_own_state(author, stored_limits):
     redrawn = _render_score(headers, work_id=item["id"])
     assert redrawn["render_limits_source"] == LIMITS_SOURCE_WORK_UNRECORDED
     assert redrawn["render_limits_source"] != LIMITS_SOURCE_SETTINGS
-    assert _counts(redrawn["score"]) == [60], "with no record, today's setting draws it"
+    assert _counts(redrawn["score"]) == [CROWD], "legacy scores reach core unchanged"
 
 
 # --------------------------------------------------------------------------
@@ -261,21 +222,17 @@ def test_t97_a_drawing_that_names_no_work_is_drawn_at_the_settings(author, store
 # --------------------------------------------------------------------------
 
 
-def test_t98_a_non_display_export_draws_under_the_work_limits(author, stored_limits):
-    """GET /api/history/{id}/svg?profile=editable, which this contract does not touch.
-
-    It hands `work=item` to `_render_score_svg` already, so wiring the limits
-    inside that function is the whole of the change here -- and the claim is
-    that it arrived, not that a line was written. The control is a second work
-    holding the same picture with its record forgotten: same score, same route,
-    same request, and the only difference is the row.
-    """
+def test_legacy_export_passes_stored_score_directly_independent_of_host_limits(author, stored_limits):
+    """With identical seeds, host limits no longer rewrite a legacy Score."""
     headers, _user, created = author
     recorded = _save(headers, created, input_text="群れ・記録あり")
     forgotten = _save(headers, created, at=1_785_000_001_000, input_text="群れ・記録なし")
     # Two rows, not one row saved twice: see `_save`.
     assert recorded["id"] != forgotten["id"]
     _forget_the_recorded_limits(forgotten["id"])
+    with db.engine.begin() as connection:
+        for ident in (recorded["id"], forgotten["id"]):
+            connection.execute(sql_text("UPDATE history SET render_seed='123' WHERE id=:id"), {"id": ident})
 
     # Lower BOTH: the stored score already carries the represented count, so the
     # per-instruction budget is what decides whether it is touched again at all.
@@ -288,10 +245,7 @@ def test_t98_a_non_display_export_draws_under_the_work_limits(author, stored_lim
 
     under_the_work = _export(recorded["id"])
     under_the_settings = _export(forgotten["id"])
-    assert len(under_the_work) > len(under_the_settings), (
-        "the recorded work must export more ink than the same picture drawn at "
-        "today's lowered settings"
-    )
+    assert under_the_work == under_the_settings
 
 
 class _Stage1:
@@ -351,17 +305,13 @@ def test_t99_every_render_path_names_the_limits_source(author, monkeypatch):
 
 
 def test_t100_the_request_outranks_the_work_row(author):
-    """A caller naming limits is naming them for this render, work or no work.
-
-    The other order reads as "the work's ceiling can never be departed from",
-    which would leave no way to preview a work under a smaller budget.
-    """
+    """A named request is reported ahead of the row, without changing a legacy Score."""
     headers, _user, created = author
     item = _save(headers, created)
     assert item["render_limits"]["represented_count_max"] == 120
 
     redrawn = _render_score(headers, work_id=item["id"], limits={"represented_count_max": 90})
-    assert _counts(redrawn["score"]) == [90]
+    assert _counts(redrawn["score"]) == [CROWD]
     assert redrawn["render_limits_source"] == LIMITS_SOURCE_REQUEST
     assert redrawn["render_limits"]["represented_count_max"] == 90
 
@@ -371,18 +321,13 @@ def test_t100_the_request_outranks_the_work_row(author):
 # --------------------------------------------------------------------------
 
 
-def test_t101_a_request_cannot_raise_a_limit_the_settings_lowered(author, stored_limits):
-    """Element-wise, so one impossible field does not lose the other eight.
-
-    `normalize_limits` rounds only against LIMIT_ABSOLUTE_MAX (100000), and one
-    mark measured ~17.9 KB of SVG -- 100,000 of them is about 1.8 GB. The
-    administrator's number is the ceiling; the request may only come under it.
-    """
+def test_t101_reported_requested_limits_are_bounded_but_legacy_score_is_unchanged(author, stored_limits):
+    """Settings bound the reported request, not the legacy Score sent to core."""
     headers, _user, _created = author
     stored_limits(LOWERED)
 
     drawn = _render_score(headers, limits={"represented_count_max": 240})
-    assert _counts(drawn["score"]) == [60], "the setting is the ceiling, not a suggestion"
+    assert _counts(drawn["score"]) == [CROWD], "legacy scores reach core unchanged"
     assert drawn["render_limits_source"] == LIMITS_SOURCE_REQUEST
     assert drawn["render_limits"]["represented_count_max"] == 60
 
@@ -511,14 +456,15 @@ def test_t103_a_limit_that_did_not_take_effect_says_nothing(author):
         {"instructions": [{"primitive": "circle", "center": [0.5, 0.5], "radius": 0.1}]},
         {
             "instructions": [
-                {"primitive": "line", "at": {"region": [0.1, 0.1, 0.9, 0.9]}},
-                {"primitive": "square", "center": [0.5, 0.5], "size": [0.2, 0.2]},
+                {"primitive": "line", "from": [0.1, 0.1], "to": [0.9, 0.9], "at": {"region": [0.1, 0.1, 0.9, 0.9]}},
+                {"primitive": "square", "position": [0.5, 0.5], "size": [0.2, 0.2]},
             ]
         },
         {
             "instructions": [
                 {
                     "primitive": "ellipse",
+                    "center": [0.5, 0.5],
                     "at": {"region": [0.2, 0.2, 0.8, 0.8]},
                     "size": [0.02, 0.02],
                     "arrangement": {"count": 12, "layout": "scatter"},

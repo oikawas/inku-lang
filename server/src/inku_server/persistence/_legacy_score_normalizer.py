@@ -1,4 +1,4 @@
-"""Structural compatibility for externally saved, versionless Score payloads.
+"""Frozen compatibility used only by the one-time legacy Score backfill.
 
 New authoring is compiled by the shared Rust pipeline. This seam never accepts
 DDL or prose. It only supplies geometry omitted by old Score writers, bridges
@@ -12,8 +12,8 @@ from contextlib import nullcontext
 from itertools import zip_longest
 from typing import Any
 
-from .limits import DEFAULT_LIMITS, Limits, note_limit, using_limits
-from .schema import CLOSED_SHAPES, Instruction, Score, SurfaceSpec
+from ..limits import DEFAULT_LIMITS, Limits, note_limit, using_limits
+from ..schema import CLOSED_SHAPES, Instruction, Score, SurfaceSpec
 
 
 SAVED_SCORE_BRANCH_ORDER = (

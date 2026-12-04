@@ -1,6 +1,6 @@
 # inku Project Context
 
-**Target version: v2.15.474 / Build 1550**
+**Target version: v2.15.475 / Build 1551**
 
 This is the starting point for developers and AI agents.
 It avoids reloading the full specification for every task.
@@ -389,7 +389,7 @@ dependency).
 
 The **deterministic layers** are `core/crates/inku-ddl/`, `core/crates/inku-pipeline/`,
 `core/crates/inku-score/`, `core/crates/inku-render/`, `core/crates/inku-svg-raster/`, the native
-request boundary, `saved_score_compat.py`, `render_engines/default/`, `renderer.py`, `schema.py`,
+request boundary, `persistence/legacy_score_backfill.py`, `render_engines/default/`, `renderer.py`, `schema.py`,
 `saijiki.py`, and `language_support/{ja,en}.py`. An output-affecting change is checked by a direct
 test that observes the changed behavior, and frozen corpora are created at explicit checkpoints;
 a host-only change proven not to alter the native request or output uses proportionate direct checks.

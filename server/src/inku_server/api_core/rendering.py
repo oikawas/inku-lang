@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import get_args
 from fastapi import HTTPException
-from ..error_detail import score_not_renderable_detail
+from ..error_detail import score_invalid_detail, score_not_renderable_detail
 from ..color_catalogs import DEFAULT_COLOR_CATALOG_ID, get_color_catalog, render_color_map_for_catalog
 from ..layer_versions import DDL_ENGINE_VERSION, DDL_VERSION
 from ..limits import (
@@ -23,7 +23,6 @@ from ..limits import (
 )
 from ..plugins import canvas_aspect_ids, canvas_aspect_ratio_for_aspect, normalize_canvas_aspect_id
 from ..render_engines import SVG_PROFILES, current_render_engine, new_render_seed
-from ..saved_score_compat import coerce_saved_score
 from ..schema import CanvasSpec, Score, ScoreVersion
 from .. import db as _db
 from .common import _build_number, _model_metadata
@@ -215,6 +214,7 @@ def _composition_seed(value: object) -> int | None:
 # How the render binding prefixes the RenderError it raises for a Score the
 # core will not draw.
 _RENDER_REFUSAL_PREFIX = "render failed: "
+_INVALID_RENDER_REQUEST_PREFIX = "invalid render request: "
 
 # Score versions whose saved resource policy governs every performance: 0.10.0
 # and every later one. The plain render refuses them, so their redraws go
@@ -247,10 +247,13 @@ def _render_refusals_as_422():
         refusal = _generated_svg_refusal(answer)
         if refusal is not None:
             raise refusal from error
-        if not message.startswith(_RENDER_REFUSAL_PREFIX):
+        prefix = next((p for p in (_RENDER_REFUSAL_PREFIX, _INVALID_RENDER_REQUEST_PREFIX)
+                       if message.startswith(p)), None)
+        if prefix is None:
             raise
-        reason = message[len(_RENDER_REFUSAL_PREFIX):]
-        raise HTTPException(status_code=422, detail=score_not_renderable_detail(reason)) from error
+        reason = message[len(prefix):]
+        detail = score_invalid_detail(reason) if prefix == _INVALID_RENDER_REQUEST_PREFIX else score_not_renderable_detail(reason)
+        raise HTTPException(status_code=422, detail=detail) from error
 
 
 def _render_score_svg(
@@ -271,19 +274,8 @@ def _render_score_svg(
     Returns the SVG, the catalog id that actually decided its colors, which
     source that id came from, and which source decided the limits.
     """
-    # Site 1 of 5. `using_limits` covers Score.model_validate, whose count clamp
-    # cannot take an argument; `limits=` covers coerce. Both come from one read.
-    #
-    # The work is already in hand here for its colors. Reading only the colors
-    # off it and taking the limits from today's settings drew a stored work at
-    # whatever ceiling the installation happens to hold now (ledger I-154).
-    limits, limits_source = _limits_for_render(work, requested_limits)
-    # This route redraws a stored Score and hands coerce no DDL, so no count is
-    # read here today. The language still travels, and it comes off the work's
-    # own row rather than from today's default: a caller that starts handing a
-    # DDL over must not silently get the reading rules of the other language.
-    lang = (work or {}).get("instruction_lang_resolved")
-    score = coerce_saved_score(score_payload, limits=limits, lang=lang)
+    _, limits_source = _limits_for_render(work, requested_limits)
+    score = score_payload
     # Three answers to "which paper", in the order they bind: the caller's
     # override, the paper the work was performed on, and the Score's own
     # declaration. The middle one is read off the work's row because the Score
@@ -438,10 +430,13 @@ def _submit_history_artifact_rebuild(items: list[dict]) -> bool:
     return True
 
 
-def _score_canvas_aspect_value(score: Score) -> str:
-    if isinstance(score.canvas, CanvasSpec):
-        return score.canvas.aspect
-    return str(score.canvas or "square")
+def _score_canvas_aspect_value(score: Score | dict) -> str:
+    canvas = score.get("canvas") if isinstance(score, dict) else score.canvas
+    if isinstance(canvas, CanvasSpec):
+        return canvas.aspect
+    if isinstance(canvas, dict):
+        return str(canvas.get("aspect") or "square")
+    return str(canvas or "square")
 
 
 def _base_render_metadata(canvas_aspect: str | None) -> dict:
@@ -635,28 +630,17 @@ def _validated_canvas_aspect_override(value: str | None) -> str | None:
     return _validated_canvas_aspect(value)
 
 
-def _score_with_canvas(score: Score, canvas_aspect: str) -> Score:
-    data = score.model_dump(by_alias=True)
+def _score_with_canvas(score: Score | dict, canvas_aspect: str) -> Score | dict:
+    data = dict(score) if isinstance(score, dict) else score.model_dump(by_alias=True)
     existing = data.get("canvas")
     # A declared ratio (DDL 26) stays with its Score, as a ground does.
     if isinstance(existing, dict) and (
         existing.get("ground") is not None or existing.get("declared_ratio") is not None
     ):
-        existing["aspect"] = canvas_aspect
+        data["canvas"] = {**existing, "aspect": canvas_aspect}
     else:
         data["canvas"] = canvas_aspect
-    return Score.model_validate(data)
-
-
-def _capture_history_coerce_observability(
-    score: Score,
-    *,
-    lang: str | None,
-):
-    """Create a private capture for saved Score normalization."""
-    from ..coerce.observability import capture_context
-
-    return capture_context(score, ddl=None, lang=lang)
+    return data if isinstance(score, dict) else Score.model_validate(data)
 
 
 def _add_history_item(

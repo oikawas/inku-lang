@@ -447,11 +447,16 @@ struct CreationDisplayedProcess: View {
     @State private var displayedContext: SavedAuthoringContext?
     @State private var composition: CompositionRecordSnapshot?
     private var readRecord: Data? { displayedContext?.descriptionDDL ?? (model.selectedWorkID == work.id ? model.savedDescriptionDDL : nil) }
+    /// The language of the instructions is decided by core; it is asked again only when the text, the recorded
+    /// language or the display language changes, not on every redraw of this panel.
+    @State private var headingMemo = ValueMemo<[String], String>()
     private var ddlHeading: String {
-        let requested = InkuCore.normalizeInstructionLanguage(value: work.instructionLangResolved, defaultLanguage: "auto") ?? "auto"
-        let language = InkuCore.resolveInstructionLanguage(text: ddl, requested: requested,
-            fallback: model.display.preferences.language) ?? "ja"
-        return language == "ja" ? "指示書（日本語DDL）" : "指示書（英語DDL）"
+        let resolved = work.instructionLangResolved ?? "\u{0}", display = model.display.preferences.language
+        return headingMemo.value(for: [resolved, ddl, display]) {
+            let requested = InkuCore.normalizeInstructionLanguage(value: work.instructionLangResolved, defaultLanguage: "auto") ?? "auto"
+            let language = InkuCore.resolveInstructionLanguage(text: ddl, requested: requested, fallback: display) ?? "ja"
+            return language == "ja" ? "指示書（日本語DDL）" : "指示書（英語DDL）"
+        }
     }
 
     var body: some View {
@@ -590,10 +595,38 @@ struct CreationDisplayedProcess: View {
                 }
     }
 
+    @State private var sketchNoteMemo = ValueMemo<SketchNoteKey, String>()
     private var sketchNote: String {
-        if let data = readRecord, let record = try? ExactJSON(data: data) {
-            return DrawPresentation.readingNote(record["reading_state"].string, japanese: model.display.preferences.language != "en")
+        let japanese = model.display.preferences.language != "en"
+        return sketchNoteMemo.value(for: SketchNoteKey(record: readRecord, state: work.sketchState, japanese: japanese)) {
+            if let data = readRecord, let record = try? ExactJSON(data: data) {
+                return DrawPresentation.readingNote(record["reading_state"].string, japanese: japanese)
+            }
+            return DrawPresentation.sketchNote(work.sketchState, japanese: japanese)
         }
-        return DrawPresentation.sketchNote(work.sketchState, japanese: model.display.preferences.language != "en")
+    }
+}
+
+struct SketchNoteKey: Equatable {
+    let record: Data?
+    let state: String?
+    let japanese: Bool
+}
+
+/// Keeps the last answer for one key, so a body that asks again with the same key does not recompute it.
+/// A different key always recomputes: it never serves an answer made for another input.
+@MainActor
+final class ValueMemo<Key: Equatable, Value> {
+    private var key: Key?
+    private var kept: Value?
+    private(set) var computations = 0
+
+    func value(for next: Key, make: () -> Value) -> Value {
+        if let kept, key == next { return kept }
+        let made = make()
+        key = next
+        kept = made
+        computations += 1
+        return made
     }
 }

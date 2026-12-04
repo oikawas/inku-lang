@@ -1,5 +1,11 @@
 # inku Swift 実装仕様
 
+## 2026-12-04 描画の ChatGPT の失敗を接続の状態に出す範囲（I-738）
+
+- 共通の試験データ`sign-in-cases.json`は60行（「failure scope: 」の9行を含む）で、`InkuAppCheck --sign-in-only`が通す。2026-11-14 の節の「21行」はその日の記録のまま残す。
+- 失敗を出す側（`PipelineHost`の`onDiagnostic`の閉包）が、実行の開始時に固定した登録（`personalSession`の`profile_id`・`generation`）と今の登録（`ChatGPTPlanRuntime.state()`の active の`profile_id`・`generation`・`state`、無ければ null）を、coreの`sign_in_auth_failure_scope`（`ChatGPTPolicy.failureConnection`）に渡し、答えの`connection`を`PipelineProgress.providerDiagnostic`に添える。Swift は世代を比べない。coreを呼べない時は偽にしてログに残す。
+- `AppModel`は、失敗の理由を実行ごとに常に`chatGPTFailureCodes`へ書く（その実行の画面）。画面全体の`errorText`は`connection`が真の時だけ書く。失敗した実行の文（`drawingFailureText`）も、ChatGPT の失敗は`connection`が真の時だけ`errorText`に書く（iPhone のホームも同じ）。ChatGPT 以外の失敗と`automationFailureMessage`は今のまま。
+
 ## 2026-12-04 バッチの予測・記述ごとの並び・系譜の生成情報ボタン（吹き出しの照合 段 2）
 
 Web にあって Swift に無かった 3 機能を、Web の規則を Swift に写して足した（Web は今の TypeScript のまま。core・Web・Server は変えない）。バッチのタイルに「残りの予測」「終了の予測」を足した（`BatchProgressCopy.forecast`・`remainingMinutes`・`endClock`。元は `features/batch/elapsed.ts`）。保存された作品の平均があり今の行が 1 以上の時に出て、1 秒ごとに更新する。残りは、今の 1 枚の後の枚数 × 平均に、今の 1 枚の平均の残りを足した値（平均を超えたら 0）で、分は切り上げ、終了は端末の時区の H:mm、日が違えば先頭に M/D を付ける。ライブラリの「記述ごと」に並べ方の切り替え（構図・モデル・時系列。`DescriptionOrder`・`DescriptionColumns`。元は `features/library/description-columns.ts`）を足した。形は「まとめ方」と同じ（Mac・iPad はセグメント、iPhone はヘッダーのメニューの Picker）で、「記述ごと」の時だけ出し、選んだ並べ方は表示設定の `libraryDescriptionOrder` に `libraryGrouping` と並べて覚える（既定と未知の値は構図）。今の 3 つの違いは Web に揃えた：名前の表に無い型は別の列（文字の昇順、「記録なし」の前）、列幅 160、列の見出しに型の図。モデルの列の見出しは `ModelNaming` の表示名を `modelHeadParts` で提供元とモデルの 2 行にし、吹き出しに完全な名を出す。iPhone の連続表示の順（`visibleIDs`）は選んだ並べ方に従う。Mac・iPad の系譜のタブに、作品のタブと同じ丸い「生成情報」ボタンを出し（右から 178、下から 14。系譜は下に 64pt の余白を空ける）、作品のタブのボタンと同じ処理を呼ぶ。iPhone は「作品の操作」のメニューに「生成情報」が既にあり、toolbar はタブに依らない。吹き出しの表は 201 行で、一致 188、除外 13（残りの 3 は段 3 の作品名）。試験：`BatchProgressCopyTests`（`elapsed.test.ts` の予測の事例）、`DescriptionColumnsTests`（`history-manager-description-mode.test.ts` の並びの事例）。

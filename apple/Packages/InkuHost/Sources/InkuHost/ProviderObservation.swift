@@ -142,7 +142,7 @@ public protocol ObservedChatGPTPlanEffectTransport: ChatGPTPlanEffectTransport {
                                     session: ChatGPTPlanSession?, argumentLimit: Int, credentials: any CredentialStore,
                                     observation: ProviderObservationOptions, willSend: @escaping ProviderObservationHandler,
                                     didFinish: @escaping ProviderObservationHandler, onBytes: @escaping @Sendable (Int) -> Void,
-                                    onDiagnostic: @escaping @Sendable (ChatGPTPlanDiagnostic) -> Void) async throws -> Data
+                                    onDiagnostic: @escaping @Sendable (ChatGPTPlanDiagnostic) async -> Void) async throws -> Data
 }
 
 /// Only response facts cross this boundary, never request URLs or headers.

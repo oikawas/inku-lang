@@ -1302,7 +1302,10 @@ private actor ExecutionDriver {
                                     session: personalSession, argumentLimit: argumentLimit, credentials: credentials,
                                     observation: observation, willSend: willSend, didFinish: didFinish,
                                     onBytes: { count in progress(.transportBytes(executionID: id, count: count)) },
-                                    onDiagnostic: { diagnostic in progress(.providerDiagnostic(executionID: id, diagnostic: diagnostic)) })
+                                    onDiagnostic: { diagnostic in
+                                        let connection = await ChatGPTPolicy.failureConnection(diagnostic, session: personalSession, transport: transport)
+                                        progress(.providerDiagnostic(executionID: id, diagnostic: diagnostic, connection: connection))
+                                    })
                             }
                             if let observed = transport as? any ObservedProviderTransport {
                                 return try await observed.performObserved(action: bytes, models: models, providers: providers, credentials: credentials,
@@ -1314,7 +1317,10 @@ private actor ExecutionDriver {
                                 return try await personal.performPersonalPlan(action: bytes, models: models, providers: providers,
                                     session: personalSession, argumentLimit: argumentLimit, credentials: credentials,
                                     onBytes: { count in progress(.transportBytes(executionID: id, count: count)) },
-                                    onDiagnostic: { diagnostic in progress(.providerDiagnostic(executionID: id, diagnostic: diagnostic)) })
+                                    onDiagnostic: { diagnostic in
+                                        let connection = await ChatGPTPolicy.failureConnection(diagnostic, session: personalSession, transport: transport)
+                                        progress(.providerDiagnostic(executionID: id, diagnostic: diagnostic, connection: connection))
+                                    })
                             }
                             let reference = ProviderWire.modelReference(tag: tag, models: models)
                             let stage = ProviderWire.effectInfo(tag: tag)?["stage"].string == "stage2" ? "stage2" : "stage1"

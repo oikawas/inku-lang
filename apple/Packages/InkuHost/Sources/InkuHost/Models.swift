@@ -397,7 +397,9 @@ public enum PipelineProgress: Sendable {
     case runProgress(executionID: String, report: Data)
     case providerAttempt(executionID: String, report: Data, beganAt: Date, deadline: Date)
     case transportBytes(executionID: String, count: Int)
-    case providerDiagnostic(executionID: String, diagnostic: ChatGPTPlanDiagnostic)
+    /// `connection` is the core's `sign_in_auth_failure_scope` answer: whether this failure also belongs to the app-wide
+    /// connection state. The run's own screen always shows the failure.
+    case providerDiagnostic(executionID: String, diagnostic: ChatGPTPlanDiagnostic, connection: Bool)
     /// Actual transport facts only; the public progress path never contains raw IO.
     case providerMetric(executionID: String, metric: ProviderAttemptMetric)
     case saved(executionID: String, workID: String)

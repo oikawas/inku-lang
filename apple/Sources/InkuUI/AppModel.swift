@@ -194,7 +194,10 @@ public final class AppModel {
     func stopFollowingRun() { if isBusy { runFollowed = false } }
     public var errorText: String?
     /// The ChatGPT plan diagnostic each execution reported last, for its failure text.
-    @ObservationIgnored private var chatGPTFailureCodes: [String: String] = [:]
+    @ObservationIgnored private(set) var chatGPTFailureCodes: [String: String] = [:]
+    /// Whether that failure also belongs to the app-wide connection state (core `sign_in_auth_failure_scope`, decided by
+    /// the host). Written and cleared together with `chatGPTFailureCodes`; a failure without an entry is not the connection's.
+    @ObservationIgnored private(set) var chatGPTFailureConnection: [String: Bool] = [:]
     /// Web CanvasPanel `clipboardMessage`: the copy button names the result, 2.5 s after success and 8 s after a failure.
     public private(set) var clipboardMessageKey: String?
     public private(set) var nextDrawingModelReference: String {
@@ -747,6 +750,7 @@ public final class AppModel {
         progressJournals.removeAll()
         providerModelsByExecution.removeAll()
         chatGPTFailureCodes.removeAll()
+        chatGPTFailureConnection.removeAll()
         journalExecutionID = nil
         activeSingleInputMode = nil
         operationBrowsingLocked = false
@@ -2077,12 +2081,12 @@ public final class AppModel {
             self.automationFailureMessage = nil
             try await self.validatePinnedRequest(request)
             // The transport reports attempt diagnostics before core decides whether the run can continue.
-            let phoneOutcome = Mutex<(diagnostic: String?, savedAt: ContinuousClock.Instant?)>((nil, nil))
+            let phoneOutcome = Mutex<(diagnostic: String?, connection: Bool, savedAt: ContinuousClock.Instant?)>((nil, false, nil))
             let view = try await host.generate(request, image: image, onStarted: onExecutionStarted, phoneProcess: wait != nil) { [weak self] progress in
                 let instant = ContinuousClock.now
                 if phoneHome {
                     switch progress {
-                    case .providerDiagnostic(_, let diagnostic): phoneOutcome.withLock { $0.diagnostic = diagnostic.code }
+                    case .providerDiagnostic(_, let diagnostic, let connection): phoneOutcome.withLock { $0.diagnostic = diagnostic.code; $0.connection = connection }
                     case .saved: phoneOutcome.withLock { $0.savedAt = instant }
                     default: break
                     }
@@ -2099,6 +2103,7 @@ public final class AppModel {
                     self.receivePhoneDrawing(.saved(executionID: view.executionID, workID: id), wait: wait, at: outcome.savedAt ?? .now)
                 } else if view.phase == "failed", let code = outcome.diagnostic {
                     self.chatGPTFailureCodes[view.executionID] = code
+                    self.chatGPTFailureConnection[view.executionID] = outcome.connection
                 }
             }
             if phoneHome && (view.phase == "awaiting_patch_approval" || view.phase == "needs_user_edit" || !view.completionIssues.isEmpty) {
@@ -2109,7 +2114,9 @@ public final class AppModel {
                 if (!phoneHome || view.savedWorkID == nil), let message = self.drawingFailureText(view) {
                     self.automationFailureMessage = message
                     // Background batch failures belong to their original row, not the single-drawing notice.
-                    if !background, self.errorText == nil { self.errorText = message }
+                    // A ChatGPT failure reaches the app-wide state only when the host's scope answer says it is the connection's.
+                    let onConnection = self.chatGPTFailureCodes[view.executionID] == nil || self.chatGPTFailureConnection[view.executionID] == true
+                    if !background, onConnection, self.errorText == nil { self.errorText = message }
                 }
                 if background {
                     self.finishProviderStage(view)
@@ -2418,6 +2425,7 @@ public final class AppModel {
             progressJournals.removeAll()
             providerModelsByExecution.removeAll()
             chatGPTFailureCodes.removeAll()
+            chatGPTFailureConnection.removeAll()
             journalExecutionID = nil
             try await database.restore(from: url)
             displayToken = UUID()
@@ -2582,8 +2590,8 @@ public final class AppModel {
             }
             else if let choosing = choosingStatus(comparison: false) { status = choosing }
             else { status = providerProgress?.stage == .composition ? "構図の応答を受信中" : "応答を受信中（\(count) bytes）" }
-        case .providerDiagnostic(let id, let diagnostic):
-            if presentProviderDiagnostic { receive(diagnostic, executionID: id) }
+        case .providerDiagnostic(let id, let diagnostic, let connection):
+            if presentProviderDiagnostic { receive(diagnostic, executionID: id, connection: connection) }
         case .providerMetric, .runProgress: break
         case .saved(_, _): status = "作品を保存しました"
         }
@@ -2602,14 +2610,17 @@ public final class AppModel {
             if let choosing = choosingStatus(comparison: comparison) { status = choosing }
             else if providerProgress?.stage == .composition { status = comparison ? "比較候補の構図の応答を受信中" : "構図の応答を受信中" }
             else { status = comparison ? "比較候補を受信中（\(count) bytes）" : "応答を受信中（\(count) bytes）" }
-        case .providerDiagnostic(let id, let diagnostic): receive(diagnostic, executionID: id)
+        case .providerDiagnostic(let id, let diagnostic, let connection): receive(diagnostic, executionID: id, connection: connection)
         case .providerMetric, .runProgress: break
         case .saved: break
         }
     }
     /// Web words a ChatGPT plan failure with `chatgptStatus(code)`.
-    private func receive(_ diagnostic: ChatGPTPlanDiagnostic, executionID: String) {
+    func receive(_ diagnostic: ChatGPTPlanDiagnostic, executionID: String, connection: Bool) {
         chatGPTFailureCodes[executionID] = diagnostic.code
+        chatGPTFailureConnection[executionID] = connection
+        // The run's own screen always shows the failure (`chatGPTFailureCodes`); the app-wide state only when it is the connection's.
+        guard connection else { return }
         errorText = ChatGPTStatusCopy.text(diagnostic.code, language: display.preferences.language)
     }
     func receiveProviderProgress(_ progress: PipelineProgress, models: ModelSelection?, comparison: Bool) {

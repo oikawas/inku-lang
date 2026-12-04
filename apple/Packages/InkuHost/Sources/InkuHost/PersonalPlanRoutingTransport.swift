@@ -5,7 +5,7 @@ public protocol ChatGPTPlanEffectTransport: ProviderTransport {
     func performPersonalPlan(action: Data, models: ModelSelection, providers: [ProviderSettings],
                              session: ChatGPTPlanSession?, argumentLimit: Int, credentials: any CredentialStore,
                              onBytes: @escaping @Sendable (Int) -> Void,
-                             onDiagnostic: @escaping @Sendable (ChatGPTPlanDiagnostic) -> Void) async throws -> Data
+                             onDiagnostic: @escaping @Sendable (ChatGPTPlanDiagnostic) async -> Void) async throws -> Data
 }
 
 public final class PersonalPlanRoutingTransport: ObservedProviderTransport, ObservedChatGPTPlanEffectTransport, AuxiliaryTransport, Sendable {
@@ -71,7 +71,7 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
     public func performPersonalPlan(action: Data, models: ModelSelection, providers: [ProviderSettings], session: ChatGPTPlanSession?,
                                     argumentLimit: Int, credentials: any CredentialStore,
                                     onBytes: @escaping @Sendable (Int) -> Void,
-                                    onDiagnostic: @escaping @Sendable (ChatGPTPlanDiagnostic) -> Void) async throws -> Data {
+                                    onDiagnostic: @escaping @Sendable (ChatGPTPlanDiagnostic) async -> Void) async throws -> Data {
         try await performPersonalAttempt(action: action, models: models, providers: providers, session: session,
             argumentLimit: argumentLimit, credentials: credentials, observation: nil, willSend: { _ in }, didFinish: { _ in },
             onBytes: onBytes, onDiagnostic: onDiagnostic)
@@ -80,7 +80,7 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
                                             session: ChatGPTPlanSession?, argumentLimit: Int, credentials: any CredentialStore,
                                             observation: ProviderObservationOptions, willSend: @escaping ProviderObservationHandler,
                                             didFinish: @escaping ProviderObservationHandler, onBytes: @escaping @Sendable (Int) -> Void,
-                                            onDiagnostic: @escaping @Sendable (ChatGPTPlanDiagnostic) -> Void) async throws -> Data {
+                                            onDiagnostic: @escaping @Sendable (ChatGPTPlanDiagnostic) async -> Void) async throws -> Data {
         try await performPersonalAttempt(action: action, models: models, providers: providers, session: session,
             argumentLimit: argumentLimit, credentials: credentials, observation: observation, willSend: willSend, didFinish: didFinish,
             onBytes: onBytes, onDiagnostic: onDiagnostic)
@@ -89,7 +89,7 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
                                         argumentLimit: Int, credentials: any CredentialStore, observation: ProviderObservationOptions?,
                                         willSend: @escaping ProviderObservationHandler, didFinish: @escaping ProviderObservationHandler,
                                         onBytes: @escaping @Sendable (Int) -> Void,
-                                        onDiagnostic: @escaping @Sendable (ChatGPTPlanDiagnostic) -> Void) async throws -> Data {
+                                        onDiagnostic: @escaping @Sendable (ChatGPTPlanDiagnostic) async -> Void) async throws -> Data {
         let parsed = try ParsedProviderAction(action)
         let effect = parsed.effect
         let reference = ProviderWire.modelReference(tag: effect["tag"].string ?? "", models: models)
@@ -144,7 +144,7 @@ public final class PersonalPlanRoutingTransport: ObservedProviderTransport, Obse
                 throw CancellationError()
             }
             let diagnostic = ChatGPTPlanRuntime.diagnostic(error)
-            onDiagnostic(diagnostic)
+            await onDiagnostic(diagnostic)
             failureDiagnostic = diagnostic
             failure = diagnostic.pipelineFailure
             result["tag"] = .string("provider_failed"); result["failure"] = .string(diagnostic.pipelineFailure)

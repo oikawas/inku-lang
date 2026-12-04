@@ -1,5 +1,6 @@
 import Foundation
 import InkuCore
+import OSLog
 
 /// Shared ChatGPT decisions. Secrets remain in the host; callers supply only the fields needed by each decision.
 public enum ChatGPTPolicy {
@@ -17,6 +18,30 @@ public enum ChatGPTPolicy {
         let result = try result(action, fields)
         if let code = result["error"].string { throw HostError(code) }
         return result
+    }
+    /// Whether a drawing's ChatGPT failure belongs to the app-wide connection state. The core decides
+    /// (`sign_in_auth_failure_scope`); the host only supplies the run's pinned registration and the registration now active.
+    /// A run without a registration, an unreadable registration or a core error is not the connection's failure.
+    static func failureConnection(_ diagnostic: ChatGPTPlanDiagnostic, session: ChatGPTPlanSession?, transport: any ProviderTransport) async -> Bool {
+        guard let session else { return false }
+        var active: ChatGPTPlanProfile?
+        if let runtime = (transport as? PersonalPlanRoutingTransport)?.runtime, let state = try? await runtime.state(),
+           let id = state.activeProfileID {
+            active = state.profiles.first { $0.id == id }
+        }
+        return failureConnection(code: diagnostic.code, run: session, active: active)
+    }
+    static func failureConnection(code: String, run: ChatGPTPlanSession?, active: ChatGPTPlanProfile?) -> Bool {
+        guard let run else { return false }
+        var request: [String: ExactJSON] = ["code": .string(code),
+            "run": .object(["profile_id": .string(run.profileID), "generation": .number(String(run.generation))])]
+        request["active"] = active.map { .object(["profile_id": .string($0.id), "generation": .number(String($0.generation)),
+                                                  "state": .string($0.state)]) } ?? .null
+        do { return try call("sign_in_auth_failure_scope", request)["connection"].bool == true }
+        catch {
+            Logger(subsystem: "app.inku", category: "chatgpt").warning("sign_in_auth_failure_scope failed; treated as not the connection: \(String(describing: error), privacy: .public)")
+            return false
+        }
     }
     static func number(_ value: TimeInterval) -> ExactJSON { .number(String(value)) }
     static func string(_ value: String?) -> ExactJSON { value.map(ExactJSON.string) ?? .null }

@@ -81,7 +81,7 @@ struct SavedContextUpgradeTests {
             #expect(context["schema"] as? String == "inku.saved-work-context.v1")
         }
         let reopened = try DatabaseQueue(path: url.path)
-        #expect(try await reopened.read { try Int.fetchOne($0, sql: "PRAGMA user_version") } == 16)
+        #expect(try await reopened.read { try Int.fetchOne($0, sql: "PRAGMA user_version") } == InkuDatabase.currentSchemaVersion)
         try reopened.close()
     }
 

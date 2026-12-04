@@ -1596,6 +1596,8 @@ private actor ExecutionDriver {
             rootNodeID = parentNode.rootNodeID ?? parentNode.id
             let metadata = try state.derivationMetadata.map { try ExactJSON(data: $0).text } ?? "{}"
             edge = LineageEdge(id: newID(), parentNodeID: parentNodeID, childNodeID: nodeID,
+            // Server `pipeline_product.py` / `history.py:1614`: a child with no title of its own takes its parent's.
+            if work.title == nil { work.title = parent.title }
                                derivationKind: state.derivationKind, metadataJSON: metadata, at: now)
         }
         let node = LineageNode(id: nodeID, historyID: id, state: "active",

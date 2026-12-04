@@ -208,7 +208,17 @@ struct LibraryParityTests {
         defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
         let old = try InkuDatabase(url: file, migrationLimit: 9)
         let (work, node) = record("legacy", at: 1)
-        try await old.save(work, node: node)
+        // A v9 table has no `title` column (v17), so `save` cannot write this work there: insert it the old way.
+        let seed = try DatabaseQueue(path: file.path)
+        try await seed.write { db in
+            let row = try work.databaseDictionary
+            let names = row.keys.filter { $0 != "title" }.sorted()
+            let marks = Array(repeating: "?", count: names.count).joined(separator: ",")
+            try db.execute(sql: "INSERT INTO history (\(names.map { "\"" + $0 + "\"" }.joined(separator: ","))) VALUES (\(marks))",
+                           arguments: StatementArguments(names.map { row[$0] ?? .null }))
+            try node.insert(db)
+        }
+        try seed.close()
         let legacyBackup = file.deletingLastPathComponent().appendingPathComponent("legacy-backup.sqlite")
         try await old.backup(to: legacyBackup)
         let backupBytes = try Data(contentsOf: legacyBackup)

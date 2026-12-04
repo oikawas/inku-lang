@@ -1,5 +1,13 @@
 # inku Swift 実装仕様
 
+## 2026-12-04 作品名・DB v17・自動の作品名の設定（吹き出しの照合 段 3）
+
+DB v17 は `history.title`（TEXT。名なしは NULL）を足す。Server の列と同じ置き場で、`history` の列であり、保存文脈の `config` の下ではない（core は平らな保存行に `title` を入れる。`saved_row.rs`）。`SavedWork.title` と契約の `hosts.swift` の対応が持ち、既存の行は NULL になる。規則は core の `work_title`（`InkuCore.workTitle`、uniffi の `work_title`）で、前後の空白を切り、空は名なし、100 字まで、制御文字・改行は誤り。`InkuDatabase.setTitle` が core に聞き、断られたら何も書かない（`PersistenceError.workTitle(.tooLong | .controlCharacter)`）。Swift に規則の写しは書かない。run が名を持たずに保存する子は親の名を引き継ぐ（`PipelineHost`。Server の `history.py` と同じ）。作品パックの取り込みは、他の host の名が core の規則を通れば保ち、断られた名は落とすだけで取り込みは失敗しない（Server の `stored_title`）。書き出しは名が NULL なら欄を省く。ライブラリの検索は名を見ない（core の検索計画 `library-search-cases.json` に title の欄が無い。Web と同じ）。
+
+作品タブの記述の要旨の上に `WorkTitleLine`（Web の `WorkTitleLine.svelte`）を出す。名（押すと直す。吹き出しは「名 — 作品名を直す」）か「作品名を付ける」、1 行の入力と「保存」「取り消す」、Enter と Escape、空で保存すると名を外す、誤りの文 3 つは Web の `workTitle*` の鍵。iPhone は同じ行を押すとフォームのシートが開き、1 行に 1 つの押す的になる。ライブラリのサムネイルのカードは、名があれば記述の上に出す（iPhone の一覧の行も）。系譜グループは代表作品の名を先に出す（`HistoryManager.svelte:1273`）。
+
+設定「作品名を自動で付ける」（`autoTitleLabel`・`autoTitleHint`。設定の描画の既定）は `DisplayPreferences.autoTitle` で、既定は切。`keepGenerationInfo` と同じく他の画面の設定と一緒に保存する（アプリにアカウントの `model_settings` は無い）。新しく描く保存する記述（作成タブ・iPhone の記述・バッチの 1 行・デモ）は `GenerationRequest.autoTitle` を持ち、run の `authoring` へ `auto_title: true` を載せるのは親の無い保存する記述だけ（`GenerationRequest.asksForAutoTitle`。core は false を省く）。名を付ける流れそのものは core の状態機械のまま。スケッチの前に LLM を 1 回呼び、作られた名は保存行に入る（`saved_row.rs`、`SavedRowFacts.work`）。
+
 ## 2026-12-04 バッチの予測・記述ごとの並び・系譜の生成情報ボタン（吹き出しの照合 段 2）
 
 Web にあって Swift に無かった 3 機能を、Web の規則を Swift に写して足した（Web は今の TypeScript のまま。core・Web・Server は変えない）。バッチのタイルに「残りの予測」「終了の予測」を足した（`BatchProgressCopy.forecast`・`remainingMinutes`・`endClock`。元は `features/batch/elapsed.ts`）。保存された作品の平均があり今の行が 1 以上の時に出て、1 秒ごとに更新する。残りは、今の 1 枚の後の枚数 × 平均に、今の 1 枚の平均の残りを足した値（平均を超えたら 0）で、分は切り上げ、終了は端末の時区の H:mm、日が違えば先頭に M/D を付ける。ライブラリの「記述ごと」に並べ方の切り替え（構図・モデル・時系列。`DescriptionOrder`・`DescriptionColumns`。元は `features/library/description-columns.ts`）を足した。形は「まとめ方」と同じ（Mac・iPad はセグメント、iPhone はヘッダーのメニューの Picker）で、「記述ごと」の時だけ出し、選んだ並べ方は表示設定の `libraryDescriptionOrder` に `libraryGrouping` と並べて覚える（既定と未知の値は構図）。今の 3 つの違いは Web に揃えた：名前の表に無い型は別の列（文字の昇順、「記録なし」の前）、列幅 160、列の見出しに型の図。モデルの列の見出しは `ModelNaming` の表示名を `modelHeadParts` で提供元とモデルの 2 行にし、吹き出しに完全な名を出す。iPhone の連続表示の順（`visibleIDs`）は選んだ並べ方に従う。Mac・iPad の系譜のタブに、作品のタブと同じ丸い「生成情報」ボタンを出し（右から 178、下から 14。系譜は下に 64pt の余白を空ける）、作品のタブのボタンと同じ処理を呼ぶ。iPhone は「作品の操作」のメニューに「生成情報」が既にあり、toolbar はタブに依らない。吹き出しの表は 201 行で、一致 188、除外 13（残りの 3 は段 3 の作品名）。試験：`BatchProgressCopyTests`（`elapsed.test.ts` の予測の事例）、`DescriptionColumnsTests`（`history-manager-description-mode.test.ts` の並びの事例）。
@@ -1386,7 +1394,7 @@ provider requestの開始前にpending claimを保存し、旧responseが取消�
 
 ### 保存、読出し、保存Scoreの再演奏
 
-保存の意味は[共通保存契約](../persistence/README.ja.md)、[contract.json](../persistence/contract.json)、[論理projection v2](../persistence/reference/logical-projection-v2.sql)に従う。Swiftの物理schemaは独立しており、現行は v16 である。[bundled SQL の v1 土台](Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql)と順次 migration、[schema export](../persistence/reference/swift-schema-v16.json)、[record mapping](Packages/InkuPersistence/Sources/InkuPersistence/Records.swift)を参照する。物理schemaの版をportable契約や他hostのschema版と同一視しない。
+保存の意味は[共通保存契約](../persistence/README.ja.md)、[contract.json](../persistence/contract.json)、[論理projection v2](../persistence/reference/logical-projection-v2.sql)に従う。Swiftの物理schemaは独立しており、現行は v17 である。[bundled SQL の v1 土台](Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql)と順次 migration、[schema export](../persistence/reference/swift-schema-v17.json)、[record mapping](Packages/InkuPersistence/Sources/InkuPersistence/Records.swift)を参照する。物理schemaの版をportable契約や他hostのschema版と同一視しない。
 
 保存・表示・編集・再演奏の指示書本文は`ddl`だけとする。optionalな`ddl_source_origin`は旧本文を採用した由来であり、第二の本文やauthorityではない。NULLと空文字、未知のstate／fallbackやJSON項目、元の改行と空白を保持する。`source_text`がNULLの作品は表示時に`input`へfallbackできるが、保存値を変更しない。seedは十進TEXT、`at`はUnix epoch millisecondsで保持する。
 

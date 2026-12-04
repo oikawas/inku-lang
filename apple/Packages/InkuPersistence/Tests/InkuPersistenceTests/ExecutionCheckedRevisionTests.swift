@@ -26,7 +26,7 @@ struct ExecutionCheckedRevisionTests {
         let database = try InkuDatabase(url: url)
         let after = try await raw.read { try Row.fetchAll($0, sql: "SELECT id, revision, snapshot, updated_at FROM execution_snapshots ORDER BY rowid").map { [$0["id"] as String, "\($0["revision"] as Int64)", ($0["snapshot"] as Data).base64EncodedString(), "\($0["updated_at"] as Int64)"] } }
         #expect(before == after)
-        #expect(try await raw.read { try Int.fetchOne($0, sql: "PRAGMA user_version") } == 16)
+        #expect(try await raw.read { try Int.fetchOne($0, sql: "PRAGMA user_version") } == InkuDatabase.currentSchemaVersion)
         // Only the newest 100 rows (rowid 31...130) stay unchecked, so an interrupted run among them is still found.
         let unchecked = try await database.uncheckedExecutions().map(\.id)
         #expect(unchecked == (30..<130).reversed().map { "run-\($0)" })

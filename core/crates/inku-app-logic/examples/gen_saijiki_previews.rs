@@ -1,4 +1,5 @@
 //! Rebuild: cargo run --release -p inku-app-logic --example gen_saijiki_previews
+use inku_score::math::DetFloat;
 use serde_json::{Value, json};
 use std::{fs, path::Path};
 
@@ -44,7 +45,7 @@ fn surface_dabs(
 ) -> String {
     let mut marks = String::new();
     for i in 0..count {
-        let h = |n: f64| ((((i + 1) as f64 * n + salt).sin() * 43758.5453) % 1.0 + 1.0) % 1.0;
+        let h = |n: f64| ((((i + 1) as f64 * n + salt).dsin() * 43758.5453) % 1.0 + 1.0) % 1.0;
         let cx = x0 + h(12.9898) * (x1 - x0);
         let cy = 21.0 + h(78.233) * 50.0;
         let r = radius * (0.6 + h(37.719) * 0.8);

@@ -16,8 +16,6 @@ public actor PipelineHost {
     private var executionUsers: [String: Int] = [:]
     private var discardingExecutions: Set<String> = []
     private var pendingExecutionReleases: [String: [UUID: Task<Void, Never>]] = [:]
-    var discardingExecutionIDs: Set<String> { discardingExecutions }
-    var activeExecutionCount: Int { executions.count }
     public init(database: InkuDatabase, transport: (any ProviderTransport)? = nil,
                 credentials: any CredentialStore = KeychainCredentialStore(),
                 svgLimitBytes: @escaping @Sendable () async throws -> UInt64 = { try SVGGenerationLimit.bytes(nil) }) {

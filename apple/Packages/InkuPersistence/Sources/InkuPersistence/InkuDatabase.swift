@@ -233,17 +233,7 @@ public actor InkuDatabase {
         try queue.read { try SavedWork.fetchOne($0, key: id) }
     }
 
-    public func list(limit: Int = 100, offset: Int = 0) throws -> [SavedWork] {
-        guard (1...1000).contains(limit), offset >= 0 else {
-            throw PersistenceError.invalidRecord("invalid page")
-        }
-        return try queue.read {
-            try SavedWork.fetchAll($0, sql: "SELECT * FROM history ORDER BY at DESC, id ASC LIMIT ? OFFSET ?",
-                                   arguments: [limit, offset])
-        }
-    }
-
-    /// Recent entries with the same ordering and trash visibility as `list`, without SVG or score payloads.
+    /// Recent entries including trash, without SVG or score payloads.
     public func recentMetadata(limit: Int = 100) throws -> [SavedWork] {
         guard (1...1000).contains(limit) else { throw PersistenceError.invalidRecord("invalid page") }
         let columns: String = SavedWork.CodingKeys.allCases.map { column -> String in

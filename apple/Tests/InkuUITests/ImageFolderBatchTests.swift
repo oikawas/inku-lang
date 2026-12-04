@@ -87,7 +87,7 @@ import InkuPersistence
         let automation = AutomationModel()
         let batch = automation.imageFolderBatch; try await batch.select(input, app: app)
         XCTAssertEqual(batch.total, 3)
-        app.imageCanvasID = "square"
+        app.canvasID = "square"
         await transport.blockFirstRequest()
         let operation = Task { await batch.run(app: app, restart: false) { _ in "fixture" } }
         for _ in 0..<500 {
@@ -121,7 +121,7 @@ import InkuPersistence
         XCTAssertEqual(reopened.completed, 2)
         app.activeDrawTab = "batch_image"
         app.selectImageVisionModel("fixture:vision")
-        app.imageCanvasID = "image"
+        app.canvasID = "image"
         await reopened.run(app: app, restart: false) { _ in "fixture" }
         XCTAssertEqual(reopened.completed, 4); XCTAssertEqual(reopened.failed, 0)
         let works = try await db.libraryPage(limit: 10).items.map(\.work)

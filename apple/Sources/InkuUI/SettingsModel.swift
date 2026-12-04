@@ -149,40 +149,6 @@ public final class SettingsModel {
         return target?["available"] as? Bool == true
     }
 
-    public func availableModels(for provider: ProviderSettings, configuredReferences: [String] = [],
-                                discoveredModels: [ProviderModelInfo]? = nil) -> [ProviderModelInfo] {
-        let prefix = provider.id + ":"
-        let configured = ([host.models.stage1Model, host.models.stage2Model] + configuredReferences)
-            .filter { $0.hasPrefix(prefix) && $0.count > prefix.count }
-        let savedModels = catalogModels(for: provider)
-        let published = publishedModels(for: provider, purpose: "llm")
-        let publishedIDs = Set(published.map(\.id))
-        let discovered = discoveredModels ?? (modelCatalogProvider == provider ? discoveredModelCatalog : [])
-        let offered = discovered.filter {
-            guard $0.id.hasPrefix(prefix), $0.id.count > prefix.count else { return false }
-            let rawID = String($0.id.dropFirst(prefix.count))
-            if provider.models != nil { return publishedIDs.contains(rawID) }
-            return provider.enabledModels?[rawID] != false
-                && (savedModels.first(where: { $0.id == rawID }).map { $0.isSelectable && $0.purposes.contains("llm") } ?? true)
-        }.map { info in
-            let rawID = String(info.id.dropFirst(prefix.count))
-            return ProviderModelInfo(id: info.id, name: savedModels.first(where: { $0.id == rawID })?.label ?? info.name,
-                                     contextLimit: info.contextLimit, capabilities: info.capabilities)
-        }
-        let registered = published.map {
-            ProviderModelInfo(id: prefix + $0.id, name: $0.label, contextLimit: nil, capabilities: [])
-        }
-        let retained = configured.map { reference in
-            let rawID = String(reference.dropFirst(prefix.count))
-            return ProviderModelInfo(id: reference, name: savedModels.first(where: { $0.id == rawID })?.label ?? rawID,
-                                     contextLimit: nil, capabilities: [])
-        }
-        var seen: Set<String> = []
-        // Saved references remain visible even when their use has been disabled.
-        return (offered + registered + retained)
-            .filter { seen.insert($0.id).inserted }
-    }
-
     public nonisolated static func modelCatalogURL(for provider: ProviderSettings) throws -> URL {
         try provider.validate()
         guard provider.kind != .chatGPTPlan else { throw HostError("personal_plan_model_catalog_requires_runtime") }
@@ -434,11 +400,11 @@ public final class SettingsModel {
 
     private func requestModels(for provider: ProviderSettings) async throws -> [FetchedProviderModel] {
         try Task.checkCancellation()
-        let url = try Self.modelCatalogURL(for: provider)
+        _ = try Self.modelCatalogURL(for: provider)
         // Server sends the key only when one is saved; a list some services give anyone is still read.
         let key = try await credentials.key(for: provider.credentialID)
         try Task.checkCancellation()
-        return try await ProviderModelCatalog.fetch(provider: provider, firstURL: url, key: key) { request in
+        return try await ProviderModelCatalog.fetch(provider: provider, key: key) { request in
             // One HTTP client per page, 20 seconds each, as Server's urlopen.
             let config = URLSessionConfiguration.ephemeral
             config.timeoutIntervalForResource = ProviderModelCatalog.timeout

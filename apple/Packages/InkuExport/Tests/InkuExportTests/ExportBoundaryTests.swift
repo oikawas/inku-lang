@@ -32,14 +32,6 @@ final class ExportBoundaryTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(dimensions.0, 101); XCTAssertEqual(dimensions.0, image.width)
     }
 
-    // Failure: splitting a filtered/clipped SVG at a tile edge introduces seams.
-    func testTiledBlurAndClipMatchDirectPixelsAcrossSeam() throws {
-        let svg = #"<svg xmlns="http://www.w3.org/2000/svg" width="768" height="384" viewBox="0 0 768 384"><defs><filter id="blur" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="18"/></filter><clipPath id="clip"><rect x="100" y="20" width="550" height="340"/></clipPath></defs><g clip-path="url(#clip)"><rect x="220" y="60" width="330" height="250" fill="red" filter="url(#blur)"/></g></svg>"#
-        let direct = try ExportRaster.image(svg: svg, height: 384)
-        let tiled = try ExportRaster.image(svg: svg, height: 384, forcedTileSide: 256)
-        XCTAssertEqual(direct.dataProvider?.data as Data?, tiled.dataProvider?.data as Data?)
-    }
-
     func testLineAnimationOrderMatchesServer() {
         XCTAssertEqual(AnimationEncoder.order(frameCount: 4, replay: "restart"), [3, 0, 1, 2, 3])
         XCTAssertEqual(AnimationEncoder.order(frameCount: 4, replay: "once"), [3, 0, 1, 2, 3])

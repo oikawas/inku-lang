@@ -118,7 +118,7 @@ func runTooltipAndLeftoverChecks() async throws {
     await failing.initialize()
     try await failing.updateHostSettings(settings)
     // Since ace4debbb (11-05) the next drawing's model is the tab's choice, not the settings' default.
-    failing.selectNextDrawingModel("check:pinned")
+    try? await failing.selectSharedDrawingModel("check:pinned")
     failing.display.preferences.language = "ja"
     failing.inputMode = "description"; failing.descriptionText = "A red circle above black dots scattered at the bottom"
     failing.seedText = "42"; failing.sketchMode = "off"; failing.catalogMode = "fixed"; failing.catalogID = "default"
@@ -158,7 +158,7 @@ func runTooltipAndLeftoverChecks() async throws {
     let batchApp = AppModel(databaseURL: batchFolder.appendingPathComponent("inku.sqlite"), transport: LeftoverFailingProvider())
     await batchApp.initialize()
     try await batchApp.updateHostSettings(settings)
-    batchApp.selectNextDrawingModel("check:pinned")
+    try? await batchApp.selectSharedDrawingModel("check:pinned")
     batchApp.seedText = "42"; batchApp.catalogMode = "fixed"; batchApp.catalogID = "default"
     let automation = AutomationModel()
     await automation.connect(app: batchApp)
@@ -178,7 +178,7 @@ func runTooltipAndLeftoverChecks() async throws {
     let app = AppModel(databaseURL: forkURL, transport: provider)
     await app.initialize()
     try await app.updateHostSettings(settings)
-    app.selectNextDrawingModel("check:pinned")
+    try? await app.selectSharedDrawingModel("check:pinned")
     app.inputMode = "description"; app.descriptionText = "a red circle in an open field"
     app.seedText = "42"; app.sketchMode = "off"; app.catalogMode = "fixed"; app.catalogID = "default"
     await app.generate()

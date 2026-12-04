@@ -46,7 +46,7 @@ func runImageChecks(realOpus: Bool = false) async throws {
     guard prepared.width == 1568, prepared.height == 1176, prepared.nearestFormatID == "sd_monitor" else { throw CheckFailure.message("image canvas") }
     app.newWork(); app.inputMode = "image"; app.activeDrawTab = "describe"; app.canvasID = "square"
     app.activeDrawTab = "image"; app.selectImageVisionModel(reference)
-    guard app.imageCanvasID == "image" else { throw CheckFailure.message("image paper default") }
+    guard app.canvasID == "image" else { throw CheckFailure.message("image paper default") }
     let provenance = ImageProvenance.text(url: imageURL, includeFileName: true, includeExif: true, language: "ja")
     app.setImageInput(prepared, fileName: imageURL.lastPathComponent, automaticProvenance: provenance)
     guard app.drawSelections["describe"]?.canvasAspect == "square" else { throw CheckFailure.message("image changed description paper") }
@@ -64,12 +64,12 @@ func runImageChecks(realOpus: Bool = false) async throws {
     guard try ExactJSON(data: automatic.renderOptions)["canvas_aspect_id"].string == "sd_monitor" else {
         throw CheckFailure.message("automatic image paper")
     }
-    app.imageCanvasID = "square"
+    app.canvasID = "square"
     let fixed = try app.requestForImage(prepared, provenance: "")
     guard try ExactJSON(data: fixed.renderOptions)["canvas_aspect_id"].string == "square" else {
         throw CheckFailure.message("fixed image paper")
     }
-    app.imageCanvasID = "image"
+    app.canvasID = "image"
     guard app.imageProvenance.contains("2026:10:27 12:34:56"),
           app.imageProvenance.contains("ファイル名: example.jpg"), !app.imageProvenance.contains("35.1234"),
           !app.imageProvenance.contains("139.1234") else { throw CheckFailure.message("image Exif provenance") }

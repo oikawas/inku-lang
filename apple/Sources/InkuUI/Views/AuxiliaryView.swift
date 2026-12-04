@@ -5,14 +5,13 @@ import SwiftUI
 @MainActor
 public struct AuxiliaryView: View {
     @Bindable var model: AppModel
-    public var mode: AuxiliaryMode
     public let work: SavedWork?
     @State private var auxiliary = AuxiliaryModel()
     @State private var deleteRecordID: String?
     @State private var showModels = false
     @Environment(\.dismiss) private var dismiss
 
-    public init(model: AppModel, mode: AuxiliaryMode = .colophon, work: SavedWork? = nil) { self.model = model; self.mode = mode; self.work = work }
+    public init(model: AppModel, work: SavedWork? = nil) { self.model = model; self.work = work }
 
     /// The colophon only: the AI refinement process that shared this view is gone (author 2026-11-13).
     public var body: some View { colophonBody }
@@ -59,12 +58,12 @@ public struct AuxiliaryView: View {
         }
         .inkuWideFrame(minWidth: 460, idealWidth: 700, minHeight: 520)
         .task(id: work?.id ?? model.selectedWorkID) {
-            await auxiliary.initialize(app: model, work: work, mode: mode)
+            await auxiliary.initialize(app: model, work: work)
         }
         .sheet(isPresented: $showModels) {
             BatchModelPickerView(model: model, initialReference: auxiliary.modelReference, immediateSelection: true,
                                  title: model.display.localized("Visionモデルを選択"), purpose: "vision",
-                                 onSelection: { reference in try await auxiliary.selectModel(reference, app: model, mode: mode) })
+                                 onSelection: { reference in try await auxiliary.selectModel(reference, app: model) })
         }
         .onDisappear { Task { await auxiliary.stop(app: model) } }
         .interactiveDismissDisabled(auxiliary.running || auxiliary.selectingSource || model.isBusy)

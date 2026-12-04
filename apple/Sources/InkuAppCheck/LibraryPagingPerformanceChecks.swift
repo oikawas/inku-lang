@@ -40,11 +40,6 @@ func runLibraryPagingPerformance(arguments: [String]) async throws {
     let app = AppModel(databaseURL: databaseURL, transport: PagingNoProvider())
     await app.initialize()
     guard app.errorText == nil else { throw CheckFailure.message("AppModel did not open the fixture: \(app.errorText ?? "")") }
-    await app.thumbnails.passFinished()
-    let pass = await app.thumbnails.currentStatistics()
-    guard pass.bakedInBackground == 0, pass.failed == 0 else {
-        throw CheckFailure.message("The launch pass baked or failed on a fixture whose PNGs are all current: \(pass)")
-    }
     let library = app.library
     _ = NSApplication.shared
     NSApp.setActivationPolicy(.prohibited)
@@ -286,8 +281,6 @@ private final class PagingMeter {
                       cards: LibraryPerformanceProbe.cardBodies, nodes: LibraryPerformanceProbe.lineageNodeBodies,
                       layouts: LibraryPerformanceProbe.hostingLayouts, menus: LibraryPerformanceProbe.menuBodies)
         // As after looking at the page for a moment: whatever it read ahead is in memory.
-        await app.thumbnails.prefetchFinished()
-        await app.thumbnails.resetPeaks()
         let statistics = await app.thumbnails.currentStatistics()
         let start = ContinuousClock.now
         let cpuStart = Self.threadCPU()

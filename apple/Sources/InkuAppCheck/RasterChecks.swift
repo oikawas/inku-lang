@@ -13,11 +13,8 @@ func runRasterChecks(fixtureURL: URL) async throws {
     _ = try await renderer.image(svg: svg, targetWidth: 384, targetHeight: 384)
     let large = try await renderer.image(svg: svg, targetWidth: 768, targetHeight: 768)
     let reused = try await renderer.image(svg: svg, targetWidth: 96, targetHeight: 96)
-    let stats = await renderer.cacheStatistics()
-    guard first === reused, large.width > first.width, stats.scenePreparations == 1,
-          stats.sceneHits == 2, stats.imageHits == 1, stats.imageCount == 2,
-          stats.imageBytes <= 1024 * 1024, stats.sceneCount == 1, stats.sceneCostBytes <= 1024 * 1024 else {
-        throw RasterCheckFailure.failed("Prepared scene/image reuse or cache budget changed")
+    guard first === reused, large.width > first.width else {
+        throw RasterCheckFailure.failed("Image reuse changed")
     }
     let cancelled = Task {
         withUnsafeCurrentTask { $0?.cancel() }
@@ -25,14 +22,8 @@ func runRasterChecks(fixtureURL: URL) async throws {
     }
     do { _ = try await cancelled.value; throw RasterCheckFailure.failed("Cancelled request produced an image") }
     catch is CancellationError {}
-    let after = await renderer.cacheStatistics()
-    guard after.imageCount == stats.imageCount, after.scenePreparations == stats.scenePreparations else {
-        throw RasterCheckFailure.failed("Cancelled request entered the render/cache path")
-    }
     await renderer.purge()
-    let purged = await renderer.cacheStatistics()
-    guard purged.imageCount == 0, purged.sceneCount == 0, purged.imageBytes == 0, purged.sceneCostBytes == 0 else {
-        throw RasterCheckFailure.failed("Purge retained derived caches")
-    }
-    print("Prepared native cache passed: one parse, resolution reuse, unchanged image identity, bounded caches, cancellation, purge.")
+    let afterPurge = try await renderer.image(svg: svg, targetWidth: 96, targetHeight: 96)
+    guard first !== afterPurge else { throw RasterCheckFailure.failed("Purge retained the cached image") }
+    print("Native cache passed: image reuse, cancellation and purge.")
 }

@@ -20,13 +20,11 @@ import InkuHost
     }
 
     public static func formName(_ id: String, language: String) -> String { value("forms", id, "name", language: language, fallback: id) }
-    public static func formDescription(_ id: String, language: String) -> String { value("forms", id, "description", language: language, fallback: id) }
     public static func lawName(_ id: String, language: String) -> String { value("laws", id, "name", language: language, fallback: id) }
     public static func lawFamily(_ id: String, language: String) -> String { value("laws", id, "family", language: language, fallback: id) }
     public static func lawSummary(_ id: String, language: String) -> String { value("laws", id, "summary", language: language, fallback: id) }
     public static func colorLawName(_ id: String, language: String) -> String { value("color_laws", id, "name", language: language, fallback: id) }
     public static func roleName(_ id: String, language: String) -> String { value("roles", id, "name", language: language, fallback: id) }
     public static func kindName(_ id: String, language: String) -> String { value("kinds", id, "name", language: language, fallback: id) }
-    public static func atName(_ id: String, language: String) -> String { value("at", id, "name", language: language, fallback: id) }
     public static func placeName(_ id: String, language: String) -> String { value("places", id, "name", language: language, fallback: id) }
 }

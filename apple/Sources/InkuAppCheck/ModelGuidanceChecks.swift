@@ -103,7 +103,7 @@ import InkuUI
     app.descriptionText = "one red circle at center"
     app.language = "en"
     app.seedText = "42"
-    app.selectNextDrawingModel(selected)
+    try? await app.selectSharedDrawingModel(selected)
     let captured = try app.requestForCurrentInput()
     let defaultsURL = directory.appendingPathComponent("providers.json")
     let savedBytes = try Data(contentsOf: defaultsURL)
@@ -114,7 +114,7 @@ import InkuUI
             == (ministralRecord.recommendationStage2 ?? ministralRecord.recommendationLLM ?? ministralRecord.recommendationLevel) else {
         throw CheckFailure.message("Creation and Settings selected IDs did not resolve to their respective Server evaluations")
     }
-    app.selectNextDrawingModel(savedDefault)
+    try? await app.selectSharedDrawingModel(savedDefault)
     _ = catalog.guidance(for: app.nextDrawingModelReference, providers: settings.host.providers)
     let fresh = try app.requestForCurrentInput()
     let authoritative = await app.hostSettings()

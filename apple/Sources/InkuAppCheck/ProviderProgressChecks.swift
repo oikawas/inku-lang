@@ -18,7 +18,7 @@ func runProviderProgressChecks() async throws {
                                    models: ["pinned", "changed"].map { ProviderModelSettings(id: $0, purposes: ["llm"]) })
     try await app.updateHostSettings(HostSettings(providers: [service],
         models: ModelSelection(stage1Model: "check:pinned", stage2Model: "check:pinned")))
-    app.selectNextDrawingModel("check:pinned")
+    try? await app.selectSharedDrawingModel("check:pinned")
     app.inputMode = "description"; app.descriptionText = "a red circle"; app.seedText = "0"
 
     // Failure: AppModel discarded the real core attempt and host clock, hiding a retry as one slow answer.
@@ -29,7 +29,7 @@ func runProviderProgressChecks() async throws {
         && initial.modelReference == "check:pinned" && initial.deadline > initial.attemptBeganAt
         && initial.stageBeganAt == initial.attemptBeganAt && initial.clockRunning
         && initial.tokensIn == nil && initial.tokensOut == nil
-    app.selectNextDrawingModel("check:changed")
+    try? await app.selectSharedDrawingModel("check:changed")
     await first.release()
     let second = try await waitForProviderProgress(app, attempt: 2, comparison: false)
     try await retry.waitUntilEntered()

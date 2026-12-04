@@ -14,23 +14,11 @@ public actor ArtworkRenderer {
         let cost: UInt64
         var use: UInt64
     }
-    public struct CacheStatistics: Sendable {
-        public let imageCount: Int
-        public let imageBytes: Int
-        public let sceneCount: Int
-        public let sceneCostBytes: UInt64
-        public let imageHits: UInt64
-        public let sceneHits: UInt64
-        public let scenePreparations: UInt64
-    }
     private var entries: [String: Entry] = [:]
     private var scenes: [String: SceneEntry] = [:]
     private var clock: UInt64 = 0
     private var retainedBytes = 0
     private var retainedSceneCost: UInt64 = 0
-    private var imageHits: UInt64 = 0
-    private var sceneHits: UInt64 = 0
-    private var scenePreparations: UInt64 = 0
     private let byteLimit: Int
     private let sceneCostLimit: UInt64
     private let sceneCountLimit: Int
@@ -51,16 +39,14 @@ public actor ArtworkRenderer {
             try Task.checkCancellation()
             cached.use = clock
             entries[key] = cached
-            imageHits &+= 1
             if var scene = scenes[digest] { scene.use = clock; scenes[digest] = scene }
             return cached.image
         }
         let scene: PreparedSVG
         if var cached = scenes[digest] {
-            cached.use = clock; scenes[digest] = cached; scene = cached.scene; sceneHits &+= 1
+            cached.use = clock; scenes[digest] = cached; scene = cached.scene
         } else {
             scene = try InkuCore.prepareSVG(svg: svg)
-            scenePreparations &+= 1
             try Task.checkCancellation()
             let cost = scene.cacheCostBytes
             if cost <= sceneCostLimit, sceneCountLimit > 0 {
@@ -97,10 +83,6 @@ public actor ArtworkRenderer {
         retainedSceneCost = 0
     }
 
-    public func cacheStatistics() -> CacheStatistics {
-        CacheStatistics(imageCount: entries.count, imageBytes: retainedBytes, sceneCount: scenes.count,
-                        sceneCostBytes: retainedSceneCost, imageHits: imageHits, sceneHits: sceneHits, scenePreparations: scenePreparations)
-    }
 }
 
 public enum ArtworkError: Error {

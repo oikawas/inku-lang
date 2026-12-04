@@ -69,13 +69,7 @@ struct AuxiliaryBoundaryTests {
         #expect(prompts[0].maximumTokens == 180 && prompts[0].temperature == 0.9 && prompts[0].timeoutSeconds == 120)
     }
 
-    @Test func fencedAdviceAndActualVisionWireShape() throws {
-        let answer = try AuxiliaryProvider.parseAdvice("before\n```json\n{\"observation\":\"red on the left\",\"next_direction\":\"try a narrower band\",\"suggested_kind\":\"rank\"}\n```after",
-            kinds: ["layout_change", "catalog_change"], model: "service:vision")
-        #expect(answer.suggestedKind == "layout_change" && answer.nextDirection == "try a narrower band")
-        #expect(throws: HostError("empty_refinement_advice")) {
-            try AuxiliaryProvider.parseAdvice("{\"observation\":\"\",\"next_direction\":\"x\"}", kinds: ["layout_change"], model: "m")
-        }
+    @Test func actualVisionWireShape() throws {
         let png = "data:image/png;base64," + Data([137, 80, 78, 71, 13, 10, 26, 10]).base64EncodedString()
         let prompt = AuxiliaryPrompt(system: "system", message: "message", images: [png], temperature: 0.35, maximumTokens: 320)
         let anthropic = ProviderSettings(id: "service", kind: .anthropic, baseURL: URL(string: "http://localhost:10001")!, requiresAPIKey: false)

@@ -8,7 +8,7 @@ import InkuUI
 /// Failure: old PNG choices invert or invert twice, a missing old field takes the new-install default,
 /// or the single-work switch changes clipboard/bulk/card/animation options.
 @MainActor
-func runPNGPreferencesParityChecks() throws {
+func runPNGPreferencesParityChecks() async throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-png-preferences-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
@@ -26,17 +26,21 @@ func runPNGPreferencesParityChecks() throws {
         (#"{"pngPreferencesVersion":1,"singleWorkPNGTransparent":false,"exportConfiguration":{"options":{"pngAlphaWhite":false}}}"#, false),
         (#"{"pngPreferencesVersion":1,"singleWorkPNGTransparent":true,"exportConfiguration":{"options":{"pngAlphaWhite":true}}}"#, true)
     ] {
-        try Data(json.utf8).write(to: folder.appendingPathComponent("interface.json"), options: .atomic)
+        let caseFolder = folder.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: caseFolder, withIntermediateDirectories: true)
+        try Data(json.utf8).write(to: caseFolder.appendingPathComponent("interface.json"), options: .atomic)
         let settings = DisplaySettings()
-        settings.connect(directory: folder)
+        settings.connect(directory: caseFolder)
         var preferences = settings.preferences
         guard preferences.pngPreferencesVersion == 1, preferences.singleWorkPNGTransparent == transparent else {
             throw CheckFailure.message("PNG migration lost the effective old background: \(json)")
         }
         let originalLegacyOptions = preferences.exportConfiguration?.options
         let originalClipboard = preferences.clipboardExportOptions(height: 64)
-        var options = preferences.singleWorkPNGOptions(height: 64)
-        let artifacts = try ExportService.render(sources: [ExportSource(work: work)], options: options)
+        var options = preferences.exportConfiguration?.normalized().options ?? ExportOptions()
+        options.format = .png; options.pixelHeight = 64
+        options.setSingleWorkPNGTransparent(preferences.singleWorkPNGTransparent)
+        let artifacts = try await ExportService.prepare(sources: [ExportSource(work: work)], options: options)
         guard let bytes = artifacts.first?.data,
               let source = CGImageSourceCreateWithData(bytes as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
@@ -54,7 +58,7 @@ func runPNGPreferencesParityChecks() throws {
         for _ in 0..<2 {
             settings.preferences = preferences
             let reopened = DisplaySettings()
-            reopened.connect(directory: folder)
+            reopened.connect(directory: caseFolder)
             preferences = reopened.preferences
             guard settings.saveError == nil, reopened.saveError == nil, preferences.singleWorkPNGTransparent == transparent,
                   preferences.exportConfiguration?.options == originalLegacyOptions else {

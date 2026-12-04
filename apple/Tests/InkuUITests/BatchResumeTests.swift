@@ -15,7 +15,7 @@ import InkuPersistence
                                        models: [ProviderModelSettings(id: "model")])
         try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "fixture:model", stage2Model: "fixture:model")))
         app.activeDrawTab = "batch_text"
-        app.selectNextDrawingModel("fixture:model")
+        try? await app.selectSharedDrawingModel("fixture:model")
         app.selectDrawRoute("stages")
         app.sketchMode = "off"
         let original = AutomationModel()

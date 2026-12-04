@@ -16,7 +16,7 @@ func runSavedOutputAvailabilityChecks() async throws {
                                    models: [.init(id: "saved-output")])
     try await app.updateHostSettings(HostSettings(providers: [service],
         models: ModelSelection(stage1Model: "check:saved-output", stage2Model: "check:saved-output")))
-    app.selectNextDrawingModel("check:saved-output")
+    try? await app.selectSharedDrawingModel("check:saved-output")
     app.selectDrawRoute("stages"); app.sketchMode = "off"
     app.inputMode = "description"; app.descriptionText = "a red circle"; app.language = "en"; app.seedText = "42"
     await app.generate()

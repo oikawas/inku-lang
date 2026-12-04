@@ -144,7 +144,6 @@
 "全画面で表示" = "Full-screen display";
 "共有" = "Share";
 "共有カード" = "Share card";
-"再演奏" = "Replay";
 "再生" = "Playback";
 "再試行" = "Retry";
 "再読込" = "Reload";
@@ -347,12 +346,9 @@
 "図形の数" = "Shapes";
 "線の数" = "Strokes";
 "準備完了" = "Ready";
-"再演奏中" = "Replaying";
-"再演奏を保存しました" = "Replay saved";
 "選択した候補を保存しました" = "Selected candidate saved";
 "DDLを読み込みました。生成して保存できます。" = "DDL imported. Generate it to save a work.";
 "未保存の候補を表示しています" = "Displaying an unsaved candidate";
-"DDLを検査しました（未確定）" = "DDL inspected (not committed)";
 "接続設定を保存しました" = "Connection settings saved";
 "接続設定を保存しました。" = "Connection settings saved.";
 "バックアップを保存しました" = "Backup saved";

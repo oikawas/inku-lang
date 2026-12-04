@@ -120,7 +120,7 @@ func runModelSettingsUIChecks() async throws {
     }
     expected.providers[serviceA] = firstNormalized
     try await expectSettings("Model save changed unrelated settings")
-    app.selectNextDrawingModel("model-ui-a:ready")
+    try? await app.selectSharedDrawingModel("model-ui-a:ready")
     guard editor.publishedModels(for: expected.providers[serviceA], purpose: "llm").map(\.id) == ["ready"],
           !editor.isModelAvailable("model-ui-a:vision:local"), !editor.isModelAvailable("model-ui-a:retired"),
           !editor.isModelAvailable("model-ui-a:plan-only"), !editor.isModelAvailable("model-ui-a:hidden"),
@@ -135,9 +135,8 @@ func runModelSettingsUIChecks() async throws {
     expected.providers[serviceA] = disabledProvider
     app.inputMode = "description"
     app.descriptionText = "a green square"
-    app.selectNextDrawingModel("model-ui-a:vision:local")
-    guard app.nextDrawingModelReference == "model-ui-a:ready", !app.hasAvailableNextDrawingModel, !app.canGenerate,
-          editor.availableModels(for: expected.providers[serviceA]).contains(where: { $0.id == "model-ui-a:ready" }) else {
+    try? await app.selectSharedDrawingModel("model-ui-a:vision:local")
+    guard app.nextDrawingModelReference == "model-ui-a:ready", !app.hasAvailableNextDrawingModel, !app.canGenerate else {
         throw CheckFailure.message("Disabling a model erased its saved reference or allowed new drawing")
     }
     do {

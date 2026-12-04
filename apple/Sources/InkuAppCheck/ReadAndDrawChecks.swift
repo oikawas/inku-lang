@@ -15,7 +15,7 @@ import InkuUI
         let model = ProviderModelSettings(id: "fixture", purposes: vision ? ["llm", "vision"] : ["llm"])
         let service = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid")!, requiresAPIKey: false, models: [model])
         try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "fixture:fixture", stage2Model: "fixture:fixture")))
-        app.selectNextDrawingModel("fixture:fixture")
+        try? await app.selectSharedDrawingModel("fixture:fixture")
         app.inputMode = "description"; app.descriptionText = "🌙 紫の にほへる妹 [大海人皇子] 人妻ゆゑに"; app.language = "ja"; app.seedText = "42"
         app.descriptionComposition = composed
         guard app.drawRoute == "read_and_draw", app.sketchMode == "on" else { throw CheckFailure.message("read and draw defaults") }
@@ -95,7 +95,7 @@ import InkuUI
         await app.selectWork(work)
         guard app.drawRoute == "read_and_draw", app.descriptionComposition == composed,
               try await database.work(id: work.id) == before else { throw CheckFailure.message("opening changed saved work or route") }
-        let batch = try app.requestForBatchDescription("紫の にほへる妹", sketchMode: "on")
+        let batch = try app.requestForCurrentInput(inputMode: "description", source: "", description: "紫の にほへる妹", catalogModeOverride: app.catalogMode, sketchOverride: .on)
         let demo = try app.requestForDemoDescription("紫の にほへる妹", sketchMode: "on")
         guard batch.drawRoute == "read_and_draw", batch.descriptionComposition == composed,
               demo.drawRoute == "read_and_draw", demo.descriptionComposition == composed else { throw CheckFailure.message("batch or demo did not capture drawing conditions") }

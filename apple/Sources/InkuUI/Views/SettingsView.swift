@@ -276,11 +276,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     }
 
     private var makingSections: [SettingsSection] {
-        #if os(macOS)
         [.drawDefaults, .making, .demo]
-        #else
-        [.drawDefaults, .making, .demo]
-        #endif
     }
 
     private var navigation: some View {
@@ -401,8 +397,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                         set: { model.display.preferences.imageIncludeExif = $0 }))
                 case .other: localOther
                 case .native: nativeSettings
-                case .demo: EmptyView()
-                case .models: EmptyView()
+                case .demo, .models: EmptyView()
                 case .personalPlan:
                     ChatGPTPlanSettingsView(model: model) { section = .models }.disabled(model.isBusy || automation.isOccupied)
                 case .database: database

@@ -77,7 +77,7 @@ import InkuPersistence
     func testPhoneDrawingUsesDefaultsAndPreservesWorkspace() async throws {
         let (app, root) = try await configuredDrawingApp(transport: PhoneDrawFixture())
         defer { try? FileManager.default.removeItem(at: root) }
-        app.selectNextDrawingModel("fixture:model"); app.selectDrawRoute("stages"); app.sketchMode = "off"
+        try? await app.selectSharedDrawingModel("fixture:model"); app.selectDrawRoute("stages"); app.sketchMode = "off"
         app.descriptionText = "a red circle"; await app.generate()
         let original = try XCTUnwrap(app.selectedWorkID)
         app.descriptionText = "draft"; app.ddlText = "other draft"; app.activeDrawTab = "image"

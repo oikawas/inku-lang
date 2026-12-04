@@ -66,7 +66,7 @@ struct AppCheck {
             try await runSharedCoreStep1Checks(casesDirectory: URL(fileURLWithPath: CommandLine.arguments[index + 1])); return
         }
         if CommandLine.arguments.contains("--png-preferences-parity-only") {
-            try runPNGPreferencesParityChecks(); return
+            try await runPNGPreferencesParityChecks(); return
         }
         if CommandLine.arguments.contains("--fanout-demo-parity-only") {
             try await runFanoutDemoParityChecks(); return
@@ -368,7 +368,7 @@ struct AppCheck {
         let model = AppModel(databaseURL: databaseURL, transport: transport)
         await model.initialize()
         model.inputMode = "description"
-        model.selectNextDrawingModel("local:boundary-check")
+        try? await model.selectSharedDrawingModel("local:boundary-check")
         model.descriptionText = "a red circle"
         model.seedText = "42"
         guard model.errorText == nil, model.canGenerate else {

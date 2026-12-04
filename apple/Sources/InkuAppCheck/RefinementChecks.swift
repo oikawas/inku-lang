@@ -19,7 +19,7 @@ func runRefinementChecks() async throws {
                                    models: ["original", "layout"].map { ProviderModelSettings(id: $0) })
     try await app.updateHostSettings(HostSettings(providers: [service],
         models: ModelSelection(stage1Model: "check:original", stage2Model: "check:original")))
-    app.selectNextDrawingModel("check:original")
+    try? await app.selectSharedDrawingModel("check:original")
     app.inputMode = "description"; app.descriptionText = "a red circle"; app.seedText = "0"; app.wild = true
     var parentRequest = try app.requestForCurrentInput()
     var parentConfiguration = try ExactJSON(data: parentRequest.configuration)
@@ -40,7 +40,7 @@ func runRefinementChecks() async throws {
     // Failure: removing the parameters dialog also removes layout or makes it reread a description.
     let layout = RefinementModel(work: parent)
     await layout.initialize(app: app)
-    app.selectNextDrawingModel("check:layout")
+    try? await app.selectSharedDrawingModel("check:layout")
     app.catalogID = app.catalogs.first(where: { $0.id != parent.catalogID })!.id
     app.seedText = "999"; app.wild = false
     await layout.generate(app: app, count: 4)

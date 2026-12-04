@@ -55,7 +55,7 @@ import InkuUI
 
     let sourceURL = casesURL.deletingLastPathComponent().appendingPathComponent("model_catalog.json")
     let source = try JSONSerialization.jsonObject(with: Data(contentsOf: sourceURL)) as? NSDictionary
-    let manifest = try JSONSerialization.jsonObject(with: ModelGuidanceCatalog.bundledManifestData()) as? [String: Any]
+    let manifest = try JSONSerialization.jsonObject(with: PipelineDefaults.value.data) as? [String: Any]
     guard let source else { throw CheckFailure.message("Source catalog unavailable") }
     let sourceCanonical = try ExactJSON(data: Data(contentsOf: sourceURL)).canonicalText
     let coreCanonical = try ExactJSON(data: SharedModelCatalog.catalogData).canonicalText

@@ -266,15 +266,6 @@ public struct SaijikiView: View {
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
             }
-            if !inline, let onInsertWord, let preview = selectedPreview {
-                Button(model.display.localized("DDLに挿入")) {
-                    guard !model.isBusy, preview.insertable else { return }
-                    onInsertWord(preview.title)
-                }
-                .buttonStyle(.bordered)
-                .disabled(model.isBusy || !preview.insertable)
-                .inkuTooltip(tip("選んだ語を編集中DDLの末尾に挿入します。"))
-            }
         }
         .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(.quaternary.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))

@@ -27,7 +27,6 @@ enum MascotTiming {
         }
     }
 }
-
 /// One CSS `@keyframes` with its duration: each stop's values run to the next stop under that stop's timing.
 struct MascotTrack {
     let duration: Double
@@ -115,10 +114,6 @@ public enum IncuMascotFrames {
     public static func breathing(at time: Double, delay: Double) -> (rotation: Double, scale: Double, radius: Double) {
         let value = breathe.sample(time, delay: delay)
         return (value[0], value[1], value[2])
-    }
-    /// The colour an incubator pixel of the given face ("top", "left" or "right") shows, as 0-1 sRGB.
-    public static func incubatorColor(face: String, at time: Double) -> [Double] {
-        incubation(face == "left" ? .left : face == "right" ? .right : .top).sample(time)
     }
 
     static func draw(_ context: GraphicsContext, at time: Double, still: Bool) {
@@ -277,20 +272,5 @@ struct MascotView: View {
             if kind == "yuragi" { YuragiMascotFrames.draw(grid, at: time, still: still) }
             else { IncuMascotFrames.draw(grid, at: time, still: still) }
         }
-    }
-}
-
-/// Still frames of the mascots for checks: the Canvas the view draws, at a chosen time.
-public enum MascotSnapshot {
-    @MainActor public static func image(kind: String, at time: Double, side: Double = 112, scale: Double = 4) -> CGImage? {
-        let renderer = ImageRenderer(content: Canvas { context, size in
-            var grid = context
-            grid.translateBy(x: size.width / 2, y: size.height / 2)
-            grid.scaleBy(x: 0.33, y: 0.33)
-            if kind == "yuragi" { YuragiMascotFrames.draw(grid, at: time, still: false) }
-            else { IncuMascotFrames.draw(grid, at: time, still: false) }
-        }.frame(width: side, height: side).background(Color.white))
-        renderer.scale = scale
-        return renderer.cgImage
     }
 }

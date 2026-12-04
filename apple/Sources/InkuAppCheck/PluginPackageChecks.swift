@@ -1,6 +1,7 @@
 import Foundation
 import ImageIO
 import InkuHost
+import InkuPersistence
 import InkuUI
 
 private struct PackageNoProvider: ProviderTransport {
@@ -86,8 +87,8 @@ func runPluginPackageChecks(specURL: URL) async throws {
     let sources = try await model.prepareExportSources(works: [saved], profile: "editable", requiresPluginDefinitions: true)
     guard savedBefore.configuration == savedAfter.configuration, savedBefore.document == savedAfter.document,
           let source = sources.first, !(try source.svg(profile: "editable")).isEmpty else { throw CheckFailure.message("Saved definition failed after deletion") }
-    await model.replay(saved)
-    guard model.errorText == nil, model.selectedWork != nil else { throw CheckFailure.message("Saved work replay failed after deletion: \(model.errorText ?? model.status)") }
+    let replayDatabase = try InkuDatabase(url: folder.appendingPathComponent("works.sqlite"))
+    _ = try await PipelineHost(database: replayDatabase).replay(workID: saved.id)
     guard let savedDDL = saved.ddl, await model.drawEditedDDL(work: saved, source: savedDDL, forceEdit: true) else {
         throw CheckFailure.message("Saved DDL did not draw with its pinned definition after deletion: \(model.errorText ?? model.status)")
     }

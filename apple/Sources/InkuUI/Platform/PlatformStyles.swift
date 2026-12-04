@@ -222,22 +222,6 @@ extension View {
         modifier(InkuWideFrame(minWidth: minWidth, idealWidth: idealWidth, minHeight: minHeight, idealHeight: idealHeight))
     }
 
-    /// The iPhone tab bar's accessory while a run goes on (iOS 26.1 and later); before, a bar above the tabs.
-    @ViewBuilder
-    func inkuTabRunAccessory<Accessory: View>(visible: Bool, @ViewBuilder accessory: () -> Accessory) -> some View {
-        #if os(iOS)
-        if #available(iOS 26.1, *) {
-            tabViewBottomAccessory(isEnabled: visible, content: accessory)
-        } else {
-            let row = accessory()
-            safeAreaInset(edge: .bottom, spacing: 0) {
-                if visible { row.padding(.vertical, 8).background(.bar) }
-            }
-        }
-        #else
-        self
-        #endif
-    }
 }
 
 // MARK: - iPhone sheets and fixed widths (ios-app step 7c)

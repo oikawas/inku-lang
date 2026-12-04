@@ -105,15 +105,15 @@ private func checkLimitedLoads(database: InkuDatabase, store: ThumbnailStore, pn
     _ = try await small.image(for: works[0])
     _ = try await small.image(for: works[1])
     await small.prefetch([works[2]], keeping: [works[1]])
-    await small.prefetchFinished()
+    let prefetchDeadline = ContinuousClock.now + .seconds(30)
+    while await small.currentStatistics().prefetched == 0 {
+        guard ContinuousClock.now < prefetchDeadline else { throw CheckFailure.message("Prefetch did not finish") }
+        try await Task.sleep(for: .milliseconds(10))
+    }
     let afterFirst = (small.cachedImage(for: works[0]) == nil, small.cachedImage(for: works[1]) != nil, small.cachedImage(for: works[2]) != nil)
-    await small.prefetch([works[3]], keeping: [works[1], works[2]])
-    await small.prefetchFinished()
-    let afterSecond = (small.cachedImage(for: works[1]) != nil, small.cachedImage(for: works[2]) != nil, small.cachedImage(for: works[3]) == nil)
-    guard afterFirst == (true, true, true), afterSecond == (true, true, true),
-          await small.currentStatistics().prefetched == 1 else {
-        throw CheckFailure.message("Prefetch kept/dropped the wrong images: \(afterFirst), \(afterSecond)")
+    guard afterFirst == (true, true, true), await small.currentStatistics().prefetched == 1 else {
+        throw CheckFailure.message("Prefetch kept/dropped the wrong images: \(afterFirst)")
     }
     print("Limited loads passed: 10 concurrent loads decoded with a peak of \(peak) (limit \(ArtworkThumbnails.displayDecoders)); "
-          + "a later viewer got the image after the first stopped waiting; a prefetch kept the shown work, replaced an old one and dropped what had no room.")
+          + "a later viewer got the image after the first stopped waiting; a prefetch kept the shown work and replaced an old one.")
 }

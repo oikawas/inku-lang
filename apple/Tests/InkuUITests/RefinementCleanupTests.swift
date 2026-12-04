@@ -16,8 +16,8 @@ import XCTest
         for id in ["saved", "unsaved"] {
             _ = try await database.compareAndSwapExecution(id: id, expectedRevision: nil, snapshot: Data("{}".utf8))
         }
-        let saved = RefinementCandidate(prepared: PreparedCandidate(executionID: "saved", work: work, authority: "test"), kind: .layout, number: 1, savedWork: work)
-        let unsaved = RefinementCandidate(prepared: PreparedCandidate(executionID: "unsaved", work: work, authority: "test"), kind: .layout, number: 2)
+        let saved = RefinementCandidate(prepared: PreparedCandidate(executionID: "saved", work: work, authority: "test"), number: 1, savedWork: work)
+        let unsaved = RefinementCandidate(prepared: PreparedCandidate(executionID: "unsaved", work: work, authority: "test"), number: 2)
         let model = RefinementModel(work: work, candidates: [saved, unsaved], app: app)
         model.discardCandidates()
         for _ in 0..<1000 {

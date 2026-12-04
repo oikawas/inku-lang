@@ -60,7 +60,6 @@ private final class ProviderReferenceCache: @unchecked Sendable {
 
 public enum ProviderModelReference {
     private static let cache = ProviderReferenceCache()
-    public static let retiredProviderIDs: Set<String> = Set(((try? ProviderCoreSettings.call("retired_providers"))?["providers"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String })
     public static var stageDefaultProviderID: String {
         ((try? ProviderCoreSettings.call("user_defaults"))?["settings"] as? [String: Any])?["stage1_provider"] as? String ?? ""
     }

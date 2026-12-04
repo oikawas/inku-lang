@@ -42,7 +42,7 @@ import XCTest
         // The image tab chose another model and paper before the camera was pressed.
         app.activeDrawTab = "image"; app.inputMode = "image"
         app.selectImageVisionModel("camera:tab-eye")
-        app.imageCanvasID = try XCTUnwrap(app.canvases.first { $0.id != defaults.canvasAspect }?.id)
+        app.canvasID = try XCTUnwrap(app.canvases.first { $0.id != defaults.canvasAspect }?.id)
         XCTAssertNotEqual(app.drawSelections["image"], defaults)
 
         let refusal = await app.cameraDrawRefusal(otherRunActive: false)

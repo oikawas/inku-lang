@@ -220,8 +220,6 @@ struct LibraryCardSurface: ViewModifier {
 public enum LibraryGridPaging {
     public static let minCardWidth: Double = 142
     public static let gap: Double = 8
-    /// Web `HISTORY_MANAGER_DEFAULT_PAGE_SIZE` and the ceiling of `setPageSize`.
-    public static let initialPageSize = 24
     public static let maximumPageSize = 100
 
     public enum Direction { case left, right, up, down }

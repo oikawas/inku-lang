@@ -9,7 +9,7 @@ extension EnvironmentValues {
 }
 
 extension ExportOptions {
-    mutating func setSingleWorkPNGTransparent(_ transparent: Bool) { pngAlphaWhite = !transparent }
+    public mutating func setSingleWorkPNGTransparent(_ transparent: Bool) { pngAlphaWhite = !transparent }
 }
 
 public struct DisplayPreferences: Codable, Sendable, Equatable {
@@ -73,10 +73,6 @@ public struct DisplayPreferences: Codable, Sendable, Equatable {
     /// `inku-wild`). A catalog or paper that no longer exists falls back to the default when read.
     public var nextCatalogID: String?
     public var nextCatalogMode: String?
-    public var nextCanvasID: String?
-    public var nextWild: Bool?
-    /// Default for new drawings and derivative dialogs, independent of the next-work switch.
-    public var defaultWild: Bool?
     /// Screen choices (Web `settings_tab`, `inku-history-display-mode`), restored on the next launch.
     public var settingsTab: String?
     public var workspaceTab: String?
@@ -108,7 +104,6 @@ public struct DisplayPreferences: Codable, Sendable, Equatable {
 
     func forPersistence() -> Self {
         var snapshot = self
-        snapshot.nextCanvasID = nil; snapshot.nextWild = nil; snapshot.defaultWild = nil
         if snapshot.auxiliaryVisionModelReference == nil {
             snapshot.auxiliaryVisionModelReference = snapshot.visionModelReference
         }
@@ -153,14 +148,6 @@ public struct DisplayPreferences: Codable, Sendable, Equatable {
     }
 
     public var savedPNGTemplates: [ExportTemplate] { ExportTemplate.normalized(exportTemplates) }
-
-    public func singleWorkPNGOptions(height: Int) -> ExportOptions {
-        var options = exportDefaults.options
-        options.format = .png
-        options.pixelHeight = height
-        options.setSingleWorkPNGTransparent(singleWorkPNGTransparent)
-        return options
-    }
 
     public func clipboardExportOptions(height: Int) -> ExportOptions {
         var options = exportDefaults.options
@@ -257,10 +244,6 @@ public final class DisplaySettings {
     public func rememberLibraryLayout(_ layout: String) {
         guard libraryLayout != layout else { return }
         rememberedLibraryLayout = layout; persist()
-    }
-    public func rememberLibraryGrouped(_ grouped: Bool) {
-        guard libraryGrouped != grouped else { return }
-        rememberedLibraryGrouped = grouped; persist()
     }
     public func previewTextSize(_ step: Int) {
         previewingTextSize = true

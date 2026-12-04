@@ -276,8 +276,6 @@ struct CreationView: View {
     var inlinePanel: AnyView? = nil
     /// The iPhone's 制作 tab (ios-app step 7): the work above the input panel, the canvas tools in the navigation bar.
     var phoneLayout = false
-    let onEditWork: (SavedWork, WorkEditMode) -> Void
-    let onAdjustWork: (SavedWork) -> Void
     let onReplayWork: (SavedWork) -> Void
     let onWorkAction: (SavedWork, String) -> Void
     let onLineageExport: (LineageExportRequest) -> Void
@@ -902,7 +900,7 @@ struct CreationView: View {
                     }
                 }.disabled(controlsDisabled || imageBatch.selecting)
             }
-            DrawingConditionsHeading(model: model, batch: true, canvasID: model.imageCanvasID, imageSelection: true,
+            DrawingConditionsHeading(model: model, batch: true, canvasID: model.canvasID, imageSelection: true,
                                      showPaperPicker: $showPaperPicker, showDetails: $showConditionDetails, hasDetails: false)
             imageVisionRow
             conditionRow(display.webCopy("colorCatalogButton", "色カタログ"), value: catalogSummary, help: "") {
@@ -990,7 +988,7 @@ struct CreationView: View {
             if savedImageRecord != nil {
                 Text(display.localized("描き直すには画像を選び直してください。")).foregroundStyle(.secondary).inkuFont(12)
             }
-            DrawingConditionsHeading(model: model, batch: false, canvasID: model.imageCanvasID, imageSelection: true,
+            DrawingConditionsHeading(model: model, batch: false, canvasID: model.canvasID, imageSelection: true,
                                      showPaperPicker: $showPaperPicker, showDetails: $showConditionDetails, hasDetails: false)
             imageVisionRow
             conditionRow(display.webCopy("colorCatalogButton", "色カタログ"), value: catalogSummary, help: "") {

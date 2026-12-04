@@ -7,9 +7,9 @@ struct CreationPaperPicker: View {
     let onClose: () -> Void
     @Environment(\.inkuPhoneLayout) private var phone
 
-    private var selectedID: String { imageSelection ? model.imageCanvasID : model.canvasID }
+    private var selectedID: String { model.canvasID }
     private func select(_ id: String) {
-        if imageSelection { model.imageCanvasID = id } else { model.canvasID = id }
+        model.canvasID = id
         onClose()
     }
 

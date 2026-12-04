@@ -15,7 +15,7 @@ import InkuPersistence
         let service = ProviderSettings(id: "fixture", baseURL: URL(string: "http://127.0.0.1:1")!, requiresAPIKey: false,
                                        models: [ProviderModelSettings(id: "model", purposes: ["llm"])])
         try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "fixture:model", stage2Model: "fixture:model")))
-        app.selectNextDrawingModel("fixture:model")
+        try? await app.selectSharedDrawingModel("fixture:model")
         app.selectDrawRoute("stages"); app.sketchMode = "off"
         app.inputMode = "description"; app.descriptionText = "a red circle"; app.seedText = "0"
 
@@ -24,7 +24,7 @@ import InkuPersistence
         let original = try XCTUnwrap(app.selectedWork)
         XCTAssertFalse(app.currentSVG.isEmpty)
         app.newWork()
-        app.selectNextDrawingModel("fixture:model")
+        try? await app.selectSharedDrawingModel("fixture:model")
         app.selectDrawRoute("stages"); app.sketchMode = "off"
         app.descriptionText = "a blue square"
         await provider.blockNext()
@@ -40,10 +40,9 @@ import InkuPersistence
         XCTAssertFalse(app.canGenerate)
         XCTAssertFalse(app.canEditCurrentDDL)
         XCTAssertFalse(app.canCommitDDL)
-        XCTAssertFalse(app.canCompleteHoles)
         await app.selectWork(original)
         let ddl = app.ddlText, description = app.descriptionText, svg = app.currentSVG
-        let execution = app.currentExecutionID, holes = app.holeIDs
+        let execution = app.currentExecutionID
         await provider.sendBytes()
         for _ in 0..<200 {
             if app.providerProgress?.receivedBytes == 73 { break }
@@ -58,7 +57,6 @@ import InkuPersistence
         XCTAssertEqual(app.descriptionText, description)
         XCTAssertEqual(app.currentSVG, svg)
         XCTAssertEqual(app.currentExecutionID, execution)
-        XCTAssertEqual(app.holeIDs, holes)
         let database = try InkuDatabase(url: databaseURL)
         let works = try await database.list()
         XCTAssertEqual(works.count, 2)

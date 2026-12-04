@@ -94,12 +94,6 @@ public final class ComparisonModel {
         }
     }
 
-    public func selectCatalog(_ id: String, selected: Bool) {
-        guard !running, !hasUnsaved else { return }
-        if !selected { selectedCatalogIDs.remove(id) }
-        else { selectedCatalogIDs.insert(id) }
-    }
-
     /// Web `isModelInspectionChoiceBlocked` and the offered choices: a model the work was drawn with, or one no longer
     /// offered, is not a comparison choice.
     public func isModelChoice(_ reference: String) -> Bool {

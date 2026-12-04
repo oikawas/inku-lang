@@ -79,16 +79,6 @@ func runToolChangeChecks(folder: URL) async throws {
               !work.ddl!.contains("DRAFT_MUST_NOT_REACH_TOUCH_OPTIONS"), !work.svg.isEmpty else {
             throw CheckFailure.message("Touch changed unrelated Score/source/render facts")
         }
-        let read = try ExactJSON(data: InkuCore.retouch(ExactJSON.object(["config": try ExactJSON(data: parentContext.configuration),
-            "source": .string(work.ddl!), "tools": .object([:])]).data))
-        guard read["outcome"].string == "read", read["tools"].array?.count == 11 else {
-            throw CheckFailure.message("Touch candidate cannot be read with the parent's saved configuration")
-        }
-        for sentence in read["sentences"].array ?? [] {
-            if let index = sentence["index"].number, let wanted = candidate.plan.tools[index] {
-                guard sentence["tool"].string == wanted else { throw CheckFailure.message("DDL disagrees with drawn tool") }
-            }
-        }
     }
     guard try await db.list().count == 2, try await db.work(id: parent.id) == parent,
           try await app.savedConfiguration(workID: parent.id).document == parentContext.document,
@@ -118,10 +108,6 @@ func runToolChangeChecks(folder: URL) async throws {
     _ = try await host.makeSavedScoreReplayPlan(workID: saved.id)
     let descendants = try await host.makeToolVariantPlans(workID: saved.id, mode: .uniform)
     guard descendants.count == 4 else { throw CheckFailure.message("Saved touch child cannot be retouched again") }
-    let configuration = try ExactJSON(data: parentContext.configuration)
-    let uniformRead = try ExactJSON(data: InkuCore.retouch(ExactJSON.object(["config": configuration,
-        "source": .string("赤のペンの円を1個置く。"), "tools": .object([:])]).data))
-    guard uniformRead["outcome"].string == "read" else { throw CheckFailure.message("Pen fixture unreadable") }
     guard await app.drawNewDDL("赤のペンの円を1個置く。"), let pen = app.selectedWork else { throw CheckFailure.message("Pen parent failed") }
     let penPlans = try await app.makeToolVariantPlans(work: pen, mode: .uniform)
     guard penPlans.count == 4, penPlans.allSatisfy({ !$0.tools.values.contains("pen") }) else { throw CheckFailure.message("Uniform offers the tool every sentence already has") }

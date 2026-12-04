@@ -243,6 +243,32 @@ UI差分の限定確認は`--library-browsing-only`、`--lineage-presentation-on
 
 `--image-opus-only`は本物のprovider APIに送信し、料金が発生する場合があります。`--refinement-only`から退役した推敲の種類の確認は除いています。
 
+今も走らせるAppCheckのoption（2026-12-04、step 5dの後）です。「送信」は本物のprovider APIへ送ることです。「失敗」と書いた行は理由を書いています。ほかの行は今のmainで通ります。
+
+| option | 確かめること | 送信 |
+|---|---|---|
+| `--laws-colors-host-only` | 本物のcoreで法則と配色の段、fallback、保存した指示と計測 | なし |
+| `--colors-ground-host-only` | 選んだ地がhostへ届き、再生しても変わらないこと | なし |
+| `--composition-host-only` | 本物のcoreで構図の読み、保存、再試行、fallback | なし |
+| `--provider-settings-core-only <cases.json>` | 共有のprovider設定の例と、隔離した移行（`server/tests/data/provider-settings-cases.json`を渡す） | なし |
+| `--catalog-reading-host-only` | 目録の読みの選択と指示が作品とともに保存されること | なし |
+| `--history-model-name-only` | 共有の履歴のモデル名の例 | なし |
+| `--library-parity-only` | 検索を読む間の履歴帯の札の状態 | なし |
+| `--saijiki-v3-only` | 歳時記のv2・v3の書き出しがv4へ移ること | なし |
+| `--saijiki-v3-display-only <新しいfolder>` | 11個の道具の語が描け、表示の対応に通ること（folderに`works.sqlite`が無いこと） | なし |
+| `--replay-comparison-only` | 再生がSVGを比べるだけで、保存・選択・履歴の変更をしないこと | なし |
+| `--saved-output-availability-only` | 保存した指示の記録が「記録あり」「記録なし」「読めない」に分かれること | なし |
+| `--png-preferences-parity-only` | PNGとアニメーションの書き出しの設定 | なし |
+| `--automation-only`、`--comparison-only`、`--authoring-only`、`--plugin-only`、`--raster-only <SVG path>` | バッチ・比較・制作・プラグイン・ラスターの道 | なし |
+| `--lineage-presentation-only` | 系譜の経路、地図からの戻り、書き出しの範囲、切り離し | なし |
+| `--provider-progress-only`、`--model-guidance-only`、`--composition-progress-only` | 進みの表示とモデルの向き不向き | なし |
+| `--display-only <SVG path>`、`--canvas-detail-only`、`--thumbnails-only <SVG path>`、`--ddl3d-only` | 表示（Skia）、拡大した窓、サムネイル、3Dビューアの写し | なし |
+| `--tooltips-leftovers-only` | Webとの吹き出しの対応と、残りのUI項目 | なし。失敗：表を最後に直した後にWebの吹き出しが19か所増えた（BatchRunSummary、CanvasPanel、CompositionChips、CompositionSection、HistoryManager、InputPanel、RefinementCompositionView、RefinementModelSelection、RefinementPlaceView、WorkThesisLine、WorkTitleLine）。1か所ずつ移すかを決める必要がある |
+| `--fanout-demo-parity-only` | デモの間隔の境界と、次の4案の配置 | なし。step 5dの前から失敗：「Layout fixture did not prepare four」 |
+| `--image-opus-only` | 本物の画像の1回の実行 | あり（本物のprovider、費用がかかりうる） |
+
+step 5aで消した物：`--saved-context-upgrade-dry-run`、`--saved-variants-inventory`、`--work-identity-inventory`、`--read-and-draw-replay-only`。ここに無いoptionは、具体的な失敗のために残してあり、いつもの組には入れません。
+
 ### iPadとiPhoneのアプリ
 
 iOS のアプリ（target `InkuIOS`、bundle ID `app.inku.ios`、iOS 18 以降）は、iPad と iPhone に入ります。iPad は Mac と同じ画面とメニューを 1 枚の窓で開きます。iPhone はライブラリをホームとして開き、言葉や撮影した写真から描けます。ホームから見る画面を開き、作品をめくる、3D に切り替える、共有する、作品パックを取り込むといった操作ができます。操作の手順は [iPhone アプリの使い方](../manual/ja/iphone-app.md)、実装の詳細は [Swift 仕様](SWIFT_SPEC.ja.md) を参照してください。

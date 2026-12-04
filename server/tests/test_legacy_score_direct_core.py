@@ -54,3 +54,16 @@ def test_migrated_old_score_passes_unchanged_and_can_be_saved(author):
         assert redraw.status_code == 200, redraw.text
     finally:
         db.delete_items(user["id"], [ident])
+
+
+def test_new_old_score_is_not_clamped_by_python_limits(author):
+    headers, _ = author
+    score = {"version": "0.1.0", "instructions": [
+        {"primitive": "ellipse", "center": [0.5, 0.5], "size": [0.01, 0.01],
+         "arrangement": {"count": 600, "layout": "scatter"}}
+    ]}
+    response = client.post("/api/render-score", headers=headers,
+                           json={"score": score, "limits": {"represented_count_max": 60}})
+    assert response.status_code == 200, response.text
+    assert response.json()["score"] == score
+    assert response.json()["render_limits"]["represented_count_max"] == 60

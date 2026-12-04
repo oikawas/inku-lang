@@ -271,7 +271,6 @@ def test_legacy_common_paths_refuse_before_return_and_use_same_runtime_limit(mon
     monkeypatch.setattr(rendering, "_generated_svg_limit_bytes", lambda: 5)
     monkeypatch.setattr(rendering, "current_render_engine", lambda: Engine())
     monkeypatch.setattr(rendering, "_limits_for_render", lambda *_: (object(), "settings"))
-    monkeypatch.setattr(rendering, "coerce_saved_score", lambda *_, **__: object())
     monkeypatch.setattr(rendering, "_color_render_metadata", lambda **_: ({"render_color_map": {}}, "default", "catalog"))
     with pytest.raises(HTTPException) as refused:
         if common == "_render_score_svg":

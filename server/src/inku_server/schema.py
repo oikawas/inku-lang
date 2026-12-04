@@ -963,19 +963,6 @@ class Instruction(BaseModel):
         description="閉じた図形の面の質感。line/free_line/arc では安全に無視または近似される。SVG固有の pattern/filter は入れない",
     )
 
-    @field_validator("weight", mode="before")
-    @classmethod
-    def _rename_hair_to_silverpoint(cls, v: object) -> object:
-        # `hair` was never a drawing material — nobody draws with head hair, and the
-        # physics the name carried (hard, no width response, almost no sway) is a
-        # silverpoint, not a brush. The tool is unchanged: the same 0.5 width and the
-        # same eight grammar values moved under the new name. Saved Scores hold the
-        # old name, so replace it here instead of dropping it — dropping would take
-        # the tool away and fall back to the default.
-        if v == "hair":
-            return "silverpoint"
-        return v
-
     @field_validator("sides", mode="before")
     @classmethod
     def _clamp_sides(cls, v: object) -> object:

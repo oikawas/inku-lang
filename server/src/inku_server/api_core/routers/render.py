@@ -22,7 +22,6 @@ import secrets
 
 from ...saved_variants import SavedVariantRefused, ask as _variants
 from ...color_catalogs import get_color_catalog, render_color_map_for_catalog
-from ...saved_score_compat import coerce_saved_score
 from ...schema import Score
 from ..common import DESCRIPTION_LOCKED_DETAIL, _resolve_instruction_lang, _unexpected_http_error
 from ..deps import _current_user
@@ -787,17 +786,9 @@ def _render_authorized_score(req: RenderScoreRequest, actor: dict, work: dict | 
         return RenderScoreResponse(**get_service().replay_for(actor["id"], req.model_dump(), work))
     render_seed = req.render_seed
     try:
-        # Site 4 of 5. The work is resolved above for its colors; its row also
-        # records the limits it was drawn under, and this is the route a redraw
-        # comes through (ledger I-154).
+        # A legacy Score goes to the render core exactly as sent.
         limits, limits_source = _limits_for_render(work, req.limits)
-        limit_notes: list[str] = []
-        score = coerce_saved_score(
-            req.score,
-            limits=limits,
-            limit_notes=limit_notes,
-            lang=_resolve_instruction_lang(req.input, "auto"),
-        )
+        score = req.score
         canvas_aspect = _validated_canvas_aspect_override(req.canvas_aspect)
         if canvas_aspect is not None:
             score = _score_with_canvas(score, canvas_aspect)
@@ -839,7 +830,7 @@ def _render_authorized_score(req: RenderScoreRequest, actor: dict, work: dict | 
         catalog_id=catalog_id,
         render_color_source=color_source,
         render_limits_source=limits_source,
-        render_limit_notes=limit_notes or None,
+        render_limit_notes=None,
         **render_metadata,
     )
 

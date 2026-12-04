@@ -15,7 +15,7 @@ from pydantic import ValidationError
 
 from ..limits import Limits, limits_from_settings, normalize_limits
 from ..render_engines.host import canonical_score_payload
-from ..saved_score_compat import coerce_saved_score
+from ._legacy_score_normalizer import coerce_saved_score
 
 DONE_SETTING = "legacy_score_backfill_v1"
 
@@ -66,7 +66,17 @@ def migrate(connection: sqlite3.Connection) -> dict:
                 recorded = None
             limits = Limits(**normalize_limits(recorded)) if isinstance(recorded, dict) and recorded else settings_limits
             try:
-                score = coerce_saved_score(payload, limits=limits, lang=lang)
+                # The retired schema validator used this alias before the
+                # compatibility function saw the score. Keep it in the
+                # one-time migration only, without changing the saved original.
+                migrated = dict(payload)
+                if isinstance(payload.get("instructions"), list):
+                    migrated["instructions"] = [
+                        {**item, "weight": "silverpoint"}
+                        if isinstance(item, dict) and item.get("weight") == "hair" else item
+                        for item in payload["instructions"]
+                    ]
+                score = coerce_saved_score(migrated, limits=limits, lang=lang)
             except ValidationError as error:
                 reason = _refusal(error)
                 counts["refused"] += 1

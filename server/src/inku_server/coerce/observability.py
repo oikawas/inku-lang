@@ -19,12 +19,10 @@ INTERNAL_HISTORY_COLUMNS = (
 
 
 def catalog_snapshot() -> dict[str, Any]:
-    from ..saved_score_compat import SAVED_SCORE_BRANCH_ORDER
-
     return {
         "trace_version": TRACE_VERSION,
         "markers": [],
-        "branches": list(SAVED_SCORE_BRANCH_ORDER),
+        "branches": ["structural_defaults", "legacy_fill_spelling", "invalid_relations", "resource_limits"],
     }
 
 

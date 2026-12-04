@@ -1,0 +1,56 @@
+"""Old Scores are sent to core unchanged; normalization happens only in the backfill."""
+import uuid
+
+import pytest
+from fastapi.testclient import TestClient
+
+from inku_server import db
+from inku_server.api import app
+
+client = TestClient(app)
+
+
+@pytest.fixture
+def author():
+    suffix = uuid.uuid4().hex[:10]
+    group = db.add_user_group(f"k10-{suffix}")
+    user = db.add_user(username=f"k10-{suffix}", email=f"k10-{suffix}@example.test",
+                       password="password-123", permission_groups=["users"], group_id=group["id"])
+    token = db.create_session(user["id"])
+    yield {"Authorization": f"Bearer {token}"}, user
+    db.delete_session(token)
+    db.delete_user(user["id"])
+    db.delete_user_group(group["id"])
+
+
+@pytest.mark.parametrize("weight", ["hair", "rope"])
+@pytest.mark.parametrize("path", ["/api/render-svg", "/api/render-score", "/api/history"])
+def test_core_refuses_unmigrated_old_weights_with_422(author, path, weight):
+    headers, _ = author
+    score = {"version": "0.1.0", "instructions": [
+        {"primitive": "circle", "center": [0.5, 0.5], "radius": 0.15, "weight": weight}
+    ]}
+    body = {"score": score, "input": "test", "at": 1, "save_artifacts": False}
+    response = client.post(path, headers=headers, json=body)
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"]["code"] == "score_invalid"
+
+
+def test_migrated_old_score_passes_unchanged_and_can_be_saved(author):
+    headers, user = author
+    score = {"version": "0.1.0", "instructions": [
+        {"primitive": "circle", "center": [0.5, 0.5], "radius": 0.15, "weight": "silverpoint"}
+    ]}
+    render = client.post("/api/render-score", headers=headers, json={"score": score, "input": "test"})
+    assert render.status_code == 200, render.text
+    assert render.json()["score"] == score
+    saved = client.post("/api/history", headers=headers,
+                        json={"score": score, "input": "test", "at": 1, "save_artifacts": False})
+    assert saved.status_code == 200, saved.text
+    ident = saved.json()["id"]
+    try:
+        assert saved.json()["score"] == score
+        redraw = client.get(f"/api/history/{ident}/svg?profile=editable", headers=headers)
+        assert redraw.status_code == 200, redraw.text
+    finally:
+        db.delete_items(user["id"], [ident])

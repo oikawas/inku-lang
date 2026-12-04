@@ -1067,6 +1067,8 @@ private actor ExecutionDriver {
             guard let labels = result.array, labels.allSatisfy({ $0.string != nil }) else { throw HostError("provider_core_invalid") }
             if !labels.isEmpty { authoring["source_labels"] = .array(labels) }
         }
+        // Server `pipeline_api.py:680`: a description, no parent, kept in history. The core omits a false.
+        if request.asksForAutoTitle { authoring["auto_title"] = .bool(true) }
         if request.authoring.isDirect, request.parentWorkID == nil, request.declareCanvas == true {
             authoring["declare_canvas"] = .bool(true)
         }
@@ -1594,6 +1596,8 @@ private actor ExecutionDriver {
             guard let parent = try await database.work(id: parentID), let parentNodeID = parent.lineageNodeID,
                   let parentNode = try await database.node(id: parentNodeID) else { throw HostError("lineage_parent_unavailable") }
             rootNodeID = parentNode.rootNodeID ?? parentNode.id
+            // Server `pipeline_product.py` / `history.py:1614`: a child with no title of its own takes its parent's.
+            if work.title == nil { work.title = parent.title }
             let metadata = try state.derivationMetadata.map { try ExactJSON(data: $0).text } ?? "{}"
             edge = LineageEdge(id: newID(), parentNodeID: parentNodeID, childNodeID: nodeID,
                                derivationKind: state.derivationKind, metadataJSON: metadata, at: now)

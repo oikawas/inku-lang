@@ -123,7 +123,14 @@ extension InkuDatabase {
             // One pass per work: insert the row, then let the core fill its derived columns from the same object.
             try reader.forEach(kind: "history", keys: plan.workIDs) { history in
                 guard let id = history["id"] as? String else { throw WorkPackError.invalid("history id") }
-                try insert(history, columns: historyColumns, table: "history")
+                // Server `stored_title`: another host's title is kept when the core's rule accepts it, else dropped.
+                var overrides: [String: DatabaseValue] = [:]
+                if let title = history["title"] as? String, case .title(let kept)? = try? InkuCore.workTitle(title), let kept {
+                    overrides["title"] = kept.databaseValue
+                } else if history["title"] != nil {
+                    overrides["title"] = .null
+                }
+                try insert(history, columns: historyColumns, table: "history", overrides: overrides)
                 var request: [String: Any] = ["action": "import_work", "history": history,
                     "variation_id": UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()]
                 if let colorMaps { request["color_maps"] = colorMaps }
@@ -266,7 +273,9 @@ extension InkuDatabase {
                 for column in columns {
                     let value: DatabaseValue = row[column]
                     switch value.storage {
-                    case .null: object[column] = NSNull()
+                    case .null:
+                        // Server omits an absent title from the pack (an optional common field), not a null.
+                        if column != "title" { object[column] = NSNull() }
                     case .int64(let n): object[column] = n
                     case .double(let n): object[column] = n
                     case .string(let s): object[column] = s

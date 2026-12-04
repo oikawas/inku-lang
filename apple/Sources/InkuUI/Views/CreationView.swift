@@ -583,6 +583,7 @@ struct CreationView: View {
                 } label: {
                     Text(display.webCopy("displayedWorkConditions", "表示中作品の条件")).inkuFont(11).foregroundStyle(.secondary)
                 }
+                WorkTitleLine(model: model, work: work)
                 CompositionThesisLine(model: model, work: work)
             }
         }
@@ -1369,7 +1370,11 @@ struct CreationView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .overlay(alignment: .top) { Rectangle().fill(InkuColor.border).frame(height: 1) }
             }
-            if let work = workspaceWork { CompositionThesisLine(model: model, work: work) }
+            if let work = workspaceWork {
+                // Web CanvasPanel: the title line is the Work tab's; the lineage tab has none.
+                if ui.workspaceTab != "lineage" { WorkTitleLine(model: model, work: work) }
+                CompositionThesisLine(model: model, work: work)
+            }
         }
         .padding(.horizontal, wide ? 16 : 10)
         .background(InkuColor.bg)

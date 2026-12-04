@@ -50,6 +50,8 @@ public struct SavedWork: Codable, Sendable, Equatable {
     public var trashed: Bool
     public var historyVisibility: String
     public var lineageNodeID: String?
+    /// The author's or the automatic work title (core `work_title` rule); NULL means no title.
+    public var title: String?
 
     /// The fallback is presentation-only and never changes the stored NULL.
     public var effectiveSourceText: String { sourceText ?? input }
@@ -71,8 +73,9 @@ public struct SavedWork: Codable, Sendable, Equatable {
         sketchText: String? = nil, sketchGrain: String? = nil, sketchState: String? = nil,
         renderLimits: String? = nil, renderHash: String? = nil, descriptionHash: String? = nil,
         starred: Bool = false, trashed: Bool = false, historyVisibility: String = "normal",
-        lineageNodeID: String? = nil
+        lineageNodeID: String? = nil, title: String? = nil
     ) {
+        self.title = title
         self.id = id; self.at = at; self.input = input; self.score = score; self.svg = svg
         self.sourceText = sourceText; self.ddl = ddl; self.ddlSourceOrigin = ddlSourceOrigin
         self.elapsedMS = elapsedMS; self.stage1Model = stage1Model; self.stage2Model = stage2Model
@@ -111,7 +114,7 @@ public struct SavedWork: Codable, Sendable, Equatable {
         case interpretFallback = "interpret_fallback", composeFallback = "compose_fallback"
         case sketchText = "sketch_text", sketchGrain = "sketch_grain", sketchState = "sketch_state"
         case renderLimits = "render_limits", renderHash = "render_hash", descriptionHash = "description_hash"
-        case historyVisibility = "history_visibility", lineageNodeID = "lineage_node_id"
+        case historyVisibility = "history_visibility", lineageNodeID = "lineage_node_id", title
     }
 }
 

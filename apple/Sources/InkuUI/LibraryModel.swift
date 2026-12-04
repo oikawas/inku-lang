@@ -793,6 +793,28 @@ public final class LibraryModel {
         await mutate(ids: [work.id]) { try await $0.setStarred(ids: [work.id], starred: !work.starred); return "スターを更新しました" }
     }
 
+    /// What saving a title answered (Web `saveTitle`): the stored title, or why it was not kept.
+    public enum TitleSave: Equatable, Sendable {
+        case saved(String?)
+        case refused(WorkTitleFailure)
+        case failed
+    }
+
+    /// Writes one work's title through the core's `work_title` rule; empty clears it. The library, the shown work
+    /// and the lineage groups are reloaded, as for any other mark.
+    public func saveTitle(id: String, title: String) async -> TitleSave {
+        guard let database else { return .failed }
+        do {
+            let result = try await database.setTitle(id: id, title: title)
+            guard result.found else { return .failed }
+            await refresh(); await onMutation?()
+            workMutationRevisions[id, default: 0] &+= 1
+            return .saved(result.title)
+        } catch PersistenceError.workTitle(let failure) {
+            return .refused(failure)
+        } catch { return .failed }
+    }
+
     public func toggleRevision(_ work: SavedWork) async {
         await toggleAnnotation(work, mark: .revision, status: "推敲の印を更新しました")
     }

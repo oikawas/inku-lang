@@ -38,6 +38,9 @@ enum SavedRowFacts {
         work.sketchRequested = row["sketch_requested"].string
         work.compositionRequested = row["composition_requested"].string
         work.catalogMode = row["catalog_mode"].string
+        // The core puts a title on the row only for a generated one (saved_row.rs); a child's inherited
+        // title is filled from its parent where the parent is read.
+        work.title = row["title"].string
         return work
     }
 }

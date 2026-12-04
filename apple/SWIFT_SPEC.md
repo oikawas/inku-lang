@@ -175,7 +175,7 @@ The author's instruction (2026-11-14: put ChatGPT first in the model settings an
 - Names: the connection is named by the core descriptor's label in the display language (the settings section, the ChatGPT page's heading, the model settings card, the title of the model publication sheet). Model displays use core `resolve_display`'s `display_name` and `strip_label`, showing ChatGPT as `SIWC / <id>`. Saved model labels are not shown; the API ID is displayed without rewriting stored values.
 - Text: the words that name the connection changed ("Enable Sign in with ChatGPT", the enabled and disabled notices, and the failure text's default, disabled, startup command and not-connected entries; not connected reads "Sign in with ChatGPT."). Words about the user's plan itself (such as "Draw using your ChatGPT plan. …") are unchanged. The usage link beside the model in the Description tab reads "Manage usage" (Web `chatgptManageUsage`) and takes its URL from the core descriptor. Two unused translations ("Personal ChatGPT plan", "Load Personal ChatGPT models …") were removed.
 - Unchanged: the id `chatgpt`, model names `chatgpt:…`, failure codes, and what is sent, saved and recorded for a work. The Web copy (`ui-reference.json`) `chatgptPlanLabel` is no longer used as the name (the copy of the Web text is exported again together with the Web change on the Server side).
-- Check: the 60 shared rows of `sign-in-cases.json` go through the app's binding (`InkuCore.modelCatalog`) and the whole answer is compared (`InkuAppCheck --sign-in-only`).
+- Check: the 21 shared rows of `sign-in-cases.json` go through the app's binding (`InkuCore.modelCatalog`) and the whole answer is compared (`InkuAppCheck --sign-in-only`).
 
 ## 2026-11-20 iPhone screen text
 

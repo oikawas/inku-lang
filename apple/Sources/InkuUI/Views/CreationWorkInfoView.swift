@@ -30,8 +30,12 @@ struct CreationWorkInfoView: View {
     @State private var note = LibraryNoteEditorModel()
     @State private var svgWeight: SavedSVGWeight?
     @State private var scoreText = ""
-    @State private var scoreLight = AttributedString()
-    @State private var scoreDark = AttributedString()
+    /// The score highlighted for one colour scheme at a time (the other is made when the scheme changes).
+    @State private var scoreDisplay = ScoreDisplay(text: "")
+    /// Parsed once when the work's information arrives, not on each keystroke in the comment box.
+    @State private var descriptionRecord: ExactJSON?
+    @State private var catalogReadingRecord: ExactJSON?
+    @State private var colorMapParsed: ColorMapParse?
     @State private var pluginOffersJA: [String] = []
     @State private var pluginOffersEN: [String] = []
 
@@ -100,17 +104,23 @@ struct CreationWorkInfoView: View {
         .inkuWideFrame(minWidth: onClose == nil ? 660 : nil, idealWidth: onClose == nil ? 760 : nil,
                        minHeight: onClose == nil ? 520 : nil, idealHeight: onClose == nil ? 740 : nil)
         .inkuStacksLabelsWhenNarrow(below: 560, narrow: $narrowPanel)
+        .onChange(of: colorScheme) { _, _ in ensureScoreHighlight() }
         .task(id: work?.id) {
             copied = nil; copyToken = UUID()
             svgWeight = work.map { SavedSVGWeight($0.svg) }
             scoreText = work.map { prettyScore($0.score) } ?? ""
-            scoreLight = JSONHighlight.attributed(scoreText, dark: false)
-            scoreDark = JSONHighlight.attributed(scoreText, dark: true)
+            scoreDisplay = ScoreDisplay(text: scoreText)
+            ensureScoreHighlight()
+            colorMapParsed = nil
             pluginOffersJA = []; pluginOffersEN = []
             await load()
             compositionSnapshot = nil
             if let work { compositionSnapshot = try? await model.compositionRecord(work: work) }
         }
+    }
+
+    private func ensureScoreHighlight() {
+        scoreDisplay.prepare(dark: colorScheme == .dark)
     }
 
     private var absent: String { copy("historyVersionNotRecorded", "記録なし") }
@@ -143,7 +153,7 @@ struct CreationWorkInfoView: View {
                     }
                     }
                 }
-                if let data = information?.context?.descriptionDDL, let record = try? ExactJSON(data: data) {
+                if let record = descriptionRecord {
                     ReadDrawInfoView(record: effectiveReading(record), display: model.display, pluginOffers: pluginOffers,
                                      compositionSnapshot: compositionSnapshot)
                 } else if compositionSnapshot?.inherited != nil {
@@ -175,7 +185,7 @@ struct CreationWorkInfoView: View {
                     row(copy("provenanceLabelSeedText", "種テキスト"), work.seedText, hint: "provenanceHintSeedText")
                     row(copy("provenanceLabelWild", "筆致制限を外す"), work.renderWild.map { copy($0 ? "provenanceWildOn" : "provenanceWildOff", $0 ? "外した" : "外さない") }, hint: "provenanceHintWild")
                     row(model.display.localized("色カタログ"), ColorCatalogDisplay.name(id: work.renderColorCatalogID ?? work.catalogID, recorded: work.renderColorCatalogName), hint: "provenanceHintCatalog")
-                    if let data = information?.context?.catalogReading, let record = try? ExactJSON(data: data), record.object != nil {
+                    if let record = catalogReadingRecord {
                         let detail = CatalogReadingDetails(record, japanese: model.display.preferences.language != "en")
                         (inkuLabelValueLayout(phone: phone)) {
                             Text(model.display.label("選び方", "Selection")).foregroundStyle(.secondary).inkuFixedWidth(190, alignment: .leading)
@@ -299,7 +309,7 @@ struct CreationWorkInfoView: View {
     /// OutputTabsContent.svelte `.score-*`: a toolbar on bg2, a line-number gutter on bg2, and Web JSON colors.
     private func score(_ work: SavedWork) -> some View {
         let text = scoreText
-        let count = text.components(separatedBy: "\n").count
+        let count = scoreDisplay.lineCount
         return VStack(spacing: 0) {
             HStack { Spacer(); copyButton(text, id: "score") }.padding(.vertical, 6).padding(.horizontal, 8).background(InkuColor.bg2)
             Rectangle().fill(InkuColor.border).frame(height: 1)
@@ -310,7 +320,7 @@ struct CreationWorkInfoView: View {
                         .padding(.vertical, 12).padding(.horizontal, 8).frame(minWidth: 42, alignment: .trailing)
                         .background(InkuColor.bg2)
                         .overlay(alignment: .trailing) { Rectangle().fill(InkuColor.border).frame(width: 1) }
-                    Text(colorScheme == .dark ? scoreDark : scoreLight).textSelection(.enabled)
+                    Text(scoreDisplay.highlighted(dark: colorScheme == .dark)).textSelection(.enabled)
                         .fixedSize().padding(12)
                 }
                 .inkuFont(12, design: .monospaced).lineSpacing(4)
@@ -335,6 +345,13 @@ struct CreationWorkInfoView: View {
         }.inkuFont(13)
     }
 
+    private func colorMapFields(_ work: SavedWork) -> [String: ExactJSON]? {
+        guard let raw = work.renderColorMap else { return nil }
+        if let kept = colorMapParsed, kept.workID == work.id, kept.raw == raw { return kept.fields }
+        // Cached by the body's caller on the next task run; a stale work id parses here once.
+        return try? ExactJSON(data: Data(raw.utf8)).object
+    }
+
     private func hashRow(_ label: String, _ hash: String?, hint: String, copyable: Bool) -> some View {
         HStack(alignment: .top) {
             row(SavedWorkFacts.hashLabel(label, value: hash), hash.map(SavedWorkFacts.hashDigest), hint: hint)
@@ -343,7 +360,7 @@ struct CreationWorkInfoView: View {
     }
 
     @ViewBuilder private func colorMap(_ work: SavedWork) -> some View {
-        if let raw = work.renderColorMap, let fields = try? ExactJSON(data: Data(raw.utf8)).object, !fields.isEmpty {
+        if let fields = colorMapFields(work), !fields.isEmpty {
             (inkuLabelValueLayout(phone: phone, alignment: .top)) {
                 Text(copy("provenanceLabelColorMap", "色の対応")).foregroundStyle(.secondary).inkuFixedWidth(190, alignment: .leading)
                     .inkuTooltip(model.display.tooltip("色の対応", serverKey: "provenanceHintColorMap"))
@@ -463,12 +480,18 @@ struct CreationWorkInfoView: View {
         guard let work else { loading = false; return }
         let token = UUID(); loadToken = token
         loading = true; loadError = nil; information = nil
+        descriptionRecord = nil; catalogReadingRecord = nil
         pluginOffersJA = []; pluginOffersEN = []
         defer { if loadToken == token { loading = false } }
         do {
             let result = try await model.savedGenerationInformation(work: work)
             guard loadToken == token, !Task.isCancelled else { return }
             information = result
+            descriptionRecord = result.context?.descriptionDDL.flatMap { try? ExactJSON(data: $0) }
+            catalogReadingRecord = result.context?.catalogReading.flatMap { try? ExactJSON(data: $0) }.flatMap { $0.object != nil ? $0 : nil }
+            if let raw = work.renderColorMap {
+                colorMapParsed = ColorMapParse(workID: work.id, raw: raw, fields: try? ExactJSON(data: Data(raw.utf8)).object)
+            }
             pluginOffersJA = result.pluginOffers(japanese: true)
             pluginOffersEN = result.pluginOffers(japanese: false)
             note.receive(workID: work.id, state: .available(result.annotation))
@@ -477,4 +500,29 @@ struct CreationWorkInfoView: View {
         catch { if loadToken == token, !Task.isCancelled { loadError = error.localizedDescription; note.receive(workID: work.id, state: .unavailable) } }
     }
     private var pluginOffers: [String] { model.display.preferences.language == "en" ? pluginOffersEN : pluginOffersJA }
+}
+
+private struct ColorMapParse {
+    let workID: String
+    let raw: String
+    let fields: [String: ExactJSON]?
+}
+
+/// The score text, its line count and its JSON colouring for the scheme in use, all made when the text is set.
+struct ScoreDisplay: Equatable {
+    let text: String
+    let lineCount: Int
+    private var highlights: [Bool: AttributedString] = [:]
+
+    init(text: String) {
+        self.text = text
+        lineCount = text.components(separatedBy: "\n").count
+    }
+
+    mutating func prepare(dark: Bool) {
+        if highlights[dark] == nil { highlights[dark] = JSONHighlight.attributed(text, dark: dark) }
+    }
+
+    /// The colouring for a scheme; plain text only in the instant before `prepare` has run for it.
+    func highlighted(dark: Bool) -> AttributedString { highlights[dark] ?? JSONHighlight.attributed(text, dark: dark) }
 }

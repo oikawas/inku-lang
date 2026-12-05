@@ -300,7 +300,16 @@ val LightHistoryBadgeSurface = Color(0xD9F6F5F2)
 /** A mini pill that is not selected (light). */
 val LightMiniPillSurface = Color(0xE6E7ECEB)
 
+/** The paper of a saijiki preview picture's frame (light); the dark one is [ServerCanvasPaperColor]. */
+val LightSaijikiPreviewPaper = Color(0xFFFFFDF8)
+
 // --- Borders and hairlines --------------------------------------------------
+
+/** The hairline around a saijiki preview picture (light). */
+val LightSaijikiPreviewBorder = Color(0xFFD4D0C8)
+
+/** The hairline around a saijiki preview picture (dark). */
+val SaijikiPreviewBorder = Color(0xFF38342F)
 
 /** The hairline around a card, a settings card, and the model asset rows (dark). */
 val CardHairline = Color(0xFF34474C)

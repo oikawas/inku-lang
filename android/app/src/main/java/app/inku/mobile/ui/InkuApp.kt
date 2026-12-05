@@ -6120,7 +6120,7 @@ private fun ProviderModelPickerDialog(
         if (publication != null) publication.rows("models").map { catalog.classify(it) }
         else (catalog.defaults(provider.providerId) + catalog.ids(provider.providerId) + candidateModelIds.orEmpty() + observation?.seen.orEmpty() + normalizedSelection)
             .map { app.inku.mobile.data.ModelCatalog.rawId(provider.providerId, it) }.distinct()
-            .map { catalog.resolve(provider.providerId, it, candidateModelIds?.toSet(), observation?.access?.get(it)) }
+            .map { catalog.resolve(provider.providerId, it, candidateModelIds?.toSet()) }
     }
     val offeredForSelection = if (provider.providerId == "chatgpt") candidateModelIds.orEmpty().toSet() else null
     val candidateIds = candidateModels.filter { it.publishable && (offeredForSelection == null || it.id in offeredForSelection) }.map { it.id }.toSet()
@@ -6638,7 +6638,7 @@ private fun catalogModelFor(state: InkuUiState, providerId: String, modelId: Str
     val id = app.inku.mobile.data.ModelCatalog.rawId(providerId, modelId)
     val observation = state.modelCatalogObservations[providerId]
     return state.modelCatalog.resolve(providerId, id, state.providerModelCandidates[providerId]?.toSet(),
-        observation?.access?.get(id), observation?.records?.get(id))
+        observation?.records?.get(id))
 }
 
 /**

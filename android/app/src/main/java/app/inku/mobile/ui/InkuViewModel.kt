@@ -4541,7 +4541,7 @@ class InkuViewModel @JvmOverloads constructor(
         report(strings().modelAccessChecking, loading = true)
         guardedScope.launch {
             runCatching { repository.checkModelAccess(providerId, modelId) }
-                .onSuccess { report(when (it) { true -> strings().modelAccessAvailable; false -> strings().modelAccessUnavailable; null -> strings().modelAccessUnknown }) }
+                .onSuccess { report(if (it != null) strings().modelAccessRetired(it) else strings().modelAccessUnknown) }
                 .onFailure { report(messageFor(it, strings(), strings().modelAccessUnknown), failed = true) }
         }
     }

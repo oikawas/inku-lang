@@ -87,26 +87,24 @@ final class ProviderModelCatalogChecks: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(merged.models.map { merged.enabled[$0.id] }, [false, false, false, false])
 
         let probed = try ProviderModelCatalog.merge(fetched: fetched, previous: previous, previousEnabled: nil,
-            access: ["keep": .subscription(true), "off": .retired("2026-09-28")], today: "2026-10-05")
-        XCTAssertEqual(probed.models[0].requiresSubscription, true)
+            access: ["off": .retired("2026-09-28")], today: "2026-10-05")
         XCTAssertEqual(probed.models[1].eolDate, "2026-09-28")
         XCTAssertEqual(probed.models.map { probed.enabled[$0.id] }, [false, false, false, false])
     }
 
-    // Failure (D8): Ollama Cloud models the plan cannot call stay selectable; Server asks /api/show (410) and a
-    // one-token chat (402 outside the Free plan, 403 not reachable yet) two at a time.
+    // Failure (D8): Ollama Cloud models are asked once at /api/show (410 is retirement), two at a time; no model is
+    // called, and 402/403 settle nothing (the paid-plan label was dropped, 2026-12-05).
     func testOllamaCloudAccessProbe() async {
         let cloud = ProviderSettings(id: "ollama-cloud", baseURL: URL(string: "https://ollama.com/v1")!, requiresAPIKey: true)
-        let answers = await ProviderModelCatalog.probeAccess(provider: cloud, key: "k", modelIDs: ["old", "paid", "plan", "free", "busy"], today: "2026-10-05") { request in
+        let answers = await ProviderModelCatalog.probeAccess(provider: cloud, modelIDs: ["old", "paid", "free", "busy"], today: "2026-10-05") { request in
             let body = (try? ExactJSON(data: request.httpBody ?? Data())) ?? .null
             let model = body["model"].string ?? ""
-            if request.url!.path == "/api/show" { return model == "old" ? (410, "model retired at 2026-09-28") : (200, "") }
-            XCTAssertEqual(request.url!.absoluteString, "https://ollama.com/v1/chat/completions")
-            return model == "paid" ? (403, "") : model == "plan" ? (402, "") : model == "free" ? (200, "") : (nil, "")
+            XCTAssertEqual(request.url!.path, "/api/show")
+            return model == "old" ? (410, "model retired at 2026-09-28") : model == "paid" ? (403, "") : model == "busy" ? (nil, "") : (200, "")
         }
-        XCTAssertEqual(answers, ["old": .retired("2026-09-28"), "paid": .subscription(true), "plan": .subscription(true), "free": .subscription(false)])
+        XCTAssertEqual(answers, ["old": .retired("2026-09-28")])
         let other = ProviderSettings(id: "ollama", baseURL: URL(string: "http://localhost:11434/v1")!, requiresAPIKey: false)
-        let skipped = await ProviderModelCatalog.probeAccess(provider: other, key: nil, modelIDs: ["x"], today: "2026-10-05") { _ in (403, "") }
+        let skipped = await ProviderModelCatalog.probeAccess(provider: other, modelIDs: ["x"], today: "2026-10-05") { _ in (403, "") }
         XCTAssertTrue(skipped.isEmpty)
     }
 }

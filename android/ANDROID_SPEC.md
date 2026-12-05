@@ -555,10 +555,10 @@ model selection show the available recommendations (LLM, Stage 1, Stage 2, Visio
 seconds, estimated USD costs and comments from the source. Missing values are not invented.
 
 A refetched list adds `eol` to missing models and removes it from models offered again.
-Previously seen models remain visible. A successful request with this installation's key
-removes `subscription`; 402/403 adds it. Ollama Cloud offers an explicit per-model
-“Check with this key” action: it checks `/api/show`, then if needed sends `max_tokens: 1` for the selected model. A 410 records the retirement date. Only 200
-confirms access, and only 402/403 denies it. Other statuses and transport failures leave
+Previously seen models remain visible. The paid-plan-only label was dropped (2026-12-05), so neither a successful
+request with this installation's key nor a 402/403 changes any label. Ollama Cloud offers an explicit per-model
+“Check for retirement” action: it checks `/api/show` only (no key, no model call). A 410 records the retirement
+date and says so; any other status or transport failure leaves
 labels unchanged. There are no automatic mass probes or measurements. Observations live
 in existing `app_settings` and are invalidated by key or connection changes; they never
 modify canonical evaluations. No Room table or migration is added. Acceptance uses the

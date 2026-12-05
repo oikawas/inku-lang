@@ -21,13 +21,13 @@ public enum ProviderCoreSettings {
         let names: [String: String] = ["recommendation_level":"recommendationLevel", "recommendation_llm":"recommendationLLM",
             "recommendation_vision":"recommendationVision", "recommendation_stage1":"recommendationStage1", "recommendation_stage2":"recommendationStage2",
             "speed_class":"speedClass", "speed_label":"speedLabel", "comment_ja":"commentJA", "comment_en":"commentEN",
-            "eol_date":"eolDate", "requires_subscription":"requiresSubscription", "unsupported_purposes":"unsupportedPurposes",
+            "eol_date":"eolDate", "unsupported_purposes":"unsupportedPurposes",
             "allowed_unsupported_purposes":"allowedUnsupportedPurposes", "speed_llm_seconds":"speedLLMSeconds", "speed_vision_seconds":"speedVisionSeconds",
             "cost_usd_llm":"costUSDLLM", "cost_usd_vision":"costUSDVision", "drawing_quality_llm":"drawingQualityLLM"]
         var mapped = row
         for (key, destination) in names { if let value = row[key] { mapped[destination] = value } }
         var labels = Set(row["labels"] as? [String] ?? [])
-        for (key, label) in [("legacy", "legacy"), ("not_supported", "not_supported"), ("requires_subscription", "subscription"), ("eol", "eol")] {
+        for (key, label) in [("legacy", "legacy"), ("not_supported", "not_supported"), ("eol", "eol")] {
             if row[key] as? Bool == true { labels.insert(label) }
         }
         mapped["labels"] = labels.sorted()

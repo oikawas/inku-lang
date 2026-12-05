@@ -36,12 +36,12 @@ class ProviderSettingsStartupTest {
         val selected = ProviderSettingsCodec.parseModelIds(nvidia.publishedModelsJson)
         val observation = observations.getValue("nvidia")
         val encoded = ProviderSettingsCodec.toCore(nvidia, candidates.getValue("nvidia"), observation.records,
-            observation.access, observation.seen).getJSONObject("enabled_models")
+            observation.seen).getJSONObject("enabled_models")
         val definitions = catalogRequest("providers", JSONObject().put("host", "android")).getJSONArray("providers")
         val builtin = (0 until definitions.length()).map(definitions::getJSONObject).first { it.getString("id") == "nvidia" }
             .getJSONArray("models")
         val known = ProviderSettingsCodec.catalogIds("nvidia") + candidates.getValue("nvidia") + observation.seen +
-            observation.access.keys + observation.records.keys + (0 until builtin.length()).map { builtin.getJSONObject(it).getString("id") }
+            observation.records.keys + (0 until builtin.length()).map { builtin.getJSONObject(it).getString("id") }
         known.forEach { id ->
             assertTrue("missing enabled flag for $id", encoded.has(id))
             assertEquals("enabled flag for $id", id in selected, encoded.getBoolean(id))

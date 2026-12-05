@@ -36,35 +36,30 @@ internal object ProviderSettingsCodec {
     }.getOrElse { value.lines().map(String::trim).filter(String::isNotEmpty) }
 
     fun toCore(row: ProviderSettingEntity, available: List<String> = parseModelIds(row.publishedModelsJson),
-        observed: Map<String, JSONObject> = emptyMap(), access: Map<String, Boolean> = emptyMap(),
+        observed: Map<String, JSONObject> = emptyMap(),
         seen: List<String> = emptyList()): JSONObject {
         val ids = parseModelIds(row.publishedModelsJson)
         val allModels = (if (row.isDefaultLocal) available else available + ids).distinct()
         // Core can merge its built-in NVIDIA models even when the host's
         // candidates omit them. Every known but unpublished id must be false.
         val builtins = definitions[row.providerId]?.optJSONArray("models") ?: JSONArray()
-        val known = (allModels + ids + catalogIds(row.providerId) + observed.keys + access.keys + seen +
+        val known = (allModels + ids + catalogIds(row.providerId) + observed.keys + seen +
             (0 until builtins.length()).map { builtins.getJSONObject(it).getString("id") }).distinct()
         val models = JSONArray(allModels.map { id ->
             (observed[id] ?: catalogModels[row.providerId]?.get(id))?.let { JSONObject(it.toString()) }
                 ?: JSONObject().put("id", id).put("label", id)
         })
-        val applied = if (access.isEmpty()) models else {
-            val answers = JSONArray((0 until models.length()).map { models.getJSONObject(it) }.filterNot { it.optBoolean("eol") }
-                .map { model -> access[model.getString("id")]?.let { JSONObject().put("subscription", !it) } ?: JSONObject() })
-            catalogRequest("access_apply", JSONObject().put("models", models).put("answers", answers)).getJSONArray("models")
-        }
         return JSONObject().put("id", row.providerId).put("label", row.displayName)
             .put("kind", row.kind.replace('-', '_')).put("base_url", row.baseUrl ?: "")
             .put("active", row.isEnabled).put("api_key", row.encryptedApiKey ?: "")
-            .put("models", applied)
+            .put("models", models)
             .put("enabled_models", JSONObject().also { enabled -> known.forEach { enabled.put(it, it in ids) } })
             .put("rate_limits", JSONObject().put("rpm", 0).put("tpm", 0).put("rpd", 0)).put("memo", "")
     }
 
     /** Map the stored provider and observations to routing facts; core supplies provider defaults. */
     fun toRoutingCore(row: ProviderSettingEntity, available: List<String> = parseModelIds(row.publishedModelsJson),
-        observed: Map<String, JSONObject> = emptyMap(), access: Map<String, Boolean> = emptyMap(),
+        observed: Map<String, JSONObject> = emptyMap(),
         seen: List<String> = emptyList()): JSONObject {
         val prefix = "${row.providerId}:"
         fun raw(id: String) = id.removePrefix(prefix)
@@ -78,14 +73,9 @@ internal object ProviderSettingsCodec {
                 if (row.isDefaultLocal) put("purposes", JSONArray(listOf("llm", "vision")))
             }
         })
-        val applied = if (access.isEmpty()) models else {
-            val answers = JSONArray((0 until models.length()).map { models.getJSONObject(it) }.filterNot { it.optBoolean("eol") }
-                .map { model -> access[model.getString("id")]?.let { JSONObject().put("subscription", !it) } ?: JSONObject() })
-            catalogRequest("access_apply", JSONObject().put("models", models).put("answers", answers)).getJSONArray("models")
-        }
         return JSONObject().put("id", row.providerId).put("label", row.displayName)
             .put("kind", row.kind.replace('-', '_')).put("base_url", row.baseUrl ?: "")
-            .put("active", row.isEnabled).put("models", applied)
+            .put("active", row.isEnabled).put("models", models)
             .put("enabled_models", JSONObject().also { enabled -> ids.forEach { enabled.put(it, it in published) } })
     }
 
@@ -111,7 +101,7 @@ internal object ProviderSettingsCodec {
             val known = definitions[row.providerId]?.optJSONArray("models") ?: JSONArray()
             val defaultIds = (0 until known.length()).map { known.getJSONObject(it).getString("id") }
             input.put(row.providerId, toCore(row, if (row.isDefaultLocal) localModels else available[row.providerId] ?: defaultIds,
-                observations[row.providerId]?.records.orEmpty(), observations[row.providerId]?.access.orEmpty(),
+                observations[row.providerId]?.records.orEmpty(),
                 observations[row.providerId]?.seen.orEmpty()))
         }
         if (!input.has("local-litert-lm")) {
@@ -150,15 +140,9 @@ internal object ProviderSettingsCodec {
         return rows(result, previous)
     }
 
-    fun refresh(provider: String, fetched: JSONArray, previous: JSONObject, today: String,
-        access: Map<String, Boolean> = emptyMap()): JSONObject {
+    fun refresh(provider: String, fetched: JSONArray, previous: JSONObject, today: String): JSONObject {
         val prepared = catalogRequest("refresh_prepare", JSONObject().put("provider", provider)
             .put("models", fetched).put("previous", previous)).getJSONArray("models")
-        val answers = JSONArray((0 until prepared.length()).map { index ->
-            val id = prepared.getJSONObject(index).getString("id")
-            access[id]?.let { JSONObject().put("subscription", !it) } ?: JSONObject()
-        })
-        val checked = catalogRequest("access_apply", JSONObject().put("models", prepared).put("answers", answers)).getJSONArray("models")
-        return catalogRequest("refresh_finish", JSONObject().put("models", checked).put("previous", previous).put("today", today))
+        return catalogRequest("refresh_finish", JSONObject().put("models", prepared).put("previous", previous).put("today", today))
     }
 }

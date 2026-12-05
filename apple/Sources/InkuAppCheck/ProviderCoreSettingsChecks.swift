@@ -124,7 +124,7 @@ func runProviderCoreSettingsChecks(url: URL) async throws {
     let legacyCloud = ProviderSettings(id: "ollama-cloud", baseURL: URL(string: "https://ollama.com/v1")!, models: [.init(id: blockedID)])
     let migratedCloud = try ProviderCoreSettings.normalize(HostSettings(providers: [legacyCloud], providerDefaultsInstalled: true))
     guard migratedCloud.providers.first(where: { $0.id == "ollama-cloud" })?.enabledModels?[blockedID] != nil else {
-        throw CheckFailure.message("Catalog model lost its published entry in the migration (paid plan only is a badge, not a block)")
+        throw CheckFailure.message("Catalog model lost its published entry in the migration (only the end of life blocks)")
     }
     let store = ProviderSettingsStore(url: folder.appendingPathComponent("providers.json"))
     old = try await store.save(old)

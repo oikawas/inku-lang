@@ -47,7 +47,7 @@ struct ModelCatalogGroupsView<Row: View>: View {
 @MainActor
 /// The status badges of a model row (2026-12-05). Measured is a filled capsule in the accent colour
 /// with a check; Unmeasured is an unfilled capsule with a dashed secondary outline and an empty
-/// circle; Paid plan only is an orange outline; End of life is a red outline. All share one height,
+/// circle; End of life is a red outline. All share one height,
 /// text size and corner shape, and use system colours so light and dark follow the appearance.
 struct ModelLabelsView: View {
     let labels: [ModelCatalogLabelDefinition]
@@ -64,7 +64,6 @@ struct ModelLabelsView: View {
         if !label.publishable { return .red }
         switch label.id {
         case "measured": return .accentColor
-        case "subscription": return .orange
         default: return .secondary
         }
     }
@@ -72,7 +71,7 @@ struct ModelLabelsView: View {
     private func badge(_ label: ModelCatalogLabelDefinition) -> some View {
         let tint = color(label)
         let dashed = label.id == "unmeasured"
-        let mark = ["measured": "✓", "unmeasured": "○", "subscription": "◆"][label.id] ?? "×"
+        let mark = ["measured": "✓", "unmeasured": "○"][label.id] ?? "×"
         let name = label.name(language: display.preferences.language) + (label.id == "eol" ? endOfLifeDate.map { " (\($0))" } ?? "" : "")
         return HStack(spacing: 4) {
             Text(mark).inkuFont(10)

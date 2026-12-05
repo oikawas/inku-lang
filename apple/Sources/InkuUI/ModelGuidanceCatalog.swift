@@ -47,7 +47,6 @@ public struct ModelGuidanceCatalog: Decodable, Sendable {
         let kept = allowed.filter(result.purposes.contains)
         result.allowedUnsupportedPurposes = kept.isEmpty ? nil : kept
         result.eol = model.eol
-        result.requiresSubscription = model.requiresSubscription
         result.eolDate = model.eol == false ? nil : model.eolDate ?? source.eolDate
         return result
     }
@@ -107,7 +106,6 @@ public struct ModelGuidance: Sendable {
     public let englishComment: String?
     public let endOfLife: Bool
     public let endOfLifeDate: String?
-    public let requiresSubscription: Bool
     public let resolvedLabels: [ModelCatalogLabelDefinition]
     public let modelFold: String?
     public let unsupportedPurposes: [String]?
@@ -125,7 +123,6 @@ public struct ModelGuidance: Sendable {
         self.speedHidden = speedHidden; self.japaneseComment = model.commentJA; self.englishComment = model.commentEN
         self.resolvedLabels = model.resolvedLabels; self.modelFold = model.modelFold
         self.endOfLife = model.resolvedLabels.contains { $0.id == "eol" }; self.endOfLifeDate = model.eolDate
-        self.requiresSubscription = model.resolvedLabels.contains { $0.id == "subscription" }
         self.unsupportedPurposes = model.unsupportedPurposes
         self.speedLLMSeconds = model.speedLLMSeconds; self.speedVisionSeconds = model.speedVisionSeconds
         self.costUSDLLM = model.costUSDLLM; self.costUSDVision = model.costUSDVision
@@ -184,7 +181,6 @@ private struct GuidanceModel: Decodable, Sendable {
     let purposes: [String]?
     let labels: [String]
     let eol: Bool?
-    let requiresSubscription: Bool?
     let recommendationLLM: Int?
     let recommendationVision: Int?
     let drawingQualityLLM: Int?
@@ -208,7 +204,7 @@ private struct GuidanceModel: Decodable, Sendable {
               recommendationLevel: recommendationLevel, recommendationLLM: recommendationLLM,
               recommendationVision: recommendationVision, recommendationStage1: recommendationStage1,
               recommendationStage2: recommendationStage2, speedClass: speedClass, speedLabel: speedLabel,
-              commentJA: commentJA, commentEN: commentEN, eol: eol, eolDate: eolDate, requiresSubscription: requiresSubscription,
+              commentJA: commentJA, commentEN: commentEN, eol: eol, eolDate: eolDate,
               labels: labels, unsupportedPurposes: unsupportedPurposes,
               speedLLMSeconds: speedLLMSeconds, speedVisionSeconds: speedVisionSeconds,
               costUSDLLM: costUSDLLM, costUSDVision: costUSDVision, drawingQualityLLM: drawingQualityLLM,
@@ -225,7 +221,6 @@ private struct GuidanceModel: Decodable, Sendable {
         if try values.decodeIfPresent(Bool.self, forKey: .notSupported) == true { storedLabels.append("not_supported") }
         labels = storedLabels
         eol = try values.decodeIfPresent(Bool.self, forKey: .eol)
-        requiresSubscription = try values.decodeIfPresent(Bool.self, forKey: .requiresSubscription)
         recommendationLLM = try values.decodeIfPresent(Int.self, forKey: .recommendationLLM)
         recommendationVision = try values.decodeIfPresent(Int.self, forKey: .recommendationVision)
         recommendationStage1 = try values.decodeIfPresent(Int.self, forKey: .recommendationStage1)
@@ -250,7 +245,7 @@ private struct GuidanceModel: Decodable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, label, purposes, labels, eol, legacy
-        case requiresSubscription = "requires_subscription", notSupported = "not_supported"
+        case notSupported = "not_supported"
         case recommendationLLM = "recommendation_llm", recommendationVision = "recommendation_vision", drawingQualityLLM = "drawing_quality_llm"
         case recommendationStage1 = "recommendation_stage1", recommendationStage2 = "recommendation_stage2"
         case recommendationLevel = "recommendation_level", speedLabel = "speed_label", speedClass = "speed_class"

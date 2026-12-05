@@ -17,7 +17,6 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
     public var commentEN: String?
     public var eol: Bool?
     public var eolDate: String?
-    public var requiresSubscription: Bool?
     public var labels: [String]
     public var unsupportedPurposes: [String]?
     /// Purposes chosen knowing the measurement found no response (the author, 2026-10-26).
@@ -33,7 +32,7 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
                 recommendationVision: Int? = nil, recommendationStage1: Int? = nil,
                 recommendationStage2: Int? = nil, speedClass: String? = nil,
                 speedLabel: String? = nil, commentJA: String? = nil, commentEN: String? = nil,
-                eol: Bool? = nil, eolDate: String? = nil, requiresSubscription: Bool? = nil,
+                eol: Bool? = nil, eolDate: String? = nil,
                 labels: [String] = [], unsupportedPurposes: [String]? = nil,
                 allowedUnsupportedPurposes: [String]? = nil,
                 speedLLMSeconds: Double? = nil, speedVisionSeconds: Double? = nil,
@@ -46,7 +45,7 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
         self.recommendationVision = recommendationVision; self.recommendationStage1 = recommendationStage1
         self.recommendationStage2 = recommendationStage2; self.speedClass = speedClass
         self.speedLabel = speedLabel; self.commentJA = commentJA; self.commentEN = commentEN
-        self.eol = eol; self.eolDate = eolDate; self.requiresSubscription = requiresSubscription
+        self.eol = eol; self.eolDate = eolDate
         self.labels = labels; self.unsupportedPurposes = unsupportedPurposes
         self.allowedUnsupportedPurposes = allowedUnsupportedPurposes
         self.speedLLMSeconds = speedLLMSeconds; self.speedVisionSeconds = speedVisionSeconds
@@ -73,10 +72,8 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
     public var coreCatalogRecord: [String: Any] {
         var record: [String: Any] = ["id": id, "label": label, "purposes": purposes]
         var stored = Set(labels)
-        if let requiresSubscription { if requiresSubscription { stored.insert("subscription") } else { stored.remove("subscription") } }
         if let eol { if eol { stored.insert("eol") } else { stored.remove("eol") } }
-        for (label, key) in [("legacy", "legacy"), ("subscription", "requires_subscription"),
-                             ("not_supported", "not_supported"), ("eol", "eol")] where stored.contains(label) { record[key] = true }
+        for (label, key) in [("legacy", "legacy"), ("not_supported", "not_supported"), ("eol", "eol")] where stored.contains(label) { record[key] = true }
         let measurements: [(String, Any?)] = [
             ("recommendation_level", recommendationLevel), ("recommendation_llm", recommendationLLM),
             ("recommendation_vision", recommendationVision), ("recommendation_stage1", recommendationStage1),
@@ -88,7 +85,6 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
         if let allowedUnsupportedPurposes { record["allowed_unsupported_purposes"] = allowedUnsupportedPurposes }
         if let eolDate { record["eol_date"] = eolDate }
         if let eol { record["eol"] = eol }
-        if let requiresSubscription { record["requires_subscription"] = requiresSubscription }
         if catalogMeasurementPresent == true && measurements.allSatisfy({ $0.1 == nil }) { record["recommendation_level"] = NSNull() }
         return record
     }
@@ -121,7 +117,7 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
     private enum CodingKeys: String, CodingKey {
         case id, label, purposes, recommendationLevel, recommendationLLM, recommendationVision
         case recommendationStage1, recommendationStage2, drawingQualityLLM, speedClass, speedLabel, commentJA, commentEN
-        case eol, eolDate, requiresSubscription
+        case eol, eolDate
         case labels, unsupportedPurposes, allowedUnsupportedPurposes, speedLLMSeconds, speedVisionSeconds, costUSDLLM, costUSDVision
         case catalogMeasurementPresent
     }
@@ -143,7 +139,6 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
         commentEN = try values.decodeIfPresent(String.self, forKey: .commentEN)
         eol = try values.decodeIfPresent(Bool.self, forKey: .eol)
         eolDate = try values.decodeIfPresent(String.self, forKey: .eolDate)
-        requiresSubscription = try values.decodeIfPresent(Bool.self, forKey: .requiresSubscription)
         labels = try values.decodeIfPresent([String].self, forKey: .labels) ?? []
         unsupportedPurposes = try values.decodeIfPresent([String].self, forKey: .unsupportedPurposes)
         allowedUnsupportedPurposes = try values.decodeIfPresent([String].self, forKey: .allowedUnsupportedPurposes)

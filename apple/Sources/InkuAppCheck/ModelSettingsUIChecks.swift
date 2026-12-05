@@ -69,7 +69,6 @@ func runModelSettingsUIChecks() async throws {
         .init(id: "hidden", label: "Hidden", purposes: ["llm"]),
         .init(id: "vision:local", label: "Vision", purposes: ["vision"]),
         .init(id: "retired", label: "Retired", purposes: ["llm"], eol: true),
-        .init(id: "plan-only", label: "Plan only", purposes: ["llm"], requiresSubscription: true),
     ]
     let initialDraft = ProviderModelsDraft(models: catalog, enabled: ["hidden": false])
     guard initialDraft.filteredModels(search: "vision", filter: .all).map(\.id) == ["vision:local"],
@@ -108,7 +107,7 @@ func runModelSettingsUIChecks() async throws {
     evaluated.speedClass = "author-defined"
     evaluated.speedLabel = "local measurement"
     saved.updateModel(evaluated)
-    guard !saved.isEnabled(modelID: "retired"), !saved.isEnabled(modelID: "plan-only") else {
+    guard !saved.isEnabled(modelID: "retired") else {
         throw CheckFailure.message("Bulk selection enabled a blocked model")
     }
     try await editor.saveProviderModels(providerID: first.id, models: saved.models, enabled: saved.enabled, model: app)
@@ -123,7 +122,7 @@ func runModelSettingsUIChecks() async throws {
     try? await app.selectSharedDrawingModel("model-ui-a:ready")
     guard editor.publishedModels(for: expected.providers[serviceA], purpose: "llm").map(\.id) == ["ready"],
           !editor.isModelAvailable("model-ui-a:vision:local"), !editor.isModelAvailable("model-ui-a:retired"),
-          !editor.isModelAvailable("model-ui-a:plan-only"), !editor.isModelAvailable("model-ui-a:hidden"),
+          !editor.isModelAvailable("model-ui-a:hidden"),
           app.nextDrawingModelReference == "model-ui-a:ready" else {
         throw CheckFailure.message("Drawing candidates ignored usage, purpose or blocked status")
     }
@@ -215,7 +214,7 @@ func runModelSettingsUIChecks() async throws {
     guard await credentials.reads == 0, await credentials.writes == 0, await transport.calls == 0 else {
         throw CheckFailure.message("Settings-only checks touched a secret or called a provider")
     }
-    print("Model settings UI passed: scoped saves and shared URL validation; normalized settings; draft discard, filter and bulk selection; persisted purposes/evaluation/usage; disabled/Vision/EOL/subscription drawing guards with saved references retained; keyless add/delete; ChatGPT plan published models and disconnection; restart. Temporary settings/SQLite only, zero secret reads/writes and provider calls.")
+    print("Model settings UI passed: scoped saves and shared URL validation; normalized settings; draft discard, filter and bulk selection; persisted purposes/evaluation/usage; disabled/Vision/EOL drawing guards with saved references retained; keyless add/delete; ChatGPT plan published models and disconnection; restart. Temporary settings/SQLite only, zero secret reads/writes and provider calls.")
 }
 
 private actor ModelSettingsNoSecretStore: ProviderCredentialStore {

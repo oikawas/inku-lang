@@ -590,7 +590,6 @@
 "評価コメント" = "Evaluation comment";
 "未計測" = "Not measured";
 "提供終了" = "End of life";
-"有料プラン限定" = "Paid plan only";
 "呼出しモデル: %@" = "Requested model: %@";
 "応答待ち %d/%d" = "Awaiting reply %d/%d";
 "再試行 %d/%d" = "Retrying %d/%d";

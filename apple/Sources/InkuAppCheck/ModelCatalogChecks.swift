@@ -8,7 +8,7 @@ import InkuUI
     let data = try Data(contentsOf: casesURL)
     guard let fixture = try JSONSerialization.jsonObject(with: data) as? [String: Any],
           fixture["schema"] as? String == "inku.model-catalog-cases.v1",
-          let cases = fixture["cases"] as? [[String: Any]], cases.count == 12 else {
+          let cases = fixture["cases"] as? [[String: Any]], cases.count == 9 else {
         throw CheckFailure.message("Shared model catalog cases unavailable")
     }
     for item in cases {
@@ -94,7 +94,7 @@ import InkuUI
           let cloudRecords = sourceCloud["models"] as? [[String: Any]],
           let paidRecord = cloudRecords.first,
           let paidID = paidRecord["id"] as? String else {
-        throw CheckFailure.message("Canonical measured ChatGPT or subscription records unavailable")
+        throw CheckFailure.message("Canonical measured ChatGPT or Ollama Cloud records unavailable")
     }
     let expectedPlan = try ModelGuidanceCatalog.modelSettings(recordData: JSONSerialization.data(withJSONObject: measuredPlanRecord))
     let saved = ProviderModelSettings(id: expectedPlan.id, label: "My selected plan model", purposes: ["vision"],
@@ -116,19 +116,15 @@ import InkuUI
         throw CheckFailure.message("ChatGPT metadata, local label/purposes, stale source labels or unpublished defaults changed")
     }
 
-    let paid = ProviderModelSettings(id: paidID, requiresSubscription: false)
-    let accessible = catalog.applyingCatalog(to: paid, providerID: "ollama-cloud", kind: .openAICompatible)
-    guard accessible.isSelectable, !accessible.resolvedLabels.contains(where: { $0.id == "subscription" }) else {
-        throw CheckFailure.message("Catalog overlay ignored the successful account access probe")
-    }
+    let paid = ProviderModelSettings(id: paidID)
     var retired = paid
-    retired.eol = true; retired.eolDate = "2026-10-12"; retired.requiresSubscription = true
+    retired.eol = true; retired.eolDate = "2026-10-12"
     let merged = try ProviderModelCatalog.merge(fetched: [.init(id: paid.id, label: paid.id)], previous: [retired],
-                                           previousEnabled: [paid.id: true], access: [paid.id: .subscription(false)], today: "2026-10-13", providerID: "ollama-cloud")
+                                           previousEnabled: [paid.id: true], today: "2026-10-13", providerID: "ollama-cloud")
     let reoffered = catalog.applyingCatalog(to: merged.models[0], providerID: "ollama-cloud", kind: .openAICompatible)
-    guard reoffered.eol != true, reoffered.eolDate == nil, reoffered.requiresSubscription != true,
+    guard reoffered.eol != true, reoffered.eolDate == nil,
           reoffered.isSelectable, merged.enabled[paid.id] == true else {
-        throw CheckFailure.message("Re-offered model lost local eol/access corrections on canonical overlay")
+        throw CheckFailure.message("Re-offered model lost local eol corrections on canonical overlay")
     }
     let custom = ProviderSettings(id: "custom", baseURL: endpoint, models: [saved])
     let wrongKind = ProviderSettings(id: "chatgpt", baseURL: endpoint, models: [saved])
@@ -137,7 +133,8 @@ import InkuUI
         throw CheckFailure.message("Catalog inferred canonical metadata for a custom provider or wrong kind")
     }
     let old = try JSONDecoder().decode(ProviderModelSettings.self, from: Data(#"{"id":"old","label":"Saved","purposes":["llm"],"requiresSubscription":true}"#.utf8))
-    guard old.label == "Saved", old.modelFold == nil, old.isSelectable, old.resolvedLabels.map(\.id).contains("subscription"),
+    // The paid-plan-only label was dropped (2026-12-05): an old saved flag decodes and shows no label.
+    guard old.label == "Saved", old.modelFold == nil, old.isSelectable, !old.resolvedLabels.map(\.id).contains("subscription"),
           try JSONDecoder().decode(ProviderModelSettings.self, from: JSONEncoder().encode(reoffered)) == reoffered else {
         throw CheckFailure.message("Old settings compatibility or persistent access corrections failed")
     }

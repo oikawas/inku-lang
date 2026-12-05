@@ -87,8 +87,7 @@ interface InkuStrings {
     val modelEstimatedCost: String
     val modelAccessCheck: String
     val modelAccessChecking: String
-    val modelAccessAvailable: String
-    val modelAccessUnavailable: String
+    fun modelAccessRetired(date: String): String
     val modelAccessUnknown: String
 
     // Personal ChatGPT-plan connection; never provider API-key settings.

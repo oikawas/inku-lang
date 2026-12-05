@@ -151,7 +151,6 @@ internal fun modelBadgeColor(id: String, publishable: Boolean): Color {
     return when {
         !publishable -> scheme.error
         id == "measured" -> scheme.primary
-        id == "subscription" -> scheme.secondary
         else -> scheme.onSurfaceVariant
     }
 }
@@ -159,15 +158,15 @@ internal fun modelBadgeColor(id: String, publishable: Boolean): Color {
 /**
  * Web's `ModelStatusBadges`: Measured is a filled pill (a faint primary ground, a solid
  * primary border, a check); Unmeasured is an unfilled pill with a dashed muted border and an
- * empty circle; Paid plan only is a solid secondary-colour outline; End of life is an error
- * outline. All four share one height, text size and corner radius.
+ * empty circle; End of life is an error
+ * outline. All three share one height, text size and corner radius.
  */
 @Composable
 private fun ModelLabelText(label: app.inku.mobile.data.ModelCatalogLabel, strings: InkuStrings) {
     val color = modelBadgeColor(label.id, label.publishable)
     val shape = RoundedCornerShape(percent = 50)
     val dashed = label.id == "unmeasured"
-    val mark = when (label.id) { "measured" -> "✓"; "unmeasured" -> "○"; "subscription" -> "◆"; else -> "×" }
+    val mark = when (label.id) { "measured" -> "✓"; "unmeasured" -> "○"; else -> "×" }
     val ground = if (label.id == "measured") color.copy(alpha = 0.12f) else Color.Transparent
     val outline = if (dashed) color.copy(alpha = 0.6f) else color
     Row(

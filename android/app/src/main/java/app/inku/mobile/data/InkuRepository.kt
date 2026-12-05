@@ -144,7 +144,6 @@ class InkuRepository(
         database = database,
         localProvider = localLiteRtProvider,
         chatGptPlan = { chatGptPlan },
-        observeAccess = { provider, model, accessible -> recordModelAccess(provider, model, accessible) },
     )
     // Every model call in this class goes through this one, so an override
     // reaches Stage 1, Stage 2 and the demo prompt alike.
@@ -235,41 +234,26 @@ class InkuRepository(
             rows.associate { it.key.removePrefix(modelObservationPrefix) to ModelCatalogObservation.read(it.valueJson) }
         }
 
-    private suspend fun recordModelAccess(provider: ProviderSettingEntity, modelId: String, accessible: Boolean) {
-        database.withTransaction {
-            val current = database.providerSettingDao().get(provider.providerId) ?: return@withTransaction
-            if (current.encryptedApiKey != provider.encryptedApiKey || current.baseUrl != provider.baseUrl || current.kind != provider.kind) return@withTransaction
-            val key = "$modelObservationPrefix${provider.providerId}"
-            val old = ModelCatalogObservation.read(database.settingsDao().get(key)?.valueJson)
-            val id = ModelCatalog.rawId(provider.providerId, modelId)
-            saveSetting(key, old.copy(access = old.access + (id to accessible)).json())
-        }
-    }
-
-    suspend fun checkModelAccess(providerId: String, modelId: String): Boolean? {
+    /** Asks `/api/show` whether the provider has retired the model; the retirement date is recorded and returned. */
+    suspend fun checkModelAccess(providerId: String, modelId: String): String? {
         require(providerId == "ollama-cloud")
         val provider = database.providerSettingDao().get(providerId) ?: inkuError { it.errorServiceNotFound(providerId) }
         val id = ModelCatalog.rawId(providerId, modelId)
         val target = modelRouter.inspectionTarget(providerId, id, "text")
-        val key = provider.encryptedApiKey?.let(AndroidSecretBox::decryptOrPlain)
-        if (key.isNullOrBlank()) inkuError { it.errorProviderApiKeyMissing(provider.displayName) }
         val baseUrl = target.getJSONObject("connection").getString("base_url")
-        val answer = app.inku.mobile.llm.ModelAccessProbe.checkDetailed(baseUrl, key, target.getString("model"))
-        if (answer.has("retired")) {
-            database.withTransaction {
-                val current = database.providerSettingDao().get(providerId) ?: return@withTransaction
-                if (current.encryptedApiKey != provider.encryptedApiKey || current.baseUrl != provider.baseUrl || current.kind != provider.kind) return@withTransaction
-                val observationKey = "$modelObservationPrefix$providerId"
-                val old = ModelCatalogObservation.read(database.settingsDao().get(observationKey)?.valueJson)
-                val record = old.records[id] ?: catalogRequest("internal", JSONObject().put("model", modelCatalog.resolve(providerId, id).record)).getJSONObject("model")
-                val applied = catalogRequest("access_apply", JSONObject().put("models", JSONArray().put(record))
-                    .put("answers", JSONArray().put(answer))).getJSONArray("models").getJSONObject(0)
-                saveSetting(observationKey, old.copy(seen = (old.seen + id).distinct(), records = old.records + (id to applied)).json())
-            }
+        val answer = app.inku.mobile.llm.ModelAccessProbe.checkDetailed(baseUrl, target.getString("model"))
+        if (!answer.has("retired")) return null
+        database.withTransaction {
+            val current = database.providerSettingDao().get(providerId) ?: return@withTransaction
+            if (current.encryptedApiKey != provider.encryptedApiKey || current.baseUrl != provider.baseUrl || current.kind != provider.kind) return@withTransaction
+            val observationKey = "$modelObservationPrefix$providerId"
+            val old = ModelCatalogObservation.read(database.settingsDao().get(observationKey)?.valueJson)
+            val record = old.records[id] ?: catalogRequest("internal", JSONObject().put("model", modelCatalog.resolve(providerId, id).record)).getJSONObject("model")
+            val applied = catalogRequest("access_apply", JSONObject().put("models", JSONArray().put(record))
+                .put("answers", JSONArray().put(answer))).getJSONArray("models").getJSONObject(0)
+            saveSetting(observationKey, old.copy(seen = (old.seen + id).distinct(), records = old.records + (id to applied)).json())
         }
-        val available = if (answer.has("subscription")) !answer.getBoolean("subscription") else null
-        available?.let { recordModelAccess(provider, modelId, it) }
-        return available
+        return answer.getString("retired")
     }
 
     fun exportTemplates(): Flow<List<ExportTemplateEntity>> = database.exportTemplateDao().observeAll()
@@ -914,7 +898,7 @@ class InkuRepository(
                 JSONObject().put("model", modelCatalog.resolve(providerId, id).record)).getJSONObject("model") })
             val enabled = JSONObject().also { value -> oldIds.forEach { value.put(it, it in selected) } }
             val beforeRefresh = JSONObject().put("models", oldRows).put("enabled_models", enabled)
-            val finished = ProviderSettingsCodec.refresh(providerId, fetched, beforeRefresh, java.time.LocalDate.now().toString(), old.access)
+            val finished = ProviderSettingsCodec.refresh(providerId, fetched, beforeRefresh, java.time.LocalDate.now().toString())
             val finalRows = finished.getJSONArray("models")
             val finalEnabled = finished.getJSONObject("enabled_models")
             val records = (0 until finalRows.length()).associate { index ->

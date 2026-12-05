@@ -18,7 +18,6 @@ class RoutingModelProvider(
     private val localProvider: LocalLiteRtLmProvider,
     private val chatGptPlan: (() -> ChatGptPlanManager)? = null,
     private val admission: ProviderAdmission = ProviderAdmission(ProviderRateState(database)),
-    private val observeAccess: suspend (ProviderSettingEntity, String, Boolean) -> Unit = { _, _, _ -> },
 ) : ModelProvider {
     override val providerId: String = "routing"
 
@@ -105,28 +104,22 @@ class RoutingModelProvider(
         val resolvedProvider = provider.copy(baseUrl = connection.getString("base_url"),
             kind = connection.optString("api_profile").takeIf { it.isNotBlank() && it != "null" } ?: provider.kind)
         val remote = remoteProvider(resolvedProvider, connection.getBoolean("requires_api_key"))
-        try {
-            val started = System.currentTimeMillis()
-            val result = run {
-                val limits = connection.getJSONObject("rate_limits")
-                val remaining = request.timeoutMs?.let { (it - (System.currentTimeMillis() - started)).coerceAtLeast(0) }
-                if (remaining == 0L) throw ProviderRateLimitWaitException()
-                admission.admit(provider.providerId, resolvedProvider.kind, limits, remaining, {
-                    val left = request.timeoutMs?.let { it - (System.currentTimeMillis() - started) }
-                    if (left != null && left <= 0) throw ProviderRateLimitWaitException()
-                    ProviderWireTransport.estimate(resolvedProvider, qualified.copy(timeoutMs = left), limits)
-                }) {
-                    val left = request.timeoutMs?.let { it - (System.currentTimeMillis() - started) }
-                    if (left != null && left <= 0) throw java.net.SocketTimeoutException("provider attempt deadline expired")
-                    remote.generate(qualified.copy(timeoutMs = left))
-                }
+        val started = System.currentTimeMillis()
+        val result = run {
+            val limits = connection.getJSONObject("rate_limits")
+            val remaining = request.timeoutMs?.let { (it - (System.currentTimeMillis() - started)).coerceAtLeast(0) }
+            if (remaining == 0L) throw ProviderRateLimitWaitException()
+            admission.admit(provider.providerId, resolvedProvider.kind, limits, remaining, {
+                val left = request.timeoutMs?.let { it - (System.currentTimeMillis() - started) }
+                if (left != null && left <= 0) throw ProviderRateLimitWaitException()
+                ProviderWireTransport.estimate(resolvedProvider, qualified.copy(timeoutMs = left), limits)
+            }) {
+                val left = request.timeoutMs?.let { it - (System.currentTimeMillis() - started) }
+                if (left != null && left <= 0) throw java.net.SocketTimeoutException("provider attempt deadline expired")
+                remote.generate(qualified.copy(timeoutMs = left))
             }
-            observeAccess(provider, request.modelId, true)
-            return result
-        } catch (error: ModelProviderHttpException) {
-            if (error.statusCode == 402 || error.statusCode == 403) observeAccess(provider, request.modelId, false)
-            throw error
         }
+        return result
     }
 
     suspend fun fetchModels(providerId: String): List<String> {

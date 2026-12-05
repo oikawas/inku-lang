@@ -5,6 +5,7 @@ import app.inku.mobile.ui.modelRecommendationLevel
 import app.inku.mobile.ui.purposeUnsupported
 import app.inku.mobile.ui.isModelUnselectable
 import app.inku.mobile.ui.sortModels
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -15,7 +16,7 @@ class ModelCatalogTest {
 
     @Test fun sharedCasesHaveTheSameLabelsFoldAndPublishability() {
         val cases = JSONObject(File(System.getProperty("inku.modelCatalogCases")).readText()).getJSONArray("cases")
-        assertEquals(12, cases.length())
+        assertEquals(9, cases.length())
         for (index in 0 until cases.length()) {
             val case = cases.getJSONObject(index)
             val actual = catalog.classify(case.getJSONObject("model"))
@@ -76,13 +77,11 @@ class ModelCatalogTest {
         assertFalse(retired.publishable)
         assertTrue(catalog.resolve("chatgpt", chat.id, offered = setOf(chat.id)).publishable)
         val id = "kimi-k2.7-code"
-        // Paid plan only is a badge from the account probe: it does not fold the model or block it.
-        assertNull(catalog.resolve("ollama-cloud", id).fold)
-        assertTrue(catalog.resolve("ollama-cloud", id, accessible = true).publishable)
-        val paid = catalog.resolve("ollama-cloud", id, accessible = false)
-        assertNull(paid.fold)
-        assertTrue(paid.labels.any { it.id == "subscription" })
-        assertTrue(paid.publishable)
+        // The paid-plan-only label was dropped on 2026-12-05: a stored requires_subscription is not shown.
+        val stale = catalog.classify(JSONObject().put("id", id).put("labels", JSONArray(listOf("subscription"))).put("requires_subscription", true))
+        assertNull(stale.fold)
+        assertEquals(listOf("unmeasured"), stale.labels.map { it.id })
+        assertTrue(stale.publishable)
         val measured = catalog.resolve("openai", "gpt-6.2-sol")
         assertEquals(listOf("measured"), measured.labels.map { it.id })
         assertEquals(79.0, measured.record.getDouble("speed_llm_seconds"), 0.0)

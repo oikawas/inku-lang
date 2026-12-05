@@ -332,10 +332,9 @@ public final class SettingsModel {
         let provider = latest.providers[try Self.editableProviderIndex(providerID, in: latest)]
         let fetched = try await fetchModelCatalog(for: provider)
         try Task.checkCancellation()
-        // Server probes Ollama Cloud models once per fetch for retirement and plan access.
+        // Server probes Ollama Cloud models once per fetch for retirement.
         let today = ProviderModelCatalog.utcDay()
-        let key = try await credentials.key(for: provider.credentialID)
-        let access = await ProviderModelCatalog.probeAccess(provider: provider, key: key, modelIDs: fetched.map(\.id),
+        let access = await ProviderModelCatalog.probeAccess(provider: provider, modelIDs: fetched.map(\.id),
                                                             today: today, send: Self.probeStatus)
         try Task.checkCancellation()
         try await saveProvider(providerID: providerID, model: model) { current in

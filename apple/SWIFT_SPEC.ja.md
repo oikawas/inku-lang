@@ -816,7 +816,7 @@ APIキーを使うproviderの描画・Vision（推敲助言・奥書）・デモ
 - Claude 5（opus・sonnet・haiku・fable・mythosの5）とMythos Previewは、描画・Vision・デモのどれでもcoreが`max_tokens`へ8,192を足す。Claude 4系は足さない。
 - 描画で上限に当たって切れた応答（Claudeの`stop_reason: max_tokens`、Geminiの`finishReason: MAX_TOKENS`、OpenAI互換の`finish_reason: length`、Responsesの`incomplete`／`max_output_tokens`）は、どの社でも答えにせず`malformed_payload`で拒む（Geminiは前は`provider_output_limit`でprovider_rejectedに分かれていた）。
 - 切れた応答は、システムログ（subsystem `app.inku`、category `provider`）にServerと同じ1行`provider_output_limit {…}`を残す。JSONは鍵を名前の順に詰めて書き、`action`・`provider`・`model`・送った本文の上限`max_tokens`と、社ごとの項目（出力・思考／推論のトークン数、本文・関数呼び出しの有無など、無い値は`null`）を持つ。本文・推論文は含めない。Visionは切れた応答をそのまま返し、同じ行（`action: vision`）を残す。デモは残さない。この節より前の節の書き方（`unknown`、Geminiの`provider_output_limit`）はこれに改めた。
-- 有料プラン限定の確かめ（Ollama Cloudの1トークンの要求）は、402も403も有料プラン限定と読む。
+- 有料プラン限定の確かめ（Ollama Cloudの1トークンの要求）は、402も403も有料プラン限定と読んでいたが、確かめも札も2026-12-05にやめた。
 - 見送り：ChatGPTプランのストリームのerrorイベントの`param`は残さない。Swiftはこの値を画面にも記録にも出さない。
 - 確認：InkuHostの`ProviderOutputLimitTests`（Claudeの出力枠、Claudeの切れた応答の拒否、4つの記録の項目と記録の行）、`ProviderModelCatalogChecks`（402）、`GeminiThinkingLevelTests`ほか。
 
@@ -1207,7 +1207,7 @@ DB指定は`--database`、任意のbundle設定`InkuDatabasePath`、従来のApp
 
 制作とモデル設定の「モデルの適性・用途」は`core/crates/inku-pipeline/data/model_catalog.json`（`inku.model-catalog.v2`）を埋め込んだcoreからUniFFIで受け取り、ChatGPTプランも同じ正本から読む。用途、解釈／構造化と両段の評価、Visionの評価、日英comment、平均秒数・概算USD費用、更新日時と提供状態を表示する。両段の評価は弱い段階の値、段階別評価がない場合はLLM評価を使う。正確なcatalog service ID・接続方式・model IDで照合し、Ollama tagの`:`を保持する。custom serviceや未登録modelを名前やURLから推測で評価しない。Serverのdeveloper専用速度情報は公開環境と同じく表示しない。登録資料と接続先から明示取得した入力上限・対応機能は別欄にし、案内を読むだけで選択・保存default・開始時snapshotを変更しない。
 
-札の名前・順序・公開可否、段階と並べ順はcoreの答えを使い、端末のsubscription・eolの観測を入力に重ねる。空配列・nullでも計測欄の存在として数える。設定の一覧はWebと同じ字の順で並べる。モデル設定・ChatGPTプランの公開選択・描画選択・比較は非空の折りたたみを表の順に件数付きで初期は閉じて表示し、行と詳細にすべての札を出す。公開できない札は警告色、ほかは控えめな色にする。保存済みの名前・用途・明示的な利用可否補正を保ち、正本にあるモデルの評価と非アクセス札は最新正本で置き換える。正本評価は読取表示、カスタムモデルは端末で編集できる。ChatGPTプランの公開と用途は本人の保存値を使い、正本defaultsから自動公開しない。`InkuAppCheck --model-catalog-only <core/crates/inku-pipeline/data/model-catalog-cases.json>`で共通の札・選択・並べ順とcoreの一覧、保存値との重ね合わせを確かめる。
+札の名前・順序・公開可否、段階と並べ順はcoreの答えを使い、端末のeolの観測を入力に重ねる。空配列・nullでも計測欄の存在として数える。設定の一覧はWebと同じ字の順で並べる。モデル設定・ChatGPTプランの公開選択・描画選択・比較は非空の折りたたみを表の順に件数付きで初期は閉じて表示し、行と詳細にすべての札を出す。公開できない札は警告色、ほかは控えめな色にする。保存済みの名前・用途・明示的な利用可否補正を保ち、正本にあるモデルの評価と非アクセス札は最新正本で置き換える。正本評価は読取表示、カスタムモデルは端末で編集できる。ChatGPTプランの公開と用途は本人の保存値を使い、正本defaultsから自動公開しない。`InkuAppCheck --model-catalog-only <core/crates/inku-pipeline/data/model-catalog-cases.json>`で共通の札・選択・並べ順とcoreの一覧、保存値との重ね合わせを確かめる。
 
 計測で応答の無かった用途（`unsupported_purposes`）も選べる（2026-10-26作者指示、Server v2.15.261 / Build 1337に合わせた）。モデルの公開選択のLLM・Visionボタンは押せるが赤枠で示し、ヒントで「システムとしては推奨しない」ことを伝える。明示して選んだ用途だけをモデルの`allowedUnsupportedPurposes`に保存し、正本のdefaultsや正本との重ね合わせ、一覧の取り直しから来る用途からは今までどおり外す。no_responseは、用途から応答の無かった用途を除くと空になる時に付き（明示して選んだ用途があっても残る）、公開可能だが警告色のまま表示する。用途の無いモデルは公開せず、「表示中を全て選択」でも公開しない。描画のモデル選択と比較のカードは、その用途に応答の無かったモデルを赤枠にして「推奨しません（計測で応答なし）」と示し、モデル選択では応答したモデルの後に並べる。ChatGPTプランの公開選択は変えず、応答の無かった用途は選べない。
 

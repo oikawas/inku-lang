@@ -28,20 +28,18 @@ class ModelCatalogDeviceTest {
     @Test fun eachLabelUsesItsOwnPublishabilityColor() {
         val catalog = ModelCatalog.load(rule.activity)
         val models = listOf(
-            catalog.classify(JSONObject().put("id", "mixed").put("labels", JSONArray(listOf("subscription", "eol")))),
-            catalog.classify(JSONObject().put("id", "muted").put("labels", JSONArray(listOf("subscription")))),
+            catalog.classify(JSONObject().put("id", "mixed").put("labels", JSONArray(listOf("eol")))),
             // A measured row is a primary-colour badge, an unmeasured one a muted dashed badge (2026-12-05).
             catalog.classify(JSONObject().put("id", "silent").put("recommendation_llm", 3)),
             catalog.classify(JSONObject().put("id", "bare")),
         )
         val scheme = lightColorScheme()
-        val expectedByLabel = mapOf("subscription" to scheme.secondary, "eol" to scheme.error,
+        val expectedByLabel = mapOf("eol" to scheme.error,
             "measured" to scheme.primary, "unmeasured" to scheme.onSurfaceVariant)
         rule.setContent { MaterialTheme(colorScheme = scheme) { Column {
             models.forEach { ModelCatalogDetails(it, InkuStringsJa) }
         } } }
-        assertEquals(listOf("subscription", "unmeasured", "eol"), models[0].labels.map { it.id })
-        assertEquals(listOf("subscription", "unmeasured"), models[1].labels.map { it.id })
+        assertEquals(listOf("unmeasured", "eol"), models[0].labels.map { it.id })
         models.forEach { model ->
             model.labels.forEach { label ->
                 val results = mutableListOf<TextLayoutResult>()

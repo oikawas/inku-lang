@@ -21,18 +21,17 @@ data class CatalogModel(
     val name: String get() = record.optString("label").ifBlank { id }
 }
 
-data class ModelCatalogObservation(val seen: List<String> = emptyList(), val access: Map<String, Boolean> = emptyMap(),
+data class ModelCatalogObservation(val seen: List<String> = emptyList(),
     val records: Map<String, JSONObject> = emptyMap()) {
     companion object {
         fun read(json: String?): ModelCatalogObservation = runCatching {
             val value = JSONObject(json ?: "{}")
-            val access = value.optJSONObject("access") ?: JSONObject()
             val records = value.optJSONObject("records") ?: JSONObject()
-            ModelCatalogObservation(value.optJSONArray("seen").strings(), access.keys().asSequence().associateWith(access::getBoolean),
+            ModelCatalogObservation(value.optJSONArray("seen").strings(),
                 records.keys().asSequence().associateWith(records::getJSONObject))
         }.getOrDefault(ModelCatalogObservation())
     }
-    fun json(): String = JSONObject().put("seen", JSONArray(seen)).put("access", JSONObject(access))
+    fun json(): String = JSONObject().put("seen", JSONArray(seen))
         .put("records", JSONObject(records)).toString()
 }
 
@@ -56,7 +55,7 @@ class ModelCatalog(source: JSONObject) {
         providers?.keys()?.forEach { providerId ->
             val rows = providers.getJSONObject(providerId).optJSONArray("models") ?: JSONArray()
             for (index in 0 until rows.length()) {
-                val record = withObservations(rows.getJSONObject(index), null, null)
+                val record = withObservations(rows.getJSONObject(index), null)
                 val marker = "$providerId\u0000${record.getString("id")}"
                 originals[marker] = providerId to record
                 models.put(internalRecord(record).put("_android_catalog_key", marker))
@@ -77,23 +76,23 @@ class ModelCatalog(source: JSONObject) {
         (0 until rows.length()).map { rows.getJSONObject(it).getString("id") }
     }.orEmpty()
 
-    fun resolve(providerId: String, modelId: String, offered: Set<String>? = null, accessible: Boolean? = null,
+    fun resolve(providerId: String, modelId: String, offered: Set<String>? = null,
         observedRecord: JSONObject? = null): CatalogModel {
         val id = rawId(providerId, modelId)
         val rows = provider(providerId)?.optJSONArray("models")
         val original = rows?.let { (0 until it.length()).map(it::getJSONObject).firstOrNull { row -> row.getString("id") == id } }
         val record = observedRecord?.let { JSONObject(it.toString()) } ?: original?.let { JSONObject(it.toString()) } ?: JSONObject().put("id", id)
-        val observed = withObservations(record, if (observedRecord != null) null else offered, accessible)
+        val observed = withObservations(record, if (observedRecord != null) null else offered)
         return cached(providerId, observed)
     }
 
-    private fun withObservations(input: JSONObject, offered: Set<String>?, accessible: Boolean?): JSONObject {
-        if (offered == null && accessible == null) return JSONObject(input.toString())
-        val key = "${input}\u0000${offered?.contains(input.optString("id"))}\u0000$accessible"
-        return JSONObject(observationCache.computeIfAbsent(key) { applyObservations(input, offered, accessible).toString() })
+    private fun withObservations(input: JSONObject, offered: Set<String>?): JSONObject {
+        if (offered == null) return JSONObject(input.toString())
+        val key = "${input}\u0000${offered.contains(input.optString("id"))}"
+        return JSONObject(observationCache.computeIfAbsent(key) { applyObservations(input, offered).toString() })
     }
 
-    private fun applyObservations(input: JSONObject, offered: Set<String>?, accessible: Boolean?): JSONObject {
+    private fun applyObservations(input: JSONObject, offered: Set<String>): JSONObject {
         val record = JSONObject(input.toString())
         val id = record.optString("id")
         val stored = record.optJSONArray("labels").strings().toMutableSet()
@@ -107,13 +106,6 @@ class ModelCatalog(source: JSONObject) {
             if (core.optBoolean("eol")) stored.add("eol") else stored.remove("eol")
             if (core.optBoolean("eol")) record.put("eol", true) else record.remove("eol")
             if (core.has("eol_date")) record.put("eol_date", core.getString("eol_date")) else record.remove("eol_date")
-        }
-        if (accessible != null) {
-            val answer = JSONObject().put("subscription", !accessible)
-            val applied = catalogRequest("access_apply", JSONObject().put("models", JSONArray().put(core))
-                .put("answers", JSONArray().put(answer))).getJSONArray("models").getJSONObject(0)
-            if (applied.optBoolean("requires_subscription")) stored.add("subscription") else stored.remove("subscription")
-            if (applied.optBoolean("requires_subscription")) record.put("requires_subscription", true) else record.remove("requires_subscription")
         }
         record.put("labels", JSONArray(stored.toList()))
         return record

@@ -428,7 +428,7 @@ fn update(
             }
             for (mid, value) in enabled {
                 if let Some(model) = models.iter().find(|m| model_id(m) == mid) {
-                    // Paid plan only is a badge; only the end of life keeps a model unpublished.
+                    // Only the end of life keeps a model unpublished.
                     let callable = !truthy(&model["eol"]);
                     provider["enabled_models"][mid] = json!(truthy(value) && callable);
                 }

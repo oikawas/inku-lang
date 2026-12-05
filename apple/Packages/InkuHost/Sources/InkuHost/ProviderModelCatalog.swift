@@ -88,9 +88,9 @@ public enum ProviderModelCatalog {
     }
 
     /// Server api_settings_fetch_provider_models: the live list replaces the saved one. A known model keeps its
-    /// metadata, its EOL/subscription marks and a hand-made label the provider does not replace; a re-offered model
+    /// metadata, its EOL mark and a hand-made label the provider does not replace; a re-offered model
     /// loses its EOL mark. A model that disappeared stays at the end as EOL. A new model is saved switched off; a
-    /// known model keeps its switch unless it is EOL or needs a subscription.
+    /// known model keeps its switch unless it is EOL.
     public static func merge(fetched: [FetchedProviderModel], previous: [ProviderModelSettings], previousEnabled: [String: Bool]?,
                              access: [String: ProviderModelAccess] = [:], today: String, providerID: String = "") throws -> (models: [ProviderModelSettings], enabled: [String: Bool]) {
         let previousRow: [String: Any] = ["models": previous.map(\.coreCatalogRecord), "enabled_models": previousEnabled ?? [:]]
@@ -100,7 +100,6 @@ public enum ProviderModelCatalog {
             let answers: [[String: Any]] = rows.filter { $0["eol"] as? Bool != true }.map { row in
                 switch access[row["id"] as? String ?? ""] {
                 case .retired(let date): return ["retired": date]
-                case .subscription(let enabled): return ["subscription": enabled]
                 case nil: return [:]
                 }
             }
@@ -115,19 +114,18 @@ public enum ProviderModelCatalog {
     }
 
     /// Ollama Cloud lists models to anyone, so each model is asked once per fetch with the smallest call:
-    /// /api/show answers 410 for a retired model, and a one-token chat 403 for one the plan does not reach.
-    public static func probeAccess(provider: ProviderSettings, key: String?, modelIDs: [String], today: String,
+    /// /api/show answers 410 for a retired model. No model is called (the paid-plan label was dropped, 2026-12-05).
+    public static func probeAccess(provider: ProviderSettings, modelIDs: [String], today: String,
                                    send: @escaping @Sendable (URLRequest) async -> (status: Int?, text: String)) async -> [String: ProviderModelAccess] {
         guard (try? ProviderCoreSettings.call("access_enabled", ["provider": provider.id])["enabled"] as? Bool) == true else { return [:] }
         let targets = (try? ProviderCoreSettings.call("access_targets", ["models": modelIDs.map { ["id": $0] }])["models"] as? [[String: Any]]) ?? []
         let base = provider.baseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let origin = base.hasSuffix("/v1") ? String(base.dropLast(3)) : base
-        @Sendable func post(_ url: String, _ body: ExactJSON, bearer: String? = nil) -> URLRequest? {
+        @Sendable func post(_ url: String, _ body: ExactJSON) -> URLRequest? {
             guard let url = URL(string: url) else { return nil }
             var request = URLRequest(url: url); request.httpMethod = "POST"; request.timeoutInterval = timeout
             request.httpBody = body.data
             request.setValue("application/json", forHTTPHeaderField: "Content-Type"); request.setValue("application/json", forHTTPHeaderField: "Accept")
-            if let bearer { request.setValue("Bearer " + bearer, forHTTPHeaderField: "Authorization") }
             return request
         }
         @Sendable func probe(_ id: String) async -> ProviderModelAccess? {
@@ -136,12 +134,7 @@ public enum ProviderModelCatalog {
                 let result = try? ProviderCoreSettings.call("access_probe", ["stage": "show", "status": status ?? 0, "text": text, "today": today])
                 if let answer = result?["answer"] as? [String: Any], let date = answer["retired"] as? String { return .retired(date) }
             }
-            guard let key, !key.isEmpty, let chat = post(base + "/chat/completions", .object(["model": .string(id),
-                "messages": .array([.object(["role": .string("user"), "content": .string(".")])]), "max_tokens": .integer(1)]), bearer: key) else { return nil }
-            let response = await send(chat)
-            let result = try? ProviderCoreSettings.call("access_probe", ["stage": "call", "status": response.status ?? 0, "text": response.text, "today": today])
-            guard let answer = result?["answer"] as? [String: Any], let subscription = answer["subscription"] as? Bool else { return nil }
-            return .subscription(subscription)
+            return nil
         }
         // Two at a time: the service refuses by concurrency, and two is its limit.
         var answers: [String: ProviderModelAccess] = [:]
@@ -166,5 +159,4 @@ public enum ProviderModelCatalog {
 
 public enum ProviderModelAccess: Sendable, Equatable {
     case retired(String)
-    case subscription(Bool)
 }

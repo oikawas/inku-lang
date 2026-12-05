@@ -53,7 +53,7 @@ internal class ModelRouting(
             val observation = observations[row.providerId] ?: ModelCatalogObservation()
             val core = ProviderSettingsCodec.toRoutingCore(row,
                 available[row.providerId] ?: ProviderSettingsCodec.parseModelIds(row.publishedModelsJson),
-                observation.records, observation.access, observation.seen)
+                observation.records, observation.seen)
             val models = core.getJSONArray("models")
             for (i in 0 until models.length()) {
                 val model = models.getJSONObject(i)

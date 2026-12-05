@@ -5,12 +5,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import org.json.JSONObject
 
-/** An explicit, one-token check of one Ollama Cloud model with the author's key. */
+/** An explicit check of whether Ollama Cloud has retired one model: `/api/show` only, no key and no model call. */
 internal object ModelAccessProbe {
-    suspend fun checkDetailed(baseUrl: String, apiKey: String, model: String,
+    suspend fun checkDetailed(baseUrl: String, model: String,
         today: String = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString(),
         openConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
     ): JSONObject = withContext(Dispatchers.IO) {
@@ -34,29 +33,6 @@ internal object ModelAccessProbe {
                     .put("today", today)).getJSONObject("answer")
             } finally { connection.disconnect() }
         }.getOrDefault(JSONObject())
-        if (show.length() != 0 || apiKey.isBlank()) return@withContext show
-        val available = check(baseUrl, apiKey, model, openConnection)
-        if (available == null) JSONObject() else JSONObject().put("subscription", !available)
-    }
-
-    suspend fun check(baseUrl: String, apiKey: String, model: String,
-        openConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
-    ): Boolean? = withContext(Dispatchers.IO) {
-        ProviderUrlValidator.validateRemoteBaseUrl(baseUrl)
-        val connection = openConnection(URL(baseUrl.trimEnd('/') + "/chat/completions"))
-        try {
-            configureRemoteConnection(connection, "POST", apiKey, 20_000)
-            connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            val body = JSONObject().put("model", model).put("max_tokens", 1).put("messages", JSONArray().put(
-                JSONObject().put("role", "user").put("content", "."),
-            )).toString()
-            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            val answer = catalogRequest("access_probe", JSONObject().put("stage", "call")
-                .put("status", connection.responseCode)).getJSONObject("answer")
-            if (answer.has("subscription")) !answer.getBoolean("subscription") else null
-        } finally {
-            connection.disconnect()
-        }
+        show
     }
 }

@@ -119,7 +119,11 @@ def test_init_db_builds_owner_from_live_dependencies_and_assigns_outcome(
     monkeypatch.setattr(db, "Session", session_factory)
     monkeypatch.setattr(db, "sqlite_database_path", lambda *args, **kwargs: None)
     monkeypatch.setattr(db, "ensure_current_schema", ensure_current_schema)
-    monkeypatch.setattr(db, "_backfill_draw_route", lambda: None)
+    # Startup finishes the one-time legacy Score migration first (2026-12-04, "Run legacy score
+    # backfill before serving"), then the draw route backfill.
+    order = []
+    monkeypatch.setattr(db, "_backfill_legacy_scores", lambda: order.append("legacy_scores"))
+    monkeypatch.setattr(db, "_backfill_draw_route", lambda: order.append("draw_route"))
     monkeypatch.setattr(db, "_refresh_planner_statistics", lambda: statistics.append(db._HISTORY_FTS_ENABLED))
     monkeypatch.setattr(db, "_HISTORY_FTS_ENABLED", object())
     callback_names = (
@@ -141,6 +145,7 @@ def test_init_db_builds_owner_from_live_dependencies_and_assigns_outcome(
     assert "apply_legacy" not in owner
     assert db._HISTORY_FTS_ENABLED is enabled
     assert statistics == [enabled]
+    assert order == ["legacy_scores", "draw_route"]
 
 
 def test_moved_private_helpers_no_longer_remain_in_db_module() -> None:

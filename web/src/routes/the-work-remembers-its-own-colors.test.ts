@@ -51,7 +51,11 @@ test('every redraw of a saved work names the work it is redrawing', () => {
 	assert.match(body(coordinator, 'composeVariationCandidate'), /workReferencePayload\(refinementWorkId\(\)\)/);
 	const replayWiring = page.slice(page.indexOf('async function replayHistoryItem'), page.indexOf('function closeReplayComparison'));
 	assert.match(replayWiring, /refinement\.workReferencePayload\(item\.id\)/);
-	assert.match(replay, /\.\.\.defaults\.renderPayload\(item, catalogId\)/);
+	// A saved work is replayed by naming it: the Server replaces the body with the saved record and
+	// its recorded conditions (2026-12-03, "Use saved conditions for history replay"). Only a work
+	// with no id still carries the page's render payload and its own catalog.
+	assert.match(replay, /work_id: item\.id, replay_saved_work: true/);
+	assert.match(replay, /\.\.\.defaults\.renderPayload\(item, item\.render_color_catalog_id \?\? item\.catalog_id \?\? defaults\.effectiveCatalogId\)/);
 });
 
 test('a redraw keeps sending the catalog id as the nameplate', () => {

@@ -71,10 +71,10 @@ def test_replay_child_matches_preview_and_rejects_unbound_source(monkeypatch):
                 session.query(HistoryRow).filter_by(id=parent["id"]).update({"stage1_prompt_digest": "recorded-prompt"})
                 session.commit()
             parent = db.get_items(user["id"], [parent["id"]])[0]
+            # The preview is the one the Web asks for: the work and `replay_saved_work`, so the Server
+            # replaces the body with the saved record (the same request the child save repeats).
             preview_response = client.post("/api/render-score", json={
-                "work_id": parent["id"], "score": parent["score"], "input": parent["input"], "ddl": parent["ddl"],
-                "render_seed": seed if seed is not None else 0, "composition_seed": wide_seed,
-                "wild": True, "interpretation_seed": "reading",
+                "work_id": parent["id"], "score": parent["score"], "replay_saved_work": True,
             }, headers=headers)
             assert preview_response.status_code == 200, preview_response.text
             preview = preview_response.json()

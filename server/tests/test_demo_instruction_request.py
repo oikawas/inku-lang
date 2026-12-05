@@ -1,4 +1,5 @@
 import json
+import threading
 import time
 from contextlib import nullcontext
 
@@ -6,7 +7,7 @@ import httpx
 import pytest
 from fastapi import HTTPException
 
-from inku_server import chatgpt_provider
+from inku_server import chatgpt_provider, chatgpt_runtime
 from inku_server.api_core.routers import public
 from inku_server.chatgpt_store import ChatGPTError
 
@@ -54,6 +55,9 @@ def test_claude_demo_sends_no_temperature_and_room_to_think(monkeypatch):
 @pytest.fixture
 def chatgpt_demo(monkeypatch):
     monkeypatch.setattr(public._db, "get_model_settings", lambda: {})
+    # A TestClient lifespan that ended earlier in the run leaves the runtime's process-wide stop flag
+    # set, which makes every send fail as chatgpt_startup_unverified; this test owns its own flag.
+    monkeypatch.setattr(chatgpt_runtime, "_stopping", threading.Event())
 
     def pin(owner):
         assert owner == "viewer"

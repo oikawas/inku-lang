@@ -49,7 +49,7 @@ def test_a_fork_of_a_saved_work_is_drawn_with_the_named_model(author):
         json={
             "input": "円",
             "ddl": "中心に黒い円を置く。",
-            "score": {"instructions": [{"primitive": "ellipse", "at": {"region": [0.4, 0.4, 0.6, 0.6]}}]},
+            "score": {"instructions": [{"primitive": "ellipse", "center": [0.5, 0.5], "size": [0.2, 0.2], "at": {"region": [0.4, 0.4, 0.6, 0.6]}}]},
             "at": 1_785_000_000_000,
             "stage1_model": PARENT_MODEL,
             "stage2_model": PARENT_MODEL,
@@ -74,7 +74,7 @@ def test_a_fork_that_names_no_model_keeps_the_saved_works(author):
         json={
             "input": "円",
             "ddl": "中心に黒い円を置く。",
-            "score": {"instructions": [{"primitive": "ellipse", "at": {"region": [0.4, 0.4, 0.6, 0.6]}}]},
+            "score": {"instructions": [{"primitive": "ellipse", "center": [0.5, 0.5], "size": [0.2, 0.2], "at": {"region": [0.4, 0.4, 0.6, 0.6]}}]},
             "at": 1_785_000_000_001,
             "stage1_model": NAMED_MODEL,
             "stage2_model": NAMED_MODEL,

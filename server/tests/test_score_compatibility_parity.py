@@ -32,13 +32,27 @@ def _canonical_identity(score: Score) -> tuple[bytes, str]:
     return canonical, digest
 
 
+def _after_the_one_time_migration(score: dict) -> dict:
+    """The Server's Score no longer renames the old `hair` weight (2026-12-04, "Render legacy
+    scores directly with shared core"): the core reads the old spelling and the one-time backfill
+    renames it. A saved Score is compared by identity once that rename is done."""
+    migrated = json.loads(json.dumps(score))
+    for instruction in migrated.get("instructions", []):
+        if instruction.get("weight") == "hair":
+            instruction["weight"] = "silverpoint"
+    return migrated
+
+
 def test_saved_score_fixture_matches_server_canonical_identity() -> None:
     fixture = json.loads(FIXTURE_PATH.read_text())
     ids = [case["id"] for case in fixture["cases"] + fixture["invalid_cases"]]
     assert len(ids) == len(set(ids))
 
     for case in fixture["cases"]:
-        canonical, digest = _canonical_identity(Score.model_validate(case["input"]))
+        if _after_the_one_time_migration(case["input"]) != case["input"]:
+            with pytest.raises(ValidationError):
+                Score.model_validate(case["input"])
+        canonical, digest = _canonical_identity(Score.model_validate(_after_the_one_time_migration(case["input"])))
         assert canonical == case["canonical_json"].encode(), case["id"]
         assert digest == case["digest"], case["id"]
 

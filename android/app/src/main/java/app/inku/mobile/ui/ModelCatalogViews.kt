@@ -2,6 +2,14 @@ package app.inku.mobile.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -119,7 +127,7 @@ internal fun <T> sortModels(models: List<T>, purpose: String, catalog: (T) -> Ca
 @Composable
 internal fun ModelRecommendationStars(model: CatalogModel, purpose: String, modifier: Modifier = Modifier) {
     val drawing = if (purpose == "vision") "" else "  ${LocalStrings.current.modelDrawingQuality} ${modelDrawingStars(model)}"
-    Text(modelRecommendationStars(model, purpose) + drawing, modifier = modifier.testTag("ModelRecommendation:${model.id}"),
+    Text("${LocalStrings.current.modelRecommendation} ${modelRecommendationStars(model, purpose)}" + drawing, modifier = modifier.testTag("ModelRecommendation:${model.id}"),
         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
 }
 
@@ -136,16 +144,46 @@ internal fun ModelCatalogDetails(model: CatalogModel, strings: InkuStrings) {
     }
 }
 
+/** The colour of a status badge, from the theme's roles (the author, 2026-12-05). */
+@Composable
+internal fun modelBadgeColor(id: String, publishable: Boolean): Color {
+    val scheme = MaterialTheme.colorScheme
+    return when {
+        !publishable -> scheme.error
+        id == "measured" -> scheme.primary
+        id == "subscription" -> scheme.secondary
+        else -> scheme.onSurfaceVariant
+    }
+}
+
 /**
- * Web `modelStatusParts`: a label that keeps the model from publication in the
- * warning colour, the others muted. No response when measured is publishable
- * since 2026-10-26, as not recommended, and keeps the warning colour.
+ * Web's `ModelStatusBadges`: Measured is a filled pill (a faint primary ground, a solid
+ * primary border, a check); Unmeasured is an unfilled pill with a dashed muted border and an
+ * empty circle; Paid plan only is a solid secondary-colour outline; End of life is an error
+ * outline. All four share one height, text size and corner radius.
  */
 @Composable
 private fun ModelLabelText(label: app.inku.mobile.data.ModelCatalogLabel, strings: InkuStrings) {
-    Text(label.name(strings.code == "en"), style = MaterialTheme.typography.labelSmall,
-        color = if (label.publishable) MaterialTheme.colorScheme.onSurfaceVariant
-            else MaterialTheme.colorScheme.error)
+    val color = modelBadgeColor(label.id, label.publishable)
+    val shape = RoundedCornerShape(percent = 50)
+    val dashed = label.id == "unmeasured"
+    val mark = when (label.id) { "measured" -> "✓"; "unmeasured" -> "○"; "subscription" -> "◆"; else -> "×" }
+    val ground = if (label.id == "measured") color.copy(alpha = 0.12f) else Color.Transparent
+    val outline = if (dashed) color.copy(alpha = 0.6f) else color
+    Row(
+        modifier = Modifier.heightIn(min = 20.dp).clip(shape).background(ground, shape)
+            .then(if (dashed) Modifier.drawBehind {
+                drawRoundRect(outline, cornerRadius = CornerRadius(size.height / 2),
+                    style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f))))
+            } else Modifier.border(1.dp, outline, shape))
+            .padding(horizontal = 8.dp).testTag("ModelBadge:${label.id}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(mark, style = MaterialTheme.typography.labelSmall, color = color)
+        Text(label.name(strings.code == "en"), style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (dashed) FontWeight.Normal else FontWeight.SemiBold, color = color)
+    }
 }
 
 /** Web's `model-metadata-editor` figures: recommendation, seconds, cost and comment. */
@@ -248,7 +286,7 @@ private fun ModelCatalogEntry(
                     Text(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                     Text(model.id, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
                     if (model.labels.isNotEmpty()) FlowRow(Modifier.testTag("CatalogDetails:${model.id}"),
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
                         model.labels.forEach { label -> ModelLabelText(label, strings) }
                     }
                 }

@@ -1362,6 +1362,7 @@ export const en: LangPack = {
 	settingsModelDraftChanges: 'Unsaved changes',
 	settingsModelFetchDisabledWhileDirty: 'Save or discard unsaved changes before fetching the model list.',
 	settingsModelMetadataDetails: 'Model details',
+	settingsModelFastCheapName: 'Fast & cheap',
 	settingsModelRecommendationFields: {
 		recommendation_llm: 'LLM fast & cheap',
 		recommendation_stage1: "Fast & cheap for writing the instructions",

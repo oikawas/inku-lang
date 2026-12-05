@@ -145,10 +145,11 @@ export function isModelUnselectable(model: ModelOption): boolean {
 // Every label of the model, in the table's order, each with whether it keeps the model
 // from publication: a row paints those in the warning colour and leaves the others
 // (paid plan only, measured, unmeasured) muted as badges. The end of life carries its date.
-export type ModelStatusPart = { text: string; blocking: boolean };
+export type ModelStatusPart = { id: string; text: string; blocking: boolean };
 
 export function modelStatusParts(model: ModelOption, isJapanese: boolean): ModelStatusPart[] {
 	return (model.labels ?? []).map((id) => ({
+		id,
 		text: id === 'eol' && model.eol_date ? `${labelText(id, isJapanese)} (${model.eol_date})` : labelText(id, isJapanese),
 		blocking: labelTable.find((entry) => entry.id === id)?.publishable === false
 	}));

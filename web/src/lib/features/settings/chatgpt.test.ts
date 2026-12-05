@@ -403,6 +403,8 @@ test('connected guide leads to personal model settings with explicit publication
 test('personal publication picker exposes Vision use; the shared assessments are an administrator\'s to edit', async () => {
 	const source = readFileSync(new URL('./ModelAdministrationSettings.svelte', import.meta.url), 'utf8')
 		.replace("import { t } from '$lib/i18n/index.svelte';", `import { ja } from ${JSON.stringify(new URL('../../i18n/ja.ts', import.meta.url).href)}; const t = () => ja;`)
+		// The badge component is not under test here; a no-op stands in for it.
+		.replace("import ModelStatusBadges from '$lib/components/ModelStatusBadges.svelte';", 'const ModelStatusBadges = () => {};')
 		.replace("from '$lib/modelMeta'", `from ${JSON.stringify(new URL('../../modelMeta.ts', import.meta.url).href)}`)
 		.replace(/(['"])\$lib\/models\1/g, JSON.stringify(new URL('../../models.ts', import.meta.url).href))
 		.replace("import './model-administration-settings.css';", '')

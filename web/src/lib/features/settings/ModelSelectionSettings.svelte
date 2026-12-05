@@ -2,6 +2,7 @@
 	import { getContext } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { missingApiKey } from '$lib/model-readiness';
+	import ModelStatusBadges from '$lib/components/ModelStatusBadges.svelte';
 	import { modelDrawingStars, modelRecommendation, modelRecommendationStars, modelStatusLabel, modelStatusParts, isModelUnselectable, purposeUnsupported, sortModels, type ModelPurpose, type ModelStage } from '$lib/modelMeta';
 	import { providerGroupLabel, type Provider, type ProviderGroup } from '$lib/models';
 	import './model-selection-settings.css';
@@ -96,11 +97,11 @@
 								>
 									<div class="model-button-heading">
 										<strong>{model.id}</strong>
-										<span class="model-recommendation" aria-label={`${t().settingsModelRecommendationFields[recommendationPurpose === 'vision' ? 'recommendation_vision' : 'recommendation_llm']} ${modelRecommendation(model, recommendationPurpose, recommendationStage)}`}>{modelRecommendationStars(model, recommendationPurpose, recommendationStage)}</span>
+										<span class="model-recommendation" aria-label={`${t().settingsModelRecommendationFields[recommendationPurpose === 'vision' ? 'recommendation_vision' : 'recommendation_llm']} ${modelRecommendation(model, recommendationPurpose, recommendationStage)}`}>{t().settingsModelFastCheapName} {modelRecommendationStars(model, recommendationPurpose, recommendationStage)}</span>
 										{#if recommendationPurpose !== 'vision'}<span class="model-recommendation model-drawing" aria-label={`${t().settingsModelRecommendationFields.drawing_quality_llm} ${modelDrawingStars(model)}`}>{t().settingsModelRecommendationFields.drawing_quality_llm} {modelDrawingStars(model)}</span>{/if}
 									</div>
 									{#if purposeUnsupported(model, recommendationPurpose)}<span class="not-recommended-note">{t().modelNotRecommended}</span>{/if}
-									{#if modelStatusLabel(model, isJapanese)}<span class="model-label-mark">{#each modelStatusParts(model, isJapanese) as part, partIndex (partIndex)}{#if partIndex > 0}{' · '}{/if}<span class:eol-mark={part.blocking}>{part.text}</span>{/each}</span>{/if}
+									<ModelStatusBadges {model} {isJapanese} />
 									{#if model.notes}<span>{model.notes}</span>{/if}
 								</button>
 							{/each}

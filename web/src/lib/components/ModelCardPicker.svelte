@@ -3,6 +3,7 @@
 	import { t } from '$lib/i18n/index.svelte';
 	import { missingApiKey } from '$lib/model-readiness';
 	import { pickerSelection, providerGroupLabel, type ModelOption, type Provider, type ProviderGroup } from '$lib/models';
+	import ModelStatusBadges from '$lib/components/ModelStatusBadges.svelte';
 	import { modelDrawingStars, modelRecommendation, modelRecommendationStars, modelStatusLabel, modelStatusParts, isModelUnselectable, purposeUnsupported, sortModels, type ModelPurpose } from '$lib/modelMeta';
 
 	type Props = {
@@ -95,11 +96,11 @@
 						<button type="button" class:selected={selected?.group.id === group.id && selected?.model.id === model.id} class:eol={model.eol} class:unselectable={isModelUnselectable(model)} class:not-recommended={purposeUnsupported(model, purpose)} disabled={isModelUnselectable(model)} onclick={() => choose(group.id, model.id)}>
 							<div class="model-button-heading">
 								<strong>{model.id}</strong>
-								<span class="model-recommendation" aria-label={`${t().settingsModelRecommendationFields[purpose === 'vision' ? 'recommendation_vision' : 'recommendation_llm']} ${modelRecommendation(model, purpose)}`}>{modelRecommendationStars(model, purpose)}</span>
+								<span class="model-recommendation" aria-label={`${t().settingsModelRecommendationFields[purpose === 'vision' ? 'recommendation_vision' : 'recommendation_llm']} ${modelRecommendation(model, purpose)}`}>{t().settingsModelFastCheapName} {modelRecommendationStars(model, purpose)}</span>
 								{#if purpose !== 'vision'}<span class="model-recommendation model-drawing" aria-label={`${t().settingsModelRecommendationFields.drawing_quality_llm} ${modelDrawingStars(model)}`}>{t().settingsModelRecommendationFields.drawing_quality_llm} {modelDrawingStars(model)}</span>{/if}
 							</div>
 							{#if purposeUnsupported(model, purpose)}<small class="not-recommended-note">{t().modelNotRecommended}</small>{/if}
-							{#if modelStatusLabel(model, isJapanese)}<small class="model-label-mark">{#each modelStatusParts(model, isJapanese) as part, partIndex (partIndex)}{#if partIndex > 0}{' · '}{/if}<span class:eol-mark={part.blocking}>{part.text}</span>{/each}</small>{/if}{#if model.notes}<small>{model.notes}</small>{/if}
+							<ModelStatusBadges {model} {isJapanese} />{#if model.notes}<small>{model.notes}</small>{/if}
 						</button>
 					{/each}
 				</div></section>
@@ -116,9 +117,7 @@
 	.model-grid button.eol strong { text-decoration: line-through; }
 	/* Each label is its own span inside the card's muted small text (.model-grid > button > small
 	   below); a label that keeps the model from publication outranks that rule in the warning colour. */
-	.model-grid > button > small .eol-mark { color: var(--danger); font-weight: 600; }
 	/* A label that leaves the model selectable (older model, not measured) is not a warning. */
-	.model-label-mark { color: var(--fg3); }
 	.context-model-picker { display: grid; gap: 4px; min-width: 0; }
 	.field-label { color: var(--fg2); font-size: var(--ui-font-size-11); }
 	.picker-launch { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--border2); border-radius: var(--r); background: var(--panel); color: var(--fg); text-align: left; cursor: pointer; font: inherit; }

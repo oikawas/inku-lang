@@ -30,7 +30,7 @@ test('a purpose measured without a response is not recommended, and a model with
 	// Chosen against the measurement (2026-10-26): publishable; the row only holds a measurement, so it is a measured badge.
 	const answersNothing = coreModel({ id: 'x', label: 'x', purposes: ['llm'] as ('llm' | 'vision')[], unsupported_purposes: ['llm', 'vision'] as ('llm' | 'vision')[], labels: ['measured'], fold: null });
 	assert.equal(isModelUnselectable(answersNothing), false);
-	assert.deepEqual(modelStatusParts(answersNothing, true), [{ text: '計測済', blocking: false }]);
+	assert.deepEqual(modelStatusParts(answersNothing, true), [{ id: 'measured', text: '計測済', blocking: false }]);
 	assert.equal(isModelUnselectable({ id: 'x', label: 'x', unsupported_purposes: ['llm', 'vision'] }), false);
 });
 
@@ -60,8 +60,8 @@ test('a model shows every label it carries, and a fold is titled from the table'
 test('each label keeps its own colour: only one that keeps the model from publication warns', () => {
 	const retired = { id: 'x', label: 'x', labels: ['subscription', 'eol'], fold: 'eol', eol_date: '2026-10-13' };
 	assert.deepEqual(modelStatusParts(retired, true), [
-		{ text: '有料プラン限定', blocking: false },
-		{ text: '提供終了 (2026-10-13)', blocking: true }
+		{ id: 'subscription', text: '有料プラン限定', blocking: false },
+		{ id: 'eol', text: '提供終了 (2026-10-13)', blocking: true }
 	]);
 	assert.deepEqual(modelStatusParts({ id: 'x', label: 'x', labels: [], fold: null }, true), []);
 });

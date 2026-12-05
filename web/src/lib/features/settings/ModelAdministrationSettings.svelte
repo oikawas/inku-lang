@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { getContext, tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
+	import ModelStatusBadges from '$lib/components/ModelStatusBadges.svelte';
 	import { isModelUnselectable, modelFold, modelFolds, modelFoldTitle, modelStatusLabel, modelStatusParts, modelRecommendation, modelSpeed, purposeUnsupported, recommendationTierOfLevel, sortModels, type ModelFold } from '$lib/modelMeta';
 	import { isSignInGroup, providerGroupLabel, type ModelOption, type Provider, type ProviderGroup } from '$lib/models';
 	import type { ChatGPTDraft, ChatGPTDraftEdit, ModelAdministration, ModelProviderSetting } from './model-administration.svelte';
@@ -678,7 +679,7 @@
 									disabled={!modelPickerCanToggle(model)}
 								onchange={(e) => setModelPublished(model, (e.currentTarget as HTMLInputElement).checked)}
 								/>
-									<span><strong>{model.id}</strong>{#if modelStatusLabel(model, t().code === 'ja')}<em class="model-picker-status">{#each modelStatusParts(model, t().code === 'ja') as part, partIndex (partIndex)}{#if partIndex > 0}{' · '}{/if}<span class:unselectable={part.blocking}>{part.text}</span>{/each}</em>{/if}{#if model.notes}<em>{model.notes}</em>{/if}</span>
+									<span><strong>{model.id}</strong><ModelStatusBadges {model} isJapanese={t().code === 'ja'} />{#if model.notes}<em>{model.notes}</em>{/if}</span>
 								</label>
 								<div class="model-purpose-controls" aria-label={`${model.id} LLM / Vision`}>
 									{#each ['llm', 'vision'] as const as purpose (purpose)}

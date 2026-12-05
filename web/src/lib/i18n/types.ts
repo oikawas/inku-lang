@@ -1167,6 +1167,7 @@ export interface LangPack {
 	settingsModelDraftChanges: string;
 	settingsModelFetchDisabledWhileDirty: string;
 	settingsModelMetadataDetails: string;
+	settingsModelFastCheapName: string;
 	settingsModelRecommendationFields: Record<'recommendation_llm' | 'recommendation_stage1' | 'recommendation_stage2' | 'recommendation_vision' | 'drawing_quality_llm', string>;
 	settingsModelConnectionDetails: string;
 	settingsModelRateLimits: string;

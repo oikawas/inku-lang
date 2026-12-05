@@ -263,3 +263,24 @@ def test_finalized_streamed_call_survives_an_empty_terminal_output_but_not_an_un
         _read(*events, {"type": "response.completed", "response": {"status": "completed", "output": [
             {**call, "arguments": "{}"},
         ]}})
+
+
+def test_chatgpt_sign_in_models_carry_the_openai_api_measurements_to_the_screen():
+    """The ChatGPT sign-in group shares the OpenAI API's results (the author, 2026-12-05)."""
+    from inku_server.chatgpt_models import publication
+    from inku_server.model_catalog import catalog_models
+    from inku_server.model_settings import chatgpt_assessments, default_model_settings
+
+    assessments = chatgpt_assessments(default_model_settings())
+    openai = catalog_models("openai")
+    for model_id in ("gpt-6-luna", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"):
+        for key in ("speed_llm_seconds", "cost_usd_llm", "recommendation_llm", "drawing_quality_llm"):
+            assert assessments[model_id][key] == openai[model_id][key], (model_id, key)
+        assert assessments[model_id]["comment_ja"].startswith("OpenAI API で測った値。")
+        assert assessments[model_id]["comment_en"].startswith("Measured on the OpenAI API. ")
+    assert "speed_llm_seconds" not in assessments["gpt-6-sol"]
+    profile = {"id": "p", "generation": 1, "published_models": ["gpt-6.2-sol", "gpt-6-sol"],
+               "catalog": {"models": [{"id": "gpt-6.2-sol", "label": "GPT-6.2-Sol"}, {"id": "gpt-6-sol", "label": "GPT-6-Sol"}]}}
+    shown = {model["id"]: model for model in publication(profile)["models"]}
+    assert shown["gpt-6.2-sol"]["selection"]["drawing"]["tier"] == 2
+    assert shown["gpt-6.2-sol"]["labels"] == ["measured"] and shown["gpt-6-sol"]["labels"] == ["unmeasured"]

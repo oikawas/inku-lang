@@ -148,7 +148,7 @@ def test_an_administrators_change_lasts_until_the_catalog_changes():
 
 def test_the_chatgpt_plan_is_kept_in_the_same_format():
     catalog = catalog_models("chatgpt")
-    assert len(catalog) == 7 and set(chatgpt_assessments(default_model_settings())) == set(catalog)
+    assert len(catalog) == 10 and set(chatgpt_assessments(default_model_settings())) == set(catalog)
     model_id = "gpt-6-luna"
     saved = update_model_settings(default_model_settings(), {"providers": {"chatgpt": {"models": [
         {"id": model_id, "label": "GPT-6-Luna", "comment_ja": "手直し"}]}}})
@@ -202,4 +202,5 @@ def test_a_model_first_met_in_a_fetched_list_takes_what_the_catalog_knows(monkey
     assert fetched["gpt-6.2-sol"]["comment_ja"] == catalog["gpt-6.2-sol"]["comment_ja"]
     # Listed again means offered: the catalog's end-of-life mark is not taken.
     assert not fetched["dall-e-3"].get("eol")
+
 

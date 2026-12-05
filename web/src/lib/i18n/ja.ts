@@ -1360,6 +1360,7 @@ export const ja: LangPack = {
 	settingsModelDraftChanges: '未保存の変更',
 	settingsModelFetchDisabledWhileDirty: '未保存の変更を保存または取り消してからモデルリストを取得してください。',
 	settingsModelMetadataDetails: 'モデル詳細',
+	settingsModelFastCheapName: '速くて安い度',
 	settingsModelRecommendationFields: {
 		recommendation_llm: 'LLMの速くて安い度',
 		recommendation_stage1: "指示書を書く工程の速くて安い度",

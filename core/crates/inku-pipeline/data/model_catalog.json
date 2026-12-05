@@ -3128,7 +3128,13 @@
     },
     {
      "id": "gpt-6-luna",
-     "label": "GPT-6-Luna"
+     "label": "GPT-6-Luna",
+     "speed_llm_seconds": 52.1,
+     "cost_usd_llm": 0.0102,
+     "recommendation_llm": 4,
+     "drawing_quality_llm": 1,
+     "comment_ja": "OpenAI API で測った値。12-02 の調査で2回とも成功。描画 1 枚は平均約 52.1 秒、約 0.0102 USD の見積もり。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+     "comment_en": "Measured on the OpenAI API. Succeeded in all 2 runs in the 12-02 survey. One drawing took 52.1 seconds on average, an estimated 0.0102 USD. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4."
     },
     {
      "id": "gpt-5.6-sol",
@@ -3141,6 +3147,36 @@
     {
      "id": "gpt-5.6-luna",
      "label": "GPT-5.6-Luna"
+    },
+    {
+     "id": "gpt-6.2-sol",
+     "label": "GPT-6.2-Sol",
+     "speed_llm_seconds": 79.0,
+     "cost_usd_llm": 0.1531,
+     "recommendation_llm": 4,
+     "drawing_quality_llm": 3,
+     "comment_ja": "OpenAI API で測った値。12-02 の調査で2回とも成功。描画 1 枚は平均約 79 秒、約 0.1531 USD の見積もり。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 2/2、Fable ○ 1/4。",
+     "comment_en": "Measured on the OpenAI API. Succeeded in all 2 runs in the 12-02 survey. One drawing took 79 seconds on average, an estimated 0.1531 USD. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 2 of 2, Fable 1 of 4."
+    },
+    {
+     "id": "gpt-6.2-astra",
+     "label": "GPT-6.2-Astra",
+     "speed_llm_seconds": 73.9,
+     "cost_usd_llm": 0.5224,
+     "recommendation_llm": 3,
+     "drawing_quality_llm": 4,
+     "comment_ja": "OpenAI API で測った値。12-02 の調査で2回とも成功。描画 1 枚は平均約 73.9 秒、約 0.5224 USD の見積もり。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 2/2、Fable ○ 2/4。",
+     "comment_en": "Measured on the OpenAI API. Succeeded in all 2 runs in the 12-02 survey. One drawing took 73.9 seconds on average, an estimated 0.5224 USD. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 2 of 2, Fable 2 of 4."
+    },
+    {
+     "id": "gpt-6.1-terra",
+     "label": "GPT-6.1-Terra",
+     "speed_llm_seconds": 63.5,
+     "cost_usd_llm": 0.0418,
+     "recommendation_llm": 4,
+     "drawing_quality_llm": 3,
+     "comment_ja": "OpenAI API で測った値。12-02 の調査で2回とも成功。描画 1 枚は平均約 63.5 秒、約 0.0418 USD の見積もり。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 1/2、Fable ○ 2/4。",
+     "comment_en": "Measured on the OpenAI API. Succeeded in all 2 runs in the 12-02 survey. One drawing took 63.5 seconds on average, an estimated 0.0418 USD. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 1 of 2, Fable 2 of 4."
     }
    ]
   }

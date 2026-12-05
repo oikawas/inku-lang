@@ -10,7 +10,7 @@ class SavedWorkCoreFixtureTest {
     fun sharedFixturesMatchByteForByte() {
         val directory = File(requireNotNull(System.getProperty("inku.savedWorkFixtures")))
         val requests = requireNotNull(directory.listFiles()).filter { it.name.endsWith(".request.json") }.sortedBy { it.name }
-        assertEquals(28, requests.size)
+        assertEquals(30, requests.size)
         requests.forEach { request ->
             val expected = File(directory, request.name.removeSuffix(".request.json") + ".answer.json")
             assertArrayEquals(request.name, expected.readBytes(), NativePipelineBridge.savedWork(request.readBytes()))

@@ -125,7 +125,7 @@ class UiLanguageSettingTest {
         assertEquals(
             "every resolution site must be handed request.uiLang",
             calls,
-            Regex("""request\.uiLang""").findAll(pipeline).count(),
+            Regex("""request\.uiLang \?: (inherited|stored)""").findAll(pipeline).count(),
         )
 
         val viewModel = source("main/java/app/inku/mobile/ui/InkuViewModel.kt")

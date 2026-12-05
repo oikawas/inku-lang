@@ -100,9 +100,15 @@ class ModelPurposesTest {
         assertTrue(app.contains("}.sortedBy { it.notRecommended }"))
         assertEquals(1, Regex("saveModelPurposes\\(").findAll(app).count())
         assertTrue(app.contains("publishChatGptModels(session, models, purposes)"))
-        assertTrue(app.contains("provider != \"local-litert-lm\" && \"vision\" in servedPurposes(state, provider, choice.id)"))
-        // The drawing model chooser offers the models that serve LLM; the camera's own chooser went with the in-app camera.
-        assertTrue(app.contains(".filter { id -> \"llm\" in servedPurposes(state, providerId, id) }"))
+        // Since 2026-12-01 (4d9d534f8) the Vision list is the shared core's `model_choices` for the "vision" purpose,
+        // read for the enabled remote services only (never the on-device ones).
+        val vision = app.substring(app.indexOf("private fun visionModelChoicesFor("), app.indexOf("private fun servedPurposes("))
+        assertTrue(vision.contains("routingChoices(state, \"vision_advice\", \"vision\")"))
+        assertTrue(vision.contains("it.isEnabled && !it.isDefaultLocal"))
+        // The drawing model chooser offers the models the shared core's `model_choices` gives for the drawing
+        // stage (since 2026-12-01, 4d9d534f8), and marks those that do not serve LLM; the camera's own chooser went with the in-app camera.
+        assertTrue(app.contains("routingChoices(state, \"pipeline\", \"stage1\", \"generate_sketch\")[providerId].orEmpty()"))
+        assertTrue(app.contains("notRecommended = purposeUnsupported(catalogModelFor(state, providerId, id), \"llm\")"))
         assertTrue(app.contains("testTag(\"PublishedPurpose:\${provider.providerId}:\$purpose\")"))
     }
 }

@@ -37,7 +37,7 @@ class WorkAnnotationTest {
     }
 
     @Test
-    fun schemaVersionIsEighteen() {
-        assertEquals(18, InkuDatabase.SCHEMA_VERSION)
+    fun schemaVersionIsNineteen() {
+        assertEquals(19, InkuDatabase.SCHEMA_VERSION)
     }
 }

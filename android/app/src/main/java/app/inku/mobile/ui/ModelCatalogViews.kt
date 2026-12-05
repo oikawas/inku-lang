@@ -170,14 +170,14 @@ private fun ModelLabelText(label: app.inku.mobile.data.ModelCatalogLabel, string
     val ground = if (label.id == "measured") color.copy(alpha = 0.12f) else Color.Transparent
     val outline = if (dashed) color.copy(alpha = 0.6f) else color
     Row(
-        modifier = Modifier.heightIn(min = 20.dp).clip(shape).background(ground, shape)
+        modifier = Modifier.heightIn(min = Dimens.modelBadgeMinHeight).clip(shape).background(ground, shape)
             .then(if (dashed) Modifier.drawBehind {
                 drawRoundRect(outline, cornerRadius = CornerRadius(size.height / 2),
-                    style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f))))
-            } else Modifier.border(1.dp, outline, shape))
-            .padding(horizontal = 8.dp).testTag("ModelBadge:${label.id}"),
+                    style = Stroke(width = Dimens.hairline.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f))))
+            } else Modifier.border(Dimens.hairline, outline, shape))
+            .padding(horizontal = Dimens.spaceM).testTag("ModelBadge:${label.id}"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
     ) {
         Text(mark, style = MaterialTheme.typography.labelSmall, color = color)
         Text(label.name(strings.code == "en"), style = MaterialTheme.typography.labelSmall,

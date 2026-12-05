@@ -83,6 +83,12 @@ object Dimens {
     /** 2dp. The red frame of a model or purpose not recommended (Web's 2px `--danger`). */
     val notRecommendedFrame: Dp = 2.dp
 
+    /** 4dp. The rounding of the frame that holds a saijiki preview picture. */
+    val saijikiPreviewFrameCorner: Dp = 4.dp
+
+    /** 20dp. The least height of a model badge. */
+    val modelBadgeMinHeight: Dp = 20.dp
+
     // --- Control sizes ------------------------------------------------------
 
     /** 24dp. A history badge. */

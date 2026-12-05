@@ -30,6 +30,10 @@ import app.inku.mobile.ui.i18n.UiLanguage
 import app.inku.mobile.ui.i18n.stringsFor
 import app.inku.mobile.pipeline.SaijikiGenerated
 import app.inku.mobile.ui.theme.Dimens
+import app.inku.mobile.ui.theme.ServerCanvasPaperColor
+import app.inku.mobile.ui.theme.LightSaijikiPreviewPaper
+import app.inku.mobile.ui.theme.LightSaijikiPreviewBorder
+import app.inku.mobile.ui.theme.SaijikiPreviewBorder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -51,10 +55,6 @@ internal data class PreviewEntry(
 
 private const val INK = "#2b2b2b"
 // Web `.saijiki-preview-art`: --canvas-paper / --border per theme (web/src/routes/+page.svelte:3804,3824,3848,3867), --r 4px (:3767).
-private val PREVIEW_PAPER_LIGHT = Color(0xFFFFFDF8)
-private val PREVIEW_PAPER_DARK = Color(0xFFF5F1E9)
-private val PREVIEW_BORDER_LIGHT = Color(0xFFD4D0C8)
-private val PREVIEW_BORDER_DARK = Color(0xFF38342F)
 /** Same 180x92 generic mark as the Web's lineSvg; shown contained in the 216:92 frame. */
 private val genericLine = "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/>" +
     "<path d=\"M22 56 C56 26 95 76 158 38\" fill=\"none\" stroke=\"$INK\" stroke-width=\"5\" stroke-linecap=\"round\"/></svg>"
@@ -121,11 +121,11 @@ internal fun SaijikiPreviewCard(preview: SaijikiPreview?, uiLanguage: UiLanguage
             }.value
             Column(modifier = Modifier.padding(Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
                 val isDark = LocalInkuColors.current.isDark
-                val frameShape = RoundedCornerShape(4.dp)
+                val frameShape = RoundedCornerShape(Dimens.saijikiPreviewFrameCorner)
                 Box(modifier = Modifier.fillMaxWidth().aspectRatio(216f / 92f)
                     .clip(frameShape)
-                    .background(if (isDark) PREVIEW_PAPER_DARK else PREVIEW_PAPER_LIGHT)
-                    .border(1.dp, if (isDark) PREVIEW_BORDER_DARK else PREVIEW_BORDER_LIGHT, frameShape)) {
+                    .background(if (isDark) ServerCanvasPaperColor else LightSaijikiPreviewPaper)
+                    .border(Dimens.hairline, if (isDark) SaijikiPreviewBorder else LightSaijikiPreviewBorder, frameShape)) {
                     if (bitmap != null) Image(bitmap, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                 }
                 Text(preview.word, style = MaterialTheme.typography.titleSmall)

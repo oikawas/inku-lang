@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Server and all hosts (shared core): stopping a drawing while it waits for the composition reading, the laws or the colors left that stage's pending value in the stopped run, and the core could not read its own snapshot back. Stopping now clears all three, so a stopped run is always one the core and every host read. On the Server, a stopped run like that also held one of the eight retained slots for good, and once eight had piled up every new drawing was refused with 422 "pipeline view invalid" until the Server restarted. A retained run whose snapshot cannot be read is now released when a slot is needed (its job must be finished; the log names its execution id), and the log also warns when no slot can be freed. A stop that leaves no provider answer no longer raises an error in the send step.
-
 - macOS: on Mac and iPad, the progress of a drawing moves from the "Details" popover to the main button row of the left panel and stays open, as on the Web and iPhone: model, finished steps, current step, elapsed time, stop and the batch summary (single drawing, image-folder batch and description batch).
 
 - macOS and iPhone: a drawing's ChatGPT failure is always shown on its own run, and reaches the app-wide error text only when the registration is the same and its number is the one the drawing started with, or one higher because the drawing itself needed re-authentication (decided by the shared core). A failure left over from a registration that was switched during the drawing, or from before signing in again, no longer overwrites the app-wide error text.
@@ -956,6 +954,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.484 (2026-12-05 / Build 1560)
+
+- Server and all hosts (shared core): stopping a drawing while it waits for the composition reading, the laws or the colors left that stage's pending value in the stopped run, and the core could not read its own snapshot back. Stopping now clears all three, so a stopped run is always one the core and every host read. On the Server, a stopped run like that also held one of the eight retained slots for good, and once eight had piled up every new drawing was refused with 422 "pipeline view invalid" until the Server restarted. A retained run whose snapshot cannot be read is now released when a slot is needed (its job must be finished; the log names its execution id), and the log also warns when no slot can be freed. A stop that leaves no provider answer no longer raises an error in the send step.
 
 ## v2.15.483 (2026-12-05 / Build 1559)
 

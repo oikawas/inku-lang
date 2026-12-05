@@ -149,12 +149,6 @@ def test_personal_publication_routes_offer_only_saved_models_and_reject_stale_or
         assert client.post("/api/me/chatgpt/models/refresh").json()["models"][0]["comment_ja"] == "共通の評価"
         assert store.profile("owner")["catalog"]["models"][0] == {"id": "luna", "label": "Luna", "purposes": ["llm", "vision"]}
         assert store.profile("owner").get("model_metadata", {}) == {}
-        # A purpose measured without a response leaves the publication and cannot be published.
-        shared_settings["chatgpt_models"] = [{"id": "luna", "unsupported_purposes": ["vision"]}]
-        silent = client.get("/api/me/chatgpt/models/settings").json()
-        assert (silent["models"][0]["purposes"], silent["enabled_models"]["luna"]) == ([], False)
-        assert public.api_models(actor).vision_catalog[0]["models"] == []
-        assert client.put("/api/me/chatgpt/models/settings", json=vision_only).status_code == 403
         shared_settings.pop("chatgpt_models")
         actor = {"id": "other-owner"}
         assert client.get("/api/me/chatgpt/models/settings").status_code == 403

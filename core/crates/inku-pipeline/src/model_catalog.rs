@@ -26,7 +26,7 @@ fn fold_of(tags: &[String]) -> Value {
         Value::Null
     }
 }
-const MEASUREMENTS: [&str; 15] = [
+const MEASUREMENTS: [&str; 14] = [
     "recommendation_llm",
     "recommendation_vision",
     "recommendation_stage1",
@@ -41,10 +41,8 @@ const MEASUREMENTS: [&str; 15] = [
     "comment_ja",
     "comment_en",
     "drawing_quality_llm",
-    "unsupported_purposes",
 ];
-const ASSESSMENT: [&str; 15] = [
-    "unsupported_purposes",
+const ASSESSMENT: [&str; 14] = [
     "not_supported",
     "recommendation_llm",
     "recommendation_stage1",
@@ -192,15 +190,13 @@ fn labelled(model: &Value, source: &Value) -> Value {
         let mut keys = Map::new();
         for s in ["none", "stage1", "stage2", "both"] {
             let value = level(model, p, s);
-            let unsupported = p != "none" && contains(model.get("unsupported_purposes"), p);
             stages.insert(s.to_owned(), json!(value));
             tier_stages.insert(s.to_owned(), json!(recommendation_tier(value)));
             keys.insert(
                 s.to_owned(),
                 json!(format!(
-                    "{}{}{:016x}{}",
+                    "{}{:016x}{}",
                     u8::from(blocked),
-                    u8::from(unsupported),
                     (5.0 - value).to_bits(),
                     name_key
                 )),
@@ -216,10 +212,12 @@ fn labelled(model: &Value, source: &Value) -> Value {
         .clamp(0.0, 5.0);
     object.insert("fold".into(), fold_of(&tags));
     object.insert("labels".into(), json!(tags));
-    object.insert("selection".into(), json!({"unselectable": blocked,
+    object.insert(
+        "selection".into(),
+        json!({"unselectable": blocked,
         "drawing": {"level": drawing_level, "tier": recommendation_tier(drawing_level)},
-        "unsupported": {"llm": contains(model.get("unsupported_purposes"), "llm"), "vision": contains(model.get("unsupported_purposes"), "vision")},
-        "levels": levels, "tiers": tiers, "sort_keys": sort_keys}));
+        "levels": levels, "tiers": tiers, "sort_keys": sort_keys}),
+    );
     Value::Object(object)
 }
 fn internal(record: &Value) -> Value {
@@ -373,14 +371,12 @@ fn problems(source: &Value, provider_order: &[String]) -> Vec<String> {
                         ));
                     }
                 }
-                for key in ["purposes", "unsupported_purposes"] {
-                    if record.get(key).is_some()
-                        && array(record.get(key))
-                            .iter()
-                            .any(|v| !matches!(v.as_str(), Some("llm" | "vision")))
-                    {
-                        out.push(format!("{provider_id}/{id}: {key}"));
-                    }
+                if record.get("purposes").is_some()
+                    && array(record.get("purposes"))
+                        .iter()
+                        .any(|v| !matches!(v.as_str(), Some("llm" | "vision")))
+                {
+                    out.push(format!("{provider_id}/{id}: purposes"));
                 }
             }
         }
@@ -866,30 +862,10 @@ fn normalize_models(models: &Value) -> Vec<Value> {
         } else {
             vec!["llm"]
         };
-        let unsupported: Vec<&str> = ["llm", "vision"]
-            .into_iter()
-            .filter(|p| contains(model.get("unsupported_purposes"), p))
-            .collect();
-        let allowed: Vec<&str> = unsupported
-            .iter()
-            .copied()
-            .filter(|p| contains(model.get("allowed_unsupported_purposes"), p))
-            .collect();
-        purposes.retain(|p| !unsupported.contains(p) || allowed.contains(p));
-        if purposes.is_empty() && unsupported.is_empty() {
+        if purposes.is_empty() {
             purposes.push("llm");
         }
         out.insert("purposes".into(), json!(purposes));
-        if !unsupported.is_empty() {
-            out.insert("unsupported_purposes".into(), json!(unsupported));
-        }
-        let allowed: Vec<&str> = allowed
-            .into_iter()
-            .filter(|p| purposes.contains(p))
-            .collect();
-        if !allowed.is_empty() {
-            out.insert("allowed_unsupported_purposes".into(), json!(allowed));
-        }
         for (key, purpose) in [
             ("recommendation_llm", "llm"),
             ("recommendation_vision", "vision"),
@@ -1122,8 +1098,8 @@ pub(crate) fn model_catalog_inside(request: &Value, input: &[u8]) -> Vec<u8> {
             json!({"tiers": (0..=5).map(|level| (level.to_string(), json!(recommendation_tier(f64::from(level))))).collect::<Map<_, _>>()})
         }
         Some("provider_metadata") => {
-            json!({"recommendation":&provider_settings::METADATA[4..9], "measurement":&provider_settings::METADATA[11..15],
-            "metadata":&provider_settings::METADATA[..18], "catalog":provider_settings::METADATA})
+            json!({"recommendation":&provider_settings::METADATA[3..8], "measurement":&provider_settings::METADATA[10..14],
+            "metadata":&provider_settings::METADATA[..17], "catalog":provider_settings::METADATA})
         }
         Some("retired_providers") => json!({"providers":retired_providers()}),
         Some("sign_in_services" | "provider_groups") => sign_in::run(request),
@@ -1844,7 +1820,6 @@ mod tests {
             let p = row["purpose"].as_str().unwrap();
             let s = row["stage"].as_str().unwrap();
             assert_eq!(result["selection"]["unselectable"], row["unselectable"]);
-            assert_eq!(result["selection"]["unsupported"][p], row["unsupported"]);
             assert_eq!(
                 result["selection"]["levels"][p][s].as_f64(),
                 row["level"].as_f64()

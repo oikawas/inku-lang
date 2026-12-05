@@ -14,10 +14,7 @@ fn prepare(provider: &str, rows: &Value, previous: &Value) -> Vec<Value> {
         .map(|row| {
             let mut model = row.clone();
             if let Some(previous) = old.iter().find(|p| id(p) == id(row)) {
-                for key in provider_settings::METADATA[..20]
-                    .iter()
-                    .chain(["allowed_unsupported_purposes"].iter())
-                {
+                for key in provider_settings::METADATA[..19].iter() {
                     if let Some(value) = previous.get(*key) {
                         model[*key] = value.clone();
                     }

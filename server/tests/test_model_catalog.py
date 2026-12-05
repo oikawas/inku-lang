@@ -80,7 +80,7 @@ def test_core_selection_and_validation_cases():
     for case in CASES["selection_cases"]:
         selection = core_catalog("label", model=case["model"])["model"]["selection"]
         assert selection["unselectable"] == case["unselectable"], case["name"]
-        assert selection["unsupported"][case["purpose"]] == case["unsupported"], case["name"]
+        assert "unsupported" not in selection, case["name"]
         assert selection["levels"][case["purpose"]][case["stage"]] == case["level"], case["name"]
         assert selection["tiers"][case["purpose"]][case["stage"]] == case["tier"], case["name"]
     for case in CASES["drawing_cases"]:

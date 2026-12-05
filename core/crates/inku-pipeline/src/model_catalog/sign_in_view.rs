@@ -130,10 +130,6 @@ fn unselectable(row: &Value) -> bool {
     truthy(&row["selection"]["unselectable"])
 }
 
-fn locked(row: &Value, purpose: &str) -> bool {
-    truthy(&row["selection"]["unsupported"][purpose])
-}
-
 fn ordered(purposes: &[Value]) -> Vec<Value> {
     ["llm", "vision"]
         .iter()
@@ -185,10 +181,7 @@ fn publication_draft(request: &Value) -> Value {
         "toggle_purpose" => {
             let id = edit["id"].as_str().unwrap_or("");
             let purpose = edit["purpose"].as_str().unwrap_or("");
-            if let Some(row) = row_of(id)
-                && (purpose == "llm" || purpose == "vision")
-                && !locked(row, purpose)
-            {
+            if row_of(id).is_some() && (purpose == "llm" || purpose == "vision") {
                 let mut current = purposes_of(&purposes, id);
                 if current.contains(&json!(purpose)) {
                     current.retain(|p| p != purpose);
@@ -215,13 +208,8 @@ fn publication_draft(request: &Value) -> Value {
         .map(|row| {
             let id = row["id"].as_str().unwrap_or("");
             let chosen = purposes_of(&purposes, id);
-            let locked_purposes: Vec<&str> = ["llm", "vision"]
-                .into_iter()
-                .filter(|p| locked(row, p))
-                .collect();
             json!({"id": id, "selected": !unselectable(row) && truthy(&selected[id]),
-                "can_toggle": !unselectable(row) && !chosen.is_empty(), "purposes": chosen,
-                "locked_purposes": locked_purposes})
+                "can_toggle": !unselectable(row) && !chosen.is_empty(), "purposes": chosen})
         })
         .collect();
     let dirty = selected != initial_selected || purposes != initial_purposes;

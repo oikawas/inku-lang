@@ -1777,11 +1777,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       },
       {
@@ -1791,11 +1787,7 @@
         "llm"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": true
-        }
+        "unselectable": false
        }
       },
       {
@@ -1806,11 +1798,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": true,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": true
        }
       },
       {
@@ -1821,11 +1809,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       }
      ],
@@ -1873,8 +1857,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      },
      {
       "id": "gpt-6-luna",
@@ -1882,9 +1865,6 @@
       "can_toggle": true,
       "purposes": [
        "llm"
-      ],
-      "locked_purposes": [
-       "vision"
       ]
      },
      {
@@ -1894,8 +1874,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      },
      {
       "id": "gpt-6.1-terra",
@@ -1904,8 +1883,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      }
     ],
     "dirty": false,
@@ -1957,11 +1935,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       },
       {
@@ -1971,11 +1945,7 @@
         "llm"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": true
-        }
+        "unselectable": false
        }
       },
       {
@@ -1986,11 +1956,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": true,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": true
        }
       },
       {
@@ -2001,11 +1967,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       }
      ],
@@ -2058,8 +2020,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      },
      {
       "id": "gpt-6-luna",
@@ -2067,9 +2028,6 @@
       "can_toggle": true,
       "purposes": [
        "llm"
-      ],
-      "locked_purposes": [
-       "vision"
       ]
      },
      {
@@ -2079,8 +2037,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      },
      {
       "id": "gpt-6.1-terra",
@@ -2089,8 +2046,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      }
     ],
     "dirty": true,
@@ -2143,11 +2099,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       },
       {
@@ -2157,11 +2109,7 @@
         "llm"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": true
-        }
+        "unselectable": false
        }
       },
       {
@@ -2172,11 +2120,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": true,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": true
        }
       },
       {
@@ -2187,11 +2131,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       }
      ],
@@ -2244,8 +2184,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      },
      {
       "id": "gpt-6-luna",
@@ -2253,9 +2192,6 @@
       "can_toggle": true,
       "purposes": [
        "llm"
-      ],
-      "locked_purposes": [
-       "vision"
       ]
      },
      {
@@ -2265,8 +2201,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      },
      {
       "id": "gpt-6.1-terra",
@@ -2275,8 +2210,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      }
     ],
     "dirty": false,
@@ -2328,11 +2262,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       },
       {
@@ -2342,11 +2272,7 @@
         "llm"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": true
-        }
+        "unselectable": false
        }
       },
       {
@@ -2357,11 +2283,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": true,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": true
        }
       },
       {
@@ -2372,11 +2294,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       }
      ],
@@ -2427,17 +2345,13 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      },
      {
       "id": "gpt-6-luna",
       "selected": false,
       "can_toggle": false,
-      "purposes": [],
-      "locked_purposes": [
-       "vision"
-      ]
+      "purposes": []
      },
      {
       "id": "gpt-5-old",
@@ -2446,8 +2360,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      },
      {
       "id": "gpt-6.1-terra",
@@ -2456,8 +2369,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      }
     ],
     "dirty": true,
@@ -2489,7 +2401,7 @@
    }
   },
   {
-   "name": "draft: a purpose not answered cannot be pressed",
+   "name": "draft: any purpose of a model can be pressed",
    "request": {
     "schema": "inku.model-catalog-request.v1",
     "action": "sign_in_publication_draft",
@@ -2506,11 +2418,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       },
       {
@@ -2520,11 +2428,7 @@
         "llm"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": true
-        }
+        "unselectable": false
        }
       },
       {
@@ -2535,11 +2439,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": true,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": true
        }
       },
       {
@@ -2550,11 +2450,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       }
      ],
@@ -2572,24 +2468,21 @@
     }
    },
    "answer": {
-    "schema": "inku.model-catalog.v1",
-    "outcome": "ok",
+    "assessments": [],
+    "can_refresh": false,
+    "can_save": true,
+    "dirty": true,
     "draft": {
-     "selected": {
-      "gpt-6.1-sol": true,
-      "gpt-6-luna": true,
-      "gpt-5-old": false,
-      "gpt-6.1-terra": false
-     },
      "purposes": {
-      "gpt-6.1-sol": [
+      "gpt-5-old": [
        "llm",
        "vision"
       ],
       "gpt-6-luna": [
-       "llm"
+       "llm",
+       "vision"
       ],
-      "gpt-5-old": [
+      "gpt-6.1-sol": [
        "llm",
        "vision"
       ],
@@ -2597,80 +2490,80 @@
        "llm",
        "vision"
       ]
+     },
+     "selected": {
+      "gpt-5-old": false,
+      "gpt-6-luna": true,
+      "gpt-6.1-sol": true,
+      "gpt-6.1-terra": false
      }
     },
+    "outcome": "ok",
     "rows": [
      {
-      "id": "gpt-6.1-sol",
-      "selected": true,
       "can_toggle": true,
+      "id": "gpt-6.1-sol",
       "purposes": [
        "llm",
        "vision"
       ],
-      "locked_purposes": []
+      "selected": true
      },
      {
-      "id": "gpt-6-luna",
-      "selected": true,
       "can_toggle": true,
+      "id": "gpt-6-luna",
       "purposes": [
-       "llm"
+       "llm",
+       "vision"
       ],
-      "locked_purposes": [
+      "selected": true
+     },
+     {
+      "can_toggle": false,
+      "id": "gpt-5-old",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": false
+     },
+     {
+      "can_toggle": true,
+      "id": "gpt-6.1-terra",
+      "purposes": [
+       "llm",
+       "vision"
+      ],
+      "selected": false
+     }
+    ],
+    "save": {
+     "generation": 3,
+     "model_purposes": {
+      "gpt-5-old": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6-luna": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-sol": [
+       "llm",
+       "vision"
+      ],
+      "gpt-6.1-terra": [
+       "llm",
        "vision"
       ]
      },
-     {
-      "id": "gpt-5-old",
-      "selected": false,
-      "can_toggle": false,
-      "purposes": [
-       "llm",
-       "vision"
-      ],
-      "locked_purposes": []
-     },
-     {
-      "id": "gpt-6.1-terra",
-      "selected": false,
-      "can_toggle": true,
-      "purposes": [
-       "llm",
-       "vision"
-      ],
-      "locked_purposes": []
-     }
-    ],
-    "dirty": false,
-    "can_refresh": true,
-    "can_save": true,
-    "save": {
      "profile_id": "profile-aaaa1111",
-     "generation": 3,
      "published_models": [
       "gpt-6.1-sol",
       "gpt-6-luna"
-     ],
-     "model_purposes": {
-      "gpt-6.1-sol": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6-luna": [
-       "llm"
-      ],
-      "gpt-5-old": [
-       "llm",
-       "vision"
-      ],
-      "gpt-6.1-terra": [
-       "llm",
-       "vision"
-      ]
-     }
+     ]
     },
-    "assessments": []
+    "schema": "inku.model-catalog.v1"
    }
   },
   {
@@ -2691,11 +2584,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       },
       {
@@ -2705,11 +2594,7 @@
         "llm"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": true
-        }
+        "unselectable": false
        }
       },
       {
@@ -2720,11 +2605,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": true,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": true
        }
       },
       {
@@ -2735,11 +2616,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       }
      ],
@@ -2816,8 +2693,7 @@
       "purposes": [
        "vision",
        "llm"
-      ],
-      "locked_purposes": []
+      ]
      },
      {
       "id": "gpt-6-luna",
@@ -2825,9 +2701,6 @@
       "can_toggle": true,
       "purposes": [
        "llm"
-      ],
-      "locked_purposes": [
-       "vision"
       ]
      },
      {
@@ -2837,8 +2710,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      },
      {
       "id": "gpt-6.1-terra",
@@ -2847,8 +2719,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      }
     ],
     "dirty": true,
@@ -2900,11 +2771,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       },
       {
@@ -2914,11 +2781,7 @@
         "llm"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": true
-        }
+        "unselectable": false
        }
       },
       {
@@ -2929,11 +2792,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": true,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": true
        }
       },
       {
@@ -2944,11 +2803,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       }
      ],
@@ -3006,8 +2861,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      },
      {
       "id": "gpt-6-luna",
@@ -3015,9 +2869,6 @@
       "can_toggle": true,
       "purposes": [
        "llm"
-      ],
-      "locked_purposes": [
-       "vision"
       ]
      },
      {
@@ -3027,8 +2878,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      },
      {
       "id": "gpt-6.1-terra",
@@ -3037,8 +2887,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      }
     ],
     "dirty": true,
@@ -3091,11 +2940,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       },
       {
@@ -3105,11 +2950,7 @@
         "llm"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": true
-        }
+        "unselectable": false
        }
       },
       {
@@ -3120,11 +2961,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": true,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": true
        }
       },
       {
@@ -3135,11 +2972,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       }
      ],
@@ -3197,8 +3030,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      },
      {
       "id": "gpt-6-luna",
@@ -3206,9 +3038,6 @@
       "can_toggle": true,
       "purposes": [
        "llm"
-      ],
-      "locked_purposes": [
-       "vision"
       ]
      },
      {
@@ -3218,8 +3047,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      },
      {
       "id": "gpt-6.1-terra",
@@ -3228,8 +3056,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      }
     ],
     "dirty": true,
@@ -3278,11 +3105,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       },
       {
@@ -3292,11 +3115,7 @@
         "llm"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": true
-        }
+        "unselectable": false
        }
       },
       {
@@ -3307,11 +3126,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": true,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": true
        }
       },
       {
@@ -3322,11 +3137,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       }
      ],
@@ -3383,8 +3194,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      },
      {
       "id": "gpt-6-luna",
@@ -3392,9 +3202,6 @@
       "can_toggle": true,
       "purposes": [
        "llm"
-      ],
-      "locked_purposes": [
-       "vision"
       ]
      },
      {
@@ -3404,8 +3211,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      },
      {
       "id": "gpt-6.1-terra",
@@ -3414,8 +3220,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      }
     ],
     "dirty": true,
@@ -3475,11 +3280,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       },
       {
@@ -3489,11 +3290,7 @@
         "llm"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": true
-        }
+        "unselectable": false
        }
       },
       {
@@ -3504,11 +3301,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": true,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": true
        }
       },
       {
@@ -3519,11 +3312,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       }
      ],
@@ -3577,8 +3366,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      },
      {
       "id": "gpt-6-luna",
@@ -3586,9 +3374,6 @@
       "can_toggle": true,
       "purposes": [
        "llm"
-      ],
-      "locked_purposes": [
-       "vision"
       ]
      },
      {
@@ -3598,8 +3383,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      },
      {
       "id": "gpt-6.1-terra",
@@ -3608,8 +3392,7 @@
       "purposes": [
        "llm",
        "vision"
-      ],
-      "locked_purposes": []
+      ]
      }
     ],
     "dirty": false,
@@ -3661,11 +3444,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       },
       {
@@ -3675,11 +3454,7 @@
         "llm"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": true
-        }
+        "unselectable": false
        }
       },
       {
@@ -3690,11 +3465,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": true,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": true
        }
       },
       {
@@ -3705,11 +3476,7 @@
         "vision"
        ],
        "selection": {
-        "unselectable": false,
-        "unsupported": {
-         "llm": false,
-         "vision": false
-        }
+        "unselectable": false
        }
       }
      ],

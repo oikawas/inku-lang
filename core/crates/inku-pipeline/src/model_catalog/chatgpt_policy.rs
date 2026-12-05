@@ -11,15 +11,11 @@ fn cache_seconds() -> f64 {
     count(&chatgpt()["models"]["cache_seconds"]) as f64
 }
 
-fn usable(profile: &Value, id: &str, assessment: &Value) -> Vec<Value> {
+fn usable(profile: &Value, id: &str) -> Vec<Value> {
     let chosen = profile["model_purposes"]
         .get(id)
         .unwrap_or(default_purposes());
-    array(Some(chosen))
-        .iter()
-        .filter(|p| !array(assessment.get("unsupported_purposes")).contains(p))
-        .cloned()
-        .collect()
+    array(Some(chosen)).to_vec()
 }
 
 fn publication(profile: &Value, input_models: &Value, assessments: &Value) -> Value {
@@ -33,21 +29,13 @@ fn publication(profile: &Value, input_models: &Value, assessments: &Value) -> Va
     for model in array(Some(rows)) {
         let id = model["id"].as_str().unwrap_or("");
         let assessment = &assessments[id];
-        let purposes = usable(profile, id, assessment);
+        let purposes = usable(profile, id);
         let mut shared = assessment.as_object().cloned().unwrap_or_default();
         shared.remove("id");
         shared.remove("label");
-        let mut label_input = shared.clone();
-        label_input.insert(
-            "purposes".into(),
-            json!(
-                ["llm", "vision"]
-                    .iter()
-                    .filter(|p| !contains(assessment.get("unsupported_purposes"), p))
-                    .collect::<Vec<_>>()
-            ),
-        );
-        let tags = labels(&Value::Object(label_input), catalog());
+        shared.remove("unsupported_purposes");
+        shared.remove("allowed_unsupported_purposes");
+        let tags = labels(&Value::Object(shared.clone()), catalog());
         let mut shown = model.as_object().cloned().unwrap_or_default();
         shown.extend(shared);
         shown.insert("purposes".into(), json!(purposes));
@@ -81,7 +69,7 @@ pub(super) fn run(request: &Value) -> Value {
     let profile = &request["profile"];
     match request["action"].as_str().unwrap_or("") {
         "chatgpt_usable" => {
-            json!({"purposes":usable(profile,request["model"].as_str().unwrap_or(""),&request["assessment"])})
+            json!({"purposes":usable(profile,request["model"].as_str().unwrap_or(""))})
         }
         "chatgpt_publication" => {
             json!({"publication":publication(profile, &request["models"], &request["assessments"])})
@@ -150,7 +138,7 @@ pub(super) fn run(request: &Value) -> Value {
                         .unwrap_or_else(|| default_purposes().clone());
                     if array(Some(&purposes)).is_empty()
                         || (!selected.is_null()
-                            && (usable(&profile, id, &request["assessments"][id]).is_empty()
+                            && (usable(&profile, id).is_empty()
                                 || truthy(&request["assessments"][id]["not_supported"])))
                     {
                         return json!({"error":"chatgpt_model_not_offered"});

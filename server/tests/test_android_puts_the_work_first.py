@@ -220,7 +220,7 @@ OFF_GRID_EXEMPT = {
     "cameraSignalLine",
     "cameraPlotterStroke",
     "rangeFrameStroke",
-    "notRecommendedFrame",
+    "selectedFrame",
 }
 GRID_STEP = 4.0
 

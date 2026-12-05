@@ -145,7 +145,6 @@ fn kind<'a>(value: &'a Value, host: &str) -> &'a str {
 }
 pub(super) const METADATA: &[&str] = &[
     "purposes",
-    "unsupported_purposes",
     "not_supported",
     "legacy",
     "recommendation_llm",

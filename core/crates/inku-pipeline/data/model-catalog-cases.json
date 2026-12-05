@@ -1,23 +1,23 @@
 {
  "schema": "inku.model-catalog-cases.v1",
- "about": "How a model is labelled and filed, by the label table of core/crates/inku-pipeline/data/model_catalog.json (the author, 2026-12-05). Each case gives a model in the common format: `labels` lists its stored labels, the ones written in the catalog or by an installation (eol), which an installation corrects for its own key (eol when a refetched list no longer offers the model). The measured and unmeasured labels are worked out from the row: a row is measured when it holds at least one measured value (a recommendation, a speed, a cost, a comment or unsupported_purposes) and unmeasured when it holds none. The paid-plan-only label was dropped in catalog 4.1.0 (2026-12-05); a stored one is not shown. Expected: every label in the table's order, the fold (eol only; every other label is a badge, so the fold is eol or null to stay in the list) and whether it can be published (only eol blocks). The Server, the Web, macOS and Android check themselves against these cases.",
+ "about": "How a model is labelled and filed, by the label table of core/crates/inku-pipeline/data/model_catalog.json (the author, 2026-12-05). Each case gives a model in the common format: `labels` lists its stored labels, the ones written in the catalog or by an installation (eol), which an installation corrects for its own key (eol when a refetched list no longer offers the model). The measured and unmeasured labels are worked out from the row: a row is measured when it holds at least one measured value (a recommendation, a speed, a cost, or a comment) and unmeasured when it holds none. The paid-plan-only label was dropped in catalog 4.1.0 (2026-12-05); a stored one is not shown. Expected: every label in the table's order, the fold (eol only; every other label is a badge, so the fold is eol or null to stay in the list) and whether it can be published (only eol blocks). The Server, the Web, macOS and Android check themselves against these cases.",
  "cases": [
   {"name": "measured and usable", "model": {"purposes": ["llm", "vision"], "recommendation_llm": 3}, "labels": ["measured"], "fold": null, "publishable": true},
   {"name": "never measured", "model": {"purposes": ["llm"]}, "labels": ["unmeasured"], "fold": null, "publishable": true},
   {"name": "never measured, purposes absent", "model": {}, "labels": ["unmeasured"], "fold": null, "publishable": true},
   {"name": "a comment is a measurement", "model": {"comment_ja": "描画は速い。"}, "labels": ["measured"], "fold": null, "publishable": true},
   {"name": "an empty comment is no measurement", "model": {"comment_ja": ""}, "labels": ["unmeasured"], "fold": null, "publishable": true},
-  {"name": "Vision only", "model": {"purposes": ["vision"], "unsupported_purposes": ["llm"]}, "labels": ["measured"], "fold": null, "publishable": true},
+  {"name": "Vision only", "model": {"purposes": ["vision"]}, "labels": ["unmeasured"], "fold": null, "publishable": true},
   {"name": "retired and never measured", "model": {"labels": ["eol"]}, "labels": ["unmeasured", "eol"], "fold": "eol", "publishable": false},
   {"name": "retired and measured", "model": {"purposes": ["llm"], "labels": ["eol"], "comment_ja": "描画は遅い。"}, "labels": ["measured", "eol"], "fold": "eol", "publishable": false},
   {"name": "labels no longer written in the catalog are not shown", "model": {"labels": ["legacy", "not_supported", "subscription"]}, "labels": ["unmeasured"], "fold": null, "publishable": true}
  ],
  "selection_cases": [
-  {"name":"a stored requires_subscription is dropped and the model stays selectable", "model":{"id":"x", "label":"x", "requires_subscription":true}, "unselectable":false, "purpose":"llm", "stage":"none", "level":0, "tier":0, "unsupported":false},
-  {"name":"blocked end of life", "model":{"id":"x", "label":"x", "eol":true}, "unselectable":true, "purpose":"llm", "stage":"none", "level":0, "tier":0, "unsupported":false},
-  {"name":"measured no response remains selectable", "model":{"id":"x", "label":"x", "purposes":["llm"], "unsupported_purposes":["llm"], "recommendation_llm":4}, "unselectable":false, "purpose":"llm", "stage":"none", "level":4, "tier":3, "unsupported":true},
-  {"name":"stage falls back to llm", "model":{"id":"x", "label":"x", "recommendation_llm":4, "recommendation_stage1":2}, "unselectable":false, "purpose":"llm", "stage":"stage2", "level":4, "tier":3, "unsupported":false},
-  {"name":"both uses weaker stage", "model":{"id":"x", "label":"x", "recommendation_stage1":2, "recommendation_stage2":4}, "unselectable":false, "purpose":"llm", "stage":"both", "level":2, "tier":1, "unsupported":false}
+  {"name":"a stored requires_subscription is dropped and the model stays selectable", "model":{"id":"x", "label":"x", "requires_subscription":true}, "unselectable":false, "purpose":"llm", "stage":"none", "level":0, "tier":0},
+  {"name":"blocked end of life", "model":{"id":"x", "label":"x", "eol":true}, "unselectable":true, "purpose":"llm", "stage":"none", "level":0, "tier":0},
+  {"name":"a stored unsupported_purposes is ignored and the model stays selectable", "model":{"id":"x", "label":"x", "purposes":["llm"], "unsupported_purposes":["llm"], "recommendation_llm":4}, "unselectable":false, "purpose":"llm", "stage":"none", "level":4, "tier":3},
+  {"name":"stage falls back to llm", "model":{"id":"x", "label":"x", "recommendation_llm":4, "recommendation_stage1":2}, "unselectable":false, "purpose":"llm", "stage":"stage2", "level":4, "tier":3},
+  {"name":"both uses weaker stage", "model":{"id":"x", "label":"x", "recommendation_stage1":2, "recommendation_stage2":4}, "unselectable":false, "purpose":"llm", "stage":"both", "level":2, "tier":1}
  ],
  "drawing_cases": [
   {"name":"no drawing quality is N/A", "model":{"id":"x", "label":"x", "recommendation_llm":4}, "level":0, "tier":0},

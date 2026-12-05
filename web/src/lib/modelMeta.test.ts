@@ -46,31 +46,29 @@ test('the labels the Server worked out decide the fold and the publication, as t
 		const model = fixtures.cases[entry.name];
 		assert.deepEqual([modelFold(model), !isModelUnselectable(model)], [entry.fold, entry.publishable], entry.name);
 	}
-	assert.equal(cases.cases.length, 12);
+	assert.equal(cases.cases.length, 9);
 });
 
 test('a model shows every label it carries, and a fold is titled from the table', () => {
-	const retired = { id: 'x', label: 'x', labels: ['subscription', 'eol'], fold: 'eol', eol_date: '2026-10-13' };
-	assert.equal(modelStatusLabel(retired, true), '有料プラン限定 · 提供終了 (2026-10-13)');
-	assert.equal(modelStatusLabel(retired, false), 'Paid plan only · End of life (2026-10-13)');
+	const retired = { id: 'x', label: 'x', labels: ['eol'], fold: 'eol', eol_date: '2026-10-13' };
+	assert.equal(modelStatusLabel(retired, true), '提供終了 (2026-10-13)');
+	assert.equal(modelStatusLabel(retired, false), 'End of life (2026-10-13)');
 	assert.equal(modelStatusLabel({ id: 'x', label: 'x', labels: [], fold: null }, true), null);
 	assert.equal(modelFoldTitle('eol', 46, false), 'End of life (46)');
 });
 
 test('each label keeps its own colour: only one that keeps the model from publication warns', () => {
-	const retired = { id: 'x', label: 'x', labels: ['subscription', 'eol'], fold: 'eol', eol_date: '2026-10-13' };
+	const retired = { id: 'x', label: 'x', labels: ['eol'], fold: 'eol', eol_date: '2026-10-13' };
 	assert.deepEqual(modelStatusParts(retired, true), [
-		{ id: 'subscription', text: '有料プラン限定', blocking: false },
 		{ id: 'eol', text: '提供終了 (2026-10-13)', blocking: true }
 	]);
 	assert.deepEqual(modelStatusParts({ id: 'x', label: 'x', labels: [], fold: null }, true), []);
 });
 
 test('the server selection decides whether the model can be chosen', () => {
-	// Paid plan only is a badge since 2026-12-05; only the end of life blocks.
-	assert.equal(isModelUnselectable(coreModel({ id: 'paid', label: 'x', requires_subscription: true })), false);
+	// The paid-plan-only label was dropped on 2026-12-05; only the end of life blocks.
 	assert.equal(isModelUnselectable(coreModel({ id: 'free', label: 'x' })), false);
-	assert.equal(modelFold({ id: 'paid', label: 'x', requires_subscription: true }), null);
+	assert.equal(modelFold({ id: 'free', label: 'x' }), null);
 });
 
 test('measured means read as a reference and replace the old label; an unmeasured model keeps it', () => {

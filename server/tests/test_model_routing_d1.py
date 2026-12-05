@@ -135,7 +135,7 @@ def test_model_inspection_can_probe_unpublished_model_without_changing_publicati
                enabled_models={'unpublished-test': False})
     original = deepcopy(settings)
     seen = []
-    monkeypatch.setattr(settings_api, '_probe_model_access', lambda base, key, model: seen.append(model) or {})
+    monkeypatch.setattr(settings_api, '_probe_model_access', lambda base, model: seen.append(model) or {})
     models = [{'id': 'unpublished-test', 'purposes': ['llm']}]
     settings_api._apply_model_access('ollama-cloud', settings, models)
     assert seen == ['unpublished-test']

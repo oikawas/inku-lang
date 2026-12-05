@@ -16,7 +16,7 @@ fn prepare(provider: &str, rows: &Value, previous: &Value) -> Vec<Value> {
             if let Some(previous) = old.iter().find(|p| id(p) == id(row)) {
                 for key in provider_settings::METADATA[..20]
                     .iter()
-                    .chain(["allowed_unsupported_purposes", "requires_subscription"].iter())
+                    .chain(["allowed_unsupported_purposes"].iter())
                 {
                     if let Some(value) = previous.get(*key) {
                         model[*key] = value.clone();
@@ -97,13 +97,6 @@ pub(super) fn run(request: &Value) -> Value {
             if let Some(date) = answer.get("retired") {
                 model["eol"] = json!(true);
                 model["eol_date"] = date.clone();
-            } else if answer["subscription"] == true {
-                model["requires_subscription"] = json!(true);
-            } else if answer["subscription"] == false {
-                model
-                    .as_object_mut()
-                    .unwrap()
-                    .remove("requires_subscription");
             }
         }
         json!({"models":models})
@@ -128,10 +121,6 @@ pub(super) fn run(request: &Value) -> Value {
                 })
                 .unwrap_or(request["today"].as_str().unwrap_or(""));
             json!({"retired":date})
-        } else if request["stage"] == "call" && [402, 403].contains(&status) {
-            json!({"subscription":true})
-        } else if request["stage"] == "call" && status == 200 {
-            json!({"subscription":false})
         } else {
             json!({})
         };

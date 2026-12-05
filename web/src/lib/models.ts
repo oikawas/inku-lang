@@ -59,9 +59,6 @@ export type ModelOption = {
 	// v1.98: A provider-retired model remains listed but cannot start a new drawing.
 	eol?: boolean;
 	eol_date?: string;
-	// A model limited to the provider's paid tier. It is unselectable like EOL,
-	// but the reason is subscription access rather than retirement.
-	requires_subscription?: boolean;
 };
 
 // One row of the model catalog's label table (`model_labels` in every model list), in

@@ -1995,8 +1995,7 @@
               "llm"
             ],
             "comment_ja": "記述は ollama.com へ送られる。同じ名前でもローカルの Ollama とは別物。Free プランでは使えない（402・有料プランが要る）。",
-            "comment_en": "The description is sent to ollama.com. Despite the shared name this is not the local Ollama model. Not in the Free plan (402; a paid plan is required).",
-            "requires_subscription": true
+            "comment_en": "The description is sent to ollama.com. Despite the shared name this is not the local Ollama model. Not in the Free plan (402; a paid plan is required)."
           },
           {
             "id": "deepseek-v4-flash",
@@ -2009,8 +2008,7 @@
             "comment_ja": "記述は ollama.com へ送られる。同じ名前でもローカルの Ollama とは別物。無料枠では選べない (403・提供元の有料プランが要る)。そのため品質は未計測。",
             "comment_en": "The description is sent to ollama.com. Despite the shared name this is not the local Ollama model. Not available on the free tier (403; the provider's paid plan is required), so its quality has not been measured.",
             "eol_date": "2026-08-11",
-            "eol": true,
-            "requires_subscription": true
+            "eol": true
           },
           {
             "id": "deepseek-v4-pro",
@@ -2023,8 +2021,7 @@
             "comment_ja": "記述は ollama.com へ送られる。同じ名前でもローカルの Ollama とは別物。無料枠では選べない (403・提供元の有料プランが要る)。そのため品質は未計測。",
             "comment_en": "The description is sent to ollama.com. Despite the shared name this is not the local Ollama model. Not available on the free tier (403; the provider's paid plan is required), so its quality has not been measured.",
             "eol_date": "2026-09-21",
-            "eol": true,
-            "requires_subscription": true
+            "eol": true
           },
           {
             "id": "glm-5.1",
@@ -2037,8 +2034,7 @@
             "comment_ja": "記述は ollama.com へ送られる。同じ名前でもローカルの Ollama とは別物。無料枠では選べない (403・提供元の有料プランが要る)。そのため品質は未計測。",
             "comment_en": "The description is sent to ollama.com. Despite the shared name this is not the local Ollama model. Not available on the free tier (403; the provider's paid plan is required), so its quality has not been measured.",
             "eol_date": "2026-09-27",
-            "eol": true,
-            "requires_subscription": true
+            "eol": true
           },
           {
             "id": "glm-5.2",
@@ -2047,8 +2043,7 @@
               "llm"
             ],
             "comment_ja": "記述は ollama.com へ送られる。同じ名前でもローカルの Ollama とは別物。Free プランでは使えない（402・有料プランが要る）。",
-            "comment_en": "The description is sent to ollama.com. Despite the shared name this is not the local Ollama model. Not in the Free plan (402; a paid plan is required).",
-            "requires_subscription": true
+            "comment_en": "The description is sent to ollama.com. Despite the shared name this is not the local Ollama model. Not in the Free plan (402; a paid plan is required)."
           },
           {
             "id": "kimi-k2.5",
@@ -2061,8 +2056,7 @@
             "comment_ja": "記述は ollama.com へ送られる。同じ名前でもローカルの Ollama とは別物。無料枠では選べない (403・提供元の有料プランが要る)。そのため品質は未計測。",
             "comment_en": "The description is sent to ollama.com. Despite the shared name this is not the local Ollama model. Not available on the free tier (403; the provider's paid plan is required), so its quality has not been measured.",
             "eol_date": "2026-08-11",
-            "eol": true,
-            "requires_subscription": true
+            "eol": true
           },
           {
             "id": "kimi-k2.6",
@@ -2071,8 +2065,7 @@
               "llm"
             ],
             "comment_ja": "記述は ollama.com へ送られる。同じ名前でもローカルの Ollama とは別物。Free プランでは使えない（402・有料プランが要る）。",
-            "comment_en": "The description is sent to ollama.com. Despite the shared name this is not the local Ollama model. Not in the Free plan (402; a paid plan is required).",
-            "requires_subscription": true
+            "comment_en": "The description is sent to ollama.com. Despite the shared name this is not the local Ollama model. Not in the Free plan (402; a paid plan is required)."
           },
           {
             "id": "kimi-k2.7-code",
@@ -2081,8 +2074,7 @@
               "llm"
             ],
             "comment_ja": "記述は ollama.com へ送られる。同じ名前でもローカルの Ollama とは別物。Free プランでは使えない（402・有料プランが要る）。",
-            "comment_en": "The description is sent to ollama.com. Despite the shared name this is not the local Ollama model. Not in the Free plan (402; a paid plan is required).",
-            "requires_subscription": true
+            "comment_en": "The description is sent to ollama.com. Despite the shared name this is not the local Ollama model. Not in the Free plan (402; a paid plan is required)."
           },
           {
             "id": "minimax-m2.7",
@@ -2091,8 +2083,7 @@
               "llm"
             ],
             "comment_ja": "記述は ollama.com へ送られる。同じ名前でもローカルの Ollama とは別物。Free プランでは使えない（402・有料プランが要る）。",
-            "comment_en": "The description is sent to ollama.com. Despite the shared name this is not the local Ollama model. Not in the Free plan (402; a paid plan is required).",
-            "requires_subscription": true
+            "comment_en": "The description is sent to ollama.com. Despite the shared name this is not the local Ollama model. Not in the Free plan (402; a paid plan is required)."
           },
           {
             "id": "mistral-large-3:675b",
@@ -2102,8 +2093,7 @@
               "vision"
             ],
             "comment_ja": "記述は ollama.com へ送られる。同じ名前でもローカルの Ollama とは別物。Free プランでは使えない（402・有料プランが要る）。",
-            "comment_en": "The description is sent to ollama.com. Despite the shared name this is not the local Ollama model. Not in the Free plan (402; a paid plan is required).",
-            "requires_subscription": true
+            "comment_en": "The description is sent to ollama.com. Despite the shared name this is not the local Ollama model. Not in the Free plan (402; a paid plan is required)."
           },
           {
             "id": "qwen3.5:397b",
@@ -2117,8 +2107,7 @@
             "comment_ja": "記述は ollama.com へ送られる。同じ名前でもローカルの Ollama とは別物。無料枠では選べない (403・提供元の有料プランが要る)。そのため品質は未計測。",
             "comment_en": "The description is sent to ollama.com. Despite the shared name this is not the local Ollama model. Not available on the free tier (403; the provider's paid plan is required), so its quality has not been measured.",
             "eol_date": "2026-09-27",
-            "eol": true,
-            "requires_subscription": true
+            "eol": true
           }
         ],
         "builtin": true,
@@ -2218,7 +2207,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.0.0+df4dd8baf4be",
+        "model_catalog_version": "4.1.0+1309e101cdde",
         "providers": {
           "openai": {
             "active": true,
@@ -3097,7 +3086,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.0.0+df4dd8baf4be",
+        "model_catalog_version": "4.1.0+1309e101cdde",
         "providers": {
           "openai": {
             "active": true,
@@ -4002,7 +3991,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.0.0+df4dd8baf4be",
+        "model_catalog_version": "4.1.0+1309e101cdde",
         "providers": {
           "openai": {
             "active": true,
@@ -4913,7 +4902,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.0.0+df4dd8baf4be",
+        "model_catalog_version": "4.1.0+1309e101cdde",
         "providers": {
           "openai": {
             "active": true,
@@ -6545,8 +6534,7 @@
             "llm"
           ],
           "recommendation_llm": 5,
-          "recommendation_stage1": 1,
-          "requires_subscription": true
+          "recommendation_stage1": 1
         },
         {
           "id": "b",
@@ -50883,7 +50871,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.0.0+df4dd8baf4be",
+        "model_catalog_version": "4.1.0+1309e101cdde",
         "providers": {
           "openai": {
             "active": true,
@@ -51814,7 +51802,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.0.0+df4dd8baf4be",
+        "model_catalog_version": "4.1.0+1309e101cdde",
         "providers": {
           "openai": {
             "active": true,
@@ -52676,7 +52664,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.0.0+df4dd8baf4be",
+        "model_catalog_version": "4.1.0+1309e101cdde",
         "providers": {
           "openai": {
             "active": true,
@@ -53563,7 +53551,7 @@
             "speed_llm_seconds": 63.5
           }
         ],
-        "model_catalog_version": "4.0.0+df4dd8baf4be",
+        "model_catalog_version": "4.1.0+1309e101cdde",
         "providers": {
           "openai": {
             "active": true,
@@ -54492,27 +54480,6 @@
       "today": "2026-10-28",
       "answer": {
         "retired": "2026-10-28"
-      }
-    },
-    {
-      "stage": "call",
-      "status": 402,
-      "answer": {
-        "subscription": true
-      }
-    },
-    {
-      "stage": "call",
-      "status": 403,
-      "answer": {
-        "subscription": true
-      }
-    },
-    {
-      "stage": "call",
-      "status": 200,
-      "answer": {
-        "subscription": false
       }
     },
     {

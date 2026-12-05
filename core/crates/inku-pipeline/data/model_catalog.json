@@ -1,14 +1,8 @@
 {
  "schema": "inku.model-catalog.v2",
- "version": "4.0.0",
+ "version": "4.1.0",
  "updated": "2026-12-05",
  "labels": [
-  {
-   "id": "subscription",
-   "ja": "有料プラン限定",
-   "en": "Paid plan only",
-   "publishable": true
-  },
   {
    "id": "measured",
    "ja": "計測済",

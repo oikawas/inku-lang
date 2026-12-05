@@ -63,7 +63,7 @@ def _kept_by_the_server(model: dict) -> dict:
 def test_the_catalog_file_is_well_formed():
     assert catalog_problems() == []
     assert [label["id"] for label in MODEL_LABELS] == [
-        "subscription", "measured", "unmeasured", "eol"]
+        "measured", "unmeasured", "eol"]
     assert set(MODEL_CATALOG["providers"]) == {
         "openai", "anthropic", "gemini", "nvidia", "ollama", "ollama-cloud", "local-mlx", "chatgpt"}
 
@@ -73,7 +73,7 @@ def test_a_model_is_labelled_and_filed_as_the_shared_cases_say():
         labels = model_labels(_kept_by_the_server(case["model"]))
         assert (labels, model_fold(labels), all(_PUBLISHABLE[label] for label in labels)) == (
             case["labels"], case["fold"], case["publishable"]), case["name"]
-    assert len(CASES["cases"]) == 12
+    assert len(CASES["cases"]) == 9
 
 
 def test_core_selection_and_validation_cases():
@@ -98,15 +98,15 @@ def test_core_selection_and_validation_cases():
 
 def test_a_changed_catalog_replaces_the_model_information_an_installation_kept():
     # An installation stored gpt-6-sol under the catalog before this one, with a stale comment,
-    # a speed label the catalog no longer carries, its own name and its probe's paid-plan mark.
+    # a speed label the catalog no longer carries, its own name and a paid-plan mark the catalog dropped.
     stored = {"model_catalog_version": "2.5.0", "providers": {"openai": {"models": [
         {"id": "gpt-6.2-sol", "label": "shown here", "purposes": ["llm"], "comment_ja": "古い", "speed_label": "古い",
          "requires_subscription": True}]}}}
     model = normalize_model_settings(stored)["providers"]["openai"]["models"][0]
     catalog = catalog_models("openai")["gpt-6.2-sol"]
-    assert {key: value for key, value in model.items() if key not in ("label", "requires_subscription")} == {
+    assert {key: value for key, value in model.items() if key != "label"} == {
         key: value for key, value in catalog.items() if key != "label"}
-    assert (model["label"], model["requires_subscription"]) == ("shown here", True)
+    assert model["label"] == "shown here"
 
 
 def test_a_provider_an_operator_added_follows_the_catalog_that_names_it():
@@ -170,13 +170,13 @@ def test_every_listed_model_carries_its_labels_its_fold_and_the_old_marks():
     assert (shown["gpt-6.2-sol"]["labels"], shown["gpt-6.2-sol"]["fold"]) == (["measured"], None)
     assert (shown["gpt-4o"]["labels"], shown["gpt-4o"]["fold"]) == (["unmeasured"], None)
     assert (shown["brand-new"]["labels"], shown["brand-new"]["fold"]) == (["unmeasured"], None)
-    # Only the end of life folds; the paid-plan mark is a badge and the model stays in the list.
+    # Only the end of life folds; a stored paid-plan mark is dropped and the model stays in the list.
     marked = {"model_catalog_version": MODEL_CONFIG_VERSION, "providers": {"openai": {"models": [
         {"id": "retired", "label": "retired", "eol": True}, {"id": "paid", "label": "paid", "requires_subscription": True}]}}}
     group = next(group for group in model_provider_catalog(marked) if group["id"] == "openai")
     shown = {model["id"]: model for model in group["models"]}
     assert (shown["retired"]["labels"], shown["retired"]["fold"]) == (["unmeasured", "eol"], "eol")
-    assert (shown["paid"]["labels"], shown["paid"]["fold"]) == (["subscription", "unmeasured"], None)
+    assert (shown["paid"]["labels"], shown["paid"]["fold"]) == (["unmeasured"], None)
 
 
 def test_a_model_first_met_in_a_fetched_list_takes_what_the_catalog_knows(monkeypatch):

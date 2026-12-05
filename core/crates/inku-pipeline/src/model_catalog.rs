@@ -17,7 +17,7 @@ mod strip_label;
 const SOURCE: &str = include_str!("../data/model_catalog.json");
 const PROVIDERS: &str = include_str!("../data/provider-definitions.json");
 const RETIRED_PROVIDERS: &str = include_str!("../data/retired-providers.json");
-const STORED: [(&str, &str); 2] = [("subscription", "requires_subscription"), ("eol", "eol")];
+const STORED: [(&str, &str); 1] = [("eol", "eol")];
 /// Only a provider's end of life folds a model away; the other labels are badges.
 fn fold_of(tags: &[String]) -> Value {
     if tags.iter().any(|tag| tag == "eol") {
@@ -942,7 +942,7 @@ fn normalize_models(models: &Value) -> Vec<Value> {
                 out.insert(key.into(), json!(n));
             }
         }
-        for key in ["eol", "requires_subscription", "not_supported", "legacy"] {
+        for key in ["eol", "not_supported", "legacy"] {
             if model[key] == true {
                 out.insert(key.into(), json!(true));
             }
@@ -1782,14 +1782,13 @@ mod tests {
             );
             assert_eq!(answer["answer"], row["answer"]);
         }
-        let rows =
-            json!([{"id":"a","requires_subscription":true},{"id":"b"},{"id":"old","eol":true}]);
+        let rows = json!([{"id":"a"},{"id":"b"},{"id":"old","eol":true}]);
         let targets = model_refresh::run(&json!({"action":"access_targets","models":rows}));
         assert_eq!(targets["models"].as_array().unwrap().len(), 2);
         let applied = model_refresh::run(
-            &json!({"action":"access_apply","models":rows,"answers":[{"subscription":false},{"retired":"2026-10-28"}]}),
+            &json!({"action":"access_apply","models":rows,"answers":[{},{"retired":"2026-10-28"}]}),
         );
-        assert!(applied["models"][0].get("requires_subscription").is_none());
+        assert_eq!(applied["models"][0], json!({"id":"a"}));
         assert_eq!(applied["models"][1]["eol_date"], "2026-10-28");
         for row in array(cases.get("validation_cases")) {
             let mut request = row["input"].as_object().unwrap().clone();
@@ -1829,7 +1828,7 @@ mod tests {
         let cases: Value =
             serde_json::from_str(include_str!("../data/model-catalog-cases.json")).unwrap();
         let source = catalog();
-        assert_eq!(array(cases.get("cases")).len(), 12);
+        assert_eq!(array(cases.get("cases")).len(), 9);
         for row in array(cases.get("cases")) {
             let model = internal(&row["model"]);
             let result = labelled(&model, source);

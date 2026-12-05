@@ -2857,13 +2857,13 @@ def test_an_ollama_cloud_fetch_marks_the_models_this_key_cannot_call(monkeypatch
     )
     answers = {
         "gone-model": {"retired": "2026-09-25"},
-        "paid-model": {"subscription": True},
-        # The catalog no longer marks plan-only models; an unsettled answer marks nothing.
-        "kimi-k2.6": {"subscription": False},
+        # An unsettled answer marks nothing.
+        "paid-model": {},
+        "kimi-k2.6": {},
         "mistral-large-3:675b": {},
-        "open-model": {"subscription": False},
+        "open-model": {},
     }
-    monkeypatch.setattr(settings_routes, "_probe_model_access", lambda base_url, api_key, model_id: answers[model_id])
+    monkeypatch.setattr(settings_routes, "_probe_model_access", lambda base_url, model_id: answers[model_id])
 
     r = client.post("/api/settings/models/ollama-cloud/fetch-models", headers=headers)
     assert r.status_code == 200
@@ -2874,16 +2874,14 @@ def test_an_ollama_cloud_fetch_marks_the_models_this_key_cannot_call(monkeypatch
         for model in provider["models"]
     }
     assert models["gone-model"]["eol"] is True and models["gone-model"]["eol_date"] == "2026-09-25"
-    assert models["paid-model"]["requires_subscription"] is True
-    assert "requires_subscription" not in models["kimi-k2.6"]
-    assert "requires_subscription" not in models["mistral-large-3:675b"]
+    assert all("requires_subscription" not in model for model in models.values())
 
     r = client.put("/api/settings/models", headers=headers, json={"providers": {"ollama-cloud": {
         "enabled_models": {"gone-model": True, "paid-model": True, "kimi-k2.6": True, "open-model": True},
     }}})
     assert r.status_code == 200
     enabled = r.json()["settings"]["providers"]["ollama-cloud"]["enabled_models"]
-    assert enabled["gone-model"] is False and enabled["paid-model"] is True  # paid plan only is a badge, not a block
+    assert enabled["gone-model"] is False and enabled["paid-model"] is True
     assert enabled["kimi-k2.6"] is True and enabled["open-model"] is True
 
     db.update_model_settings(default_model_settings())
@@ -2892,15 +2890,17 @@ def test_an_ollama_cloud_fetch_marks_the_models_this_key_cannot_call(monkeypatch
     db.delete_user_group(group["id"])
 
 
-def test_the_access_probe_reads_retired_and_plan_only_from_the_status(monkeypatch):
-    """410 from /api/show is retirement, 402 or 403 from a call is the plan; anything else settles nothing."""
+def test_the_access_probe_reads_retirement_from_the_show_status(monkeypatch):
+    """410 from /api/show is retirement; anything else settles nothing, and no call is made."""
     import urllib.error
 
     statuses = {}
+    asked = []
 
     def fake_urlopen(req, timeout=0):
         path = urllib.parse.urlparse(req.full_url).path
         model = json.loads(req.data)["model"]
+        asked.append(path)
         code, body = statuses[model].get(path, (200, ""))
         if code == 200:
             class Ok:
@@ -2912,22 +2912,17 @@ def test_the_access_probe_reads_retired_and_plan_only_from_the_status(monkeypatc
 
     statuses.update({
         "retired": {"/api/show": (410, '{"error":"retired was retired at 2026-09-25 00:00:00 -0700 PDT"}')},
-        "paid": {"/v1/chat/completions": (403, "")},
-        # Ollama Cloud's answer for a model outside the Free plan (2026-10-13).
-        "free-plan-excluded": {"/v1/chat/completions": (402, '{"error":"This model is not in the Free plan."}')},
         "open": {},
-        "busy": {"/v1/chat/completions": (429, "")},
+        "busy": {"/api/show": (429, "")},
     })
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
     probe = settings_routes._probe_model_access
     base = "https://ollama.com/v1"
-    assert probe(base, "key", "retired") == {"retired": "2026-09-25"}
-    assert probe(base, "key", "paid") == {"subscription": True}
-    assert probe(base, "key", "free-plan-excluded") == {"subscription": True}
-    assert probe(base, "key", "open") == {"subscription": False}
-    assert probe(base, "key", "busy") == {}
-    # Without a key only retirement can be told.
-    assert probe(base, "", "paid") == {}
+    assert probe(base, "retired") == {"retired": "2026-09-25"}
+    assert probe(base, "open") == {}
+    assert probe(base, "busy") == {}
+    # The 1-token chat call of the plan label is gone: only /api/show is asked.
+    assert asked == ["/api/show", "/api/show", "/api/show"]
 
 
 def test_gemini_model_list_sends_the_key_in_a_header_and_reads_every_page(monkeypatch):

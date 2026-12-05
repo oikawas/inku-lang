@@ -1,15 +1,10 @@
-"""Ollama Cloud の一覧は、無料枠で叩けないモデルを選べない印つきで残す。
+"""Ollama Cloud の一覧の id と、有料プラン限定の札をやめた後の振る舞いを見る。
 
 2026-07-29 に 18 本すべてへ 14 トークンの要求を投げたところ、10 本が
-HTTP 403 "this model requires a subscription" を返した。一覧から消すのではなく
-印を付けて残すのは作者裁定 (2026-07-29)。消すと存在が見えなくなり、契約が変わった
-日に戻す作業が要る。**選べるまま残すと、利用者は描こうとしてエラーで初めて知る。**
-
-この印は `eol` と同じ「選べない」だが理由が違うので、別の鍵にしてある。
-
-2026-12-05 から model_catalog.json はこの印・コメント・推奨度を書かない（モデルの詳細は
-調査の結果だけ）。有料プラン限定は各環境が鍵の確かめで付ける。ここは一覧の id と、
-保存済みの印が正規化で落ちないことだけを見る。
+HTTP 403 "this model requires a subscription" を返した。その時は印を付けて残したが、
+2026-12-05 に作者が「有料プラン限定」の札をやめた（測ったモデルはどれも有料で、
+札では区別できない）。今は 1 トークンの試しも無く、保存済みの requires_subscription は
+正規化で捨てる。ここは一覧の id と、その捨て方だけを見る。
 """
 
 from __future__ import annotations
@@ -29,7 +24,7 @@ _BY_ID = {str(provider["id"]): provider for provider in PROVIDER_DEFINITIONS}
 
 # 2026-07-29 実測。`cli/out2/766-v2.9.7-ollama-cloud-bench/probe.json` が生ログ。2026-10-13 の
 # 計測（run ce176ec2・d3ab43b9）と Free プランの鍵での確かめで minimax-m3 が有料（402）に移った。
-# 値の正本は model_catalog.json。
+# 札はやめた（2026-12-05）。この表は測りの記録で、一覧の id を尽くすかだけを見る。値の正本は model_catalog.json。
 SUBSCRIPTION_ONLY = {
     "deepseek-v4-flash",
     "deepseek-v4-pro",
@@ -77,8 +72,8 @@ def test_the_provider_hides_speed_outside_developer_mode() -> None:
     assert _BY_ID["ollama-cloud"].get("speed_developer_only") is True
 
 
-def test_a_stored_catalog_keeps_the_flag() -> None:
-    """保存済み設定は provider の models を丸ごと置き換える。印が落ちれば選べてしまう。"""
+def test_a_stored_catalog_drops_the_retired_flag() -> None:
+    """保存済みの requires_subscription は、札をやめた後は正規化で捨てる。"""
     stored = {
         "model_catalog_version": MODEL_CONFIG_VERSION,
         "providers": {
@@ -93,5 +88,5 @@ def test_a_stored_catalog_keeps_the_flag() -> None:
     }
     provider = normalize_model_settings(stored)["providers"]["ollama-cloud"]
     models = {str(m["id"]): m for m in provider["models"]}
-    assert models["glm-5.2"].get("requires_subscription") is True
-    assert models["gemma4:31b"].get("requires_subscription") is None
+    assert "requires_subscription" not in models["glm-5.2"]
+    assert "requires_subscription" not in models["gemma4:31b"]

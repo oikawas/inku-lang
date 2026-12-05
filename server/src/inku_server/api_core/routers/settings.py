@@ -477,7 +477,7 @@ class ModelProviderPatch(BaseModel):
     )
     enabled_models: dict[str, bool] = Field(
         default_factory=dict,
-        description="Map of model id to whether users may use that model; a retired model or one that needs a subscription stays disabled whatever is sent",
+        description="Map of model id to whether users may use that model; a retired model stays disabled whatever is sent",
     )
 
 
@@ -752,20 +752,12 @@ def _post_for_status(url: str, headers: dict[str, str], body: dict) -> tuple[int
         return None, ""
 
 
-def _probe_model_access(base_url: str, api_key: str, model_id: str) -> dict:
-    """What one model is to this key: {"retired": date}, {"subscription": bool}, or {} when unsettled."""
+def _probe_model_access(base_url: str, model_id: str) -> dict:
+    """What /api/show says of one model: {"retired": date}, or {} when unsettled."""
     origin = base_url.rstrip("/").removesuffix("/v1")
     status, text = _post_for_status(f"{origin}/api/show", {}, {"model": model_id})
-    answer = core_catalog("access_probe", stage="show", status=status, text=text,
-                          today=datetime.now(timezone.utc).date().isoformat())["answer"]
-    if answer or not api_key:
-        return answer
-    status, _ = _post_for_status(
-        f"{base_url.rstrip('/')}/chat/completions",
-        {"Authorization": f"Bearer {api_key}"},
-        {"model": model_id, "messages": [{"role": "user", "content": "."}], "max_tokens": 1},
-    )
-    return core_catalog("access_probe", stage="call", status=status)["answer"]
+    return core_catalog("access_probe", stage="show", status=status, text=text,
+                        today=datetime.now(timezone.utc).date().isoformat())["answer"]
 
 
 def _apply_model_access(provider_id: str, settings: dict, models: list[dict]) -> None:
@@ -774,7 +766,6 @@ def _apply_model_access(provider_id: str, settings: dict, models: list[dict]) ->
         return
     conn = connection_for(provider_id, settings)
     base_url = str(conn["base_url"])
-    api_key = str(conn.get("api_key") or "")
     asked = core_catalog("access_targets", models=models)["models"]
     def inspect(model):
         # Inspection happens before publication; never alter the publication
@@ -784,7 +775,7 @@ def _apply_model_access(provider_id: str, settings: dict, models: list[dict]) ->
         if target["provider"] != provider_id or target.get("reason") not in (None, "api_key_missing"):
             raise ValueError("model inspection is unavailable")
         # /api/show is public even when the account key is absent.
-        return _probe_model_access(base_url, api_key, target["model"])
+        return _probe_model_access(base_url, target["model"])
     with ThreadPoolExecutor(max_workers=provider_concurrency_limit(provider_id) or 1) as pool:
         answers = list(pool.map(inspect, asked))
     models[:] = core_catalog("access_apply", models=models, answers=answers)["models"]

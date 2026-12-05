@@ -170,7 +170,7 @@ struct LineageView: View {
             }
         }
         .sheet(item: $details, onDismiss: {
-            // Web: the button that opened the details is replaced, so nothing has the focus (as the overview).
+            // Unlike Web, which returns the focus to the details button, nothing keeps the focus, as for the overview: the sheet would otherwise hand it to a card's checkbox (I-735).
             Task { @MainActor in await Self.leaveNoFocus() }
             if let pending = actionAfterDetails {
                 actionAfterDetails = nil

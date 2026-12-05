@@ -78,8 +78,8 @@ struct LibraryView: View {
     // used to invalidate the whole library; only an actual page-size change needs a redraw.
     @State private var measurements = LibraryGridMeasurements()
     @State private var modelLines = LibraryModelLineMemo()
-    /// Keyboard focus by the reused card slot: a page turn changes no focus binding, only what the slot shows.
-    @FocusState private var focusedSlot: Int?
+    /// Keyboard focus by the work shown on the card (as the lineage view and the history strip): a page turn leaves no card with this id.
+    @FocusState private var focusedWorkID: String?
     @State private var movingGridPage = false
     @State private var previewComment = LibraryNoteEditorModel()
     /// The iPhone's 選択: a tap toggles a work's selection instead of opening it, as in Photos.
@@ -1012,7 +1012,7 @@ struct LibraryView: View {
     }
 
     private func focusFollower(scroll: ScrollViewProxy?) -> some View {
-        LibraryFocusFollower(library: library, preview: preview, focus: $focusedSlot, scroll: scroll)
+        LibraryFocusFollower(library: library, preview: preview, focus: $focusedWorkID, scroll: scroll)
     }
 
     /// Web `calculatePageSize` and its ResizeObserver (HistoryManager.svelte:644-700): a new viewport starts again
@@ -1060,7 +1060,7 @@ struct LibraryView: View {
             selected: library.selectedIDs.contains(work.id),
             previewed: preview.work?.id == work.id,
             shown: model.selectedWorkID == work.id,
-            focused: focusedSlot == slot,
+            focused: focusedWorkID == work.id,
             browsingLocked: model.isBrowsingLocked,
             writingDisabled: writingDisabled,
             mutating: library.mutating,
@@ -1068,14 +1068,14 @@ struct LibraryView: View {
             modelLines: modelLines.lines(for: work, providers: providers, stageProvider: model.stageDefaultProviderID, language: model.display.preferences.language),
             strings: LibraryGridCardStrings(title: model.workPresentationTitle(work), display: display,
                                              selected: library.selectedIDs.contains(work.id), copied: library.copiedHash == work.id),
-            focus: $focusedSlot,
+            focus: $focusedWorkID,
             actions: LibraryGridCardActions(open: openWork, openThumbnail: openThumbnail, openLineage: openLineage, move: moveGridFocus,
                                             recordHeight: recordCardHeight, menu: menuActions))
             .equatable()
     }
 
     private func moveGridFocus(slot: Int, direction: LibraryGridPaging.Direction, columns: Int) -> KeyPress.Result {
-        guard focusedSlot == slot else { return .ignored }
+        guard let focusedID = focusedWorkID, library.works.indices.contains(slot), library.works[slot].id == focusedID else { return .ignored }
         guard !model.isBrowsingLocked, !library.mutating, !library.loading, !movingGridPage else { return .handled }
         let destination = LibraryGridPaging.destination(slot: slot, direction: direction, columns: columns,
             count: library.works.count, hasPrevious: library.hasNewer, hasNext: library.shownTo < library.total)
@@ -1083,7 +1083,7 @@ struct LibraryView: View {
         case .stay: break
         case .slot(let next):
             guard library.works.indices.contains(next) else { return .handled }
-            focusedSlot = next
+            focusedWorkID = library.works[next].id
             openWork(library.works[next])
         case .previousPage, .nextPage:
             movingGridPage = true
@@ -1841,6 +1841,18 @@ struct LibraryPageField: View {
     }
 }
 
+/// Decides what a typed character does to the page number field. When the select-all that follows a press has been
+/// undone by AppKit placing the caret again, the character lands next to the number (typing 2 after 1 gives 21); the
+/// reader meant to replace it, as Web `select()` does, so only the added character is kept.
+enum LibraryPageTyping {
+    static func resolved(shown: String, old: String, new: String) -> String {
+        guard !shown.isEmpty, old == shown, new.count == old.count + 1, let range = new.range(of: shown) else { return new }
+        var kept = new
+        kept.removeSubrange(range)
+        return kept
+    }
+}
+
 /// The field under `LibraryPageField`: it selects its number when it takes the focus (Web `begin`) and takes
 /// Return and Escape before the library does, which closes on Escape (PLAN §7: the field's `onKeyPress` comes first).
 @MainActor
@@ -1870,6 +1882,10 @@ private struct LibraryPageNumberInput: View {
             .onAppear { show(current) }
             // Web `shown`: the page shown, except while the reader is in the field.
             .onChange(of: current) { _, page in if !focused { show(page) } }
+            .onChange(of: text) { old, new in
+                let kept = LibraryPageTyping.resolved(shown: shown, old: old, new: new)
+                if kept != new { text = kept }
+            }
             .onChange(of: focused) { _, now in
                 if now {
                     selectAll()
@@ -1926,13 +1942,13 @@ private struct LibraryPageNumberInput: View {
 private struct LibraryFocusFollower: View {
     let library: LibraryModel
     let preview: LibraryPreviewModel
-    let focus: FocusState<Int?>.Binding
+    let focus: FocusState<String?>.Binding
     let scroll: ScrollViewProxy?
 
     private struct Target: Equatable {
         let visit: Int
         let work: SavedWork
-        let slot: Int?
+        let focusID: String?
     }
 
     private var target: Target? {
@@ -1940,13 +1956,13 @@ private struct LibraryFocusFollower: View {
         if library.isGrouped {
             for group in library.groups {
                 if let item = library.groupMembers[group.id]?.first(where: { $0.id == request.workID }) {
-                    return Target(visit: request.visit, work: item.work, slot: nil)
+                    return Target(visit: request.visit, work: item.work, focusID: nil)
                 }
             }
             return nil
         }
         guard let slot = library.works.firstIndex(where: { $0.id == request.workID }) else { return nil }
-        return Target(visit: request.visit, work: library.works[slot], slot: slot)
+        return Target(visit: request.visit, work: library.works[slot], focusID: request.workID)
     }
 
     var body: some View {
@@ -1960,7 +1976,7 @@ private struct LibraryFocusFollower: View {
         let scroll = scroll
         // After this update has put the cards in place.
         Task { @MainActor in
-            if let slot = target.slot { focus.wrappedValue = slot }
+            if let id = target.focusID { focus.wrappedValue = id }
             scroll?.scrollTo(target.work.id, anchor: nil)
         }
     }
@@ -2110,7 +2126,7 @@ private struct LibraryGridCard: View, Equatable {
     let hashCopied: Bool
     let modelLines: [ModelNaming.Line]
     let strings: LibraryGridCardStrings
-    let focus: FocusState<Int?>.Binding
+    let focus: FocusState<String?>.Binding
     let actions: LibraryGridCardActions
     private var display: DisplaySettings { model.display }
     private var library: LibraryModel { model.library }
@@ -2128,7 +2144,7 @@ private struct LibraryGridCard: View, Equatable {
         return VStack(alignment: .leading, spacing: 5) {
             // HistoryManager.svelte:1202: the click previews, a double click opens the work.
             LibraryClickButton(preview: {
-                focus.wrappedValue = slot
+                focus.wrappedValue = work.id
                 actions.open(work)
             }, open: { actions.openThumbnail(work) }) {
                 ArtworkThumbnail(work: work, thumbnails: model.thumbnails)
@@ -2175,17 +2191,17 @@ private struct LibraryGridCard: View, Equatable {
             }
         }
         .contextMenu { LibraryWorkMenu(model: model, work: work, writingDisabled: writingDisabled, actions: actions.menu) }
-        .focusable().focused(focus, equals: slot)
+        .focusable().focused(focus, equals: work.id)
         .onKeyPress(.leftArrow) { actions.move(slot, .left, columns) }
         .onKeyPress(.rightArrow) { actions.move(slot, .right, columns) }
         .onKeyPress(.upArrow) { actions.move(slot, .up, columns) }
         .onKeyPress(.downArrow) { actions.move(slot, .down, columns) }
         .onKeyPress(.return) {
-            guard focus.wrappedValue == slot, !model.isBrowsingLocked else { return .ignored }
+            guard focus.wrappedValue == work.id, !model.isBrowsingLocked else { return .ignored }
             actions.open(work); return .handled
         }
         .onKeyPress(.space) {
-            guard focus.wrappedValue == slot, !library.mutating, !model.isBrowsingLocked else { return .ignored }
+            guard focus.wrappedValue == work.id, !library.mutating, !model.isBrowsingLocked else { return .ignored }
             library.toggleSelection(work.id); return .handled
         }
     }

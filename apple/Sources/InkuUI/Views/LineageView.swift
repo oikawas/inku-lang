@@ -170,6 +170,8 @@ struct LineageView: View {
             }
         }
         .sheet(item: $details, onDismiss: {
+            // Web: the button that opened the details is replaced, so nothing has the focus (as the overview).
+            Task { @MainActor in await Self.leaveNoFocus() }
             if let pending = actionAfterDetails {
                 actionAfterDetails = nil
                 onWorkAction(pending.work, pending.action)

@@ -973,15 +973,6 @@ def test_fetch_models_keeps_a_settings_change_made_while_it_fetched(monkeypatch,
         db.delete_user_group(group["id"])
 
 
-def test_retired_models_are_marked_eol_in_the_catalog():
-    from inku_server.model_settings import default_model_settings
-
-    nvidia = default_model_settings()["providers"]["nvidia"]["models"]
-    retired = [model for model in nvidia if model.get("eol")]
-    assert any(model["id"] == "qwen/qwen3.5-122b-a10b" for model in retired)
-    assert all(model.get("eol_date") for model in retired)
-
-
 def test_fetch_models_keeps_retired_models_as_eol(monkeypatch, request):
     """取得ボタンを押しても、過去の作品が参照するモデルの情報を落とさない。"""
     monkeypatch.setenv("INKU_DEVELOPER_MODE", "1")
@@ -1018,15 +1009,12 @@ def test_fetch_models_keeps_retired_models_as_eol(monkeypatch, request):
     assert models["google/gemma-4-31b-it"].get("eol") is not True
     assert models["google/gemma-4-31b-it"]["label"] == "google/gemma-4-31b-it"
     assert models["google/gemma-4-31b-it"]["purposes"] == ["vision"]
-    assert models["google/gemma-4-31b-it"]["unsupported_purposes"] == ["llm"]
-    assert models["google/gemma-4-31b-it"]["speed_vision_seconds"] == 224.5
-    assert "recommendation_llm" not in models["google/gemma-4-31b-it"]
-    assert "504" in models["google/gemma-4-31b-it"]["comment_ja"]
+    assert models["google/gemma-4-31b-it"]["labels"] == ["unmeasured"]
     # 提供が消えたモデルは一覧から消えず、EOL として日付付きで残る。
     retired = models["mistralai/mistral-medium-3.5-128b"]
     assert retired["eol"] is True
     assert retired["eol_date"]
-    assert retired["comment_ja"]
+    assert retired["fold"] == "eol"
 
     db.delete_session(admin_token)
     db.delete_user(admin["id"])
@@ -2586,19 +2574,11 @@ def test_verified_nvidia_model_metadata_and_purpose_catalogs():
     assert len(nvidia_models) == 44
 
     gemma = next(model for model in nvidia_models if model["id"] == "google/gemma-4-31b-it")
-    assert gemma["purposes"] == ["vision"]
-    assert gemma["unsupported_purposes"] == ["llm"]
-    assert gemma["speed_vision_seconds"] == 224.5
-    assert "recommendation_llm" not in gemma
-    assert "recommendation_vision" not in gemma
-    assert "504" in gemma["comment_ja"]
+    # Since 2026-12-05 the catalog lists NVIDIA models with their id, name and purposes only.
+    assert "vision" in gemma["purposes"]
+    assert "comment_ja" not in gemma and "speed_vision_seconds" not in gemma
     laguna = next(model for model in nvidia_models if model["id"] == "poolside/laguna-xs-2.1")
-    assert laguna["purposes"] == ["llm"]
-    assert laguna["recommendation_llm"] == 3
-    assert laguna["speed_llm_seconds"] == 147.4
-    no_response = next(model for model in nvidia_models if model["id"] == "nvidia/nemotron-3-super-120b-a12b")
-    assert no_response["purposes"] == []
-    assert no_response["unsupported_purposes"] == ["llm", "vision"]
+    assert "llm" in laguna["purposes"]
 
     llm_nvidia = next(provider for provider in model_provider_catalog(settings, purpose="llm") if provider["id"] == "nvidia")
     vision_nvidia = next(provider for provider in model_provider_catalog(settings, purpose="vision") if provider["id"] == "nvidia")
@@ -2608,7 +2588,6 @@ def test_verified_nvidia_model_metadata_and_purpose_catalogs():
     assert {model["id"] for model in vision_nvidia["models"]} == {
         model["id"] for model in nvidia_models if "vision" in model["purposes"]
     }
-    assert all(model["id"] != gemma["id"] for model in llm_nvidia["models"])
     assert any(model["id"] == gemma["id"] for model in vision_nvidia["models"])
 
     normalized = normalize_model_settings({
@@ -2632,32 +2611,10 @@ def test_verified_nvidia_model_metadata_and_purpose_catalogs():
     assert len(normalized_models) == 44
     overridden = next(model for model in normalized_models if model["id"] == "google/gemma-4-31b-it")
     assert overridden["label"] == "Gemma custom label"
-    # An administrator's assessment is retained, but cannot offer a purpose
-    # that the measured canonical catalog marks unsupported.
-    assert overridden["purposes"] == ["vision"]
-    assert overridden["unsupported_purposes"] == ["llm"]
+    # An administrator's assessment is retained while the catalog version holds.
     assert overridden["recommendation_vision"] == 2
-    assert "recommendation_llm" not in overridden
     assert overridden["speed_label"] == "再計測 約30秒"
     assert overridden["comment_en"] == "Administrator override"
-
-    legacy = normalize_model_settings({
-        "providers": {
-            "nvidia": {
-                "models": [{
-                    "id": "google/gemma-4-31b-it",
-                    "label": "Legacy stored label",
-                    "purposes": ["llm"],
-                }],
-            },
-        },
-    })
-    legacy_gemma = next(model for model in legacy["providers"]["nvidia"]["models"] if model["id"] == "google/gemma-4-31b-it")
-    assert legacy_gemma["label"] == "Legacy stored label"
-    assert legacy_gemma["purposes"] == ["vision"]
-    assert legacy_gemma["unsupported_purposes"] == ["llm"]
-    assert "recommendation_llm" not in legacy_gemma
-    assert "speed_label" not in legacy_gemma
 
 
 def test_model_settings_store_keys_server_side(monkeypatch):
@@ -2835,15 +2792,15 @@ def test_model_settings_fetch_models_from_provider(monkeypatch):
     today = datetime.now(timezone.utc).date().isoformat()
     assert openai_catalog["models"] == [
         {"id": "fetched-model", "label": "fetched-model", "purposes": ["llm"], "enabled": True,
-         "labels": [], "fold": None},
+         "labels": ["unmeasured"], "fold": None},
         {"id": "new-fetched-model", "label": "new-fetched-model", "purposes": ["llm"], "enabled": False,
-         "labels": [], "fold": None},
+         "labels": ["unmeasured"], "fold": None},
         {
             "id": "removed-model",
             "label": "removed-model",
             "purposes": ["llm"],
             "enabled": False,
-            "labels": ["eol"],
+            "labels": ["unmeasured", "eol"],
             "fold": "eol",
             "eol": True,
             "eol_date": today,
@@ -2865,13 +2822,13 @@ def test_model_settings_fetch_models_from_provider(monkeypatch):
     openai_catalog["models"] = [{k: v for k, v in model.items() if k != "selection"} for model in openai_catalog["models"]]
     assert openai_catalog["models"] == [
         {"id": "new-model", "label": "new-model", "purposes": ["llm"], "enabled": False,
-         "labels": [], "fold": None},
+         "labels": ["unmeasured"], "fold": None},
         {"id": "fetched-model", "label": "fetched-model", "purposes": ["llm"], "enabled": False,
-         "eol": True, "eol_date": today, "labels": ["eol"], "fold": "eol"},
+         "eol": True, "eol_date": today, "labels": ["unmeasured", "eol"], "fold": "eol"},
         {"id": "new-fetched-model", "label": "new-fetched-model", "purposes": ["llm"], "enabled": False,
-         "eol": True, "eol_date": today, "labels": ["eol"], "fold": "eol"},
+         "eol": True, "eol_date": today, "labels": ["unmeasured", "eol"], "fold": "eol"},
         {"id": "removed-model", "label": "removed-model", "purposes": ["llm"], "enabled": False,
-         "eol": True, "eol_date": today, "labels": ["eol"], "fold": "eol"},
+         "eol": True, "eol_date": today, "labels": ["unmeasured", "eol"], "fold": "eol"},
     ]
 
     db.update_model_settings(default_model_settings())
@@ -2901,7 +2858,7 @@ def test_an_ollama_cloud_fetch_marks_the_models_this_key_cannot_call(monkeypatch
     answers = {
         "gone-model": {"retired": "2026-09-25"},
         "paid-model": {"subscription": True},
-        # The builtin catalog marks these two as plan-only.
+        # The catalog no longer marks plan-only models; an unsettled answer marks nothing.
         "kimi-k2.6": {"subscription": False},
         "mistral-large-3:675b": {},
         "open-model": {"subscription": False},
@@ -2919,7 +2876,7 @@ def test_an_ollama_cloud_fetch_marks_the_models_this_key_cannot_call(monkeypatch
     assert models["gone-model"]["eol"] is True and models["gone-model"]["eol_date"] == "2026-09-25"
     assert models["paid-model"]["requires_subscription"] is True
     assert "requires_subscription" not in models["kimi-k2.6"]
-    assert models["mistral-large-3:675b"]["requires_subscription"] is True
+    assert "requires_subscription" not in models["mistral-large-3:675b"]
 
     r = client.put("/api/settings/models", headers=headers, json={"providers": {"ollama-cloud": {
         "enabled_models": {"gone-model": True, "paid-model": True, "kimi-k2.6": True, "open-model": True},

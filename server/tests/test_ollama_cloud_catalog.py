@@ -6,16 +6,18 @@ HTTP 403 "this model requires a subscription" を返した。一覧から消す�
 日に戻す作業が要る。**選べるまま残すと、利用者は描こうとしてエラーで初めて知る。**
 
 この印は `eol` と同じ「選べない」だが理由が違うので、別の鍵にしてある。
+
+2026-12-05 から model_catalog.json はこの印・コメント・推奨度を書かない（モデルの詳細は
+調査の結果だけ）。有料プラン限定は各環境が鍵の確かめで付ける。ここは一覧の id と、
+保存済みの印が正規化で落ちないことだけを見る。
 """
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 from inku_server.model_settings import (
     PROVIDER_DEFINITIONS,
-    default_model_settings,
     normalize_model_settings,
 )
 from inku_server.verified_model_catalog import (
@@ -64,66 +66,6 @@ def test_the_measured_split_covers_the_whole_list() -> None:
     assert len(shipped) == 18
 
 
-def test_every_paid_model_is_marked_and_no_free_one_is() -> None:
-    models = _by_id()
-    marked = {model_id for model_id, model in models.items() if model.get("requires_subscription")}
-    assert marked == SUBSCRIPTION_ONLY
-
-
-def test_the_paid_models_say_why_in_both_languages() -> None:
-    """印だけでは読み手に理由が届かない。ツールチップの本文が唯一の説明。
-
-    7月は 403、2026-10-13 の Free プランの鍵では 402 が返った。どちらでも、返った番号と
-    有料プランが要ることを両方の言語で書く。
-    """
-    for model_id in SUBSCRIPTION_ONLY:
-        model = _by_id()[model_id]
-        assert re.search(r"40[23]", str(model["comment_ja"])), model_id
-        assert "有料プラン" in str(model["comment_ja"]), model_id
-        assert re.search(r"40[23]", str(model["comment_en"])), model_id
-        assert "paid plan" in str(model["comment_en"]).lower(), model_id
-
-
-def test_paid_models_carry_no_recommendation() -> None:
-    """叩けないものに推奨度は付けられない。SCORING-DESIGN §3-1 の「掲載しない」相当。"""
-    for model_id in SUBSCRIPTION_ONLY:
-        model = _by_id()[model_id]
-        assert model.get("recommendation_llm") is None, model_id
-        assert model.get("recommendation_level") is None, model_id
-
-
-def test_every_reachable_model_carries_a_measured_level() -> None:
-    """叩ける 7 本は全部測ってある。1 本でも欠ければ一覧に穴が空く。
-
-    測って描けなかったもの（2026-10-13 の nemotron-3-nano:30b、6 件中 5 件）は推奨度を
-    持たず、応答の無い用途を持つ。測っていないことと見分けられる。
-    """
-    for model_id in FREE_TIER_REACHABLE:
-        model = _by_id()[model_id]
-        level = model.get("recommendation_llm")
-        assert (isinstance(level, int) and 1 <= level <= 5) or model.get("unsupported_purposes"), (model_id, level)
-
-
-def test_nothing_reaches_five() -> None:
-    """SCORING-DESIGN の 5 は全成功かつ補正が下位 1/3。完走した 1 本は補正が重い側だった。
-
-    4 試行では共有基盤の当たり外れと実力を分けられない。5 は名乗らせない。
-    """
-    assert max(m.get("recommendation_llm") or 0 for m in VERIFIED_OLLAMA_CLOUD_MODELS) < 5
-
-
-def test_the_speed_numbers_are_dated() -> None:
-    """速度は時間帯とセットでしか意味を持たない。日付の無いラベルを置かない。
-
-    2026-10-13 からは計測の平均秒数を出し、画面が「参考値」と添える。ラベルが残るもの
-    （7月の計測のまま）は日付を持つ。
-    """
-    labelled = [model for model in VERIFIED_OLLAMA_CLOUD_MODELS if model.get("speed_label") not in (None, "未計測")]
-    assert labelled
-    for model in labelled:
-        assert re.search(r"\d{4}-\d{2}-\d{2}", str(model["speed_label"])), model["id"]
-
-
 def test_the_web_uses_the_api_instead_of_a_fallback_list() -> None:
     source = (Path(__file__).resolve().parents[2] / "web/src/lib/models.ts").read_text(encoding="utf-8")
     assert "PROVIDER_GROUPS" not in source
@@ -133,18 +75,6 @@ def test_the_web_uses_the_api_instead_of_a_fallback_list() -> None:
 def test_the_provider_hides_speed_outside_developer_mode() -> None:
     """1 台・1 時間帯で測った数字を全利用者への約束として出さない (2026-07-27 裁定)。"""
     assert _BY_ID["ollama-cloud"].get("speed_developer_only") is True
-
-
-def test_the_provider_definition_carries_the_flag_through() -> None:
-    """カタログに書いても provider 定義を通らなければ UI へ届かない。"""
-    models = {str(model["id"]): model for model in _BY_ID["ollama-cloud"]["models"]}
-    assert {m for m, v in models.items() if v.get("requires_subscription")} == SUBSCRIPTION_ONLY
-
-
-def test_the_default_settings_surface_the_flag() -> None:
-    provider = default_model_settings()["providers"]["ollama-cloud"]
-    marked = {str(m["id"]) for m in provider["models"] if m.get("requires_subscription")}
-    assert marked == SUBSCRIPTION_ONLY
 
 
 def test_a_stored_catalog_keeps_the_flag() -> None:
@@ -165,26 +95,3 @@ def test_a_stored_catalog_keeps_the_flag() -> None:
     models = {str(m["id"]): m for m in provider["models"]}
     assert models["glm-5.2"].get("requires_subscription") is True
     assert models["gemma4:31b"].get("requires_subscription") is None
-
-
-def test_a_bare_stored_entry_still_inherits_the_flag() -> None:
-    """取得ボタンが作り直した一覧 (id と label だけ) でも印は残る。
-
-    印は `metadata_keys` の貼り直しには乗っていない。乗せる必要が無いからで、
-    統合が `{**builtin, **stored}` と組み込みを土台にしており、保存済みが
-    この鍵を持たないかぎり組み込みの値がそのまま残る。**逆に、保存済みが
-    True を持ったまま組み込みから印が消えた場合は貼り直しでも直らない** —
-    その日は版を上げるのではなく、保存済みを migration で洗う必要がある。
-    """
-    stored = {
-        "model_catalog_version": "0.0.1",  # 現行と違えば貼り直しが走る
-        "providers": {
-            "ollama-cloud": {
-                "id": "ollama-cloud",
-                "models": [{"id": "glm-5.2", "label": "glm-5.2", "purposes": ["llm"]}],
-            }
-        },
-    }
-    provider = normalize_model_settings(stored)["providers"]["ollama-cloud"]
-    models = {str(m["id"]): m for m in provider["models"]}
-    assert models["glm-5.2"].get("requires_subscription") is True

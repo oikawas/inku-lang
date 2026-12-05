@@ -61,7 +61,7 @@ fn publication(profile: &Value, input_models: &Value, assessments: &Value) -> Va
         );
         let mut annotated_row = labelled(&Value::Object(shown), catalog());
         annotated_row["labels"] = json!(tags);
-        annotated_row["fold"] = tags.last().map_or(Value::Null, |tag| json!(tag));
+        annotated_row["fold"] = fold_of(&tags);
         annotated.push(annotated_row);
     }
     let enabled: Map<String, Value> = annotated

@@ -17,12 +17,15 @@ mod strip_label;
 const SOURCE: &str = include_str!("../data/model_catalog.json");
 const PROVIDERS: &str = include_str!("../data/provider-definitions.json");
 const RETIRED_PROVIDERS: &str = include_str!("../data/retired-providers.json");
-const STORED: [(&str, &str); 4] = [
-    ("legacy", "legacy"),
-    ("subscription", "requires_subscription"),
-    ("not_supported", "not_supported"),
-    ("eol", "eol"),
-];
+const STORED: [(&str, &str); 2] = [("subscription", "requires_subscription"), ("eol", "eol")];
+/// Only a provider's end of life folds a model away; the other labels are badges.
+fn fold_of(tags: &[String]) -> Value {
+    if tags.iter().any(|tag| tag == "eol") {
+        json!("eol")
+    } else {
+        Value::Null
+    }
+}
 const MEASUREMENTS: [&str; 14] = [
     "recommendation_llm",
     "recommendation_vision",
@@ -88,12 +91,16 @@ fn labels(model: &Value, source: &Value) -> Vec<String> {
         .iter()
         .filter_map(|(label, key)| (model.get(*key) == Some(&Value::Bool(true))).then_some(*label))
         .collect();
-    if !purposes(model)
-        .iter()
-        .any(|p| !contains(model.get("unsupported_purposes"), p))
-    {
-        names.insert("no_response");
-    }
+    // A row is measured when it holds at least one measured value; the labels
+    // come from the row alone, so the catalog does not write them.
+    let measured = MEASUREMENTS.iter().any(|key| {
+        model.get(*key).is_some_and(|value| {
+            !value.is_null()
+                && value.as_str() != Some("")
+                && !value.as_array().is_some_and(Vec::is_empty)
+        })
+    });
+    names.insert(if measured { "measured" } else { "unmeasured" });
     let table = array(source.get("labels"));
     table
         .iter()
@@ -201,7 +208,7 @@ fn labelled(model: &Value, source: &Value) -> Value {
         tiers.insert(p.to_owned(), Value::Object(tier_stages));
         sort_keys.insert(p.to_owned(), Value::Object(keys));
     }
-    object.insert("fold".into(), tags.last().map_or(Value::Null, |s| json!(s)));
+    object.insert("fold".into(), fold_of(&tags));
     object.insert("labels".into(), json!(tags));
     object.insert("selection".into(), json!({"unselectable": blocked,
         "unsupported": {"llm": contains(model.get("unsupported_purposes"), "llm"), "vision": contains(model.get("unsupported_purposes"), "vision")},
@@ -1504,10 +1511,7 @@ pub(crate) fn model_catalog_inside(request: &Value, input: &[u8]) -> Vec<u8> {
             json!({"problems": problems(request.get("catalog").unwrap_or(source), &provider_order(input))})
         }
         Some("fold") => {
-            let selected = array(source.get("labels"))
-                .iter()
-                .filter_map(|label| label["id"].as_str())
-                .rfind(|id| contains(request.get("labels"), id));
+            let selected = contains(request.get("labels"), "eol").then_some("eol");
             json!({"fold":selected})
         }
         Some("sort") => {
@@ -1814,7 +1818,7 @@ mod tests {
         let cases: Value =
             serde_json::from_str(include_str!("../data/model-catalog-cases.json")).unwrap();
         let source = catalog();
-        assert_eq!(array(cases.get("cases")).len(), 15);
+        assert_eq!(array(cases.get("cases")).len(), 12);
         for row in array(cases.get("cases")) {
             let model = internal(&row["model"]);
             let result = labelled(&model, source);

@@ -73,7 +73,7 @@ def test_a_model_answering_neither_purpose_is_published_once_a_purpose_is_chosen
     assert (_offered(published, "llm"), _offered(published, "vision")) == (True, False)
     shown = model_provider_catalog(published, include_disabled=False, purpose="llm")
     labels = next(group for group in shown if group["id"] == "gemini")["models"][0]["labels"]
-    assert labels == ["no_response"]
+    assert labels == ["measured"]
 
 
 def test_a_model_left_out_of_the_benchmark_is_not_supported_and_cannot_be_published():

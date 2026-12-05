@@ -58,45 +58,6 @@ def test_tags_name_the_quantization() -> None:
         assert re.search(r"-q\d", model_id), model_id
 
 
-def test_every_entry_carries_what_was_measured() -> None:
-    for model in VERIFIED_OLLAMA_LOCAL_MODELS:
-        assert model["purposes"] == ["llm"]
-        # speed_label is optional as of 2026-07-30: four entries had no per-case
-        # timing and were carrying the string "第二段階は未計測" in the field instead,
-        # which put a measurement status in a speed slot -- and one that disappears in
-        # the release view, since the field is developer-only. When the key is present
-        # it must be a timing; test_model_recommendation.py holds that end.
-        if "speed_label" in model:
-            assert str(model["speed_label"]).strip()
-        for key in ("comment_ja", "comment_en"):
-            comment = str(model[key])
-            assert comment.strip()
-            # Every number here came off one GPU-less machine, and a reader picking a
-            # model needs to know that before reading the timing.
-            assert ("機体" in comment) or ("machine" in comment)
-
-
-def test_the_end_to_end_level_stays_absent_and_the_stage_levels_stand_in() -> None:
-    # This test used to say "recommendation levels stay absent", because
-    # SCORING-DESIGN.md defines the 1-5 scale on success rate, schema violations and
-    # correction count over nine attempts against NIM, and this track measured none
-    # of those axes. That still holds for recommendation_llm and is why it is absent
-    # here.
-    #
-    # What changed on 2026-07-30 is that a rule for the axes this track *did* measure
-    # was written and adjudicated: Stage 1 from the Japanese and English n/6 that came
-    # back as usable DDL, Stage 2 from coverage over 28 sentences. It lives in
-    # web/scripts/model-recommendation-expectations.json under "rules", and the levels
-    # are asserted against it in test_model_recommendation.py. So the levels here are
-    # per stage, and the single end-to-end number is still the one nobody measured.
-    for model in VERIFIED_OLLAMA_LOCAL_MODELS:
-        assert "recommendation_llm" not in model
-        assert "recommendation_level" not in model
-        assert "recommendation_stage1" in model
-        assert "recommendation_vision" not in model
-        assert "recommendation_level" not in model
-
-
 def test_web_uses_the_api_instead_of_a_fallback_list() -> None:
     source = _WEB_MODELS_TS.read_text(encoding="utf-8")
     assert "PROVIDER_GROUPS" not in source
@@ -144,23 +105,6 @@ def _stored_with_stale_metadata(catalog_version: str) -> dict:
     return stored
 
 
-def test_version_bump_lays_measurements_back_over_a_bare_stored_list() -> None:
-    models = _ollama_models(normalize_model_settings(_stored("2.2.0")))
-    recommended = models[STAGE2_RECOMMENDED]
-    assert recommended["speed_label"] == "1 件 50〜576s"
-    assert "被覆 20/28" in str(recommended["comment_ja"])
-
-
-def test_version_bump_replaces_stale_metadata_the_stored_entry_carries() -> None:
-    # The bare-list case above passes on the merge order alone, since a stored entry
-    # with no metadata cannot overwrite anything. The overlay earns its place here:
-    # a stored entry that carries its own measurements from an older catalog.
-    models = _ollama_models(normalize_model_settings(_stored_with_stale_metadata("2.2.0")))
-    recommended = models[STAGE2_RECOMMENDED]
-    assert recommended["speed_label"] == "1 件 50〜576s"
-    assert "被覆 20/28" in str(recommended["comment_ja"])
-
-
 def test_unchanged_version_keeps_the_metadata_the_stored_entry_carries() -> None:
     models = _ollama_models(
         normalize_model_settings(_stored_with_stale_metadata(MODEL_CONFIG_VERSION)))
@@ -201,37 +145,6 @@ def test_nvidia_keeps_stored_metadata_while_the_version_holds() -> None:
     assert by_id["google/gemma-4-31b-it"]["speed_label"] == "この設置での実測"
 
 
-def test_nvidia_fills_a_bare_stored_entry_from_the_catalog() -> None:
-    # Without a bump the overlay does not run, so a stored entry that carries no
-    # metadata gets it from the builtin entry underneath it in the merge.
-    settings = normalize_model_settings({
-        "model_catalog_version": MODEL_CONFIG_VERSION,
-        "providers": {
-            "nvidia": {"active": True, "models": [{"id": "google/gemma-4-31b-it"}]},
-        },
-    })
-    by_id = {str(m["id"]): m for m in settings["providers"]["nvidia"]["models"]}
-    gemma = by_id["google/gemma-4-31b-it"]
-    assert gemma["purposes"] == ["vision"]
-    assert gemma["unsupported_purposes"] == ["llm"]
-    assert gemma["speed_vision_seconds"] == 224.5
-    assert "recommendation_llm" not in gemma
-    assert "504" in str(gemma["comment_ja"])
-    assert settings["providers"]["nvidia"]["enabled_models"][gemma["id"]] is True
-
-    # Missing purposes inherit the catalog; explicit stored choices still win
-    # while the catalog version holds, even when no selectable purpose remains.
-    for purposes in (["llm"], []):
-        stored = normalize_model_settings({
-            "model_catalog_version": MODEL_CONFIG_VERSION,
-            "providers": {"nvidia": {"models": [{"id": gemma["id"], "purposes": purposes}]}},
-        })
-        overridden = next(model for model in stored["providers"]["nvidia"]["models"] if model["id"] == gemma["id"])
-        assert overridden["purposes"] == []
-        assert overridden["unsupported_purposes"] == ["llm"]
-        assert stored["providers"]["nvidia"]["enabled_models"][gemma["id"]] is False
-
-
 def test_nvidia_still_keeps_builtin_models_the_stored_list_dropped() -> None:
     # Artworks name NVIDIA models, so an id missing from the stored list must not
     # vanish from the catalog -- that behaviour predates this change and stays.
@@ -264,62 +177,3 @@ def test_the_provider_is_listed_without_developer_mode() -> None:
     assert STAGE1_RECOMMENDED in ids
     assert STAGE2_RECOMMENDED in ids
     assert len(ids) == 10
-
-
-def test_a_release_shows_no_speed_for_local_ollama() -> None:
-    for model in _catalog_provider(include_developer=False)["models"]:
-        assert "speed_label" not in model, model["id"]
-        assert "speed_class" not in model, model["id"]
-        # What was measured about quality still shows; only the timing is withheld.
-        assert str(model["comment_ja"]).strip()
-
-
-def test_developer_mode_shows_the_measured_timings() -> None:
-    by_id = {str(m["id"]): m for m in _catalog_provider(include_developer=True)["models"]}
-    assert by_id[STAGE2_RECOMMENDED]["speed_label"] == "1 件 50〜576s"
-
-
-def test_the_cloud_hides_its_timings_too() -> None:
-    # This used to assert the opposite for ollama-cloud, on the grounds that the
-    # 2026-07-27 decision was about the local track only. The cause differs -- there
-    # the machine is nobody else's, here the queue is everybody's -- but the reason
-    # for withholding is the same: gemma4:31b's median over the same four cases moved
-    # 11s -> 105s -> 35s across three runs on 2026-07-29. A number that swings that
-    # far is not a promise to anyone.
-    release = {
-        str(provider["id"]): provider
-        for provider in model_provider_catalog(None, include_developer=False)
-    }
-    cloud = {str(m["id"]): m for m in release["ollama-cloud"]["models"]}
-    for model in cloud.values():
-        for key in ("speed_label", "speed_class", "speed_llm_seconds", "speed_vision_seconds"):
-            assert key not in model, (model["id"], key)
-        # Quality still shows; only the timing is withheld.
-        assert str(model["comment_ja"]).strip()
-
-    developer_cloud = {
-        str(m["id"]): m
-        for provider in model_provider_catalog(None, include_developer=True)
-        if str(provider["id"]) == "ollama-cloud"
-        for m in provider["models"]
-    }
-    # Since 2026-10-13 the measured mean, not the July label (model_catalog.json).
-    assert developer_cloud["nemotron-3-ultra"]["speed_llm_seconds"] == 24.6
-
-    # NVIDIA is `developer_only`, so a release hides the provider outright -- there is
-    # no release view of its labels to check.
-    assert "nvidia" not in release
-    developer = {
-        str(provider["id"]): provider
-        for provider in model_provider_catalog(None, include_developer=True)
-    }
-    nvidia = {str(m["id"]): m for m in developer["nvidia"]["models"]}
-    assert nvidia["poolside/laguna-xs-2.1"]["speed_llm_seconds"] == 147.4
-
-
-def test_hiding_speed_does_not_touch_what_is_stored() -> None:
-    # Developer mode changes what is shown, never what is saved. A release that
-    # stripped the stored copy would lose the numbers for good on the next save.
-    stored = normalize_model_settings(None)
-    by_id = {str(m["id"]): m for m in stored["providers"]["ollama"]["models"]}
-    assert by_id[STAGE2_RECOMMENDED]["speed_label"] == "1 件 50〜576s"

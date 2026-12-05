@@ -40,16 +40,6 @@ def test_provider_is_listed_and_separate_from_local_ollama() -> None:
     assert cloud["base_url_env"] != local["base_url_env"]
 
 
-def test_every_model_says_the_description_leaves_the_machine() -> None:
-    assert VERIFIED_OLLAMA_CLOUD_MODELS, "catalog is empty"
-    for model in VERIFIED_OLLAMA_CLOUD_MODELS:
-        assert "ollama.com" in str(model["comment_ja"])
-        assert "ollama.com" in str(model["comment_en"])
-        # ...and that it is not the local model wearing the same name.
-        assert "ローカル" in str(model["comment_ja"])
-        assert "local" in str(model["comment_en"]).lower()
-
-
 def test_catalog_reaches_the_settings_the_ui_reads() -> None:
     providers = default_model_settings()["providers"]
     assert "ollama-cloud" in providers
@@ -57,12 +47,9 @@ def test_catalog_reaches_the_settings_the_ui_reads() -> None:
     ids = {str(model["id"]) for model in models}
     assert "gemma4:31b" in ids
     assert len(ids) == len(VERIFIED_OLLAMA_CLOUD_MODELS)
-    # The tooltip reads these four; normalisation drops keys it does not know, so a
-    # renamed field would show as an em dash rather than fail anywhere. Since the
-    # 2026-10-13 measurement the speed is the measured mean, not a label.
-    measured = next(model for model in models if model["id"] == "gemma4:31b")
-    for key in ("purposes", "speed_llm_seconds", "comment_ja", "comment_en"):
-        assert key in measured
+    # The catalog of 2026-12-05 lists the model with its id, name and purposes only.
+    listed = next(model for model in models if model["id"] == "gemma4:31b")
+    assert "purposes" in listed
 
 
 def test_concurrency_is_capped_for_the_cloud_and_free_elsewhere() -> None:

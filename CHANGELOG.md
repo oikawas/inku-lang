@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- The model chooser cards (and the settings model picker) are now three rows: the name wraps normally instead of stacking one letter per line, the two star groups ("Fast & cheap" and "Drawing quality", each kept whole, wrapping together to the next line when they do not fit, with a smaller, muted name) sit under it, and the badges come last.
-
 - macOS and iPhone: a drawing's ChatGPT failure is always shown on its own run, and reaches the app-wide error text only when the registration is the same and its number is the one the drawing started with, or one higher because the drawing itself needed re-authentication (decided by the shared core). A failure left over from a registration that was switched during the drawing, or from before signing in again, no longer overwrites the app-wide error text.
 - macOS and iPhone: a work can now have a title, as on the Web. The Work tab shows a title line over the thesis (press it to edit one line: Enter or Save keeps it, Escape or Cancel leaves it, saving it empty removes it; a title is up to 100 characters on one line, and the iPhone opens the same line as a form). The library's thumbnail card shows the title above the description, and a lineage group is named by its representative's title. A refinement takes its parent's title, and a work pack keeps the title in both directions. Settings > draw defaults gains "Title new works automatically" (off by default; one more LLM request before a new work from a description is drawn). The local database moves to version 17 (a backup is made before the migration; existing works have no title).
 
@@ -954,6 +952,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.481 (2026-12-05 / Build 1557)
+
+- The model chooser cards (and the settings model picker) are now three rows: the name wraps normally instead of stacking one letter per line, the two star groups ("Fast & cheap" and "Drawing quality", each kept whole, wrapping together to the next line when they do not fit, with a smaller, muted name) sit under it, and the badges come last.
 
 ## v2.15.480 (2026-12-05 / Build 1556)
 

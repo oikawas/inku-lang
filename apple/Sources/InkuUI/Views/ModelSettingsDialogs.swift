@@ -415,8 +415,8 @@ struct ProviderModelsSheet: View {
         } else {
           VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 16) {
-                metadataField("オススメ度") {
-                    Picker(model.display.localized("オススメ度"), selection: recommendationBinding(item.id)) {
+                metadataField("速くて安い度") {
+                    Picker(model.display.localized("速くて安い度"), selection: recommendationBinding(item.id)) {
                         Text("—").tag(0)
                         ForEach([3, 2, 1], id: \.self) { tier in
                             Text(ModelGuidance.recommendationForTier(tier)).tag(tier)

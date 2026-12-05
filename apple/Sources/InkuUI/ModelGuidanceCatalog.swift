@@ -153,7 +153,7 @@ public struct ModelGuidance: Sendable {
     }
     public static func recommendationForTier(_ tier: Int?) -> String {
         let tier = tier ?? 0
-        guard tier > 0 else { return "—" }
+        guard tier > 0 else { return "N/A" }
         return String(repeating: "★", count: tier) + String(repeating: "☆", count: 3 - tier) + " (\(tier)/3)"
     }
 

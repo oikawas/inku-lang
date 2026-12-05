@@ -190,9 +190,9 @@ public struct ComparisonView: View {
         }.joined(separator: " / ")
         let comments = language == "en" ? [entry.commentEN, entry.commentJA] : [entry.commentJA, entry.commentEN]
         let recommendations = entry.recommendationStage1 != nil || entry.recommendationStage2 != nil
-            ? [(model.display.label("指示書を書く工程のオススメ度", "Recommendation for writing the instructions"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage1"))),
-               (model.display.label("補完のオススメ度", "Recommendation for completion"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage2")))]
-            : [("オススメ度", ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm")))]
+            ? [(model.display.label("指示書を書く工程の速くて安い度", "Fast & cheap for writing the instructions"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage1"))),
+               (model.display.label("補完の速くて安い度", "Fast & cheap for completion"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage2")))]
+            : [("速くて安い度", ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm")))]
         let rows = [("用途", purpose)] + recommendations
             + [("概算コスト", ModelMetadataPresentation.cost(entry, language: language)),
                ("速度", ModelMetadataPresentation.speed(entry, hidden: guidance?.speedHidden == true, language: language)),

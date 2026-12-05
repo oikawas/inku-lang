@@ -50,7 +50,7 @@ internal fun modelRecommendationStars(model: CatalogModel, purpose: String? = nu
     val p = purpose.takeIf { it == "llm" || it == "vision" } ?: "none"
     val s = stage.takeIf { it == "stage1" || it == "stage2" || it == "both" } ?: "none"
     val tier = model.selection.getJSONObject("tiers").getJSONObject(p).getInt(s)
-    return if (tier == 0) "—" else "★".repeat(tier) + "☆".repeat(3 - tier)
+    return if (tier == 0) "N/A" else "★".repeat(tier) + "☆".repeat(3 - tier)
 }
 
 /** Web `modelRecommendationLevel`: the stored 0-5 level that also orders the cards. */
@@ -136,7 +136,7 @@ internal fun ModelCatalogDetails(model: CatalogModel, strings: InkuStrings) {
 @Composable
 private fun ModelLabelText(label: app.inku.mobile.data.ModelCatalogLabel, strings: InkuStrings) {
     Text(label.name(strings.code == "en"), style = MaterialTheme.typography.labelSmall,
-        color = if (label.publishable && label.id != "no_response") MaterialTheme.colorScheme.onSurfaceVariant
+        color = if (label.publishable) MaterialTheme.colorScheme.onSurfaceVariant
             else MaterialTheme.colorScheme.error)
 }
 
@@ -310,7 +310,8 @@ internal fun ModelCatalogRows(
             }
         }
         rows(grouped[null].orEmpty())
-        catalog.labels.forEach { label ->
+        // Only the end of life folds; the other labels are badges on each row.
+        catalog.labels.filter { it.id == "eol" }.forEach { label ->
             val rows = grouped[label.id].orEmpty()
             item(key = "fold:${label.id}") {
                 TextButton(onClick = { expanded = if (label.id in expanded) expanded - label.id else expanded + label.id },

@@ -47,10 +47,10 @@ for (const c of EXPECTATIONS.display.cases) {
 	}
 }
 
-// ── an unmeasured stage is an em dash, never zero stars ───────────────────
+// ── an unmeasured stage is N/A, never zero stars ───────────────────
 {
 	const model = coreModel({ id: 'x', label: 'x', recommendation_stage1: 1 });
-	check('unmeasured stage renders as an em dash', modelRecommendation(model, 'llm', 'stage2'), '—');
+	check('unmeasured stage renders as N/A', modelRecommendation(model, 'llm', 'stage2'), 'N/A');
 	check('a measured 1 renders as one star', modelRecommendation(model, 'llm', 'stage1'), '★☆☆ (1/3)');
 }
 

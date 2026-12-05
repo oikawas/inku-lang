@@ -8,7 +8,7 @@ import InkuUI
     let data = try Data(contentsOf: casesURL)
     guard let fixture = try JSONSerialization.jsonObject(with: data) as? [String: Any],
           fixture["schema"] as? String == "inku.model-catalog-cases.v1",
-          let cases = fixture["cases"] as? [[String: Any]], cases.count == 15 else {
+          let cases = fixture["cases"] as? [[String: Any]], cases.count == 12 else {
         throw CheckFailure.message("Shared model catalog cases unavailable")
     }
     for item in cases {
@@ -71,8 +71,8 @@ import InkuUI
     }
     let emptyUnsupported = try ModelGuidanceCatalog.modelSettings(recordData: Data(#"{"unsupported_purposes":[]}"#.utf8))
     let nullMeasurement = try ModelGuidanceCatalog.modelSettings(recordData: Data(#"{"speed_llm_seconds":null}"#.utf8))
-    guard emptyUnsupported.resolvedLabels.isEmpty, nullMeasurement.resolvedLabels.isEmpty else {
-        throw CheckFailure.message("An empty or null measurement key became unmeasured")
+    guard emptyUnsupported.resolvedLabels.map(\.id) == ["unmeasured"], nullMeasurement.resolvedLabels.map(\.id) == ["unmeasured"] else {
+        throw CheckFailure.message("An empty or null measurement key became measured")
     }
 
     let endpoint = URL(string: "http://127.0.0.1:1/v1")!
@@ -82,7 +82,7 @@ import InkuUI
           let measuredPlanRecord = chatGPTRecords.first(where: { $0["recommendation_vision"] != nil }),
           let sourceCloud = sourceProviders["ollama-cloud"] as? [String: Any],
           let cloudRecords = sourceCloud["models"] as? [[String: Any]],
-          let paidRecord = cloudRecords.first(where: { ($0["labels"] as? [String])?.contains("subscription") == true }),
+          let paidRecord = cloudRecords.first,
           let paidID = paidRecord["id"] as? String else {
         throw CheckFailure.message("Canonical measured ChatGPT or subscription records unavailable")
     }
@@ -127,7 +127,7 @@ import InkuUI
         throw CheckFailure.message("Catalog inferred canonical metadata for a custom provider or wrong kind")
     }
     let old = try JSONDecoder().decode(ProviderModelSettings.self, from: Data(#"{"id":"old","label":"Saved","purposes":["llm"],"requiresSubscription":true}"#.utf8))
-    guard old.label == "Saved", old.modelFold == "subscription", !old.isSelectable,
+    guard old.label == "Saved", old.modelFold == nil, old.isSelectable, old.resolvedLabels.map(\.id).contains("subscription"),
           try JSONDecoder().decode(ProviderModelSettings.self, from: JSONEncoder().encode(reoffered)) == reoffered else {
         throw CheckFailure.message("Old settings compatibility or persistent access corrections failed")
     }
@@ -139,7 +139,7 @@ import InkuUI
     var draft = ProviderModelsDraft(models: [cleared, blocked, unsupported], enabled: [:])
     draft.setVisible(models: draft.models, enabled: true)
     guard !draft.isEnabled(modelID: cleared.id), !draft.isEnabled(modelID: blocked.id), draft.isEnabled(modelID: unsupported.id),
-          blocked.isSelectable, !blocked.isPublishable, blocked.resolvedLabels.map(\.id).contains("no_response") else {
+          blocked.isSelectable, !blocked.isPublishable, blocked.resolvedLabels.map(\.id).contains("measured") else {
         throw CheckFailure.message("Selecting everything published a model offered for no purpose")
     }
     draft.togglePurpose(modelID: cleared.id, purpose: "llm")
@@ -148,7 +148,7 @@ import InkuUI
     guard let chosenBlocked = draft.model(modelID: blocked.id), let chosenVision = draft.model(modelID: unsupported.id),
           draft.model(modelID: cleared.id)?.isSelectable == true,
           chosenBlocked.purposes == ["llm"], chosenBlocked.allowedUnsupportedPurposes == ["llm"], chosenBlocked.offers("llm"),
-          chosenBlocked.resolvedLabels.map(\.id).contains("no_response"), draft.isEnabled(modelID: blocked.id),
+          chosenBlocked.resolvedLabels.map(\.id).contains("measured"), draft.isEnabled(modelID: blocked.id),
           chosenVision.purposes == ["llm", "vision"], chosenVision.allowedUnsupportedPurposes == ["vision"],
           chosenVision.offers("vision"), chosenVision.isNotRecommended(for: "vision"), !chosenVision.isNotRecommended(for: "llm") else {
         throw CheckFailure.message("Purpose editing trapped a local empty model or refused a purpose measured without a response")
@@ -180,7 +180,7 @@ import InkuUI
     // The Web displays three tiers while retaining the measured five-step ordering.
     guard [1, 2, 3, 4, 5].map({ ModelGuidance.recommendationTier($0) }) == [1, 1, 2, 3, 3],
           ModelGuidance.recommendation(4) == "★★★ (3/3)",
-          ModelGuidance.recommendation(nil) == "—" else {
+          ModelGuidance.recommendation(nil) == "N/A" else {
         throw CheckFailure.message("Model recommendations diverged from the Web three-tier presentation")
     }
     let measured = ProviderModelSettings(id: "measured", purposes: ["llm"], unsupportedPurposes: ["vision"],

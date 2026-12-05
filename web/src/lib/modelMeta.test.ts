@@ -27,10 +27,10 @@ test('a purpose measured without a response is not recommended, and a model with
 	const drawsNothing = coreModel({ id: 'x', label: 'x', purposes: ['vision'] as ('llm' | 'vision')[], unsupported_purposes: ['llm'] as ('llm' | 'vision')[], labels: [], fold: null });
 	assert.equal(isModelUnselectable(drawsNothing), false);
 	assert.deepEqual([purposeUnsupported(drawsNothing, 'llm'), purposeUnsupported(drawsNothing, 'vision')], [true, false]);
-	// Chosen against the measurement (2026-10-26): publishable, its label still in the warning colour.
-	const answersNothing = coreModel({ id: 'x', label: 'x', purposes: ['llm'] as ('llm' | 'vision')[], unsupported_purposes: ['llm', 'vision'] as ('llm' | 'vision')[], labels: ['no_response'], fold: 'no_response' });
+	// Chosen against the measurement (2026-10-26): publishable; the row only holds a measurement, so it is a measured badge.
+	const answersNothing = coreModel({ id: 'x', label: 'x', purposes: ['llm'] as ('llm' | 'vision')[], unsupported_purposes: ['llm', 'vision'] as ('llm' | 'vision')[], labels: ['measured'], fold: null });
 	assert.equal(isModelUnselectable(answersNothing), false);
-	assert.deepEqual(modelStatusParts(answersNothing, true), [{ text: '計測で応答なし', blocking: true }]);
+	assert.deepEqual(modelStatusParts(answersNothing, true), [{ text: '計測済', blocking: false }]);
 	assert.equal(isModelUnselectable({ id: 'x', label: 'x', unsupported_purposes: ['llm', 'vision'] }), false);
 });
 
@@ -41,33 +41,34 @@ test('a model chosen for a purpose it did not answer is listed after those that 
 });
 
 test('the labels the Server worked out decide the fold and the publication, as the shared cases say', () => {
-	assert.deepEqual(modelFolds(), ['legacy', 'subscription', 'no_response', 'not_supported', 'eol']);
+	assert.deepEqual(modelFolds(), ['eol']);
 	for (const entry of cases.cases) {
 		const model = fixtures.cases[entry.name];
 		assert.deepEqual([modelFold(model), !isModelUnselectable(model)], [entry.fold, entry.publishable], entry.name);
 	}
-	assert.equal(cases.cases.length, 15);
+	assert.equal(cases.cases.length, 12);
 });
 
 test('a model shows every label it carries, and a fold is titled from the table', () => {
-	const retired = { id: 'x', label: 'x', labels: ['legacy', 'eol'], fold: 'eol', eol_date: '2026-10-13' };
-	assert.equal(modelStatusLabel(retired, true), '旧モデル · 提供終了 (2026-10-13)');
-	assert.equal(modelStatusLabel(retired, false), 'Older model · End of life (2026-10-13)');
+	const retired = { id: 'x', label: 'x', labels: ['subscription', 'eol'], fold: 'eol', eol_date: '2026-10-13' };
+	assert.equal(modelStatusLabel(retired, true), '有料プラン限定 · 提供終了 (2026-10-13)');
+	assert.equal(modelStatusLabel(retired, false), 'Paid plan only · End of life (2026-10-13)');
 	assert.equal(modelStatusLabel({ id: 'x', label: 'x', labels: [], fold: null }, true), null);
-	assert.equal(modelFoldTitle('legacy', 46, false), 'Older model (46)');
+	assert.equal(modelFoldTitle('eol', 46, false), 'End of life (46)');
 });
 
 test('each label keeps its own colour: only one that keeps the model from publication warns', () => {
-	const retired = { id: 'x', label: 'x', labels: ['legacy', 'eol'], fold: 'eol', eol_date: '2026-10-13' };
+	const retired = { id: 'x', label: 'x', labels: ['subscription', 'eol'], fold: 'eol', eol_date: '2026-10-13' };
 	assert.deepEqual(modelStatusParts(retired, true), [
-		{ text: '旧モデル', blocking: false },
+		{ text: '有料プラン限定', blocking: false },
 		{ text: '提供終了 (2026-10-13)', blocking: true }
 	]);
 	assert.deepEqual(modelStatusParts({ id: 'x', label: 'x', labels: [], fold: null }, true), []);
 });
 
 test('the server selection decides whether the model can be chosen', () => {
-	assert.equal(isModelUnselectable(coreModel({ id: 'paid', label: 'x', requires_subscription: true })), true);
+	// Paid plan only is a badge since 2026-12-05; only the end of life blocks.
+	assert.equal(isModelUnselectable(coreModel({ id: 'paid', label: 'x', requires_subscription: true })), false);
 	assert.equal(isModelUnselectable(coreModel({ id: 'free', label: 'x' })), false);
 	assert.equal(modelFold({ id: 'paid', label: 'x', requires_subscription: true }), null);
 });

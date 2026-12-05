@@ -103,7 +103,7 @@ public struct ProviderModelsDraft: Sendable, Equatable {
 
     /// An author can restore a locally cleared purpose without publishing a blocked model.
     public static func canEditPurposes(_ model: ProviderModelSettings) -> Bool {
-        model.resolvedLabels.allSatisfy { $0.publishable || ($0.id == "no_response" && !model.labels.contains("no_response")) }
+        model.resolvedLabels.allSatisfy { $0.publishable }
     }
 
     public mutating func setVisible(models visible: [ProviderModelSettings], enabled value: Bool) {

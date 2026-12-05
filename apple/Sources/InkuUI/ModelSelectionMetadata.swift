@@ -17,12 +17,12 @@ struct RegisteredModelMetadataView: View {
                 ModelPurposeBadgesView(entry: entry, language: display.preferences.language)
             }
             if purpose == "vision" {
-                row("オススメ度", ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "vision")))
+                row("速くて安い度", ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "vision")))
             } else if entry.recommendationStage1 != nil || entry.recommendationStage2 != nil {
-                row(display.label("指示書を書く工程のオススメ度", "Recommendation for writing the instructions"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage1")))
-                row(display.label("補完のオススメ度", "Recommendation for completion"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage2")))
+                row(display.label("指示書を書く工程の速くて安い度", "Fast & cheap for writing the instructions"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage1")))
+                row(display.label("補完の速くて安い度", "Fast & cheap for completion"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage2")))
             } else {
-                row("オススメ度", ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm")))
+                row("速くて安い度", ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm")))
             }
             let guidance = ModelGuidanceCatalog.bundled?.guidance(for: provider.id + ":" + entry.id, providers: [provider])
             row(display.preferences.language == "en" ? "Est. cost" : "概算コスト",

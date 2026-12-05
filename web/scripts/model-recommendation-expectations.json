@@ -1,7 +1,6 @@
 {
   "note": [
     "Recommendation levels, asserted by both languages from this one file.",
-    "server/tests/test_model_recommendation.py checks the shipped catalog carries these values;",
     "web/scripts/model-recommendation-check.mjs checks modelMeta.ts hands them back.",
     "Two tables that agree today would drift; one table cannot.",
     "",
@@ -10,7 +9,7 @@
     "adding these keys migrated nothing. Local Ollama models were measured per stage and the two",
     "stages disagree, which is why the keys exist at all.",
     "",
-    "'absent' means not measured for that stage. It is not a zero: the picker shows an em dash,",
+    "'absent' means not measured for that stage. It is not a zero: the picker shows N/A,",
     "and 1 is reserved for 'measured and poor'."
   ],
   "rules": {
@@ -35,18 +34,6 @@
       "Speed is not an axis (adjudicated 2026-07-27, narrowed 2026-07-29 to developer mode only)."
     ]
   },
-  "ollama": [
-    { "id": "gemma4:31b-it-q4_K_M", "stage1": 5, "stage2": 4, "why": "best of anything measured in both languages / coverage 64%, taken under the pre-Build-748 conditions" },
-    { "id": "qwen3.5:4b-q4_K_M", "stage1": 5, "stage2": 2, "why": "6/6 both languages, zero English violations / coverage 32%" },
-    { "id": "qwen3.5:27b-q4_K_M", "stage1": 4, "stage2": 2, "why": "6/6 both languages, violations unrecorded / coverage 36%" },
-    { "id": "ministral-3:8b-instruct-2512-q4_K_M", "stage1": 3, "stage2": 5, "why": "writes coordinates outright in English / coverage 71%, no failures" },
-    { "id": "gemma4:e4b-it-q4_K_M", "stage1": 3, "stage2": 4, "why": "five explanatory sentences in English / coverage 64%" },
-    { "id": "gemma4:12b-it-q4_K_M", "stage1": 3, "stage2": 3, "why": "Japanese particles break / coverage 50%" },
-    { "id": "qwen3.5:9b-q4_K_M", "stage1": 3, "stage2": 2, "why": "four explanatory sentences in English / coverage 29%" },
-    { "id": "granite4.1:8b-q4_K_M", "stage1": 1, "stage2": null, "why": "four of six Japanese attempts failed / Stage 2 not measured" },
-    { "id": "qwen3.5:2b-q4_K_M", "stage1": 1, "stage2": null, "why": "three of six Japanese attempts failed / Stage 2 not measured" },
-    { "id": "qwen3.5:0.8b-q8_0", "stage1": 1, "stage2": null, "why": "three of six Japanese attempts failed / Stage 2 not measured" }
-  ],
   "display": {
     "note": [
       "Read by the node check only; the server has no path that renders a level.",
@@ -80,7 +67,7 @@
       },
       {
         "model": { "recommendation_stage1": 1 },
-        "split": { "stage1": "★☆☆ (1/3)", "stage2": "—" },
+        "split": { "stage1": "★☆☆ (1/3)", "stage2": "N/A" },
         "why": "an unmeasured stage stays an em dash inside the split"
       },
       { "model": { "recommendation_llm": 4 }, "split": null, "why": "measured end to end: one row" },

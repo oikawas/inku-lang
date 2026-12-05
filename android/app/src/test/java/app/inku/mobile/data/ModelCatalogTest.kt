@@ -15,7 +15,7 @@ class ModelCatalogTest {
 
     @Test fun sharedCasesHaveTheSameLabelsFoldAndPublishability() {
         val cases = JSONObject(File(System.getProperty("inku.modelCatalogCases")).readText()).getJSONArray("cases")
-        assertEquals(15, cases.length())
+        assertEquals(12, cases.length())
         for (index in 0 until cases.length()) {
             val case = cases.getJSONObject(index)
             val actual = catalog.classify(case.getJSONObject("model"))
@@ -44,7 +44,7 @@ class ModelCatalogTest {
             val case = cases.getJSONObject(index)
             val model = catalog.classify(JSONObject().put("id", "tier").put("label", "tier").put("recommendation_llm", case.getDouble("level")))
             val tier = case.getInt("tier")
-            assertEquals("level ${case.get("level")}", if (tier == 0) "—" else "★".repeat(tier) + "☆".repeat(3 - tier),
+            assertEquals("level ${case.get("level")}", if (tier == 0) "N/A" else "★".repeat(tier) + "☆".repeat(3 - tier),
                 app.inku.mobile.ui.modelRecommendationStars(model, "llm"))
         }
     }
@@ -66,8 +66,9 @@ class ModelCatalogTest {
         providers.keys().forEach { id -> assertEquals(providers.getJSONObject(id).getJSONArray("defaults").strings(), catalog.defaults(id)) }
         val chat = catalog.resolve("chatgpt", "chatgpt:gpt-6.1-sol")
         assertSame("unchanged observations use the cached core answer", chat, catalog.resolve("chatgpt", chat.id))
-        assertEquals(30.4, chat.record.getDouble("speed_llm_seconds"), 0.0)
-        assertEquals(3, chat.record.getInt("recommendation_vision"))
+        // The catalog of 2026-12-05 lists this row by name only: it is unmeasured and carries no figures.
+        assertEquals(listOf("unmeasured"), chat.labels.map { it.id })
+        assertFalse(chat.record.has("speed_llm_seconds"))
         val retired = catalog.resolve("chatgpt", chat.id, offered = emptySet())
         assertNotSame("changed observations have their own answer", chat, retired)
         assertSame("repeated observations reuse their answer", retired, catalog.resolve("chatgpt", chat.id, offered = emptySet()))
@@ -75,15 +76,20 @@ class ModelCatalogTest {
         assertFalse(retired.publishable)
         assertTrue(catalog.resolve("chatgpt", chat.id, offered = setOf(chat.id)).publishable)
         val id = "kimi-k2.7-code"
-        assertEquals("subscription", catalog.resolve("ollama-cloud", id).fold)
+        // Paid plan only is a badge from the account probe: it does not fold the model or block it.
+        assertNull(catalog.resolve("ollama-cloud", id).fold)
         assertTrue(catalog.resolve("ollama-cloud", id, accessible = true).publishable)
-        assertEquals("subscription", catalog.resolve("ollama-cloud", id, accessible = false).fold)
-        assertEquals(catalog.resolve("ollama-cloud", id).record.getString("comment_ja"), catalog.resolve("ollama-cloud", id, accessible = true).record.getString("comment_ja"))
+        val paid = catalog.resolve("ollama-cloud", id, accessible = false)
+        assertNull(paid.fold)
+        assertTrue(paid.labels.any { it.id == "subscription" })
+        assertTrue(paid.publishable)
+        val measured = catalog.resolve("openai", "gpt-6.2-sol")
+        assertEquals(listOf("measured"), measured.labels.map { it.id })
+        assertEquals(79.0, measured.record.getDouble("speed_llm_seconds"), 0.0)
+        assertEquals(4, measured.record.getInt("recommendation_llm"))
         val staticEol = "mistralai/mistral-nemotron"
-        assertEquals("eol", catalog.resolve("nvidia", staticEol).fold)
-        assertTrue(catalog.resolve("nvidia", staticEol, offered = setOf(staticEol)).publishable)
+        assertNull(catalog.resolve("nvidia", staticEol).fold)
+        assertEquals("eol", catalog.resolve("nvidia", staticEol, offered = emptySet()).fold)
         assertEquals(before, source.toString())
-        assertEquals("subscription", catalog.resolve("ollama-cloud", id).fold)
-        assertEquals("eol", catalog.resolve("nvidia", staticEol).fold)
     }
 }

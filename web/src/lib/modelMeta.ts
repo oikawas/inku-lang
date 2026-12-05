@@ -65,7 +65,7 @@ export function modelRecommendationStars(
 	stage?: ModelStage
 ): string {
 	const tier = modelRecommendationTier(model, purpose, stage);
-	return tier > 0 ? `${'★'.repeat(tier)}${'☆'.repeat(3 - tier)}` : '—';
+	return tier > 0 ? `${'★'.repeat(tier)}${'☆'.repeat(3 - tier)}` : 'N/A';
 }
 
 export function modelRecommendation(
@@ -74,7 +74,7 @@ export function modelRecommendation(
 	stage?: ModelStage
 ): string {
 	const tier = modelRecommendationTier(model, purpose, stage);
-	return tier > 0 ? `${modelRecommendationStars(model, purpose, stage)} (${tier}/3)` : '—';
+	return tier > 0 ? `${modelRecommendationStars(model, purpose, stage)} (${tier}/3)` : 'N/A';
 }
 
 // The Server returns a core-generated key for each purpose and stage.
@@ -134,15 +134,13 @@ export function isModelUnselectable(model: ModelOption): boolean {
 
 // Every label of the model, in the table's order, each with whether it keeps the model
 // from publication: a row paints those in the warning colour and leaves the others
-// (older model, not measured) muted. The end of life carries its date. No response
-// when measured can be published since 2026-10-26, as not recommended, and keeps
-// the warning colour.
+// (paid plan only, measured, unmeasured) muted as badges. The end of life carries its date.
 export type ModelStatusPart = { text: string; blocking: boolean };
 
 export function modelStatusParts(model: ModelOption, isJapanese: boolean): ModelStatusPart[] {
 	return (model.labels ?? []).map((id) => ({
 		text: id === 'eol' && model.eol_date ? `${labelText(id, isJapanese)} (${model.eol_date})` : labelText(id, isJapanese),
-		blocking: id === 'no_response' || labelTable.find((entry) => entry.id === id)?.publishable === false
+		blocking: labelTable.find((entry) => entry.id === id)?.publishable === false
 	}));
 }
 
@@ -151,12 +149,12 @@ export function modelStatusLabel(model: ModelOption, isJapanese: boolean): strin
 	return parts.length === 0 ? null : parts.map((part) => part.text).join(' · ');
 }
 
-// Model administration files each model into the fold of its last label, below the
-// list and closed at first; a model with no label stays in the list.
+// Model administration files a retired model into the end-of-life fold, below the
+// list and closed at first; every other label is a badge, so any other model stays in the list.
 export type ModelFold = string;
 
 export function modelFolds(): ModelFold[] {
-	return labelTable.map((label) => label.id);
+	return labelTable.map((label) => label.id).filter((id) => id === 'eol');
 }
 
 export function modelFold(model: ModelOption): ModelFold | null {

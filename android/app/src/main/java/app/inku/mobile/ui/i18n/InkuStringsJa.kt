@@ -55,7 +55,7 @@ object InkuStringsJa : InkuStrings {
     override val colorArrangementEditAction = "色の配置を変える"
     override val modelFailed = "描画失敗"
     override val refinementNoneToGenerate = "推敲の要素・指示書・Visionモデルを確認してください。"
-    override val modelRecommendation = "推奨度"
+    override val modelRecommendation = "速くて安い度"
     override val modelInstructionsStage = "指示書を書く工程"
     override val modelCompletionStage = "補完"
     override val modelAverageSeconds = "平均秒数"

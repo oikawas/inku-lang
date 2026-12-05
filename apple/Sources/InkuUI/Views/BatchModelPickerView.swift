@@ -256,12 +256,12 @@ struct BatchModelPickerView: View {
     }
 
     private func recommendationRows(_ entry: ProviderModelSettings) -> [(String, String)] {
-        if selectedPurpose == "vision" { return [("オススメ度", ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "vision")))] }
+        if selectedPurpose == "vision" { return [("速くて安い度", ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "vision")))] }
         if entry.recommendationStage1 != nil || entry.recommendationStage2 != nil {
-            return [(model.display.label("指示書を書く工程のオススメ度", "Recommendation for writing the instructions"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage1"))),
-                    (model.display.label("補完のオススメ度", "Recommendation for completion"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage2")))]
+            return [(model.display.label("指示書を書く工程の速くて安い度", "Fast & cheap for writing the instructions"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage1"))),
+                    (model.display.label("補完の速くて安い度", "Fast & cheap for completion"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage2")))]
         }
-        return [("オススメ度", ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm")))]
+        return [("速くて安い度", ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm")))]
     }
 
     private func purposes(_ entry: ProviderModelSettings) -> String {

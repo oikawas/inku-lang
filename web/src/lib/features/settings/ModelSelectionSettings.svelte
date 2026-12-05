@@ -97,8 +97,10 @@
 								>
 									<div class="model-button-heading">
 										<strong>{model.id}</strong>
-										<span class="model-recommendation" aria-label={`${t().settingsModelRecommendationFields[recommendationPurpose === 'vision' ? 'recommendation_vision' : 'recommendation_llm']} ${modelRecommendation(model, recommendationPurpose, recommendationStage)}`}>{t().settingsModelFastCheapName} {modelRecommendationStars(model, recommendationPurpose, recommendationStage)}</span>
-										{#if recommendationPurpose !== 'vision'}<span class="model-recommendation model-drawing" aria-label={`${t().settingsModelRecommendationFields.drawing_quality_llm} ${modelDrawingStars(model)}`}>{t().settingsModelRecommendationFields.drawing_quality_llm} {modelDrawingStars(model)}</span>{/if}
+									</div>
+									<div class="model-stars">
+										<span class="model-recommendation" aria-label={`${t().settingsModelRecommendationFields[recommendationPurpose === 'vision' ? 'recommendation_vision' : 'recommendation_llm']} ${modelRecommendation(model, recommendationPurpose, recommendationStage)}`}><i class="star-name">{t().settingsModelFastCheapName}</i> {modelRecommendationStars(model, recommendationPurpose, recommendationStage)}</span>
+										{#if recommendationPurpose !== 'vision'}<span class="model-recommendation model-drawing" aria-label={`${t().settingsModelRecommendationFields.drawing_quality_llm} ${modelDrawingStars(model)}`}><i class="star-name">{t().settingsModelRecommendationFields.drawing_quality_llm}</i> {modelDrawingStars(model)}</span>{/if}
 									</div>
 									{#if purposeUnsupported(model, recommendationPurpose)}<span class="not-recommended-note">{t().modelNotRecommended}</span>{/if}
 									<ModelStatusBadges {model} {isJapanese} />

@@ -96,8 +96,10 @@
 						<button type="button" class:selected={selected?.group.id === group.id && selected?.model.id === model.id} class:eol={model.eol} class:unselectable={isModelUnselectable(model)} class:not-recommended={purposeUnsupported(model, purpose)} disabled={isModelUnselectable(model)} onclick={() => choose(group.id, model.id)}>
 							<div class="model-button-heading">
 								<strong>{model.id}</strong>
-								<span class="model-recommendation" aria-label={`${t().settingsModelRecommendationFields[purpose === 'vision' ? 'recommendation_vision' : 'recommendation_llm']} ${modelRecommendation(model, purpose)}`}>{t().settingsModelFastCheapName} {modelRecommendationStars(model, purpose)}</span>
-								{#if purpose !== 'vision'}<span class="model-recommendation model-drawing" aria-label={`${t().settingsModelRecommendationFields.drawing_quality_llm} ${modelDrawingStars(model)}`}>{t().settingsModelRecommendationFields.drawing_quality_llm} {modelDrawingStars(model)}</span>{/if}
+							</div>
+							<div class="model-stars">
+								<span class="model-recommendation" aria-label={`${t().settingsModelRecommendationFields[purpose === 'vision' ? 'recommendation_vision' : 'recommendation_llm']} ${modelRecommendation(model, purpose)}`}><i class="star-name">{t().settingsModelFastCheapName}</i> {modelRecommendationStars(model, purpose)}</span>
+								{#if purpose !== 'vision'}<span class="model-recommendation model-drawing" aria-label={`${t().settingsModelRecommendationFields.drawing_quality_llm} ${modelDrawingStars(model)}`}><i class="star-name">{t().settingsModelRecommendationFields.drawing_quality_llm}</i> {modelDrawingStars(model)}</span>{/if}
 							</div>
 							{#if purposeUnsupported(model, purpose)}<small class="not-recommended-note">{t().modelNotRecommended}</small>{/if}
 							<ModelStatusBadges {model} {isJapanese} />{#if model.notes}<small>{model.notes}</small>{/if}
@@ -148,9 +150,12 @@
 	.model-grid > button.not-recommended:hover { border: 2px solid var(--danger); }
 	.model-grid > button.not-recommended.selected { box-shadow: inset 0 0 0 1px var(--danger); }
 	.model-grid > button > small.not-recommended-note { color: var(--danger); font-weight: 600; }
-	.model-button-heading { display: flex; align-items: baseline; gap: 8px; width: 100%; min-width: 0; }
-	.model-button-heading strong { flex: 1 1 auto; min-width: 0; font-size: var(--ui-font-size-12); font-weight: 500; overflow-wrap: anywhere; }
+	/* A card is three rows (2026-12-06): the name, the two star groups, the badges. */
+	.model-button-heading { display: block; width: 100%; min-width: 0; }
+	.model-button-heading strong { display: block; min-width: 0; font-size: var(--ui-font-size-12); font-weight: 500; overflow-wrap: break-word; word-break: normal; }
+	.model-stars { display: flex; flex-wrap: wrap; gap: 2px 10px; min-width: 0; }
 	.model-recommendation { flex: 0 0 auto; font-size: var(--ui-font-size-11); white-space: nowrap; }
+	.star-name { color: var(--fg3); font-size: var(--ui-font-size-10); font-style: normal; }
 	.model-grid > button > small { color: var(--fg3); font-size: var(--ui-font-size-10); }
 	@media (max-width: 640px) { .picker-dialog { inset: 4vh 3vw; } .model-grid { grid-template-columns: 1fr; } }
 </style>

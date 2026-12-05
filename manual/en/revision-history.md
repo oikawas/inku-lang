@@ -2,6 +2,14 @@
 
 This file records revisions to user and operations documents under `manual/`. See `SPEC.ja.md` for the detailed product change history.
 
+## 2026-12-05 — Model labels and assessments replaced
+
+Following the replacement of model labels and assessments (Builds 1556 to 1558), the paragraphs of [Server Configuration](server-configuration.md) on published-model selection, assessment editing, a member's `Model selection` and Sign in with ChatGPT assessments, and the description of the drawing-model buttons in [Creating Images](image-creation.md), were rewritten.
+
+- There are three labels: `Measured`, `Unmeasured` and `End of life`. The descriptions of `Older model`, `Paid plan only`, `No response when measured` and `Not supported` were removed. Only `End of life` is folded away, and it cannot be chosen. `Measured` and `Unmeasured` are badges only.
+- Assessments are rewritten as two kinds of stars, `Fast & cheap` and `Drawing quality` (three tiers; `N/A` for a model without measurements). The values come from the surveys of 12-02 and 12-05.
+- An Ollama Cloud fetch calls `/api/show` only and labels a model `End of life` on HTTP 410. Sign in with ChatGPT assessments use the values of the OpenAI API model of the same ID.
+
 ## 2026-11-28 — Catching up with recent features and checking the CLI reference
 
 - The index (README) now bases the Web screen descriptions on v2.15.410 (Web Build 1486).

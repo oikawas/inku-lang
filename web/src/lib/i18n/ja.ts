@@ -388,7 +388,6 @@ export const ja: LangPack = {
 	modelSelectButton: 'モデル選択',
 	modelPickerEmpty: '選べるモデルがありません。管理者が 設定 → モデル設定 で公開すると選べます。',
 	modelPickerNotInList: '一覧にない',
-	modelNotRecommended: '推奨しません（計測で応答なし）',
 	modelButton: 'モデル',
 	colorCatalogButton: '色カタログ',
 	replayFromDdlButton: '↺ 指示書から描画',

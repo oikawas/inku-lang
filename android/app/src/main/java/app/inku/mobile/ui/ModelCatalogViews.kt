@@ -78,23 +78,13 @@ internal fun modelRecommendationLevel(model: CatalogModel, purpose: String? = nu
 private val purposeCache = ConcurrentHashMap<String, List<String>>()
 
 /**
- * Web `purposeUnsupported`: the benchmark found the model does not answer this
- * purpose. It can be chosen, but the system does not recommend it: every
- * control that chooses it is framed in red (the author, 2026-10-26).
- */
-internal fun purposeUnsupported(model: CatalogModel, purpose: String): Boolean =
-    model.selection.getJSONObject("unsupported").optBoolean(purpose, false)
-
-/**
  * The purposes a published model serves, as Server normalises them: the ones
  * the author [ticked] in the model picker, or the catalog's when none were.
- * The catalog's leave out any purpose the model was measured not to answer;
- * a tick keeps it, as Server's `allowed_unsupported_purposes` (2026-10-26).
  * A catalog row with neither purpose and nothing measured serves LLM.
  */
 internal fun modelPurposes(model: CatalogModel, ticked: List<String>? = null): List<String> {
     val record = JSONObject(model.record.toString())
-    if (ticked != null) record.put("purposes", JSONArray(ticked)).put("allowed_unsupported_purposes", JSONArray(ticked))
+    if (ticked != null) record.put("purposes", JSONArray(ticked))
     return purposeCache.computeIfAbsent(record.toString()) {
         val normalized = catalogRequest("normalize_models", JSONObject().put("models", JSONArray().put(record))).getJSONArray("models")
         // An explicit empty selection is a host preference, not missing catalog metadata.
@@ -209,36 +199,29 @@ private fun ModelCatalogFigures(model: CatalogModel, strings: InkuStrings) {
  * Web's `model-purpose-controls`: LLM and Vision pressed or not for one model.
  * A pressed one is filled and ticked, an unpressed one only outlined, so the
  * two cannot be mistaken at a glance (the author, 2026-10-26: Material's tinted
- * FilterChip was hard to read). A purpose it was measured not to answer is
- * framed in red as not recommended; no note explains it (2026-11-12, as Web
- * dropped the toggle's tooltip). Where [lockUnsupported] (a
- * ChatGPT plan model, whose purposes are each person's own) it still cannot be
- * pressed.
+ * FilterChip was hard to read).
  */
 @Composable
 internal fun ModelPurposeToggles(model: CatalogModel, ticked: List<String>, enabled: Boolean, strings: InkuStrings,
-                                 lockUnsupported: Boolean = false, modifier: Modifier = Modifier, onToggle: (String) -> Unit) {
+                                 modifier: Modifier = Modifier, onToggle: (String) -> Unit) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
         listOf("llm" to "LLM", "vision" to "Vision").forEach { (purpose, label) ->
-            PurposeToggle(label, pressed = purpose in ticked, notRecommended = purposeUnsupported(model, purpose) && !lockUnsupported,
-                enabled = enabled && !(lockUnsupported && purposeUnsupported(model, purpose)),
+            PurposeToggle(label, pressed = purpose in ticked, enabled = enabled,
                 modifier = Modifier.testTag("CatalogPurpose:${model.id}:$purpose")) { onToggle(purpose) }
         }
     }
 }
 
 @Composable
-private fun PurposeToggle(label: String, pressed: Boolean, notRecommended: Boolean, enabled: Boolean,
+private fun PurposeToggle(label: String, pressed: Boolean, enabled: Boolean,
                           modifier: Modifier = Modifier, onToggle: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val accent = if (notRecommended) scheme.error else scheme.primary
+    val accent = scheme.primary
     Surface(
         shape = RoundedCornerShape(Dimens.radiusPill),
         color = if (pressed) accent else Color.Transparent,
-        contentColor = if (pressed) (if (notRecommended) scheme.onError else scheme.onPrimary)
-            else if (notRecommended) scheme.error else scheme.onSurfaceVariant,
-        border = BorderStroke(if (notRecommended) Dimens.notRecommendedFrame else Dimens.hairline,
-            if (notRecommended) scheme.error else if (pressed) accent else scheme.outline),
+        contentColor = if (pressed) scheme.onPrimary else scheme.onSurfaceVariant,
+        border = BorderStroke(Dimens.hairline, if (pressed) accent else scheme.outline),
         modifier = modifier.heightIn(min = Dimens.controlSizeSmall).alpha(if (enabled) 1f else 0.4f)
             .toggleable(value = pressed, enabled = enabled, role = Role.Checkbox, onValueChange = { onToggle() }),
     ) {
@@ -320,8 +303,6 @@ internal fun ModelCatalogRows(
     /** The purposes ticked per model (Server's model picker); null leaves the toggles out. */
     purposes: Map<String, List<String>>? = null,
     onTogglePurpose: ((String, String) -> Unit)? = null,
-    /** A ChatGPT plan connection: a purpose measured without a response cannot be pressed. */
-    lockUnsupportedPurposes: Boolean = false,
 ) {
     var expanded by remember(catalog) { mutableStateOf(emptySet<String>()) }
     // Web folds each model's details away; they open one model at a time here too.
@@ -343,7 +324,7 @@ internal fun ModelCatalogRows(
                     onToggleDetails = { detailsOpen = if (model.id in detailsOpen) detailsOpen - model.id else detailsOpen + model.id },
                     toggles = if (withToggles) { rowModifier ->
                         ModelPurposeToggles(model, purposes!![model.id].orEmpty(), enabled = offered, strings = strings,
-                            lockUnsupported = lockUnsupportedPurposes, modifier = rowModifier) { purpose -> onTogglePurpose!!(model.id, purpose) }
+                            modifier = rowModifier) { purpose -> onTogglePurpose!!(model.id, purpose) }
                     } else null,
                 )
             }

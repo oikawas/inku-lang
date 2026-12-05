@@ -41,11 +41,7 @@ public struct ModelGuidanceCatalog: Decodable, Sendable {
         guard let source = knownProvider(providerID, kind: kind)?.models.first(where: { $0.id == model.id })?.settings else { return model }
         var result = source
         result.label = model.label
-        // A purpose measured without a response stays only when it was chosen for the model (2026-10-26).
-        let allowed = (model.allowedUnsupportedPurposes ?? []).filter(source.isNotRecommended(for:))
-        result.purposes = model.purposes.filter { !source.isNotRecommended(for: $0) || allowed.contains($0) }
-        let kept = allowed.filter(result.purposes.contains)
-        result.allowedUnsupportedPurposes = kept.isEmpty ? nil : kept
+        result.purposes = model.purposes
         result.eol = model.eol
         result.eolDate = model.eol == false ? nil : model.eolDate ?? source.eolDate
         return result
@@ -108,7 +104,6 @@ public struct ModelGuidance: Sendable {
     public let endOfLifeDate: String?
     public let resolvedLabels: [ModelCatalogLabelDefinition]
     public let modelFold: String?
-    public let unsupportedPurposes: [String]?
     public let speedLLMSeconds: Double?
     public let speedVisionSeconds: Double?
     public let costUSDLLM: Double?
@@ -123,7 +118,6 @@ public struct ModelGuidance: Sendable {
         self.speedHidden = speedHidden; self.japaneseComment = model.commentJA; self.englishComment = model.commentEN
         self.resolvedLabels = model.resolvedLabels; self.modelFold = model.modelFold
         self.endOfLife = model.resolvedLabels.contains { $0.id == "eol" }; self.endOfLifeDate = model.eolDate
-        self.unsupportedPurposes = model.unsupportedPurposes
         self.speedLLMSeconds = model.speedLLMSeconds; self.speedVisionSeconds = model.speedVisionSeconds
         self.costUSDLLM = model.costUSDLLM; self.costUSDVision = model.costUSDVision
         self.hasEvaluation = model.hasCatalogMeasurement
@@ -192,7 +186,6 @@ private struct GuidanceModel: Decodable, Sendable {
     let commentJA: String?
     let commentEN: String?
     let eolDate: String?
-    let unsupportedPurposes: [String]?
     let speedLLMSeconds: Double?
     let speedVisionSeconds: Double?
     let costUSDLLM: Double?
@@ -200,12 +193,12 @@ private struct GuidanceModel: Decodable, Sendable {
     let measurementPresent: Bool
 
     var settings: ProviderModelSettings {
-        .init(id: id, label: label, purposes: (purposes ?? ["llm"]).filter { !(unsupportedPurposes ?? []).contains($0) },
+        .init(id: id, label: label, purposes: purposes ?? ["llm"],
               recommendationLevel: recommendationLevel, recommendationLLM: recommendationLLM,
               recommendationVision: recommendationVision, recommendationStage1: recommendationStage1,
               recommendationStage2: recommendationStage2, speedClass: speedClass, speedLabel: speedLabel,
               commentJA: commentJA, commentEN: commentEN, eol: eol, eolDate: eolDate,
-              labels: labels, unsupportedPurposes: unsupportedPurposes,
+              labels: labels,
               speedLLMSeconds: speedLLMSeconds, speedVisionSeconds: speedVisionSeconds,
               costUSDLLM: costUSDLLM, costUSDVision: costUSDVision, drawingQualityLLM: drawingQualityLLM,
               catalogMeasurementPresent: measurementPresent)
@@ -231,7 +224,6 @@ private struct GuidanceModel: Decodable, Sendable {
         commentJA = try values.decodeIfPresent(String.self, forKey: .commentJA)
         commentEN = try values.decodeIfPresent(String.self, forKey: .commentEN)
         eolDate = try values.decodeIfPresent(String.self, forKey: .eolDate)
-        unsupportedPurposes = try values.decodeIfPresent([String].self, forKey: .unsupportedPurposes)
         speedLLMSeconds = try values.decodeIfPresent(Double.self, forKey: .speedLLMSeconds)
         speedVisionSeconds = try values.decodeIfPresent(Double.self, forKey: .speedVisionSeconds)
         costUSDLLM = try values.decodeIfPresent(Double.self, forKey: .costUSDLLM)
@@ -239,7 +231,7 @@ private struct GuidanceModel: Decodable, Sendable {
         drawingQualityLLM = try values.decodeIfPresent(Int.self, forKey: .drawingQualityLLM)
         measurementPresent = [CodingKeys.recommendationLLM, .recommendationVision, .recommendationStage1,
                               .recommendationStage2, .recommendationLevel, .speedLabel, .speedClass,
-                              .commentJA, .commentEN, .unsupportedPurposes, .speedLLMSeconds, .speedVisionSeconds,
+                              .commentJA, .commentEN, .speedLLMSeconds, .speedVisionSeconds,
                               .costUSDLLM, .costUSDVision, .drawingQualityLLM].contains { values.contains($0) }
     }
 
@@ -250,7 +242,7 @@ private struct GuidanceModel: Decodable, Sendable {
         case recommendationStage1 = "recommendation_stage1", recommendationStage2 = "recommendation_stage2"
         case recommendationLevel = "recommendation_level", speedLabel = "speed_label", speedClass = "speed_class"
         case commentJA = "comment_ja", commentEN = "comment_en", eolDate = "eol_date"
-        case unsupportedPurposes = "unsupported_purposes", speedLLMSeconds = "speed_llm_seconds", speedVisionSeconds = "speed_vision_seconds"
+        case speedLLMSeconds = "speed_llm_seconds", speedVisionSeconds = "speed_vision_seconds"
         case costUSDLLM = "cost_usd_llm", costUSDVision = "cost_usd_vision"
     }
 }

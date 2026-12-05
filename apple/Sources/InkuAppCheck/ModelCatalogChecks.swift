@@ -42,11 +42,11 @@ import InkuUI
     for item in selectionCases {
         guard let record = item["model"] as? [String: Any], let purpose = item["purpose"] as? String,
               let stage = item["stage"] as? String, let level = item["level"] as? Int,
-              let unselectable = item["unselectable"] as? Bool, let unsupported = item["unsupported"] as? Bool else {
+              let unselectable = item["unselectable"] as? Bool else {
             throw CheckFailure.message("Shared model selection case malformed")
         }
         let model = try ModelGuidanceCatalog.modelSettings(recordData: JSONSerialization.data(withJSONObject: record))
-        guard !model.isSelectable == unselectable, model.isNotRecommended(for: purpose) == unsupported,
+        guard !model.isSelectable == unselectable,
               (model.catalogLevel(purpose: purpose, stage: stage) ?? 0) == level else {
             throw CheckFailure.message("Model selection disagrees: \(item["name"] as? String ?? "unnamed")")
         }
@@ -83,6 +83,13 @@ import InkuUI
     let nullMeasurement = try ModelGuidanceCatalog.modelSettings(recordData: Data(#"{"speed_llm_seconds":null}"#.utf8))
     guard emptyUnsupported.resolvedLabels.map(\.id) == ["unmeasured"], nullMeasurement.resolvedLabels.map(\.id) == ["unmeasured"] else {
         throw CheckFailure.message("An empty or null measurement key became measured")
+    }
+    // A stored unsupported_purposes is dropped (2026-12-05): the purposes alone decide.
+    let storedUnsupported = try ModelGuidanceCatalog.modelSettings(
+        recordData: Data(#"{"purposes":["llm","vision"],"unsupported_purposes":["vision"]}"#.utf8))
+    guard storedUnsupported.purposes == ["llm", "vision"], storedUnsupported.offers("vision"),
+          storedUnsupported.resolvedLabels.map(\.id) == ["unmeasured"] else {
+        throw CheckFailure.message("A stored unsupported_purposes still decided the purposes")
     }
 
     let endpoint = URL(string: "http://127.0.0.1:1/v1")!
@@ -138,51 +145,41 @@ import InkuUI
           try JSONDecoder().decode(ProviderModelSettings.self, from: JSONEncoder().encode(reoffered)) == reoffered else {
         throw CheckFailure.message("Old settings compatibility or persistent access corrections failed")
     }
-    // Clearing the last local purpose must not trap its editor. A purpose measured without a response can be
-    // chosen, as not recommended, and is kept as chosen (the author, 2026-10-26).
+    // Clearing the last local purpose must not trap its editor.
     let cleared = ProviderModelSettings(id: "local", purposes: [])
-    let blocked = ProviderModelSettings(id: "blocked", purposes: [], unsupportedPurposes: ["llm", "vision"])
-    let unsupported = ProviderModelSettings(id: "unsupported", purposes: ["llm"], unsupportedPurposes: ["vision"])
-    var draft = ProviderModelsDraft(models: [cleared, blocked, unsupported], enabled: [:])
+    let plain = ProviderModelSettings(id: "plain", purposes: ["llm"])
+    var draft = ProviderModelsDraft(models: [cleared, plain], enabled: [:])
     draft.setVisible(models: draft.models, enabled: true)
-    guard !draft.isEnabled(modelID: cleared.id), !draft.isEnabled(modelID: blocked.id), draft.isEnabled(modelID: unsupported.id),
-          blocked.isSelectable, !blocked.isPublishable, blocked.resolvedLabels.map(\.id).contains("measured") else {
+    guard !draft.isEnabled(modelID: cleared.id), draft.isEnabled(modelID: plain.id), cleared.isSelectable, !cleared.isPublishable else {
         throw CheckFailure.message("Selecting everything published a model offered for no purpose")
     }
     draft.togglePurpose(modelID: cleared.id, purpose: "llm")
-    draft.togglePurpose(modelID: blocked.id, purpose: "llm")
-    draft.togglePurpose(modelID: unsupported.id, purpose: "vision")
-    guard let chosenBlocked = draft.model(modelID: blocked.id), let chosenVision = draft.model(modelID: unsupported.id),
-          draft.model(modelID: cleared.id)?.isSelectable == true,
-          chosenBlocked.purposes == ["llm"], chosenBlocked.allowedUnsupportedPurposes == ["llm"], chosenBlocked.offers("llm"),
-          chosenBlocked.resolvedLabels.map(\.id).contains("measured"), draft.isEnabled(modelID: blocked.id),
-          chosenVision.purposes == ["llm", "vision"], chosenVision.allowedUnsupportedPurposes == ["vision"],
-          chosenVision.offers("vision"), chosenVision.isNotRecommended(for: "vision"), !chosenVision.isNotRecommended(for: "llm") else {
-        throw CheckFailure.message("Purpose editing trapped a local empty model or refused a purpose measured without a response")
+    draft.togglePurpose(modelID: plain.id, purpose: "vision")
+    guard let chosenCleared = draft.model(modelID: cleared.id), let chosenPlain = draft.model(modelID: plain.id),
+          chosenCleared.purposes == ["llm"], chosenCleared.offers("llm"), draft.isEnabled(modelID: cleared.id),
+          chosenPlain.purposes == ["llm", "vision"], chosenPlain.offers("vision") else {
+        throw CheckFailure.message("Purpose editing trapped a local empty model or refused a purpose")
     }
-    draft.togglePurpose(modelID: unsupported.id, purpose: "vision")
-    guard draft.model(modelID: unsupported.id)?.allowedUnsupportedPurposes == nil else {
-        throw CheckFailure.message("Clearing a chosen unrecommended purpose left it allowed")
+    draft.togglePurpose(modelID: plain.id, purpose: "vision")
+    guard draft.model(modelID: plain.id)?.purposes == ["llm"] else {
+        throw CheckFailure.message("Clearing a chosen purpose left it chosen")
     }
-    // Shared normalization keeps an unsupported purpose only when explicitly allowed.
-    let openAI = ProviderSettings(id: "openai", kind: .openAICompatible, baseURL: endpoint)
-    var chosen = ProviderModelSettings(id: "gpt-4", purposes: ["llm", "vision"], unsupportedPurposes: ["vision"])
-    let defaultRows = try ProviderCoreSettings.call("normalize_models", ["models": [chosen.coreCatalogRecord]])["models"] as? [[String: Any]] ?? []
-    guard let defaultRow = defaultRows.first else { throw CheckFailure.message("Missing normalized model") }
-    let catalogDefault = try ProviderCoreSettings.model(defaultRow)
-    chosen.allowedUnsupportedPurposes = ["vision"]
-    let keptRows = try ProviderCoreSettings.call("normalize_models", ["models": [chosen.coreCatalogRecord]])["models"] as? [[String: Any]] ?? []
-    guard let keptRow = keptRows.first else { throw CheckFailure.message("Missing normalized allowed model") }
+    // Shared normalization drops a stored unsupported_purposes and keeps the purposes as written.
+    let chosen = ProviderModelSettings(id: "gpt-4", purposes: ["llm", "vision"])
+    var storedRecord = chosen.coreCatalogRecord
+    storedRecord["unsupported_purposes"] = ["vision"]
+    storedRecord["allowed_unsupported_purposes"] = ["vision"]
+    let keptRows = try ProviderCoreSettings.call("normalize_models", ["models": [storedRecord]])["models"] as? [[String: Any]] ?? []
+    guard let keptRow = keptRows.first else { throw CheckFailure.message("Missing normalized model") }
     let kept = try ProviderCoreSettings.model(keptRow)
     let keptProvider = ProviderSettings(id: "openai", kind: .openAICompatible, baseURL: endpoint, models: [kept])
-    guard catalogDefault.purposes == ["llm"], catalogDefault.allowedUnsupportedPurposes == nil,
-          kept.purposes == ["llm", "vision"], kept.allowedUnsupportedPurposes == ["vision"], kept.isNotRecommended(for: "vision"),
+    guard keptRow["unsupported_purposes"] == nil, keptRow["allowed_unsupported_purposes"] == nil,
+          kept.purposes == ["llm", "vision"],
           catalog.applyingCatalog(to: kept, providerID: "openai", kind: .openAICompatible) == kept,
           SettingsModel.registeredModels(for: keptProvider, purpose: "vision").map(\.id) == ["gpt-4"],
           SettingsModel.isRegisteredModelAvailable("openai:gpt-4", purpose: "vision", settings: HostSettings(providers: [keptProvider]), facts: .init(keys: ["openai": true])),
-          SettingsModel.registeredModels(for: openAI, purpose: "vision").allSatisfy({ !$0.isNotRecommended(for: "vision") }),
           try JSONDecoder().decode(ProviderModelSettings.self, from: JSONEncoder().encode(kept)) == kept else {
-        throw CheckFailure.message("A purpose chosen against the measurement was lost, or the catalog's defaults chose one")
+        throw CheckFailure.message("A stored unsupported_purposes was kept, or the purposes were changed by normalization")
     }
     // The Web displays three tiers while retaining the measured five-step ordering.
     guard [1, 2, 3, 4, 5].map({ ModelGuidance.recommendationTier($0) }) == [1, 1, 2, 3, 3],
@@ -190,7 +187,7 @@ import InkuUI
           ModelGuidance.recommendation(nil) == "N/A" else {
         throw CheckFailure.message("Model recommendations diverged from the Web three-tier presentation")
     }
-    let measured = ProviderModelSettings(id: "measured", purposes: ["llm"], unsupportedPurposes: ["vision"],
+    let measured = ProviderModelSettings(id: "measured", purposes: ["llm"],
         speedLLMSeconds: 12.34, costUSDLLM: 0, costUSDVision: 0.00001)
     guard ModelMetadataPresentation.speed(measured, language: "ja") == "LLM 平均 12.3秒（参考値）",
           ModelMetadataPresentation.speed(measured, language: "en") == "LLM mean 12.3 s (reference)",
@@ -200,12 +197,6 @@ import InkuUI
           ModelMetadataPresentation.supports(measured, purpose: "llm"),
           !ModelMetadataPresentation.supports(measured, purpose: "vision") else {
         throw CheckFailure.message("Model metadata lost purpose availability, free cost, missing values or mean/reference units")
-    }
-    let inconsistent = ProviderModelSettings(id: "blocked-purpose", purposes: ["llm"], unsupportedPurposes: ["llm"])
-    let inconsistentProvider = ProviderSettings(id: "custom", baseURL: endpoint, models: [inconsistent])
-    guard SettingsModel.registeredModels(for: inconsistentProvider, purpose: "llm").isEmpty,
-          !SettingsModel.isBatchModelAvailable("custom:blocked-purpose", settings: HostSettings(providers: [inconsistentProvider])) else {
-        throw CheckFailure.message("A purpose explicitly marked unsupported was offered for a new request")
     }
     let noRegisteredModels = ProviderSettings(id: "anthropic", kind: .anthropic, baseURL: endpoint, models: [])
     let historicalNaming = ModelNaming(providers: [noRegisteredModels])

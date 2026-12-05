@@ -47,7 +47,7 @@ struct RegisteredModelMetadataView: View {
 /// The catalog reports availability per purpose; missing measurements remain absent.
 public enum ModelMetadataPresentation {
     public static func supports(_ entry: ProviderModelSettings, purpose: String) -> Bool {
-        entry.purposes.contains(purpose) && !(entry.unsupportedPurposes ?? []).contains(purpose)
+        entry.purposes.contains(purpose)
     }
 
     public static func speed(_ entry: ProviderModelSettings, hidden: Bool = false, language: String) -> String {

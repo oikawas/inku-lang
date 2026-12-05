@@ -7,13 +7,6 @@ import type { ModelLabel, ModelOption } from './models';
 
 export type ModelPurpose = 'llm' | 'vision';
 
-// A purpose the benchmark found the model does not answer (no drawing, or no
-// Vision answer). It can be chosen, but the system does not recommend it: every
-// control that chooses it is framed in red (the author, 2026-10-26).
-export function purposeUnsupported(model: ModelOption, purpose: ModelPurpose): boolean {
-	return model.selection?.unsupported[purpose] ?? false;
-}
-
 // Which stage is choosing the model. 'both' assigns one model to both stages.
 export type ModelStage = 'stage1' | 'stage2' | 'both';
 

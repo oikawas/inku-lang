@@ -188,10 +188,8 @@ struct ChatGPTModelsSheet: View {
 
     private func purposeButton(_ label: String, purpose: String, item: ProviderModelSettings) -> some View {
         let on = purposes(of: item.id).contains(purpose)
-        let locked = draft?.row(item.id)?.lockedPurposes.contains(purpose) ?? true
-        // A ChatGPT purpose measured without a response is disabled; its tooltip is gone with the model choice's floats
-        // (author 2026-11-12, Web `noResponseTitle` removed). VoiceOver still reads the reason.
-        let note = display.preferences.language == "en" ? "Not selectable: no response when measured" : "計測で応答が無かったため選べません"
+        // A model the sign-in answer does not list cannot be pressed.
+        let locked = draft?.row(item.id) == nil
         return Button(label) { draft?.togglePurpose(item.id, purpose: purpose) }
             .buttonStyle(.plain)
             .disabled(locked)
@@ -202,7 +200,6 @@ struct ChatGPTModelsSheet: View {
             .overlay(Capsule().stroke(on ? Color.accentColor.opacity(0.4) : Color.secondary.opacity(0.2)))
             .accessibilityLabel(item.id + " " + label)
             .accessibilityValue(display.localized(on ? "選択中" : "未選択"))
-            .accessibilityHint(locked ? note : "")
     }
 
     private var footer: some View {

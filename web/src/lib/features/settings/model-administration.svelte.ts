@@ -92,7 +92,7 @@ export type ChatGPTDraftEdit =
 	| { kind: 'select_all'; ids: string[]; selected: boolean };
 export type ChatGPTDraft = {
 	draft: { selected: Record<string, boolean>; purposes: Record<string, ('llm' | 'vision')[]> };
-	rows: { id: string; selected: boolean; can_toggle: boolean; purposes: ('llm' | 'vision')[]; locked_purposes: ('llm' | 'vision')[] }[];
+	rows: { id: string; selected: boolean; can_toggle: boolean; purposes: ('llm' | 'vision')[] }[];
 	dirty: boolean;
 	can_refresh: boolean;
 	can_save: boolean;

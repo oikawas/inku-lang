@@ -390,7 +390,6 @@ export const en: LangPack = {
 	modelSelectButton: 'Model selection',
 	modelPickerEmpty: 'No models to choose from. An administrator can make models visible in Settings → Models.',
 	modelPickerNotInList: 'Not in the list',
-	modelNotRecommended: 'Not recommended (no response when measured)',
 	modelButton: 'Model',
 	colorCatalogButton: 'Color catalog',
 	replayFromDdlButton: '↺ draw from instructions',

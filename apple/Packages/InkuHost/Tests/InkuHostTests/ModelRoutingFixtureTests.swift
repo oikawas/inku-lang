@@ -43,7 +43,7 @@ final class ModelRoutingFixtureTests: XCTestCase {
         let value = try JSONSerialization.jsonObject(with: Data(contentsOf: root.appendingPathComponent("core/crates/inku-pipeline/data/model-routing-cases.json")))
         let fixture = try XCTUnwrap(value as? [String: Any]), base = try XCTUnwrap(fixture["base"] as? [String: Any])
         let rows = try XCTUnwrap(fixture["cases"] as? [[String: Any]])
-        XCTAssertEqual(rows.count, 67)
+        XCTAssertEqual(rows.count, 64)
         for row in rows {
             let request = merged(base, try XCTUnwrap(row["request"] as? [String: Any]))
             let actual = try ProviderCoreSettings.call(try XCTUnwrap(request["action"] as? String), request)
@@ -68,14 +68,6 @@ final class ModelRoutingFixtureTests: XCTestCase {
         let rows = try XCTUnwrap(groups["custom"]?["models"] as? [[String: Any]])
         XCTAssertEqual(rows.first?["id"] as? String, "example")
         XCTAssertEqual(rows.first?["available"] as? Bool, true)
-    }
-
-    func testUnsupportedPurposeIsNotOffered() throws {
-        let provider = ProviderSettings(id: "custom", baseURL: URL(string: "http://127.0.0.1:1/v1")!,
-            models: [.init(id: "blocked-purpose", purposes: ["llm"], unsupportedPurposes: ["llm"])])
-        let selection = ModelSelection(stage1Model: "custom:blocked-purpose", stage2Model: "custom:blocked-purpose")
-        let target = try ProviderModelReference.target("custom:blocked-purpose", providers: [provider], models: selection, keys: ["custom": true])
-        XCTAssertEqual(target["offered"] as? Bool, false, "\(target)")
     }
 
     func testPlanDefaultsAndChangedSession() throws {

@@ -582,7 +582,6 @@ object InkuStringsJa : InkuStrings {
     override val modelSettings = "モデル設定"
     override val modelSelection = "モデル選択"
     override val modelPickerNotInList = "一覧にない"
-    override val modelNotRecommended = "推奨しません（計測で応答なし）"
     override val modelDetails = "モデル詳細"
     override val connectionSettings = "接続設定"
     override val modelPublishedCount: (Int) -> String = { count -> "$count モデルを公開中" }

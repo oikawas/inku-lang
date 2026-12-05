@@ -167,7 +167,6 @@ struct BatchModelPickerView: View {
     private func modelCard(_ entry: ProviderModelSettings, provider: ProviderSettings) -> some View {
         let reference = provider.id + ":" + entry.id
         let selected = reference == selectedReference
-        let unrecommended = entry.isNotRecommended(for: selectedPurpose)
         let readiness = Self.cardReadiness(entry: entry, provider: provider, purpose: selectedPurpose,
                                            settings: settings, facts: model.routingFacts, display: model.display)
         return Button {
@@ -182,11 +181,6 @@ struct BatchModelPickerView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                     if selected { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
-                }
-                if unrecommended {
-                    Text(model.display.webCopy("modelNotRecommended", Self.notRecommended(language: model.display.preferences.language)))
-                        .inkuFont(11, weight: .semibold).foregroundStyle(Color.red)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if let reason = readiness.reason {
                     Text(reason).inkuFont(11).foregroundStyle(.secondary)
@@ -207,8 +201,8 @@ struct BatchModelPickerView: View {
             .overlay {
                 // Published for a purpose it did not answer when measured: choosable, framed in red (2026-10-26).
                 RoundedRectangle(cornerRadius: 8)
-                    .stroke(unrecommended ? Color.red : selected ? Color.accentColor : Color.primary.opacity(0.18),
-                            lineWidth: selected || unrecommended ? 2 : 1)
+                    .stroke(selected ? Color.accentColor : Color.primary.opacity(0.18),
+                            lineWidth: selected ? 2 : 1)
             }
             .contentShape(RoundedRectangle(cornerRadius: 8))
         }
@@ -284,17 +278,11 @@ struct BatchModelPickerView: View {
         return candidates.compactMap { $0 }.first { !$0.isEmpty } ?? "—"
     }
 
-    /// web/src/lib/i18n modelNotRecommended (2026-10-26).
-    static func notRecommended(language: String) -> String {
-        language == "en" ? "Not recommended (no response when measured)" : "推奨しません（計測で応答なし）"
-    }
-
     private func metadataText(_ entry: ProviderModelSettings, provider: ProviderSettings) -> String {
         let rows = [("用途", purposes(entry))] + recommendationRows(entry)
             + [("概算コスト", ModelMetadataPresentation.cost(entry, language: model.display.preferences.language)),
                ("速度", speed(entry, provider: provider)), ("評価コメント", comment(entry))]
-        let warning = entry.isNotRecommended(for: selectedPurpose) ? [Self.notRecommended(language: model.display.preferences.language)] : []
-        return (warning + entry.resolvedLabels.map { $0.name(language: model.display.preferences.language) }
+        return (entry.resolvedLabels.map { $0.name(language: model.display.preferences.language) }
                 + rows.map { model.display.localized($0.0) + ": " + $0.1 }).joined(separator: ". ")
     }
 }

@@ -554,7 +554,6 @@ export interface LangPack {
 	modelSelectButton: string;
 	modelPickerEmpty: string;
 	modelPickerNotInList: string;
-	modelNotRecommended: string;
 	modelButton: string;
 	colorCatalogButton: string;
 	clearInputBtn: string;

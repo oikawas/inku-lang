@@ -4,7 +4,7 @@
 	import { missingApiKey } from '$lib/model-readiness';
 	import { pickerSelection, providerGroupLabel, type ModelOption, type Provider, type ProviderGroup } from '$lib/models';
 	import ModelStatusBadges from '$lib/components/ModelStatusBadges.svelte';
-	import { modelDrawingStars, modelRecommendation, modelRecommendationStars, modelStatusLabel, modelStatusParts, isModelUnselectable, purposeUnsupported, sortModels, type ModelPurpose } from '$lib/modelMeta';
+	import { modelDrawingStars, modelRecommendation, modelRecommendationStars, modelStatusLabel, modelStatusParts, isModelUnselectable, sortModels, type ModelPurpose } from '$lib/modelMeta';
 
 	type Props = {
 		label: string;
@@ -93,7 +93,7 @@
 			{#each configuredGroups as group (group.id)}
 				<section><h3>{providerGroupLabel(group, t().code)}{#if missingApiKey(group)} · {t().settingsModelApiKeyUnset}{/if}</h3><div class="model-grid">
 					{#each sortModels(group.models, purpose) as model (model.id)}
-						<button type="button" class:selected={selected?.group.id === group.id && selected?.model.id === model.id} class:eol={model.eol} class:unselectable={isModelUnselectable(model)} class:not-recommended={purposeUnsupported(model, purpose)} disabled={isModelUnselectable(model)} onclick={() => choose(group.id, model.id)}>
+						<button type="button" class:selected={selected?.group.id === group.id && selected?.model.id === model.id} class:eol={model.eol} class:unselectable={isModelUnselectable(model)} disabled={isModelUnselectable(model)} onclick={() => choose(group.id, model.id)}>
 							<div class="model-button-heading">
 								<strong>{model.id}</strong>
 							</div>
@@ -101,7 +101,6 @@
 								<span class="model-recommendation" aria-label={`${t().settingsModelRecommendationFields[purpose === 'vision' ? 'recommendation_vision' : 'recommendation_llm']} ${modelRecommendation(model, purpose)}`}><i class="star-name">{t().settingsModelFastCheapName}</i> {modelRecommendationStars(model, purpose)}</span>
 								{#if purpose !== 'vision'}<span class="model-recommendation model-drawing" aria-label={`${t().settingsModelRecommendationFields.drawing_quality_llm} ${modelDrawingStars(model)}`}><i class="star-name">{t().settingsModelRecommendationFields.drawing_quality_llm}</i> {modelDrawingStars(model)}</span>{/if}
 							</div>
-							{#if purposeUnsupported(model, purpose)}<small class="not-recommended-note">{t().modelNotRecommended}</small>{/if}
 							<ModelStatusBadges {model} {isJapanese} />{#if model.notes}<small>{model.notes}</small>{/if}
 						</button>
 					{/each}
@@ -146,10 +145,6 @@
 	.model-grid > button.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-light); color: var(--fg); }
 	/* Published for a purpose it did not answer when measured: choosable, framed in
 	   red as not recommended (the author, 2026-10-26). */
-	.model-grid > button.not-recommended,
-	.model-grid > button.not-recommended:hover { border: 2px solid var(--danger); }
-	.model-grid > button.not-recommended.selected { box-shadow: inset 0 0 0 1px var(--danger); }
-	.model-grid > button > small.not-recommended-note { color: var(--danger); font-weight: 600; }
 	/* A card is three rows (2026-12-06): the name, the two star groups, the badges. */
 	.model-button-heading { display: block; width: 100%; min-width: 0; }
 	.model-button-heading strong { display: block; min-width: 0; font-size: var(--ui-font-size-12); font-weight: 500; overflow-wrap: break-word; word-break: normal; }

@@ -2,7 +2,6 @@ package app.inku.mobile.data
 
 import java.io.File
 import app.inku.mobile.ui.modelRecommendationLevel
-import app.inku.mobile.ui.purposeUnsupported
 import app.inku.mobile.ui.isModelUnselectable
 import app.inku.mobile.ui.sortModels
 import org.json.JSONArray
@@ -34,7 +33,6 @@ class ModelCatalogTest {
             val model = catalog.classify(case.getJSONObject("model"))
             val purpose = case.getString("purpose")
             assertEquals(case.getString("name"), case.getBoolean("unselectable"), isModelUnselectable(model))
-            assertEquals(case.getString("name"), case.getBoolean("unsupported"), purposeUnsupported(model, purpose))
             assertEquals(case.getString("name"), case.getDouble("level"), modelRecommendationLevel(model, purpose, case.getString("stage")), 0.0)
         }
     }

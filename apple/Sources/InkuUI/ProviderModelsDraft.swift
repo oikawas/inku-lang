@@ -83,8 +83,6 @@ public struct ProviderModelsDraft: Sendable, Equatable {
         enabled[modelID] = value
     }
 
-    /// A purpose measured without a response can be chosen too, as not recommended (the author, 2026-10-26);
-    /// the model keeps it in `allowedUnsupportedPurposes`, as the Server does.
     public mutating func togglePurpose(modelID: String, purpose: String) {
         guard ["llm", "vision"].contains(purpose),
               let index = models.firstIndex(where: { $0.id == modelID }),
@@ -96,8 +94,6 @@ public struct ProviderModelsDraft: Sendable, Equatable {
         } else {
             models[index].purposes.append(purpose)
         }
-        let allowed = models[index].purposes.filter(models[index].isNotRecommended(for:))
-        models[index].allowedUnsupportedPurposes = allowed.isEmpty ? nil : allowed
         enabled[modelID] = !models[index].purposes.isEmpty
     }
 

@@ -3,7 +3,7 @@
 	import { t } from '$lib/i18n/index.svelte';
 	import { missingApiKey } from '$lib/model-readiness';
 	import ModelStatusBadges from '$lib/components/ModelStatusBadges.svelte';
-	import { modelDrawingStars, modelRecommendation, modelRecommendationStars, modelStatusLabel, modelStatusParts, isModelUnselectable, purposeUnsupported, sortModels, type ModelPurpose, type ModelStage } from '$lib/modelMeta';
+	import { modelDrawingStars, modelRecommendation, modelRecommendationStars, modelStatusLabel, modelStatusParts, isModelUnselectable, sortModels, type ModelPurpose, type ModelStage } from '$lib/modelMeta';
 	import { providerGroupLabel, type Provider, type ProviderGroup } from '$lib/models';
 	import './model-selection-settings.css';
 
@@ -90,7 +90,6 @@
 									class:selected={modelSelected(provider.id, model.id)}
 									class:eol={model.eol}
 									class:unselectable={isModelUnselectable(model)}
-									class:not-recommended={purposeUnsupported(model, recommendationPurpose)}
 									disabled={isModelUnselectable(model)}
 									aria-pressed={modelSelected(provider.id, model.id)}
 									onclick={() => selectGenerationModel(provider.id, model.id)}
@@ -102,7 +101,6 @@
 										<span class="model-recommendation" aria-label={`${t().settingsModelRecommendationFields[recommendationPurpose === 'vision' ? 'recommendation_vision' : 'recommendation_llm']} ${modelRecommendation(model, recommendationPurpose, recommendationStage)}`}><i class="star-name">{t().settingsModelFastCheapName}</i> {modelRecommendationStars(model, recommendationPurpose, recommendationStage)}</span>
 										{#if recommendationPurpose !== 'vision'}<span class="model-recommendation model-drawing" aria-label={`${t().settingsModelRecommendationFields.drawing_quality_llm} ${modelDrawingStars(model)}`}><i class="star-name">{t().settingsModelRecommendationFields.drawing_quality_llm}</i> {modelDrawingStars(model)}</span>{/if}
 									</div>
-									{#if purposeUnsupported(model, recommendationPurpose)}<span class="not-recommended-note">{t().modelNotRecommended}</span>{/if}
 									<ModelStatusBadges {model} {isJapanese} />
 									{#if model.notes}<span>{model.notes}</span>{/if}
 								</button>

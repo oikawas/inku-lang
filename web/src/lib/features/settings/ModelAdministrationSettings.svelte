@@ -2,7 +2,7 @@
 	import { getContext, tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import ModelStatusBadges from '$lib/components/ModelStatusBadges.svelte';
-	import { isModelUnselectable, modelFold, modelFolds, modelFoldTitle, modelStatusLabel, modelStatusParts, modelRecommendation, modelSpeed, purposeUnsupported, recommendationTierOfLevel, sortModels, type ModelFold } from '$lib/modelMeta';
+	import { isModelUnselectable, modelFold, modelFolds, modelFoldTitle, modelStatusLabel, modelStatusParts, modelRecommendation, modelSpeed, recommendationTierOfLevel, sortModels, type ModelFold } from '$lib/modelMeta';
 	import { isSignInGroup, providerGroupLabel, type ModelOption, type Provider, type ProviderGroup } from '$lib/models';
 	import type { ChatGPTDraft, ChatGPTDraftEdit, ModelAdministration, ModelProviderSetting } from './model-administration.svelte';
 	import './model-administration-settings.css';
@@ -315,8 +315,6 @@
 			...model,
 			...(modelPickerMetadataDraft[model.id] ?? {}),
 			purposes,
-			// The Server keeps a purpose the model did not answer only when it is named here.
-			allowed_unsupported_purposes: purposes.filter((purpose) => purposeUnsupported(model, purpose)),
 		};
 	}
 
@@ -362,11 +360,10 @@
 		updateModelMetadata(model, { [key]: text.trim() === '' || !Number.isFinite(value) ? undefined : value });
 	}
 
-	// A purpose the model did not answer when measured can be chosen, framed in red
-	// as not recommended (the author, 2026-10-26). A ChatGPT plan model's purposes
-	// are each person's own, and that path still leaves such a purpose out.
-	function purposeLocked(model: ModelOption, purpose: 'llm' | 'vision'): boolean {
-		return signInPicker() && (chatgptRow(model.id)?.locked_purposes.includes(purpose) ?? true);
+	// A ChatGPT plan model's purposes are each person's own; a model the sign-in
+	// answer does not list cannot be pressed.
+	function purposeLocked(model: ModelOption): boolean {
+		return signInPicker() && !chatgptRow(model.id);
 	}
 
 
@@ -683,7 +680,7 @@
 								</label>
 								<div class="model-purpose-controls" aria-label={`${model.id} LLM / Vision`}>
 									{#each ['llm', 'vision'] as const as purpose (purpose)}
-										<button type="button" class:active={modelPurposeSelected(model.id, purpose)} class:not-recommended={purposeUnsupported(model, purpose)} aria-pressed={modelPurposeSelected(model.id, purpose)} disabled={purposeLocked(model, purpose)} onclick={() => toggleModelPurpose(model.id, purpose)}>{purpose === 'llm' ? 'LLM' : 'Vision'}</button>
+										<button type="button" class:active={modelPurposeSelected(model.id, purpose)} aria-pressed={modelPurposeSelected(model.id, purpose)} disabled={purposeLocked(model)} onclick={() => toggleModelPurpose(model.id, purpose)}>{purpose === 'llm' ? 'LLM' : 'Vision'}</button>
 									{/each}
 								</div>
 							</div>

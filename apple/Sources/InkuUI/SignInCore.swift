@@ -81,7 +81,6 @@ public struct SignInPublicationDraft {
         public let selected: Bool
         public let canToggle: Bool
         public let purposes: [String]
-        public let lockedPurposes: [String]
     }
     private let publication: [String: Any]
     private var draft: [String: Any]?
@@ -122,7 +121,7 @@ public struct SignInPublicationDraft {
         rows = (answer["rows"] as? [[String: Any]] ?? []).compactMap { row in
             guard let id = row["id"] as? String else { return nil }
             return Row(id: id, selected: row["selected"] as? Bool ?? false, canToggle: row["can_toggle"] as? Bool ?? false,
-                       purposes: row["purposes"] as? [String] ?? [], lockedPurposes: row["locked_purposes"] as? [String] ?? [])
+                       purposes: row["purposes"] as? [String] ?? [])
         }
         dirty = answer["dirty"] as? Bool ?? false
         canRefresh = answer["can_refresh"] as? Bool ?? !dirty

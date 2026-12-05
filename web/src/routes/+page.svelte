@@ -1080,7 +1080,7 @@
 			availableModelCatalog = data.drawing_catalog ?? data.llm_catalog ?? data.catalog;
 			demoPromptModelCatalog = demoInstructionModelGroups(availableModelCatalog);
 			availableVisionModelCatalog = (data.vision_catalog ?? data.catalog)
-				.map((group) => ({ ...group, models: group.models.filter((model) => model.purposes?.includes('vision') && !model.unsupported_purposes?.includes('vision')) }))
+				.map((group) => ({ ...group, models: group.models.filter((model) => model.purposes?.includes('vision')) }))
 				.filter((group) => group.models.length > 0);
 			availableModelsLoaded = true;
 			modelCatalogStatus = 'ready';

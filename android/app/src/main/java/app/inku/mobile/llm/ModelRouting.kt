@@ -58,7 +58,7 @@ internal class ModelRouting(
             for (i in 0 until models.length()) {
                 val model = models.getJSONObject(i)
                 purposes[row.providerId]?.get(model.getString("id"))?.let {
-                    model.put("purposes", JSONArray(it)).put("allowed_unsupported_purposes", JSONArray(it))
+                    model.put("purposes", JSONArray(it))
                 }
             }
             providers.put(row.providerId, core)

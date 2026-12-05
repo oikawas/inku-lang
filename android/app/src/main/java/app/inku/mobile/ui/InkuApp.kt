@@ -355,8 +355,6 @@ private data class ModelOptionChoice(
     val qualifiedId: String,
     val label: String,
     val notes: String? = null,
-    /** Published for a purpose it did not answer when measured: framed in red, after the others. */
-    val notRecommended: Boolean = false,
 )
 
 private object HistoryThumbnailCache {
@@ -1636,10 +1634,9 @@ private fun WebStyleModelStageEditor(
                 models.forEach { option ->
                     Surface(
                         modifier = Modifier.fillMaxWidth().clickable { onSelectModel(option.qualifiedId) }
-                            .testTag("DrawingModelOption:${option.qualifiedId}:${if (option.notRecommended) "not-recommended" else "recommended"}"),
+                            .testTag("DrawingModelOption:${option.qualifiedId}"),
                         shape = RoundedCornerShape(Dimens.radiusCard),
                         color = if (option.qualifiedId == selectedModelId) LocalInkuColors.current.activeRowTint else MaterialTheme.colorScheme.surface,
-                        border = if (option.notRecommended) BorderStroke(Dimens.notRecommendedFrame, MaterialTheme.colorScheme.error) else null,
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceM),
@@ -1659,10 +1656,6 @@ private fun WebStyleModelStageEditor(
                                     if (selectedProviderId != "local-litert-lm") {
                                         ModelRecommendationStars(catalogModelFor(state, selectedProviderId, option.rawId), "llm")
                                     }
-                                }
-                                if (option.notRecommended) {
-                                    Text(S.modelNotRecommended, style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
                                 }
                                 if (option.notes != null) {
                                     Text(option.notes, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1699,10 +1692,9 @@ private fun drawDefaultModelGroups(
                 ModelOptionChoice(asset.modelId, asset.modelId, "${asset.displayName} ${asset.qualityTier}",
                     modelChoiceStatusLabel(asset.downloadState, strings))
             } else {
-                ModelOptionChoice(id, ref, modelDisplayName(id, provider.providerId),
-                    notRecommended = purposeUnsupported(catalogModelFor(state, provider.providerId, id), purpose))
+                ModelOptionChoice(id, ref, modelDisplayName(id, provider.providerId))
             }
-        }.sortedBy { it.notRecommended }
+        }
         provider to options
     }.filter { it.second.isNotEmpty() }
 }
@@ -1878,12 +1870,8 @@ private fun DrawDefaultModelCard(
         shape = RoundedCornerShape(Dimens.radiusCard),
         color = if (selected) LocalInkuColors.current.activeRowTint else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
-            if (selected || option.notRecommended) Dimens.notRecommendedFrame else Dimens.hairline,
-            when {
-                option.notRecommended -> MaterialTheme.colorScheme.error
-                selected -> MaterialTheme.colorScheme.primary
-                else -> LocalInkuColors.current.cardHairline
-            },
+            if (selected) Dimens.selectedFrame else Dimens.hairline,
+            if (selected) MaterialTheme.colorScheme.primary else LocalInkuColors.current.cardHairline,
         ),
     ) {
         Column(
@@ -1894,10 +1882,6 @@ private fun DrawDefaultModelCard(
                 Text(option.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f))
                 if (selected) Text("✓", color = MaterialTheme.colorScheme.primary)
-            }
-            if (option.notRecommended) {
-                Text(S.modelNotRecommended, style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
             }
             if (catalog != null) {
                 ModelCatalogDetails(catalog, S)
@@ -6221,9 +6205,7 @@ private fun ProviderModelPickerDialog(
                         val next = if (purpose in current) current - purpose else listOf("llm", "vision").filter { it in current || it == purpose }
                         purposeEdits = purposeEdits + (id to next)
                         selected = if (next.isNotEmpty()) selected + id else selected - id
-                    },
-                    // A ChatGPT plan model's purposes are each person's own (Web `purposeLocked`).
-                    lockUnsupportedPurposes = provider.providerId == "chatgpt")
+                    })
                 fetchState?.let {
                     Text(
                         it.message,
@@ -6752,8 +6734,8 @@ private fun modelOptionsForProvider(state: InkuUiState, providerId: String, stri
     return rows.map { row ->
         val id = row.getString("id")
         ModelOptionChoice(rawId = id, qualifiedId = row.getString("ref"), label = modelDisplayName(id, providerId),
-            notes = id, notRecommended = purposeUnsupported(catalogModelFor(state, providerId, id), "llm"))
-    }.sortedBy { it.notRecommended }
+            notes = id)
+    }
 }
 
 private fun providerOfModelId(modelId: String, state: InkuUiState): String {

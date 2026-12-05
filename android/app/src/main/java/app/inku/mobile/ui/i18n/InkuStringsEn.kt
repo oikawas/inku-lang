@@ -606,7 +606,6 @@ object InkuStringsEn : InkuStrings {
     override val modelSettings = "Model settings"
     override val modelSelection = "Model selection"
     override val modelPickerNotInList = "Not in the list"
-    override val modelNotRecommended = "Not recommended (no response when measured)"
     override val modelDetails = "Model details"
     override val connectionSettings = "Connection settings"
     override val modelPublishedCount: (Int) -> String = { count -> "$count models visible" }

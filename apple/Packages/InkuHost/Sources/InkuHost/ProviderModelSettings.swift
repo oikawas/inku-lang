@@ -18,9 +18,6 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
     public var eol: Bool?
     public var eolDate: String?
     public var labels: [String]
-    public var unsupportedPurposes: [String]?
-    /// Purposes chosen knowing the measurement found no response (the author, 2026-10-26).
-    public var allowedUnsupportedPurposes: [String]?
     public var speedLLMSeconds: Double?
     public var speedVisionSeconds: Double?
     public var costUSDLLM: Double?
@@ -33,8 +30,7 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
                 recommendationStage2: Int? = nil, speedClass: String? = nil,
                 speedLabel: String? = nil, commentJA: String? = nil, commentEN: String? = nil,
                 eol: Bool? = nil, eolDate: String? = nil,
-                labels: [String] = [], unsupportedPurposes: [String]? = nil,
-                allowedUnsupportedPurposes: [String]? = nil,
+                labels: [String] = [],
                 speedLLMSeconds: Double? = nil, speedVisionSeconds: Double? = nil,
                 costUSDLLM: Double? = nil, costUSDVision: Double? = nil,
                 drawingQualityLLM: Int? = nil,
@@ -46,8 +42,7 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
         self.recommendationStage2 = recommendationStage2; self.speedClass = speedClass
         self.speedLabel = speedLabel; self.commentJA = commentJA; self.commentEN = commentEN
         self.eol = eol; self.eolDate = eolDate
-        self.labels = labels; self.unsupportedPurposes = unsupportedPurposes
-        self.allowedUnsupportedPurposes = allowedUnsupportedPurposes
+        self.labels = labels
         self.speedLLMSeconds = speedLLMSeconds; self.speedVisionSeconds = speedVisionSeconds
         self.costUSDLLM = costUSDLLM; self.costUSDVision = costUSDVision
         self.catalogMeasurementPresent = catalogMeasurementPresent
@@ -59,13 +54,8 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
     /// A model offered for no purpose is never published, nor turned on by "select all".
     public var isPublishable: Bool { isSelectable && !purposes.isEmpty }
 
-    /// Measured without a response for this purpose: it can be chosen, but is not recommended.
-    public func isNotRecommended(for purpose: String) -> Bool { SharedModelCatalog.decision(for: self).selection.unsupported[purpose] ?? false }
-
-    /// Offered for the purpose: a purpose measured without a response only when it was chosen for it.
-    public func offers(_ purpose: String) -> Bool {
-        purposes.contains(purpose) && (!isNotRecommended(for: purpose) || (allowedUnsupportedPurposes ?? []).contains(purpose))
-    }
+    /// Offered for the purpose: the model's `purposes` alone decide.
+    public func offers(_ purpose: String) -> Bool { purposes.contains(purpose) }
     public var hasCatalogMeasurement: Bool { !SharedModelCatalog.measurementKeys.isDisjoint(with: coreCatalogRecord.keys) }
 
     /// Translate stored labels and local observations into the Server-shaped core input.
@@ -78,11 +68,10 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
             ("recommendation_level", recommendationLevel), ("recommendation_llm", recommendationLLM),
             ("recommendation_vision", recommendationVision), ("recommendation_stage1", recommendationStage1),
             ("recommendation_stage2", recommendationStage2), ("speed_class", speedClass), ("speed_label", speedLabel),
-            ("comment_ja", commentJA), ("comment_en", commentEN), ("unsupported_purposes", unsupportedPurposes),
+            ("comment_ja", commentJA), ("comment_en", commentEN),
             ("speed_llm_seconds", speedLLMSeconds), ("speed_vision_seconds", speedVisionSeconds),
             ("cost_usd_llm", costUSDLLM), ("cost_usd_vision", costUSDVision), ("drawing_quality_llm", drawingQualityLLM)]
         for (key, value) in measurements { if let value { record[key] = value } }
-        if let allowedUnsupportedPurposes { record["allowed_unsupported_purposes"] = allowedUnsupportedPurposes }
         if let eolDate { record["eol_date"] = eolDate }
         if let eol { record["eol"] = eol }
         if catalogMeasurementPresent == true && measurements.allSatisfy({ $0.1 == nil }) { record["recommendation_level"] = NSNull() }
@@ -118,7 +107,7 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
         case id, label, purposes, recommendationLevel, recommendationLLM, recommendationVision
         case recommendationStage1, recommendationStage2, drawingQualityLLM, speedClass, speedLabel, commentJA, commentEN
         case eol, eolDate
-        case labels, unsupportedPurposes, allowedUnsupportedPurposes, speedLLMSeconds, speedVisionSeconds, costUSDLLM, costUSDVision
+        case labels, speedLLMSeconds, speedVisionSeconds, costUSDLLM, costUSDVision
         case catalogMeasurementPresent
     }
 
@@ -140,8 +129,6 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
         eol = try values.decodeIfPresent(Bool.self, forKey: .eol)
         eolDate = try values.decodeIfPresent(String.self, forKey: .eolDate)
         labels = try values.decodeIfPresent([String].self, forKey: .labels) ?? []
-        unsupportedPurposes = try values.decodeIfPresent([String].self, forKey: .unsupportedPurposes)
-        allowedUnsupportedPurposes = try values.decodeIfPresent([String].self, forKey: .allowedUnsupportedPurposes)
         speedLLMSeconds = try values.decodeIfPresent(Double.self, forKey: .speedLLMSeconds)
         speedVisionSeconds = try values.decodeIfPresent(Double.self, forKey: .speedVisionSeconds)
         costUSDLLM = try values.decodeIfPresent(Double.self, forKey: .costUSDLLM)

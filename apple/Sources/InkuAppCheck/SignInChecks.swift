@@ -83,10 +83,10 @@ func runSignInStep2HostChecks(cases: [[String: Any]]) throws {
         throw CheckFailure.message("Removing the last purpose did not unpublish the model")
     }
     draft.togglePurpose("gpt-6-luna", purpose: "vision")
-    guard draft.row("gpt-6-luna")?.purposes == [] else { throw CheckFailure.message("A purpose not answered was pressed") }
+    guard draft.row("gpt-6-luna")?.purposes == ["vision"] else { throw CheckFailure.message("A purpose could not be pressed") }
     draft.select(["gpt-6.1-sol", "gpt-6-luna", "gpt-5-old", "gpt-6.1-terra"], selected: true)
-    guard draft.savedModels == ["gpt-6.1-sol", "gpt-6.1-terra"],
-          draft.savedPurposes == ["gpt-6.1-sol": ["llm", "vision"], "gpt-6-luna": [], "gpt-5-old": ["llm", "vision"],
+    guard draft.savedModels == ["gpt-6.1-sol", "gpt-6-luna", "gpt-6.1-terra"],
+          draft.savedPurposes == ["gpt-6.1-sol": ["llm", "vision"], "gpt-6-luna": ["vision"], "gpt-5-old": ["llm", "vision"],
                                   "gpt-6.1-terra": ["llm", "vision"]] else {
         throw CheckFailure.message("Select all or the save body differs from the Web")
     }

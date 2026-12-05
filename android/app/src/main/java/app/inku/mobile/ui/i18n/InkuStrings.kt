@@ -470,8 +470,6 @@ interface InkuStrings {
     val modelSelection: String
     /** Web `modelPickerNotInList`: the chosen model is not among those offered. */
     val modelPickerNotInList: String
-    /** Web `modelNotRecommended`: the note on a drawing model card framed in red. */
-    val modelNotRecommended: String
     /** Web `settingsModelMetadataDetails`: the fold of one model's figures in the picker. */
     val modelDetails: String
     /** Web `settingsModelConnectionDetails`: the fold of a connection's URL, key and deletion. */

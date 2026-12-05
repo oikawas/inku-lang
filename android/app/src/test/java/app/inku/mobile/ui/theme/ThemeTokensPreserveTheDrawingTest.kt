@@ -48,7 +48,7 @@ class ThemeTokensPreserveTheDrawingTest {
         "CameraPlotterStroke",
         "LineageArrowWidth",
         "RangeFrameStroke",
-        "NotRecommendedFrame",
+        "SelectedFrame",
     )
 
     // --- T-3 ---------------------------------------------------------------

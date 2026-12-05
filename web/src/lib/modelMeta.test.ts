@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { isModelUnselectable, modelDrawingStars, modelDrawingTier, modelRecommendationLevel, modelRecommendationTier, recommendationTierOfLevel, setRecommendationTierTable, modelFold, modelFoldTitle, modelFolds, modelSpeed, modelStatusLabel, modelStatusParts, purposeUnsupported, setModelLabelTable, sortModels } from './modelMeta';
+import { isModelUnselectable, modelDrawingStars, modelDrawingTier, modelRecommendationLevel, modelRecommendationTier, recommendationTierOfLevel, setRecommendationTierTable, modelFold, modelFoldTitle, modelFolds, modelSpeed, modelStatusLabel, modelStatusParts, setModelLabelTable, sortModels } from './modelMeta';
 import type { ModelLabel, ModelOption } from './models';
 
 // The Server's model catalog and the cases every client checks itself against (2026-10-13).
@@ -23,21 +23,19 @@ function coreModel<T extends ModelOption>(model: T): T {
 }
 setModelLabelTable(catalog.labels);
 
-test('a purpose measured without a response is not recommended, and a model with neither can still be chosen', () => {
-	const drawsNothing = coreModel({ id: 'x', label: 'x', purposes: ['vision'] as ('llm' | 'vision')[], unsupported_purposes: ['llm'] as ('llm' | 'vision')[], labels: [], fold: null });
-	assert.equal(isModelUnselectable(drawsNothing), false);
-	assert.deepEqual([purposeUnsupported(drawsNothing, 'llm'), purposeUnsupported(drawsNothing, 'vision')], [true, false]);
-	// Chosen against the measurement (2026-10-26): publishable; the row only holds a measurement, so it is a measured badge.
-	const answersNothing = coreModel({ id: 'x', label: 'x', purposes: ['llm'] as ('llm' | 'vision')[], unsupported_purposes: ['llm', 'vision'] as ('llm' | 'vision')[], labels: ['measured'], fold: null });
-	assert.equal(isModelUnselectable(answersNothing), false);
-	assert.deepEqual(modelStatusParts(answersNothing, true), [{ id: 'measured', text: '計測済', blocking: false }]);
-	assert.equal(isModelUnselectable({ id: 'x', label: 'x', unsupported_purposes: ['llm', 'vision'] }), false);
+test('a model with a purpose is selectable whatever the measurement did', () => {
+	const visionOnly = coreModel({ id: 'x', label: 'x', purposes: ['vision'] as ('llm' | 'vision')[], labels: [], fold: null });
+	assert.equal(isModelUnselectable(visionOnly), false);
+	// The row only holds a measurement, so it is a measured badge.
+	const measured = coreModel({ id: 'x', label: 'x', purposes: ['llm'] as ('llm' | 'vision')[], labels: ['measured'], fold: null });
+	assert.equal(isModelUnselectable(measured), false);
+	assert.deepEqual(modelStatusParts(measured, true), [{ id: 'measured', text: '計測済', blocking: false }]);
 });
 
-test('a model chosen for a purpose it did not answer is listed after those that answered it', () => {
-	const answered = coreModel({ id: 'b', label: 'b', recommendation_llm: 1 });
-	const unanswered = coreModel({ id: 'a', label: 'a', purposes: ['llm'] as ('llm' | 'vision')[], unsupported_purposes: ['llm'] as ('llm' | 'vision')[], recommendation_llm: 5 });
-	assert.deepEqual(sortModels([unanswered, answered], 'llm').map((model) => model.id), ['b', 'a']);
+test('models are listed by the level the Server worked out, the higher first', () => {
+	const high = coreModel({ id: 'a', label: 'a', purposes: ['llm'] as ('llm' | 'vision')[], recommendation_llm: 5 });
+	const low = coreModel({ id: 'b', label: 'b', recommendation_llm: 1 });
+	assert.deepEqual(sortModels([low, high], 'llm').map((model) => model.id), ['a', 'b']);
 });
 
 test('the labels the Server worked out decide the fold and the publication, as the shared cases say', () => {

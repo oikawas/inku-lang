@@ -88,7 +88,6 @@
     {
      "can_toggle": true,
      "id": "second-slug",
-     "locked_purposes": [],
      "purposes": [
       "vision"
      ],
@@ -97,7 +96,6 @@
     {
      "can_toggle": false,
      "id": "first-slug",
-     "locked_purposes": [],
      "purposes": [],
      "selected": false
     }
@@ -212,7 +210,6 @@
     {
      "can_toggle": true,
      "id": "second-slug",
-     "locked_purposes": [],
      "purposes": [
       "vision"
      ],
@@ -221,7 +218,6 @@
     {
      "can_toggle": false,
      "id": "first-slug",
-     "locked_purposes": [],
      "purposes": [],
      "selected": false
     }

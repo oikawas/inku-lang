@@ -6,13 +6,12 @@ public enum SharedModelCatalog {
     public struct Decision: Decodable, Sendable {
         public struct Selection: Decodable, Sendable {
             public let unselectable: Bool
-            public let unsupported: [String: Bool]
             public let levels: [String: [String: Double]]
             public let tiers: [String: [String: Int]]
             public let sortKeys: [String: [String: String]]
             public struct Drawing: Decodable, Sendable { public let level: Double; public let tier: Int }
             public let drawing: Drawing?
-            private enum CodingKeys: String, CodingKey { case unselectable, unsupported, levels, tiers, drawing; case sortKeys = "sort_keys" }
+            private enum CodingKeys: String, CodingKey { case unselectable, levels, tiers, drawing; case sortKeys = "sort_keys" }
         }
         public let labels: [String]
         public let fold: String?

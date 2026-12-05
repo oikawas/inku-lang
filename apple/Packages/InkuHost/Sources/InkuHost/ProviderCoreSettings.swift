@@ -21,8 +21,8 @@ public enum ProviderCoreSettings {
         let names: [String: String] = ["recommendation_level":"recommendationLevel", "recommendation_llm":"recommendationLLM",
             "recommendation_vision":"recommendationVision", "recommendation_stage1":"recommendationStage1", "recommendation_stage2":"recommendationStage2",
             "speed_class":"speedClass", "speed_label":"speedLabel", "comment_ja":"commentJA", "comment_en":"commentEN",
-            "eol_date":"eolDate", "unsupported_purposes":"unsupportedPurposes",
-            "allowed_unsupported_purposes":"allowedUnsupportedPurposes", "speed_llm_seconds":"speedLLMSeconds", "speed_vision_seconds":"speedVisionSeconds",
+            "eol_date":"eolDate",
+            "speed_llm_seconds":"speedLLMSeconds", "speed_vision_seconds":"speedVisionSeconds",
             "cost_usd_llm":"costUSDLLM", "cost_usd_vision":"costUSDVision", "drawing_quality_llm":"drawingQualityLLM"]
         var mapped = row
         for (key, destination) in names { if let value = row[key] { mapped[destination] = value } }

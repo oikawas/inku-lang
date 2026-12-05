@@ -80,8 +80,8 @@ object Dimens {
     /** 2dp. The foreground stroke of the numeric-range frame. */
     val rangeFrameStroke: Dp = 2.dp
 
-    /** 2dp. The red frame of a model or purpose not recommended (Web's 2px `--danger`). */
-    val notRecommendedFrame: Dp = 2.dp
+    /** 2dp. The frame of the selected model card. */
+    val selectedFrame: Dp = 2.dp
 
     /** 4dp. The rounding of the frame that holds a saijiki preview picture. */
     val saijikiPreviewFrameCorner: Dp = 4.dp

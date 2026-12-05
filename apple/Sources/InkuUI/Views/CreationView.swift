@@ -937,16 +937,9 @@ struct CreationView: View {
         VStack(alignment: .leading, spacing: 6) {
             if imageBatch.hasJournal {
                 if imageBatch.running {
-                    if phoneLayout {
-                        BatchRunSummaryView(summary: imageBatch.summary, display: display)
-                        RunStatusView(display: display, label: imageBatch.status, onStop: { Task { await imageBatch.stop(app: model) } }, journalModel: model,
-                                      journalActive: imageBatch.drawing) { EmptyView() }
-                    } else {
-                        CompactRunStatusView(model: model, label: imageBatch.status, startedAt: imageBatch.summary.startedAt, onStop: { Task { await imageBatch.stop(app: model) } }) {
-                            BatchRunSummaryView(summary: imageBatch.summary, display: display)
-                            if imageBatch.drawing, let journal = model.runJournal { RunJournalView(model: model, journal: journal, label: imageBatch.status) }
-                        }
-                    }
+                    BatchRunSummaryView(summary: imageBatch.summary, display: display)
+                    RunStatusView(display: display, label: imageBatch.status, onStop: { Task { await imageBatch.stop(app: model) } }, journalModel: model,
+                                  journalActive: imageBatch.drawing) { EmptyView() }
                 } else {
                     HStack {
                         Button(display.localized("続きから描く")) { startImageBatch(restart: false) }
@@ -1234,15 +1227,8 @@ struct CreationView: View {
 
     /// Web RunStatus.svelte: mascot, the stage and its provider facts, and the stop button, in one bordered box.
     @ViewBuilder private func runStatus(label: String, onStop: @escaping () -> Void, stopping: Bool) -> some View {
-        if phoneLayout {
-            RunStatusView(display: display, label: label, stopping: stopping, stopTooltip: tip("実行中の描画を停止します。"),
-                          stopsWithEscape: !workspaceCovered, onStop: onStop, journalModel: model) { ProviderProgressView(model: model, embedded: true) }
-        } else {
-            CompactRunStatusView(model: model, label: label, stopping: stopping, stopsWithEscape: !workspaceCovered, onStop: onStop) {
-                if let journal = model.runJournal { RunJournalView(model: model, journal: journal, label: label) }
-                else { ProviderProgressView(model: model, embedded: true) }
-            }
-        }
+        RunStatusView(display: display, label: label, stopping: stopping, stopTooltip: tip("実行中の描画を停止します。"),
+                      stopsWithEscape: !workspaceCovered, onStop: onStop, journalModel: model) { ProviderProgressView(model: model, embedded: true) }
     }
 
     /// The native status line and the backup and result-log reports, which the Web has no place for.

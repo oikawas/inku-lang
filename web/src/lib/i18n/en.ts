@@ -1367,6 +1367,7 @@ export const en: LangPack = {
 		recommendation_stage1: "Fast & cheap for writing the instructions",
 		recommendation_stage2: "Fast & cheap for completion",
 		recommendation_vision: 'Vision fast & cheap',
+		drawing_quality_llm: 'Drawing quality',
 	},
 	settingsModelConnectionDetails: 'Connection settings',
 	settingsModelRateLimits: 'Rate limits',

@@ -24,6 +24,9 @@ struct RegisteredModelMetadataView: View {
             } else {
                 row("速くて安い度", ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm")))
             }
+            if purpose != "vision" {
+                row(display.label("描画力", "Drawing quality"), ModelGuidance.recommendationForTier(entry.catalogDrawingTier()))
+            }
             let guidance = ModelGuidanceCatalog.bundled?.guidance(for: provider.id + ":" + entry.id, providers: [provider])
             row(display.preferences.language == "en" ? "Est. cost" : "概算コスト",
                 ModelMetadataPresentation.cost(entry, language: display.preferences.language))

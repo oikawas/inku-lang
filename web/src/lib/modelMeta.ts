@@ -68,6 +68,16 @@ export function modelRecommendationStars(
 	return tier > 0 ? `${'★'.repeat(tier)}${'☆'.repeat(3 - tier)}` : 'N/A';
 }
 
+// Drawing quality: the core's tier for `drawing_quality_llm`, shown beside fast & cheap.
+export function modelDrawingTier(model: ModelOption): number {
+	return model.selection?.drawing?.tier ?? 0;
+}
+
+export function modelDrawingStars(model: ModelOption): string {
+	const tier = modelDrawingTier(model);
+	return tier > 0 ? `${'★'.repeat(tier)}${'☆'.repeat(3 - tier)}` : 'N/A';
+}
+
 export function modelRecommendation(
 	model: ModelOption,
 	purpose?: ModelPurpose,

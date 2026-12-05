@@ -87,6 +87,8 @@ class ModelCatalogTest {
         assertEquals(listOf("measured"), measured.labels.map { it.id })
         assertEquals(79.0, measured.record.getDouble("speed_llm_seconds"), 0.0)
         assertEquals(4, measured.record.getInt("recommendation_llm"))
+        assertEquals("★★☆", app.inku.mobile.ui.modelDrawingStars(measured))
+        assertEquals("N/A", app.inku.mobile.ui.modelDrawingStars(catalog.resolve("openai", "gpt-4o")))
         val staticEol = "mistralai/mistral-nemotron"
         assertNull(catalog.resolve("nvidia", staticEol).fold)
         assertEquals("eol", catalog.resolve("nvidia", staticEol, offered = emptySet()).fold)

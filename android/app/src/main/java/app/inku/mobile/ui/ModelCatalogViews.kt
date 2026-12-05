@@ -37,6 +37,7 @@ import app.inku.mobile.data.ModelCatalog
 import app.inku.mobile.data.catalogRequest
 import app.inku.mobile.data.strings
 import app.inku.mobile.ui.i18n.InkuStrings
+import app.inku.mobile.ui.i18n.LocalStrings
 import app.inku.mobile.ui.theme.LocalInkuColors
 import app.inku.mobile.ui.theme.Dimens
 import java.util.Locale
@@ -50,6 +51,12 @@ internal fun modelRecommendationStars(model: CatalogModel, purpose: String? = nu
     val p = purpose.takeIf { it == "llm" || it == "vision" } ?: "none"
     val s = stage.takeIf { it == "stage1" || it == "stage2" || it == "both" } ?: "none"
     val tier = model.selection.getJSONObject("tiers").getJSONObject(p).getInt(s)
+    return if (tier == 0) "N/A" else "★".repeat(tier) + "☆".repeat(3 - tier)
+}
+
+/** Drawing quality (2026-12-05): the core's tier, shown beside fast & cheap; it never orders the list. */
+internal fun modelDrawingStars(model: CatalogModel): String {
+    val tier = model.selection.optJSONObject("drawing")?.optInt("tier", 0) ?: 0
     return if (tier == 0) "N/A" else "★".repeat(tier) + "☆".repeat(3 - tier)
 }
 
@@ -111,7 +118,8 @@ internal fun <T> sortModels(models: List<T>, purpose: String, catalog: (T) -> Ca
 /** Place beside ModelLabelWithSupportMark in a model choice heading. */
 @Composable
 internal fun ModelRecommendationStars(model: CatalogModel, purpose: String, modifier: Modifier = Modifier) {
-    Text(modelRecommendationStars(model, purpose), modifier = modifier.testTag("ModelRecommendation:${model.id}"),
+    val drawing = if (purpose == "vision") "" else "  ${LocalStrings.current.modelDrawingQuality} ${modelDrawingStars(model)}"
+    Text(modelRecommendationStars(model, purpose) + drawing, modifier = modifier.testTag("ModelRecommendation:${model.id}"),
         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
 }
 

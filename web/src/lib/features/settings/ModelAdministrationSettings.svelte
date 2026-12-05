@@ -338,7 +338,7 @@
 
 	// The editor offers the three tiers the cards print (the author, 2026-10-13). A
 	// tier is stored as a level the cards read back as that tier: 5, 3 or 2.
-	type RecommendationKey = 'recommendation_llm' | 'recommendation_stage1' | 'recommendation_stage2' | 'recommendation_vision';
+	type RecommendationKey = 'recommendation_llm' | 'recommendation_stage1' | 'recommendation_stage2' | 'recommendation_vision' | 'drawing_quality_llm';
 	const TIER_LEVEL: Record<number, number> = { 3: 5, 2: 3, 1: 2 };
 	function tierStars(tier: number): string {
 		return `${'★'.repeat(tier)}${'☆'.repeat(3 - tier)}`;
@@ -691,9 +691,9 @@
 							<details class="model-metadata-editor">
 								<summary>{t().settingsModelMetadataDetails}</summary>
 							<div class="model-metadata-fields">
-										{#each ['recommendation_llm', 'recommendation_vision'] as key}
+										{#each ['recommendation_llm', 'recommendation_vision', 'drawing_quality_llm'] as key}
 											{@const recommendationKey = key as RecommendationKey}
-											<label><span>{t().settingsModelRecommendationFields[recommendationKey]}</span><select value={recommendationTierOfLevel(Number(modelDraft(model)[recommendationKey] ?? 0))} onchange={(event) => setRecommendationTier(model, recommendationKey, Number(event.currentTarget.value))}><option value={0}>—</option>{#each [3, 2, 1] as tier}<option value={tier}>{tierStars(tier)}</option>{/each}</select></label>
+											<label><span>{t().settingsModelRecommendationFields[recommendationKey]}</span><select value={recommendationTierOfLevel(Number(modelDraft(model)[recommendationKey] ?? 0))} onchange={(event) => setRecommendationTier(model, recommendationKey, Number(event.currentTarget.value))}><option value={0}>N/A</option>{#each [3, 2, 1] as tier}<option value={tier}>{tierStars(tier)}</option>{/each}</select></label>
 										{/each}
 										{#each MEASURED_FIELDS as field (field.key)}
 											<label><span>{field.label}</span><input type="number" min="0" step="any" value={modelDraft(model)[field.key] ?? ''} oninput={(event) => setMeasured(model, field.key, event.currentTarget.value)} /></label>

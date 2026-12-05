@@ -25,6 +25,16 @@ import InkuUI
         }
     }
 
+    for item in fixture["drawing_cases"] as? [[String: Any]] ?? [] {
+        guard let record = item["model"] as? [String: Any], let tier = item["tier"] as? Int else {
+            throw CheckFailure.message("Shared drawing quality case malformed")
+        }
+        let model = try ModelGuidanceCatalog.modelSettings(recordData: JSONSerialization.data(withJSONObject: record))
+        guard (model.catalogDrawingTier() ?? 0) == tier else {
+            throw CheckFailure.message("Drawing quality disagrees: \(item["name"] as? String ?? "unnamed")")
+        }
+    }
+
     guard let selectionCases = fixture["selection_cases"] as? [[String: Any]],
           let sortCases = fixture["sort_cases"] as? [[String: Any]] else {
         throw CheckFailure.message("Shared model selection cases unavailable")
@@ -211,5 +221,5 @@ import InkuUI
           ModelNaming(providers: [plan]).modelShortName("chatgpt:\(saved.id)") == saved.id else {
         throw CheckFailure.message("Historical naming: \(historicalNaming.resolve("claude-haiku-5-5")); \(historicalNaming.modelShortName("claude-haiku-5-5")); \(historicalNaming.modelShortName("chatgpt:gpt-6-astra")); batch \(SettingsModel.batchModels(for: noRegisteredModels).count); plan \(ModelNaming(providers: [plan]).modelShortName("chatgpt:\(saved.id)")); id \(saved.id)")
     }
-    print("Model catalog passed: shared 15 label, \(selectionCases.count) selection and \(sortCases.count) sort cases through real core; canonical catalog and label table; measurement key presence; ChatGPT evaluations, saved settings and account/re-offer corrections. Zero provider calls.")
+    print("Model catalog passed: shared \(cases.count) label, \(selectionCases.count) selection and \(sortCases.count) sort cases through real core; canonical catalog and label table; measurement key presence; ChatGPT evaluations, saved settings and account/re-offer corrections. Zero provider calls.")
 }

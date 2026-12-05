@@ -1365,6 +1365,7 @@ export const ja: LangPack = {
 		recommendation_stage1: "指示書を書く工程の速くて安い度",
 		recommendation_stage2: "補完の速くて安い度",
 		recommendation_vision: 'Visionの速くて安い度',
+		drawing_quality_llm: '描画力',
 	},
 	settingsModelConnectionDetails: '接続設定',
 	settingsModelRateLimits: 'レート制限',

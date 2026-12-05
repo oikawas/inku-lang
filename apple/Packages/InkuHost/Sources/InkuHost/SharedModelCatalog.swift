@@ -10,7 +10,9 @@ public enum SharedModelCatalog {
             public let levels: [String: [String: Double]]
             public let tiers: [String: [String: Int]]
             public let sortKeys: [String: [String: String]]
-            private enum CodingKeys: String, CodingKey { case unselectable, unsupported, levels, tiers; case sortKeys = "sort_keys" }
+            public struct Drawing: Decodable, Sendable { public let level: Double; public let tier: Int }
+            public let drawing: Drawing?
+            private enum CodingKeys: String, CodingKey { case unselectable, unsupported, levels, tiers, drawing; case sortKeys = "sort_keys" }
         }
         public let labels: [String]
         public let fold: String?

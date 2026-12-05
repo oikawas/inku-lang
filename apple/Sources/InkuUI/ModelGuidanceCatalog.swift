@@ -187,6 +187,7 @@ private struct GuidanceModel: Decodable, Sendable {
     let requiresSubscription: Bool?
     let recommendationLLM: Int?
     let recommendationVision: Int?
+    let drawingQualityLLM: Int?
     let recommendationStage1: Int?
     let recommendationStage2: Int?
     let recommendationLevel: Int?
@@ -210,7 +211,8 @@ private struct GuidanceModel: Decodable, Sendable {
               commentJA: commentJA, commentEN: commentEN, eol: eol, eolDate: eolDate, requiresSubscription: requiresSubscription,
               labels: labels, unsupportedPurposes: unsupportedPurposes,
               speedLLMSeconds: speedLLMSeconds, speedVisionSeconds: speedVisionSeconds,
-              costUSDLLM: costUSDLLM, costUSDVision: costUSDVision, catalogMeasurementPresent: measurementPresent)
+              costUSDLLM: costUSDLLM, costUSDVision: costUSDVision, drawingQualityLLM: drawingQualityLLM,
+              catalogMeasurementPresent: measurementPresent)
     }
 
     init(from decoder: Decoder) throws {
@@ -239,16 +241,17 @@ private struct GuidanceModel: Decodable, Sendable {
         speedVisionSeconds = try values.decodeIfPresent(Double.self, forKey: .speedVisionSeconds)
         costUSDLLM = try values.decodeIfPresent(Double.self, forKey: .costUSDLLM)
         costUSDVision = try values.decodeIfPresent(Double.self, forKey: .costUSDVision)
+        drawingQualityLLM = try values.decodeIfPresent(Int.self, forKey: .drawingQualityLLM)
         measurementPresent = [CodingKeys.recommendationLLM, .recommendationVision, .recommendationStage1,
                               .recommendationStage2, .recommendationLevel, .speedLabel, .speedClass,
                               .commentJA, .commentEN, .unsupportedPurposes, .speedLLMSeconds, .speedVisionSeconds,
-                              .costUSDLLM, .costUSDVision].contains { values.contains($0) }
+                              .costUSDLLM, .costUSDVision, .drawingQualityLLM].contains { values.contains($0) }
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, label, purposes, labels, eol, legacy
         case requiresSubscription = "requires_subscription", notSupported = "not_supported"
-        case recommendationLLM = "recommendation_llm", recommendationVision = "recommendation_vision"
+        case recommendationLLM = "recommendation_llm", recommendationVision = "recommendation_vision", drawingQualityLLM = "drawing_quality_llm"
         case recommendationStage1 = "recommendation_stage1", recommendationStage2 = "recommendation_stage2"
         case recommendationLevel = "recommendation_level", speedLabel = "speed_label", speedClass = "speed_class"
         case commentJA = "comment_ja", commentEN = "comment_en", eolDate = "eol_date"

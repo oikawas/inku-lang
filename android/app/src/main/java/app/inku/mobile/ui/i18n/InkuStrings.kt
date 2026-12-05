@@ -80,6 +80,7 @@ interface InkuStrings {
     val code: String
     val label: String
     val modelRecommendation: String
+    val modelDrawingQuality: String
     val modelInstructionsStage: String
     val modelCompletionStage: String
     val modelAverageSeconds: String

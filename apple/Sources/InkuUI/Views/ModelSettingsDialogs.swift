@@ -417,7 +417,15 @@ struct ProviderModelsSheet: View {
             HStack(alignment: .top, spacing: 16) {
                 metadataField("速くて安い度") {
                     Picker(model.display.localized("速くて安い度"), selection: recommendationBinding(item.id)) {
-                        Text("—").tag(0)
+                        Text("N/A").tag(0)
+                        ForEach([3, 2, 1], id: \.self) { tier in
+                            Text(ModelGuidance.recommendationForTier(tier)).tag(tier)
+                        }
+                    }.labelsHidden()
+                }
+                metadataField("描画力") {
+                    Picker(model.display.localized("描画力"), selection: drawingBinding(item.id)) {
+                        Text("N/A").tag(0)
                         ForEach([3, 2, 1], id: \.self) { tier in
                             Text(ModelGuidance.recommendationForTier(tier)).tag(tier)
                         }
@@ -455,6 +463,16 @@ struct ProviderModelsSheet: View {
             .background(.background, in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(.secondary.opacity(0.25)))
             .accessibilityLabel(model.display.localized(label))
+    }
+
+    private func drawingBinding(_ modelID: String) -> Binding<Int> {
+        Binding(get: { ModelGuidance.recommendationTier(draft.model(modelID: modelID)?.drawingQualityLLM) }, set: { tier in
+            guard var item = draft.model(modelID: modelID) else { return }
+            item.drawingQualityLLM = SharedModelCatalog.recommendationTiers.compactMap { key, value in
+                value == tier && tier > 0 ? Int(key) : nil
+            }.max()
+            draft.updateModel(item)
+        })
     }
 
     private func recommendationBinding(_ modelID: String) -> Binding<Int> {

@@ -22,6 +22,13 @@
   {"name":"stage falls back to llm", "model":{"id":"x", "label":"x", "recommendation_llm":4, "recommendation_stage1":2}, "unselectable":false, "purpose":"llm", "stage":"stage2", "level":4, "tier":3, "unsupported":false},
   {"name":"both uses weaker stage", "model":{"id":"x", "label":"x", "recommendation_stage1":2, "recommendation_stage2":4}, "unselectable":false, "purpose":"llm", "stage":"both", "level":2, "tier":1, "unsupported":false}
  ],
+ "drawing_cases": [
+  {"name":"no drawing quality is N/A", "model":{"id":"x", "label":"x", "recommendation_llm":4}, "level":0, "tier":0},
+  {"name":"three stars", "model":{"id":"x", "label":"x", "drawing_quality_llm":4}, "level":4, "tier":3},
+  {"name":"two stars", "model":{"id":"x", "label":"x", "drawing_quality_llm":3}, "level":3, "tier":2},
+  {"name":"one star", "model":{"id":"x", "label":"x", "drawing_quality_llm":1}, "level":1, "tier":1},
+  {"name":"it does not order the list", "model":{"id":"x", "label":"x", "recommendation_llm":1, "drawing_quality_llm":5}, "level":5, "tier":3, "llm_level":1}
+ ],
  "tier_cases": [
   {"level":0, "tier":0}, {"level":0.5, "tier":0}, {"level":0.99, "tier":0}, {"level":1, "tier":1}, {"level":2, "tier":1}, {"level":2.5, "tier":1},
   {"level":3, "tier":2}, {"level":3.5, "tier":2}, {"level":4, "tier":3}, {"level":5, "tier":3}, {"level":7, "tier":3}

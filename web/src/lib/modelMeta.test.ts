@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { isModelUnselectable, modelRecommendationLevel, modelRecommendationTier, recommendationTierOfLevel, setRecommendationTierTable, modelFold, modelFoldTitle, modelFolds, modelSpeed, modelStatusLabel, modelStatusParts, purposeUnsupported, setModelLabelTable, sortModels } from './modelMeta';
+import { isModelUnselectable, modelDrawingStars, modelDrawingTier, modelRecommendationLevel, modelRecommendationTier, recommendationTierOfLevel, setRecommendationTierTable, modelFold, modelFoldTitle, modelFolds, modelSpeed, modelStatusLabel, modelStatusParts, purposeUnsupported, setModelLabelTable, sortModels } from './modelMeta';
 import type { ModelLabel, ModelOption } from './models';
 
 // The Server's model catalog and the cases every client checks itself against (2026-10-13).
@@ -91,4 +91,13 @@ test('tiers come from the core: its table, its per-model answers, and the shared
 		const level = modelRecommendationLevel(model, 'llm', 'stage1');
 		assert.equal(modelRecommendationTier(model, 'llm', 'stage1'), recommendationTierOfLevel(level), key);
 	}
+});
+
+test('drawing quality is its own star row beside fast & cheap, and never orders the list', () => {
+	const drawn = coreModel({ id: 'x', label: 'x', drawing_quality_llm: 3 });
+	assert.deepEqual([modelDrawingTier(drawn), modelDrawingStars(drawn)], [2, '★★☆']);
+	assert.equal(modelDrawingStars(coreModel({ id: 'x', label: 'x' })), 'N/A');
+	const cheap = coreModel({ id: 'x', label: 'x', recommendation_llm: 1, drawing_quality_llm: 5 });
+	assert.equal(modelDrawingStars(cheap), '★★★');
+	assert.equal(cheap.selection?.levels.llm.none, 1);
 });

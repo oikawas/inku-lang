@@ -10,6 +10,7 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
     public var recommendationVision: Int?
     public var recommendationStage1: Int?
     public var recommendationStage2: Int?
+    public var drawingQualityLLM: Int?
     public var speedClass: String?
     public var speedLabel: String?
     public var commentJA: String?
@@ -37,7 +38,9 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
                 allowedUnsupportedPurposes: [String]? = nil,
                 speedLLMSeconds: Double? = nil, speedVisionSeconds: Double? = nil,
                 costUSDLLM: Double? = nil, costUSDVision: Double? = nil,
+                drawingQualityLLM: Int? = nil,
                 catalogMeasurementPresent: Bool? = nil) {
+        self.drawingQualityLLM = drawingQualityLLM
         self.id = id; self.label = label ?? id; self.purposes = purposes
         self.recommendationLevel = recommendationLevel; self.recommendationLLM = recommendationLLM
         self.recommendationVision = recommendationVision; self.recommendationStage1 = recommendationStage1
@@ -80,7 +83,7 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
             ("recommendation_stage2", recommendationStage2), ("speed_class", speedClass), ("speed_label", speedLabel),
             ("comment_ja", commentJA), ("comment_en", commentEN), ("unsupported_purposes", unsupportedPurposes),
             ("speed_llm_seconds", speedLLMSeconds), ("speed_vision_seconds", speedVisionSeconds),
-            ("cost_usd_llm", costUSDLLM), ("cost_usd_vision", costUSDVision)]
+            ("cost_usd_llm", costUSDLLM), ("cost_usd_vision", costUSDVision), ("drawing_quality_llm", drawingQualityLLM)]
         for (key, value) in measurements { if let value { record[key] = value } }
         if let allowedUnsupportedPurposes { record["allowed_unsupported_purposes"] = allowedUnsupportedPurposes }
         if let eolDate { record["eol_date"] = eolDate }
@@ -98,6 +101,11 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
         guard let value = SharedModelCatalog.decision(for: self).selection.tiers[purpose]?[stage], value > 0 else { return nil }
         return value
     }
+    /// Drawing quality's tier (the author and Fable's marks, 2026-12-05); it never orders the list.
+    public func catalogDrawingTier() -> Int? {
+        let tier = SharedModelCatalog.decision(for: self).selection.drawing?.tier ?? 0
+        return tier > 0 ? tier : nil
+    }
     public func catalogSortKey(purpose: String = "none", stage: String = "none") -> String {
         guard let key = SharedModelCatalog.decision(for: self).selection.sortKeys[purpose]?[stage] else {
             preconditionFailure("Core model catalog sort key unavailable")
@@ -112,7 +120,7 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
 
     private enum CodingKeys: String, CodingKey {
         case id, label, purposes, recommendationLevel, recommendationLLM, recommendationVision
-        case recommendationStage1, recommendationStage2, speedClass, speedLabel, commentJA, commentEN
+        case recommendationStage1, recommendationStage2, drawingQualityLLM, speedClass, speedLabel, commentJA, commentEN
         case eol, eolDate, requiresSubscription
         case labels, unsupportedPurposes, allowedUnsupportedPurposes, speedLLMSeconds, speedVisionSeconds, costUSDLLM, costUSDVision
         case catalogMeasurementPresent
@@ -128,6 +136,7 @@ public struct ProviderModelSettings: Codable, Sendable, Equatable, Identifiable 
         recommendationVision = try values.decodeIfPresent(Int.self, forKey: .recommendationVision)
         recommendationStage1 = try values.decodeIfPresent(Int.self, forKey: .recommendationStage1)
         recommendationStage2 = try values.decodeIfPresent(Int.self, forKey: .recommendationStage2)
+        drawingQualityLLM = try values.decodeIfPresent(Int.self, forKey: .drawingQualityLLM)
         speedClass = try values.decodeIfPresent(String.self, forKey: .speedClass)
         speedLabel = try values.decodeIfPresent(String.self, forKey: .speedLabel)
         commentJA = try values.decodeIfPresent(String.self, forKey: .commentJA)

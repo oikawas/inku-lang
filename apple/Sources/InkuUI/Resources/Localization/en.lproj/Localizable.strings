@@ -762,6 +762,7 @@
 "このサービスIDは予約されています。" = "This service ID is reserved.";
 "すべて" = "All models";
 "速くて安い度" = "Fast & cheap";
+"描画力" = "Drawing quality";
 "サービスID" = "Service ID";
 "サービスIDには英数字・ハイフン・アンダースコアを使ってください。" = "Use letters, numbers, hyphens or underscores for the service ID.";
 "サービスIDは変更できません。英数字・ハイフン・アンダースコアで短い名前を付けてください。" = "The service ID cannot be changed. Use a short name with letters, numbers, hyphens or underscores.";

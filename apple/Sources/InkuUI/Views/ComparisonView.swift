@@ -193,7 +193,8 @@ public struct ComparisonView: View {
             ? [(model.display.label("指示書を書く工程の速くて安い度", "Fast & cheap for writing the instructions"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage1"))),
                (model.display.label("補完の速くて安い度", "Fast & cheap for completion"), ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm", stage: "stage2")))]
             : [("速くて安い度", ModelGuidance.recommendationForTier(entry.catalogTier(purpose: "llm")))]
-        let rows = [("用途", purpose)] + recommendations
+        let drawing = [(model.display.label("描画力", "Drawing quality"), ModelGuidance.recommendationForTier(entry.catalogDrawingTier()))]
+        let rows = [("用途", purpose)] + recommendations + drawing
             + [("概算コスト", ModelMetadataPresentation.cost(entry, language: language)),
                ("速度", ModelMetadataPresentation.speed(entry, hidden: guidance?.speedHidden == true, language: language)),
                ("評価コメント", comments.compactMap { $0 }.first { !$0.isEmpty } ?? "—")]

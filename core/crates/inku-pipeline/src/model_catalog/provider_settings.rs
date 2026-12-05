@@ -161,6 +161,7 @@ pub(super) const METADATA: &[&str] = &[
     "speed_vision_seconds",
     "comment_ja",
     "comment_en",
+    "drawing_quality_llm",
     "eol",
     "eol_date",
     "notes",

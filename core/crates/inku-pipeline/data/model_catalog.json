@@ -894,8 +894,9 @@
      "recommendation_llm": 4,
      "speed_llm_seconds": 52.1,
      "cost_usd_llm": 0.0102,
-     "comment_ja": "12-02 の調査で2回とも成功。描画 1 枚は平均約 52.1 秒、約 0.0102 USD の見積もり。画の良し悪しと画像の読み取りは未評価。",
-     "comment_en": "Succeeded in all 2 runs in the 12-02 survey. One drawing took 52.1 seconds on average, an estimated 0.0102 USD. Picture quality and picture reading were not evaluated."
+     "comment_ja": "12-02 の調査で2回とも成功。描画 1 枚は平均約 52.1 秒、約 0.0102 USD の見積もり。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+     "comment_en": "Succeeded in all 2 runs in the 12-02 survey. One drawing took 52.1 seconds on average, an estimated 0.0102 USD. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+     "drawing_quality_llm": 1
     },
     {
      "id": "gpt-image-2.5-sunburst",
@@ -1072,8 +1073,9 @@
      "recommendation_llm": 4,
      "speed_llm_seconds": 63.5,
      "cost_usd_llm": 0.0418,
-     "comment_ja": "12-02 の調査で2回とも成功。描画 1 枚は平均約 63.5 秒、約 0.0418 USD の見積もり。画の良し悪しと画像の読み取りは未評価。",
-     "comment_en": "Succeeded in all 2 runs in the 12-02 survey. One drawing took 63.5 seconds on average, an estimated 0.0418 USD. Picture quality and picture reading were not evaluated."
+     "comment_ja": "12-02 の調査で2回とも成功。描画 1 枚は平均約 63.5 秒、約 0.0418 USD の見積もり。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 1/2、Fable ○ 2/4。",
+     "comment_en": "Succeeded in all 2 runs in the 12-02 survey. One drawing took 63.5 seconds on average, an estimated 0.0418 USD. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 1 of 2, Fable 2 of 4.",
+     "drawing_quality_llm": 3
     },
     {
      "id": "gpt-6.2-sol",
@@ -1084,8 +1086,9 @@
      "recommendation_llm": 4,
      "speed_llm_seconds": 79.0,
      "cost_usd_llm": 0.1531,
-     "comment_ja": "12-02 の調査で2回とも成功。描画 1 枚は平均約 79 秒、約 0.1531 USD の見積もり。画の良し悪しと画像の読み取りは未評価。",
-     "comment_en": "Succeeded in all 2 runs in the 12-02 survey. One drawing took 79 seconds on average, an estimated 0.1531 USD. Picture quality and picture reading were not evaluated."
+     "comment_ja": "12-02 の調査で2回とも成功。描画 1 枚は平均約 79 秒、約 0.1531 USD の見積もり。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 2/2、Fable ○ 1/4。",
+     "comment_en": "Succeeded in all 2 runs in the 12-02 survey. One drawing took 79 seconds on average, an estimated 0.1531 USD. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 2 of 2, Fable 1 of 4.",
+     "drawing_quality_llm": 3
     },
     {
      "id": "gpt-6.2-astra",
@@ -1096,8 +1099,9 @@
      "recommendation_llm": 3,
      "speed_llm_seconds": 73.9,
      "cost_usd_llm": 0.5224,
-     "comment_ja": "12-02 の調査で2回とも成功。描画 1 枚は平均約 73.9 秒、約 0.5224 USD の見積もり。画の良し悪しと画像の読み取りは未評価。",
-     "comment_en": "Succeeded in all 2 runs in the 12-02 survey. One drawing took 73.9 seconds on average, an estimated 0.5224 USD. Picture quality and picture reading were not evaluated."
+     "comment_ja": "12-02 の調査で2回とも成功。描画 1 枚は平均約 73.9 秒、約 0.5224 USD の見積もり。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 2/2、Fable ○ 2/4。",
+     "comment_en": "Succeeded in all 2 runs in the 12-02 survey. One drawing took 73.9 seconds on average, an estimated 0.5224 USD. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 2 of 2, Fable 2 of 4.",
+     "drawing_quality_llm": 4
     }
    ]
   },
@@ -1118,8 +1122,9 @@
      "recommendation_llm": 4,
      "speed_llm_seconds": 81.2,
      "cost_usd_llm": 0.0153,
-     "comment_ja": "12-02 の調査で2回とも成功。描画 1 枚は平均約 81.2 秒、約 0.0153 USD の見積もり。画の良し悪しと画像の読み取りは未評価。",
-     "comment_en": "Succeeded in all 2 runs in the 12-02 survey. One drawing took 81.2 seconds on average, an estimated 0.0153 USD. Picture quality and picture reading were not evaluated."
+     "comment_ja": "12-02 の調査で2回とも成功。描画 1 枚は平均約 81.2 秒、約 0.0153 USD の見積もり。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+     "comment_en": "Succeeded in all 2 runs in the 12-02 survey. One drawing took 81.2 seconds on average, an estimated 0.0153 USD. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+     "drawing_quality_llm": 1
     },
     {
      "id": "claude-sonnet-5-5",
@@ -1131,8 +1136,9 @@
      "recommendation_llm": 3,
      "speed_llm_seconds": 105.2,
      "cost_usd_llm": 0.2783,
-     "comment_ja": "12-02 の調査で2回とも成功。描画 1 枚は平均約 105.2 秒、約 0.2783 USD の見積もり。画の良し悪しと画像の読み取りは未評価。",
-     "comment_en": "Succeeded in all 2 runs in the 12-02 survey. One drawing took 105.2 seconds on average, an estimated 0.2783 USD. Picture quality and picture reading were not evaluated."
+     "comment_ja": "12-02 の調査で2回とも成功。描画 1 枚は平均約 105.2 秒、約 0.2783 USD の見積もり。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 2/2、Fable ○ 2/4。",
+     "comment_en": "Succeeded in all 2 runs in the 12-02 survey. One drawing took 105.2 seconds on average, an estimated 0.2783 USD. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 2 of 2, Fable 2 of 4.",
+     "drawing_quality_llm": 4
     },
     {
      "id": "claude-opus-5-5",
@@ -1144,8 +1150,9 @@
      "recommendation_llm": 3,
      "speed_llm_seconds": 100.8,
      "cost_usd_llm": 0.475,
-     "comment_ja": "12-02 の調査で2回とも成功。描画 1 枚は平均約 100.8 秒、約 0.475 USD の見積もり。画の良し悪しと画像の読み取りは未評価。",
-     "comment_en": "Succeeded in all 2 runs in the 12-02 survey. One drawing took 100.8 seconds on average, an estimated 0.475 USD. Picture quality and picture reading were not evaluated."
+     "comment_ja": "12-02 の調査で2回とも成功。描画 1 枚は平均約 100.8 秒、約 0.475 USD の見積もり。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 2/2、Fable ○ 2/4。",
+     "comment_en": "Succeeded in all 2 runs in the 12-02 survey. One drawing took 100.8 seconds on average, an estimated 0.475 USD. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 2 of 2, Fable 2 of 4.",
+     "drawing_quality_llm": 4
     },
     {
      "id": "claude-fable-5-1",
@@ -1265,8 +1272,9 @@
      "recommendation_llm": 1,
      "speed_llm_seconds": 190.4,
      "cost_usd_llm": 1.1205,
-     "comment_ja": "12-02 の調査で2回とも成功。描画 1 枚は平均約 190.4 秒、約 1.1205 USD の見積もり。画の良し悪しと画像の読み取りは未評価。",
-     "comment_en": "Succeeded in all 2 runs in the 12-02 survey. One drawing took 190.4 seconds on average, an estimated 1.1205 USD. Picture quality and picture reading were not evaluated."
+     "comment_ja": "12-02 の調査で2回とも成功。描画 1 枚は平均約 190.4 秒、約 1.1205 USD の見積もり。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 2/2、Fable ○ 2/4。",
+     "comment_en": "Succeeded in all 2 runs in the 12-02 survey. One drawing took 190.4 seconds on average, an estimated 1.1205 USD. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 2 of 2, Fable 2 of 4.",
+     "drawing_quality_llm": 4
     }
    ]
   },
@@ -1317,8 +1325,9 @@
      ],
      "recommendation_llm": 1,
      "speed_llm_seconds": 303.8,
-     "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。",
-     "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated."
+     "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 303.8 秒。費用は未確定。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 0/2、Fable ○ 0/4。",
+     "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 303.8 seconds on average. The cost is not settled. Picture quality and picture reading were not evaluated. Drawing-quality marks: author 0 of 2, Fable 0 of 4.",
+     "drawing_quality_llm": 1
     },
     {
      "id": "gemini-flash-latest",
@@ -1865,8 +1874,9 @@
      "recommendation_llm": 3,
      "speed_llm_seconds": 229.2,
      "cost_usd_llm": 0.1202,
-     "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 229.2 秒、約 0.1202 USD の見積もり（トークンが報告されない送りの分は含まない）。画の良し悪しと画像の読み取りは未評価。",
-     "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 229.2 seconds on average, an estimated 0.1202 USD (excluding sends that reported no tokens). Picture quality and picture reading were not evaluated."
+     "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 229.2 秒、約 0.1202 USD の見積もり（トークンが報告されない送りの分は含まない）。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 2/2、Fable ○ 1/4。",
+     "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 229.2 seconds on average, an estimated 0.1202 USD (excluding sends that reported no tokens). Picture quality and picture reading were not evaluated. Drawing-quality marks: author 2 of 2, Fable 1 of 4.",
+     "drawing_quality_llm": 3
     },
     {
      "id": "gemini-4-carbon",
@@ -1877,8 +1887,9 @@
      "recommendation_llm": 1,
      "speed_llm_seconds": 332.0,
      "cost_usd_llm": 0.2546,
-     "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 332 秒、約 0.2546 USD の見積もり（トークンが報告されない送りの分は含まない）。画の良し悪しと画像の読み取りは未評価。",
-     "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 332 seconds on average, an estimated 0.2546 USD (excluding sends that reported no tokens). Picture quality and picture reading were not evaluated."
+     "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 332 秒、約 0.2546 USD の見積もり（トークンが報告されない送りの分は含まない）。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 2/2、Fable ○ 0/4。",
+     "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 332 seconds on average, an estimated 0.2546 USD (excluding sends that reported no tokens). Picture quality and picture reading were not evaluated. Drawing-quality marks: author 2 of 2, Fable 0 of 4.",
+     "drawing_quality_llm": 3
     },
     {
      "id": "gemini-4-neon",
@@ -1889,8 +1900,9 @@
      "recommendation_llm": 1,
      "speed_llm_seconds": 244.4,
      "cost_usd_llm": 0.3201,
-     "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 244.4 秒、約 0.3201 USD の見積もり（トークンが報告されない送りの分は含まない）。画の良し悪しと画像の読み取りは未評価。",
-     "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 244.4 seconds on average, an estimated 0.3201 USD (excluding sends that reported no tokens). Picture quality and picture reading were not evaluated."
+     "comment_ja": "12-02 と 12-05 の調査で4回とも成功。描画 1 枚は平均約 244.4 秒、約 0.3201 USD の見積もり（トークンが報告されない送りの分は含まない）。画の良し悪しと画像の読み取りは未評価。描画力の評価は作者 ○ 2/2、Fable ○ 3/4。",
+     "comment_en": "Succeeded in all 4 runs in the 12-02 and 12-05 surveys. One drawing took 244.4 seconds on average, an estimated 0.3201 USD (excluding sends that reported no tokens). Picture quality and picture reading were not evaluated. Drawing-quality marks: author 2 of 2, Fable 3 of 4.",
+     "drawing_quality_llm": 4
     }
    ]
   },

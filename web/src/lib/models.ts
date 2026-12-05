@@ -13,6 +13,8 @@ export type ModelOption = {
 		// The tier (0 to 3) each level prints as, worked out by the core.
 		tiers: Record<'none' | 'llm' | 'vision', Record<'none' | 'stage1' | 'stage2' | 'both', number>>;
 		sort_keys: Record<'none' | 'llm' | 'vision', Record<'none' | 'stage1' | 'stage2' | 'both', string>>;
+		// Drawing quality (the author and Fable's marks, 2026-12-05): shown beside fast & cheap, never orders the list.
+		drawing?: { level: number; tier: number };
 	};
 	notes?: string;
 	purposes?: ('llm' | 'vision')[];
@@ -37,6 +39,7 @@ export type ModelOption = {
 	// v1.98: Recommendations are per purpose; recommendation_level reads the legacy format.
 	recommendation_llm?: number;
 	recommendation_vision?: number;
+	drawing_quality_llm?: number;
 	recommendation_level?: number;
 	// Stage-specific recommendations narrow recommendation_llm rather than replace it.
 	// End-to-end measurements (all NVIDIA and Ollama Cloud models) have one value

@@ -83,6 +83,11 @@ def test_core_selection_and_validation_cases():
         assert selection["unsupported"][case["purpose"]] == case["unsupported"], case["name"]
         assert selection["levels"][case["purpose"]][case["stage"]] == case["level"], case["name"]
         assert selection["tiers"][case["purpose"]][case["stage"]] == case["tier"], case["name"]
+    for case in CASES["drawing_cases"]:
+        selection = core_catalog("label", model=case["model"])["model"]["selection"]
+        assert selection["drawing"] == {"level": case["level"], "tier": case["tier"]}, case["name"]
+        if "llm_level" in case:
+            assert selection["levels"]["llm"]["none"] == case["llm_level"], case["name"]
     assert core_catalog("recommendation_tiers")["tiers"] == CASES["tier_table"]
     for case in CASES["sort_cases"]:
         answer = core_catalog("sort", models=case["models"], purpose="llm")

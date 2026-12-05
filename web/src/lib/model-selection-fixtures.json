@@ -1,6 +1,10 @@
 {
   "models": {
     "{\"id\":\"x\",\"label\":\"x\",\"recommendation_stage1\":5,\"recommendation_stage2\":2}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 2.0,
@@ -68,6 +72,10 @@
       }
     },
     "{\"id\":\"x\",\"label\":\"x\",\"recommendation_stage1\":3,\"recommendation_stage2\":5}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 3.0,
@@ -135,6 +143,10 @@
       }
     },
     "{\"id\":\"x\",\"label\":\"x\",\"recommendation_llm\":4}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 4.0,
@@ -202,6 +214,10 @@
       }
     },
     "{\"id\":\"x\",\"label\":\"x\",\"recommendation_level\":3}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 3.0,
@@ -269,6 +285,10 @@
       }
     },
     "{\"id\":\"x\",\"label\":\"x\",\"recommendation_stage1\":1}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 1.0,
@@ -336,6 +356,10 @@
       }
     },
     "{\"id\":\"x\",\"label\":\"x\"}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 0.0,
@@ -403,6 +427,10 @@
       }
     },
     "{\"id\":\"x\",\"label\":\"x\",\"recommendation_llm\":4,\"recommendation_stage2\":2}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 2.0,
@@ -470,6 +498,10 @@
       }
     },
     "{\"id\":\"x\",\"label\":\"x\",\"purposes\":[\"vision\"],\"recommendation_stage1\":5,\"recommendation_vision\":3}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 5.0,
@@ -537,6 +569,10 @@
       }
     },
     "{\"id\":\"x\",\"label\":\"x\",\"recommendation_llm\":1}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 1.0,
@@ -604,6 +640,10 @@
       }
     },
     "{\"id\":\"x\",\"label\":\"x\",\"recommendation_llm\":2}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 2.0,
@@ -671,6 +711,10 @@
       }
     },
     "{\"id\":\"x\",\"label\":\"x\",\"recommendation_llm\":3}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 3.0,
@@ -738,6 +782,10 @@
       }
     },
     "{\"id\":\"x\",\"label\":\"x\",\"recommendation_llm\":5}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 5.0,
@@ -805,6 +853,10 @@
       }
     },
     "{\"id\":\"x\",\"label\":\"x\",\"recommendation_llm\":4,\"recommendation_stage1\":5,\"recommendation_stage2\":2}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 2.0,
@@ -872,6 +924,10 @@
       }
     },
     "{\"id\":\"x\",\"label\":\"x\",\"purposes\":[\"vision\"],\"recommendation_stage1\":5,\"recommendation_stage2\":5,\"recommendation_vision\":3}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 5.0,
@@ -939,6 +995,10 @@
       }
     },
     "{\"id\":\"stage1-strong\",\"label\":\"a\",\"recommendation_stage1\":5,\"recommendation_stage2\":2}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 2.0,
@@ -1006,6 +1066,10 @@
       }
     },
     "{\"id\":\"stage2-strong\",\"label\":\"b\",\"recommendation_stage1\":3,\"recommendation_stage2\":5}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 3.0,
@@ -1073,6 +1137,10 @@
       }
     },
     "{\"fold\":null,\"id\":\"x\",\"label\":\"x\",\"labels\":[],\"purposes\":[\"vision\"],\"unsupported_purposes\":[\"llm\"]}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 0.0,
@@ -1140,6 +1208,10 @@
       }
     },
     "{\"fold\":null,\"id\":\"x\",\"label\":\"x\",\"labels\":[\"measured\"],\"purposes\":[\"llm\"],\"unsupported_purposes\":[\"llm\",\"vision\"]}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 0.0,
@@ -1207,6 +1279,10 @@
       }
     },
     "{\"id\":\"b\",\"label\":\"b\",\"recommendation_llm\":1}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 1.0,
@@ -1274,6 +1350,10 @@
       }
     },
     "{\"id\":\"a\",\"label\":\"a\",\"purposes\":[\"llm\"],\"recommendation_llm\":5,\"unsupported_purposes\":[\"llm\"]}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 5.0,
@@ -1341,6 +1421,10 @@
       }
     },
     "{\"id\":\"paid\",\"label\":\"x\",\"requires_subscription\":true}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 0.0,
@@ -1408,6 +1492,10 @@
       }
     },
     "{\"id\":\"free\",\"label\":\"x\"}": {
+      "drawing": {
+        "level": 0.0,
+        "tier": 0
+      },
       "levels": {
         "llm": {
           "both": 0.0,
@@ -1473,6 +1561,148 @@
         "llm": false,
         "vision": false
       }
+    },
+    "{\"drawing_quality_llm\":3,\"id\":\"x\",\"label\":\"x\"}": {
+      "drawing": {
+        "level": 3.0,
+        "tier": 2
+      },
+      "levels": {
+        "llm": {
+          "both": 0.0,
+          "none": 0.0,
+          "stage1": 0.0,
+          "stage2": 0.0
+        },
+        "none": {
+          "both": 0.0,
+          "none": 0.0,
+          "stage1": 0.0,
+          "stage2": 0.0
+        },
+        "vision": {
+          "both": 0.0,
+          "none": 0.0,
+          "stage1": 0.0,
+          "stage2": 0.0
+        }
+      },
+      "sort_keys": {
+        "llm": {
+          "both": "0040140000000000005901050105",
+          "none": "0040140000000000005901050105",
+          "stage1": "0040140000000000005901050105",
+          "stage2": "0040140000000000005901050105"
+        },
+        "none": {
+          "both": "0040140000000000005901050105",
+          "none": "0040140000000000005901050105",
+          "stage1": "0040140000000000005901050105",
+          "stage2": "0040140000000000005901050105"
+        },
+        "vision": {
+          "both": "0040140000000000005901050105",
+          "none": "0040140000000000005901050105",
+          "stage1": "0040140000000000005901050105",
+          "stage2": "0040140000000000005901050105"
+        }
+      },
+      "tiers": {
+        "llm": {
+          "both": 0,
+          "none": 0,
+          "stage1": 0,
+          "stage2": 0
+        },
+        "none": {
+          "both": 0,
+          "none": 0,
+          "stage1": 0,
+          "stage2": 0
+        },
+        "vision": {
+          "both": 0,
+          "none": 0,
+          "stage1": 0,
+          "stage2": 0
+        }
+      },
+      "unselectable": false,
+      "unsupported": {
+        "llm": false,
+        "vision": false
+      }
+    },
+    "{\"drawing_quality_llm\":5,\"id\":\"x\",\"label\":\"x\",\"recommendation_llm\":1}": {
+      "drawing": {
+        "level": 5.0,
+        "tier": 3
+      },
+      "levels": {
+        "llm": {
+          "both": 1.0,
+          "none": 1.0,
+          "stage1": 1.0,
+          "stage2": 1.0
+        },
+        "none": {
+          "both": 1.0,
+          "none": 1.0,
+          "stage1": 1.0,
+          "stage2": 1.0
+        },
+        "vision": {
+          "both": 0.0,
+          "none": 0.0,
+          "stage1": 0.0,
+          "stage2": 0.0
+        }
+      },
+      "sort_keys": {
+        "llm": {
+          "both": "0040100000000000005901050105",
+          "none": "0040100000000000005901050105",
+          "stage1": "0040100000000000005901050105",
+          "stage2": "0040100000000000005901050105"
+        },
+        "none": {
+          "both": "0040100000000000005901050105",
+          "none": "0040100000000000005901050105",
+          "stage1": "0040100000000000005901050105",
+          "stage2": "0040100000000000005901050105"
+        },
+        "vision": {
+          "both": "0040140000000000005901050105",
+          "none": "0040140000000000005901050105",
+          "stage1": "0040140000000000005901050105",
+          "stage2": "0040140000000000005901050105"
+        }
+      },
+      "tiers": {
+        "llm": {
+          "both": 1,
+          "none": 1,
+          "stage1": 1,
+          "stage2": 1
+        },
+        "none": {
+          "both": 1,
+          "none": 1,
+          "stage1": 1,
+          "stage2": 1
+        },
+        "vision": {
+          "both": 0,
+          "none": 0,
+          "stage1": 0,
+          "stage2": 0
+        }
+      },
+      "unselectable": false,
+      "unsupported": {
+        "llm": false,
+        "vision": false
+      }
     }
   },
   "cases": {
@@ -1489,6 +1719,10 @@
       ],
       "recommendation_llm": 3,
       "selection": {
+        "drawing": {
+          "level": 0.0,
+          "tier": 0
+        },
         "levels": {
           "llm": {
             "both": 3.0,
@@ -1567,6 +1801,10 @@
         "llm"
       ],
       "selection": {
+        "drawing": {
+          "level": 0.0,
+          "tier": 0
+        },
         "levels": {
           "llm": {
             "both": 0.0,
@@ -1642,6 +1880,10 @@
         "unmeasured"
       ],
       "selection": {
+        "drawing": {
+          "level": 0.0,
+          "tier": 0
+        },
         "levels": {
           "llm": {
             "both": 0.0,
@@ -1718,6 +1960,10 @@
         "measured"
       ],
       "selection": {
+        "drawing": {
+          "level": 0.0,
+          "tier": 0
+        },
         "levels": {
           "llm": {
             "both": 0.0,
@@ -1794,6 +2040,10 @@
         "unmeasured"
       ],
       "selection": {
+        "drawing": {
+          "level": 0.0,
+          "tier": 0
+        },
         "levels": {
           "llm": {
             "both": 0.0,
@@ -1872,6 +2122,10 @@
         "vision"
       ],
       "selection": {
+        "drawing": {
+          "level": 0.0,
+          "tier": 0
+        },
         "levels": {
           "llm": {
             "both": 0.0,
@@ -1956,6 +2210,10 @@
       ],
       "requires_subscription": true,
       "selection": {
+        "drawing": {
+          "level": 0.0,
+          "tier": 0
+        },
         "levels": {
           "llm": {
             "both": 0.0,
@@ -2033,6 +2291,10 @@
       ],
       "requires_subscription": true,
       "selection": {
+        "drawing": {
+          "level": 0.0,
+          "tier": 0
+        },
         "levels": {
           "llm": {
             "both": 0.0,
@@ -2110,6 +2372,10 @@
         "eol"
       ],
       "selection": {
+        "drawing": {
+          "level": 0.0,
+          "tier": 0
+        },
         "levels": {
           "llm": {
             "both": 0.0,
@@ -2191,6 +2457,10 @@
         "llm"
       ],
       "selection": {
+        "drawing": {
+          "level": 0.0,
+          "tier": 0
+        },
         "levels": {
           "llm": {
             "both": 0.0,
@@ -2270,6 +2540,10 @@
       ],
       "requires_subscription": true,
       "selection": {
+        "drawing": {
+          "level": 0.0,
+          "tier": 0
+        },
         "levels": {
           "llm": {
             "both": 0.0,
@@ -2345,6 +2619,10 @@
         "unmeasured"
       ],
       "selection": {
+        "drawing": {
+          "level": 0.0,
+          "tier": 0
+        },
         "levels": {
           "llm": {
             "both": 0.0,

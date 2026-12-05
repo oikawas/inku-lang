@@ -26,7 +26,7 @@ fn fold_of(tags: &[String]) -> Value {
         Value::Null
     }
 }
-const MEASUREMENTS: [&str; 14] = [
+const MEASUREMENTS: [&str; 15] = [
     "recommendation_llm",
     "recommendation_vision",
     "recommendation_stage1",
@@ -40,9 +40,10 @@ const MEASUREMENTS: [&str; 14] = [
     "cost_usd_vision",
     "comment_ja",
     "comment_en",
+    "drawing_quality_llm",
     "unsupported_purposes",
 ];
-const ASSESSMENT: [&str; 14] = [
+const ASSESSMENT: [&str; 15] = [
     "unsupported_purposes",
     "not_supported",
     "recommendation_llm",
@@ -57,6 +58,7 @@ const ASSESSMENT: [&str; 14] = [
     "speed_vision_seconds",
     "comment_ja",
     "comment_en",
+    "drawing_quality_llm",
 ];
 
 fn catalog() -> &'static Value {
@@ -208,9 +210,14 @@ fn labelled(model: &Value, source: &Value) -> Value {
         tiers.insert(p.to_owned(), Value::Object(tier_stages));
         sort_keys.insert(p.to_owned(), Value::Object(keys));
     }
+    // Drawing quality is shown beside the fast-and-cheap stars and never orders the list.
+    let drawing_level = number(model, "drawing_quality_llm")
+        .unwrap_or(0.0)
+        .clamp(0.0, 5.0);
     object.insert("fold".into(), fold_of(&tags));
     object.insert("labels".into(), json!(tags));
     object.insert("selection".into(), json!({"unselectable": blocked,
+        "drawing": {"level": drawing_level, "tier": recommendation_tier(drawing_level)},
         "unsupported": {"llm": contains(model.get("unsupported_purposes"), "llm"), "vision": contains(model.get("unsupported_purposes"), "vision")},
         "levels": levels, "tiers": tiers, "sort_keys": sort_keys}));
     Value::Object(object)
@@ -898,7 +905,11 @@ fn normalize_models(models: &Value) -> Vec<Value> {
                 out.insert(key.into(), json!(n.clamp(1, 5)));
             }
         }
-        for key in ["recommendation_stage1", "recommendation_stage2"] {
+        for key in [
+            "recommendation_stage1",
+            "recommendation_stage2",
+            "drawing_quality_llm",
+        ] {
             if let Some(n) = model[key].as_i64() {
                 out.insert(key.into(), json!(n.clamp(1, 5)));
             }
@@ -1112,7 +1123,7 @@ pub(crate) fn model_catalog_inside(request: &Value, input: &[u8]) -> Vec<u8> {
         }
         Some("provider_metadata") => {
             json!({"recommendation":&provider_settings::METADATA[4..9], "measurement":&provider_settings::METADATA[11..15],
-            "metadata":&provider_settings::METADATA[..17], "catalog":provider_settings::METADATA})
+            "metadata":&provider_settings::METADATA[..18], "catalog":provider_settings::METADATA})
         }
         Some("retired_providers") => json!({"providers":retired_providers()}),
         Some("sign_in_services" | "provider_groups") => sign_in::run(request),
@@ -1845,6 +1856,28 @@ mod tests {
                 "{}",
                 row["name"]
             );
+        }
+        for row in array(cases.get("drawing_cases")) {
+            let result = labelled(&row["model"], source);
+            let drawing = &result["selection"]["drawing"];
+            assert_eq!(
+                drawing["level"].as_f64(),
+                row["level"].as_f64(),
+                "{}",
+                row["name"]
+            );
+            assert_eq!(
+                drawing["tier"].as_u64(),
+                row["tier"].as_u64(),
+                "{}",
+                row["name"]
+            );
+            if let Some(level) = row["llm_level"].as_f64() {
+                assert_eq!(
+                    result["selection"]["levels"]["llm"]["none"].as_f64(),
+                    Some(level)
+                );
+            }
         }
         for row in array(cases.get("tier_cases")) {
             assert_eq!(

@@ -151,6 +151,7 @@ composition / color catalog と食い違って見える（→ §8）。
 | 履歴の値／現在値を維持 | **The history's value** / **Keep the current value** | 履歴選択の 2 択 | — |
 | （推奨しない） | **(not recommended)** | 括弧付きの付記。**メニューの選択肢の隣にだけ** | ~~deprecated~~（廃止に読める）、~~legacy~~ |
 | 速くて安い度（モデル評価） | **Fast & cheap** | 描画 1 枚の秒数と費用の順位で付ける 3 段階（★★★・★★☆・★☆☆）。評価が無いモデルは N/A（2026-12-05 作者。旧称「オススメ度」・recommendation。保存の欄名 `recommendation_*` は変えない） | ~~recommendation~~（旧称）、~~rating~~（別の尺度に読める） |
+| 描画力（モデル評価） | **Drawing quality** | 速くて安い度とは別の 3 段階の★（作者と Fable 5.2 の「使える」の印を足したもの）。評価が無いモデルは N/A。並び順には使わない（2026-12-05 作者）。保存の欄名は `drawing_quality_llm` | ~~quality~~（画の良し悪し全般に読める）、~~drawing power~~ |
 | 計測済／未計測（モデルの札） | **Measured** / **Unmeasured** | 計測の値を 1 つ以上持つ行が計測済、1 つも持たない行が未計測。バッジで、まとめには使わない（2026-12-05 作者） | ~~Benchmarked~~、~~Unknown~~ |
 | SVG オブジェクト数／SVG 点数 | **SVG objects** / **SVG points** | 生成情報の重さの行。数え方の正本は `$lib/svgWeight` | ~~elements~~・~~nodes~~（DOM の量に読める）、~~vertices~~ |
 | 揺らぎ | **sway** | 名詞 | ~~fluctuation~~（計測器）、~~jitter~~（信号） |

@@ -63,6 +63,7 @@ object InkuStringsEn : InkuStrings {
     override val modelFailed = "Drawing failed"
     override val refinementNoneToGenerate = "Check the refinement elements, instructions, and Vision model."
     override val modelRecommendation = "Fast & cheap"
+    override val modelDrawingQuality = "Drawing quality"
     override val modelInstructionsStage = "Writing the instructions"
     override val modelCompletionStage = "Completion"
     override val modelAverageSeconds = "Average seconds"

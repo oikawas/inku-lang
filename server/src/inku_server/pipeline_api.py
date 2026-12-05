@@ -755,7 +755,19 @@ class PipelineService:
             return
         for key, run in list(self._runs.items()):
             job = self._jobs.get(key)
-            if not run.busy and not getattr(run, "pending_host_failure", False) and (job is None or job.done()):
+            finished = job is None or job.done()
+            broken = False
+            try:
+                idle = not run.busy and not getattr(run, "pending_host_failure", False)
+            except CandidateHostError:
+                # A snapshot the core cannot read back never becomes idle by itself, so
+                # it would hold its slot until the process restarts. Its job, if one is
+                # still running, ends at its next read of the same snapshot; only a
+                # finished job is retired, so a thread never loses a run it is using.
+                idle = broken = True
+            if idle and finished:
+                if broken:
+                    _logger.warning("pipeline_run_retired_unreadable execution_id=%s", key[1])
                 from .chatgpt_runtime import retire_execution
                 retire_execution(*key)
                 run.image_data.clear()
@@ -765,6 +777,8 @@ class PipelineService:
         from .api_core.state import _increment_stage_stat
 
         _increment_stage_stat("rejected")
+        _logger.warning("pipeline_capacity_reached retained=%d starting=%d max=%d",
+                        len(self._runs), self._starting, self.max_retained_runs)
         raise HTTPException(429, {"code": "pipeline_capacity_reached", "message": "All authoring workers are busy."})
 
     def _schedule(self, key, run) -> None:

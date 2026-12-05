@@ -1146,3 +1146,68 @@ def test_blocked_pipeline_failure_is_persisted_before_eviction(tmp_path, monkeyp
     finally:
         service.close()
         engine.dispose()
+
+
+def _service_with_retained(max_runs: int):
+    return PipelineService(
+        PipelineBinding(), None,
+        config_for=lambda _owner, _source: _fixture_config(),
+        provider_for=lambda _owner: (lambda action: action),
+        render_for=None, max_workers=1, max_effect_steps=1, max_retained_runs=max_runs,
+    )
+
+
+class _FakeRun:
+    def __init__(self, *, busy=False, broken=False):
+        self._busy, self._broken = busy, broken
+        self.image_data = {"sha": "x"}
+
+    @property
+    def busy(self):
+        if self._broken:
+            from inku_server.pipeline_candidate import CandidateHostError
+            raise CandidateHostError("pipeline_view_invalid")
+        return self._busy
+
+
+class _FakeJob:
+    def __init__(self, done):
+        self._done = done
+
+    def done(self):
+        return self._done
+
+
+def test_a_run_with_an_unreadable_snapshot_gives_up_its_slot(caplog):
+    service = _service_with_retained(8)
+    try:
+        broken = _FakeRun(broken=True)
+        service._runs[("owner", "bad")] = broken
+        for number in range(7):
+            service._runs[("owner", f"busy-{number}")] = _FakeRun(busy=True)
+        with caplog.at_level("WARNING"):
+            service._reserve_run()
+        assert ("owner", "bad") not in service._runs
+        assert len(service._runs) == 7
+        assert broken.image_data == {}
+        assert any("execution_id=bad" in record.getMessage() for record in caplog.records)
+    finally:
+        service.close()
+
+
+def test_an_unreadable_run_with_a_running_job_stays_and_a_full_pool_warns(caplog):
+    service = _service_with_retained(2)
+    try:
+        service._runs[("owner", "bad")] = _FakeRun(broken=True)
+        service._runs[("owner", "busy")] = _FakeRun(busy=True)
+        service._jobs[("owner", "bad")] = _FakeJob(done=False)
+        with caplog.at_level("WARNING"), pytest.raises(HTTPException) as refused:
+            service._reserve_run()
+        assert refused.value.status_code == 429
+        assert ("owner", "bad") in service._runs
+        assert any("pipeline_capacity_reached" in record.getMessage() for record in caplog.records)
+        service._jobs[("owner", "bad")] = _FakeJob(done=True)
+        service._reserve_run()
+        assert ("owner", "bad") not in service._runs
+    finally:
+        service.close()

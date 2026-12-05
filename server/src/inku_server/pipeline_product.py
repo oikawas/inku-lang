@@ -580,6 +580,9 @@ class ProductPipelineEffects:
                 result = transport(action)
             finally:
                 context.pop("provider_receiving", None)
+            if result is None:
+                # A cancelled send has no answer; the drain reads the cancel from the run.
+                return None
             if result["tag"] != "provider_failed":
                 _increment_stage_stat("completed")
             elif result["failure"] == "transport_timeout":

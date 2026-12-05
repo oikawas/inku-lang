@@ -556,10 +556,11 @@ seconds, estimated USD costs and comments from the source. Missing values are no
 
 A refetched list adds `eol` to missing models and removes it from models offered again.
 Previously seen models remain visible. The paid-plan-only label was dropped (2026-12-05), so neither a successful
-request with this installation's key nor a 402/403 changes any label. Ollama Cloud offers an explicit per-model
-“Check for retirement” action: it checks `/api/show` only (no key, no model call). A 410 records the retirement
-date and says so; any other status or transport failure leaves
-labels unchanged. There are no automatic mass probes or measurements. Observations live
+request with this installation's key nor a 402/403 changes any label. There is no per-model check button:
+refetching the list of a provider that must be asked (Ollama Cloud only, decided by core `access_enabled`) asks
+`/api/show` once for each offered model, up to the provider's concurrency limit, with no key and no model call.
+A 410 records the retirement date and adds `eol`; any other status or transport failure leaves
+labels unchanged and the refetch goes on. There are no automatic mass probes or measurements besides that. Observations live
 in existing `app_settings` and are invalidated by key or connection changes; they never
 modify canonical evaluations. No Room table or migration is added. Acceptance uses the
 15 shared cases and the Pixel 9 display check.

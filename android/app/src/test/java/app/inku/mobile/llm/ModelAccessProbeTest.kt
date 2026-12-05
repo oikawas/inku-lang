@@ -54,4 +54,37 @@ class ModelAccessProbeTest {
         assertNull(connection.getRequestProperty("Authorization"))
         assertEquals("old-model", JSONObject(connection.body.toString("UTF-8")).getString("model"))
     }
+
+    @Test fun aRefetchAsksEveryModelOnceAndOnlyAnswered410SettlesAnything() = runBlocking {
+        val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val answers = ModelAccessProbe.checkAll("https://ollama.com/v1", listOf("old", "paid", "busy", "free"), 2, "2026-12-05") { url ->
+            assertEquals("/api/show", url.path)
+            val body = ByteArrayOutputStream()
+            object : HttpURLConnection(url) {
+                override fun getOutputStream() = body
+                override fun getResponseCode(): Int {
+                    val model = JSONObject(body.toString("UTF-8")).getString("model")
+                    asked.add(model)
+                    return when (model) { "old" -> 410; "paid" -> 403; "busy" -> throw java.net.SocketTimeoutException(); else -> 200 }
+                }
+                override fun getErrorStream() = ByteArrayInputStream("retired at 2026-09-28".toByteArray())
+                override fun disconnect() {}
+                override fun connect() {}
+                override fun usingProxy() = false
+            }
+        }
+        assertEquals(listOf("busy", "free", "old", "paid"), asked.sorted())
+        assertEquals(setOf("old"), answers.keys)
+        assertEquals("2026-09-28", answers.getValue("old").getString("retired"))
+        val before = JSONObject().put("models", org.json.JSONArray().put(JSONObject().put("id", "old").put("label", "old"))
+            .put(JSONObject().put("id", "paid").put("label", "paid"))).put("enabled_models", JSONObject().put("old", true).put("paid", true))
+        val fetched = org.json.JSONArray().put(JSONObject().put("id", "old").put("label", "old")).put(JSONObject().put("id", "paid").put("label", "paid"))
+        val finished = app.inku.mobile.data.ProviderSettingsCodec.refresh("ollama-cloud", fetched, before, "2026-12-05", answers)
+        val rows = finished.getJSONArray("models")
+        val byId = (0 until rows.length()).map { rows.getJSONObject(it) }.associateBy { it.getString("id") }
+        assertTrue(byId.getValue("old").optBoolean("eol"))
+        assertEquals("2026-09-28", byId.getValue("old").getString("eol_date"))
+        assertFalse(byId.getValue("paid").optBoolean("eol"))
+        assertFalse(finished.getJSONObject("enabled_models").getBoolean("old"))
+    }
 }

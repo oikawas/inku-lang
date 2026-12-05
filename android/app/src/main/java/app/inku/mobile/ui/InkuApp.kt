@@ -5742,7 +5742,6 @@ private fun ModelSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, mod
                     onClearApiKey = { viewModel.clearProviderApiKey(provider.providerId) },
                     onDelete = { viewModel.deleteProvider(provider.providerId) },
                     onFetchModels = { viewModel.fetchProviderModels(provider.providerId) },
-                    onCheckAccess = { viewModel.checkModelAccess(provider.providerId, it) },
                     onAcceptModelLicense = viewModel::acceptModelLicense,
                     onDownloadModel = viewModel::downloadModel,
                     onRedownloadModel = viewModel::redownloadModel,
@@ -5778,7 +5777,6 @@ private fun ProviderConnectionCard(
     onClearApiKey: () -> Unit,
     onDelete: () -> Unit,
     onFetchModels: () -> Unit,
-    onCheckAccess: (String) -> Unit,
     onAcceptModelLicense: (String) -> Unit,
     onDownloadModel: (String) -> Unit,
     onRedownloadModel: (String) -> Unit,
@@ -5975,7 +5973,6 @@ private fun ProviderConnectionCard(
                 onDismiss = { modelPickerOpen = false },
                 onFetchModels = onFetchModels,
                 fetchState = fetchState,
-                onCheckAccess = onCheckAccess,
                 onSave = { selected, purposes ->
                     modelPickerOpen = false
                     save(displayName, baseUrl, "", selected.joinToString("\n"))
@@ -6091,7 +6088,6 @@ private fun ProviderModelPickerDialog(
     onFetchModels: () -> Unit,
     fetchState: ProviderModelFetchState?,
     candidateLabels: Map<String, String> = emptyMap(),
-    onCheckAccess: ((String) -> Unit)? = null,
     /**
      * A sign-in service's `chatgpt_publication`. With it, the rows are its
      * models and the draft, what may be pressed and the saved body are the
@@ -6214,7 +6210,6 @@ private fun ProviderModelPickerDialog(
                     },
                     modifier = Modifier.fillMaxWidth().weight(1f), enabled = !fetching, names = candidateLabels,
                     offeredForSelection = offeredForSelection,
-                    onCheckAccess = if (provider.providerId == "ollama-cloud" && !provider.encryptedApiKey.isNullOrBlank()) onCheckAccess else null,
                     purposes = purposes,
                     onTogglePurpose = { id, purpose ->
                         if (shownDraft != null) {

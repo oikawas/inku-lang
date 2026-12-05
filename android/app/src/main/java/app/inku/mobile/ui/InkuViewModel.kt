@@ -4532,20 +4532,6 @@ class InkuViewModel @JvmOverloads constructor(
         }
     }
 
-    fun checkModelAccess(providerId: String, modelId: String) {
-        if (localState.value.providerModelFetchStates[providerId]?.loading == true) return
-        fun report(message: String, loading: Boolean = false, failed: Boolean = false) {
-            localState.value = localState.value.copy(providerModelFetchStates = localState.value.providerModelFetchStates +
-                (providerId to ProviderModelFetchState(message, loading = loading, failed = failed)))
-        }
-        report(strings().modelAccessChecking, loading = true)
-        guardedScope.launch {
-            runCatching { repository.checkModelAccess(providerId, modelId) }
-                .onSuccess { report(if (it != null) strings().modelAccessRetired(it) else strings().modelAccessUnknown) }
-                .onFailure { report(messageFor(it, strings(), strings().modelAccessUnknown), failed = true) }
-        }
-    }
-
     fun saveProviderSetting(
         providerId: String,
         displayName: String,

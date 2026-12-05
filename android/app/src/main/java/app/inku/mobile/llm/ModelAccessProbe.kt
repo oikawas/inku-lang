@@ -4,10 +4,15 @@ import app.inku.mobile.data.catalogRequest
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-/** An explicit check of whether Ollama Cloud has retired one model: `/api/show` only, no key and no model call. */
+/** Whether Ollama Cloud has retired a model: `/api/show` only, no key and no model call. Used by the list refetch. */
 internal object ModelAccessProbe {
     suspend fun checkDetailed(baseUrl: String, model: String,
         today: String = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString(),
@@ -34,5 +39,16 @@ internal object ModelAccessProbe {
             } finally { connection.disconnect() }
         }.getOrDefault(JSONObject())
         show
+    }
+
+    /** Every model once, at most [limit] at a time; a failed or unsettled one is left out. */
+    suspend fun checkAll(baseUrl: String, models: List<String>, limit: Int,
+        today: String = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString(),
+        openConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
+    ): Map<String, JSONObject> = coroutineScope {
+        val gate = Semaphore(maxOf(1, limit))
+        models.map { id ->
+            async { gate.withPermit { id to runCatching { checkDetailed(baseUrl, id, today, openConnection) }.getOrDefault(JSONObject()) } }
+        }.awaitAll().filter { it.second.length() != 0 }.toMap()
     }
 }

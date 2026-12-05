@@ -234,28 +234,6 @@ class InkuRepository(
             rows.associate { it.key.removePrefix(modelObservationPrefix) to ModelCatalogObservation.read(it.valueJson) }
         }
 
-    /** Asks `/api/show` whether the provider has retired the model; the retirement date is recorded and returned. */
-    suspend fun checkModelAccess(providerId: String, modelId: String): String? {
-        require(providerId == "ollama-cloud")
-        val provider = database.providerSettingDao().get(providerId) ?: inkuError { it.errorServiceNotFound(providerId) }
-        val id = ModelCatalog.rawId(providerId, modelId)
-        val target = modelRouter.inspectionTarget(providerId, id, "text")
-        val baseUrl = target.getJSONObject("connection").getString("base_url")
-        val answer = app.inku.mobile.llm.ModelAccessProbe.checkDetailed(baseUrl, target.getString("model"))
-        if (!answer.has("retired")) return null
-        database.withTransaction {
-            val current = database.providerSettingDao().get(providerId) ?: return@withTransaction
-            if (current.encryptedApiKey != provider.encryptedApiKey || current.baseUrl != provider.baseUrl || current.kind != provider.kind) return@withTransaction
-            val observationKey = "$modelObservationPrefix$providerId"
-            val old = ModelCatalogObservation.read(database.settingsDao().get(observationKey)?.valueJson)
-            val record = old.records[id] ?: catalogRequest("internal", JSONObject().put("model", modelCatalog.resolve(providerId, id).record)).getJSONObject("model")
-            val applied = catalogRequest("access_apply", JSONObject().put("models", JSONArray().put(record))
-                .put("answers", JSONArray().put(answer))).getJSONArray("models").getJSONObject(0)
-            saveSetting(observationKey, old.copy(seen = (old.seen + id).distinct(), records = old.records + (id to applied)).json())
-        }
-        return answer.getString("retired")
-    }
-
     fun exportTemplates(): Flow<List<ExportTemplateEntity>> = database.exportTemplateDao().observeAll()
 
     /**
@@ -880,12 +858,25 @@ class InkuRepository(
         }
     }
 
+    /** The retirement answers of `/api/show`, by model id; any failure settles nothing and leaves the model out. */
+    private suspend fun retirementAnswers(providerId: String, ids: List<String>): Map<String, JSONObject> = runCatching {
+        if (!catalogRequest("access_enabled", JSONObject().put("provider", providerId)).getBoolean("enabled") || ids.isEmpty()) return emptyMap()
+        val rows = JSONArray(ids.map { JSONObject().put("id", it) })
+        val targets = catalogRequest("access_targets", JSONObject().put("models", rows)).getJSONArray("models")
+        val targetIds = (0 until targets.length()).map { targets.getJSONObject(it).getString("id") }
+        val baseUrl = modelRouter.inspectionTarget(providerId, ids.first(), "text").getJSONObject("connection").getString("base_url")
+        val limit = catalogRequest("provider_concurrency", JSONObject().put("provider", providerId)).getInt("limit")
+        app.inku.mobile.llm.ModelAccessProbe.checkAll(baseUrl, targetIds, limit)
+    }.getOrDefault(emptyMap())
+
     suspend fun fetchProviderModels(providerId: String): List<String> {
         if (providerId == "chatgpt") return chatGptPlan.refreshModels()
         ensureDefaultProviderSettings()
         val before = database.providerSettingDao().get(providerId) ?: inkuError { it.errorServiceNotFound(providerId) }
         val fetched = modelRouter.fetchModelRows(providerId)
         val models = (0 until fetched.length()).map { fetched.getJSONObject(it).getString("id") }
+        // Same as the Server and macOS: a provider that must be asked (Ollama Cloud) gets one /api/show per model.
+        val retired = retirementAnswers(providerId, models)
         database.withTransaction {
             val existing = database.providerSettingDao().get(providerId) ?: inkuError { it.errorServiceNotFound(providerId) }
             check(existing.encryptedApiKey == before.encryptedApiKey && existing.baseUrl == before.baseUrl && existing.kind == before.kind) { "Connection changed while fetching models." }
@@ -898,7 +889,7 @@ class InkuRepository(
                 JSONObject().put("model", modelCatalog.resolve(providerId, id).record)).getJSONObject("model") })
             val enabled = JSONObject().also { value -> oldIds.forEach { value.put(it, it in selected) } }
             val beforeRefresh = JSONObject().put("models", oldRows).put("enabled_models", enabled)
-            val finished = ProviderSettingsCodec.refresh(providerId, fetched, beforeRefresh, java.time.LocalDate.now().toString())
+            val finished = ProviderSettingsCodec.refresh(providerId, fetched, beforeRefresh, java.time.LocalDate.now().toString(), retired)
             val finalRows = finished.getJSONArray("models")
             val finalEnabled = finished.getJSONObject("enabled_models")
             val records = (0 until finalRows.length()).associate { index ->

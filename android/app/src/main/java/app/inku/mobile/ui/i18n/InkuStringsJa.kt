@@ -61,10 +61,6 @@ object InkuStringsJa : InkuStrings {
     override val modelCompletionStage = "補完"
     override val modelAverageSeconds = "平均秒数"
     override val modelEstimatedCost = "概算コスト"
-    override val modelAccessCheck = "提供終了を確かめる"
-    override val modelAccessChecking = "提供元が終了したか確認中"
-    override fun modelAccessRetired(date: String) = "このモデルは提供終了です（$date）。"
-    override val modelAccessUnknown = "提供終了かは確認できませんでした。札は変えていません。"
     override val chatGptPlan: String get() = app.inku.mobile.data.SignInServices.label("chatgpt", "ja")
     override val chatGptConnectionSubtitle = "ChatGPTのアカウントをこの端末へ接続"
     override val chatGptPlanDescription = "対応する描画には、ChatGPTプランの利用枠または設定されたクレジットが使われます。利用枠と上限はChatGPTの設定で管理できます。"

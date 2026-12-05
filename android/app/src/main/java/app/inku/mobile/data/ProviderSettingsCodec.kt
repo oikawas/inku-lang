@@ -140,9 +140,13 @@ internal object ProviderSettingsCodec {
         return rows(result, previous)
     }
 
-    fun refresh(provider: String, fetched: JSONArray, previous: JSONObject, today: String): JSONObject {
+    fun refresh(provider: String, fetched: JSONArray, previous: JSONObject, today: String,
+        retired: Map<String, JSONObject> = emptyMap()): JSONObject {
         val prepared = catalogRequest("refresh_prepare", JSONObject().put("provider", provider)
             .put("models", fetched).put("previous", previous)).getJSONArray("models")
-        return catalogRequest("refresh_finish", JSONObject().put("models", prepared).put("previous", previous).put("today", today))
+        val answers = JSONArray((0 until prepared.length()).map { prepared.getJSONObject(it) }.filterNot { it.optBoolean("eol") }
+            .map { retired[it.getString("id")] ?: JSONObject() })
+        val checked = catalogRequest("access_apply", JSONObject().put("models", prepared).put("answers", answers)).getJSONArray("models")
+        return catalogRequest("refresh_finish", JSONObject().put("models", checked).put("previous", previous).put("today", today))
     }
 }

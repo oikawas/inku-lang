@@ -252,7 +252,7 @@ private fun PurposeToggle(label: String, pressed: Boolean, notRecommended: Boole
 /**
  * One model of the publication picker, as Web's `model-picker-entry`: a card
  * with the publish box, the name, its ID and labels, then the purpose toggles
- * and the folded model details (figures and, where offered, the access check).
+ * and the folded model details (figures).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -266,7 +266,6 @@ private fun ModelCatalogEntry(
     detailsOpen: Boolean,
     onToggleDetails: () -> Unit,
     toggles: (@Composable (Modifier) -> Unit)?,
-    accessCheck: (@Composable () -> Unit)?,
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
@@ -300,7 +299,6 @@ private fun ModelCatalogEntry(
                 }
                 if (detailsOpen) {
                     ModelCatalogFigures(model, strings)
-                    accessCheck?.invoke()
                 }
             }
         }
@@ -319,7 +317,6 @@ internal fun ModelCatalogRows(
     enabled: Boolean = true,
     names: Map<String, String> = emptyMap(),
     offeredForSelection: Set<String>? = null,
-    onCheckAccess: ((String) -> Unit)? = null,
     /** The purposes ticked per model (Server's model picker); null leaves the toggles out. */
     purposes: Map<String, List<String>>? = null,
     onTogglePurpose: ((String, String) -> Unit)? = null,
@@ -347,9 +344,6 @@ internal fun ModelCatalogRows(
                     toggles = if (withToggles) { rowModifier ->
                         ModelPurposeToggles(model, purposes!![model.id].orEmpty(), enabled = offered, strings = strings,
                             lockUnsupported = lockUnsupportedPurposes, modifier = rowModifier) { purpose -> onTogglePurpose!!(model.id, purpose) }
-                    } else null,
-                    accessCheck = if (onCheckAccess != null && model.fold != "eol") {
-                        { TextButton(onClick = { onCheckAccess(model.id) }, enabled = enabled) { Text(strings.modelAccessCheck) } }
                     } else null,
                 )
             }

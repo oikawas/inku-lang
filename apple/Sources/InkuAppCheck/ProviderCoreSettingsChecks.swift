@@ -119,12 +119,12 @@ func runProviderCoreSettingsChecks(url: URL) async throws {
           try ProviderCoreSettings.connection(normalizedMLX).kind == .openAICompatible,
           try ProviderCoreSettings.connection(normalizedMLX).apiProfile == "mlx" else { throw CheckFailure.message("MLX connection or credential ID changed") }
     let cloud = (catalog["providers"] as? [String: [String: Any]])?["ollama-cloud"] ?? [:]
-    guard let blocked = (cloud["models"] as? [[String: Any]])?.first(where: { ($0["labels"] as? [String] ?? []).contains("subscription") }),
-          let blockedID = blocked["id"] as? String else { throw CheckFailure.message("Missing subscription migration fixture") }
+    guard let blocked = (cloud["models"] as? [[String: Any]])?.first,
+          let blockedID = blocked["id"] as? String else { throw CheckFailure.message("Missing migration fixture model") }
     let legacyCloud = ProviderSettings(id: "ollama-cloud", baseURL: URL(string: "https://ollama.com/v1")!, models: [.init(id: blockedID)])
     let migratedCloud = try ProviderCoreSettings.normalize(HostSettings(providers: [legacyCloud], providerDefaultsInstalled: true))
-    guard migratedCloud.providers.first(where: { $0.id == "ollama-cloud" })?.enabledModels?[blockedID] == false else {
-        throw CheckFailure.message("Legacy subscription-only catalog model became published")
+    guard migratedCloud.providers.first(where: { $0.id == "ollama-cloud" })?.enabledModels?[blockedID] != nil else {
+        throw CheckFailure.message("Catalog model lost its published entry in the migration (paid plan only is a badge, not a block)")
     }
     let store = ProviderSettingsStore(url: folder.appendingPathComponent("providers.json"))
     old = try await store.save(old)

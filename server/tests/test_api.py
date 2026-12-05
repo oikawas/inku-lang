@@ -2883,7 +2883,7 @@ def test_an_ollama_cloud_fetch_marks_the_models_this_key_cannot_call(monkeypatch
     }}})
     assert r.status_code == 200
     enabled = r.json()["settings"]["providers"]["ollama-cloud"]["enabled_models"]
-    assert enabled["gone-model"] is False and enabled["paid-model"] is False
+    assert enabled["gone-model"] is False and enabled["paid-model"] is True  # paid plan only is a badge, not a block
     assert enabled["kimi-k2.6"] is True and enabled["open-model"] is True
 
     db.update_model_settings(default_model_settings())

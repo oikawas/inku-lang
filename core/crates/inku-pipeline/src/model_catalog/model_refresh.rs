@@ -65,7 +65,6 @@ fn finish(rows: &Value, previous: &Value, today: &str) -> Value {
         .map(|m| {
             let mid = id(m);
             let enabled = !truthy(&m["eol"])
-                && !truthy(&m["requires_subscription"])
                 && old.iter().any(|p| id(p) == mid)
                 && previous["enabled_models"].get(mid).is_some_and(truthy);
             (mid.into(), json!(enabled))

@@ -79,7 +79,7 @@ import InkuUI
     guard let sourceProviders = source["providers"] as? [String: Any],
           let sourceChatGPT = sourceProviders["chatgpt"] as? [String: Any],
           let chatGPTRecords = sourceChatGPT["models"] as? [[String: Any]],
-          let measuredPlanRecord = chatGPTRecords.first(where: { $0["recommendation_vision"] != nil }),
+          let measuredPlanRecord = chatGPTRecords.first,
           let sourceCloud = sourceProviders["ollama-cloud"] as? [String: Any],
           let cloudRecords = sourceCloud["models"] as? [[String: Any]],
           let paidRecord = cloudRecords.first,

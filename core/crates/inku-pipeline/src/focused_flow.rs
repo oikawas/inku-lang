@@ -4379,3 +4379,34 @@ fn an_old_snapshot_with_a_laws_move_still_reads() {
         acked.phase
     );
 }
+
+/// A run cancelled while a stage waits keeps no value of that stage, so the snapshot
+/// stays one the core reads back and a host can show.
+#[test]
+fn a_cancelled_stage_leaves_no_pending_value_and_the_snapshot_reads_back() {
+    let reading = plan_answer(&composition_start(Some(CompositionConfig { read: true }))).snapshot;
+    assert!(reading.composition.is_some());
+    let laws = plan_answer(&laws_start(Some(LawsConfig {}))).snapshot;
+    assert!(laws.laws.is_some());
+    let colors = plan_answer_with(
+        &colors_start(UNCOLORED_DESCRIPTION, None),
+        &green_field_plan_response(),
+    )
+    .snapshot;
+    assert!(colors.colors.is_some());
+    for asked in [reading, laws, colors] {
+        let cancelled = run(Some(&asked), &envelope(Some(&asked), PipelineInput::Cancel)).snapshot;
+        assert!(matches!(cancelled.phase, PipelinePhase::Cancelled));
+        assert!(cancelled.composition.is_none());
+        assert!(cancelled.laws.is_none());
+        assert!(cancelled.colors.is_none());
+        let bytes = serde_json::to_vec(&cancelled).unwrap();
+        let progress: serde_json::Value =
+            serde_json::from_slice(&crate::byte_envelope::run_progress_owned(&bytes)).unwrap();
+        assert!(progress.get("error").is_none(), "{progress}");
+        // The saved-work view reads a snapshot through the same two calls.
+        cancelled.run_progress().unwrap();
+        let (view, _next) = crate::pipeline_view::project(&cancelled, &Default::default());
+        assert!(view.is_object());
+    }
+}

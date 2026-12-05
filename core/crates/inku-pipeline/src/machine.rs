@@ -4628,6 +4628,10 @@ fn advance_impl(
                 state.delivery = None;
                 state.stage1_fallback = None;
                 state.image_fallback = None;
+                // A value kept for a stage's answer is valid only while that stage waits.
+                state.composition = None;
+                state.laws = None;
+                state.colors = None;
                 state.phase = PipelinePhase::Cancelled;
                 state.event(&mut events, "cancelled", json!({}))?;
             }

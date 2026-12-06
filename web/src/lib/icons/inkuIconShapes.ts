@@ -1,5 +1,5 @@
 // The shapes of every Inku icon, keyed by name (generated from the icon design data,
-// 2026-12-06-r4, describe-tab-v4, extra-v3 and settings-v1; copied by a script, not typed). Each value is the inside
+// 2026-12-06-r4, describe-tab-v4, extra-v3 and settings-v2; copied by a script, not typed). Each value is the inside
 // of an <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
 // stroke-linecap="round" stroke-linejoin="round">. Static, trusted strings only.
 
@@ -72,3 +72,27 @@ export const INKU_ICON_SHAPES = {
 } as const;
 
 export type InkuIconName = keyof typeof INKU_ICON_SHAPES;
+
+// The settings dialog's page heading draws these instead (settings-v2 heading_icons): the same
+// meanings drawn on a 22 x 22 grid with stroke-width 2, shown at 22px so that a 1x screen maps them
+// one to one. Inside of an <svg viewBox="0 0 22 22" ... stroke-width="2">.
+export const INKU_HEADING_ICON_SHAPES = {
+	"set-display": "<rect x=\"3\" y=\"4\" width=\"16\" height=\"11\" rx=\"2\" /><path d=\"M11 15v3M7 18h8\" />",
+	"btn-change": "<path d=\"M3 6h3M10 6h9M3 16h9M16 16h3\" /><circle cx=\"8\" cy=\"6\" r=\"2\" /><circle cx=\"14\" cy=\"16\" r=\"2\" />",
+	"set-batch-retry": "<path d=\"M4 10a7 7 0 0 1 12.6-3.2M18 12a7 7 0 0 1-12.6 3.2\" /><path d=\"M17 4v3h-3M5 18v-3h3\" />",
+	"set-demo": "<rect x=\"3\" y=\"4\" width=\"16\" height=\"14\" rx=\"2\" /><path d=\"M9 8l5 3-5 3Z\" fill=\"currentColor\" stroke=\"none\" />",
+	"tab-image": "<rect x=\"3\" y=\"4\" width=\"16\" height=\"14\" rx=\"2\" /><path d=\"M4 16l4-4 3 3 3-3 4 3.5\" /><circle cx=\"7.5\" cy=\"8\" r=\"1.25\" fill=\"currentColor\" stroke=\"none\" />",
+	"set-chatgpt": "<path d=\"M12 4h5a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-5\" /><path d=\"M4 11h9M10 8l3 3-3 3\" />",
+	"set-file-save": "<path d=\"M3 5a1 1 0 0 1 1-1h4l2 2h8a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z\" />",
+	"set-clipboard": "<rect x=\"8\" y=\"3\" width=\"6\" height=\"3\" rx=\"1\" /><path d=\"M8 5H5a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3\" />",
+	"drawing-model": "<path d=\"M11 4v14\" opacity=\"0.65\" /><path d=\"M11 5.1a2.8 2.8 0 0 0-5 1.5 2.7 2.7 0 0 0-1.4 4.4 2.8 2.8 0 0 0 1.4 4.5A2.7 2.7 0 0 0 11 16.9\" /><path d=\"M11 5.1a2.8 2.8 0 0 1 5 1.5 2.7 2.7 0 0 1 1.4 4.4 2.8 2.8 0 0 1-1.4 4.5A2.7 2.7 0 0 1 11 16.9\" /><path d=\"M7.5 11h1.5M13 11h1.5\" />",
+	"set-users": "<circle cx=\"8\" cy=\"7\" r=\"3\" /><path d=\"M3 18a5 5 0 0 1 10 0\" /><circle cx=\"15.5\" cy=\"8\" r=\"2.2\" opacity=\"0.7\" /><path d=\"M15 18h4a3.5 3.5 0 0 0-3-3.5\" opacity=\"0.7\" />",
+	"set-db": "<ellipse cx=\"11\" cy=\"6\" rx=\"6.5\" ry=\"2.2\" /><path d=\"M4.5 6v10c0 1.2 2.9 2.2 6.5 2.2s6.5-1 6.5-2.2V6\" /><path d=\"M4.5 11c0 1.2 2.9 2.2 6.5 2.2s6.5-1 6.5-2.2\" opacity=\"0.7\" />",
+	"set-server": "<rect x=\"4\" y=\"4\" width=\"14\" height=\"6\" rx=\"1.5\" /><rect x=\"4\" y=\"12\" width=\"14\" height=\"6\" rx=\"1.5\" /><path d=\"M7 7h3M7 15h3\" /><circle cx=\"15\" cy=\"7\" r=\"1.1\" fill=\"currentColor\" stroke=\"none\" /><circle cx=\"15\" cy=\"15\" r=\"1.1\" fill=\"currentColor\" stroke=\"none\" />",
+	"set-logs": "<rect x=\"3\" y=\"4\" width=\"16\" height=\"14\" rx=\"2\" /><path d=\"M6.5 8.5L9.5 11l-3 2.5M11 13.5h4\" />",
+	"set-limits": "<path d=\"M5 17.6a8 8 0 1 1 12 0\" /><path d=\"M11 13l4-4\" /><circle cx=\"11\" cy=\"13\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\" />",
+	"set-plugins": "<path d=\"M8 6h6v2a2 2 0 1 1 0 4v6H6v-6a2 2 0 1 0 0-4V6Z\" /><path d=\"M9 6a2 2 0 1 1 4 0\" />",
+	"set-unread": "<path d=\"M4 4h5a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4Z\" /><path d=\"M18 4h-5a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h5Z\" />",
+} as const;
+
+export type InkuHeadingIconName = keyof typeof INKU_HEADING_ICON_SHAPES;

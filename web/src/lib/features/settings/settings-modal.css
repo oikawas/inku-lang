@@ -71,12 +71,12 @@
 	.settings-feature-root .settings-category button.has-icon { display: inline-flex; align-items: center; gap: 5px; }
 	.settings-feature-root .settings-content { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 	.settings-feature-root .settings-page-heading { flex-shrink: 0; padding: 22px 24px 18px; border-bottom: 1px solid var(--border); }
-	/* The page title carries its tab's icon (the author, 2026-12-06). Until the designer's own heading
-	   shapes arrive, the 16 x 16 shape is drawn at 22px beside the 20px title (20px beside the narrow
-	   screen's 18px title), inside the title's 27px line, so the heading keeps its height. */
+	/* The page title carries its tab's icon (the author, 2026-12-06): the designer's 22 x 22 heading
+	   shape at 22px on every screen width, drawn one to one so it does not blur. It sits inside the
+	   title's line (27px, 24.3px for the narrow screen's 18px title), so the heading keeps its height. */
 	.settings-feature-root .settings-page-heading h2 {
 		margin: 0 0 6px; font-size: var(--ui-font-size-20); line-height: 1.35; font-weight: 600; color: var(--fg);
-		display: flex; align-items: center; gap: 8px; --inku-heading-icon-size: calc(22px * var(--ui-text-scale));
+		display: flex; align-items: center; gap: 8px;
 	}
 	.settings-feature-root .settings-page-heading p { margin: 0; max-width: 68ch; color: var(--fg2); font-size: var(--ui-font-size-13); line-height: 1.6; }
 	.settings-feature-root .settings-body {
@@ -122,7 +122,7 @@
 		.settings-feature-root .settings-category { display: flex; }
 		.settings-feature-root .settings-category button { width: auto; margin-left: 0; white-space: nowrap; }
 		.settings-feature-root .settings-page-heading { padding: 16px; }
-		.settings-feature-root .settings-page-heading h2 { font-size: var(--ui-font-size-18); --inku-heading-icon-size: calc(20px * var(--ui-text-scale)); }
+		.settings-feature-root .settings-page-heading h2 { font-size: var(--ui-font-size-18); }
 		.settings-feature-root .settings-body { padding: 16px; gap: 14px; }
 	}
 	.settings-feature-root .popover-group {

@@ -29,7 +29,7 @@
 	import { settingsTabShownAtDetail, type SettingsDetailLevel } from '$lib/settingsDetail';
 	import { canAccessSettingsTab } from '$lib/permissionGroups';
 	import type { SettingsController, SettingsTab, SettingsUserItem } from '$lib/features/settings/state.svelte';
-	import type { InkuIconName } from '$lib/icons/inkuIconShapes';
+	import type { InkuHeadingIconName, InkuIconName } from '$lib/icons/inkuIconShapes';
 
 	type Props = {
 		topLayer?: boolean;
@@ -178,8 +178,9 @@
 	// per account names no clipboard page.
 	let exportSection = $state<'files' | 'clipboard'>('files');
 	// The page heading carries the same icon as its tab in the navigation
-	// (the settings icon design data, settings-v1, tab_mapping).
-	const settingsPage = $derived.by((): { icon: InkuIconName; title: string; hint: string } => {
+	// (the settings icon design data, settings-v1 tab_mapping), drawn with its
+	// 22 x 22 heading shape (settings-v2 heading_icons).
+	const settingsPage = $derived.by((): { icon: InkuIconName & InkuHeadingIconName; title: string; hint: string } => {
 		const strings = t();
 		switch (settingsTab) {
 			case 'chatgpt': return { icon: 'set-chatgpt', title: strings.chatgptPlanLabel, hint: strings.chatgptPlanNotice };

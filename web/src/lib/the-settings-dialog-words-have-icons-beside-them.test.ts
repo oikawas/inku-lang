@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { INKU_ICON_SHAPES } from './icons/inkuIconShapes';
+import { INKU_HEADING_ICON_SHAPES, INKU_ICON_SHAPES } from './icons/inkuIconShapes';
 
 const read = (path: string) => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -49,12 +49,29 @@ test('all sixteen tabs and the page heading carry the tab\'s icon before the wor
 	// Tabs line up as the lineage tab's buttons do; the 16px icon is inside the 14px word's 1.4 line.
 	assert.match(CSS, /\.settings-category button\.has-icon \{ display: inline-flex; align-items: center; gap: 5px; \}/);
 	assert.match(CSS, /\.settings-category button \{[^}]*min-height: 38px;[^}]*font-size: var\(--ui-font-size-14\); line-height: 1\.4;/);
-	// The heading draws the 16 shape at 22px beside its 20px word, and at 20px beside the narrow screen's 18px word.
-	assert.match(CSS, /\.settings-page-heading h2 \{[^}]*font-size: var\(--ui-font-size-20\); line-height: 1\.35;[^}]*display: flex; align-items: center; gap: 8px; --inku-heading-icon-size: calc\(22px \* var\(--ui-text-scale\)\);/);
-	assert.match(CSS, /@media \(max-width: 680px\) \{[\s\S]*\.settings-page-heading h2 \{ font-size: var\(--ui-font-size-18\); --inku-heading-icon-size: calc\(20px \* var\(--ui-text-scale\)\); \}/);
-	assert.match(ICON, /\.inku-icon\.heading \{ width: var\(--inku-heading-icon-size, calc\(22px \* var\(--ui-text-scale\)\)\); height: var\(--inku-heading-icon-size, calc\(22px \* var\(--ui-text-scale\)\)\); \}/);
+	// The heading draws the designer's 22 x 22 heading shape at 22px on every screen width (settings-v2).
+	assert.match(CSS, /\.settings-page-heading h2 \{[^}]*font-size: var\(--ui-font-size-20\); line-height: 1\.35;[^}]*display: flex; align-items: center; gap: 8px;\s*\}/);
+	assert.match(CSS, /@media \(max-width: 680px\) \{[\s\S]*\.settings-page-heading h2 \{ font-size: var\(--ui-font-size-18\); \}/);
+	assert.doesNotMatch(CSS, /inku-heading-icon-size|20px \* var\(--ui-text-scale\)/);
+	assert.match(ICON, /\.inku-icon\.heading \{ width: calc\(22px \* var\(--ui-text-scale\)\); height: calc\(22px \* var\(--ui-text-scale\)\); \}/);
 	// Every other icon is still 16px.
 	assert.match(ICON, /\.inku-icon \{[^}]*width: calc\(16px \* var\(--ui-text-scale\)\); height: calc\(16px \* var\(--ui-text-scale\)\);/);
+});
+
+test('the page heading draws the 22 x 22 heading shape, one to one at 22px, and the 16px icons stay as they were', () => {
+	// The heading table holds the sixteen names of settings-v2 heading_icons: the sixteen tabs' icons.
+	assert.deepEqual(Object.keys(INKU_HEADING_ICON_SHAPES).sort(), TABS.map(([, , icon]) => icon).sort());
+	for (const [name, inner] of Object.entries(INKU_HEADING_ICON_SHAPES)) {
+		assert.match(inner, /^<(?:path|rect|circle|line|polyline|ellipse|polygon) /, `${name} has no shape`);
+		assert.ok(name in INKU_ICON_SHAPES, `${name} also has a 16 shape`);
+	}
+	// One svg serves both, so the 16px icons render exactly as before: viewBox 0 0 16 16, stroke-width 1.4,
+	// the 16 table. A heading takes viewBox 0 0 22 22, stroke-width 2 and the heading table.
+	assert.match(ICON, /<svg class="inku-icon" class:dim class:heading use:snapToDevicePixel viewBox=\{heading \? '0 0 22 22' : '0 0 16 16'\} fill="none" stroke="currentColor" stroke-width=\{heading \? '2' : '1\.4'\} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">\{@html heading \? INKU_HEADING_ICON_SHAPES\[name as InkuHeadingIconName\] : INKU_ICON_SHAPES\[name\]\}<\/svg>/);
+	assert.equal((ICON.match(/<svg /g) ?? []).length, 1);
+	// Only a name in both tables can be a heading.
+	assert.match(ICON, /\| \{ name: InkuIconName & InkuHeadingIconName; dim\?: boolean; heading: true \}/);
+	assert.match(MODAL, /\{ icon: InkuIconName & InkuHeadingIconName; title: string; hint: string \}/);
 });
 
 // The words of the five common buttons, by their i18n key, and their icons.

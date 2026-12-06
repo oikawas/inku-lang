@@ -9,20 +9,23 @@
 	// whose word is drawn in --fg3 alone, which is 2.65:1 in the light theme and a
 	// figure needs 3:1, so it takes halfway between fg2 and fg3 as the status line does.
 	// The shapes live in one table (icons/inkuIconShapes.ts).
-	// `heading` is for a page title beside a larger word (the settings page
-	// heading). Until the designer's own heading shapes arrive it draws the same
-	// 16 x 16 shape larger; the size comes from the title's own stylesheet
-	// (--inku-heading-icon-size, already multiplied by --ui-text-scale) so that
-	// it follows the title's font size, 22px by default. Every other icon stays 16px.
+	// `heading` is for the settings page title beside its 20px word: it draws the
+	// designer's own heading shape (settings-v2 heading_icons), a 22 x 22 grid with
+	// stroke-width 2, at 22 CSS px (calc(22px * --ui-text-scale)) on every screen
+	// width, so that a 1x screen maps it one to one. Only a name that has both a
+	// 16 and a heading shape can be a heading. Every other icon stays 16px.
 	import { snapToDevicePixel } from '$lib/actions/snapToDevicePixel';
-	import { INKU_ICON_SHAPES, type InkuIconName } from '$lib/icons/inkuIconShapes';
-	let { name, dim = false, heading = false }: { name: InkuIconName; dim?: boolean; heading?: boolean } = $props();
+	import { INKU_HEADING_ICON_SHAPES, INKU_ICON_SHAPES, type InkuHeadingIconName, type InkuIconName } from '$lib/icons/inkuIconShapes';
+	type Props =
+		| { name: InkuIconName; dim?: boolean; heading?: false }
+		| { name: InkuIconName & InkuHeadingIconName; dim?: boolean; heading: true };
+	let { name, dim = false, heading = false }: Props = $props();
 </script>
 
-<svg class="inku-icon" class:dim class:heading use:snapToDevicePixel viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">{@html INKU_ICON_SHAPES[name]}</svg>
+<svg class="inku-icon" class:dim class:heading use:snapToDevicePixel viewBox={heading ? '0 0 22 22' : '0 0 16 16'} fill="none" stroke="currentColor" stroke-width={heading ? '2' : '1.4'} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">{@html heading ? INKU_HEADING_ICON_SHAPES[name as InkuHeadingIconName] : INKU_ICON_SHAPES[name]}</svg>
 
 <style>
 	.inku-icon { display: block; flex: none; width: calc(16px * var(--ui-text-scale)); height: calc(16px * var(--ui-text-scale)); }
-	.inku-icon.heading { width: var(--inku-heading-icon-size, calc(22px * var(--ui-text-scale))); height: var(--inku-heading-icon-size, calc(22px * var(--ui-text-scale))); }
+	.inku-icon.heading { width: calc(22px * var(--ui-text-scale)); height: calc(22px * var(--ui-text-scale)); }
 	.inku-icon.dim { color: color-mix(in srgb, var(--fg2) 50%, var(--fg3)); }
 </style>

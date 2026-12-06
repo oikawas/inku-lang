@@ -148,6 +148,20 @@ import InkuUI
     guard await edit.draw(app: app), let child = edit.result, child.id != parent.id, child.koteiRequested == "1" else {
         throw CheckFailure.message("process words: a description edit did not carry its parent's on: \(edit.errorText ?? app.errorText ?? app.status)")
     }
+    // The input box's 描く on an opened work (`generate` → `requestForCurrentInput` with the parent) records the route,
+    // sketch, composition and process words it drew with, as the Server records a child's `host_options`.
+    await app.selectWork(parent)
+    app.descriptionText = "紫の にほへる妹 人妻ゆゑに 恋ひめやも"
+    await app.generate()
+    guard app.errorText == nil, let typed = app.selectedWork, typed.id != parent.id, typed.id != child.id else {
+        throw CheckFailure.message("process words: the input box did not draw a child: \(app.errorText ?? app.status)")
+    }
+    guard typed.drawRoute == "read_and_draw", typed.koteiRequested == "1", typed.compositionRequested == "0",
+          typed.sketchRequested == parent.sketchRequested else {
+        throw CheckFailure.message("process words: the input box's child recorded route \(typed.drawRoute ?? "nil"), "
+            + "kotei \(typed.koteiRequested ?? "nil"), composition \(typed.compositionRequested ?? "nil"), "
+            + "sketch \(typed.sketchRequested ?? "nil") (parent \(parent.sketchRequested ?? "nil"))")
+    }
     app.newWork()
     app.inputMode = "description"; app.descriptionText = "黒い点を散らす"
     await app.generate()

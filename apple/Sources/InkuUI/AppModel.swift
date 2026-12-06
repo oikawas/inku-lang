@@ -1293,8 +1293,10 @@ public final class AppModel {
             parentRenderOptions: parent == nil ? nil : selectedContext?.renderOptions,
             parentClipPolicy: parent == nil ? nil : selectedContext?.clipPolicy, kotei: kotei)
         if mode == "description" { applyDescriptionRoute(&request, settings: nextGenerationHostSettings) }
-        request.recordsDrawOptions = mode == "description" && parentWorkID == nil && derivationKind == "new" ? true : nil
-        request.autoTitle = request.recordsDrawOptions == true && display.preferences.autoTitle
+        // A description records the route, sketch, composition and process words it is drawn with, a child of an
+        // opened work too (the Server records every run's `host_options`); without it core records "stages".
+        request.recordsDrawOptions = mode == "description" && (parentWorkID != nil || derivationKind == "new") ? true : nil
+        request.autoTitle = request.recordsDrawOptions == true && parentWorkID == nil && display.preferences.autoTitle
         request.captureProviderIO = developerModeEnabled && display.preferences.captureProviderIO == true
         // Server `start`: a direct DDL drawn from the selected saved work carries its completion range record.
         if mode == "ddl", parentWorkID != nil, parentWorkID == selectedWorkID {

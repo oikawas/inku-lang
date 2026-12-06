@@ -826,7 +826,9 @@ $effect(() => {
 			aria-pressed={!!node.history.starred}
 			onpointerdown={(event) => event.stopPropagation()}
 			onclick={(event) => { event.stopPropagation(); void onToggleStar(node, event); }}
-		>★</button>
+		>
+			<InkuIcon name={node.history.starred ? 'btn-star-filled' : 'btn-star'} />
+		</button>
 		<button
 			type="button"
 			class="card-mark"
@@ -1030,7 +1032,7 @@ $effect(() => {
 	.card-toolbar { position: relative; z-index: 3; min-height: 22px; margin-bottom: 6px; padding-right: 26px; display: flex; align-items: flex-start; gap: 5px; }
 	.card-check { flex: 0 0 auto; display: grid; place-items: center; padding: 2px; border-radius: 4px; background: color-mix(in srgb, var(--panel) 88%, transparent); cursor: pointer; }
 	/* Work star: pressing it does not select the work; the card owns selection. */
-	.card-star { flex: 0 0 auto; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border2); border-radius: 50%; padding: 0; background: var(--panel); color: var(--fg2); font-size: var(--ui-font-size-19); line-height: 1; font-family: inherit; cursor: pointer; }
+	.card-star { flex: 0 0 auto; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border2); border-radius: 50%; padding: 0; background: var(--panel); color: var(--fg2); line-height: 1; cursor: pointer; }
 	.card-star.starred { color: var(--star-fg); background: var(--star-bg); border-color: var(--star-border); }
 	/* The revision mark rides beside the star in the same shell: the two are
 	   separate columns and a work can carry either, both or neither. */

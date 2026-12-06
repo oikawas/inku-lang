@@ -8,7 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Web: every choice of the refine menu now has an icon at its left (colour catalog, colour scheme, support, texture, layout, instruction editor, description, composition and laws, sketch off/on, model; two new ones, a canvas weave and a brush), picked by the action rather than the shown word so the English screen shows the same ones; the "LLM" mark stays at the right edge and a choice that cannot be picked fades together with its icon. The small star on a lineage member card is now the star icon (outline off, filled on) instead of a character, with the same names.
+- Web: every choice of the refine menu now has an icon at its left (colour catalog, colour scheme, support, texture, layout, instruction editor, description, composition and laws, sketch off/on, model; two new ones, a canvas weave and a brush), picked by the action rather than the shown word so the English screen shows the same ones; the "LLM" mark stays at the right edge and a choice that cannot be picked fades together with its icon. The small star on a lineage tab card and on a lineage member card is now the star icon (outline off, filled on) instead of a character, with the same names.
 
 - macOS: closing the lineage "Details" sheet leaves the focus nowhere (no blue ring on the checkbox); the library card focus follows the work rather than its position on the page (turning the page no longer rings the card in the same position); and a character typed into a page number field before the number is touched replaces it (typing 2 over 1 no longer gives 21).
 

@@ -158,3 +158,15 @@ test('the small star on a lineage member card draws the star icon, with no star 
 	assert.match(button, /title=\{it\.starred \? t\(\)\.starOn : t\(\)\.starOff\} aria-label=\{it\.starred \? t\(\)\.starOn : t\(\)\.starOff\}/);
 	assert.match(button, /class:starred=\{!!it\.starred\}/);
 });
+
+test('the star on a lineage tab card draws the star icon, with no star character, and keeps its names', () => {
+	const panel = read('./components/LineagePanel.svelte');
+	const start = panel.indexOf('class="card-star"');
+	const button = panel.slice(panel.lastIndexOf('<button', start), panel.indexOf('</button>', start));
+	assert.match(button, /<InkuIcon name=\{node\.history\.starred \? 'btn-star-filled' : 'btn-star'\} \/>/);
+	assert.doesNotMatch(button, /★|☆/);
+	assert.match(button, /aria-label=\{node\.history\.starred \? t\(\)\.starOn : t\(\)\.starOff\}/);
+	assert.match(button, /aria-pressed=\{!!node\.history\.starred\}/);
+	assert.match(panel, /\.card-star \{[^}]*display: inline-flex; align-items: center; justify-content: center;/);
+	assert.doesNotMatch(panel.match(/\.card-star \{[^}]*\}/)![0], /font-size/);
+});

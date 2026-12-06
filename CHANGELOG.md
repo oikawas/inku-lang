@@ -8,11 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-<<<<<<< HEAD
 - macOS: on macOS 27.2.1 SwiftUI stops sending hover events (tooltips, pointer effects) for the rest of the launch once a text field has been edited. The app now deactivates and activates itself once, with no visible change, after each start and end of text editing and 0.4 s after the last typed change (not during a menu, a sheet or input-method composition; a request during a revival runs once after it), which restores them. Afterwards the key moves to an invisible off-screen panel and back, so that the window is key again in AppKit's record and in its own state.
-=======
-- Web: sixteen more icons from the icon design data settings-v1 (thirteen for the settings tabs, and Refresh, Save and Unlink). Each of the settings dialog's sixteen tabs carries an icon at the left of its word (Drawing defaults, Image and Models reuse the Change, Image and model icons), and the page title shows the same icon as its tab, drawn with its own 22 x 22 heading shape (settings-v2) one to one at 22px on every screen width, scaled with the text size. In the dialog, the Refresh buttons and the unread-word ledger's Reload carry the Refresh icon; the limits tab's Restore defaults carries the Discard icon; the Save buttons, Save changes (limits, users and groups), Save retention (database) and Save again (drawing defaults) carry the Save icon; Sign out of ChatGPT carries the Unlink icon; and Open model settings carries the model icon. Other buttons, such as Clear folder, Clear selection, Return to standard and Reset changes, keep no icon. The words, the title's accessible name and the heights of the tabs, title and buttons stay as they were.
->>>>>>> 86ca933c437d54e585cf38fd867cd2e46224395f
 
 - macOS: closing the lineage "Details" sheet leaves the focus nowhere (no blue ring on the checkbox); the library card focus follows the work rather than its position on the page (turning the page no longer rings the card in the same position); and a character typed into a page number field before the number is touched replaces it (typing 2 over 1 no longer gives 21).
 
@@ -962,6 +958,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.504 (2026-12-06 / Build 1580)
+
+- Web: sixteen more icons from the icon design data settings-v1 (thirteen for the settings tabs, and Refresh, Save and Unlink). Each of the settings dialog's sixteen tabs carries an icon at the left of its word (Drawing defaults, Image and Models reuse the Change, Image and model icons), and the page title shows the same icon as its tab, drawn with its own 22 x 22 heading shape (settings-v2) one to one at 22px on every screen width, scaled with the text size. In the dialog, the Refresh buttons and the unread-word ledger's Reload carry the Refresh icon; the limits tab's Restore defaults carries the Discard icon; the Save buttons, Save changes (limits, users and groups), Save retention (database) and Save again (drawing defaults) carry the Save icon; Sign out of ChatGPT carries the Unlink icon; and Open model settings carries the model icon. Other buttons, such as Clear folder, Clear selection, Return to standard and Reset changes, keep no icon. The words, the title's accessible name and the heights of the tabs, title and buttons stay as they were.
 
 ## v2.15.503 (2026-12-06 / Build 1579)
 

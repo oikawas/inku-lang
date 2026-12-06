@@ -569,6 +569,33 @@ def test_description_fork_uses_inherited_route_and_composition(tmp_path, monkeyp
     engine.dispose()
 
 
+@pytest.mark.parametrize(("recorded", "requested", "expected"), [
+    ("1", None, "on"),        # a child takes its parent's process words
+    ("0", None, "off"),
+    (None, None, None),       # a parent drawn before the record: off
+    ("1", "off", "off"),      # a request that names them wins
+])
+def test_description_fork_takes_the_parents_process_words_when_left_out(tmp_path, monkeypatch, recorded, requested,
+                                                                       expected):
+    """P9 (2026-12-06): only a new work sends the tab's default; a child's request leaves it out."""
+    from inku_server import db
+    from inku_server.api_core import common
+
+    binding = PipelineBinding()
+    engine = create_engine(f"sqlite:///{tmp_path / 'kotei.db'}")
+    Base.metadata.create_all(engine)
+    monkeypatch.setattr(db, "engine", engine)
+    monkeypatch.setattr(db, "SessionLocal", sessionmaker(bind=engine))
+    monkeypatch.setattr(common, "_model_offered_to", lambda *args, **kwargs: True)
+    effects = ProductPipelineEffects(binding, default_manifest(binding))
+    parent = {"metadata": {"draw_route": "read_and_draw", "composition_requested": "0", "kotei_requested": recorded}}
+    options = {"instruction_lang": "en", "stage1_model": "fixture:one", **({"kotei": requested} if requested else {})}
+    config, context = effects.prepare("author", "description", "A line", options, parent)
+    assert context["host_options"].get("kotei") == expected
+    assert config["description_ddl"].get("kotei", False) is (expected == "on")
+    engine.dispose()
+
+
 def test_description_fork_accepts_a_parent_without_a_result(tmp_path, monkeypatch):
     from inku_server import db
     from inku_server.api_core import common

@@ -279,7 +279,7 @@ def test_history_projection_full_valid_row_is_exact_and_ordered() -> None:
         "batch_run_id": "batch-1",
         "description_hash": "dh1:abc",
         "lineage_node_id": "node-1",
-        "draw_options": {"route": None, "sketch": None, "composition": None, "wild": "on",
+        "draw_options": {"route": None, "sketch": None, "composition": None, "kotei": None, "wild": "on",
                          "catalog": {"id": "current-id", "mode": "fixed"}, "canvas_aspect": "portrait",
                          "models": {"stage1": "stage-1", "stage2": "stage-2"}},
         "stage1_prompt_digest": "stage1",

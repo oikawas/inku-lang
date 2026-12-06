@@ -412,6 +412,7 @@ def test_root_save_maps_every_history_field_and_creates_root_and_catalog(
         "draw_route": None,
         "sketch_requested": None,
         "composition_requested": None,
+        "kotei_requested": None,
         "composition_seed": "23",
         "tenkei": "tenkei",
         "focus": None,

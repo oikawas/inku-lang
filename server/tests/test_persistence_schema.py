@@ -75,7 +75,8 @@ EXPECTED_TABLE_NAMES = {
 }
 # Registry v7 adds recorded drawing options; fresh databases also include the listing indexes.
 # Registry v8 adds the work title (2026-11-28).
-SINGLE_DDL_SCHEMA_SHA256 = "79018b6b1213fc0cc84a5e76772efdea8c4ee584dce39d396e27401d8fee03fd"
+# Registry v12 adds the process words (P9, 2026-12-06).
+SINGLE_DDL_SCHEMA_SHA256 = "97b369ce543f90a05f165edd2e24a634fc8d515f5ebd187088b13fe3441a949e"
 
 
 def _compiled_schema_payload(base, *, excluded_tables: set[str] | None = None) -> bytes:

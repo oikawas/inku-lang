@@ -85,6 +85,10 @@ class HistoryRow(Base):
     draw_route = Column(String, nullable=True)
     sketch_requested = Column(String, nullable=True)
     composition_requested = Column(String, nullable=True)
+    # The process words (P9, 2026-12-06, registry v12): "1" when read and draw
+    # gave them to the writer, "0" for any other work from a description; NULL
+    # for a picture, a direct DDL, or a work saved before the field.
+    kotei_requested = Column(String, nullable=True)
     composition_seed = Column(String, nullable=True)
     tenkei = Column(String, nullable=True)  # v1.97 scenery level; NULL = recorded before the field
     focus = Column(String, nullable=True)  # v1.98 focus; NULL = selected deterministically from DDL text

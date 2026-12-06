@@ -874,6 +874,7 @@ class VariationAuthorityStore:
             "draw_route",
             "sketch_requested",
             "composition_requested",
+            "kotei_requested",
             "ddl_version",
             "ddl_engine_version",
             "stage1_model",

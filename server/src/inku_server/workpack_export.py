@@ -16,6 +16,11 @@ MAX_PACK = 256 * 1024 * 1024
 _NODE_FIELDS = ("id", "history_id", "state", "description_hash", "render_hash", "at", "deleted_at", "root_node_id")
 _EDGE_FIELDS = ("id", "parent_node_id", "child_node_id", "derivation_kind", "metadata_json", "at")
 
+# Optional history fields written only when a work has them, so a pack of
+# works without them keeps its bytes (the process words since P9, 2026-12-06).
+_OMITTED_WHEN_NULL = frozenset({"draw_route", "sketch_requested", "composition_requested", "kotei_requested",
+                                "catalog_mode", "title"})
+
 
 def _encode_line(encode, request: dict) -> bytes | None:
     try:
@@ -133,8 +138,7 @@ def export_workpack_view(session_factory, actor: dict, ids: list[str], *, app_ve
             for item_id in chunk:
                 work = loaded[item_id]
                 write("history", {name: getattr(work, name) for name in _HISTORY_FIELDS
-                                  if name not in {"draw_route", "sketch_requested", "composition_requested", "catalog_mode", "title"}
-                                  or getattr(work, name) is not None})
+                                  if name not in _OMITTED_WHEN_NULL or getattr(work, name) is not None})
                 annotations.append({"history_id": work.id, "note": work.note, "for_revision": work.for_revision})
                 if (record := export_refinement(work, linked.get(work.id), bodies_by_link[(work.user_id, work.id)])) is not None:
                     refinements.append(record)

@@ -1538,6 +1538,7 @@ class HistoryWriter:
             render_wild=("1" if item.get("render_wild") else "0") if item.get("render_wild") is not None else None,
             draw_route=item.get("draw_route"), sketch_requested=item.get("sketch_requested"),
             composition_requested=item.get("composition_requested"),
+            kotei_requested=item.get("kotei_requested"),
             composition_seed=str(item.get("composition_seed")) if item.get("composition_seed") is not None else None,
             # Pipeline saves copy the core's variation facts. Other writers keep
             # their historical behavior for the legacy variation columns.
@@ -1744,7 +1745,7 @@ def row_to_dict(
     image_ddl = getattr(row, "image_ddl", None)
     from ..verified_model_catalog import core_catalog
     record = {key: getattr(row, key, None) for key in (
-        "draw_route", "sketch_requested", "composition_requested", "render_wild",
+        "draw_route", "sketch_requested", "composition_requested", "kotei_requested", "render_wild",
         "catalog_id", "catalog_mode", "render_color_catalog_id", "render_canvas_aspect_id",
         "render_canvas_aspect", "stage1_model", "stage2_model",
     )}

@@ -143,8 +143,9 @@ class RunOptions(BaseModel):
     # §12.6.7): off (the default) or on. Only read and draw sends it; left
     # out, a child takes its parent's, like the route.
     composition: Literal["off", "on"] | None = None
-    # The kotei reader (aspect tool, 2026-12-06): off (the default) or on.
-    # Only read and draw takes it; it is not inherited by a child.
+    # The process words (kotei reader, aspect tool, 2026-12-06): off (the
+    # default) or on. Only read and draw takes it. A new work sends the tab's
+    # default; left out, a child takes its parent's record (P9), like the route.
     kotei: Literal["off", "on"] | None = None
     composition_form: Literal["one_corner", "all_over", "bands", "dividing_line", "grid", "flock_and_stray", "unequal_triangle"] | None = None
     # The main law the author names (step 2, 2026-11-13): any law but B21.
@@ -340,7 +341,8 @@ class ProductPipelineEffects:
                 key = {"instruction_lang_requested": "instruction_lang", "draw_route": "route",
                        "render_canvas_aspect_id": "canvas_aspect"}.get(name, name)
                 previous[key] = metadata[name]
-        for column, option in (("sketch_requested", "sketch"), ("composition_requested", "composition")):
+        for column, option in (("sketch_requested", "sketch"), ("composition_requested", "composition"),
+                               ("kotei_requested", "kotei")):
             if metadata.get(column) is not None:
                 previous[option] = "on" if metadata[column] in (1, True, "1") else "off"
         saved_host = ((work or {}).get("saved_config") or {}).get("compiler", {}).get("host", {})

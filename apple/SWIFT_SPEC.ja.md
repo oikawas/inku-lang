@@ -1,12 +1,21 @@
 # inku Swift 実装仕様
 
+## 2026-12-06 ライブラリの切り替えのアイコンと、カードのプロバイダーを省いたモデル名（Web Build 1584）
+
+Mac・iPad のライブラリを Web の Build 1584（product `0ad559b5c`、アイコンは `inkuIconShapes.ts`・`InkuIcon.svelte`、モデル名は `847fdc31f`）に揃えた。iPhone の view（切り替えはヘッダーのメニューの Picker、行 `PhoneLibraryRow` のモデル名はプロバイダー付き）は変えない。
+
+- アイコン（Web の `<InkuIcon>`）：「表示形式」「まとめ方」のボタンの文字の前にアイコンを置く（サムネイル `lib-thumbs`、リスト `lib-list`、時系列 `lib-chronological`、系譜ごと `btn-lineage-vertical`、記述ごと `tab-describe`）。「並べ方」には付けない。形は Web の `INKU_ICON_SHAPES` の SVG の部品の文字列を一字も変えずに写した表（`InkuIconShapes`、`Views/InkuIcon.swift`）で、手で描き直さない。読み手 `InkuIconGlyph` が文字列を読んで 16 の枠の線と塗りに起こす。読めるのは rect（x・y・width・height・rx）、circle（cx・cy・r）、path の d（M・L・H・V・A・Z、絶対と相対）と、要素ごとの `fill`・`stroke` の `currentColor`・`none` だけで、ほかの部品・属性・命令は失敗にする（黙って捨てない）。既定は線（1.4、端と継ぎ目は round、塗りなし）。`InkuIcon` は 16 × 文字の倍率（`inkuTextScale`。Web の `calc(16px * var(--ui-text-scale))`）の大きさに拡げ、線の太さも同じ比で拡げる。色は文字と同じ前景の色。読み上げには出さない（`.accessibilityHidden(true)`）。
+- ボタン：`InkuSegmentButton` に既定 nil の `icon` を足した。ある時は「アイコン・間 5・文字」（Web の `gap: 5px`）で、選んだ時に semibold になるのは文字だけ。無い時は前と同じ文字だけの view で、「描き方」（`DrawConditionsView.routeButton`）は渡さないので見た目は変わらない。`LibrarySegments` の options は `(value, icon, title, tooltip)` にした。吹き出しの表の行（`serverKey:` と `tooltip(` が同じ行）はそのまま。
+- モデル名（Web の `modelLines(it, modelShortName)`）：`ModelNaming.cardLines` に、いつも見える `compact` の作り方を選ぶ `compactName`（`.shortModel` が既定でプロバイダー付き、`.modelShortName` は core の `resolve` の model id）を足した。Mac・iPad のサムネイルのカード（`LibraryView.gridCard` → `LibraryModelLineMemo.lines` → `LibraryModelLinesView`）だけが `.modelShortName` を渡し、「Gemini API / gemini-2.5-flash-lite」を「gemini-2.5-flash-lite」、「SIWC / gpt-5.1」を「gpt-5.1」と出す。ベンダー接頭辞は API の id の一部なので残る（`google/gemma-4-31b-it`）。行の吹き出しの全文（`full`）はプロバイダー付きのまま。「指示書のモデル:」「描画:」の札と、2 つのモデルが同じかの判定（記録された参照の比べ）は変えない。メモは iPhone の行と同じなので、キーに作り方を入れた。リスト（`Table`）・プレビュー・系譜・iPhone の行は今のまま。
+- 確かめ：`InkuIconShapesTests`（InkuUITests。5 つの文字列が `web/src/lib/icons/inkuIconShapes.ts` の同じ名前の値と一致すること、5 つとも読めて外形の枠が合うこと、弧の向き、知らない部品・属性・命令で失敗すること）。`InkuAppCheck --library-release-only` にカード用の compact がプロバイダー無しで、全文はプロバイダー付きのままの照合を足した（既定の照合は残した）。
+
 ## 2026-12-06 ライブラリのカードの札とコメント、切り替えを描き方の形に（Web Build 1583）
 
 Mac・iPad のライブラリを Web の Build 1583（product `5657c3044`、本体 `acce4b108`）に揃えた。iPhone の view（札もコメントも出さず、切り替えはヘッダーのメニューの Picker）は変えない。
 
 - 札（Web の `isBatchLineLabel`）：サムネイルのカード（`LibraryGridCard`）は、記述の上のラベルが「#」と ASCII の数字だけ（`/^#\d+$/`）の時は出さない（`LibraryCardLabel.shown`）。バッチの通し番号は画像の左上に出ているため。「[demo]」「DDL」などほかのラベルはこれまでどおり出す。ホストの `savedDisplayLabels`、リスト（`Table`）の記述の列の札、系譜のカードは変えない。
 - コメント：サムネイルのカードに作品へのコメントを出さない（カードは `note` を受け取らず、比べにも入れない）。リストの記述の列、プレビューのコメント欄（`historyPreviewCommentLabel`）、制作の作品情報のコメントは変えない。
-- 切り替え（Web の `.library-segments`）：「表示形式」「まとめ方」「並べ方」を、記述パネルの「描き方」と同じ形にした。形は共通の部品 `InkuSegmentTrack`（`HStack` の間 2、内側の余白 2、地 `InkuColor.bg`、角 7、線 `InkuColor.border2`）と `InkuSegmentButton`（12pt・`.primary`、角 5、高さ 26、選んだ時は地 `InkuColor.bg2` と semibold。iPhone では accent に白字）で、「描き方」（`DrawConditionsView.routeButton`）もこれを使う（描き方の見た目は変わらない）。ライブラリの `LibrarySegments` は、ボタンを中身の幅にし（左右 8pt）、ボタンごとの吹き出しと選んだ時の `.isSelected` を残す。アイコンは付けない（Mac の描き方にも無い）。前の `LibrarySegmentTabs`（Web の旧 `.settings-tabs` の写し）は消した。
+- 切り替え（Web の `.library-segments`）：「表示形式」「まとめ方」「並べ方」を、記述パネルの「描き方」と同じ形にした。形は共通の部品 `InkuSegmentTrack`（`HStack` の間 2、内側の余白 2、地 `InkuColor.bg`、角 7、線 `InkuColor.border2`）と `InkuSegmentButton`（12pt・`.primary`、角 5、高さ 26、選んだ時は地 `InkuColor.bg2` と semibold。iPhone では accent に白字）で、「描き方」（`DrawConditionsView.routeButton`）もこれを使う（描き方の見た目は変わらない）。ライブラリの `LibrarySegments` は、ボタンを中身の幅にし（左右 8pt）、ボタンごとの吹き出しと選んだ時の `.isSelected` を残す。アイコンは付けない（Mac の描き方にも無い。表示形式・まとめ方には Build 1584 で付けた。上の節）。前の `LibrarySegmentTabs`（Web の旧 `.settings-tabs` の写し）は消した。
 - 確かめ：`LibraryCardLabelTests`（隠す札・出す札）。吹き出しの表は 204 行のまま。
 
 ## 2026-12-06 ライブラリの記述を 1 行・左上はバッチの通し番号・「#」の右に G（Web Build 1579）

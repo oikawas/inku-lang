@@ -86,18 +86,28 @@ public struct ModelNaming: Sendable {
         public let full: String?
     }
 
+    /// How the always-visible `compact` of a model line names the model (Web `modelLines(item, compactName)`).
+    public enum CompactName: Sendable, Hashable {
+        /// `shortModel`, with the provider (the default: the list, the preview, the iPhone row).
+        case shortModel
+        /// `modelShortName`, the model ID without the provider (Mac and iPad thumbnail cards, Web Build 1584).
+        case modelShortName
+    }
+
     /// Web `modelLines`: one unlabeled line when both stages used the same model, otherwise one line per stage.
-    public func cardLines(stage1: String?, stage2: String?) -> [Line] {
+    /// `compactName` chooses the always-visible name; `full` (the tooltip) always keeps the provider.
+    public func cardLines(stage1: String?, stage2: String?, compactName: CompactName = .shortModel) -> [Line] {
         func recorded(_ value: String?) -> String? {
             guard let value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
             return value
         }
+        let compact: (String) -> String = compactName == .modelShortName ? { modelShortName($0) } : { shortModel($0) }
         let interpretation = recorded(stage1), drawing = recorded(stage2)
         if let interpretation, interpretation == drawing {
-            return [Line(role: nil, compact: shortModel(interpretation), full: displayName(interpretation))]
+            return [Line(role: nil, compact: compact(interpretation), full: displayName(interpretation))]
         }
-        return [Line(role: .interpretation, compact: interpretation.map(shortModel), full: interpretation.map(displayName)),
-                Line(role: .drawing, compact: drawing.map(shortModel), full: drawing.map(displayName))]
+        return [Line(role: .interpretation, compact: interpretation.map(compact), full: interpretation.map(displayName)),
+                Line(role: .drawing, compact: drawing.map(compact), full: drawing.map(displayName))]
     }
 }
 

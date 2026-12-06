@@ -6,10 +6,15 @@
 	// twice. Two measures (the author, 2026-12-06): the glyph is lifted by 0.09em
 	// of the value's own font size (1px at 11px) because the centre of the line
 	// box sits below the centre of the letters, which put the glyph's foot under
-	// the baseline; and it is sized in calc(14px * --ui-text-scale), so it grows
-	// with the text setting. The created clock alone is lifted a further 0.06em
+	// the baseline; and it is sized in calc(16px * --ui-text-scale), so it grows
+	// with the text setting (exactly 16px at scale 1). The created clock alone is lifted a further 0.06em
 	// (0.15em in all, about 1.65px at 11px): its circle is larger and its hands
 	// point down-right, so against the flat-bottomed digits it looked low.
+	// The glyphs are drawn on a 16 x 16 grid (viewBox 0 0 16 16, stroke-width 1.4,
+	// round caps and joins, about 1.5 units of padding, centred on (8, 8)) so that a
+	// 1x screen shows them without blur (the icon design data, 2026-12-06-r2).
+	// The lift widths above were measured on the old 24 grid shapes; they are to be
+	// measured again on the 16 grid.
 	// translate does not touch the flex flow. The label arrives from the caller, so the model icon keeps the
 	// picture tab's "Image model" and the size and created labels stay localized.
 	export type StatusLineIconName =
@@ -19,25 +24,25 @@
 </script>
 
 <span class="render-meta-label render-meta-icon" class:render-meta-icon-created={name === 'created'} role="img" aria-label={label} title={label}>
-	<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+	<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 		{#if name === 'canvas_aspect'}
-			<rect x="3" y="4.5" width="18" height="15" rx="2" /><path d="M7 10.5V8.5h2M17 13.5v2h-2" />
+			<rect x="1.5" y="2.5" width="13" height="11" rx="1.5" /><path d="M4.5 7V5.5H6M11.5 9v1.5H10" />
 		{:else if name === 'models'}
-			<path d="M12 4.5v15" opacity="0.55" /><path d="M12 5.2a3.3 3.3 0 0 0-5.8 1.9 3.1 3.1 0 0 0-1.9 4.9 3.2 3.2 0 0 0 1.5 5.4A3.2 3.2 0 0 0 12 18.8" /><path d="M12 5.2a3.3 3.3 0 0 1 5.8 1.9 3.1 3.1 0 0 1 1.9 4.9 3.2 3.2 0 0 1-1.5 5.4A3.2 3.2 0 0 1 12 18.8" /><path d="M8.5 9.5c.8.6 1.8.6 2.5 0M15.5 9.5c-.8.6-1.8.6-2.5 0M8.2 14.2c1-.5 2-.2 2.8.5M15.8 14.2c-1-.5-2-.2-2.8.5" opacity="0.7" />
+			<path d="M8 2.5v11" opacity="0.65" /><path d="M8 3.2a2.4 2.4 0 0 0-4.3 1.4 2.3 2.3 0 0 0-1.3 3.7 2.4 2.4 0 0 0 1.2 4A2.3 2.3 0 0 0 8 12.8" /><path d="M8 3.2a2.4 2.4 0 0 1 4.3 1.4 2.3 2.3 0 0 1 1.3 3.7 2.4 2.4 0 0 1-1.2 4A2.3 2.3 0 0 1 8 12.8" /><path d="M5.2 7.5h1.3M9.5 7.5h1.3" />
 		{:else if name === 'catalog'}
-			<path d="M12 3.5a8.5 8.5 0 1 0 0 17h1.4a2.1 2.1 0 0 0 1.6-3.5 1.8 1.8 0 0 1 1.4-3h1.6a2.5 2.5 0 0 0 2.5-2.5A8 8 0 0 0 12 3.5Z" /><circle cx="8" cy="10.5" r="1.15" fill="currentColor" stroke="none" /><circle cx="11.5" cy="7.5" r="1.15" fill="currentColor" stroke="none" /><circle cx="15.5" cy="9" r="1.15" fill="currentColor" stroke="none" /><circle cx="8.5" cy="14.8" r="1.15" fill="currentColor" stroke="none" />
+			<path d="M8 2a6 6 0 1 0 0 12h1a1.4 1.4 0 0 0 1.1-2.3 1.3 1.3 0 0 1 1-2.2h1.2A1.7 1.7 0 0 0 14 7.8 5.8 5.8 0 0 0 8 2Z" /><circle cx="5.2" cy="7.2" r="0.95" fill="currentColor" stroke="none" /><circle cx="8" cy="4.8" r="0.95" fill="currentColor" stroke="none" /><circle cx="10.8" cy="6.4" r="0.95" fill="currentColor" stroke="none" />
 		{:else if name === 'route'}
-			<path d="M12 3.5l6.5 7.5-3.2 8.5H8.7L5.5 11Z" /><path d="M12 3.5v8.2" /><circle cx="12" cy="13.2" r="1.5" /><path d="M7.5 20.5h9" />
+			<path d="M8 1.5l4.5 5.2-2.2 6.3H5.7L3.5 6.7Z" /><path d="M8 1.5v5.6" /><circle cx="8" cy="8.6" r="1.15" /><path d="M4.5 14.5h7" />
 		{:else if name === 'sketch'}
-			<path d="M3.5 7.5V5a1.5 1.5 0 0 1 1.5-1.5h2.5M20.5 7.5V5A1.5 1.5 0 0 0 19 3.5h-2.5M3.5 16.5V19A1.5 1.5 0 0 0 5 20.5h2.5M20.5 16.5V19a1.5 1.5 0 0 1-1.5 1.5h-2.5" /><path d="M5.5 12c1.8-2.8 4.1-4.2 6.5-4.2s4.7 1.4 6.5 4.2c-1.8 2.8-4.1 4.2-6.5 4.2s-4.7-1.4-6.5-4.2Z" /><circle cx="12" cy="12" r="1.8" />
+			<path d="M1.5 4.5V2.5a1 1 0 0 1 1-1h2M14.5 4.5V2.5a1 1 0 0 0-1-1h-2M1.5 11.5v2a1 1 0 0 0 1 1h2M14.5 11.5v2a1 1 0 0 1-1 1h-2" /><path d="M3.5 8c1.2-2 2.8-3 4.5-3s3.3 1 4.5 3c-1.2 2-2.8 3-4.5 3S4.7 10 3.5 8Z" /><circle cx="8" cy="8" r="1.25" fill="currentColor" stroke="none" />
 		{:else if name === 'composition'}
-			<rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M13.5 4.5v15M13.5 13h7" opacity="0.5" /><path d="M3.5 19.5A10 10 0 0 1 13.5 9.5a6.5 6.5 0 0 1 6.5 6.5a3.5 3.5 0 0 1-3.5 3.5a2 2 0 0 1-2-2" />
+			<rect x="1.5" y="2.5" width="13" height="11" rx="1.5" /><path d="M9.5 2.5v11M9.5 8.5h5" opacity="0.6" /><path d="M1.5 13.5A8 8 0 0 1 9.5 5.5a5 5 0 0 1 5 5 2.8 2.8 0 0 1-2.8 2.8" />
 		{:else if name === 'wild'}
-			<path d="M3.5 16.5c2.2-6 5.2-8.5 7.5-4.5s4.8 4.8 9.5-5.5" stroke-width="2.1" /><circle cx="6.5" cy="6.8" r="1.25" fill="currentColor" stroke="none" /><circle cx="18.8" cy="16.2" r="1.45" fill="currentColor" stroke="none" /><circle cx="15.5" cy="18.8" r="0.95" fill="currentColor" stroke="none" />
+			<path d="M2 11.5c1.6-4.4 3.8-6 5.5-3.2s3.5 3.3 6.5-4" stroke-width="1.6" /><circle cx="4.2" cy="4.2" r="1.0" fill="currentColor" stroke="none" /><circle cx="13" cy="11.2" r="1.05" fill="currentColor" stroke="none" /><circle cx="10.5" cy="13.3" r="0.8" fill="currentColor" stroke="none" />
 		{:else if name === 'svg_size'}
-			<path d="M6 3.5h8l4.5 4.5v12.5a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 6 3.5Z" /><path d="M14 3.5V8h4.5" /><path d="M8.5 13h7M8.5 16.5h4.5" />
+			<path d="M4 1.5h5.5L13 5v8.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z" /><path d="M9.5 1.5V5H13" /><path d="M5.5 8.5h5M5.5 11.5h3" />
 		{:else if name === 'created'}
-			<circle cx="12" cy="12" r="8.5" /><path d="M12 7.5v4.8l3.2 1.8" />
+			<circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.5 1.5" />
 		{/if}
 	</svg>
 </span>
@@ -58,5 +63,5 @@
 	}
 	/* Replaces the shared 0.09em; it does not add to it. */
 	.render-meta-icon.render-meta-icon-created { translate: 0 -0.15em; }
-	.render-meta-icon svg { display: block; width: calc(14px * var(--ui-text-scale)); height: calc(14px * var(--ui-text-scale)); }
+	.render-meta-icon svg { display: block; width: calc(16px * var(--ui-text-scale)); height: calc(16px * var(--ui-text-scale)); }
 </style>

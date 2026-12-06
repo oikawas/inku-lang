@@ -17,13 +17,13 @@ const KEYS = ['canvas_aspect', 'models', 'catalog', 'route', 'sketch', 'composit
 
 // The first shape of each glyph, so a swapped or dropped glyph is caught.
 const SHAPE: Record<string, RegExp> = {
-	canvas_aspect: /<rect x="3" y="4\.5" width="18" height="15" rx="2" \/>/,
-	models: /<path d="M12 4\.5v15" opacity="0\.55" \/>/,
-	catalog: /<path d="M12 3\.5a8\.5 8\.5 0 1 0 0 17h1\.4/,
+	canvas_aspect: /<rect x="1\.5" y="2\.5" width="13" height="11" rx="1\.5" \/>/,
+	models: /<path d="M8 2\.5v11" opacity="0\.65" \/>/,
+	catalog: /<path d="M8 2a6 6 0 1 0 0 12h1a1\.4/,
 	route: /<path /,
 	sketch: /<(?:path|circle|rect) /,
 	composition: /<(?:path|circle|rect) /,
-	wild: /stroke-width="2\.1"/,
+	wild: /stroke-width="1\.6"/,
 	svg_size: /<path /,
 	created: /<circle /
 };
@@ -46,7 +46,7 @@ test('each of the nine items has its own glyph', () => {
 });
 
 test('the glyph follows the repository\'s inline svg form and the theme tokens', () => {
-	assert.match(ICON, /viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1\.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"/);
+	assert.match(ICON, /viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1\.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"/);
 	assert.match(ICON, /color: color-mix\(in srgb, var\(--fg2\) 50%, var\(--fg3\)\)/);
 	// Lifted by 0.09em of the value's own font size, sized by the text scale.
 	assert.match(ICON, /font-size: var\(--ui-font-size-11\);\s*translate: 0 -0\.09em;/);
@@ -56,8 +56,8 @@ test('the glyph follows the repository\'s inline svg form and the theme tokens',
 	assert.equal((ICON.match(/translate: 0 -/g) ?? []).length, 2, 'only the shared value and the created one');
 	assert.equal((ICON.match(/render-meta-icon-created/g) ?? []).length, 2);
 	assert.match(ICON, /\.render-meta-icon \{[^}]*translate: 0 -0\.09em;/);
-	assert.match(ICON, /\.render-meta-icon svg \{[^}]*width: calc\(14px \* var\(--ui-text-scale\)\); height: calc\(14px \* var\(--ui-text-scale\)\);/);
-	assert.doesNotMatch(ICON, /width="14"|height="14"/);
+	assert.match(ICON, /\.render-meta-icon svg \{[^}]*width: calc\(16px \* var\(--ui-text-scale\)\); height: calc\(16px \* var\(--ui-text-scale\)\);/);
+	assert.doesNotMatch(ICON, /width="16"|height="16"/);
 	assert.doesNotMatch(ICON.slice(ICON.indexOf('<style>')), /#[0-9a-fA-F]{3,8}\b|rgb\(/);
 });
 

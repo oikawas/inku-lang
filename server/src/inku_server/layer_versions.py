@@ -450,7 +450,7 @@
 # a Score that uses none keeps its edition, JSON and digest. 塗り残し goes on a
 # closed shape only and needs no color; elsewhere only the word is left out
 # (`unsupported_process`), and two words on one mark conflict
-# (`conflicting_surface_processes`). The renderer does not read the field yet.
+# (`conflicting_surface_processes`). They are performed by render engine 106.
 DDL_ENGINE_VERSION = "80"
 # 4 (2026-07-30): yellow, orange, and purple become abstract Score colors, and
 # coerce recognizes the corresponding Japanese and English DDL markers.

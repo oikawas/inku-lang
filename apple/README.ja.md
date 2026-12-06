@@ -105,7 +105,7 @@ apple/scripts/build-macos.sh Release --install
 open ~/Applications/Inku.app
 ```
 
-最初にこの固定appをDockへ登録すれば、その後も同じ登録を使えます。rebuildは上記helperで検証済みのInkuを停止してから進みます。installは既存app directoryを保持して中身を更新し、bundle IDとDB指定を引き継ぎます。installer単独の実行は実行中appや未知の既存appを拒否します。通常のbuildだけではinstall先を更新しません。
+最初にこの固定appをDockへ登録すれば、その後も同じ登録を使えます。rebuildは上記helperで検証済みのInkuを停止してから進みます。installは既存app directoryを保持して中身を更新し、bundle IDとDB指定を引き継ぎます。installer単独の実行は実行中appや未知の既存appを拒否します。通常のbuildだけではinstall先を更新しません。installerはInfo.plistを書き換えた後、keychainの「Apple Development」証明書でstage上のappに署名します（入れ子のcodeを先に署名、entitlementsとhardened runtimeとtimestampは付けません）。署名とdesignated requirement（bundle IDと証明書）を確かめてからinstallするので、API keyのKeychain「常に許可」がrebuild後も有効です。`INKU_CODESIGN_IDENTITY`に証明書名かSHA-1を指定すると選べます。証明書が無い時は従来どおり署名なしでinstallします。install前のbuild成果物は署名なしのままです。
 
 build済みappを既存の試行DBへ接続してinstallする場合は、[install helper](scripts/install-macos.py)へDBの絶対pathを渡します。
 

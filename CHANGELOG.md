@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Web: fifteen of the input panel's icons (the three tabs; the Instructions, Form, Main law, Laws, Colors, Reason and Things labels; the Change composition and laws, Change layout, New instructions and two draw route buttons) take the shapes of the icon design data r4 and describe-tab-v2, whose strokes are sized to the words beside them (about 10.4px tall beside 11px words, about 11.2px beside 12px words). The 16 x 16 box and the stroke width are unchanged.
+
 - macOS: closing the lineage "Details" sheet leaves the focus nowhere (no blue ring on the checkbox); the library card focus follows the work rather than its position on the page (turning the page no longer rings the card in the same position); and a character typed into a page number field before the number is touched replaces it (typing 2 over 1 no longer gives 21).
 
 - macOS: on Mac and iPad, the progress of a drawing moves from the "Details" popover to the main button row of the left panel and stays open, as on the Web and iPhone: model, finished steps, current step, elapsed time, stop and the batch summary (single drawing, image-folder batch and description batch).

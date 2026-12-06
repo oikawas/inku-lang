@@ -34,45 +34,107 @@ struct LibraryWorkTitle: View {
     }
 }
 
-/// Web HistoryDescription.svelte: three lines, then a 全文 / 折りたたむ button when the text is cut, whose title says
-/// which way it goes.
+/// Web `historyDescriptionLine.ts` `descriptionFirstLine`: what a folded library description shows, the characters up
+/// to the first line break (`\r?\n`), and whether anything other than blank lines follows it.
+enum LibraryDescriptionLine {
+    /// JavaScript `String.prototype.trim` also drops U+FEFF, which Foundation's whitespace set does not hold.
+    private static let trimmed = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}"))
+
+    static func split(_ text: String) -> (firstLine: String, hasMoreLines: Bool) {
+        // Scalars, not Characters: "\r\n" is one Character, and the Web finds the "\n" in it.
+        let scalars = text.unicodeScalars
+        guard var lineBreak = scalars.firstIndex(of: "\n") else { return (text, false) }
+        if lineBreak > scalars.startIndex, scalars[scalars.index(before: lineBreak)] == "\r" {
+            lineBreak = scalars.index(before: lineBreak)
+        }
+        let rest = String(scalars[lineBreak...]).trimmingCharacters(in: trimmed)
+        return (String(scalars[..<lineBreak]), !rest.isEmpty)
+    }
+}
+
+/// Web HistoryDescription.svelte (Build 1579): folded, the first line alone, cut by the row's width without an
+/// ellipsis, and a pressable "…" right after the visible characters when the line is wider than the whole row or a
+/// second line follows. "…" shows the full text, wrapped, with a small "▴" at its end that folds it again.
 @MainActor
 struct LibraryExpandableTitle: View {
     let work: SavedWork
     let display: DisplaySettings
     var size: Double = 13
     @State private var expanded = false
-    @State private var shownHeight: CGFloat = 0
-    @State private var fullHeight: CGFloat = 0
+    /// The first line's natural width and the row's width (Web `line.scrollWidth`, `row.clientWidth`).
+    @State private var lineWidth: CGFloat?
+    @State private var rowWidth: CGFloat = 0
 
     private var title: String { LibraryWorkPresentation.title(work, untitled: display.localized("無題")) }
     private var ddl: Bool { LibraryWorkPresentation.usesDDLTitle(work) }
+    private var expandTitle: String { display.webCopy("historyDescriptionExpandTitle", fallback: "記述の全文を表示") }
+    private var collapseTitle: String { display.webCopy("historyDescriptionCollapseTitle", fallback: "記述を折りたたむ") }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            text.lineLimit(expanded ? nil : 3)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
-                .background(alignment: .topLeading) {
-                    text.fixedSize(horizontal: false, vertical: true).hidden()
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
-                }
-            if expanded || fullHeight > shownHeight + 1 {
-                Button(display.webCopy(expanded ? "historyDescriptionCollapse" : "historyDescriptionExpand",
-                                       fallback: expanded ? "折りたたむ" : "全文")) { expanded.toggle() }
-                    .buttonStyle(.borderless).inkuFont(11).foregroundStyle(Color.accentColor)
-                    .accessibilityValue(display.localized(expanded ? "展開中" : "折りたたみ中"))
-                    .inkuTooltip(display.tooltip(expanded ? "記述を折りたたむ" : "記述の全文を表示",
-                                                 serverKey: expanded ? "historyDescriptionCollapseTitle" : "historyDescriptionExpandTitle"))
-            }
+        Group {
+            if expanded { full } else { folded }
         }
+        .inkuFont(ddl ? size - 1 : size, design: ddl ? .monospaced : .default)
         .frame(maxWidth: .infinity, alignment: .leading)
         .onChange(of: work.id) { expanded = false }
     }
 
-    private var text: some View {
-        Text(title)
-            .inkuFont(ddl ? size - 1 : size, design: ddl ? .monospaced : .default)
+    /// Web `.history-description-row`: measured against the whole row, not the room beside "…", so showing "…"
+    /// cannot keep the line counted as cut.
+    private var folded: some View {
+        let line = LibraryDescriptionLine.split(title)
+        let clipped = (lineWidth ?? 0) > rowWidth + 1
+        return HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(line.firstLine)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(minWidth: 0, maxWidth: lineWidth ?? .infinity, alignment: .leading)
+                .clipped()
+            if clipped || line.hasMoreLines {
+                Button { expanded = true } label: { Text(verbatim: "…") }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.horizontal, 2).padding(.leading, 2)
+                    .fixedSize()
+                    .accessibilityLabel(expandTitle)
+                    .accessibilityValue(display.localized("折りたたみ中"))
+                    .inkuTooltip(display.tooltip("記述の全文を表示", serverKey: "historyDescriptionExpandTitle"))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
+        .background(alignment: .topLeading) {
+            Text(line.firstLine).fixedSize().hidden()
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { lineWidth = $0 }
+        }
+    }
+
+    /// Web `.history-description-text`: the whole text wrapped, and "▴" right after its last character. The mark is
+    /// part of the text so it wraps as the Web's inline button does; a button laid over it takes the press.
+    private var full: some View {
+        (Text(verbatim: title) + Text(verbatim: "\u{2009}▴").foregroundStyle(Color.accentColor))
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityLabel(Text(title))
+            .overlayPreferenceValue(Text.LayoutKey.self) { layouts in
+                GeometryReader { proxy in
+                    if let anchored = layouts.first, let mark = Self.lastGlyph(anchored.layout) {
+                        let origin = proxy[anchored.origin]
+                        Button { expanded = false } label: { Color.clear.contentShape(Rectangle()) }
+                            .buttonStyle(.plain)
+                            .frame(width: mark.width + 4, height: mark.height)
+                            .accessibilityLabel(collapseTitle)
+                            .accessibilityValue(display.localized("展開中"))
+                            .inkuTooltip(display.tooltip("記述を折りたたむ", serverKey: "historyDescriptionCollapseTitle"))
+                            .padding(.leading, max(0, origin.x + mark.minX - 2)).padding(.top, max(0, origin.y + mark.minY))
+                    }
+                }
+            }
+    }
+
+    /// Where the closing "▴" sits in the laid-out text: the last glyph of its last line.
+    private static func lastGlyph(_ layout: Text.Layout) -> CGRect? {
+        guard let line = layout.last, let run = line.last, let glyph = run.last else { return nil }
+        return glyph.typographicBounds.rect
     }
 }
 

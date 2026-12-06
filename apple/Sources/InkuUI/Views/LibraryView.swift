@@ -1057,6 +1057,7 @@ struct LibraryView: View {
             label: model.savedDisplayLabels[work.id],
             note: library.annotation(for: work.id).note,
             generation: work.lineageNodeID.flatMap { library.generations[$0] },
+            batchLine: model.savedBatchLineNumbers[work.id],
             selected: library.selectedIDs.contains(work.id),
             previewed: preview.work?.id == work.id,
             shown: model.selectedWorkID == work.id,
@@ -1165,9 +1166,17 @@ struct LibraryView: View {
                     .inkuFont(12).monospacedDigit()
             }.width(74)
             TableColumn(display.webCopy("historyIdHeader", fallback: "ID")) { row in
-                Button("#") { library.copyHash(row.work.id) }.buttonStyle(.borderless)
-                    .inkuFont(11, design: .monospaced)
-                    .inkuTooltip(hashCopyTooltip(row.work.id))
+                HStack(spacing: 3) {
+                    Button("#") { library.copyHash(row.work.id) }.buttonStyle(.borderless)
+                        .inkuFont(11, design: .monospaced)
+                        .inkuTooltip(hashCopyTooltip(row.work.id))
+                    // HistoryManager.svelte:1501 `.table-hash-generation`: from the second generation on, 3pt after "#".
+                    if let generation = row.work.lineageNodeID.flatMap({ library.generations[$0] }), generation >= 2 {
+                        LibraryHashGeneration(generation: generation, size: 11,
+                                              title: display.webCopy("historyGenerationTitle", fallback: "世代番号"),
+                                              tooltip: display.tooltip("世代番号", serverKey: "historyGenerationTitle"))
+                    }
+                }
             }.width(72)
             TableColumn(display.webCopy("historyActionHeader", fallback: "操作")) { row in
                 HStack(spacing: 4) {
@@ -2081,7 +2090,8 @@ private struct LibraryGridCardActions {
 
 @MainActor
 private struct LibraryGridCardStrings: Equatable {
-    let title, open, preview, comment, copy, lineage, lineageTip, operations, operationsTip, select, selectionValue, selectionTip, generation: String
+    let title, open, preview, comment, copy, lineage, lineageTip, operations, operationsTip, select, selectionValue, selectionTip: String
+    let generation, generationLabel, batchLine: String
     let textScale: Double
     let language: String
 
@@ -2099,6 +2109,8 @@ private struct LibraryGridCardStrings: Equatable {
         selectionValue = display.localized(selected ? "選択済み" : "未選択")
         selectionTip = display.tooltip(selected ? "作品の選択を解除" : "作品を選択")
         generation = display.tooltip("世代番号", serverKey: "historyGenerationTitle")
+        generationLabel = display.webCopy("historyGenerationTitle", fallback: "世代番号")
+        batchLine = display.tooltip("バッチの通し番号", serverKey: "historyBatchLineNumberTitle")
         textScale = display.preferences.textScale
         language = display.preferences.language
     }
@@ -2116,6 +2128,7 @@ private struct LibraryGridCard: View, Equatable {
     let label: String?
     let note: String?
     let generation: Int?
+    let batchLine: Int?
     let selected: Bool
     let previewed: Bool
     let shown: Bool
@@ -2133,7 +2146,7 @@ private struct LibraryGridCard: View, Equatable {
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.slot == rhs.slot && lhs.columns == rhs.columns && lhs.work == rhs.work && lhs.label == rhs.label && lhs.note == rhs.note
-            && lhs.generation == rhs.generation && lhs.selected == rhs.selected && lhs.previewed == rhs.previewed
+            && lhs.generation == rhs.generation && lhs.batchLine == rhs.batchLine && lhs.selected == rhs.selected && lhs.previewed == rhs.previewed
             && lhs.shown == rhs.shown && lhs.focused == rhs.focused && lhs.browsingLocked == rhs.browsingLocked
             && lhs.writingDisabled == rhs.writingDisabled && lhs.mutating == rhs.mutating && lhs.hashCopied == rhs.hashCopied
             && lhs.modelLines == rhs.modelLines && lhs.strings == rhs.strings
@@ -2155,8 +2168,8 @@ private struct LibraryGridCard: View, Equatable {
             .accessibilityLabel(strings.open)
             .inkuTooltip(strings.preview)
             .overlay(alignment: .topLeading) { selectionCheck.padding(1) }
-            // HistoryManager.svelte:1100-1102 `.manager-generation`: under the check, 30pt from the top.
-            .overlay(alignment: .topLeading) { generationBadge.padding(.top, 30).padding(.leading, 6) }
+            // HistoryManager.svelte:1387-1389 `.manager-batch-line`: under the check, 30pt from the top.
+            .overlay(alignment: .topLeading) { batchLineBadge.padding(.top, 30).padding(.leading, 6) }
             .overlay(alignment: .bottomTrailing) { if shown { LibraryCurrentBadge(display: display).padding(3) } }
             VStack(alignment: .leading, spacing: 4) {
                 if let label {
@@ -2213,6 +2226,10 @@ private struct LibraryGridCard: View, Equatable {
             Button("#") { library.copyHash(work.id) }
                 .inkuFont(10, design: .monospaced)
                 .inkuTooltip(strings.copy)
+            // HistoryManager.svelte:1431 `.hash-generation`: from the second generation on, right after "#".
+            if let generation, generation >= 2 {
+                LibraryHashGeneration(generation: generation, size: 13, title: strings.generationLabel, tooltip: strings.generation)
+            }
             if work.lineageNodeID != nil {
                 Button { actions.openLineage(work) } label: { Image(systemName: "point.3.connected.trianglepath.dotted") }
                     .accessibilityLabel(strings.lineage).disabled(browsingLocked)
@@ -2236,9 +2253,10 @@ private struct LibraryGridCard: View, Equatable {
             .inkuTooltip(strings.selectionTip)
     }
 
-    @ViewBuilder private var generationBadge: some View {
-        if let generation {
-            Text("\(generation)")
+    /// Web `.manager-batch-line`: the work's number in its batch, only when the batch run is recorded too.
+    @ViewBuilder private var batchLineBadge: some View {
+        if let batchLine {
+            Text("\(batchLine)")
                 .font(.system(size: 10 * strings.textScale, weight: .semibold))
                 .monospacedDigit()
                 .foregroundStyle(Color.secondary)
@@ -2246,8 +2264,28 @@ private struct LibraryGridCard: View, Equatable {
                 .frame(minWidth: 16, minHeight: 16)
                 .background(AnyShapeStyle(.background.opacity(0.9)), in: RoundedRectangle(cornerRadius: 3))
                 .overlay(RoundedRectangle(cornerRadius: 3).stroke(LibraryChrome.border))
-                .inkuTooltip(strings.generation, focus: .none)
+                .inkuTooltip(strings.batchLine, focus: .none)
         }
+    }
+}
+
+/// Web `.hash-generation`: "G" and the generation right of "#", plain text rather than a button, in the secondary
+/// colour (the Web's --fg2), 13pt on a card and 11pt in the list.
+private struct LibraryHashGeneration: View {
+    let generation: Int
+    let size: Double
+    let title: String
+    let tooltip: String
+
+    var body: some View {
+        Text(verbatim: "G\(generation)")
+            .inkuFont(size, weight: .semibold)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .lineLimit(1).fixedSize()
+            .accessibilityLabel(title)
+            .accessibilityValue("\(generation)")
+            .inkuTooltip(tooltip, focus: .none)
     }
 }
 

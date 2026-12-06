@@ -272,6 +272,8 @@ public final class AppModel {
     private var workActionStates: [String: SavedWorkActionState] = [:]
     public private(set) var imageWorkProvenance: [String: String] = [:]
     public private(set) var savedDisplayLabels: [String: String] = [:]
+    /// Web `batch_line_number` of works whose batch run is recorded too: the library card's top-left number.
+    public private(set) var savedBatchLineNumbers: [String: Int] = [:]
     @ObservationIgnored private var displayLabelReads: Set<String> = []
     @ObservationIgnored private var workActionReadsInFlight: Set<String> = []
     @ObservationIgnored private var workActionReadWaiters: [CheckedContinuation<Void, Never>] = []
@@ -1204,6 +1206,7 @@ public final class AppModel {
             let summaries = try await host.savedAuthoringSummaries(workIDs: Array(missing))
             let locks = try await host.descriptionLocks(workIDs: Array(missing))
             let labels = try await host.savedDisplayLabels(workIDs: Array(labelIDs))
+            let batchLines = try await host.savedBatchLineNumbers(workIDs: Array(labelIDs))
             guard token == workActionReadToken, !Task.isCancelled else { return }
             let states = Dictionary(uniqueKeysWithValues: missing.map { id in
                 (id, summaries[id].map { $0.isImage ? .image : SavedWorkActionState(origin: $0.origin, locked: locks[id] ?? true) } ?? .unavailable)
@@ -1216,6 +1219,7 @@ public final class AppModel {
             }
             if !imageLabels.isEmpty { imageWorkProvenance.merge(imageLabels) { _, new in new } }
             if !labels.isEmpty { savedDisplayLabels.merge(labels) { _, new in new } }
+            if !batchLines.isEmpty { savedBatchLineNumbers.merge(batchLines) { _, new in new } }
             displayLabelReads.formUnion(labelIDs)
         } catch {
             guard token == workActionReadToken, !Task.isCancelled else { return }
@@ -2452,6 +2456,7 @@ public final class AppModel {
             workActionStates = [:]
             imageWorkProvenance = [:]
             savedDisplayLabels = [:]
+            savedBatchLineNumbers = [:]
             displayLabelReads = []
             workActionReadsInFlight = []
             workActionReadToken = UUID()

@@ -1,5 +1,16 @@
 # inku Swift 実装仕様
 
+## 2026-12-06 ライブラリの記述を 1 行・左上はバッチの通し番号・「#」の右に G（Web Build 1579）
+
+Mac・iPad のライブラリ（時系列のカードとリスト。iPhone の view は変えない）を Web の Build 1579（product `9a71def1a`、本体 `f8d36cd7c`）に揃えた。
+
+- 記述（`LibraryExpandableTitle`、Web の `HistoryDescription.svelte`）：畳んだ時は 1 行目だけを改行せずに出し、行の幅で切る（省略の印は付けない）。1 行目は最初の `\r?\n` の前まで、改行以降を trim して空でない時だけ「2 行目以降あり」（`LibraryDescriptionLine.split`、Web の `descriptionFirstLine` の写し）。1 行目の自然な幅が行全体の幅 + 1 を超える時（「…」の幅は引かない）か 2 行目以降ありの時だけ、見えている字のすぐ後に押せる「…」（accent）を出す。押すと全文を折り返して出し、末尾に小さな「▴」（accent）を置く。「▴」は文の一部として折り返し、その上に押す的を重ねる（`Text.LayoutKey` で最後の字の位置を読む）。押すと 1 行に戻る。説明（吹き出しと読み上げ）は `historyDescriptionExpandTitle`・`historyDescriptionCollapseTitle`。「全文」「折りたたむ」の文字のボタンと、旧キー `historyDescriptionExpand`・`historyDescriptionCollapse` の引きは無くした。字の大きさ（14）・色・DDL の題の等幅は前のまま。
+- カードの左上の数字（Web の `.manager-batch-line`）：世代番号から、バッチの通し番号に替えた。受領記録（取り込んだ作品は `imported_performance_contexts.context`）の `provenance.batchRunID` が文字列で `provenance.batchLineNumber` が整数の時だけ出す（`InkuDatabase.savedBatchLineNumbers`、`PipelineHost.savedBatchLineNumbers`、`AppModel.savedBatchLineNumbers`。頁の読み `loadWorkActionStates` で記述の上のラベルと一緒に読む）。記述の上の「#N」「DDL」のラベル（`savedDisplayLabels`）は今のまま。位置・大きさ・色は前の世代の印のまま、説明は `historyBatchLineNumberTitle`。
+- 世代（Web の `.hash-generation`）：第 2 世代から、カードとリストの「#」のすぐ右に「G3」のように出す（押せない文字、secondary、semibold、カード 13・リスト 11、説明は `historyGenerationTitle`。読み上げは `historyGenerationTitle` に値として数を添える）。世代は `LibraryModel.generations`。リストの ID 列は幅 72 のまま。系譜のカードの丸い印、プレビューの「世代」、履歴帯は変えていない。
+- 同梱の `ui-reference.json` を `export-web-reference.mjs` で `9a71def1a`（Web/Server v2.15.503、Build 1579）から作り直した。文言は日英とも、2 鍵が消え（`historyDescriptionExpand`・`historyDescriptionCollapse`）、1 鍵が加わった（`historyBatchLineNumberTitle`）。ほかの文言の差は無い。
+- 吹き出しの表（`TooltipParityTable.swift`）：`HistoryDescription.svelte` の 2 か所（「▴」と「…」）、`HistoryManager.svelte` の通し番号と、カード・リストの G の 3 か所を足し、消えた `.manager-generation` の行を外した。2 つの部品の `web:` の行番号は `9a71def1a` の行に作り直した。表は 204 行（一致 193、除外 11）。Web は 205 か所で、残る 1 か所の差は `StatusLineIcon.svelte`（別の仕事）。
+- 確かめ：`LibraryDescriptionLineTests`（1 行目の切り出し）、`InkuAppCheck --library-parity-only` にバッチの通し番号の読みの照合（run id の無い作品は出さない、ラベルは今のまま `#7`）を足した。
+
 ## 2026-12-04 描画の ChatGPT の失敗を接続の状態に出す範囲（I-738）
 
 - 共通の試験データ`sign-in-cases.json`は60行（「failure scope: 」の9行を含む）で、`InkuAppCheck --sign-in-only`が通す。2026-11-14 の節の「21行」はその日の記録のまま残す。

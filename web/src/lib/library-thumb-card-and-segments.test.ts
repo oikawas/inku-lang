@@ -90,3 +90,25 @@ test('the Library segments look like the 描き方 segments', () => {
 	}
 	assert.match(MANAGER, /\.library-segments button:hover:not\(\.selected\) \{ color: var\(--fg\); \}/);
 });
+
+test('a Library thumbnail card names the model without its provider; the list and preview keep it', () => {
+	const between = (from: string, to: string) => {
+		const start = MANAGER.indexOf(from);
+		assert.ok(start >= 0, from);
+		const end = MANAGER.indexOf(to, start);
+		assert.ok(end > start, `${from} … ${to}`);
+		return MANAGER.slice(start, end);
+	};
+	assert.match(MANAGER, /import \{ modelShortName \} from '\$lib\/models';/);
+	// compact goes through the passed namer, which defaults to shortModel; full stays historyModelFull.
+	const fn = between('function modelLines(', '\n\t}\n');
+	assert.match(fn, /compactName: \(model: string\) => string = shortModel\)/);
+	assert.doesNotMatch(fn, /compact: (?:\w+ \? )?shortModel\(/);
+	assert.equal((fn.match(/compactName\(/g) ?? []).length, 3);
+	assert.equal((fn.match(/full: (?:\w+ \? )?historyModelFull\(/g) ?? []).length, 3);
+	// Exactly three uses: the thumbnail card passes modelShortName, the list and preview pass nothing.
+	assert.equal((MANAGER.match(/modelLines\(/g) ?? []).length, 4, 'one definition and three uses');
+	assert.match(between('<div class="thumb-model">', '{/each}'), /\{#each modelLines\(it, modelShortName\) as model\}/);
+	assert.match(between('<td class="table-model">', '{/each}'), /\{#each modelLines\(it\) as model\}/);
+	assert.match(between('<section class="history-preview-details"', '</section>'), /\{#each modelLines\(previewItem\) as model\}/);
+});

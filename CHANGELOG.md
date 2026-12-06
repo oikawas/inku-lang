@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Web: the Library's thumbnail cards name the model without its provider, as in "gpt-6.2-sol" instead of "OpenAI / gpt-6.2-sol" (the full name with the provider still opens from the model line). The list and the preview keep the provider, and the "Instructions model:" and "Drawing:" labels for a work drawn with two models stay as they were.
+
 - macOS: the library on Mac and iPad follows the Web's Build 1579. A description on the time-ordered cards and in the list shows its first line on one line, with a pressable "…" at its end only when the line does not fit or more lines follow (it opens the full text, and the "▴" at its end folds it again; the "Full text" and "Collapse" buttons are gone). The number at a card's top left is now the work's number in its batch instead of its generation, and shows only on works drawn in a batch. From the second generation on, the generation follows "#" on the card and in the list, as in "G2".
 
 - macOS: on macOS 27.2.1 SwiftUI stops sending hover events (tooltips, pointer effects) for the rest of the launch once a text field has been edited. The app now deactivates and activates itself once, with no visible change, after each start and end of text editing and 0.4 s after the last typed change (not during a menu, a sheet or input-method composition; a request during a revival runs once after it), which restores them. Afterwards the key moves to an invisible off-screen panel and back, so that the window is key again in AppKit's record and in its own state.

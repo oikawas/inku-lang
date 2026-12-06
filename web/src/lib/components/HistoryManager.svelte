@@ -20,6 +20,7 @@
 	import type { ExportSaveActionResult } from '$lib/features/export/save-result';
 	import type { SavedWorkExportItem, SavedWorkExportScope, SavedWorkExportSnapshot } from '$lib/features/export/saved-work';
 	import { formatByteSize, groupDigits } from '$lib/formatNumber';
+	import { modelShortName } from '$lib/models';
 	import { formatHistoryMinute, historyListDescription } from '$lib/historyManagerPresentation';
 	import { historyGridPageSize } from '$lib/historyManagerSizing';
 	import { getCanvasAspectOption } from '$lib/plugins/system/canvas-aspect';
@@ -410,15 +411,17 @@
 		return model && model.trim() ? model : null;
 	}
 
-	function modelLines(item: HistoryItem): { label: string | null; compact: string; full: string }[] {
+	// compactName names the model in the always-visible line; the thumbnail
+	// card passes modelShortName (no provider), the list and preview keep shortModel.
+	function modelLines(item: HistoryItem, compactName: (model: string) => string = shortModel): { label: string | null; compact: string; full: string }[] {
 		const interpretation = recordedModel(item.stage1_model);
 		const drawing = recordedModel(item.stage2_model);
 		if (interpretation && drawing && interpretation === drawing) {
-			return [{ label: null, compact: shortModel(interpretation), full: historyModelFull(interpretation) }];
+			return [{ label: null, compact: compactName(interpretation), full: historyModelFull(interpretation) }];
 		}
 		return [
-			{ label: t().historyModelInterpretation, compact: interpretation ? shortModel(interpretation) : t().historyModelUnrecorded, full: interpretation ? historyModelFull(interpretation) : t().historyModelUnrecorded },
-			{ label: t().historyModelDrawing, compact: drawing ? shortModel(drawing) : t().historyModelUnrecorded, full: drawing ? historyModelFull(drawing) : t().historyModelUnrecorded }
+			{ label: t().historyModelInterpretation, compact: interpretation ? compactName(interpretation) : t().historyModelUnrecorded, full: interpretation ? historyModelFull(interpretation) : t().historyModelUnrecorded },
+			{ label: t().historyModelDrawing, compact: drawing ? compactName(drawing) : t().historyModelUnrecorded, full: drawing ? historyModelFull(drawing) : t().historyModelUnrecorded }
 		];
 	}
 
@@ -1436,7 +1439,7 @@
 									{#if (it.lineage_generation ?? 0) >= 2}<span class="hash-generation" title={t().historyGenerationTitle} aria-label={t().historyGenerationTitle}>G{it.lineage_generation}</span>{/if}
 								{/if}
 								<div class="thumb-model">
-									{#each modelLines(it) as model}
+									{#each modelLines(it, modelShortName) as model}
 										<details class="history-model-detail">
 											<summary>{#if model.label}<span class="model-role">{model.label}:</span>{/if}{model.compact}</summary>
 											<span>{model.full}</span>

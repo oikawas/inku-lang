@@ -445,7 +445,13 @@
 # pure-Rust libm instead of the host's C library (I-733); 78 of 7,119 works
 # saved on 5173 compile arc angles differing in their last bits (2026-11-07).
 # 79 (2026-11-17): Saijiki v4 vocabulary and typed compiler semantics.
-DDL_ENGINE_VERSION = "79"
+# 80 (2026-12-06): The three process words (削り跡 / scraped, 塗り残し /
+# reserved, 重ね描き / restated) lower to the Score's `process` (Score 0.25.0);
+# a Score that uses none keeps its edition, JSON and digest. 塗り残し goes on a
+# closed shape only and needs no color; elsewhere only the word is left out
+# (`unsupported_process`), and two words on one mark conflict
+# (`conflicting_surface_processes`). They are performed by render engine 106.
+DDL_ENGINE_VERSION = "80"
 # 4 (2026-07-30): yellow, orange, and purple become abstract Score colors, and
 # coerce recognizes the corresponding Japanese and English DDL markers.
 # 3 (2026-07-30): 黄 / 橙 / 紫 joined the saijiki color words, so an author can write
@@ -534,4 +540,7 @@ DDL_ENGINE_VERSION = "79"
 # 30 (2026-11-01): Color and tool phrases may use Japanese で or English with
 # and in, binding to the shape when a clause contains exactly one shape.
 # 31 (2026-11-17): Saijiki v4 vocabulary.
-DDL_VERSION = "31"
+# 32 (2026-12-06): The category こうてい / stages (削り跡 / scraped, 塗り残し /
+# reserved, 重ね描き / restated) joins the Saijiki, read in DDL and listed in the
+# saijiki. It is not offered to a model.
+DDL_VERSION = "32"

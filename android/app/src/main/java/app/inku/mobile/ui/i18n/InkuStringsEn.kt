@@ -275,10 +275,16 @@ object InkuStringsEn : InkuStrings {
         "plugin_count_out_of_range" -> "The count written on the plugin $name is outside the range it takes, so this sentence was not drawn."
         else -> "The plugin $name is not installed here, so this sentence was not drawn."
     }
-    override fun pipelineRenderWarning(kind: String, name: String?) = if (kind == "invalid_color") {
-        "The color table's value for \"${name ?: "?"}\" is not #rrggbb, so it was not used. A named color was drawn in its default."
-    } else {
-        "The performance raised a warning ($kind) and went on drawing."
+    override fun pipelineRenderWarning(kind: String, name: String?) = when (kind) {
+        "invalid_color" -> "The color table's value for \"${name ?: "?"}\" is not #rrggbb, so it was not used. A named color was drawn in its default."
+        "process_scrape_residue_small" -> "A scraped mark keeps so little paint that it reads as gone. It was drawn, and the performance went on drawing."
+        "process_reserve_unused" -> "No mark lies over the shape of a reserve, so nothing is left bare. The performance went on drawing."
+        "process_reserve_covers" -> "A reserve left most of another mark bare. The performance went on drawing."
+        "process_dropped_on_arc_pair" -> "A shape made of two arcs cannot take a scraped mark, a reserve or a mark drawn again, so the word was left off and the shape was drawn without it."
+        "process_reserve_too_complex" -> "The shape of the reserves was too complex, so those reserves were not drawn. The performance went on drawing."
+        "process_scrape_kept" -> "The export was too heavy, so one scraped mark was drawn without being scraped."
+        "process_reserve_kept" -> "The export was too heavy, so a mark was drawn without the hole of the reserve."
+        else -> "The performance raised a warning ($kind) and went on drawing."
     }
     override val descriptionOnlyLabels = "The description is only its numbering and bracketed notes, so nothing is left to draw. Write what you want drawn."
     override fun inputTooLong(kind: String, length: Int, limit: Int) =

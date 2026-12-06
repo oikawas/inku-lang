@@ -1160,6 +1160,9 @@ fn apply_continuation_occurrence(
                 ("underlayer", "underpainted") => {
                     set_if_empty(&mut instruction.entity.surface.underlayer, term)
                 }
+                ("process", "scraped" | "reserved" | "restated") => {
+                    set_if_empty(&mut instruction.entity.surface.process, term)
+                }
                 _ => false,
             }
         }
@@ -1428,6 +1431,7 @@ fn has_continuation_predicate(instruction: &SemanticInstruction) -> bool {
         || entity.surface.fineness.is_some()
         || entity.surface.density.is_some()
         || entity.surface.underlayer.is_some()
+        || entity.surface.process.is_some()
         || entity.fluctuation.amplitude.is_some()
         || entity.fluctuation.frequency.is_some()
         || entity.fluctuation.quality.is_some()
@@ -1508,6 +1512,7 @@ fn predicate_is_compatible(
         && option_is_mergeable(&left.surface.fineness, &right.surface.fineness)
         && option_is_mergeable(&left.surface.density, &right.surface.density)
         && option_is_mergeable(&left.surface.underlayer, &right.surface.underlayer)
+        && option_is_mergeable(&left.surface.process, &right.surface.process)
         && option_is_mergeable(&left.fluctuation.amplitude, &right.fluctuation.amplitude)
         && option_is_mergeable(&left.fluctuation.frequency, &right.fluctuation.frequency)
         && option_is_mergeable(&left.fluctuation.quality, &right.fluctuation.quality)
@@ -1597,6 +1602,10 @@ fn merge_predicate(target: &mut SemanticInstruction, continuation: &SemanticInst
     merge_option(
         &mut target.entity.surface.underlayer,
         &continuation.entity.surface.underlayer,
+    );
+    merge_option(
+        &mut target.entity.surface.process,
+        &continuation.entity.surface.process,
     );
     merge_option(
         &mut target.entity.fluctuation.amplitude,

@@ -149,6 +149,49 @@ pub enum RenderWarning {
     /// its default; a catalog entry (`palette:…`) or other key was left out.
     /// Only the name is kept, never the value.
     InvalidColor { name: String },
+    /// A scraped mark (削り跡) kept less than 5% of its box as paint and
+    /// residue, so it reads as gone rather than scraped. The mark was drawn.
+    ProcessScrapeResidueSmall { instruction_index: usize },
+    /// The reserves (塗り残し) cover no drawn mark, so they leave no trace.
+    ProcessReserveUnused { instruction_index: usize },
+    /// The reserves cover more than half of the box of a drawn mark.
+    ProcessReserveCovers { instruction_index: usize },
+    /// One arc of a closed pair named a process; the pair was drawn without it.
+    ProcessDroppedOnArcPair { instruction_index: usize },
+    /// The shape of the reserves was too complex to melt, so the reserves that
+    /// share it were not drawn (`instruction_index` is the first of them).
+    ProcessReserveTooComplex { instruction_index: usize },
+    /// A Compat export could not cut a scraped mark within its limits, so the
+    /// mark was drawn whole.
+    ProcessScrapeKept {
+        instruction_index: usize,
+        reason: CutKeptReason,
+    },
+    /// A Compat export could not cut the reserves out of a mark of this
+    /// instruction within its limits, even in its plain shape, so the mark was
+    /// drawn without the hole. Once for each instruction.
+    ProcessReserveKept {
+        instruction_index: usize,
+        reason: CutKeptReason,
+    },
+}
+
+/// Which limit kept a mark whole in a Compat export: uncut by its scraping
+/// ([`RenderWarning::ProcessScrapeKept`]) or by the reserves over it
+/// ([`RenderWarning::ProcessReserveKept`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CutKeptReason {
+    /// The work of cutting (edge pairs, scans, curves and dashes).
+    Work,
+    /// The points of the paint or of its cut.
+    Vertices,
+    /// The nodes or depth of the mark's tree.
+    Nodes,
+    /// The cut would have added more than the bytes a mark may gain.
+    Bytes,
+    /// The mark has paint the cut does not handle.
+    Unsupported,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

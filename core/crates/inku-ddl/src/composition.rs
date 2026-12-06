@@ -301,6 +301,8 @@ fn role_for_category(category_key: &str) -> Option<CoreRoleKind> {
         // Handling (さばき), fineness (きめ) and underlayer (したじ) words attach
         // to a mark like its surface words do.
         "omote" | "sabaki" | "kime" | "shitaji" => Some(CoreRoleKind::Surface),
+        // Process (こうてい) words attach to a mark like its surface words do.
+        "kotei" => Some(CoreRoleKind::Surface),
         "ji" => Some(CoreRoleKind::Ground),
         _ => None,
     }

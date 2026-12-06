@@ -3,6 +3,8 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
+use inku_score::math::DetFloat;
+
 use crate::accepted_fills;
 use crate::arrangement::{ArrangementRequest, expand_arrangement};
 use crate::checked_performance::{
@@ -11,6 +13,7 @@ use crate::checked_performance::{
     resolve_checked_performance_with_resources_and_omissions,
     resolve_checked_performance_with_wild,
 };
+use crate::compat_clip::{ClipError, ClipLimits, ClipOptions, Cutter, cut_element_refs};
 use crate::determinism::hash01;
 use crate::effects::MarkEffects;
 use crate::fills::{is_noncomputer_solid_fill, solid_mottle_filter, solid_mottle_filter_id};
@@ -24,6 +27,7 @@ use crate::marks::{
 use crate::materials::{performance_touch_filter, texture_filter};
 use crate::palette::{default_color, work_color_assignment};
 use crate::performance::PerformanceRequest;
+use crate::process::{self, ReserveUnion};
 pub use crate::render_fill_scopes::CompatFillClipPolicy;
 use crate::render_fill_scopes::FillPaintForest;
 use crate::support::{DEFAULT_SUPPORT, support_for_ground};
@@ -32,8 +36,8 @@ use crate::surfaces::render_surface;
 use crate::svg::{Document, Element, format_number};
 use crate::types::{
     Bleed, Canvas, CanvasFit, CanvasGroundSpec, CanvasSize, CanvasSpec, Instruction,
-    InstructionMode, Primitive, RenderMetadata, RenderOutput, RenderRequest, Score, SurfaceTexture,
-    SurfaceTextureMetadata, SvgProfile,
+    InstructionMode, Primitive, Process, RenderMetadata, RenderOutput, RenderRequest, Score,
+    SurfaceTexture, SurfaceTextureMetadata, SvgProfile,
 };
 use crate::{RENDER_ENGINE_ID, RENDER_ENGINE_VERSION};
 
@@ -191,7 +195,11 @@ pub fn build_render_metadata(score: &Score, profile: SvgProfile) -> RenderMetada
             && (!render_surface_textures.is_empty()
                 || visible_instructions.iter().any(|(_, instruction)| {
                     // The media of Saijiki v3 draw plain lines and faces in Compat.
-                    instruction.ink_spread.is_some() || crate::media::owns(instruction.weight)
+                    instruction.ink_spread.is_some()
+                        || crate::media::owns(instruction.weight)
+                        // A scraped mark is cut by coarse bands there, without
+                        // the knife's wavering edges and the residue lines.
+                        || instruction.process == Some(Process::Scraped)
                 })),
         render_canvas_ground: canvas_ground(score),
         render_surface_textures,
@@ -221,6 +229,114 @@ fn safe_svg_id(value: &str) -> String {
         format!("inku_{safe}")
     }
 }
+
+/// The box a process works in, in pixels, lines included. The box of a mark
+/// without a group transform is unrotated by the mark's own rotation (it is
+/// still to come as an SVG rotate), so it is turned here to where the mark
+/// lies.
+fn process_bbox(
+    geometry: MarkGeometry,
+    instruction: &Instruction,
+    context: MarkContext<'_>,
+) -> Option<(f64, f64, f64, f64)> {
+    let ends = |from, to| {
+        (
+            crate::marks::geometry_point(
+                instruction,
+                context,
+                crate::geometry::point_to_pixels(from, context.canvas),
+            ),
+            crate::marks::geometry_point(
+                instruction,
+                context,
+                crate::geometry::point_to_pixels(to, context.canvas),
+            ),
+        )
+    };
+    let unit = context.canvas.unit();
+    let (x, y, width, height) = match geometry {
+        MarkGeometry::Line { from, to } => {
+            let (from, to) = ends(from, to);
+            process::open_bbox(from, to, false, unit)
+        }
+        MarkGeometry::FreeLine { from, to } => {
+            let (from, to) = ends(from, to);
+            process::open_bbox(from, to, true, unit)
+        }
+        _ => crate::surface_geometry::mark_bbox(geometry, instruction, context)?,
+    };
+    if !context.geometry_transform.is_identity() || instruction.rotation.is_none() {
+        return Some((x, y, width, height));
+    }
+    let corners = [
+        (x, y),
+        (x + width, y),
+        (x + width, y + height),
+        (x, y + height),
+    ]
+    .map(|(px, py)| {
+        crate::marks::rotated_instruction_point(
+            instruction,
+            context,
+            crate::types::Point::new(px, py),
+        )
+    });
+    let x0 = corners.iter().map(|p| p.x).fold(f64::INFINITY, f64::min);
+    let y0 = corners.iter().map(|p| p.y).fold(f64::INFINITY, f64::min);
+    let x1 = corners
+        .iter()
+        .map(|p| p.x)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let y1 = corners
+        .iter()
+        .map(|p| p.y)
+        .fold(f64::NEG_INFINITY, f64::max);
+    Some((x0, y0, x1 - x0, y1 - y0))
+}
+
+/// A mask on a mark: an attribute of the mark's own element where that keeps
+/// the mask in the canvas's space, and a group around it where the element is
+/// rotated, is a line (Skia sizes a mask from a line's bounds, which it has
+/// none), or already carries a mask.
+fn masked(mark: Element, id: &str) -> Element {
+    let reference = format!("url(#{id})");
+    if mark.name() == "line"
+        || mark.attribute("transform").is_some()
+        || mark.attribute("mask").is_some()
+    {
+        let mut group = Element::new("g").attr("mask", reference);
+        group.push(mark);
+        group
+    } else {
+        mark.attr("mask", reference)
+    }
+}
+
+/// The marks an instruction is drawn as: its arrangement's copies, or itself.
+fn expanded_marks<'a>(
+    instruction: &'a Instruction,
+    effects: MarkEffects,
+    placement_seed: Option<crate::types::Seed>,
+    render_seed: Option<crate::types::Seed>,
+    canvas: CanvasSize,
+) -> Vec<(std::borrow::Cow<'a, Instruction>, MarkEffects)> {
+    if instruction.arrangement.is_some() {
+        expand_arrangement(ArrangementRequest {
+            instruction,
+            placement_seed,
+            performance_seed: render_seed,
+            canvas: Some(canvas),
+        })
+        .into_iter()
+        .map(|copy| (std::borrow::Cow::Owned(copy.instruction), copy.effects))
+        .collect()
+    } else {
+        vec![(std::borrow::Cow::Borrowed(instruction), effects)]
+    }
+}
+
+/// The id of the one mask that leaves the reserves bare.
+const RESERVE_MASK_ID: &str = "process-reserve";
 
 fn instruction_id(instruction: &Instruction, index: usize) -> String {
     safe_svg_id(&format!(
@@ -754,16 +870,7 @@ fn paint_object_body(
         }
     }
     if !scopes.is_empty() {
-        let clip_policy = clip_policy.unwrap_or(CompatFillClipPolicy {
-            tolerance_pixels: 0.1,
-            limits: crate::compat_clip::ClipLimits {
-                max_nodes: 50_000,
-                max_path_elements: 200_000,
-                max_flattened_points: 200_000,
-                max_work: 10_000_000,
-                max_output_vertices: 200_000,
-            },
-        });
+        let clip_policy = clip_policy.unwrap_or_else(default_clip_policy);
         let existing_definitions = material_definitions
             .iter()
             .chain(surface_definitions.iter())
@@ -790,6 +897,170 @@ fn paint_object_body(
         }
     }
     Ok(group)
+}
+
+/// The Compat cutting limits of an entry that receives no host authority.
+fn default_clip_policy() -> CompatFillClipPolicy {
+    CompatFillClipPolicy {
+        tolerance_pixels: 0.1,
+        limits: ClipLimits {
+            max_nodes: 50_000,
+            max_path_elements: 200_000,
+            max_flattened_points: 200_000,
+            max_work: 10_000_000,
+            max_output_vertices: 200_000,
+        },
+    }
+}
+
+/// The most a Compat export may add to the SVG of one instruction's cuts: of
+/// its scraping, and apart from it, of the reserves over it.
+const CUT_GROWTH_LIMIT: i64 = 512 * 1024;
+
+/// What the Compat cuts of one instruction's marks have left to spend, of its
+/// scraping or of the reserves over it: the limits of the cut and the bytes
+/// they may still add.
+struct CutBudget {
+    limits: ClipLimits,
+    growth: i64,
+}
+
+impl CutBudget {
+    fn new(limits: ClipLimits) -> Self {
+        Self { limits, growth: 0 }
+    }
+}
+
+/// Cut a mark with `cutter` if what is left of the budget pays for it, and
+/// charge it. A cut that is refused (its estimate is over the budget, it is
+/// not supported, or it would add too many bytes) charges nothing and numbers
+/// nothing. `drawn_len` is the size the mark had before any cut.
+#[allow(clippy::too_many_arguments)]
+fn try_cut(
+    element: &Element,
+    cutter: &Cutter,
+    definitions: &[&Element],
+    id_prefix: &str,
+    serial: &mut usize,
+    tolerance: f64,
+    drawn_len: usize,
+    budget: &mut CutBudget,
+) -> Result<Element, crate::types::CutKeptReason> {
+    let mut trial = budget.limits;
+    let mut trial_serial = *serial;
+    let cut = cut_element_refs(
+        element,
+        cutter,
+        definitions.iter().copied(),
+        ClipOptions {
+            tolerance,
+            id_prefix,
+            limits: trial,
+        },
+        &mut trial,
+        &mut trial_serial,
+    )
+    .map_err(|error| cut_kept_reason(&error))?;
+    let growth = cut.unescaped_len() as i64 - drawn_len as i64;
+    if budget.growth + growth > CUT_GROWTH_LIMIT {
+        return Err(crate::types::CutKeptReason::Bytes);
+    }
+    budget.limits = trial;
+    budget.growth += growth;
+    *serial = trial_serial;
+    Ok(cut)
+}
+
+/// What the plain shape of a mark is drawn from when the reserves cannot be
+/// cut out of the mark as drawn, and the bands of its scraping, which cut its
+/// plain shape too.
+struct PlainSource<'a> {
+    geometry: MarkGeometry,
+    instruction: &'a Instruction,
+    context: MarkContext<'a>,
+    bands: Option<Cutter>,
+}
+
+/// The second tier of a Compat cut (of a scraping or of the reserves): the
+/// mark's plain shape as one path in its colour, with the opacity of `drawn`,
+/// the mark as it was drawn. No grain and no bleed.
+fn plain_mark(
+    geometry: MarkGeometry,
+    instruction: &Instruction,
+    context: MarkContext<'_>,
+    drawn: &Element,
+) -> Option<Element> {
+    let outline = plain_outline(geometry, instruction, context)?;
+    let colour = crate::palette::resolve_color(
+        instruction.color,
+        instruction.color_hint.as_deref(),
+        context.color_map,
+        context.work_assignment,
+    );
+    let mut plain = Element::new("path")
+        .attr("d", crate::svg::closed_polyline_path(&outline))
+        .attr("fill", colour);
+    if let Some(opacity) = drawn.attribute("opacity") {
+        plain.set_attr("opacity", opacity);
+    }
+    Some(plain)
+}
+
+/// The plain shape of a mark in pixels, for the second tier of a Compat cut:
+/// the outline its surface fills, or for a line the centreline made as thick as
+/// the line.
+fn plain_outline(
+    geometry: MarkGeometry,
+    instruction: &Instruction,
+    context: MarkContext<'_>,
+) -> Option<Vec<crate::types::Point>> {
+    if let MarkGeometry::Line { from, to } | MarkGeometry::FreeLine { from, to } = geometry {
+        let end = |point| {
+            crate::marks::geometry_point(
+                instruction,
+                context,
+                crate::geometry::point_to_pixels(point, context.canvas),
+            )
+        };
+        let (from, to) = (end(from), end(to));
+        let half = crate::marks::mark_width(instruction, context.canvas) / 2.0;
+        let length = (to.x - from.x).dhypot(to.y - from.y);
+        if length <= 0.0 || !length.is_finite() {
+            return None;
+        }
+        let (nx, ny) = (
+            -(to.y - from.y) / length * half,
+            (to.x - from.x) / length * half,
+        );
+        return Some(vec![
+            crate::types::Point::new(from.x + nx, from.y + ny),
+            crate::types::Point::new(to.x + nx, to.y + ny),
+            crate::types::Point::new(to.x - nx, to.y - ny),
+            crate::types::Point::new(from.x - nx, from.y - ny),
+        ]);
+    }
+    let mut contour = crate::surface_geometry::surface_contour(geometry, instruction, context)?;
+    if context.geometry_transform.is_identity() {
+        for point in &mut contour {
+            *point = crate::marks::rotated_instruction_point(instruction, context, *point);
+        }
+    }
+    Some(contour)
+}
+
+/// Which limit a failed Compat cut ran into.
+fn cut_kept_reason(error: &ClipError) -> crate::types::CutKeptReason {
+    use crate::types::CutKeptReason::{Nodes, Unsupported, Vertices, Work};
+    match error {
+        ClipError::LimitExceeded(name) => match *name {
+            "nodes" | "tree depth" => Nodes,
+            "path elements" | "stroke elements" | "flattened points" | "output vertices" => {
+                Vertices
+            }
+            _ => Work,
+        },
+        _ => Unsupported,
+    }
 }
 
 /// Absolute maxima for [`render`], the entry that receives no host authority.
@@ -1106,14 +1377,60 @@ fn render_attempt(
     let support = ground.as_ref().map_or(DEFAULT_SUPPORT, |ground| {
         support_for_ground(ground.material)
     });
-    let oil_fill_pass_limit = crate::fills::oil_fill_pass_limit(&performance.score.instructions);
+    // The making processes (相の筆). An arc of a closed pair drops its word, and
+    // the pair is drawn as it is without it.
+    let compat = profile == SvgProfile::Compat;
+    let mut process_warnings: Vec<crate::types::RenderWarning> = Vec::new();
+    let mut pair_dropped = BTreeSet::new();
+    for (leader, follower) in process::arc_pairs_dropping_process(&performance) {
+        pair_dropped.insert(leader);
+        pair_dropped.insert(follower);
+        let performed = &performance.performed[leader];
+        if instruction_limit.is_none_or(|limit| performed.original_instruction_index < limit) {
+            let named = if performance.score.instructions[leader].process.is_some() {
+                performed.original_instruction_index
+            } else {
+                performance.performed[follower].original_instruction_index
+            };
+            process_warnings.push(crate::types::RenderWarning::ProcessDroppedOnArcPair {
+                instruction_index: named,
+            });
+        }
+    }
+    let process_of = |performed_index: usize, instruction: &Instruction| {
+        process::effective(instruction, pair_dropped.contains(&performed_index))
+    };
+    // The reserves (塗り残し) are drawn nowhere, so the four whole-work scans
+    // (the colours mixed, the oil paint's passes, the print's plate tone and
+    // the texture filters) pass over every other instruction.
+    let scanned_instructions: std::borrow::Cow<'_, [Instruction]> = if performance
+        .score
+        .instructions
+        .iter()
+        .enumerate()
+        .any(|(index, instruction)| process_of(index, instruction) == Some(Process::Reserved))
+    {
+        std::borrow::Cow::Owned(
+            performance
+                .score
+                .instructions
+                .iter()
+                .enumerate()
+                .filter(|(index, instruction)| {
+                    process_of(*index, instruction) != Some(Process::Reserved)
+                })
+                .map(|(_, instruction)| instruction.clone())
+                .collect(),
+        )
+    } else {
+        std::borrow::Cow::Borrowed(performance.score.instructions.as_slice())
+    };
+    let oil_fill_pass_limit = crate::fills::oil_fill_pass_limit(&scanned_instructions);
     // The Score's colours, resolved, for the mixing of the media (Saijiki v3): a share of
     // the knife's planes, a watercolour's edges and oil paint's passes take another
     // colour of the same Score. The scope ends with this render.
     let _media_palette = crate::media::PaletteScope::enter(
-        performance
-            .score
-            .instructions
+        scanned_instructions
             .iter()
             .map(|instruction| {
                 crate::palette::resolve_color(
@@ -1153,9 +1470,7 @@ fn render_attempt(
             crate::types::Weight::BrushThin,
             crate::types::Weight::Pen,
         ] {
-            if performance
-                .score
-                .instructions
+            if scanned_instructions
                 .iter()
                 .chain(
                     performance
@@ -1190,9 +1505,7 @@ fn render_attempt(
     }
     if profile != SvgProfile::Compat {
         for weight in accepted_fills::BRUSH_TILE_WEIGHTS {
-            if performance
-                .score
-                .instructions
+            if scanned_instructions
                 .iter()
                 .chain(
                     performance
@@ -1232,34 +1545,142 @@ fn render_attempt(
     let keeps_obstacles = performance.score.uses_free_line();
     let mut obstacles = Vec::new();
     let mut object_diagnostics = Vec::new();
+    // The reserves that are shown, melted into one mask (PRODUCT-PLAN 5-2).
+    // Hidden reserves (past a frame's limit) are not gathered: no definition
+    // and no reference of theirs is written.
+    let mut reserve_first: Option<usize> = None;
+    let mut reserve_used = false;
+    let (reserve, reserve_too_complex): (Option<ReserveUnion>, bool) = {
+        let mut contours = Vec::new();
+        let mut owners = Vec::new();
+        for (performed_index, (instruction, performed)) in ordered.iter() {
+            if process_of(*performed_index, instruction) != Some(Process::Reserved)
+                || instruction_limit
+                    .is_some_and(|limit| performed.original_instruction_index >= limit)
+            {
+                continue;
+            }
+            reserve_first.get_or_insert(performed.original_instruction_index);
+            for (mark_index, copy) in expanded_marks(
+                instruction,
+                performed.effects,
+                placement_seed,
+                request.options.render_seed,
+                request.options.canvas,
+            )
+            .iter()
+            .enumerate()
+            {
+                let single: &Instruction = &copy.0;
+                let geometry = MarkGeometry::of(single)?;
+                let context = MarkContext {
+                    canvas: request.options.canvas,
+                    clip_canvas: None,
+                    color_map: &request.options.resolved_color_map,
+                    work_assignment: &assignment,
+                    render_seed: request.options.render_seed,
+                    instruction_seed_override: Some(performed.seed_override.unwrap_or_else(|| {
+                        crate::determinism::instruction_seed(single, request.options.render_seed)
+                    })),
+                    instruction_index: performed.instruction_index,
+                    mark_index,
+                    wild: request.options.wild,
+                    use_filters,
+                    profile,
+                    support,
+                    geometry_transform: performed
+                        .transform
+                        .in_pixels(request.options.canvas.unit()),
+                    oil_fill_pass_limit,
+                    effects: copy.1,
+                };
+                if let Some(mut contour) =
+                    crate::surface_geometry::surface_contour(geometry, single, context)
+                {
+                    if context.geometry_transform.is_identity() {
+                        for point in &mut contour {
+                            *point =
+                                crate::marks::rotated_instruction_point(single, context, *point);
+                        }
+                    }
+                    contours.push(contour);
+                    owners.push(performed.original_instruction_index);
+                }
+            }
+        }
+        let (reserve, too_complex) = ReserveUnion::new(&contours);
+        // One warning for each cluster of reserves that could not be melted,
+        // naming the first of them.
+        for &contour in &too_complex {
+            process_warnings.push(crate::types::RenderWarning::ProcessReserveTooComplex {
+                instruction_index: owners[contour],
+            });
+        }
+        (reserve, !too_complex.is_empty())
+    };
+    let reserve_region = process::mask_region(request.options.canvas.paper());
+    // A Display export has no instruction groups; a work with a reserve groups
+    // each instruction's marks, so the mask can go on the ones it meets.
+    let display_group = reserve.is_some() && !structured && !has_fill_scopes;
+    let mut scrape_warned = BTreeSet::new();
+    // What a Compat cut of the scraped marks of one instruction has spent: one
+    // budget for all of its marks, its copies and its takes.
+    let mut scrape_budgets: std::collections::BTreeMap<usize, CutBudget> =
+        std::collections::BTreeMap::new();
+    let mut scrape_kept_warned = BTreeSet::new();
+    let mut covers_warned = BTreeSet::new();
+    // A Compat export has no masks: it cuts the paint itself, within the
+    // limits the host gave its fill clipping (or the defaults).
+    let cut_policy = resources
+        .map(|(_, _, clip)| clip)
+        .unwrap_or_else(default_clip_policy);
+    let reserve_cutter = if compat {
+        reserve.as_ref().map(ReserveUnion::cutter)
+    } else {
+        None
+    };
+    // What the Compat cuts of the reserves out of one instruction's marks have
+    // spent: one budget for all of its marks, its copies and its takes, apart
+    // from the budget of its scraping.
+    let mut reserve_budgets: std::collections::BTreeMap<usize, CutBudget> =
+        std::collections::BTreeMap::new();
+    let mut reserve_kept_warned = BTreeSet::new();
+    // A mark had the reserves cut out of its plain shape (tier 2).
+    let mut reserve_plain_used = false;
     for (performed_index, (instruction, performed)) in ordered {
         let visible =
             instruction_limit.is_none_or(|limit| performed.original_instruction_index < limit);
         let instruction_index = performed.instruction_index;
+        if process_of(performed_index, instruction) == Some(Process::Reserved)
+            && !object_templates.contains_key(&performed.original_instruction_index)
+        {
+            // A reserve leaves its place bare: no mark and no group.
+            continue;
+        }
         let non_finite_before = crate::svg::non_finite_writes();
         let instruction_seed_override = performed.seed_override;
         let instruction_transform = performed.transform;
         let fill_scope = performed.fill_scope_index;
         let line_centerline = performed.line_centerline.as_deref();
         // An instruction without an arrangement is drawn as it is, borrowed.
-        let expanded: Vec<(std::borrow::Cow<'_, Instruction>, MarkEffects)> =
-            if instruction.arrangement.is_some() {
-                expand_arrangement(ArrangementRequest {
-                    instruction,
-                    placement_seed,
-                    performance_seed: request.options.render_seed,
-                    canvas: Some(request.options.canvas),
-                })
-                .into_iter()
-                .map(|copy| (std::borrow::Cow::Owned(copy.instruction), copy.effects))
-                .collect()
-            } else {
-                vec![(std::borrow::Cow::Borrowed(instruction), performed.effects)]
-            };
+        let expanded = expanded_marks(
+            instruction,
+            performed.effects,
+            placement_seed,
+            request.options.render_seed,
+            request.options.canvas,
+        );
         let mut instruction_group = Element::new("g");
         if structured {
             instruction_group.set_attr("id", instruction_id(instruction, instruction_index));
         }
+        // For each child of the group in a Compat export with reserves, what
+        // its plain shape is drawn from (a mark), or nothing (a pair's fill or
+        // an object's body).
+        let mut plain_sources: Vec<Option<PlainSource<'_>>> = Vec::new();
+        // The box the instruction's marks fill, for the reserves' mask.
+        let mut group_box: Option<(f64, f64, f64, f64)> = None;
+        let mut group_unknown = false;
         if expanded.len() == 1
             && let Some(follower_performed_index) = performed.closed_arc_pair_follower
             && let Some(follower) = performance.score.instructions.get(follower_performed_index)
@@ -1318,8 +1739,12 @@ fn render_attempt(
                 allowance.spend(
                     std::iter::once(&fill).chain(&material_definitions[definitions_start..]),
                 )?;
-                if structured || has_fill_scopes {
+                group_unknown = true;
+                if structured || has_fill_scopes || display_group {
                     instruction_group.push(fill);
+                    if reserve_cutter.is_some() {
+                        plain_sources.push(None);
+                    }
                 } else if visible {
                     content.push(fill);
                 }
@@ -1356,8 +1781,12 @@ fn render_attempt(
                         }
                     }
                 }
-                if structured || has_fill_scopes {
+                group_unknown = true;
+                if structured || has_fill_scopes || display_group {
                     instruction_group.push(body);
+                    if reserve_cutter.is_some() {
+                        plain_sources.push(None);
+                    }
                 } else if visible {
                     content.push(body);
                 }
@@ -1365,85 +1794,426 @@ fn render_attempt(
             }
             // Refuse a mark missing a field its primitive requires.
             let geometry = MarkGeometry::of(single)?;
-            let context = MarkContext {
-                canvas: request.options.canvas,
-                clip_canvas: None,
-                color_map: &request.options.resolved_color_map,
-                work_assignment: &assignment,
-                render_seed: request.options.render_seed,
-                instruction_seed_override: Some(instruction_seed_override.unwrap_or_else(|| {
-                    crate::determinism::instruction_seed(single, request.options.render_seed)
-                })),
-                instruction_index,
-                mark_index,
-                wild: request.options.wild,
-                use_filters,
-                profile,
-                support,
-                geometry_transform: instruction_transform.in_pixels(request.options.canvas.unit()),
-                oil_fill_pass_limit,
-                effects: copy.1,
-            };
-            check_mark_extent(geometry, single, context)?;
-            allowance.add_mark();
-            let definitions_start = (material_definitions.len(), surface_definitions.len());
-            if profile != SvgProfile::Compat
-                && owns_surface(single.primitive)
-                && is_noncomputer_solid_fill(single)
-                && single.weight != crate::types::Weight::OilPaint
-                && !accepted_fills::active(single)
-            {
-                let (filter_id, seed) = solid_mottle_filter_id(single, context);
-                material_definitions.push(solid_mottle_filter(&filter_id, seed));
-            }
-            material_definitions.extend(accepted_fills::definitions(single, geometry, context));
-            let base_mark = render_instruction_with_line_centerline(
-                single,
-                geometry,
-                context,
-                line_centerline,
-                &obstacles,
-            );
-            if keeps_obstacles
-                && let Some(obstacle) =
-                    free_line_obstacle(single, geometry, context, instruction_transform)
-            {
-                obstacles.push(obstacle);
-            }
-            let mark = if let Some(surface) = render_surface(single, geometry, context) {
-                let mut combined = Element::new("g");
-                combined.push(base_mark);
-                combined.push(surface.group);
-                crate::surfaces::extend_definitions(&mut surface_definitions, surface.definitions);
-                combined
+            let process = process_of(performed_index, single);
+            let takes = if process == Some(Process::Restated) {
+                process::TAKES
             } else {
-                base_mark
+                1
             };
-            let mut mark = if closed_arc_pair_spread_marks.contains(&performed_index) {
-                mark
-            } else {
-                crate::ink_spread::wrap(
-                    mark,
+            let mut take_marks = Vec::with_capacity(usize::from(takes));
+            let mut first_context = None;
+            for take in 0..takes {
+                let context = MarkContext {
+                    canvas: request.options.canvas,
+                    clip_canvas: None,
+                    color_map: &request.options.resolved_color_map,
+                    work_assignment: &assignment,
+                    render_seed: request.options.render_seed,
+                    instruction_seed_override: Some(instruction_seed_override.unwrap_or_else(
+                        || {
+                            crate::determinism::instruction_seed(
+                                single,
+                                request.options.render_seed,
+                            )
+                        },
+                    )),
+                    instruction_index,
+                    mark_index,
+                    wild: request.options.wild,
+                    use_filters,
+                    profile,
+                    support,
+                    geometry_transform: instruction_transform
+                        .in_pixels(request.options.canvas.unit()),
+                    oil_fill_pass_limit,
+                    effects: MarkEffects { take, ..copy.1 },
+                };
+                check_mark_extent(geometry, single, context)?;
+                allowance.add_mark();
+                let definitions_start = (material_definitions.len(), surface_definitions.len());
+                if profile != SvgProfile::Compat
+                    && owns_surface(single.primitive)
+                    && is_noncomputer_solid_fill(single)
+                    && single.weight != crate::types::Weight::OilPaint
+                    && !accepted_fills::active(single)
+                {
+                    let (filter_id, seed) = solid_mottle_filter_id(single, context);
+                    material_definitions.push(solid_mottle_filter(&filter_id, seed));
+                }
+                material_definitions.extend(accepted_fills::definitions(single, geometry, context));
+                let base_mark = render_instruction_with_line_centerline(
                     single,
+                    geometry,
                     context,
-                    &[
-                        material_definitions.as_slice(),
-                        surface_definitions.as_slice(),
-                    ],
-                )
+                    line_centerline,
+                    &obstacles,
+                );
+                if keeps_obstacles
+                    && take == 0
+                    && let Some(obstacle) =
+                        free_line_obstacle(single, geometry, context, instruction_transform)
+                {
+                    obstacles.push(obstacle);
+                }
+                let mark = if let Some(surface) = render_surface(single, geometry, context) {
+                    let mut combined = Element::new("g");
+                    combined.push(base_mark);
+                    combined.push(surface.group);
+                    crate::surfaces::extend_definitions(
+                        &mut surface_definitions,
+                        surface.definitions,
+                    );
+                    combined
+                } else {
+                    base_mark
+                };
+                let mut mark = if closed_arc_pair_spread_marks.contains(&performed_index) {
+                    mark
+                } else {
+                    crate::ink_spread::wrap(
+                        mark,
+                        single,
+                        context,
+                        &[
+                            material_definitions.as_slice(),
+                            surface_definitions.as_slice(),
+                        ],
+                    )
+                };
+                allowance.spend(
+                    std::iter::once(&mark)
+                        .chain(&material_definitions[definitions_start.0..])
+                        .chain(&surface_definitions[definitions_start.1..]),
+                )?;
+                if take > 0 {
+                    // A later take defines nothing its first take defined: every
+                    // id it writes gets the take's number.
+                    let mut ids = BTreeSet::new();
+                    mark.collect_ids(&mut ids);
+                    for definition in material_definitions[definitions_start.0..]
+                        .iter()
+                        .chain(&surface_definitions[definitions_start.1..])
+                    {
+                        definition.collect_ids(&mut ids);
+                    }
+                    let suffix = format!("-t{take}");
+                    mark.rename_ids(&ids, &suffix);
+                    for definition in &mut material_definitions[definitions_start.0..] {
+                        definition.rename_ids(&ids, &suffix);
+                    }
+                    for definition in &mut surface_definitions[definitions_start.1..] {
+                        definition.rename_ids(&ids, &suffix);
+                    }
+                    let size = process_bbox(geometry, single, context)
+                        .map_or(0.0, |(_, _, width, height)| width.min(height));
+                    let offset = process::take_offset(
+                        take,
+                        context.shape_seed_for(single),
+                        request.options.canvas.unit(),
+                        size,
+                    );
+                    let mut moved = Element::new("g").attr(
+                        "transform",
+                        format!(
+                            "translate({} {})",
+                            format_number(offset.x),
+                            format_number(offset.y)
+                        ),
+                    );
+                    moved.push(mark);
+                    mark = moved;
+                }
+                first_context.get_or_insert(context);
+                take_marks.push(mark);
+            }
+            let context = first_context.expect("a mark has one take at least");
+            let mut mark = if takes > 1 {
+                let mut group = Element::new("g");
+                for take_mark in take_marks {
+                    let mut layer =
+                        Element::new("g").attr("opacity", format_number(process::TAKE_OPACITY));
+                    layer.push(take_mark);
+                    group.push(layer);
+                }
+                group
+            } else {
+                take_marks.pop().expect("one take")
             };
-            allowance.spend(
-                std::iter::once(&mark)
-                    .chain(&material_definitions[definitions_start.0..])
-                    .chain(&surface_definitions[definitions_start.1..]),
-            )?;
-            if structured || has_fill_scopes {
+            let mark_box = if reserve.is_some() || process == Some(Process::Scraped) {
+                process_bbox(geometry, single, context)
+            } else {
+                None
+            };
+            // The bands that cut this mark in a Compat export, which also cut
+            // its plain shape if the reserves need it.
+            let mut scrape_cutter: Option<Cutter> = None;
+            if process == Some(Process::Scraped)
+                && let Some(bbox) = mark_box
+            {
+                let seed = context.shape_seed_for(single);
+                let unit = request.options.canvas.unit();
+                let id = format!("process-scrape-{instruction_index}-{mark_index}");
+                let (mask, share) = process::scrape_mask(&id, bbox, seed, reserve_region, unit);
+                if compat {
+                    // The mask is only measured; the bands cut the paint.
+                    if visible && !process::probe_passthrough() {
+                        let (outlines, bands) = process::compat_scrape_outlines(bbox, seed, unit);
+                        let cutter = Cutter::new(outlines);
+                        let budget = scrape_budgets
+                            .entry(performed.original_instruction_index)
+                            .or_insert_with(|| CutBudget::new(cut_policy.limits));
+                        let before = budget.limits;
+                        let definitions = material_definitions
+                            .iter()
+                            .chain(surface_definitions.iter())
+                            .collect::<Vec<_>>();
+                        // Tier 1: the mark as drawn.
+                        let mut tier = 1_u8;
+                        let mut result = try_cut(
+                            &mark,
+                            &cutter,
+                            &definitions,
+                            &id,
+                            &mut 0,
+                            cut_policy.tolerance_pixels,
+                            mark.unescaped_len(),
+                            budget,
+                        );
+                        // Tier 2: its plain outline, in its colour.
+                        if result.is_err() {
+                            tier = 2;
+                            result = match plain_mark(geometry, single, context, &mark) {
+                                Some(plain) => try_cut(
+                                    &plain,
+                                    &cutter,
+                                    &definitions,
+                                    &format!("{id}-plain"),
+                                    &mut 0,
+                                    cut_policy.tolerance_pixels,
+                                    mark.unescaped_len(),
+                                    budget,
+                                ),
+                                None => Err(crate::types::CutKeptReason::Unsupported),
+                            };
+                        }
+                        drop(definitions);
+                        process::probe_mark(
+                            "scrape",
+                            performed.original_instruction_index,
+                            mark_index,
+                            bands,
+                            tier,
+                            before,
+                            budget.limits,
+                            result.as_ref().ok().map(Element::unescaped_len),
+                            mark.unescaped_len(),
+                        );
+                        match result {
+                            Ok(cut) => {
+                                allowance.spend(std::iter::once(&cut))?;
+                                mark = cut;
+                                scrape_cutter = Some(cutter);
+                            }
+                            Err(reason) => {
+                                // Tier 3: drawn whole, once said.
+                                if scrape_kept_warned.insert(performed.original_instruction_index) {
+                                    process_warnings.push(
+                                        crate::types::RenderWarning::ProcessScrapeKept {
+                                            instruction_index: performed.original_instruction_index,
+                                            reason,
+                                        },
+                                    );
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    allowance.spend(std::iter::once(&mask))?;
+                    material_definitions.push(mask);
+                    mark = masked(mark, &id);
+                }
+                if process::residue_is_small(share)
+                    && scrape_warned.insert(performed.original_instruction_index)
+                {
+                    process_warnings.push(crate::types::RenderWarning::ProcessScrapeResidueSmall {
+                        instruction_index: performed.original_instruction_index,
+                    });
+                }
+            }
+            if reserve.is_some() {
+                match (mark_box, group_box) {
+                    (Some(found), Some(joined)) => {
+                        let x0 = found.0.min(joined.0);
+                        let y0 = found.1.min(joined.1);
+                        let x1 = (found.0 + found.2).max(joined.0 + joined.2);
+                        let y1 = (found.1 + found.3).max(joined.1 + joined.3);
+                        group_box = Some((x0, y0, x1 - x0, y1 - y0));
+                    }
+                    (Some(found), None) if !group_unknown => group_box = Some(found),
+                    (None, _) => group_unknown = true,
+                    _ => {}
+                }
+            }
+            if structured || has_fill_scopes || display_group {
                 if structured {
                     mark.set_attr("id", mark_id(single, instruction_index, mark_index));
                 }
                 instruction_group.push(mark);
+                if reserve_cutter.is_some() {
+                    plain_sources.push(Some(PlainSource {
+                        geometry,
+                        instruction: single,
+                        context,
+                        bands: scrape_cutter,
+                    }));
+                }
             } else if visible {
                 content.push(mark);
+            }
+        }
+        // The reserves' mask goes on this instruction's group, and only where
+        // the group's box meets the reserves' box.
+        if let Some(union) = &reserve
+            && (group_unknown
+                || group_box
+                    .is_some_and(|bbox| union.meets(bbox, request.options.canvas.unit() * 0.03)))
+        {
+            if !group_unknown
+                && let Some(bbox) = group_box
+                && union.covered_share(bbox) > process::COVERED_SHARE_CEILING
+                && covers_warned.insert(performed.original_instruction_index)
+            {
+                process_warnings.push(crate::types::RenderWarning::ProcessReserveCovers {
+                    instruction_index: performed.original_instruction_index,
+                });
+            }
+            reserve_used = true;
+            if let Some(cutter) = &reserve_cutter {
+                // A Compat export has no mask: the reserves are cut out of the
+                // paint of each mark of the group, in three tiers within one
+                // budget for the instruction. Nothing is left out.
+                if visible {
+                    let id = format!("process-reserve-{instruction_index}");
+                    let original = performed.original_instruction_index;
+                    let budget = reserve_budgets
+                        .entry(original)
+                        .or_insert_with(|| CutBudget::new(cut_policy.limits));
+                    // The paint servers the cuts write are numbered through the
+                    // group, as one cut of the whole group numbers them.
+                    let mut serial = 0_usize;
+                    let shell = std::mem::replace(&mut instruction_group, Element::new("g"));
+                    let attributes = shell.attributes().to_vec();
+                    let children = shell.into_children();
+                    let mut cut_children = Vec::with_capacity(children.len());
+                    // Each element child was recorded with its source.
+                    let mut sources = plain_sources.drain(..);
+                    for child in children {
+                        let crate::svg::Node::Element(child) = child else {
+                            cut_children.push(child);
+                            continue;
+                        };
+                        let source = sources.next().flatten();
+                        let definitions = material_definitions
+                            .iter()
+                            .chain(surface_definitions.iter())
+                            .collect::<Vec<_>>();
+                        let before = budget.limits;
+                        // Tier 1: the mark as drawn.
+                        let mut tier = 1_u8;
+                        let mut result = try_cut(
+                            &child,
+                            cutter,
+                            &definitions,
+                            &id,
+                            &mut serial,
+                            cut_policy.tolerance_pixels,
+                            child.unescaped_len(),
+                            budget,
+                        );
+                        // Tier 2: its plain outline in its colour, with its
+                        // scraping's bands if it was scraped.
+                        if result.is_err()
+                            && let Some(source) = &source
+                            && let Some(mut plain) = plain_mark(
+                                source.geometry,
+                                source.instruction,
+                                source.context,
+                                &child,
+                            )
+                        {
+                            tier = 2;
+                            if let Some(mark_id) = child.attribute("id") {
+                                plain.set_attr("id", mark_id);
+                            }
+                            let joined;
+                            let plain_cutter = match &source.bands {
+                                Some(bands) => {
+                                    joined = cutter.joined(bands);
+                                    &joined
+                                }
+                                None => cutter,
+                            };
+                            result = try_cut(
+                                &plain,
+                                plain_cutter,
+                                &definitions,
+                                &format!("{id}-plain"),
+                                &mut serial,
+                                cut_policy.tolerance_pixels,
+                                child.unescaped_len(),
+                                budget,
+                            );
+                        }
+                        drop(definitions);
+                        process::probe_mark(
+                            "reserve",
+                            original,
+                            cut_children.len(),
+                            process::CompatBands { met: 0, allowed: 0 },
+                            tier,
+                            before,
+                            budget.limits,
+                            result.as_ref().ok().map(Element::unescaped_len),
+                            child.unescaped_len(),
+                        );
+                        match result {
+                            Ok(cut) => {
+                                allowance.spend(std::iter::once(&cut))?;
+                                reserve_plain_used |= tier == 2;
+                                cut_children.push(crate::svg::Node::Element(cut));
+                            }
+                            Err(reason) => {
+                                // Tier 3: drawn without the hole, once said.
+                                if reserve_kept_warned.insert(original) {
+                                    process_warnings.push(
+                                        crate::types::RenderWarning::ProcessReserveKept {
+                                            instruction_index: original,
+                                            reason,
+                                        },
+                                    );
+                                }
+                                cut_children.push(crate::svg::Node::Element(child));
+                            }
+                        }
+                    }
+                    let mut group = Element::new("g");
+                    for (key, value) in attributes {
+                        group.set_attr(key, value);
+                    }
+                    instruction_group = group.with_children(cut_children);
+                }
+            } else {
+                instruction_group.set_attr("mask", format!("url(#{RESERVE_MASK_ID})"));
+            }
+        }
+        if display_group && visible {
+            let group = std::mem::replace(&mut instruction_group, Element::new("g"));
+            if group.attribute("mask").is_some() {
+                content.push(group);
+            } else {
+                for child in group.into_children() {
+                    content.push(child);
+                }
             }
         }
         if (has_fill_scopes || structured)
@@ -1464,6 +2234,22 @@ fn render_attempt(
         if first_non_finite.is_none() && crate::svg::non_finite_writes() != non_finite_before {
             first_non_finite = Some(instruction_index);
         }
+    }
+    if let Some(union) = &reserve
+        && reserve_used
+        && !compat
+    {
+        let mask = union.mask(RESERVE_MASK_ID, reserve_region);
+        allowance.spend(std::iter::once(&mask))?;
+        material_definitions.push(mask);
+    }
+    if !reserve_used
+        && !reserve_too_complex
+        && let Some(first) = reserve_first
+    {
+        process_warnings.push(crate::types::RenderWarning::ProcessReserveUnused {
+            instruction_index: first,
+        });
     }
     if has_fill_scopes {
         let (_, _, clip_policy) =
@@ -1500,9 +2286,7 @@ fn render_attempt(
     let is_print = ground
         .as_ref()
         .is_some_and(|ground| ground.material == crate::types::GroundMaterial::Mezzotint)
-        || performance
-            .score
-            .instructions
+        || scanned_instructions
             .iter()
             .chain(
                 performance
@@ -1629,9 +2413,12 @@ fn render_attempt(
     }
     // `request.score` is not changed while drawing, so it is read in place.
     let mut metadata = build_render_metadata(&request.score, profile);
+    // A mark drawn in its plain shape to cut the reserves out lost its grain.
+    metadata.texture_degraded |= reserve_plain_used;
     metadata.render_warnings = invalid_colors
         .into_iter()
         .map(|name| crate::types::RenderWarning::InvalidColor { name })
+        .chain(process_warnings)
         .collect();
     let rendered_instruction_indices = performance.original_instruction_indices();
     if let Some(demand) = performance.resource_demand {

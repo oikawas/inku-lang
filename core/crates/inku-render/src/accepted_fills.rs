@@ -79,6 +79,8 @@ fn seed(base: u32, context: MarkContext<'_>) -> u32 {
     base.wrapping_add((context.render_seed.unwrap_or(0) as u32).wrapping_sub(666_010))
         .wrapping_add((context.instruction_index as u32).wrapping_mul(101))
         .wrapping_add((context.mark_index as u32).wrapping_mul(211))
+        // Take 0 adds nothing, so every mark without a later take keeps its seed.
+        .wrapping_add(u32::from(context.effects.take).wrapping_mul(7_919))
 }
 
 pub(crate) fn prepare_style(instruction: &Instruction, style: &mut MarkStyle) {

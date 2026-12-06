@@ -103,7 +103,7 @@ PNGは正本SVGを写す派生出力であり、縮小してもSVGの材質・�
 
 語彙辞書は俳句の季語辞典にならって**歳時記**と呼ぶ。inku において歳時記は常時開いておくものではなく、必要なときに参照するものとする。
 
-コア語彙は歳時記の 16 カテゴリと、あいだ（関係）で構成される。語の正は `core/crates/inku-ddl/assets/saijiki-v4.json`。Server と各 host の表示も揃える。機械生成 reference §1 が現行値を公開する。
+コア語彙は歳時記の 17 カテゴリと、あいだ（関係）で構成される。語の正は `core/crates/inku-ddl/assets/saijiki-v4.json`。Server と各 host の表示も揃える。機械生成 reference §1 が現行値を公開する。
 
 | カテゴリ | 語彙（概観） |
 |---|---|
@@ -123,6 +123,7 @@ PNGは正本SVGを写す派生出力であり、縮小してもSVGの材質・�
 | **うごき** | 置く、並べる、引く、散らす、埋める、敷き詰める |
 | **じゅん** | 交互に、順に |
 | **わりあい** | 縦長、横長、全幅、半幅 |
+| **こうてい** | 削り跡、塗り残し、重ね描き |
 | **あいだ** | 沿う、触れない、切る、間に、触れる、つながる、載る、中に、重なる、横切る、鏡写し |
 
 多角形・左上がり・左下がりは歳時記の画面と読み手の一覧に出す。始点・終点・途中はばしょの一覧と読み手の一覧には出さず、「前の線の始点につながる」などの関係句で読む。単独で書いた場合も v3 と同じように読む。
@@ -145,7 +146,9 @@ PNGは正本SVGを写す派生出力であり、縮小してもSVGの材質・�
 
 キャンバス形式は語彙でもpluginでもなく、shared core の `inku.canvas-format-registry.v1` が所有する resolved host option である。11形式は `square` / `golden` / `a4` / `b4` / `pillar` / `oban` / `wide` / `byobu` / `vertical` / `sd_monitor` / `hd_monitor` とし、形式の ID は visible DDL やmacro定義へ書かない。形式は描く紙であり、DDL が書くのは、その DDL を組んだ比の宣言「画面比W:H。」である（§19、DDL 26）。
 
-歳時記 v4（DDL 31、DDL engine 79）の受理行列は `inku.work-plan-capabilities.v3` で、型で描くの詰まり方は `density` 欄に入る。Score 0.24.0・render engine 105 は変わらない。Macro の意味の参照の類の名は v3 の `ratio`・`variation`・`underlayer` を保ち、作者と読み手に見える類だけを移す。
+歳時記 v4（DDL 32、DDL engine 80）の受理行列は `inku.work-plan-capabilities.v3` で、型で描くの詰まり方は `density` 欄に入る。Score は 0.24.0 のまま（命令が `process` を持つ時だけ 0.25.0。上の欄の項を参照）で、こうていは render engine 106 が描く（§13.5「相の筆」）。Macro の意味の参照の類の名は v3 の `ratio`・`variation`・`underlayer` を保ち、作者と読み手に見える類だけを移す。
+
+こうてい（鍵 `kotei`、英語の名 `processes`、束 `with`。DDL 32・DDL engine 80）は、削り跡 / scraped・塗り残し / reserved・重ね描き / restated の 3 語を持つ。歳時記には出すが、読み手と下絵には渡さない（`prompt: false`・`display: true`）。3 語は楽譜の `process` 欄（`scraped`・`reserved`・`restated`。上の `Instruction.process` の項）に落ちる。受理の決まり：塗り残しは閉じた形・点・三日月の弧に付き、線・弧・自由線には付かない（診断 `unsupported_process`、語だけを外す）。3 語とも、物の型の箱とマクロには付かない（呼び出しの側の語は結びつかない語として外れる）。1 つの文に 2 語以上があれば、全てを `conflicting_surface_processes` で外す。塗り残しの文は、色・画材の語が無くても完結する。あれば楽譜に書いて残す。塗り残しが閉じた弧の対に当たるかは compile では見分けられない（描き手が実行時に作る）ので、描く段に委ね、描き手はその対を語の無い時と同じに描く（`process_dropped_on_arc_pair`）。
 
 線・弧・自由線に書いた点描・平行線・交差線・メゾチントは、診断を出してその語を外す。Score に残さず、型で描くの受理行列からも外す。線・自由線の「塗り」、デジタルの線・輪郭のさばき・面の語・線の種類、点に書いた揺れの語も、診断を出してその語だけを外す。点は描く。弧と閉じた形に書いた破線・点線は全ての道具で `unsupported_continuity_without_line` を出してその語だけを外し、線・自由線は今のまま。
 
@@ -168,7 +171,7 @@ PNGは正本SVGを写す派生出力であり、縮小してもSVGの材質・�
 
 **色カタログの命名と調整**: 既定の `default`（中立の基準）に加え、名前付き12カタログの id は素材・光・技法に基づく名称を使用する — `ink_season`・`fresco_study`・`open_air_light`・`ink_porcelain`・`cool_material`・`dye_earth`・`vivid_material`・`weathered_heritage`・`sea_stone`・`moss_bark`・`neon_plate`・`lantern_dew`（計13本）。カタログの `map` 値は 9 抽象色の意味を保たねばならず、より強い同一性の色は構造色を置き換えるのではなく `palette` に置く。Build 265 の見直しは `open_air_light`・`dye_earth`・`desert_mineral`（v2.9.14 で退役）を調整対象として残した — 暗い背景・高彩度のアクセント・紙や砂の色調が静かな記述を支配しうるため、記述ごとの例外へ分岐せず中核の明度と彩度で調整する。Build 266 でその 3 つの中核色を明るくした。カタログの `sub` は英語 UI の説明文、`sub_ja` が日本語 UI の説明文である。パレット色名は `name` を英語の正規ラベルとし `name_ja` を持ちうる。日本語 UI は `English（日本語）` の形で表示し、英語 UI は `name` だけを表示する。
 
-**render JSON が記録する描画文脈**: 描画・構成・JSON タブ・保存済み作品 JSON は、実際に使われた `stage1_model` / `stage2_model` に加えて `render_build_number`・`render_color_profile`・`render_engine_id`・`render_engine_version`・`ddl_version`・`ddl_engine_version`・`render_canvas_aspect`・`render_hash`・`render_hash_short`・`render_color_catalog_id`・`render_color_catalog_name`・`render_color_catalog_sub`・`render_color_map`・`instruction_lang_requested`・`instruction_lang_resolved`・`ui_lang`・`render_seed` を含む。resource-awareなScore 0.10演奏はさらに`resource_execution`へ、Scoreから再計算した需要、予算超過で省略した原子単位と原因、target省略に伴うrelation省略を記録する。hostが渡す色表の値が`#rrggbb`でなければ、描画coreはその値を描画に使わない。名前つきの色はその既定の色で、カタログの項目（`palette:<name>`）などは使わずに描画を続け、描画のmetadataの`render_warnings`に`{"kind": "invalid_color", "name": …}`を残す（値は残さない）。hostはこれを作品とともに表示し、ログに記録する。Serverはどの描画でもログに記録し、パイプラインの作品では警告があるときだけ診断に残して作品と一緒に保存し、`/api/render-score`の応答にも載せる。Webは作品の診断の一覧に出す。保存したScoreの再演をcoreが断ったときは、Serverはcoreの固定の種類で422を返し（Webはページの言語で理由を書く）、coreの説明をログに記録する。`ddl_version` と `ddl_engine_version` は、その絵を決めた DDL 層の版である。描画応答は必ず両方を積み、保存済み作品では版を記録する前に保存した古い行にだけ欠ける。抽象色と `palette:<name>` は SVG 描画に使った `#RRGGBB` へ展開して記録する。カタログの `map` / `swatches` / `palette` の全体は render JSON へ複製しない — 再演奏と監査に要る具体の記録は `render_color_map` だからである。`score.canvas` は楽譜レベルのキャンバス指示のままで、`render_canvas_aspect` はこの描画作品が実際に使ったキャンバス比を記録する。v2.13.14 から両者は食い違いうる — Score を書いていた旧 Stage 2 は、どの紙のために組むのかを告げられ、そこで宣言した比は「構図が何のために組まれたか」の記録として残り、実際に演奏した紙は `render_canvas_aspect*` が持つ。それ以前に保存した作品は両方に要求比が入っている。描き直しは演奏した紙を作品の行から読むので、古い作品は以前とまったく同じに描き直る。新しいメタデータでは `render_canvas_aspect_id` が明示のキャンバス比識別子、`render_canvas_aspect_ratio` が実際に描画した幅／高さの比を数値で持つ。`render_canvas_aspect` は互換のために残り、古い記録は応答の中でそこから新しい id と比を導いて補える。
+**render JSON が記録する描画文脈**: 描画・構成・JSON タブ・保存済み作品 JSON は、実際に使われた `stage1_model` / `stage2_model` に加えて `render_build_number`・`render_color_profile`・`render_engine_id`・`render_engine_version`・`ddl_version`・`ddl_engine_version`・`render_canvas_aspect`・`render_hash`・`render_hash_short`・`render_color_catalog_id`・`render_color_catalog_name`・`render_color_catalog_sub`・`render_color_map`・`instruction_lang_requested`・`instruction_lang_resolved`・`ui_lang`・`render_seed` を含む。resource-awareなScore 0.10演奏はさらに`resource_execution`へ、Scoreから再計算した需要、予算超過で省略した原子単位と原因、target省略に伴うrelation省略を記録する。hostが渡す色表の値が`#rrggbb`でなければ、描画coreはその値を描画に使わない。名前つきの色はその既定の色で、カタログの項目（`palette:<name>`）などは使わずに描画を続け、描画のmetadataの`render_warnings`に`{"kind": "invalid_color", "name": …}`を残す（値は残さない）。相の筆（§13.5）は、関わる命令の`instruction_index`を持つ7つの種類を足す。`process_scrape_residue_small`・`process_reserve_unused`・`process_reserve_covers`・`process_dropped_on_arc_pair`・`process_reserve_too_complex`と、Compatだけの`process_scrape_kept`・`process_reserve_kept`（`reason`付き）である。Web・Android・macOS/iOSは種類ごとの文言で示す。hostはこれを作品とともに表示し、ログに記録する。Serverはどの描画でもログに記録し、パイプラインの作品では警告があるときだけ診断に残して作品と一緒に保存し、`/api/render-score`の応答にも載せる。Webは作品の診断の一覧に出す。保存したScoreの再演をcoreが断ったときは、Serverはcoreの固定の種類で422を返し（Webはページの言語で理由を書く）、coreの説明をログに記録する。`ddl_version` と `ddl_engine_version` は、その絵を決めた DDL 層の版である。描画応答は必ず両方を積み、保存済み作品では版を記録する前に保存した古い行にだけ欠ける。抽象色と `palette:<name>` は SVG 描画に使った `#RRGGBB` へ展開して記録する。カタログの `map` / `swatches` / `palette` の全体は render JSON へ複製しない — 再演奏と監査に要る具体の記録は `render_color_map` だからである。`score.canvas` は楽譜レベルのキャンバス指示のままで、`render_canvas_aspect` はこの描画作品が実際に使ったキャンバス比を記録する。v2.13.14 から両者は食い違いうる — Score を書いていた旧 Stage 2 は、どの紙のために組むのかを告げられ、そこで宣言した比は「構図が何のために組まれたか」の記録として残り、実際に演奏した紙は `render_canvas_aspect*` が持つ。それ以前に保存した作品は両方に要求比が入っている。描き直しは演奏した紙を作品の行から読むので、古い作品は以前とまったく同じに描き直る。新しいメタデータでは `render_canvas_aspect_id` が明示のキャンバス比識別子、`render_canvas_aspect_ratio` が実際に描画した幅／高さの比を数値で持つ。`render_canvas_aspect` は互換のために残り、古い記録は応答の中でそこから新しい id と比を導いて補える。
 
 `背景を<抽象色>で埋める。` は面の指定ではなく、typed documentが所有する`background`を指定する有限構文である。sourceで明示した背景はhost contextより優先してScoreへ届ける。背景を省略した場合と複数背景が衝突した場合はcontext backgroundを使い、後者だけをtyped diagnosticとして残す。背景markerを持つ句で色のheadまたは背景actionが成立しない場合は、そのsource spanと理由を局所diagnosticとして保持し、canonical identityの欠落だけへ置き換えない。語を別の色や背景構文へ補正せず、resource-aware実行はその句だけを省略して独立した描画を続けられる。`埋める`は面または領域を密に満たし、`散らす`は要素を不規則に散布し、`敷き詰める`は図形を規則的・反復的に配置する。これらの意味を互いに読み替えない。typed fill planは全画面、既存named area、またはinlineの単一閉primitiveをtargetとして、同じ領域内の密な不規則配置とclip recipe、targetのsource owner、geometry、count provenanceを保持する。省略countは`ceil(A / d²)`で決め、明示countは保つ。群の混在countは明示分を引いた残りareaを省略種の平均`d²`で割り、ほぼ均等に配って余りをsource順に置き、各省略種を最低1とする。all-explicitは密度計算をしない。Macroは一つのmotifとしてbody、内部count、内側Transformを保ったreference footprintを使い、outer count、seed、material、instruction angle、performed relation移動からは影響を受けない。無面積/open target、numeric motif area、overflowは局所diagnosticで他描画を続ける。resource-aware compilerはこれをScore 0.10のcompact `fill_groups`へ保存し、個体座標を焼き込まず、ownerとnamespace内ordinal、count origin、target geometry、境界、sampling recipeを再演奏する。個数と図形はexactに保ち、procedural filter/patternによる個数近似は採用しない。filterは画材のappearanceだけに使える。Display / Editableはappearanceを適用してから境界clipし、Compatはfilterも`clip-path`も使わずgroup全体をbounded geometryへclipする。clip不能なら元sourceまたはcoordinated group全体を省略し、countの一部だけを残さず、独立した後続描画を続ける。`引く`はlineとarcを共通のgeometry、count、place resolverへ一度だけ配送する。source positionが未指定ならNoneのまま保つ。共通resolverは、置く・引く（一か所）なら中の升目を2/3に縮めた`[7/18, 7/18, 11/18, 11/18]`から演奏時位置を選び、並べる・散らす・敷き詰めるなら画面全体を範囲にする（§18）。明示位置は優先し、明示`center`は中の升目を範囲にする。`inku.geometry-resolution-policy.v1`はfill planを含むpayloadを保持し、現行digestは`5eea7780c4358eeeece030ea713530551005290fb1614effdb741b0117cf308d`である。
 
@@ -612,7 +615,7 @@ DDLの語彙辞書は **Saijiki** と呼ぶ。英語版でもこの名称を維�
 
 **カテゴリ構造**
 
-歳時記は 16 カテゴリ（かたち・かたむき・てざわり・つらなり・**おもて**・さばき・きめ・ふとさ・おおきさ・**じ**・いろ・ゆらぎ・ばしょ・うごき・じゅん・わりあい）と関係（あいだ）に、ロード済みプラグインの語を加えて表示する。語彙の現行値は §3.1 の表と reference §1 を正とし、web の歳時記表示も同じ saijiki テーブルから配信される（v1.92: `GET /api/saijiki` + バンドル内蔵スナップショットの同期ストア）。
+歳時記は 17 カテゴリ（かたち・かたむき・てざわり・つらなり・**おもて**・さばき・きめ・ふとさ・おおきさ・**じ**・いろ・ゆらぎ・ばしょ・うごき・じゅん・わりあい・こうてい）と関係（あいだ）に、ロード済みプラグインの語を加えて表示する。語彙の現行値は §3.1 の表と reference §1 を正とし、web の歳時記表示も同じ saijiki テーブルから配信される（v1.92: `GET /api/saijiki` + バンドル内蔵スナップショットの同期ストア）。
 
 カテゴリ名はひらがなを採用する。漢字は硬い。ひらがなは記述の敷居を下げる。英語版カテゴリ名は forms / angles / touches / continuity / **surfaces** / handling / fineness / widths / sizes / **grounds** / colors / movements / places / motions / order / proportions と relations とする。
 
@@ -1902,6 +1905,19 @@ Typed DDLのさばきは、対応する図形の塗り・質感・線・弧へ�
 
 手描きの線は手の慣性から連続性を持つため、パーリンノイズ寄りが自然。
 
+#### 相の筆（render engine 106）
+
+楽譜の `process`（こうてい、§3.1。Score 0.25.0）は痕の描き方だけを変え、置き場と大きさは変えない。`process` を持たない楽譜は render engine 105 とバイトまで同じに描く。
+
+- **削り跡（`scraped`）**：痕を描いてから、ナイフが帯ごとに絵具を取る。帯は痕ごとに一つの角度で走り、幅は `unit × (0.022 + 0.03h)` で、箱の短辺の 1/3 を超えない。帯の間には細い畝が残り、一つの刷きは遅れて始まり、手前で止まることがある。線・自由線の箱は両端から作る（自由線は長さの 0.35 だけ広げる）。Display・Editable・Live は命令の組に alpha mask を掛ける。紙と四方に同じ幅を足した広さを白にし、縁の揺れる帯を抜き、帯の中に途切れた名残の線を置く。痕の外には何も足さない。絵具と名残が箱の 5% を下回る時も痕は描き、`process_scrape_residue_small` を警告する。
+- **塗り残し（`reserved`）**：その命令は痕も組も出さない（Live の組の id はそこを飛ばす）。見せる塗り残しの形を、重ならない欠片の和に溶かし、紙と合わせた evenodd の alpha mask 一つ（`process-reserve`）にする。mask は、和と交わる箱（0.03 画面単位広げて見る。物の型・弧の対の塗りのように箱を持たない組は交わるとみなす）を持つ組の属性 `mask` に付ける。組の深さは変わらず、交わらない組は塗り残しの無い作品と同じに書く。命令の組を持たない Display は、塗り残しのある作品だけ、交わる痕を一つの `<g mask>` に包む。地の層には掛けない。行ごとのアニメーションのコマは、そのコマまでに見せた命令の塗り残しだけを持つ。作品全体の走査（色の混ぜ・油彩の塗りの回数・版画の地の調子・肌理の filter）は塗り残しを飛ばす。警告：塗り残しと交わる組が無い時 `process_reserve_unused`、ほかの描いた痕の箱の半分を超えて覆う時 `process_reserve_covers`（覆われた命令の番号）、重なる塗り残しの塊が辺の対 3000 万を超えて溶かせない時 `process_reserve_too_complex`（その塗り残しは描かない）。
+- **重ね描き（`restated`）**：不透明度 0.42 の演奏を 3 回重ねる。後の演奏は、痕の短辺の 3% と 0.0045 画面単位の大きい方だけ、交互の側へずらす。形（雲形の輪郭・自由線の道筋・障害物）はどの演奏も同じで、手・肌理・id（`-t1`・`-t2`）だけが変わる。資源の見積もりと痕の数の上限は 3 倍に数える。
+- **閉じた弧の対**：どちらかの弧が `process` を持つ時、対の塗りと二つの弧を語の無い時と同じに描き、`process_dropped_on_arc_pair` を警告する。
+- **Compat** は mask を書かない。塗り残しは、塗る範囲の切りの判定を裏返して、交わる痕の絵具を切り、塗り残しの外だけを残す。削り跡は同じ帯の列のうち箱と交わる帯で切り、痕の長辺（紙の短辺を 1000 単位として 64 未満・256 未満・それ以上）で 6・12・24 本に束ねる。帯の縁は真っすぐで、名残の線は描かない。命令ごとに、削り跡の予算と、その命令を切る塗り残しの予算を別に一つずつ持ち、写しと演奏で分け合う（仕事 1,000 万・SVG の増分 512 KiB）。痕は 3 段を通る。(1) 見積もり E(E−1)/2 + E×H（E は痕の辺、H は帯の欠片）とバイトが収まれば、描いた形のまま切る。(2) 収まらなければ、物の輪郭（線は中心線を太さで膨らませた輪郭）を物の色で塗った一つの path に替えて切る（肌理・滲みは無い）。(3) それも収まらなければ切らずに描き、命令ごとに 1 件、`process_scrape_kept` か `process_reserve_kept` を `reason`（`work`・`vertices`・`nodes`・`bytes`・`unsupported`）付きで警告する。塗り残しが組を省くことは無い。重ね描きは Compat でも 3 回の演奏で描く。
+- **3D の形**（任意の実験）：削り跡は削らずに描き、塗り残しは形を作らず、重ね描きは一つの立体にする。`process` を持つ命令ごとに、表示上の近似 `process_approximated:<命令の番号>` を 1 件足す。閉じた弧の対の弧は 2D と同じく語を外す。
+
+Compat の `texture_degraded` は、見せる命令に削り跡がある時（帯は粗く、名残の線が無い）と、痕を素の輪郭から切った時（段 2）にも真になる。
+
 
 ### 13.6 運動語彙のカテゴリ
 
@@ -2528,6 +2544,7 @@ JSON Score は共有lowererが検証済みmeaningから作る機械可読の楽�
 - `instructions`: 順序を持つ描画命令
 - primitive のフィールド: canonical exact 10であるline・circle・ellipse・triangle・square・polygon・arc・point・cloudform・free_lineと関連する処理データ。PointはCircleとは別のidentityを持つ丸いfilled markである。free_line（自由線、Score 0.21.0）は線の幾何を持ち、道筋は演奏が決める（§14.10）。`rectangle`はprimitiveではなく、別の作者裁定とschema / versionなしに追加しない
 - `weight`: 素材／道具の質
+- `process`: 痕のつくり方の見え方（相の筆）。`scraped`（削り跡：描いてから刃で削る）・`reserved`（塗り残し：描かず、ほかの痕をその形の内に置かない）・`restated`（重ね描き：薄く3度、少しずつずらして描く）。Score 0.25.0を要する。欄が無い楽譜は今までの版とJSONのままである（無い時は書かない）。`Instruction` の最後の欄である。render engine 106 が描く（§13.5「相の筆」）。
 - `variation`: 目に見える揺れ・にじみ・震え・運動の挙動
 - `arrangement`: 個数・分布・経路・グループ化・密度・減衰・色循環
 - `rotation`: 形レベルまたはグループレベルの向き
@@ -2605,6 +2622,8 @@ Line / Arcはnormal appearanceで非fill、PointはCircleとは別identityの丸
 3D 入力は保存 Score と描画条件に加え、任意の指示書 `ddl` と `instruction_lang_resolved` を受ける。adapter は資源上限付き compile で命令とまとまりを対応させ、指示書がない場合は `no_ddl`、compile 不成立または命令数不一致は `ddl_mismatch` として命令ごとに分ける。
 
 円・楕円の球面分割数は、描画範囲と個数に合わせて調整する。図形を間引かず、三角形数・メモリの上限を維持する。保存Scoreの気配（presence）レイヤーは共有2D painterで透明SVGにし、立体の後ろ・支持面の前に置いた面で保持する。この面はPNG／GLBにも含め、表示上の近似を詳細に明示する。
+
+楽譜の相の筆は平らな紙でだけ描く。削り跡は削らずに描き、塗り残しは立体を作らず、重ね描きは一つの立体にする。`process` を持つ命令ごとに、表示上の近似 `process_approximated:<命令の番号>` を足す（§13.5「相の筆」）。
 
 保存Scoreの回復可能な診断がある場合も、2Dと同じ共有coreの解決結果に残る図形を3D表示する。成立しない関係だけを外した場合は形を保持し、描画単位が省略された場合は独立した残りの形を表示する。診断と元指示番号を画面に明示し、GLBにも記録する。診断の存在だけを作品全体の表示拒否へ変換しない。保存Scoreは変更せず、入力不正・整合性エラー・3D自身の上限超過等の停止は維持する。
 

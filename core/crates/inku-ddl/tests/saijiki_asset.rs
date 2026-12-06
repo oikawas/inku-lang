@@ -54,7 +54,7 @@ fn embedded_asset_is_complete_and_orders_are_lossless() {
     assert!(angles.words[0].marker_surfaces_ja.is_none());
 
     assert_eq!(asset.languages, ["ja", "en"]);
-    assert_eq!(asset.categories.len(), 16);
+    assert_eq!(asset.categories.len(), 17);
     let shape = asset
         .categories
         .iter()
@@ -78,8 +78,8 @@ fn embedded_asset_is_complete_and_orders_are_lossless() {
             .iter()
             .map(|category| category.words.len())
             .sum::<usize>(),
-        // ばしょ keeps 始点・終点・途中 as marker-only rows, read as in v3.
-        106
+        // ばしょ keeps 始点・終点・途中 as marker-only rows, read as in v3. こうてい adds three.
+        109
     );
     assert_eq!(asset.relations.len(), 11);
     assert_eq!(
@@ -105,6 +105,7 @@ fn embedded_asset_is_complete_and_orders_are_lossless() {
             "wariai",
             "futosa",
             "ookisa",
+            "kotei",
         ]
     );
     assert_eq!(
@@ -190,7 +191,7 @@ fn embedded_asset_is_complete_and_orders_are_lossless() {
         .iter()
         .map(|relation| relation.relation_type.as_str())
         .collect::<HashSet<_>>();
-    assert_eq!(category_keys.len(), 16);
+    assert_eq!(category_keys.len(), 17);
     assert_eq!(relation_types.len(), 11);
 
     let aliases = asset

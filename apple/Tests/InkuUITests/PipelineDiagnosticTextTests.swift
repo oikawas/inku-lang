@@ -30,4 +30,14 @@ import InkuHost
         XCTAssertTrue(text.hasPrefix("原文のバイト位置 0〜9。"))
         XCTAssertTrue(text.contains("面・道具・揺らぎの語だけでは描けません。"))
     }
+    func testRenderWarningsOfTheMakingProcessesHaveTextsOfTheirOwn() throws {
+        let display = DisplaySettings()
+        display.preferences.language = "ja"
+        let kept = try ExactJSON(data: Data(#"{"kind":"process_scrape_kept","instruction_index":0,"reason":"bytes"}"#.utf8))
+        XCTAssertEqual(PipelineDiagnosticText.format(kept, channel: "warning", display: display), "書き出しが重すぎるため、削り跡の物を1つ削らずに描きました。")
+        let reserveKept = try ExactJSON(data: Data(#"{"kind":"process_reserve_kept","instruction_index":1,"reason":"work"}"#.utf8))
+        XCTAssertEqual(PipelineDiagnosticText.format(reserveKept, channel: "warning", display: display), "書き出しが重すぎるため、塗り残しの穴を開けずに物を描きました。")
+        let unknown = try ExactJSON(data: Data(#"{"kind":"process_future"}"#.utf8))
+        XCTAssertTrue(PipelineDiagnosticText.format(unknown, channel: "warning", display: display).contains("process_future"))
+    }
 }

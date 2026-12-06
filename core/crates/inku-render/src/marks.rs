@@ -35,7 +35,7 @@ use crate::types::{
 
 pub(crate) const MIN_STROKE_WIDTH: f64 = 0.5;
 
-fn rotated_instruction_point(
+pub(crate) fn rotated_instruction_point(
     instruction: &Instruction,
     context: MarkContext<'_>,
     point: Point,
@@ -98,7 +98,26 @@ pub struct MarkContext<'a> {
 }
 
 impl MarkContext<'_> {
+    /// The seed of a mark's hand: its texture, wobble and spread. A later take
+    /// of a restated mark moves the hand, not the form.
     pub(crate) fn seed_for(self, instruction: &Instruction) -> Seed {
+        let seed = self.shape_seed_for(instruction);
+        if self.effects.take == 0 {
+            return seed;
+        }
+        let digest = crate::determinism::seed_salt_index_digest(
+            seed,
+            "process-take",
+            i128::from(self.effects.take),
+        );
+        i128::from(u64::from_le_bytes(
+            digest[..8].try_into().expect("eight digest bytes"),
+        ))
+    }
+
+    /// The seed that decides a mark's form (a cloudform outline, a free line's
+    /// course); every take of one mark shares it.
+    pub(crate) fn shape_seed_for(self, instruction: &Instruction) -> Seed {
         self.instruction_seed_override
             .unwrap_or_else(|| instruction_seed(instruction, self.render_seed))
     }
@@ -1180,7 +1199,7 @@ fn render_affine_instruction(
             let controls = generate_cloudform_contour(CloudformRequest {
                 center: point_to_pixels(center, canvas),
                 size: size_to_pixels(size, canvas),
-                performance_seed: Some(context.seed_for(instruction)),
+                performance_seed: Some(context.shape_seed_for(instruction)),
                 instruction_index: context.instruction_index,
                 mark_index: context.mark_index,
                 variation: instruction.variation.as_ref(),
@@ -1336,7 +1355,7 @@ fn render_cloudform(
     let controls = generate_cloudform_contour(CloudformRequest {
         center: point_to_pixels(center, context.canvas),
         size: size_to_pixels(size, context.canvas),
-        performance_seed: Some(context.seed_for(instruction)),
+        performance_seed: Some(context.shape_seed_for(instruction)),
         instruction_index: context.instruction_index,
         mark_index: context.mark_index,
         variation: instruction.variation.as_ref(),
@@ -1532,7 +1551,7 @@ pub(crate) fn free_line_centerline(
     let FreeLinePath { points, corners } = free_line_path(FreeLineRequest {
         weight: instruction.weight,
         seed: free_line_seed(
-            context.seed_for(instruction),
+            context.shape_seed_for(instruction),
             context.instruction_index,
             context.mark_index,
         ),
@@ -1577,7 +1596,7 @@ pub(crate) fn free_line_obstacle(
             let controls = generate_cloudform_contour(CloudformRequest {
                 center: point_to_pixels(center, canvas),
                 size: size_to_pixels(size, canvas),
-                performance_seed: Some(context.seed_for(instruction)),
+                performance_seed: Some(context.shape_seed_for(instruction)),
                 instruction_index: context.instruction_index,
                 mark_index: context.mark_index,
                 variation: instruction.variation.as_ref(),

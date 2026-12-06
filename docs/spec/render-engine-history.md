@@ -171,10 +171,10 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `105` | **the same Score and seed perform differently, or the performable vocabulary grows** |
-| `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `79` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
-| `ddl_version` | the DDL language itself (grammar, keywords) | `31` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
-| Score `version` | the JSON Score schema | `0.24.0` | the schema's structure changes |
+| `render_engine_version` | the drawing engine | `106` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `80` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
+| `ddl_version` | the DDL language itself (grammar, keywords) | `32` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
+| Score `version` | the JSON Score schema | `0.25.0` | the schema's structure changes |
 | `MODEL_CONFIG_VERSION` | the model catalog's (`model_catalog.json`) content | `3.1.0+<hash of the content>` | **changes by itself whenever the catalog file changes** (since 2026-10-13: the content's hash is added to `version`; it used to be raised by hand). A change lays the catalog's model information whole over the matching ids an installation stored (the stored model list, the publication choices, and the installation's names and paid-plan marks survive) |
 | `APP_VERSION` | the application version | v2.15.499 | every stamping. **`web/APP_VERSION` is the one file that owns it**, and the UI, `/api/info` `version` and the CLI all read it |
 | `server/pyproject.toml` | the distributed package | 2.15.387 | **only when a release is tagged**. Returned as `/api/info` `release_version`; it lags the application version while releases are on hold |
@@ -454,6 +454,10 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 106 — The making processes (aspect tool)
+
+The Score's `process` (Score 0.25.0; the processes 削り跡 / scraped, 塗り残し / reserved and 重ね描き / restated of DDL 32) is now drawn. A scraped mark loses its paint to a knife's bands, a reserve leaves its shape bare under the marks that cross it, and a restated mark is drawn in three thin takes. Display, Editable and Live use alpha masks; Compat cuts the paint instead, in three tiers within a budget per instruction; the 3D geometry draws on flat paper only and notes `process_approximated`. Seven `render_warnings` kinds are added, and Compat's `texture_degraded` also covers scraped marks and marks cut from their plain outline. A Score that names no process draws byte for byte as in engine 105: requests rebuilt from the frozen inputs and the internal records (17,152, and 17,166 with 14 Compat copies of the prototype works with their words taken out) drew the same SVG, metadata and state in Display, Editable, Live and Compat, apart from the engine version in the metadata. Redraws of works whose Score names a process change; saved SVGs do not. See [SPEC.md](../../SPEC.md) §13.5, “The making processes”.
 
 ## engine 105 — ink spread region (I-733)
 

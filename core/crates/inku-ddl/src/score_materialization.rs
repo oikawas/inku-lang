@@ -466,7 +466,9 @@ pub fn materialize_selected_composition(
         })
         .collect::<Vec<_>>();
     let score = Score {
-        version: if inku_score::instructions_use_tools_of_edition_0_24(&instructions) {
+        version: if inku_score::instructions_use_process(&instructions) {
+            inku_score::ScoreEdition::V0_25
+        } else if inku_score::instructions_use_tools_of_edition_0_24(&instructions) {
             inku_score::ScoreEdition::V0_24
         } else if !object_templates.is_empty() {
             inku_score::ScoreEdition::V0_23

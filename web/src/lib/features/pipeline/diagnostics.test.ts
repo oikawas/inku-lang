@@ -119,6 +119,22 @@ test('a render warning names the color the core would not use, and that drawing 
 	assert.equal(actual, '色表の「black」の値が#rrggbbの形ではないため、この値は使わずに描きました。名前つきの色は既定の色で描いています。');
 });
 
+test('each render warning of a making process has a text of its own, and an unknown one still names its kind', () => {
+	const kinds = ['process_scrape_residue_small', 'process_reserve_unused', 'process_reserve_covers', 'process_dropped_on_arc_pair', 'process_reserve_too_complex', 'process_scrape_kept', 'process_reserve_kept'];
+	const texts = new Set<string>();
+	for (const pack of [ja, en]) {
+		for (const kind of kinds) {
+			const text = formatPipelineDiagnostic({ channel: 'warning', value: { kind, instruction_index: 2 } }, pack);
+			assert.ok(!text.includes(kind), `${pack.code} ${kind}: ${text}`);
+			texts.add(text);
+		}
+	}
+	assert.equal(texts.size, kinds.length * 2);
+	assert.match(formatPipelineDiagnostic({ channel: 'warning', value: { kind: 'process_future' } }, ja), /process_future/);
+	assert.equal(formatPipelineDiagnostic({ channel: 'warning', value: { kind: 'process_scrape_kept', reason: 'bytes' } }, ja), '書き出しが重すぎるため、削り跡の物を1つ削らずに描きました。');
+	assert.equal(formatPipelineDiagnostic({ channel: 'warning', value: { kind: 'process_reserve_kept', instruction_index: 1, reason: 'work' } }, ja), '書き出しが重すぎるため、塗り残しの穴を開けずに物を描きました。');
+});
+
 test('a numeric range the author got wrong is said in words, whichever tag carries it', () => {
 	// Upstream: the semantic association names its issue under `issue_kind`.
 	const invalid = formatPipelineDiagnostic({
@@ -231,6 +247,7 @@ test('fineness, underlayer and an amplitude alone are said in words, in each lan
 	for (const [kind, japanese, english] of [
 		['conflicting_surface_finenesses', /大きさの語（細かい・粗い）が二つ/, /Two size words/],
 		['conflicting_surface_underlayers', /きめの下塗りが二つ/, /written twice on one mark/],
+		['conflicting_surface_processes', /削り跡・塗り残し・重ね描きのうち二つ以上/, /Two or more of scraped, reserved and restated/],
 	] as const) {
 		const upstream = { channel: 'upstream' as const, value: { issue_kind: kind } };
 		assert.match(formatPipelineDiagnostic(upstream, ja), japanese);
@@ -241,6 +258,7 @@ test('fineness, underlayer and an amplitude alone are said in words, in each lan
 		['unsupported_surface_underlayer', /きめの下塗りは、閉じた形の質感/, /The texture word underpainted goes only on the texture of a closed shape/],
 		['fluctuation_amplitude_without_quality', /揺れる・波打つと一緒に書いてください。/, /with swaying or undulating\. Alone it makes no sway\./],
 		['unsupported_surface_brushmarks', /刷毛目は、閉じた形（円・楕円・三角・四角・多角形・雲形）の面にだけ/, /Brushmarks goes only on the face of a closed shape/],
+		['unsupported_process', /塗り残しは、線・弧・自由線には添えられません/, /Reserved cannot go on a line, an arc or a free line/],
 	] as const) {
 		const downstream = { channel: 'downstream' as const, value: { reason: { type } } };
 		assert.match(formatPipelineDiagnostic(downstream, ja), japanese);

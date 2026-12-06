@@ -11,6 +11,10 @@ use sha2::{Digest, Sha256};
 use super::{ColorsContext, ColorsInput, LawsHandoff, PrintedPlan, painted};
 
 fn hex(text: &str) -> String {
+    // The aspect tool's `process` field (Score 0.25.0) is absent from every
+    // instruction here; drop its Debug text so the digests stay the ones taken
+    // before the field existed.
+    let text = text.replace(", process: None", "");
     Sha256::digest(text.as_bytes())
         .iter()
         .map(|byte| format!("{byte:02x}"))

@@ -428,6 +428,7 @@ pub fn expand_arrangement(request: ArrangementRequest<'_>) -> Vec<ArrangedCopy> 
                     kind,
                     level: finished.fade_levels.as_ref().map(|levels| levels[index]),
                 }),
+                take: 0,
             },
         })
         .collect()

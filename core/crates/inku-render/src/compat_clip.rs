@@ -155,8 +155,78 @@ impl Style {
     }
 }
 
+/// What a clip works against: a region whose inside is kept, or a set of
+/// outlines whose inside is cut away (a scraped mark's bands, the reserves).
+#[derive(Clone, Copy)]
+enum Target<'a> {
+    Keep(&'a PreparedRegion),
+    Cut(&'a Cutter),
+}
+
+/// The outlines a mark's paint is cut away from: all wind the same way, so
+/// their union is where the winding is not 0.
+#[derive(Clone, Debug)]
+pub(crate) struct Cutter {
+    pieces: Vec<(Vec<Point>, [f64; 4])>,
+}
+
+impl Cutter {
+    /// An outline that no one can fill (fewer than three points or one that is
+    /// not finite) is left out; the others are wound the same way.
+    pub(crate) fn new(outlines: impl IntoIterator<Item = Vec<Point>>) -> Self {
+        let mut pieces = Vec::new();
+        for mut points in outlines {
+            if points.len() < 3 || points.iter().any(|p| !p.x.is_finite() || !p.y.is_finite()) {
+                continue;
+            }
+            let mut sum = 0.0;
+            for index in 0..points.len() {
+                let (a, b) = (points[index], points[(index + 1) % points.len()]);
+                sum += a.x * b.y - b.x * a.y;
+            }
+            if sum < 0.0 {
+                points.reverse();
+            }
+            let bounds = points.iter().fold(
+                [
+                    f64::INFINITY,
+                    f64::INFINITY,
+                    f64::NEG_INFINITY,
+                    f64::NEG_INFINITY,
+                ],
+                |b, p| [b[0].min(p.x), b[1].min(p.y), b[2].max(p.x), b[3].max(p.y)],
+            );
+            pieces.push((points, bounds));
+        }
+        Self { pieces }
+    }
+
+    /// The outlines of both cutters: what either of them cuts away.
+    pub(crate) fn joined(&self, other: &Self) -> Self {
+        Self {
+            pieces: self
+                .pieces
+                .iter()
+                .chain(other.pieces.iter())
+                .cloned()
+                .collect(),
+        }
+    }
+
+    /// The outlines whose boxes meet the box `[x0, y0, x1, y1]`.
+    fn meeting(&self, bounds: [f64; 4]) -> Vec<&[Point]> {
+        self.pieces
+            .iter()
+            .filter(|(_, b)| {
+                b[0] <= bounds[2] && bounds[0] <= b[2] && b[1] <= bounds[3] && bounds[1] <= b[3]
+            })
+            .map(|(points, _)| points.as_slice())
+            .collect()
+    }
+}
+
 struct Context<'a> {
-    region: &'a PreparedRegion,
+    target: Target<'a>,
     definitions: BTreeMap<String, &'a Element>,
     options: ClipOptions<'a>,
     remaining: ClipLimits,
@@ -185,27 +255,43 @@ pub(crate) fn clip_element_refs<'a>(
         return Err(invalid("clip options"));
     }
     let mut context = Context {
-        region,
+        target: Target::Keep(region),
         definitions: BTreeMap::new(),
         options,
         remaining: options.limits,
         serial: 0,
     };
-    for definition in definitions {
-        collect_definitions(
-            definition,
-            &mut context.definitions,
-            &mut context.remaining.max_work,
-            0,
-        )?;
+    context.run(element, definitions)
+}
+
+/// Cut the paint of an element away inside the outlines of a [`Cutter`],
+/// keeping what lies outside them. `limits` is one budget that several calls
+/// share; it is left at what the call did not use, also when the call fails.
+/// `serial` numbers the paint servers the cut writes under `id_prefix`, so
+/// several elements cut one after another under one prefix write each id once;
+/// it is left at the next number, also when the call fails.
+pub(crate) fn cut_element_refs<'a>(
+    element: &'a Element,
+    cutter: &'a Cutter,
+    definitions: impl Iterator<Item = &'a Element>,
+    options: ClipOptions<'a>,
+    limits: &mut ClipLimits,
+    serial: &mut usize,
+) -> Result<Element, ClipError> {
+    if !options.tolerance.is_finite() || options.tolerance <= 0.0 || options.id_prefix.is_empty() {
+        return Err(invalid("clip options"));
     }
-    collect_definitions(
-        element,
-        &mut context.definitions,
-        &mut context.remaining.max_work,
-        0,
-    )?;
-    context.visit(element, &Style::default(), Affine::IDENTITY, 0)
+    let mut context = Context {
+        target: Target::Cut(cutter),
+        definitions: BTreeMap::new(),
+        options,
+        remaining: *limits,
+        serial: *serial,
+    };
+    let result = context.run(element, definitions);
+    *limits = context.remaining;
+    *serial = context.serial;
+    result
 }
 
 fn collect_definitions<'a>(
@@ -231,7 +317,29 @@ fn collect_definitions<'a>(
     Ok(())
 }
 
-impl Context<'_> {
+impl<'a> Context<'a> {
+    fn run(
+        &mut self,
+        element: &'a Element,
+        definitions: impl Iterator<Item = &'a Element>,
+    ) -> Result<Element, ClipError> {
+        for definition in definitions {
+            collect_definitions(
+                definition,
+                &mut self.definitions,
+                &mut self.remaining.max_work,
+                0,
+            )?;
+        }
+        collect_definitions(
+            element,
+            &mut self.definitions,
+            &mut self.remaining.max_work,
+            0,
+        )?;
+        self.visit(element, &Style::default(), Affine::IDENTITY, 0)
+    }
+
     fn visit(
         &mut self,
         element: &Element,
@@ -295,7 +403,11 @@ impl Context<'_> {
             (conservative.x0, conservative.y1),
         ]
         .map(|p| to_point(transform * kurbo::Point::from(p)));
-        if inside_contour(self.region, &corners)? {
+        let untouched = match self.target {
+            Target::Keep(region) => inside_contour(region, &corners)?,
+            Target::Cut(cutter) => cutter.meeting(corners_bounds(&corners)).is_empty(),
+        };
+        if untouched {
             return Ok(element.clone());
         }
 
@@ -368,11 +480,20 @@ impl Context<'_> {
         for (mut painted, paint, alpha, evenodd) in paints {
             painted.apply_affine(transform);
             let contours = flatten(&painted, self.options.tolerance, &mut self.remaining)?;
-            let mut paint_inside = path_controls_inside(self.region, &painted)?;
+            let mut paint_inside = match self.target {
+                Target::Keep(region) => path_controls_inside(region, &painted)?,
+                // Nothing of a cutter touches the paint's control box.
+                Target::Cut(cutter) => {
+                    let control = painted.control_box();
+                    cutter
+                        .meeting([control.x0, control.y0, control.x1, control.y1])
+                        .is_empty()
+                }
+            };
             // SVG fills implicitly close open subpaths, including polylines.
-            if paint_inside {
+            if paint_inside && let Target::Keep(region) = self.target {
                 for contour in &contours {
-                    if !inside_contour(self.region, contour)? {
+                    if !inside_contour(region, contour)? {
                         paint_inside = false;
                         break;
                     }
@@ -385,7 +506,7 @@ impl Context<'_> {
                 let paint = self.preserve_paint(paint, path.bounding_box(), &mut output)?;
                 output.push(
                     Element::new("path")
-                        .attr("d", exact.to_svg())
+                        .attr("d", self.path_data(&exact))
                         .attr("fill", paint)
                         .attr("fill-opacity", alpha)
                         .attr("fill-rule", if evenodd { "evenodd" } else { "nonzero" })
@@ -394,7 +515,20 @@ impl Context<'_> {
                 continue;
             }
             all_inside = false;
-            let fragments = clip_compound(self.region, &contours, evenodd, &mut self.remaining)?;
+            let fragments = match self.target {
+                Target::Keep(region) => clip_compound(
+                    &[region.contour()],
+                    true,
+                    &contours,
+                    evenodd,
+                    &mut self.remaining,
+                )?,
+                Target::Cut(cutter) => {
+                    let control = painted.control_box();
+                    let meeting = cutter.meeting([control.x0, control.y0, control.x1, control.y1]);
+                    clip_compound(&meeting, false, &contours, evenodd, &mut self.remaining)?
+                }
+            };
             if fragments.is_empty() {
                 continue;
             }
@@ -409,7 +543,7 @@ impl Context<'_> {
             let paint = self.preserve_paint(paint, path.bounding_box(), &mut output)?;
             output.push(
                 Element::new("path")
-                    .attr("d", clipped.to_svg())
+                    .attr("d", self.path_data(&clipped))
                     .attr("fill", paint)
                     .attr("fill-opacity", alpha)
                     .attr("fill-rule", "nonzero")
@@ -420,6 +554,16 @@ impl Context<'_> {
             Ok(element.clone())
         } else {
             Ok(output)
+        }
+    }
+
+    /// The path data of a path: a cut writes the numbers as the rest of the
+    /// renderer does (six decimals), while a clip to a region keeps writing
+    /// them as it always has.
+    fn path_data(&self, path: &BezPath) -> String {
+        match self.target {
+            Target::Keep(_) => path.to_svg(),
+            Target::Cut(_) => rounded_path_data(path),
         }
     }
 
@@ -484,6 +628,47 @@ impl Context<'_> {
             _ => Err(unsupported("paint server coordinate mode")),
         }
     }
+}
+
+fn rounded_path_data(path: &BezPath) -> String {
+    use crate::svg::write_number;
+    let mut data = String::with_capacity(path.elements().len() * 24);
+    let point = |data: &mut String, p: kurbo::Point| {
+        write_number(data, p.x);
+        data.push(' ');
+        write_number(data, p.y);
+    };
+    for element in path.elements() {
+        if !data.is_empty() {
+            data.push(' ');
+        }
+        match *element {
+            PathEl::MoveTo(p) => {
+                data.push_str("M ");
+                point(&mut data, p);
+            }
+            PathEl::LineTo(p) => {
+                data.push_str("L ");
+                point(&mut data, p);
+            }
+            PathEl::QuadTo(a, b) => {
+                data.push_str("Q ");
+                point(&mut data, a);
+                data.push(' ');
+                point(&mut data, b);
+            }
+            PathEl::CurveTo(a, b, c) => {
+                data.push_str("C ");
+                point(&mut data, a);
+                data.push(' ');
+                point(&mut data, b);
+                data.push(' ');
+                point(&mut data, c);
+            }
+            PathEl::ClosePath => data.push('Z'),
+        }
+    }
+    data
 }
 
 fn wrapper(element: &Element) -> Element {
@@ -654,6 +839,17 @@ fn numbers(value: &str) -> Result<Vec<f64>, ClipError> {
         })
         .collect()
 }
+fn corners_bounds(corners: &[Point]) -> [f64; 4] {
+    corners.iter().fold(
+        [
+            f64::INFINITY,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::NEG_INFINITY,
+        ],
+        |b, p| [b[0].min(p.x), b[1].min(p.y), b[2].max(p.x), b[3].max(p.y)],
+    )
+}
 fn to_point(point: kurbo::Point) -> Point {
     Point::new(point.x, point.y)
 }
@@ -782,8 +978,13 @@ impl Edge {
 /// Horizontal trapezoid decomposition handles compound holes and self-overlap.
 /// Every vertex and edge intersection is a band boundary, so edge ordering is
 /// constant inside a band. Target and source winding are evaluated together.
+///
+/// `targets` are the target outlines, all wound the same way. The fragments
+/// are the paint inside them, or outside every one of them when `keep_inside`
+/// is false.
 fn clip_compound(
-    region: &PreparedRegion,
+    targets: &[&[Point]],
+    keep_inside: bool,
     contours: &[Vec<Point>],
     evenodd: bool,
     limits: &mut ClipLimits,
@@ -793,7 +994,7 @@ fn clip_compound(
     for (contour, target) in contours
         .iter()
         .map(|c| (c.as_slice(), false))
-        .chain(std::iter::once((region.contour(), true)))
+        .chain(targets.iter().map(|c| (*c, true)))
     {
         for i in 0..contour.len() {
             let (a, b) = (contour[i], contour[(i + 1) % contour.len()]);
@@ -808,6 +1009,18 @@ fn clip_compound(
         .checked_mul(edges.len().saturating_sub(1))
         .ok_or(ClipError::LimitExceeded("intersection work"))?
         / 2;
+    if !keep_inside {
+        // A cut that its own estimate cannot afford is refused before any of
+        // its work is done: the pairs, and a scan of every edge for each band
+        // between the heights of the vertices (the bands can only be more).
+        let mut heights = levels.clone();
+        heights.sort_by(f64::total_cmp);
+        heights.dedup();
+        let scans = edges.len().saturating_mul(heights.len().saturating_sub(1));
+        if pairs.saturating_add(scans) > limits.max_work {
+            return Err(ClipError::LimitExceeded("intersection work"));
+        }
+    }
     take(&mut limits.max_work, pairs, "intersection work")?;
     for (i, first) in edges.iter().enumerate() {
         for second in &edges[i + 1..] {
@@ -857,7 +1070,7 @@ fn clip_compound(
             } else {
                 source != 0
             };
-            if painted && target != 0 && left.x(y) < right.x(y) {
+            if painted && (target != 0) == keep_inside && left.x(y) < right.x(y) {
                 take(&mut limits.max_output_vertices, 4, "output vertices")?;
                 output.push(vec![
                     Point::new(left.x(band[0]), band[0]),

@@ -988,8 +988,15 @@ impl Analysis {
                     continue;
                 }
             };
-            let Some(primitive_marks) =
-                copies.checked_mul(body.map_or(1, |body| body.primitive_marks))
+            // A restated mark (重ね描き) is drawn in several takes, each a mark.
+            let takes = if instruction.process == Some(crate::types::Process::Restated) {
+                u64::from(crate::types::RESTATED_TAKES)
+            } else {
+                1
+            };
+            let Some(primitive_marks) = copies
+                .checked_mul(takes)
+                .and_then(|copies| copies.checked_mul(body.map_or(1, |body| body.primitive_marks)))
             else {
                 self.pending_failures.push(PendingFailure {
                     source,
@@ -1048,9 +1055,9 @@ impl Analysis {
                 });
                 continue;
             };
-            let Some(per_template) = copies
-                .checked_mul(body.map_or(1, |body| body.maximum_per_template_primitive_marks))
-            else {
+            let Some(per_template) = copies.checked_mul(takes).and_then(|copies| {
+                copies.checked_mul(body.map_or(1, |body| body.maximum_per_template_primitive_marks))
+            }) else {
                 self.pending_failures.push(PendingFailure {
                     source,
                     owner,

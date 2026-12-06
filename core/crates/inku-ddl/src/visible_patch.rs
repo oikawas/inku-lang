@@ -1109,6 +1109,11 @@ fn record_entity_associations(
             nested_field("surface", "underlayer"),
         ),
         (
+            "surface_process",
+            entity.surface.process.as_ref(),
+            nested_field("surface", "process"),
+        ),
+        (
             "fluctuation_spread",
             entity.fluctuation.spread.as_ref(),
             nested_field("fluctuation", "spread"),

@@ -812,7 +812,7 @@ place one red circle radius 0.1 at horizontal 0.5, vertical 0.5.
 
 ## 4. 歳時記：全語彙と受理する別形
 
-日本語を正本とする。語の綴りは `inku.saijiki.v4`（`core/crates/inku-ddl/assets/saijiki-v4.json`）に合わせる。16類106行（表示103行と marker のみ3行）と別表のあいだ11語を扱う。
+日本語を正本とする。語の綴りは `inku.saijiki.v4`（`core/crates/inku-ddl/assets/saijiki-v4.json`）に合わせる。17類109行（表示106行と marker のみ3行）と別表のあいだ11語を扱う。
 
 ### 読み方と書き方
 
@@ -844,6 +844,7 @@ place one red circle radius 0.1 at horizontal 0.5, vertical 0.5.
 | `ugoki` | うごき | motions | 6 | 公開 |
 | `jun` | じゅん | order | 2 | 公開 |
 | `wariai` | わりあい | proportions | 4 | 公開 |
+| `kotei` | こうてい | processes | 3 | 公開 |
 | `aida` | あいだ | relations | 11 | `relations`別表から表示 |
 
 ### 4.1. かたち — forms
@@ -1101,7 +1102,19 @@ place one red circle radius 0.1 at horizontal 0.5, vertical 0.5.
 
 ふとさは、ごく細い・細い・太い・ごく太い（very thin・thin・thick・very thick）。おおきさは、ごく小さな・小さな・普通の大きさ・大きな・ごく大きな（very small・small・normal-sized・large・very large）。倍率は 3.6 を参照する。
 
-### 4.17. あいだ — relations
+### 4.17. こうてい — processes
+
+痕がどうつくられたかの見え方を言う語である。1つの文に1語まで書ける。楽譜の `process` 欄（Score 0.25.0）に `scraped`・`reserved`・`restated` として記録される。
+
+| 日本語 | 英語 | 意味と受理 | 短い使い方 |
+|---|---|---|---|
+| 削り跡 | `scraped` | 描いてから、ナイフで絵具を削り取った跡にする。物の型の箱を除く、どの痕にも付けられる。 | `中心に、削り跡の赤の四角を1個置く。` / `Place one scraped red square at the center.` |
+| 塗り残し | `reserved` | その物は描かず、物の形の中では、ほかの文の痕が欠けて地が見える。閉じた形・点・三日月の弧にだけ付けられる。線・弧・自由線では `unsupported_process` で語だけを外す。 | `中心に、塗り残しの楕円を1個置く。` / `Place one reserved ellipse at the center.` |
+| 重ね描き | `restated` | 同じ物を三度、少しずつずらして薄く描き重ねる。物の型の箱を除く、どの痕にも付けられる。 | `中心に、重ね描きの赤の円を1個置く。` / `Place one restated red circle at the center.` |
+
+物の型の箱とマクロには付けられない。呼び出しの側の語は結びつかない語として外れる。1つの文に2語以上を書くと、`conflicting_surface_processes` で書かれた語を全て外す。この3語は、色・画材・さばきなどほかの語と併用できる。二本の弧で閉じた塗りを作る対の弧に書いた語は、描く時に外れ、その対は語の無い時と同じに描かれる。
+
+### 4.18. あいだ — relations
 
 短い語は関係の名前であり、それだけでは先行対象を指定しない。実際の関係には、下表の「前の…」を含む完全な句を使う。現在の痕から直前の痕を参照し、間にだけは直前の二つを参照する。参照先が省略されても、別の残存図形へ付け替えない。一つの命令に関係は最大一つである。
 

@@ -271,6 +271,7 @@ export const en: LangPack = {
 		conflicting_surface_finenesses: 'Two size words (fine-grained, coarse-grained) are written on one mark. Write one.',
 		conflicting_surface_densities: 'Two packing words (packed, sparse) are written on one mark. Write one.',
 		conflicting_surface_underlayers: 'The texture word underpainted is written twice on one mark. Write it once.',
+		conflicting_surface_processes: 'Two or more of scraped, reserved and restated are written on one sentence. Those words are left out and the mark is drawn without them.',
 		unsupported_surface_fineness: 'A texture word (fine-grained, coarse-grained, packed, sparse) goes only on the texture of a closed shape (sweep, brushmarks, grain, stipple, hatch, crosshatch, mezzotint).',
 		unsupported_surface_underlayer: 'The texture word underpainted goes only on the texture of a closed shape (sweep, brushmarks, grain, stipple, hatch, crosshatch, mezzotint).',
 		unsupported_surface_without_face: 'A word that lays a face (stipple, hatch, crosshatch, mezzotint, flat) works only on a closed shape. On a line, an arc or a free line, the word is left out.',
@@ -278,6 +279,7 @@ export const en: LangPack = {
 		unsupported_surface_intensity_for_digital: 'On a digital mark, a handling word (dense, moderate, faint) works only with a fill or a textured face. Here the word is left out.',
 		unsupported_continuity_without_line: 'Dashed and dotted work only on a line and a free line. On an arc or a closed shape, the word is left out.',
 		unsupported_surface_brushmarks: 'Brushmarks goes only on the face of a closed shape (circle, ellipse, triangle, square, polygon, cloudform); on a line, an arc or a free line it is left out.',
+		unsupported_process: 'Reserved cannot go on a line, an arc or a free line. The word is left out and the mark is drawn without it.',
 		fluctuation_amplitude_without_quality: 'Write an amplitude word (narrowly, broadly) with swaying or undulating. Alone it makes no sway.',
 		ambiguous_entity_ownership: 'Which shape these words belong to could not be decided.',
 		imported_plugin_not_installed: 'The imported definition is not installed on this device.',
@@ -299,9 +301,19 @@ export const en: LangPack = {
 			default: return `The plugin ${name} is not installed here, so this sentence was not drawn.`;
 		}
 	},
-	pipelineRenderWarning: (kind, name) => kind === 'invalid_color'
-		? `The color table's value for "${name ?? '?'}" is not #rrggbb, so it was not used. A named color was drawn in its default.`
-		: `The performance raised a warning (${kind}) and went on drawing.`,
+	pipelineRenderWarning: (kind, name) => {
+		switch (kind) {
+			case 'invalid_color': return `The color table's value for "${name ?? '?'}" is not #rrggbb, so it was not used. A named color was drawn in its default.`;
+			case 'process_scrape_residue_small': return 'A scraped mark keeps so little paint that it reads as gone. It was drawn, and the performance went on drawing.';
+			case 'process_reserve_unused': return 'No mark lies over the shape of a reserve, so nothing is left bare. The performance went on drawing.';
+			case 'process_reserve_covers': return 'A reserve left most of another mark bare. The performance went on drawing.';
+			case 'process_dropped_on_arc_pair': return 'A shape made of two arcs cannot take a scraped mark, a reserve or a mark drawn again, so the word was left off and the shape was drawn without it.';
+			case 'process_reserve_too_complex': return 'The shape of the reserves was too complex, so those reserves were not drawn. The performance went on drawing.';
+			case 'process_scrape_kept': return 'The export was too heavy, so one scraped mark was drawn without being scraped.';
+			case 'process_reserve_kept': return 'The export was too heavy, so a mark was drawn without the hole of the reserve.';
+			default: return `The performance raised a warning (${kind}) and went on drawing.`;
+		}
+	},
 	code: 'en',
 	label: 'English',
 

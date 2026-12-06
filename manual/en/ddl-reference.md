@@ -803,7 +803,7 @@ place one red circle radius 0.1 at horizontal 0.5, vertical 0.5.
 
 ## 4. Saijiki: complete vocabulary and accepted spellings
 
-Japanese is canonical. Spellings follow `inku.saijiki.v4` in `core/crates/inku-ddl/assets/saijiki-v4.json`: 106 rows in 16 categories (103 displayed and three marker-only) and 11 separate relation words.
+Japanese is canonical. Spellings follow `inku.saijiki.v4` in `core/crates/inku-ddl/assets/saijiki-v4.json`: 109 rows in 17 categories (106 displayed and three marker-only) and 11 separate relation words.
 
 ### Reading and writing the words
 
@@ -835,6 +835,7 @@ The `default=true` flags on pen, solid, empty, and black annotate the reference 
 | `ugoki` | うごき | motions | 6 | Public |
 | `jun` | じゅん | order | 2 | Public |
 | `wariai` | わりあい | proportions | 4 | Public |
+| `kotei` | こうてい | processes | 3 | Public |
 | `aida` | あいだ | relations | 11 | Displayed from the separate `relations` table |
 
 ### 4.1. Forms — かたち
@@ -1092,7 +1093,19 @@ Full-width and half-width apply to all ten ordinary primitives. Conflicting size
 
 Widths are very thin, thin, thick and very thick (ごく細い・細い・太い・ごく太い). Sizes are very small, small, normal-sized, large and very large (ごく小さな・小さな・普通の大きさ・大きな・ごく大きな). See 3.6 for their factors.
 
-### 4.17. Relations — あいだ
+### 4.17. Processes — こうてい
+
+These words say how a mark's making shows. One sentence takes at most one of them. They are recorded in the Score's `process` field (Score 0.25.0) as `scraped`, `reserved` and `restated`.
+
+| Japanese | English | Meaning and acceptance | Short usage |
+|---|---|---|---|
+| 削り跡 | `scraped` | Draws the thing, then scrapes its paint off with a knife. Accepted on any mark except the box of an object type. | `中心に、削り跡の赤の四角を1個置く。` / `Place one scraped red square at the center.` |
+| 塗り残し | `reserved` | Does not draw the thing; inside its shape the marks of other statements are left out and the ground shows. Accepted only on a closed form, a point or a crescent arc. On a line, an arc or a free line, `unsupported_process` omits only the word. | `中心に、塗り残しの楕円を1個置く。` / `Place one reserved ellipse at the center.` |
+| 重ね描き | `restated` | Draws the same thing three times, thinly, each shifted a little. Accepted on any mark except the box of an object type. | `中心に、重ね描きの赤の円を1個置く。` / `Place one restated red circle at the center.` |
+
+None of the three goes on the box of an object type or on a macro; the caller's word is turned away as unbound. Two or more of them in one sentence are all omitted with `conflicting_surface_processes`. They combine with the words of color, tool, handling and the like. On an arc of a pair whose two arcs close a fill, the word is dropped when drawing, and the pair is drawn as without it.
+
+### 4.18. Relations — あいだ
 
 A short word names a relation without establishing a preceding target. Use a full phrase from the table to write the relation. The current mark refers to the immediately preceding mark; between refers to the preceding two. An omitted target is never replaced by a different surviving mark. One instruction takes at most one relation.
 

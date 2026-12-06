@@ -70,7 +70,7 @@ def test_category_bundles_match_web_snapshot() -> None:
     )[0]
     kt_pairs = re.findall(r'Category\(\s*key = "([^"]+)",\s*bundle = "([^"]+)",', kotlin)
     web_pairs = re.findall(r"\{\s*key: '([^']+)',\s*label: '[^']*',\s*en: '[^']*',\s*bundle: '([^']+)',", web)
-    assert len(kt_pairs) == len(web_pairs) == 17
+    assert len(kt_pairs) == len(web_pairs) == 18
     assert kt_pairs == web_pairs
     from inku_server.saijiki_generated import RELATIONS_BUNDLE
     assert dict(kt_pairs)["aida"] == RELATIONS_BUNDLE
@@ -87,11 +87,11 @@ def test_category_descriptions_match_web_in_both_languages() -> None:
         kotlin, re.S,
     )
     android = {key: (json.loads("[" + ja + "]"), json.loads("[" + en + "]")) for key, ja, en in matches}
-    assert len(android) == 17
+    assert len(android) == 18
     for index, array in enumerate(("GENERATED_SAIJIKI", "GENERATED_SAIJIKI_EN")):
         section = web.split(f"export const {array}: SaijikiCategory[] = [", 1)[1].split("\n];", 1)[0]
         categories = re.findall(r"\{\s*key: '([^']+)',.*?\n\s*descriptions: (\[.*?\]),\s*\}", section, re.S)
-        assert len(categories) == 17
+        assert len(categories) == 18
         for key, descriptions in categories:
             assert android[key][index] == json.loads(descriptions), key
 
@@ -118,8 +118,8 @@ def test_snapshot_carries_both_language_surfaces_for_every_category() -> None:
     en = display_categories("en")
     # Fifteen saijiki categories (じゅん joined them, then さばき with Saijiki
     # v2, then きめ and したじ with DDL 24) plus あいだ, which display_categories
-    # appends. 画面比 (DDL 26) is shown inside じ, not as a category of its own.
-    assert len(ja) == 17, f"expected seventeen display categories, table has {len(ja)}"
+    # appends (こうてい joined with DDL 32). 画面比 (DDL 26) is shown inside じ, not as a category of its own.
+    assert len(ja) == 18, f"expected eighteen display categories, table has {len(ja)}"
 
     for cat_ja, cat_en in zip(ja, en):
         assert f'key = "{cat_ja["key"]}"' in text, f"category missing: {cat_ja['key']}"

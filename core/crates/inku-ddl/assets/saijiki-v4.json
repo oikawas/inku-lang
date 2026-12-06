@@ -286,6 +286,20 @@
       ],
       "marker_order_ja": null,
       "marker_order_en": null
+    },
+    {
+      "key": "kotei",
+      "name_ja": "こうてい",
+      "name_en": "processes",
+      "bundle": "with",
+      "marker_class": null,
+      "words": [
+        {"id": "scraped", "surface_ja": "削り跡", "surface_en": "scraped", "description": {"ja": "その物を描いてから、ナイフで絵具を削り取った跡として描く。物の形の中に、削り残した筋と欠片が残る。", "en": "Draws the thing, then scrapes its paint off with a knife; streaks and flakes of it are left inside its shape."}, "default": false, "prompt": false, "display": true, "marker": null, "score_value": "scraped", "marker_surfaces_ja": null, "marker_surfaces_en": null},
+        {"id": "reserved", "surface_ja": "塗り残し", "surface_en": "reserved", "description": {"ja": "その物は描かない。物の形の中では、ほかの文の痕が欠けて地が見える。", "en": "Does not draw the thing; inside its shape, the marks of other statements are left out and the ground shows."}, "default": false, "prompt": false, "display": true, "marker": null, "score_value": "reserved", "marker_surfaces_ja": null, "marker_surfaces_en": null},
+        {"id": "restated", "surface_ja": "重ね描き", "surface_en": "restated", "description": {"ja": "同じ物を三度、少しずつずらして薄く描き重ねる。", "en": "Draws the same thing three times, thinly, each shifted a little."}, "default": false, "prompt": false, "display": true, "marker": null, "score_value": "restated", "marker_surfaces_ja": null, "marker_surfaces_en": null}
+      ],
+      "marker_order_ja": null,
+      "marker_order_en": null
     }
   ],
   "relations": [

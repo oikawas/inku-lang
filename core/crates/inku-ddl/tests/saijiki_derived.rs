@@ -214,8 +214,8 @@ fn ordered_marker_relation_reference_and_display_projections_match_asset_semanti
             .find(|category| category.key == "ji")
             .unwrap();
         assert_eq!(ground.words.last().map(String::as_str), Some(head));
-        // Saijiki v4: 16 categories (ふとさ・おおきさ added, したじ gone) and あいだ.
-        assert_eq!(projection.display_categories.len(), 17);
+        // Saijiki v4: 17 categories (ふとさ・おおきさ・こうてい added, したじ gone) and あいだ.
+        assert_eq!(projection.display_categories.len(), 18);
         assert!(!projection.prompt_block.contains(head));
     }
 }

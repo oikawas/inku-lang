@@ -23,7 +23,7 @@ pub const MACRO_DEFINITION_DIGEST_DOMAIN: &[u8] = b"inku.macro-definition.v1";
 /// Stable warning attached to every legacy per-macro outcome.
 pub const LEGACY_PLUGIN_FORMAT_WARNING: &str = "legacy_plugin_format";
 
-const SEMANTIC_CATEGORIES: [(&str, &str); 15] = [
+const SEMANTIC_CATEGORIES: [(&str, &str); 16] = [
     ("shape", "katachi"),
     ("angle", "katamuki"),
     ("touch", "tezawari"),
@@ -39,6 +39,7 @@ const SEMANTIC_CATEGORIES: [(&str, &str); 15] = [
     ("movement", "ugoki"),
     ("sequence", "jun"),
     ("ratio", "wariai"),
+    ("process", "kotei"),
 ];
 
 /// Exact read-only projection from one accepted typed role to macro semantic identity.

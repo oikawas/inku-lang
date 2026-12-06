@@ -84,6 +84,7 @@ pub(crate) fn confirmed_bindings(
             (Owner::SurfaceQuality, &entity.surface.quality), (Owner::SurfaceIntensity, &entity.surface.intensity),
             (Owner::SurfaceFineness, &entity.surface.fineness), (Owner::SurfaceDensity, &entity.surface.density),
             (Owner::SurfaceUnderlayer, &entity.surface.underlayer),
+            (Owner::SurfaceProcess, &entity.surface.process),
             (Owner::InkSpread, &entity.fluctuation.spread), (Owner::FluctuationAmplitude, &entity.fluctuation.amplitude),
             (Owner::FluctuationFrequency, &entity.fluctuation.frequency), (Owner::FluctuationQuality, &entity.fluctuation.quality),
             (Owner::ProportionAspect, &entity.proportion.aspect), (Owner::ProportionWidthExtent, &entity.proportion.width_extent),

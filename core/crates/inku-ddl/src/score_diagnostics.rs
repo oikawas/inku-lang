@@ -88,6 +88,14 @@ pub enum ScoreFieldGap {
         category: String,
         id: String,
     },
+    /// A process word (こうてい: 削り跡・塗り残し・重ね描き) where it says nothing:
+    /// 塗り残し on a line, an open arc or a free line (which has no shape to leave
+    /// unpainted), or any of the three on the box of an object type. Only the
+    /// word is left out and the mark is drawn as written.
+    UnsupportedProcess {
+        category: String,
+        id: String,
+    },
     /// The brushmarks word (刷毛目, DDL 25) on a mark without a face: it lays
     /// the bands of a closed shape's face one by one, and a line, an open arc
     /// or a free line has no face to lay them in.
@@ -242,6 +250,7 @@ pub enum ScoreAppearanceField {
     SurfaceFineness,
     SurfaceDensity,
     SurfaceUnderlayer,
+    Process,
 }
 
 /// One non-appearance instruction field that can be omitted without removing geometry.

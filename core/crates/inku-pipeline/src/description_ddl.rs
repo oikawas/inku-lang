@@ -1232,8 +1232,8 @@ const RULE9_HEAD_UNREAD_EN: &str = "9. Neither leave what is not written and wha
 
 const KOTEI_RULE9_HEAD_JA: &str = "9. 記述が「もう無い」と言う物（消えた・消えかけ・跡だけが残る物）は、その物の文に「削り跡」を添えて描く。記述が「無い」と言う物（在るはずの所に無い物）は、その物の形の文に「塗り残し」を添えて描く。記述が「まだ〜ない」と言う物（これから来る物・これから出来る物）は、無い物としない。語を添えず、次の余白として描く。記述が「かもしれない」と言う物（確かでない物・見分けのつかない物）は、その物の文に「重ね描き」を添えて描く。これら以外の余白（absence）の項目は、";
 const KOTEI_RULE9_HEAD_UNREAD_JA: &str = "9. 記述が「もう無い」と言う物（消えた・消えかけ・跡だけが残る物）は、その物の文に「削り跡」を添えて描く。記述が「無い」と言う物（在るはずの所に無い物）は、その物の形の文に「塗り残し」を添えて描く。記述が「まだ〜ない」と言う物（これから来る物・これから出来る物）は、無い物としない。語を添えず、次の余白として描く。記述が「かもしれない」と言う物（確かでない物・見分けのつかない物）は、その物の文に「重ね描き」を添えて描く。これら以外の、書かれていない物と不在の物は、";
-const KOTEI_RULE9_HEAD_EN: &str = "9. Draw a thing the description says is no longer there (gone, fading, only its trace left) with the word \"scraped\" in its statement. Draw a thing the description says is not there (missing from where it should be) with the word \"unpainted\" in the statement of its shape. A thing the description says is not there yet (still to come or still to be made) is not a missing thing: give it no word and draw it as the absence below. Draw a thing the description says may be there (uncertain, hard to make out) with the word \"retaken\" in its statement. Otherwise, neither leave absence items empty";
-const KOTEI_RULE9_HEAD_UNREAD_EN: &str = "9. Draw a thing the description says is no longer there (gone, fading, only its trace left) with the word \"scraped\" in its statement. Draw a thing the description says is not there (missing from where it should be) with the word \"unpainted\" in the statement of its shape. A thing the description says is not there yet (still to come or still to be made) is not a missing thing: give it no word and draw it as the absence below. Draw a thing the description says may be there (uncertain, hard to make out) with the word \"retaken\" in its statement. Otherwise, neither leave what is not written and what is absent empty";
+const KOTEI_RULE9_HEAD_EN: &str = "9. Draw a thing the description says is no longer there (gone, fading, only its trace left) with the word \"scraped\" in its statement. Draw a thing the description says is not there (missing from where it should be) with the word \"reserved\" in the statement of its shape. A thing the description says is not there yet (still to come or still to be made) is not a missing thing: give it no word and draw it as the absence below. Draw a thing the description says may be there (uncertain, hard to make out) with the word \"restated\" in its statement. Otherwise, neither leave absence items empty";
+const KOTEI_RULE9_HEAD_UNREAD_EN: &str = "9. Draw a thing the description says is no longer there (gone, fading, only its trace left) with the word \"scraped\" in its statement. Draw a thing the description says is not there (missing from where it should be) with the word \"reserved\" in the statement of its shape. A thing the description says is not there yet (still to come or still to be made) is not a missing thing: give it no word and draw it as the absence below. Draw a thing the description says may be there (uncertain, hard to make out) with the word \"restated\" in its statement. Otherwise, neither leave what is not written and what is absent empty";
 
 const KOTEI_SECTION_JA: &str = "# こうてい（描き方の工程）
 削り跡: その物を描いてから、ナイフで絵具を削り取った跡として描く。物の形の中に、削り残した筋と欠片が残る。
@@ -1242,8 +1242,8 @@ const KOTEI_SECTION_JA: &str = "# こうてい（描き方の工程）
 
 const KOTEI_SECTION_EN: &str = "# kotei (stages of making)
 scraped: draw the thing, then scrape its paint off with a knife; streaks and flakes of it are left inside its shape.
-unpainted: do not draw the thing; inside its shape, the marks of other statements are left out and the ground shows.
-retaken: draw the same thing three times, thinly, each shifted a little.";
+reserved: do not draw the thing; inside its shape, the marks of other statements are left out and the ground shows.
+restated: draw the same thing three times, thinly, each shifted a little.";
 
 const ANSWER_JA: &str = "# 答え\nddl には DDL の本文だけを入れる。見出し・説明・コードブロック・画面比の文を入れない。figures には、決まり 11 のとおり、描いた人の姿と人の体の部分を書く。";
 

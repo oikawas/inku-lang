@@ -59,7 +59,7 @@ class ParityPreviewsTest {
     }
 
     @Test fun everyGeneratedWordUsesItsExampleAndDrawing() {
-        assertTrue(generated.size >= 104)
+        assertTrue(generated.size >= 107)
         for ((word, entry) in generated) assertTrue(word, entry.svg.startsWith("<svg viewBox=\"0 0 180 92\""))
         val category = SaijikiGenerated.CATEGORIES.first { it.key != "ji" }
         for ((word, entry) in generated) {

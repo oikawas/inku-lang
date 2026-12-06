@@ -165,6 +165,16 @@ export const GENERATED_SAIJIKI: SaijikiCategory[] = [
 		descriptions: ["形を普通の大きさの 8 分の 3 にする。", "形を普通の大きさの半分にする。", "普通の大きさで描く。円なら直径が画面の短い辺の約 4 分の 1。大きさを書かない時と同じ。", "形を普通の大きさの 1.5 倍にする。", "形を普通の大きさの 1.75 倍にする。"],
 	},
 	{
+		key: 'kotei',
+		label: 'こうてい',
+		en: 'processes',
+		bundle: 'with',
+		words: ['削り跡', '塗り残し', '重ね描き'],
+		ids: ["scraped", "reserved", "restated"],
+		facets: [null, null, null],
+		descriptions: ["その物を描いてから、ナイフで絵具を削り取った跡として描く。物の形の中に、削り残した筋と欠片が残る。", "その物は描かない。物の形の中では、ほかの文の痕が欠けて地が見える。", "同じ物を三度、少しずつずらして薄く描き重ねる。"],
+	},
+	{
 		key: 'aida',
 		label: 'あいだ',
 		en: 'relations',
@@ -336,6 +346,16 @@ export const GENERATED_SAIJIKI_EN: SaijikiCategory[] = [
 		ids: ["very_small", "small", "normal", "large", "very_large"],
 		facets: [null, null, null, null, null],
 		descriptions: ["Makes the form 3/8 of the normal size.", "Makes the form half the normal size.", "Draws the form at its normal size: a circle about a quarter of the frame's short side across. The same as writing no size.", "Makes the form 1.5 times the normal size.", "Makes the form 1.75 times the normal size."],
+	},
+	{
+		key: 'kotei',
+		label: 'こうてい',
+		en: 'processes',
+		bundle: 'with',
+		words: ['scraped', 'reserved', 'restated'],
+		ids: ["scraped", "reserved", "restated"],
+		facets: [null, null, null],
+		descriptions: ["Draws the thing, then scrapes its paint off with a knife; streaks and flakes of it are left inside its shape.", "Does not draw the thing; inside its shape, the marks of other statements are left out and the ground shows.", "Draws the same thing three times, thinly, each shifted a little."],
 	},
 	{
 		key: 'aida',

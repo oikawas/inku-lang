@@ -248,7 +248,7 @@ pub(crate) fn surface_contour(
             let controls = generate_cloudform_contour(CloudformRequest {
                 center: point_to_pixels(center, canvas),
                 size: size_to_pixels(size, canvas),
-                performance_seed: Some(context.seed_for(instruction)),
+                performance_seed: Some(context.shape_seed_for(instruction)),
                 instruction_index: context.instruction_index,
                 mark_index: context.mark_index,
                 variation: instruction.variation.as_ref(),

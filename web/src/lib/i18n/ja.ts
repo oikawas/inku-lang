@@ -269,6 +269,7 @@ export const ja: LangPack = {
 		conflicting_surface_finenesses: '一つの痕に、大きさの語（細かい・粗い）が二つ書かれています。一つにしてください。',
 		conflicting_surface_densities: '一つの痕に、詰まり方の語（密な・疎な）が二つ書かれています。一つにしてください。',
 		conflicting_surface_underlayers: '一つの痕に、きめの下塗りが二つ書かれています。一つにしてください。',
+		conflicting_surface_processes: '一つの文に、削り跡・塗り残し・重ね描きのうち二つ以上が書かれています。それらを外して描きます。',
 		unsupported_surface_fineness: 'きめの語（細かい・粗い・密な・疎な）は、閉じた形の質感（刷き・刷毛目・粒・点描・平行線・交差線・メゾチント）にだけ使えます。',
 		unsupported_surface_underlayer: 'きめの下塗りは、閉じた形の質感（刷き・刷毛目・粒・点描・平行線・交差線・メゾチント）にだけ使えます。',
 		unsupported_surface_without_face: '面を敷く語（点描・平行線・交差線・メゾチント・塗り）は、閉じた形にだけ効きます。線・弧・自由線では、その語を外して描きます。',
@@ -276,6 +277,7 @@ export const ja: LangPack = {
 		unsupported_surface_intensity_for_digital: 'デジタルの痕のさばき（濃い・程よい・薄い）は、塗りか質感の面がある時だけ効きます。ここでは、その語を外して描きます。',
 		unsupported_continuity_without_line: '破線・点線は、線と自由線にだけ効きます。弧・閉じた形では、その語を外して描きます。',
 		unsupported_surface_brushmarks: '刷毛目は、閉じた形（円・楕円・三角・四角・多角形・雲形）の面にだけ使えます。線・弧・自由線では外して描きます。',
+		unsupported_process: '塗り残しは、線・弧・自由線には添えられません。その語を外して描きます。',
 		fluctuation_amplitude_without_quality: '揺れの幅の語（小さく・大きく）は、揺れる・波打つと一緒に書いてください。それだけでは揺れを作りません。',
 		ambiguous_entity_ownership: 'この言葉がどの形のものか決められませんでした。',
 		imported_plugin_not_installed: '取り込んだ定義はこの機器に導入されていません。',
@@ -297,9 +299,19 @@ export const ja: LangPack = {
 			default: return `プラグイン ${name} はこの環境に登録されていないため、この文は描かれていません。`;
 		}
 	},
-	pipelineRenderWarning: (kind, name) => kind === 'invalid_color'
-		? `色表の「${name ?? '?'}」の値が#rrggbbの形ではないため、この値は使わずに描きました。名前つきの色は既定の色で描いています。`
-		: `描画の警告があります（${kind}）。描画は続けました。`,
+	pipelineRenderWarning: (kind, name) => {
+		switch (kind) {
+			case 'invalid_color': return `色表の「${name ?? '?'}」の値が#rrggbbの形ではないため、この値は使わずに描きました。名前つきの色は既定の色で描いています。`;
+			case 'process_scrape_residue_small': return '削り跡をつけた物が、ほとんど残らずに消えて見えます。描画は続けました。';
+			case 'process_reserve_unused': return '塗り残しの形に重なる痕がないため、何も欠けていません。描画は続けました。';
+			case 'process_reserve_covers': return '塗り残しが、ほかの物の大半を欠けさせました。描画は続けました。';
+			case 'process_dropped_on_arc_pair': return '弧を合わせた形には削り跡・塗り残し・重ね描きを添えられないため、その語を外して描きました。';
+			case 'process_reserve_too_complex': return '塗り残しの形が複雑すぎるため、その塗り残しは描きませんでした。描画は続けました。';
+			case 'process_scrape_kept': return '書き出しが重すぎるため、削り跡の物を1つ削らずに描きました。';
+			case 'process_reserve_kept': return '書き出しが重すぎるため、塗り残しの穴を開けずに物を描きました。';
+			default: return `描画の警告があります（${kind}）。描画は続けました。`;
+		}
+	},
 	code: 'ja',
 	label: '日本語',
 

@@ -159,10 +159,10 @@ Stage 2 の LLM が挟まる。したがって「DDL から Score まで」を 1
 
 | 名前 | 何の版か | 現在 | 上げる条件 |
 |---|---|---|---|
-| `render_engine_version` | 描画エンジン | `105` | **同一 Score + 同一 seed の演奏結果が変わるとき、または演奏できる語彙が増えたとき** |
-| `ddl_engine_version` | 決定的変換層（展開・coerce・validator） | `79` | 同一入力 + 同一 seed の出力が変わるとき、**または `Instruction` のフィールド宣言順が変わるとき** |
-| `ddl_version` | DDL 言語仕様そのもの（文法・キーワード） | `31` | **語彙の追加・変更・廃止、または文法の追加・変更・廃止**（2026-07-30 作者裁定で明文化。v2 は太さの語で、v3 は黄・橙・紫で上げた） |
-| Score の `version` | JSON Score のスキーマ | `0.24.0` | スキーマの構造変更 |
+| `render_engine_version` | 描画エンジン | `106` | **同一 Score + 同一 seed の演奏結果が変わるとき、または演奏できる語彙が増えたとき** |
+| `ddl_engine_version` | 決定的変換層（展開・coerce・validator） | `80` | 同一入力 + 同一 seed の出力が変わるとき、**または `Instruction` のフィールド宣言順が変わるとき** |
+| `ddl_version` | DDL 言語仕様そのもの（文法・キーワード） | `32` | **語彙の追加・変更・廃止、または文法の追加・変更・廃止**（2026-07-30 作者裁定で明文化。v2 は太さの語で、v3 は黄・橙・紫で上げた） |
+| Score の `version` | JSON Score のスキーマ | `0.25.0` | スキーマの構造変更 |
 | `MODEL_CONFIG_VERSION` | モデルカタログ（`model_catalog.json`）の中身 | `3.1.0+<中身の hash>` | **正本のファイルが変わるたびに自ずと変わる**（2026-10-13 から。`version` に中身の hash を足す。それまでは手で上げていた）。変わると保存済みのモデルの同じ id へ正本のモデル情報を丸ごと重ね直す（保存済みのモデル一覧・公開の選択・その環境の名前と有料プラン限定の印は残る） |
 | `APP_VERSION` | アプリの版 | v2.15.499 | 採番のたび。**正本は `web/APP_VERSION` の 1 ファイル**で、UI・`/api/info` の `version`・CLI が同じ値を読む |
 | `server/pyproject.toml` | 配布物の版 | 2.15.387 | **リリースのタグを打つときだけ**。`/api/info` の `release_version` が返す。リリース保留中はアプリの版から遅れる |
@@ -364,6 +364,10 @@ Android 比較ハーネスのいずれもここを通す。番人は 3 つで、
 `/api/info` は版を 2 つ返す（v2.9.25 で分けた）。`version` は**アプリの版**で、`web/APP_VERSION` の 1 ファイルを読む — UI が画面に出す値と必ず一致する。`release_version` は**配布物の版**で、`server/pyproject.toml` を `importlib.metadata` から読む。**両者は別の概念で、リリースを保留している間は一致しない**（2026-08-01 実測でアプリ v2.9.24 に対し配布物 2.7.2）。分ける前は `version` が配布物の版だけを返しており、同じ画面に 2 つの版数が出ていた。
 
 **デベロッパーモード（v2.4.3）**: 環境変数 `INKU_DEVELOPER_MODE` は、開発者向けの選択肢を画面に出すかどうかだけを決める。無効時は NVIDIA NIM が表示用モデルカタログ（`GET /api/models`、管理者のモデル設定、モデル一覧再取得）から外れ、Build 番号の常時表示（左下レール・ログイン画面・アプリ情報）も消える。**隠すのは表示だけで、実行経路・保存済みモデル設定・履歴のモデル情報・作品ごとの `render_build_number` は無効時も変わらない**（保存済み設定が非公開プロバイダーを指す場合、画面内の選択だけが公開カタログの先頭へ補正される）。配布 compose は既定で無効、開発・ベンチ用 compose は既定で有効。`/api/info` が `developer_mode` を返し、web はログイン前にこれを読む。
+
+## engine 106 — 相の筆
+
+楽譜の `process`（Score 0.25.0。DDL 32 のこうてい、削り跡 / scraped・塗り残し / reserved・重ね描き / restated）を描くようにした。削り跡はナイフの帯で絵具を取り、塗り残しはその形の内で交わる痕を欠けさせて地を見せ、重ね描きは薄い 3 回の演奏で描く。Display・Editable・Live は alpha mask を使い、Compat は mask の代わりに絵具を切る（命令ごとの予算の内で 3 段）。3D の形は平らな紙でだけ描き、`process_approximated` を記す。`render_warnings` に 7 つの種類を足し、Compat の `texture_degraded` は削り跡の痕と、素の輪郭から切った痕も含める。`process` を持たない楽譜は engine 105 とバイトまで同じに描く。凍結の入力と internal の記録から作った描画の要求（17,152 件と、試作の作品から語だけを外した Compat の写し 14 件を足した 17,166 件）で、Display・Editable・Live・Compat の SVG・metadata・状態が、metadata の描画エンジンの版を除いて同じだった。`process` を持つ作品の再演は変わり、保存済み SVG は変わらない。詳細は [SPEC.ja.md](../../SPEC.ja.md) §13.5「相の筆」。
 
 ## engine 105 — にじみの filter の範囲（I-733）
 

@@ -199,6 +199,7 @@ fn surface_seed_payload(
         surface_intensity,
         thinness,
         surface: _,
+        process: _,
     } = stable;
     serde_json::to_vec(&SurfaceSeedPayload {
         primitive,

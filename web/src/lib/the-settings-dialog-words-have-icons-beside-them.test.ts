@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { INKU_HEADING_ICON_SHAPES, INKU_ICON_SHAPES } from './icons/inkuIconShapes';
+import { en } from './i18n/en';
+import { ja } from './i18n/ja';
 
 const read = (path: string) => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -15,14 +17,14 @@ const MODAL = read('./components/SettingsModal.svelte');
 const CSS = read('./features/settings/settings-modal.css');
 const ICON = read('./components/InkuIcon.svelte');
 
-// [the tab's click, its word, its icon, the page heading's case that names the same icon]
+// [the tab's click, its word in the nav, its icon, the page heading's case that names the same icon]
 const TABS: [string, string, string, RegExp][] = [
 	["selectAppearanceSection('display')", 'settingsCategoryDisplayOperation', 'set-display', /: \{ icon: 'set-display', title: strings\.settingsCategoryDisplayOperation,/],
-	["onSelectSettingsTab('draw_defaults')", 'drawDefaultsTitle', 'btn-change', /case 'draw_defaults': return \{ icon: 'btn-change', title: strings\.drawDefaultsTitle,/],
+	["onSelectSettingsTab('draw_defaults')", 'settingsNavDrawDefaults', 'btn-change', /case 'draw_defaults': return \{ icon: 'btn-change', title: strings\.drawDefaultsTitle,/],
 	["selectAppearanceSection('making')", 'settingsBatchRetryLabel', 'set-batch-retry', /\? \{ icon: 'set-batch-retry', title: strings\.settingsCategoryMaking,/],
 	["onSelectSettingsTab('demo')", 'modeDemo', 'set-demo', /case 'demo': return \{ icon: 'set-demo', title: strings\.modeDemo,/],
 	["onSelectSettingsTab('image')", 'imageTab', 'tab-image', /case 'image': return \{ icon: 'tab-image', title: strings\.imageTab,/],
-	["onSelectSettingsTab('chatgpt')", 'chatgptPlanLabel', 'set-chatgpt', /case 'chatgpt': return \{ icon: 'set-chatgpt', title: strings\.chatgptPlanLabel,/],
+	["onSelectSettingsTab('chatgpt')", 'settingsNavChatgpt', 'set-chatgpt', /case 'chatgpt': return \{ icon: 'set-chatgpt', title: strings\.chatgptPlanLabel,/],
 	["selectExportSection('files')", 'settingsTabFileSaving', 'set-file-save', /: \{ icon: 'set-file-save', title: strings\.settingsTabFileSaving,/],
 	["selectExportSection('clipboard')", 'settingsTabClipboard', 'set-clipboard', /\? \{ icon: 'set-clipboard', title: strings\.settingsTabClipboard,/],
 	["onSelectSettingsTab('models')", 'settingsTabModels', 'drawing-model', /case 'models': return \{ icon: 'drawing-model', title: strings\.settingsTabModels,/],
@@ -72,6 +74,30 @@ test('the page heading draws the 22 x 22 heading shape, one to one at 22px, and 
 	// Only a name in both tables can be a heading.
 	assert.match(ICON, /\| \{ name: InkuIconName & InkuHeadingIconName; dim\?: boolean; heading: true \}/);
 	assert.match(MODAL, /\{ icon: InkuIconName & InkuHeadingIconName; title: string; hint: string \}/);
+});
+
+test('two tabs take a shorter nav word, and their page title keeps its own key', () => {
+	// "描くときのデフォルト" and "ChatGPT でサインイン" wrapped to two lines beside the icon in the
+	// 173px tab (5173, Build 1580); the author shortened the nav words only (2026-12-06).
+	const nav = MODAL.slice(MODAL.indexOf('<nav class="settings-category-nav"'), MODAL.indexOf('</nav>'));
+	assert.equal(ja.settingsNavDrawDefaults, '描画デフォルト');
+	assert.equal(ja.settingsNavChatgpt, 'ChatGPT');
+	// English fits on one line, so its nav words are the titles' words.
+	assert.equal(en.settingsNavDrawDefaults, en.drawDefaultsTitle);
+	assert.equal(en.settingsNavChatgpt, en.chatgptPlanLabel);
+	// The titles themselves are unchanged.
+	assert.equal(ja.drawDefaultsTitle, '描くときのデフォルト');
+	assert.equal(ja.chatgptPlanLabel, 'ChatGPT でサインイン');
+	assert.doesNotMatch(nav, /t\(\)\.(?:drawDefaultsTitle|chatgptPlanLabel)\b/);
+	assert.match(MODAL, /case 'draw_defaults': return \{ icon: 'btn-change', title: strings\.drawDefaultsTitle,/);
+	assert.match(MODAL, /case 'chatgpt': return \{ icon: 'set-chatgpt', title: strings\.chatgptPlanLabel,/);
+});
+
+test('the nav tabs lift their icon by 0.09em of the word, and nothing else in the dialog is lifted', () => {
+	// `top`, because snapToDevicePixel owns the svg's translate (as PaintButton does).
+	assert.match(CSS, /\.settings-feature-root \.settings-category button\.has-icon \.inku-icon \{ position: relative; top: -0\.09em; \}/);
+	assert.equal((CSS.match(/\.inku-icon/g) ?? []).length, 1);
+	assert.doesNotMatch(ICON, /\btop:|translate:/);
 });
 
 // The five common buttons by the i18n key of their word (the author's answer, 2026-12-06):

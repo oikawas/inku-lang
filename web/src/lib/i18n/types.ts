@@ -1280,6 +1280,9 @@ export interface LangPack {
 	settingsCategoryMaking: string;
 	settingsCategoryAdministration: string;
 	settingsCategoryExtensions: string;
+	/** The left nav's words for two tabs whose page title is longer (the author, 2026-12-06). */
+	settingsNavDrawDefaults: string;
+	settingsNavChatgpt: string;
 	settingsCardSeal: string;
 	settingsMascotIncu: string;
 	settingsMascotYuragi: string;

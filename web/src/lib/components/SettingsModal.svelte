@@ -303,7 +303,7 @@
 				</section>
 				<section class="settings-category">
 					<div class="settings-category-label">{t().settingsCategoryMaking}</div>
-					<button aria-current={settingsTab === 'draw_defaults' ? 'page' : undefined} class:active={settingsTab === 'draw_defaults'} class="has-icon" onclick={() => onSelectSettingsTab('draw_defaults')}><InkuIcon name="btn-change" />{t().drawDefaultsTitle}</button>
+					<button aria-current={settingsTab === 'draw_defaults' ? 'page' : undefined} class:active={settingsTab === 'draw_defaults'} class="has-icon" onclick={() => onSelectSettingsTab('draw_defaults')}><InkuIcon name="btn-change" />{t().settingsNavDrawDefaults}</button>
 					<button aria-current={settingsTab === 'misc' && appearanceSection === 'making' ? 'page' : undefined} class:active={settingsTab === 'misc' && appearanceSection === 'making'} class="has-icon" onclick={() => selectAppearanceSection('making')}><InkuIcon name="set-batch-retry" />{t().settingsBatchRetryLabel}</button>
 					<button aria-current={settingsTab === 'demo' ? 'page' : undefined} class:active={settingsTab === 'demo'} class="has-icon" onclick={() => onSelectSettingsTab('demo')}><InkuIcon name="set-demo" />{t().modeDemo}</button>
 				</section>
@@ -312,7 +312,7 @@
 				</section>
 				{#if reaches('chatgpt')}
 					<section class="settings-category untitled">
-						<button aria-current={settingsTab === 'chatgpt' ? 'page' : undefined} class:active={settingsTab === 'chatgpt'} class="has-icon" onclick={() => onSelectSettingsTab('chatgpt')}><InkuIcon name="set-chatgpt" />{t().chatgptPlanLabel}</button>
+						<button aria-current={settingsTab === 'chatgpt' ? 'page' : undefined} class:active={settingsTab === 'chatgpt'} class="has-icon" onclick={() => onSelectSettingsTab('chatgpt')}><InkuIcon name="set-chatgpt" />{t().settingsNavChatgpt}</button>
 					</section>
 				{/if}
 				<section class="settings-category">

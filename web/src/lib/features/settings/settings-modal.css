@@ -69,6 +69,12 @@
 	/* A tab carries its icon at the left of its word, as the lineage tab's buttons do (the author, 2026-12-06).
 	   The 16px icon is shorter than the 14px word's line (19.6px), so the 38px tab keeps its height. */
 	.settings-feature-root .settings-category button.has-icon { display: inline-flex; align-items: center; gap: 5px; }
+	/* The tab's icon sat 1.3 to 1.6px below the centre of its 14px word (measured on 5173, Build 1580):
+	   the centre of the 1.4 line sits below the centre of the letters. Lifted by 0.09em of the tab's own
+	   font size (1.26px at 14px), as the status line's icons are; snapToDevicePixel then puts it on the
+	   pixel grid. `top` rather than `translate`, because snapToDevicePixel owns the svg's translate
+	   (PaintButton does the same). The page title's and the buttons' icons are not lifted. */
+	.settings-feature-root .settings-category button.has-icon .inku-icon { position: relative; top: -0.09em; }
 	.settings-feature-root .settings-content { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 	.settings-feature-root .settings-page-heading { flex-shrink: 0; padding: 22px 24px 18px; border-bottom: 1px solid var(--border); }
 	/* The page title carries its tab's icon (the author, 2026-12-06): the designer's 22 x 22 heading

@@ -1495,6 +1495,8 @@ export const en: LangPack = {
 	settingsCategoryMaking: 'Making',
 	settingsCategoryAdministration: 'Connections and administration',
 	settingsCategoryExtensions: 'Extensions and details',
+	settingsNavDrawDefaults: 'Drawing defaults',
+	settingsNavChatgpt: 'Sign in with ChatGPT',
 	settingsCardSeal: "Print the inku seal",
 	settingsMascotIncu: 'Incu (cube)',
 	settingsMascotYuragi: 'Yuragi (crab)',

@@ -1493,6 +1493,8 @@ export const ja: LangPack = {
 	settingsCategoryMaking: '制作',
 	settingsCategoryAdministration: '接続と管理',
 	settingsCategoryExtensions: '拡張と詳細',
+	settingsNavDrawDefaults: '描画デフォルト',
+	settingsNavChatgpt: 'ChatGPT',
 	settingsCardSeal: "「inku」の刻印を入れる",
 	settingsMascotIncu: 'Incu（立方体）',
 	settingsMascotYuragi: 'Yuragi（蟹）',

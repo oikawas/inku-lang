@@ -91,7 +91,7 @@ final class SaijikiBundleTests: XCTestCase {
                 checked += 1
             }
         }
-        XCTAssertEqual(checked, 103)
+        XCTAssertEqual(checked, 106)
         let entries = try XCTUnwrap(asset["relations"] as? [[String: Any]])
         for entry in entries {
             let ja = try XCTUnwrap(entry["surface_ja"] as? String)

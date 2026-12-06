@@ -15,6 +15,14 @@
 </button>
 
 <style>
+	/* The words' line is 21px tall (line-height normal), and the centre of the
+	   letters sits about 1.3px above its middle, so a centred icon looked 1.3px low
+	   (measured on 5173, Build 1571, the author's 2026-12-06 icon pass). Lifted by
+	   0.05em (0.7px at 14px), which follows the button's font size; snapping to the
+	   pixel then makes it a whole 1px lift, 0.3px from the letters' centre (0.09em
+	   snapped to 2px and left it 0.7px high). `top` rather than `translate`,
+	   because snapToDevicePixel owns the svg's translate. */
+	.paint-btn :global(.inku-icon) { position: relative; top: -0.05em; }
 	.paint-btn {
 		padding: 9px;
 		font-size: var(--ui-font-size-14);

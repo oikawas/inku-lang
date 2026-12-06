@@ -2,7 +2,7 @@
   "schema": "inku.apple-ui-reference.v1",
   "version": "v2.15.496",
   "build": "1572",
-  "buildDate": "2026-12-06T09:21:02.669Z",
+  "buildDate": "2026-12-06T09:33:00.698Z",
   "versions": {
     "ddlSpec": "32",
     "ddlEngine": "80",
@@ -4527,25 +4527,25 @@
       "exampleEn": "Place a very large circle"
     },
     "kotei:削り跡": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M22 56 C56 26 95 76 158 38\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linecap=\"round\"/></svg>",
+      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><defs><clipPath id=\"scraped-clip\"><rect x=\"50\" y=\"20\" width=\"80\" height=\"52\" rx=\"2\"/></clipPath></defs><rect x=\"50\" y=\"20\" width=\"80\" height=\"52\" rx=\"2\" fill=\"#c9362d\"/><g clip-path=\"url(#scraped-clip)\"><g transform=\"rotate(-22 90 46)\"><g fill=\"#fffdf8\"><path d=\"M30 2 L130 2 L127 8 L32 8 Z\"/><path d=\"M52 13 L150 13 L147 18 L54 18 Z\"/><path d=\"M30 23 L120 23 L117 29 L32 29 Z\"/><path d=\"M66 34 L150 34 L147 39 L68 39 Z\"/><path d=\"M30 45 L136 45 L133 51 L32 51 Z\"/><path d=\"M42 56 L108 56 L105 61 L44 61 Z\"/><path d=\"M30 66 L150 66 L147 72 L32 72 Z\"/><path d=\"M80 77 L150 77 L147 82 L82 82 Z\"/></g><g fill=\"none\" stroke=\"#c9362d\" stroke-width=\"0.8\" stroke-linecap=\"round\" opacity=\"0.7\"><path d=\"M36 5.6 H54\"/><path d=\"M63 7.2 H73\"/><path d=\"M65 14.8 H88\"/><path d=\"M100 16.4 H114\"/><path d=\"M39 26.6 H67\"/><path d=\"M82 28.2 H100\"/><path d=\"M82 35.8 H102\"/><path d=\"M113 37.4 H126\"/><path d=\"M42 48.6 H67\"/><path d=\"M81 50.2 H98\"/><path d=\"M50 57.8 H80\"/><path d=\"M90 59.4 H102\"/><path d=\"M45 69.6 H67\"/><path d=\"M80 71.2 H96\"/><path d=\"M91 78.8 H118\"/><path d=\"M127 80.3 H138\"/></g></g></g></svg>",
       "effectJa": "その物を描いてから、ナイフで絵具を削り取った跡として描く。物の形の中に、削り残した筋と欠片が残る。",
       "effectEn": "Draws the thing, then scrapes its paint off with a knife; streaks and flakes of it are left inside its shape.",
-      "exampleJa": "削り跡を使う",
-      "exampleEn": "Use \"scraped\""
+      "exampleJa": "削り跡の赤い塗りの四角を置く",
+      "exampleEn": "Place a scraped red flat square"
     },
     "kotei:塗り残し": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M22 56 C56 26 95 76 158 38\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linecap=\"round\"/></svg>",
+      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M50 20 H130 V72 H50 Z M90 26 A20 20 0 1 0 90 66 A20 20 0 1 0 90 26 Z\" fill=\"#2c5fb8\" fill-rule=\"evenodd\"/><circle cx=\"90\" cy=\"46\" r=\"20\" fill=\"none\" stroke=\"#d7d1c4\" stroke-width=\"1.5\" stroke-dasharray=\"3 4\"/></svg>",
       "effectJa": "その物は描かない。物の形の中では、ほかの文の痕が欠けて地が見える。",
       "effectEn": "Does not draw the thing; inside its shape, the marks of other statements are left out and the ground shows.",
-      "exampleJa": "塗り残しを使う",
-      "exampleEn": "Use \"reserved\""
+      "exampleJa": "青い塗りの四角を置く。中心に塗り残しの円を置く。",
+      "exampleEn": "Place a blue flat square. Place a reserved circle at center."
     },
     "kotei:重ね描き": {
-      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M22 56 C56 26 95 76 158 38\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linecap=\"round\"/></svg>",
+      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M22 56 C56 26 95 76 158 38\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"2.6\" stroke-linecap=\"round\" opacity=\"0.42\"/><path d=\"M23.8 52.9 C58.4 23.6 96.1 72.4 159.8 34.9\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"2.6\" stroke-linecap=\"round\" opacity=\"0.42\"/><path d=\"M20.4 59.4 C53.8 30.1 94.2 78.8 156.4 41.4\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"2.6\" stroke-linecap=\"round\" opacity=\"0.42\"/></svg>",
       "effectJa": "同じ物を三度、少しずつずらして薄く描き重ねる。",
       "effectEn": "Draws the same thing three times, thinly, each shifted a little.",
-      "exampleJa": "重ね描きを使う",
-      "exampleEn": "Use \"restated\""
+      "exampleJa": "重ね描きの黒い線を引く",
+      "exampleEn": "Draw a restated black line"
     },
     "aida:沿う": {
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M24 56 C58 28 104 70 156 34\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linecap=\"round\"/><circle cx=\"62\" cy=\"45\" r=\"5\" fill=\"#c9362d\"/><circle cx=\"94\" cy=\"51\" r=\"5\" fill=\"#c9362d\"/><circle cx=\"126\" cy=\"43\" r=\"5\" fill=\"#c9362d\"/></svg>",
@@ -4626,13 +4626,13 @@
     }
   },
   "source": {
-    "commit": "bf5e3290589f4cbac2c92588777907282454d1c6",
+    "commit": "744730058e47e0e115385299b36ae905a8bd8030",
     "files": {
       "web/src/lib/plugins/system/canvas-aspect/index.ts": "2c1057c9353f9e7b349f66d4277f22544d05386a8e363fab5a0e0026218ee722",
       "web/src/routes/+page.svelte": "b4fb0dceccf93510da7f38f50465cc57467296e5351e114631f9b01d401c6418",
       "web/src/lib/saijiki-surface.ts": "b6c2f8b1cec882c8dba65c279dbd8e868de46a18a98fd4b5563c4918d2ab95df",
       "web/src/lib/instructionLang.ts": "871891775120d2dbddabb516c2a18765e7ff5c44612a6d2fca3473fa3f3e46cb",
-      "core/crates/inku-app-logic/data/saijiki-previews.generated.json": "3d1b2d350f97e63df35ae618f6830ad95816fafbe000d66b17289e231af5dccb",
+      "core/crates/inku-app-logic/data/saijiki-previews.generated.json": "58ee0493f947944183d3965fb5a4d2128617e6b56315cd4238552fe4c3368bac",
       "web/src/lib/features/composition-record/figures.ts": "e15595d28b095c0d655bdad44e64fabb7766a2b7be9961d10f2526a3a40891d0",
       "web/APP_VERSION": "43b75dd697d5dda0d2a8bedc1b20ae6e5d4a489a39e24f8650277c668069551a",
       "web/BUILD_NUMBER": "233e6dffe4458e3f1205fa3ea25375d3ebf1096bb2db283a37adc51673d1403d",

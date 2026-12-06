@@ -20,10 +20,13 @@ use crate::types::{Instruction, Point, Process, Seed};
 pub(crate) const TAKES: u16 = crate::types::RESTATED_TAKES;
 /// The opacity of each take; three takes over each other come near one full mark.
 pub(crate) const TAKE_OPACITY: f64 = 0.42;
-/// How far, in canvas units, a later take lies beside the first.
-const TAKE_OFFSET_UNITS: f64 = 0.0045;
-/// The same offset as a share of the mark's shorter side, for large marks.
-const TAKE_OFFSET_OF_SIZE: f64 = 0.03;
+/// The least distance, in canvas units, a later take lies beside the first.
+const TAKE_OFFSET_UNITS: f64 = 0.006;
+/// The distance as a share of the mark's shorter side, for larger marks.
+const TAKE_OFFSET_OF_SIZE: f64 = 0.20;
+/// The most distance as a share of the mark's shorter side, so a small mark
+/// is not pulled apart by the floor.
+const TAKE_OFFSET_CEILING_OF_SIZE: f64 = 0.25;
 /// A scraped mark whose paint and residue keep less than this share of its box
 /// reads as gone, not scraped.
 const RESIDUE_SHARE_FLOOR: f64 = 0.05;
@@ -80,9 +83,16 @@ pub(crate) fn take_offset(take: u16, seed: Seed, unit: f64, size: f64) -> Point 
     }
     let angle = hash01(0, seed, "process-take-direction") * 2.0 * PI
         + if take.is_multiple_of(2) { PI } else { 0.0 };
-    let distance =
-        (unit * TAKE_OFFSET_UNITS).max(size * TAKE_OFFSET_OF_SIZE) * f64::from(take.div_ceil(2));
+    let distance = take_distance(unit, size) * f64::from(take.div_ceil(2));
     Point::new(angle.dcos() * distance, angle.dsin() * distance)
+}
+
+/// The distance between the first take and the next: a fifth of the mark's
+/// shorter side, at least 0.006 canvas units, and never more than a quarter of
+/// the shorter side.
+fn take_distance(unit: f64, size: f64) -> f64 {
+    (size * TAKE_OFFSET_CEILING_OF_SIZE)
+        .min((unit * TAKE_OFFSET_UNITS).max(size * TAKE_OFFSET_OF_SIZE))
 }
 
 /// The box of a line or a free line, in pixels, from its ends; a free line's
@@ -908,6 +918,31 @@ pub(crate) fn probe_mark(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_take_lies_a_fifth_of_the_shorter_side_away_between_a_floor_and_a_ceiling() {
+        let unit = 1000.0;
+        // The floor (6 px on 1000) wins over a fifth of a 25 px side, and
+        // stays under a quarter of it.
+        assert!((take_distance(unit, 25.0) - 6.0).abs() < 1e-9);
+        // A fifth of the shorter side wins on a larger mark.
+        assert!((take_distance(unit, 50.0) - 10.0).abs() < 1e-9);
+        assert!((take_distance(unit, 400.0) - 80.0).abs() < 1e-9);
+        // A quarter of the shorter side caps the floor on a small mark.
+        assert!((take_distance(unit, 20.0) - 5.0).abs() < 1e-9);
+        assert!(take_distance(unit, 0.0).abs() < 1e-12);
+        // The second take lies on the other side at the same distance; a
+        // further take would lie twice as far.
+        for seed in 0..8 {
+            let first = take_offset(1, seed, unit, 50.0);
+            let second = take_offset(2, seed, unit, 50.0);
+            let third = take_offset(3, seed, unit, 50.0);
+            assert!((first.x.dhypot(first.y) - 10.0).abs() < 1e-9);
+            assert!((second.x + first.x).abs() < 1e-9 && (second.y + first.y).abs() < 1e-9);
+            assert!((third.x.dhypot(third.y) - 20.0).abs() < 1e-9);
+        }
+        assert_eq!(take_offset(0, 3, unit, 50.0), Point::new(0.0, 0.0));
+    }
 
     #[test]
     fn a_scraping_is_small_below_five_per_cent_of_the_box() {

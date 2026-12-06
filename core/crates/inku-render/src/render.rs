@@ -913,31 +913,41 @@ fn default_clip_policy() -> CompatFillClipPolicy {
     }
 }
 
-/// The most a Compat export may add to the SVG of one scraped instruction.
-const SCRAPE_GROWTH_LIMIT: i64 = 512 * 1024;
+/// The most a Compat export may add to the SVG of one instruction's cuts: of
+/// its scraping, and apart from it, of the reserves over it.
+const CUT_GROWTH_LIMIT: i64 = 512 * 1024;
 
-/// What the Compat cuts of one instruction's scraped marks have left to spend:
-/// the limits of the cut and the bytes they may still add.
-struct ScrapeBudget {
+/// What the Compat cuts of one instruction's marks have left to spend, of its
+/// scraping or of the reserves over it: the limits of the cut and the bytes
+/// they may still add.
+struct CutBudget {
     limits: ClipLimits,
     growth: i64,
 }
 
-/// Cut a scraped mark with the bands of `cutter` if what is left of the budget
-/// pays for it, and charge it. A cut that is refused (its estimate is over the
-/// budget, it is not supported, or it would add too many bytes) charges
+impl CutBudget {
+    fn new(limits: ClipLimits) -> Self {
+        Self { limits, growth: 0 }
+    }
+}
+
+/// Cut a mark with `cutter` if what is left of the budget pays for it, and
+/// charge it. A cut that is refused (its estimate is over the budget, it is
+/// not supported, or it would add too many bytes) charges nothing and numbers
 /// nothing. `drawn_len` is the size the mark had before any cut.
 #[allow(clippy::too_many_arguments)]
-fn try_scrape_cut(
+fn try_cut(
     element: &Element,
     cutter: &Cutter,
     definitions: &[&Element],
     id_prefix: &str,
+    serial: &mut usize,
     tolerance: f64,
     drawn_len: usize,
-    budget: &mut ScrapeBudget,
-) -> Result<Element, crate::types::ScrapeKeptReason> {
+    budget: &mut CutBudget,
+) -> Result<Element, crate::types::CutKeptReason> {
     let mut trial = budget.limits;
+    let mut trial_serial = *serial;
     let cut = cut_element_refs(
         element,
         cutter,
@@ -948,18 +958,55 @@ fn try_scrape_cut(
             limits: trial,
         },
         &mut trial,
+        &mut trial_serial,
     )
-    .map_err(|error| scrape_kept_reason(&error))?;
+    .map_err(|error| cut_kept_reason(&error))?;
     let growth = cut.unescaped_len() as i64 - drawn_len as i64;
-    if budget.growth + growth > SCRAPE_GROWTH_LIMIT {
-        return Err(crate::types::ScrapeKeptReason::Bytes);
+    if budget.growth + growth > CUT_GROWTH_LIMIT {
+        return Err(crate::types::CutKeptReason::Bytes);
     }
     budget.limits = trial;
     budget.growth += growth;
+    *serial = trial_serial;
     Ok(cut)
 }
 
-/// The plain shape of a mark in pixels, the second tier of a Compat scraping:
+/// What the plain shape of a mark is drawn from when the reserves cannot be
+/// cut out of the mark as drawn, and the bands of its scraping, which cut its
+/// plain shape too.
+struct PlainSource<'a> {
+    geometry: MarkGeometry,
+    instruction: &'a Instruction,
+    context: MarkContext<'a>,
+    bands: Option<Cutter>,
+}
+
+/// The second tier of a Compat cut (of a scraping or of the reserves): the
+/// mark's plain shape as one path in its colour, with the opacity of `drawn`,
+/// the mark as it was drawn. No grain and no bleed.
+fn plain_mark(
+    geometry: MarkGeometry,
+    instruction: &Instruction,
+    context: MarkContext<'_>,
+    drawn: &Element,
+) -> Option<Element> {
+    let outline = plain_outline(geometry, instruction, context)?;
+    let colour = crate::palette::resolve_color(
+        instruction.color,
+        instruction.color_hint.as_deref(),
+        context.color_map,
+        context.work_assignment,
+    );
+    let mut plain = Element::new("path")
+        .attr("d", crate::svg::closed_polyline_path(&outline))
+        .attr("fill", colour);
+    if let Some(opacity) = drawn.attribute("opacity") {
+        plain.set_attr("opacity", opacity);
+    }
+    Some(plain)
+}
+
+/// The plain shape of a mark in pixels, for the second tier of a Compat cut:
 /// the outline its surface fills, or for a line the centreline made as thick as
 /// the line.
 fn plain_outline(
@@ -1002,8 +1049,8 @@ fn plain_outline(
 }
 
 /// Which limit a failed Compat cut ran into.
-fn scrape_kept_reason(error: &ClipError) -> crate::types::ScrapeKeptReason {
-    use crate::types::ScrapeKeptReason::{Nodes, Unsupported, Vertices, Work};
+fn cut_kept_reason(error: &ClipError) -> crate::types::CutKeptReason {
+    use crate::types::CutKeptReason::{Nodes, Unsupported, Vertices, Work};
     match error {
         ClipError::LimitExceeded(name) => match *name {
             "nodes" | "tree depth" => Nodes,
@@ -1598,7 +1645,7 @@ fn render_attempt(
     let mut scrape_warned = BTreeSet::new();
     // What a Compat cut of the scraped marks of one instruction has spent: one
     // budget for all of its marks, its copies and its takes.
-    let mut scrape_budgets: std::collections::BTreeMap<usize, ScrapeBudget> =
+    let mut scrape_budgets: std::collections::BTreeMap<usize, CutBudget> =
         std::collections::BTreeMap::new();
     let mut scrape_kept_warned = BTreeSet::new();
     let mut covers_warned = BTreeSet::new();
@@ -1612,8 +1659,14 @@ fn render_attempt(
     } else {
         None
     };
-    let mut reserve_failures: std::collections::BTreeMap<usize, inku_score::ScoreExecutionReason> =
+    // What the Compat cuts of the reserves out of one instruction's marks have
+    // spent: one budget for all of its marks, its copies and its takes, apart
+    // from the budget of its scraping.
+    let mut reserve_budgets: std::collections::BTreeMap<usize, CutBudget> =
         std::collections::BTreeMap::new();
+    let mut reserve_kept_warned = BTreeSet::new();
+    // A mark had the reserves cut out of its plain shape (tier 2).
+    let mut reserve_plain_used = false;
     for (performed_index, (instruction, performed)) in ordered {
         let visible =
             instruction_limit.is_none_or(|limit| performed.original_instruction_index < limit);
@@ -1641,6 +1694,10 @@ fn render_attempt(
         if structured {
             instruction_group.set_attr("id", instruction_id(instruction, instruction_index));
         }
+        // For each child of the group in a Compat export with reserves, what
+        // its plain shape is drawn from (a mark), or nothing (a pair's fill or
+        // an object's body).
+        let mut plain_sources: Vec<Option<PlainSource<'_>>> = Vec::new();
         // The box the instruction's marks fill, for the reserves' mask.
         let mut group_box: Option<(f64, f64, f64, f64)> = None;
         let mut group_unknown = false;
@@ -1705,6 +1762,9 @@ fn render_attempt(
                 group_unknown = true;
                 if structured || has_fill_scopes || display_group {
                     instruction_group.push(fill);
+                    if reserve_cutter.is_some() {
+                        plain_sources.push(None);
+                    }
                 } else if visible {
                     content.push(fill);
                 }
@@ -1744,6 +1804,9 @@ fn render_attempt(
                 group_unknown = true;
                 if structured || has_fill_scopes || display_group {
                     instruction_group.push(body);
+                    if reserve_cutter.is_some() {
+                        plain_sources.push(None);
+                    }
                 } else if visible {
                     content.push(body);
                 }
@@ -1901,6 +1964,9 @@ fn render_attempt(
             } else {
                 None
             };
+            // The bands that cut this mark in a Compat export, which also cut
+            // its plain shape if the reserves need it.
+            let mut scrape_cutter: Option<Cutter> = None;
             if process == Some(Process::Scraped)
                 && let Some(bbox) = mark_box
             {
@@ -1915,10 +1981,7 @@ fn render_attempt(
                         let cutter = Cutter::new(outlines);
                         let budget = scrape_budgets
                             .entry(performed.original_instruction_index)
-                            .or_insert(ScrapeBudget {
-                                limits: cut_policy.limits,
-                                growth: 0,
-                            });
+                            .or_insert_with(|| CutBudget::new(cut_policy.limits));
                         let before = budget.limits;
                         let definitions = material_definitions
                             .iter()
@@ -1926,11 +1989,12 @@ fn render_attempt(
                             .collect::<Vec<_>>();
                         // Tier 1: the mark as drawn.
                         let mut tier = 1_u8;
-                        let mut result = try_scrape_cut(
+                        let mut result = try_cut(
                             &mark,
                             &cutter,
                             &definitions,
                             &id,
+                            &mut 0,
                             cut_policy.tolerance_pixels,
                             mark.unescaped_len(),
                             budget,
@@ -1938,36 +2002,23 @@ fn render_attempt(
                         // Tier 2: its plain outline, in its colour.
                         if result.is_err() {
                             tier = 2;
-                            let outline = plain_outline(geometry, single, context);
-                            result = match outline {
-                                Some(outline) => {
-                                    let colour = crate::palette::resolve_color(
-                                        single.color,
-                                        single.color_hint.as_deref(),
-                                        &request.options.resolved_color_map,
-                                        &assignment,
-                                    );
-                                    let mut plain = Element::new("path")
-                                        .attr("d", crate::svg::closed_polyline_path(&outline))
-                                        .attr("fill", colour);
-                                    if let Some(opacity) = mark.attribute("opacity") {
-                                        plain.set_attr("opacity", opacity);
-                                    }
-                                    try_scrape_cut(
-                                        &plain,
-                                        &cutter,
-                                        &definitions,
-                                        &format!("{id}-plain"),
-                                        cut_policy.tolerance_pixels,
-                                        mark.unescaped_len(),
-                                        budget,
-                                    )
-                                }
-                                None => Err(crate::types::ScrapeKeptReason::Unsupported),
+                            result = match plain_mark(geometry, single, context, &mark) {
+                                Some(plain) => try_cut(
+                                    &plain,
+                                    &cutter,
+                                    &definitions,
+                                    &format!("{id}-plain"),
+                                    &mut 0,
+                                    cut_policy.tolerance_pixels,
+                                    mark.unescaped_len(),
+                                    budget,
+                                ),
+                                None => Err(crate::types::CutKeptReason::Unsupported),
                             };
                         }
                         drop(definitions);
                         process::probe_mark(
+                            "scrape",
                             performed.original_instruction_index,
                             mark_index,
                             bands,
@@ -1981,6 +2032,7 @@ fn render_attempt(
                             Ok(cut) => {
                                 allowance.spend(std::iter::once(&cut))?;
                                 mark = cut;
+                                scrape_cutter = Some(cutter);
                             }
                             Err(reason) => {
                                 // Tier 3: drawn whole, once said.
@@ -2027,11 +2079,18 @@ fn render_attempt(
                     mark.set_attr("id", mark_id(single, instruction_index, mark_index));
                 }
                 instruction_group.push(mark);
+                if reserve_cutter.is_some() {
+                    plain_sources.push(Some(PlainSource {
+                        geometry,
+                        instruction: single,
+                        context,
+                        bands: scrape_cutter,
+                    }));
+                }
             } else if visible {
                 content.push(mark);
             }
         }
-        let mut omitted_group = false;
         // The reserves' mask goes on this instruction's group, and only where
         // the group's box meets the reserves' box.
         if let Some(union) = &reserve
@@ -2050,48 +2109,118 @@ fn render_attempt(
             }
             reserve_used = true;
             if let Some(cutter) = &reserve_cutter {
-                // A Compat export has no mask: the paint of the group is cut
-                // away where the reserves lie. A group that cannot be cut is
-                // left out, as a fill's clip that runs out of limits leaves out
-                // its marks, because drawn whole it would not read as reserved.
+                // A Compat export has no mask: the reserves are cut out of the
+                // paint of each mark of the group, in three tiers within one
+                // budget for the instruction. Nothing is left out.
                 if visible {
                     let id = format!("process-reserve-{instruction_index}");
-                    let mut limits = cut_policy.limits;
-                    match cut_element_refs(
-                        &instruction_group,
-                        cutter,
-                        material_definitions
+                    let original = performed.original_instruction_index;
+                    let budget = reserve_budgets
+                        .entry(original)
+                        .or_insert_with(|| CutBudget::new(cut_policy.limits));
+                    // The paint servers the cuts write are numbered through the
+                    // group, as one cut of the whole group numbers them.
+                    let mut serial = 0_usize;
+                    let shell = std::mem::replace(&mut instruction_group, Element::new("g"));
+                    let attributes = shell.attributes().to_vec();
+                    let children = shell.into_children();
+                    let mut cut_children = Vec::with_capacity(children.len());
+                    // Each element child was recorded with its source.
+                    let mut sources = plain_sources.drain(..);
+                    for child in children {
+                        let crate::svg::Node::Element(child) = child else {
+                            cut_children.push(child);
+                            continue;
+                        };
+                        let source = sources.next().flatten();
+                        let definitions = material_definitions
                             .iter()
-                            .chain(surface_definitions.iter()),
-                        ClipOptions {
-                            tolerance: cut_policy.tolerance_pixels,
-                            id_prefix: &id,
-                            limits: cut_policy.limits,
-                        },
-                        &mut limits,
-                    ) {
-                        Ok(cut) => {
-                            allowance.spend(std::iter::once(&cut))?;
-                            instruction_group = cut;
-                        }
-                        Err(error) => {
-                            #[cfg(feature = "compat-probe")]
-                            eprintln!(
-                                "reserve cut refused: instruction {} ({} bytes): {error}",
-                                performed.original_instruction_index,
-                                instruction_group.unescaped_len()
+                            .chain(surface_definitions.iter())
+                            .collect::<Vec<_>>();
+                        let before = budget.limits;
+                        // Tier 1: the mark as drawn.
+                        let mut tier = 1_u8;
+                        let mut result = try_cut(
+                            &child,
+                            cutter,
+                            &definitions,
+                            &id,
+                            &mut serial,
+                            cut_policy.tolerance_pixels,
+                            child.unescaped_len(),
+                            budget,
+                        );
+                        // Tier 2: its plain outline in its colour, with its
+                        // scraping's bands if it was scraped.
+                        if result.is_err()
+                            && let Some(source) = &source
+                            && let Some(mut plain) = plain_mark(
+                                source.geometry,
+                                source.instruction,
+                                source.context,
+                                &child,
+                            )
+                        {
+                            tier = 2;
+                            if let Some(mark_id) = child.attribute("id") {
+                                plain.set_attr("id", mark_id);
+                            }
+                            let joined;
+                            let plain_cutter = match &source.bands {
+                                Some(bands) => {
+                                    joined = cutter.joined(bands);
+                                    &joined
+                                }
+                                None => cutter,
+                            };
+                            result = try_cut(
+                                &plain,
+                                plain_cutter,
+                                &definitions,
+                                &format!("{id}-plain"),
+                                &mut serial,
+                                cut_policy.tolerance_pixels,
+                                child.unescaped_len(),
+                                budget,
                             );
-                            omitted_group = true;
-                            reserve_failures
-                                .entry(performed.original_instruction_index)
-                                .or_insert(match error {
-                                    ClipError::LimitExceeded(_) => {
-                                        inku_score::ScoreExecutionReason::FillClipLimitExceeded
-                                    }
-                                    _ => inku_score::ScoreExecutionReason::FillClipUnsupported,
-                                });
+                        }
+                        drop(definitions);
+                        process::probe_mark(
+                            "reserve",
+                            original,
+                            cut_children.len(),
+                            process::CompatBands { met: 0, allowed: 0 },
+                            tier,
+                            before,
+                            budget.limits,
+                            result.as_ref().ok().map(Element::unescaped_len),
+                            child.unescaped_len(),
+                        );
+                        match result {
+                            Ok(cut) => {
+                                allowance.spend(std::iter::once(&cut))?;
+                                reserve_plain_used |= tier == 2;
+                                cut_children.push(crate::svg::Node::Element(cut));
+                            }
+                            Err(reason) => {
+                                // Tier 3: drawn without the hole, once said.
+                                if reserve_kept_warned.insert(original) {
+                                    process_warnings.push(
+                                        crate::types::RenderWarning::ProcessReserveKept {
+                                            instruction_index: original,
+                                            reason,
+                                        },
+                                    );
+                                }
+                                cut_children.push(crate::svg::Node::Element(child));
+                            }
                         }
                     }
+                    let mut group = Element::new("g");
+                    for (key, value) in attributes {
+                        group.set_attr(key, value);
+                    }
+                    instruction_group = group.with_children(cut_children);
                 }
             } else {
                 instruction_group.set_attr("mask", format!("url(#{RESERVE_MASK_ID})"));
@@ -2112,9 +2241,7 @@ fn render_attempt(
         {
             instruction_group.set_attr("filter", format!("url(#{filter_id})"));
         }
-        if omitted_group {
-            // Left out: nothing of this instruction is drawn.
-        } else if has_fill_scopes {
+        if has_fill_scopes {
             fill_forest.push(
                 instruction_group,
                 performed_index,
@@ -2175,22 +2302,6 @@ fn render_attempt(
                     .retain(|index| omitted.binary_search(index).is_err());
             }
         }
-    }
-    if !reserve_failures.is_empty()
-        && let Some(execution) = &mut performance.execution
-    {
-        execution
-            .rendered_instruction_indices
-            .retain(|index| !reserve_failures.contains_key(index));
-        execution.diagnostics.extend(reserve_failures.iter().map(
-            |(&instruction_index, &reason)| inku_score::ScoreExecutionDiagnostic {
-                instruction_index,
-                anchor_index: None,
-                dependency_instruction_index: None,
-                reason,
-                disposition: inku_score::ScoreExecutionDisposition::Omitted,
-            },
-        ));
     }
     let is_print = ground
         .as_ref()
@@ -2322,6 +2433,8 @@ fn render_attempt(
     }
     // `request.score` is not changed while drawing, so it is read in place.
     let mut metadata = build_render_metadata(&request.score, profile);
+    // A mark drawn in its plain shape to cut the reserves out lost its grain.
+    metadata.texture_degraded |= reserve_plain_used;
     metadata.render_warnings = invalid_colors
         .into_iter()
         .map(|name| crate::types::RenderWarning::InvalidColor { name })

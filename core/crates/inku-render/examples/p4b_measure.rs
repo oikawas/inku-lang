@@ -73,7 +73,7 @@ fn main() {
             .iter()
             .map(|m| {
                 serde_json::json!({
-                    "instruction": m.instruction, "mark": m.mark, "tier": m.tier,
+                    "cut": m.cut, "instruction": m.instruction, "mark": m.mark, "tier": m.tier,
                     "bands_met": m.bands_met, "bands_allowed": m.bands_allowed,
                     "work_used": m.work_used, "vertices_used": m.vertices_used,
                     "bytes_before": m.bytes_before, "bytes_after": m.bytes_after,

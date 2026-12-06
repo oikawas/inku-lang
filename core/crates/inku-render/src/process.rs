@@ -779,10 +779,14 @@ impl ReserveUnion {
 pub mod probe {
     use std::cell::{Cell, RefCell};
 
-    /// One scraped mark's cut.
+    /// One mark's cut: of its scraping, or of the reserves over it.
     #[derive(Clone, Debug)]
     pub struct MarkRecord {
+        /// `scrape` or `reserve`.
+        pub cut: &'static str,
         pub instruction: usize,
+        /// The mark's number in its instruction (a scraping), or its child's
+        /// number in its instruction group (the reserves).
         pub mark: usize,
         /// 1 the mark as drawn, 2 its plain outline, 3 not cut (a failure).
         pub tier: u8,
@@ -829,6 +833,7 @@ pub(crate) fn probe_passthrough() -> bool {
 #[cfg(feature = "compat-probe")]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn probe_mark(
+    cut: &'static str,
     instruction: usize,
     mark: usize,
     bands: CompatBands,
@@ -840,6 +845,7 @@ pub(crate) fn probe_mark(
 ) {
     probe::MARKS.with(|cell| {
         cell.borrow_mut().push(probe::MarkRecord {
+            cut,
             instruction,
             mark,
             tier: if bytes_after.is_some() { tier } else { 3 },
@@ -856,6 +862,7 @@ pub(crate) fn probe_mark(
 #[inline(always)]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn probe_mark(
+    _cut: &'static str,
     _instruction: usize,
     _mark: usize,
     _bands: CompatBands,

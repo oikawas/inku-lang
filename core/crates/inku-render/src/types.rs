@@ -165,14 +165,23 @@ pub enum RenderWarning {
     /// mark was drawn whole.
     ProcessScrapeKept {
         instruction_index: usize,
-        reason: ScrapeKeptReason,
+        reason: CutKeptReason,
+    },
+    /// A Compat export could not cut the reserves out of a mark of this
+    /// instruction within its limits, even in its plain shape, so the mark was
+    /// drawn without the hole. Once for each instruction.
+    ProcessReserveKept {
+        instruction_index: usize,
+        reason: CutKeptReason,
     },
 }
 
-/// Which limit kept a scraped mark whole in a Compat export.
+/// Which limit kept a mark whole in a Compat export: uncut by its scraping
+/// ([`RenderWarning::ProcessScrapeKept`]) or by the reserves over it
+/// ([`RenderWarning::ProcessReserveKept`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum ScrapeKeptReason {
+pub enum CutKeptReason {
     /// The work of cutting (edge pairs, scans, curves and dashes).
     Work,
     /// The points of the paint or of its cut.

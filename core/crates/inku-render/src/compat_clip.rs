@@ -201,6 +201,18 @@ impl Cutter {
         Self { pieces }
     }
 
+    /// The outlines of both cutters: what either of them cuts away.
+    pub(crate) fn joined(&self, other: &Self) -> Self {
+        Self {
+            pieces: self
+                .pieces
+                .iter()
+                .chain(other.pieces.iter())
+                .cloned()
+                .collect(),
+        }
+    }
+
     /// The outlines whose boxes meet the box `[x0, y0, x1, y1]`.
     fn meeting(&self, bounds: [f64; 4]) -> Vec<&[Point]> {
         self.pieces
@@ -255,12 +267,16 @@ pub(crate) fn clip_element_refs<'a>(
 /// Cut the paint of an element away inside the outlines of a [`Cutter`],
 /// keeping what lies outside them. `limits` is one budget that several calls
 /// share; it is left at what the call did not use, also when the call fails.
+/// `serial` numbers the paint servers the cut writes under `id_prefix`, so
+/// several elements cut one after another under one prefix write each id once;
+/// it is left at the next number, also when the call fails.
 pub(crate) fn cut_element_refs<'a>(
     element: &'a Element,
     cutter: &'a Cutter,
     definitions: impl Iterator<Item = &'a Element>,
     options: ClipOptions<'a>,
     limits: &mut ClipLimits,
+    serial: &mut usize,
 ) -> Result<Element, ClipError> {
     if !options.tolerance.is_finite() || options.tolerance <= 0.0 || options.id_prefix.is_empty() {
         return Err(invalid("clip options"));
@@ -270,10 +286,11 @@ pub(crate) fn cut_element_refs<'a>(
         definitions: BTreeMap::new(),
         options,
         remaining: *limits,
-        serial: 0,
+        serial: *serial,
     };
     let result = context.run(element, definitions);
     *limits = context.remaining;
+    *serial = context.serial;
     result
 }
 

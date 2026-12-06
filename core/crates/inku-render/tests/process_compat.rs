@@ -1,12 +1,12 @@
 //! The making processes in the Compat export (相の筆 P4b): a reserve (塗り残し)
-//! cuts the paint of the marks it meets away, a scraped mark (削り跡) is cut by
-//! coarse bands in three tiers, and a restated mark is drawn in its takes.
+//! cuts the paint of the marks it meets away, and a scraped mark (削り跡) is cut
+//! by coarse bands, each in three tiers; a restated mark is drawn in its takes.
 //! Compat writes no mask and no filter.
 
 use inku_render::compat_clip::ClipLimits;
 use inku_render::render::{CompatFillClipPolicy, render, render_with_resources};
 use inku_render::types::{
-    CanvasSize, RenderOptions, RenderRequest, RenderWarning, Score, ScrapeKeptReason, SvgProfile,
+    CanvasSize, CutKeptReason, RenderOptions, RenderRequest, RenderWarning, Score, SvgProfile,
 };
 use inku_score::{HardResourcePolicy, OperationalResourceBudget, ResourceBudget, ResourceDemand};
 use kurbo::{BezPath, Shape};
@@ -223,14 +223,116 @@ fn a_reserve_cuts_the_paint_inside_its_shape_and_nothing_outside_it() {
     );
 }
 
+fn kept_warnings(out: &inku_render::types::RenderOutput) -> Vec<&RenderWarning> {
+    out.metadata
+        .render_warnings
+        .iter()
+        .filter(|w| matches!(w, RenderWarning::ProcessReserveKept { .. }))
+        .collect()
+}
+
+/// Nothing of a work is left out by the reserves' cut.
+fn nothing_omitted(out: &inku_render::types::RenderOutput) {
+    if let Some(execution) = &out.metadata.execution {
+        assert!(
+            execution.diagnostics.iter().all(|d| !matches!(
+                d.reason,
+                inku_score::ScoreExecutionReason::FillClipLimitExceeded
+                    | inku_score::ScoreExecutionReason::FillClipUnsupported
+            )),
+            "{:?}",
+            execution.diagnostics
+        );
+    }
+}
+
+/// A plain blue circle (no medium) under the reserve.
+fn plain_circle() -> Value {
+    json!({"primitive": "circle", "center": [0.5, 0.5], "radius": 0.1,
+           "filled": true, "color": "blue"})
+}
+
 #[test]
-fn a_reserve_that_cannot_be_cut_within_the_limits_omits_its_group() {
-    let works = score(vec![square(), circle(), reserve()]);
-    let out = limited(&works, 50);
-    // (A Score without a resource policy has no execution summary to carry the
-    // diagnostic; the group is left out all the same.)
-    assert!(!out.svg.contains("id=\"instruction_001"));
-    assert!(out.svg.contains("id=\"instruction_000"));
+fn a_reserve_cut_that_runs_out_cuts_the_plain_shape_and_says_nothing() {
+    // 5,000 of work cannot cut the circle as drawn, and can cut its outline.
+    let works = score(vec![plain_circle(), reserve()]);
+    let out = limited(&works, 5_000);
+    assert!(
+        kept_warnings(&out).is_empty(),
+        "{:?}",
+        out.metadata.render_warnings
+    );
+    nothing_omitted(&out);
+    // The plain shape lost the grain; with room to cut, nothing is lost.
+    assert!(out.metadata.texture_degraded);
+    assert!(!limited(&works, 10_000_000).metadata.texture_degraded);
+    let cut = paths(group(&out.svg, "instruction_000"));
+    let mut kept = 0;
+    for ix in 0..60 {
+        for iy in 0..60 {
+            let (x, y) = (400.0 + f64::from(ix) * 3.34, 400.0 + f64::from(iy) * 3.34);
+            let reserved = ((x - 500.0) / 50.0).powi(2) + ((y - 500.0) / 30.0).powi(2);
+            let radius = ((x - 500.0).powi(2) + (y - 500.0).powi(2)).sqrt();
+            if reserved < 0.9 {
+                assert!(!covered(&cut, x, y), "paint left in the reserve at {x},{y}");
+            } else if reserved > 1.1 && radius < 95.0 {
+                assert!(covered(&cut, x, y), "the circle lost paint at {x},{y}");
+                kept += 1;
+            } else if radius > 105.0 {
+                assert!(!covered(&cut, x, y), "paint outside the circle at {x},{y}");
+            }
+        }
+    }
+    assert!(kept > 1000, "the rest of the circle stays: {kept}");
+}
+
+#[test]
+fn a_reserve_that_no_tier_can_afford_draws_the_marks_whole_and_says_once() {
+    // Three circles along a band of reserve, too little work for any of them.
+    let row = |words: bool| {
+        let mut circles = plain_circle();
+        circles["arrangement"] = json!({"count": 3, "layout": "horizontal", "margin": 0.1});
+        let mut instructions = vec![circles, square()];
+        if words {
+            instructions.push(with(
+                json!({"primitive": "ellipse", "center": [0.5, 0.5], "size": [0.9, 0.04]}),
+                "reserved",
+            ));
+        }
+        limited(&score(instructions), 50)
+    };
+    let (kept, whole) = (row(true), row(false));
+    assert_eq!(
+        kept_warnings(&kept),
+        vec![&RenderWarning::ProcessReserveKept {
+            instruction_index: 0,
+            reason: CutKeptReason::Work
+        }],
+    );
+    nothing_omitted(&kept);
+    assert!(!kept.metadata.texture_degraded);
+    // Every circle is drawn as it is without the reserve, and the square,
+    // which the reserve does not meet, is untouched.
+    assert_eq!(
+        group(&kept.svg, "instruction_000"),
+        group(&whole.svg, "instruction_000")
+    );
+    assert_eq!(
+        group(&kept.svg, "instruction_001"),
+        group(&whole.svg, "instruction_001")
+    );
+}
+
+#[test]
+fn a_reserve_kept_warning_names_its_kind_and_reason() {
+    let warning = RenderWarning::ProcessReserveKept {
+        instruction_index: 4,
+        reason: CutKeptReason::Bytes,
+    };
+    assert_eq!(
+        serde_json::to_value(&warning).unwrap(),
+        json!({"kind": "process_reserve_kept", "instruction_index": 4, "reason": "bytes"})
+    );
 }
 
 fn scraped_square() -> Value {
@@ -323,7 +425,7 @@ fn a_mark_that_no_tier_can_afford_is_drawn_whole_and_said_once() {
                 w,
                 RenderWarning::ProcessScrapeKept {
                     instruction_index: 0,
-                    reason: ScrapeKeptReason::Work
+                    reason: CutKeptReason::Work
                 }
             )
         })
@@ -339,5 +441,51 @@ fn a_mark_that_no_tier_can_afford_is_drawn_whole_and_said_once() {
     assert_eq!(
         group(&tiny.svg, "instruction_001"),
         group(&whole.svg, "instruction_001")
+    );
+}
+
+#[test]
+fn a_scraped_mark_under_a_reserve_cuts_its_plain_shape_by_both() {
+    // With 50,000 of work, neither the scraping nor the reserves can cut the
+    // mark as drawn: the scraping cuts its plain shape, and the reserves cut
+    // the plain shape again with the scraping's bands, so the bands stay.
+    let reserve = with(
+        json!({"primitive": "ellipse", "center": [0.35, 0.3], "size": [0.12, 0.08]}),
+        "reserved",
+    );
+    let out = limited(&score(vec![scraped_square(), reserve]), 50_000);
+    assert!(
+        out.metadata.render_warnings.iter().all(|w| !matches!(
+            w,
+            RenderWarning::ProcessScrapeKept { .. } | RenderWarning::ProcessReserveKept { .. }
+        )),
+        "{:?}",
+        out.metadata.render_warnings
+    );
+    nothing_omitted(&out);
+    assert!(out.metadata.texture_degraded);
+    let cut = paths(group(&out.svg, "instruction_000"));
+    let (mut taken, mut kept) = (0, 0);
+    for ix in 0..80 {
+        for iy in 0..64 {
+            let (x, y) = (95.0 + f64::from(ix) * 6.4, 95.0 + f64::from(iy) * 6.4);
+            let reserved = ((x - 350.0) / 60.0).powi(2) + ((y - 300.0) / 40.0).powi(2);
+            let inside = (105.0..595.0).contains(&x) && (105.0..495.0).contains(&y);
+            let outside = !(95.0..=605.0).contains(&x) || !(95.0..=505.0).contains(&y);
+            if reserved < 0.9 {
+                assert!(!covered(&cut, x, y), "paint left in the reserve at {x},{y}");
+            } else if outside {
+                assert!(!covered(&cut, x, y), "paint outside the mark at {x},{y}");
+            } else if inside && reserved > 1.1 {
+                let now = covered(&cut, x, y);
+                taken += usize::from(!now);
+                kept += usize::from(now);
+            }
+        }
+    }
+    assert!(taken > 100, "the bands still take paint: {taken}");
+    assert!(
+        kept > taken / 4,
+        "ridges keep paint: {kept} against {taken}"
     );
 }

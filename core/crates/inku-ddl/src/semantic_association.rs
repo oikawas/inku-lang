@@ -449,6 +449,9 @@ pub struct SemanticSurface {
     /// their size (`fineness`). The two are separate fields so both can hold.
     pub density: Option<SemanticTerm>,
     pub underlayer: Option<SemanticTerm>,
+    /// How the mark's making shows (こうてい: 削り跡・塗り残し・重ね描き). One word
+    /// at most; the lowerer carries it to the Score's `process` (Score 0.25.0).
+    pub process: Option<SemanticTerm>,
 }
 
 /// Four independent explicit Fluctuation dimensions. Missing values remain unspecified.
@@ -612,6 +615,7 @@ pub enum SemanticAssociationIssueKind {
     ConflictingSurfaceFinenesses,
     ConflictingSurfaceDensities,
     ConflictingSurfaceUnderlayers,
+    ConflictingSurfaceProcesses,
     UnknownSurfaceDimension,
     ConflictingFluctuationAmplitudes,
     ConflictingFluctuationFrequencies,
@@ -658,6 +662,7 @@ impl SemanticAssociationIssueKind {
             Self::ConflictingSurfaceFinenesses => "conflicting_surface_finenesses",
             Self::ConflictingSurfaceDensities => "conflicting_surface_densities",
             Self::ConflictingSurfaceUnderlayers => "conflicting_surface_underlayers",
+            Self::ConflictingSurfaceProcesses => "conflicting_surface_processes",
             Self::UnknownSurfaceDimension => "unknown_surface_dimension",
             Self::ConflictingFluctuationAmplitudes => "conflicting_fluctuation_amplitudes",
             Self::ConflictingFluctuationFrequencies => "conflicting_fluctuation_frequencies",
@@ -1860,6 +1865,7 @@ struct AssociationRegion {
     surface_finenesses: Vec<SemanticTerm>,
     surface_densities: Vec<SemanticTerm>,
     surface_underlayers: Vec<SemanticTerm>,
+    surface_processes: Vec<SemanticTerm>,
     unclassified_surfaces: Vec<SemanticTerm>,
     fluctuation_amplitudes: Vec<SemanticTerm>,
     fluctuation_frequencies: Vec<SemanticTerm>,
@@ -1901,6 +1907,7 @@ enum SurfaceDimension {
     Fineness,
     Density,
     Underlayer,
+    Process,
 }
 
 fn classify_surface_dimension(category: &str, canonical_id: &str) -> Option<SurfaceDimension> {
@@ -1914,6 +1921,7 @@ fn classify_surface_dimension(category: &str, canonical_id: &str) -> Option<Surf
         ("fineness", "fine_grained" | "coarse_grained") => Some(SurfaceDimension::Fineness),
         ("fineness", "packed" | "sparse") => Some(SurfaceDimension::Density),
         ("underlayer", "underpainted") => Some(SurfaceDimension::Underlayer),
+        ("process", "scraped" | "reserved" | "restated") => Some(SurfaceDimension::Process),
         _ => None,
     }
 }
@@ -2563,6 +2571,7 @@ fn build_semantic_entities(
                         Some(SurfaceDimension::Fineness) => region.surface_finenesses.push(term),
                         Some(SurfaceDimension::Density) => region.surface_densities.push(term),
                         Some(SurfaceDimension::Underlayer) => region.surface_underlayers.push(term),
+                        Some(SurfaceDimension::Process) => region.surface_processes.push(term),
                         None => region.unclassified_surfaces.push(term),
                     }
                     owned_occurrence_count += 1;
@@ -3872,6 +3881,13 @@ fn associate_region(
         region_index,
         issues,
     );
+    let process = select_term(
+        owned_region.surface_processes,
+        OwnedSemanticOccurrence::Surface,
+        SemanticAssociationIssueKind::ConflictingSurfaceProcesses,
+        region_index,
+        issues,
+    );
     if !owned_region.unclassified_surfaces.is_empty() {
         issues.push(SemanticAssociationIssue {
             kind: SemanticAssociationIssueKind::UnknownSurfaceDimension,
@@ -3980,6 +3996,7 @@ fn associate_region(
             fineness,
             density,
             underlayer,
+            process,
         },
         fluctuation: SemanticFluctuation {
             spread,
@@ -4142,6 +4159,7 @@ fn take_pre_head_region(
         surface_finenesses: take_owned_terms(&mut region.surface_finenesses, &head, ownership),
         surface_densities: take_owned_terms(&mut region.surface_densities, &head, ownership),
         surface_underlayers: take_owned_terms(&mut region.surface_underlayers, &head, ownership),
+        surface_processes: take_owned_terms(&mut region.surface_processes, &head, ownership),
         unclassified_surfaces: take_owned_terms(
             &mut region.unclassified_surfaces,
             &head,
@@ -4241,6 +4259,7 @@ fn take_surface_occurrences(region: &mut AssociationRegion) -> Vec<OwnedSemantic
         .chain(region.surface_finenesses.drain(..))
         .chain(region.surface_densities.drain(..))
         .chain(region.surface_underlayers.drain(..))
+        .chain(region.surface_processes.drain(..))
         .chain(region.unclassified_surfaces.drain(..))
         .map(OwnedSemanticOccurrence::Surface)
         .collect()
@@ -4550,6 +4569,7 @@ fn entity_occurrence_count(entity: &SemanticEntity) -> usize {
         + usize::from(entity.surface.fineness.is_some())
         + usize::from(entity.surface.density.is_some())
         + usize::from(entity.surface.underlayer.is_some())
+        + usize::from(entity.surface.process.is_some())
         + usize::from(entity.fluctuation.amplitude.is_some())
         + usize::from(entity.fluctuation.frequency.is_some())
         + usize::from(entity.fluctuation.quality.is_some())
@@ -5083,6 +5103,12 @@ fn semantic_surface_value(surface: &SemanticSurface) -> Value {
         record.insert(
             "underlayer".to_owned(),
             semantic_identity_value(&underlayer.identity),
+        );
+    }
+    if let Some(process) = &surface.process {
+        record.insert(
+            "process".to_owned(),
+            semantic_identity_value(&process.identity),
         );
     }
     Value::Object(record.into_iter().collect())

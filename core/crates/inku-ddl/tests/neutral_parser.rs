@@ -495,8 +495,10 @@ fn asset_flags_drive_candidate_eligibility_without_losing_semantic_identity() {
     // v4 offers every remaining word to the list and the reader except ばしょ's
     // 始点・終点・途中 (start, end, partway): they are read as in v3 but shown only inside
     // the relation phrases, so they stay marker-only. No row is disabled, and the two
-    // core-modifier categories (futosa, ookisa) are out of the Saijiki word count.
-    assert_eq!((active, marker_only, disabled), (97, 3, 0));
+    // core-modifier categories (futosa, ookisa) are out of the Saijiki word count. The
+    // three process words (こうてい: 削り跡・塗り残し・重ね描き) are read and shown, not offered
+    // to the reader (prompt false), so they count as active.
+    assert_eq!((active, marker_only, disabled), (100, 3, 0));
 }
 
 #[test]

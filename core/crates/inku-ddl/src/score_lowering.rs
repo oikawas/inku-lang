@@ -15,9 +15,10 @@ use inku_score::math::DetFloat;
 use inku_score::{
     AnchorPoint, AtRegion, Canvas, CanvasFit, CanvasFormat, CanvasGroundSpec, CanvasRatio,
     CanvasSpec, Color, ConnectedPositionAuthority, GroundMaterial, Instruction, InstructionMode,
-    LineStyle, Point, Primitive, Relation, RelationGap, RelationType, ResolvedPaletteContext,
-    Score, SurfaceIntensity, SurfaceSpec, SurfaceTexture, Thinness, TouchingConstraints,
-    TransformGroup, Weight, lookup_canvas_format, oklab_from_srgb, shown_support,
+    LineStyle, Point, Primitive, Process, Relation, RelationGap, RelationType,
+    ResolvedPaletteContext, Score, SurfaceIntensity, SurfaceSpec, SurfaceTexture, Thinness,
+    TouchingConstraints, TransformGroup, Weight, lookup_canvas_format, oklab_from_srgb,
+    shown_support,
 };
 
 use crate::geometry::{
@@ -331,6 +332,12 @@ fn project_source_instruction<'a>(
             .entity
             .surface
             .underlayer
+            .as_ref()
+            .map(|term| (&term.identity).into()),
+        surface_process: instruction
+            .entity
+            .surface
+            .process
             .as_ref()
             .map(|term| (&term.identity).into()),
         thinness: instruction
@@ -1716,6 +1723,10 @@ fn append_macro_caller_diagnostics(
             ScoreAppearanceField::SurfaceUnderlayer,
             instruction.entity.surface.underlayer.is_some(),
         ),
+        (
+            ScoreAppearanceField::Process,
+            instruction.entity.surface.process.is_some(),
+        ),
     ] {
         if !present {
             continue;
@@ -2165,6 +2176,8 @@ fn project_macro_emit<'a>(
         surface_fineness: None,
         surface_density: None,
         surface_underlayer: None,
+        // Nor a process (Score 0.25.0).
+        surface_process: None,
         thinness: thinness.map(|identity| match identity.id {
             "fine" => CoreModifierValue::Fine,
             "extra_fine" => CoreModifierValue::ExtraFine,
@@ -3426,6 +3439,8 @@ fn lower_verified_stage15_shared<'a>(
                     input.surface_fineness = None;
                     input.surface_density = None;
                     input.surface_underlayer = None;
+                    // The plugin body's caller diagnostics already turn the word away.
+                    input.surface_process = None;
                     input.thinness = None;
                     input.fluctuation = [None; 3];
                     input.ink_spread = None;
@@ -4036,7 +4051,9 @@ fn lower_verified_stage15_shared<'a>(
         ScoreLoweringOutcome::Complete
     };
     let score = (objects.is_none() && outcome != ScoreLoweringOutcome::Stopped).then(|| Score {
-        version: if inku_score::instructions_use_tools_of_edition_0_24(&instructions) {
+        version: if inku_score::instructions_use_process(&instructions) {
+            inku_score::ScoreEdition::V0_25.as_str().to_owned()
+        } else if inku_score::instructions_use_tools_of_edition_0_24(&instructions) {
             inku_score::ScoreEdition::V0_24.as_str().to_owned()
         } else if !object_templates.is_empty() {
             inku_score::ScoreEdition::V0_23.as_str().to_owned()
@@ -4873,6 +4890,7 @@ fn appearance_field_for_gap(gap: &ScoreFieldGap) -> Option<ScoreAppearanceField>
         ScoreFieldGap::UnsupportedSurfaceUnderlayer { .. } => {
             Some(ScoreAppearanceField::SurfaceUnderlayer)
         }
+        ScoreFieldGap::UnsupportedProcess { .. } => Some(ScoreAppearanceField::Process),
         _ => None,
     }
 }
@@ -4902,6 +4920,7 @@ fn omit_appearance_field(input: &mut ScoreLoweringInput<'_>, field: ScoreAppeara
         ScoreAppearanceField::SurfaceFineness => input.surface_fineness = None,
         ScoreAppearanceField::SurfaceDensity => input.surface_density = None,
         ScoreAppearanceField::SurfaceUnderlayer => input.surface_underlayer = None,
+        ScoreAppearanceField::Process => input.surface_process = None,
     }
 }
 
@@ -4935,7 +4954,8 @@ fn default_resolution(
         }
         ScoreAppearanceField::SurfaceFineness
         | ScoreAppearanceField::SurfaceDensity
-        | ScoreAppearanceField::SurfaceUnderlayer => ScoreAppearanceResolution::Unchanged,
+        | ScoreAppearanceField::SurfaceUnderlayer
+        | ScoreAppearanceField::Process => ScoreAppearanceResolution::Unchanged,
     }
 }
 
@@ -5129,6 +5149,7 @@ fn source_span_for_appearance(
         ScoreAppearanceField::SurfaceFineness => instruction.entity.surface.fineness.as_ref(),
         ScoreAppearanceField::SurfaceDensity => instruction.entity.surface.density.as_ref(),
         ScoreAppearanceField::SurfaceUnderlayer => instruction.entity.surface.underlayer.as_ref(),
+        ScoreAppearanceField::Process => instruction.entity.surface.process.as_ref(),
     }
     .map(|term| term.provenance.source.span)
 }
@@ -5262,7 +5283,8 @@ fn macro_key_for_appearance(field: ScoreAppearanceField) -> Option<&'static str>
         // A Macro emits no fineness or underlayer (DDL 24).
         ScoreAppearanceField::SurfaceFineness
         | ScoreAppearanceField::SurfaceDensity
-        | ScoreAppearanceField::SurfaceUnderlayer => None,
+        | ScoreAppearanceField::SurfaceUnderlayer
+        | ScoreAppearanceField::Process => None,
     }
 }
 
@@ -5384,6 +5406,9 @@ struct ScoreLoweringInput<'a> {
     /// An underlayer word (したじ, DDL 24): the tool's paint under a named
     /// texture on a closed shape.
     surface_underlayer: Option<SemanticInputIdentity<'a>>,
+    /// A process word (こうてい: 削り跡・塗り残し・重ね描き): how the mark's
+    /// making shows (Score 0.25.0).
+    surface_process: Option<SemanticInputIdentity<'a>>,
     thinness: Option<CoreModifierValue>,
     action: Option<SemanticInputIdentity<'a>>,
     numeric_position: Option<&'a SemanticNumericPosition>,
@@ -5565,7 +5590,7 @@ fn instruction_from_resolved_geometry(
         surface_intensity: appearance.surface_intensity,
         thinness: appearance.thinness,
         surface: appearance.surface,
-        process: None,
+        process: appearance.process,
     }
 }
 
@@ -6735,6 +6760,7 @@ fn resolve_complete_object<'a>(
         "finite lowering never materializes repeated count"
     );
 
+    let process = lay_process_word(input, primitive, &mut gaps);
     let color_cycle = input
         .color_cycle
         .iter()
@@ -6744,10 +6770,15 @@ fn resolve_complete_object<'a>(
         .collect::<Vec<_>>();
     let color = match input.color {
         Some(_) => map_score_enum::<Color>(input.color, "color", &mut gaps),
-        None => color_cycle
-            .first()
-            .copied()
-            .or_else(|| resolve_omitted_color(context, &mut gaps)),
+        None => color_cycle.first().copied().or_else(|| {
+            if process == Some(Process::Reserved) {
+                // A reserved mark is not drawn, so it needs no color of its own
+                // and the palette is not read for it. The black is a placeholder.
+                Some(Color::Black)
+            } else {
+                resolve_omitted_color(context, &mut gaps)
+            }
+        }),
     };
     let weight = match input.touch {
         Some(_) => map_score_enum::<Weight>(input.touch, "touch", &mut gaps),
@@ -7192,6 +7223,7 @@ fn resolve_complete_object<'a>(
             thinness,
             surface,
             surface_intensity,
+            process,
         },
         color_cycle,
         color_shift: input.color_shift,
@@ -7452,6 +7484,49 @@ fn lower_segment_geometry(ends: [Rational; 4]) -> Result<LoweredGeometry, ScoreF
         angle_end: None,
         at: None,
     })
+}
+
+/// Carry a process word (こうてい, Score 0.25.0) to the mark. The three words
+/// say how the mark's making shows: 削り跡 and 重ね描き go on any mark, and 塗り残し
+/// goes on a closed shape only, since a line, an open arc or a free line has no
+/// shape to leave unpainted. Elsewhere only the word is left out and the mark is
+/// drawn as written. (An object type's invisible box takes no process, and a
+/// macro emits none: the caller's word is turned away as unbound.)
+fn lay_process_word(
+    input: ScoreLoweringInput<'_>,
+    primitive: Primitive,
+    gaps: &mut Vec<ScoreFieldGap>,
+) -> Option<Process> {
+    let identity = input.surface_process?;
+    let process = match (identity.category, identity.id) {
+        ("process", "scraped") => Some(Process::Scraped),
+        ("process", "reserved") => Some(Process::Reserved),
+        ("process", "restated") => Some(Process::Restated),
+        _ => None,
+    };
+    let closed = matches!(
+        primitive,
+        Primitive::Circle
+            | Primitive::Ellipse
+            | Primitive::Square
+            | Primitive::Triangle
+            | Primitive::Polygon
+            | Primitive::Point
+            | Primitive::Cloudform
+    ) || (primitive == Primitive::Arc
+        && input
+            .proportion_arc_form
+            .is_some_and(|form| form.id == "crescent"));
+    match process {
+        Some(process) if closed || process != Process::Reserved => Some(process),
+        _ => {
+            gaps.push(ScoreFieldGap::UnsupportedProcess {
+                category: identity.category.to_owned(),
+                id: identity.id.to_owned(),
+            });
+            None
+        }
+    }
 }
 
 /// What a fineness word (きめ, DDL 24) sets on a named texture: its scale (the

@@ -269,6 +269,8 @@ pub struct ResolvedObjectAppearance {
     pub thinness: Option<Thinness>,
     pub fluctuation: Option<Variation>,
     pub ink_spread: Option<inku_score::InkSpread>,
+    /// How the mark's making shows (Score 0.25.0).
+    pub process: Option<inku_score::Process>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

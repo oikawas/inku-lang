@@ -390,6 +390,7 @@ fn entity_word_spans(entity: &crate::SemanticEntity) -> Vec<SourceSpan> {
         &entity.surface.fineness,
         &entity.surface.density,
         &entity.surface.underlayer,
+        &entity.surface.process,
         &entity.fluctuation.spread,
         &entity.fluctuation.amplitude,
         &entity.fluctuation.frequency,

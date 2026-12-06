@@ -125,6 +125,7 @@ pub enum SemanticDeliveryOwner {
     SurfaceFineness,
     SurfaceDensity,
     SurfaceUnderlayer,
+    SurfaceProcess,
     FluctuationAmplitude,
     FluctuationFrequency,
     FluctuationQuality,
@@ -170,6 +171,7 @@ impl SemanticDeliveryOwner {
             Self::SurfaceFineness => "surface_fineness",
             Self::SurfaceDensity => "surface_density",
             Self::SurfaceUnderlayer => "surface_underlayer",
+            Self::SurfaceProcess => "surface_process",
             Self::FluctuationAmplitude => "fluctuation_amplitude",
             Self::FluctuationFrequency => "fluctuation_frequency",
             Self::FluctuationQuality => "fluctuation_quality",
@@ -1200,6 +1202,7 @@ fn project_deliveries(
             | SemanticAssociationIssueKind::ConflictingSurfaceFinenesses
             | SemanticAssociationIssueKind::ConflictingSurfaceDensities
             | SemanticAssociationIssueKind::ConflictingSurfaceUnderlayers
+            | SemanticAssociationIssueKind::ConflictingSurfaceProcesses
             | SemanticAssociationIssueKind::ConflictingFluctuationAmplitudes
             | SemanticAssociationIssueKind::ConflictingFluctuationFrequencies
             | SemanticAssociationIssueKind::ConflictingFluctuationQualities
@@ -2076,6 +2079,10 @@ fn project_instruction(instruction: &crate::SemanticInstruction, projection: &mu
         (
             SemanticDeliveryOwner::SurfaceUnderlayer,
             instruction.entity.surface.underlayer.as_ref(),
+        ),
+        (
+            SemanticDeliveryOwner::SurfaceProcess,
+            instruction.entity.surface.process.as_ref(),
         ),
         (
             SemanticDeliveryOwner::FluctuationAmplitude,
@@ -3059,6 +3066,7 @@ pub(crate) fn semantic_source_occurrences(ast: &SemanticDocumentAst) -> Vec<&Sou
             entity.surface.fineness.as_ref(),
             entity.surface.density.as_ref(),
             entity.surface.underlayer.as_ref(),
+            entity.surface.process.as_ref(),
             entity.fluctuation.amplitude.as_ref(),
             entity.fluctuation.frequency.as_ref(),
             entity.fluctuation.quality.as_ref(),
@@ -3443,6 +3451,7 @@ fn entity_provenance_value(entity: &crate::SemanticEntity) -> Value {
         ("surface_fineness", fineness),
         ("surface_density", density),
         ("surface_underlayer", entity.surface.underlayer.as_ref()),
+        ("surface_process", entity.surface.process.as_ref()),
     ] {
         if let Some(term) = term {
             record.insert(field.to_owned(), term_provenance_value(term));

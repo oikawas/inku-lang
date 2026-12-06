@@ -1506,7 +1506,12 @@ pub fn saijiki_derived_projection_from_asset(
     let prompt_rows = prompt_rows(asset, language)?;
     let prompt_block = prompt_rows
         .iter()
-        .zip(&asset.categories)
+        .zip(
+            asset
+                .categories
+                .iter()
+                .filter(|category| offers_prompt_word(category, language)),
+        )
         .map(|(row, category)| {
             Ok(format!(
                 "{}: {}",
@@ -1756,6 +1761,16 @@ fn prompt_surfaces(
         .collect()
 }
 
+fn offers_prompt_word(
+    category: &SaijikiCategoryAsset,
+    language: ResolvedInstructionLanguage,
+) -> bool {
+    category
+        .words
+        .iter()
+        .any(|word| word.prompt && language_surface(word, language).is_some())
+}
+
 fn prompt_rows(
     asset: &SaijikiAsset,
     language: ResolvedInstructionLanguage,
@@ -1763,6 +1778,9 @@ fn prompt_rows(
     asset
         .categories
         .iter()
+        // A category none of whose words is offered to a model (こうてい, Saijiki v4) has no
+        // row: its name would otherwise reach every prompt that lists the categories.
+        .filter(|category| offers_prompt_word(category, language))
         .map(|category| {
             Ok(ReferenceCategoryProjection {
                 name: match language {

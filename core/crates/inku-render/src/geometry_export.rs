@@ -146,10 +146,10 @@ fn mark_appearance(
         return Err("invalid_mark_appearance_bounds".into());
     }
     let mut document = Document::new(CanvasSize::new(bounds[2], bounds[3]));
-    if context.use_filters {
-        if let Some(filter) = crate::materials::texture_filter(instruction.weight, context.canvas) {
-            document.push_definition(filter);
-        }
+    if context.use_filters
+        && let Some(filter) = crate::materials::texture_filter(instruction.weight, context.canvas)
+    {
+        document.push_definition(filter);
     }
     if context.profile != SvgProfile::Compat
         && crate::fills::is_noncomputer_solid_fill(instruction)
@@ -184,27 +184,27 @@ fn mark_appearance(
         let held = document.reference_definitions();
         mark = crate::ink_spread::wrap(mark, instruction, context, &[held.as_slice()]);
     }
-    if context.use_filters {
-        if let Some(seed) = context.render_seed {
-            let (id, mut filter) = crate::materials::performance_touch_filter(seed, context.canvas);
-            // Noise depends on canvas coordinates only, so the canvas-wide
-            // region narrows to this mark's bounds without moving the touch.
-            let canvas = context.canvas;
-            let left = bounds[0].max(-0.02 * canvas.width - canvas.bleed.x);
-            let top = bounds[1].max(-0.02 * canvas.height - canvas.bleed.y);
-            let right = (bounds[0] + bounds[2]).min(1.02 * canvas.width + canvas.bleed.x);
-            let bottom = (bounds[1] + bounds[3]).min(1.02 * canvas.height + canvas.bleed.y);
-            if right > left && bottom > top {
-                filter.set_attr("x", format_number(left));
-                filter.set_attr("y", format_number(top));
-                filter.set_attr("width", format_number(right - left));
-                filter.set_attr("height", format_number(bottom - top));
-            }
-            document.push_definition(filter);
-            mark = Element::new("g")
-                .attr("filter", format!("url(#{id})"))
-                .with_children(vec![mark.into()]);
+    if context.use_filters
+        && let Some(seed) = context.render_seed
+    {
+        let (id, mut filter) = crate::materials::performance_touch_filter(seed, context.canvas);
+        // Noise depends on canvas coordinates only, so the canvas-wide
+        // region narrows to this mark's bounds without moving the touch.
+        let canvas = context.canvas;
+        let left = bounds[0].max(-0.02 * canvas.width - canvas.bleed.x);
+        let top = bounds[1].max(-0.02 * canvas.height - canvas.bleed.y);
+        let right = (bounds[0] + bounds[2]).min(1.02 * canvas.width + canvas.bleed.x);
+        let bottom = (bounds[1] + bounds[3]).min(1.02 * canvas.height + canvas.bleed.y);
+        if right > left && bottom > top {
+            filter.set_attr("x", format_number(left));
+            filter.set_attr("y", format_number(top));
+            filter.set_attr("width", format_number(right - left));
+            filter.set_attr("height", format_number(bottom - top));
         }
+        document.push_definition(filter);
+        mark = Element::new("g")
+            .attr("filter", format!("url(#{id})"))
+            .with_children(vec![mark.into()]);
     }
     // Each fill scope and the canvas crop operate in final canvas coordinates.
     for (index, contour) in clips.iter().enumerate() {
@@ -456,8 +456,60 @@ pub fn export_geometry(
     let mut point_count = 0;
     let mut appearance_bytes = 0usize;
     let mut arc_appearances = std::collections::BTreeMap::new();
-    let oil_fill_pass_limit = crate::fills::oil_fill_pass_limit(&plan.score.instructions);
+    // The making processes (相の筆) are drawn on flat paper only. In 3D a
+    // scraped mark keeps its whole paint, a reserve is not built, and a
+    // restated mark is one mark; each instruction naming one is noted once.
+    // An arc of a closed pair drops its word, as in 2D, and the pair is built
+    // as it is without it.
+    let pair_dropped = crate::process::arc_pairs_dropping_process(&plan)
+        .into_iter()
+        .flat_map(|(leader, follower)| [leader, follower])
+        .collect::<std::collections::BTreeSet<_>>();
+    let process_of = |performed_index: usize, instruction: &Instruction| {
+        crate::process::effective(instruction, pair_dropped.contains(&performed_index))
+    };
+    let object_templates = plan
+        .score
+        .object_templates
+        .iter()
+        .map(|template| template.instruction_index)
+        .collect::<std::collections::BTreeSet<_>>();
+    // A reserve is drawn nowhere, so the oil paint's passes, as in 2D, count
+    // every other instruction.
+    let oil_fill_pass_limit = if plan
+        .score
+        .instructions
+        .iter()
+        .enumerate()
+        .any(|(index, instruction)| process_of(index, instruction) == Some(Process::Reserved))
+    {
+        crate::fills::oil_fill_pass_limit(
+            &plan
+                .score
+                .instructions
+                .iter()
+                .enumerate()
+                .filter(|(index, instruction)| {
+                    process_of(*index, instruction) != Some(Process::Reserved)
+                })
+                .map(|(_, instruction)| instruction.clone())
+                .collect::<Vec<_>>(),
+        )
+    } else {
+        crate::fills::oil_fill_pass_limit(&plan.score.instructions)
+    };
     for (performed_index, (instruction, performed)) in ordered {
+        if instruction.process.is_some() {
+            scene.diagnostics.push(format!(
+                "process_approximated:{}",
+                performed.original_instruction_index
+            ));
+        }
+        if process_of(performed_index, instruction) == Some(Process::Reserved)
+            && !object_templates.contains(&performed.original_instruction_index)
+        {
+            continue;
+        }
         let copies = if instruction.arrangement.is_some() {
             expand_arrangement(ArrangementRequest {
                 instruction,
@@ -1135,5 +1187,100 @@ mod tests {
         assert!(!first.svg.contains("<image"));
         assert!(!first.svg.contains("layer_00_background"));
         assert!(first.svg.len() < 2 * 1024 * 1024);
+    }
+
+    fn process_scene(instructions: serde_json::Value, version: &str) -> GeometryScene {
+        let score: Score = serde_json::from_value(serde_json::json!({
+            "version": version,
+            "canvas": "square",
+            "background": "white",
+            "instructions": instructions,
+        }))
+        .unwrap();
+        let request = RenderRequest {
+            score,
+            options: RenderOptions {
+                resolved_color_map: BTreeMap::new(),
+                catalog_id: None,
+                canvas: CanvasSize::new(1000.0, 1000.0),
+                canvas_aspect_id: "square".into(),
+                svg_profile: SvgProfile::Editable,
+                render_seed: Some(163717),
+                composition_seed: None,
+                wild: false,
+                error_policy: ScoreErrorPolicy::Stop,
+            },
+        };
+        let budget = inku_score::ResourceBudget {
+            maximum: inku_score::ResourceDemand {
+                logical_objects: 16,
+                primitive_marks: 16,
+                object_templates: 16,
+                maximum_per_template_primitive_marks: 16,
+                maximum_resolved_count: 16,
+                template_nodes: 16,
+                anchor_instances: 16,
+                transform_instances: 16,
+                placement_instances: 16,
+                fill_instances: 16,
+            },
+        };
+        let hard = HardResourcePolicy {
+            identity: "process-geometry-test".into(),
+            budget,
+        };
+        export_geometry(&request, &hard, OperationalResourceBudget(budget), 16).unwrap()
+    }
+
+    // Failure: the 3D geometry scrapes, reserves or restates a mark it can only
+    // draw on flat paper, or says nothing of the word it set aside.
+    #[test]
+    fn processes_are_approximated_with_one_note_each() {
+        let other = serde_json::json!({
+            "primitive": "square", "position": [0.35, 0.35], "size": [0.3, 0.3],
+            "color": "red", "filled": true, "weight": "chalk",
+        });
+        for (process, primitive) in [
+            (
+                "scraped",
+                serde_json::json!({"primitive": "square", "position": [0.2, 0.2], "size": [0.4, 0.4], "color": "blue", "filled": true, "weight": "gouache"}),
+            ),
+            (
+                "reserved",
+                serde_json::json!({"primitive": "ellipse", "center": [0.5, 0.5], "size": [0.3, 0.2], "filled": true}),
+            ),
+            (
+                "restated",
+                serde_json::json!({"primitive": "circle", "center": [0.5, 0.5], "radius": 0.2, "color": "blue", "filled": true, "weight": "watercolor"}),
+            ),
+        ] {
+            let mut named = primitive.clone();
+            named["process"] = process.into();
+            let with = process_scene(serde_json::json!([named, other]), "0.25.0");
+            let without = process_scene(serde_json::json!([primitive, other]), "0.24.0");
+            assert_eq!(with.diagnostics, ["process_approximated:0"], "{process}");
+            assert!(without.diagnostics.is_empty(), "{process}");
+            let marks = |scene: &GeometryScene, source: usize| {
+                scene
+                    .marks
+                    .iter()
+                    .filter(|mark| mark.source_index == source)
+                    .map(|mark| serde_json::to_value(mark).unwrap())
+                    .collect::<Vec<_>>()
+            };
+            // The other instruction is built as it is without the word.
+            assert_eq!(marks(&with, 1), marks(&without, 1), "{process}");
+            match process {
+                // A reserve is not built.
+                "reserved" => assert!(marks(&with, 0).is_empty()),
+                // A scraped mark keeps its whole paint, and a restated mark
+                // is one mark at its own opacity: the mark, its painted
+                // appearance included, is the one built without the word.
+                _ => {
+                    assert_eq!(marks(&with, 0).len(), 1, "{process}");
+                    assert_eq!(marks(&with, 0), marks(&without, 0), "{process}");
+                }
+            }
+        }
     }
 }

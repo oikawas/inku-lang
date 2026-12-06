@@ -41,6 +41,37 @@ pub(crate) fn effective(instruction: &Instruction, dropped: bool) -> Option<Proc
     if dropped { None } else { instruction.process }
 }
 
+/// The closed arc pairs drawn as a pair one of whose arcs names a process,
+/// as `(leader, follower)` performed indices. The pair is drawn as it is
+/// without the word, in every export and in the 3D geometry.
+pub(crate) fn arc_pairs_dropping_process(
+    performance: &crate::performance::PerformancePlan,
+) -> Vec<(usize, usize)> {
+    if !performance
+        .score
+        .instructions
+        .iter()
+        .any(|instruction| instruction.process.is_some())
+    {
+        return Vec::new();
+    }
+    performance
+        .performed_instructions()
+        .enumerate()
+        .filter_map(|(performed_index, (instruction, performed))| {
+            let follower_index = performed.closed_arc_pair_follower?;
+            let follower = performance.score.instructions.get(follower_index)?;
+            let follower_performed = performance.performed.get(follower_index)?;
+            (instruction.arrangement.is_none()
+                && follower.arrangement.is_none()
+                && follower.mode_ == instruction.mode_
+                && follower_performed.fill_scope_index == performed.fill_scope_index
+                && (instruction.process.is_some() || follower.process.is_some()))
+            .then_some((performed_index, follower_index))
+        })
+        .collect()
+}
+
 /// The offset of one take of a restated mark; later takes lie on both sides of
 /// the first, so the bundle keeps the mark's place.
 pub(crate) fn take_offset(take: u16, seed: Seed, unit: f64, size: f64) -> Point {

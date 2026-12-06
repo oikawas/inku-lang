@@ -244,7 +244,12 @@ function present(packet: ScenePacket, value: LoadMessage, started: number, local
     details.replaceChildren();
     element('p', details, viewer instanceof GlassViewer ? words.glassHelp : words.layerHelp);
     if (packet.diagnostics.length) element('strong', details, words.approximations);
-    for (const note of packet.diagnostics) element('p', details, words[note as keyof Labels] ?? note);
+    for (const note of packet.diagnostics) {
+      // A note may name its instruction after a colon (`process_approximated:3`).
+      const [kind, index] = note.split(':');
+      const text = words[kind as keyof Labels] ?? note;
+      element('p', details, index !== undefined && /^\d+$/.test(index) && text !== note ? `${words.instruction} #${Number(index) + 1}: ${text}` : text);
+    }
     if (packet.clippedObjects) element('p', details, `${words.clipped}: ${packet.clippedObjects}`);
     element('p', details, `${packet.mappingVersion} · Engine ${packet.engineVersion} · ${packet.inputDigest}`);
     const total = viewer.paintTotal;

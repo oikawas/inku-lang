@@ -1382,39 +1382,19 @@ fn render_attempt(
     let compat = profile == SvgProfile::Compat;
     let mut process_warnings: Vec<crate::types::RenderWarning> = Vec::new();
     let mut pair_dropped = BTreeSet::new();
-    if performance
-        .score
-        .instructions
-        .iter()
-        .any(|instruction| instruction.process.is_some())
-    {
-        for (performed_index, (instruction, performed)) in
-            performance.performed_instructions().enumerate()
-        {
-            if instruction.arrangement.is_none()
-                && let Some(follower_index) = performed.closed_arc_pair_follower
-                && let Some(follower) = performance.score.instructions.get(follower_index)
-                && let Some(follower_performed) = performance.performed.get(follower_index)
-                && follower.arrangement.is_none()
-                && follower.mode_ == instruction.mode_
-                && follower_performed.fill_scope_index == performed.fill_scope_index
-                && (instruction.process.is_some() || follower.process.is_some())
-            {
-                pair_dropped.insert(performed_index);
-                pair_dropped.insert(follower_index);
-                if instruction_limit
-                    .is_none_or(|limit| performed.original_instruction_index < limit)
-                {
-                    let named = if instruction.process.is_some() {
-                        performed.original_instruction_index
-                    } else {
-                        follower_performed.original_instruction_index
-                    };
-                    process_warnings.push(crate::types::RenderWarning::ProcessDroppedOnArcPair {
-                        instruction_index: named,
-                    });
-                }
-            }
+    for (leader, follower) in process::arc_pairs_dropping_process(&performance) {
+        pair_dropped.insert(leader);
+        pair_dropped.insert(follower);
+        let performed = &performance.performed[leader];
+        if instruction_limit.is_none_or(|limit| performed.original_instruction_index < limit) {
+            let named = if performance.score.instructions[leader].process.is_some() {
+                performed.original_instruction_index
+            } else {
+                performance.performed[follower].original_instruction_index
+            };
+            process_warnings.push(crate::types::RenderWarning::ProcessDroppedOnArcPair {
+                instruction_index: named,
+            });
         }
     }
     let process_of = |performed_index: usize, instruction: &Instruction| {

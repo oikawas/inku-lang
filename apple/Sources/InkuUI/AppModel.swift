@@ -1813,10 +1813,12 @@ public final class AppModel {
             : ["edited_from_history_id": .string(work.id), "from_sketch_state": work.sketchState.map(ExactJSON.string) ?? .null,
                "to_sketch_mode": .string(sketchMode)]).data
         try Task.checkCancellation()
+        // Record the route, sketch, composition, process words and catalog mode in the child's row, with either route
+        // (the Server records every child's `host_options`); without it core records "stages" and the sketch as on.
+        request.recordsDrawOptions = true
+        request.drawRoute = chosen.route == "read_and_draw" ? "read_and_draw" : "stages"
         if chosen.route == "read_and_draw" {
-            // Record the route, composition and catalog mode in the child's row; without this core records "stages".
-            request.recordsDrawOptions = true
-            request.drawRoute = "read_and_draw"; request.descriptionComposition = chosen.composition == "on"
+            request.descriptionComposition = chosen.composition == "on"
             request.descriptionReview = SettingsModel.isRegisteredModelAvailable(request.models.stage1Model, purpose: "vision", settings: drawing, facts: routingFacts)
         }
         let pinned = try await pinPersonalPlanRequests([request])[0]

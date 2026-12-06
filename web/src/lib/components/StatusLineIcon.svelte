@@ -3,7 +3,11 @@
 	// of the written label. The written label is never dropped: it is the
 	// glyph's name for hover (title) and for a screen reader (aria-label), and
 	// the glyph itself is hidden from assistive technology so it is not read
-	// twice. The label arrives from the caller, so the model icon keeps the
+	// twice. Two measures (the author, 2026-12-06): the glyph is lifted by 0.09em
+	// of the value's own font size (1px at 11px) because the centre of the line
+	// box sits below the centre of the letters, which put the glyph's foot under
+	// the baseline; and it is sized in calc(14px * --ui-text-scale), so it grows
+	// with the text setting. translate does not touch the flex flow. The label arrives from the caller, so the model icon keeps the
 	// picture tab's "Image model" and the size and created labels stay localized.
 	export type StatusLineIconName =
 		| 'canvas_aspect' | 'models' | 'catalog' | 'route' | 'sketch'
@@ -12,7 +16,7 @@
 </script>
 
 <span class="render-meta-label render-meta-icon" role="img" aria-label={label} title={label}>
-	<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+	<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 		{#if name === 'canvas_aspect'}
 			<rect x="3" y="4.5" width="18" height="15" rx="2" /><path d="M7 10.5V8.5h2M17 13.5v2h-2" />
 		{:else if name === 'models'}
@@ -44,7 +48,10 @@
 		align-items: center;
 		flex: 0 0 auto;
 		align-self: center;
+		/* The same size as the value beside it, so that em means the same thing. */
+		font-size: var(--ui-font-size-11);
+		translate: 0 -0.09em;
 		color: color-mix(in srgb, var(--fg2) 50%, var(--fg3));
 	}
-	.render-meta-icon svg { display: block; }
+	.render-meta-icon svg { display: block; width: calc(14px * var(--ui-text-scale)); height: calc(14px * var(--ui-text-scale)); }
 </style>

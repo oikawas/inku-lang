@@ -46,8 +46,12 @@ test('each of the nine items has its own glyph', () => {
 });
 
 test('the glyph follows the repository\'s inline svg form and the theme tokens', () => {
-	assert.match(ICON, /viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1\.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"/);
+	assert.match(ICON, /viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1\.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"/);
 	assert.match(ICON, /color: color-mix\(in srgb, var\(--fg2\) 50%, var\(--fg3\)\)/);
+	// Lifted by 0.09em of the value's own font size, sized by the text scale.
+	assert.match(ICON, /font-size: var\(--ui-font-size-11\);\s*translate: 0 -0\.09em;/);
+	assert.match(ICON, /\.render-meta-icon svg \{[^}]*width: calc\(14px \* var\(--ui-text-scale\)\); height: calc\(14px \* var\(--ui-text-scale\)\);/);
+	assert.doesNotMatch(ICON, /width="14"|height="14"/);
 	assert.doesNotMatch(ICON.slice(ICON.indexOf('<style>')), /#[0-9a-fA-F]{3,8}\b|rgb\(/);
 });
 

@@ -52,6 +52,7 @@ On import the core checks that `config` and the saved records are objects. It ch
 | `wild` | `render_wild` in history |
 | `sketch` | `sketch_requested` in history; the sketch text is `sketch_text`, `sketch_grain`, `sketch_state` |
 | `composition` | `composition_requested` in history (the composition switch; the form, main law and thesis choices are not inherited and not carried) |
+| `kotei` | `kotei_requested` in history (the process words as they took effect; 0 for a work drawn with a plan) |
 | `route`, `catalog_mode` | `draw_route` and `catalog_mode` in history, also written to the keys of the same name in `refinement.options` for older readers |
 | `canvas_fit` | `config.compiler.host.canvas_fit` |
 | `ui_lang` | `refinement.options.ui_lang` |
@@ -64,7 +65,7 @@ To reconstruct the document, use history's `ddl` as `source`, history's `instruc
 
 ## Drawing choices in history
 
-`draw_route` (`stages`, `read_and_draw`), `sketch_requested` and `composition_requested` (0/1), and `catalog_mode` (`fixed`, `auto`, `random`) are `optional_common` history fields that carry what was recorded when the work was drawn. Server and Swift text 0/1 is converted to integers. `workpack_read_line` refuses values outside these lists.
+`draw_route` (`stages`, `read_and_draw`), `sketch_requested`, `composition_requested` and `kotei_requested` (0/1), and `catalog_mode` (`fixed`, `auto`, `random`) are `optional_common` history fields that carry what was recorded when the work was drawn. Server and Swift text 0/1 is converted to integers. `workpack_read_line` refuses values outside these lists. Server writes these fields only when a work has them, so a pack of works without them keeps its bytes. A reader ignores a history field its contract does not name, so a build from before `kotei_requested` (P9, 2026-12-06) reads a pack that has it.
 
 An importing host reads the history fields first. For older packs without them (Build 1478, 1479, Mac Build 409 and similar), the core's `saved_work` `import_work` decides them from the refinement and its records ([saved work context](saved-work-context.md), §4).
 

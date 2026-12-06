@@ -943,6 +943,7 @@ export interface LangPack {
 	drawDefaultsRead: string;
 	drawDefaultsStages: string;
 	drawDefaultsComposition: string;
+	drawDefaultsKotei: string;
 	drawDefaultsOff: string;
 	drawOptionsUnavailable: string;
 	drawDefaultsOn: string;
@@ -1508,6 +1509,7 @@ export interface LangPack {
 	provenanceHintLangRequested: string;
 	provenanceHintInterpretFallback: string;
 	provenanceHintComposeFallback: string;
+	provenanceHintKotei: string;
 	provenanceHintFocus: string;
 	provenanceHintVariation: string;
 	provenanceHintVariationSeed: string;

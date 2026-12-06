@@ -119,8 +119,9 @@ database transaction, where database constraints still apply. See the
 [work pack format](../../../persistence/workpack.md).
 
 History lines may carry the drawing choices `draw_route`, `sketch_requested`,
-`composition_requested` and `catalog_mode` (`optional_common`); the reader
-refuses values outside their lists.
+`composition_requested`, `kotei_requested` and `catalog_mode`
+(`optional_common`); the reader refuses values outside their lists. A reader
+ignores a history field its contract does not name.
 
 ## Saved work context
 

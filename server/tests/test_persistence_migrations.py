@@ -66,17 +66,20 @@ def _engine(path: Path):
     return create_engine(f"sqlite:///{path}", future=True)
 
 
-def _create_history_schema(connection, *, current=False, v7=False) -> None:
+def _create_history_schema(connection, *, current=False, v7=False, v8=False) -> None:
     connection.exec_driver_sql(_HISTORY_DDL)
     connection.exec_driver_sql("ALTER TABLE history ADD COLUMN ddl_source_origin TEXT")
     connection.exec_driver_sql("ALTER TABLE history ADD COLUMN image_provenance TEXT")
     connection.exec_driver_sql("ALTER TABLE history ADD COLUMN image_ddl TEXT")
-    if current or v7:
+    if current or v7 or v8:
         for name in migrations.DRAW_OPTIONS_HISTORY_COLUMNS:
             connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} VARCHAR")
-    if current:
+    if current or v8:
         for name in migrations.TITLE_HISTORY_COLUMNS:
             connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} TEXT")
+    if current:
+        for name in migrations.KOTEI_HISTORY_COLUMNS:
+            connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} VARCHAR")
 
 
 def _no_op(_connection) -> None:
@@ -127,7 +130,7 @@ def test_v8_startup_preserves_existing_schema_with_or_without_listing_indexes(tm
             "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name"
         ).all()
         registry = connection.exec_driver_sql("SELECT * FROM schema_migrations").all()
-    assert _registry_row(engine)[0] == 11
+    assert _registry_row(engine)[0] == 12
     assert start().mode == "current"
     with engine.connect() as connection:
         assert connection.exec_driver_sql(
@@ -158,7 +161,43 @@ def test_a_v7_database_gains_the_work_title_and_keeps_its_works(tmp_path):
     assert run().mode == "current"
     with sqlite3.connect(path) as current:
         assert current.execute("SELECT input, title FROM history WHERE id='kept'").fetchone() == ("灯台", None)
-        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")] == [7, 8, 9, 10, 11]
+        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")] == [7, 8, 9, 10, 11, 12]
+    engine.dispose()
+
+
+def test_a_v11_database_gains_the_process_words_and_keeps_its_works(tmp_path):
+    """P9 (2026-12-06): registry v12 adds one nullable column and rewrites no row."""
+    from inku_server.persistence.schema import Base
+
+    path = tmp_path / "v11.db"
+    engine = _engine(path)
+
+    def run(create_schema=_no_op):
+        return ensure_current_schema(engine=engine, database_path=path, create_schema=create_schema, seed_fresh=_no_op)
+
+    assert run(Base.metadata.create_all).mode == "fresh"
+    with engine.begin() as connection:
+        # A v11 database: the same tables without the v12 column and registry row.
+        connection.exec_driver_sql("ALTER TABLE history DROP COLUMN kotei_requested")
+        # A fresh v11 database recorded its own version alone.
+        connection.execute(text("UPDATE schema_migrations SET version = :version, name = :name, checksum = :checksum"),
+                           {"version": migrations._V11_VERSION, "name": migrations._V11_NAME,
+                            "checksum": migrations._V11_CHECKSUM})
+        connection.exec_driver_sql("INSERT INTO history(id, user_id, at, input, score, svg, elapsed_ms, starred, trashed, "
+                                   "for_revision, for_share, history_visibility, composition_requested) "
+                                   "VALUES ('kept', NULL, 1, '灯台', '{}', '<svg/>', 0, 0, 0, 0, 0, 'normal', '1')")
+    with engine.connect() as connection:
+        assert migrations._verify_registry(connection) == "v11"
+    outcome = run()
+    assert outcome.mode == "registered_upgrade"
+    assert outcome.snapshot is not None and outcome.snapshot.path.exists()
+    assert run().mode == "current"
+    with sqlite3.connect(path) as current:
+        assert current.execute("SELECT input, composition_requested, kotei_requested FROM history WHERE id='kept'"
+                               ).fetchone() == ("灯台", "1", None)
+        assert [row[0] for row in current.execute("SELECT version FROM schema_migrations ORDER BY version")][-2:] == [11, 12]
+        column = {row[1]: row for row in current.execute("PRAGMA table_info(history)")}["kotei_requested"]
+        assert (column[2], column[3], column[4]) == ("VARCHAR", 0, None)
     engine.dispose()
 
 
@@ -168,7 +207,7 @@ def test_v8_to_v10_removes_fts_and_reconciles_or_rolls_back(tmp_path, monkeypatc
     path = tmp_path / 'v8.db'
     engine = _engine(path)
     with engine.begin() as connection:
-        _create_history_schema(connection, current=True)
+        _create_history_schema(connection, v8=True)
         connection.exec_driver_sql("INSERT INTO history(id,input,score,svg) VALUES ('work','Hello','{}','')")
         connection.exec_driver_sql(migrations._REGISTRY_DDL)
         migrations._record_baseline(connection, migrations._V8_VERSION, migrations._V8_NAME, migrations._V8_CHECKSUM)

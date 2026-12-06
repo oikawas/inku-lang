@@ -109,13 +109,21 @@ _V10_VERSION = 10
 _V10_NAME = "remove_legacy_history_fts"
 _V10_MANIFEST = (*_V9_MANIFEST, "remove-legacy-history-fts-v1")
 _V10_CHECKSUM = hashlib.sha256(json.dumps(_V10_MANIFEST, separators=(",", ":")).encode("utf-8")).hexdigest()
-MIGRATION_VERSION = 11
-MIGRATION_NAME = "saved_context_bodies"
-_MIGRATION_MANIFEST = (*_V10_MANIFEST, "saved-context-bodies-v1")
+_V11_VERSION = 11
+_V11_NAME = "saved_context_bodies"
+_V11_MANIFEST = (*_V10_MANIFEST, "saved-context-bodies-v1")
+_V11_CHECKSUM = hashlib.sha256(json.dumps(_V11_MANIFEST, separators=(",", ":")).encode("utf-8")).hexdigest()
+MIGRATION_VERSION = 12
+MIGRATION_NAME = "kotei_history"
+_MIGRATION_MANIFEST = (*_V11_MANIFEST, "kotei-request-column-v1")
 MIGRATION_CHECKSUM = hashlib.sha256(json.dumps(_MIGRATION_MANIFEST, separators=(",", ":")).encode("utf-8")).hexdigest()
 IMAGE_HISTORY_COLUMNS = ("image_provenance", "image_ddl")
 DRAW_OPTIONS_HISTORY_COLUMNS = ("draw_route", "sketch_requested", "composition_requested")
 TITLE_HISTORY_COLUMNS = ("title",)
+# The process words a work from a description was drawn with (P9, 2026-12-06):
+# registry v12. Kept apart from DRAW_OPTIONS_HISTORY_COLUMNS, which v7 adds and
+# every start checks, so a v11 database is upgraded rather than refused.
+KOTEI_HISTORY_COLUMNS = ("kotei_requested",)
 
 _REGISTRY_DDL = """
 CREATE TABLE schema_migrations (
@@ -401,11 +409,21 @@ def _require_title_history_schema(connection: Connection) -> None:
             raise MigrationStateError("the work title must be nullable TEXT without a default")
 
 
+def _require_kotei_history_schema(connection: Connection) -> None:
+    columns = {row[1]: row for row in connection.exec_driver_sql("PRAGMA table_info(history)")}
+    if not set(KOTEI_HISTORY_COLUMNS) <= columns.keys():
+        raise MigrationStateError("registry and process words history schema disagree")
+    for name in KOTEI_HISTORY_COLUMNS:
+        if columns[name][3] or columns[name][2].upper() != "VARCHAR" or columns[name][4] is not None:
+            raise MigrationStateError("the process words field must be nullable VARCHAR without a default")
+
+
 def _verify_registry(connection: Connection) -> str:
     rows = connection.exec_driver_sql(
         "SELECT version, name, checksum FROM schema_migrations ORDER BY version"
     ).fetchall()
     current = [(MIGRATION_VERSION, MIGRATION_NAME, MIGRATION_CHECKSUM)]
+    v11 = [(_V11_VERSION, _V11_NAME, _V11_CHECKSUM)]
     v10 = [(_V10_VERSION, _V10_NAME, _V10_CHECKSUM)]
     v9 = [(_V9_VERSION, _V9_NAME, _V9_CHECKSUM)]
     v8 = [(_V8_VERSION, _V8_NAME, _V8_CHECKSUM)]
@@ -426,8 +444,11 @@ def _verify_registry(connection: Connection) -> str:
     older = [prefix + suffix + prior + before for prefix in prefixes for suffix in ([], image)
              for prior in ([], v6) for before in ([], v7)]
     prior_v10 = [v10, v9 + v10] + [base + v8 + v9 + v10 for base in older]
-    if rows == current or any(rows == base + current for base in prior_v10):
+    prior_v11 = [v11] + [base + v11 for base in prior_v10]
+    if rows == current or any(rows == base + current for base in prior_v11):
         return "current"
+    if rows in prior_v11:
+        return "v11"
     if rows in prior_v10:
         return "v10"
     if rows == v9 or any(rows == base + v8 + v9 for base in older):
@@ -558,17 +579,17 @@ def _upgrade_history(*, engine: Engine, database_path: Path | None,
                     connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} TEXT")
             _require_image_history_schema(connection)
             works = nodes = 0
-            if previous_state not in ("v6", "v7", "v8", "v9", "v10"):
+            if previous_state not in ("v6", "v7", "v8", "v9", "v10", "v11"):
                 works = connection.exec_driver_sql("UPDATE history SET history_visibility = 'normal' WHERE history_visibility = 'lineage_only'").rowcount
                 nodes = connection.exec_driver_sql("UPDATE lineage_nodes SET state = 'active' WHERE state = 'lineage_only'").rowcount
             columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(history)")}
-            if previous_state not in ("v7", "v8", "v9", "v10"):
+            if previous_state not in ("v7", "v8", "v9", "v10", "v11"):
                 if set(DRAW_OPTIONS_HISTORY_COLUMNS) & columns:
                     raise MigrationStateError("older registry contains draw options history columns")
                 for name in DRAW_OPTIONS_HISTORY_COLUMNS:
                     connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} VARCHAR")
             _require_draw_options_history_schema(connection)
-            if previous_state not in ("v8", "v9", "v10"):
+            if previous_state not in ("v8", "v9", "v10", "v11"):
                 if set(TITLE_HISTORY_COLUMNS) & columns:
                     raise MigrationStateError("older registry contains the work title column")
                 for name in TITLE_HISTORY_COLUMNS:
@@ -576,7 +597,7 @@ def _upgrade_history(*, engine: Engine, database_path: Path | None,
                 _record_baseline(connection, _V8_VERSION, _V8_NAME, _V8_CHECKSUM)
             _require_title_history_schema(connection)
             from . import history_search_index
-            if previous_state not in ("v9", "v10"):
+            if previous_state not in ("v9", "v10", "v11"):
                 history_search_index.install_schema(connection)
                 history_search_index.reconcile(connection)
                 _record_baseline(connection, _V9_VERSION, _V9_NAME, _V9_CHECKSUM)
@@ -585,11 +606,18 @@ def _upgrade_history(*, engine: Engine, database_path: Path | None,
                 history_search_index.refresh_update_trigger(connection)
                 history_search_index.reconcile(connection)
             _remove_history_fts(connection)
-            if previous_state != "v10":
+            if previous_state not in ("v10", "v11"):
                 _record_baseline(connection, _V10_VERSION, _V10_NAME, _V10_CHECKSUM)
-            from .schema import SavedContextBodyRow, SavedContextBodyRefRow
-            SavedContextBodyRow.__table__.create(connection)
-            SavedContextBodyRefRow.__table__.create(connection)
+            if previous_state != "v11":
+                from .schema import SavedContextBodyRow, SavedContextBodyRefRow
+                SavedContextBodyRow.__table__.create(connection)
+                SavedContextBodyRefRow.__table__.create(connection)
+                _record_baseline(connection, _V11_VERSION, _V11_NAME, _V11_CHECKSUM)
+            if set(KOTEI_HISTORY_COLUMNS) & columns:
+                raise MigrationStateError("older registry contains the process words column")
+            for name in KOTEI_HISTORY_COLUMNS:
+                connection.exec_driver_sql(f"ALTER TABLE history ADD COLUMN {name} VARCHAR")
+            _require_kotei_history_schema(connection)
             require_integrity(connection)
             _record_baseline(connection)
             connection.commit()
@@ -627,6 +655,7 @@ def ensure_current_schema(
                 _require_image_history_schema(connection)
                 _require_draw_options_history_schema(connection)
                 _require_title_history_schema(connection)
+                _require_kotei_history_schema(connection)
                 _require_history_search_schema(connection)
                 require_integrity(connection)
                 _record_baseline(connection)
@@ -647,6 +676,7 @@ def ensure_current_schema(
                 _require_image_history_schema(connection)
                 _require_draw_options_history_schema(connection)
                 _require_title_history_schema(connection)
+                _require_kotei_history_schema(connection)
                 _require_history_search_schema(connection)
                 history_search_index.refresh_update_trigger(connection)
                 if state != "absent":
@@ -656,7 +686,7 @@ def ensure_current_schema(
                 return MigrationOutcome(
                     mode="current", fts_enabled=False
                 )
-            if registry_state in ("single_ddl", "image", "v6", "v7", "v8", "v9", "v10"):
+            if registry_state in ("single_ddl", "image", "v6", "v7", "v8", "v9", "v10", "v11"):
                 _require_single_ddl_schema(connection)
                 return _upgrade_history(engine=engine, database_path=database_path,
                                         fts_enabled=state == "complete", previous_state=registry_state)

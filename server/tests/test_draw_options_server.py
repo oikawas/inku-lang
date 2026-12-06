@@ -98,8 +98,9 @@ def test_opening_a_work_adopts_by_the_core_rule_with_the_users_defaults(user):
     answer = client.post("/api/auth/me/draw-options/for-tab", headers=headers,
                          json={"options": recorded, "tab": "describe"})
     assert answer.status_code == 200
+    # The process words are never taken from a work (P9): the tab's default.
     assert answer.json()["options"] == {
-        "route": "stages", "sketch": "off", "composition": "on", "wild": "off",
+        "route": "stages", "sketch": "off", "composition": "on", "kotei": defaults["describe"]["kotei"], "wild": "off",
         "catalog": {"id": "ink", "mode": "auto"},
         "canvas_aspect": defaults["describe"]["canvas_aspect"], "models": defaults["describe"]["models"]}
     refused = client.post("/api/auth/me/draw-options/for-tab", headers=headers,
@@ -111,13 +112,13 @@ def test_history_options_raw_flags_list_and_one_work(user):
     user_id, headers = user
     base = {"user_id": user_id, "at": 1, "input": "text", "note": "test data", "score": {}, "svg": "<svg/>"}
     new = db.add_item({**base, "id": "new", "draw_route": "read_and_draw", "sketch_requested": "1",
-                       "composition_requested": "1", "render_wild": False,
+                       "composition_requested": "1", "kotei_requested": "1", "render_wild": False,
                        "stage1_model": "openai:one", "stage2_model": "openai:one",
                        "catalog_id": "default", "catalog_mode": "fixed", "render_canvas_aspect_id": "a4"})
     old = db.add_item({**base, "id": "old"})
     image = db.add_item({**base, "id": "image", "image_ddl": {}, "stage1_model": "openai:vision",
                          "render_wild": True})
-    assert new["draw_options"] == {"route": "read_and_draw", "sketch": "on", "composition": "on", "wild": "off",
+    assert new["draw_options"] == {"route": "read_and_draw", "sketch": "on", "composition": "on", "kotei": "on", "wild": "off",
                                    "catalog": {"id": "default", "mode": "fixed"}, "canvas_aspect": "a4",
                                    "models": {"stage1": "openai:one", "stage2": "openai:one"}}
     assert all(value is None for value in old["draw_options"].values())

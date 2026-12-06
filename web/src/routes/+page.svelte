@@ -88,7 +88,7 @@
 	import { demoInstructionModelGroups } from '$lib/demo';
 	import { resumedComposition, resumedWild, type BatchRunConditions } from '$lib/features/batch/resume';
 	import { loadBatchSavedWork } from '$lib/features/batch/saved-work';
-	import { LEGACY_WILD_DEFAULT_KEY, type DrawDefaults, type DrawOptions, type DrawTab, type RecordedDrawOptions } from '$lib/features/draw-options';
+	import { LEGACY_WILD_DEFAULT_KEY, recordedKotei, type DrawDefaults, type DrawOptions, type DrawTab, type RecordedDrawOptions } from '$lib/features/draw-options';
 	import { bindWildRenderState, wildOverride } from '$lib/features/wild/render';
 	import { exportSettings } from '$lib/features/export/settings.svelte';
 	import { imageProvenanceSettings } from '$lib/features/image-provenance/settings.svelte';
@@ -1765,6 +1765,9 @@ async function drawLineageSketchGrain(node: LineageNode, mode: SketchMode, signa
 		canvasAspectId: lineageCanvasAspectId(node),
 		lineageParentNodeId: node.id,
 		sketchMode: mode,
+		// The paint stream reads no parent, so the child names the parent's
+		// process words itself, as it names the stroke limit (P9, 2026-12-06).
+		kotei: recordedKotei(node.history.draw_options),
 		derivationKind: 'sketch_grain_change',
 		derivationMetadata: {
 			edited_from_history_id: node.history.id ?? null,

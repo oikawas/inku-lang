@@ -52,6 +52,7 @@ annotation は `history_id`、`note`（null または前後の空白を除く 24
 | `wild` | history の `render_wild` |
 | `sketch` | history の `sketch_requested`。写生の文は `sketch_text`・`sketch_grain`・`sketch_state` |
 | `composition` | history の `composition_requested`（構図の on・off。形・主の法則・主題の選びは子に引き継がないので運ばない） |
+| `kotei` | history の `kotei_requested`（効いた工程の語。型で描いた作品は 0） |
 | `route`・`catalog_mode` | history の `draw_route`・`catalog_mode`。古い読み手のため `refinement.options` の同名の鍵にも書く |
 | `canvas_fit` | `config.compiler.host.canvas_fit` |
 | `ui_lang` | `refinement.options.ui_lang` |
@@ -64,7 +65,7 @@ document を作り直すとき、`source` は history の `ddl`、`language` は
 
 ## 描いた時の選び（history の欄）
 
-`draw_route`（`stages`・`read_and_draw`）、`sketch_requested`・`composition_requested`（0/1）、`catalog_mode`（`fixed`・`auto`・`random`）は history の `optional_common` の欄で、作品を描いた時の記録をそのまま運ぶ。Server と Swift の文字の 0/1 は整数に直す。`workpack_read_line` は列挙の外の値を断る。
+`draw_route`（`stages`・`read_and_draw`）、`sketch_requested`・`composition_requested`・`kotei_requested`（0/1）、`catalog_mode`（`fixed`・`auto`・`random`）は history の `optional_common` の欄で、作品を描いた時の記録をそのまま運ぶ。Server と Swift の文字の 0/1 は整数に直す。`workpack_read_line` は列挙の外の値を断る。Server はこれらの欄を値のある作品の時だけ書くので、値の無い作品のパックのバイトは変わらない。読み手は契約に無い history の欄を読み飛ばすので、`kotei_requested`（P9、2026-12-06）より前の build もこの欄のあるパックを読める。
 
 取り込むホストは、history の欄を先に読む。欄の無い古いパック（Build 1478・1479、Mac Build 409 など）では、core の `saved_work` の `import_work` が refinement と記録から決める（[保存した作品の文脈](saved-work-context.ja.md) の §4）。
 

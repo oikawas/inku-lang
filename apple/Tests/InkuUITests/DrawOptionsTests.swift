@@ -96,6 +96,16 @@ import XCTest
         XCTAssertTrue(CreationView.imageVisionUnavailable(reference: "missing:model", settings: settings))
     }
 
+    func testADrawingDefaultSavedWithoutProcessWordsIsKeptAndReadsOff() throws {
+        let saved = Data(#"{"route":"stages","sketch":"on","composition":"on","wild":"on","catalog":{"id":"ink","mode":"fixed"},"canvas_aspect":"a4","models":{"stage1":"openai:a","stage2":"openai:a"}}"#.utf8)
+        let options = try JSONDecoder().decode(DrawOptions.self, from: saved)
+        XCTAssertEqual(options.kotei, "off")
+        XCTAssertEqual(options.route, "stages")
+        XCTAssertEqual(options.wild, "on")
+        XCTAssertEqual(options.catalog.id, "ink")
+        let object = try XCTUnwrap(DrawOptionsCore.object(options) as? [String: Any])
+        XCTAssertEqual(object["kotei"] as? String, "off")
+    }
     func testRecordedWildKeepsDefault() throws {
         var defaults = DrawOptionsCore.release
         defaults["describe"]?.wild = "off"
@@ -176,7 +186,9 @@ import XCTest
     }
     func testCoreKeysReachStripRecordedSelectionSettingsAndReset() throws {
         let keys = Set(DrawOptionsCore.keys)
-        XCTAssertEqual(Set(DrawOptionPresentation.keys(isImage: false)), keys)
+        // The process words are set in Settings and shown in the work's record,
+        // not on the strip or the input panel (Web INPUT_PANEL_ORDER, P9 §2-3).
+        XCTAssertEqual(Set(DrawOptionPresentation.keys(isImage: false)), keys.subtracting(["kotei"]))
         XCTAssertEqual(Set(DrawDefaultsSettingsView.optionKeys(tab: "describe")), keys)
         var work = SavedWork(id: "work", at: 1, input: "test", score: "{}", svg: "<svg/>",
                              stage1Model: "nvidia:test", stage2Model: "nvidia:test", catalogID: "default",
@@ -188,6 +200,8 @@ import XCTest
         for key in keys {
             XCTAssertNotNil(recorded[key], "work record: \(key)")
             XCTAssertNotNil(selectedObject[key], "opening work: \(key)")
+            // The saved work has no process-words column before P9b (Swift v18).
+            if key == "kotei" { continue }
             XCTAssertFalse(recorded[key] is NSNull, "work record: \(key)")
         }
         let legacy = SavedWork(id: "legacy", at: 0, input: "test", score: "{}", svg: "<svg/>", renderWild: true)

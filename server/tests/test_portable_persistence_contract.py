@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_current_host_definitions_satisfy_the_portable_contract():
     summary = run_checks(ROOT)
 
-    assert summary["logical_fields"] == 62
+    assert summary["logical_fields"] == 63
     assert summary["semantic_rules"] == 15
     assert summary["declared_gaps"] == 0
     assert summary["server_tables"] >= 3

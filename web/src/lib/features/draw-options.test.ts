@@ -13,9 +13,9 @@ const settings = readFileSync(new URL('./settings/DrawDefaultsSettings.svelte', 
 const page = readFileSync(new URL('../../routes/+page.svelte', import.meta.url), 'utf8');
 const state = readFileSync(new URL('./work/state.svelte.ts', import.meta.url), 'utf8');
 
-const sample: DrawOptions = { route: 'stages', sketch: 'on', composition: 'on', wild: 'on',
+const sample: DrawOptions = { route: 'stages', sketch: 'on', composition: 'on', kotei: 'on', wild: 'on',
 	catalog: { id: 'default', mode: 'fixed' }, canvas_aspect: 'square', models: { stage1: 'openai:a', stage2: 'openai:a' } };
-const record: RecordedDrawOptions = { route: 'read_and_draw', sketch: 'on', composition: 'off', wild: 'off',
+const record: RecordedDrawOptions = { route: 'read_and_draw', sketch: 'on', composition: 'off', kotei: 'on', wild: 'off',
 	catalog: { id: 'sumi', mode: 'auto' }, canvas_aspect: 'a4', models: { stage1: 'openai:b', stage2: 'openai:b' } };
 
 test('the Web knows exactly the core\'s options, and every tab of the release names them all', () => {

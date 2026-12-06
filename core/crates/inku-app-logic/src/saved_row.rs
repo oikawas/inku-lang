@@ -290,6 +290,17 @@ pub(crate) fn project(snapshot: &Value, input: &Value) -> Result<Value, String> 
                 "0"
             }),
         );
+        // The process words (P9, 2026-12-06) as they took effect: only read
+        // and draw gives them to the writer, so the stages record "0" even
+        // when a request or a parent asked for them.
+        out.insert(
+            "kotei_requested".into(),
+            json!(if route == "read_and_draw" && settings["kotei"] == "on" {
+                "1"
+            } else {
+                "0"
+            }),
+        );
     }
     let mut options_record = Value::Object(out.clone());
     options_record["render_wild"] = json!(if performance["wild"] == true {

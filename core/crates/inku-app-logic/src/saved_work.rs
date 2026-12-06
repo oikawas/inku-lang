@@ -879,6 +879,7 @@ fn read(request: &Map<String, Value>) -> Check<Value> {
             "draw_route",
             "sketch_requested",
             "composition_requested",
+            "kotei_requested",
             "render_limits",
             "render_limits_source",
         ] {

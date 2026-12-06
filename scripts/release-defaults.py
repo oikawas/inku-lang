@@ -2,7 +2,7 @@
 """Show, check and confirm the drawing defaults a release ships to new users.
 
 The first drawing options of a user who has saved none (per input tab: route,
-sketch, composition and laws, stroke limit, color catalog, canvas and model)
+sketch, composition and laws, process words, stroke limit, color catalog, canvas and model)
 live in one file, ``core/crates/inku-pipeline/data/release-defaults.json``.
 The shared core reads it, so the Server, the Web and the apps that use the
 core all start from it.
@@ -33,13 +33,14 @@ DATA = ROOT / "core" / "crates" / "inku-pipeline" / "data"
 RELEASE = DATA / "release-defaults.json"
 SCHEMA = "inku.release-draw-defaults.v1"
 TABS = ("describe", "image", "batch_text", "batch_image")
-KEYS = ("route", "sketch", "composition", "wild", "catalog", "canvas_aspect", "models")
+KEYS = ("route", "sketch", "composition", "kotei", "wild", "catalog", "canvas_aspect", "models")
 IMAGE_TABS = ("image", "batch_image")
 VERSION = re.compile(r"^v\d+\.\d+\.\d+$")
 
 TAB_NAMES = {"describe": "記述 / Describe", "image": "画像 / Picture",
              "batch_text": "バッチ（記述）/ Batch: descriptions", "batch_image": "バッチ（画像フォルダ）/ Batch: pictures"}
 KEY_NAMES = {"route": "描き方 / Drawing", "sketch": "写生 / Sketch", "composition": "構図・法則・配色 / Composition",
+             "kotei": "工程の語 / Process words",
              "wild": "筆致制限を外す / Lift the stroke limit", "catalog": "色カタログ / Color catalog",
              "canvas_aspect": "キャンバス / Canvas", "models": "モデル / Model"}
 WORDS = {"read_and_draw": "言葉で描く / In words", "stages": "型で描く / With a plan",
@@ -82,7 +83,7 @@ def problems(release: dict) -> list[str]:
             continue
         if options["route"] not in ("read_and_draw", "stages"):
             found.append(f"{tab}.route: {options['route']!r}")
-        for key in ("sketch", "composition", "wild"):
+        for key in ("sketch", "composition", "kotei", "wild"):
             if options[key] not in ("on", "off"):
                 found.append(f"{tab}.{key}: {options[key]!r}")
         catalog = options["catalog"]
@@ -110,7 +111,7 @@ def show(release: dict) -> str:
         options = release["tabs"][tab]
         lines.append(f"## {TAB_NAMES[tab]}")
         for key in KEYS:
-            if tab in IMAGE_TABS and key in ("route", "sketch", "composition", "wild"):
+            if tab in IMAGE_TABS and key in ("route", "sketch", "composition", "kotei", "wild"):
                 continue  # a picture neither sends nor shows these
             value = options[key]
             if key == "catalog":

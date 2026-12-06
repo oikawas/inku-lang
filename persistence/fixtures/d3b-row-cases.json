@@ -922,6 +922,7 @@
             "mode": "fixed"
           },
           "composition": null,
+          "kotei": null,
           "models": {
             "vision": "provider:first"
           },
@@ -2940,6 +2941,7 @@
             "mode": "fixed"
           },
           "composition": null,
+          "kotei": null,
           "models": {
             "stage1": "local-litert-lm:gemma-4-e2b",
             "stage2": "local-litert-lm:gemma-4-e2b"
@@ -3759,6 +3761,7 @@
             "mode": null
           },
           "composition": null,
+          "kotei": null,
           "models": null,
           "route": null,
           "sketch": null,

@@ -95,7 +95,7 @@ export function createWorkState(deps: WorkStateDeps) {
 	let uploadedImage = $state<UploadedPipelineImage | null>(null);
 	let imageFileName = $state('');
 	let imageUploading = $state(false);
-	const initialOptions = (image: boolean): DrawOptions => ({ route: 'read_and_draw', sketch: 'on', composition: 'off', wild: 'off',
+	const initialOptions = (image: boolean): DrawOptions => ({ route: 'read_and_draw', sketch: 'on', composition: 'off', kotei: 'off', wild: 'off',
 		catalog: { id: 'default', mode: 'fixed' }, canvas_aspect: image ? 'image' : 'square', models: {} });
 	let drawDefaults = $state<DrawDefaults>({ describe: initialOptions(false), image: initialOptions(true), batch_text: initialOptions(false), batch_image: initialOptions(true) });
 	let drawChoices = $state<DrawDefaults>({ describe: initialOptions(false), image: initialOptions(true), batch_text: initialOptions(false), batch_image: initialOptions(true) });
@@ -316,6 +316,9 @@ export function createWorkState(deps: WorkStateDeps) {
 		return {
 			route,
 			...compositionOption(route, options.compositionMode ?? currentOptions().composition),
+			// The tab's default; the controller leaves it out of a request with a
+			// parent, whose record the Server carries to the child (P9, 2026-12-06).
+			kotei: selected.kotei,
 			sketch: options.sketchMode ?? currentOptions().sketch,
 			...(options.sketchText ? { sketch_text: options.sketchText } : {}),
 			stage1_model: options.stage1Model ?? tabModelRef('stage1'),
@@ -845,6 +848,7 @@ export function createWorkState(deps: WorkStateDeps) {
 				sketchMode: currentOptions().sketch,
 				route: currentOptions().route,
 				compositionMode: currentOptions().composition,
+				kotei: currentOptions().kotei,
 				autoTitle: autoTitleSettings.enabled,
 				renderPayload: renderSettingsPayload('paint', { ...colorCatalogOverride(tabCatalogSelection()),
 					...wildOverride(currentOptions().wild === 'on'), ...options.renderOverrides })
@@ -1035,6 +1039,9 @@ export function createWorkState(deps: WorkStateDeps) {
 		const batchSketchMode = drawChoices.batch_text.sketch;
 		const batchRoute = drawChoices.batch_text.route;
 		const batchComposition = drawChoices.batch_text.composition;
+		// Not among the resumed conditions: a resumed batch draws with the
+		// process words of the tab's default when it resumes (P9, 2026-12-06).
+		const batchKotei = drawChoices.batch_text.kotei;
 		const batchWild = drawChoices.batch_text.wild === 'on';
 		// The batch owns its line failures; the previous single-work run is no longer current.
 		pipelineController.clear();
@@ -1068,7 +1075,7 @@ export function createWorkState(deps: WorkStateDeps) {
 				maxRetries: batchSettings.maxRetries,
 				paintLine: (text, paintOptions) => paintOne(text, {
 					...paintOptions, stage1Model: batchStage1Model, stage2Model: batchStage2Model,
-					sketchMode: batchSketchMode, route: batchRoute, compositionMode: batchComposition,
+					sketchMode: batchSketchMode, route: batchRoute, compositionMode: batchComposition, kotei: batchKotei,
 				}),
 				onLatestResult: (painted) => {
 					thinking = painted.thinking;

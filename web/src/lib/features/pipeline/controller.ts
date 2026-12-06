@@ -14,6 +14,20 @@ export function nextPollDelay(delay: number, previous: string | undefined, curre
 	return current === previous ? Math.min(2000, delay * 2) : 250;
 }
 
+/** The process words go only with a new work without a parent. A request
+ *  under a parent leaves them out, so the Server carries the parent's record
+ *  to the child (P9, 2026-12-06). */
+export function withoutKotei(options: PipelineOptions): PipelineOptions {
+	const rest = { ...options };
+	delete rest.kotei;
+	return rest;
+}
+
+/** The options of a start: a start that names a lineage parent is a child too. */
+export function newWorkOptions(options: PipelineOptions): PipelineOptions {
+	return options.lineage_parent_node_id ? withoutKotei(options) : options;
+}
+
 // A persisted refusal must not become another automatic perform request.
 function throwRefusal(view: PipelineView): void {
 	if (view.current_render_refusal) {
@@ -147,10 +161,10 @@ export class PipelineController {
 		return this.run(() => {
 			// Hide the preceding status, retaining the parent until the new request succeeds.
 			this.observe(null);
-			if (linked) return this.api.forkHistory(linked, 'description', description, options, signal);
-			if (legacy) return this.api.forkLegacy(legacy, 'description', description, options, signal);
-			if (!active) return this.api.start('description', description, options, signal);
-			return this.api.forkDescription(active, description, options, signal);
+			if (linked) return this.api.forkHistory(linked, 'description', description, withoutKotei(options), signal);
+			if (legacy) return this.api.forkLegacy(legacy, 'description', description, withoutKotei(options), signal);
+			if (!active) return this.api.start('description', description, newWorkOptions(options), signal);
+			return this.api.forkDescription(active, description, withoutKotei(options), signal);
 		});
 	}
 
@@ -163,10 +177,10 @@ export class PipelineController {
 		this.assertAuthoringStillCurrent(authoringOrdinal, signal);
 		return this.run(() => {
 			this.observe(null);
-			if (linked) return this.api.forkHistory(linked, 'direct_ddl', source, options, signal);
-			if (legacy) return this.api.forkLegacy(legacy, 'direct_ddl', source, options, signal);
-			if (!active) return this.api.start('direct_ddl', source, options, signal);
-			return this.api.authorDdl(active, source, options, signal);
+			if (linked) return this.api.forkHistory(linked, 'direct_ddl', source, withoutKotei(options), signal);
+			if (legacy) return this.api.forkLegacy(legacy, 'direct_ddl', source, withoutKotei(options), signal);
+			if (!active) return this.api.start('direct_ddl', source, newWorkOptions(options), signal);
+			return this.api.authorDdl(active, source, withoutKotei(options), signal);
 		});
 	}
 
@@ -180,7 +194,7 @@ export class PipelineController {
 
 	async forkDescription(signal?: AbortSignal): Promise<PipelineView> {
 		const active = this.requiredView();
-		return this.run(() => this.api.forkDescription(active, active.description, this.options(), signal));
+		return this.run(() => this.api.forkDescription(active, active.description, withoutKotei(this.options()), signal));
 	}
 
 	async approvePatch(signal?: AbortSignal): Promise<PipelineView> {

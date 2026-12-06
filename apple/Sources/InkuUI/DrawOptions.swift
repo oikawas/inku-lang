@@ -16,18 +16,39 @@ public struct DrawOptions: Codable, Equatable, Sendable {
     public var route: String
     public var sketch: String
     public var composition: String
+    /// The process words (P9, 2026-12-06). A drawing default saved before
+    /// the key existed reads as "off" (`init(from:)` below), so the saved
+    /// defaults are kept whole.
+    public var kotei: String = "off"
     public var wild: String
     public var catalog: Catalog
     public var canvasAspect: String
     public var models: Models
 
-    static let empty = DrawOptions(route: "", sketch: "", composition: "", wild: "",
+    static let empty = DrawOptions(route: "", sketch: "", composition: "", kotei: "", wild: "",
                                    catalog: Catalog(id: "", mode: ""), canvasAspect: "",
                                    models: Models(stage1: nil, stage2: nil, vision: nil))
 
     enum CodingKeys: String, CodingKey {
-        case route, sketch, composition, wild, catalog, models
+        case route, sketch, composition, kotei, wild, catalog, models
         case canvasAspect = "canvas_aspect"
+    }
+}
+
+extension DrawOptions {
+    /// Every key is required but `kotei`: a saved default without it reads as
+    /// "off". `TolerantPreferences` drops a value that fails to decode, so a
+    /// required key would lose every saved drawing default (P9 review 2).
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(route: try container.decode(String.self, forKey: .route),
+                  sketch: try container.decode(String.self, forKey: .sketch),
+                  composition: try container.decode(String.self, forKey: .composition),
+                  kotei: try container.decodeIfPresent(String.self, forKey: .kotei) ?? "off",
+                  wild: try container.decode(String.self, forKey: .wild),
+                  catalog: try container.decode(Catalog.self, forKey: .catalog),
+                  canvasAspect: try container.decode(String.self, forKey: .canvasAspect),
+                  models: try container.decode(Models.self, forKey: .models))
     }
 }
 

@@ -57,6 +57,9 @@ pub struct FadeEffect {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct MarkEffects {
     pub fade: Option<FadeEffect>,
+    /// Which of several takes of one mark this is (a mark drawn again, 重ね描き).
+    /// 0 is the only take of every other mark.
+    pub take: u16,
 }
 
 /// An atmosphere an author's color hint may name.

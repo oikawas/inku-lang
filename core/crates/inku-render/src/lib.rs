@@ -41,6 +41,7 @@ pub mod palette;
 pub mod performance;
 pub mod placement;
 pub mod planning;
+mod process;
 pub mod reference;
 pub mod render;
 mod render_fill_scopes;

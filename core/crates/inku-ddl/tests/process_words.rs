@@ -540,3 +540,29 @@ fn an_object_type_takes_no_process_word() {
     assert_eq!(score.instructions, plain.score().unwrap().instructions);
     assert_eq!(score.version, plain.score().unwrap().version);
 }
+
+/// A restated mark is drawn in several takes, and each take is a mark: the
+/// resource count of a saved Score counts them, so the limits on marks hold for
+/// what is drawn (P4a). The count of the DDL's plan is the source's own.
+#[test]
+fn a_restated_mark_counts_as_its_takes_in_the_resource_demand_of_a_saved_score() {
+    let demand = |source: &str| {
+        let compiled = compile(source, JA);
+        let score = compiled.score.expect(source);
+        let hard = hard_policy();
+        inku_score::finalize_saved_score(&score, &hard, OperationalResourceBudget(hard.budget))
+            .unwrap()
+            .demand
+            .primitive_marks
+    };
+    let plain = demand("直径0.1の白のガッシュの塗りの円を1個置く。");
+    assert_eq!(plain, 1);
+    assert_eq!(
+        demand("直径0.1の重ね描きの白のガッシュの塗りの円を1個置く。"),
+        u64::from(inku_score::RESTATED_TAKES)
+    );
+    assert_eq!(
+        demand("直径0.1の削り跡の白のガッシュの塗りの円を1個置く。"),
+        plain
+    );
+}

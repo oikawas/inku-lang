@@ -88,6 +88,52 @@ impl Element {
         self.children.push(child.into());
     }
 
+    /// Every `id` this element and its descendants define.
+    pub(crate) fn collect_ids(&self, out: &mut std::collections::BTreeSet<String>) {
+        if let Some(id) = self.attribute("id") {
+            out.insert(id.to_owned());
+        }
+        for child in &self.children {
+            if let Node::Element(element) = child {
+                element.collect_ids(out);
+            }
+        }
+    }
+
+    /// Give the named ids a suffix, here and in every `url(#id)` and `#id`
+    /// reference below this element, so a second copy of a mark defines
+    /// nothing twice.
+    pub(crate) fn rename_ids(&mut self, ids: &std::collections::BTreeSet<String>, suffix: &str) {
+        for (name, value) in &mut self.attributes {
+            if name == "id" {
+                if ids.contains(value.as_str()) {
+                    value.push_str(suffix);
+                }
+                continue;
+            }
+            if name == "d" || !value.contains('#') {
+                continue;
+            }
+            if let Some(target) = value.strip_prefix('#')
+                && ids.contains(target)
+            {
+                value.push_str(suffix);
+                continue;
+            }
+            for id in ids {
+                let reference = format!("url(#{id})");
+                if value.contains(&reference) {
+                    *value = value.replace(&reference, &format!("url(#{id}{suffix})"));
+                }
+            }
+        }
+        for child in &mut self.children {
+            if let Node::Element(element) = child {
+                element.rename_ids(ids, suffix);
+            }
+        }
+    }
+
     pub fn push_text(&mut self, text: impl Into<String>) {
         self.children.push(Node::Text(text.into()));
     }

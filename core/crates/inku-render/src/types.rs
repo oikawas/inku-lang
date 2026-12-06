@@ -149,6 +149,15 @@ pub enum RenderWarning {
     /// its default; a catalog entry (`palette:…`) or other key was left out.
     /// Only the name is kept, never the value.
     InvalidColor { name: String },
+    /// A scraped mark (削り跡) kept less than 5% of its box as paint and
+    /// residue, so it reads as gone rather than scraped. The mark was drawn.
+    ProcessScrapeResidueSmall { instruction_index: usize },
+    /// The reserves (塗り残し) cover no drawn mark, so they leave no trace.
+    ProcessReserveUnused { instruction_index: usize },
+    /// The reserves cover more than half of the box of a drawn mark.
+    ProcessReserveCovers { instruction_index: usize },
+    /// One arc of a closed pair named a process; the pair was drawn without it.
+    ProcessDroppedOnArcPair { instruction_index: usize },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -91,6 +91,10 @@ string_enum!(Primitive {
 });
 string_enum!(ArcForm { Crescent });
 
+/// How many takes a restated mark (重ね描き) is drawn in; the renderer draws
+/// that many marks and the resource count of the work counts them.
+pub const RESTATED_TAKES: u16 = 3;
+
 string_enum!(Process {
     // 削り跡: drawn, then scraped back with a knife.
     Scraped => "scraped",

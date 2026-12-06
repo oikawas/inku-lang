@@ -336,7 +336,9 @@
 							onclick={(event) => onToggleStar(it, event)}
 							title={it.starred ? t().starOn : t().starOff}
 							aria-label={it.starred ? t().starOn : t().starOff}
-						>★</button>
+						>
+							<InkuIcon name={it.starred ? 'btn-star-filled' : 'btn-star'} />
+						</button>
 						<!-- Nothing at all when nothing was chosen: an empty row
 						     would still take its height and leave a gap under
 						     every picture. -->
@@ -541,10 +543,9 @@
 		border-radius: 50%;
 		background: var(--thumb-plate-bg);
 		color: var(--thumb-plate-fg);
-		font-size: var(--ui-font-size-15);
-		line-height: 1;
 		cursor: pointer;
-		display: flex;
+		padding: 0;
+		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 	}

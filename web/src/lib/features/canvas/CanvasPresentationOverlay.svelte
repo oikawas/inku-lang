@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
 	import CaptionText from '$lib/components/CaptionText.svelte';
 	import { t } from '$lib/i18n/index.svelte';
@@ -122,7 +123,7 @@
 				onclick={onToggleStar}
 				aria-label={workMark?.starred ? t().starOn : t().starOff}
 			>
-				★
+				<InkuIcon name={workMark?.starred ? 'btn-star-filled' : 'btn-star'} />
 			</button>
 		</Tooltip>
 		<Tooltip text={t().canvasCaptionToggle}>
@@ -242,7 +243,7 @@
 	.presentation-icon-btn:hover:not(:disabled),
 	.presentation-text-btn:hover:not(:disabled),
 	.presentation-icon-btn.active { background: rgba(255,255,255,0.16); }
-	.presentation-star-btn { color: rgba(255,253,248,0.62); font-size: var(--ui-font-size-17); }
+	.presentation-star-btn { color: rgba(255,253,248,0.62); }
 	.presentation-star-btn.starred { color: #ffd45c; border-color: rgba(255,212,92,0.62); background: rgba(255,212,92,0.14); }
 	.presentation-icon-btn:disabled,
 	.presentation-text-btn:disabled { opacity: 0.35; cursor: not-allowed; }

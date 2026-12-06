@@ -170,3 +170,29 @@ test('the star on a lineage tab card draws the star icon, with no star character
 	assert.match(panel, /\.card-star \{[^}]*display: inline-flex; align-items: center; justify-content: center;/);
 	assert.doesNotMatch(panel.match(/\.card-star \{[^}]*\}/)![0], /font-size/);
 });
+
+test('the history strip, the history manager and the presentation star buttons draw the star icon, with no star character, and keep their names', () => {
+	const slice = (src: string, marker: string) => {
+		const start = src.indexOf(marker);
+		assert.notEqual(start, -1, marker);
+		return src.slice(src.lastIndexOf('<button', start), src.indexOf('</button>', start));
+	};
+	const strip = read('./components/HistoryStrip.svelte');
+	const manager = read('./components/HistoryManager.svelte');
+	const overlay = read('./features/canvas/CanvasPresentationOverlay.svelte');
+	const buttons = [
+		[slice(strip, 'class="thumb-star"'), 'it'],
+		[slice(manager, 'class="hash-row-star"\n'), 'it'],
+		[slice(manager, 'class="thumb-star mini-star"'), 'it'],
+		[slice(overlay, 'presentation-star-btn"'), 'workMark?']
+	] as const;
+	for (const [button, v] of buttons) {
+		const q = v.replace('?', '\\?');
+		assert.doesNotMatch(button, /★|☆/);
+		assert.match(button, new RegExp(`<InkuIcon name=\\{${q}\\.starred \\? 'btn-star-filled' : 'btn-star'\\} />`));
+		assert.match(button, new RegExp(`aria-label=\\{${q}\\.starred \\? t\\(\\)\\.starOn : t\\(\\)\\.starOff\\}`));
+	}
+	for (const src of [strip, manager]) assert.doesNotMatch(src, />★</);
+	assert.doesNotMatch(overlay, /★/);
+	assert.match(buttons[3][0], /disabled=\{!workMark\?\.id\}/);
+});

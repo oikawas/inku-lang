@@ -1414,7 +1414,9 @@
 									onclick={(event) => toggleStarFromThumb(it, event)}
 									title={it.starred ? t().starOn : t().starOff}
 									aria-label={it.starred ? t().starOn : t().starOff}
-								>★</button>
+								>
+									<InkuIcon name={it.starred ? 'btn-star-filled' : 'btn-star'} />
+								</button>
 								<button
 									class="hash-row-mark"
 									class:marked={!!it.for_revision}
@@ -1474,7 +1476,9 @@
 									onclick={(event) => onToggleStar(it, event)}
 									title={it.starred ? t().starOn : t().starOff}
 									aria-label={it.starred ? t().starOn : t().starOff}
-								>★</button>
+								>
+									<InkuIcon name={it.starred ? 'btn-star-filled' : 'btn-star'} />
+								</button>
 							</td>
 							<td class="table-description"><HistoryDescription text={it.image_provenance ?? historyListDescription(it.source_text ?? it.input)} />{@render shareStatus(it)}</td>
 							<td>{formatHistoryMinute(it.at, isJapanese ? 'ja-JP' : 'en-US')}</td>
@@ -1967,10 +1971,9 @@
 		border-radius: 50%;
 		background: var(--thumb-plate-bg);
 		color: var(--thumb-plate-fg);
-		font-size: var(--ui-font-size-19);
-		line-height: 1;
+		padding: 0;
 		cursor: pointer;
-		display: flex;
+		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 	}
@@ -1994,7 +1997,6 @@
 		right: 2px;
 		width: 22px;
 		height: 22px;
-		font-size: var(--ui-font-size-19);
 	}
 	.thumb {
 		flex-shrink: 0;
@@ -2034,8 +2036,6 @@
 		border-radius: 50%;
 		background: var(--panel);
 		color: var(--fg3);
-		font-size: var(--btn-sm-font-size);
-		line-height: 1;
 		cursor: pointer;
 		pointer-events: auto;
 		display: inline-flex;

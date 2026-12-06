@@ -722,8 +722,6 @@ export interface LangPack {
 	shareTargetOn: string;
 	shareTargetOff: string;
 	historyLineageForRevisionCount: (count: number) => string;
-	historyDescriptionExpand: string;
-	historyDescriptionCollapse: string;
 	historyDescriptionExpandTitle: string;
 	historyDescriptionCollapseTitle: string;
 	historyModelInterpretation: string;
@@ -1453,6 +1451,7 @@ export interface LangPack {
 	historyIdCopyTitle: string;
 	historyHashCopied: string;
 	historyGenerationTitle: string;
+	historyBatchLineNumberTitle: string;
 	historyReplay: string;
 	historyReplayTitle: string;
 	historyReplayVersionMismatch: (recorded: string, current: string) => string;

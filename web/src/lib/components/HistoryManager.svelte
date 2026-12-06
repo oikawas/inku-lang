@@ -37,7 +37,7 @@
 	// through a group scope or an explicit grant.
 	type HistoryItem = Pick<StoredHistoryItem,
 		'shared' | 'has_acl_shares' | 'id' | 'input' | 'image_ddl' | 'image_provenance' | 'source_text'
-		| 'display_label' | 'lineage_generation' | 'ddl' | 'thinking' | 'score' | 'svg' | 'svg_bytes' | 'at'
+		| 'display_label' | 'batch_line_number' | 'batch_run_id' | 'lineage_generation' | 'ddl' | 'thinking' | 'score' | 'svg' | 'svg_bytes' | 'at'
 		| 'elapsed_ms' | 'stage1_model' | 'stage2_model' | 'tokens_in' | 'tokens_out' | 'catalog_id' | 'render_hash'
 		| 'render_hash_short' | 'render_build_number' | 'render_engine_id' | 'render_engine_version'
 		| 'render_color_catalog_id' | 'render_color_catalog_name' | 'render_color_catalog_sub'
@@ -1384,8 +1384,8 @@
 	aria-label={selectionOrder(selectedHistoryIds, it.id) ? t().historySelectedOrder(selectionOrder(selectedHistoryIds, it.id)) : t().historySelectItem(false)}
 	onclick={(event) => { event.stopPropagation(); toggleSelection(it); }}
 ><span aria-hidden="true">{selectionOrder(selectedHistoryIds, it.id) || ''}</span></button>
-						{#if it.lineage_generation}
-							<span class="manager-generation" title={t().historyGenerationTitle}>{it.lineage_generation}</span>
+						{#if it.batch_run_id != null && it.batch_line_number != null}
+							<span class="manager-batch-line" title={t().historyBatchLineNumberTitle}>{it.batch_line_number}</span>
 						{/if}
 						<div
 							use:focusWork={it.id}
@@ -1428,6 +1428,7 @@
 									<Tooltip placement="top" text={copiedHistoryId === it.id ? t().historyHashCopied : t().historyIdCopyTitle}>
 										<button type="button" class="hash-chip hash-icon" class:marked={copiedHistoryId === it.id} onclick={(event) => copyWorkId(it, event)} aria-label={t().historyIdCopyTitle}>#</button>
 									</Tooltip>
+									{#if (it.lineage_generation ?? 0) >= 2}<span class="hash-generation" title={t().historyGenerationTitle} aria-label={t().historyGenerationTitle}>G{it.lineage_generation}</span>{/if}
 								{/if}
 								<div class="thumb-model">
 									{#each modelLines(it) as model}
@@ -1497,6 +1498,7 @@
 									<Tooltip placement="top" text={copiedHistoryId === it.id ? t().historyHashCopied : t().historyIdCopyTitle}>
 										<button type="button" class="hash-chip hash-icon table-hash" class:marked={copiedHistoryId === it.id} onclick={(event) => copyWorkId(it, event)} aria-label={t().historyIdCopyTitle}>#</button>
 									</Tooltip>
+									{#if (it.lineage_generation ?? 0) >= 2}<span class="hash-generation table-hash-generation" title={t().historyGenerationTitle} aria-label={t().historyGenerationTitle}>G{it.lineage_generation}</span>{/if}
 								{/if}
 							</td>
 							<td class="table-actions">
@@ -1909,9 +1911,10 @@
 	left: 6px;
 	z-index: 30;
 }
-/* Sits directly under the 16px checkbox, over the thumbnail, so it needs the
-   same plate treatment the star badge uses to stay readable on any image. */
-.manager-generation {
+/* The work's number in its batch. It sits directly under the 16px checkbox, over
+   the thumbnail, so it needs the same plate treatment the star badge uses to stay
+   readable on any image. */
+.manager-batch-line {
 	position: absolute;
 	top: 30px;
 	left: 6px;
@@ -2099,6 +2102,25 @@
 		white-space: nowrap;
 		word-break: normal;
 		overflow-wrap: normal;
+	}
+	/* The generation right of "#", only from the second generation on. Plain text,
+	   not a button; --fg2 keeps 4.5:1 on the light panel (--fg3 does not). */
+	.hash-generation {
+		align-self: flex-end;
+		display: inline-flex;
+		align-items: center;
+		height: 24px;
+		vertical-align: middle;
+		margin-left: -2px;
+		color: var(--fg2);
+		font-size: var(--ui-font-size-13);
+		font-weight: 600;
+		line-height: 1;
+		white-space: nowrap;
+	}
+	.table-hash-generation {
+		margin-left: 3px;
+		font-size: var(--ui-font-size-11);
 	}
 	/* Model roles use the card width; marking controls do not squeeze them. */
 	.thumb-model {

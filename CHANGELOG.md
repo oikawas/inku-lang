@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Web: in the Library's time-ordered cards and list, a description shows only its first line. When that line does not fit or more lines follow, a small "…" at the end of the line opens the full text, which ends with a "▴" that folds it back (the three-line clamp and the "Full text" and "Collapse" buttons are gone). The number at the top left of a card is now the work's number in its batch, shown only for works drawn by a batch. The generation number moves right of "#" as "G3", shown from the second generation on.
+
 - macOS: closing the lineage "Details" sheet leaves the focus nowhere (no blue ring on the checkbox); the library card focus follows the work rather than its position on the page (turning the page no longer rings the card in the same position); and a character typed into a page number field before the number is touched replaces it (typing 2 over 1 no longer gives 21).
 
 - macOS: on Mac and iPad, the progress of a drawing moves from the "Details" popover to the main button row of the left panel and stays open, as on the Web and iPhone: model, finished steps, current step, elapsed time, stop and the batch summary (single drawing, image-folder batch and description batch).

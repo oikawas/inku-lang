@@ -6,11 +6,16 @@ import hashlib
 import os
 from pathlib import Path
 import plistlib
+import re
 import subprocess
 import sys
 import tempfile
 
 
+IDENTITY_ENVIRONMENT = "INKU_CODESIGN_IDENTITY"
+NESTED_BUNDLE_SUFFIXES = {".app", ".framework", ".xpc", ".appex", ".bundle", ".plugin"}
+MACH_O_MAGICS = {bytes.fromhex(value) for value in (
+    "feedface", "feedfacf", "cefaedfe", "cffaedfe", "cafebabe", "bebafeca", "cafebabf", "bfbafeca")}
 BUNDLE_IDS = {"app.inku.macos", "app.inku.macos.authorreview"}
 DATABASE_KEY = "InkuDatabasePath"
 
@@ -60,6 +65,78 @@ def digest(path: Path) -> str:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             result.update(block)
     return result.hexdigest()
+
+
+def find_signing_identity() -> tuple[str, str] | None:
+    """Return (identity argument, display name) of an Apple Development certificate, or None."""
+    requested = os.environ.get(IDENTITY_ENVIRONMENT)
+    listing = run(["/usr/bin/security", "find-identity", "-v", "-p", "codesigning"])
+    found = []
+    for line in listing.splitlines():
+        match = re.match(r'\s*\d+\)\s+([0-9A-Fa-f]{40})\s+"(.*)"', line)
+        if match:
+            found.append((match.group(1), match.group(2)))
+    if requested:
+        for sha, name in found:
+            if requested.upper() == sha.upper() or requested == name:
+                return sha, name
+        raise InstallError(f"{IDENTITY_ENVIRONMENT} names no valid code signing identity: {requested}")
+    candidates = [item for item in found if item[1].startswith("Apple Development")]
+    if len(candidates) > 1:
+        print(f"Several Apple Development identities found; using the first: {candidates[0][1]}", file=sys.stderr)
+        print(f"Set {IDENTITY_ENVIRONMENT} to choose another.", file=sys.stderr)
+    return candidates[0] if candidates else None
+
+
+def is_mach_o(path: Path) -> bool:
+    if path.is_symlink() or not path.is_file():
+        return False
+    try:
+        with path.open("rb") as stream:
+            return stream.read(4) in MACH_O_MAGICS
+    except OSError:
+        return False
+
+
+def nested_code(app: Path) -> list[Path]:
+    """Nested code of the bundle, deepest first, excluding the main executable."""
+    main = app / "Contents" / "MacOS" / "Inku"
+    found: list[Path] = []
+    for root, directories, files in os.walk(app / "Contents"):
+        root_path = Path(root)
+        for name in list(directories):
+            child = root_path / name
+            if child.is_symlink():
+                directories.remove(name)
+            elif child.suffix in NESTED_BUNDLE_SUFFIXES:
+                found.append(child)
+        for name in files:
+            child = root_path / name
+            if child != main and is_mach_o(child):
+                found.append(child)
+    return sorted(found, key=lambda item: (len(item.parts), str(item)), reverse=True)
+
+
+def sign_bundle(app: Path, identity: str, bundle_id: str) -> list[Path]:
+    """Sign nested code from the inside out, then the app; verify its identifier and requirement."""
+    nested = nested_code(app)
+    for path in nested:
+        run(["/usr/bin/codesign", "--force", "--sign", identity, "--timestamp=none", str(path)])
+    run(["/usr/bin/codesign", "--force", "--sign", identity, "--timestamp=none",
+         "--identifier", bundle_id, str(app)])
+    verify_signature(app, bundle_id)
+    return nested
+
+
+def verify_signature(app: Path, bundle_id: str) -> None:
+    run(["/usr/bin/codesign", "--verify", "--strict", "--verbose=2", str(app)])
+    details = subprocess.run(["/usr/bin/codesign", "-dv", "--verbose=2", str(app)], text=True, capture_output=True)
+    if f"Identifier={bundle_id}\n" not in details.stderr:
+        raise InstallError(f"Signed identifier is not {bundle_id}")
+    requirement = subprocess.run(["/usr/bin/codesign", "-d", "-r-", str(app)], text=True, capture_output=True)
+    text = requirement.stdout + requirement.stderr
+    if f'identifier "{bundle_id}"' not in text or "certificate leaf[" not in text:
+        raise InstallError(f"Designated requirement lacks the bundle identifier and certificate: {text.strip()}")
 
 
 def database_path(value: object, source: Path, destination: Path) -> str:
@@ -138,12 +215,22 @@ def install(arguments: argparse.Namespace) -> None:
             staged_info[DATABASE_KEY] = selected_database
         if staged_info != source_info:
             if (staged / "Contents" / "_CodeSignature" / "CodeResources").exists():
-                raise InstallError("Source has a signing resource envelope; Info.plist cannot be changed by this unsigned local installer")
+                raise InstallError("Source has a signing resource envelope; Info.plist cannot be changed by this local installer")
             with (staged / "Contents" / "Info.plist").open("wb") as stream:
                 plistlib.dump(staged_info, stream, sort_keys=False)
         validated_info, staged_executable = bundle(staged)
+        # The built-executable comparison happens here, before signing rewrites the executable.
         if validated_info != staged_info or digest(staged_executable) != executable_digest:
             raise InstallError("Staged bundle validation failed; destination was not changed")
+        signing = find_signing_identity()
+        signed_nested: list[Path] = []
+        if signing is not None:
+            signed_nested = sign_bundle(staged, signing[0], bundle_id)
+            validated_info, staged_executable = bundle(staged)
+            if validated_info != staged_info:
+                raise InstallError("Signing changed Info.plist; destination was not changed")
+        # Later comparisons are against the (possibly signed) staged executable.
+        executable_digest = digest(staged_executable)
 
         if installed_info is not None:
             current_info, installed_executable = bundle(destination)
@@ -164,9 +251,17 @@ def install(arguments: argparse.Namespace) -> None:
             raise InstallError("Installed app directory identity changed during update")
         if final_info != staged_info or digest(installed_executable) != executable_digest:
             raise InstallError("Installed bundle does not match the validated staging copy")
+        if signing is not None:
+            verify_signature(destination, bundle_id)
     print(f"Installed Inku: {destination}")
     print(f"Bundle identifier: {bundle_id}")
     print(f"Database: {selected_database or 'product default'}")
+    if signing is None:
+        print("Signing: none (no Apple Development identity found; installed without a signature)")
+    else:
+        print(f"Signing: {signing[1]} ({len(signed_nested)} nested code signed)")
+        for path in signed_nested:
+            print(f"  nested: {path.relative_to(staged)}")
     print("Application directory identity preserved; Dock configuration was not changed.")
 
 

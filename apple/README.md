@@ -105,7 +105,7 @@ apple/scripts/build-macos.sh Release --install
 open ~/Applications/Inku.app
 ```
 
-Add this fixed app to the Dock once and keep using the same entry. Rebuilding proceeds after the helper above stops validated Inku instances. Installation retains the app directory while updating its contents, bundle ID, and database choice. Running the installer separately rejects running or unknown existing apps. A build without `--install` does not update the installed app.
+Add this fixed app to the Dock once and keep using the same entry. Rebuilding proceeds after the helper above stops validated Inku instances. Installation retains the app directory while updating its contents, bundle ID, and database choice. Running the installer separately rejects running or unknown existing apps. A build without `--install` does not update the installed app. After rewriting Info.plist, the installer signs the staged app with an "Apple Development" certificate from the keychain (nested code first, no entitlements, no hardened runtime, no timestamp), verifies the signature and its designated requirement (bundle ID and certificate), and only then installs it. This keeps the Keychain's "Always Allow" for the API keys valid across rebuilds. Set `INKU_CODESIGN_IDENTITY` to a certificate name or SHA-1 to choose one; with no such certificate the app is installed unsigned as before. The built app before installation stays unsigned.
 
 To install an already built app against an existing trial database, pass its absolute path to the [installer](scripts/install-macos.py):
 

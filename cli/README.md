@@ -534,7 +534,7 @@ options:
                         off (the server default) draws read and draw as before
   --kotei {off,on}      with --route read_and_draw only: on gives the writer
                         three words for how a thing is made (scraped,
-                        unpainted, retaken) and says when to use them; off
+                        reserved, restated) and says when to use them; off
                         (the server default) draws as before
   --wild                remove the amplitude ceiling on the stroke performance
                         for prose or DDL input, letting the renderer swing
@@ -666,7 +666,7 @@ options:
                         off (the server default) draws read and draw as before
   --kotei {off,on}      with --route read_and_draw only: on gives the writer
                         three words for how a thing is made (scraped,
-                        unpainted, retaken) and says when to use them; off
+                        reserved, restated) and says when to use them; off
                         (the server default) draws as before
   --wild                remove the amplitude ceiling on the stroke performance
                         for prose or DDL input, letting the renderer swing

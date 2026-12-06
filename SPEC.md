@@ -126,12 +126,12 @@ PNG is derived from the canonical SVG. Reducing its size must not silently omit 
 
 ### 3.1 What Belongs in the Core
 
-The core vocabulary is the sixteen Saijiki categories plus **relations** (あいだ).
+The core vocabulary is the seventeen Saijiki categories plus **relations** (あいだ).
 The vocabulary dictionary is called Saijiki, following the haiku term for a
 seasonal word dictionary.  In inku, Saijiki is consulted rather than kept open
 at all times.
 
-The core vocabulary consists of sixteen Saijiki categories plus relations. The source of truth is `core/crates/inku-ddl/assets/saijiki-v4.json`; Server and host displays follow it. The machine-generated reference §1 publishes the current values.
+The core vocabulary consists of seventeen Saijiki categories plus relations. The source of truth is `core/crates/inku-ddl/assets/saijiki-v4.json`; Server and host displays follow it. The machine-generated reference §1 publishes the current values.
 
 | English | Japanese | Vocabulary |
 | --- | --- | --- |
@@ -146,6 +146,7 @@ The core vocabulary consists of sixteen Saijiki categories plus relations. The s
 | grounds | じ | paper, washi, ink wash ground, charcoal ground, canvas, drawing paper, mezzotint |
 | motions | うごき | place, line-up, draw, scatter, fill, tile |
 | order | じゅん | alternating, in order |
+| processes | こうてい | scraped (削り跡), reserved (塗り残し), restated (重ね描き) |
 | movements | ゆらぎ | narrowly, broadly, loosely, tightly, swaying, undulating |
 | relations | あいだ | along, not touching, cutting, between, touching, connected, resting on, inside, overlaps, crossing, mirrored — with fixed phrases such as `along the previous line` and `connected to the previous shape` |
 | places | ばしょ | top, bottom, center, left-edge, right-edge, top-edge, bottom-edge, corner |
@@ -155,7 +156,9 @@ The core vocabulary consists of sixteen Saijiki categories plus relations. The s
 
 Polygon, left-rising and left-falling appear in the Saijiki display and reader vocabulary. Start, end and partway do not appear in the places or reader lists; they are read in relation phrases such as “connected to the start of the previous line”. Their reading when written alone remains the same as in v3.
 
-Saijiki v4 uses DDL 31, DDL engine 79 and `inku.work-plan-capabilities.v3`, with `density` for texture packing in the work plan. Score remains 0.24.0 and render engine 105. Macro semantic reference categories retain v3 names `ratio`, `variation` and `underlayer`; only the categories visible to authors and readers move.
+Saijiki v4 uses DDL 32, DDL engine 80 and `inku.work-plan-capabilities.v3`, with `density` for texture packing in the work plan. Score stays 0.24.0 unless an instruction carries `process` (then 0.25.0, see the field list), and render engine 105 is unchanged. Macro semantic reference categories retain v3 names `ratio`, `variation` and `underlayer`; only the categories visible to authors and readers move.
+
+Processes (こうてい, key `kotei`, English name `processes`, bundle `with`; DDL 32, DDL engine 80) hold three words: 削り跡 / scraped, 塗り残し / reserved and 重ね描き / restated. They are displayed in the Saijiki but not offered to the reader or the work plan (`prompt: false`, `display: true`). Each is lowered to the Score's `process` field (`scraped`, `reserved`, `restated`; see `Instruction.process` above). Rules of acceptance: 塗り残し goes on a closed shape, a point or a crescent arc, not on a line, an arc or a free line (diagnostic `unsupported_process`, only the word is left out); none of the three goes on the box of an object type or on a macro (the caller's word is turned away as unbound); two or more in one sentence are all left out with `conflicting_surface_processes`. A sentence with 塗り残し needs no color or tool word to be complete; if it has them they are written to the Score and kept. Whether 塗り残し falls on a closed arc pair cannot be told at compile time (the painter builds it at run time); that is left to the painting step.
 
 Stipple, hatch, crosshatch and mezzotint on a line, arc or free line are diagnosed and omitted from Score and the work plan matrix. Flat on lines and free lines, handling, surface and continuity on digital lines and outlines, and sway on points are also diagnosed and omitted while the mark remains. Dashed and dotted on arcs and closed shapes are omitted for all tools with `unsupported_continuity_without_line`; lines and free lines retain their behavior.
 
@@ -1097,8 +1100,8 @@ name.
 
 **Category structure**
 
-Saijiki displays 16 categories — forms, angles, touches, continuity, surfaces,
-handling, fineness, widths, sizes, grounds, colors, movements, places, motions, order, proportions — plus relations and the
+Saijiki displays 17 categories — forms, angles, touches, continuity, surfaces,
+handling, fineness, widths, sizes, grounds, colors, movements, places, motions, order, proportions, processes — plus relations and the
 words of any loaded plugin.  The current values of the vocabulary are given by
 the §3.1 table and by reference §1, and the web Saijiki display is served from
 that same saijiki table (v1.92: `GET /api/saijiki` plus a synchronized store over

@@ -103,7 +103,7 @@ PNGは正本SVGを写す派生出力であり、縮小してもSVGの材質・�
 
 語彙辞書は俳句の季語辞典にならって**歳時記**と呼ぶ。inku において歳時記は常時開いておくものではなく、必要なときに参照するものとする。
 
-コア語彙は歳時記の 16 カテゴリと、あいだ（関係）で構成される。語の正は `core/crates/inku-ddl/assets/saijiki-v4.json`。Server と各 host の表示も揃える。機械生成 reference §1 が現行値を公開する。
+コア語彙は歳時記の 17 カテゴリと、あいだ（関係）で構成される。語の正は `core/crates/inku-ddl/assets/saijiki-v4.json`。Server と各 host の表示も揃える。機械生成 reference §1 が現行値を公開する。
 
 | カテゴリ | 語彙（概観） |
 |---|---|
@@ -123,6 +123,7 @@ PNGは正本SVGを写す派生出力であり、縮小してもSVGの材質・�
 | **うごき** | 置く、並べる、引く、散らす、埋める、敷き詰める |
 | **じゅん** | 交互に、順に |
 | **わりあい** | 縦長、横長、全幅、半幅 |
+| **こうてい** | 削り跡、塗り残し、重ね描き |
 | **あいだ** | 沿う、触れない、切る、間に、触れる、つながる、載る、中に、重なる、横切る、鏡写し |
 
 多角形・左上がり・左下がりは歳時記の画面と読み手の一覧に出す。始点・終点・途中はばしょの一覧と読み手の一覧には出さず、「前の線の始点につながる」などの関係句で読む。単独で書いた場合も v3 と同じように読む。
@@ -145,7 +146,9 @@ PNGは正本SVGを写す派生出力であり、縮小してもSVGの材質・�
 
 キャンバス形式は語彙でもpluginでもなく、shared core の `inku.canvas-format-registry.v1` が所有する resolved host option である。11形式は `square` / `golden` / `a4` / `b4` / `pillar` / `oban` / `wide` / `byobu` / `vertical` / `sd_monitor` / `hd_monitor` とし、形式の ID は visible DDL やmacro定義へ書かない。形式は描く紙であり、DDL が書くのは、その DDL を組んだ比の宣言「画面比W:H。」である（§19、DDL 26）。
 
-歳時記 v4（DDL 31、DDL engine 79）の受理行列は `inku.work-plan-capabilities.v3` で、型で描くの詰まり方は `density` 欄に入る。Score 0.24.0・render engine 105 は変わらない。Macro の意味の参照の類の名は v3 の `ratio`・`variation`・`underlayer` を保ち、作者と読み手に見える類だけを移す。
+歳時記 v4（DDL 32、DDL engine 80）の受理行列は `inku.work-plan-capabilities.v3` で、型で描くの詰まり方は `density` 欄に入る。Score は 0.24.0 のまま（命令が `process` を持つ時だけ 0.25.0。上の欄の項を参照）、render engine 105 は変わらない。Macro の意味の参照の類の名は v3 の `ratio`・`variation`・`underlayer` を保ち、作者と読み手に見える類だけを移す。
+
+こうてい（鍵 `kotei`、英語の名 `processes`、束 `with`。DDL 32・DDL engine 80）は、削り跡 / scraped・塗り残し / reserved・重ね描き / restated の 3 語を持つ。歳時記には出すが、読み手と下絵には渡さない（`prompt: false`・`display: true`）。3 語は楽譜の `process` 欄（`scraped`・`reserved`・`restated`。上の `Instruction.process` の項）に落ちる。受理の決まり：塗り残しは閉じた形・点・三日月の弧に付き、線・弧・自由線には付かない（診断 `unsupported_process`、語だけを外す）。3 語とも、物の型の箱とマクロには付かない（呼び出しの側の語は結びつかない語として外れる）。1 つの文に 2 語以上があれば、全てを `conflicting_surface_processes` で外す。塗り残しの文は、色・画材の語が無くても完結する。あれば楽譜に書いて残す。塗り残しが閉じた弧の対に当たるかは compile では見分けられない（描き手が実行時に作る）ので、描く段に委ねる。
 
 線・弧・自由線に書いた点描・平行線・交差線・メゾチントは、診断を出してその語を外す。Score に残さず、型で描くの受理行列からも外す。線・自由線の「塗り」、デジタルの線・輪郭のさばき・面の語・線の種類、点に書いた揺れの語も、診断を出してその語だけを外す。点は描く。弧と閉じた形に書いた破線・点線は全ての道具で `unsupported_continuity_without_line` を出してその語だけを外し、線・自由線は今のまま。
 
@@ -612,7 +615,7 @@ DDLの語彙辞書は **Saijiki** と呼ぶ。英語版でもこの名称を維�
 
 **カテゴリ構造**
 
-歳時記は 16 カテゴリ（かたち・かたむき・てざわり・つらなり・**おもて**・さばき・きめ・ふとさ・おおきさ・**じ**・いろ・ゆらぎ・ばしょ・うごき・じゅん・わりあい）と関係（あいだ）に、ロード済みプラグインの語を加えて表示する。語彙の現行値は §3.1 の表と reference §1 を正とし、web の歳時記表示も同じ saijiki テーブルから配信される（v1.92: `GET /api/saijiki` + バンドル内蔵スナップショットの同期ストア）。
+歳時記は 17 カテゴリ（かたち・かたむき・てざわり・つらなり・**おもて**・さばき・きめ・ふとさ・おおきさ・**じ**・いろ・ゆらぎ・ばしょ・うごき・じゅん・わりあい・こうてい）と関係（あいだ）に、ロード済みプラグインの語を加えて表示する。語彙の現行値は §3.1 の表と reference §1 を正とし、web の歳時記表示も同じ saijiki テーブルから配信される（v1.92: `GET /api/saijiki` + バンドル内蔵スナップショットの同期ストア）。
 
 カテゴリ名はひらがなを採用する。漢字は硬い。ひらがなは記述の敷居を下げる。英語版カテゴリ名は forms / angles / touches / continuity / **surfaces** / handling / fineness / widths / sizes / **grounds** / colors / movements / places / motions / order / proportions と relations とする。
 

@@ -10,6 +10,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 - Score 0.25.0 adds `Instruction.process` (`scraped`, `reserved`, `restated`), the field of the aspect tool, as a type, a schema and an edition check only. A Score names 0.25.0 only when an instruction carries a process; every other Score keeps its edition, its JSON and its digest, and no word or drawing reads the field yet, so no work's picture changes. The Score schema digest and the API surface record move with the new field.
 
+- DDL 32 and DDL engine 80 add a Saijiki category, processes (こうてい, key `kotei`), with three words: 削り跡 / scraped, 塗り残し / reserved and 重ね描き / restated. Each is written to the Score's `process` field. They are shown in the Saijiki but are not given to the reader or the work plan, and the painter does not read them yet, so no picture changes. 塗り残し is turned away on a line, an arc or a free line (`unsupported_process`; only the word is left out); none of the three goes on the box of an object type; two or more in one sentence are all left out (`conflicting_surface_processes`). The two reasons are in the diagnostic reasons list and in the Web, Android and macOS texts, in Japanese and English. The Saijiki's generated files (Server, Web, Android, macOS) were rebuilt, the API surface record moved with the reworded `kotei` switch description (reserved and restated now replace the provisional English words unpainted and retaken), and the manual's DDL guide lists the three words.
+
 - macOS: closing the lineage "Details" sheet leaves the focus nowhere (no blue ring on the checkbox); the library card focus follows the work rather than its position on the page (turning the page no longer rings the card in the same position); and a character typed into a page number field before the number is touched replaces it (typing 2 over 1 no longer gives 21).
 
 - macOS: on Mac and iPad, the progress of a drawing moves from the "Details" popover to the main button row of the left panel and stays open, as on the Web and iPhone: model, finished steps, current step, elapsed time, stop and the batch summary (single drawing, image-folder batch and description batch).
@@ -973,11 +975,11 @@ Saved works also offer random or Vision autonomous refinement. The author sets t
 
 ## v2.15.493 (2026-12-06 / Build 1569)
 
-- Server: with the hidden reader switch `kotei` on, rule 9 now also says that a thing the description says is not there yet (still to come or still to be made) is not a missing thing: it gets no word and is drawn as an absence, as before. The first gate measure had put "unpainted" on all five such things. With the switch off, nothing changes.
+- Server: with the hidden reader switch `kotei` on, rule 9 now also says that a thing the description says is not there yet (still to come or still to be made) is not a missing thing: it gets no word and is drawn as an absence, as before. The first gate measure had put "reserved" on all five such things. With the switch off, nothing changes.
 
 ## v2.15.492 (2026-12-06 / Build 1568)
 
-- Server and CLI: a hidden reader switch `kotei` (off by default) for testing the aspect tool. With `--route read_and_draw`, `inku-cli paint --kotei on` (API `kotei: "on"`) replaces the writer's rule 9 so that a thing the description says is no longer there, is not there, or may be there gets the word "scraped", "unpainted" or "retaken", and adds a short section on what the three words mean. The words are not in the DDL yet, so the compiler reads them as unknown and the drawing is unchanged. With the switch off or left out, every request and the run's config are byte for byte as before.
+- Server and CLI: a hidden reader switch `kotei` (off by default) for testing the aspect tool. With `--route read_and_draw`, `inku-cli paint --kotei on` (API `kotei: "on"`) replaces the writer's rule 9 so that a thing the description says is no longer there, is not there, or may be there gets the word "scraped", "reserved" or "restated", and adds a short section on what the three words mean. The words are not in the DDL yet, so the compiler reads them as unknown and the drawing is unchanged. With the switch off or left out, every request and the run's config are byte for byte as before.
 
 ## v2.15.491 (2026-12-06 / Build 1567)
 

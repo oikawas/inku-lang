@@ -4824,7 +4824,7 @@ def _add_paint_args(parser: argparse.ArgumentParser, *, batch: bool = False) -> 
     parser.add_argument(
         "--kotei",
         choices=["off", "on"],
-        help="with --route read_and_draw only: on gives the writer three words for how a thing is made (scraped, unpainted, retaken) and says when to use them; off (the server default) draws as before",
+        help="with --route read_and_draw only: on gives the writer three words for how a thing is made (scraped, reserved, restated) and says when to use them; off (the server default) draws as before",
     )
     parser.add_argument(
         "--wild",

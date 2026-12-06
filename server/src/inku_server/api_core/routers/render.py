@@ -335,8 +335,8 @@ class PaintRequest(BaseModel):
     kotei: Literal["off", "on"] | None = Field(
         default=None,
         description=(
-            "With read_and_draw only: on gives the writer three words for how a thing is made (scraped, unpainted, "
-            "retaken) and tells it when to use them; off or left out draws as before. Ignored by stages."
+            "With read_and_draw only: on gives the writer three words for how a thing is made (scraped, reserved, "
+            "restated) and tells it when to use them; off or left out draws as before. Ignored by stages."
         ),
     )
     limits: dict[str, int] | None = Field(default=None, description=_LIMITS_FIELD_DESCRIPTION)

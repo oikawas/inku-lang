@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import NumberStepper from '$lib/components/NumberStepper.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
@@ -194,13 +195,13 @@
 				<div class="inline-message">{saveStatus}</div>
 			{/if}
 			<div class="settings-inline-actions">
-				<button class="ghost-btn" onclick={onReload} disabled={loading || saving || hasChanges || !isAdmin}>{t().settingsReloadSettings}</button>
-				<button class="ghost-btn" onclick={restoreDefaults} disabled={saving || !isAdmin}>{t().settingsRenderLimitsReset}</button>
+				<button class="ghost-btn has-icon" onclick={onReload} disabled={loading || saving || hasChanges || !isAdmin}><InkuIcon name="btn-refresh" />{t().settingsReloadSettings}</button>
+				<button class="ghost-btn has-icon" onclick={restoreDefaults} disabled={saving || !isAdmin}><InkuIcon name="btn-discard" />{t().settingsRenderLimitsReset}</button>
 				{#if hasChanges}
 					<span class="limits-change-count">{t().settingsRenderLimitsChanges(changedFields.length)}</span>
 					<button class="ghost-btn" onclick={discardChanges} disabled={saving}>{t().settingsRenderLimitsCancel}</button>
-					<button class="limits-save" onclick={saveChanges} disabled={saving || !isAdmin}>
-						{saving ? t().settingsRenderLimitsSaving : t().settingsRenderLimitsSave}
+					<button class="limits-save has-icon" onclick={saveChanges} disabled={saving || !isAdmin}>
+						<InkuIcon name="btn-save" />{saving ? t().settingsRenderLimitsSaving : t().settingsRenderLimitsSave}
 					</button>
 				{/if}
 			</div>
@@ -307,6 +308,8 @@
 		font-size: var(--btn-sm-font-size);
 		cursor: pointer;
 	}
+	/* The save button carries its icon as the ghost buttons beside it do (the author, 2026-12-06). */
+	.limits-save.has-icon { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 	.limits-save:hover:not(:disabled) { background: var(--action-hover); }
 	.limits-save:disabled { opacity: 0.5; cursor: default; }
 	@media (max-width: 680px) {

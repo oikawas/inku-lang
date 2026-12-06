@@ -66,9 +66,18 @@
 	}
 	.settings-feature-root .settings-category button:hover { background: var(--panel); color: var(--fg); }
 	.settings-feature-root .settings-category button.active { border-color: var(--border2); background: var(--panel); color: var(--fg); font-weight: 600; box-shadow: inset 3px 0 var(--accent); }
+	/* A tab carries its icon at the left of its word, as the lineage tab's buttons do (the author, 2026-12-06).
+	   The 16px icon is shorter than the 14px word's line (19.6px), so the 38px tab keeps its height. */
+	.settings-feature-root .settings-category button.has-icon { display: inline-flex; align-items: center; gap: 5px; }
 	.settings-feature-root .settings-content { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 	.settings-feature-root .settings-page-heading { flex-shrink: 0; padding: 22px 24px 18px; border-bottom: 1px solid var(--border); }
-	.settings-feature-root .settings-page-heading h2 { margin: 0 0 6px; font-size: var(--ui-font-size-20); line-height: 1.35; font-weight: 600; color: var(--fg); }
+	/* The page title carries its tab's icon (the author, 2026-12-06): the designer's 22 x 22 heading
+	   shape at 22px on every screen width, drawn one to one so it does not blur. It sits inside the
+	   title's line (27px, 24.3px for the narrow screen's 18px title), so the heading keeps its height. */
+	.settings-feature-root .settings-page-heading h2 {
+		margin: 0 0 6px; font-size: var(--ui-font-size-20); line-height: 1.35; font-weight: 600; color: var(--fg);
+		display: flex; align-items: center; gap: 8px;
+	}
 	.settings-feature-root .settings-page-heading p { margin: 0; max-width: 68ch; color: var(--fg2); font-size: var(--ui-font-size-13); line-height: 1.6; }
 	.settings-feature-root .settings-body {
 		min-width: 0; min-height: 0; padding: 20px 24px 28px; overflow-y: auto; overscroll-behavior: contain;

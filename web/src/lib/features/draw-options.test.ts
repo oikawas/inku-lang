@@ -62,7 +62,7 @@ test('settings expose a separate page and use the existing model picker', () => 
 	const nav = readFileSync(new URL('./settings/navigation-state.svelte.ts', import.meta.url), 'utf8');
 	assert.match(modal, /onSelectSettingsTab\('draw_defaults'\)/);
 	assert.match(modal, /settingsTab === 'draw_defaults'[^]*<DrawDefaultsSettings/);
-	assert.match(modal, /case 'draw_defaults': return \{ title: strings\.drawDefaultsTitle, hint: strings\.drawDefaultsHint \}/);
+	assert.match(modal, /case 'draw_defaults': return \{ icon: 'btn-change', title: strings\.drawDefaultsTitle, hint: strings\.drawDefaultsHint \}/);
 	assert.match(nav, /BROWSER_ONLY_SETTINGS_TABS[^]*'draw_defaults'/);
 	assert.match(settings, /<ModelSelectionSettings/);
 	assert.match(modal, /<DrawDefaultsSettings[^>]*providerGroups=\{drawingProviderGroups\}/);
@@ -78,7 +78,7 @@ test('drawing defaults explain autosave and offer retry only for a failed save',
 	assert.match(settings, /pendingTab = tab;\s*message = null;/);
 	assert.match(settings, /try \{ await onSave\(copyDrawDefaults\(draft\)\); \}\s*catch \{\s*if \(pendingTab === null\) message = \{ tab: savingTab, kind: 'save' \};/);
 	assert.equal(settings.match(/kind: 'model' \}/g)?.length, 2);
-	assert.match(settings, /class="db-backup-grid"[^]*\n\t\t<\/div>\s*\{#if message\?\.tab === tab\}[^]*role="alert"[^]*drawDefaultsSaveFailed[^]*\{#if message.kind === 'save'\}\s*<button[^>]*onclick=\{\(\) => void save\(tab\)\}[^>]*>\{t\(\)\.drawDefaultsSaveRetry\}/);
+	assert.match(settings, /class="db-backup-grid"[^]*\n\t\t<\/div>\s*\{#if message\?\.tab === tab\}[^]*role="alert"[^]*drawDefaultsSaveFailed[^]*\{#if message.kind === 'save'\}\s*<button[^>]*onclick=\{\(\) => void save\(tab\)\}[^>]*><InkuIcon name="btn-save" \/>\{t\(\)\.drawDefaultsSaveRetry\}/);
 	assert.equal(settings.match(/drawDefaultsSaveFailed\b/g)?.length, 1);
 	assert.equal(settings.match(/drawDefaultsSaveRetry\b/g)?.length, 1);
 	assert.doesNotMatch(settings, /drawDefaultsSaved\b/);

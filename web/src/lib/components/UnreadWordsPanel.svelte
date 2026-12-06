@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from './InkuIcon.svelte';
 	import { onMount } from 'svelte';
 	import { pageApiFetch } from '$lib/transport/page-api-fetch';
 	import { t } from '$lib/i18n/index.svelte';
@@ -59,7 +60,7 @@
 					<button type="button" class:active={scope === 'all'} onclick={() => void load('all')}>{t().settingsUnreadWordsAll}</button>
 				</div>
 			{/if}
-			<button type="button" class="ghost-btn" onclick={() => void load()} disabled={loading}>{t().settingsUnreadWordsReload}</button>
+			<button type="button" class="ghost-btn has-icon" onclick={() => void load()} disabled={loading}><InkuIcon name="btn-refresh" />{t().settingsUnreadWordsReload}</button>
 		</div>
 	</div>
 

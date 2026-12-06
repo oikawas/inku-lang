@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { untrack } from 'svelte';
 	import { copyDrawDefaults, isImageTab, type DrawDefaults, type DrawTab } from '$lib/features/draw-options';
@@ -105,7 +106,7 @@
 			<div class="settings-inline-actions">
 				<div class="inline-message error-text" role="alert">{t().drawDefaultsSaveFailed}</div>
 				{#if message.kind === 'save'}
-					<button type="button" class="ghost-btn" onclick={() => void save(tab)}>{t().drawDefaultsSaveRetry}</button>
+					<button type="button" class="ghost-btn has-icon" onclick={() => void save(tab)}><InkuIcon name="btn-save" />{t().drawDefaultsSaveRetry}</button>
 				{/if}
 			</div>
 		{/if}

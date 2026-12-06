@@ -4,6 +4,7 @@
 	import { onMount, tick } from 'svelte';
 	import type { Snippet } from 'svelte';
 	import UnreadWordsPanel from '$lib/components/UnreadWordsPanel.svelte';
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import DatabaseAdministrationSettings from '$lib/features/settings/DatabaseAdministrationSettings.svelte';
 	import RenderLimitsSettings from '$lib/features/settings/RenderLimitsSettings.svelte';
 	import ServerRuntimeSettings from '$lib/features/settings/ServerRuntimeSettings.svelte';
@@ -28,6 +29,7 @@
 	import { settingsTabShownAtDetail, type SettingsDetailLevel } from '$lib/settingsDetail';
 	import { canAccessSettingsTab } from '$lib/permissionGroups';
 	import type { SettingsController, SettingsTab, SettingsUserItem } from '$lib/features/settings/state.svelte';
+	import type { InkuHeadingIconName, InkuIconName } from '$lib/icons/inkuIconShapes';
 
 	type Props = {
 		topLayer?: boolean;
@@ -175,27 +177,30 @@
 	// display and making pages share `misc`: the settings tab the server keeps
 	// per account names no clipboard page.
 	let exportSection = $state<'files' | 'clipboard'>('files');
-	const settingsPage = $derived.by(() => {
+	// The page heading carries the same icon as its tab in the navigation
+	// (the settings icon design data, settings-v1 tab_mapping), drawn with its
+	// 22 x 22 heading shape (settings-v2 heading_icons).
+	const settingsPage = $derived.by((): { icon: InkuIconName & InkuHeadingIconName; title: string; hint: string } => {
 		const strings = t();
 		switch (settingsTab) {
-			case 'chatgpt': return { title: strings.chatgptPlanLabel, hint: strings.chatgptPlanNotice };
-			case 'models': return { title: strings.settingsTabModels, hint: strings.settingsModelsHint };
-			case 'users': return { title: strings.settingsTabUsers, hint: strings.settingsUsersHint };
-			case 'db': return { title: strings.settingsTabDb, hint: strings.settingsDatabaseHint };
-			case 'server_misc': return { title: strings.settingsTabServerMisc, hint: strings.settingsServerHint };
-			case 'logs': return { title: strings.settingsTabLogs, hint: strings.settingsLogsHint };
-			case 'limits': return { title: strings.settingsTabLimits, hint: strings.settingsLimitsHint };
-			case 'plugins': return { title: strings.settingsTabPlugins, hint: strings.settingsPluginsHint };
-			case 'unread': return { title: strings.settingsTabUnreadWords, hint: strings.settingsUnreadHint };
+			case 'chatgpt': return { icon: 'set-chatgpt', title: strings.chatgptPlanLabel, hint: strings.chatgptPlanNotice };
+			case 'models': return { icon: 'drawing-model', title: strings.settingsTabModels, hint: strings.settingsModelsHint };
+			case 'users': return { icon: 'set-users', title: strings.settingsTabUsers, hint: strings.settingsUsersHint };
+			case 'db': return { icon: 'set-db', title: strings.settingsTabDb, hint: strings.settingsDatabaseHint };
+			case 'server_misc': return { icon: 'set-server', title: strings.settingsTabServerMisc, hint: strings.settingsServerHint };
+			case 'logs': return { icon: 'set-logs', title: strings.settingsTabLogs, hint: strings.settingsLogsHint };
+			case 'limits': return { icon: 'set-limits', title: strings.settingsTabLimits, hint: strings.settingsLimitsHint };
+			case 'plugins': return { icon: 'set-plugins', title: strings.settingsTabPlugins, hint: strings.settingsPluginsHint };
+			case 'unread': return { icon: 'set-unread', title: strings.settingsTabUnreadWords, hint: strings.settingsUnreadHint };
 			case 'export': return exportSection === 'clipboard'
-				? { title: strings.settingsTabClipboard, hint: strings.settingsClipboardHint }
-				: { title: strings.settingsTabFileSaving, hint: strings.settingsExportHint };
-			case 'image': return { title: strings.imageTab, hint: strings.settingsImageHint };
-			case 'draw_defaults': return { title: strings.drawDefaultsTitle, hint: strings.drawDefaultsHint };
-			case 'demo': return { title: strings.modeDemo, hint: strings.tooltipInputTabDemo };
+				? { icon: 'set-clipboard', title: strings.settingsTabClipboard, hint: strings.settingsClipboardHint }
+				: { icon: 'set-file-save', title: strings.settingsTabFileSaving, hint: strings.settingsExportHint };
+			case 'image': return { icon: 'tab-image', title: strings.imageTab, hint: strings.settingsImageHint };
+			case 'draw_defaults': return { icon: 'btn-change', title: strings.drawDefaultsTitle, hint: strings.drawDefaultsHint };
+			case 'demo': return { icon: 'set-demo', title: strings.modeDemo, hint: strings.tooltipInputTabDemo };
 			default: return appearanceSection === 'making'
-				? { title: strings.settingsCategoryMaking, hint: strings.settingsMakingHint }
-				: { title: strings.settingsCategoryDisplayOperation, hint: strings.settingsDisplayHint };
+				? { icon: 'set-batch-retry', title: strings.settingsCategoryMaking, hint: strings.settingsMakingHint }
+				: { icon: 'set-display', title: strings.settingsCategoryDisplayOperation, hint: strings.settingsDisplayHint };
 		}
 	});
 	let modalElement = $state<HTMLDivElement | null>(null);
@@ -294,47 +299,47 @@
 		<div class="settings-workspace">
 			<nav class="settings-category-nav" aria-label={t().settingsTitle}>
 				<section class="settings-category untitled">
-					<button aria-current={settingsTab === 'misc' && appearanceSection === 'display' ? 'page' : undefined} class:active={settingsTab === 'misc' && appearanceSection === 'display'} onclick={() => selectAppearanceSection('display')}>{t().settingsCategoryDisplayOperation}</button>
+					<button aria-current={settingsTab === 'misc' && appearanceSection === 'display' ? 'page' : undefined} class:active={settingsTab === 'misc' && appearanceSection === 'display'} class="has-icon" onclick={() => selectAppearanceSection('display')}><InkuIcon name="set-display" />{t().settingsCategoryDisplayOperation}</button>
 				</section>
 				<section class="settings-category">
 					<div class="settings-category-label">{t().settingsCategoryMaking}</div>
-					<button aria-current={settingsTab === 'draw_defaults' ? 'page' : undefined} class:active={settingsTab === 'draw_defaults'} onclick={() => onSelectSettingsTab('draw_defaults')}>{t().drawDefaultsTitle}</button>
-					<button aria-current={settingsTab === 'misc' && appearanceSection === 'making' ? 'page' : undefined} class:active={settingsTab === 'misc' && appearanceSection === 'making'} onclick={() => selectAppearanceSection('making')}>{t().settingsBatchRetryLabel}</button>
-					<button aria-current={settingsTab === 'demo' ? 'page' : undefined} class:active={settingsTab === 'demo'} onclick={() => onSelectSettingsTab('demo')}>{t().modeDemo}</button>
+					<button aria-current={settingsTab === 'draw_defaults' ? 'page' : undefined} class:active={settingsTab === 'draw_defaults'} class="has-icon" onclick={() => onSelectSettingsTab('draw_defaults')}><InkuIcon name="btn-change" />{t().drawDefaultsTitle}</button>
+					<button aria-current={settingsTab === 'misc' && appearanceSection === 'making' ? 'page' : undefined} class:active={settingsTab === 'misc' && appearanceSection === 'making'} class="has-icon" onclick={() => selectAppearanceSection('making')}><InkuIcon name="set-batch-retry" />{t().settingsBatchRetryLabel}</button>
+					<button aria-current={settingsTab === 'demo' ? 'page' : undefined} class:active={settingsTab === 'demo'} class="has-icon" onclick={() => onSelectSettingsTab('demo')}><InkuIcon name="set-demo" />{t().modeDemo}</button>
 				</section>
 				<section class="settings-category untitled">
-					<button aria-current={settingsTab === 'image' ? 'page' : undefined} class:active={settingsTab === 'image'} onclick={() => onSelectSettingsTab('image')}>{t().imageTab}</button>
+					<button aria-current={settingsTab === 'image' ? 'page' : undefined} class:active={settingsTab === 'image'} class="has-icon" onclick={() => onSelectSettingsTab('image')}><InkuIcon name="tab-image" />{t().imageTab}</button>
 				</section>
 				{#if reaches('chatgpt')}
 					<section class="settings-category untitled">
-						<button aria-current={settingsTab === 'chatgpt' ? 'page' : undefined} class:active={settingsTab === 'chatgpt'} onclick={() => onSelectSettingsTab('chatgpt')}>{t().chatgptPlanLabel}</button>
+						<button aria-current={settingsTab === 'chatgpt' ? 'page' : undefined} class:active={settingsTab === 'chatgpt'} class="has-icon" onclick={() => onSelectSettingsTab('chatgpt')}><InkuIcon name="set-chatgpt" />{t().chatgptPlanLabel}</button>
 					</section>
 				{/if}
 				<section class="settings-category">
 					<div class="settings-category-label">{t().settingsTabExport}</div>
-					<button aria-current={settingsTab === 'export' && exportSection === 'files' ? 'page' : undefined} class:active={settingsTab === 'export' && exportSection === 'files'} onclick={() => selectExportSection('files')}>{t().settingsTabFileSaving}</button>
-					<button aria-current={settingsTab === 'export' && exportSection === 'clipboard' ? 'page' : undefined} class:active={settingsTab === 'export' && exportSection === 'clipboard'} onclick={() => selectExportSection('clipboard')}>{t().settingsTabClipboard}</button>
+					<button aria-current={settingsTab === 'export' && exportSection === 'files' ? 'page' : undefined} class:active={settingsTab === 'export' && exportSection === 'files'} class="has-icon" onclick={() => selectExportSection('files')}><InkuIcon name="set-file-save" />{t().settingsTabFileSaving}</button>
+					<button aria-current={settingsTab === 'export' && exportSection === 'clipboard' ? 'page' : undefined} class:active={settingsTab === 'export' && exportSection === 'clipboard'} class="has-icon" onclick={() => selectExportSection('clipboard')}><InkuIcon name="set-clipboard" />{t().settingsTabClipboard}</button>
 				</section>
 				{#if reaches('models') || reaches('users')}
 					<section class="settings-category">
 						<div class="settings-category-label">{t().settingsCategoryAdministration}</div>
 						{#if reaches('models')}
-							<button aria-current={settingsTab === 'models' ? 'page' : undefined} class:active={settingsTab === 'models'} onclick={() => onSelectSettingsTab('models')}>{t().settingsTabModels}</button>
+							<button aria-current={settingsTab === 'models' ? 'page' : undefined} class:active={settingsTab === 'models'} class="has-icon" onclick={() => onSelectSettingsTab('models')}><InkuIcon name="drawing-model" />{t().settingsTabModels}</button>
 						{/if}
 						{#if reaches('users')}
-							<button aria-current={settingsTab === 'users' ? 'page' : undefined} class:active={settingsTab === 'users'} onclick={() => onSelectSettingsTab('users')}>{t().settingsTabUsers}</button>
+							<button aria-current={settingsTab === 'users' ? 'page' : undefined} class:active={settingsTab === 'users'} class="has-icon" onclick={() => onSelectSettingsTab('users')}><InkuIcon name="set-users" />{t().settingsTabUsers}</button>
 						{/if}
 						{#if reaches('db')}
-							<button aria-current={settingsTab === 'db' ? 'page' : undefined} class:active={settingsTab === 'db'} onclick={() => onSelectSettingsTab('db')}>{t().settingsTabDb}</button>
+							<button aria-current={settingsTab === 'db' ? 'page' : undefined} class:active={settingsTab === 'db'} class="has-icon" onclick={() => onSelectSettingsTab('db')}><InkuIcon name="set-db" />{t().settingsTabDb}</button>
 						{/if}
 						{#if reaches('server_misc') && showsTab('server_misc')}
-							<button aria-current={settingsTab === 'server_misc' ? 'page' : undefined} class:active={settingsTab === 'server_misc'} onclick={() => onSelectSettingsTab('server_misc')}>{t().settingsTabServerMisc}</button>
+							<button aria-current={settingsTab === 'server_misc' ? 'page' : undefined} class:active={settingsTab === 'server_misc'} class="has-icon" onclick={() => onSelectSettingsTab('server_misc')}><InkuIcon name="set-server" />{t().settingsTabServerMisc}</button>
 						{/if}
 						{#if reaches('logs')}
-							<button aria-current={settingsTab === 'logs' ? 'page' : undefined} class:active={settingsTab === 'logs'} onclick={() => onSelectSettingsTab('logs')}>{t().settingsTabLogs}</button>
+							<button aria-current={settingsTab === 'logs' ? 'page' : undefined} class:active={settingsTab === 'logs'} class="has-icon" onclick={() => onSelectSettingsTab('logs')}><InkuIcon name="set-logs" />{t().settingsTabLogs}</button>
 						{/if}
 						{#if reaches('limits') && showsTab('limits')}
-							<button aria-current={settingsTab === 'limits' ? 'page' : undefined} class:active={settingsTab === 'limits'} onclick={() => onSelectSettingsTab('limits')}>{t().settingsTabLimits}</button>
+							<button aria-current={settingsTab === 'limits' ? 'page' : undefined} class:active={settingsTab === 'limits'} class="has-icon" onclick={() => onSelectSettingsTab('limits')}><InkuIcon name="set-limits" />{t().settingsTabLimits}</button>
 						{/if}
 					</section>
 				{/if}
@@ -342,10 +347,10 @@
 					<section class="settings-category">
 						<div class="settings-category-label">{t().settingsCategoryExtensions}</div>
 						{#if showsTab('plugins')}
-							<button aria-current={settingsTab === 'plugins' ? 'page' : undefined} class:active={settingsTab === 'plugins'} onclick={() => onSelectSettingsTab('plugins')}>{t().settingsTabPlugins}</button>
+							<button aria-current={settingsTab === 'plugins' ? 'page' : undefined} class:active={settingsTab === 'plugins'} class="has-icon" onclick={() => onSelectSettingsTab('plugins')}><InkuIcon name="set-plugins" />{t().settingsTabPlugins}</button>
 						{/if}
 						{#if showsTab('unread')}
-							<button aria-current={settingsTab === 'unread' ? 'page' : undefined} class:active={settingsTab === 'unread'} onclick={() => onSelectSettingsTab('unread')}>{t().settingsTabUnreadWords}</button>
+							<button aria-current={settingsTab === 'unread' ? 'page' : undefined} class:active={settingsTab === 'unread'} class="has-icon" onclick={() => onSelectSettingsTab('unread')}><InkuIcon name="set-unread" />{t().settingsTabUnreadWords}</button>
 						{/if}
 					</section>
 				{/if}
@@ -353,7 +358,7 @@
 
 			<section class="settings-content" aria-labelledby="settings-page-title">
 				<header class="settings-page-heading">
-					<h2 id="settings-page-title">{settingsPage.title}</h2>
+					<h2 id="settings-page-title"><InkuIcon name={settingsPage.icon} heading />{settingsPage.title}</h2>
 					<p>{settingsPage.hint}</p>
 				</header>
 			<div class:limits-body={settingsTab === 'limits'} class="settings-body">
@@ -456,7 +461,7 @@
 				{/if}
 			</div>
 			<div class="settings-inline-actions">
-				<button class="ghost-btn" onclick={onLoadSettingsStatus} disabled={settingsStatusLoading || !isAdmin}>{t().settingsReloadSettings}</button>
+				<button class="ghost-btn has-icon" onclick={onLoadSettingsStatus} disabled={settingsStatusLoading || !isAdmin}><InkuIcon name="btn-refresh" />{t().settingsReloadSettings}</button>
 			</div>
 		{:else if settingsTab === 'limits'}
 			<RenderLimitsSettings

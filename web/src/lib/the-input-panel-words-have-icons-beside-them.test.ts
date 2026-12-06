@@ -29,17 +29,20 @@ const NAMES = [
 	// the refine menu's two new ones (extra-v2)
 	'menu-ground', 'menu-tool',
 	// the library toolbar's four new ones (extra-v3)
-	'lib-thumbs', 'lib-list', 'lib-chronological', 'lib-import-pack'
+	'lib-thumbs', 'lib-list', 'lib-chronological', 'lib-import-pack',
+	// the settings dialog's tabs and buttons (settings-v1)
+	'set-display', 'set-batch-retry', 'set-demo', 'set-chatgpt', 'set-file-save', 'set-clipboard', 'set-users', 'set-db', 'set-server', 'set-logs', 'set-limits', 'set-plugins', 'set-unread',
+	'btn-refresh', 'btn-save', 'btn-unlink'
 ];
 
 test('the shape table has every name, once, with a shape inside', () => {
-	assert.equal(NAMES.length, 49);
+	assert.equal(NAMES.length, 65);
 	assert.deepEqual(Object.keys(INKU_ICON_SHAPES).sort(), [...NAMES].sort());
 	for (const [name, inner] of Object.entries(INKU_ICON_SHAPES)) assert.match(inner, /^<(?:path|rect|circle|line|polyline|ellipse|polygon) /, `${name} has no shape`);
 });
 
 test('the icon is decorative, 16 x 16, and drawn in the repository\'s inline svg form', () => {
-	assert.match(ICON, /<svg class="inku-icon" class:dim use:snapToDevicePixel viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1\.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">/);
+	assert.match(ICON, /<svg class="inku-icon" class:dim class:heading use:snapToDevicePixel viewBox=\{heading \? '0 0 22 22' : '0 0 16 16'\} fill="none" stroke="currentColor" stroke-width=\{heading \? '2' : '1\.4'\} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">/);
 	assert.match(ICON, /\.inku-icon \{[^}]*flex: none; width: calc\(16px \* var\(--ui-text-scale\)\); height: calc\(16px \* var\(--ui-text-scale\)\);/);
 	// Thin words (fg3 alone) take the status line's halfway colour; theme tokens only.
 	assert.match(ICON, /\.inku-icon\.dim \{ color: color-mix\(in srgb, var\(--fg2\) 50%, var\(--fg3\)\); \}/);

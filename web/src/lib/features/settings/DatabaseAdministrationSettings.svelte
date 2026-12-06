@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import NumberStepper from '$lib/components/NumberStepper.svelte';
 	import type { SettingsStatus } from './state.svelte';
@@ -117,7 +118,7 @@
 		<input id="execution-retention" type="text" inputmode="numeric" bind:value={retention} disabled={!isAdmin || maintenanceBusy} />
 		<div class="db-backup-hint">{t().settingsDbRetentionHint}</div>
 		<div class="settings-inline-actions">
-			<button class="ghost-btn" onclick={saveRetention} disabled={!isAdmin || maintenanceBusy}>{t().settingsDbRetentionSave}</button>
+			<button class="ghost-btn has-icon" onclick={saveRetention} disabled={!isAdmin || maintenanceBusy}><InkuIcon name="btn-save" />{t().settingsDbRetentionSave}</button>
 			<button class="ghost-btn" onclick={vacuum} disabled={!isAdmin || maintenanceBusy}>{t().settingsDbVacuum}</button>
 		</div>
 		{#if maintenanceStatus}<div class="inline-message" role="status">{maintenanceStatus}</div>{/if}
@@ -256,7 +257,7 @@
 		{/if}
 	</div>
 	<div class="settings-inline-actions">
-		<button class="ghost-btn" onclick={onReload} disabled={loading || !isAdmin}>{t().settingsReload}</button>
+		<button class="ghost-btn has-icon" onclick={onReload} disabled={loading || !isAdmin}><InkuIcon name="btn-refresh" />{t().settingsReload}</button>
 		<button class="ghost-btn primary-inline" onclick={onRunBackupNow} disabled={loading || !isAdmin || !status?.db_backup.supported}>{t().settingsDbBackupRunNow}</button>
 	</div>
 </div>

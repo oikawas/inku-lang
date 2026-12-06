@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import type { SettingsStatus } from './state.svelte';
 	import type { MeterSwitches } from '$lib/verseForm';
@@ -63,7 +64,7 @@
 					placeholder={t().settingsOutputSaveDirPlaceholder}
 					onchange={(e) => onUpdateOutputSave(status.output_save.enabled ?? true, (e.currentTarget as HTMLInputElement).value, status.output_save.png_size ?? 2160)}
 				/>
-				<button class="ghost-btn primary-inline" onclick={() => onUpdateOutputSave(status.output_save.enabled ?? true, status.output_save.output_dir ?? '', status.output_save.png_size ?? 2160)}>{t().profileSaveButton}</button>
+				<button class="ghost-btn primary-inline has-icon" onclick={() => onUpdateOutputSave(status.output_save.enabled ?? true, status.output_save.output_dir ?? '', status.output_save.png_size ?? 2160)}><InkuIcon name="btn-save" />{t().profileSaveButton}</button>
 			</div>
 		</label>
 		<label class="server-path-row compact-control">
@@ -228,7 +229,7 @@
 	{/if}
 </div>
 <div class="settings-inline-actions">
-	<button class="ghost-btn" onclick={onReload} disabled={loading || !isAdmin}>{t().settingsReloadSettings}</button>
+	<button class="ghost-btn has-icon" onclick={onReload} disabled={loading || !isAdmin}><InkuIcon name="btn-refresh" />{t().settingsReloadSettings}</button>
 </div>
 
 <style>

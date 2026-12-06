@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { getContext, tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import ModelStatusBadges from '$lib/components/ModelStatusBadges.svelte';
@@ -542,15 +543,15 @@
 										<input type="number" min="0" max="1000000000" step="1" value={rateValue(activeProvider.id, activeProviderSetting, field)} oninput={(e) => setRateDraft(activeProvider!.id, field, e.currentTarget.value)} />
 									</label>
 								{/each}
-								<div class="model-connection-actions"><button class="ghost-btn" onclick={() => saveRateLimits(activeProvider!.id, activeProviderSetting!)} disabled={modelSettingsLoading || !rateLimitDrafts[activeProvider.id] || !rateDraftValid(activeProvider.id, activeProviderSetting)}>{t().profileSaveButton}</button></div>
+								<div class="model-connection-actions"><button class="ghost-btn has-icon" onclick={() => saveRateLimits(activeProvider!.id, activeProviderSetting!)} disabled={modelSettingsLoading || !rateLimitDrafts[activeProvider.id] || !rateDraftValid(activeProvider.id, activeProviderSetting)}><InkuIcon name="btn-save" />{t().profileSaveButton}</button></div>
 							</div>
 						</details>
 						{#key activeProvider.id}
 						<details class="model-connection-details" open={activeProvider.requires_api_key === true && !activeProviderSetting.api_key_set}>
 							<summary>{t().settingsModelConnectionDetails}</summary>
 							<div class="model-connection-fields">
-								<label><span>{t().settingsModelBaseUrl}</span><div class="model-base-url-row"><input value={baseUrlValue(activeProvider.id, activeProviderSetting)} oninput={(e) => setBaseUrlDraft(activeProvider!.id, (e.currentTarget as HTMLInputElement).value)} /><button class="ghost-btn" onclick={() => saveBaseUrl(activeProvider!.id, activeProviderSetting!)} disabled={modelSettingsLoading || !baseUrlChanged(activeProvider.id, activeProviderSetting)}>{t().profileSaveButton}</button></div></label>
-								<label><span>{t().settingsModelApiKey}</span><div class="model-api-key-row"><input type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value={apiKeyInputValue(activeProviderSetting)} placeholder={activeProviderSetting.api_key_set ? t().settingsModelKeepApiKey : t().settingsModelApiKeyPlaceholder} disabled={activeProviderSetting.api_key_set} oninput={(e) => onUpdateModelProvider(activeProvider!.id, { api_key: (e.currentTarget as HTMLInputElement).value, clear_api_key: false })} />{#if hasPendingApiKey(activeProviderSetting)}<button class="ghost-btn primary-inline" onclick={() => onSaveModelProvider(activeProvider!.id)} disabled={modelSettingsLoading}>{t().profileSaveButton}</button>{:else}<button class="ghost-btn" onclick={() => onAskClearModelApiKey(activeProvider!.id)} disabled={!activeProviderSetting.api_key_set || modelSettingsLoading}>{t().deleteButton}</button>{/if}</div></label>
+								<label><span>{t().settingsModelBaseUrl}</span><div class="model-base-url-row"><input value={baseUrlValue(activeProvider.id, activeProviderSetting)} oninput={(e) => setBaseUrlDraft(activeProvider!.id, (e.currentTarget as HTMLInputElement).value)} /><button class="ghost-btn has-icon" onclick={() => saveBaseUrl(activeProvider!.id, activeProviderSetting!)} disabled={modelSettingsLoading || !baseUrlChanged(activeProvider.id, activeProviderSetting)}><InkuIcon name="btn-save" />{t().profileSaveButton}</button></div></label>
+								<label><span>{t().settingsModelApiKey}</span><div class="model-api-key-row"><input type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value={apiKeyInputValue(activeProviderSetting)} placeholder={activeProviderSetting.api_key_set ? t().settingsModelKeepApiKey : t().settingsModelApiKeyPlaceholder} disabled={activeProviderSetting.api_key_set} oninput={(e) => onUpdateModelProvider(activeProvider!.id, { api_key: (e.currentTarget as HTMLInputElement).value, clear_api_key: false })} />{#if hasPendingApiKey(activeProviderSetting)}<button class="ghost-btn primary-inline has-icon" onclick={() => onSaveModelProvider(activeProvider!.id)} disabled={modelSettingsLoading}><InkuIcon name="btn-save" />{t().profileSaveButton}</button>{:else}<button class="ghost-btn" onclick={() => onAskClearModelApiKey(activeProvider!.id)} disabled={!activeProviderSetting.api_key_set || modelSettingsLoading}>{t().deleteButton}</button>{/if}</div></label>
 								<div class="model-connection-actions"><button class="ghost-btn" onclick={() => openMemoProvider(activeProvider!)} disabled={modelSettingsLoading}>{t().settingsModelServiceMemoButton}</button><button class="ghost-btn model-service-delete" onclick={() => onAskDeleteModelProvider(activeProvider!.id)} disabled={modelSettingsLoading}>{t().settingsModelDeleteService}</button></div>
 							</div>
 						</details>
@@ -632,7 +633,7 @@
 			{#if serviceDialogError}<div class="model-dialog-error" role="alert">{serviceDialogError}</div>{/if}
 			<div class="add-service-actions">
 			<button class="ghost-btn" onclick={() => (editProviderId = null)}>{t().confirmCancel}</button>
-			<button class="ghost-btn primary-inline" onclick={saveEditProvider} disabled={modelSettingsLoading || !editProviderLabel.trim()}>{t().profileSaveButton}</button>
+			<button class="ghost-btn primary-inline has-icon" onclick={saveEditProvider} disabled={modelSettingsLoading || !editProviderLabel.trim()}><InkuIcon name="btn-save" />{t().profileSaveButton}</button>
 		</div>
 	</div>
 {/if}
@@ -659,7 +660,7 @@
 			{#if serviceDialogError}<div class="model-dialog-error" role="alert">{serviceDialogError}</div>{/if}
 			<div class="add-service-actions">
 			<button class="ghost-btn" onclick={() => (memoProviderId = null)}>{t().confirmCancel}</button>
-			<button class="ghost-btn primary-inline" onclick={saveMemoProvider} disabled={modelSettingsLoading}>{t().profileSaveButton}</button>
+			<button class="ghost-btn primary-inline has-icon" onclick={saveMemoProvider} disabled={modelSettingsLoading}><InkuIcon name="btn-save" />{t().profileSaveButton}</button>
 		</div>
 	</div>
 {/if}
@@ -756,7 +757,7 @@
 					<div class:error={modelFetchResults[modelPickerProvider.id].type === 'error'} class="model-picker-result">{modelFetchResults[modelPickerProvider.id].message}</div>
 			{/if}
 			<button class="ghost-btn" onclick={closeModelPicker}>{t().confirmCancel}</button>
-			<button class="ghost-btn primary-inline" onclick={saveModelPicker} disabled={modelSettingsLoading}>{t().profileSaveButton}</button>
+			<button class="ghost-btn primary-inline has-icon" onclick={saveModelPicker} disabled={modelSettingsLoading}><InkuIcon name="btn-save" />{t().profileSaveButton}</button>
 		</div>
 	</div>
 {/if}

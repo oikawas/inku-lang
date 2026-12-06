@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { untrack } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { canManageUsers, managesListedUser, type PermissionGroup } from '$lib/permissionGroups';
@@ -284,7 +285,7 @@
 	</div>
 	{#if currentUser && managesUsers}
 		<section class="popover-group user-management-group">
-			<div class="user-management-head"><div><div class="popover-group-label">{t().settingsUsersLabel}</div><div class="user-management-count">{t().userCountLabel(users.length)}</div></div><div class="user-management-actions"><button class="ghost-btn" onclick={() => (showAddUser = true)} disabled={userBusy || showAddUser}>{t().userAddOpen}</button><button class="ghost-btn" onclick={() => void administration.load()} disabled={userBusy || administrationDirty}>{t().settingsReload}</button></div></div>
+			<div class="user-management-head"><div><div class="popover-group-label">{t().settingsUsersLabel}</div><div class="user-management-count">{t().userCountLabel(users.length)}</div></div><div class="user-management-actions"><button class="ghost-btn" onclick={() => (showAddUser = true)} disabled={userBusy || showAddUser}>{t().userAddOpen}</button><button class="ghost-btn has-icon" onclick={() => void administration.load()} disabled={userBusy || administrationDirty}><InkuIcon name="btn-refresh" />{t().settingsReload}</button></div></div>
 			{#if userSettingsStatus}<div class="inline-message user-operation-status" aria-live="polite">{userSettingsStatus}</div>{/if}
 			{#if !isAdmin}<div class="db-test-result">{t().userLeaderScopeNote}</div>{/if}
 			<div class="user-management-layout">
@@ -393,7 +394,7 @@
 						</fieldset>
 						<div class="user-form-actions">
 						<button class="ghost-btn" onclick={onClearEditUser} disabled={userBusy}>{t().userClearSelection}</button>
-						<button class="ghost-btn primary-inline" onclick={onSaveUserEdit} disabled={userBusy || !editUserDirty || !editUserName.trim() || !editUserEmail.trim() || (!!editUserPassword && (editUserPassword.length < 8 || (requiresCurrentPassword && !editUserCurrentPassword)))}>{t().userSaveChanges}</button>
+						<button class="ghost-btn primary-inline has-icon" onclick={onSaveUserEdit} disabled={userBusy || !editUserDirty || !editUserName.trim() || !editUserEmail.trim() || (!!editUserPassword && (editUserPassword.length < 8 || (requiresCurrentPassword && !editUserCurrentPassword)))}><InkuIcon name="btn-save" />{t().userSaveChanges}</button>
 						</div>{:else}<div class="inline-message">{t().userSelectPrompt}</div>{/if}</section>
 				</div>
 			</div>
@@ -408,7 +409,7 @@
 						{#if editGroupId === group.id}<input class="group-edit-input" bind:value={editGroupName} placeholder={t().groupNamePlaceholder} onkeydown={(e) => { if (e.key === 'Enter') void onSaveGroupEdit(); }} />
 						<div class="group-row-actions">
 						<button class="ghost-btn" onclick={onClearEditGroup} disabled={userBusy}>{t().confirmCancel}</button>
-						<button class="ghost-btn primary-inline" onclick={onSaveGroupEdit} disabled={userBusy || !editGroupName.trim()}>{t().userSaveChanges}</button>
+						<button class="ghost-btn primary-inline has-icon" onclick={onSaveGroupEdit} disabled={userBusy || !editGroupName.trim()}><InkuIcon name="btn-save" />{t().userSaveChanges}</button>
 						</div>{:else}<span>{group.name}</span>
 						<div class="group-row-actions">
 						<button class="ghost-btn" onclick={() => onSetEditGroup(group)} disabled={userBusy}>{t().editButton}</button>

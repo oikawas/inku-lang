@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import NumberStepper from '$lib/components/NumberStepper.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
@@ -194,8 +195,8 @@
 				<div class="inline-message">{saveStatus}</div>
 			{/if}
 			<div class="settings-inline-actions">
-				<button class="ghost-btn" onclick={onReload} disabled={loading || saving || hasChanges || !isAdmin}>{t().settingsReloadSettings}</button>
-				<button class="ghost-btn" onclick={restoreDefaults} disabled={saving || !isAdmin}>{t().settingsRenderLimitsReset}</button>
+				<button class="ghost-btn has-icon" onclick={onReload} disabled={loading || saving || hasChanges || !isAdmin}><InkuIcon name="btn-refresh" />{t().settingsReloadSettings}</button>
+				<button class="ghost-btn has-icon" onclick={restoreDefaults} disabled={saving || !isAdmin}><InkuIcon name="btn-discard" />{t().settingsRenderLimitsReset}</button>
 				{#if hasChanges}
 					<span class="limits-change-count">{t().settingsRenderLimitsChanges(changedFields.length)}</span>
 					<button class="ghost-btn" onclick={discardChanges} disabled={saving}>{t().settingsRenderLimitsCancel}</button>

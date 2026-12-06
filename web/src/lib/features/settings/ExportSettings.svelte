@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { downloadFolderSettings } from '$lib/features/export/download-folder.svelte';
 	import AnimationExportFields from '$lib/features/export/AnimationExportFields.svelte';
@@ -164,7 +165,7 @@
 								</label>
 								<div class="export-template-actions">
 									{#if templateIsDirty(template)}
-										<button class="ghost-btn primary-inline" disabled={Boolean(validation) || templatesSaving} onclick={() => void saveTemplate(template)}>{t().settingsExportTemplateSave}</button>
+										<button class="ghost-btn primary-inline has-icon" disabled={Boolean(validation) || templatesSaving} onclick={() => void saveTemplate(template)}><InkuIcon name="btn-save" />{t().settingsExportTemplateSave}</button>
 										<button class="ghost-btn" disabled={templatesSaving} onclick={() => resetTemplateDraft(template.id)}>{t().settingsExportTemplateReset}</button>
 									{:else}
 										<button class="ghost-btn" disabled={templatesSaving} onclick={() => writeTemplates(() => onRemoveExportTemplate(template.id))}>{t().settingsExportTemplateDelete}</button>

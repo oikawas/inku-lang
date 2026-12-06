@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import type { PluginItem, PluginPackageReport, PluginPackageUpload, SettingsStatus } from './server-administration.svelte';
 	import PluginPackageInstaller from './PluginPackageInstaller.svelte';
@@ -195,6 +196,6 @@
 				{/if}
 			</div>
 			<div class="settings-inline-actions">
-				<button class="ghost-btn" onclick={onLoadSettingsStatus} disabled={settingsStatusLoading || !isAdmin}>{t().settingsReload}</button>
+				<button class="ghost-btn has-icon" onclick={onLoadSettingsStatus} disabled={settingsStatusLoading || !isAdmin}><InkuIcon name="btn-refresh" />{t().settingsReload}</button>
 			</div>
 			{#if settingsStatusError}<div class="inline-message">{settingsStatusError}</div>{/if}

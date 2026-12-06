@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { onDestroy, onMount } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import type { ChatGPTSettingsController, ChatGPTView, ChatGPTViewAction } from './chatgpt.svelte';
@@ -73,7 +74,7 @@
 	</div>
 	{#if view?.guide}
 		<p>{t().chatgptModelSettingsGuide}</p>
-		<div class="actions"><button class="ghost-btn" onclick={onOpenModelSettings}>{t().chatgptOpenModelSettings}</button></div>
+		<div class="actions"><button class="ghost-btn has-icon" onclick={onOpenModelSettings}><InkuIcon name="drawing-model" />{t().chatgptOpenModelSettings}</button></div>
 	{/if}
 	{#if view?.sign_out || view?.notice}
 		<section class="sign-out">

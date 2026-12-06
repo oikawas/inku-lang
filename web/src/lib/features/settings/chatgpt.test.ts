@@ -250,7 +250,9 @@ test('owner changes hide saved profiles and discard a late response; unconfirmed
 
 test('connected guide leads to personal model settings with explicit publication and stale-owner protection', async () => {
 	const viewSource = readFileSync(new URL('./ChatGPTSettings.svelte', import.meta.url), 'utf8')
-		.replace("import { t } from '$lib/i18n/index.svelte';", `import { ja } from ${JSON.stringify(new URL('../../i18n/ja.ts', import.meta.url).href)}; const t = () => ja;`);
+		.replace("import { t } from '$lib/i18n/index.svelte';", `import { ja } from ${JSON.stringify(new URL('../../i18n/ja.ts', import.meta.url).href)}; const t = () => ja;`)
+		// The decorative icon is not under test here; a no-op stands in for it.
+		.replace("import InkuIcon from '$lib/components/InkuIcon.svelte';", 'const InkuIcon = () => {};');
 	const viewCode = compile(viewSource, { filename: 'ChatGPTSettings.svelte', generate: 'server' }).js.code
 		.replace(/(['"])svelte\/internal\/server\1/g, JSON.stringify(import.meta.resolve('svelte/internal/server')))
 		.replace(/(['"])svelte\1/g, JSON.stringify(import.meta.resolve('svelte')));
@@ -405,6 +407,7 @@ test('personal publication picker exposes Vision use; the shared assessments are
 		.replace("import { t } from '$lib/i18n/index.svelte';", `import { ja } from ${JSON.stringify(new URL('../../i18n/ja.ts', import.meta.url).href)}; const t = () => ja;`)
 		// The badge component is not under test here; a no-op stands in for it.
 		.replace("import ModelStatusBadges from '$lib/components/ModelStatusBadges.svelte';", 'const ModelStatusBadges = () => {};')
+		.replace("import InkuIcon from '$lib/components/InkuIcon.svelte';", 'const InkuIcon = () => {};')
 		.replace("from '$lib/modelMeta'", `from ${JSON.stringify(new URL('../../modelMeta.ts', import.meta.url).href)}`)
 		.replace(/(['"])\$lib\/models\1/g, JSON.stringify(new URL('../../models.ts', import.meta.url).href))
 		.replace("import './model-administration-settings.css';", '')

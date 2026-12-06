@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Web: sixteen more icons from the icon design data settings-v1 (thirteen for the settings tabs, and Refresh, Save and Unlink). Each of the settings dialog's sixteen tabs carries an icon at the left of its word (Drawing defaults, Image and Models reuse the Change, Image and model icons), and the page title shows the same icon as its tab. Until the designer's own heading shapes arrive, the title draws the 16 x 16 shape at 22px (20px on a narrow screen, where the title is 18px), scaled with the text size. The dialog's Refresh, Restore defaults, Save and Open model settings buttons carry the Refresh, Discard, Save and model icons; no button in the dialog uses the Unlink icon yet. The words, the title's accessible name and the heights of the tabs, title and buttons stay as they were.
+
 - macOS: closing the lineage "Details" sheet leaves the focus nowhere (no blue ring on the checkbox); the library card focus follows the work rather than its position on the page (turning the page no longer rings the card in the same position); and a character typed into a page number field before the number is touched replaces it (typing 2 over 1 no longer gives 21).
 
 - macOS: on Mac and iPad, the progress of a drawing moves from the "Details" popover to the main button row of the left panel and stays open, as on the Web and iPhone: model, finished steps, current step, elapsed time, stop and the batch summary (single drawing, image-folder batch and description batch).

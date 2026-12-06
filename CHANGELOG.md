@@ -8,6 +8,7 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- web: in the status line, the created (clock) icon alone is lifted a further 0.06em (0.15em in all, about 1.65px at 11px) so that its larger, down-pointing clock no longer looks lower than the digits beside it; the other eight icons are unchanged.
 - macOS: closing the lineage "Details" sheet leaves the focus nowhere (no blue ring on the checkbox); the library card focus follows the work rather than its position on the page (turning the page no longer rings the card in the same position); and a character typed into a page number field before the number is touched replaces it (typing 2 over 1 no longer gives 21).
 
 - macOS: on Mac and iPad, the progress of a drawing moves from the "Details" popover to the main button row of the left panel and stays open, as on the Web and iPhone: model, finished steps, current step, elapsed time, stop and the batch summary (single drawing, image-folder batch and description batch).

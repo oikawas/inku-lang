@@ -7,7 +7,10 @@
 	// of the value's own font size (1px at 11px) because the centre of the line
 	// box sits below the centre of the letters, which put the glyph's foot under
 	// the baseline; and it is sized in calc(14px * --ui-text-scale), so it grows
-	// with the text setting. translate does not touch the flex flow. The label arrives from the caller, so the model icon keeps the
+	// with the text setting. The created clock alone is lifted a further 0.06em
+	// (0.15em in all, about 1.65px at 11px): its circle is larger and its hands
+	// point down-right, so against the flat-bottomed digits it looked low.
+	// translate does not touch the flex flow. The label arrives from the caller, so the model icon keeps the
 	// picture tab's "Image model" and the size and created labels stay localized.
 	export type StatusLineIconName =
 		| 'canvas_aspect' | 'models' | 'catalog' | 'route' | 'sketch'
@@ -15,7 +18,7 @@
 	let { name, label }: { name: StatusLineIconName; label: string } = $props();
 </script>
 
-<span class="render-meta-label render-meta-icon" role="img" aria-label={label} title={label}>
+<span class="render-meta-label render-meta-icon" class:render-meta-icon-created={name === 'created'} role="img" aria-label={label} title={label}>
 	<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 		{#if name === 'canvas_aspect'}
 			<rect x="3" y="4.5" width="18" height="15" rx="2" /><path d="M7 10.5V8.5h2M17 13.5v2h-2" />
@@ -53,5 +56,7 @@
 		translate: 0 -0.09em;
 		color: color-mix(in srgb, var(--fg2) 50%, var(--fg3));
 	}
+	/* Replaces the shared 0.09em; it does not add to it. */
+	.render-meta-icon.render-meta-icon-created { translate: 0 -0.15em; }
 	.render-meta-icon svg { display: block; width: calc(14px * var(--ui-text-scale)); height: calc(14px * var(--ui-text-scale)); }
 </style>

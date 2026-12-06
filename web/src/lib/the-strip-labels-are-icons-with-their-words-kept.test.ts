@@ -29,7 +29,7 @@ const SHAPE: Record<string, RegExp> = {
 };
 
 function branch(key: string): string {
-	const at = ICON.indexOf(`name === '${key}'`);
+	const at = ICON.indexOf(`if name === '${key}'`);
 	assert.ok(at >= 0, `${key} has no glyph`);
 	const next = ICON.slice(at).search(/\{:else if|\{\/if\}/);
 	return ICON.slice(at, at + next);
@@ -38,9 +38,9 @@ function branch(key: string): string {
 test('each of the nine items has its own glyph', () => {
 	for (const key of KEYS) {
 		assert.match(branch(key), SHAPE[key], `${key} glyph differs`);
-		assert.equal((ICON.match(new RegExp(`name === '${key}'`, 'g')) ?? []).length, 1, `${key} is drawn twice`);
+		assert.equal((ICON.match(new RegExp(`if name === '${key}'`, 'g')) ?? []).length, 1, `${key} is drawn twice`);
 	}
-	assert.equal((ICON.match(/name === '/g) ?? []).length, KEYS.length);
+	assert.equal((ICON.match(/if name === '/g) ?? []).length, KEYS.length);
 	// Only the in-strip draw-route glyph: the two route values stay words.
 	assert.doesNotMatch(ICON, /route:read_and_draw|route:stages/);
 });
@@ -50,13 +50,19 @@ test('the glyph follows the repository\'s inline svg form and the theme tokens',
 	assert.match(ICON, /color: color-mix\(in srgb, var\(--fg2\) 50%, var\(--fg3\)\)/);
 	// Lifted by 0.09em of the value's own font size, sized by the text scale.
 	assert.match(ICON, /font-size: var\(--ui-font-size-11\);\s*translate: 0 -0\.09em;/);
+	// Only the created clock is lifted further (-0.15em in all, replacing the shared value).
+	assert.match(ICON, /class:render-meta-icon-created=\{name === 'created'\}/);
+	assert.match(ICON, /\.render-meta-icon\.render-meta-icon-created \{ translate: 0 -0\.15em; \}/);
+	assert.equal((ICON.match(/translate: 0 -/g) ?? []).length, 2, 'only the shared value and the created one');
+	assert.equal((ICON.match(/render-meta-icon-created/g) ?? []).length, 2);
+	assert.match(ICON, /\.render-meta-icon \{[^}]*translate: 0 -0\.09em;/);
 	assert.match(ICON, /\.render-meta-icon svg \{[^}]*width: calc\(14px \* var\(--ui-text-scale\)\); height: calc\(14px \* var\(--ui-text-scale\)\);/);
 	assert.doesNotMatch(ICON, /width="14"|height="14"/);
 	assert.doesNotMatch(ICON.slice(ICON.indexOf('<style>')), /#[0-9a-fA-F]{3,8}\b|rgb\(/);
 });
 
 test('the written label stays as title and aria-label, the glyph being hidden', () => {
-	assert.match(ICON, /<span class="render-meta-label render-meta-icon" role="img" aria-label=\{label\} title=\{label\}>/);
+	assert.match(ICON, /<span class="render-meta-label render-meta-icon" class:render-meta-icon-created=\{name === 'created'\} role="img" aria-label=\{label\} title=\{label\}>/);
 	// The generic rows pass the option's own label (the picture tab's "Image model" included).
 	assert.match(PANEL, /<StatusLineIcon name=\{option\.key\} label=\{option\.label\} \/>/);
 	assert.match(PANEL, /<StatusLineIcon name="svg_size" label=\{isJapanese \? '\\u30b5\\u30a4\\u30ba' : 'Size'\} \/>/);

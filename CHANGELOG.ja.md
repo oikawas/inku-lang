@@ -8,14 +8,6 @@
 
 ## 未リリース
 
-- Score 0.25.0 で、相の筆の欄 `Instruction.process`（`scraped`・`reserved`・`restated`）を足しました。型・schema・版の検査だけで、命令が工程を持つ楽譜だけが 0.25.0 を名乗り、ほかの楽譜は今までの版・JSON・digest のままです。まだ語も描き手もこの欄を読まないので、どの作品の画も変わりません（後の render engine 106 が描きます）。Score の schema の digest と API の表面の記録が、新しい欄の分だけ動きます。
-
-- DDL 32・DDL engine 80 で、歳時記に類「こうてい」（鍵 `kotei`、英語の名 `processes`）を足し、削り跡 / scraped・塗り残し / reserved・重ね描き / restated の 3 語を入れました。3 語は楽譜の `process` 欄に落ちます。歳時記には出ますが、読み手と下絵には渡さず、描き手もまだ読まないので、どの作品の画も変わりません（後の render engine 106 が描きます）。塗り残しは線・弧・自由線には付かず（`unsupported_process`、語だけを外す）、3 語とも物の型の箱には付かず、1 つの文に 2 語以上あればすべて外します（`conflicting_surface_processes`）。2 つの理由名は、診断の理由名の一覧と Web・Android・macOS の文言（日英）に入れました。歳時記の生成物（Server・Web・Android・macOS）を作り直し、隠しの切り替え `kotei` の説明にある仮の英語の語（unpainted・retaken）を reserved・restated に直したので API の表面の記録も動きます。DDL の手引きにも 3 語を載せました。
-
-- 描画（render engine 106）：描き手がこうていの 3 語を描くようにしました。削り跡はナイフの帯で絵具を取り、塗り残しは描かずに、その形の内で交わる痕を欠けさせて地を見せ（地の層は残ります）、重ね描きは少しずつずらした薄い 3 回の演奏で描きます。Display・Editable・Live は alpha mask を使います。mask の無い Compat は絵具を切り、切るには重すぎる痕は物の輪郭を物の色で塗った形にして切り、それでも重すぎる痕は警告を出して切らずに描きます。3D の実験は、削り跡を削らずに描き、塗り残しを形にせず、重ね描きを一つの立体にして、`process_approximated` を記します。閉じた弧の対の弧は語を外します。`render_warnings` に 7 つの種類（`process_scrape_residue_small`・`process_reserve_unused`・`process_reserve_covers`・`process_dropped_on_arc_pair`・`process_reserve_too_complex`・`process_scrape_kept`・`process_reserve_kept`）を足し、Web・Android・macOS/iOS がそれぞれの文言で示します。Compat の `texture_degraded` は、削り跡の痕と、素の輪郭から切った痕も含めます。こうていの語の無い楽譜は、今までとバイトまで同じに描きます（描画の要求 17,166 件で比べました）。metadata の描画エンジンの版だけが変わります。こうていの語を持つ作品の再演は変わり、保存した SVG は変わりません。
-
-- 歳時記の説明図：こうていの 3 語（削り跡・塗り残し・重ね描き）に、新しく絵と例文を描きました。今までの汎用の図に替わります。Web・Android・Mac・iPhone で同じ絵を使い、ほかの語の絵は変わりません。
-
 - macOS：系譜の「詳細」の小窓を閉じてもフォーカスをどこにも置かないようにし（チェックの丸に青い枠が付かない）、ライブラリのカードのフォーカスを頁の中の位置でなく作品で持つようにして（頁を替えても移った頁の同じ位置のカードに枠が付かない）、頁の番号の欄は番号に手を入れる前に打った字が番号を置き換えるようにしました（1 に 2 を打っても 21 にならない）。
 
 - macOS：Mac・iPad の描画中の進みを、「詳細」の吹き出しから左の欄の主のボタンの行へ移し、Web・iPhone と同じくモデル・済んだ工程・現在の工程・経過・停止とバッチ集計を開いたまま出すようにしました（単独描画・画像フォルダのバッチ・記述のバッチ）。
@@ -964,6 +956,16 @@ macOSの`dh1`・`rh3`と正準JSON、指示言語の判定、記述ラベルの�
 Anthropicの対象Claudeモデルは通常描画とVisionでも思考用8,192 tokenを出力枠に加え、pipeline応答が `max_tokens` で切れたときは内容が読めても拒否して診断を残す。
 
 保存作品からランダムまたはVisionの自律推敲を開始できる。世代数、色・配置の対象、Wildを指定し、直前の作品を親として各世代を保存する。途中の世代は系譜専用、最終世代は通常の作品一覧にも表示する。Visionは作品画像への限定された助言を使い、観察と次の方向を表示する。画像の送信はこの専用助言requestに限り、既存の接続・ChatGPTプランのsession pinを保つ。
+
+## v2.15.500 (2026-12-06 / Build 1576)
+
+- Score 0.25.0 で、相の筆の欄 `Instruction.process`（`scraped`・`reserved`・`restated`）を足しました。型・schema・版の検査だけで、命令が工程を持つ楽譜だけが 0.25.0 を名乗り、ほかの楽譜は今までの版・JSON・digest のままです。まだ語も描き手もこの欄を読まないので、どの作品の画も変わりません（後の render engine 106 が描きます）。Score の schema の digest と API の表面の記録が、新しい欄の分だけ動きます。
+
+- DDL 32・DDL engine 80 で、歳時記に類「こうてい」（鍵 `kotei`、英語の名 `processes`）を足し、削り跡 / scraped・塗り残し / reserved・重ね描き / restated の 3 語を入れました。3 語は楽譜の `process` 欄に落ちます。歳時記には出ますが、読み手と下絵には渡さず、描き手もまだ読まないので、どの作品の画も変わりません（後の render engine 106 が描きます）。塗り残しは線・弧・自由線には付かず（`unsupported_process`、語だけを外す）、3 語とも物の型の箱には付かず、1 つの文に 2 語以上あればすべて外します（`conflicting_surface_processes`）。2 つの理由名は、診断の理由名の一覧と Web・Android・macOS の文言（日英）に入れました。歳時記の生成物（Server・Web・Android・macOS）を作り直し、隠しの切り替え `kotei` の説明にある仮の英語の語（unpainted・retaken）を reserved・restated に直したので API の表面の記録も動きます。DDL の手引きにも 3 語を載せました。
+
+- 描画（render engine 106）：描き手がこうていの 3 語を描くようにしました。削り跡はナイフの帯で絵具を取り、塗り残しは描かずに、その形の内で交わる痕を欠けさせて地を見せ（地の層は残ります）、重ね描きは少しずつずらした薄い 3 回の演奏で描きます。Display・Editable・Live は alpha mask を使います。mask の無い Compat は絵具を切り、切るには重すぎる痕は物の輪郭を物の色で塗った形にして切り、それでも重すぎる痕は警告を出して切らずに描きます。3D の実験は、削り跡を削らずに描き、塗り残しを形にせず、重ね描きを一つの立体にして、`process_approximated` を記します。閉じた弧の対の弧は語を外します。`render_warnings` に 7 つの種類（`process_scrape_residue_small`・`process_reserve_unused`・`process_reserve_covers`・`process_dropped_on_arc_pair`・`process_reserve_too_complex`・`process_scrape_kept`・`process_reserve_kept`）を足し、Web・Android・macOS/iOS がそれぞれの文言で示します。Compat の `texture_degraded` は、削り跡の痕と、素の輪郭から切った痕も含めます。こうていの語の無い楽譜は、今までとバイトまで同じに描きます（描画の要求 17,166 件で比べました）。metadata の描画エンジンの版だけが変わります。こうていの語を持つ作品の再演は変わり、保存した SVG は変わりません。
+
+- 歳時記の説明図：こうていの 3 語（削り跡・塗り残し・重ね描き）に、新しく絵と例文を描きました。今までの汎用の図に替わります。Web・Android・Mac・iPhone で同じ絵を使い、ほかの語の絵は変わりません。
 
 ## v2.15.499 (2026-12-06 / Build 1575)
 

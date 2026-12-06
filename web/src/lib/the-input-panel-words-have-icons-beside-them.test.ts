@@ -81,6 +81,9 @@ const PLACES: [string, RegExp][] = [
 	['./components/HistoryStrip.svelte', /<InkuIcon name=\{historyStarredOnly \? 'btn-star-filled' : 'btn-star'\} \/>\{t\(\)\.historyStarredOnly\}/],
 	['./components/HistoryStrip.svelte', /<InkuIcon name="btn-refine" \/>\{t\(\)\.historyForRevisionOnly\}/],
 	['./components/HistoryStrip.svelte', /<InkuIcon name="btn-share" \/>\{t\(\)\.historyForShareOnly\}/],
+	['./components/HistoryManager.svelte', /<InkuIcon name=\{historyManagerStarredOnly \? 'btn-star-filled' : 'btn-star'\} \/>\{t\(\)\.historyStarredOnly\}/],
+	['./components/HistoryManager.svelte', /<InkuIcon name="btn-refine" \/>\{t\(\)\.historyForRevisionOnly\}/],
+	['./components/HistoryManager.svelte', /<InkuIcon name="btn-share" \/>\{t\(\)\.historyForShareOnly\}/],
 	['./components/LineagePanel.svelte', /<InkuIcon name="btn-lineage-vertical" \/>\{isJapanese \? '縦' : 'Vertical'\}/],
 	['./components/LineagePanel.svelte', /<InkuIcon name="btn-lineage-horizontal" \/>\{isJapanese \? '横' : 'Horizontal'\}/],
 	['./components/LineagePanel.svelte', /<InkuIcon name="btn-lineage-map" \/>\{isJapanese \? '全体図を閉じる' : 'Close map'\}/],
@@ -119,6 +122,29 @@ test('the history filters show their state by shape and background, not by a che
 	assert.doesNotMatch(strip, /history-filter-check|✓/);
 	assert.equal((strip.match(/aria-pressed=\{history(?:StarredOnly|ForRevisionOnly|ForShareOnly)\}/g) ?? []).length, 3);
 	assert.equal((strip.match(/class:ghost-active=/g) ?? []).length, 3);
+});
+
+// The library's three filters take the history strip's design (the author,
+// 2026-12-06): the same icons, no check mark, and the same button rules.
+test('the library filters look like the history strip filters, without a check mark', () => {
+	const strip = read('./components/HistoryStrip.svelte');
+	const manager = read('./components/HistoryManager.svelte');
+	assert.doesNotMatch(manager, /history-filter-check|✓/);
+	assert.doesNotMatch(manager, /\.history-filter-btn::after/);
+	assert.equal((manager.match(/aria-pressed=\{historyManager(?:StarredOnly|ForRevisionOnly|ForShareOnly)\}/g) ?? []).length, 3);
+	const group = manager.slice(manager.indexOf('<div class="history-filter-group"'), manager.indexOf('</div>', manager.indexOf('<div class="history-filter-group"')));
+	assert.equal((group.match(/<Tooltip placement="bottom-right" text=\{t\(\)\.tooltipHistory(?:StarredOnly|ForRevisionOnly|ForShareOnly)\}>/g) ?? []).length, 3);
+	assert.equal((group.match(/class:ghost-active=/g) ?? []).length, 3);
+	assert.match(group, /\{#if !singleUserMode\}[\s\S]*historyForShareOnly/);
+	const rules = (source: string) => {
+		const style = source.slice(source.indexOf('<style>'));
+		return ['.history-filter-btn {', '.history-filter-btn.ghost-active {', '.history-filter-btn.ghost-active:hover:not(:disabled) {', '.history-filter-btn:focus-visible {'].map((head) => {
+			const start = style.indexOf(`\t${head}`);
+			assert.ok(start >= 0, `${head} is missing`);
+			return style.slice(start, style.indexOf('}', start) + 1);
+		});
+	};
+	assert.deepEqual(rules(manager), rules(strip));
 });
 
 test('the round star button draws the star icon (outline off, filled on) and keeps its names', () => {

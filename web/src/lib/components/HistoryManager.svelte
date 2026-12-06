@@ -1057,7 +1057,7 @@
 						class:ghost-active={historyManagerStarredOnly}
 						aria-pressed={historyManagerStarredOnly}
 						onclick={() => onSetStarredOnly(!historyManagerStarredOnly)}
-					><span class="history-filter-check" class:visible={historyManagerStarredOnly} aria-hidden="true">✓</span>{t().historyStarredOnly}</button>
+					><InkuIcon name={historyManagerStarredOnly ? 'btn-star-filled' : 'btn-star'} />{t().historyStarredOnly}</button>
 				</Tooltip>
 				<Tooltip placement="bottom-right" text={t().tooltipHistoryForRevisionOnly}>
 					<button
@@ -1065,7 +1065,7 @@
 						class:ghost-active={historyManagerForRevisionOnly}
 						aria-pressed={historyManagerForRevisionOnly}
 						onclick={() => onSetForRevisionOnly(!historyManagerForRevisionOnly)}
-					><span class="history-filter-check" class:visible={historyManagerForRevisionOnly} aria-hidden="true">✓</span>{t().historyForRevisionOnly}</button>
+					><InkuIcon name="btn-refine" />{t().historyForRevisionOnly}</button>
 				</Tooltip>
 				{#if !singleUserMode}
 				<Tooltip placement="bottom-right" text={t().tooltipHistoryForShareOnly}>
@@ -1074,7 +1074,7 @@
 						class:ghost-active={historyManagerForShareOnly}
 						aria-pressed={historyManagerForShareOnly}
 						onclick={() => onSetForShareOnly(!historyManagerForShareOnly)}
-					><span class="history-filter-check" class:visible={historyManagerForShareOnly} aria-hidden="true">✓</span>{t().historyForShareOnly}</button>
+					><InkuIcon name="btn-share" />{t().historyForShareOnly}</button>
 				</Tooltip>
 				{/if}
 			</div>
@@ -1730,7 +1730,9 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		gap: 2px;
+		gap: 5px;
+		min-width: 76px;
+		height: 28px;
 		padding: 4px 3px;
 		background: color-mix(in srgb, var(--panel) 88%, var(--fg2));
 		border-color: color-mix(in srgb, var(--border2) 70%, var(--fg2));
@@ -1750,21 +1752,6 @@
 	.history-filter-btn:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
-	}
-	.history-filter-check {
-		display: inline-grid;
-		inline-size: 1em;
-		place-items: center;
-		line-height: 1;
-		font-weight: 700;
-		visibility: hidden;
-	}
-	.history-filter-check.visible { visibility: visible; }
-	/* As wide as the check, so the label sits in the button's centre. */
-	.history-filter-btn::after {
-		content: '';
-		flex: none;
-		inline-size: 1em;
 	}
 	.history-mode-tabs { flex-shrink: 0; }
 	.history-manager-count {

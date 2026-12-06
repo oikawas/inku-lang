@@ -299,7 +299,7 @@
 		<div class="settings-workspace">
 			<nav class="settings-category-nav" aria-label={t().settingsTitle}>
 				<section class="settings-category untitled">
-					<button aria-current={settingsTab === 'misc' && appearanceSection === 'display' ? 'page' : undefined} class:active={settingsTab === 'misc' && appearanceSection === 'display'} class="has-icon" onclick={() => selectAppearanceSection('display')}><InkuIcon name="set-display" />{t().settingsCategoryDisplayOperation}</button>
+					<button aria-current={settingsTab === 'misc' && appearanceSection === 'display' ? 'page' : undefined} class:active={settingsTab === 'misc' && appearanceSection === 'display'} class="has-icon" onclick={() => selectAppearanceSection('display')}><InkuIcon name="set-display" />{t().settingsNavDisplayOperation}</button>
 				</section>
 				<section class="settings-category">
 					<div class="settings-category-label">{t().settingsCategoryMaking}</div>
@@ -327,7 +327,7 @@
 							<button aria-current={settingsTab === 'models' ? 'page' : undefined} class:active={settingsTab === 'models'} class="has-icon" onclick={() => onSelectSettingsTab('models')}><InkuIcon name="drawing-model" />{t().settingsTabModels}</button>
 						{/if}
 						{#if reaches('users')}
-							<button aria-current={settingsTab === 'users' ? 'page' : undefined} class:active={settingsTab === 'users'} class="has-icon" onclick={() => onSelectSettingsTab('users')}><InkuIcon name="set-users" />{t().settingsTabUsers}</button>
+							<button aria-current={settingsTab === 'users' ? 'page' : undefined} class:active={settingsTab === 'users'} class="has-icon" onclick={() => onSelectSettingsTab('users')}><InkuIcon name="set-users" />{t().settingsNavUsers}</button>
 						{/if}
 						{#if reaches('db')}
 							<button aria-current={settingsTab === 'db' ? 'page' : undefined} class:active={settingsTab === 'db'} class="has-icon" onclick={() => onSelectSettingsTab('db')}><InkuIcon name="set-db" />{t().settingsTabDb}</button>
@@ -350,7 +350,7 @@
 							<button aria-current={settingsTab === 'plugins' ? 'page' : undefined} class:active={settingsTab === 'plugins'} class="has-icon" onclick={() => onSelectSettingsTab('plugins')}><InkuIcon name="set-plugins" />{t().settingsTabPlugins}</button>
 						{/if}
 						{#if showsTab('unread')}
-							<button aria-current={settingsTab === 'unread' ? 'page' : undefined} class:active={settingsTab === 'unread'} class="has-icon" onclick={() => onSelectSettingsTab('unread')}><InkuIcon name="set-unread" />{t().settingsTabUnreadWords}</button>
+							<button aria-current={settingsTab === 'unread' ? 'page' : undefined} class:active={settingsTab === 'unread'} class="has-icon" onclick={() => onSelectSettingsTab('unread')}><InkuIcon name="set-unread" />{t().settingsNavUnreadWords}</button>
 						{/if}
 					</section>
 				{/if}

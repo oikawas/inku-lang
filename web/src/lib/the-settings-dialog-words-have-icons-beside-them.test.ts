@@ -19,7 +19,7 @@ const ICON = read('./components/InkuIcon.svelte');
 
 // [the tab's click, its word in the nav, its icon, the page heading's case that names the same icon]
 const TABS: [string, string, string, RegExp][] = [
-	["selectAppearanceSection('display')", 'settingsCategoryDisplayOperation', 'set-display', /: \{ icon: 'set-display', title: strings\.settingsCategoryDisplayOperation,/],
+	["selectAppearanceSection('display')", 'settingsNavDisplayOperation', 'set-display', /: \{ icon: 'set-display', title: strings\.settingsCategoryDisplayOperation,/],
 	["onSelectSettingsTab('draw_defaults')", 'settingsNavDrawDefaults', 'btn-change', /case 'draw_defaults': return \{ icon: 'btn-change', title: strings\.drawDefaultsTitle,/],
 	["selectAppearanceSection('making')", 'settingsBatchRetryLabel', 'set-batch-retry', /\? \{ icon: 'set-batch-retry', title: strings\.settingsCategoryMaking,/],
 	["onSelectSettingsTab('demo')", 'modeDemo', 'set-demo', /case 'demo': return \{ icon: 'set-demo', title: strings\.modeDemo,/],
@@ -28,13 +28,13 @@ const TABS: [string, string, string, RegExp][] = [
 	["selectExportSection('files')", 'settingsTabFileSaving', 'set-file-save', /: \{ icon: 'set-file-save', title: strings\.settingsTabFileSaving,/],
 	["selectExportSection('clipboard')", 'settingsTabClipboard', 'set-clipboard', /\? \{ icon: 'set-clipboard', title: strings\.settingsTabClipboard,/],
 	["onSelectSettingsTab('models')", 'settingsTabModels', 'drawing-model', /case 'models': return \{ icon: 'drawing-model', title: strings\.settingsTabModels,/],
-	["onSelectSettingsTab('users')", 'settingsTabUsers', 'set-users', /case 'users': return \{ icon: 'set-users', title: strings\.settingsTabUsers,/],
+	["onSelectSettingsTab('users')", 'settingsNavUsers', 'set-users', /case 'users': return \{ icon: 'set-users', title: strings\.settingsTabUsers,/],
 	["onSelectSettingsTab('db')", 'settingsTabDb', 'set-db', /case 'db': return \{ icon: 'set-db', title: strings\.settingsTabDb,/],
 	["onSelectSettingsTab('server_misc')", 'settingsTabServerMisc', 'set-server', /case 'server_misc': return \{ icon: 'set-server', title: strings\.settingsTabServerMisc,/],
 	["onSelectSettingsTab('logs')", 'settingsTabLogs', 'set-logs', /case 'logs': return \{ icon: 'set-logs', title: strings\.settingsTabLogs,/],
 	["onSelectSettingsTab('limits')", 'settingsTabLimits', 'set-limits', /case 'limits': return \{ icon: 'set-limits', title: strings\.settingsTabLimits,/],
 	["onSelectSettingsTab('plugins')", 'settingsTabPlugins', 'set-plugins', /case 'plugins': return \{ icon: 'set-plugins', title: strings\.settingsTabPlugins,/],
-	["onSelectSettingsTab('unread')", 'settingsTabUnreadWords', 'set-unread', /case 'unread': return \{ icon: 'set-unread', title: strings\.settingsTabUnreadWords,/]
+	["onSelectSettingsTab('unread')", 'settingsNavUnreadWords', 'set-unread', /case 'unread': return \{ icon: 'set-unread', title: strings\.settingsTabUnreadWords,/]
 ];
 
 test('all sixteen tabs and the page heading carry the tab\'s icon before the word', () => {
@@ -76,21 +76,30 @@ test('the page heading draws the 22 x 22 heading shape, one to one at 22px, and 
 	assert.match(MODAL, /\{ icon: InkuIconName & InkuHeadingIconName; title: string; hint: string \}/);
 });
 
-test('two tabs take a shorter nav word, and their page title keeps its own key', () => {
+test('five tabs take a shorter nav word, and their page title keeps its own key', () => {
 	// "描くときのデフォルト" and "ChatGPT でサインイン" wrapped to two lines beside the icon in the
-	// 173px tab (5173, Build 1580); the author shortened the nav words only (2026-12-06).
+	// 173px tab (5173, Build 1580), and so did four English words; the author shortened the nav
+	// words only (2026-12-06). The page title and every other place keep the longer key.
 	const nav = MODAL.slice(MODAL.indexOf('<nav class="settings-category-nav"'), MODAL.indexOf('</nav>'));
-	assert.equal(ja.settingsNavDrawDefaults, '描画デフォルト');
-	assert.equal(ja.settingsNavChatgpt, 'ChatGPT');
-	// English fits on one line, so its nav words are the titles' words.
-	assert.equal(en.settingsNavDrawDefaults, en.drawDefaultsTitle);
-	assert.equal(en.settingsNavChatgpt, en.chatgptPlanLabel);
-	// The titles themselves are unchanged.
-	assert.equal(ja.drawDefaultsTitle, '描くときのデフォルト');
-	assert.equal(ja.chatgptPlanLabel, 'ChatGPT でサインイン');
-	assert.doesNotMatch(nav, /t\(\)\.(?:drawDefaultsTitle|chatgptPlanLabel)\b/);
-	assert.match(MODAL, /case 'draw_defaults': return \{ icon: 'btn-change', title: strings\.drawDefaultsTitle,/);
-	assert.match(MODAL, /case 'chatgpt': return \{ icon: 'set-chatgpt', title: strings\.chatgptPlanLabel,/);
+	// [the nav key, Japanese, English, the title key, its Japanese, its English, the heading's case]
+	const SHORT: [keyof typeof ja, string, string, keyof typeof ja, string, string, RegExp][] = [
+		['settingsNavDisplayOperation', '表示と操作', 'Display', 'settingsCategoryDisplayOperation', '表示と操作', 'Display and operation', /: \{ icon: 'set-display', title: strings\.settingsCategoryDisplayOperation,/],
+		['settingsNavDrawDefaults', '描画デフォルト', 'Drawing defaults', 'drawDefaultsTitle', '描くときのデフォルト', 'Drawing defaults', /case 'draw_defaults': return \{ icon: 'btn-change', title: strings\.drawDefaultsTitle,/],
+		['settingsNavChatgpt', 'ChatGPT', 'ChatGPT', 'chatgptPlanLabel', 'ChatGPT でサインイン', 'Sign in with ChatGPT', /case 'chatgpt': return \{ icon: 'set-chatgpt', title: strings\.chatgptPlanLabel,/],
+		['settingsNavUsers', 'ユーザー管理', 'Users', 'settingsTabUsers', 'ユーザー管理', 'User management', /case 'users': return \{ icon: 'set-users', title: strings\.settingsTabUsers,/],
+		['settingsNavUnreadWords', '未読語台帳', 'Unread words', 'settingsTabUnreadWords', '未読語台帳', 'Unread-word ledger', /case 'unread': return \{ icon: 'set-unread', title: strings\.settingsTabUnreadWords,/]
+	];
+	for (const [navKey, navJa, navEn, titleKey, titleJa, titleEn, heading] of SHORT) {
+		assert.equal(ja[navKey], navJa, `ja ${navKey}`);
+		assert.equal(en[navKey], navEn, `en ${navKey}`);
+		assert.equal(ja[titleKey], titleJa, `ja ${titleKey}`);
+		assert.equal(en[titleKey], titleEn, `en ${titleKey}`);
+		assert.equal((nav.match(new RegExp(`t\\(\\)\\.${navKey}\\b`, 'g')) ?? []).length, 1, `the nav reads ${navKey}`);
+		assert.doesNotMatch(nav, new RegExp(`\\.${titleKey}\\b`), `the nav no longer reads ${titleKey}`);
+		assert.match(MODAL, heading, `the title reads ${titleKey}`);
+		// The nav key is read by the nav alone.
+		assert.equal((MODAL.match(new RegExp(`\\.${navKey}\\b`, 'g')) ?? []).length, 1, `${navKey} only in the nav`);
+	}
 });
 
 test('the nav tabs lift their icon by 0.09em of the word, and nothing else in the dialog is lifted', () => {

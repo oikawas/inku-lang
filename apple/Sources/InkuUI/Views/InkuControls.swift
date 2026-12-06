@@ -363,6 +363,63 @@ struct InkuTextTab: View {
     }
 }
 
+/// The input panel's 描き方 switch (Web DrawConditions `.route-segments`): buttons 2pt apart in a framed track,
+/// padding 2, the window background, radius 7 and the `border2` line. The library's three switches share it
+/// (Web `.library-segments`, Build 1583).
+struct InkuSegmentTrack<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        HStack(spacing: 2) { content }
+            .padding(2).background(InkuColor.bg, in: RoundedRectangle(cornerRadius: 7))
+            .overlay(RoundedRectangle(cornerRadius: 7).stroke(InkuColor.border2))
+    }
+}
+
+/// One button of an `InkuSegmentTrack`: 12pt in the primary colour, radius 5; the chosen one is filled with `bg2`
+/// (the accent with white text on iPhone) and semibold. `fillsWidth` shares the track's width out evenly, as the
+/// 描き方 switch does in its grid cell; otherwise the button fits its word with 8pt either side (Web `padding: 0 8px`).
+struct InkuSegmentButton: View {
+    let title: String
+    let selected: Bool
+    var fillsWidth = true
+    let action: () -> Void
+    @Environment(\.inkuPhoneLayout) private var phone
+
+    var body: some View {
+        let fill: Color = selected ? (phone ? .accentColor : InkuColor.bg2) : .clear
+        Button(action: action) {
+            Text(title).inkuFont(12, weight: selected ? .semibold : .regular)
+                .foregroundStyle(phone && selected ? Color.white : Color.primary)
+                .modifier(InkuSegmentWidth(fillsWidth: fillsWidth)).inkuPhoneMinimumHeight(26)
+                .background(fill, in: RoundedRectangle(cornerRadius: 5))
+                .modifier(InkuSegmentHitArea(whole: !fillsWidth))
+                .inkuPhoneTarget()
+        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct InkuSegmentWidth: ViewModifier {
+    let fillsWidth: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if fillsWidth {
+            content.frame(maxWidth: .infinity)
+        } else {
+            content.lineLimit(1).fixedSize().padding(.horizontal, 8)
+        }
+    }
+}
+
+/// A fitted button answers a press anywhere in its 26pt face, chosen or not, as the library's old tabs did.
+private struct InkuSegmentHitArea: ViewModifier {
+    let whole: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if whole { content.contentShape(RoundedRectangle(cornerRadius: 5)) } else { content }
+    }
+}
+
 /// Web connected small buttons: 12px, padding 4×10, one border; the selected one takes the panel and weight 500.
 struct InkuSegmentedButtons<Value: Hashable>: View {
     let options: [(Value, String)]

@@ -8,7 +8,6 @@ import SwiftUI
     var wild: Bool? = nil
     var frozenRoute: String? = nil
     var frozenComposition: Bool? = nil
-    @Environment(\.inkuPhoneLayout) private var phone
     private var display: DisplaySettings { model.display }
     private var route: String { frozenRoute ?? model.drawRoute }
     private var composition: Bool { frozenComposition ?? model.descriptionComposition }
@@ -16,12 +15,10 @@ import SwiftUI
         Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
             GridRow {
                 drawLabel(display.label("描き方", "Drawing"))
-                HStack(spacing: 2) {
+                InkuSegmentTrack {
                     routeButton("read_and_draw", display.label("言葉で描く", "In words"))
                     routeButton("stages", display.label("型で描く", "With a plan"))
                 }
-                .padding(2).background(InkuColor.bg, in: RoundedRectangle(cornerRadius: 7))
-                .overlay(RoundedRectangle(cornerRadius: 7).stroke(InkuColor.border2))
                 .inkuTooltip(display.preferences.showTooltips ? display.webCopy("tooltipInputRoute", "") : "")
             }
             GridRow {
@@ -48,15 +45,7 @@ import SwiftUI
         Text(text).inkuFont(11).foregroundStyle(.tertiary)
     }
     private func routeButton(_ route: String, _ title: String) -> some View {
-        let selected = self.route == route
-        let fill: Color = selected ? (phone ? .accentColor : InkuColor.bg2) : .clear
-        return Button { model.selectDrawRoute(route) } label: {
-            Text(title).inkuFont(12, weight: selected ? .semibold : .regular)
-                .foregroundStyle(phone && selected ? Color.white : Color.primary)
-                .frame(maxWidth: .infinity).inkuPhoneMinimumHeight(26)
-                .background(fill, in: RoundedRectangle(cornerRadius: 5))
-                .inkuPhoneTarget()
-        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+        InkuSegmentButton(title: title, selected: self.route == route) { model.selectDrawRoute(route) }
     }
     private var drawingFlow: some View {
         let steps = DrawPresentation.flow(route: route, sketch: sketch == "on", composition: composition, japanese: display.preferences.language != "en")

@@ -1,11 +1,20 @@
 # inku Swift 実装仕様
 
+## 2026-12-06 ライブラリのカードの札とコメント、切り替えを描き方の形に（Web Build 1583）
+
+Mac・iPad のライブラリを Web の Build 1583（product `5657c3044`、本体 `acce4b108`）に揃えた。iPhone の view（札もコメントも出さず、切り替えはヘッダーのメニューの Picker）は変えない。
+
+- 札（Web の `isBatchLineLabel`）：サムネイルのカード（`LibraryGridCard`）は、記述の上のラベルが「#」と ASCII の数字だけ（`/^#\d+$/`）の時は出さない（`LibraryCardLabel.shown`）。バッチの通し番号は画像の左上に出ているため。「[demo]」「DDL」などほかのラベルはこれまでどおり出す。ホストの `savedDisplayLabels`、リスト（`Table`）の記述の列の札、系譜のカードは変えない。
+- コメント：サムネイルのカードに作品へのコメントを出さない（カードは `note` を受け取らず、比べにも入れない）。リストの記述の列、プレビューのコメント欄（`historyPreviewCommentLabel`）、制作の作品情報のコメントは変えない。
+- 切り替え（Web の `.library-segments`）：「表示形式」「まとめ方」「並べ方」を、記述パネルの「描き方」と同じ形にした。形は共通の部品 `InkuSegmentTrack`（`HStack` の間 2、内側の余白 2、地 `InkuColor.bg`、角 7、線 `InkuColor.border2`）と `InkuSegmentButton`（12pt・`.primary`、角 5、高さ 26、選んだ時は地 `InkuColor.bg2` と semibold。iPhone では accent に白字）で、「描き方」（`DrawConditionsView.routeButton`）もこれを使う（描き方の見た目は変わらない）。ライブラリの `LibrarySegments` は、ボタンを中身の幅にし（左右 8pt）、ボタンごとの吹き出しと選んだ時の `.isSelected` を残す。アイコンは付けない（Mac の描き方にも無い）。前の `LibrarySegmentTabs`（Web の旧 `.settings-tabs` の写し）は消した。
+- 確かめ：`LibraryCardLabelTests`（隠す札・出す札）。吹き出しの表は 204 行のまま。
+
 ## 2026-12-06 ライブラリの記述を 1 行・左上はバッチの通し番号・「#」の右に G（Web Build 1579）
 
 Mac・iPad のライブラリ（時系列のカードとリスト。iPhone の view は変えない）を Web の Build 1579（product `9a71def1a`、本体 `f8d36cd7c`）に揃えた。
 
 - 記述（`LibraryExpandableTitle`、Web の `HistoryDescription.svelte`）：畳んだ時は 1 行目だけを改行せずに出し、行の幅で切る（省略の印は付けない）。1 行目は最初の `\r?\n` の前まで、改行以降を trim して空でない時だけ「2 行目以降あり」（`LibraryDescriptionLine.split`、Web の `descriptionFirstLine` の写し）。1 行目の自然な幅が行全体の幅 + 1 を超える時（「…」の幅は引かない）か 2 行目以降ありの時だけ、見えている字のすぐ後に押せる「…」（accent）を出す。押すと全文を折り返して出し、末尾に小さな「▴」（accent）を置く。「▴」は文の一部として折り返し、その上に押す的を重ねる（`Text.LayoutKey` で最後の字の位置を読む）。押すと 1 行に戻る。説明（吹き出しと読み上げ）は `historyDescriptionExpandTitle`・`historyDescriptionCollapseTitle`。「全文」「折りたたむ」の文字のボタンと、旧キー `historyDescriptionExpand`・`historyDescriptionCollapse` の引きは無くした。字の大きさ（14）・色・DDL の題の等幅は前のまま。
-- カードの左上の数字（Web の `.manager-batch-line`）：世代番号から、バッチの通し番号に替えた。受領記録（取り込んだ作品は `imported_performance_contexts.context`）の `provenance.batchRunID` が文字列で `provenance.batchLineNumber` が整数の時だけ出す（`InkuDatabase.savedBatchLineNumbers`、`PipelineHost.savedBatchLineNumbers`、`AppModel.savedBatchLineNumbers`。頁の読み `loadWorkActionStates` で記述の上のラベルと一緒に読む）。記述の上の「#N」「DDL」のラベル（`savedDisplayLabels`）は今のまま。位置・大きさ・色は前の世代の印のまま、説明は `historyBatchLineNumberTitle`。
+- カードの左上の数字（Web の `.manager-batch-line`）：世代番号から、バッチの通し番号に替えた。受領記録（取り込んだ作品は `imported_performance_contexts.context`）の `provenance.batchRunID` が文字列で `provenance.batchLineNumber` が整数の時だけ出す（`InkuDatabase.savedBatchLineNumbers`、`PipelineHost.savedBatchLineNumbers`、`AppModel.savedBatchLineNumbers`。頁の読み `loadWorkActionStates` で記述の上のラベルと一緒に読む）。記述の上の「#N」「DDL」のラベル（`savedDisplayLabels`）は今のまま（サムネイルのカードは Build 1583 から「#N」を出さない。上の節）。位置・大きさ・色は前の世代の印のまま、説明は `historyBatchLineNumberTitle`。
 - 世代（Web の `.hash-generation`）：第 2 世代から、カードとリストの「#」のすぐ右に「G3」のように出す（押せない文字、secondary、semibold、カード 13・リスト 11、説明は `historyGenerationTitle`。読み上げは `historyGenerationTitle` に値として数を添える）。世代は `LibraryModel.generations`。リストの ID 列は幅 72 のまま。系譜のカードの丸い印、プレビューの「世代」、履歴帯は変えていない。
 - 同梱の `ui-reference.json` を `export-web-reference.mjs` で `9a71def1a`（Web/Server v2.15.503、Build 1579）から作り直した。文言は日英とも、2 鍵が消え（`historyDescriptionExpand`・`historyDescriptionCollapse`）、1 鍵が加わった（`historyBatchLineNumberTitle`）。ほかの文言の差は無い。
 - 吹き出しの表（`TooltipParityTable.swift`）：`HistoryDescription.svelte` の 2 か所（「▴」と「…」）、`HistoryManager.svelte` の通し番号と、カード・リストの G の 3 か所を足し、消えた `.manager-generation` の行を外した。2 つの部品の `web:` の行番号は `9a71def1a` の行に作り直した。表は 204 行（一致 193、除外 11）。Web は 205 か所で、残る 1 か所の差は `StatusLineIcon.svelte`（別の仕事）。
@@ -608,7 +617,7 @@ macOS の時系列サムネイルでは、カードにフォーカスして矢�
 1回のページ送りで、ライブラリの56枚のカードのSwiftUIの木を3回作り直し、サムネイルの復号を56本同時に走らせていた（作者の指示「ライブラリのページ送りの遅さ」）。見た目・文言・操作は変えずに、次のように軽くした。
 
 - ページの件数：同じ表示枠のまま、高さの違うカードのために件数が減るときは、Webの`setPageSize`と同じく先頭の作品をそのまま置き、収まらなくなった作品を次のページの先頭へ回す。ページも背後の系譜も読み直さない。ページの始まりはこのときだけずれ（Webの`startOffset`）、「← 新しい」でその前の作品へ戻れ、「最新」で先頭へ戻る。窓の大きさやプレビューの開閉で表示枠が変わるとき、絞り込みや表示形式を変えたときは、今までどおり先頭から数え直す。
-- カード：カードは表示する値（作品・ラベル・コメント・世代・選択・表示中・押せるかどうか・モデルの行）を受け取り、値が変わったときだけ作り直す。作品のメニューは開いたときに組み立てる。メニューの可否と保存表示ラベルはページを読むときに一緒に読み、作品と同じ更新で出す。カードのキーボードの焦点は、カードに出ている作品のIDで持つ。ページが替わると焦点のカードは無くなり、Return・Spaceは焦点のカードの作品に効く。読み込み中の印はページャーなどの小さな部品だけが読む。
+- カード：カードは表示する値（作品・ラベル・世代・選択・表示中・押せるかどうか・モデルの行）を受け取り、値が変わったときだけ作り直す。作品のメニューは開いたときに組み立てる。メニューの可否と保存表示ラベルはページを読むときに一緒に読み、作品と同じ更新で出す。カードのキーボードの焦点は、カードに出ている作品のIDで持つ。ページが替わると焦点のカードは無くなり、Return・Spaceは焦点のカードの作品に効く。読み込み中の印はページャーなどの小さな部品だけが読む。
 - ツールチップ：吹き出しの位置を測るAppKitの部品は、ポインタかキーボードの焦点が来たときに置く。外から押せなくされた部品だけは、ポインタを知るために常に置く。焦点の対応は、文字入力と、フルキーボードアクセスが有効なときの操作部品にだけ付ける。吹き出しの見た目・文言・位置・出る速さは変えない。
 - サムネイル：画面のための復号は同時に4つまで。カードが別の作品に替わって待つ表示が無くなった読み込みは止める。読み終えた画像は50ミリ秒ごとにまとめて出す。ページを出した後、次のページの保存済みPNGを低い優先度（同時に2つまで、画面の読み込みの後）で復号してメモリに置き、画面に出ている作品は押し出さない。メモリの上限は96MiBから160MiB（512pxで約1MBの画像の2ページ分と、履歴帯・系譜の分）。
 - 系譜：系譜の推敲の印とコメントは系譜のスナップショットから読む。これまでは、ライブラリのページを送ると、そのページに無い系譜の作品の推敲の印が外れて見えた。ラベル・ロック・推敲メニューの見出しは系譜のカードの中の小さな部品が読み、ライブラリのページの読み込みで系譜のカードを作り直さない。

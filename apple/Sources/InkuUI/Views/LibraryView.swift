@@ -568,7 +568,7 @@ struct LibraryView: View {
             Text(display.webCopy("historyLibraryTitle", fallback: "ライブラリ"))
                 .inkuFont(15, weight: .light).tracking(0.75).fixedSize()
             controlGroup(display.webCopy("historyDisplayFormat", fallback: "表示形式")) {
-                LibrarySegmentTabs(options: [
+                LibrarySegments(options: [
                     (LibraryLayout.grid, display.webCopy("historyThumbsTab", fallback: "サムネイル"),
                      display.tooltip("作品をサムネイルで並べます", serverKey: "tooltipHistoryThumbsTab")),
                     (LibraryLayout.list, display.webCopy("historyListTab", fallback: "リスト"),
@@ -576,7 +576,7 @@ struct LibraryView: View {
                 ], selection: Binding(get: { library.layout == .list ? .list : .grid }, set: { library.layout = $0 }))
             }
             controlGroup(display.webCopy("historyGrouping", fallback: "まとめ方")) {
-                LibrarySegmentTabs(options: [
+                LibrarySegments(options: [
                     (LibraryModel.Grouping.timeline, display.webCopy("historyChronologicalMode", fallback: "時系列"),
                      display.tooltip("系譜をまたいで、新しい順に並べます", serverKey: "tooltipHistoryChronological")),
                     (LibraryModel.Grouping.lineage, display.webCopy("historyLineageMode", fallback: "系譜ごと"),
@@ -588,7 +588,7 @@ struct LibraryView: View {
             }
             if library.grouping == .description {
                 controlGroup(display.webCopy("historyDescriptionOrder", fallback: "並べ方")) {
-                    LibrarySegmentTabs(options: [
+                    LibrarySegments(options: [
                         (DescriptionOrder.composition, display.webCopy("historyOrderComposition", fallback: "構図"),
                          display.tooltip("記述の中の作品を、画の型ごとの列に並べます", serverKey: "tooltipHistoryOrderComposition")),
                         (DescriptionOrder.model, display.webCopy("historyOrderModel", fallback: "モデル"),
@@ -1054,8 +1054,7 @@ struct LibraryView: View {
     private func gridCard(_ work: SavedWork, slot: Int, columns: Int) -> some View {
         LibraryGridCard(
             model: model, work: work, slot: slot, columns: columns,
-            label: model.savedDisplayLabels[work.id],
-            note: library.annotation(for: work.id).note,
+            label: LibraryCardLabel.shown(model.savedDisplayLabels[work.id]),
             generation: work.lineageNodeID.flatMap { library.generations[$0] },
             batchLine: model.savedBatchLineNumbers[work.id],
             selected: library.selectedIDs.contains(work.id),
@@ -2090,7 +2089,7 @@ private struct LibraryGridCardActions {
 
 @MainActor
 private struct LibraryGridCardStrings: Equatable {
-    let title, open, preview, comment, copy, lineage, lineageTip, operations, operationsTip, select, selectionValue, selectionTip: String
+    let title, open, preview, copy, lineage, lineageTip, operations, operationsTip, select, selectionValue, selectionTip: String
     let generation, generationLabel, batchLine: String
     let textScale: Double
     let language: String
@@ -2099,7 +2098,6 @@ private struct LibraryGridCardStrings: Equatable {
         self.title = title
         open = display.localizedFormat("%@ を開く", title)
         preview = display.tooltip("作品プレビュー", serverKey: "historyPreviewTitle")
-        comment = display.webCopy("historyPreviewCommentLabel", fallback: "作品へのコメント")
         copy = copied ? display.tooltip("コピーしました", serverKey: "historyHashCopied") : display.tooltip("作品UUIDをコピー", serverKey: "historyIdCopyTitle")
         lineage = display.localized("系譜")
         lineageTip = display.tooltip("この作品の系譜を開きます。")
@@ -2126,7 +2124,6 @@ private struct LibraryGridCard: View, Equatable {
     let slot: Int
     let columns: Int
     let label: String?
-    let note: String?
     let generation: Int?
     let batchLine: Int?
     let selected: Bool
@@ -2145,7 +2142,7 @@ private struct LibraryGridCard: View, Equatable {
     private var library: LibraryModel { model.library }
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.slot == rhs.slot && lhs.columns == rhs.columns && lhs.work == rhs.work && lhs.label == rhs.label && lhs.note == rhs.note
+        lhs.slot == rhs.slot && lhs.columns == rhs.columns && lhs.work == rhs.work && lhs.label == rhs.label
             && lhs.generation == rhs.generation && lhs.batchLine == rhs.batchLine && lhs.selected == rhs.selected && lhs.previewed == rhs.previewed
             && lhs.shown == rhs.shown && lhs.focused == rhs.focused && lhs.browsingLocked == rhs.browsingLocked
             && lhs.writingDisabled == rhs.writingDisabled && lhs.mutating == rhs.mutating && lhs.hashCopied == rhs.hashCopied
@@ -2172,6 +2169,7 @@ private struct LibraryGridCard: View, Equatable {
             .overlay(alignment: .topLeading) { batchLineBadge.padding(.top, 30).padding(.leading, 6) }
             .overlay(alignment: .bottomTrailing) { if shown { LibraryCurrentBadge(display: display).padding(3) } }
             VStack(alignment: .leading, spacing: 4) {
+                // HistoryManager.svelte:1414: "[demo]", "DDL"; a batch line's "#12" is left out (`LibraryCardLabel`).
                 if let label {
                     Text(label).inkuFont(12, weight: .semibold).foregroundStyle(.tertiary)
                 }
@@ -2184,10 +2182,6 @@ private struct LibraryGridCard: View, Equatable {
                 LibraryExpandableTitle(work: work, display: display, size: 14)
                     .id(work.id)
                     .foregroundStyle(.secondary)
-                if let note, !note.isEmpty {
-                    (Text(strings.comment + " ").fontWeight(.semibold) + Text(note))
-                        .inkuFont(10).foregroundStyle(.tertiary).lineLimit(1)
-                }
                 LibraryModelLinesView(lines: modelLines, display: display)
                 cardActions
             }

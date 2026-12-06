@@ -34,6 +34,24 @@ struct LibraryWorkTitle: View {
     }
 }
 
+/// Web HistoryManager.svelte `isBatchLineLabel` (Build 1583): a batch line's display label (`#12`) repeats the number
+/// the card already shows on its image, so a thumbnail card leaves it out. Only the bare mark, `/^#\d+$/` with ASCII
+/// digits as the Web reads `\d`; "[demo]", "DDL" and the list keep their labels.
+enum LibraryCardLabel {
+    static func isBatchLine(_ label: String) -> Bool {
+        let scalars = label.unicodeScalars
+        guard scalars.first == "#" else { return false }
+        let digits = scalars.dropFirst()
+        return !digits.isEmpty && digits.allSatisfy { ("0"..."9").contains($0) }
+    }
+
+    /// The label a thumbnail card shows, if any.
+    static func shown(_ label: String?) -> String? {
+        guard let label, !label.isEmpty, !isBatchLine(label) else { return nil }
+        return label
+    }
+}
+
 /// Web `historyDescriptionLine.ts` `descriptionFirstLine`: what a folded library description shows, the characters up
 /// to the first line break (`\r?\n`), and whether anything other than blank lines follows it.
 enum LibraryDescriptionLine {
@@ -385,34 +403,22 @@ struct LibraryGhostSurface: ViewModifier {
     }
 }
 
-/// Web `.settings-tabs`: connected small buttons, 12px, padding 4×10, one frame; the chosen one takes the
-/// panel background and weight 500. No icons.
-struct LibrarySegmentTabs<Value: Hashable>: View {
+/// Web `.library-segments` (Build 1583): the library's three switches drawn as the input panel's 描き方 switch, a
+/// framed track whose chosen button is filled; each button fits its word and keeps its own bubble. No icons.
+struct LibrarySegments<Value: Hashable>: View {
     let options: [(value: Value, title: String, tooltip: String)]
     @Binding var selection: Value
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(options.enumerated()), id: \.offset) { index, option in
-                if index > 0 { Rectangle().fill(LibraryChrome.border).frame(width: 1) }
-                Button { selection = option.value } label: {
-                    Text(option.title)
-                        .inkuFont(12, weight: selection == option.value ? .medium : .regular)
-                        .foregroundStyle(selection == option.value ? Color.primary : Color.secondary)
-                        .lineLimit(1)
-                        .padding(.vertical, 4).padding(.horizontal, 10)
-                        .background(selection == option.value ? AnyShapeStyle(.background) : AnyShapeStyle(Color.clear))
-                        .contentShape(Rectangle())
+        InkuSegmentTrack {
+            ForEach(Array(options.enumerated()), id: \.offset) { _, option in
+                InkuSegmentButton(title: option.title, selected: selection == option.value, fillsWidth: false) {
+                    selection = option.value
                 }
-                .buttonStyle(.plain)
                 .inkuTooltip(option.tooltip, placement: .bottom)
-                .accessibilityAddTraits(selection == option.value ? .isSelected : [])
             }
         }
         .fixedSize()
-        .background(LibraryChrome.panel2)
-        .clipShape(RoundedRectangle(cornerRadius: 4))
-        .overlay(RoundedRectangle(cornerRadius: 4).stroke(LibraryChrome.border))
     }
 }
 

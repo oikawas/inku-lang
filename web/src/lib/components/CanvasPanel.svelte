@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import WorkThesisLine from '$lib/features/composition-record/WorkThesisLine.svelte';
+	import StatusLineIcon from '$lib/components/StatusLineIcon.svelte';
 	import WorkTitleLine from '$lib/features/work-title/WorkTitleLine.svelte';
 	import { compositionOf, compositionSummary } from '$lib/features/composition-record/record';
 	import type { ExportTemplate } from '$lib/exportTemplates';
@@ -763,7 +764,7 @@
 				<div class="render-meta-fields">
 					{#each drawOptionRows(stripOptions, t(), { image: stripIsImage, order: INPUT_PANEL_ORDER }) as option (option.key)}
 						<span class="render-meta-item" data-draw-option={option.key}>
-							<span class="render-meta-label">{option.label}</span>
+							<StatusLineIcon name={option.key} label={option.label} />
 							{#if option.key === 'models' && stripOptions?.models && (stripOptions.models.vision || stripOptions.models.stage1 || stripOptions.models.stage2)}
 								<strong title={statusStage1Model + ' / ' + statusStage2Model}>
 									{#if stripOptions.models.vision}
@@ -790,11 +791,11 @@
 					<!-- The same byte measurement the drawer shows, rounded to a compact
 					     whole-kilobyte capacity in this narrow strip. -->
 					<span class="render-meta-item render-meta-svg-size">
-						<span class="render-meta-label">{isJapanese ? '\u30b5\u30a4\u30ba' : 'Size'}</span>
+						<StatusLineIcon name="svg_size" label={isJapanese ? '\u30b5\u30a4\u30ba' : 'Size'} />
 						<strong>{formatCanvasCapacity(detailSvgBytes)}</strong>
 					</span>
 					<span class="render-meta-item render-meta-created">
-						<span class="render-meta-label">{isJapanese ? '\u4f5c\u6210' : 'Created'}</span>
+						<StatusLineIcon name="created" label={isJapanese ? '\u4f5c\u6210' : 'Created'} />
 						<strong>{currentRenderedAt ?? '-'}</strong>
 					</span>
 				</div>
@@ -1183,12 +1184,6 @@
 		flex: 0 1 auto;
 		min-width: 0;
 		max-width: calc(280px * var(--ui-text-scale));
-	}
-	.render-meta-label {
-		color: var(--fg3);
-		font-size: var(--ui-font-size-11);
-		line-height: 1.5;
-		white-space: nowrap;
 	}
 	.render-meta-item strong {
 		min-width: 0;

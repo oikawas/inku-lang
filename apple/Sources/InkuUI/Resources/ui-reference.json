@@ -1,12 +1,12 @@
 {
   "schema": "inku.apple-ui-reference.v1",
-  "version": "v2.15.474",
-  "build": "1550",
-  "buildDate": "2026-12-04T01:22:54.632Z",
+  "version": "v2.15.496",
+  "build": "1572",
+  "buildDate": "2026-12-06T07:51:32.130Z",
   "versions": {
-    "ddlSpec": "31",
-    "ddlEngine": "79",
-    "renderEngine": "104"
+    "ddlSpec": "32",
+    "ddlEngine": "80",
+    "renderEngine": "105"
   },
   "canvasMetadata": {
     "square": {
@@ -280,7 +280,7 @@
         "modelPickerNotInList": "一覧にない",
         "modelButton": "モデル",
         "colorCatalogButton": "色カタログ",
-        "replayFromDdlButton": "↺ 指示書から描画",
+        "replayFromDdlButton": "指示書から描画",
         "ddlPaintButton": "指示書から描画",
         "saijikiPreviewPlaceholder": "語彙にマウスを重ねる（またはクリックする）と、描画への効き方を表示します。",
         "saijikiPreviewExampleLabel": "例文：",
@@ -1030,6 +1030,7 @@
         "settingsModelDraftChanges": "未保存の変更",
         "settingsModelFetchDisabledWhileDirty": "未保存の変更を保存または取り消してからモデルリストを取得してください。",
         "settingsModelMetadataDetails": "モデル詳細",
+        "settingsModelFastCheapName": "速くて安い度",
         "settingsModelConnectionDetails": "接続設定",
         "settingsModelRateLimits": "レート制限",
         "settingsModelRpm": "毎分の要求数（RPM）",
@@ -1452,6 +1453,7 @@
         "diagnosticReason.conflicting_surface_finenesses": "一つの痕に、大きさの語（細かい・粗い）が二つ書かれています。一つにしてください。",
         "diagnosticReason.conflicting_surface_densities": "一つの痕に、詰まり方の語（密な・疎な）が二つ書かれています。一つにしてください。",
         "diagnosticReason.conflicting_surface_underlayers": "一つの痕に、きめの下塗りが二つ書かれています。一つにしてください。",
+        "diagnosticReason.conflicting_surface_processes": "一つの文に、削り跡・塗り残し・重ね描きのうち二つ以上が書かれています。それらを外して描きます。",
         "diagnosticReason.unsupported_surface_fineness": "きめの語（細かい・粗い・密な・疎な）は、閉じた形の質感（刷き・刷毛目・粒・点描・平行線・交差線・メゾチント）にだけ使えます。",
         "diagnosticReason.unsupported_surface_underlayer": "きめの下塗りは、閉じた形の質感（刷き・刷毛目・粒・点描・平行線・交差線・メゾチント）にだけ使えます。",
         "diagnosticReason.unsupported_surface_without_face": "面を敷く語（点描・平行線・交差線・メゾチント・塗り）は、閉じた形にだけ効きます。線・弧・自由線では、その語を外して描きます。",
@@ -1459,6 +1461,7 @@
         "diagnosticReason.unsupported_surface_intensity_for_digital": "デジタルの痕のさばき（濃い・程よい・薄い）は、塗りか質感の面がある時だけ効きます。ここでは、その語を外して描きます。",
         "diagnosticReason.unsupported_continuity_without_line": "破線・点線は、線と自由線にだけ効きます。弧・閉じた形では、その語を外して描きます。",
         "diagnosticReason.unsupported_surface_brushmarks": "刷毛目は、閉じた形（円・楕円・三角・四角・多角形・雲形）の面にだけ使えます。線・弧・自由線では外して描きます。",
+        "diagnosticReason.unsupported_process": "塗り残しは、線・弧・自由線には添えられません。その語を外して描きます。",
         "diagnosticReason.fluctuation_amplitude_without_quality": "揺れの幅の語（小さく・大きく）は、揺れる・波打つと一緒に書いてください。それだけでは揺れを作りません。",
         "diagnosticReason.ambiguous_entity_ownership": "この言葉がどの形のものか決められませんでした。",
         "diagnosticReason.imported_plugin_not_installed": "取り込んだ定義はこの機器に導入されていません。",
@@ -2133,7 +2136,7 @@
         "modelPickerNotInList": "Not in the list",
         "modelButton": "Model",
         "colorCatalogButton": "Color catalog",
-        "replayFromDdlButton": "↺ draw from instructions",
+        "replayFromDdlButton": "draw from instructions",
         "ddlPaintButton": "Paint from instructions",
         "saijikiPreviewPlaceholder": "Hover over (or tap) a word to preview how it affects the drawing.",
         "saijikiPreviewExampleLabel": "Example: ",
@@ -2883,6 +2886,7 @@
         "settingsModelDraftChanges": "Unsaved changes",
         "settingsModelFetchDisabledWhileDirty": "Save or discard unsaved changes before fetching the model list.",
         "settingsModelMetadataDetails": "Model details",
+        "settingsModelFastCheapName": "Fast & cheap",
         "settingsModelConnectionDetails": "Connection settings",
         "settingsModelRateLimits": "Rate limits",
         "settingsModelRpm": "Requests per minute (RPM)",
@@ -3305,6 +3309,7 @@
         "diagnosticReason.conflicting_surface_finenesses": "Two size words (fine-grained, coarse-grained) are written on one mark. Write one.",
         "diagnosticReason.conflicting_surface_densities": "Two packing words (packed, sparse) are written on one mark. Write one.",
         "diagnosticReason.conflicting_surface_underlayers": "The texture word underpainted is written twice on one mark. Write it once.",
+        "diagnosticReason.conflicting_surface_processes": "Two or more of scraped, reserved and restated are written on one sentence. Those words are left out and the mark is drawn without them.",
         "diagnosticReason.unsupported_surface_fineness": "A texture word (fine-grained, coarse-grained, packed, sparse) goes only on the texture of a closed shape (sweep, brushmarks, grain, stipple, hatch, crosshatch, mezzotint).",
         "diagnosticReason.unsupported_surface_underlayer": "The texture word underpainted goes only on the texture of a closed shape (sweep, brushmarks, grain, stipple, hatch, crosshatch, mezzotint).",
         "diagnosticReason.unsupported_surface_without_face": "A word that lays a face (stipple, hatch, crosshatch, mezzotint, flat) works only on a closed shape. On a line, an arc or a free line, the word is left out.",
@@ -3312,6 +3317,7 @@
         "diagnosticReason.unsupported_surface_intensity_for_digital": "On a digital mark, a handling word (dense, moderate, faint) works only with a fill or a textured face. Here the word is left out.",
         "diagnosticReason.unsupported_continuity_without_line": "Dashed and dotted work only on a line and a free line. On an arc or a closed shape, the word is left out.",
         "diagnosticReason.unsupported_surface_brushmarks": "Brushmarks goes only on the face of a closed shape (circle, ellipse, triangle, square, polygon, cloudform); on a line, an arc or a free line it is left out.",
+        "diagnosticReason.unsupported_process": "Reserved cannot go on a line, an arc or a free line. The word is left out and the mark is drawn without it.",
         "diagnosticReason.fluctuation_amplitude_without_quality": "Write an amplitude word (narrowly, broadly) with swaying or undulating. Alone it makes no sway.",
         "diagnosticReason.ambiguous_entity_ownership": "Which shape these words belong to could not be decided.",
         "diagnosticReason.imported_plugin_not_installed": "The imported definition is not installed on this device.",
@@ -4506,6 +4512,27 @@
       "exampleJa": "ごく大きな円を置く",
       "exampleEn": "Place a very large circle"
     },
+    "kotei:削り跡": {
+      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M22 56 C56 26 95 76 158 38\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linecap=\"round\"/></svg>",
+      "effectJa": "その物を描いてから、ナイフで絵具を削り取った跡として描く。物の形の中に、削り残した筋と欠片が残る。",
+      "effectEn": "Draws the thing, then scrapes its paint off with a knife; streaks and flakes of it are left inside its shape.",
+      "exampleJa": "削り跡を使う",
+      "exampleEn": "Use \"scraped\""
+    },
+    "kotei:塗り残し": {
+      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M22 56 C56 26 95 76 158 38\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linecap=\"round\"/></svg>",
+      "effectJa": "その物は描かない。物の形の中では、ほかの文の痕が欠けて地が見える。",
+      "effectEn": "Does not draw the thing; inside its shape, the marks of other statements are left out and the ground shows.",
+      "exampleJa": "塗り残しを使う",
+      "exampleEn": "Use \"reserved\""
+    },
+    "kotei:重ね描き": {
+      "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M22 56 C56 26 95 76 158 38\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linecap=\"round\"/></svg>",
+      "effectJa": "同じ物を三度、少しずつずらして薄く描き重ねる。",
+      "effectEn": "Draws the same thing three times, thinly, each shifted a little.",
+      "exampleJa": "重ね描きを使う",
+      "exampleEn": "Use \"restated\""
+    },
     "aida:沿う": {
       "svg": "<svg viewBox=\"0 0 180 92\" aria-hidden=\"true\"><rect width=\"180\" height=\"92\" rx=\"6\" fill=\"#fffdf8\"/><path d=\"M24 56 C58 28 104 70 156 34\" fill=\"none\" stroke=\"#2b2b2b\" stroke-width=\"5\" stroke-linecap=\"round\"/><circle cx=\"62\" cy=\"45\" r=\"5\" fill=\"#c9362d\"/><circle cx=\"94\" cy=\"51\" r=\"5\" fill=\"#c9362d\"/><circle cx=\"126\" cy=\"43\" r=\"5\" fill=\"#c9362d\"/></svg>",
       "effectJa": "直前の線を参照する関係。",
@@ -4585,20 +4612,20 @@
     }
   },
   "source": {
-    "commit": "c1874bba40bcde027e2a8187f0f54f5cde87871b",
+    "commit": "c89b5aab1a94f9e44666374bf3912f04a2c061de",
     "files": {
       "web/src/lib/plugins/system/canvas-aspect/index.ts": "2c1057c9353f9e7b349f66d4277f22544d05386a8e363fab5a0e0026218ee722",
-      "web/src/routes/+page.svelte": "3a7b3762eba5ee6754c20cf7977e2838f9866800a762a20ce946d473efe6162e",
+      "web/src/routes/+page.svelte": "b4fb0dceccf93510da7f38f50465cc57467296e5351e114631f9b01d401c6418",
       "web/src/lib/saijiki-surface.ts": "b6c2f8b1cec882c8dba65c279dbd8e868de46a18a98fd4b5563c4918d2ab95df",
       "web/src/lib/instructionLang.ts": "871891775120d2dbddabb516c2a18765e7ff5c44612a6d2fca3473fa3f3e46cb",
       "core/crates/inku-app-logic/data/saijiki-previews.generated.json": "3d1b2d350f97e63df35ae618f6830ad95816fafbe000d66b17289e231af5dccb",
       "web/src/lib/features/composition-record/figures.ts": "e15595d28b095c0d655bdad44e64fabb7766a2b7be9961d10f2526a3a40891d0",
-      "web/APP_VERSION": "0987b0ea1f345b2c0b976d6a59170f966162241662e09f82ea43bad4c38a39fb",
-      "web/BUILD_NUMBER": "a3684b0c9b8b4d37d786aee38ef2bd6b788d082d4cd324b9cd6e5a673833c906",
-      "server/src/inku_server/layer_versions.py": "70301a81b5ba1ae142f9dae3df4a64bd410df426a1ec8f5d2a5560982f36cea3",
-      "core/crates/inku-render/src/lib.rs": "7132bfbf1af5302f3de2f90189343f5fcac9300807ac98c52e9101642b33053f",
-      "web/src/lib/i18n/ja.ts": "244827b863e198463d3ac091ae154cedfe812246471682a215e145e6c6d6ae45",
-      "web/src/lib/i18n/en.ts": "e26547954ade3d8fba6140a08e06112093f02f10ed59d6dad6842c141df31991"
+      "web/APP_VERSION": "43b75dd697d5dda0d2a8bedc1b20ae6e5d4a489a39e24f8650277c668069551a",
+      "web/BUILD_NUMBER": "233e6dffe4458e3f1205fa3ea25375d3ebf1096bb2db283a37adc51673d1403d",
+      "server/src/inku_server/layer_versions.py": "eb7657db3f9c6750c2cc7a57df49ba52f3ae5beff210096e703381dcf20f9240",
+      "core/crates/inku-render/src/lib.rs": "8598d62671b887a93d0e47ca655ac599f7d806fc9da178cb37846d1e1514c2f8",
+      "web/src/lib/i18n/ja.ts": "c138a6ef61bb850ede94772751f83ec9d8f9d5fa0336d4853e090c150dc8b796",
+      "web/src/lib/i18n/en.ts": "82be14f97de9504d2ca2d31cd7bc26e9be5c45570185334ac6fe9b5eddcbfe5d"
     },
     "tooltipKeys": [
       "tooltipAppRailLang",

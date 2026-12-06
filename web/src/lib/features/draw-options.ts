@@ -29,6 +29,13 @@ export type DrawDefaults = Record<DrawTab, DrawOptions>;
 /** The options a picture never sends: it has no route, sketch, composition or process words. */
 export const TEXT_ONLY_OPTIONS = ['route', 'sketch', 'composition', 'kotei'] as const;
 
+/** A child's process words when the Web sends them itself: the parent's record,
+ *  "1" (on) as on and anything else, unrecorded included, as off (P9,
+ *  2026-12-06), as a child's stroke limit reads the parent's `wild`. */
+export function recordedKotei(options: RecordedDrawOptions | null | undefined): 'on' | 'off' {
+	return options?.kotei === 'on' ? 'on' : 'off';
+}
+
 export function isImageTab(tab: DrawTab): boolean {
 	return tab === 'image' || tab === 'batch_image';
 }

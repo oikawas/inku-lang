@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import type { LangPack } from '../../i18n/types.ts';
 import { ConnectionFailure } from '../../transport/connection-failure.ts';
 import { runCurrentWork } from './current-work.ts';
+import { recordedKotei } from '../draw-options.ts';
 
 const strings = {
 	stageSketching: 'sketching',
@@ -294,4 +295,28 @@ test('T-263/T-264: the operation stays stateless and Work keeps outer-run owners
 	assert.match(owner, /setActiveRunTokens:/);
 	assert.match(owner, /attachSavedLineage:/);
 	assert.match(owner, /updateGenerationCount:/);
+});
+
+// P9 (2026-12-06): a redrawing on the paint stream names its parent's record,
+// since the stream reads no parent: "1" (on) sends on, unrecorded sends off.
+test('a redrawing under a parent sends the parent\'s process words', async () => {
+	const bodies: Array<Record<string, unknown>> = [];
+	const run = (kotei: 'on' | 'off') => runCurrentWork('a red circle', { lineageParentNodeId: 'parent-1', kotei }, {
+		uiLang: 'en', strings, stage1Model: 'a', stage2Model: 'a', instructionLang: 'auto', canvasAspectId: 'square',
+		sketchMode: 'off', route: 'read_and_draw', compositionMode: 'off', kotei: 'off', renderPayload: {}
+	}, {
+		apiFetch: async (_path, init) => { bodies.push(JSON.parse(String(init?.body))); return paintStream([doneEvent()]); },
+		describeApiError: () => 'request failed', setStage1UserPrompt: () => undefined, setStageLabel: () => undefined,
+		setActiveRunTokens: () => undefined, attachSavedLineage: () => undefined, updateGenerationCount: () => undefined
+	});
+	const parent = { route: 'read_and_draw', sketch: 'on', composition: 'off', wild: 'off', catalog: null,
+		canvas_aspect: null, models: null } as const;
+	await run(recordedKotei({ ...parent, kotei: 'on' }));
+	await run(recordedKotei({ ...parent, kotei: null }));
+	await run(recordedKotei(null));
+	assert.deepEqual(bodies.map((body) => [body.kotei, body.lineage_parent_node_id]),
+		[['on', 'parent-1'], ['off', 'parent-1'], ['off', 'parent-1']]);
+	const page = readFileSync(new URL('../../../routes/+page.svelte', import.meta.url), 'utf8');
+	const sketchGrain = page.slice(page.indexOf('async function drawLineageSketchGrain'));
+	assert.match(sketchGrain.slice(0, sketchGrain.indexOf('\n}\n')), /lineageParentNodeId: node\.id,[^]*kotei: recordedKotei\(node\.history\.draw_options\)/);
 });

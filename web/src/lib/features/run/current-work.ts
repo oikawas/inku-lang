@@ -148,8 +148,9 @@ export type PaintOptions = {
 	route?: DrawRoute;
 	/** The composition and laws inside read and draw; absent, the page's choice. */
 	compositionMode?: CompositionMode;
-	/** The process words for this run; absent, the page's choice. Sent only
-	 *  for a drawing without a lineage parent (P9, 2026-12-06). */
+	/** The process words for this run. Named, they are always sent (a child
+	 *  names its parent's record); absent, a drawing without a lineage parent
+	 *  sends the page's choice and one with a parent sends none (P9, 2026-12-06). */
 	kotei?: 'on' | 'off';
 	// Qualified model ids apply to this run only. Absence uses the page's
 	// current model setting, which is what ordinary callers expect.
@@ -235,9 +236,11 @@ export async function runCurrentWork(
 				description: text,
 				route,
 				...composition,
-				// The process words go only with a new work: a drawing under a
-				// parent leaves them out (P9, 2026-12-06).
-				...(options.lineageParentNodeId ? {} : { kotei: options.kotei ?? defaults.kotei }),
+				// The process words: the caller's when named (a child names its
+				// parent's record); otherwise the page's for a new work and none
+				// under a parent (P9, 2026-12-06).
+				...(options.kotei ? { kotei: options.kotei }
+					: options.lineageParentNodeId ? {} : { kotei: defaults.kotei }),
 				sketch: sketchOn,
 				...(options.sketchText ? { sketch_text: options.sketchText } : {}),
 				stage1_model: resolvedStage1Model,

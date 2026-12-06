@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
 	import { scheduleGroupSearch } from '$lib/features/library/group-search-delay';
 	import type { HistoryMarks } from '$lib/features/history/mutations';
@@ -1344,7 +1345,7 @@
 												{@render shareStatus(it)}
 											</div>
 											<div class="lineage-member-actions">
-												<button class="hash-row-star" class:starred={!!it.starred} title={it.starred ? t().starOn : t().starOff} aria-label={it.starred ? t().starOn : t().starOff} onclick={(event) => toggleLineageMemberStar(it, event)}>★</button>
+												<button class="hash-row-star" class:starred={!!it.starred} title={it.starred ? t().starOn : t().starOff} aria-label={it.starred ? t().starOn : t().starOff} onclick={(event) => toggleLineageMemberStar(it, event)}><InkuIcon name={it.starred ? 'btn-star-filled' : 'btn-star'} /></button>
 												<button class="hash-row-mark" class:marked={!!it.for_revision} title={it.for_revision ? t().forRevisionOn : t().forRevisionOff} aria-label={it.for_revision ? t().forRevisionOn : t().forRevisionOff} onclick={(event) => toggleLineageMemberForRevision(it, event)}>⚑</button>
 												{#if historyManagerView === 'active'}
 													{#if onShareItem && !it.shared}<button class="ghost-btn" type="button" onclick={() => onShareItem?.(it)}>{isJapanese ? '共有設定' : 'Share settings'}</button>{/if}

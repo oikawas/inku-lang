@@ -1,5 +1,5 @@
 // The shapes of every Inku icon, keyed by name (generated from the icon design data,
-// 2026-12-06-r4, describe-tab-v4 and extra-icons-v1; copied by a script, not typed). Each value is the inside
+// 2026-12-06-r4, describe-tab-v4 and extra-v2; copied by a script, not typed). Each value is the inside
 // of an <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
 // stroke-linecap="round" stroke-linejoin="round">. Static, trusted strings only.
 
@@ -36,6 +36,8 @@ export const INKU_ICON_SHAPES = {
 	"btn-okugaki": "<path d=\"M4.5 3h7a1.5 1.5 0 0 1 1.5 1.5v1.5h-2V4.5M4.5 3A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13h7a1.5 1.5 0 0 0 1.5-1.5v-1.2H5.5v1.2A1.5 1.5 0 0 1 4.5 13\" /><path d=\"M5.5 6.2h5M5.5 8.4h3.5\" />",
 	"btn-new-root": "<circle cx=\"5.2\" cy=\"10.6\" r=\"2.2\" /><path d=\"M7.0 9.0l5.8-5.8M9.8 3.2h3v3\" />",
 	"btn-card-detail": "<circle cx=\"8\" cy=\"8\" r=\"5\" /><path d=\"M8 7.5v3M8 5.4v.2\" />",
+	"menu-ground": "<rect x=\"3\" y=\"3\" width=\"10\" height=\"10\" rx=\"1.4\" /><path d=\"M5.5 6.2h5M5.5 9.8h5M6.2 5.5v5M9.8 5.5v5\" opacity=\"0.6\" />",
+	"menu-tool": "<path d=\"M12.4 3.4a1.3 1.3 0 0 1 0 1.8L7.6 10l-2 .4.4-2L10.8 3.6a1.3 1.3 0 0 1 1.6-.2Z\" /><path d=\"M5.5 10.6c-1.2 0-2.1.8-2.1 2.2 1.3.2 2.7-.2 3.2-1.2\" />",
 	"canvas": "<rect x=\"3.2\" y=\"3.5\" width=\"9.6\" height=\"9\" rx=\"1.3\" /><path d=\"M5.5 7.2V5.8h1.4M10.5 8.8v1.4H9.1\" />",
 	"drawing-model": "<path d=\"M8 3.5v9\" opacity=\"0.65\" /><path d=\"M8 4.2a1.8 1.8 0 0 0-3.2 1 1.75 1.75 0 0 0-.9 2.8 1.8 1.8 0 0 0 .9 2.9A1.75 1.75 0 0 0 8 11.8\" /><path d=\"M8 4.2a1.8 1.8 0 0 1 3.2 1 1.75 1.75 0 0 1 .9 2.8 1.8 1.8 0 0 1-.9 2.9A1.75 1.75 0 0 1 8 11.8\" /><path d=\"M5.8 8h.9M9.3 8h.9\" />",
 	"color-catalog": "<path d=\"M8 3.5a4.5 4.5 0 1 0 0 9h.7a1.1 1.1 0 0 0 .8-1.8 1 1 0 0 1 .8-1.7h.9A1.3 1.3 0 0 0 12.5 7.7 4.4 4.4 0 0 0 8 3.5Z\" /><circle cx=\"5.9\" cy=\"7.4\" r=\"0.75\" fill=\"currentColor\" stroke=\"none\" /><circle cx=\"8\" cy=\"5.6\" r=\"0.75\" fill=\"currentColor\" stroke=\"none\" /><circle cx=\"10.1\" cy=\"6.8\" r=\"0.75\" fill=\"currentColor\" stroke=\"none\" />",

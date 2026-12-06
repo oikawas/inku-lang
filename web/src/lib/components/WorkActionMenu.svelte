@@ -14,6 +14,7 @@
 	import { getContext, tick } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
+	import type { InkuIconName } from '$lib/icons/inkuIconShapes';
 	import type { LineageNode } from '$lib/features/history/types';
 
 	type Props = {
@@ -30,6 +31,20 @@
 
 	let { node, isJapanese, variant, open, available = undefined, unavailableReason, onRequestOpen, onOpenChange, onAction }: Props = $props();
 	const ddlToolsVisible = getContext<(() => boolean) | undefined>('ddl-tools-visible');
+	// A decorative icon at the left of each choice, decided by the action and not by
+	// the shown word, so the English screen carries the same glyph (icon design data extra-v2).
+	const ACTION_ICON = {
+		'color-catalog': 'color-catalog',
+		'color-arrangement': 'label-color-scheme',
+		ground: 'menu-ground',
+		tool: 'menu-tool',
+		layout: 'btn-change-layout',
+		instructions: 'btn-ddl-editor',
+		description: 'tab-describe',
+		'composition-form': 'btn-change-comp',
+		'sketch-grain': 'sketch',
+		models: 'drawing-model',
+	} as const satisfies Record<WorkAction, InkuIconName>;
 	const READS_THE_DESCRIPTION = new Set<WorkAction>(['description', 'sketch-grain', 'models', 'composition-form']);
 	let triggerEl = $state<HTMLButtonElement | null>(null);
 	let menuEl = $state<HTMLDivElement | null>(null);
@@ -130,23 +145,23 @@
 			     instruction editor call it only to fill a hole left in the text. -->
 			<div class="work-action-group" role="group" aria-label={t().workActionGroupLook}>
 				<div class="work-action-group-label" aria-hidden="true">{t().workActionGroupLook}</div>
-				<button type="button" role="menuitem" onclick={(event) => select('color-catalog', event)}>{t().canvasVaryColor}</button>
-				<button type="button" role="menuitem" onclick={(event) => select('color-arrangement', event)}>{t().workActionColorArrangement}</button>
-				<button type="button" role="menuitem" onclick={(event) => select('ground', event)}>{t().workActionGround}</button>
-				<button type="button" role="menuitem" onclick={(event) => select('tool', event)}>{t().workActionTool}</button>
+				<button type="button" role="menuitem" onclick={(event) => select('color-catalog', event)}><InkuIcon name={ACTION_ICON['color-catalog']} /><span class="work-action-label">{t().canvasVaryColor}</span></button>
+				<button type="button" role="menuitem" onclick={(event) => select('color-arrangement', event)}><InkuIcon name={ACTION_ICON['color-arrangement']} /><span class="work-action-label">{t().workActionColorArrangement}</span></button>
+				<button type="button" role="menuitem" onclick={(event) => select('ground', event)}><InkuIcon name={ACTION_ICON['ground']} /><span class="work-action-label">{t().workActionGround}</span></button>
+				<button type="button" role="menuitem" onclick={(event) => select('tool', event)}><InkuIcon name={ACTION_ICON['tool']} /><span class="work-action-label">{t().workActionTool}</span></button>
 			</div>
 			<div class="work-action-group" role="group" aria-label={t().workActionGroupForm}>
 				<div class="work-action-group-label" aria-hidden="true">{t().workActionGroupForm}</div>
-				<button type="button" role="menuitem" onclick={(event) => select('layout', event)}>{t().canvasVaryComposition}</button>
-				{#if ddlToolsVisible?.() !== false}<button type="button" role="menuitem" onclick={(event) => select('instructions', event)}>{t().workActionInstructions}</button>{/if}
+				<button type="button" role="menuitem" onclick={(event) => select('layout', event)}><InkuIcon name={ACTION_ICON['layout']} /><span class="work-action-label">{t().canvasVaryComposition}</span></button>
+				{#if ddlToolsVisible?.() !== false}<button type="button" role="menuitem" onclick={(event) => select('instructions', event)}><InkuIcon name={ACTION_ICON['instructions']} /><span class="work-action-label">{t().workActionInstructions}</span></button>{/if}
 			</div>
 			{#if !ddlOrigin}
 				<div class="work-action-group" role="group" aria-label={t().workActionGroupDescription}>
 					<div class="work-action-group-label" aria-hidden="true">{t().workActionGroupDescription}</div>
-					<button type="button" role="menuitem" aria-disabled={descriptionLocked} class:held={descriptionLocked} title={descriptionLocked ? t().descriptionLockedReason : undefined} onclick={(event) => select('description', event)}>{t().workActionDescription}{@render llmMark()}</button>
-					<button type="button" role="menuitem" aria-disabled={descriptionLocked} class:held={descriptionLocked} title={descriptionLocked ? t().descriptionLockedReason : undefined} onclick={(event) => select('composition-form', event)}>{t().workActionComposition}{@render llmMark()}</button>
-					<button type="button" role="menuitem" aria-disabled={descriptionLocked} class:held={descriptionLocked} title={descriptionLocked ? t().descriptionLockedReason : undefined} onclick={(event) => select('sketch-grain', event)}>{t().workActionSketchGrain}{@render llmMark()}</button>
-					<button type="button" role="menuitem" aria-disabled={descriptionLocked} class:held={descriptionLocked} title={descriptionLocked ? t().descriptionLockedReason : undefined} onclick={(event) => select('models', event)}>{t().workActionModels}{@render llmMark()}</button>
+					<button type="button" role="menuitem" aria-disabled={descriptionLocked} class:held={descriptionLocked} title={descriptionLocked ? t().descriptionLockedReason : undefined} onclick={(event) => select('description', event)}><InkuIcon name={ACTION_ICON['description']} /><span class="work-action-label">{t().workActionDescription}</span>{@render llmMark()}</button>
+					<button type="button" role="menuitem" aria-disabled={descriptionLocked} class:held={descriptionLocked} title={descriptionLocked ? t().descriptionLockedReason : undefined} onclick={(event) => select('composition-form', event)}><InkuIcon name={ACTION_ICON['composition-form']} /><span class="work-action-label">{t().workActionComposition}</span>{@render llmMark()}</button>
+					<button type="button" role="menuitem" aria-disabled={descriptionLocked} class:held={descriptionLocked} title={descriptionLocked ? t().descriptionLockedReason : undefined} onclick={(event) => select('sketch-grain', event)}><InkuIcon name={ACTION_ICON['sketch-grain']} /><span class="work-action-label">{t().workActionSketchGrain}</span>{@render llmMark()}</button>
+					<button type="button" role="menuitem" aria-disabled={descriptionLocked} class:held={descriptionLocked} title={descriptionLocked ? t().descriptionLockedReason : undefined} onclick={(event) => select('models', event)}><InkuIcon name={ACTION_ICON['models']} /><span class="work-action-label">{t().workActionModels}</span>{@render llmMark()}</button>
 					{#if descriptionLocked}<p class="work-action-held-note">{t().descriptionLockedReason}</p>{/if}
 				</div>
 			{/if}
@@ -170,7 +185,10 @@
 	.work-action-menu.header .work-action-dropdown { top: calc(100% + 6px); right: 0; }
 	.work-action-dropdown button { border: 0; background: transparent; color: var(--fg); padding: 6px 13px; font: inherit; font-size: var(--ui-font-size-12); line-height: 1.35; text-align: left; cursor: pointer; width: 100%; box-sizing: border-box; }
 	.work-action-dropdown button:hover { background: var(--bg2); }
-	.work-action-dropdown button:has(.work-action-llm) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+	/* Icon at the left, the word beside it (flex: 1), the LLM mark at the right edge; every word starts at the same place with or without a mark. */
+	.work-action-dropdown button[role='menuitem'] { display: flex; align-items: center; gap: 6px; }
+	.work-action-label { flex: 1; min-width: 0; }
+	.work-action-dropdown button:has(.work-action-llm) .work-action-llm { margin-left: 6px; }
 	/* One line each: the menu widens to its longest item with its mark rather
 	   than folding "写生なし／ありで描き直す" under it (210px wrapped it on Build 1269). */
 	.work-action-dropdown > .work-action-group > button { white-space: nowrap; }

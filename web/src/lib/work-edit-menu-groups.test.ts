@@ -22,7 +22,7 @@ test('the work edit menu runs lightest first, in three groups', () => {
 });
 
 test('the items that call the LLM carry its mark, and only those', () => {
-	const items = [...markup.matchAll(/select\('([a-z-]+)', event\)\}>\{t\(\)\.\w+\}(\{@render llmMark\(\)\})?<\/button>/g)];
+	const items = [...markup.matchAll(/select\('([a-z-]+)', event\)\}><InkuIcon name=\{ACTION_ICON\['[a-z-]+'\]\} \/><span class="work-action-label">\{t\(\)\.\w+\}<\/span>(\{@render llmMark\(\)\})?<\/button>/g)];
 	assert.equal(items.length, 10);
 	assert.deepEqual(items.filter((m) => m[2]).map((m) => m[1]), ['description', 'composition-form', 'sketch-grain', 'models']);
 });

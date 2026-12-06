@@ -25,11 +25,13 @@ const NAMES = [
 	// the buttons
 	'btn-new', 'btn-change', 'btn-paint', 'btn-change-comp', 'btn-change-layout', 'btn-ddl-new', 'btn-ddl-editor', 'btn-discard', 'btn-replay-ddl',
 	// canvas, history strip and lineage tab (extra-icons-v1)
-	'btn-refine', 'btn-history', 'btn-star', 'btn-star-filled', 'btn-share', 'btn-lineage-vertical', 'btn-lineage-horizontal', 'btn-lineage-map', 'btn-okugaki', 'btn-new-root', 'btn-card-detail'
+	'btn-refine', 'btn-history', 'btn-star', 'btn-star-filled', 'btn-share', 'btn-lineage-vertical', 'btn-lineage-horizontal', 'btn-lineage-map', 'btn-okugaki', 'btn-new-root', 'btn-card-detail',
+	// the refine menu's two new ones (extra-v2)
+	'menu-ground', 'menu-tool'
 ];
 
 test('the shape table has every name, once, with a shape inside', () => {
-	assert.equal(NAMES.length, 43);
+	assert.equal(NAMES.length, 45);
 	assert.deepEqual(Object.keys(INKU_ICON_SHAPES).sort(), [...NAMES].sort());
 	for (const [name, inner] of Object.entries(INKU_ICON_SHAPES)) assert.match(inner, /^<(?:path|rect|circle|line|polyline|ellipse|polygon) /, `${name} has no shape`);
 });
@@ -125,4 +127,34 @@ test('the round star button draws the star icon (outline off, filled on) and kee
 	assert.doesNotMatch(button, /★/);
 	assert.match(button, /aria-pressed=\{!!statusHistoryItem\?\.starred\}/);
 	assert.match(button, /aria-label=\{statusHistoryItem\?\.starred \? t\(\)\.starOn : t\(\)\.starOff\}/);
+});
+
+test('all ten refine menu choices carry an icon decided by the WorkAction, with the word kept', () => {
+	const menu = read('./components/WorkActionMenu.svelte');
+	const expected: Record<string, string> = {
+		'color-catalog': 'color-catalog', 'color-arrangement': 'label-color-scheme', ground: 'menu-ground', tool: 'menu-tool',
+		layout: 'btn-change-layout', instructions: 'btn-ddl-editor', description: 'tab-describe',
+		'composition-form': 'btn-change-comp', 'sketch-grain': 'sketch', models: 'drawing-model'
+	};
+	const map = menu.slice(menu.indexOf('const ACTION_ICON = {'), menu.indexOf('} as const satisfies'));
+	for (const [action, icon] of Object.entries(expected)) {
+		assert.match(map, new RegExp(`'?${action}'?: '${icon}'`), `${action} -> ${icon}`);
+		assert.ok(icon in INKU_ICON_SHAPES, `${icon} is in the table`);
+		assert.match(menu, new RegExp(`select\\('${action}', event\\)\\}><InkuIcon name=\\{ACTION_ICON\\['${action}'\\]\\} /><span class="work-action-label">\\{t\\(\\)\\.\\w+\\}</span>`), `${action} keeps its word beside the icon`);
+	}
+	assert.equal((menu.match(/role="menuitem"/g) ?? []).length, 10);
+	assert.equal((menu.match(/<InkuIcon name=\{ACTION_ICON\[/g) ?? []).length, 10);
+	// the LLM mark stays at the right edge; the word takes the room (flex: 1)
+	assert.match(menu, /\.work-action-label \{ flex: 1;/);
+});
+
+test('the small star on a lineage member card draws the star icon, with no star character, and keeps its names', () => {
+	const manager = read('./components/HistoryManager.svelte');
+	const start = manager.indexOf('onclick={(event) => toggleLineageMemberStar(it, event)}');
+	const open = manager.lastIndexOf('<button', start);
+	const button = manager.slice(open, manager.indexOf('</button>', start));
+	assert.match(button, /<InkuIcon name=\{it\.starred \? 'btn-star-filled' : 'btn-star'\} \/>/);
+	assert.doesNotMatch(button, /★|☆/);
+	assert.match(button, /title=\{it\.starred \? t\(\)\.starOn : t\(\)\.starOff\} aria-label=\{it\.starred \? t\(\)\.starOn : t\(\)\.starOff\}/);
+	assert.match(button, /class:starred=\{!!it\.starred\}/);
 });

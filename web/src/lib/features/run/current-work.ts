@@ -148,6 +148,9 @@ export type PaintOptions = {
 	route?: DrawRoute;
 	/** The composition and laws inside read and draw; absent, the page's choice. */
 	compositionMode?: CompositionMode;
+	/** The process words for this run; absent, the page's choice. Sent only
+	 *  for a drawing without a lineage parent (P9, 2026-12-06). */
+	kotei?: 'on' | 'off';
 	// Qualified model ids apply to this run only. Absence uses the page's
 	// current model setting, which is what ordinary callers expect.
 	stage1Model?: string;
@@ -168,6 +171,8 @@ export type CurrentWorkDefaults = {
 	sketchMode: SketchMode;
 	route: DrawRoute;
 	compositionMode: CompositionMode;
+	/** The tab's process words (P9, 2026-12-06). */
+	kotei: 'on' | 'off';
 	/** The author's setting `auto_title` (2026-11-28); only a new saved work is named. */
 	autoTitle?: boolean;
 	renderPayload: Record<string, unknown>;
@@ -230,6 +235,9 @@ export async function runCurrentWork(
 				description: text,
 				route,
 				...composition,
+				// The process words go only with a new work: a drawing under a
+				// parent leaves them out (P9, 2026-12-06).
+				...(options.lineageParentNodeId ? {} : { kotei: options.kotei ?? defaults.kotei }),
 				sketch: sketchOn,
 				...(options.sketchText ? { sketch_text: options.sketchText } : {}),
 				stage1_model: resolvedStage1Model,

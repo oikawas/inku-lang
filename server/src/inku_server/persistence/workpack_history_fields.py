@@ -46,6 +46,7 @@ HISTORY_FIELDS = (
     "draw_route",
     "sketch_requested",
     "composition_requested",
+    "kotei_requested",
     "catalog_mode",
     "lineage_node_id",
     "title",

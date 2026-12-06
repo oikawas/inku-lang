@@ -46,6 +46,7 @@ CREATE TABLE history (
     draw_route TEXT,
     sketch_requested INTEGER,
     composition_requested INTEGER,
+    kotei_requested INTEGER,
     catalog_mode TEXT,
     lineage_node_id TEXT UNIQUE,
     title TEXT

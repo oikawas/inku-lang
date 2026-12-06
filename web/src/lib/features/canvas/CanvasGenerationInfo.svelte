@@ -546,6 +546,11 @@
 						<!-- Always shown in three states: an unrecorded value is itself a fact.
 						     Hiding it would make older work look as though compose succeeded. -->
 						{@render term(t().provenanceLabelComposeFallback, t().provenanceHintComposeFallback)}<dd>{t().composeFallbackRecord(composeFallbackRecord)}{composeFallbackDrawnReason ? ` (${composeFallbackDrawnReason})` : ''}</dd>
+						<!-- The process words (P9, 2026-12-06): set only in Settings, so the
+						     work's record is the one place they are seen. A picture has none. -->
+						{#if !detailImageRecord}
+							{@render term(t().drawDefaultsKotei, t().provenanceHintKotei)}<dd data-draw-option="kotei">{optionText('kotei')}</dd>
+						{/if}
 					</dl>
 				</section>
 				<section class="detail-group">

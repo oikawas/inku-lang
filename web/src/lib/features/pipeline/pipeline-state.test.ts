@@ -486,3 +486,40 @@ test('a plugin explanation replaces the generic compiler entry for the same sent
 	assert.deepEqual(listed.map((item) => item.channel), ['plugin', 'upstream']);
 	assert.equal((listed[1].value as { reason: string }).reason, 'unresolved_clause');
 });
+
+// P9 (2026-12-06): the process words go only with a new work without a
+// parent. Every request under a parent leaves them out, so the Server carries
+// the parent's record to the child.
+test('the process words go only with a new work without a parent', async () => {
+	const calls: Array<{ method: string; options: Record<string, unknown> }> = [];
+	const answer = (method: string) => async (...args: unknown[]) => {
+		calls.push({ method, options: args.find((arg) => typeof arg === 'object' && arg !== null && 'kind_marker' in arg) as Record<string, unknown> });
+		return view({ phase: { tag: 'ready' } });
+	};
+	const api = { start: answer('start'), forkDescription: answer('forkDescription'), forkHistory: answer('forkHistory'),
+		forkLegacy: answer('forkLegacy'), authorDdl: answer('authorDdl'), discard: async () => undefined,
+		historyLink: async () => ({ variation_id: 'v', revision: '1' }) };
+	let parent: string | undefined;
+	const controller = new PipelineController(api as never,
+		() => ({ kind_marker: true, kotei: 'on', ...(parent ? { lineage_parent_node_id: parent } : {}) }) as never, () => undefined);
+	await controller.fromDescription('moon');
+	assert.equal(calls.at(-1)?.method, 'start');
+	assert.equal(calls.at(-1)?.options.kotei, 'on');
+	await controller.fromDescription('moon');
+	assert.equal(calls.at(-1)?.method, 'forkDescription');
+	assert.equal('kotei' in (calls.at(-1)?.options ?? {}), false);
+	await controller.forkDescription();
+	assert.equal('kotei' in (calls.at(-1)?.options ?? {}), false);
+	await controller.fromDdl('circle');
+	assert.equal(calls.at(-1)?.method, 'authorDdl');
+	assert.equal('kotei' in (calls.at(-1)?.options ?? {}), false);
+	controller.markLinkedHistory('history-1');
+	await controller.fromDescription('moon');
+	assert.equal(calls.at(-1)?.method, 'forkHistory');
+	assert.equal('kotei' in (calls.at(-1)?.options ?? {}), false);
+	controller.clear();
+	parent = 'node-1';
+	await controller.fromDescription('moon');
+	assert.equal(calls.at(-1)?.method, 'start');
+	assert.equal('kotei' in (calls.at(-1)?.options ?? {}), false);
+});

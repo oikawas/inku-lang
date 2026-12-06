@@ -126,6 +126,25 @@ test('T-259: one current-work run owns the paint request and preserves caller ov
 	assert.equal(attachments, 0);
 });
 
+// P9 (2026-12-06): a drawing without a parent sends the tab's process words or
+// the caller's; a drawing under a parent leaves them out (the T-259 body above).
+test('the process words go only with a drawing without a lineage parent', async () => {
+	const bodies: Array<Record<string, unknown>> = [];
+	const run = (options: Record<string, unknown>) => runCurrentWork('a red circle', options, {
+		uiLang: 'en', strings, stage1Model: 'a', stage2Model: 'a', instructionLang: 'auto', canvasAspectId: 'square',
+		sketchMode: 'off', route: 'read_and_draw', compositionMode: 'off', kotei: 'on', renderPayload: {}
+	}, {
+		apiFetch: async (_path, init) => { bodies.push(JSON.parse(String(init?.body))); return paintStream([doneEvent()]); },
+		describeApiError: () => 'request failed', setStage1UserPrompt: () => undefined, setStageLabel: () => undefined,
+		setActiveRunTokens: () => undefined, attachSavedLineage: () => undefined, updateGenerationCount: () => undefined
+	});
+	await run({});
+	await run({ kotei: 'off' });
+	await run({ lineageParentNodeId: 'parent-1' });
+	assert.deepEqual(bodies.map((body) => body.kotei), ['on', 'off', undefined]);
+	assert.equal('kotei' in bodies[2], false);
+});
+
 test('T-260/T-261: stream progress and saved-work effects cross named capabilities', async () => {
 	const labels: string[] = [];
 	const tokenPairs: Array<[number | null, number | null]> = [];

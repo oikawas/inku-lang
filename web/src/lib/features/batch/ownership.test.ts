@@ -28,7 +28,7 @@ test('T-807: BatchState receives narrow capabilities, not route controllers or a
 	// Since 2026-09-22 each line also carries the models and sketch mode the run
 	// started with, since 2026-10-25 its route, and since 2026-10-26 the
 	// composition and laws; it is still the one paint function, not a controller.
-	assert.match(work, /paintLine: \(text, paintOptions\) => paintOne\(text, \{\s*\.\.\.paintOptions, stage1Model: batchStage1Model, stage2Model: batchStage2Model,\s*sketchMode: batchSketchMode, route: batchRoute, compositionMode: batchComposition,\s*\}\)/);
+	assert.match(work, /paintLine: \(text, paintOptions\) => paintOne\(text, \{\s*\.\.\.paintOptions, stage1Model: batchStage1Model, stage2Model: batchStage2Model,\s*sketchMode: batchSketchMode, route: batchRoute, compositionMode: batchComposition, kotei: batchKotei,\s*\}\)/);
 	assert.match(work, /refreshAfterServerSave: \(\) => deps\.history\(\)\.refreshAfterServerSave\(\)/);
 	assert.match(work, /refreshAfterRun: \(\) => deps\.history\(\)\.refreshAfterRun\(\)/);
 });

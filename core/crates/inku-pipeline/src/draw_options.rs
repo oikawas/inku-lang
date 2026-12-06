@@ -8,6 +8,7 @@ pub const DRAW_OPTIONS: &[(&str, bool)] = &[
     ("route", false),
     ("sketch", true),
     ("composition", true),
+    ("kotei", true),
     ("wild", true),
     ("catalog", false),
     ("canvas_aspect", false),
@@ -71,6 +72,7 @@ pub fn options_of_work(record: &Value) -> Value {
     for (key, source) in [
         ("sketch", "sketch_requested"),
         ("composition", "composition_requested"),
+        ("kotei", "kotei_requested"),
         ("wild", "render_wild"),
     ] {
         out.insert(key.into(), toggle(&record[source]));
@@ -305,6 +307,10 @@ pub fn options_for_tab(record: &Value, tab: &str, defaults: &Value) -> Option<Va
 /// Lifting the stroke limit (`wild`) is never taken from the work: the next
 /// drawing always uses the tab's default, so opening a work does not change it
 /// (2026-11-18 author's ruling). The recorded value is only shown with the work.
+/// The process words (`kotei`) follow the same rule (P9, 2026-12-06): no input
+/// panel shows them, so a work that never recorded them must not turn the
+/// tab's default off. A child of a work takes the work's record on the host,
+/// not through this selection.
 #[must_use]
 pub fn options_for_recorded(work: &Value, tab: &str, defaults: &Value) -> Option<Value> {
     if !TABS.contains(&tab) {
@@ -317,7 +323,7 @@ pub fn options_for_recorded(work: &Value, tab: &str, defaults: &Value) -> Option
     };
     let mut result = Map::new();
     for &(key, on_off) in DRAW_OPTIONS {
-        if key == "wild" {
+        if key == "wild" || key == "kotei" {
             let default = valid_string(&defaults[key], &["on", "off"]).unwrap_or("off");
             result.insert(key.into(), json!(default));
             continue;
@@ -370,10 +376,10 @@ mod tests {
 
     #[test]
     fn all_registered_options_distinguish_recorded_missing_and_tab_defaults() {
-        let record = json!({"draw_route":"stages", "sketch_requested":"1", "composition_requested":"0", "render_wild":"1",
-            "render_color_catalog_id":"ink", "catalog_mode":"random", "render_canvas_aspect_id":"a4",
+        let record = json!({"draw_route":"stages", "sketch_requested":"1", "composition_requested":"0", "kotei_requested":"1",
+            "render_wild":"1", "render_color_catalog_id":"ink", "catalog_mode":"random", "render_canvas_aspect_id":"a4",
             "stage1_model":"first", "stage2_model":"second"});
-        let expected = json!({"route":"stages", "sketch":"on", "composition":"off", "wild":"on",
+        let expected = json!({"route":"stages", "sketch":"on", "composition":"off", "kotei":"on", "wild":"on",
             "catalog":{"id":"ink","mode":"random"}, "canvas_aspect":"a4", "models":{"stage1":"first","stage2":"second"}});
         let defaults = call(json!({"action":"default_draw_defaults"}))["draw_defaults"].clone();
         let actual = call(json!({"action":"options_of_work","record":record}));
@@ -394,7 +400,7 @@ mod tests {
             assert!(missing["options"][key].is_null(), "{key}");
             assert_eq!(
                 adopted["options"][key],
-                if key == "wild" {
+                if key == "wild" || key == "kotei" {
                     defaults["describe"][key].clone()
                 } else if on_off {
                     json!("off")
@@ -407,7 +413,7 @@ mod tests {
                 present["options"][key],
                 if key == "catalog" {
                     json!({"id":"ink","mode":"fixed"})
-                } else if key == "wild" {
+                } else if key == "wild" || key == "kotei" {
                     defaults["describe"][key].clone()
                 } else {
                     expected[key].clone()
@@ -448,6 +454,40 @@ mod tests {
         assert_eq!(
             call(json!({"action":"options_for_tab","tab":"unknown"}))["reason"],
             "invalid_tab"
+        );
+    }
+
+    /// P9 (2026-12-06): opening a work never changes the next work's process
+    /// words; an unrecorded work does not turn a tab's "on" off.
+    #[test]
+    fn opening_a_work_keeps_the_tabs_process_words() {
+        let mut defaults = release_draw_defaults();
+        defaults["describe"]["kotei"] = json!("on");
+        for record in [
+            json!({}),
+            json!({"draw_route":"read_and_draw", "kotei_requested":"0"}),
+        ] {
+            let options = options_for_tab(&record, "describe", &defaults).unwrap();
+            assert_eq!(options["kotei"], "on", "{record}");
+        }
+        let options = options_for_tab(
+            &json!({"kotei_requested":"1"}),
+            "describe",
+            &release_draw_defaults(),
+        )
+        .unwrap();
+        assert_eq!(options["kotei"], "off");
+        assert_eq!(options_of_work(&json!({}))["kotei"], Value::Null);
+        assert_eq!(
+            options_of_work(&json!({"kotei_requested":"0"}))["kotei"],
+            "off"
+        );
+        // A saved default without the key is read as the release's off.
+        let ids = json!(["default"]);
+        let old = json!({"describe":{"route":"read_and_draw","sketch":"on","composition":"on","wild":"off"}});
+        assert_eq!(
+            normalize_draw_defaults(&old, &Value::Null, &ids, &Value::Null)["describe"]["kotei"],
+            "off"
         );
     }
 

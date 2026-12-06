@@ -389,6 +389,7 @@ fn history_rows_carry_the_drawing_facts_as_optional_common_fields() {
     object.insert("draw_route".into(), json!("read_and_draw"));
     object.insert("sketch_requested".into(), json!("1"));
     object.insert("composition_requested".into(), json!("0"));
+    object.insert("kotei_requested".into(), json!("1"));
     object.insert("catalog_mode".into(), json!("auto"));
     let (line, error) = encode(json!({"kind":"history","record":row.clone()}));
     let line = as_json(&line.unwrap_or_else(|| panic!("{:?}", error.map(|e| as_json(&e)))));
@@ -396,9 +397,10 @@ fn history_rows_carry_the_drawing_facts_as_optional_common_fields() {
     assert_eq!(
         (
             line["sketch_requested"].clone(),
-            line["composition_requested"].clone()
+            line["composition_requested"].clone(),
+            line["kotei_requested"].clone()
         ),
-        (json!(1), json!(0))
+        (json!(1), json!(0), json!(1))
     );
     let read = as_json(&read_line(&serde_json::to_vec(&line).unwrap(), 2));
     assert_eq!(read["outcome"], "record");
@@ -408,4 +410,27 @@ fn history_rows_carry_the_drawing_facts_as_optional_common_fields() {
         let answer = as_json(&read_line(&serde_json::to_vec(&bad).unwrap(), 2));
         assert_eq!(answer["reason"], format!("value {name}"), "{name}");
     }
+    let mut bad = line.clone();
+    bad["kotei_requested"] = json!(2);
+    let answer = as_json(&read_line(&serde_json::to_vec(&bad).unwrap(), 2));
+    assert_eq!(answer["reason"], "type kotei_requested");
+}
+
+/// A build whose contract predates a history field (as builds before P9 do
+/// not know `kotei_requested`) still reads a line that carries it; only the
+/// writer refuses a field it does not know.
+#[test]
+fn a_reader_reads_a_history_line_with_a_field_it_does_not_know() {
+    let mut row = as_json(FIXTURE.lines().nth(1).unwrap().as_bytes());
+    row["a_field_of_a_newer_build"] = json!(1);
+    let read = as_json(&read_line(&serde_json::to_vec(&row).unwrap(), 2));
+    assert_eq!(read["outcome"], "record", "{read}");
+    let object = row.as_object_mut().unwrap();
+    object.remove("kind");
+    let (line, error) = encode(json!({"kind":"history","record":row}));
+    assert!(line.is_none());
+    assert_eq!(
+        as_json(&error.unwrap())["reason"],
+        "unknown field a_field_of_a_newer_build"
+    );
 }

@@ -74,3 +74,10 @@ test('the values stay words, so the state is not carried by colour', () => {
 	assert.match(PANEL, /sketchStateShort\(statusSketchState, isJapanese\)\} \(\{option\.text\}\)/);
 	assert.match(PANEL, /<strong title=\{option\.text\}>\{option\.text\}<\/strong>/);
 });
+
+test('the glyph is snapped to the device pixels by an action on the svg itself', () => {
+	assert.match(ICON, /import \{ snapToDevicePixel \} from '\$lib\/actions\/snapToDevicePixel';/);
+	assert.match(ICON, /<svg use:snapToDevicePixel viewBox="0 0 16 16"/);
+	// The em lift stays on the span; the snap is on the svg, so the two never stack.
+	assert.doesNotMatch(ICON, /<span[^>]*use:snapToDevicePixel/);
+});

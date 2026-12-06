@@ -1,4 +1,10 @@
 <script lang="ts">
+	// Why the glyph is snapped to the screen's pixels (the author, 2026-12-06):
+	// the 16 x 16 shapes are drawn so that a 1x screen maps them one to one and
+	// the lines do not blur, but where the row puts the svg has a fraction (the
+	// line height, the em lift, the width of the words before it). snapToDevicePixel
+	// measures that fraction and shifts only the svg by less than a device pixel.
+	import { snapToDevicePixel } from '$lib/actions/snapToDevicePixel';
 	// The status line's label icon (the author, 2026-12-06): one glyph in place
 	// of the written label. The written label is never dropped: it is the
 	// glyph's name for hover (title) and for a screen reader (aria-label), and
@@ -24,7 +30,7 @@
 </script>
 
 <span class="render-meta-label render-meta-icon" class:render-meta-icon-created={name === 'created'} role="img" aria-label={label} title={label}>
-	<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+	<svg use:snapToDevicePixel viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 		{#if name === 'canvas_aspect'}
 			<rect x="1.5" y="2.5" width="13" height="11" rx="1.5" /><path d="M4.5 7V5.5H6M11.5 9v1.5H10" />
 		{:else if name === 'models'}

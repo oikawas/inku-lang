@@ -215,6 +215,12 @@
 			: !!item.for_share;
 	}
 
+	// A batch line's display label (`#12`, features/batch/state.svelte.ts) repeats
+	// the number the card already shows on its image (.manager-batch-line).
+	function isBatchLineLabel(label: string): boolean {
+		return /^#\d+$/.test(label);
+	}
+
 	let thumbGridWrapEl = $state<HTMLDivElement | null>(null);
 	let pendingArrow = $state<{ offset: number; position: number; query: string; tab: 'thumbs' | 'list'; pageSize: number; event: KeyboardEvent } | null>(null);
 	let searchInputEl = $state<HTMLInputElement | null>(null);
@@ -943,41 +949,41 @@
 			<WorkPackImport disabled={workPackImportDisabled} {apiFetch} {describeApiError} onImported={onWorkPackImported} />
 			<div class="history-control-group">
 				<span>{t().historyDisplayFormat}</span>
-				<div class="settings-tabs history-mode-tabs">
+				<div class="library-segments history-mode-tabs" role="group" aria-label={t().historyDisplayFormat}>
 				<Tooltip placement="bottom-right" text={t().tooltipHistoryThumbsTab}>
-					<button class:active={historyManagerTab === 'thumbs'} class="has-icon" onclick={() => selectHistoryManagerTab('thumbs')}><InkuIcon name="lib-thumbs" />{t().historyThumbsTab}</button>
+					<button type="button" class:selected={historyManagerTab === 'thumbs'} aria-pressed={historyManagerTab === 'thumbs'} onclick={() => selectHistoryManagerTab('thumbs')}><InkuIcon name="lib-thumbs" />{t().historyThumbsTab}</button>
 				</Tooltip>
 				<Tooltip placement="bottom-right" text={t().tooltipHistoryListTab}>
-					<button class:active={historyManagerTab === 'list'} class="has-icon" onclick={() => selectHistoryManagerTab('list')}><InkuIcon name="lib-list" />{t().historyListTab}</button>
+					<button type="button" class:selected={historyManagerTab === 'list'} aria-pressed={historyManagerTab === 'list'} onclick={() => selectHistoryManagerTab('list')}><InkuIcon name="lib-list" />{t().historyListTab}</button>
 				</Tooltip>
 				</div>
 			</div>
 			<div class="history-control-group">
 				<span>{t().historyGrouping}</span>
-				<div class="settings-tabs history-group-tabs">
+				<div class="library-segments history-group-tabs" role="group" aria-label={t().historyGrouping}>
 				<Tooltip placement="bottom-right" text={t().tooltipHistoryChronological}>
-					<button class:active={historyDisplayMode === 'chronological'} class="has-icon" onclick={() => setHistoryDisplayMode('chronological')}><InkuIcon name="lib-chronological" />{t().historyChronologicalMode}</button>
+					<button type="button" class:selected={historyDisplayMode === 'chronological'} aria-pressed={historyDisplayMode === 'chronological'} onclick={() => setHistoryDisplayMode('chronological')}><InkuIcon name="lib-chronological" />{t().historyChronologicalMode}</button>
 				</Tooltip>
 				<Tooltip placement="bottom-right" text={t().tooltipHistoryLineageGrouped}>
-					<button class:active={historyDisplayMode === 'lineage'} class="has-icon" onclick={() => setHistoryDisplayMode('lineage')}><InkuIcon name="btn-lineage-vertical" />{t().historyLineageMode}</button>
+					<button type="button" class:selected={historyDisplayMode === 'lineage'} aria-pressed={historyDisplayMode === 'lineage'} onclick={() => setHistoryDisplayMode('lineage')}><InkuIcon name="btn-lineage-vertical" />{t().historyLineageMode}</button>
 				</Tooltip>
 				<Tooltip placement="bottom-right" text={t().tooltipHistoryDescriptionGrouped}>
-					<button class:active={historyDisplayMode === 'description'} class="has-icon" onclick={() => setHistoryDisplayMode('description')}><InkuIcon name="tab-describe" />{t().historyDescriptionMode}</button>
+					<button type="button" class:selected={historyDisplayMode === 'description'} aria-pressed={historyDisplayMode === 'description'} onclick={() => setHistoryDisplayMode('description')}><InkuIcon name="tab-describe" />{t().historyDescriptionMode}</button>
 				</Tooltip>
 				</div>
 			</div>
 			{#if byDescription}
 				<div class="history-control-group">
 					<span>{t().historyDescriptionOrder}</span>
-					<div class="settings-tabs history-group-tabs">
+					<div class="library-segments history-group-tabs" role="group" aria-label={t().historyDescriptionOrder}>
 					<Tooltip placement="bottom-right" text={t().tooltipHistoryOrderComposition}>
-						<button class:active={descriptionOrder === 'composition'} onclick={() => onDescriptionOrderChange('composition')}>{t().historyOrderComposition}</button>
+						<button type="button" class:selected={descriptionOrder === 'composition'} aria-pressed={descriptionOrder === 'composition'} onclick={() => onDescriptionOrderChange('composition')}>{t().historyOrderComposition}</button>
 					</Tooltip>
 					<Tooltip placement="bottom-right" text={t().tooltipHistoryOrderModel}>
-						<button class:active={descriptionOrder === 'model'} onclick={() => onDescriptionOrderChange('model')}>{t().historyOrderModel}</button>
+						<button type="button" class:selected={descriptionOrder === 'model'} aria-pressed={descriptionOrder === 'model'} onclick={() => onDescriptionOrderChange('model')}>{t().historyOrderModel}</button>
 					</Tooltip>
 					<Tooltip placement="bottom-right" text={t().tooltipHistoryOrderChronological}>
-						<button class:active={descriptionOrder === 'chronological'} onclick={() => onDescriptionOrderChange('chronological')}>{t().historyOrderChronological}</button>
+						<button type="button" class:selected={descriptionOrder === 'chronological'} aria-pressed={descriptionOrder === 'chronological'} onclick={() => onDescriptionOrderChange('chronological')}>{t().historyOrderChronological}</button>
 					</Tooltip>
 					</div>
 				</div>
@@ -1402,11 +1408,10 @@
 							{#if it.id && currentHistoryId === it.id}<span class="thumb-current-badge">{t().historyCurrentBadge}</span>{/if}
 						</div>
 						<div class="manager-thumb-actions">
-							{#if it.display_label}<span class="history-display-label">{it.display_label}</span>{/if}
+							{#if it.display_label && !isBatchLineLabel(it.display_label)}<span class="history-display-label">{it.display_label}</span>{/if}
 							{#if it.title}<div class="thumb-title" title={it.title}>{it.title}</div>{/if}
 							<HistoryDescription text={it.image_provenance ?? historyListDescription(it.source_text ?? it.input)} className="thumb-description" />
 							{@render shareStatus(it)}
-							{#if it.note}<div class="thumb-note"><span>{t().historyPreviewCommentLabel}</span>{it.note}</div>{/if}
 							<div class="thumb-action-row">
 								<button
 									class="hash-row-star"
@@ -1676,36 +1681,42 @@
 		letter-spacing: 0.05em;
 	}
 	.history-return { white-space: nowrap; }
-	/* No overflow clipping here: the tabs carry Tooltip bubbles that must escape the box.
-	   The rounded corners live on the end buttons instead. */
-	.settings-tabs {
+	/* The three Library switches are drawn as the input panel's 描き方 segments
+	   (DrawConditions .route-segments; the author, 2026-12-06): a framed track
+	   whose chosen button is filled. No overflow clipping: the Tooltip bubbles
+	   must escape the box. */
+	.library-segments {
 		display: flex;
-		gap: 0;
+		gap: 2px;
+		min-width: 0;
+		padding: 2px;
+		border: 1px solid var(--border2);
+		border-radius: 7px;
 		background: var(--bg);
-		border: 1px solid var(--border);
-		border-radius: var(--r);
 	}
-	.settings-tabs :global(.tooltip-wrap) { align-items: stretch; }
-	.settings-tabs button {
-		padding: var(--btn-sm-padding);
-		border: none;
-		background: none;
+	.library-segments button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 5px;
+		height: 26px;
+		padding: 0 8px;
+		border: 0;
+		border-radius: 5px;
+		background: transparent;
 		color: var(--fg2);
-		font-size: var(--btn-sm-font-size);
-		cursor: pointer;
 		font-family: inherit;
+		font-size: var(--ui-font-size-12);
+		white-space: nowrap;
+		cursor: pointer;
 	}
-	/* -1px keeps the fill inside the container's 1px border. */
-	.settings-tabs :global(.tooltip-wrap:first-child button) {
-		border-radius: calc(var(--btn-sm-radius) - 1px) 0 0 calc(var(--btn-sm-radius) - 1px);
+	.library-segments button:hover:not(.selected) { color: var(--fg); }
+	.library-segments button.selected {
+		background: var(--bg3);
+		color: var(--fg);
+		font-weight: 600;
 	}
-	.settings-tabs :global(.tooltip-wrap:last-child button) {
-		border-radius: 0 calc(var(--btn-sm-radius) - 1px) calc(var(--btn-sm-radius) - 1px) 0;
-	}
-	.settings-tabs :global(.tooltip-wrap + .tooltip-wrap button) { border-left: 1px solid var(--border); }
-	.settings-tabs button.active { color: var(--fg); background: var(--panel); font-weight: 500; }
-	/* A tab that carries an icon beside its word, as the lineage tab's Vertical and Horizontal (the author, 2026-12-06). */
-	.has-icon { display: inline-flex; align-items: center; gap: 5px; }
+	.library-segments button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 	.history-tools {
 		display: flex;
 		align-items: center;
@@ -2003,9 +2014,7 @@
 		position: relative;
 		transition: border-color 0.1s;
 	}
-	.thumb-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg3); font-size: var(--ui-font-size-10); line-height: 1.25; }
 	.thumb-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font-size: var(--ui-font-size-12); font-weight: 600; line-height: 1.3; }
-	.thumb-note span { margin-right: 4px; font-weight: 600; }
 	.thumb-action-row {
 		display: flex;
 		flex-wrap: wrap;

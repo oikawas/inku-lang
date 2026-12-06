@@ -239,12 +239,13 @@ test('the library toolbar\'s six buttons carry their icon before the word, with 
 	];
 	for (const [value, icon, word] of tabs) {
 		assert.ok(icon in INKU_ICON_SHAPES, `${icon} is in the table`);
-		assert.match(manager, new RegExp(`class:active=\\{history(?:ManagerTab|DisplayMode) === '${value}'\\} class="has-icon" onclick=\\{[^}]*\\}><InkuIcon name="${icon}" />\\{t\\(\\)\\.${word}\\}</button>`), `${value} -> ${icon}`);
+		assert.match(manager, new RegExp(`class:selected=\\{history(?:ManagerTab|DisplayMode) === '${value}'\\} aria-pressed=\\{history(?:ManagerTab|DisplayMode) === '${value}'\\} onclick=\\{[^}]*\\}><InkuIcon name="${icon}" />\\{t\\(\\)\\.${word}\\}</button>`), `${value} -> ${icon}`);
 	}
 	for (const tip of ['tooltipHistoryThumbsTab', 'tooltipHistoryListTab', 'tooltipHistoryChronological', 'tooltipHistoryLineageGrouped', 'tooltipHistoryDescriptionGrouped']) {
 		assert.match(manager, new RegExp(`<Tooltip placement="bottom-right" text=\\{t\\(\\)\\.${tip}\\}>`), tip);
 	}
-	assert.match(manager, /\.has-icon \{ display: inline-flex; align-items: center; gap: 5px; \}/);
+	// The switches are drawn as the 描き方 segments (2026-12-06): every segment button lays its icon beside its word.
+	assert.match(manager, /\.library-segments button \{\n\t\tdisplay: inline-flex;\n\t\talign-items: center;\n\t\tjustify-content: center;\n\t\tgap: 5px;/);
 	// the description order tabs have no icon: only one of them would have had a shape
 	for (const order of ['historyOrderComposition', 'historyOrderModel', 'historyOrderChronological']) {
 		assert.match(manager, new RegExp(`\\)\\}>\\{t\\(\\)\\.${order}\\}</button>`), `${order} stays plain`);

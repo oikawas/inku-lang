@@ -1,7 +1,7 @@
 //! The making processes of a mark in drawing (相の筆 P4a, Score 0.25.0): a
 //! scraped mark (削り跡), a reserve (塗り残し) and a restated mark (重ね描き)
-//! in the Display, Editable and Live exports. Compat draws every mark as if it
-//! named no process (P4b).
+//! in the Display, Editable and Live exports (the Compat export is in
+//! `process_compat.rs`).
 
 use std::collections::BTreeSet;
 
@@ -231,33 +231,6 @@ fn a_reserve_that_meets_no_mark_leaves_every_export_as_it_was() {
     for profile in PROFILES {
         assert_eq!(svg(&plain, profile), svg(&far, profile), "{profile:?}");
     }
-}
-
-#[test]
-fn compat_draws_a_mark_with_a_word_as_it_is_drawn_without() {
-    let mut words = plain_pair();
-    words.push(near_reserve());
-    words.push(with(
-        json!({"primitive": "circle", "center": [0.2, 0.7], "radius": 0.05}),
-        "restated",
-    ));
-    words.push(with(
-        json!({"primitive": "square", "position": [0.6, 0.6], "size": [0.2, 0.2], "filled": true}),
-        "scraped",
-    ));
-    let words = score(words);
-    let mut bare = words.clone();
-    for instruction in bare["instructions"].as_array_mut().unwrap() {
-        instruction.as_object_mut().unwrap().remove("process");
-    }
-    let compat = render(request(&words, SvgProfile::Compat, 7)).unwrap();
-    let plain = render(request(&bare, SvgProfile::Compat, 7)).unwrap();
-    assert_eq!(compat.svg, plain.svg);
-    assert!(!compat.svg.contains("mask"));
-    assert_eq!(
-        compat.metadata.render_warnings,
-        plain.metadata.render_warnings
-    );
 }
 
 #[test]

@@ -42,6 +42,8 @@ pub mod performance;
 pub mod placement;
 pub mod planning;
 mod process;
+#[cfg(feature = "compat-probe")]
+pub use process::probe;
 pub mod reference;
 pub mod render;
 mod render_fill_scopes;

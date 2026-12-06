@@ -35,15 +35,10 @@ const MAX_PASSES: usize = 512;
 /// The most edge pairs one cluster of overlapping reserves may test.
 const MAX_UNION_PAIRS: usize = 30_000_000;
 
-/// The process a mark is drawn in. A Compat export draws every mark as if it
-/// named none (P4b gives Compat its own forms), and an arc of a closed pair
-/// drops it (`dropped`).
-pub(crate) fn effective(instruction: &Instruction, compat: bool, dropped: bool) -> Option<Process> {
-    if compat || dropped {
-        None
-    } else {
-        instruction.process
-    }
+/// The process a mark is drawn in: the one its instruction names, except for
+/// an arc of a closed pair, which drops it (`dropped`).
+pub(crate) fn effective(instruction: &Instruction, dropped: bool) -> Option<Process> {
+    if dropped { None } else { instruction.process }
 }
 
 /// The offset of one take of a restated mark; later takes lie on both sides of
@@ -208,6 +203,173 @@ fn band_outline(bands: &ScrapeBands, band: &ScrapeBand, seed: Seed) -> Vec<Point
         outline.push(bands.at(s, t1 + edge(1, k)));
     }
     outline.push(bands.at(band.start - width * 0.1, (t0 + t1) / 2.0));
+    outline
+}
+
+/// How many bands a Compat export cuts for a mark whose longer side is `long`
+/// (in canvas units of 1000 to the shorter side of the paper), and whether a
+/// band keeps a point of each edge midway along it.
+fn compat_band_budget(long: f64) -> (usize, bool) {
+    if long < 64.0 {
+        (6, false)
+    } else if long < 256.0 {
+        (12, false)
+    } else {
+        (24, true)
+    }
+}
+
+/// What the Compat bands of one mark came to, for the measure and the tests.
+#[derive(Clone, Copy, Debug)]
+// Read by the measure (`compat-probe`) only.
+#[allow(dead_code)]
+pub(crate) struct CompatBands {
+    /// The bands of the shared list that meet the mark.
+    pub(crate) met: usize,
+    /// The most bands the mark's size allows.
+    pub(crate) allowed: usize,
+}
+
+/// The outlines a Compat export cuts a scraped mark with: the shared list of
+/// bands (`scrape_bands`) kept to those that meet the mark's box, and when
+/// more of them remain than the mark's size allows, bundled in runs whose
+/// widths add up. Edges are straight, except for one point midway along each
+/// edge of a large mark, so a band has 6 or 8 corners. Nothing is added: no
+/// residue line, and no band edge reaches over the ridge beside it.
+pub(crate) fn compat_scrape_outlines(
+    bbox: (f64, f64, f64, f64),
+    seed: Seed,
+    unit: f64,
+) -> (Vec<Vec<Point>>, CompatBands) {
+    let list = scrape_bands(bbox, seed, unit);
+    let (x, y, width, height) = bbox;
+    let (allowed, with_middle) = compat_band_budget(width.max(height) / unit * 1000.0);
+    // The box, widened for the ink that spreads past it, in the knife's frame.
+    let margin = unit * 0.03;
+    let (mut s0, mut s1, mut t0, mut t1) = (
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+    );
+    for (px, py) in [
+        (x - margin, y - margin),
+        (x + width + margin, y - margin),
+        (x + width + margin, y + height + margin),
+        (x - margin, y + height + margin),
+    ] {
+        let (dx, dy) = (px - list.center.x, py - list.center.y);
+        let s = dx * list.along.x + dy * list.along.y;
+        let t = dx * list.across.x + dy * list.across.y;
+        s0 = s0.min(s);
+        s1 = s1.max(s);
+        t0 = t0.min(t);
+        t1 = t1.max(t);
+    }
+    let met = list
+        .bands
+        .iter()
+        .filter(|band| {
+            let tip = (band.across.1 - band.across.0) * 0.15;
+            band.across.1 >= t0
+                && band.across.0 <= t1
+                && band.end + tip >= s0
+                && band.start - tip <= s1
+        })
+        .copied()
+        .collect::<Vec<_>>();
+    let count = met.len();
+    let info = CompatBands {
+        met: count,
+        allowed,
+    };
+    let outlines = if count <= allowed {
+        met.iter()
+            .map(|band| coarse_outline(&list, band, band, band.across, seed, with_middle))
+            .collect()
+    } else {
+        (0..allowed)
+            .filter_map(|bundle| {
+                let run = met
+                    .iter()
+                    .enumerate()
+                    .filter(|(index, _)| index * allowed / count == bundle)
+                    .map(|(_, band)| band)
+                    .collect::<Vec<_>>();
+                let (first, last) = (*run.first()?, *run.last()?);
+                let total: f64 = run.iter().map(|b| b.across.1 - b.across.0).sum();
+                let weighted: f64 = run
+                    .iter()
+                    .map(|b| (b.across.1 - b.across.0) * (b.across.0 + b.across.1) / 2.0)
+                    .sum();
+                // The cut has the runs' summed width, centred where their
+                // widths weigh, and moved back inside the run.
+                let mut low = weighted / total - total / 2.0;
+                low = low.min(last.across.1 - total).max(first.across.0);
+                let mut running = 0.0;
+                let representative = run
+                    .iter()
+                    .find(|b| {
+                        running += b.across.1 - b.across.0;
+                        running >= total / 2.0
+                    })
+                    .copied()
+                    .unwrap_or(last);
+                let gaps = ScrapeBand {
+                    gap_before: first.gap_before,
+                    gap_after: last.gap_after,
+                    ..*representative
+                };
+                Some(coarse_outline(
+                    &list,
+                    representative,
+                    &gaps,
+                    (low, low + total),
+                    seed,
+                    with_middle,
+                ))
+            })
+            .collect()
+    };
+    (outlines, info)
+}
+
+/// One band as a Compat export cuts it: where it starts and stops, and the
+/// tip the knife leaves beyond each end, from the band `shape` (which bundles
+/// borrow from their middle band), across `across`.
+fn coarse_outline(
+    list: &ScrapeBands,
+    shape: &ScrapeBand,
+    gaps: &ScrapeBand,
+    across: (f64, f64),
+    seed: Seed,
+    with_middle: bool,
+) -> Vec<Point> {
+    let (t0, t1) = across;
+    let own = shape.across.1 - shape.across.0;
+    let samples = 9_i64;
+    let limit = gaps.gap_before.min(gaps.gap_after) * 0.45;
+    let edge = |side: i64, k: i64| {
+        let wobble = hash01(
+            shape.pass * 1000 + side * 100 + k,
+            seed,
+            "process-scrape-edge",
+        ) - 0.5;
+        (own * 0.22 * wobble).clamp(-limit, limit)
+    };
+    let along = |k: i64| shape.start + (shape.end - shape.start) * k as f64 / samples as f64;
+    let mut outline = vec![list.at(shape.start, t0 + edge(0, 0))];
+    if with_middle {
+        outline.push(list.at(along(4), t0 + edge(0, 4)));
+    }
+    outline.push(list.at(shape.end, t0 + edge(0, samples)));
+    outline.push(list.at(shape.end + own * 0.15, (t0 + t1) / 2.0));
+    outline.push(list.at(shape.end, t1 + edge(1, samples)));
+    if with_middle {
+        outline.push(list.at(along(4), t1 + edge(1, 4)));
+    }
+    outline.push(list.at(shape.start, t1 + edge(1, 0)));
+    outline.push(list.at(shape.start - own * 0.1, (t0 + t1) / 2.0));
     outline
 }
 
@@ -463,10 +625,14 @@ fn union_trapezoids(contours: &[&[Point]]) -> Option<Vec<Vec<Point>>> {
 impl ReserveUnion {
     /// Melt the reserved outlines. A contour that no one can fill (fewer than
     /// three points or one that is not finite) is left out, and so is a cluster
-    /// of overlapping contours too large to melt within the work limit.
-    pub(crate) fn new(contours: &[Vec<Point>]) -> Option<Self> {
+    /// of overlapping contours too large to melt within the work limit; the
+    /// second part lists the first contour (an index into `contours`) of each
+    /// such cluster, so a caller can say the reserve was not drawn.
+    pub(crate) fn new(contours: &[Vec<Point>]) -> (Option<Self>, Vec<usize>) {
         let mut shapes: Vec<Vec<Point>> = Vec::new();
-        for contour in contours {
+        let mut origins: Vec<usize> = Vec::new();
+        let mut too_complex: Vec<usize> = Vec::new();
+        for (origin, contour) in contours.iter().enumerate() {
             if contour.len() < 3
                 || contour
                     .iter()
@@ -479,6 +645,7 @@ impl ReserveUnion {
                 points.reverse();
             }
             shapes.push(points);
+            origins.push(origin);
         }
         let boxes = shapes.iter().map(|s| points_bbox(s)).collect::<Vec<_>>();
         // Clusters of contours whose boxes meet; the rest stand alone.
@@ -519,6 +686,7 @@ impl ReserveUnion {
                 .map(|&index| shapes[index].as_slice())
                 .collect::<Vec<_>>();
             let Some(trapezoids) = union_trapezoids(&contours) else {
+                too_complex.push(origins[members[0]]);
                 continue;
             };
             for points in trapezoids {
@@ -528,17 +696,26 @@ impl ReserveUnion {
                 });
             }
         }
+        too_complex.sort_unstable();
         if pieces.is_empty() {
-            return None;
+            return (None, too_complex);
         }
         let all = pieces
             .iter()
             .flat_map(|piece| piece.points.iter().copied())
             .collect::<Vec<_>>();
-        Some(Self {
-            bbox: points_bbox(&all),
-            pieces,
-        })
+        (
+            Some(Self {
+                bbox: points_bbox(&all),
+                pieces,
+            }),
+            too_complex,
+        )
+    }
+
+    /// The pieces as outlines a Compat export cuts the marks they meet with.
+    pub(crate) fn cutter(&self) -> crate::compat_clip::Cutter {
+        crate::compat_clip::Cutter::new(self.pieces.iter().map(|piece| piece.points.clone()))
     }
 
     /// The paper with the reserves left out, as an alpha mask.
@@ -594,6 +771,100 @@ impl ReserveUnion {
         }
         covered as f64 / (grid * grid) as f64
     }
+}
+
+/// What the P4b measure reads of a Compat cut. Without the feature these are
+/// empty and a render pays nothing.
+#[cfg(feature = "compat-probe")]
+pub mod probe {
+    use std::cell::{Cell, RefCell};
+
+    /// One scraped mark's cut.
+    #[derive(Clone, Debug)]
+    pub struct MarkRecord {
+        pub instruction: usize,
+        pub mark: usize,
+        /// 1 the mark as drawn, 2 its plain outline, 3 not cut (a failure).
+        pub tier: u8,
+        pub bands_met: usize,
+        pub bands_allowed: usize,
+        pub work_used: usize,
+        pub vertices_used: usize,
+        pub bytes_before: usize,
+        /// `None` when the cut failed.
+        pub bytes_after: Option<usize>,
+    }
+
+    thread_local! {
+        static PASSTHROUGH: Cell<bool> = const { Cell::new(false) };
+        pub(crate) static MARKS: RefCell<Vec<MarkRecord>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// Cut no scraped mark (the measure's baseline: Compat with the scraping
+    /// passed through).
+    pub fn set_passthrough(on: bool) {
+        PASSTHROUGH.with(|cell| cell.set(on));
+    }
+
+    pub(crate) fn passthrough() -> bool {
+        PASSTHROUGH.with(Cell::get)
+    }
+
+    /// Take what the renders since the last call recorded.
+    pub fn take() -> Vec<MarkRecord> {
+        MARKS.with(|cell| std::mem::take(&mut *cell.borrow_mut()))
+    }
+}
+
+#[cfg(feature = "compat-probe")]
+pub(crate) fn probe_passthrough() -> bool {
+    probe::passthrough()
+}
+#[cfg(not(feature = "compat-probe"))]
+#[inline(always)]
+pub(crate) fn probe_passthrough() -> bool {
+    false
+}
+
+#[cfg(feature = "compat-probe")]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn probe_mark(
+    instruction: usize,
+    mark: usize,
+    bands: CompatBands,
+    tier: u8,
+    before: crate::compat_clip::ClipLimits,
+    after: crate::compat_clip::ClipLimits,
+    bytes_after: Option<usize>,
+    bytes_before: usize,
+) {
+    probe::MARKS.with(|cell| {
+        cell.borrow_mut().push(probe::MarkRecord {
+            instruction,
+            mark,
+            tier: if bytes_after.is_some() { tier } else { 3 },
+            bands_met: bands.met,
+            bands_allowed: bands.allowed,
+            work_used: before.max_work - after.max_work,
+            vertices_used: before.max_output_vertices - after.max_output_vertices,
+            bytes_before,
+            bytes_after,
+        });
+    });
+}
+#[cfg(not(feature = "compat-probe"))]
+#[inline(always)]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn probe_mark(
+    _instruction: usize,
+    _mark: usize,
+    _bands: CompatBands,
+    _tier: u8,
+    _before: crate::compat_clip::ClipLimits,
+    _after: crate::compat_clip::ClipLimits,
+    _bytes_after: Option<usize>,
+    _bytes_before: usize,
+) {
 }
 
 #[cfg(test)]
@@ -671,7 +942,9 @@ mod tests {
         // One counterclockwise, one clockwise: the union ignores the winding.
         let mut second = circle(130.0, 100.0, 50.0);
         second.reverse();
-        let union = ReserveUnion::new(&[circle(100.0, 100.0, 50.0), second]).unwrap();
+        let union = ReserveUnion::new(&[circle(100.0, 100.0, 50.0), second])
+            .0
+            .unwrap();
         // Every sampled point is covered once or not at all.
         for y in 40..160 {
             for x in 40..190 {
@@ -696,5 +969,24 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn reserves_too_complex_to_melt_are_named_and_the_others_are_kept() {
+        let circle = |cx: f64, cy: f64, r: f64| {
+            (0..64)
+                .map(|k| {
+                    let a = std::f64::consts::TAU * f64::from(k) / 64.0;
+                    Point::new(cx + r * a.dcos(), cy + r * a.dsin())
+                })
+                .collect::<Vec<_>>()
+        };
+        // Far apart: one small contour that melts, then 200 that overlap each
+        // other and have more edge pairs than the limit.
+        let mut contours = vec![circle(900.0, 900.0, 10.0)];
+        contours.extend((0..200).map(|k| circle(100.0 + f64::from(k) * 0.1, 100.0, 50.0)));
+        let (union, too_complex) = ReserveUnion::new(&contours);
+        assert!(union.is_some());
+        assert_eq!(too_complex, vec![1]);
     }
 }

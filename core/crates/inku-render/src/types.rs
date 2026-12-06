@@ -158,6 +158,31 @@ pub enum RenderWarning {
     ProcessReserveCovers { instruction_index: usize },
     /// One arc of a closed pair named a process; the pair was drawn without it.
     ProcessDroppedOnArcPair { instruction_index: usize },
+    /// The shape of the reserves was too complex to melt, so the reserves that
+    /// share it were not drawn (`instruction_index` is the first of them).
+    ProcessReserveTooComplex { instruction_index: usize },
+    /// A Compat export could not cut a scraped mark within its limits, so the
+    /// mark was drawn whole.
+    ProcessScrapeKept {
+        instruction_index: usize,
+        reason: ScrapeKeptReason,
+    },
+}
+
+/// Which limit kept a scraped mark whole in a Compat export.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScrapeKeptReason {
+    /// The work of cutting (edge pairs, scans, curves and dashes).
+    Work,
+    /// The points of the paint or of its cut.
+    Vertices,
+    /// The nodes or depth of the mark's tree.
+    Nodes,
+    /// The cut would have added more than the bytes a mark may gain.
+    Bytes,
+    /// The mark has paint the cut does not handle.
+    Unsupported,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

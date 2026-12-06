@@ -3,6 +3,8 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
+use inku_score::math::DetFloat;
+
 use crate::accepted_fills;
 use crate::arrangement::{ArrangementRequest, expand_arrangement};
 use crate::checked_performance::{
@@ -11,6 +13,7 @@ use crate::checked_performance::{
     resolve_checked_performance_with_resources_and_omissions,
     resolve_checked_performance_with_wild,
 };
+use crate::compat_clip::{ClipError, ClipLimits, ClipOptions, Cutter, cut_element_refs};
 use crate::determinism::hash01;
 use crate::effects::MarkEffects;
 use crate::fills::{is_noncomputer_solid_fill, solid_mottle_filter, solid_mottle_filter_id};
@@ -192,7 +195,11 @@ pub fn build_render_metadata(score: &Score, profile: SvgProfile) -> RenderMetada
             && (!render_surface_textures.is_empty()
                 || visible_instructions.iter().any(|(_, instruction)| {
                     // The media of Saijiki v3 draw plain lines and faces in Compat.
-                    instruction.ink_spread.is_some() || crate::media::owns(instruction.weight)
+                    instruction.ink_spread.is_some()
+                        || crate::media::owns(instruction.weight)
+                        // A scraped mark is cut by coarse bands there, without
+                        // the knife's wavering edges and the residue lines.
+                        || instruction.process == Some(Process::Scraped)
                 })),
         render_canvas_ground: canvas_ground(score),
         render_surface_textures,
@@ -863,16 +870,7 @@ fn paint_object_body(
         }
     }
     if !scopes.is_empty() {
-        let clip_policy = clip_policy.unwrap_or(CompatFillClipPolicy {
-            tolerance_pixels: 0.1,
-            limits: crate::compat_clip::ClipLimits {
-                max_nodes: 50_000,
-                max_path_elements: 200_000,
-                max_flattened_points: 200_000,
-                max_work: 10_000_000,
-                max_output_vertices: 200_000,
-            },
-        });
+        let clip_policy = clip_policy.unwrap_or_else(default_clip_policy);
         let existing_definitions = material_definitions
             .iter()
             .chain(surface_definitions.iter())
@@ -899,6 +897,123 @@ fn paint_object_body(
         }
     }
     Ok(group)
+}
+
+/// The Compat cutting limits of an entry that receives no host authority.
+fn default_clip_policy() -> CompatFillClipPolicy {
+    CompatFillClipPolicy {
+        tolerance_pixels: 0.1,
+        limits: ClipLimits {
+            max_nodes: 50_000,
+            max_path_elements: 200_000,
+            max_flattened_points: 200_000,
+            max_work: 10_000_000,
+            max_output_vertices: 200_000,
+        },
+    }
+}
+
+/// The most a Compat export may add to the SVG of one scraped instruction.
+const SCRAPE_GROWTH_LIMIT: i64 = 512 * 1024;
+
+/// What the Compat cuts of one instruction's scraped marks have left to spend:
+/// the limits of the cut and the bytes they may still add.
+struct ScrapeBudget {
+    limits: ClipLimits,
+    growth: i64,
+}
+
+/// Cut a scraped mark with the bands of `cutter` if what is left of the budget
+/// pays for it, and charge it. A cut that is refused (its estimate is over the
+/// budget, it is not supported, or it would add too many bytes) charges
+/// nothing. `drawn_len` is the size the mark had before any cut.
+#[allow(clippy::too_many_arguments)]
+fn try_scrape_cut(
+    element: &Element,
+    cutter: &Cutter,
+    definitions: &[&Element],
+    id_prefix: &str,
+    tolerance: f64,
+    drawn_len: usize,
+    budget: &mut ScrapeBudget,
+) -> Result<Element, crate::types::ScrapeKeptReason> {
+    let mut trial = budget.limits;
+    let cut = cut_element_refs(
+        element,
+        cutter,
+        definitions.iter().copied(),
+        ClipOptions {
+            tolerance,
+            id_prefix,
+            limits: trial,
+        },
+        &mut trial,
+    )
+    .map_err(|error| scrape_kept_reason(&error))?;
+    let growth = cut.unescaped_len() as i64 - drawn_len as i64;
+    if budget.growth + growth > SCRAPE_GROWTH_LIMIT {
+        return Err(crate::types::ScrapeKeptReason::Bytes);
+    }
+    budget.limits = trial;
+    budget.growth += growth;
+    Ok(cut)
+}
+
+/// The plain shape of a mark in pixels, the second tier of a Compat scraping:
+/// the outline its surface fills, or for a line the centreline made as thick as
+/// the line.
+fn plain_outline(
+    geometry: MarkGeometry,
+    instruction: &Instruction,
+    context: MarkContext<'_>,
+) -> Option<Vec<crate::types::Point>> {
+    if let MarkGeometry::Line { from, to } | MarkGeometry::FreeLine { from, to } = geometry {
+        let end = |point| {
+            crate::marks::geometry_point(
+                instruction,
+                context,
+                crate::geometry::point_to_pixels(point, context.canvas),
+            )
+        };
+        let (from, to) = (end(from), end(to));
+        let half = crate::marks::mark_width(instruction, context.canvas) / 2.0;
+        let length = (to.x - from.x).dhypot(to.y - from.y);
+        if length <= 0.0 || !length.is_finite() {
+            return None;
+        }
+        let (nx, ny) = (
+            -(to.y - from.y) / length * half,
+            (to.x - from.x) / length * half,
+        );
+        return Some(vec![
+            crate::types::Point::new(from.x + nx, from.y + ny),
+            crate::types::Point::new(to.x + nx, to.y + ny),
+            crate::types::Point::new(to.x - nx, to.y - ny),
+            crate::types::Point::new(from.x - nx, from.y - ny),
+        ]);
+    }
+    let mut contour = crate::surface_geometry::surface_contour(geometry, instruction, context)?;
+    if context.geometry_transform.is_identity() {
+        for point in &mut contour {
+            *point = crate::marks::rotated_instruction_point(instruction, context, *point);
+        }
+    }
+    Some(contour)
+}
+
+/// Which limit a failed Compat cut ran into.
+fn scrape_kept_reason(error: &ClipError) -> crate::types::ScrapeKeptReason {
+    use crate::types::ScrapeKeptReason::{Nodes, Unsupported, Vertices, Work};
+    match error {
+        ClipError::LimitExceeded(name) => match *name {
+            "nodes" | "tree depth" => Nodes,
+            "path elements" | "stroke elements" | "flattened points" | "output vertices" => {
+                Vertices
+            }
+            _ => Work,
+        },
+        _ => Unsupported,
+    }
 }
 
 /// Absolute maxima for [`render`], the entry that receives no host authority.
@@ -1215,18 +1330,16 @@ fn render_attempt(
     let support = ground.as_ref().map_or(DEFAULT_SUPPORT, |ground| {
         support_for_ground(ground.material)
     });
-    // The making processes (相の筆). A Compat export draws every mark as if it
-    // named none; an arc of a closed pair drops its word, and the pair is drawn
-    // as it is without it.
+    // The making processes (相の筆). An arc of a closed pair drops its word, and
+    // the pair is drawn as it is without it.
     let compat = profile == SvgProfile::Compat;
     let mut process_warnings: Vec<crate::types::RenderWarning> = Vec::new();
     let mut pair_dropped = BTreeSet::new();
-    if !compat
-        && performance
-            .score
-            .instructions
-            .iter()
-            .any(|instruction| instruction.process.is_some())
+    if performance
+        .score
+        .instructions
+        .iter()
+        .any(|instruction| instruction.process.is_some())
     {
         for (performed_index, (instruction, performed)) in
             performance.performed_instructions().enumerate()
@@ -1258,7 +1371,7 @@ fn render_attempt(
         }
     }
     let process_of = |performed_index: usize, instruction: &Instruction| {
-        process::effective(instruction, compat, pair_dropped.contains(&performed_index))
+        process::effective(instruction, pair_dropped.contains(&performed_index))
     };
     // The reserves (塗り残し) are drawn nowhere, so the four whole-work scans
     // (the colours mixed, the oil paint's passes, the print's plate tone and
@@ -1408,11 +1521,11 @@ fn render_attempt(
     // The reserves that are shown, melted into one mask (PRODUCT-PLAN 5-2).
     // Hidden reserves (past a frame's limit) are not gathered: no definition
     // and no reference of theirs is written.
-    let mut reserve: Option<ReserveUnion> = None;
     let mut reserve_first: Option<usize> = None;
     let mut reserve_used = false;
-    if !compat {
+    let (reserve, reserve_too_complex): (Option<ReserveUnion>, bool) = {
         let mut contours = Vec::new();
+        let mut owners = Vec::new();
         for (performed_index, (instruction, performed)) in ordered.iter() {
             if process_of(*performed_index, instruction) != Some(Process::Reserved)
                 || instruction_limit
@@ -1464,17 +1577,43 @@ fn render_attempt(
                         }
                     }
                     contours.push(contour);
+                    owners.push(performed.original_instruction_index);
                 }
             }
         }
-        reserve = ReserveUnion::new(&contours);
-    }
+        let (reserve, too_complex) = ReserveUnion::new(&contours);
+        // One warning for each cluster of reserves that could not be melted,
+        // naming the first of them.
+        for &contour in &too_complex {
+            process_warnings.push(crate::types::RenderWarning::ProcessReserveTooComplex {
+                instruction_index: owners[contour],
+            });
+        }
+        (reserve, !too_complex.is_empty())
+    };
     let reserve_region = process::mask_region(request.options.canvas.paper());
     // A Display export has no instruction groups; a work with a reserve groups
     // each instruction's marks, so the mask can go on the ones it meets.
     let display_group = reserve.is_some() && !structured && !has_fill_scopes;
     let mut scrape_warned = BTreeSet::new();
+    // What a Compat cut of the scraped marks of one instruction has spent: one
+    // budget for all of its marks, its copies and its takes.
+    let mut scrape_budgets: std::collections::BTreeMap<usize, ScrapeBudget> =
+        std::collections::BTreeMap::new();
+    let mut scrape_kept_warned = BTreeSet::new();
     let mut covers_warned = BTreeSet::new();
+    // A Compat export has no masks: it cuts the paint itself, within the
+    // limits the host gave its fill clipping (or the defaults).
+    let cut_policy = resources
+        .map(|(_, _, clip)| clip)
+        .unwrap_or_else(default_clip_policy);
+    let reserve_cutter = if compat {
+        reserve.as_ref().map(ReserveUnion::cutter)
+    } else {
+        None
+    };
+    let mut reserve_failures: std::collections::BTreeMap<usize, inku_score::ScoreExecutionReason> =
+        std::collections::BTreeMap::new();
     for (performed_index, (instruction, performed)) in ordered {
         let visible =
             instruction_limit.is_none_or(|limit| performed.original_instruction_index < limit);
@@ -1765,17 +1904,102 @@ fn render_attempt(
             if process == Some(Process::Scraped)
                 && let Some(bbox) = mark_box
             {
+                let seed = context.shape_seed_for(single);
+                let unit = request.options.canvas.unit();
                 let id = format!("process-scrape-{instruction_index}-{mark_index}");
-                let (mask, share) = process::scrape_mask(
-                    &id,
-                    bbox,
-                    context.shape_seed_for(single),
-                    reserve_region,
-                    request.options.canvas.unit(),
-                );
-                allowance.spend(std::iter::once(&mask))?;
-                material_definitions.push(mask);
-                mark = masked(mark, &id);
+                let (mask, share) = process::scrape_mask(&id, bbox, seed, reserve_region, unit);
+                if compat {
+                    // The mask is only measured; the bands cut the paint.
+                    if visible && !process::probe_passthrough() {
+                        let (outlines, bands) = process::compat_scrape_outlines(bbox, seed, unit);
+                        let cutter = Cutter::new(outlines);
+                        let budget = scrape_budgets
+                            .entry(performed.original_instruction_index)
+                            .or_insert(ScrapeBudget {
+                                limits: cut_policy.limits,
+                                growth: 0,
+                            });
+                        let before = budget.limits;
+                        let definitions = material_definitions
+                            .iter()
+                            .chain(surface_definitions.iter())
+                            .collect::<Vec<_>>();
+                        // Tier 1: the mark as drawn.
+                        let mut tier = 1_u8;
+                        let mut result = try_scrape_cut(
+                            &mark,
+                            &cutter,
+                            &definitions,
+                            &id,
+                            cut_policy.tolerance_pixels,
+                            mark.unescaped_len(),
+                            budget,
+                        );
+                        // Tier 2: its plain outline, in its colour.
+                        if result.is_err() {
+                            tier = 2;
+                            let outline = plain_outline(geometry, single, context);
+                            result = match outline {
+                                Some(outline) => {
+                                    let colour = crate::palette::resolve_color(
+                                        single.color,
+                                        single.color_hint.as_deref(),
+                                        &request.options.resolved_color_map,
+                                        &assignment,
+                                    );
+                                    let mut plain = Element::new("path")
+                                        .attr("d", crate::svg::closed_polyline_path(&outline))
+                                        .attr("fill", colour);
+                                    if let Some(opacity) = mark.attribute("opacity") {
+                                        plain.set_attr("opacity", opacity);
+                                    }
+                                    try_scrape_cut(
+                                        &plain,
+                                        &cutter,
+                                        &definitions,
+                                        &format!("{id}-plain"),
+                                        cut_policy.tolerance_pixels,
+                                        mark.unescaped_len(),
+                                        budget,
+                                    )
+                                }
+                                None => Err(crate::types::ScrapeKeptReason::Unsupported),
+                            };
+                        }
+                        drop(definitions);
+                        process::probe_mark(
+                            performed.original_instruction_index,
+                            mark_index,
+                            bands,
+                            tier,
+                            before,
+                            budget.limits,
+                            result.as_ref().ok().map(Element::unescaped_len),
+                            mark.unescaped_len(),
+                        );
+                        match result {
+                            Ok(cut) => {
+                                allowance.spend(std::iter::once(&cut))?;
+                                mark = cut;
+                            }
+                            Err(reason) => {
+                                // Tier 3: drawn whole, once said.
+                                if scrape_kept_warned.insert(performed.original_instruction_index) {
+                                    process_warnings.push(
+                                        crate::types::RenderWarning::ProcessScrapeKept {
+                                            instruction_index: performed.original_instruction_index,
+                                            reason,
+                                        },
+                                    );
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    allowance.spend(std::iter::once(&mask))?;
+                    material_definitions.push(mask);
+                    mark = masked(mark, &id);
+                }
                 if process::residue_is_small(share)
                     && scrape_warned.insert(performed.original_instruction_index)
                 {
@@ -1807,6 +2031,7 @@ fn render_attempt(
                 content.push(mark);
             }
         }
+        let mut omitted_group = false;
         // The reserves' mask goes on this instruction's group, and only where
         // the group's box meets the reserves' box.
         if let Some(union) = &reserve
@@ -1824,7 +2049,53 @@ fn render_attempt(
                 });
             }
             reserve_used = true;
-            instruction_group.set_attr("mask", format!("url(#{RESERVE_MASK_ID})"));
+            if let Some(cutter) = &reserve_cutter {
+                // A Compat export has no mask: the paint of the group is cut
+                // away where the reserves lie. A group that cannot be cut is
+                // left out, as a fill's clip that runs out of limits leaves out
+                // its marks, because drawn whole it would not read as reserved.
+                if visible {
+                    let id = format!("process-reserve-{instruction_index}");
+                    let mut limits = cut_policy.limits;
+                    match cut_element_refs(
+                        &instruction_group,
+                        cutter,
+                        material_definitions
+                            .iter()
+                            .chain(surface_definitions.iter()),
+                        ClipOptions {
+                            tolerance: cut_policy.tolerance_pixels,
+                            id_prefix: &id,
+                            limits: cut_policy.limits,
+                        },
+                        &mut limits,
+                    ) {
+                        Ok(cut) => {
+                            allowance.spend(std::iter::once(&cut))?;
+                            instruction_group = cut;
+                        }
+                        Err(error) => {
+                            #[cfg(feature = "compat-probe")]
+                            eprintln!(
+                                "reserve cut refused: instruction {} ({} bytes): {error}",
+                                performed.original_instruction_index,
+                                instruction_group.unescaped_len()
+                            );
+                            omitted_group = true;
+                            reserve_failures
+                                .entry(performed.original_instruction_index)
+                                .or_insert(match error {
+                                    ClipError::LimitExceeded(_) => {
+                                        inku_score::ScoreExecutionReason::FillClipLimitExceeded
+                                    }
+                                    _ => inku_score::ScoreExecutionReason::FillClipUnsupported,
+                                });
+                        }
+                    }
+                }
+            } else {
+                instruction_group.set_attr("mask", format!("url(#{RESERVE_MASK_ID})"));
+            }
         }
         if display_group && visible {
             let group = std::mem::replace(&mut instruction_group, Element::new("g"));
@@ -1841,7 +2112,9 @@ fn render_attempt(
         {
             instruction_group.set_attr("filter", format!("url(#{filter_id})"));
         }
-        if has_fill_scopes {
+        if omitted_group {
+            // Left out: nothing of this instruction is drawn.
+        } else if has_fill_scopes {
             fill_forest.push(
                 instruction_group,
                 performed_index,
@@ -1857,12 +2130,16 @@ fn render_attempt(
     }
     if let Some(union) = &reserve
         && reserve_used
+        && !compat
     {
         let mask = union.mask(RESERVE_MASK_ID, reserve_region);
         allowance.spend(std::iter::once(&mask))?;
         material_definitions.push(mask);
     }
-    if !reserve_used && let Some(first) = reserve_first {
+    if !reserve_used
+        && !reserve_too_complex
+        && let Some(first) = reserve_first
+    {
         process_warnings.push(crate::types::RenderWarning::ProcessReserveUnused {
             instruction_index: first,
         });
@@ -1898,6 +2175,22 @@ fn render_attempt(
                     .retain(|index| omitted.binary_search(index).is_err());
             }
         }
+    }
+    if !reserve_failures.is_empty()
+        && let Some(execution) = &mut performance.execution
+    {
+        execution
+            .rendered_instruction_indices
+            .retain(|index| !reserve_failures.contains_key(index));
+        execution.diagnostics.extend(reserve_failures.iter().map(
+            |(&instruction_index, &reason)| inku_score::ScoreExecutionDiagnostic {
+                instruction_index,
+                anchor_index: None,
+                dependency_instruction_index: None,
+                reason,
+                disposition: inku_score::ScoreExecutionDisposition::Omitted,
+            },
+        ));
     }
     let is_print = ground
         .as_ref()

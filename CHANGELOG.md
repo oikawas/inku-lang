@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Web: eleven more icons (Refine, History, Star, filled Star, Share, Vertical, Horizontal, Map, Okugaki, Start a new root, Details) from the icon design data extra-icons-v1, and the Draw button's icon takes the filled arrow and star of describe-tab-v4. They sit at the left of the words in the Refine menu, the History button, the lineage tab's buttons and the lineage cards' Details button. The History strip's Starred, For revision and For sharing filters drop the check mark: the shape of the star shows whether it is on (filled when on, outline when off), and the other two keep one shape while the background and aria-pressed show their state. The round star button at the canvas's lower left draws the same star instead of the text character, at 16px in the centre of the circle.
-
 - macOS: closing the lineage "Details" sheet leaves the focus nowhere (no blue ring on the checkbox); the library card focus follows the work rather than its position on the page (turning the page no longer rings the card in the same position); and a character typed into a page number field before the number is touched replaces it (typing 2 over 1 no longer gives 21).
 
 - macOS: on Mac and iPad, the progress of a drawing moves from the "Details" popover to the main button row of the left panel and stays open, as on the Web and iPhone: model, finished steps, current step, elapsed time, stop and the batch summary (single drawing, image-folder batch and description batch).
@@ -958,6 +956,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.497 (2026-12-06 / Build 1573)
+
+- Web: eleven more icons (Refine, History, Star, filled Star, Share, Vertical, Horizontal, Map, Okugaki, Start a new root, Details) from the icon design data extra-icons-v1, and the Draw button's icon takes the filled arrow and star of describe-tab-v4. They sit at the left of the words in the Refine menu, the History button, the lineage tab's buttons and the lineage cards' Details button. The History strip's Starred, For revision and For sharing filters drop the check mark: the shape of the star shows whether it is on (filled when on, outline when off), and the other two keep one shape while the background and aria-pressed show their state. The round star button at the canvas's lower left draws the same star instead of the text character, at 16px in the centre of the circle.
 
 ## v2.15.496 (2026-12-06 / Build 1572)
 

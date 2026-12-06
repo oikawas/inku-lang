@@ -394,7 +394,7 @@
 						</fieldset>
 						<div class="user-form-actions">
 						<button class="ghost-btn" onclick={onClearEditUser} disabled={userBusy}>{t().userClearSelection}</button>
-						<button class="ghost-btn primary-inline" onclick={onSaveUserEdit} disabled={userBusy || !editUserDirty || !editUserName.trim() || !editUserEmail.trim() || (!!editUserPassword && (editUserPassword.length < 8 || (requiresCurrentPassword && !editUserCurrentPassword)))}>{t().userSaveChanges}</button>
+						<button class="ghost-btn primary-inline has-icon" onclick={onSaveUserEdit} disabled={userBusy || !editUserDirty || !editUserName.trim() || !editUserEmail.trim() || (!!editUserPassword && (editUserPassword.length < 8 || (requiresCurrentPassword && !editUserCurrentPassword)))}><InkuIcon name="btn-save" />{t().userSaveChanges}</button>
 						</div>{:else}<div class="inline-message">{t().userSelectPrompt}</div>{/if}</section>
 				</div>
 			</div>
@@ -409,7 +409,7 @@
 						{#if editGroupId === group.id}<input class="group-edit-input" bind:value={editGroupName} placeholder={t().groupNamePlaceholder} onkeydown={(e) => { if (e.key === 'Enter') void onSaveGroupEdit(); }} />
 						<div class="group-row-actions">
 						<button class="ghost-btn" onclick={onClearEditGroup} disabled={userBusy}>{t().confirmCancel}</button>
-						<button class="ghost-btn primary-inline" onclick={onSaveGroupEdit} disabled={userBusy || !editGroupName.trim()}>{t().userSaveChanges}</button>
+						<button class="ghost-btn primary-inline has-icon" onclick={onSaveGroupEdit} disabled={userBusy || !editGroupName.trim()}><InkuIcon name="btn-save" />{t().userSaveChanges}</button>
 						</div>{:else}<span>{group.name}</span>
 						<div class="group-row-actions">
 						<button class="ghost-btn" onclick={() => onSetEditGroup(group)} disabled={userBusy}>{t().editButton}</button>

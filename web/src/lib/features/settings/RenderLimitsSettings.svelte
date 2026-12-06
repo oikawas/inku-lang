@@ -200,8 +200,8 @@
 				{#if hasChanges}
 					<span class="limits-change-count">{t().settingsRenderLimitsChanges(changedFields.length)}</span>
 					<button class="ghost-btn" onclick={discardChanges} disabled={saving}>{t().settingsRenderLimitsCancel}</button>
-					<button class="limits-save" onclick={saveChanges} disabled={saving || !isAdmin}>
-						{saving ? t().settingsRenderLimitsSaving : t().settingsRenderLimitsSave}
+					<button class="limits-save has-icon" onclick={saveChanges} disabled={saving || !isAdmin}>
+						<InkuIcon name="btn-save" />{saving ? t().settingsRenderLimitsSaving : t().settingsRenderLimitsSave}
 					</button>
 				{/if}
 			</div>
@@ -308,6 +308,8 @@
 		font-size: var(--btn-sm-font-size);
 		cursor: pointer;
 	}
+	/* The save button carries its icon as the ghost buttons beside it do (the author, 2026-12-06). */
+	.limits-save.has-icon { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 	.limits-save:hover:not(:disabled) { background: var(--action-hover); }
 	.limits-save:disabled { opacity: 0.5; cursor: default; }
 	@media (max-width: 680px) {

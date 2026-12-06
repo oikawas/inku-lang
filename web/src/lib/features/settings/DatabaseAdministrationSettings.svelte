@@ -118,7 +118,7 @@
 		<input id="execution-retention" type="text" inputmode="numeric" bind:value={retention} disabled={!isAdmin || maintenanceBusy} />
 		<div class="db-backup-hint">{t().settingsDbRetentionHint}</div>
 		<div class="settings-inline-actions">
-			<button class="ghost-btn" onclick={saveRetention} disabled={!isAdmin || maintenanceBusy}>{t().settingsDbRetentionSave}</button>
+			<button class="ghost-btn has-icon" onclick={saveRetention} disabled={!isAdmin || maintenanceBusy}><InkuIcon name="btn-save" />{t().settingsDbRetentionSave}</button>
 			<button class="ghost-btn" onclick={vacuum} disabled={!isAdmin || maintenanceBusy}>{t().settingsDbVacuum}</button>
 		</div>
 		{#if maintenanceStatus}<div class="inline-message" role="status">{maintenanceStatus}</div>{/if}

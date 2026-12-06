@@ -78,7 +78,7 @@ test('drawing defaults explain autosave and offer retry only for a failed save',
 	assert.match(settings, /pendingTab = tab;\s*message = null;/);
 	assert.match(settings, /try \{ await onSave\(copyDrawDefaults\(draft\)\); \}\s*catch \{\s*if \(pendingTab === null\) message = \{ tab: savingTab, kind: 'save' \};/);
 	assert.equal(settings.match(/kind: 'model' \}/g)?.length, 2);
-	assert.match(settings, /class="db-backup-grid"[^]*\n\t\t<\/div>\s*\{#if message\?\.tab === tab\}[^]*role="alert"[^]*drawDefaultsSaveFailed[^]*\{#if message.kind === 'save'\}\s*<button[^>]*onclick=\{\(\) => void save\(tab\)\}[^>]*>\{t\(\)\.drawDefaultsSaveRetry\}/);
+	assert.match(settings, /class="db-backup-grid"[^]*\n\t\t<\/div>\s*\{#if message\?\.tab === tab\}[^]*role="alert"[^]*drawDefaultsSaveFailed[^]*\{#if message.kind === 'save'\}\s*<button[^>]*onclick=\{\(\) => void save\(tab\)\}[^>]*><InkuIcon name="btn-save" \/>\{t\(\)\.drawDefaultsSaveRetry\}/);
 	assert.equal(settings.match(/drawDefaultsSaveFailed\b/g)?.length, 1);
 	assert.equal(settings.match(/drawDefaultsSaveRetry\b/g)?.length, 1);
 	assert.doesNotMatch(settings, /drawDefaultsSaved\b/);

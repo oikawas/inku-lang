@@ -74,43 +74,64 @@ test('the page heading draws the 22 x 22 heading shape, one to one at 22px, and 
 	assert.match(MODAL, /\{ icon: InkuIconName & InkuHeadingIconName; title: string; hint: string \}/);
 });
 
-// The words of the five common buttons, by their i18n key, and their icons.
-const BUTTON_ICON: Record<string, string> = {
-	settingsReload: 'btn-refresh', settingsReloadSettings: 'btn-refresh', // 表示更新
-	settingsRenderLimitsReset: 'btn-discard', // 既定値へ戻す
-	profileSaveButton: 'btn-save', settingsExportTemplateSave: 'btn-save', // 保存
-	chatgptOpenModelSettings: 'drawing-model' // モデル設定を開く
-};
-// [file, how many such buttons it has]
-const BUTTON_FILES: [string, number][] = [
-	['./components/SettingsModal.svelte', 1],
-	['./features/settings/DatabaseAdministrationSettings.svelte', 1],
-	['./features/settings/PluginAdministrationSettings.svelte', 1],
-	['./features/settings/RenderLimitsSettings.svelte', 2],
-	['./features/settings/ServerRuntimeSettings.svelte', 2],
-	['./features/settings/UserAdministrationSettings.svelte', 1],
-	['./features/settings/ExportSettings.svelte', 1],
-	['./features/settings/ModelAdministrationSettings.svelte', 6],
-	['./features/settings/ChatGPTSettings.svelte', 1]
+// The five common buttons by the i18n key of their word (the author's answer, 2026-12-06):
+// Refresh and Reload; Restore defaults on the limits tab only; Save and the words that hold
+// it; Sign out of ChatGPT only for Unlink; Open model settings.
+// [file, word key, icon, how many buttons]
+const BUTTONS: [string, string, string, number][] = [
+	['./components/SettingsModal.svelte', 'settingsReloadSettings', 'btn-refresh', 1],
+	['./features/settings/DatabaseAdministrationSettings.svelte', 'settingsReload', 'btn-refresh', 1],
+	['./features/settings/DatabaseAdministrationSettings.svelte', 'settingsDbRetentionSave', 'btn-save', 1],
+	['./features/settings/PluginAdministrationSettings.svelte', 'settingsReload', 'btn-refresh', 1],
+	['./features/settings/RenderLimitsSettings.svelte', 'settingsReloadSettings', 'btn-refresh', 1],
+	['./features/settings/RenderLimitsSettings.svelte', 'settingsRenderLimitsReset', 'btn-discard', 1],
+	['./features/settings/RenderLimitsSettings.svelte', 'settingsRenderLimitsSave', 'btn-save', 1],
+	['./features/settings/ServerRuntimeSettings.svelte', 'settingsReloadSettings', 'btn-refresh', 1],
+	['./features/settings/ServerRuntimeSettings.svelte', 'profileSaveButton', 'btn-save', 1],
+	['./features/settings/UserAdministrationSettings.svelte', 'settingsReload', 'btn-refresh', 1],
+	['./features/settings/UserAdministrationSettings.svelte', 'userSaveChanges', 'btn-save', 2],
+	['./features/settings/ExportSettings.svelte', 'settingsExportTemplateSave', 'btn-save', 1],
+	['./features/settings/ModelAdministrationSettings.svelte', 'profileSaveButton', 'btn-save', 6],
+	['./features/settings/ChatGPTSettings.svelte', 'chatgptOpenModelSettings', 'drawing-model', 1],
+	['./features/settings/ChatGPTSettings.svelte', 'chatgptSignOut', 'btn-unlink', 1],
+	['./features/settings/DrawDefaultsSettings.svelte', 'drawDefaultsSaveRetry', 'btn-save', 1],
+	['./components/UnreadWordsPanel.svelte', 'settingsUnreadWordsReload', 'btn-refresh', 1]
 ];
 
 test('the five common buttons carry their icon before the word, wherever the dialog shows them', () => {
-	for (const icon of new Set(Object.values(BUTTON_ICON))) assert.ok(icon in INKU_ICON_SHAPES, `${icon} is in the table`);
 	let total = 0;
-	for (const [file, count] of BUTTON_FILES) {
+	for (const [file, word, icon, count] of BUTTONS) {
+		assert.ok(icon in INKU_ICON_SHAPES, `${icon} is in the table`);
 		const source = read(file);
-		let found = 0;
-		for (const [word, icon] of Object.entries(BUTTON_ICON)) {
-			const plain = source.match(new RegExp(`>\\{t\\(\\)\\.${word}\\}</button>`, 'g')) ?? [];
-			const marked = source.match(new RegExp(`<button class="ghost-btn(?: primary-inline)? has-icon"[^\\n]*?><InkuIcon name="${icon}" />\\{t\\(\\)\\.${word}\\}</button>`, 'g')) ?? [];
-			assert.equal(marked.length, plain.length, `${file}: every ${word} button has ${icon}`);
-			found += marked.length;
+		// every button whose word (or whose last word, as in "saving ? Saving… : Save changes") is this key
+		const plain = source.match(new RegExp(`\\{[^{}\\n]*t\\(\\)\\.${word}\\}\\s*</button>`, 'g')) ?? [];
+		const marked = [...source.matchAll(new RegExp(`<InkuIcon name="${icon}" />\\{[^{}\\n]*t\\(\\)\\.${word}\\}\\s*</button>`, 'g'))];
+		assert.equal(plain.length, count, `${file}: ${word} buttons`);
+		assert.equal(marked.length, count, `${file}: every ${word} button has ${icon}`);
+		for (const match of marked) {
+			const open = source.slice(source.lastIndexOf('<button', match.index), match.index);
+			assert.match(open, /^<button\b[\s\S]*? class="[^"]*\bhas-icon\b[^"]*"/, `${file}: ${word} lines up with has-icon`);
 		}
-		assert.equal(found, count, file);
-		total += found;
+		total += count;
 	}
-	assert.equal(total, 16);
-	// Outside the dialog the same words stay plain.
+	assert.equal(total, 23);
+	// The save button of the limits tab is not a ghost button; it lines its icon up the same way.
+	assert.match(read('./features/settings/RenderLimitsSettings.svelte'), /\.limits-save\.has-icon \{ display: inline-flex; align-items: center; justify-content: center; gap: 5px; \}/);
+	// Buttons the author kept plain, and the same words outside the dialog.
+	const plainWords: [string, string][] = [
+		['./features/settings/ExportSettings.svelte', 'settingsDownloadFolderClear'],
+		['./features/settings/UserAdministrationSettings.svelte', 'userClearSelection'],
+		['./features/settings/AppearanceSettings.svelte', 'settingsTextSizeReset'],
+		['./features/settings/AppearanceSettings.svelte', 'uiModeResetSimple'],
+		['./features/settings/PluginAdministrationSettings.svelte', 'settingsPluginPictureReset'],
+		['./features/settings/ExportSettings.svelte', 'settingsExportTemplateReset']
+	];
+	for (const [file, word] of plainWords) {
+		const source = read(file);
+		assert.ok(source.includes(`>{t().${word}}</button>`), `${file}: ${word} is a button`);
+		assert.ok(!source.includes(`/>{t().${word}}`), `${file}: ${word} stays plain`);
+	}
+	assert.equal((read('./features/settings/ExportSettings.svelte').match(/btn-unlink/g) ?? []).length, 0);
 	assert.match(read('./components/ProfileModal.svelte'), /<button class="primary-btn" type="button" onclick=\{onSave\} disabled=\{saving\}>\{t\(\)\.profileSaveButton\}<\/button>/);
 });
 

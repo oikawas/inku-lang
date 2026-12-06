@@ -394,6 +394,15 @@ public actor PipelineHost {
         return try await database.savedDisplayLabels(locations: locations)
     }
 
+    /// A work's number in its batch, only when its saved provenance holds the batch run's ID as well.
+    public func savedBatchLineNumbers(workIDs: [String]) async throws -> [String: Int] {
+        let locations = Set(workIDs).map { id in
+            let location = try? WorkIdentity.location(id)
+            return (workID: id, executionID: location?.executionID ?? "", effectID: location?.effectID ?? "")
+        }
+        return try await database.savedBatchLineNumbers(locations: locations)
+    }
+
     public func exportSVG(workID: String, profile: String) async throws -> String {
         guard ["display", "editable", "compat", "live"].contains(profile) else { throw HostError("invalid_svg_profile") }
         let work = try await restoreSavedWork(workID: workID)

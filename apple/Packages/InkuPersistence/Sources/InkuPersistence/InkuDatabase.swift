@@ -1279,6 +1279,45 @@ public actor InkuDatabase {
         }
     }
 
+    /// Web `batch_line_number` with `batch_run_id`: a work's number in its batch, only when the saved provenance holds
+    /// both the run's ID and the number (HistoryManager.svelte `.manager-batch-line`). Imported works read their
+    /// imported context the way `savedDisplayLabels` does; malformed or mismatched journals supply nothing.
+    public func savedBatchLineNumbers(locations: [(workID: String, executionID: String, effectID: String)]) throws -> [String: Int] {
+        guard !locations.isEmpty else { return [:] }
+        return try queue.read { db in
+            var lines: [String: Int] = [:]
+            for start in stride(from: 0, to: locations.count, by: 250) {
+                let chunk = locations[start..<min(locations.count, start + 250)]
+                let values = chunk.map { _ in "(?, ?, ?)" }.joined(separator: ",")
+                let arguments = chunk.flatMap { [$0.workID, $0.executionID, $0.effectID] }
+                let rows = try Row.fetchAll(db, sql: """
+                    WITH wanted(work_id, execution_id, effect_id) AS (VALUES \(values)),
+                    records AS (
+                        SELECT wanted.work_id, CASE
+                            WHEN json_valid(CAST(a.acknowledgement AS TEXT))
+                            THEN CAST(a.acknowledgement AS TEXT)
+                            WHEN imported.context IS NOT NULL
+                            THEN json_object('work_id', wanted.work_id, 'performance', json(CAST(imported.context AS TEXT)))
+                            ELSE '{}' END AS document
+                        FROM wanted LEFT JOIN effect_acknowledgements a
+                        ON a.execution_id = wanted.execution_id AND a.effect_id = wanted.effect_id
+                        LEFT JOIN imported_performance_contexts imported ON imported.work_id = wanted.work_id
+                    )
+                    SELECT work_id,
+                        json_extract(document, '$.performance.host.presentation.provenance.batchLineNumber') AS line
+                    FROM records WHERE json_extract(document, '$.performance.schema') IN ('inku.saved-work-context.v1', 'inku.saved-work-context.v2')
+                    AND json_extract(document, '$.work_id') = work_id
+                    AND json_type(document, '$.performance.host.presentation.provenance.batchRunID') = 'text'
+                    AND json_type(document, '$.performance.host.presentation.provenance.batchLineNumber') = 'integer'
+                    """, arguments: StatementArguments(arguments))
+                for row in rows {
+                    if let line: Int = row["line"] { lines[row["work_id"]] = line }
+                }
+            }
+            return lines
+        }
+    }
+
     /// SQLite Backup API includes committed journal/WAL contents. No raw file copy is used.
     /// Actor ordering includes every save that finished before this call starts.
     public func backup(to destination: URL) throws {

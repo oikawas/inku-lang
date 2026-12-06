@@ -1,8 +1,8 @@
 {
   "schema": "inku.apple-ui-reference.v1",
-  "version": "v2.15.496",
-  "build": "1572",
-  "buildDate": "2026-12-06T09:33:00.698Z",
+  "version": "v2.15.503",
+  "build": "1579",
+  "buildDate": "2026-12-06T11:30:21.752Z",
   "versions": {
     "ddlSpec": "32",
     "ddlEngine": "80",
@@ -636,8 +636,6 @@
         "tooltipHistoryForShareOnly": "共有対象にした作品だけを表示します。ほかの絞り込みと併せると、すべてに該当する作品だけになります。",
         "forRevisionOn": "推敲マークを外す",
         "forRevisionOff": "推敲マークを付ける",
-        "historyDescriptionExpand": "全文",
-        "historyDescriptionCollapse": "折りたたむ",
         "historyDescriptionExpandTitle": "記述の全文を表示",
         "historyDescriptionCollapseTitle": "記述を折りたたむ",
         "historyModelInterpretation": "指示書のモデル",
@@ -1296,6 +1294,7 @@
         "historyIdCopyTitle": "クリックで作品のUUIDをコピーします",
         "historyHashCopied": "コピーしました",
         "historyGenerationTitle": "世代番号",
+        "historyBatchLineNumberTitle": "バッチの通し番号",
         "historyReplay": "再演",
         "historyReplayTitle": "保存済みScoreとseedで再レンダリング",
         "historyVersionNotRecorded": "記録なし",
@@ -2499,8 +2498,6 @@
         "tooltipHistoryForShareOnly": "Show only the works marked for sharing. Combined with the other filters it shows the works that carry every mark asked for.",
         "forRevisionOn": "Remove revision mark",
         "forRevisionOff": "Mark for revision",
-        "historyDescriptionExpand": "Full text",
-        "historyDescriptionCollapse": "Collapse",
         "historyDescriptionExpandTitle": "Show the full description",
         "historyDescriptionCollapseTitle": "Collapse the description",
         "historyModelInterpretation": "Instructions model",
@@ -3159,6 +3156,7 @@
         "historyIdCopyTitle": "Click to copy the work's UUID",
         "historyHashCopied": "Copied",
         "historyGenerationTitle": "Generation number",
+        "historyBatchLineNumberTitle": "Number in the batch",
         "historyReplay": "Replay",
         "historyReplayTitle": "perform again from the saved Score and seed",
         "historyVersionNotRecorded": "not recorded",
@@ -4626,7 +4624,7 @@
     }
   },
   "source": {
-    "commit": "744730058e47e0e115385299b36ae905a8bd8030",
+    "commit": "9a71def1ab3f4f29169178fe882d5a3165a39eb3",
     "files": {
       "web/src/lib/plugins/system/canvas-aspect/index.ts": "2c1057c9353f9e7b349f66d4277f22544d05386a8e363fab5a0e0026218ee722",
       "web/src/routes/+page.svelte": "b4fb0dceccf93510da7f38f50465cc57467296e5351e114631f9b01d401c6418",
@@ -4634,12 +4632,12 @@
       "web/src/lib/instructionLang.ts": "871891775120d2dbddabb516c2a18765e7ff5c44612a6d2fca3473fa3f3e46cb",
       "core/crates/inku-app-logic/data/saijiki-previews.generated.json": "58ee0493f947944183d3965fb5a4d2128617e6b56315cd4238552fe4c3368bac",
       "web/src/lib/features/composition-record/figures.ts": "e15595d28b095c0d655bdad44e64fabb7766a2b7be9961d10f2526a3a40891d0",
-      "web/APP_VERSION": "43b75dd697d5dda0d2a8bedc1b20ae6e5d4a489a39e24f8650277c668069551a",
-      "web/BUILD_NUMBER": "233e6dffe4458e3f1205fa3ea25375d3ebf1096bb2db283a37adc51673d1403d",
+      "web/APP_VERSION": "ba783a13c00ddb926ae53d60c6911be44b07d604261f5c5cc7686308dab1ab84",
+      "web/BUILD_NUMBER": "3e79cc1b3ba4d82aa0c827c337b37afd0c7fff5ad03fbe1d0ff76b12ca75eb95",
       "server/src/inku_server/layer_versions.py": "dacc7d53811593480d57fb5329146b05b0cf0f1f929286eac6afba737bdc4c28",
       "core/crates/inku-render/src/lib.rs": "aa839eee5d31008e5cc9482d45c757aeff2f4075852a856a0da52aac81071ef3",
-      "web/src/lib/i18n/ja.ts": "bfb003a12d8035089e875b08cd71b10c96bb265297a9918ceaa2db4465c71956",
-      "web/src/lib/i18n/en.ts": "1f0c9b202447c8225163f002cd973862052af66451373ce8f8478a509cf12551"
+      "web/src/lib/i18n/ja.ts": "a13ff0823b13261da2eb33e686abc18573c944c324839afd82a6d2720fb1e5be",
+      "web/src/lib/i18n/en.ts": "8026774c74b6b7263189033f413ce31dfddb9bfd64cace5b40380c268cdc230a"
     },
     "tooltipKeys": [
       "tooltipAppRailLang",

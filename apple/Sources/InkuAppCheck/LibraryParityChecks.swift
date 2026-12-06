@@ -35,6 +35,19 @@ func runLibraryParityChecks() async throws {
           labels[ids[3]] == nil, labels["missing"] == nil, labels.count == 3 else {
         throw CheckFailure.message("Saved label projection fabricated a label or confused independent run identities")
     }
+    // Failure (Web Build 1579 `.manager-batch-line`): the card's top-left number showed a batch number the run's ID
+    // does not back (a "#N" label alone), or a work outside any batch.
+    let unbatched = String(repeating: "e", count: 32)
+    _ = try await database.compareAndSwapExecution(id: unbatched, expectedRevision: nil, snapshot: Data("{}".utf8))
+    let lineOnly = try JSONSerialization.data(withJSONObject: ["work_id": unbatched + "_0", "performance": [
+        "schema": "inku.saved-work-context.v1", "host": ["presentation": ["provenance": ["batchLineNumber": 7]]],
+        "authority": ["origin": "stage1_generated"]]])
+    _ = try await database.commitEffect(id: unbatched, expectedRevision: 0, effectID: "save-render:0", snapshot: Data("{}".utf8), acknowledgement: lineOnly)
+    let batchLines = try await host.savedBatchLineNumbers(workIDs: ids + [unbatched + "_0", "missing"])
+    let lineOnlyLabel = try await host.savedDisplayLabels(workIDs: [unbatched + "_0"])
+    guard batchLines == [ids[0]: 280, ids[1]: 280], lineOnlyLabel[unbatched + "_0"] == "#7" else {
+        throw CheckFailure.message("Batch numbers read without their run ID, or from a mismatched journal: \(batchLines)")
+    }
     let firstID = "12345678-abcd-4321-abcd-123456789abc"
     let works = [
         SavedWork(id: firstID, at: 3, input: "old input", score: "{}", svg: "", sourceText: "Spring 100%_literal", ddl: "DDL-ONLY", renderHash: "v82:abcdef1234", descriptionHash: "dh19:998877aacc", lineageNodeID: "node-" + firstID),
@@ -96,7 +109,7 @@ func runLibraryParityChecks() async throws {
                                    + "cleared \(cleared), back \(back)")
     }
     guard try await database.list() == works else { throw CheckFailure.message("Browsing modified saved records") }
-    print("Library parity passed: ordered mixed/fractional/unknown rows; saved label identity and invalid acknowledgement; independent literal canvas UUID/description/both hashes.")
+    print("Library parity passed: ordered mixed/fractional/unknown rows; saved label identity and invalid acknowledgement; batch numbers only with their run ID; independent literal canvas UUID/description/both hashes.")
     print("History strip tile passed: a search keeps the \(works.count) thumbnails while its read is awaited, none found gives one "
           + "\(none.0.map { "\($0)" } ?? "-") tile, the next search awaited with none shown \(waiting.map { "\($0)" } ?? "-"), "
           + "clearing it \(cleared.0.map { "\($0)" } ?? "-") before its read began, and the \(back.1) works came back with no tile.")

@@ -34,7 +34,7 @@ flowchart LR
     ROW -.->|"shared core export"| PACK
 ```
 
-A DB row stores the input, work title (`title` on Server), visible DDL, Score, generated SVG, model/version/seed/color/time metadata, drawing conditions (`draw_route`, `sketch_requested`, `composition_requested`), marks, and display state. For a work drawn through the shared pipeline, `ddl` is the saved and acknowledged visible DDL, `score` is the raw compact Score produced by the shared lowerer, and `render_limits` is a copy of the four existing limits derived from the work's operational budget. The Sketch from life stays in `sketch_text` / `sketch_state` (`supplemented` / `not_needed` / `fallback` / `off`).
+A DB row stores the input, work title (`title` on Server), visible DDL, Score, generated SVG, model/version/seed/color/time metadata, drawing conditions (`draw_route`, `sketch_requested`, `composition_requested`, and on Server the process words `kotei_requested`), marks, and display state. For a work drawn through the shared pipeline, `ddl` is the saved and acknowledged visible DDL, `score` is the raw compact Score produced by the shared lowerer, and `render_limits` is a copy of the four existing limits derived from the work's operational budget. The Sketch from life stays in `sketch_text` / `sketch_state` (`supplemented` / `not_needed` / `fallback` / `off`).
 
 A work written from an image keeps its source note in `image_provenance` and the core's record (the image's reference and original pixel size, the declared ratio, the nearest paper, each answer's stage, the DDL before review, the drawing's reference, the dropped lines) in `image_ddl`, with `input` empty. Neither the image bytes nor the review PNG enter any column (registry v5 onward).
 
@@ -139,7 +139,7 @@ flowchart TD
 
 `db.py` preserves existing import and call shapes; it does not own direct SQL or migrations. The owner modules in `persistence/` are divided by reason for change: configuration, engine, schema, migration, backup, and invariants, and then access, accounts, groups, sessions, settings, history, search (`search`, `history_search_index`), lineage (`lineage`, `ancestry`), colophon, feedback, batch runs (`batch_runs`), composition rules (`composition_rules`), variation authority, work title (`work_title`), work-pack history fields (`workpack_history_fields`), the description lock (`description_lock`), the manual migration to one DDL text (`ddl_migration`, `ddl_source`), restoring frozen v3 data (`legacy_restore`, `legacy_v3_*`), and saijiki, plugin, and saved-work migrations (`saijiki_migration`, `saijiki_v4_*`, `plugin_name_migration`, `saved_work_migration`). The juxtaposition settings (`juxtaposition`) and the separate SQLite store outside the canonical one that kept where autonomous refinement runs stood (`<name>-autonomous-runs.db`) were removed on 2026-11-13.
 
-Startup takes these paths. A fresh DB creates schema and registry v10 `remove_legacy_history_fts` in one transaction. A DB at v4 or later makes a verified snapshot (`migration-backups/<stem>-pre-v<n>-<ns>.db`) at ordinary startup and steps forward in order (v5 `image_input_provenance` for image source columns, v6 `all_works_in_history` to unify history visibility, v7 `draw_options_history` for drawing-condition columns `draw_route`, `sketch_requested`, and `composition_requested`, v8 `work_title_history` for the `title` column, v9 `history_search_text` for the versioned search-text index `history_search`, and v10 `remove_legacy_history_fts` to remove the retired FTS tables). On failure the step rolls back and the snapshot remains. A current DB (v10) checks version/checksums, the origin column and retired column's absence, and the v9/v10 search-text layout (absence of legacy FTS) without repeating full data scans.
+Startup takes these paths. A fresh DB creates schema and registry v12 `kotei_history` in one transaction. A DB at v4 or later makes a verified snapshot (`migration-backups/<stem>-pre-v<n>-<ns>.db`) at ordinary startup and steps forward in order (v5 `image_input_provenance` for image source columns, v6 `all_works_in_history` to unify history visibility, v7 `draw_options_history` for drawing-condition columns `draw_route`, `sketch_requested`, and `composition_requested`, v8 `work_title_history` for the `title` column, v9 `history_search_text` for the versioned search-text index `history_search`, v10 `remove_legacy_history_fts` to remove the retired FTS tables, v11 `saved_context_bodies` for the saved context bodies stored by content, and v12 `kotei_history` for the nullable process-words column `kotei_requested`, which rewrites no row). On failure the step rolls back and the snapshot remains. A current DB (v12) checks version/checksums, the origin column and retired column's absence, the drawing-condition, title and process-words columns, and the v9/v10 search-text layout (absence of legacy FTS) without repeating full data scans.
 
 Ordinary startup refuses old two-text databases (v3 or earlier) with a manual-migration reason. Manual migration checks a known v3 fingerprint and registry, then selects text and drops the retired column in one transaction only when the verified snapshot matches the preimage under the writer lock. It compares protected values in every persistent table, history rowids, primary keys, selected text bytes, saved link digests, and quick/foreign-key checks; the v3 registry row is retained and v4 appended. Unknown, partial, future-version, and checksum-mismatched states are refused. Accepted older backups pass through the frozen v3 adapter in a new explicit copy with the original retained before unification. See the [portable persistence contract](../../persistence/README.md).
 
@@ -224,6 +224,7 @@ erDiagram
       string draw_route
       string sketch_requested
       string composition_requested
+      string kotei_requested
       string description_hash
       string render_hash
       string lineage_node_id
@@ -267,7 +268,7 @@ erDiagram
     }
 ```
 
-The diagram shows the main attributes present in `HistoryRow` (`sketch_requested` and `composition_requested` are string columns), `LineageNodeRow`, `LineageEdgeRow`, `OkugakiRow` (the colophon table; the physical table name `okugaki` and ORM class name remain frozen), `HistoryAclRow`, and the versioned search index table `history_search`. The shared-pipeline tables appear in the "Shared pipeline state" diagram above.
+The diagram shows the main attributes present in `HistoryRow` (`sketch_requested`, `composition_requested` and `kotei_requested` are string columns), `LineageNodeRow`, `LineageEdgeRow`, `OkugakiRow` (the colophon table; the physical table name `okugaki` and ORM class name remain frozen), `HistoryAclRow`, and the versioned search index table `history_search`. The shared-pipeline tables appear in the "Shared pipeline state" diagram above.
 
 ## Evidence map
 

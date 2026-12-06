@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- macOS: the library on Mac and iPad follows the Web's Build 1584. The Display and Group by switches show the Web's icons before their words (Thumbnails, List, Timeline, By lineage, By description; the Order switch has none, and VoiceOver does not read the icons). Thumbnail cards name the model without its provider, as in "gemini-2.5-flash-lite" for "Gemini API / gemini-2.5-flash-lite" (a vendor prefix that is part of the model ID, such as "google/", stays). The row's tooltip, the list, the preview and the iPhone list keep the provider.
+
 - macOS: the library on Mac and iPad follows the Web's Build 1583. Thumbnail cards no longer repeat a batch work's line number as a "#12" label above the title (the number stays at the image's top left; other labels such as "[demo]" and "DDL" still show) and no longer show the comment on the work (the preview and the list still show it). The Display, Group by and Order switches are now drawn as the input panel's Drawing switch: a framed track whose chosen button is filled (each button keeps its tooltip).
 
 - macOS: the library on Mac and iPad follows the Web's Build 1579. A description on the time-ordered cards and in the list shows its first line on one line, with a pressable "…" at its end only when the line does not fit or more lines follow (it opens the full text, and the "▴" at its end folds it again; the "Full text" and "Collapse" buttons are gone). The number at a card's top left is now the work's number in its batch instead of its generation, and shows only on works drawn in a batch. From the second generation on, the generation follows "#" on the card and in the list, as in "G2".

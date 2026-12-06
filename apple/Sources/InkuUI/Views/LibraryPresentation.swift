@@ -156,7 +156,8 @@ struct LibraryExpandableTitle: View {
     }
 }
 
-/// Web `modelLines` on a library card: "解釈:" / "描画:" only when the two stages differ (HistoryManager.svelte:364-374).
+/// Web `modelLines` on a library card: the "指示書のモデル:" / "描画:" labels (`historyModelInterpretation`,
+/// `historyModelDrawing`) only when the two stages differ (HistoryManager.svelte `modelLines`).
 @MainActor
 struct LibraryModelLinesView: View {
     @Environment(\.inkuPhoneLayout) private var phone
@@ -404,15 +405,16 @@ struct LibraryGhostSurface: ViewModifier {
 }
 
 /// Web `.library-segments` (Build 1583): the library's three switches drawn as the input panel's 描き方 switch, a
-/// framed track whose chosen button is filled; each button fits its word and keeps its own bubble. No icons.
+/// framed track whose chosen button is filled; each button fits its word and keeps its own bubble. Build 1584 puts
+/// an Inku icon before the word on the Display and Group by buttons (`icon`); the Order buttons have none (nil).
 struct LibrarySegments<Value: Hashable>: View {
-    let options: [(value: Value, title: String, tooltip: String)]
+    let options: [(value: Value, icon: InkuIconName?, title: String, tooltip: String)]
     @Binding var selection: Value
 
     var body: some View {
         InkuSegmentTrack {
             ForEach(Array(options.enumerated()), id: \.offset) { _, option in
-                InkuSegmentButton(title: option.title, selected: selection == option.value, fillsWidth: false) {
+                InkuSegmentButton(title: option.title, selected: selection == option.value, fillsWidth: false, icon: option.icon) {
                     selection = option.value
                 }
                 .inkuTooltip(option.tooltip, placement: .bottom)

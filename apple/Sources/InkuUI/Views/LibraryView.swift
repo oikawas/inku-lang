@@ -569,31 +569,31 @@ struct LibraryView: View {
                 .inkuFont(15, weight: .light).tracking(0.75).fixedSize()
             controlGroup(display.webCopy("historyDisplayFormat", fallback: "表示形式")) {
                 LibrarySegments(options: [
-                    (LibraryLayout.grid, display.webCopy("historyThumbsTab", fallback: "サムネイル"),
+                    (LibraryLayout.grid, .libThumbs, display.webCopy("historyThumbsTab", fallback: "サムネイル"),
                      display.tooltip("作品をサムネイルで並べます", serverKey: "tooltipHistoryThumbsTab")),
-                    (LibraryLayout.list, display.webCopy("historyListTab", fallback: "リスト"),
+                    (LibraryLayout.list, .libList, display.webCopy("historyListTab", fallback: "リスト"),
                      display.tooltip("保存情報を一覧表で見比べます", serverKey: "tooltipHistoryListTab")),
                 ], selection: Binding(get: { library.layout == .list ? .list : .grid }, set: { library.layout = $0 }))
             }
             controlGroup(display.webCopy("historyGrouping", fallback: "まとめ方")) {
                 LibrarySegments(options: [
-                    (LibraryModel.Grouping.timeline, display.webCopy("historyChronologicalMode", fallback: "時系列"),
+                    (LibraryModel.Grouping.timeline, .libChronological, display.webCopy("historyChronologicalMode", fallback: "時系列"),
                      display.tooltip("系譜をまたいで、新しい順に並べます", serverKey: "tooltipHistoryChronological")),
-                    (LibraryModel.Grouping.lineage, display.webCopy("historyLineageMode", fallback: "系譜ごと"),
+                    (LibraryModel.Grouping.lineage, .btnLineageVertical, display.webCopy("historyLineageMode", fallback: "系譜ごと"),
                      display.tooltip(library.layout == .grid ? "2作品以上の系譜を、起点から世代順に並べます。単独作品は時系列で表示できます。" : "同じ系譜の作品をまとめて表示します。",
                                      serverKey: "tooltipHistoryLineageGrouped")),
-                    (LibraryModel.Grouping.description, display.webCopy("historyDescriptionMode", fallback: "記述ごと"),
+                    (LibraryModel.Grouping.description, .tabDescribe, display.webCopy("historyDescriptionMode", fallback: "記述ごと"),
                      display.tooltip("同じ記述の作品を、画の型ごとの列にまとめます（番号と出典の違いは見ません）", serverKey: "tooltipHistoryDescriptionGrouped")),
                 ], selection: Binding(get: { library.grouping }, set: { library.grouping = $0 }))
             }
             if library.grouping == .description {
                 controlGroup(display.webCopy("historyDescriptionOrder", fallback: "並べ方")) {
                     LibrarySegments(options: [
-                        (DescriptionOrder.composition, display.webCopy("historyOrderComposition", fallback: "構図"),
+                        (DescriptionOrder.composition, nil, display.webCopy("historyOrderComposition", fallback: "構図"),
                          display.tooltip("記述の中の作品を、画の型ごとの列に並べます", serverKey: "tooltipHistoryOrderComposition")),
-                        (DescriptionOrder.model, display.webCopy("historyOrderModel", fallback: "モデル"),
+                        (DescriptionOrder.model, nil, display.webCopy("historyOrderModel", fallback: "モデル"),
                          display.tooltip("記述の中の作品を、描画のモデルごとの列に並べます（作品の多いモデルが左）", serverKey: "tooltipHistoryOrderModel")),
-                        (DescriptionOrder.chronological, display.webCopy("historyOrderChronological", fallback: "時系列"),
+                        (DescriptionOrder.chronological, nil, display.webCopy("historyOrderChronological", fallback: "時系列"),
                          display.tooltip("記述の中の作品を、新しい順に列を分けず並べます", serverKey: "tooltipHistoryOrderChronological")),
                     ], selection: Binding(get: { library.descriptionOrder }, set: { library.descriptionOrder = $0 }))
                 }
@@ -1065,7 +1065,8 @@ struct LibraryView: View {
             writingDisabled: writingDisabled,
             mutating: library.mutating,
             hashCopied: library.copiedHash == work.id,
-            modelLines: modelLines.lines(for: work, providers: providers, stageProvider: model.stageDefaultProviderID, language: model.display.preferences.language),
+            modelLines: modelLines.lines(for: work, providers: providers, stageProvider: model.stageDefaultProviderID, language: model.display.preferences.language,
+                                         compactName: .modelShortName),
             strings: LibraryGridCardStrings(title: model.workPresentationTitle(work), display: display,
                                              selected: library.selectedIDs.contains(work.id), copied: library.copiedHash == work.id),
             focus: $focusedWorkID,
@@ -1702,7 +1703,9 @@ private final class LibraryGridMeasurements {
 }
 
 /// Web `modelLines` of each card resolves both references against every connection and the bundled catalog; a
-/// page repeats a few model pairs, so they are worked out once per pair until the connections change.
+/// page repeats a few model pairs, so they are worked out once per pair until the connections change. The Mac and
+/// iPad thumbnail card names the model without its provider (`.modelShortName`, Web Build 1584); the iPhone row
+/// keeps `shortModel`, so the key tells the two apart.
 @MainActor
 private final class LibraryModelLineMemo {
     private var providers: [ProviderSettings] = []
@@ -1711,7 +1714,8 @@ private final class LibraryModelLineMemo {
     private var naming = ModelNaming()
     private var lines: [String: [ModelNaming.Line]] = [:]
 
-    func lines(for work: SavedWork, providers: [ProviderSettings], stageProvider: String, language: String) -> [ModelNaming.Line] {
+    func lines(for work: SavedWork, providers: [ProviderSettings], stageProvider: String, language: String,
+               compactName: ModelNaming.CompactName = .shortModel) -> [ModelNaming.Line] {
         if providers != self.providers || stageProvider != self.stageProvider || language != self.language {
             self.providers = providers
             self.stageProvider = stageProvider
@@ -1719,9 +1723,9 @@ private final class LibraryModelLineMemo {
             naming = ModelNaming(providers: providers, stageProvider: stageProvider, language: language)
             lines.removeAll()
         }
-        let key = (work.stage1Model ?? "") + "\u{0}" + (work.stage2Model ?? "")
+        let key = (compactName == .modelShortName ? "card" : "row") + "\u{0}" + (work.stage1Model ?? "") + "\u{0}" + (work.stage2Model ?? "")
         if let known = lines[key] { return known }
-        let computed = naming.cardLines(stage1: work.stage1Model, stage2: work.stage2Model)
+        let computed = naming.cardLines(stage1: work.stage1Model, stage2: work.stage2Model, compactName: compactName)
         lines[key] = computed
         return computed
     }

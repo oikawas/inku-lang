@@ -48,6 +48,22 @@ func runLibraryReleaseChecks() async throws {
     }
     compared += 2
 
+    // Web Build 1584 `modelLines(it, modelShortName)`: the Mac and iPad thumbnail card names the model without its
+    // provider (a vendor prefix of the API ID stays); the tooltip's full name keeps it, and so do the labels.
+    let cardSame = naming.cardLines(stage1: "gemini:gemini-2.5-flash-lite", stage2: "gemini:gemini-2.5-flash-lite", compactName: .modelShortName)
+    let cardSplit = naming.cardLines(stage1: "anthropic:claude-opus-4-7", stage2: "nvidia:google/gemma-4-31b-it", compactName: .modelShortName)
+    let cardSIWC = naming.cardLines(stage1: "chatgpt:gpt-5.1", stage2: "chatgpt:gpt-5.1", compactName: .modelShortName)
+    guard cardSame.count == 1, cardSame[0].role == nil, cardSame[0].compact == "gemini-2.5-flash-lite",
+          cardSame[0].full == "Gemini API / gemini-2.5-flash-lite",
+          cardSplit.count == 2, cardSplit[0].role == .interpretation, cardSplit[0].compact == "claude-opus-4-7",
+          cardSplit[0].full == "Claude API / claude-opus-4-7",
+          cardSplit[1].role == .drawing, cardSplit[1].compact == "google/gemma-4-31b-it",
+          cardSplit[1].full == "NVIDIA NIM / google/gemma-4-31b-it",
+          cardSIWC.count == 1, cardSIWC[0].compact == "gpt-5.1", cardSIWC[0].full == "SIWC / gpt-5.1" else {
+        throw CheckFailure.message("Library card model lines differ from Web modelLines(it, modelShortName): \(cardSame) / \(cardSplit) / \(cardSIWC)")
+    }
+    compared += 3
+
     // (width, height, card heights, Web historyGridPageSize)
     let paging: [(Double, Double, [Double], Int)] = [
         (1300, 700, [], 24), (1300, 700, [190, 300, 0, .nan], 16), (900, 520, [], 18), (100, 100, [], 1), (0, 500, [], 1),
@@ -60,5 +76,5 @@ func runLibraryReleaseChecks() async throws {
     guard naming.modelShortName("nvidia:google/gemma-4-31b-it") == "google/gemma-4-31b-it" else {
         throw CheckFailure.message("Vendor prefix was lost from the API model ID")
     }
-    print("Library release checks passed: \(compared) comparisons (\(table.count) model references × 3 forms, 2 model-line cases, \(paging.count) page sizes); vendor prefix preserved.")
+    print("Library release checks passed: \(compared) comparisons (\(table.count) model references × 3 forms, 2 model-line cases, 3 card model-line cases, \(paging.count) page sizes); vendor prefix preserved.")
 }

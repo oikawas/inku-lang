@@ -379,23 +379,36 @@ struct InkuSegmentTrack<Content: View>: View {
 /// One button of an `InkuSegmentTrack`: 12pt in the primary colour, radius 5; the chosen one is filled with `bg2`
 /// (the accent with white text on iPhone) and semibold. `fillsWidth` shares the track's width out evenly, as the
 /// 描き方 switch does in its grid cell; otherwise the button fits its word with 8pt either side (Web `padding: 0 8px`).
+/// With an `icon` (the library's switches, Web Build 1584 `<InkuIcon>` in `.library-segments button`), the icon
+/// sits 5pt before the word in the word's colour; only the word turns semibold. The 描き方 switch passes none.
 struct InkuSegmentButton: View {
     let title: String
     let selected: Bool
     var fillsWidth = true
+    var icon: InkuIconName? = nil
     let action: () -> Void
     @Environment(\.inkuPhoneLayout) private var phone
 
     var body: some View {
         let fill: Color = selected ? (phone ? .accentColor : InkuColor.bg2) : .clear
         Button(action: action) {
-            Text(title).inkuFont(12, weight: selected ? .semibold : .regular)
+            label
                 .foregroundStyle(phone && selected ? Color.white : Color.primary)
                 .modifier(InkuSegmentWidth(fillsWidth: fillsWidth)).inkuPhoneMinimumHeight(26)
                 .background(fill, in: RoundedRectangle(cornerRadius: 5))
                 .modifier(InkuSegmentHitArea(whole: !fillsWidth))
                 .inkuPhoneTarget()
         }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// The word alone without an icon, so the 描き方 switch keeps the view it had.
+    @ViewBuilder private var label: some View {
+        let word = Text(title).inkuFont(12, weight: selected ? .semibold : .regular)
+        if let icon {
+            HStack(spacing: 5) { InkuIcon(name: icon); word }
+        } else {
+            word
+        }
     }
 }
 

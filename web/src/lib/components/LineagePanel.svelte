@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { aiMoveOf, chunkMoveText, sharePercent, type AiMoveRecord } from '$lib/features/history/ai-move';
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { hashDigest, hashSchemeLabel } from '$lib/hashIdentity';
 	import { copyText } from '$lib/clipboardText';
 	import { randomId } from '$lib/randomId';
@@ -689,14 +690,14 @@ $effect(() => {
 			<div class="toolbar-group" aria-label={t().lineageViewTools}>
 				<span class="toolbar-label">{t().lineageViewTools}</span>
 				<div class="orientation-toggle" role="group" aria-label={isJapanese ? '系譜の方向' : 'Lineage direction'}>
-					<button type="button" class:active={browsingState.orientation === 'vertical'} aria-pressed={browsingState.orientation === 'vertical'} onclick={() => setLineageOrientation('vertical')}>{isJapanese ? '縦' : 'Vertical'}</button>
-					<button type="button" class:active={browsingState.orientation === 'horizontal'} aria-pressed={browsingState.orientation === 'horizontal'} onclick={() => setLineageOrientation('horizontal')}>{isJapanese ? '横' : 'Horizontal'}</button>
+					<button type="button" class:active={browsingState.orientation === 'vertical'} aria-pressed={browsingState.orientation === 'vertical'} class="has-icon" onclick={() => setLineageOrientation('vertical')}><InkuIcon name="btn-lineage-vertical" />{isJapanese ? '縦' : 'Vertical'}</button>
+					<button type="button" class:active={browsingState.orientation === 'horizontal'} aria-pressed={browsingState.orientation === 'horizontal'} class="has-icon" onclick={() => setLineageOrientation('horizontal')}><InkuIcon name="btn-lineage-horizontal" />{isJapanese ? '横' : 'Horizontal'}</button>
 				</div>
 				{#if browsingState.overviewOpen}
 					<div class="overview-zoom"><button type="button" onclick={() => (browsingState.overviewScale = Math.max(.4, browsingState.overviewScale - .1))}>−</button><span>{Math.round(browsingState.overviewScale * 100)}%</span><button type="button" onclick={() => (browsingState.overviewScale = Math.min(1.4, browsingState.overviewScale + .1))}>＋</button></div>
-					<button type="button" onclick={closeOverview}>{isJapanese ? '全体図を閉じる' : 'Close map'}</button>
+					<button type="button" class="has-icon" onclick={closeOverview}><InkuIcon name="btn-lineage-map" />{isJapanese ? '全体図を閉じる' : 'Close map'}</button>
 				{:else}
-					<button type="button" onclick={openOverview}>{isJapanese ? '全体図' : 'Map'}</button>
+					<button type="button" class="has-icon" onclick={openOverview}><InkuIcon name="btn-lineage-map" />{isJapanese ? '全体図' : 'Map'}</button>
 				{/if}
 			</div>
 
@@ -760,8 +761,8 @@ $effect(() => {
 			</div>
 
 			<div class="toolbar-group lineage-history-tools">
-				<button type="button" disabled={!graph?.focus_node_id} title={t().okugakiTooltip} onclick={() => { selectedOkugakiModel = okugakiModel || visionModel; okugakiOpen = true; }}>{t().okugakiRead}</button>
-				<button type="button" class="detach-btn" onclick={onDetach}>{isJapanese ? '新しい起点にする' : 'Start a new root'}</button>
+				<button type="button" class="has-icon" disabled={!graph?.focus_node_id} title={t().okugakiTooltip} onclick={() => { selectedOkugakiModel = okugakiModel || visionModel; okugakiOpen = true; }}><InkuIcon name="btn-okugaki" />{t().okugakiRead}</button>
+				<button type="button" class="detach-btn has-icon" onclick={onDetach}><InkuIcon name="btn-new-root" />{isJapanese ? '新しい起点にする' : 'Start a new root'}</button>
 			</div>
 		</div>
 	</header>
@@ -878,7 +879,7 @@ $effect(() => {
 									<button class="branch-toggle" type="button" aria-expanded={browsingState.expandedNodeIds.includes(node.id)} onclick={() => toggleBranch(node)}>{browsingState.expandedNodeIds.includes(node.id) ? '▾' : '▸'} {isJapanese ? `子作品 ${groupDigits(childCount)}件` : `${groupDigits(childCount)} children`}</button>
 								{/if}
 								{#if node.history && !browsingState.overviewOpen}
-									<button class="node-details-trigger" type="button" onclick={(event) => openNodeDetails(node, event)}>{isJapanese ? '詳細' : 'Details'}</button>
+									<button class="node-details-trigger has-icon" type="button" onclick={(event) => openNodeDetails(node, event)}><InkuIcon name="btn-card-detail" />{isJapanese ? '詳細' : 'Details'}</button>
 								{/if}
 							</article>
 						{/each}
@@ -996,6 +997,7 @@ $effect(() => {
 	.overview-zoom span { min-width: 42px; color: var(--fg2); font-size: var(--ui-font-size-12); text-align: center; }
 	header button, .branch-toggle { border: 1px solid var(--border2); background: var(--panel); color: var(--fg); border-radius: var(--btn-sm-radius); padding: var(--btn-sm-padding); font-family: inherit; font-size: var(--btn-sm-font-size); cursor: pointer; }
 	/* Dimensions follow the header button tokens; only color is overridden here. */
+	.has-icon { display: inline-flex; align-items: center; gap: 5px; }
 	.detach-btn { background: var(--ddl-btn-bg); border-color: var(--ddl-btn-border); color: var(--ddl-btn-fg); font-weight: 600; box-shadow: var(--ddl-btn-shadow); white-space: nowrap; }
 	.detach-btn:hover { background: var(--ddl-btn-bg-hover); border-color: var(--ddl-btn-border-hover); color: var(--ddl-btn-fg-hover); }
 	.bulk-trash { min-width: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }

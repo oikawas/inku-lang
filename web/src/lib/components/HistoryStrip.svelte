@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import HistoryThumbnail from '$lib/components/HistoryThumbnail.svelte';
 	import LibraryPageInput from '$lib/components/LibraryPageInput.svelte';
 	import CanvasWorkSearch from '$lib/features/canvas/CanvasWorkSearch.svelte';
@@ -231,7 +232,7 @@
 		<div class="history-head">
 			<div class="history-head-left">
 				<button class="history-title-btn" onclick={onOpenManager} disabled={interactionLocked}>
-					{t().historyTitle} <span class="history-count">({groupDigits(historyTotal)})</span> ▸
+					<InkuIcon name="btn-history" /><span>{t().historyTitle} <span class="history-count">({groupDigits(historyTotal)})</span> ▸</span>
 				</button>
 				{#if !historyCollapsed}
 					<div class="history-filter-group" role="group" aria-label={t().historyFilterLabel}>
@@ -241,20 +242,20 @@
 							class:ghost-active={historyStarredOnly}
 							aria-pressed={historyStarredOnly}
 							onclick={() => onSetStarredOnly(!historyStarredOnly)}
-						><span class="history-filter-check" class:visible={historyStarredOnly} aria-hidden="true">✓</span>{t().historyStarredOnly}</button>
+						><InkuIcon name={historyStarredOnly ? 'btn-star-filled' : 'btn-star'} />{t().historyStarredOnly}</button>
 						<button
 							class="ghost-btn history-filter-btn"
 							class:ghost-active={historyForRevisionOnly}
 							aria-pressed={historyForRevisionOnly}
 							onclick={() => onSetForRevisionOnly(!historyForRevisionOnly)}
-						><span class="history-filter-check" class:visible={historyForRevisionOnly} aria-hidden="true">✓</span>{t().historyForRevisionOnly}</button>
+						><InkuIcon name="btn-refine" />{t().historyForRevisionOnly}</button>
 						{#if !singleUserMode}
 							<button
 								class="ghost-btn history-filter-btn"
 								class:ghost-active={historyForShareOnly}
 								aria-pressed={historyForShareOnly}
 								onclick={() => onSetForShareOnly(!historyForShareOnly)}
-							><span class="history-filter-check" class:visible={historyForShareOnly} aria-hidden="true">✓</span>{t().historyForShareOnly}</button>
+							><InkuIcon name="btn-share" />{t().historyForShareOnly}</button>
 						{/if}
 					</div>
 					<CanvasWorkSearch bind:value={search} busy={searchBusy} failed={searchFailed} {onSearch} />
@@ -398,6 +399,9 @@
 		font-weight: 500;
 		cursor: pointer;
 		font-family: inherit;
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
 		padding: 5px 12px;
 		box-shadow: 0 1px 3px rgba(0,0,0,0.06);
 		transition: background 0.12s, border-color 0.12s, color 0.12s, box-shadow 0.12s;
@@ -459,7 +463,7 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		gap: 2px;
+		gap: 5px;
 		min-width: 76px;
 		height: 28px;
 		padding: 4px 3px;
@@ -481,21 +485,6 @@
 	.history-filter-btn:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
-	}
-	.history-filter-check {
-		display: inline-grid;
-		inline-size: 1em;
-		place-items: center;
-		line-height: 1;
-		font-weight: 700;
-		visibility: hidden;
-	}
-	.history-filter-check.visible { visibility: visible; }
-	/* As wide as the check, so the label sits in the button's centre. */
-	.history-filter-btn::after {
-		content: '';
-		flex: none;
-		inline-size: 1em;
 	}
 	.history-collapse-btn {
 		width: 28px;

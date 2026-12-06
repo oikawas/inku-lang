@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Web: eleven more icons (Refine, History, Star, filled Star, Share, Vertical, Horizontal, Map, Okugaki, Start a new root, Details) from the icon design data extra-icons-v1, and the Draw button's icon takes the filled arrow and star of describe-tab-v4. They sit at the left of the words in the Refine menu, the History button, the lineage tab's buttons and the lineage cards' Details button. The History strip's Starred, For revision and For sharing filters drop the check mark: the shape of the star shows whether it is on (filled when on, outline when off), and the other two keep one shape while the background and aria-pressed show their state. The round star button at the canvas's lower left draws the same star instead of the text character, at 16px in the centre of the circle.
+
 - macOS: closing the lineage "Details" sheet leaves the focus nowhere (no blue ring on the checkbox); the library card focus follows the work rather than its position on the page (turning the page no longer rings the card in the same position); and a character typed into a page number field before the number is touched replaces it (typing 2 over 1 no longer gives 21).
 
 - macOS: on Mac and iPad, the progress of a drawing moves from the "Details" popover to the main button row of the left panel and stays open, as on the Web and iPhone: model, finished steps, current step, elapsed time, stop and the batch summary (single drawing, image-folder batch and description batch).

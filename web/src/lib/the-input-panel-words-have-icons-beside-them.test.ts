@@ -23,11 +23,13 @@ const NAMES = [
 	// the labels
 	'label-steps', 'label-flow', 'label-comp-form', 'label-main-law', 'label-laws', 'label-color-scheme', 'label-reason', 'label-things', 'label-ddl',
 	// the buttons
-	'btn-new', 'btn-change', 'btn-paint', 'btn-change-comp', 'btn-change-layout', 'btn-ddl-new', 'btn-ddl-editor', 'btn-discard', 'btn-replay-ddl'
+	'btn-new', 'btn-change', 'btn-paint', 'btn-change-comp', 'btn-change-layout', 'btn-ddl-new', 'btn-ddl-editor', 'btn-discard', 'btn-replay-ddl',
+	// canvas, history strip and lineage tab (extra-icons-v1)
+	'btn-refine', 'btn-history', 'btn-star', 'btn-star-filled', 'btn-share', 'btn-lineage-vertical', 'btn-lineage-horizontal', 'btn-lineage-map', 'btn-okugaki', 'btn-new-root', 'btn-card-detail'
 ];
 
 test('the shape table has every name, once, with a shape inside', () => {
-	assert.equal(NAMES.length, 32);
+	assert.equal(NAMES.length, 43);
 	assert.deepEqual(Object.keys(INKU_ICON_SHAPES).sort(), [...NAMES].sort());
 	for (const [name, inner] of Object.entries(INKU_ICON_SHAPES)) assert.match(inner, /^<(?:path|rect|circle|line|polyline|ellipse|polygon) /, `${name} has no shape`);
 });
@@ -69,7 +71,19 @@ const PLACES: [string, RegExp][] = [
 	['./components/DdlViewer.svelte', /<InkuIcon name="btn-ddl-editor" \/>\{t\(\)\.ddlEditButton\}/],
 	['./components/DdlViewer.svelte', /<InkuIcon name="btn-discard" \/>\{t\(\)\.ddlDiscardEdits\}/],
 	['./components/DdlViewer.svelte', /<InkuIcon name="btn-replay-ddl" \/>\{t\(\)\.replayFromDdlButton\}/],
-	['../routes/+page.svelte', /<InkuIcon name="btn-ddl-new" \/>\{t\(\)\.ddlNewButton\}/]
+	['../routes/+page.svelte', /<InkuIcon name="btn-ddl-new" \/>\{t\(\)\.ddlNewButton\}/],
+	['./components/WorkActionMenu.svelte', /<InkuIcon name="btn-refine" \/><span>\{t\(\)\.workActionRefine\}<\/span>/],
+	['./components/HistoryStrip.svelte', /<InkuIcon name="btn-history" \/><span>\{t\(\)\.historyTitle\} /],
+	['./components/HistoryStrip.svelte', /<InkuIcon name=\{historyStarredOnly \? 'btn-star-filled' : 'btn-star'\} \/>\{t\(\)\.historyStarredOnly\}/],
+	['./components/HistoryStrip.svelte', /<InkuIcon name="btn-refine" \/>\{t\(\)\.historyForRevisionOnly\}/],
+	['./components/HistoryStrip.svelte', /<InkuIcon name="btn-share" \/>\{t\(\)\.historyForShareOnly\}/],
+	['./components/LineagePanel.svelte', /<InkuIcon name="btn-lineage-vertical" \/>\{isJapanese \? '縦' : 'Vertical'\}/],
+	['./components/LineagePanel.svelte', /<InkuIcon name="btn-lineage-horizontal" \/>\{isJapanese \? '横' : 'Horizontal'\}/],
+	['./components/LineagePanel.svelte', /<InkuIcon name="btn-lineage-map" \/>\{isJapanese \? '全体図を閉じる' : 'Close map'\}/],
+	['./components/LineagePanel.svelte', /<InkuIcon name="btn-lineage-map" \/>\{isJapanese \? '全体図' : 'Map'\}/],
+	['./components/LineagePanel.svelte', /<InkuIcon name="btn-okugaki" \/>\{t\(\)\.okugakiRead\}/],
+	['./components/LineagePanel.svelte', /<InkuIcon name="btn-new-root" \/>\{isJapanese \? '新しい起点にする' : 'Start a new root'\}/],
+	['./components/LineagePanel.svelte', /<InkuIcon name="btn-card-detail" \/>\{isJapanese \? '詳細' : 'Details'\}/]
 ];
 
 test('every named place has its icon in front of its word', () => {
@@ -94,4 +108,21 @@ test('the replay button no longer begins with the arrow that the icon replaces',
 	assert.doesNotMatch(en.replayFromDdlButton, /↺/);
 	assert.equal(ja.replayFromDdlButton, '指示書から描画');
 	assert.equal(en.replayFromDdlButton, 'draw from instructions');
+});
+
+test('the history filters show their state by shape and background, not by a check mark', () => {
+	const strip = read('./components/HistoryStrip.svelte');
+	assert.doesNotMatch(strip, /history-filter-check|✓/);
+	assert.equal((strip.match(/aria-pressed=\{history(?:StarredOnly|ForRevisionOnly|ForShareOnly)\}/g) ?? []).length, 3);
+	assert.equal((strip.match(/class:ghost-active=/g) ?? []).length, 3);
+});
+
+test('the round star button draws the star icon (outline off, filled on) and keeps its names', () => {
+	const canvas = read('./features/canvas/CanvasArtworkWorkspace.svelte');
+	const start = canvas.indexOf('canvas-icon-btn canvas-star-btn');
+	const button = canvas.slice(start, canvas.indexOf('</button>', start));
+	assert.match(button, /<InkuIcon name=\{statusHistoryItem\?\.starred \? 'btn-star-filled' : 'btn-star'\} \/>/);
+	assert.doesNotMatch(button, /★/);
+	assert.match(button, /aria-pressed=\{!!statusHistoryItem\?\.starred\}/);
+	assert.match(button, /aria-label=\{statusHistoryItem\?\.starred \? t\(\)\.starOn : t\(\)\.starOff\}/);
 });

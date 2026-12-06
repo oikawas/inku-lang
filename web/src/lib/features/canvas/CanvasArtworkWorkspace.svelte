@@ -9,6 +9,7 @@
 	import type { ThingFrame } from '$lib/features/composition-record/things';
 	import type { CanvasStatusHistoryItem } from './view-types';
 	import Tooltip from '$lib/components/Tooltip.svelte';
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import CaptionText from '$lib/components/CaptionText.svelte';
 	import SavedWorkExportMenu, { type SavedWorkExportMenuProps } from '$lib/components/SavedWorkExportMenu.svelte';
 	import type { CaptionPosition, CaptionWritingMode } from '$lib/captionWritingMode';
@@ -304,7 +305,7 @@
 								event.stopPropagation();
 								onToggleStar(statusHistoryItem, event);
 							}}
-						>★</button>
+						><InkuIcon name={statusHistoryItem?.starred ? 'btn-star-filled' : 'btn-star'} /></button>
 					</Tooltip>
 					<Tooltip placement="top-right" text={statusHistoryItem?.for_revision ? t().forRevisionOn : t().forRevisionOff}>
 						<button

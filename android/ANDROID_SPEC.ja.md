@@ -1,5 +1,17 @@
 # inku Android 実装メモ
 
+## 2026-12-06 工程の語・Room 20（相の筆 P9b）
+
+Web・Server の P9a（Build 1585）に揃え、言葉で描くの書き手に工程の 3 語（削り跡・塗り残し・重ね描き）を使わせる切り替え `kotei` を出した。
+
+- 設定「描くときのデフォルト」の「記述」と「記述バッチ」に「工程の語」のスイッチ（`drawKoteiSwitch`）を置く。並びは構図・法則・配色の次で、画像と画像フォルダには出さない。既定はオフで、`draw_defaults` の各タブに `kotei` として保存する。この鍵の無い保存済みの既定はオフとして読む。制作画面の入力の欄には出さない。
+- 送り方（`PaintRequest.kotei`）：親の無い新しい記述の作品は記述の既定を、バッチは記述バッチの既定（始めた時の値）を送る。開いた作品からの描き直しと構図と法則の変更は送らず、`AndroidWorkPipeline` が親の `kotei_requested` を引き継ぐ（Server の `prepare` と同じ。記録の無い親ならオフ）。言葉で描く時だけ、`SharedPipelineConfigBuilder` が manifest に `kotei: true` を入れ、実行の `host_options` に `kotei: "on"` を入れる。オフの実行の設定と host の文脈は今までと同じ。
+- 記録：core の保存行が効いた値を `kotei_requested` に書く（言葉で描くでオンの時だけ `1`、ほかの記述の作品は `0`、画像と DDL の直書きは無し）。`AndroidWorkPipeline` は名前で読み、写しの描き直しは元の作品の値を写し、`InkuRepository` が保存する。
+- Room 20（`MIGRATION_19_20`）は null 可の INTEGER 列 `history_items.kotei_requested` を足す（Room 16 の描き方の列と同じ形）。既存の行は NULL のままで、後から埋めない（`SavedWorkContextMigration` は変えない）。新しい build が開いた DB を古い build は開けない。契約の `hosts.android` は `20.json` を読み、`kotei_requested` を対応付ける。
+- 作品パック：記録の無い作品は `kotei_requested` を書かない（Server と同じ）ので、既存の作品のパックのバイトは変わらない。取り込みは値をそのまま保存する。
+- 作品の画面：Android の生成情報には描き方の記録の一覧が無いので、工程の語の記録も出さない（記録は DB と作品パックに残る）。
+- 確かめ：`KoteiRequestedMigrationTest`（Room 19 から 20、値を保ち `20.json` と同じ表になる）、`PipelineManifestCoreTest`（オンかつ言葉で描く時だけ鍵が付く）、`DrawDefaultsTest`、`WorkPackTest`。
+
 ## 2026-12-01 pipeline の画面と次の動作
 
 pipeline の段、稼働・取消・再開、停止理由、承認案、通らなかった穴と写生は core の `view`、送信・commit・描画・待機と必要な画像は `next`、前の画の無効化は `render_invalidated` を使う。復元時は保存 snapshot と Android の事実を `pipeline_view` に渡す。通信・Room・描画中の表示・画像の保管と画像が無い時の取消は Android が行う。SVG 上限越えの扱いは従来どおり。

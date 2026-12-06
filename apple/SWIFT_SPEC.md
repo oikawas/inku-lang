@@ -1,5 +1,17 @@
 # inku Swift Implementation Specification
 
+## 2026-12-06 Process words and DB v18 (aspect tool P9b)
+
+Following the Web and Server's P9a (Build 1585), macOS and iPhone gain `kotei`, the switch that gives the writer in words the three process words (scraped, reserved, restated).
+
+- Settings, Drawing defaults: "Process words" (`drawDefaultsKotei`) for Description and Description batch, an off/on choice on Mac and iPad and a switch on iPhone, after Composition, laws and colors. Not for Image or Image folder (`DrawDefaultsSettingsView.optionKeys`). Off by default. Not on the input panel nor on the displayed work's strip (`DrawOptionPresentation.inputOrder`).
+- What is sent: a new work without a parent sends the tab's current choice (its default; opening a work leaves it, as core `options_for_recorded` does). A description edit, a refinement (composition and laws, model comparison) and a child drawn from an opened work take the parent's `kotei_requested` ("1" on, otherwise off). A batch takes the tab's value at its start; the iPhone's description takes the describe default. `Bootstrap.request` puts `kotei: true` in the manifest only when on (off is the configuration as before). The demo sends off.
+- Record: the host passes `host_options.kotei` (`on` only when on) to the core's saved row, and core `saved_row` writes the value that took effect to `kotei_requested` ("1" only for read and draw with it on, "0" for other works from a description, none for a picture or a direct DDL). `SavedRowFacts` reads it by name.
+- DB v18 (`migration-v18.sql`) adds the nullable TEXT column `history.kotei_requested` (the shape of the v8 draw options). Existing rows stay NULL and nothing is filled in (`SavedContextUpgrade` is unchanged). Identifier `swift-v18-kotei-requested`. A database opened by the new build cannot be opened by an older one. The contract's `hosts.swift` names version 18, `swift-schema-v18.json` and the `text_boolean_1_0` mapping.
+- Work packs: a work without the record does not write `kotei_requested` (as the Server does), so packs of existing works keep their bytes. Import keeps the value as it is.
+- Generation information: "Process words" (hint `provenanceHintKotei`) follows Compose fallback under Interpretation, except for a picture. A work without the record shows `N/A`. `ui-reference.json` is not regenerated; only the two keys `drawDefaultsKotei` and `provenanceHintKotei` were added.
+- Checks: `DrawOptionsTests` (the work-record check is back; opening keeps the default), `KoteiRequestedTests` (v17 to v18, the pack round trip and omission), `InkuAppCheck --read-and-draw-only` (default on, the record, opening, a child's inheritance).
+
 ## 2026-12-06 Library card labels and comments, switches shaped as the Drawing switch (Web Build 1583)
 
 The library on Mac and iPad follows the Web's Build 1583 (product `5657c3044`, change `acce4b108`). The iPhone views (no label or comment on a card; the switches are Pickers in the header menu) are unchanged.
@@ -1420,7 +1432,7 @@ Restoring a saved execution is read-only and never automatically repeats an inte
 
 ### Storage, reading, and saved Score replay
 
-Storage semantics follow the [portable persistence contract](../persistence/README.md), [contract.json](../persistence/contract.json), and [logical projection v2](../persistence/reference/logical-projection-v2.sql). Swift has an independent physical schema, currently v17, built from the [bundled v1 SQL](Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql) and successive migrations; see also the [schema export](../persistence/reference/swift-schema-v17.json) and [record mapping](Packages/InkuPersistence/Sources/InkuPersistence/Records.swift). Its physical schema version is not interchangeable with the portable contract or other hosts' schema versions.
+Storage semantics follow the [portable persistence contract](../persistence/README.md), [contract.json](../persistence/contract.json), and [logical projection v2](../persistence/reference/logical-projection-v2.sql). Swift has an independent physical schema, currently v18, built from the [bundled v1 SQL](Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql) and successive migrations; see also the [schema export](../persistence/reference/swift-schema-v18.json) and [record mapping](Packages/InkuPersistence/Sources/InkuPersistence/Records.swift). Its physical schema version is not interchangeable with the portable contract or other hosts' schema versions.
 
 `ddl` is the only instruction body used for saving, display, editing, and replay. Optional `ddl_source_origin` records adoption of a legacy body; it is neither a second body nor authoring authority. NULL versus empty strings, unknown states/fallbacks and JSON fields, and original whitespace and line endings are preserved. When `source_text` is NULL, readers can display `input` without changing the stored value. Seeds are decimal TEXT; `at` is Unix epoch milliseconds.
 

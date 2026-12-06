@@ -1,5 +1,17 @@
 # inku Android Implementation Notes
 
+## 2026-12-06 Process words and Room 20 (aspect tool P9b)
+
+Following the Web and Server's P9a (Build 1585), Android gains `kotei`, the switch that gives the writer in words the three process words (scraped, reserved, restated).
+
+- Settings, Drawing defaults: a "Process words" switch (`drawKoteiSwitch`) for Description and Text batch, after Composition, laws, colors; not for Image or Image folder. Off by default, saved as `kotei` in each tab of `draw_defaults`; a saved default without the key reads off. Not on the studio's input panel.
+- What is sent (`PaintRequest.kotei`): a new description work without a parent sends the Description default and a batch the Text batch default (as it was when the batch started). A redraw from an opened work and a composition-form change send nothing, and `AndroidWorkPipeline` takes the parent's `kotei_requested`, as the Server's `prepare` does (off for a parent without the record). Only with read and draw does `SharedPipelineConfigBuilder` put `kotei: true` in the manifest and the run's `host_options` get `kotei: "on"`; an off run keeps its configuration and host context as before.
+- Record: the core's saved row writes the value that took effect to `kotei_requested` ("1" only for read and draw with it on, "0" for other works from a description, none for a picture or a direct DDL). `AndroidWorkPipeline` reads it by name, a replay copies its source's, and `InkuRepository` saves it.
+- Room 20 (`MIGRATION_19_20`) adds the nullable INTEGER column `history_items.kotei_requested` (the shape of Room 16's draw options). Existing rows stay NULL and nothing is filled in (`SavedWorkContextMigration` is unchanged). A database opened by the new build cannot be opened by an older one. The contract's `hosts.android` reads `20.json` and maps `kotei_requested`.
+- Work packs: a work without the record does not write `kotei_requested` (as the Server does), so packs of existing works keep their bytes. Import saves the value as it is.
+- Work screen: Android's generation information has no list of draw-option records, so the process words are not shown there either (the record stays in the database and in work packs).
+- Checks: `KoteiRequestedMigrationTest` (Room 19 to 20 keeps every value and matches `20.json`), `PipelineManifestCoreTest` (the key only when on with read and draw), `DrawDefaultsTest`, `WorkPackTest`.
+
 ## 2026-12-01 Pipeline views and next actions
 
 The core `view` decides pipeline stage, running and cancellation, resume, failure reason, proposal, incomplete holes and sketch. `next` decides sends, commits, rendering, waits and required images; `render_invalidated` decides whether the previous drawing remains valid. Restoration sends the saved snapshot and Android's facts to `pipeline_view`. Android owns transport, Room, the drawing-in-progress display, image storage and cancellation when an image is missing. SVG limit refusal handling stays as before.

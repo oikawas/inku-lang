@@ -282,6 +282,11 @@ pub struct DescriptionDdlConfig {
     /// the run has the color stage. A host sets it to draw with them.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub colors: bool,
+    /// The kotei reader (2026-12-06): the writer's rule 9 names three words
+    /// of the aspect tool and a section says what they mean. A host sets it
+    /// only when the author chose it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub kotei: bool,
 }
 
 /// The image a work is written from: the image the host sends, by

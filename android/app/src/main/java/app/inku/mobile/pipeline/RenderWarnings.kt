@@ -6,8 +6,9 @@ import org.json.JSONObject
 
 /**
  * Something the render core drew around without stopping, from the drawing's
- * `render_warnings`: today a color table value that is not `#rrggbb`, drawn in
- * its default. Kinds and names only; the core never records the values.
+ * `render_warnings`: a color table value that is not `#rrggbb`, drawn in its
+ * default, or one of the making processes' seven `process_…` kinds. Kinds and
+ * names only; the core never records the values.
  */
 data class RenderWarning(val kind: String, val name: String?) {
     companion object {

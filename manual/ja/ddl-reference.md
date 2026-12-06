@@ -1112,7 +1112,7 @@ place one red circle radius 0.1 at horizontal 0.5, vertical 0.5.
 | 塗り残し | `reserved` | その物は描かず、物の形の中では、ほかの文の痕が欠けて地が見える。閉じた形・点・三日月の弧にだけ付けられる。線・弧・自由線では `unsupported_process` で語だけを外す。 | `中心に、塗り残しの楕円を1個置く。` / `Place one reserved ellipse at the center.` |
 | 重ね描き | `restated` | 同じ物を三度、少しずつずらして薄く描き重ねる。物の型の箱を除く、どの痕にも付けられる。 | `中心に、重ね描きの赤の円を1個置く。` / `Place one restated red circle at the center.` |
 
-物の型の箱とマクロには付けられない。呼び出しの側の語は結びつかない語として外れる。1つの文に2語以上を書くと、`conflicting_surface_processes` で書かれた語を全て外す。この3語は、色・画材・さばきなどほかの語と併用できる。
+物の型の箱とマクロには付けられない。呼び出しの側の語は結びつかない語として外れる。1つの文に2語以上を書くと、`conflicting_surface_processes` で書かれた語を全て外す。この3語は、色・画材・さばきなどほかの語と併用できる。二本の弧で閉じた塗りを作る対の弧に書いた語は、描く時に外れ、その対は語の無い時と同じに描かれる。
 
 ### 4.18. あいだ — relations
 

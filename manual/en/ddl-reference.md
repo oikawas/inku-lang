@@ -1103,7 +1103,7 @@ These words say how a mark's making shows. One sentence takes at most one of the
 | 塗り残し | `reserved` | Does not draw the thing; inside its shape the marks of other statements are left out and the ground shows. Accepted only on a closed form, a point or a crescent arc. On a line, an arc or a free line, `unsupported_process` omits only the word. | `中心に、塗り残しの楕円を1個置く。` / `Place one reserved ellipse at the center.` |
 | 重ね描き | `restated` | Draws the same thing three times, thinly, each shifted a little. Accepted on any mark except the box of an object type. | `中心に、重ね描きの赤の円を1個置く。` / `Place one restated red circle at the center.` |
 
-None of the three goes on the box of an object type or on a macro; the caller's word is turned away as unbound. Two or more of them in one sentence are all omitted with `conflicting_surface_processes`. They combine with the words of color, tool, handling and the like.
+None of the three goes on the box of an object type or on a macro; the caller's word is turned away as unbound. Two or more of them in one sentence are all omitted with `conflicting_surface_processes`. They combine with the words of color, tool, handling and the like. On an arc of a pair whose two arcs close a fill, the word is dropped when drawing, and the pair is drawn as without it.
 
 ### 4.18. Relations — あいだ
 

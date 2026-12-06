@@ -125,6 +125,7 @@ enum DrawOptionsCore {
         record["draw_route"] = work.drawRoute
         record["sketch_requested"] = work.sketchRequested
         record["composition_requested"] = work.compositionRequested
+        record["kotei_requested"] = work.koteiRequested
         record["catalog_mode"] = work.catalogMode
         record["render_color_catalog_id"] = work.renderColorCatalogID
         record["catalog_id"] = work.catalogID

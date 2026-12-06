@@ -148,6 +148,8 @@ public final class AppModel {
     public var descriptionCanReview: Bool {
         drawingAvailability[nextDrawingModelReference]?.vision ?? false
     }
+    /// A parent's process-words record carried to its child (Server `pipeline_product.py`): "1" on, else off.
+    static func koteiRecorded(_ work: SavedWork?) -> Bool { work?.koteiRequested == "1" }
     private func applyDescriptionRoute(_ request: inout GenerationRequest, settings: HostSettings) {
         guard case .description = request.authoring, drawRoute == "read_and_draw" else { return }
         request.drawRoute = "read_and_draw"
@@ -1274,6 +1276,10 @@ public final class AppModel {
         let parent = parentWorkID == selectedWorkID ? selectedWork : nil
         let route = mode == "description" ? drawRoute : "stages"
         let review = route == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(nextGenerationHostSettings.models.stage1Model, purpose: "vision", settings: nextGenerationHostSettings, facts: routingFacts)
+        // The process words (P9, 2026-12-06): a new work takes the tab's choice (its default; opening a work keeps
+        // it), a child its parent's record, as the Server carries a parent's to a request that leaves them out.
+        let kotei = mode == "description" && (parentWorkID == nil ? currentDrawOptions.kotei == "on"
+            : Self.koteiRecorded(parent ?? works.first { $0.id == parentWorkID }))
         var request = try bootstrap.request(inputMode: mode, source: source ?? ddlText,
             description: description ?? descriptionText,
             language: instructionLanguage(for: mode == "ddl" ? source ?? ddlText : description ?? descriptionText), catalogID: catalogID,
@@ -1285,7 +1291,7 @@ public final class AppModel {
             parentCatalogID: parent?.renderColorCatalogID ?? parent?.catalogID,
             parentColorMap: parent?.renderColorMap.map { Data($0.utf8) },
             parentRenderOptions: parent == nil ? nil : selectedContext?.renderOptions,
-            parentClipPolicy: parent == nil ? nil : selectedContext?.clipPolicy)
+            parentClipPolicy: parent == nil ? nil : selectedContext?.clipPolicy, kotei: kotei)
         if mode == "description" { applyDescriptionRoute(&request, settings: nextGenerationHostSettings) }
         request.recordsDrawOptions = mode == "description" && parentWorkID == nil && derivationKind == "new" ? true : nil
         request.autoTitle = request.recordsDrawOptions == true && display.preferences.autoTitle
@@ -1376,6 +1382,8 @@ public final class AppModel {
         let requestedLanguage = language, uiLanguage = display.preferences.language
         let chosenCatalog = catalogID, selectedCanvas = canvasID, mode = catalogMode, seed = seedText
         let useWild = wild, route = drawRoute, composition = descriptionComposition
+        // The batch tab's process words, fixed for the whole batch (Web `drawChoices.batch_text.kotei`).
+        let kotei = currentDrawOptions.kotei == "on"
         let review = SettingsModel.isRegisteredModelAvailable(capturedSettings.models.stage1Model, purpose: "vision", settings: capturedSettings, facts: routingFacts)
         let captureIO = developerModeEnabled && display.preferences.captureProviderIO == true
         let autoTitleSetting = display.preferences.autoTitle
@@ -1405,7 +1413,8 @@ public final class AppModel {
                         language: key.language, catalogID: chosenCatalog, canvasID: selectedCanvas, seed: actualSeed,
                         wild: useWild, settings: capturedSettings, catalogMode: mode,
                         sketch: sketchMode == "on" ? .on : .off, batchInvariant: invariant,
-                        batchSelectedCatalog: mode == "random" ? selected : nil, route: route, readsImages: route == "read_and_draw" && review)
+                        batchSelectedCatalog: mode == "random" ? selected : nil, route: route, readsImages: route == "read_and_draw" && review,
+                        kotei: kotei)
                     if route == "read_and_draw" {
                         request.drawRoute = route; request.descriptionComposition = composition; request.descriptionReview = review
                     }
@@ -1699,7 +1708,8 @@ public final class AppModel {
             savedConfiguration: saved.configuration, compositionSeed: kind == "layout_change" ? fresh : nil,
             route: route, readsImages: review, parentCompositionSeed: work.compositionSeed,
             parentCatalogID: work.renderColorCatalogID ?? work.catalogID, parentColorMap: work.renderColorMap.map { Data($0.utf8) },
-            parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy)
+            parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy,
+            kotei: reading && Self.koteiRecorded(work))
         if kind == "model_comparison" {
             request.recordsDrawOptions = true
             request.drawRoute = work.drawRoute ?? saved.drawRoute ?? "stages"
@@ -1794,7 +1804,8 @@ public final class AppModel {
             derivationKind: mode == .description ? "description_edit" : "sketch_grain_change", catalogMode: chosen.catalog.mode,
             sketch: sketch, savedConfiguration: saved.configuration, route: chosen.route, readsImages: review,
             parentCompositionSeed: work.compositionSeed, parentCatalogID: work.renderColorCatalogID ?? work.catalogID,
-            parentColorMap: work.renderColorMap.map { Data($0.utf8) }, parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy)
+            parentColorMap: work.renderColorMap.map { Data($0.utf8) }, parentRenderOptions: saved.renderOptions, parentClipPolicy: saved.clipPolicy,
+            kotei: Self.koteiRecorded(work))
         request.derivationMetadata = ExactJSON.object(mode == .description
             ? metadata.merging(["edited_from_history_id": .string(work.id)]) { _, edited in edited }
             : ["edited_from_history_id": .string(work.id), "from_sketch_state": work.sketchState.map(ExactJSON.string) ?? .null,
@@ -2968,7 +2979,8 @@ public final class AppModel {
             language: instructionLanguage(for: text), catalogID: options.catalog.id, canvasID: options.canvasAspect,
             seed: "", wild: options.wild == "on", settings: requestSettings, parentWorkID: nil,
             derivationKind: "new", catalogMode: options.catalog.mode, sketch: options.sketch == "on" ? .on : .off,
-            route: options.route, readsImages: options.route == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: requestSettings, facts: routingFacts))
+            route: options.route, readsImages: options.route == "read_and_draw" && SettingsModel.isRegisteredModelAvailable(reference, purpose: "vision", settings: requestSettings, facts: routingFacts),
+            kotei: options.kotei == "on")
         if options.route == "read_and_draw" {
             request.drawRoute = "read_and_draw"
             request.descriptionComposition = options.composition == "on"

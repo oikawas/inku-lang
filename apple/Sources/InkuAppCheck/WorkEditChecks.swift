@@ -158,7 +158,7 @@ func runWorkEditChecks(nativeFixtureURL: URL? = nil) async throws {
     guard await edit.draw(app: reopened), let edited = edit.result, edited.id != parent.id,
           edited.effectiveSourceText == "a blue square in the same open field", edited.sketchState == "supplemented",
           edited.stage1Model == "check:pinned-drawing", edited.stage2Model == "check:pinned-drawing",
-          edited.drawRoute == "stages", edited.sketchRequested == "1", edited.compositionRequested == "1", edited.catalogMode == nil,
+          edited.drawRoute == "stages", edited.sketchRequested == "1", edited.compositionRequested == "1", edited.koteiRequested == "0", edited.catalogMode == nil,
           try await database.edge(childNodeID: edited.lineageNodeID!)?.derivationKind == "description_edit",
           try await database.edge(childNodeID: edited.lineageNodeID!)?.parentNodeID == parent.lineageNodeID,
           try await database.work(id: parent.id) == parent else {
@@ -336,7 +336,9 @@ private actor WorkEditProvider: ProviderTransport {
         await edit.initialize(app: app)
         edit.draftText = "紫の にほへる妹 人妻ゆゑに 野守は見ずや"
         guard await edit.draw(app: app), let child = edit.result, child.id != parent.id,
-              child.drawRoute == "read_and_draw", child.compositionRequested == (composed ? "1" : "0") else {
+              child.drawRoute == "read_and_draw", child.compositionRequested == (composed ? "1" : "0"),
+              // The process words are off by default; the child carries its parent's record (P9).
+              parent.koteiRequested == "0", child.koteiRequested == "0" else {
             throw CheckFailure.message("Read-and-draw edit child did not record its route: \(edit.errorText ?? app.errorText ?? app.status)")
         }
     }

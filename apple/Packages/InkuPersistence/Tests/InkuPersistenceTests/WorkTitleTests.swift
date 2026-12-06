@@ -40,7 +40,7 @@ final class WorkTitleTests: XCTestCase {
              try Int.fetchOne(db, sql: "SELECT count(*) FROM history WHERE title IS NULL"),
              try String.fetchAll(db, sql: "SELECT identifier FROM schema_migrations WHERE identifier = 'swift-v17-work-title'"))
         }
-        XCTAssertEqual(after.0, 17)
+        XCTAssertEqual(after.0, InkuDatabase.currentSchemaVersion)
         XCTAssertEqual(after.1, 1)
         XCTAssertEqual(after.2, 1)
         XCTAssertEqual(after.3.count, 1)

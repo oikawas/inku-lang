@@ -37,6 +37,8 @@ enum SavedRowFacts {
         work.drawRoute = row["draw_route"].string
         work.sketchRequested = row["sketch_requested"].string
         work.compositionRequested = row["composition_requested"].string
+        // The process words as they took effect (core saved_row, P9 2026-12-06); none for a picture or a direct DDL.
+        work.koteiRequested = row["kotei_requested"].string
         work.catalogMode = row["catalog_mode"].string
         // The core puts a title on the row only for a generated one (saved_row.rs); a child's inherited
         // title is filled from its parent where the parent is read.

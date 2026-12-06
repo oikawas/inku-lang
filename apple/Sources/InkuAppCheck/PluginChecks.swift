@@ -60,7 +60,7 @@ private func checkDescriptionForkPluginPreferences(folder: URL) async throws {
     guard model.errorText == nil, let parent = model.selectedWork, let ddl = parent.ddl else {
         throw CheckFailure.message("Plugin description parent: \(model.errorText ?? model.status)")
     }
-    guard parent.drawRoute == "stages", parent.sketchRequested == "0", parent.compositionRequested == "1", parent.catalogMode == "fixed" else {
+    guard parent.drawRoute == "stages", parent.sketchRequested == "0", parent.compositionRequested == "1", parent.koteiRequested == "0", parent.catalogMode == "fixed" else {
         throw CheckFailure.message("Description work did not record its drawing options")
     }
     let saved = try ExactJSON(data: (try await model.savedConfiguration(workID: parent.id)).configuration)

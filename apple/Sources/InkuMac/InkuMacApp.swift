@@ -17,6 +17,7 @@ struct InkuMacApp: App {
             databaseURL = nil
         }
         _model = State(initialValue: AppModel(databaseURL: databaseURL))
+        MacHoverRevival.install()
     }
 
     var body: some Scene {

@@ -253,6 +253,8 @@ final class InkuTooltipPresenter {
         resignObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: window,
                                                                 queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
+                // The momentary deactivation of `MacHoverRevival` is not the keyboard moving elsewhere.
+                if MacHoverRevival.isReviving { return }
                 self?.engaged.removeAll()
                 self?.hide()
             }

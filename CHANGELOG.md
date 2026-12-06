@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Web: the left input panel's three tab names (Describe, Image, Batch), the Describe tab's labels (Description, Model, Color catalog, Steps, Flow, Form, Main law, Laws, Colors, Reason, Things, Instructions, and the canvas and drawing route rows) and its buttons (New, Edit, the two draw routes, Draw, Change composition and laws, Change layout, New instructions, Instruction editor, Discard edits, Draw from instructions) now carry a 16px icon at their left. The words stay, with their aria-labels and tooltips; the icons are hidden from assistive technology. The shapes of the input panel's 27 icons and the status line's nine (32 in all, four shared) are kept in one table (`web/src/lib/icons/inkuIconShapes.ts`), and the new icons are pulled onto the screen's pixels like the status line's (the measure also watches the panel's scrolling content, so it follows a text box that grows). The leading arrow in "draw from instructions" is dropped so that it does not repeat the icon, and the status line's nine shapes follow the design data r3.
-
 - macOS: closing the lineage "Details" sheet leaves the focus nowhere (no blue ring on the checkbox); the library card focus follows the work rather than its position on the page (turning the page no longer rings the card in the same position); and a character typed into a page number field before the number is touched replaces it (typing 2 over 1 no longer gives 21).
 
 - macOS: on Mac and iPad, the progress of a drawing moves from the "Details" popover to the main button row of the left panel and stays open, as on the Web and iPhone: model, finished steps, current step, elapsed time, stop and the batch summary (single drawing, image-folder batch and description batch).
@@ -958,6 +956,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.491 (2026-12-06 / Build 1567)
+
+- Web: the left input panel's three tab names (Describe, Image, Batch), the Describe tab's labels (Description, Model, Color catalog, Steps, Flow, Form, Main law, Laws, Colors, Reason, Things, Instructions, and the canvas and drawing route rows) and its buttons (New, Edit, the two draw routes, Draw, Change composition and laws, Change layout, New instructions, Instruction editor, Discard edits, Draw from instructions) now carry a 16px icon at their left. The words stay, with their aria-labels and tooltips; the icons are hidden from assistive technology. The shapes of the input panel's 27 icons and the status line's nine (32 in all, four shared) are kept in one table (`web/src/lib/icons/inkuIconShapes.ts`), and the new icons are pulled onto the screen's pixels like the status line's (the measure also watches the panel's scrolling content, so it follows a text box that grows). The leading arrow in "draw from instructions" is dropped so that it does not repeat the icon, and the status line's nine shapes follow the design data r3.
 
 ## v2.15.490 (2026-12-06 / Build 1566)
 

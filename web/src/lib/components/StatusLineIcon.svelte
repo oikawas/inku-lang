@@ -37,13 +37,14 @@
 
 <style>
 	/* Quiet by default; the value beside it carries the state in words, so the
-	   colour never has to. Theme tokens only, so both themes read. */
+	   colour never has to. Halfway between the value's fg2 and fg3, because fg3 alone
+	   is 2.65:1 in the light theme and a figure needs 3:1. Theme tokens only. */
 	.render-meta-icon {
 		display: inline-flex;
 		align-items: center;
 		flex: 0 0 auto;
 		align-self: center;
-		color: var(--fg3);
+		color: color-mix(in srgb, var(--fg2) 50%, var(--fg3));
 	}
 	.render-meta-icon svg { display: block; }
 </style>

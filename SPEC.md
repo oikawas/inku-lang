@@ -4111,6 +4111,7 @@ Important score concepts:
 - `instructions`: ordered drawing instructions
 - primitive fields: the canonical exact ten, line, circle, ellipse, triangle, square, polygon, arc, point, cloudform, and free_line, plus related process data. Point is a round filled mark with an identity distinct from Circle. free_line (the free line, Score 0.21.0) has a line's geometry and a path the performance decides (§14.10). `rectangle` is not a primitive and requires a separate author ruling and schema / version before it can be added
 - `weight`: material / tool quality
+- `process`: how the mark's making shows (the aspect tool): `scraped` (drawn, then scraped back with a knife), `reserved` (not drawn; the other marks are left out inside its shape) or `restated` (drawn three times, thinly, each shifted a little). It needs Score 0.25.0; a Score with no process keeps its earlier edition and its JSON, since the field is not written when absent. It is the last field of `Instruction`, and the renderer does not read it yet.
 - `variation`: visible wobble, blur, tremble, or motion behavior
 - `arrangement`: count, distribution, paths, grouping, density, fade, and color cycles
 - `rotation`: shape-level or group-level orientation

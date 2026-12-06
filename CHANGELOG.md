@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Score 0.25.0 adds `Instruction.process` (`scraped`, `reserved`, `restated`), the field of the aspect tool, as a type, a schema and an edition check only. A Score names 0.25.0 only when an instruction carries a process; every other Score keeps its edition, its JSON and its digest, and no word or drawing reads the field yet, so no work's picture changes. The Score schema digest and the API surface record move with the new field.
+
 - macOS: closing the lineage "Details" sheet leaves the focus nowhere (no blue ring on the checkbox); the library card focus follows the work rather than its position on the page (turning the page no longer rings the card in the same position); and a character typed into a page number field before the number is touched replaces it (typing 2 over 1 no longer gives 21).
 
 - macOS: on Mac and iPad, the progress of a drawing moves from the "Details" popover to the main button row of the left panel and stays open, as on the Web and iPhone: model, finished steps, current step, elapsed time, stop and the batch summary (single drawing, image-folder batch and description batch).

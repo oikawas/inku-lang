@@ -2528,6 +2528,7 @@ JSON Score は共有lowererが検証済みmeaningから作る機械可読の楽�
 - `instructions`: 順序を持つ描画命令
 - primitive のフィールド: canonical exact 10であるline・circle・ellipse・triangle・square・polygon・arc・point・cloudform・free_lineと関連する処理データ。PointはCircleとは別のidentityを持つ丸いfilled markである。free_line（自由線、Score 0.21.0）は線の幾何を持ち、道筋は演奏が決める（§14.10）。`rectangle`はprimitiveではなく、別の作者裁定とschema / versionなしに追加しない
 - `weight`: 素材／道具の質
+- `process`: 痕のつくり方の見え方（相の筆）。`scraped`（削り跡：描いてから刃で削る）・`reserved`（塗り残し：描かず、ほかの痕をその形の内に置かない）・`restated`（重ね描き：薄く3度、少しずつずらして描く）。Score 0.25.0を要する。欄が無い楽譜は今までの版とJSONのままである（無い時は書かない）。`Instruction` の最後の欄であり、描き手はまだ読まない。
 - `variation`: 目に見える揺れ・にじみ・震え・運動の挙動
 - `arrangement`: 個数・分布・経路・グループ化・密度・減衰・色循環
 - `rotation`: 形レベルまたはグループレベルの向き

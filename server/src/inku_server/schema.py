@@ -31,7 +31,7 @@ def count_field_description(limits: Limits = DEFAULT_LIMITS) -> str:
 COUNT_FIELD_DESCRIPTION = count_field_description(DEFAULT_LIMITS)
 
 Coord = tuple[float, float]
-ScoreVersion = Literal["0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.0", "0.2.0", "0.1.0"]
+ScoreVersion = Literal["0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0", "0.4.0", "0.3.0", "0.2.0", "0.1.0"]
 
 Primitive = Literal[
     "line",
@@ -92,6 +92,7 @@ Weight = Literal[
     "etching",
 ]
 Thinness = Literal["fine", "extra_fine", "thick", "extra_thick"]
+Process = Literal["scraped", "reserved", "restated"]
 Color = Literal[
     "white",
     "black",
@@ -931,6 +932,18 @@ class Instruction(BaseModel):
         default=None,
         description="直前 instruction への関係。DDL に exact previous-object phrase がある時だけ使う。1 instruction につき最大1つ。coerce は追加せず、invalid は drop",
     )
+    # The aspect tool (2026-12-06). It sits before `surface_intensity`, not at
+    # the tail: the tail is `thinness`, `surface` (the test of this pins it, and
+    # SPEC.md §1 explains why). The core's `Instruction` keeps it last, where its
+    # order changes no stored byte (an absent process is not written).
+    process: Optional[Process] = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description=(
+            "描き方の工程。scraped=削り跡（描いてから削る）/ reserved=塗り残し（描かず、他の痕をその形の内に置かない）"
+            " / restated=重ね描き（薄く3度、少しずつずらして描く）。Score version 0.25.0以上"
+        ),
+    )
     # Declaration order rides along into the Stage 2 tool schema, and optional
     # fields fill in more often the further back they sit. Position is spec here,
     # not something to tidy up.
@@ -1601,12 +1614,16 @@ class ScoreBody(BaseModel):
     @model_validator(mode="after")
     def _validate_composite_arrangements(self) -> "Score":
         """A composite is one contiguous, non-overlapping instruction span."""
-        if self.version != "0.24.0" and any(
+        if self.version != "0.25.0" and any(
+            instruction.process is not None for instruction in self.instructions
+        ):
+            raise ValueError("process requires Score version 0.25.0")
+        if self.version not in {"0.24.0", "0.25.0"} and any(
             instruction.weight in {"gouache", "watercolor", "oil_pastel", "painting_knife", "etching"}
             for instruction in self.instructions
         ):
             raise ValueError("a Saijiki v3 tool requires Score version 0.24.0")
-        version = "0.22.0" if self.version in {"0.23.0", "0.24.0"} else self.version
+        version = "0.22.0" if self.version in {"0.23.0", "0.24.0", "0.25.0"} else self.version
         if version == "0.1.0" and any(
             instruction.arc_form is not None for instruction in self.instructions
         ):
@@ -1928,7 +1945,7 @@ class Score(ScoreBody):
 
     @model_validator(mode="after")
     def _validate_object_templates(self) -> "Score":
-        if self.object_templates and self.version not in {"0.23.0", "0.24.0"}:
+        if self.object_templates and self.version not in {"0.23.0", "0.24.0", "0.25.0"}:
             raise ValueError("object templates require Score version 0.23.0")
         owners: set[int] = set()
         for template in self.object_templates:

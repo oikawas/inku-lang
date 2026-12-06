@@ -330,6 +330,10 @@ impl PipelineSnapshot {
             canvas: self.paper_ratio()?,
             palette: self.config.compiler.host.palette(),
             limits: ImageDdlLimits::of(&self.config.compiler),
+            kotei: self
+                .config
+                .description_ddl
+                .is_some_and(|config| config.kotei),
         })
     }
 
@@ -838,6 +842,7 @@ mod tests {
         pipeline_config.description_ddl = Some(DescriptionDdlConfig {
             review,
             colors: false,
+            kotei: false,
         });
         pipeline_config
     }
@@ -1261,6 +1266,23 @@ mod tests {
             done.phase
         );
         assert!(done.action.is_none());
+    }
+
+    /// 2026-12-06: the kotei gate of the config reaches the writing request.
+    #[test]
+    fn the_kotei_gate_of_the_config_reaches_the_writing_request() {
+        let mut systems = Vec::new();
+        for kotei in [false, true] {
+            let mut pipeline_config = read_config(false);
+            pipeline_config.description_ddl.as_mut().unwrap().kotei = kotei;
+            let state = start_with(pipeline_config, authoring(SketchRequest::On, false)).snapshot;
+            let state = answer_text(&state, &reading().to_string()).snapshot;
+            assert_eq!(tag(&state), "write_description_ddl");
+            systems.push(prompt(&state)["system"].as_str().unwrap().to_owned());
+        }
+        assert!(!systems[0].contains("削り跡"));
+        assert_eq!(systems[1].matches("# こうてい（描き方の工程）").count(), 1);
+        assert_eq!(systems[1].matches("「塗り残し」を添えて描く").count(), 1);
     }
 
     /// 2026-11-27: an answer cut at the output limit is named so, and the rest
@@ -3221,6 +3243,7 @@ mod tests {
         pipeline_config.description_ddl = Some(DescriptionDdlConfig {
             review: true,
             colors: true,
+            kotei: false,
         });
         pipeline_config.colors = Some(ColorsConfig::default());
         pipeline_config
@@ -3478,6 +3501,7 @@ mod tests {
         pipeline_config.description_ddl = Some(DescriptionDdlConfig {
             review: true,
             colors: false,
+            kotei: false,
         });
         let state = reviewed(pipeline_config).snapshot;
         assert!(committed_source(&state).contains(SHADE));

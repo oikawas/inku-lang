@@ -438,7 +438,7 @@ usage: inku-cli paint [-h] [--base-url BASE_URL]
                       [--sketch-grain {fine,coarse}]
                       [--sketch-text SKETCH_TEXT]
                       [--route {stages,read_and_draw}]
-                      [--composition {off,on}] [--wild]
+                      [--composition {off,on}] [--kotei {off,on}] [--wild]
                       [--limits KEY=VALUE [KEY=VALUE ...]]
                       [--catalog-mode {fixed,auto,random}]
                       [--instruction-lang {auto,ja,en}] [--ui-lang UI_LANG]
@@ -532,6 +532,10 @@ options:
                         reading), then writes, measures and corrects the DDL
                         toward them, and chooses its colors before the commit;
                         off (the server default) draws read and draw as before
+  --kotei {off,on}      with --route read_and_draw only: on gives the writer
+                        three words for how a thing is made (scraped,
+                        unpainted, retaken) and says when to use them; off
+                        (the server default) draws as before
   --wild                remove the amplitude ceiling on the stroke performance
                         for prose or DDL input, letting the renderer swing
                         further
@@ -583,7 +587,7 @@ usage: inku-cli batch [-h] [--base-url BASE_URL]
                       [--sketch-grain {fine,coarse}]
                       [--sketch-text SKETCH_TEXT]
                       [--route {stages,read_and_draw}]
-                      [--composition {off,on}] [--wild]
+                      [--composition {off,on}] [--kotei {off,on}] [--wild]
                       [--limits KEY=VALUE [KEY=VALUE ...]]
                       [--catalog-mode {fixed,auto,random}]
                       [--instruction-lang {auto,ja,en}] [--ui-lang UI_LANG]
@@ -660,6 +664,10 @@ options:
                         reading), then writes, measures and corrects the DDL
                         toward them, and chooses its colors before the commit;
                         off (the server default) draws read and draw as before
+  --kotei {off,on}      with --route read_and_draw only: on gives the writer
+                        three words for how a thing is made (scraped,
+                        unpainted, retaken) and says when to use them; off
+                        (the server default) draws as before
   --wild                remove the amplitude ceiling on the stroke performance
                         for prose or DDL input, letting the renderer swing
                         further

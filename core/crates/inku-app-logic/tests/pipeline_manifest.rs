@@ -82,3 +82,61 @@ fn shared_manifest_cases_are_valid_pipeline_configs() {
         results.insert(id.to_string(), result);
     }
 }
+
+fn description_auto_request() -> serde_json::Map<String, Value> {
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../inku-pipeline/tests/fixtures/pipeline-manifest.json"
+    ))
+    .unwrap();
+    let case = fixture["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["id"] == "description-auto")
+        .unwrap();
+    case["request"].as_object().unwrap().clone()
+}
+
+#[test]
+fn a_request_without_kotei_keeps_the_description_config_as_it_was() {
+    let request = description_auto_request();
+    assert!(!request.contains_key("kotei"));
+    let result = shipping_defaults::answer("pipeline_manifest", &request)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        result["config"]["description_ddl"],
+        json!({"review": true, "colors": true})
+    );
+    // `kotei: false` is the same as leaving it out.
+    let mut request = request;
+    request.insert("kotei".into(), json!(false));
+    let result = shipping_defaults::answer("pipeline_manifest", &request)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        result["config"]["description_ddl"],
+        json!({"review": true, "colors": true})
+    );
+}
+
+#[test]
+fn kotei_on_adds_one_key_to_the_description_config_and_it_reads_back() {
+    let mut request = description_auto_request();
+    request.insert("kotei".into(), json!(true));
+    let result = shipping_defaults::answer("pipeline_manifest", &request)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        result["config"]["description_ddl"],
+        json!({"review": true, "colors": true, "kotei": true})
+    );
+    let config: PipelineConfig = serde_json::from_value(result["config"].clone()).unwrap();
+    assert!(config.description_ddl.unwrap().kotei);
+    // A route that does not read and draw has no such config to add it to.
+    request.insert("route".into(), json!("stages"));
+    let result = shipping_defaults::answer("pipeline_manifest", &request)
+        .unwrap()
+        .unwrap();
+    assert!(result["config"].get("description_ddl").is_none());
+}

@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Server and CLI: a hidden reader switch `kotei` (off by default) for testing the aspect tool. With `--route read_and_draw`, `inku-cli paint --kotei on` (API `kotei: "on"`) replaces the writer's rule 9 so that a thing the description says is no longer there, is not there, or may be there gets the word "scraped", "unpainted" or "retaken", and adds a short section on what the three words mean. The words are not in the DDL yet, so the compiler reads them as unknown and the drawing is unchanged. With the switch off or left out, every request and the run's config are byte for byte as before.
+
 - macOS: closing the lineage "Details" sheet leaves the focus nowhere (no blue ring on the checkbox); the library card focus follows the work rather than its position on the page (turning the page no longer rings the card in the same position); and a character typed into a page number field before the number is touched replaces it (typing 2 over 1 no longer gives 21).
 
 - macOS: on Mac and iPad, the progress of a drawing moves from the "Details" popover to the main button row of the left panel and stays open, as on the Web and iPhone: model, finished steps, current step, elapsed time, stop and the batch summary (single drawing, image-folder batch and description batch).

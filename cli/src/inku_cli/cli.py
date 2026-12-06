@@ -2105,6 +2105,7 @@ def _paint_payload(
         "sketch_text": getattr(args, "sketch_text", None),
         "route": getattr(args, "route", None),
         "composition": getattr(args, "composition", None),
+        "kotei": getattr(args, "kotei", None),
         "wild": bool(getattr(args, "wild", False)) or None,
         # None when the flag is absent, so the filter below drops the key: the
         # server must see no `limits` at all to run at its own settings.
@@ -2482,6 +2483,7 @@ def _image_flag_conflicts(args: argparse.Namespace) -> list[str]:
         ("--sketch-text", args.sketch_text),
         ("--route", args.route),
         ("--composition", args.composition),
+        ("--kotei", getattr(args, "kotei", None)),
         ("--wild", args.wild),
         ("--stage1-provider", args.stage1_provider),
         ("--stage1-model", args.stage1_model),
@@ -4818,6 +4820,11 @@ def _add_paint_args(parser: argparse.ArgumentParser, *, batch: bool = False) -> 
         "--composition",
         choices=["off", "on"],
         help="with --route read_and_draw only: on first decides a composition and laws from the description (and its reading), then writes, measures and corrects the DDL toward them, and chooses its colors before the commit; off (the server default) draws read and draw as before",
+    )
+    parser.add_argument(
+        "--kotei",
+        choices=["off", "on"],
+        help="with --route read_and_draw only: on gives the writer three words for how a thing is made (scraped, unpainted, retaken) and says when to use them; off (the server default) draws as before",
     )
     parser.add_argument(
         "--wild",

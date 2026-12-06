@@ -64,6 +64,8 @@ struct Request {
     route: String,
     reads_images: bool,
     #[serde(default)]
+    kotei: bool,
+    #[serde(default)]
     parent: Option<Parent>,
     #[serde(default)]
     overrides: Option<Map<String, Value>>,
@@ -269,6 +271,9 @@ fn manifest(request: Request) -> Result<Value, Refused> {
     }
     if request.kind == "description" && request.route == "read_and_draw" {
         config["description_ddl"] = json!({"review":request.reads_images,"colors":true});
+        if request.kotei {
+            config["description_ddl"]["kotei"] = json!(true);
+        }
     }
     if let Some(colors) = config.get_mut("colors").and_then(Value::as_object_mut) {
         colors.insert("render_seed".into(), json!(render_seed));

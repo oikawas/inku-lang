@@ -143,6 +143,9 @@ class RunOptions(BaseModel):
     # §12.6.7): off (the default) or on. Only read and draw sends it; left
     # out, a child takes its parent's, like the route.
     composition: Literal["off", "on"] | None = None
+    # The kotei reader (aspect tool, 2026-12-06): off (the default) or on.
+    # Only read and draw takes it; it is not inherited by a child.
+    kotei: Literal["off", "on"] | None = None
     composition_form: Literal["one_corner", "all_over", "bands", "dividing_line", "grid", "flock_and_stray", "unequal_triangle"] | None = None
     # The main law the author names (step 2, 2026-11-13): any law but B21.
     composition_main_law: Literal["B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9", "B10", "B12", "B15",
@@ -515,6 +518,7 @@ class ProductPipelineEffects:
             "macro_summaries": core_parent.get("macro_summaries", []),
             "route": selected.get("route") or "stages",
             "reads_images": reads_images_for_config,
+            "kotei": selected.get("kotei") == "on" and (selected.get("route") or "stages") == "read_and_draw",
             "parent": {"config": core_parent, "catalog_id": parent_catalog_id, "color_map": parent_color_map},
         })
         if answer.get("outcome") != "ok":

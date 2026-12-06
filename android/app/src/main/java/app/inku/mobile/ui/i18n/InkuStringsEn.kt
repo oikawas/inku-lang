@@ -27,6 +27,7 @@ object InkuStringsEn : InkuStrings {
     override val drawSteps = "Steps"
     override val drawSketch = "Sketch from life"
     override val drawCompositionSwitch = "Composition, laws, colors"
+    override val drawKoteiSwitch = "Process words"
     override val drawFlowLabel = "Flow"
     override val drawOptions = "Options"
     override val descriptionHint = "Enter a short description of what you want to express."

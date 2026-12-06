@@ -3239,6 +3239,9 @@ class InkuViewModel @JvmOverloads constructor(
                         renderWild = current.renderWild,
                         readAndDraw = current.drawRoute == DrawRoute.ReadAndDraw && !app.inku.mobile.llm.isLocalVisionModel(stage1ModelId),
                         descriptionComposition = current.descriptionComposition,
+                        // The process words (P9): a new work sends the describe
+                        // default; a child leaves them out and takes its parent's.
+                        kotei = if (descriptionParent == null) current.drawDefaults.describe.kotei else null,
                         descriptionReview = stage1ModelId in visionModelIds(current),
                         onPerformanceSaved = {
                             withContext(Dispatchers.Main.immediate) { descriptionPerformanceSaved(runId) }
@@ -3448,7 +3451,9 @@ class InkuViewModel @JvmOverloads constructor(
                 current.selectedModelId, current.selectedStage2ModelId, current.uiLanguage.code, current.renderWild,
                 current.drawRoute == DrawRoute.ReadAndDraw && !app.inku.mobile.llm.isLocalVisionModel(current.selectedModelId),
                 current.descriptionComposition, current.sketchMode == SketchMode.On,
-                current.selectedModelId in visionModelIds(current)))
+                current.selectedModelId in visionModelIds(current),
+                // The batch tab's process words, fixed when the batch starts (Web `drawChoices.batch_text`).
+                kotei = current.drawDefaults.batchText.kotei))
         lastBatchSnapshot = snapshot
         lastBatchSavedWork = null
         runBatchSnapshot(snapshot, snapshot.lines, retry = false)
@@ -3529,6 +3534,7 @@ class InkuViewModel @JvmOverloads constructor(
                                 sketch = SketchInput(requested = conditions.sketch),
                                 readAndDraw = conditions.readAndDraw,
                                 descriptionComposition = conditions.composition,
+                                kotei = conditions.kotei,
                                 descriptionReview = conditions.review,
                             )
                         }

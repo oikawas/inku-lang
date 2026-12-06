@@ -30,6 +30,9 @@ public struct SavedWork: Codable, Sendable, Equatable {
     public var drawRoute: String?
     public var sketchRequested: String?
     public var compositionRequested: String?
+    /// The process words as they took effect (core `saved_row`, P9 2026-12-06): "1" or "0" for a work from a
+    /// description, NULL for a picture, a direct DDL or a work saved before the column (Swift v18).
+    public var koteiRequested: String?
     public var catalogMode: String?
     public var compositionSeed: String?
     public var interpretationSeed: String?
@@ -108,6 +111,7 @@ public struct SavedWork: Codable, Sendable, Equatable {
         case renderSeed = "render_seed", renderWild = "render_wild", compositionSeed = "composition_seed"
         case drawRoute = "draw_route", sketchRequested = "sketch_requested"
         case compositionRequested = "composition_requested", catalogMode = "catalog_mode"
+        case koteiRequested = "kotei_requested"
         case interpretationSeed = "interpretation_seed", variationAmplitude = "variation_amplitude"
         case variationSeed = "variation_seed", seedText = "seed_text"
         case instructionLangRequested = "instruction_lang_requested", instructionLangResolved = "instruction_lang_resolved"

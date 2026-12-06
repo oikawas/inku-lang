@@ -285,7 +285,7 @@ struct Bootstrap: @unchecked Sendable {
         let built = try request(inputMode: "description", source: "", description: template.description, language: language,
             catalogID: selected, canvasID: canvas, seed: seed, wild: options["wild"].bool ?? false, settings: invariant.settings,
             catalogMode: template.catalogMode ?? "fixed", batchInvariant: invariant, batchSelectedCatalog: selected,
-            route: template.drawRoute ?? "stages", readsImages: template.descriptionReview == true)
+            route: template.drawRoute ?? "stages", readsImages: template.descriptionReview == true, kotei: template.kotei == true)
         var result = template
         result.configuration = built.configuration; result.renderOptions = built.renderOptions; result.renderColorMaps = built.renderColorMaps
         return result
@@ -300,7 +300,8 @@ struct Bootstrap: @unchecked Sendable {
                  batchSelectedCatalog: String? = nil, route: String = "stages", readsImages: Bool = false,
                  canvasFit: String? = nil, parentCompositionSeed: String? = nil,
                  parentCatalogID: String? = nil, parentColorMap: Data? = nil,
-                 parentRenderOptions: Data? = nil, parentClipPolicy: Data? = nil) throws -> GenerationRequest {
+                 parentRenderOptions: Data? = nil, parentClipPolicy: Data? = nil,
+                 kotei: Bool = false) throws -> GenerationRequest {
         if derivationKind != "new" { try CoreDerivations.requireWritable(derivationKind) }
         let selectedID: String
         if catalogMode == "random" {
@@ -331,6 +332,9 @@ struct Bootstrap: @unchecked Sendable {
             "route": .string(route), "reads_images": .bool(readsImages), "limits": .object(limits),
             "definitions": plugins["definitions"], "macro_summaries": plugins["macro_summaries"]])
         if let compositionSeed { input["composition_seed"] = .string(compositionSeed) }
+        // The process words (P9, 2026-12-06): the core adds them to the writer's configuration for read and draw only.
+        // Off sends nothing, so an off configuration is the one before the key existed.
+        if kotei { input["kotei"] = .bool(true) }
         if let fit = canvasFit ?? (inputMode == "image" ? "contain" : nil) { input["canvas_fit"] = .string(fit) }
         if let saved {
             let colorMap = try parentColorMap.map { try ExactJSON(data: $0) } ?? .null
@@ -366,6 +370,7 @@ struct Bootstrap: @unchecked Sendable {
                 referenceBuild: productReference.build),
             declareCanvas: inputMode == "ddl" && parentWorkID == nil ? true : nil)
         request.catalogMode = catalogMode
+        request.kotei = kotei ? true : nil
         return request
     }
 

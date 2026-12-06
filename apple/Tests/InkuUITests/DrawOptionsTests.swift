@@ -106,6 +106,25 @@ import XCTest
         let object = try XCTUnwrap(DrawOptionsCore.object(options) as? [String: Any])
         XCTAssertEqual(object["kotei"] as? String, "off")
     }
+    /// P9 (2026-12-06): a work's process-words record is shown with the work, and opening it keeps the tab's default.
+    func testRecordedProcessWordsAreShownAndOpeningKeepsTheDefault() throws {
+        var work = SavedWork(id: "work", at: 1, input: "test", score: "{}", svg: "<svg/>")
+        work.drawRoute = "read_and_draw"; work.koteiRequested = "1"
+        let recorded = try DrawOptionsCore.recorded(work, isImage: false)
+        XCTAssertEqual(recorded["kotei"] as? String, "on")
+        let selected = try DrawOptionsCore.forRecorded(recorded, tab: "describe", defaults: DrawOptionsCore.release)
+        XCTAssertEqual(selected.kotei, DrawOptionsCore.release["describe"]?.kotei)
+        XCTAssertEqual(selected.kotei, "off")
+        var defaults = DrawOptionsCore.release
+        defaults["describe"]?.kotei = "on"
+        work.koteiRequested = nil
+        let unrecorded = try DrawOptionsCore.recorded(work, isImage: false)
+        XCTAssertTrue(unrecorded["kotei"] is NSNull)
+        XCTAssertEqual(try DrawOptionsCore.forRecorded(unrecorded, tab: "describe", defaults: defaults).kotei, "on")
+        XCTAssertTrue(AppModel.koteiRecorded(work.with(kotei: "1")))
+        XCTAssertFalse(AppModel.koteiRecorded(work.with(kotei: "0")))
+        XCTAssertFalse(AppModel.koteiRecorded(nil))
+    }
     func testRecordedWildKeepsDefault() throws {
         var defaults = DrawOptionsCore.release
         defaults["describe"]?.wild = "off"
@@ -190,18 +209,21 @@ import XCTest
         // not on the strip or the input panel (Web INPUT_PANEL_ORDER, P9 §2-3).
         XCTAssertEqual(Set(DrawOptionPresentation.keys(isImage: false)), keys.subtracting(["kotei"]))
         XCTAssertEqual(Set(DrawDefaultsSettingsView.optionKeys(tab: "describe")), keys)
+        XCTAssertEqual(Set(DrawDefaultsSettingsView.optionKeys(tab: "batch_text")), keys)
+        // A picture has no process words (Web TEXT_ONLY_OPTIONS).
+        XCTAssertFalse(DrawDefaultsSettingsView.optionKeys(tab: "image").contains("kotei"))
+        XCTAssertFalse(DrawDefaultsSettingsView.optionKeys(tab: "batch_image").contains("kotei"))
         var work = SavedWork(id: "work", at: 1, input: "test", score: "{}", svg: "<svg/>",
                              stage1Model: "nvidia:test", stage2Model: "nvidia:test", catalogID: "default",
                              renderCanvasAspectID: "square", renderWild: true)
         work.drawRoute = "stages"; work.sketchRequested = "1"; work.compositionRequested = "1"; work.catalogMode = "fixed"
+        work.koteiRequested = "0"
         let recorded = try DrawOptionsCore.recorded(work, isImage: false)
         let selected = try DrawOptionsCore.forRecorded(recorded, tab: "describe", defaults: DrawOptionsCore.release)
         let selectedObject = try XCTUnwrap(DrawOptionsCore.object(selected) as? [String: Any])
         for key in keys {
             XCTAssertNotNil(recorded[key], "work record: \(key)")
             XCTAssertNotNil(selectedObject[key], "opening work: \(key)")
-            // The saved work has no process-words column before P9b (Swift v18).
-            if key == "kotei" { continue }
             XCTAssertFalse(recorded[key] is NSNull, "work record: \(key)")
         }
         let legacy = SavedWork(id: "legacy", at: 0, input: "test", score: "{}", svg: "<svg/>", renderWild: true)
@@ -209,6 +231,7 @@ import XCTest
         XCTAssertTrue(legacyOptions["route"] is NSNull)
         XCTAssertTrue(legacyOptions["sketch"] is NSNull)
         XCTAssertTrue(legacyOptions["composition"] is NSNull)
+        XCTAssertTrue(legacyOptions["kotei"] is NSNull)
         XCTAssertEqual(legacyOptions["wild"] as? String, "on")
         let legacySelection = try DrawOptionsCore.forRecorded(legacyOptions, tab: "describe", defaults: DrawOptionsCore.release)
         XCTAssertEqual(legacySelection.route, DrawOptionsCore.release["describe"]?.route)
@@ -281,4 +304,8 @@ import XCTest
         XCTAssertEqual(old["describe"]?.wild, DrawOptionsCore.release["describe"]?.wild)
         XCTAssertEqual(fresh, DrawOptionsCore.release)
     }
+}
+
+private extension SavedWork {
+    func with(kotei: String?) -> SavedWork { var work = self; work.koteiRequested = kotei; return work }
 }

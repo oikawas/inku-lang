@@ -21,6 +21,8 @@ data class SharedPipelineRunRequest(
     val route: String? = null,
     val sourceLabelsJson: String? = null,
     val compositionJson: String? = null,
+    /** The process words in effect for this run (P9); the core's saved row records them for read and draw. */
+    val kotei: Boolean = false,
     val parentHistoryId: String? = null,
     val inputProvenanceJson: String? = null,
     val inheritedImageDdlJson: String? = null,
@@ -208,7 +210,9 @@ class SharedAuthoringPipeline(
                     .put("canvas_aspect", request.config.canvasFormatId)
                     .put("catalog_id", request.config.catalogId)
                     .put("catalog_mode", if (request.config.autoCatalog) "auto" else "fixed")
-                    .also { options -> request.route?.let { options.put("route", it) }; request.compositionJson?.let { options.put("composition", "on") } },
+                    // The process words only when on: an off run keeps the host context it had before the key.
+                    .also { options -> request.route?.let { options.put("route", it) }; request.compositionJson?.let { options.put("composition", "on") }
+                        if (request.kotei) options.put("kotei", "on") },
             )
             .put(
                 "macro_catalog",

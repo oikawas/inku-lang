@@ -158,7 +158,7 @@ func runWorkEditChecks(nativeFixtureURL: URL? = nil) async throws {
     guard await edit.draw(app: reopened), let edited = edit.result, edited.id != parent.id,
           edited.effectiveSourceText == "a blue square in the same open field", edited.sketchState == "supplemented",
           edited.stage1Model == "check:pinned-drawing", edited.stage2Model == "check:pinned-drawing",
-          edited.drawRoute == "stages", edited.sketchRequested == "1", edited.compositionRequested == "1", edited.catalogMode == nil,
+          edited.drawRoute == "stages", edited.sketchRequested == "1", edited.compositionRequested == "1", edited.koteiRequested == "0", edited.catalogMode == reopened.catalogMode,
           try await database.edge(childNodeID: edited.lineageNodeID!)?.derivationKind == "description_edit",
           try await database.edge(childNodeID: edited.lineageNodeID!)?.parentNodeID == parent.lineageNodeID,
           try await database.work(id: parent.id) == parent else {
@@ -178,6 +178,36 @@ func runWorkEditChecks(nativeFixtureURL: URL? = nil) async throws {
           try await database.edge(childNodeID: off.lineageNodeID!)?.derivationKind == "sketch_grain_change" else {
         throw CheckFailure.message("Sketch-off saved action did not drop the layer")
     }
+    // Failure: an edit drawn with "draw by stages" recorded no draw options, so the child kept sketch "1" with the
+    // sketch off and no catalog mode (the Server records every child's `host_options`).
+    guard off.drawRoute == "stages", off.sketchRequested == "0", off.compositionRequested == "1",
+          off.koteiRequested == "0", off.catalogMode == reopened.catalogMode else {
+        throw CheckFailure.message("Sketch-off stages edit recorded route \(off.drawRoute ?? "nil"), sketch \(off.sketchRequested ?? "nil"), "
+            + "composition \(off.compositionRequested ?? "nil"), kotei \(off.koteiRequested ?? "nil"), "
+            + "catalog mode \(off.catalogMode ?? "nil") (chosen \(reopened.catalogMode))")
+    }
+    // The process words stay "0" for "draw by stages" when the parent recorded "1" (core `saved_row` decides).
+    guard sqlite3_open(databaseURL.path, &handle) == SQLITE_OK,
+          sqlite3_exec(handle, "UPDATE history SET kotei_requested = '1' WHERE id = '\(parent.id)'", nil, nil, nil) == SQLITE_OK else {
+        throw CheckFailure.message("Could not mark the fixture work's process words")
+    }
+    sqlite3_close(handle)
+    guard let koteiParent = try await database.work(id: parent.id), koteiParent.koteiRequested == "1" else {
+        throw CheckFailure.message("Fixture work did not read back its process words")
+    }
+    let koteiEdit = WorkEditModel(work: koteiParent, mode: .sketch)
+    await koteiEdit.initialize(app: reopened)
+    guard await koteiEdit.draw(app: reopened), let koteiChild = koteiEdit.result, koteiChild.drawRoute == "stages",
+          koteiChild.koteiRequested == "0", koteiChild.sketchRequested == "0" else {
+        throw CheckFailure.message("Stages edit of a parent with the process words recorded route \(koteiEdit.result?.drawRoute ?? "nil"), "
+            + "kotei \(koteiEdit.result?.koteiRequested ?? "nil"): \(koteiEdit.errorText ?? reopened.errorText ?? reopened.status)")
+    }
+    guard sqlite3_open(databaseURL.path, &handle) == SQLITE_OK,
+          sqlite3_exec(handle, "UPDATE history SET kotei_requested = '\(parent.koteiRequested ?? "0")' WHERE id = '\(parent.id)'", nil, nil, nil) == SQLITE_OK,
+          try await database.work(id: parent.id) == parent else {
+        throw CheckFailure.message("Could not restore the fixture work's process words")
+    }
+    sqlite3_close(handle)
     let with = WorkEditModel(work: parent, mode: .sketch)
     await with.initialize(app: reopened)
     with.sketchMode = "on"
@@ -336,7 +366,9 @@ private actor WorkEditProvider: ProviderTransport {
         await edit.initialize(app: app)
         edit.draftText = "紫の にほへる妹 人妻ゆゑに 野守は見ずや"
         guard await edit.draw(app: app), let child = edit.result, child.id != parent.id,
-              child.drawRoute == "read_and_draw", child.compositionRequested == (composed ? "1" : "0") else {
+              child.drawRoute == "read_and_draw", child.compositionRequested == (composed ? "1" : "0"),
+              // The process words are off by default; the child carries its parent's record (P9).
+              parent.koteiRequested == "0", child.koteiRequested == "0" else {
             throw CheckFailure.message("Read-and-draw edit child did not record its route: \(edit.errorText ?? app.errorText ?? app.status)")
         }
     }

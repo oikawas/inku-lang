@@ -28,6 +28,7 @@ class DrawDefaultsTest {
                 drawRoute = DrawRoute.Stages,
                 sketchMode = SketchMode.Off,
                 descriptionComposition = true,
+                kotei = true,
                 renderWild = true,
                 catalogId = CatalogSelection.AUTO_ID,
                 canvasAspect = "square",
@@ -68,6 +69,21 @@ class DrawDefaultsTest {
         assertTrue(DrawDefaultPurpose.BatchImage.isImageBased)
         assertFalse(DrawDefaultPurpose.Describe.isImageBased)
         assertFalse(DrawDefaultPurpose.BatchText.isImageBased)
+    }
+
+    /** P9 (2026-12-06): the process words are off by default, and a saved default without the key reads off. */
+    @Test
+    fun processWordsAreOffByDefaultAndAMissingKeyReadsOff() {
+        assertFalse(DrawDefaultsState().describe.kotei)
+        assertFalse(DrawDefaultsState().batchText.kotei)
+        val saved = """{"describe":{"draw_route":"Stages","sketch_mode":"off","description_composition":true,"render_wild":true}}"""
+        val restored = DrawDefaultsState.fromJson(saved)
+        assertFalse(restored.describe.kotei)
+        assertEquals(DrawRoute.Stages, restored.describe.drawRoute)
+        assertTrue(restored.describe.renderWild)
+        val on = DrawDefaultsState().withPurpose(DrawDefaultPurpose.BatchText, DrawDefaultEntry(kotei = true))
+        assertTrue(DrawDefaultsState.fromJson(on.toJson()).batchText.kotei)
+        assertFalse(DrawDefaultsState.fromJson(on.toJson()).describe.kotei)
     }
 
     @Test

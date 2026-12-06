@@ -34,7 +34,7 @@ public actor InkuDatabase {
         let version = try queue.read { try Int.fetchOne($0, sql: "PRAGMA data_version") ?? 0 }
         return (libraryWriteGeneration, version)
     }
-    public static let currentSchemaVersion = 17
+    public static let currentSchemaVersion = 18
     private static let vacuumMarker = "swift-v9-vacuum-complete"
     public nonisolated let url: URL
     private let migrationLimit: Int
@@ -201,6 +201,10 @@ public actor InkuDatabase {
         if migrationLimit >= 17, try Int.fetchOne(db, sql: "PRAGMA user_version") == 16 {
             try Self.validateSchema(db)
             try db.execute(sql: Self.resourceSQL("migration-v17"))
+        }
+        if migrationLimit >= 18, try Int.fetchOne(db, sql: "PRAGMA user_version") == 17 {
+            try Self.validateSchema(db)
+            try db.execute(sql: Self.resourceSQL("migration-v18"))
         }
     }
 
@@ -1517,7 +1521,9 @@ public actor InkuDatabase {
         if version == 15 { return fifteenth }
         let sixteenth = fifteenth + "\n" + (try resourceSQL("migration-v16"))
         if version == 16 { return sixteenth }
-        return sixteenth + "\n" + (try resourceSQL("migration-v17"))
+        let seventeenth = sixteenth + "\n" + (try resourceSQL("migration-v17"))
+        if version == 17 { return seventeenth }
+        return seventeenth + "\n" + (try resourceSQL("migration-v18"))
     }
 
     private struct SchemaObject: Equatable {
@@ -1556,6 +1562,7 @@ public actor InkuDatabase {
         if version >= 15 { identifiers.append("swift-v15-draw-route-backfill") }
         if version >= 16 { identifiers.append("swift-v16-execution-checked-revision") }
         if version >= 17 { identifiers.append("swift-v17-work-title") }
+        if version >= 18 { identifiers.append("swift-v18-kotei-requested") }
         guard try schemaObjects(in: db) == expectedObjects else { throw PersistenceError.unknownSchema }
         let actualIdentifiers = try String.fetchAll(db, sql: "SELECT identifier FROM schema_migrations ORDER BY identifier")
         let completedIdentifiers = (identifiers + [vacuumMarker]).sorted()

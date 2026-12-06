@@ -135,6 +135,9 @@ internal fun workPackHistory(item: app.inku.mobile.data.db.HistoryItemEntity, no
     put("history_visibility", if (node?.state == "lineage_only") "lineage_only" else "normal"); put("lineage_node_id", item.lineageNodeId)
     put("draw_route", item.drawRoute); put("sketch_requested", item.sketchRequested)
     put("composition_requested", item.compositionRequested); put("catalog_mode", item.catalogMode)
+    // Written only when recorded, as the Server writes it (P9): a pack of works
+    // without the record keeps its bytes.
+    item.koteiRequested?.let { put("kotei_requested", it) }
     put("description_hash", node?.descriptionHash)
     return history
 }

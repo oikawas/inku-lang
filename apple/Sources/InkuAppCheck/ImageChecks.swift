@@ -103,7 +103,7 @@ func runImageChecks(realOpus: Bool = false) async throws {
     }
     guard let work = app.selectedWork, let ddl = work.ddl, ddl.contains("画面比4:3"), work.effectiveSourceText.isEmpty,
           work.renderCanvasAspectID == "sd_monitor", work.drawRoute == nil, work.sketchRequested == nil,
-          work.compositionRequested == nil, work.catalogMode == nil else {
+          work.compositionRequested == nil, work.koteiRequested == nil, work.catalogMode == nil else {
         throw CheckFailure.message("image run: \(app.errorText ?? app.status)")
     }
     let context = try await app.savedConfiguration(workID: work.id)

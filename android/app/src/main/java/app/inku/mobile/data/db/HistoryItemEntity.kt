@@ -118,6 +118,12 @@ data class HistoryItemEntity(
     @ColumnInfo(name = "draw_route") val drawRoute: String? = null,
     @ColumnInfo(name = "sketch_requested") val sketchRequested: Boolean? = null,
     @ColumnInfo(name = "composition_requested") val compositionRequested: Boolean? = null,
+    /**
+     * The process words as they took effect (P9, 2026-12-06): true or false for
+     * a work from a description, NULL for a picture, a direct DDL or a work
+     * saved before Room 20. Written by the core's saved row; never backfilled.
+     */
+    @ColumnInfo(name = "kotei_requested") val koteiRequested: Boolean? = null,
 ) {
     /** The small columns, as `history_items` stores them. */
     fun row(): HistoryRowEntity = HistoryRowEntity(
@@ -133,6 +139,7 @@ data class HistoryItemEntity(
         instructionLangResolved = instructionLangResolved, sourceText = sourceText, sketchText = sketchText,
         sketchGrain = sketchGrain, sketchState = sketchState, ddlSourceOrigin = ddlSourceOrigin,
         drawRoute = drawRoute, sketchRequested = sketchRequested, compositionRequested = compositionRequested,
+        koteiRequested = koteiRequested,
     )
 
     /** The large columns, as `history_payloads` stores them. */
@@ -190,6 +197,7 @@ data class HistoryRowEntity(
     @ColumnInfo(name = "draw_route") val drawRoute: String?,
     @ColumnInfo(name = "sketch_requested") val sketchRequested: Boolean?,
     @ColumnInfo(name = "composition_requested") val compositionRequested: Boolean?,
+    @ColumnInfo(name = "kotei_requested") val koteiRequested: Boolean? = null,
 )
 
 /** The large columns of a saved work, one row per `history_items` row with the same id. */

@@ -85,6 +85,8 @@ internal suspend fun applyWorkPack(pack: WorkPack, plan: JSONObject, sink: WorkP
                 sketchText = row.text("sketch_text"), sketchGrain = row.text("sketch_grain"), sketchState = row.text("sketch_state"),
                 renderWild = row.boolean("render_wild"), drawRoute = fields.text("draw_route"),
                 sketchRequested = fields.boolean("sketch_requested"), compositionRequested = fields.boolean("composition_requested"),
+                // Carried as the pack has it; the core does not derive it (P9).
+                koteiRequested = row.boolean("kotei_requested"),
             )
             sink.history(item)
             val context = imported.optJSONObject("context")

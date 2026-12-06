@@ -67,6 +67,13 @@ data class PaintRequest(
     val sketch: SketchInput = SketchInput(),
     val readAndDraw: Boolean = false,
     val descriptionComposition: Boolean = false,
+    /**
+     * The process words (P9, 2026-12-06), as the server's `RunOptions.kotei`:
+     * a new work sends the tab's default; null takes the parent's record
+     * ([parentHistoryId]) and is off without a parent. Read with
+     * [readAndDraw] only.
+     */
+    val kotei: Boolean? = null,
     val compositionForm: String? = null,
     val compositionMainLaw: String? = null,
     val descriptionReview: Boolean = false,
@@ -148,6 +155,8 @@ data class PaintResult(
     val drawRoute: String? = null,
     val sketchRequested: Boolean? = null,
     val compositionRequested: Boolean? = null,
+    /** The core's `kotei_requested` (P9): what took effect, null for a picture or a direct DDL. */
+    val koteiRequested: Boolean? = null,
     val managedHistoryLink: ManagedHistoryLinkInput? = null,
     val managedHistoryReplay: ManagedHistoryReplayInput? = null,
     val managedCanvasFit: app.inku.mobile.data.db.ManagedCanvasFitInput? = null,

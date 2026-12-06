@@ -205,6 +205,16 @@ internal fun DrawDefaultsSettingsPanel(
                             viewModel.updateDrawDefault(purpose, entry.copy(descriptionComposition = on))
                         },
                     )
+
+                    // The process words (P9, 2026-12-06): set only here, for
+                    // the two tabs that draw from words.
+                    DefaultSwitchRow(
+                        title = strings.drawKoteiSwitch,
+                        checked = entry.kotei,
+                        onCheckedChange = { on ->
+                            viewModel.updateDrawDefault(purpose, entry.copy(kotei = on))
+                        },
+                    )
                 }
 
                 DefaultSwitchRow(

@@ -106,7 +106,68 @@ import InkuUI
         guard stages.drawRoute == nil, stages.descriptionComposition == nil, stages.descriptionReview == nil else { throw CheckFailure.message("legacy stages gained route settings") }
         if composed && vision { try await checkCompositionForm(app: app, work: work, provider: provider, database: database) }
     }
+    try await checkProcessWords(folder: folder)
     print("Read and draw: 3/5 fake calls with Vision, 2 without Vision, review PNG, saved reading and route, reopening; no provider calls.")
+}
+
+/// P9 (2026-12-06): the process words go to the writer of a new work from the tab's default and are recorded as they
+/// took effect; opening a work keeps the tab's default; a description edit carries its parent's record.
+@MainActor private func checkProcessWords(folder: URL) async throws {
+    let provider = ReadAndDrawCheckProvider(composed: false)
+    let app = AppModel(databaseURL: folder.appendingPathComponent("kotei.sqlite"), transport: provider)
+    await app.initialize()
+    let model = ProviderModelSettings(id: "fixture", purposes: ["llm"])
+    let service = ProviderSettings(id: "fixture", baseURL: URL(string: "https://fixture.invalid")!, requiresAPIKey: false, models: [model])
+    try await app.updateHostSettings(HostSettings(providers: [service], models: .init(stage1Model: "fixture:fixture", stage2Model: "fixture:fixture")))
+    try? await app.selectSharedDrawingModel("fixture:fixture")
+    var defaults = app.drawDefaults
+    // The fixture answers the uncomposed writer, so composition is off here.
+    defaults["describe"]?.kotei = "on"; defaults["describe"]?.composition = "off"; defaults["describe"]?.route = "read_and_draw"
+    try app.saveDrawDefaults(defaults)
+    app.activeDrawTab = "describe"; app.newWork()
+    app.inputMode = "description"; app.descriptionText = "紫の にほへる妹"; app.language = "ja"; app.seedText = "42"
+    let request = try app.requestForCurrentInput()
+    guard app.drawRoute == "read_and_draw", request.kotei == true,
+          try ExactJSON(data: request.configuration)["description_ddl"]["kotei"].bool == true else {
+        throw CheckFailure.message("process words: a new work did not take the tab's on")
+    }
+    await app.generate()
+    guard app.errorText == nil, let parent = app.selectedWork, parent.koteiRequested == "1" else {
+        throw CheckFailure.message("process words: the new work did not record on: \(app.errorText ?? app.status)")
+    }
+    defaults["describe"]?.kotei = "off"
+    try app.saveDrawDefaults(defaults)
+    await app.selectWork(parent)
+    let next = try app.requestForCurrentInput(parentWorkID: nil)
+    guard next.kotei == nil, try ExactJSON(data: next.configuration)["description_ddl"]["kotei"].bool == nil else {
+        throw CheckFailure.message("process words: opening a work changed the next new work's")
+    }
+    let edit = WorkEditModel(work: parent, mode: .description)
+    await edit.initialize(app: app)
+    edit.draftText = "紫の にほへる妹 人妻ゆゑに"
+    guard await edit.draw(app: app), let child = edit.result, child.id != parent.id, child.koteiRequested == "1" else {
+        throw CheckFailure.message("process words: a description edit did not carry its parent's on: \(edit.errorText ?? app.errorText ?? app.status)")
+    }
+    // The input box's 描く on an opened work (`generate` → `requestForCurrentInput` with the parent) records the route,
+    // sketch, composition and process words it drew with, as the Server records a child's `host_options`.
+    await app.selectWork(parent)
+    app.descriptionText = "紫の にほへる妹 人妻ゆゑに 恋ひめやも"
+    await app.generate()
+    guard app.errorText == nil, let typed = app.selectedWork, typed.id != parent.id, typed.id != child.id else {
+        throw CheckFailure.message("process words: the input box did not draw a child: \(app.errorText ?? app.status)")
+    }
+    guard typed.drawRoute == "read_and_draw", typed.koteiRequested == "1", typed.compositionRequested == "0",
+          typed.sketchRequested == parent.sketchRequested else {
+        throw CheckFailure.message("process words: the input box's child recorded route \(typed.drawRoute ?? "nil"), "
+            + "kotei \(typed.koteiRequested ?? "nil"), composition \(typed.compositionRequested ?? "nil"), "
+            + "sketch \(typed.sketchRequested ?? "nil") (parent \(parent.sketchRequested ?? "nil"))")
+    }
+    app.newWork()
+    app.inputMode = "description"; app.descriptionText = "黒い点を散らす"
+    await app.generate()
+    guard app.errorText == nil, let off = app.selectedWork, off.id != parent.id, off.id != child.id, off.koteiRequested == "0" else {
+        throw CheckFailure.message("process words: a new work with the default off did not record off: \(app.errorText ?? app.status)")
+    }
 }
 /// Web `generateCompositionFormCandidates` and `save_composition_form`: a candidate of a decided form is drawn unsaved,
 /// with the work's sketch, models, catalog and seed, and saving it keeps that execution as the child (no new drawing).

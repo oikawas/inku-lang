@@ -174,6 +174,11 @@ struct CreationWorkInfoView: View {
                         row(copy("provenanceLabelInterpretFallback", "解釈フォールバック"), reason, hint: "provenanceHintInterpretFallback")
                     }
                     row(copy("provenanceLabelComposeFallback", "作曲フォールバック"), composeFallback(work), hint: "provenanceHintComposeFallback")
+                    // Web CanvasGenerationInfo (P9, 2026-12-06): the process words are set only in Settings, so the
+                    // work's record is the one place they are seen. A picture has none.
+                    if information?.context?.imageDDL == nil {
+                        row(copy("drawDefaultsKotei", "工程の語"), kotei(work), hint: "provenanceHintKotei")
+                    }
                 }
                 group(copy("provenanceSectionPerformance", "演奏")) {
                     row(copy("historyModelCompletion", "補完のモデル"), work.stage2Model.map { model.modelDisplayName($0) }, hint: "provenanceHintStage2Model")
@@ -335,6 +340,15 @@ struct CreationWorkInfoView: View {
         GroupBox {
             VStack(alignment: .leading, spacing: 10, content: content).frame(maxWidth: .infinity, alignment: .leading).padding(6)
         } label: { Text(title).inkuFont(12, weight: .semibold).foregroundStyle(.secondary) }
+    }
+
+    /// Web `optionText('kotei')`: the recorded on or off, else N/A for a work saved before the record.
+    private func kotei(_ work: SavedWork) -> String {
+        switch work.koteiRequested {
+        case "1": copy("drawDefaultsOn", "オン")
+        case "0": copy("drawDefaultsOff", "オフ")
+        default: copy("drawOptionsUnavailable", "N/A")
+        }
     }
 
     private func row(_ label: String, _ value: String?, hint: String) -> some View {

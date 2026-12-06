@@ -9,6 +9,20 @@ Mac・iPad のライブラリを Web の Build 1584（product `0ad559b5c`、ア�
 - モデル名（Web の `modelLines(it, modelShortName)`）：`ModelNaming.cardLines` に、いつも見える `compact` の作り方を選ぶ `compactName`（`.shortModel` が既定でプロバイダー付き、`.modelShortName` は core の `resolve` の model id）を足した。Mac・iPad のサムネイルのカード（`LibraryView.gridCard` → `LibraryModelLineMemo.lines` → `LibraryModelLinesView`）だけが `.modelShortName` を渡し、「Gemini API / gemini-2.5-flash-lite」を「gemini-2.5-flash-lite」、「SIWC / gpt-5.1」を「gpt-5.1」と出す。ベンダー接頭辞は API の id の一部なので残る（`google/gemma-4-31b-it`）。行の吹き出しの全文（`full`）はプロバイダー付きのまま。「指示書のモデル:」「描画:」の札と、2 つのモデルが同じかの判定（記録された参照の比べ）は変えない。メモは iPhone の行と同じなので、キーに作り方を入れた。リスト（`Table`）・プレビュー・系譜・iPhone の行は今のまま。
 - 確かめ：`InkuIconShapesTests`（InkuUITests。5 つの文字列が `web/src/lib/icons/inkuIconShapes.ts` の同じ名前の値と一致すること、5 つとも読めて外形の枠が合うこと、弧の向き、知らない部品・属性・命令で失敗すること）。`InkuAppCheck --library-release-only` にカード用の compact がプロバイダー無しで、全文はプロバイダー付きのままの照合を足した（既定の照合は残した）。
 
+## 2026-12-06 工程の語・DB v18（相の筆 P9b）
+
+Web・Server の P9a（Build 1585）に揃え、言葉で描くの書き手に工程の 3 語（削り跡・塗り残し・重ね描き）を使わせる切り替え `kotei` を macOS・iPhone に出した。
+
+- 設定「描くときのデフォルト」の「記述」と「記述のバッチ」に「工程の語」（`drawDefaultsKotei`）を置く。Mac・iPad はオフ／オンの選択、iPhone はスイッチで、並びは構図・法則・配色の次。画像と画像フォルダには出さない（`DrawDefaultsSettingsView.optionKeys`）。既定はオフ。入力の欄と表示中作品の条件の帯（`DrawOptionPresentation.inputOrder`）には出さない。
+- 送り方：親の無い新しい作品は、そのタブの今の選択（既定。作品を開いても core の `options_for_recorded` が既定のままにする）を送る。記述の描き直し・推敲（構図と法則・モデルの比べ）・開いた作品から描く子は、親の `kotei_requested` を引き継ぐ（`1` ならオン、ほかはオフ）。バッチは始めた時のタブの値、iPhone の記述は記述の既定を使う。`Bootstrap.request` は、オンの時だけ manifest に `kotei: true` を入れる（オフは今までと同じ設定）。デモはオフのまま送る。
+- 記録：host は core の保存行に `host_options.kotei`（オンの時だけ `on`）を渡し、core の `saved_row` が効いた値を `kotei_requested` に書く（言葉で描くでオンの時だけ `1`、ほかの記述の作品は `0`、画像と DDL の直書きは無し）。`SavedRowFacts` は名前で読む。
+- 記録の道：記述は、親の無い新しい作品も、開いた作品から入力欄の「描く」で描く子（`requestForCurrentInput` の親あり、`description_edit`）も、`recordsDrawOptions` を付けて、実際に使った描き方・写生・構図・工程の語・カタログの選び方を記録する（Server が子の実行でも `host_options` を記録するのと同じ）。前は親ありで付けず、子は言葉で描いても `draw_route` が `stages`・構図が `1`・工程の語が `0` になり、孫で工程の語が切れた。自動の題は今までどおり親の無い作品だけ。保存済みの作品は書き換えない。
+- 作品の編集の窓（`makeSavedWorkEditRequest`、「記述を変える」・「写生なし／ありで描き直す」）も、型で描く・言葉で描くのどちらでも `recordsDrawOptions` を付ける。前は言葉で描くの時だけ付け、型で描くの子は写生をオフにしても `sketch_requested` が `1`、`catalog_mode` が無しになった。工程の語は、型で描くでは core の `saved_row` が `0` にする。保存済みの作品は書き換えない。
+- DB v18（`migration-v18.sql`）は null 可の TEXT 列 `history.kotei_requested` を足す（v8 の描き方の列と同じ形）。既存の行は NULL のままで、後から埋めない（`SavedContextUpgrade` は変えない）。identifier は `swift-v18-kotei-requested`。新しい build が開いた DB を古い build は開けない。契約の `hosts.swift` は版 18・`swift-schema-v18.json`・`text_boolean_1_0` の対応を持つ。
+- 作品パック：値の無い作品は `kotei_requested` を書かない（Server と同じ）ので、既存の作品のパックのバイトは変わらない。取り込みは値をそのまま入れる。
+- 生成情報：「解釈」の「作曲フォールバック」の次に「工程の語」（説明は `provenanceHintKotei`）を出す。画像の作品には出さない。記録の無い作品は `N/A`。`ui-reference.json` は作り直さず、2 つの鍵（`drawDefaultsKotei`・`provenanceHintKotei`）だけを足した。
+- 確かめ：`DrawOptionsTests`（作品の記録の照らしを戻した。開いても既定のまま）、`KoteiRequestedTests`（v17 から v18、パックの往復と省き）、`InkuAppCheck --read-and-draw-only`（既定オン・記録・開く・子の引き継ぎ）。
+
 ## 2026-12-06 ライブラリのカードの札とコメント、切り替えを描き方の形に（Web Build 1583）
 
 Mac・iPad のライブラリを Web の Build 1583（product `5657c3044`、本体 `acce4b108`）に揃えた。iPhone の view（札もコメントも出さず、切り替えはヘッダーのメニューの Picker）は変えない。
@@ -1429,7 +1443,7 @@ provider requestの開始前にpending claimを保存し、旧responseが取消�
 
 ### 保存、読出し、保存Scoreの再演奏
 
-保存の意味は[共通保存契約](../persistence/README.ja.md)、[contract.json](../persistence/contract.json)、[論理projection v2](../persistence/reference/logical-projection-v2.sql)に従う。Swiftの物理schemaは独立しており、現行は v17 である。[bundled SQL の v1 土台](Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql)と順次 migration、[schema export](../persistence/reference/swift-schema-v17.json)、[record mapping](Packages/InkuPersistence/Sources/InkuPersistence/Records.swift)を参照する。物理schemaの版をportable契約や他hostのschema版と同一視しない。
+保存の意味は[共通保存契約](../persistence/README.ja.md)、[contract.json](../persistence/contract.json)、[論理projection v2](../persistence/reference/logical-projection-v2.sql)に従う。Swiftの物理schemaは独立しており、現行は v18 である。[bundled SQL の v1 土台](Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql)と順次 migration、[schema export](../persistence/reference/swift-schema-v18.json)、[record mapping](Packages/InkuPersistence/Sources/InkuPersistence/Records.swift)を参照する。物理schemaの版をportable契約や他hostのschema版と同一視しない。
 
 保存・表示・編集・再演奏の指示書本文は`ddl`だけとする。optionalな`ddl_source_origin`は旧本文を採用した由来であり、第二の本文やauthorityではない。NULLと空文字、未知のstate／fallbackやJSON項目、元の改行と空白を保持する。`source_text`がNULLの作品は表示時に`input`へfallbackできるが、保存値を変更しない。seedは十進TEXT、`at`はUnix epoch millisecondsで保持する。
 

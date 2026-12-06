@@ -1383,6 +1383,7 @@ struct CreationView: View {
             case "route": return display.webCopy("drawDefaultsRoute", "描き方")
             case "sketch": return display.webCopy("sketchLabel", "写生")
             case "composition": return display.webCopy("drawDefaultsComposition", "構図・法則・配色")
+            case "kotei": return display.webCopy("drawDefaultsKotei", "工程の語")
             case "wild": return display.webCopy("wildButton", "筆致制限を外す")
             default: return display.webCopy("drawDefaultsCanvas", "キャンバス")
             }

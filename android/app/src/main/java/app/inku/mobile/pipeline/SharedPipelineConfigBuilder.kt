@@ -39,6 +39,8 @@ data class SharedPipelineConfigRequest(
     val descriptionReview: Boolean? = null,
     val kind: String = if (imageReview != null) "image" else "description",
     val route: String = "stages",
+    /** The process words (P9): the core adds them to the writer's configuration for read and draw only. */
+    val kotei: Boolean = false,
     val limits: JSONObject? = null,
     val parent: PreparedPipelineConfig? = null,
     val parentCompositionSeed: Long? = null,
@@ -110,6 +112,8 @@ class SharedPipelineConfigBuilder(
             .put("macro_summaries", JSONArray())
             .put("route", request.route)
             .put("reads_images", request.descriptionReview == true)
+            // Off sends nothing, so an off configuration is the one before the key existed.
+            .also { manifest -> if (request.kotei) manifest.put("kotei", true) }
             .put("parent", if (parent != null || request.parentCompositionSeed != null || request.parentColorRecord != null) {
                 JSONObject().put("config", parent?.let { JSONObject(it.configJson) } ?: JSONObject.NULL)
                     .put("composition_seed", request.parentCompositionSeed.wireUnsignedOrNull())

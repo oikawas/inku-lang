@@ -59,6 +59,16 @@ class WorkPackTest {
                     val exported = JSONObject(line.decodeToString())
                     assertTrue(exported.isNull("render_hash")); assertTrue(exported.isNull("catalog_id"))
                     assertTrue(exported.isNull("render_canvas_aspect"))
+                    // P9: a work without the process-words record exports without the key, as the Server does,
+                    // and a recorded one round-trips through the core and back into the entity.
+                    assertNull(works.first().koteiRequested)
+                    assertFalse(exported.has("kotei_requested"))
+                    val recorded = workPackHistory(works.first().copy(koteiRequested = true), nodes.single { it.id == works.first().lineageNodeId })
+                    assertEquals(1, recorded.getInt("kotei_requested"))
+                    val recordedLine = requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "history").put("record", recorded)))
+                    val recordedChecked = JSONObject(app.inku.mobile.pipeline.NativePipelineBridge.workpackReadLine(recordedLine, 2).decodeToString())
+                    assertEquals("record", recordedChecked.getString("outcome"))
+                    assertEquals(true, JSONObject(recordedLine.decodeToString()).boolean("kotei_requested"))
                     assertEquals(authorities.size, links.size)
                     if (name.contains("refinement")) {
                         assertTrue(links.isNotEmpty())

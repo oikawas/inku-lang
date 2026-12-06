@@ -274,8 +274,9 @@ extension InkuDatabase {
                     let value: DatabaseValue = row[column]
                     switch value.storage {
                     case .null:
-                        // Server omits an absent title from the pack (an optional common field), not a null.
-                        if column != "title" { object[column] = NSNull() }
+                        // Server omits an absent title and process-words record from the pack (optional common
+                        // fields added after the format), not a null: a pack of works without them keeps its bytes.
+                        if column != "title" && column != "kotei_requested" { object[column] = NSNull() }
                     case .int64(let n): object[column] = n
                     case .double(let n): object[column] = n
                     case .string(let s): object[column] = s

@@ -877,6 +877,8 @@ private struct StoredExecution: Codable, Sendable {
     var requestedDrawRoute: String? = nil
     var requestedSketch: String? = nil
     var requestedComposition: String? = nil
+    /// "1" when the request asked for the process words (P9); the core records them only for read and draw.
+    var requestedKotei: String? = nil
     var requestedCatalogMode: String? = nil
     var startedAt: Date
 }
@@ -1036,6 +1038,7 @@ private actor ExecutionDriver {
             if case .off = sketch { self.state.requestedSketch = "0" }
             else { self.state.requestedSketch = "1" }
             self.state.requestedComposition = route == "stages" || request.descriptionComposition == true ? "1" : "0"
+            self.state.requestedKotei = request.kotei == true ? "1" : "0"
             self.state.requestedCatalogMode = request.catalogMode ?? "fixed"
         }
         self.state.providerObservations = []
@@ -1578,12 +1581,14 @@ private actor ExecutionDriver {
         }
         let kind = state.inputKind ?? (snapshot["image_ddl"].object != nil ? "image" :
             snapshot["authority"]["origin"].string == "user_authored_ddl" ? "direct_ddl" : "description")
-        let hostOptions: ExactJSON = .object(["stage1_model": .optional(state.models.stage1Model.isEmpty ? nil : state.models.stage1Model),
+        var hostOptions: ExactJSON = .object(["stage1_model": .optional(state.models.stage1Model.isEmpty ? nil : state.models.stage1Model),
             "stage2_model": .optional(state.models.stage2Model.isEmpty ? nil : state.models.stage2Model),
             "render_seed": options["render_seed"], "instruction_lang_resolved": snapshot["config"]["language"],
             "ui_lang": .optional(state.provenance?.uiLanguage), "catalog_mode": .optional(state.requestedCatalogMode),
             "route": .optional(state.requestedDrawRoute), "composition": .string(state.requestedComposition == "1" ? "on" : "off"),
             "derivation_kind": .string(state.derivationKind)])
+        // The process words only when asked for (P9): the core records "1" for read and draw, "0" otherwise.
+        if state.requestedKotei == "1" { hostOptions["kotei"] = .string("on") }
         let rowInput: ExactJSON = .object(["input_kind": .string(kind), "committed_description": .string(state.description),
             "host_options": hostOptions, "performance_options": options, "render_metadata": metadata,
             "metrics": .object(["read_and_draw": .number(String(state.readAndDrawElapsedMS ?? 0))]),

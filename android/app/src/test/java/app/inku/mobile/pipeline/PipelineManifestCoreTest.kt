@@ -103,6 +103,21 @@ class PipelineManifestCoreTest {
         assertFalse(localConfig.has("colors"))
     }
 
+    /** P9 (2026-12-06): off leaves the configuration as it was; on adds one key for read and draw only. */
+    @Test fun processWordsReachTheWriterOnlyWhenOnAndReadAndDraw() {
+        val builder = SharedPipelineConfigBuilder(NativePipelineBridge)
+        val request = SharedPipelineConfigRequest("en", "square", "default", renderSeed = 42,
+            bundledPluginsEnabled = false, kind = "description", route = "read_and_draw")
+        val off = JSONObject(builder.build(request).configJson)
+        assertFalse(off.getJSONObject("description_ddl").has("kotei"))
+        val on = JSONObject(builder.build(request.copy(kotei = true)).configJson)
+        assertTrue(on.getJSONObject("description_ddl").getBoolean("kotei"))
+        on.getJSONObject("description_ddl").remove("kotei")
+        assertEquals(canonical(off), canonical(on))
+        val stages = JSONObject(builder.build(request.copy(route = "stages", kotei = true)).configJson)
+        assertFalse(stages.has("description_ddl"))
+    }
+
     @Test fun explicitNoneClearsParentCanvasFit() {
         val builder = SharedPipelineConfigBuilder(NativePipelineBridge)
         val request = SharedPipelineConfigRequest("en", "square", "default", renderSeed = 42,

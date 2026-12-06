@@ -26,7 +26,10 @@ def test_current_host_definitions_satisfy_the_portable_contract():
     assert summary["semantic_rules"] == 15
     assert summary["declared_gaps"] == 0
     assert summary["server_tables"] >= 3
-    assert summary["room_tables"] == 13
+    # Room 20 (P9, 2026-12-06): the source moved from 17 to 20 to map
+    # kotei_requested, so Room 18's annotations and Room 19's two saved
+    # context tables are counted too.
+    assert summary["room_tables"] == 16
 
 
 @pytest.mark.parametrize(
@@ -61,8 +64,9 @@ def test_physical_names_are_mappings_not_portable_authority():
     assert server["table"] == "history"
     assert android["table"] == "history_items"
     assert contract["hosts"]["android"]["source"] == (
-        "android/app/schemas/app.inku.mobile.data.db.InkuDatabase/17.json"
+        "android/app/schemas/app.inku.mobile.data.db.InkuDatabase/20.json"
     )
+    assert android["fields"]["kotei_requested"]["column"] == "kotei_requested"
     assert server["fields"]["input"]["column"] == "input"
     assert android["fields"]["input"]["column"] == "original_input"
     assert android["fields"]["render_engine_id"]["json_path"] == "$.render_engine_id"

@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Web: in the settings dialog's left list, tabs that wrapped to two lines beside their icon are shorter, so every tab fits on one line: in Japanese "描くときのデフォルト" and "ChatGPT でサインイン" are now "描画デフォルト" and "ChatGPT", and in English "Display and operation", "Sign in with ChatGPT", "Unread-word ledger" and "User management" are now "Display", "ChatGPT", "Unread words" and "Users" (the page titles keep the longer words). The tabs' icons are lifted by 1px so that they line up with the middle of the words.
-
 - macOS: on macOS 27.2.1 SwiftUI stops sending hover events (tooltips, pointer effects) for the rest of the launch once a text field has been edited. The app now deactivates and activates itself once, with no visible change, after each start and end of text editing and 0.4 s after the last typed change (not during a menu, a sheet or input-method composition; a request during a revival runs once after it), which restores them. Afterwards the key moves to an invisible off-screen panel and back, so that the window is key again in AppKit's record and in its own state.
 
 - macOS: closing the lineage "Details" sheet leaves the focus nowhere (no blue ring on the checkbox); the library card focus follows the work rather than its position on the page (turning the page no longer rings the card in the same position); and a character typed into a page number field before the number is touched replaces it (typing 2 over 1 no longer gives 21).
@@ -960,6 +958,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.505 (2026-12-06 / Build 1581)
+
+- Web: in the settings dialog's left list, tabs that wrapped to two lines beside their icon are shorter, so every tab fits on one line: in Japanese "描くときのデフォルト" and "ChatGPT でサインイン" are now "描画デフォルト" and "ChatGPT", and in English "Display and operation", "Sign in with ChatGPT", "Unread-word ledger" and "User management" are now "Display", "ChatGPT", "Unread words" and "Users" (the page titles keep the longer words). The tabs' icons are lifted by 1px so that they line up with the middle of the words.
 
 ## v2.15.504 (2026-12-06 / Build 1580)
 

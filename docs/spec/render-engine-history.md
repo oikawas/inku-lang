@@ -171,7 +171,7 @@ but never asserts "the output will change"**.
 
 | Name | Versions what | Current | Incremented when |
 |---|---|---|---|
-| `render_engine_version` | the drawing engine | `106` | **the same Score and seed perform differently, or the performable vocabulary grows** |
+| `render_engine_version` | the drawing engine | `107` | **the same Score and seed perform differently, or the performable vocabulary grows** |
 | `ddl_engine_version` | deterministic transforms (expansion, coerce, validator) | `80` | the same input and seed produce different output, **or the declaration order of `Instruction`'s fields changes** |
 | `ddl_version` | the DDL language itself (grammar, keywords) | `32` | **vocabulary is added, changed or retired, or grammar is** (written down on the 2026-07-30 ruling: version 2 rose for the thinness word, version 3 for yellow, orange and purple) |
 | Score `version` | the JSON Score schema | `0.25.0` | the schema's structure changes |
@@ -454,6 +454,10 @@ only the on-screen selection falls back to the first public model). The
 distributed compose file defaults it off; the development and bench compose file
 defaults it on. `/api/info` reports `developer_mode`, and the web app reads it
 before sign-in.
+
+## engine 107 — Restated takes lie farther apart (aspect tool)
+
+A restated mark's later takes now lie beside the first, on alternate sides, by a fifth of the mark's shorter side, at least 0.006 canvas units and never more than a quarter of the shorter side. Engine 106 took the larger of 3% of the shorter side and 0.0045 canvas units, so a small or mid-sized mark moved by about 4.6 px on a 1024 px canvas and its takes did not read as drawn again. The takes stay three at opacity 0.42. Scraped and reserved marks are unchanged. A Score with no restated mark draws byte for byte as in engine 106 (17,166 render requests compared: every SVG and state the same, and the metadata apart from its engine version). Redraws of works with a restated mark change; saved SVGs do not. See [SPEC.md](../../SPEC.md) §13.5, “The making processes”.
 
 ## engine 106 — The making processes (aspect tool)
 

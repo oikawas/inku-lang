@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Web: in the Library's time-ordered cards and list, a description shows only its first line. When that line does not fit or more lines follow, a small "…" at the end of the line opens the full text, which ends with a "▴" that folds it back (the three-line clamp and the "Full text" and "Collapse" buttons are gone). The number at the top left of a card is now the work's number in its batch, shown only for works drawn by a batch. The generation number moves right of "#" as "G3", shown from the second generation on.
-
 - macOS: closing the lineage "Details" sheet leaves the focus nowhere (no blue ring on the checkbox); the library card focus follows the work rather than its position on the page (turning the page no longer rings the card in the same position); and a character typed into a page number field before the number is touched replaces it (typing 2 over 1 no longer gives 21).
 
 - macOS: on Mac and iPad, the progress of a drawing moves from the "Details" popover to the main button row of the left panel and stays open, as on the Web and iPhone: model, finished steps, current step, elapsed time, stop and the batch summary (single drawing, image-folder batch and description batch).
@@ -958,6 +956,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.503 (2026-12-06 / Build 1579)
+
+- Web: in the Library's time-ordered cards and list, a description shows only its first line. When that line does not fit or more lines follow, a small "…" at the end of the line opens the full text, which ends with a "▴" that folds it back (the three-line clamp and the "Full text" and "Collapse" buttons are gone). The number at the top left of a card is now the work's number in its batch, shown only for works drawn by a batch. The generation number moves right of "#" as "G3", shown from the second generation on.
 
 ## v2.15.502 (2026-12-06 / Build 1578)
 

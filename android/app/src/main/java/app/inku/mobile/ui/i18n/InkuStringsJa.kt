@@ -278,6 +278,7 @@ object InkuStringsJa : InkuStrings {
         "process_dropped_on_arc_pair" -> "弧を合わせた形には削り跡・塗り残し・重ね描きを添えられないため、その語を外して描きました。"
         "process_reserve_too_complex" -> "塗り残しの形が複雑すぎるため、その塗り残しは描きませんでした。描画は続けました。"
         "process_scrape_kept" -> "書き出しが重すぎるため、削り跡の物を1つ削らずに描きました。"
+        "process_reserve_kept" -> "書き出しが重すぎるため、塗り残しの穴を開けずに物を描きました。"
         else -> "描画の警告があります（$kind）。描画は続けました。"
     }
     override val descriptionOnlyLabels = "記述が通し番号と［　］の注記だけで、描くところが残っていません。描きたいことを書いてください。"

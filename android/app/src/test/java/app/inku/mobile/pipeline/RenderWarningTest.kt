@@ -21,7 +21,7 @@ class RenderWarningTest {
     fun passesTheWarningsOfTheMakingProcessesAndGivesEachItsOwnText() {
         val kinds = listOf(
             "process_scrape_residue_small", "process_reserve_unused", "process_reserve_covers",
-            "process_dropped_on_arc_pair", "process_reserve_too_complex", "process_scrape_kept",
+            "process_dropped_on_arc_pair", "process_reserve_too_complex", "process_scrape_kept", "process_reserve_kept",
         )
         val metadata = JSONObject(
             """{"render_warnings":[""" + kinds.joinToString(",") { """{"kind":"$it","instruction_index":2,"reason":"bytes"}""" } + "]}",

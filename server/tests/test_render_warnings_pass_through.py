@@ -8,11 +8,14 @@ KINDS = (
     "process_dropped_on_arc_pair",
     "process_reserve_too_complex",
     "process_scrape_kept",
+    "process_reserve_kept",
 )
 
 
 def test_every_warning_of_a_making_process_is_returned_whole():
     warnings = [{"kind": kind, "instruction_index": 2} for kind in KINDS]
-    warnings[-1]["reason"] = "bytes"
+    for warning in warnings:
+        if warning["kind"].endswith("_kept"):
+            warning["reason"] = "bytes"
     assert _render_warnings({"render_warnings": warnings}, "test") == warnings
     assert _render_warnings({}, "test") is None

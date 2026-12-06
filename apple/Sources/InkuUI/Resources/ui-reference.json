@@ -2,7 +2,7 @@
   "schema": "inku.apple-ui-reference.v1",
   "version": "v2.15.496",
   "build": "1572",
-  "buildDate": "2026-12-06T08:37:40.189Z",
+  "buildDate": "2026-12-06T09:09:25.283Z",
   "versions": {
     "ddlSpec": "32",
     "ddlEngine": "80",
@@ -1517,6 +1517,7 @@
         "diagnosticWarning.process_dropped_on_arc_pair": "弧を合わせた形には削り跡・塗り残し・重ね描きを添えられないため、その語を外して描きました。",
         "diagnosticWarning.process_reserve_too_complex": "塗り残しの形が複雑すぎるため、その塗り残しは描きませんでした。描画は続けました。",
         "diagnosticWarning.process_scrape_kept": "書き出しが重すぎるため、削り跡の物を1つ削らずに描きました。",
+        "diagnosticWarning.process_reserve_kept": "書き出しが重すぎるため、塗り残しの穴を開けずに物を描きました。",
         "diagnosticOmitted.noIndex": "%@ を省略しました。",
         "chunkMove.omit": "省く",
         "chunkMove.simplify": "単純にする",
@@ -3379,6 +3380,7 @@
         "diagnosticWarning.process_dropped_on_arc_pair": "A shape made of two arcs cannot take a scraped mark, a reserve or a mark drawn again, so the word was left off and the shape was drawn without it.",
         "diagnosticWarning.process_reserve_too_complex": "The shape of the reserves was too complex, so those reserves were not drawn. The performance went on drawing.",
         "diagnosticWarning.process_scrape_kept": "The export was too heavy, so one scraped mark was drawn without being scraped.",
+        "diagnosticWarning.process_reserve_kept": "The export was too heavy, so a mark was drawn without the hole of the reserve.",
         "diagnosticOmitted.noIndex": "Omitted %@.",
         "chunkMove.omit": "Omit",
         "chunkMove.simplify": "Simplify",
@@ -4624,7 +4626,7 @@
     }
   },
   "source": {
-    "commit": "b0b4cd9924de807acf92eb872fb2094b1d5876bd",
+    "commit": "b3146c61fc01ffdcc1f005449a9286833f18f70d",
     "files": {
       "web/src/lib/plugins/system/canvas-aspect/index.ts": "2c1057c9353f9e7b349f66d4277f22544d05386a8e363fab5a0e0026218ee722",
       "web/src/routes/+page.svelte": "b4fb0dceccf93510da7f38f50465cc57467296e5351e114631f9b01d401c6418",
@@ -4636,8 +4638,8 @@
       "web/BUILD_NUMBER": "233e6dffe4458e3f1205fa3ea25375d3ebf1096bb2db283a37adc51673d1403d",
       "server/src/inku_server/layer_versions.py": "eb7657db3f9c6750c2cc7a57df49ba52f3ae5beff210096e703381dcf20f9240",
       "core/crates/inku-render/src/lib.rs": "fcdba6c8745f21097f9f7a7ba17203c1ebd9f7b18a2294f2774be8b0f75a7820",
-      "web/src/lib/i18n/ja.ts": "c1059d3aaf0cb9529528f8dd198217d96d9f20a861c4792f6f8894b74c2ca095",
-      "web/src/lib/i18n/en.ts": "f282d5a292c06909b95eab8d833db95783e21972562b0d6c8abe02000aafd29b"
+      "web/src/lib/i18n/ja.ts": "bfb003a12d8035089e875b08cd71b10c96bb265297a9918ceaa2db4465c71956",
+      "web/src/lib/i18n/en.ts": "1f0c9b202447c8225163f002cd973862052af66451373ce8f8478a509cf12551"
     },
     "tooltipKeys": [
       "tooltipAppRailLang",

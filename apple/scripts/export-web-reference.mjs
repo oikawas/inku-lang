@@ -18,7 +18,7 @@ async function sourceFile(name) {
   return data.toString('utf8');
 }
 
-const PROCESS_WARNING_KINDS = ['process_scrape_residue_small', 'process_reserve_unused', 'process_reserve_covers', 'process_dropped_on_arc_pair', 'process_reserve_too_complex', 'process_scrape_kept'];
+const PROCESS_WARNING_KINDS = ['process_scrape_residue_small', 'process_reserve_unused', 'process_reserve_covers', 'process_dropped_on_arc_pair', 'process_reserve_too_complex', 'process_scrape_kept', 'process_reserve_kept'];
 
 function script(source) {
   return stripTypeScriptTypes(source, { mode: 'strip' })

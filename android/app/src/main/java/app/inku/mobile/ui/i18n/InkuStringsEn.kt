@@ -283,6 +283,7 @@ object InkuStringsEn : InkuStrings {
         "process_dropped_on_arc_pair" -> "A shape made of two arcs cannot take a scraped mark, a reserve or a mark drawn again, so the word was left off and the shape was drawn without it."
         "process_reserve_too_complex" -> "The shape of the reserves was too complex, so those reserves were not drawn. The performance went on drawing."
         "process_scrape_kept" -> "The export was too heavy, so one scraped mark was drawn without being scraped."
+        "process_reserve_kept" -> "The export was too heavy, so a mark was drawn without the hole of the reserve."
         else -> "The performance raised a warning ($kind) and went on drawing."
     }
     override val descriptionOnlyLabels = "The description is only its numbering and bracketed notes, so nothing is left to draw. Write what you want drawn."

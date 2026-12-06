@@ -5,7 +5,7 @@ import InkuHost
 @MainActor enum PipelineDiagnosticText {
     static let indices = [("source_instruction_index", "source_instruction"), ("instruction_index", "instruction"), ("target_instruction_index", "target_instruction"), ("anchor_index", "anchor"), ("target_anchor_index", "target_anchor"), ("placement_group_index", "placement_group"), ("group_index", "group")]
     /// The render warnings of the making processes (相の筆), each with a text of its own.
-    private static let processWarningKinds: Set<String> = ["process_scrape_residue_small", "process_reserve_unused", "process_reserve_covers", "process_dropped_on_arc_pair", "process_reserve_too_complex", "process_scrape_kept"]
+    private static let processWarningKinds: Set<String> = ["process_scrape_residue_small", "process_reserve_unused", "process_reserve_covers", "process_dropped_on_arc_pair", "process_reserve_too_complex", "process_scrape_kept", "process_reserve_kept"]
     private static func kind(_ value: ExactJSON) -> String? { value.string ?? value["kind"].string }
     private static func index(_ value: ExactJSON, depth: Int = 0) -> (String, Int)? {
         guard value.object != nil, depth < 30 else { return nil }

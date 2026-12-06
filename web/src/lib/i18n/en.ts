@@ -310,6 +310,7 @@ export const en: LangPack = {
 			case 'process_dropped_on_arc_pair': return 'A shape made of two arcs cannot take a scraped mark, a reserve or a mark drawn again, so the word was left off and the shape was drawn without it.';
 			case 'process_reserve_too_complex': return 'The shape of the reserves was too complex, so those reserves were not drawn. The performance went on drawing.';
 			case 'process_scrape_kept': return 'The export was too heavy, so one scraped mark was drawn without being scraped.';
+			case 'process_reserve_kept': return 'The export was too heavy, so a mark was drawn without the hole of the reserve.';
 			default: return `The performance raised a warning (${kind}) and went on drawing.`;
 		}
 	},

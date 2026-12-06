@@ -308,6 +308,7 @@ export const ja: LangPack = {
 			case 'process_dropped_on_arc_pair': return '弧を合わせた形には削り跡・塗り残し・重ね描きを添えられないため、その語を外して描きました。';
 			case 'process_reserve_too_complex': return '塗り残しの形が複雑すぎるため、その塗り残しは描きませんでした。描画は続けました。';
 			case 'process_scrape_kept': return '書き出しが重すぎるため、削り跡の物を1つ削らずに描きました。';
+			case 'process_reserve_kept': return '書き出しが重すぎるため、塗り残しの穴を開けずに物を描きました。';
 			default: return `描画の警告があります（${kind}）。描画は続けました。`;
 		}
 	},

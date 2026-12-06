@@ -392,7 +392,7 @@ export const en: LangPack = {
 	modelPickerNotInList: 'Not in the list',
 	modelButton: 'Model',
 	colorCatalogButton: 'Color catalog',
-	replayFromDdlButton: '↺ draw from instructions',
+	replayFromDdlButton: 'draw from instructions',
 	ddlPaintButton: 'Paint from instructions',
 	saijikiPreviewPlaceholder: 'Hover over (or tap) a word to preview how it affects the drawing.',
 	saijikiPreviewExampleLabel: 'Example: ',

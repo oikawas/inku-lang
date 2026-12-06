@@ -5,6 +5,7 @@
 	// line height, the em lift, the width of the words before it). snapToDevicePixel
 	// measures that fraction and shifts only the svg by less than a device pixel.
 	import { snapToDevicePixel } from '$lib/actions/snapToDevicePixel';
+	import { INKU_ICON_SHAPES, type InkuIconName } from '$lib/icons/inkuIconShapes';
 	// The status line's label icon (the author, 2026-12-06): one glyph in place
 	// of the written label. The written label is never dropped: it is the
 	// glyph's name for hover (title) and for a screen reader (aria-label), and
@@ -26,30 +27,17 @@
 	export type StatusLineIconName =
 		| 'canvas_aspect' | 'models' | 'catalog' | 'route' | 'sketch'
 		| 'composition' | 'wild' | 'svg_size' | 'created';
+	// The shapes are kept in one table shared with the describe tab's icons (icons/inkuIconShapes.ts).
+	const SHAPE_OF: Record<StatusLineIconName, InkuIconName> = {
+		canvas_aspect: 'canvas', models: 'drawing-model', catalog: 'color-catalog', route: 'draw-route', sketch: 'sketch',
+		composition: 'composition', wild: 'lift-stroke-limit', svg_size: 'svg-size', created: 'created'
+	};
 	let { name, label }: { name: StatusLineIconName; label: string } = $props();
 </script>
 
 <span class="render-meta-label render-meta-icon" class:render-meta-icon-created={name === 'created'} role="img" aria-label={label} title={label}>
 	<svg use:snapToDevicePixel viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-		{#if name === 'canvas_aspect'}
-			<rect x="1.5" y="2.5" width="13" height="11" rx="1.5" /><path d="M4.5 7V5.5H6M11.5 9v1.5H10" />
-		{:else if name === 'models'}
-			<path d="M8 2.5v11" opacity="0.65" /><path d="M8 3.2a2.4 2.4 0 0 0-4.3 1.4 2.3 2.3 0 0 0-1.3 3.7 2.4 2.4 0 0 0 1.2 4A2.3 2.3 0 0 0 8 12.8" /><path d="M8 3.2a2.4 2.4 0 0 1 4.3 1.4 2.3 2.3 0 0 1 1.3 3.7 2.4 2.4 0 0 1-1.2 4A2.3 2.3 0 0 1 8 12.8" /><path d="M5.2 7.5h1.3M9.5 7.5h1.3" />
-		{:else if name === 'catalog'}
-			<path d="M8 2a6 6 0 1 0 0 12h1a1.4 1.4 0 0 0 1.1-2.3 1.3 1.3 0 0 1 1-2.2h1.2A1.7 1.7 0 0 0 14 7.8 5.8 5.8 0 0 0 8 2Z" /><circle cx="5.2" cy="7.2" r="0.95" fill="currentColor" stroke="none" /><circle cx="8" cy="4.8" r="0.95" fill="currentColor" stroke="none" /><circle cx="10.8" cy="6.4" r="0.95" fill="currentColor" stroke="none" />
-		{:else if name === 'route'}
-			<path d="M8 1.5l4.5 5.2-2.2 6.3H5.7L3.5 6.7Z" /><path d="M8 1.5v5.6" /><circle cx="8" cy="8.6" r="1.15" /><path d="M4.5 14.5h7" />
-		{:else if name === 'sketch'}
-			<path d="M1.5 4.5V2.5a1 1 0 0 1 1-1h2M14.5 4.5V2.5a1 1 0 0 0-1-1h-2M1.5 11.5v2a1 1 0 0 0 1 1h2M14.5 11.5v2a1 1 0 0 1-1 1h-2" /><path d="M3.5 8c1.2-2 2.8-3 4.5-3s3.3 1 4.5 3c-1.2 2-2.8 3-4.5 3S4.7 10 3.5 8Z" /><circle cx="8" cy="8" r="1.25" fill="currentColor" stroke="none" />
-		{:else if name === 'composition'}
-			<rect x="1.5" y="2.5" width="13" height="11" rx="1.5" /><path d="M9.5 2.5v11M9.5 8.5h5" opacity="0.6" /><path d="M1.5 13.5A8 8 0 0 1 9.5 5.5a5 5 0 0 1 5 5 2.8 2.8 0 0 1-2.8 2.8" />
-		{:else if name === 'wild'}
-			<path d="M2 11.5c1.6-4.4 3.8-6 5.5-3.2s3.5 3.3 6.5-4" stroke-width="1.6" /><circle cx="4.2" cy="4.2" r="1.0" fill="currentColor" stroke="none" /><circle cx="13" cy="11.2" r="1.05" fill="currentColor" stroke="none" /><circle cx="10.5" cy="13.3" r="0.8" fill="currentColor" stroke="none" />
-		{:else if name === 'svg_size'}
-			<path d="M4 1.5h5.5L13 5v8.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z" /><path d="M9.5 1.5V5H13" /><path d="M5.5 8.5h5M5.5 11.5h3" />
-		{:else if name === 'created'}
-			<circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.5 1.5" />
-		{/if}
+		{@html INKU_ICON_SHAPES[SHAPE_OF[name]]}
 	</svg>
 </span>
 

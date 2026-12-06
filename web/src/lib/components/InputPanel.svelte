@@ -4,6 +4,7 @@
 	import type { ModelReadiness } from '$lib/model-readiness';
 	import LabelHighlight from './LabelHighlight.svelte';
 	import Tooltip from './Tooltip.svelte';
+	import InkuIcon from './InkuIcon.svelte';
 	import BatchPanel from './BatchPanel.svelte';
 	import ImageFolderBatchPanel from './ImageFolderBatchPanel.svelte';
 	import type { ImageFolderBatch } from '$lib/features/batch/image-folder.svelte';
@@ -251,6 +252,7 @@
 		: nextStage1Model === nextStage2Model ? nextStage1Model
 		: `${isJapanese ? '解釈' : 'Interpretation'} ${nextStage1Model} ／ ${isJapanese ? '描画' : 'Performance'} ${nextStage2Model}`);
 
+	const TAB_ICON = { single: 'tab-describe', image: 'tab-image', batch: 'tab-batch' } as const;
 	const tabItems = $derived([
 		{ mode: 'single' as const, label: t().modeSingle, running: singleRunning && !imageRunning, progress: '' },
 		{ mode: 'image' as const, label: t().imageTab, running: imageRunning, progress: '' },
@@ -272,7 +274,7 @@
 				aria-busy={item.running}
 				onclick={() => (inputMode = item.mode)}
 			>
-				<span class="tab-label">{item.label}</span>
+				<InkuIcon name={TAB_ICON[item.mode]} dim={inputMode !== item.mode && !item.running} /><span class="tab-label">{item.label}</span>
 				{#if item.progress}<span class="tab-progress" style="min-width: {batchProgressWidth}ch">{item.progress}</span>{/if}
 				{#if item.running}<span class="tab-running-dot" aria-hidden="true"></span>{/if}
 			</button>
@@ -302,7 +304,7 @@
 		</div>
 		<div class="condition-rows" aria-label={t().nextWorkConditions}>
 			<div class="condition-selection">
-				<span class="condition-inline-label">{t().modelButton}</span>
+				<span class="condition-inline-label"><InkuIcon name="drawing-model" dim />{t().modelButton}</span>
 				<span class="condition-value" class:invalid-vision={pictureConditions && visionCatalogReady && !visionModelAvailable} title={conditionModelName}>{conditionModelName}</span>
 				{#if pictureConditions && visionCatalogReady && !visionModelAvailable}
 					<span class="invalid-vision-note">{visionUnavailableReason === 'not_vision' ? t().imageVisionUnavailableShort : visionUnavailableReason === 'unpublished' ? t().imageVisionNotPublished : visionUnavailableReason === 'disconnected' ? t().imageVisionNotConnected : t().imageVisionNotListed}</span>
@@ -311,14 +313,14 @@
 					<a class="chatgpt-plan-label" href={chatgptUsageUrl} target="_blank" rel="noopener noreferrer">{t().chatgptManageUsage}</a>
 				{/if}
 				<Tooltip text={pictureConditions ? t().modelSelectionVisionHint : t().tooltipInputModel} placement="top-left">
-					<button class="ghost-btn condition-change" aria-label={pictureConditions ? t().modelSelectionVisionHint : t().tooltipInputModel} onclick={pictureConditions ? onOpenImageModelSelection : onOpenModelSelection}>{t().editButton}</button>
+					<button class="ghost-btn has-icon condition-change" aria-label={pictureConditions ? t().modelSelectionVisionHint : t().tooltipInputModel} onclick={pictureConditions ? onOpenImageModelSelection : onOpenModelSelection}><InkuIcon name="btn-change" />{t().editButton}</button>
 				</Tooltip>
 			</div>
 			<div class="condition-selection">
-				<span class="condition-inline-label">{t().colorCatalogButton}</span>
+				<span class="condition-inline-label"><InkuIcon name="color-catalog" dim />{t().colorCatalogButton}</span>
 				<span class="condition-value" title={nextCatalogName}>{nextCatalogName}</span>
 				<Tooltip text={t().tooltipInputCatalog} placement="top-left">
-					<button class="ghost-btn condition-change" aria-label={t().tooltipInputCatalog} onclick={onOpenCatalogModal}>{t().editButton}</button>
+					<button class="ghost-btn has-icon condition-change" aria-label={t().tooltipInputCatalog} onclick={onOpenCatalogModal}><InkuIcon name="btn-change" />{t().editButton}</button>
 				</Tooltip>
 			</div>
 			<div class="condition-compact-rows">
@@ -339,7 +341,7 @@
 		<div class="input-label">
 			<div class="input-label-text">
 				<div class="input-heading">
-					{t().inputSectionLabel}
+					<span class="input-heading-word"><InkuIcon name="tab-describe" />{t().inputSectionLabel}</span>
 					{#if descriptionLocked}
 						<!-- A label, not a control: it says why the box below does not take input. -->
 						<span class="description-lock-mark"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>{t().descriptionLockedMark}</span>
@@ -348,7 +350,7 @@
 				<div class="input-description">{t().inputSectionHint}</div>
 			</div>
 			<Tooltip placement="left" text={t().tooltipDescriptionNew}>
-				<button class="ghost-btn" onclick={onClearInput}>{t().clearInputBtn}</button>
+				<button class="ghost-btn has-icon" onclick={onClearInput}><InkuIcon name="btn-new" />{t().clearInputBtn}</button>
 			</Tooltip>
 		</div>
 		<!-- The grey ranges are painted behind the textarea, which cannot colour
@@ -634,6 +636,9 @@
 	}
 	/* Its bubble anchors to the chip, not to the whole row of chips. */
 	.condition-inline-label {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
 		color: var(--fg3);
 		font-size: var(--ui-font-size-11);
 		line-height: 1.35;
@@ -654,6 +659,7 @@
 	}
 	.input-label-text { min-width: 0; }
 	.input-label :global(.tooltip-wrap) { flex: none; }
+	.input-heading-word { display: inline-flex; align-items: center; gap: 5px; }
 	.input-heading { color: var(--fg); font-size: var(--ui-font-size-14); line-height: 1.35; font-weight: 600; }
 	.input-description { margin-top: 1px; color: var(--fg2); font-size: var(--ui-font-size-12); line-height: 1.45; }
 	.input-ta-wrap {

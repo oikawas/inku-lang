@@ -8,6 +8,7 @@
 	import { onDestroy, onMount, setContext, tick, untrack } from 'svelte';
 	import { NoticeReader, EMPTY_NOTICE_STATE, type NoticeState } from '$lib/third-party-notices';
 	import { copyText } from '$lib/clipboardText';
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import ThirdPartyNoticesDialog from '$lib/components/ThirdPartyNoticesDialog.svelte';
 	import { pipelineDescription } from '$lib/description-labels';
 	import { trimBatchWhitespace } from '$lib/features/batch/batch-lines';
@@ -2808,7 +2809,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 			{@const visionUnavailableReason = selectedVisionRef.startsWith('chatgpt:') ? (chatgptPlanAvailable ? 'unpublished' : 'disconnected') : availableModelCatalog.some(group => group.models.some(model => model.qualified_id === selectedVisionRef)) ? 'not_vision' : 'missing'}
 			{#snippet newDdlAction()}
 				<Tooltip placement="left" text={t().tooltipDdlNew}>
-					<button class="ghost-btn" type="button" onclick={openNewDdlDialog}>{t().ddlNewButton}</button>
+					<button class="ghost-btn has-icon" type="button" onclick={openNewDdlDialog}><InkuIcon name="btn-ddl-new" />{t().ddlNewButton}</button>
 				</Tooltip>
 			{/snippet}
 			<div class="left-panel">
@@ -2959,10 +2960,10 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 
 				</div><!-- /panel-scroll -->
 				<div class="description-action-target" bind:this={drawActionTarget}></div>
-				{#if !hasWorkRecord && work.inputMode === 'single'}<div class="ddl-empty-head ddl-new-action"><span>{t().ddlLabel}</span>{@render newDdlAction()}</div>{/if}
+				{#if !hasWorkRecord && work.inputMode === 'single'}<div class="ddl-empty-head ddl-new-action"><span class="ddl-empty-label"><InkuIcon name="label-ddl" />{t().ddlLabel}</span>{@render newDdlAction()}</div>{/if}
 				{#if hasWorkRecord}
 				<div class="work-record-scroll">
-					{#if work.ddl === null && work.inputMode === 'single'}<div class="ddl-empty-head ddl-new-action"><span>{t().ddlLabel}</span>{@render newDdlAction()}</div>{/if}
+					{#if work.ddl === null && work.inputMode === 'single'}<div class="ddl-empty-head ddl-new-action"><span class="ddl-empty-label"><InkuIcon name="label-ddl" />{t().ddlLabel}</span>{@render newDdlAction()}</div>{/if}
 					{#if work.inputMode !== 'batch' && (work.result !== null || work.ddl !== null || work.sketchText !== null)}
 						<h3 class="displayed-work-heading">{t().displayedWorkProcessWithComposition}</h3>
 					{/if}
@@ -3887,6 +3888,8 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		font-size: var(--btn-sm-font-size);
 		cursor: pointer;
 	}
+	/* A ghost button that carries an icon beside its word (the author, 2026-12-06). */
+	:global(.ghost-btn.has-icon) { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 	:global(.ghost-btn:hover:not(:disabled)) { background: var(--bg2); }
 	:global(.ghost-btn:disabled) { opacity: 0.55; cursor: not-allowed; }
 	:global(.ghost-btn.ghost-active) {
@@ -4088,6 +4091,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 	}
 
 	.panel-section { display: flex; flex-direction: column; gap: 6px; }
+	.ddl-empty-label { display: inline-flex; align-items: center; gap: 5px; }
 	.ddl-empty-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; border-top: 1px solid var(--border); color: var(--fg2); font-size: var(--ui-font-size-12); }
 	.image-before-review summary { cursor: pointer; color: var(--fg2); font-size: var(--ui-font-size-12); }
 	.image-before-review p { color: var(--fg3); font-size: var(--ui-font-size-12); line-height: 1.6; }

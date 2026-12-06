@@ -9,6 +9,7 @@
 	import { t } from '$lib/i18n/index.svelte';
 	import Tooltip from './Tooltip.svelte';
 	import SwitchChip from './SwitchChip.svelte';
+	import InkuIcon from './InkuIcon.svelte';
 	import {
 		DRAW_ROUTES, compositionPassed, drawFlow, drawRouteLabel, drawSwitchLabel,
 		type CompositionMode, type DrawRoute
@@ -28,6 +29,8 @@
 
 	let { route, sketchMode, compositionMode, isJapanese, wild = false, onSelectRoute, onSelectSketchMode, onSelectCompositionMode }: Props = $props();
 
+	// 'read_and_draw' is "draw in words", 'stages' is "draw with a plan" (the icon design data).
+	const ROUTE_ICON: Record<DrawRoute, 'route-in-words' | 'route-with-plan'> = { read_and_draw: 'route-in-words', stages: 'route-with-plan' };
 	const sketchOn = $derived(sketchMode === 'on');
 	const compositionOn = $derived(compositionPassed(route, compositionMode));
 	const compositionLocked = $derived(route === 'stages');
@@ -35,7 +38,7 @@
 </script>
 
 <div class="draw-conditions">
-	<span class="draw-label">{isJapanese ? '描き方' : 'Drawing'}</span>
+	<span class="draw-label"><InkuIcon name="draw-route" dim />{isJapanese ? '描き方' : 'Drawing'}</span>
 	<Tooltip text={t().tooltipInputRoute}>
 		<div class="route-segments" role="group" aria-label={isJapanese ? '描き方' : 'Drawing'}>
 			{#each DRAW_ROUTES as option (option)}
@@ -44,12 +47,12 @@
 					class:selected={option === route}
 					aria-pressed={option === route}
 					onclick={() => onSelectRoute(option)}
-				>{drawRouteLabel(option, isJapanese)}</button>
+				><InkuIcon name={ROUTE_ICON[option]} />{drawRouteLabel(option, isJapanese)}</button>
 			{/each}
 		</div>
 	</Tooltip>
 
-	<span class="draw-label">{isJapanese ? '通す段' : 'Steps'}</span>
+	<span class="draw-label"><InkuIcon name="label-steps" dim />{isJapanese ? '通す段' : 'Steps'}</span>
 	<div class="draw-switches">
 		<Tooltip text={t().tooltipInputSketch} placement="top-right">
 			<SwitchChip label={drawSwitchLabel('sketch', isJapanese)} on={sketchOn}
@@ -61,7 +64,7 @@
 		</Tooltip>
 	</div>
 
-	<span class="draw-label flow-label">{isJapanese ? '流れ' : 'Flow'}</span>
+	<span class="draw-label flow-label"><InkuIcon name="label-flow" dim />{isJapanese ? '流れ' : 'Flow'}</span>
 	<ol class="draw-flow" aria-label={isJapanese ? '通る段' : 'Steps the run passes'}>
 		{#each flow as step, index (index)}
 			<li class="flow-{step.kind}">{step.label}</li>
@@ -85,6 +88,9 @@
 	   opens rightward so it stays inside the narrow input panel. */
 	.draw-conditions :global(.tooltip-wrap) { min-width: 0; }
 	.draw-label {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
 		color: var(--fg3);
 		font-size: var(--ui-font-size-11);
 		line-height: 1.35;
@@ -102,6 +108,10 @@
 		background: var(--bg);
 	}
 	.route-segments button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 5px;
 		flex: 1;
 		min-width: 0;
 		height: 26px;

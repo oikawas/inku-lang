@@ -8,6 +8,7 @@
 	import { compositionStateNote } from '$lib/draw-route';
 	import { describePanelSettings } from '$lib/features/describe-panel/settings.svelte';
 	import CompositionFigure from './CompositionFigure.svelte';
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { colorLawName, formName, lawName, roleName } from './composition-names';
 	import { compositionShown, quoteInDescription, shownRecordOf, shownThingPlaces } from './record';
 	import { derivationKindLabel } from '$lib/derivation';
@@ -85,39 +86,39 @@
 				{#if offersDescriptionActions || onChangeLayout}
 					<div class="comp-actions">
 						{#if offersDescriptionActions}
-							<button class="ghost-btn" type="button" aria-disabled={descriptionLocked} class:held={descriptionLocked}
+							<button class="ghost-btn has-icon" type="button" aria-disabled={descriptionLocked} class:held={descriptionLocked}
 								title={descriptionLocked ? t().descriptionLockedReason : undefined}
-								onclick={() => { if (!descriptionLocked) void onChangeForm(); }}>{t().workActionComposition}</button>
+								onclick={() => { if (!descriptionLocked) void onChangeForm(); }}><InkuIcon name="btn-change-comp" />{t().workActionComposition}</button>
 						{/if}
 						{#if onChangeLayout}
-							<button class="ghost-btn" type="button" onclick={() => void onChangeLayout()}>{t().canvasVaryComposition}</button>
+							<button class="ghost-btn has-icon" type="button" onclick={() => void onChangeLayout()}><InkuIcon name="btn-change-layout" />{t().canvasVaryComposition}</button>
 						{/if}
 					</div>
 				{/if}
 				<dl class="comp-grid">
 					{#if form}
-						<dt>{t().compositionFormTerm}</dt>
+						<dt><InkuIcon name="label-comp-form" dim />{t().compositionFormTerm}</dt>
 						<dd><CompositionFigure figure={form} size={22} /><strong>{formName(form, isJapanese)}</strong></dd>
 					{/if}
 					{#if mainLaw}
-						<dt>{t().compositionMainLawTerm}</dt>
+						<dt><InkuIcon name="label-main-law" dim />{t().compositionMainLawTerm}</dt>
 						<dd><CompositionFigure figure={mainLaw} size={22} /><strong>{lawName(mainLaw, isJapanese)}</strong></dd>
 					{/if}
 					{#if otherLaws.length}
-						<dt>{t().compositionLawsTerm}</dt>
+						<dt><InkuIcon name="label-laws" dim />{t().compositionLawsTerm}</dt>
 						<dd>{otherLaws.map((code) => lawName(code, isJapanese)).join(isJapanese ? '・' : ', ')}</dd>
 					{/if}
 					{#if colorLaws.length}
-						<dt>{t().compositionColorsTerm}</dt>
+						<dt><InkuIcon name="label-color-scheme" dim />{t().compositionColorsTerm}</dt>
 						<dd>{colorLaws.map((code) => colorLawName(code, isJapanese)).join(isJapanese ? '・' : ', ')}</dd>
 					{/if}
 					{#if answer?.reason}
-						<dt>{t().compositionReasonTerm}</dt>
+						<dt><InkuIcon name="label-reason" dim />{t().compositionReasonTerm}</dt>
 						<dd class="comp-reason">{answer.reason}</dd>
 					{/if}
 				</dl>
 				{#if things.length}
-					<div class="comp-things-head">{t().compositionThingsHead}</div>
+					<div class="comp-things-head"><InkuIcon name="label-things" dim />{t().compositionThingsHead}</div>
 					<ol class="thing-list">
 						{#each things as thing (thing.thing)}
 							<li><button type="button" class="thing-row" class:active={activeThing === thing.thing} data-thing={thing.thing}
@@ -163,12 +164,15 @@
 	.composition-body { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 2px 13px; }
 	.comp-actions { display: flex; gap: 6px; justify-content: flex-end; }
 	.comp-actions .held { opacity: .5; cursor: not-allowed; }
-	.comp-grid { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); gap: 7px 10px; align-items: baseline; margin: 0; }
-	.comp-grid dt { color: var(--fg3); font-size: var(--ui-font-size-11); line-height: 1.6; white-space: nowrap; }
+	/* The label column grows to hold its icon (16px + 5px) and the word. */
+	.comp-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 10px; align-items: center; margin: 0; }
+	.comp-grid dt { display: flex; align-items: center; gap: 5px; color: var(--fg3); font-size: var(--ui-font-size-11); line-height: 1.6; white-space: nowrap; }
 	.comp-grid dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; color: var(--fg2); font-size: var(--ui-font-size-12); line-height: 1.6; min-width: 0; }
 	.comp-grid dd strong { color: var(--fg); font-weight: 500; }
+	/* The reason runs over several lines: its label stays at the first line. */
+	.comp-grid dt:has(+ dd.comp-reason) { align-self: start; min-height: calc(var(--ui-font-size-12) * 1.75); }
 	.comp-grid dd.comp-reason { display: block; line-height: 1.75; }
-	.comp-things-head { margin-top: 2px; color: var(--fg3); font-size: var(--ui-font-size-11); }
+	.comp-things-head { display: flex; align-items: center; gap: 5px; margin-top: 2px; color: var(--fg3); font-size: var(--ui-font-size-11); }
 	.thing-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
 	/* Top-aligned: the things' names can wrap, and the number and role stay on their first line. */
 	.thing-row { display: grid; grid-template-columns: 18px 2.6em minmax(0, 1fr); gap: 2px 8px; align-items: start; width: 100%; padding: 5px 8px 5px 6px; border: 0; border-left: 2px solid transparent; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }

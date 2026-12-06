@@ -1,0 +1,97 @@
+// Run with: npm run test:unit  (node:test, no test dependency)
+//
+// The input panel's tab names, the describe tab's labels and its buttons carry a
+// decorative icon at their left (the author, 2026-12-06). There is no component
+// renderer here, so this reads the sources: the shape table has every name, the
+// icon is hidden from assistive technology, and each named place has its icon
+// while its word (and aria-label) stays.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import { INKU_ICON_SHAPES } from './icons/inkuIconShapes';
+import { ja } from './i18n/ja';
+import { en } from './i18n/en';
+
+const read = (path: string) => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
+const ICON = read('./components/InkuIcon.svelte');
+
+const NAMES = [
+	// the status line's nine and the two route buttons
+	'canvas', 'drawing-model', 'color-catalog', 'draw-route', 'sketch', 'composition', 'lift-stroke-limit', 'svg-size', 'created', 'route-in-words', 'route-with-plan',
+	// the tabs
+	'tab-describe', 'tab-image', 'tab-batch',
+	// the labels
+	'label-steps', 'label-flow', 'label-comp-form', 'label-main-law', 'label-laws', 'label-color-scheme', 'label-reason', 'label-things', 'label-ddl',
+	// the buttons
+	'btn-new', 'btn-change', 'btn-paint', 'btn-change-comp', 'btn-change-layout', 'btn-ddl-new', 'btn-ddl-editor', 'btn-discard', 'btn-replay-ddl'
+];
+
+test('the shape table has every name, once, with a shape inside', () => {
+	assert.equal(NAMES.length, 32);
+	assert.deepEqual(Object.keys(INKU_ICON_SHAPES).sort(), [...NAMES].sort());
+	for (const [name, inner] of Object.entries(INKU_ICON_SHAPES)) assert.match(inner, /^<(?:path|rect|circle|line|polyline|ellipse|polygon) /, `${name} has no shape`);
+});
+
+test('the icon is decorative, 16 x 16, and drawn in the repository\'s inline svg form', () => {
+	assert.match(ICON, /<svg class="inku-icon" class:dim use:snapToDevicePixel viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1\.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">/);
+	assert.match(ICON, /\.inku-icon \{[^}]*flex: none; width: calc\(16px \* var\(--ui-text-scale\)\); height: calc\(16px \* var\(--ui-text-scale\)\);/);
+	// Thin words (fg3 alone) take the status line's halfway colour; theme tokens only.
+	assert.match(ICON, /\.inku-icon\.dim \{ color: color-mix\(in srgb, var\(--fg2\) 50%, var\(--fg3\)\); \}/);
+	assert.doesNotMatch(ICON.slice(ICON.indexOf('<style>')), /#[0-9a-fA-F]{3,8}\b|rgb\(/);
+	assert.doesNotMatch(ICON.slice(ICON.indexOf('</script>')), /role=|aria-label/);
+});
+
+// [file, the markup that must stay, the icon that must come before it]
+const PLACES: [string, RegExp][] = [
+	['./components/InputPanel.svelte', /<InkuIcon name=\{TAB_ICON\[item\.mode\]\} dim=\{[^}]*\} \/><span class="tab-label">\{item\.label\}<\/span>/],
+	['./components/InputPanel.svelte', /<InkuIcon name="tab-describe" \/>\{t\(\)\.inputSectionLabel\}/],
+	['./components/InputPanel.svelte', /<InkuIcon name="drawing-model" dim \/>\{t\(\)\.modelButton\}/],
+	['./components/InputPanel.svelte', /<InkuIcon name="color-catalog" dim \/>\{t\(\)\.colorCatalogButton\}/],
+	['./components/InputPanel.svelte', /<InkuIcon name="btn-change" \/>\{t\(\)\.editButton\}<\/button>/],
+	['./components/InputPanel.svelte', /<InkuIcon name="btn-new" \/>\{t\(\)\.clearInputBtn\}/],
+	['./components/CanvasAspectPlugin.svelte', /<InkuIcon name="canvas" dim \/>\{t\(\)\.canvasAspectButton\}/],
+	['./components/CanvasAspectPlugin.svelte', /\{#if row\}<InkuIcon name="btn-change" \/>\{\/if\}<span>\{row \? t\(\)\.editButton/],
+	['./components/DrawConditions.svelte', /<InkuIcon name="draw-route" dim \/>\{isJapanese \? '描き方' : 'Drawing'\}/],
+	['./components/DrawConditions.svelte', /<InkuIcon name="label-steps" dim \/>\{isJapanese \? '通す段' : 'Steps'\}/],
+	['./components/DrawConditions.svelte', /<InkuIcon name="label-flow" dim \/>\{isJapanese \? '流れ' : 'Flow'\}/],
+	['./components/DrawConditions.svelte', /<InkuIcon name=\{ROUTE_ICON\[option\]\} \/>\{drawRouteLabel\(option, isJapanese\)\}/],
+	['./components/DrawConditions.svelte', /read_and_draw: 'route-in-words', stages: 'route-with-plan'/],
+	['./components/PaintButton.svelte', /<InkuIcon name="btn-paint" \/>\s*<span>\{@render children\(\)\}<\/span>/],
+	['./features/composition-record/CompositionSection.svelte', /<InkuIcon name="btn-change-comp" \/>\{t\(\)\.workActionComposition\}/],
+	['./features/composition-record/CompositionSection.svelte', /<InkuIcon name="btn-change-layout" \/>\{t\(\)\.canvasVaryComposition\}/],
+	['./features/composition-record/CompositionSection.svelte', /<dt><InkuIcon name="label-comp-form" dim \/>\{t\(\)\.compositionFormTerm\}<\/dt>/],
+	['./features/composition-record/CompositionSection.svelte', /<dt><InkuIcon name="label-main-law" dim \/>\{t\(\)\.compositionMainLawTerm\}<\/dt>/],
+	['./features/composition-record/CompositionSection.svelte', /<dt><InkuIcon name="label-laws" dim \/>\{t\(\)\.compositionLawsTerm\}<\/dt>/],
+	['./features/composition-record/CompositionSection.svelte', /<dt><InkuIcon name="label-color-scheme" dim \/>\{t\(\)\.compositionColorsTerm\}<\/dt>/],
+	['./features/composition-record/CompositionSection.svelte', /<dt><InkuIcon name="label-reason" dim \/>\{t\(\)\.compositionReasonTerm\}<\/dt>/],
+	['./features/composition-record/CompositionSection.svelte', /<InkuIcon name="label-things" dim \/>\{t\(\)\.compositionThingsHead\}/],
+	['./components/DdlViewer.svelte', /<span class="ddl-viewer-label"><InkuIcon name="label-ddl" \/>\{primaryLabel\}<\/span>/],
+	['./components/DdlViewer.svelte', /<InkuIcon name="btn-ddl-editor" \/>\{t\(\)\.ddlEditButton\}/],
+	['./components/DdlViewer.svelte', /<InkuIcon name="btn-discard" \/>\{t\(\)\.ddlDiscardEdits\}/],
+	['./components/DdlViewer.svelte', /<InkuIcon name="btn-replay-ddl" \/>\{t\(\)\.replayFromDdlButton\}/],
+	['../routes/+page.svelte', /<InkuIcon name="btn-ddl-new" \/>\{t\(\)\.ddlNewButton\}/]
+];
+
+test('every named place has its icon in front of its word', () => {
+	for (const [file, pattern] of PLACES) assert.match(read(file), pattern, `${file}: ${pattern}`);
+});
+
+test('the words, aria-labels and tooltips stay where they were', () => {
+	const panel = read('./components/InputPanel.svelte');
+	assert.match(panel, /aria-label=\{pictureConditions \? t\(\)\.modelSelectionVisionHint : t\(\)\.tooltipInputModel\}/);
+	assert.match(panel, /aria-label=\{t\(\)\.tooltipInputCatalog\}/);
+	assert.match(panel, /<Tooltip placement=\{item\.mode === 'single' \? 'bottom-right' : 'bottom-left'\}|<Tooltip\s+placement=\{item\.mode === 'single'/);
+	assert.match(read('./components/DrawConditions.svelte'), /aria-label=\{isJapanese \? '描き方' : 'Drawing'\}/);
+	assert.doesNotMatch(read('./components/PaintButton.svelte'), /▶/);
+});
+
+test('a ghost button with an icon lines it up with its word', () => {
+	assert.match(read('../routes/+page.svelte'), /:global\(\.ghost-btn\.has-icon\) \{ display: inline-flex; align-items: center; justify-content: center; gap: 5px; \}/);
+});
+
+test('the replay button no longer begins with the arrow that the icon replaces', () => {
+	assert.doesNotMatch(ja.replayFromDdlButton, /↺/);
+	assert.doesNotMatch(en.replayFromDdlButton, /↺/);
+	assert.equal(ja.replayFromDdlButton, '指示書から描画');
+	assert.equal(en.replayFromDdlButton, 'draw from instructions');
+});

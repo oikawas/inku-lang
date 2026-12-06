@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from './InkuIcon.svelte';
 	type Props = {
 		disabled?: boolean;
 		onclick: () => void | Promise<void>;
@@ -9,7 +10,7 @@
 </script>
 
 <button class="paint-btn block" {onclick} {disabled}>
-	<span class="paint-icon" aria-hidden="true">▶</span>
+	<InkuIcon name="btn-paint" />
 	<span>{@render children()}</span>
 </button>
 
@@ -40,9 +41,5 @@
 		background: var(--action-disabled-bg);
 		color: var(--action-disabled-fg);
 		cursor: not-allowed;
-	}
-	.paint-icon {
-		font-size: var(--ui-font-size-12);
-		line-height: 1;
 	}
 </style>

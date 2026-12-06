@@ -12,11 +12,40 @@ export function snapOffset(v: number, dpr: number): number {
 	return Math.round(shift * 1e6) / 1e6;
 }
 
+// The status line keeps its own small container (its row and that row's children).
 const CONTAINER_SELECTOR = '.render-meta-fields, .render-meta-strip';
+
+type Walker = { parentElement: Walker | null; children: ArrayLike<Walker> };
+
+/**
+ * What to watch so that a change above an element re-measures it (the author,
+ * 2026-12-06): the element's ancestors up to and including the nearest one that
+ * scrolls, and the children of each of them. A box above the element that grows
+ * (a textarea, an opened details) is a child of one of those ancestors, so its
+ * resize reaches the observer; the scrolling element's own children include the
+ * panel's scrolling content. Without a scrolling ancestor it stops at the root.
+ */
+export function collectWatchTargets<T extends Walker>(start: T, isScroller: (el: T) => boolean): T[] {
+	const out: T[] = [];
+	let node = start.parentElement as T | null;
+	while (node) {
+		out.push(node);
+		for (const child of Array.from(node.children) as T[]) out.push(child);
+		if (isScroller(node)) break;
+		node = node.parentElement as T | null;
+	}
+	return out;
+}
+
+function isScrollingBox(el: Element): boolean {
+	const overflowY = getComputedStyle(el).overflowY;
+	return overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay';
+}
 
 type Placed = { x: number; y: number };
 const placed = new Map<SVGElement, Placed>();
-const watched = new Set<Element>();
+let watched = new WeakSet<Element>();
+let walked = new WeakSet<Element>();
 let ro: ResizeObserver | null = null;
 let frame = 0;
 let dprQuery: MediaQueryList | null = null;
@@ -36,9 +65,12 @@ function measure(): void {
 	for (const [el, current] of placed) {
 		const rect = el.getBoundingClientRect();
 		next.push([el, { x: snapOffset(rect.left - current.x, dpr), y: snapOffset(rect.top - current.y, dpr) }]);
-		const box = el.closest(CONTAINER_SELECTOR);
-		if (box && ro) {
-			for (const target of [box, ...Array.from(box.children)]) {
+		if (ro) {
+			const box = el.closest(CONTAINER_SELECTOR);
+			// The status line's own container, as before; any other place walks up to the scrolling box.
+			const targets = box ? [box, ...Array.from(box.children)] : walked.has(el) ? [] : collectWatchTargets<Element>(el, isScrollingBox);
+			walked.add(el);
+			for (const target of targets) {
 				if (!watched.has(target)) {
 					watched.add(target);
 					ro.observe(target);
@@ -73,7 +105,8 @@ function start(): void {
 function stop(): void {
 	ro?.disconnect();
 	ro = null;
-	watched.clear();
+	watched = new WeakSet<Element>();
+	walked = new WeakSet<Element>();
 	window.removeEventListener('resize', schedule);
 	dprQuery?.removeEventListener('change', onDprChange);
 	dprQuery = null;

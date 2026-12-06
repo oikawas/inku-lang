@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { getLang, t } from '$lib/i18n/index.svelte';
 	import { placeIn } from '$lib/place-in';
+	import InkuIcon from './InkuIcon.svelte';
 	import {
 		type CanvasAspectOption,
 		type CanvasAspectId,
@@ -39,7 +40,7 @@
 </script>
 
 <div class="canvas-aspect-plugin" class:row>
-	{#if row}<span class="aspect-label">{t().canvasAspectButton}</span><span class="aspect-value">{selectedLabel}</span>{/if}
+	{#if row}<span class="aspect-label"><InkuIcon name="canvas" dim />{t().canvasAspectButton}</span><span class="aspect-value">{selectedLabel}</span>{/if}
 	<button
 		bind:this={trigger}
 		type="button"
@@ -51,7 +52,7 @@
 		aria-haspopup="menu"
 		aria-expanded={open}
 	>
-		<span>{row ? t().editButton : t().canvasAspectButton}{#if showValue && !row}<span class="aspect-trigger-value">{isJa ? '：' : ': '}{selectedLabel}</span>{/if}</span>
+		{#if row}<InkuIcon name="btn-change" />{/if}<span>{row ? t().editButton : t().canvasAspectButton}{#if showValue && !row}<span class="aspect-trigger-value">{isJa ? '：' : ': '}{selectedLabel}</span>{/if}</span>
 	</button>
 	{#if open}
 		<div><div class="aspect-menu" class:overlay={row} role="menu" use:overlay>
@@ -81,10 +82,10 @@
 		position: relative;
 		display: inline-flex;
 	}
-	.aspect-trigger { display: inline-flex; align-items: center; }
+	.aspect-trigger { display: inline-flex; align-items: center; gap: 5px; }
 	.canvas-aspect-plugin.row { align-items: center; gap: 5px; }
 	.aspect-label, .aspect-value { font-size: var(--ui-font-size-11); white-space: nowrap; }
-	.aspect-label { color: var(--fg3); }
+	.aspect-label { display: inline-flex; align-items: center; gap: 5px; color: var(--fg3); }
 	.aspect-value { color: var(--fg2); max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
 	.aspect-trigger-value { color: var(--fg2); font-weight: 400; }
 	.aspect-menu {

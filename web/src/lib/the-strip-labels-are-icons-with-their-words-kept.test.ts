@@ -15,32 +15,38 @@ const ICON = read('./components/StatusLineIcon.svelte');
 
 const KEYS = ['canvas_aspect', 'models', 'catalog', 'route', 'sketch', 'composition', 'wild', 'svg_size', 'created'];
 
-// The first shape of each glyph, so a swapped or dropped glyph is caught.
+// The shapes are kept in one table (icons/inkuIconShapes.ts), shared with the describe tab's icons;
+// the component maps each strip key to its entry. The first shape of each glyph, so a swapped or dropped glyph is caught.
+const SHAPES = read('./icons/inkuIconShapes.ts');
+const ENTRY: Record<string, string> = {
+	canvas_aspect: 'canvas', models: 'drawing-model', catalog: 'color-catalog', route: 'draw-route', sketch: 'sketch',
+	composition: 'composition', wild: 'lift-stroke-limit', svg_size: 'svg-size', created: 'created'
+};
 const SHAPE: Record<string, RegExp> = {
-	canvas_aspect: /<rect x="1\.5" y="2\.5" width="13" height="11" rx="1\.5" \/>/,
-	models: /<path d="M8 2\.5v11" opacity="0\.65" \/>/,
-	catalog: /<path d="M8 2a6 6 0 1 0 0 12h1a1\.4/,
+	canvas_aspect: /<rect x=\\"3\.2\\" y=\\"3\.5\\" width=\\"9\.6\\" height=\\"9\\" rx=\\"1\.3\\" \/>/,
+	models: /<path d=\\"M8 3\.5v9\\" opacity=\\"0\.65\\" \/>/,
+	catalog: /<path d=\\"M8 3\.5a4\.5 4\.5 0 1 0 0 9h\.7/,
 	route: /<path /,
 	sketch: /<(?:path|circle|rect) /,
 	composition: /<(?:path|circle|rect) /,
-	wild: /stroke-width="1\.6"/,
+	wild: /<path d=\\"M3\.5 10\.6c/,
 	svg_size: /<path /,
 	created: /<circle /
 };
 
-function branch(key: string): string {
-	const at = ICON.indexOf(`if name === '${key}'`);
-	assert.ok(at >= 0, `${key} has no glyph`);
-	const next = ICON.slice(at).search(/\{:else if|\{\/if\}/);
-	return ICON.slice(at, at + next);
+function entry(key: string): string {
+	const line = SHAPES.split('\n').find((l) => l.startsWith(`\t"${ENTRY[key]}":`));
+	assert.ok(line, `${key} has no glyph`);
+	return line;
 }
 
 test('each of the nine items has its own glyph', () => {
 	for (const key of KEYS) {
-		assert.match(branch(key), SHAPE[key], `${key} glyph differs`);
-		assert.equal((ICON.match(new RegExp(`if name === '${key}'`, 'g')) ?? []).length, 1, `${key} is drawn twice`);
+		assert.match(entry(key), SHAPE[key], `${key} glyph differs`);
+		assert.match(ICON, new RegExp(`${key}: '${ENTRY[key]}'`), `${key} is not mapped`);
 	}
-	assert.equal((ICON.match(/if name === '/g) ?? []).length, KEYS.length);
+	assert.equal(Object.keys(ENTRY).length, KEYS.length);
+	assert.match(ICON, /\{@html INKU_ICON_SHAPES\[SHAPE_OF\[name\]\]\}/);
 	// Only the in-strip draw-route glyph: the two route values stay words.
 	assert.doesNotMatch(ICON, /route:read_and_draw|route:stages/);
 });

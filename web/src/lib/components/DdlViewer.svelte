@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Tooltip from './Tooltip.svelte';
+	import InkuIcon from './InkuIcon.svelte';
 	import type { ResolvedInstructionLang } from '$lib/instructionLang';
 	import { t } from '$lib/i18n/index.svelte';
 	import { hasDdlBody } from '$lib/ddl-source';
@@ -77,16 +78,16 @@
 				<!-- The note opens up and to the right of the heading's start: the
 				     panel clips it at its bottom edge and must not widen. -->
 				<Tooltip placement="top-right" text={t().tooltipDdlLang}>
-					<span class="ddl-viewer-label">{primaryLabel}</span>
+					<span class="ddl-viewer-label"><InkuIcon name="label-ddl" />{primaryLabel}</span>
 				</Tooltip>
 			{:else}
-				<span class="ddl-viewer-label">{primaryLabel}</span>
+				<span class="ddl-viewer-label"><InkuIcon name="label-ddl" />{primaryLabel}</span>
 			{/if}
 		</span>
 		{#if newAction}<span class="ddl-new-action">{@render newAction()}</span>{/if}
 		{#if onEdit}
 			<Tooltip placement="left" text={t().tooltipDdlEdit}>
-				<button class="ghost-btn" type="button" disabled={editDisabled} onclick={() => onEdit?.()}>{t().ddlEditButton}</button>
+				<button class="ghost-btn has-icon" type="button" disabled={editDisabled} onclick={() => onEdit?.()}><InkuIcon name="btn-ddl-editor" />{t().ddlEditButton}</button>
 			</Tooltip>
 		{/if}
 	</div>
@@ -115,11 +116,11 @@
 	{#if onPaint || (savedDdl !== null && onConfirmDiscard)}
 		<div class="ddl-viewer-actions">
 			{#if savedDdl !== null && onConfirmDiscard}
-				<button class="ghost-btn" type="button" disabled={!canDiscardEdits()} onclick={requestDiscardEdits}>{t().ddlDiscardEdits}</button>
+				<button class="ghost-btn has-icon" type="button" disabled={!canDiscardEdits()} onclick={requestDiscardEdits}><InkuIcon name="btn-discard" />{t().ddlDiscardEdits}</button>
 			{/if}
 			{#if onPaint}
 				<Tooltip placement="left" text={t().tooltipDdlPaint}>
-					<button class="ghost-btn" type="button" disabled={paintBlocked} onclick={() => onPaint?.()}>{t().replayFromDdlButton}</button>
+					<button class="ghost-btn has-icon" type="button" disabled={paintBlocked} onclick={() => onPaint?.()}><InkuIcon name="btn-replay-ddl" />{t().replayFromDdlButton}</button>
 				</Tooltip>
 			{/if}
 		</div>
@@ -145,6 +146,9 @@
 		margin-right: auto;
 	}
 	.ddl-viewer-label {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
 		font-size: var(--ui-font-size-12);
 		font-weight: 600;
 		color: var(--fg2);

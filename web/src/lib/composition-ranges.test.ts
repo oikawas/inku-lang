@@ -97,6 +97,9 @@ test('the actual viewer SSR uses the common editor and keeps its full-source dra
 		for (const [name, target] of Object.entries(aliases)) code = code.replaceAll(`'${name}'`, JSON.stringify(target));
 		return dataModule(code);
 	}
+	aliases['$lib/actions/snapToDevicePixel'] = new URL('./actions/snapToDevicePixel.ts', import.meta.url).href;
+	aliases['$lib/icons/inkuIconShapes'] = new URL('./icons/inkuIconShapes.ts', import.meta.url).href;
+	aliases['./InkuIcon.svelte'] = component('./components/InkuIcon.svelte');
 	aliases['./Tooltip.svelte'] = component('./components/Tooltip.svelte');
 	aliases['./SaijikiInline.svelte'] = component('./components/SaijikiInline.svelte');
 	aliases['./DdlEditor.svelte'] = component('./components/DdlEditor.svelte');
@@ -109,6 +112,9 @@ test('the actual viewer SSR uses the common editor and keeps its full-source dra
 	assert.doesNotMatch(box, /ddl-editor-toolbar|ddl-editor-vocabulary|ddl-editor-guide/);
 	assert.match(box, /指示書エディタ/);
 	assert.match(box, /指示書から描画/);
+	assert.doesNotMatch(box, /↺/);
+	// The icons beside the words are decorative, and the words stay.
+	assert.match(box, /<svg class="inku-icon[^"]*"[^>]*viewBox="0 0 16 16"[^>]*aria-hidden="true" focusable="false"/);
 	const source = readFileSync(new URL('./components/DdlViewer.svelte', import.meta.url), 'utf8');
 	assert.match(source, /value=\{ddl\}/, 'CodeMirror gets the complete source, even with an empty range table');
 	assert.doesNotMatch(source, /RangeDdlBody|highlightDDL/);
@@ -118,10 +124,10 @@ test('the actual viewer SSR uses the common editor and keeps its full-source dra
 	assert.match(fallback, /ddl-editor-frame/);
 	assert.equal(ddl, '  紙。\r\n右下（横2/3〜1、縦2/3〜1）に、赤い円。  ');
 	const invalid = render(Viewer, { props: { ...props, ddl: '右下（横1〜0、縦0〜1）に、円。' } }).body;
-	assert.match(invalid, /<button[^>]*disabled[^>]*>[^<]*指示書から描画/);
+	assert.match(invalid, /<button[^>]*disabled[^>]*>(?:<svg[\s\S]*?<\/svg>(?:<!---->)*)?[^<]*指示書から描画/);
 	assert.match(invalid, /0〜1/);
 	const empty = render(Viewer, { props: { ...props, ddl: ' \r\n' } }).body;
-	assert.match(empty, /<button[^>]*disabled[^>]*>[^<]*指示書から描画/);
+	assert.match(empty, /<button[^>]*disabled[^>]*>(?:<svg[\s\S]*?<\/svg>(?:<!---->)*)?[^<]*指示書から描画/);
 });
 
 test('the existing replay action reserves one drawing before awaiting its saved parent', async () => {

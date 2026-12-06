@@ -390,7 +390,7 @@ export const ja: LangPack = {
 	modelPickerNotInList: '一覧にない',
 	modelButton: 'モデル',
 	colorCatalogButton: '色カタログ',
-	replayFromDdlButton: '↺ 指示書から描画',
+	replayFromDdlButton: '指示書から描画',
 	ddlPaintButton: '指示書から描画',
 	saijikiPreviewPlaceholder: '語彙にマウスを重ねる（またはクリックする）と、描画への効き方を表示します。',
 	saijikiPreviewExampleLabel: '例文：',

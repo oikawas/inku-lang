@@ -301,9 +301,18 @@ export const en: LangPack = {
 			default: return `The plugin ${name} is not installed here, so this sentence was not drawn.`;
 		}
 	},
-	pipelineRenderWarning: (kind, name) => kind === 'invalid_color'
-		? `The color table's value for "${name ?? '?'}" is not #rrggbb, so it was not used. A named color was drawn in its default.`
-		: `The performance raised a warning (${kind}) and went on drawing.`,
+	pipelineRenderWarning: (kind, name) => {
+		switch (kind) {
+			case 'invalid_color': return `The color table's value for "${name ?? '?'}" is not #rrggbb, so it was not used. A named color was drawn in its default.`;
+			case 'process_scrape_residue_small': return 'A scraped mark keeps so little paint that it reads as gone. It was drawn, and the performance went on drawing.';
+			case 'process_reserve_unused': return 'No mark lies over the shape of a reserve, so nothing is left bare. The performance went on drawing.';
+			case 'process_reserve_covers': return 'A reserve left most of another mark bare. The performance went on drawing.';
+			case 'process_dropped_on_arc_pair': return 'A shape made of two arcs cannot take a scraped mark, a reserve or a mark drawn again, so the word was left off and the shape was drawn without it.';
+			case 'process_reserve_too_complex': return 'The shape of the reserves was too complex, so those reserves were not drawn. The performance went on drawing.';
+			case 'process_scrape_kept': return 'The export was too heavy, so one scraped mark was drawn without being scraped.';
+			default: return `The performance raised a warning (${kind}) and went on drawing.`;
+		}
+	},
 	code: 'en',
 	label: 'English',
 

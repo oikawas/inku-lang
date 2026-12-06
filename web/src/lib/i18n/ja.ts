@@ -299,9 +299,18 @@ export const ja: LangPack = {
 			default: return `プラグイン ${name} はこの環境に登録されていないため、この文は描かれていません。`;
 		}
 	},
-	pipelineRenderWarning: (kind, name) => kind === 'invalid_color'
-		? `色表の「${name ?? '?'}」の値が#rrggbbの形ではないため、この値は使わずに描きました。名前つきの色は既定の色で描いています。`
-		: `描画の警告があります（${kind}）。描画は続けました。`,
+	pipelineRenderWarning: (kind, name) => {
+		switch (kind) {
+			case 'invalid_color': return `色表の「${name ?? '?'}」の値が#rrggbbの形ではないため、この値は使わずに描きました。名前つきの色は既定の色で描いています。`;
+			case 'process_scrape_residue_small': return '削り跡をつけた物が、ほとんど残らずに消えて見えます。描画は続けました。';
+			case 'process_reserve_unused': return '塗り残しの形に重なる痕がないため、何も欠けていません。描画は続けました。';
+			case 'process_reserve_covers': return '塗り残しが、ほかの物の大半を欠けさせました。描画は続けました。';
+			case 'process_dropped_on_arc_pair': return '弧を合わせた形には削り跡・塗り残し・重ね描きを添えられないため、その語を外して描きました。';
+			case 'process_reserve_too_complex': return '塗り残しの形が複雑すぎるため、その塗り残しは描きませんでした。描画は続けました。';
+			case 'process_scrape_kept': return '書き出しが重すぎるため、削り跡の物を1つ削らずに描きました。';
+			default: return `描画の警告があります（${kind}）。描画は続けました。`;
+		}
+	},
 	code: 'ja',
 	label: '日本語',
 

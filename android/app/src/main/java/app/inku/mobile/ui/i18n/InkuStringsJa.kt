@@ -270,10 +270,15 @@ object InkuStringsJa : InkuStrings {
         "plugin_count_out_of_range" -> "プラグイン $name に書いた数がこの語の受けられる範囲の外のため、この文は描かれていません。"
         else -> "プラグイン $name はこの環境に登録されていないため、この文は描かれていません。"
     }
-    override fun pipelineRenderWarning(kind: String, name: String?) = if (kind == "invalid_color") {
-        "色表の「${name ?: "?"}」の値が#rrggbbの形ではないため、この値は使わずに描きました。名前つきの色は既定の色で描いています。"
-    } else {
-        "描画の警告があります（$kind）。描画は続けました。"
+    override fun pipelineRenderWarning(kind: String, name: String?) = when (kind) {
+        "invalid_color" -> "色表の「${name ?: "?"}」の値が#rrggbbの形ではないため、この値は使わずに描きました。名前つきの色は既定の色で描いています。"
+        "process_scrape_residue_small" -> "削り跡をつけた物が、ほとんど残らずに消えて見えます。描画は続けました。"
+        "process_reserve_unused" -> "塗り残しの形に重なる痕がないため、何も欠けていません。描画は続けました。"
+        "process_reserve_covers" -> "塗り残しが、ほかの物の大半を欠けさせました。描画は続けました。"
+        "process_dropped_on_arc_pair" -> "弧を合わせた形には削り跡・塗り残し・重ね描きを添えられないため、その語を外して描きました。"
+        "process_reserve_too_complex" -> "塗り残しの形が複雑すぎるため、その塗り残しは描きませんでした。描画は続けました。"
+        "process_scrape_kept" -> "書き出しが重すぎるため、削り跡の物を1つ削らずに描きました。"
+        else -> "描画の警告があります（$kind）。描画は続けました。"
     }
     override val descriptionOnlyLabels = "記述が通し番号と［　］の注記だけで、描くところが残っていません。描きたいことを書いてください。"
     override fun inputTooLong(kind: String, length: Int, limit: Int) =

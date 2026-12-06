@@ -119,6 +119,21 @@ test('a render warning names the color the core would not use, and that drawing 
 	assert.equal(actual, '色表の「black」の値が#rrggbbの形ではないため、この値は使わずに描きました。名前つきの色は既定の色で描いています。');
 });
 
+test('each render warning of a making process has a text of its own, and an unknown one still names its kind', () => {
+	const kinds = ['process_scrape_residue_small', 'process_reserve_unused', 'process_reserve_covers', 'process_dropped_on_arc_pair', 'process_reserve_too_complex', 'process_scrape_kept'];
+	const texts = new Set<string>();
+	for (const pack of [ja, en]) {
+		for (const kind of kinds) {
+			const text = formatPipelineDiagnostic({ channel: 'warning', value: { kind, instruction_index: 2 } }, pack);
+			assert.ok(!text.includes(kind), `${pack.code} ${kind}: ${text}`);
+			texts.add(text);
+		}
+	}
+	assert.equal(texts.size, kinds.length * 2);
+	assert.match(formatPipelineDiagnostic({ channel: 'warning', value: { kind: 'process_future' } }, ja), /process_future/);
+	assert.equal(formatPipelineDiagnostic({ channel: 'warning', value: { kind: 'process_scrape_kept', reason: 'bytes' } }, ja), '書き出しが重すぎるため、削り跡の物を1つ削らずに描きました。');
+});
+
 test('a numeric range the author got wrong is said in words, whichever tag carries it', () => {
 	// Upstream: the semantic association names its issue under `issue_kind`.
 	const invalid = formatPipelineDiagnostic({

@@ -2,7 +2,7 @@
   "schema": "inku.apple-ui-reference.v1",
   "version": "v2.15.496",
   "build": "1572",
-  "buildDate": "2026-12-06T07:51:32.130Z",
+  "buildDate": "2026-12-06T08:37:40.189Z",
   "versions": {
     "ddlSpec": "32",
     "ddlEngine": "80",
@@ -1511,6 +1511,12 @@
         "diagnosticPlugin.plugin_count_out_of_range": "プラグイン %@ に書いた数がこの語の受けられる範囲の外のため、この文は描かれていません。",
         "diagnosticWarning.invalid_color": "色表の「%@」の値が#rrggbbの形ではないため、この値は使わずに描きました。名前つきの色は既定の色で描いています。",
         "diagnosticWarning.other": "描画の警告があります（%@）。描画は続けました。",
+        "diagnosticWarning.process_scrape_residue_small": "削り跡をつけた物が、ほとんど残らずに消えて見えます。描画は続けました。",
+        "diagnosticWarning.process_reserve_unused": "塗り残しの形に重なる痕がないため、何も欠けていません。描画は続けました。",
+        "diagnosticWarning.process_reserve_covers": "塗り残しが、ほかの物の大半を欠けさせました。描画は続けました。",
+        "diagnosticWarning.process_dropped_on_arc_pair": "弧を合わせた形には削り跡・塗り残し・重ね描きを添えられないため、その語を外して描きました。",
+        "diagnosticWarning.process_reserve_too_complex": "塗り残しの形が複雑すぎるため、その塗り残しは描きませんでした。描画は続けました。",
+        "diagnosticWarning.process_scrape_kept": "書き出しが重すぎるため、削り跡の物を1つ削らずに描きました。",
         "diagnosticOmitted.noIndex": "%@ を省略しました。",
         "chunkMove.omit": "省く",
         "chunkMove.simplify": "単純にする",
@@ -3367,6 +3373,12 @@
         "diagnosticPlugin.plugin_count_out_of_range": "The count written on the plugin %@ is outside the range it takes, so this sentence was not drawn.",
         "diagnosticWarning.invalid_color": "The color table's value for \"%@\" is not #rrggbb, so it was not used. A named color was drawn in its default.",
         "diagnosticWarning.other": "The performance raised a warning (%@) and went on drawing.",
+        "diagnosticWarning.process_scrape_residue_small": "A scraped mark keeps so little paint that it reads as gone. It was drawn, and the performance went on drawing.",
+        "diagnosticWarning.process_reserve_unused": "No mark lies over the shape of a reserve, so nothing is left bare. The performance went on drawing.",
+        "diagnosticWarning.process_reserve_covers": "A reserve left most of another mark bare. The performance went on drawing.",
+        "diagnosticWarning.process_dropped_on_arc_pair": "A shape made of two arcs cannot take a scraped mark, a reserve or a mark drawn again, so the word was left off and the shape was drawn without it.",
+        "diagnosticWarning.process_reserve_too_complex": "The shape of the reserves was too complex, so those reserves were not drawn. The performance went on drawing.",
+        "diagnosticWarning.process_scrape_kept": "The export was too heavy, so one scraped mark was drawn without being scraped.",
         "diagnosticOmitted.noIndex": "Omitted %@.",
         "chunkMove.omit": "Omit",
         "chunkMove.simplify": "Simplify",
@@ -4612,7 +4624,7 @@
     }
   },
   "source": {
-    "commit": "c89b5aab1a94f9e44666374bf3912f04a2c061de",
+    "commit": "b0b4cd9924de807acf92eb872fb2094b1d5876bd",
     "files": {
       "web/src/lib/plugins/system/canvas-aspect/index.ts": "2c1057c9353f9e7b349f66d4277f22544d05386a8e363fab5a0e0026218ee722",
       "web/src/routes/+page.svelte": "b4fb0dceccf93510da7f38f50465cc57467296e5351e114631f9b01d401c6418",
@@ -4623,9 +4635,9 @@
       "web/APP_VERSION": "43b75dd697d5dda0d2a8bedc1b20ae6e5d4a489a39e24f8650277c668069551a",
       "web/BUILD_NUMBER": "233e6dffe4458e3f1205fa3ea25375d3ebf1096bb2db283a37adc51673d1403d",
       "server/src/inku_server/layer_versions.py": "eb7657db3f9c6750c2cc7a57df49ba52f3ae5beff210096e703381dcf20f9240",
-      "core/crates/inku-render/src/lib.rs": "8598d62671b887a93d0e47ca655ac599f7d806fc9da178cb37846d1e1514c2f8",
-      "web/src/lib/i18n/ja.ts": "c138a6ef61bb850ede94772751f83ec9d8f9d5fa0336d4853e090c150dc8b796",
-      "web/src/lib/i18n/en.ts": "82be14f97de9504d2ca2d31cd7bc26e9be5c45570185334ac6fe9b5eddcbfe5d"
+      "core/crates/inku-render/src/lib.rs": "fcdba6c8745f21097f9f7a7ba17203c1ebd9f7b18a2294f2774be8b0f75a7820",
+      "web/src/lib/i18n/ja.ts": "c1059d3aaf0cb9529528f8dd198217d96d9f20a861c4792f6f8894b74c2ca095",
+      "web/src/lib/i18n/en.ts": "f282d5a292c06909b95eab8d833db95783e21972562b0d6c8abe02000aafd29b"
     },
     "tooltipKeys": [
       "tooltipAppRailLang",

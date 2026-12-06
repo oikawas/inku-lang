@@ -1,5 +1,5 @@
 // The shapes of every Inku icon, keyed by name (generated from the icon design data,
-// 2026-12-06-r4 and describe-tab-v2; copied by a script, not typed). Each value is the inside
+// 2026-12-06-r4 and describe-tab-v3; copied by a script, not typed). Each value is the inside
 // of an <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
 // stroke-linecap="round" stroke-linejoin="round">. Static, trusted strings only.
 
@@ -8,7 +8,7 @@ export const INKU_ICON_SHAPES = {
 	"tab-image": "<rect x=\"2.5\" y=\"3\" width=\"11\" height=\"10\" rx=\"1.4\" /><path d=\"M3 11.2l2.9-2.9 2.2 2.2 1.8-1.8 3.1 2.5\" /><circle cx=\"5.6\" cy=\"5.9\" r=\"0.9\" fill=\"currentColor\" stroke=\"none\" />",
 	"tab-batch": "<rect x=\"3\" y=\"3\" width=\"7.4\" height=\"8\" rx=\"1.2\" /><path d=\"M5.1 5.6h3.2M5.1 7.8h2.2\" /><path d=\"M10.4 5h1.6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-1\" />",
 	"label-steps": "<path d=\"M2.5 4.8l1.3 1.3 2.4-2.6M8.5 5h5\" /><path d=\"M2.5 10.8l1.3 1.3 2.4-2.6M8.5 11h5\" />",
-	"label-flow": "<path d=\"M2 5h4.5c2 0 1.5 6 3.5 6H14\" /><path d=\"M12 9l2 2-2 2\" />",
+	"label-flow": "<path d=\"M2 4h4.5c2 0 1.5 6 3.5 6H14\" /><path d=\"M12 8l2 2-2 2\" />",
 	"label-comp-form": "<rect x=\"3.2\" y=\"3.5\" width=\"9.6\" height=\"9\" rx=\"1.3\" /><path d=\"M3.2 6.8h9.6M7.8 6.8v5.7\" />",
 	"label-main-law": "<path d=\"M8 3.6l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1Z\" /><path d=\"M4 12.5h8\" />",
 	"label-laws": "<path d=\"M3.8 12.5v-9l8.5 9Z\" /><path d=\"M5.9 10.4V8.3l2.1 2.1Z\" />",
@@ -18,12 +18,12 @@ export const INKU_ICON_SHAPES = {
 	"label-ddl": "<path d=\"M4.75 3h4.5L12.25 6v6a1 1 0 0 1-1 1h-6.5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z\" /><path d=\"M9.25 3v3h3\" /><path d=\"M6.75 8.2L5.55 9.4l1.2 1.2M9.75 8.2l1.2 1.2-1.2 1.2\" />",
 	"btn-new": "<path d=\"M8 3v10M3 8h10\" />",
 	"btn-change": "<path d=\"M2.5 5h1.9M7.6 5h5.9M2.5 11h6.4M12.1 11h1.4\" /><circle cx=\"6\" cy=\"5\" r=\"1.6\" /><circle cx=\"10.5\" cy=\"11\" r=\"1.6\" />",
-	"btn-paint": "<path d=\"M3.5 3.5l8 4.5-8 4.5Z\" /><path d=\"M12.5 2c.2 1.1.6 1.5 1.7 1.7-1.1.2-1.5.6-1.7 1.7-.2-1.1-.6-1.5-1.7-1.7 1.1-.2 1.5-.6 1.7-1.7Z\" />",
+	"btn-paint": "<path d=\"M2.5 4.25l8 4.5-8 4.5Z\" /><path d=\"M11.5 2.75c.2 1.1.6 1.5 1.7 1.7-1.1.2-1.5.6-1.7 1.7-.2-1.1-.6-1.5-1.7-1.7 1.1-.2 1.5-.6 1.7-1.7Z\" />",
 	"btn-change-comp": "<path d=\"M3 4.6h2.5l4.8 6.8H13M11.4 9.8L13 11.4 11.4 13M3 11.4h2.5l4.8-6.8H13M11.4 3L13 4.6l-1.6 1.6\" />",
 	"btn-change-layout": "<path d=\"M8 3v10M3 8h10\" /><path d=\"M6.4 4.6L8 3l1.6 1.6M6.4 11.4L8 13l1.6-1.6M4.6 6.4L3 8l1.6 1.6M11.4 6.4L13 8l-1.6 1.6\" />",
 	"btn-ddl-new": "<path d=\"M8.5 3H4.2a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h5.8\" /><path d=\"M8.5 3v2.8h2.8V7.6\" /><path d=\"M11 9.2V13M9.1 11.1h3.8\" />",
 	"btn-ddl-editor": "<path d=\"M5 4.5L1.8 8 5 11.5M11 4.5L14.2 8 11 11.5M9.2 3L6.8 13\" />",
-	"btn-discard": "<path d=\"M5.5 4L2.5 7l3 3\" /><path d=\"M3 7h6.5a3.5 3.5 0 0 1 0 7H6.5\" />",
+	"btn-discard": "<path d=\"M5.75 3L2.75 6l3 3\" /><path d=\"M3.25 6h6.5a3.5 3.5 0 0 1 0 7h-3\" />",
 	"btn-replay-ddl": "<path d=\"M3 8a5 5 0 1 1 1.5 3.6\" /><path d=\"M3 4.5V8h3.5\" />",
 	"canvas": "<rect x=\"3.2\" y=\"3.5\" width=\"9.6\" height=\"9\" rx=\"1.3\" /><path d=\"M5.5 7.2V5.8h1.4M10.5 8.8v1.4H9.1\" />",
 	"drawing-model": "<path d=\"M8 3.5v9\" opacity=\"0.65\" /><path d=\"M8 4.2a1.8 1.8 0 0 0-3.2 1 1.75 1.75 0 0 0-.9 2.8 1.8 1.8 0 0 0 .9 2.9A1.75 1.75 0 0 0 8 11.8\" /><path d=\"M8 4.2a1.8 1.8 0 0 1 3.2 1 1.75 1.75 0 0 1 .9 2.8 1.8 1.8 0 0 1-.9 2.9A1.75 1.75 0 0 1 8 11.8\" /><path d=\"M5.8 8h.9M9.3 8h.9\" />",

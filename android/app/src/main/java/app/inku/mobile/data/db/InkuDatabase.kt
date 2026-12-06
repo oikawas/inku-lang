@@ -41,7 +41,7 @@ abstract class InkuDatabase : RoomDatabase() {
     abstract fun workAnnotationDao(): WorkAnnotationDao
 
     companion object {
-        const val SCHEMA_VERSION = 19
+        const val SCHEMA_VERSION = 20
         internal const val DB_NAME = "inku.sqlite"
 
         val MIGRATION_12_13: Migration = HistoryDdlNullableMigration
@@ -51,6 +51,13 @@ abstract class InkuDatabase : RoomDatabase() {
         val MIGRATION_17_18: Migration = WorkAnnotationsMigration
         val MIGRATION_18_19 = object : Migration(18, 19) {
             override fun migrate(db: SupportSQLiteDatabase) = SavedContextStorage.createTables(db)
+        }
+        // The process words as they took effect (P9, 2026-12-06), as Room 16
+        // added the draw options: one nullable column, existing rows NULL.
+        val MIGRATION_19_20 = object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `history_items` ADD COLUMN `kotei_requested` INTEGER")
+            }
         }
         val MIGRATION_15_16 = object : Migration(15, 16) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -191,7 +198,7 @@ abstract class InkuDatabase : RoomDatabase() {
                 InkuDatabase::class.java,
                 databaseName,
             ).openHelperFactory(LargeRowOpenHelperFactory())
-                .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19)
+                .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20)
                 .addCallback(FRESH_SCHEMA_CALLBACK).build()
         }
     }

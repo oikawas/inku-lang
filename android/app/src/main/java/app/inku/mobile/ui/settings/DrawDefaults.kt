@@ -27,6 +27,11 @@ data class DrawDefaultEntry(
     val drawRoute: DrawRoute = DrawRoute.ReadAndDraw,
     val sketchMode: SketchMode = SketchMode.On,
     val descriptionComposition: Boolean = false,
+    /**
+     * The process words (P9, 2026-12-06): sent with a new work from words
+     * without a parent; a child takes its parent's record. Off by default.
+     */
+    val kotei: Boolean = false,
     val renderWild: Boolean = false,
     val catalogId: String = "default",
     val canvasAspect: String = CanvasAspects.DEFAULT_ID,
@@ -88,6 +93,7 @@ data class DrawDefaultsState(
             .put("draw_route", entry.drawRoute.name)
             .put("sketch_mode", entry.sketchMode.wire)
             .put("description_composition", entry.descriptionComposition)
+            .put("kotei", entry.kotei)
             .put("render_wild", entry.renderWild)
             .put("catalog_id", entry.catalogId)
             .put("canvas_aspect", entry.canvasAspect)
@@ -119,6 +125,8 @@ data class DrawDefaultsState(
                 drawRoute = route,
                 sketchMode = sketch,
                 descriptionComposition = obj.optBoolean("description_composition", fallback.descriptionComposition),
+                // A default saved before the key reads as the fallback's off.
+                kotei = obj.optBoolean("kotei", fallback.kotei),
                 renderWild = obj.optBoolean("render_wild", fallback.renderWild),
                 catalogId = catalog,
                 canvasAspect = canvas,

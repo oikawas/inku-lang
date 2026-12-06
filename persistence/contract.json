@@ -163,7 +163,7 @@
       }
     },
     "android": {
-      "source": "android/app/schemas/app.inku.mobile.data.db.InkuDatabase/17.json",
+      "source": "android/app/schemas/app.inku.mobile.data.db.InkuDatabase/20.json",
       "records": {
         "history": {
           "table": "history_items",
@@ -191,6 +191,7 @@
             "starred": {"column": "starred"}, "trashed": {"column": "trashed"}, "history_visibility": {"constant": "normal"},
             "catalog_mode": {"column": "catalog_mode"}, "draw_route": {"column": "draw_route"},
             "sketch_requested": {"column": "sketch_requested"}, "composition_requested": {"column": "composition_requested"},
+            "kotei_requested": {"column": "kotei_requested"},
             "lineage_node_id": {"column": "lineage_node_id"}
           }
         },

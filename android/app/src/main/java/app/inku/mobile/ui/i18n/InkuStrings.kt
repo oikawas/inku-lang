@@ -45,6 +45,8 @@ interface InkuStrings {
     val drawSteps: String
     val drawSketch: String
     val drawCompositionSwitch: String
+    /** The process words (P9, 2026-12-06), as Web `drawDefaultsKotei`. */
+    val drawKoteiSwitch: String
     val drawFlowLabel: String
     val drawOptions: String
     val descriptionHint: String

@@ -12,6 +12,8 @@ internal data class BatchConditions(
     val composition: Boolean = false,
     val sketch: Boolean = false,
     val review: Boolean = false,
+    /** The process words of the batch tab (P9). */
+    val kotei: Boolean = false,
 )
 
 internal data class NumberedBatchLine(val number: Int, val input: String)

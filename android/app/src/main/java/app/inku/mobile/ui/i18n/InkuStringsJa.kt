@@ -20,6 +20,7 @@ object InkuStringsJa : InkuStrings {
     override val drawSteps = "通す段"
     override val drawSketch = "写生"
     override val drawCompositionSwitch = "構図・法則・配色"
+    override val drawKoteiSwitch = "工程の語"
     override val drawFlowLabel = "流れ"
     override val drawOptions = "オプション"
     override val descriptionHint = "短い文で、表現したいものを入力。"

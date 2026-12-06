@@ -838,6 +838,7 @@ class AndroidWorkPipeline(
             drawRoute = row.optionalString("draw_route"),
             sketchRequested = row.optionalString("sketch_requested")?.let { it == "1" },
             compositionRequested = row.optionalString("composition_requested")?.let { it == "1" },
+            koteiRequested = row.optionalString("kotei_requested")?.let { it == "1" },
             managedHistoryLink = ManagedHistoryLinkInput(
                 ownerId = OWNER_ID,
                 variationId = view.variationId,
@@ -888,6 +889,7 @@ class AndroidWorkPipeline(
             drawRoute = source?.history?.drawRoute,
             sketchRequested = source?.history?.sketchRequested,
             compositionRequested = source?.history?.compositionRequested,
+            koteiRequested = source?.history?.koteiRequested,
             managedHistoryReplay = managedReplay,
         )
     }
@@ -1004,10 +1006,17 @@ class AndroidWorkPipeline(
         val uiLang = request.uiLang ?: inherited?.uiLang ?: parentMetadata?.optionalString("ui_lang")
         // The labels are gone before the language is read, and DDL is read as DDL.
         val language = InstructionLanguages.resolveWithUiLang(drawn, requestedLang, uiLang)
+        // The process words (P9, 2026-12-06), as the server's `prepare`: a
+        // request that names them wins, one that leaves them out takes the
+        // parent's record ("1" on, anything else off). Only read and draw
+        // gives them to the writer.
+        val kotei = descriptionFlow && request.readAndDraw &&
+            (request.kotei ?: (history?.history?.koteiRequested == true))
         val config = when {
             inherited != null -> deriveSavedConfig(inherited.config, request, renderSeed, language, imageReview,
                 descriptionFlow, inherited.config.compositionSeed,
-                ParentColorRecord(inherited.config.catalogId, inherited.config.renderColorMaps[inherited.config.catalogId], inherited.config.catalogId))
+                ParentColorRecord(inherited.config.catalogId, inherited.config.renderColorMaps[inherited.config.catalogId], inherited.config.catalogId),
+                kotei)
             saved == null -> configBuilder.build(
                 SharedPipelineConfigRequest(
                     resolvedLanguage = language,
@@ -1023,6 +1032,7 @@ class AndroidWorkPipeline(
                     descriptionReview = request.descriptionReview.takeIf { descriptionFlow && request.readAndDraw },
                     kind = if (imageReview != null) "image" else if (descriptionFlow) "description" else "ddl",
                     route = if (descriptionFlow && request.readAndDraw) "read_and_draw" else "stages",
+                    kotei = kotei,
                     limits = parentMetadata?.optJSONObject("render_limits"),
                     parentCompositionSeed = history?.history?.compositionSeed?.let { runCatching { java.lang.Long.parseUnsignedLong(it) }.getOrNull() },
                     parentColorRecord = history?.history?.let(::parentColorRecord),
@@ -1047,7 +1057,7 @@ class AndroidWorkPipeline(
                 if (preserveSavedConfig) parentConfig else {
                     val parentSeed = history?.history?.compositionSeed?.let { runCatching { java.lang.Long.parseUnsignedLong(it) }.getOrNull() }
                     deriveSavedConfig(parentConfig, request, renderSeed, language, imageReview, descriptionFlow, parentSeed,
-                        history?.history?.let(::parentColorRecord))
+                        history?.history?.let(::parentColorRecord), kotei)
                 }
             }
         }
@@ -1097,6 +1107,7 @@ class AndroidWorkPipeline(
                     form = request.compositionForm,
                     mainLaw = request.compositionMainLaw,
                 ),
+                kotei = kotei,
                 parentHistoryId = request.parentHistoryId,
                 inputProvenanceJson = request.inputProvenance?.toJson()?.toString() ?: inherited?.inputProvenanceJson
                     ?: saved?.let { if (savedInheritance?.optJSONObject("image_ddl") != null) parentMetadata?.optJSONObject("input_provenance")?.toString() else null },
@@ -1147,6 +1158,7 @@ class AndroidWorkPipeline(
         descriptionFlow: Boolean,
         parentCompositionSeed: Long?,
         parentColors: ParentColorRecord?,
+        kotei: Boolean = false,
     ): PreparedPipelineConfig = configBuilder.build(
         SharedPipelineConfigRequest(
             resolvedLanguage = language,
@@ -1161,6 +1173,7 @@ class AndroidWorkPipeline(
             descriptionReview = request.descriptionReview,
             kind = if (imageReview != null) "image" else if (descriptionFlow) "description" else "ddl",
             route = if (descriptionFlow && request.readAndDraw) "read_and_draw" else "stages",
+            kotei = kotei,
             parent = saved,
             parentCompositionSeed = parentCompositionSeed,
             parentColorRecord = parentColors,

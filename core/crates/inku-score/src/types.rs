@@ -91,6 +91,15 @@ string_enum!(Primitive {
 });
 string_enum!(ArcForm { Crescent });
 
+string_enum!(Process {
+    // 削り跡: drawn, then scraped back with a knife.
+    Scraped => "scraped",
+    // 塗り残し: not drawn; the other marks are left out inside its shape.
+    Reserved => "reserved",
+    // 重ね描き: drawn three times, thinly, each shifted a little.
+    Restated => "restated",
+});
+
 /// The three cubic Bézier segments of the author-approved Saijiki crescent.
 ///
 /// The values stay in the source SVG coordinate space so every host can derive
@@ -687,6 +696,15 @@ pub fn instructions_use_brushmarks(instructions: &[Instruction]) -> bool {
     })
 }
 
+/// Whether any instruction names a process (削り跡・塗り残し・重ね描き), which
+/// needs Score 0.25.0.
+#[must_use]
+pub fn instructions_use_process(instructions: &[Instruction]) -> bool {
+    instructions
+        .iter()
+        .any(|instruction| instruction.process.is_some())
+}
+
 /// A Score edition, named by `Score::version`.
 ///
 /// Editions accumulate: each keeps every field of the editions before it, so
@@ -718,13 +736,14 @@ pub enum ScoreEdition {
     V0_22,
     V0_23,
     V0_24,
+    V0_25,
 }
 
 impl ScoreEdition {
     /// The newest Score edition this core can read and write.
-    pub const LATEST: Self = Self::V0_24;
+    pub const LATEST: Self = Self::V0_25;
 
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 25] = [
         Self::V0_1,
         Self::V0_2,
         Self::V0_3,
@@ -749,6 +768,7 @@ impl ScoreEdition {
         Self::V0_22,
         Self::V0_23,
         Self::V0_24,
+        Self::V0_25,
     ];
 
     /// The edition a version string names.
@@ -786,6 +806,7 @@ impl ScoreEdition {
             Self::V0_22 => "0.22.0",
             Self::V0_23 => "0.23.0",
             Self::V0_24 => "0.24.0",
+            Self::V0_25 => "0.25.0",
         }
     }
 }
@@ -1264,6 +1285,11 @@ pub struct Instruction {
     pub thinness: Option<Thinness>,
     #[serde(default)]
     pub surface: Option<SurfaceSpec>,
+    /// How the mark's making shows (the aspect tool, Score 0.25.0). Absent for
+    /// every Score written before it. It stays the last field: the declaration
+    /// order rides along into the DDL engine's reading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub process: Option<Process>,
 }
 
 impl Instruction {
@@ -2621,6 +2647,12 @@ impl Score {
         instructions_use_free_line(&self.instructions)
     }
 
+    /// Whether an instruction names a process (Score 0.25.0).
+    #[must_use]
+    pub fn uses_process(&self) -> bool {
+        instructions_use_process(&self.instructions)
+    }
+
     /// Reject descriptors introduced after the declared Score edition or with
     /// geometry that belongs to an open arc.
     pub fn validate_schema_edition(&self) -> Result<(), &'static str> {
@@ -2632,6 +2664,9 @@ impl Score {
             && !self.edition_at_least(ScoreEdition::V0_24)
         {
             return Err("a Saijiki v3 tool requires Score version 0.24.0");
+        }
+        if self.uses_process() && !self.edition_at_least(ScoreEdition::V0_25) {
+            return Err("process requires Score version 0.25.0");
         }
         let mut owners = std::collections::BTreeSet::new();
         for template in &self.object_templates {

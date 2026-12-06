@@ -1087,7 +1087,7 @@ mod tests {
     }
     #[test]
     fn score_version_names_the_latest_supported_edition() {
-        assert_eq!(super::score_version().unwrap(), "0.24.0");
+        assert_eq!(super::score_version().unwrap(), "0.25.0");
         assert_eq!(
             super::score_version().unwrap(),
             inku_score::ScoreEdition::LATEST.as_str()

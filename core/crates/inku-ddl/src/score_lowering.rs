@@ -5565,6 +5565,7 @@ fn instruction_from_resolved_geometry(
         surface_intensity: appearance.surface_intensity,
         thinness: appearance.thinness,
         surface: appearance.surface,
+        process: None,
     }
 }
 

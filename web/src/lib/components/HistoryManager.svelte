@@ -945,10 +945,10 @@
 				<span>{t().historyDisplayFormat}</span>
 				<div class="settings-tabs history-mode-tabs">
 				<Tooltip placement="bottom-right" text={t().tooltipHistoryThumbsTab}>
-					<button class:active={historyManagerTab === 'thumbs'} onclick={() => selectHistoryManagerTab('thumbs')}>{t().historyThumbsTab}</button>
+					<button class:active={historyManagerTab === 'thumbs'} class="has-icon" onclick={() => selectHistoryManagerTab('thumbs')}><InkuIcon name="lib-thumbs" />{t().historyThumbsTab}</button>
 				</Tooltip>
 				<Tooltip placement="bottom-right" text={t().tooltipHistoryListTab}>
-					<button class:active={historyManagerTab === 'list'} onclick={() => selectHistoryManagerTab('list')}>{t().historyListTab}</button>
+					<button class:active={historyManagerTab === 'list'} class="has-icon" onclick={() => selectHistoryManagerTab('list')}><InkuIcon name="lib-list" />{t().historyListTab}</button>
 				</Tooltip>
 				</div>
 			</div>
@@ -956,13 +956,13 @@
 				<span>{t().historyGrouping}</span>
 				<div class="settings-tabs history-group-tabs">
 				<Tooltip placement="bottom-right" text={t().tooltipHistoryChronological}>
-					<button class:active={historyDisplayMode === 'chronological'} onclick={() => setHistoryDisplayMode('chronological')}>{t().historyChronologicalMode}</button>
+					<button class:active={historyDisplayMode === 'chronological'} class="has-icon" onclick={() => setHistoryDisplayMode('chronological')}><InkuIcon name="lib-chronological" />{t().historyChronologicalMode}</button>
 				</Tooltip>
 				<Tooltip placement="bottom-right" text={t().tooltipHistoryLineageGrouped}>
-					<button class:active={historyDisplayMode === 'lineage'} onclick={() => setHistoryDisplayMode('lineage')}>{t().historyLineageMode}</button>
+					<button class:active={historyDisplayMode === 'lineage'} class="has-icon" onclick={() => setHistoryDisplayMode('lineage')}><InkuIcon name="btn-lineage-vertical" />{t().historyLineageMode}</button>
 				</Tooltip>
 				<Tooltip placement="bottom-right" text={t().tooltipHistoryDescriptionGrouped}>
-					<button class:active={historyDisplayMode === 'description'} onclick={() => setHistoryDisplayMode('description')}>{t().historyDescriptionMode}</button>
+					<button class:active={historyDisplayMode === 'description'} class="has-icon" onclick={() => setHistoryDisplayMode('description')}><InkuIcon name="tab-describe" />{t().historyDescriptionMode}</button>
 				</Tooltip>
 				</div>
 			</div>
@@ -1702,6 +1702,8 @@
 	}
 	.settings-tabs :global(.tooltip-wrap + .tooltip-wrap button) { border-left: 1px solid var(--border); }
 	.settings-tabs button.active { color: var(--fg); background: var(--panel); font-weight: 500; }
+	/* A tab that carries an icon beside its word, as the lineage tab's Vertical and Horizontal (the author, 2026-12-06). */
+	.has-icon { display: inline-flex; align-items: center; gap: 5px; }
 	.history-tools {
 		display: flex;
 		align-items: center;

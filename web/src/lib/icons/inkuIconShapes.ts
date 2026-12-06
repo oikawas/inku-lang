@@ -1,5 +1,5 @@
 // The shapes of every Inku icon, keyed by name (generated from the icon design data,
-// 2026-12-06-r4, describe-tab-v4 and extra-v2; copied by a script, not typed). Each value is the inside
+// 2026-12-06-r4, describe-tab-v4 and extra-v3; copied by a script, not typed). Each value is the inside
 // of an <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
 // stroke-linecap="round" stroke-linejoin="round">. Static, trusted strings only.
 
@@ -38,6 +38,10 @@ export const INKU_ICON_SHAPES = {
 	"btn-card-detail": "<circle cx=\"8\" cy=\"8\" r=\"5\" /><path d=\"M8 7.5v3M8 5.4v.2\" />",
 	"menu-ground": "<rect x=\"3\" y=\"3\" width=\"10\" height=\"10\" rx=\"1.4\" /><path d=\"M5.5 6.2h5M5.5 9.8h5M6.2 5.5v5M9.8 5.5v5\" opacity=\"0.6\" />",
 	"menu-tool": "<path d=\"M12.4 3.4a1.3 1.3 0 0 1 0 1.8L7.6 10l-2 .4.4-2L10.8 3.6a1.3 1.3 0 0 1 1.6-.2Z\" /><path d=\"M5.5 10.6c-1.2 0-2.1.8-2.1 2.2 1.3.2 2.7-.2 3.2-1.2\" />",
+	"lib-thumbs": "<rect x=\"2.9\" y=\"3\" width=\"4.2\" height=\"4.2\" rx=\"0.9\" /><rect x=\"8.9\" y=\"3\" width=\"4.2\" height=\"4.2\" rx=\"0.9\" /><rect x=\"2.9\" y=\"8.8\" width=\"4.2\" height=\"4.2\" rx=\"0.9\" /><rect x=\"8.9\" y=\"8.8\" width=\"4.2\" height=\"4.2\" rx=\"0.9\" />",
+	"lib-list": "<circle cx=\"3.3\" cy=\"3.8\" r=\"0.9\" fill=\"currentColor\" stroke=\"none\" /><circle cx=\"3.3\" cy=\"8\" r=\"0.9\" fill=\"currentColor\" stroke=\"none\" /><circle cx=\"3.3\" cy=\"12.2\" r=\"0.9\" fill=\"currentColor\" stroke=\"none\" /><path d=\"M6 3.8h7.2M6 8h7.2M6 12.2h7.2\" />",
+	"lib-chronological": "<circle cx=\"6.2\" cy=\"8\" r=\"4\" /><path d=\"M6.2 5.8V8l1.6 1\" /><path d=\"M12.6 3.4v9.2M11.1 11.1l1.5 1.5 1.5-1.5\" />",
+	"lib-import-pack": "<path d=\"M8 3v5.6M5.8 6.4L8 8.6l2.2-2.2\" /><path d=\"M3 8.6v3.1a1.3 1.3 0 0 0 1.3 1.3h7.4a1.3 1.3 0 0 0 1.3-1.3V8.6\" /><path d=\"M3 8.6l1.6-2.2h1.2M13 8.6l-1.6-2.2h-1.2\" opacity=\"0.6\" />",
 	"canvas": "<rect x=\"3.2\" y=\"3.5\" width=\"9.6\" height=\"9\" rx=\"1.3\" /><path d=\"M5.5 7.2V5.8h1.4M10.5 8.8v1.4H9.1\" />",
 	"drawing-model": "<path d=\"M8 3.5v9\" opacity=\"0.65\" /><path d=\"M8 4.2a1.8 1.8 0 0 0-3.2 1 1.75 1.75 0 0 0-.9 2.8 1.8 1.8 0 0 0 .9 2.9A1.75 1.75 0 0 0 8 11.8\" /><path d=\"M8 4.2a1.8 1.8 0 0 1 3.2 1 1.75 1.75 0 0 1 .9 2.8 1.8 1.8 0 0 1-.9 2.9A1.75 1.75 0 0 1 8 11.8\" /><path d=\"M5.8 8h.9M9.3 8h.9\" />",
 	"color-catalog": "<path d=\"M8 3.5a4.5 4.5 0 1 0 0 9h.7a1.1 1.1 0 0 0 .8-1.8 1 1 0 0 1 .8-1.7h.9A1.3 1.3 0 0 0 12.5 7.7 4.4 4.4 0 0 0 8 3.5Z\" /><circle cx=\"5.9\" cy=\"7.4\" r=\"0.75\" fill=\"currentColor\" stroke=\"none\" /><circle cx=\"8\" cy=\"5.6\" r=\"0.75\" fill=\"currentColor\" stroke=\"none\" /><circle cx=\"10.1\" cy=\"6.8\" r=\"0.75\" fill=\"currentColor\" stroke=\"none\" />",

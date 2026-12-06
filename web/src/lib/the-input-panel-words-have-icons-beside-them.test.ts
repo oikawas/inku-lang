@@ -27,11 +27,13 @@ const NAMES = [
 	// canvas, history strip and lineage tab (extra-icons-v1)
 	'btn-refine', 'btn-history', 'btn-star', 'btn-star-filled', 'btn-share', 'btn-lineage-vertical', 'btn-lineage-horizontal', 'btn-lineage-map', 'btn-okugaki', 'btn-new-root', 'btn-card-detail',
 	// the refine menu's two new ones (extra-v2)
-	'menu-ground', 'menu-tool'
+	'menu-ground', 'menu-tool',
+	// the library toolbar's four new ones (extra-v3)
+	'lib-thumbs', 'lib-list', 'lib-chronological', 'lib-import-pack'
 ];
 
 test('the shape table has every name, once, with a shape inside', () => {
-	assert.equal(NAMES.length, 45);
+	assert.equal(NAMES.length, 49);
 	assert.deepEqual(Object.keys(INKU_ICON_SHAPES).sort(), [...NAMES].sort());
 	for (const [name, inner] of Object.entries(INKU_ICON_SHAPES)) assert.match(inner, /^<(?:path|rect|circle|line|polyline|ellipse|polygon) /, `${name} has no shape`);
 });
@@ -195,4 +197,33 @@ test('the history strip, the history manager and the presentation star buttons d
 	for (const src of [strip, manager]) assert.doesNotMatch(src, />★</);
 	assert.doesNotMatch(overlay, /★/);
 	assert.match(buttons[3][0], /disabled=\{!workMark\?\.id\}/);
+});
+
+test('the library toolbar\'s six buttons carry their icon before the word, with the tooltips kept and the order tabs left plain', () => {
+	const manager = read('./components/HistoryManager.svelte');
+	const tabs: [string, string, string][] = [
+		['thumbs', 'lib-thumbs', 'historyThumbsTab'],
+		['list', 'lib-list', 'historyListTab'],
+		['chronological', 'lib-chronological', 'historyChronologicalMode'],
+		['lineage', 'btn-lineage-vertical', 'historyLineageMode'],
+		['description', 'tab-describe', 'historyDescriptionMode']
+	];
+	for (const [value, icon, word] of tabs) {
+		assert.ok(icon in INKU_ICON_SHAPES, `${icon} is in the table`);
+		assert.match(manager, new RegExp(`class:active=\\{history(?:ManagerTab|DisplayMode) === '${value}'\\} class="has-icon" onclick=\\{[^}]*\\}><InkuIcon name="${icon}" />\\{t\\(\\)\\.${word}\\}</button>`), `${value} -> ${icon}`);
+	}
+	for (const tip of ['tooltipHistoryThumbsTab', 'tooltipHistoryListTab', 'tooltipHistoryChronological', 'tooltipHistoryLineageGrouped', 'tooltipHistoryDescriptionGrouped']) {
+		assert.match(manager, new RegExp(`<Tooltip placement="bottom-right" text=\\{t\\(\\)\\.${tip}\\}>`), tip);
+	}
+	assert.match(manager, /\.has-icon \{ display: inline-flex; align-items: center; gap: 5px; \}/);
+	// the description order tabs have no icon: only one of them would have had a shape
+	for (const order of ['historyOrderComposition', 'historyOrderModel', 'historyOrderChronological']) {
+		assert.match(manager, new RegExp(`\\)\\}>\\{t\\(\\)\\.${order}\\}</button>`), `${order} stays plain`);
+	}
+	assert.equal((manager.match(/<InkuIcon name="(?:lib-|btn-lineage-vertical|tab-describe)/g) ?? []).length, 5);
+
+	const pack = read('./components/WorkPackImport.svelte');
+	assert.ok('lib-import-pack' in INKU_ICON_SHAPES);
+	assert.match(pack, /<button class="ghost-btn has-icon" type="button" disabled=\{disabled \|\| busy\} onclick=\{\(\) => input\.click\(\)\}><InkuIcon name="lib-import-pack" \/>\{t\(\)\.historyWorkPackImport\}<\/button>/);
+	assert.match(pack, /<button type="button" class="ghost-btn" disabled=\{busy\} onclick=\{[^\n]*\}>\{t\(\)\.historyWorkPackClose\}<\/button>/);
 });

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import type { ApiFetch } from '$lib/transport/api-fetch';
 
@@ -70,7 +71,7 @@
 
 <div class="workpack-import">
 	<input type="file" accept=".inkupack" hidden bind:this={input} onchange={preview} />
-	<button class="ghost-btn" type="button" disabled={disabled || busy} onclick={() => input.click()}>{t().historyWorkPackImport}</button>
+	<button class="ghost-btn has-icon" type="button" disabled={disabled || busy} onclick={() => input.click()}><InkuIcon name="lib-import-pack" />{t().historyWorkPackImport}</button>
 	{#if plan}
 		<section class="workpack-preview" aria-label={t().historyWorkPackPreview}>
 			<p>{t().historyWorkPackCounts(plan.works, plan.skipped, plan.refinements)}</p>

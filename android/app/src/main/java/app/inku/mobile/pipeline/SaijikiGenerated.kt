@@ -195,6 +195,16 @@ object SaijikiGenerated {
             descriptionsEn = listOf("Makes the form 3/8 of the normal size.", "Makes the form half the normal size.", "Draws the form at its normal size: a circle about a quarter of the frame's short side across. The same as writing no size.", "Makes the form 1.5 times the normal size.", "Makes the form 1.75 times the normal size."),
         ),
         Category(
+            key = "kotei",
+            bundle = "with",
+            nameJa = "こうてい",
+            nameEn = "processes",
+            wordsJa = listOf("削り跡", "塗り残し", "重ね描き"),
+            wordsEn = listOf("scraped", "reserved", "restated"),
+            descriptionsJa = listOf("その物を描いてから、ナイフで絵具を削り取った跡として描く。物の形の中に、削り残した筋と欠片が残る。", "その物は描かない。物の形の中では、ほかの文の痕が欠けて地が見える。", "同じ物を三度、少しずつずらして薄く描き重ねる。"),
+            descriptionsEn = listOf("Draws the thing, then scrapes its paint off with a knife; streaks and flakes of it are left inside its shape.", "Does not draw the thing; inside its shape, the marks of other statements are left out and the ground shows.", "Draws the same thing three times, thinly, each shifted a little."),
+        ),
+        Category(
             key = "aida",
             bundle = "where",
             nameJa = "あいだ",

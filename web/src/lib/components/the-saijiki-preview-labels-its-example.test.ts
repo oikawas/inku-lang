@@ -66,7 +66,7 @@ test('each displayed word uses the matching description in the UI language', () 
 			described++;
 		}
 	}
-	assert.equal(described, 114);
+	assert.equal(described, 117);
 	assert.notEqual(saijikiDescription('omote', 'メゾチント', true), saijikiDescription('ji', 'メゾチント', true));
 	assert.equal(saijikiDescription('ji', '画面比', false), 'A vocabulary word that shapes how the description is read.');
 	for (const source of Object.values(PREVIEWS)) assert.match(source, /saijikiDescription\(categoryKey, canonical,/);

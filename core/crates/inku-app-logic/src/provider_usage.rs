@@ -4,8 +4,9 @@
 //! The record is `provider_usage`, an object by stage; each stage holds `sends`,
 //! `unreported_sends`, `input_tokens`, `output_tokens` and `cached_input_tokens`
 //! (null until a send reports it), plus `output_limit_cuts`, `reduced_sends` and
-//! `thinking_sent` only once a send made them. Only the Server counts tokens; the
-//! Android and Swift hosts pass an empty record, which totals to 0.
+//! `thinking_sent` only once a send made them. The Server and, since I-762, the
+//! Android host pass each send's tokens and `thinking_sent`; the Swift host passes
+//! an empty record, which totals to 0.
 
 use inku_pipeline::prompts::LlmStage;
 use serde_json::{Map, Value, json};

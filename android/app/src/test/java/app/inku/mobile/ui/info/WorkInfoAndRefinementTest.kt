@@ -63,6 +63,8 @@ class WorkInfoAndRefinementTest {
         assertEquals("In words: cut 1 time, sent again with less thinking 2 times; Colors: cut 1 time", outputLimitText(limits, isEn = true))
         assertFalse(cut.tokensRecorded)
         assertEquals(emptyList<TokenStageRow>(), cut.tokenStages)
+        // The total row still shows, as the Web shows it for a work without the record.
+        assertEquals("- / -", tokenTotalText(cut.tokensIn, cut.tokensOut))
     }
 
     /**

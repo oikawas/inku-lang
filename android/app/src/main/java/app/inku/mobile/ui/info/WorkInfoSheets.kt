@@ -70,8 +70,8 @@ data class WorkExtraMetrics(
     val outputLimits: List<OutputLimitRow> = emptyList(),
     /**
      * Whether the work keeps its token record (`tokens_in`/`tokens_out` and
-     * `provider_usage`, I-762). A work drawn before has neither, and shows no
-     * token or thinking-level row.
+     * `provider_usage`, I-762). A work drawn before has neither: its total
+     * reads `- / -` and it has no step or thinking-level row, as on the Web.
      */
     val tokensRecorded: Boolean = false,
     val tokensIn: Long? = null,
@@ -498,16 +498,13 @@ internal fun GenerationInfoExtrasCard(metrics: WorkExtraMetrics, tokenDetail: Bo
             MetricRow(if (isEn) "SVG size" else "SVG サイズ", formatByteSize(metrics.svgByteLength))
             metrics.scoreVersion?.let { MetricRow("Score version", it) }
             MetricRow("Build", metrics.appBuild)
-            if (metrics.tokensRecorded) {
-                // Web's rows: the total, then a row for each step when the setting asks.
-                MetricRow("tokens in / out", tokenTotalText(metrics.tokensIn, metrics.tokensOut))
-                if (tokenDetail) {
-                    metrics.tokenStages.forEach { row ->
-                        MetricRow(tokenStageLabel(row.stage, isEn), tokenStageText(row.usage, isEn), indent = true)
-                    }
+            // Web's rows: the total on every work (`- / -` on one drawn before the
+            // record), then a row for each step that sent when the setting asks.
+            MetricRow("tokens in / out", tokenTotalText(metrics.tokensIn, metrics.tokensOut))
+            if (tokenDetail) {
+                metrics.tokenStages.forEach { row ->
+                    MetricRow(tokenStageLabel(row.stage, isEn), tokenStageText(row.usage, isEn), indent = true)
                 }
-            } else {
-                metrics.totalTokens?.let { MetricRow("Tokens", it.toString()) }
             }
             if (metrics.outputLimits.isNotEmpty()) {
                 MetricRow(if (isEn) "Output limit" else "出力の上限", outputLimitText(metrics.outputLimits, isEn))

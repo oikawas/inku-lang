@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- macOS and iPhone: the 13 tabs of the settings list (Display, Drawing defaults, Batch retry, Demo, Image, ChatGPT, File saving, Clipboard, Model settings, DB settings, Limits, Plugins, Unread words) show the Web's icons, and Display and operation, Drawing defaults, Sign in with ChatGPT and the unread-word ledger take the Web's short names in the list. Other and This device, which have no icon, start their words in line with the rest. Each page title carries the Web's large icon, and the settings' Save, Restore defaults, Disconnect, Open model settings and Reload buttons show the Web's icons. Save buttons only the app has and the iPhone's settings list rows are unchanged.
+
 - macOS and iPhone: the ten items of the refinement menu show the Web's icons (the Mac and iPad refinement menu, and the refinement items inside the right-click and "…" menus). The work menus' Add star, Remove star, Move to trash and Delete permanently, the iPhone's long-press Refine, the lineage's Refine menu, the iPhone lineage's "Shown work" Colophon, Start a new root and trash, and the iPhone library's "…" Import work pack and Marked for revision only also show the Web's icons. Inside a menu the system colours the icon. Items with no matching Web icon (Lineage, the revision mark, Share and others) are unchanged.
 
 - macOS and iPhone: the lineage's Vertical, Horizontal, Map, Colophon and Start a new root, a card's Details, and the library's Import work pack, Select all and Permanently delete put the Web's icon before the word, and the buttons that move the lineage or library selection to the trash show the Web's trash icon. Items inside the iPhone's menus are unchanged.

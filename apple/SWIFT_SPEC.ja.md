@@ -1,5 +1,16 @@
 # inku Swift 実装仕様
 
+## 2026-12-07 アイコン 段 5a：設定の左ナビ・大題・共通ボタン
+
+Web の `SettingsModal.svelte`・`settings-modal.css`（Build 1595）と設定の各頁のボタンに揃えた。決め方は段 4b と同じ（Web に同じ働きの所があり Web がアイコンを付けていれば付ける。Swift にだけある所は今のまま）。
+
+- 左ナビ（Mac・iPad の `navigation`）：Web に当たる 13 のタブに 16 の形を文字の前に置く（間 5、文字の色で dim にしない。`SettingsSection.navIcon`）。表示と操作 `set-display`、描画デフォルト `btn-change`、バッチの再試行 `set-batch-retry`、デモ `set-demo`、画像 `tab-image`、ChatGPT `set-chatgpt`、ファイル保存 `set-file-save`、クリップボード `set-clipboard`、モデル設定 `drawing-model`、DB設定 `set-db`、制限値 `set-limits`、プラグイン `set-plugins`、未読語 `set-unread`。Web に形の無い「その他」「この端末」「inkuについて」（iOS）はアイコンの幅（16 × 文字の倍率）だけ空けて文字の左端を揃える（`SettingsNavigationLabel`）。Web の 0.09em の持ち上げは CSS の行の箱の補いで、SwiftUI の中央揃えには要らないので付けない（段 2 の直しと同じ）。
+- 左ナビの短い題：Web が左ナビにだけ使う `settingsNavDisplayOperation`・`settingsNavDrawDefaults`・`settingsNavChatgpt`・`settingsNavUnreadWords` を左ナビの文字に使う（`navigationTitle(_:)`。ja は「描画デフォルト」「ChatGPT」が変わり、en は Display・Drawing defaults・ChatGPT・Unread words）。大題・iPhone の一覧の行・区分の見出しは今までの題（`title(_:)`）のままで、見出しの線だけを出す判定（区分の題と 1 つだけのタブの題が同じ時）は変わらない。`settingsNavUsers` は Swift にユーザー管理が無いので使わない。
+- 大題：頁の題（Mac・iPad と iPhone の頁）の前に同じ名の 22 × 22 の形（`INKU_HEADING_ICON_SHAPES`、`InkuIcon(heading:)`、22 × 文字の倍率）を間 8 で置く（Web の `h2` の `gap: 8px`）。Web に形の無い 3 つの頁には付けない。
+- 共通ボタン（文字の前に、間 5、`InkuIconLabel`）：保存 `btn-save`（描くときのデフォルトの「もう一度保存」、PNG 保存テンプレートの「保存」、制限値の「変更を保存」、モデル設定のレート制限・接続先URL・APIキーの「保存」、サービスの編集とメモの「保存」（追加の時の「追加」には付けない）、モデルの選択の「保存」）、制限値の「既定値へ戻す」`btn-discard`、ChatGPT の「接続を解除」2 か所 `btn-unlink`、「モデル設定を開く」`drawing-model`、再読込 `btn-refresh`（プラグイン・未読語台帳・制限値の「再読込」と DB 設定の「状態を再読込」。文言は変えない）。
+- 変えない物：Web に当たりの無い Swift だけの保存（同時処理数・バックアップの時刻・設定の「もう一度保存」、エクスポートの「もう一度保存」、モデル設定の描画の既定値の「既定値を保存」）、エクスポートの「変更を戻す」「解除」、iPhone の設定の一覧の行（`List` の行で標準の部品）。
+- 確かめ：InkuUITests、AppCheck の既定の組と `--tooltips-leftovers-only`。
+
 ## 2026-12-07 アイコン 段 4b：推敲メニューと作品のメニュー
 
 Web の `WorkActionMenu.svelte`（`ACTION_ICON`、Build 1595）と、同じ働きの所で Web が付けるアイコンに揃えた。決め方：Web に同じ働きの所があり、そこに Web がアイコンを付けていれば付ける。Web が文字だけ・直書きの記号の所と、Swift にだけある項目は今のまま。

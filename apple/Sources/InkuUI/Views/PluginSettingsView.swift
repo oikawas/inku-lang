@@ -101,7 +101,7 @@ struct PluginSettingsView: View {
                 if settings.isBusy { ProgressView().controlSize(.small) }
                 if !settings.status.isEmpty { Text(model.display.message(settings.status)).foregroundStyle(.secondary) }
                 if let error = settings.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
-                Button(model.display.localized("再読込")) { Task { await settings.load(model: model) } }
+                Button { Task { await settings.load(model: model) } } label: { InkuIconLabel(icon: .btnRefresh, title: model.display.localized("再読込")) }
             }.disabled(settings.isBusy || model.isBusy)
         }.task { await settings.load(model: model) }
     }

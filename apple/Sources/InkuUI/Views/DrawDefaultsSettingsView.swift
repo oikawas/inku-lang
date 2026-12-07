@@ -158,7 +158,7 @@ import InkuHost
         if lastEditedTab == tab, validationFailed || model.display.drawDefaultsSaveFailed {
             VStack(alignment: .leading, spacing: 4) {
                 Text(copy("drawDefaultsSaveFailed", "デフォルトを保存できませんでした。")).foregroundStyle(.red)
-                Button(model.display.localized("もう一度保存")) { commit(tab) }
+                Button { commit(tab) } label: { InkuIconLabel(icon: .btnSave, title: model.display.localized("もう一度保存")) }
                     .buttonStyle(.borderless)
             }
         }

@@ -1,5 +1,16 @@
 # inku Swift Implementation Specification
 
+## 2026-12-07 Icons stage 5a: the settings navigation, page titles and shared buttons
+
+In line with the Web's `SettingsModal.svelte` and `settings-modal.css` (Build 1595) and the buttons of the settings pages. The rule is stage 4b's (where the Web has the same action with an icon, the icon goes in; places only Swift has stay as they are).
+
+- Navigation (the Mac's and iPad's `navigation`): the 13 tabs the Web also has put their 16 shape before the word (5 apart, in the word's colour, not dim; `SettingsSection.navIcon`). Display `set-display`, Drawing defaults `btn-change`, Batch retry `set-batch-retry`, Demo `set-demo`, Image `tab-image`, ChatGPT `set-chatgpt`, File saving `set-file-save`, Clipboard `set-clipboard`, Model settings `drawing-model`, DB settings `set-db`, Limits `set-limits`, Plugins `set-plugins`, Unread words `set-unread`. Other, This device and About inku (iOS), which have no Web shape, keep the icon's width (16 × the text size) blank so every word starts in line (`SettingsNavigationLabel`). The Web's 0.09em lift corrects CSS's line box and SwiftUI's centring needs none, so it is not copied (as in the stage 2 fix).
+- Short navigation names: the navigation uses `settingsNavDisplayOperation`, `settingsNavDrawDefaults`, `settingsNavChatgpt` and `settingsNavUnreadWords`, which the Web uses only there (`navigationTitle(_:)`; in Japanese 描画デフォルト and ChatGPT change, in English Display, Drawing defaults, ChatGPT and Unread words). The page title, the iPhone's list rows and the category labels keep `title(_:)`, so the test that shows only a rule (a category whose one tab has its name) is unchanged. `settingsNavUsers` is unused: Swift has no user administration.
+- Page titles: the page title (on the Mac, the iPad and the iPhone's pushed page) carries the same name's 22 × 22 shape (`INKU_HEADING_ICON_SHAPES`, `InkuIcon(heading:)`, 22 × the text size) 8 before the word (the Web's `h2` `gap: 8px`). The three pages with no Web shape have none.
+- Shared buttons (before the word, 5 apart, `InkuIconLabel`): Save `btn-save` (Drawing defaults' Save again, the PNG template's Save, Limits' Save changes, Model settings' Save for rate limits, URL and API key, Save in the service editor and memo (not Add when adding), Save in the model picker), Limits' Restore defaults `btn-discard`, ChatGPT's Disconnect (two places) `btn-unlink`, Open model settings `drawing-model`, and reload `btn-refresh` (Reload in Plugins, Unread words and Limits, and DB settings' Reload status; the words are unchanged).
+- Unchanged: the saves only Swift has (concurrency, backup time, Save again in the settings and in Export, and Save defaults for the model settings' drawing defaults), Export's Undo changes and Clear, and the iPhone's settings list rows (`List` rows, a system control).
+- Checks: InkuUITests, AppCheck's default set and `--tooltips-leftovers-only`.
+
 ## 2026-12-07 Icons stage 4b: the refinement menu and the work menus
 
 In line with the Web's `WorkActionMenu.svelte` (`ACTION_ICON`, Build 1595) and with the icons the Web gives the same action elsewhere. The rule: where the Web has the same action with an icon, the icon goes in; where the Web has words alone or a hand-written mark, and items only Swift has, things stay as they are.

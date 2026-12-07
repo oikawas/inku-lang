@@ -971,6 +971,7 @@ object InkuStringsEn : InkuStrings {
     override val shareCardTitle = "Share card (PNG)"
     override val shareCardSubtitle = "Framed work with description and catalog"
     override val lineageOverview = "Overview"
+    override val lineageOverviewClose = "Close map"
     override val lineageColophonButton = "Colophon"
     override val lineageReadColophon = "Read colophon"
     override val selectionDone = "Done"

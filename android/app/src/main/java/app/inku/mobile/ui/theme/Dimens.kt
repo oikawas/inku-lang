@@ -263,6 +263,12 @@ object Dimens {
     val lineageArrowHead: Dp = 8.dp
     val lineageTwoCardBreakpoint: Dp = 320.dp
 
+    /** 34dp. The round × that closes the lineage map, Web's `.overview-close-btn` (Build 1592); off the grid to match it. */
+    val lineageOverviewCloseSize: Dp = 34.dp
+
+    /** 2dp. The width of that ×'s two lines, Web's `stroke-width: 2`. */
+    val lineageOverviewCloseStroke: Dp = 2.dp
+
     /** 180dp. The presentation caption's scrolling maximum height. */
     val presentationCaptionMaxHeight: Dp = 180.dp
 

@@ -47,6 +47,10 @@ class ThemeTokensPreserveTheDrawingTest {
         "CameraSignalLine",
         "CameraPlotterStroke",
         "LineageArrowWidth",
+        // The lineage map's close button keeps the Web's 34px circle and its
+        // 2px lines (Build 1592).
+        "LineageOverviewCloseSize",
+        "LineageOverviewCloseStroke",
         "RangeFrameStroke",
         "SelectedFrame",
     )

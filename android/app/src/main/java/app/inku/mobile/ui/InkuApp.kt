@@ -101,6 +101,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -163,6 +164,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -569,6 +571,11 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
         state.tab == AppTab.Settings -> viewModel::closeSettings
         // Up one level from 推敲 is the lineage it was opened on, not 制作.
         state.tab == AppTab.Lineage && state.refinementOpen -> viewModel::requestCloseRefinement
+        // The map closes after 推敲 and before the work's context, and only while
+        // it is on screen; what opens over it (a card's details, the colophon, a
+        // menu) is a window of its own and takes the key first (Web's Esc, Build 1592).
+        state.tab == AppTab.Lineage && state.lineageOverviewOpen && !state.lineageGraph?.nodes.isNullOrEmpty() ->
+            viewModel::closeLineageOverview
         state.tab == AppTab.History && state.historySelectionMode -> ({ viewModel.setHistorySelectionMode(false) })
         // The trash is a view of Works; back returns to the works themselves
         // before leaving the tab, and the tab is not found in the trash next time.
@@ -4079,7 +4086,7 @@ internal fun LineageScreen(state: InkuUiState, viewModel: InkuViewModel) {
                 Text(S.lineageLoading, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             graph == null || graph.nodes.isEmpty() ->
                 Text(S.lineageEmpty, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else -> LineageColumns(graph, viewModel)
+            else -> LineageColumns(graph, viewModel, overviewOpen = state.lineageOverviewOpen)
         }
     }
 }
@@ -4533,13 +4540,12 @@ internal fun RefinementCandidateImage(renderHash: String, svg: String, modifier:
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-private fun LineageColumns(graph: LineageGraphResult, viewModel: InkuViewModel) {
+private fun LineageColumns(graph: LineageGraphResult, viewModel: InkuViewModel, overviewOpen: Boolean) {
     val isEn = LocalUiLanguage.current.isEnglish
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val strings = S
     var horizontal by rememberSaveable { mutableStateOf(false) }
-    var overviewMode by rememberSaveable { mutableStateOf(false) }
     var collapsedNodeIds by remember(graph.focusNodeId) { mutableStateOf<Set<String>>(emptySet()) }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedWorkIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -4610,32 +4616,39 @@ private fun LineageColumns(graph: LineageGraphResult, viewModel: InkuViewModel) 
     val childrenInGraph = remember(graph) { graph.edges.groupBy { it.parentNodeId }.mapValues { it.value.size } }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
-        WrapRow(horizontal = Dimens.spaceXs, vertical = Dimens.spaceXs) {
-            ChipButton(S.lineageVertical, selected = !horizontal, onClick = { horizontal = false })
-            ChipButton(S.lineageHorizontal, selected = horizontal, onClick = { horizontal = true })
-            ChipButton(
-                text = S.lineageOverview,
-                selected = overviewMode,
-                onClick = { overviewMode = !overviewMode },
-            )
-            ChipButton(
-                text = S.lineageColophonButton,
-                onClick = { colophonNodeId = graph.focusNodeId },
-            )
-            ChipButton(
-                text = if (selectionMode) S.selectionDone else S.librarySelect,
-                selected = selectionMode,
-                onClick = {
-                    selectionMode = !selectionMode
-                    if (!selectionMode) selectedWorkIds = emptySet()
-                },
-            )
-            if (collapsedNodeIds.isNotEmpty()) {
+        // While the map is open its one way out is the × in the top-right
+        // corner (and back); the header gives way to it on its right, as the
+        // Web's header does (LineagePanel.svelte, Build 1592).
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs), verticalAlignment = Alignment.Top) {
+            WrapRow(modifier = Modifier.weight(1f), horizontal = Dimens.spaceXs, vertical = Dimens.spaceXs) {
+                ChipButton(S.lineageVertical, selected = !horizontal, onClick = { horizontal = false })
+                ChipButton(S.lineageHorizontal, selected = horizontal, onClick = { horizontal = true })
+                if (!overviewOpen) {
+                    ChipButton(
+                        text = S.lineageOverview,
+                        onClick = viewModel::openLineageOverview,
+                    )
+                }
                 ChipButton(
-                    text = S.expandAll,
-                    onClick = { collapsedNodeIds = emptySet() },
+                    text = S.lineageColophonButton,
+                    onClick = { colophonNodeId = graph.focusNodeId },
                 )
+                ChipButton(
+                    text = if (selectionMode) S.selectionDone else S.librarySelect,
+                    selected = selectionMode,
+                    onClick = {
+                        selectionMode = !selectionMode
+                        if (!selectionMode) selectedWorkIds = emptySet()
+                    },
+                )
+                if (collapsedNodeIds.isNotEmpty()) {
+                    ChipButton(
+                        text = S.expandAll,
+                        onClick = { collapsedNodeIds = emptySet() },
+                    )
+                }
             }
+            if (overviewOpen) LineageOverviewCloseButton(onClick = viewModel::closeLineageOverview)
         }
         lineageActionMessage?.let { msg ->
             Text(msg, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
@@ -4645,12 +4658,12 @@ private fun LineageColumns(graph: LineageGraphResult, viewModel: InkuViewModel) 
             val baseCardWidth = if (!horizontal && maxWidth >= Dimens.lineageTwoCardBreakpoint && generations.values.any { it.size > 1 }) {
                 minOf(Dimens.lineageCardWidth, (maxWidth - Dimens.spaceM) / 2)
             } else minOf(Dimens.lineageCardWidth, maxWidth)
-            val cardWidth = if (overviewMode) baseCardWidth * 0.72f else baseCardWidth
+            val cardWidth = if (overviewOpen) baseCardWidth * 0.72f else baseCardWidth
             val graphWidth = if (horizontal) maxOf(maxWidth, (cardWidth + Dimens.lineageGenerationGap) * generations.size - Dimens.lineageGenerationGap) else maxWidth
             val nodeIds = visibleNodes.map { it.id }
-            val bounds = remember(nodeIds, horizontal, overviewMode) { mutableStateMapOf<String, Rect>() }
-            val coordinates = remember(nodeIds, horizontal, overviewMode) { mutableMapOf<String, LayoutCoordinates>() }
-            var graphCoordinates by remember(horizontal, overviewMode) { mutableStateOf<LayoutCoordinates?>(null) }
+            val bounds = remember(nodeIds, horizontal, overviewOpen) { mutableStateMapOf<String, Rect>() }
+            val coordinates = remember(nodeIds, horizontal, overviewOpen) { mutableMapOf<String, LayoutCoordinates>() }
+            var graphCoordinates by remember(horizontal, overviewOpen) { mutableStateOf<LayoutCoordinates?>(null) }
             val edgeColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .72f)
             val deletedIds = visibleNodes.filter { it is LineageGraphNode.Tombstone }.map { it.id }.toSet()
             val verticalScroll = rememberScrollState()
@@ -4830,6 +4843,40 @@ private fun LineageColumns(graph: LineageGraphResult, viewModel: InkuViewModel) 
             },
             onDismiss = { confirmTrashIds = null },
         )
+    }
+}
+
+/**
+ * The round × in the lineage map's top-right corner, Web's `.overview-close-btn`
+ * (Build 1592): a 34dp circle in the theme's surface with a hairline, and two
+ * 2dp lines drawn rather than a typed ×. The touch target is the 48dp minimum.
+ * A long press shows its name in the app's plain tooltip ([LineageEntryTooltip]).
+ */
+@Composable
+private fun LineageOverviewCloseButton(onClick: () -> Unit) {
+    val label = S.lineageOverviewClose
+    val lineColor = MaterialTheme.colorScheme.onSurface
+    LineageEntryTooltip(label) {
+        Box(
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .size(Dimens.lineageOverviewCloseSize)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surface, CircleShape)
+                .border(Dimens.hairline, MaterialTheme.colorScheme.outline, CircleShape)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(Modifier.matchParentSize()) {
+                // Web draws M6 6l12 12 in an 18px icon of a 24 box on the 34px
+                // button: each arm reaches 4.5 of the 34 from the centre.
+                val arm = size.minDimension * 4.5f / 34f
+                val stroke = Dimens.lineageOverviewCloseStroke.toPx()
+                drawLine(lineColor, Offset(center.x - arm, center.y - arm), Offset(center.x + arm, center.y + arm), stroke, StrokeCap.Round)
+                drawLine(lineColor, Offset(center.x + arm, center.y - arm), Offset(center.x - arm, center.y + arm), stroke, StrokeCap.Round)
+            }
+        }
     }
 }
 

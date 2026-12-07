@@ -809,6 +809,7 @@ interface InkuStrings {
     val shareCardTitle: String
     val shareCardSubtitle: String
     val lineageOverview: String
+    val lineageOverviewClose: String
     val lineageColophonButton: String
     val lineageReadColophon: String
     val selectionDone: String

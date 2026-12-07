@@ -942,6 +942,7 @@ object InkuStringsJa : InkuStrings {
     override val shareCardTitle = "共有カード（PNG）"
     override val shareCardSubtitle = "作品に記述と色カタログを添えたカード画像"
     override val lineageOverview = "全体図"
+    override val lineageOverviewClose = "全体図を閉じる"
     override val lineageColophonButton = "奥書を読む"
     override val lineageReadColophon = "奥書を読む"
     override val selectionDone = "選択終了"

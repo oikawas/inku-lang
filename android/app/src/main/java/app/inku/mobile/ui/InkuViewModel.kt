@@ -285,6 +285,10 @@ data class InkuUiState(
     // (+page.svelte:4556): opening the lineage, and picking a node in it.
     val lineageGraph: LineageGraphResult? = null,
     val lineageLoading: Boolean = false,
+    // The lineage tab's map (全体図), web's `browsingState.overviewOpen`. Held
+    // here rather than on the screen so back can close it before it leaves the
+    // tab, as Esc does on the Web (Build 1592).
+    val lineageOverviewOpen: Boolean = false,
     val historySearchQuery: String = "",
     val historyStarredOnly: Boolean = false,
     val historyRevisionOnly: Boolean = false,
@@ -2902,6 +2906,7 @@ class InkuViewModel @JvmOverloads constructor(
             // (+page.svelte:4544-4546). Nothing is left to look at once the work
             // is dropped, so staying would show an empty screen.
             lineageGraph = null,
+            lineageOverviewOpen = false,
             tab = AppTab.Compose,
         )
     }
@@ -2939,6 +2944,14 @@ class InkuViewModel @JvmOverloads constructor(
             if (current.selectedHistory?.lineageNodeId != focus) return@launch
             localState.value = current.copy(lineageGraph = graph, lineageLoading = false)
         }
+    }
+
+    fun openLineageOverview() {
+        localState.value = localState.value.copy(lineageOverviewOpen = true)
+    }
+
+    fun closeLineageOverview() {
+        localState.value = localState.value.copy(lineageOverviewOpen = false)
     }
 
     internal suspend fun loadWorkLineageGenerations(historyId: String): WorkLineageGenerations =
@@ -4741,6 +4754,9 @@ class InkuViewModel @JvmOverloads constructor(
             historySelectedIds = emptySet(),
             workContextId = null,
             settingsPane = SettingsPane.Home,
+            // The library is the root; the map does not wait there to come back
+            // over the next work's lineage.
+            lineageOverviewOpen = false,
         )
     }
 

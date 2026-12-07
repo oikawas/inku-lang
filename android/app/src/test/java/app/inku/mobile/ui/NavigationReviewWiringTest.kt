@@ -90,6 +90,21 @@ class NavigationReviewWiringTest {
     }
 
     @Test
+    fun backClosesTheLineageMapAfterRefinementAndBeforeTheWorkContext() {
+        // Web's Esc order (Build 1592): 推敲, then the map, one per press.
+        val app = projectFile("app/src/main/java/app/inku/mobile/ui/InkuApp.kt").readText()
+        val from = app.indexOf("val backTarget: (() -> Unit)? = when {")
+        val back = app.substring(from, app.indexOf("BackHandler(enabled = backTarget != null)", from))
+        val refinement = back.indexOf("state.tab == AppTab.Lineage && state.refinementOpen -> viewModel::requestCloseRefinement")
+        val map = back.indexOf("viewModel::closeLineageOverview")
+        val context = back.indexOf("state.workContextId != null && state.tab != AppTab.History -> viewModel::closeWorkContext")
+        assertTrue(refinement >= 0 && map > refinement && context > map)
+        // The map's state is the view model's, so back can see it; the chip only opens it.
+        assertFalse(app.contains("overviewMode"))
+        assertTrue(app.contains("onClick = viewModel::openLineageOverview"))
+    }
+
+    @Test
     fun aStoppedChatGptCallIsACancellationNotATransportFailure() {
         val manager = projectFile("app/src/main/java/app/inku/mobile/llm/ChatGptPlanManager.kt").readText()
         val generate = manager.substring(manager.indexOf("override suspend fun generate"), manager.indexOf("private fun reportFailure"))

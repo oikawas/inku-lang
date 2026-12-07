@@ -21,7 +21,7 @@ class SharedPipelineConfigBudgetTest {
     @Test
     fun catalogSeedIsPresentOnlyForSeededTextAutoSelection() {
         val builder = SharedPipelineConfigBuilder(RecordingBinding())
-        val base = SharedPipelineConfigRequest("ja", "square", "auto", renderSeed = -1L, bundledPluginsEnabled = false)
+        val base = SharedPipelineConfigRequest("ja", "square", "auto", renderSeed = -1L, plugins = PluginInstallation.bundled(false))
         fun config(request: SharedPipelineConfigRequest) = JSONObject(builder.build(request).configJson)
         assertEquals("18446744073709551615", config(base).getString("catalog_seed"))
         assertFalse(config(base.copy(catalogSelectionId = "default")).has("catalog_seed"))
@@ -59,7 +59,7 @@ class SharedPipelineConfigBudgetTest {
     fun theSketchCompositionLawsAndColorsRetriesHaveTheStage1Budget() {
         val config = JSONObject(
             SharedPipelineConfigBuilder(RecordingBinding()).build(
-                SharedPipelineConfigRequest("ja", "square", "default", renderSeed = 7L, bundledPluginsEnabled = false),
+                SharedPipelineConfigRequest("ja", "square", "default", renderSeed = 7L, plugins = PluginInstallation.bundled(false)),
             ).configJson,
         )
         val stage1 = tree(config.getJSONObject("stage1_retry"))
@@ -72,7 +72,7 @@ class SharedPipelineConfigBudgetTest {
     fun aNewWorkIsCompiledUnderTheServerDefaultBudgetAndMacroRequest() {
         val binding = RecordingBinding()
         val prepared = SharedPipelineConfigBuilder(binding).build(
-            SharedPipelineConfigRequest("ja", "square", "default", renderSeed = 7L, bundledPluginsEnabled = false),
+            SharedPipelineConfigRequest("ja", "square", "default", renderSeed = 7L, plugins = PluginInstallation.bundled(false)),
         )
         val compiler = JSONObject(prepared.configJson).getJSONObject("compiler")
         val policy = compiler.getJSONObject("hard_resource_policy")

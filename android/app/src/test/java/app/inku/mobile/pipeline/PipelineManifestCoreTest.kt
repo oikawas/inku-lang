@@ -70,7 +70,7 @@ class PipelineManifestCoreTest {
             .getJSONArray("cases").getJSONObject(0).getJSONObject("request")
         val expected = SavedWorkCore.call(request).getJSONObject("config")
         val actual = SharedPipelineConfigBuilder(NativePipelineBridge).build(
-            SharedPipelineConfigRequest("en", "square", "default", renderSeed = 42, bundledPluginsEnabled = false),
+            SharedPipelineConfigRequest("en", "square", "default", renderSeed = 42, plugins = PluginInstallation.bundled(false)),
         )
         assertEquals(canonical(expected), canonical(JSONObject(actual.configJson)))
     }
@@ -80,7 +80,7 @@ class PipelineManifestCoreTest {
         val limits = JSONObject().put("max_expanded_primitives", 123).put("max_expanded_per_instruction", 45)
             .put("schema_count_max", 67).put("max_instructions", 8)
         val request = SharedPipelineConfigRequest("en", "square", "default", renderSeed = 42,
-            bundledPluginsEnabled = false, limits = limits, kind = "ddl")
+            plugins = PluginInstallation.bundled(false), limits = limits, kind = "ddl")
         val original = builder.build(request)
         val originalConfig = JSONObject(original.configJson)
         val maximum = originalConfig.getJSONObject("compiler").getJSONObject("operational_resource_budget").getJSONObject("maximum")
@@ -107,7 +107,7 @@ class PipelineManifestCoreTest {
     @Test fun processWordsReachTheWriterOnlyWhenOnAndReadAndDraw() {
         val builder = SharedPipelineConfigBuilder(NativePipelineBridge)
         val request = SharedPipelineConfigRequest("en", "square", "default", renderSeed = 42,
-            bundledPluginsEnabled = false, kind = "description", route = "read_and_draw")
+            plugins = PluginInstallation.bundled(false), kind = "description", route = "read_and_draw")
         val off = JSONObject(builder.build(request).configJson)
         assertFalse(off.getJSONObject("description_ddl").has("kotei"))
         val on = JSONObject(builder.build(request.copy(kotei = true)).configJson)
@@ -121,7 +121,7 @@ class PipelineManifestCoreTest {
     @Test fun explicitNoneClearsParentCanvasFit() {
         val builder = SharedPipelineConfigBuilder(NativePipelineBridge)
         val request = SharedPipelineConfigRequest("en", "square", "default", renderSeed = 42,
-            bundledPluginsEnabled = false, kind = "ddl", canvasFit = "contain")
+            plugins = PluginInstallation.bundled(false), kind = "ddl", canvasFit = "contain")
         val parent = builder.build(request)
         val parentHost = JSONObject(parent.configJson).getJSONObject("compiler").getJSONObject("host")
         assertEquals("contain", parentHost.getString("canvas_fit"))
@@ -137,7 +137,7 @@ class PipelineManifestCoreTest {
         val map = colors.keys().asSequence().associateWith { colors.getString(it) }
         val builder = SharedPipelineConfigBuilder(NativePipelineBridge)
         val request = SharedPipelineConfigRequest("ja", "square", "desert_mineral", renderSeed = 123,
-            bundledPluginsEnabled = false, parentColorRecord = ParentColorRecord("desert_mineral", map, "desert_mineral"))
+            plugins = PluginInstallation.bundled(false), parentColorRecord = ParentColorRecord("desert_mineral", map, "desert_mineral"))
         val withRecord = builder.build(request)
         assertEquals("desert_mineral", withRecord.catalogId)
         assertEquals(map, withRecord.renderColorMaps["desert_mineral"])

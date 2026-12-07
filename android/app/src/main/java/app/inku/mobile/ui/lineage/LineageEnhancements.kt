@@ -38,6 +38,8 @@ import app.inku.mobile.data.lineage.LineageGraphEdge
 import app.inku.mobile.data.lineage.LineageGraphNode
 import app.inku.mobile.data.lineage.LineageGraphResult
 import app.inku.mobile.data.model.ColorCatalogs
+import app.inku.mobile.ui.i18n.InkuStringsEn
+import app.inku.mobile.ui.i18n.InkuStringsJa
 import app.inku.mobile.ui.i18n.LocalStrings
 import app.inku.mobile.ui.i18n.LocalUiLanguage
 import app.inku.mobile.ui.theme.Dimens
@@ -145,9 +147,11 @@ internal fun buildLineageColophon(
         val dateStr = if (node.at > 0L) fmt.format(Date(node.at)) else "—"
         val work = node as? LineageGraphNode.Work
         val item = work?.history?.item
+        // A work drawn from instructions alone has no description; it is not a deleted one (Web `workText`).
         val title = item?.sourceText?.takeIf { it.isNotBlank() }
             ?: item?.originalInput?.takeIf { it.isNotBlank() }
-            ?: (if (isEnglish) "(Deleted work)" else "（削除された作品）")
+            ?: (if (item != null) (if (isEnglish) InkuStringsEn else InkuStringsJa).lineageNoDescription
+                else if (isEnglish) "(Deleted work)" else "（削除された作品）")
         val shortTitle = title.trim().replace("\n", " ").take(48)
         val kind = edge?.derivationKind ?: (if (isEnglish) "origin" else "起点")
         val model = item?.stage1Model?.substringAfter(':')?.takeIf { it.isNotBlank() }
@@ -217,8 +221,8 @@ internal fun LineageDetailSheet(
                 ) {
                     Text(
                         text = workItem?.sourceText?.takeIf { it.isNotBlank() }
-                            ?: workItem?.originalInput
-                            ?: strings.lineageDeleted,
+                            ?: workItem?.originalInput?.takeIf { it.isNotBlank() }
+                            ?: (if (workItem != null) strings.lineageNoDescription else strings.lineageDeleted),
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
@@ -308,8 +312,8 @@ private fun LineageNeighborRow(
 ) {
     val item = (node as? LineageGraphNode.Work)?.history?.item
     val label = item?.sourceText?.takeIf { it.isNotBlank() }
-        ?: item?.originalInput
-        ?: LocalStrings.current.lineageDeleted
+        ?: item?.originalInput?.takeIf { it.isNotBlank() }
+        ?: (if (item != null) LocalStrings.current.lineageNoDescription else LocalStrings.current.lineageDeleted)
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(enabled = item != null, onClick = onClick),
         shape = RoundedCornerShape(Dimens.radiusCard),

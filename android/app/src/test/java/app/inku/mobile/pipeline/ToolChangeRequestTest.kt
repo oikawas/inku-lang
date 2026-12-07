@@ -32,7 +32,7 @@ class ToolChangeRequestTest {
         }
         val config = SharedPipelineConfigBuilder(binding).build(SharedPipelineConfigRequest(
             resolvedLanguage = "en", canvasFormatId = "square", catalogSelectionId = "default",
-            renderSeed = 7L, compositionSeed = 77L, bundledPluginsEnabled = false,
+            renderSeed = 7L, compositionSeed = 77L, plugins = PluginInstallation.bundled(false),
         ))
         val score = """{"instructions":[{"weight":"pen","arrangement":{"resolved":{"owner":{"kind":"source_instruction","instruction_index":0}}}}]}"""
         val parent = HistoryItemEntity(
@@ -67,7 +67,7 @@ class ToolChangeRequestTest {
             legacyRenderer=object:SvgRenderer{
                 override fun render(request:RenderRequest):RenderResult=error("No legacy render expected")
             },
-            bundledPluginsEnabled={false},
+            plugins = { PluginInstallation.bundled(false) },
         )
         val source = ToolChangeSource(parent.normalizedDdl!!,score,config.configJson,
             listOf(TouchTool("pen","ペン","pen"),TouchTool("chalk","チョーク","chalk")),mapOf(0 to "pen"), binding)

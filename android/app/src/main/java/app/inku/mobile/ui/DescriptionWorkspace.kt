@@ -21,7 +21,7 @@ internal fun InkuUiState.returnToDescriptionWorkspace(): InkuUiState = copy(
     descriptionFocused = false, lineageLoading = false,
     canvasPresentationMode = false, presentationHistory = null,
     presentationSequence = emptyList(), workActionsTarget = null, workSketchTarget = null,
-    ddlEditorOpen = false, confirmDdlOverwrite = false,
+    ddlEditorOpen = false, ddlNew = null, confirmDdlOverwrite = false,
     refinementOpen = false, refinementParent = null, refinementCandidates = emptyList(),
     refinementPreviewId = null, refinementStatus = null, message = null,
 )

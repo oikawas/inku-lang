@@ -147,6 +147,7 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -485,6 +486,7 @@ private val saijikiGroupColors = mapOf(
     "wariai" to SaijikiGroupLemon,
     "aida" to SaijikiGroupPeach,
     "ookisa" to SaijikiGroupSage,
+    "kotei" to SaijikiGroupLagoon,
 )
 
 /**
@@ -557,6 +559,8 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
         state.quickDrawSheetOpen -> viewModel::closeQuickDrawSheet
         state.canvasFitQuestion != null -> viewModel::cancelCanvasFit
         state.discardConfirm != null -> viewModel::cancelDiscard
+        // The new-instructions window is modal over every screen; while it draws, back does nothing.
+        state.ddlNew != null -> viewModel::closeDdlNew
         // 3D goes back to 2D before anything else is left (Web's Esc).
         state.canvas3d && (state.canvasPresentationMode || (state.tab == AppTab.Compose && state.selectedHistory != null)) -> ({ viewModel.setCanvas3d(false) })
         state.canvasPresentationMode -> viewModel::exitCanvasPresentationMode
@@ -617,6 +621,7 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
         LocalUiLanguage provides state.uiLanguage,
         LocalStrings provides stringsFor(state.uiLanguage),
         LocalUiTextScale provides state.uiTextScale,
+        LocalShowTooltips provides state.showTooltips,
         LocalInkuColors provides extendedColors,
         LocalCompositionRangeTable provides compositionRanges,
         LocalDdlRangePreview provides viewModel::previewDdlRange,
@@ -664,6 +669,7 @@ fun InkuApp(viewModel: InkuViewModel = androidx.lifecycle.viewmodel.compose.view
                 if (state.ddlEditorOpen) {
                     DdlEditorDialog(state, viewModel)
                 }
+                state.ddlNew?.let { draft -> DdlEditorDialog(state, viewModel, draft) }
                 state.canvasFitQuestion?.let { CanvasFitDialog(it, viewModel) }
                 if (state.quickDrawSheetOpen) {
             QuickDrawSheet(state, viewModel)
@@ -814,14 +820,24 @@ private fun WorkSketchDialog(item: HistoryItemEntity, state: InkuUiState, viewMo
     WorkSketchBottomSheet(item = item, state = state, viewModel = viewModel)
 }
 
+/**
+ * The instructions window. With [draft] it is the 指示書から新規作成 window (Web
+ * `DdlEditorDialog` mode `new`, Swift `NewDdlAuthoringSheet`): its text, its
+ * imports and its readings are the draft's, and nothing of the studio's
+ * instructions, work, run or range preview is read or written.
+ */
 @Composable
-private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
+private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel, draft: DdlNewDraft? = null) {
+    val newMode = draft != null
+    val initialSource = draft?.text ?: state.ddl
+    // A new work has no saved work: no saved instructions, no artwork, no language of its own.
+    val work = if (newMode) null else state.selectedHistory
     val editorState = androidx.compose.foundation.text.input.rememberTextFieldState(
-        state.ddl, initialSelection = TextRange(state.ddl.length),
+        initialSource, initialSelection = TextRange(initialSource.length),
     )
     val table = LocalCompositionRangeTable.current
     val session = remember(table) { DdlRangeEditorSession(table) }
-    val synchronization = remember { DdlEditorSynchronization(state.ddl) }
+    val synchronization = remember { DdlEditorSynchronization(initialSource) }
     var focused by remember { mutableStateOf(false) }
     var rangeStatus by remember { mutableStateOf(DdlEditorRangeStatus()) }
     val editorValue = TextFieldValue(editorState.text.toString(), editorState.selection, editorState.composition)
@@ -829,15 +845,18 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
     var pluginCalls by remember { mutableStateOf(emptyList<PluginEditorCall>()) }
     var pluginEntries by remember { mutableStateOf(emptyList<org.json.JSONObject>()) }
     val uiLanguageCode = LocalUiLanguage.current.code
-    val pluginLanguage = remember(editorValue.text, state.selectedHistory?.normalizedDdl, state.selectedHistory?.instructionLangResolved, uiLanguageCode) {
-        InstructionLanguages.ofDdl(editorValue.text, state.selectedHistory?.normalizedDdl,
-            state.selectedHistory?.instructionLangResolved, uiLanguageCode)
+    val pluginLanguage = remember(editorValue.text, work?.normalizedDdl, work?.instructionLangResolved, uiLanguageCode) {
+        InstructionLanguages.ofDdl(editorValue.text, work?.normalizedDdl,
+            work?.instructionLangResolved, uiLanguageCode)
     }
     // While typing, the last results stay until the new ones arrive (before,
     // every keystroke cleared the error lines and the `{` buttons). They are
     // cleared at once only when the work or the run they were read for changes.
-    val pluginContext = listOf(pluginLanguage, state.selectedHistory?.id, state.lineageDetached, state.bundledPluginsEnabled,
-        state.importedPlugins, state.pipelineView?.executionId, state.pipelineView?.sequence)
+    // The new window reads as a new work with its own imports; the studio's work and run are not its keys.
+    // A plugin package added, deleted or switched reads the words again in either window.
+    val pluginContext = if (newMode) listOf(pluginLanguage, true, state.bundledPluginsEnabled, state.pluginPackagesRevision, draft?.importedPlugins)
+    else listOf(pluginLanguage, state.selectedHistory?.id, state.lineageDetached, state.bundledPluginsEnabled,
+        state.pluginPackagesRevision, state.pipelineView?.executionId, state.pipelineView?.sequence)
     var pluginContextShown by remember { mutableStateOf<List<Any?>?>(null) }
     LaunchedEffect(editorValue.text, pluginContext) {
         if (pluginContextShown != pluginContext) {
@@ -848,7 +867,7 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
         // Read inside the guard: an answer missing a field shows nothing rather
         // than ending the app from this effect.
         val parsed = runCatching {
-            val output = viewModel.pluginEditorAnalysis(editorValue.text, pluginLanguage)
+            val output = viewModel.pluginEditorAnalysis(editorValue.text, pluginLanguage, newDraft = newMode)
             if (output?.optString("schema") != "inku.plugin-calls.v1" || output.has("error")) return@runCatching null
             val calls = output.optJSONArray("calls") ?: org.json.JSONArray()
             val readCalls = (0 until calls.length()).mapNotNull { calls.optJSONObject(it) }.map {
@@ -866,7 +885,8 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
         pluginEntries = parsed?.second.orEmpty()
         pluginContextShown = pluginContext
     }
-    val completionContext = listOf(state.selectedHistory?.id, state.lineageDetached,
+    val completionContext = if (newMode) listOf<Any?>(true)
+    else listOf(state.selectedHistory?.id, state.lineageDetached,
         state.pipelineView?.executionId, state.pipelineView?.sequence)
     var completionContextShown by remember { mutableStateOf<List<Any?>?>(null) }
     LaunchedEffect(editorValue.text, completionContext) {
@@ -877,7 +897,7 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
         } else {
             kotlinx.coroutines.delay(150)
         }
-        completionStates = runCatching { viewModel.completionRangeStates(editorValue.text) }.getOrElse { error ->
+        completionStates = runCatching { viewModel.completionRangeStates(editorValue.text, newDraft = newMode) }.getOrElse { error ->
             if (error is kotlinx.coroutines.CancellationException) throw error
             emptyList()
         }
@@ -917,15 +937,17 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
         if (update.names.isNotEmpty()) editorState.edit { update.applyTo(this) }
         rangeStatus = update.status
         val source = editorState.text.toString()
-        synchronization.publish(source, !viewModel.state.value.isDrawing)?.let(viewModel::setDdl)
+        synchronization.publish(source, !viewModel.state.value.isDrawing)
+            ?.let(if (newMode) viewModel::setDdlNewText else viewModel::setDdl)
     }
     LaunchedEffect(editorState, session, focused, state.isDrawing) {
         androidx.compose.runtime.snapshotFlow {
             DdlEditorSnapshot(editorState.text.toString(), editorState.selection, editorState.composition, focused, !state.isDrawing)
         }.collect { syncEditor() }
     }
-    LaunchedEffect(state.ddl, editorState.composition) {
-        synchronization.external(viewModel.state.value.ddl, editorState.composition != null)?.let { source ->
+    LaunchedEffect(if (newMode) draft?.text else state.ddl, editorState.composition) {
+        val outside = if (newMode) (viewModel.state.value.ddlNew?.text ?: return@LaunchedEffect) else viewModel.state.value.ddl
+        synchronization.external(outside, editorState.composition != null)?.let { source ->
             session.reset()
             editorState.edit {
                 val nextSelection = TextRange(selection.start.coerceAtMost(source.length), selection.end.coerceAtMost(source.length))
@@ -936,7 +958,8 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
     }
     fun closeEditor(askToDiscard: Boolean = true) {
         syncEditor(leaving = true)
-        viewModel.closeDdlEditor(askToDiscard)
+        // The new window asks nothing: キャンセル lets its draft go (Swift, Web).
+        if (newMode) viewModel.closeDdlNew() else viewModel.closeDdlEditor(askToDiscard)
     }
     val context = LocalContext.current
     val importScope = rememberCoroutineScope()
@@ -949,7 +972,7 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
                 return@launch
             }
             if (!viewModel.importDdlFile(text)) return@launch
-            val imported = viewModel.state.value.ddl
+            val imported = viewModel.state.value.ddlNew?.text ?: return@launch
             session.reset()
             synchronization.adopt(imported)
             editorState.edit {
@@ -992,7 +1015,17 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
                 modifier = Modifier.fillMaxSize().padding(Dimens.spaceM),
                 verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
             ) {
-                Row(
+                if (draft != null) {
+                    DdlNewWindowHead(state, viewModel, draft, drawEnabled = !state.ddlNewBlocked() &&
+                        DdlSource.hasBody(editorValue.text) && !rangeStatus.invalid,
+                        onImport = { importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
+                        onCancel = { closeEditor() },
+                        onDraw = {
+                            // Keep the window open until the fit question is answered and the drawing ends.
+                            syncEditor(leaving = true)
+                            viewModel.drawNewDdl()
+                        })
+                } else Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
@@ -1017,12 +1050,6 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
                             IconBeside("btn-discard") { Text(S.discardEdits) }
                         }
                     }
-                    TextButton(
-                        onClick = { importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
-                        enabled = !state.isDrawing,
-                    ) {
-                        Text(S.ddlImportFile)
-                    }
                     TextButton(onClick = ::closeEditor) {
                         Text(S.close)
                     }
@@ -1039,12 +1066,35 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
                         IconBeside("btn-replay-ddl") { Text(S.drawFromDdl) }
                     }
                 }
-                state.ddlImportNotice?.let {
-                    Text(it, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
                 DdlSelectedVocabularyHeader(selectedWord)
-                state.selectedHistory?.let { item ->
+                if (newMode) {
+                    // Web `DdlRangePreview` without an artwork, Swift DdlEditorDialogLayout.swift:106.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier.size(Dimens.ddlEditorPreviewSize)
+                                .border(Dimens.hairline, MaterialTheme.colorScheme.outline, RoundedCornerShape(Dimens.radiusCard))
+                                .padding(Dimens.spaceXs),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(S.ddlEditorNoArtwork, style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                        }
+                        Text(
+                            text = when {
+                                rangeStatus.invalid -> S.rangeInvalid
+                                rangeStatus.active != null -> S.rangeEditNote
+                                else -> S.ddlRangeCursorHint
+                            },
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (rangeStatus.invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else state.selectedHistory?.let { item ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
@@ -1126,13 +1176,69 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
                     detectedWords = detectedWords,
                     selectedWord = selectedWord,
                     ddlLanguage = InstructionLanguages.ofDdl(editorValue.text,
-                        state.selectedHistory?.normalizedDdl, state.selectedHistory?.instructionLangResolved, lang.code),
+                        work?.normalizedDdl, work?.instructionLangResolved, lang.code),
                     tokenForWord = { word -> vocabularyTokens.firstOrNull { it.word == word } },
                     onToggle = { vocabularyOpen = !vocabularyOpen },
                     onQueryChange = { vocabularyQuery = it },
                     onInsert = ::insertVocabulary,
                     onSelectDetected = ::selectVocabulary,
                 )
+            }
+        }
+    }
+}
+
+/**
+ * The head of the new-instructions window: its title and subtitle, the file
+ * button with what it read, and キャンセル・描画する. While the drawing runs,
+ * the run's progress and its stop take the buttons' place (Web
+ * DdlEditorDialog.svelte:197-211, Swift DdlAuthoringEditorSheet.swift:126-133).
+ */
+@Composable
+private fun DdlNewWindowHead(
+    state: InkuUiState,
+    viewModel: InkuViewModel,
+    draft: DdlNewDraft,
+    drawEnabled: Boolean,
+    onImport: () -> Unit,
+    onCancel: () -> Unit,
+    onDraw: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
+        Text(S.ddlNewDialogTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(S.ddlNewDialogSubtitle, style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+        ) {
+            TextButton(onClick = onImport, enabled = !state.isRunning) { Text(S.ddlImportFile) }
+            Column(Modifier.weight(1f)) {
+                draft.importNotice?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                draft.importError?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+        draft.drawError?.let {
+            Text(it, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error)
+        }
+        if (state.isDrawing) {
+            RunStatusRow(state, viewModel)
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs, Alignment.End),
+            ) {
+                TextButton(onClick = onCancel) { Text(S.cancel) }
+                TextButton(onClick = onDraw, enabled = drawEnabled) {
+                    IconBeside("btn-paint") { Text(S.paint) }
+                }
             }
         }
     }
@@ -2028,6 +2134,8 @@ private fun StudioHeader(
     onBack: (() -> Unit)? = null,
     selectedWork: HistoryItemEntity? = null,
     isRunning: Boolean = false,
+    ddlNewVisible: Boolean = false,
+    ddlNewEnabled: Boolean = true,
 ) {
     var toolsOpen by remember { mutableStateOf(false) }
     val strings = S
@@ -2076,6 +2184,14 @@ private fun StudioHeader(
                             toolsOpen = false
                             viewModel.openDdlEditor()
                         })
+                        if (ddlNewVisible) {
+                            InkuTooltip(S.tooltipDdlNew) {
+                                DropdownMenuItem(text = { Text(S.ddlNewButton) }, leadingIcon = { InkuIcon("btn-ddl-new") }, onClick = {
+                                    toolsOpen = false
+                                    viewModel.openDdlNew()
+                                }, enabled = ddlNewEnabled)
+                            }
+                        }
                         DropdownMenuItem(text = { Text(S.batch) }, leadingIcon = { InkuIcon("tab-batch") }, onClick = {
                             toolsOpen = false
                             viewModel.setComposeMode(ComposeMode.Batch)
@@ -2263,6 +2379,8 @@ private fun ComposeScreen(state: InkuUiState, viewModel: InkuViewModel) {
                     onBack = if (state.workContextId != null) viewModel::closeWorkContext else viewModel::openHome,
                     selectedWork = state.selectedHistory,
                     isRunning = state.isRunning,
+                    ddlNewVisible = state.ddlNewAvailable(),
+                    ddlNewEnabled = !state.ddlNewBlocked(),
                 )
                 ChatGptDrawingStatus(state, viewModel)
                 RunStatusRow(state, viewModel)
@@ -3429,6 +3547,7 @@ private fun DrawPanel(
                             ),
                         )
                         Spacer(Modifier.weight(1f))
+                        if (state.ddlNewAvailable()) DdlNewEntry(state, viewModel)
                         DdlActionRow(state, viewModel)
                     }
                     if (state.saijikiOpen) {
@@ -5012,7 +5131,8 @@ private fun LineageNodeCard(
                             Text(S.lineageDeleted, style = MaterialTheme.typography.labelSmall)
                         }
                     }
-                    Text(item?.sourceText?.takeIf { it.isNotBlank() } ?: item?.originalInput ?: S.lineageDeleted, style = MaterialTheme.typography.bodySmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(item?.sourceText?.takeIf { it.isNotBlank() } ?: item?.originalInput?.takeIf { it.isNotBlank() }
+                        ?: (if (item != null) S.lineageNoDescription else S.lineageDeleted), style = MaterialTheme.typography.bodySmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (trashed) Text(S.trashedBadge, Modifier.testTag(LINEAGE_TRASHED_TAG), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                 if (hasCollapsibleChildren) {
@@ -5078,8 +5198,10 @@ private fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier
                 SettingsPane.Models -> ModelSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.ChatGpt -> ChatGptSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Demo -> DemoSettingsPanel(state, viewModel, Modifier.fillMaxSize())
+                SettingsPane.Image -> ImageSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Export -> ExportSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Limits -> LimitsSettingsPanel(state, viewModel, Modifier.fillMaxSize())
+                SettingsPane.Plugins -> PluginSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Saijiki -> app.inku.mobile.ui.settings.SaijikiAndUnreadPanel(
                     viewModel = viewModel,
                     header = { SettingsHeader(state.settingsPane, viewModel) },
@@ -5176,6 +5298,9 @@ private fun SettingsHomePanel(state: InkuUiState, viewModel: InkuViewModel, modi
         )
         SettingsListItem(pane = SettingsPane.Demo, title = S.demo, sub = S.demoRunAndSeed, onClick = { viewModel.setSettingsPane(SettingsPane.Demo) })
 
+        // A group of its own with no heading, right after the making group (Swift SettingsView.swift:270, Web SettingsModal.svelte:310-312).
+        SettingsListItem(pane = SettingsPane.Image, title = S.imageTab, sub = S.settingsImageHint, onClick = { viewModel.setSettingsPane(SettingsPane.Image) })
+
         // Category: Connections & Models
         CompactLabel(S.settingsConnectionsAndModels)
         SettingsListItem(pane = SettingsPane.Models, title = S.modelSettings, sub = "OpenAI / Claude / Gemini / NVIDIA", onClick = { viewModel.setSettingsPane(SettingsPane.Models) })
@@ -5186,8 +5311,12 @@ private fun SettingsHomePanel(state: InkuUiState, viewModel: InkuViewModel, modi
         SettingsListItem(pane = SettingsPane.Export, title = S.export, sub = "PNG 1080 / 2160", onClick = { viewModel.setSettingsPane(SettingsPane.Export) })
         SettingsListItem(pane = SettingsPane.Limits, title = S.settingsLimitsTitle, sub = S.settingsLimitsSubtitle, onClick = { viewModel.setSettingsPane(SettingsPane.Limits) })
 
-        // Category: Vocabulary & Device Data
+        // Category: Vocabulary & Device Data. The plugin page is Swift's and the
+        // Web's "Extensions and details" group, where the unread words (here in
+        // the Saijiki page) sit beside it.
         CompactLabel(S.settingsVocabularyAndData)
+        SettingsListItem(pane = SettingsPane.Plugins, title = S.settingsPluginsTitle, sub = S.settingsPluginsDescription,
+            onClick = { viewModel.setSettingsPane(SettingsPane.Plugins) })
         SettingsListItem(
             pane = SettingsPane.Saijiki,
             title = S.saijikiPaneTitle,
@@ -5325,6 +5454,33 @@ private fun ExportSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, mo
     }
 }
 
+/**
+ * The image settings page (Swift SettingsView.swift:389-397, Web ImageSettings.svelte):
+ * what a chosen picture writes into the image tab's source note. A picture
+ * already chosen keeps its note when these change.
+ */
+@Composable
+private fun ImageSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
+    val options = state.imageProvenanceOptions
+    Column(modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = Dimens.spaceXs),
+        verticalArrangement = Arrangement.spacedBy(Dimens.spaceL)) {
+        SettingsHeader(state.settingsPane, viewModel)
+        SettingsCard(S.imageProvenanceLabel, S.settingsImageProvenanceDescription, "") {
+            SettingCheckRow(
+                checked = options.includeFileName,
+                text = S.settingsImageProvenanceFileName,
+                onCheckedChange = { viewModel.setImageProvenanceOptions(options.copy(includeFileName = it)) },
+            )
+            SettingCheckRow(
+                checked = options.includeExif,
+                text = S.settingsImageProvenanceExif,
+                onCheckedChange = { viewModel.setImageProvenanceOptions(options.copy(includeExif = it)) },
+            )
+            Text(S.settingsImageProvenanceExifNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
 @Composable
 private fun LimitsSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
     var value by remember(state.maxSvgMiB) { mutableStateOf(state.maxSvgMiB.toString()) }
@@ -5337,8 +5493,271 @@ private fun LimitsSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, mo
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, autoCorrectEnabled = false))
             if (!valid) Text(S.svgOutputLimitInvalid, color = MaterialTheme.colorScheme.error)
-            SecondarySmallButton(text = S.save, icon = "btn-save", enabled = valid && value.trim() != state.maxSvgMiB.toString(),
-                onClick = { viewModel.setMaxSvgMiB(value) })
+            WrapRow {
+                // Swift OperationalLimitsView.swift:65-66 and Web RenderLimitsSettings.svelte:86-90: only the
+                // field goes back to the default; nothing is checked or saved until Save is pressed.
+                InkuTooltip(S.tooltipRenderLimitsReset) {
+                    SecondarySmallButton(text = S.settingsRenderLimitsReset, icon = "btn-discard",
+                        onClick = { value = svgLimitDraftAfterRestore() })
+                }
+                SecondarySmallButton(text = S.save, icon = "btn-save", enabled = valid && value.trim() != state.maxSvgMiB.toString(),
+                    onClick = { viewModel.setMaxSvgMiB(value) })
+            }
+        }
+    }
+}
+
+/**
+ * What the SVG limit's field holds after "Restore defaults": the core's
+ * `pipeline_defaults` `svg.default_mib`, the value Swift's
+ * `SVGGenerationLimit.recommendedMiB` reads.
+ */
+internal fun svgLimitDraftAfterRestore(): String = app.inku.mobile.render.SvgOutputLimit.DEFAULT_MIB.toString()
+
+/** The files the plugin page offers to check (Swift `[.json, .zip]`); some providers call a `.json` octet-stream or text. */
+private val PLUGIN_PACKAGE_TYPES = arrayOf("application/json", "application/zip", "application/x-zip-compressed", "application/octet-stream", "text/plain")
+
+/**
+ * The vocabulary plugin page (plan 2d-3; Swift PluginSettingsView.swift,
+ * Web PluginAdministrationSettings.svelte): add a package after core checks
+ * it and draws its examples, and switch, delete and list the packages. The
+ * bundled package's card from the display page lives here now. Nothing can
+ * be pressed while a drawing or another plugin operation runs.
+ */
+@Composable
+private fun PluginSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
+    val controller = viewModel.pluginSettings
+    val plugins by controller.state.collectAsState()
+    val english = LocalUiLanguage.current.isEnglish
+    LaunchedEffect(Unit) { controller.load() }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) controller.choose(uri) }
+    val choose = { picker.launch(PLUGIN_PACKAGE_TYPES) }
+    val locked = plugins.busy || state.isRunning
+    var confirmingDelete by remember { mutableStateOf<String?>(null) }
+    Column(modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = Dimens.spaceXs),
+        verticalArrangement = Arrangement.spacedBy(Dimens.spaceL)) {
+        SettingsHeader(state.settingsPane, viewModel)
+        SettingsCard(S.settingsPluginsSection, S.settingsPluginsAddDescription, "") {
+            SecondarySmallButton(text = S.settingsPluginsAdd, onClick = choose, enabled = !locked)
+            plugins.check?.let { check ->
+                PluginCheckBox(check, plugins.fileName, english, locked,
+                    onInstall = controller::install, onChooseAgain = choose, onCancel = controller::clearCheck)
+            }
+        }
+        plugins.packages.forEach { pkg ->
+            PluginPackageCard(pkg, english, locked, confirming = confirmingDelete == pkg.id,
+                onEnabled = { controller.setEnabled(pkg.id, it) },
+                onDelete = { confirmingDelete = pkg.id },
+                onConfirmDelete = { confirmingDelete = null; controller.delete(pkg.id) },
+                onCancelDelete = { confirmingDelete = null })
+        }
+        if (plugins.packages.isEmpty() && !plugins.busy) {
+            Text(S.settingsPluginsEmpty, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (plugins.busy) CircularProgressIndicator(modifier = Modifier.size(Dimens.spaceXl))
+        plugins.status?.let { status ->
+            Text(pluginStatusText(status, S), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        plugins.errorCode?.let { code ->
+            Text(app.inku.mobile.ui.settings.PluginPackageProblems.failure(code, english),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        SecondarySmallButton(text = S.settingsPluginsReload, icon = "btn-refresh", onClick = controller::load, enabled = !locked)
+    }
+}
+
+/** Swift PluginSettingsModel.swift:72, 84, 103. */
+internal fun pluginStatusText(status: app.inku.mobile.ui.settings.PluginSettingsStatus, strings: app.inku.mobile.ui.i18n.InkuStrings): String = when (status) {
+    is app.inku.mobile.ui.settings.PluginSettingsStatus.Installed -> strings.settingsPluginInstalled(status.id)
+    is app.inku.mobile.ui.settings.PluginSettingsStatus.Deleted -> strings.settingsPluginDeleted(status.id)
+    is app.inku.mobile.ui.settings.PluginSettingsStatus.Switched -> if (status.enabled) strings.settingsPluginSwitchedOn else strings.settingsPluginSwitchedOff
+}
+
+/** One package row (Swift PluginSettingsView.swift:23-92). */
+@Composable
+private fun PluginPackageCard(
+    pkg: app.inku.mobile.data.PluginPackageInfo,
+    english: Boolean,
+    locked: Boolean,
+    confirming: Boolean,
+    onEnabled: (Boolean) -> Unit,
+    onDelete: () -> Unit,
+    onConfirmDelete: () -> Unit,
+    onCancelDelete: () -> Unit,
+) {
+    val readable = pkg.rejectedProblems.isEmpty()
+    val drawn = pkg.versions.isNotEmpty()
+    var wordsOpen by remember(pkg.id) { mutableStateOf(false) }
+    Card(
+        shape = RoundedCornerShape(Dimens.radiusCard),
+        colors = CardDefaults.cardColors(containerColor = LocalInkuColors.current.settingsCardSurface),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.border(Dimens.hairline, LocalInkuColors.current.cardHairline, RoundedCornerShape(Dimens.radiusCard))
+                .padding(Dimens.spaceL),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+        ) {
+            WrapRow(horizontal = Dimens.spaceXs, vertical = Dimens.spaceXs) {
+                Text(pkg.id, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                pkg.versions.forEach { version ->
+                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline)) {
+                        Text("v$version", style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = Dimens.spaceXs))
+                    }
+                }
+                if (readable) {
+                    Text(if (drawn) S.settingsPluginDrawn else S.settingsPluginNotDrawn,
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (readable) {
+                // A package none of whose words is drawn cannot be switched (Swift :44).
+                SettingCheckRow(checked = pkg.enabled, text = if (pkg.enabled) S.settingsPluginEnabled else S.settingsPluginDisabled,
+                    enabled = drawn && !locked, onCheckedChange = onEnabled)
+            } else {
+                Text(S.settingsPluginUnreadable, color = MaterialTheme.colorScheme.error)
+                pkg.rejectedProblems.forEach { problem ->
+                    Text(app.inku.mobile.ui.settings.PluginPackageProblems.text(problem, english),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+            if (pkg.installed) {
+                if (confirming) {
+                    Text(S.settingsPluginDeleteHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    WrapRow {
+                        TextButton(onClick = onConfirmDelete, enabled = !locked) {
+                            Text(S.settingsPluginDeleteConfirm, color = MaterialTheme.colorScheme.error)
+                        }
+                        TextButton(onClick = onCancelDelete) { Text(S.cancel) }
+                    }
+                } else {
+                    TextButton(onClick = onDelete, enabled = !locked) {
+                        Text(S.settingsPluginDelete, color = if (locked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+            pkg.sourceFiles.forEach { source ->
+                Text(source, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(
+                when {
+                    !drawn -> S.settingsPluginNotDrawnHint
+                    pkg.installed -> S.settingsPluginPackageHint
+                    else -> S.settingsPluginDrawnHint
+                },
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = { wordsOpen = !wordsOpen }) {
+                Text((if (wordsOpen) "▾ " else "▸ ") + S.settingsPluginWords(pkg.words.size))
+            }
+            if (wordsOpen) pkg.words.forEach { word -> PluginWordRow(word, english) }
+        }
+    }
+}
+
+/** One word of a package's list (Swift PluginSettingsView.swift:70-88). */
+@Composable
+private fun PluginWordRow(word: app.inku.mobile.data.PluginPackageWordInfo, english: Boolean) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM), verticalAlignment = Alignment.Top) {
+        PluginPicture(word.previewPng, word.previewFile)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
+            Text("｛${word.japanese.first()}｝ / {${word.english.first()}}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+            val names = word.japanese.drop(1) + word.english.drop(1)
+            if (names.isNotEmpty()) Text(names.joinToString(" / "), style = MaterialTheme.typography.bodySmall)
+            Text(pluginKindLabel(word.kind, S), style = MaterialTheme.typography.bodySmall)
+            if (word.kind == "object") {
+                val shape = listOfNotNull(word.aspect, word.counter)
+                if (shape.isNotEmpty()) Text(shape.joinToString(" / "), style = MaterialTheme.typography.bodySmall)
+            }
+            val note = if (english) word.englishNote else word.note
+            if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** A word's picture, read off the main thread, in Swift's 96 x 44 frame. */
+@Composable
+private fun PluginPicture(png: ByteArray?, file: java.io.File?) {
+    val image by produceState<ImageBitmap?>(null, png, file) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val bytes = png ?: file?.readBytes()
+                bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+            }.getOrNull()
+        }
+    }
+    Box(
+        modifier = Modifier.size(width = 96.dp, height = 44.dp)
+            .border(Dimens.hairline, LocalInkuColors.current.cardHairline, RoundedCornerShape(4.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        image?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize()) }
+    }
+}
+
+/** The report on a chosen file (Swift PluginSettingsView.swift:113-165). */
+@Composable
+private fun PluginCheckBox(
+    check: app.inku.mobile.data.PluginPackageCheck,
+    fileName: String,
+    english: Boolean,
+    locked: Boolean,
+    onInstall: () -> Unit,
+    onChooseAgain: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Surface(shape = RoundedCornerShape(Dimens.radiusCard), color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline), modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+            Text(check.id ?: fileName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            if (check.exists) {
+                Text(S.settingsPluginReplaceHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(if (check.ok) S.settingsPluginCheckPassed else S.settingsPluginCheckFailed,
+                color = if (check.ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+            check.problems.forEach { problem ->
+                Text(app.inku.mobile.ui.settings.PluginPackageProblems.text(problem, english),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+            check.words.forEachIndexed { index, word ->
+                val picture = remember(check, index) { check.preview(index) }
+                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM), verticalAlignment = Alignment.Top) {
+                    if (picture != null) PluginPicture(picture, null)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
+                        val names = word.optJSONObject("names")
+                        fun list(language: String) = names?.optJSONArray(language)?.let { a -> (0 until a.length()).mapNotNull { a.opt(it) as? String } }.orEmpty()
+                        val ja = list("ja"); val en = list("en")
+                        Text("｛${ja.firstOrNull().orEmpty()}｝ / {${en.firstOrNull().orEmpty()}}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        val aliases = ja.drop(1) + en.drop(1)
+                        if (aliases.isNotEmpty()) Text(aliases.joinToString(", "), style = MaterialTheme.typography.bodySmall)
+                        Text(pluginKindLabel(word.optString("kind"), S), style = MaterialTheme.typography.bodySmall)
+                        val note = word.opt(if (english) "note_en" else "note_ja") as? String ?: ""
+                        if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall)
+                        Text(word.opt(if (english) "example_en" else "example_ja") as? String ?: "", style = MaterialTheme.typography.bodySmall)
+                        if (picture != null) {
+                            Text(if (word.optString("preview_source") == "file") S.settingsPluginPictureFromFile else S.settingsPluginPictureDrawn,
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        val problems = word.optJSONArray("problems")
+                        if (problems != null) for (i in 0 until problems.length()) {
+                            problems.optJSONObject(i)?.let { problem ->
+                                Text(app.inku.mobile.ui.settings.PluginPackageProblems.text(problem, english),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                }
+            }
+            WrapRow {
+                if (check.ok) {
+                    PrimarySmallButton(text = if (check.exists) S.settingsPluginReplace else S.settingsPluginInstall,
+                        onClick = onInstall, enabled = !locked)
+                }
+                SecondarySmallButton(text = S.settingsPluginChooseAgain, onClick = onChooseAgain, enabled = !locked)
+                SecondarySmallButton(text = S.cancel, onClick = onCancel, enabled = !locked)
+            }
         }
     }
 }
@@ -5362,6 +5781,15 @@ private fun MiscSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modi
                 ChipButton(S.settingsThemeLight, selected = state.uiTheme == ThemePreference.Light, icon = "rail-theme-light", onClick = { viewModel.setUiTheme(ThemePreference.Light) })
                 ChipButton(S.settingsThemeDark, selected = state.uiTheme == ThemePreference.Dark, icon = "rail-theme-dark", onClick = { viewModel.setUiTheme(ThemePreference.Dark) })
             }
+        }
+        // Swift's `ツールチップ` toggle (SettingsView.swift:656), with the icon Web's rail draws for the state.
+        SettingsCard(S.tooltipsSetting, S.tooltipsShow, if (state.showTooltips) "ON" else "OFF") {
+            SettingCheckRow(
+                checked = state.showTooltips,
+                text = S.tooltipsSetting,
+                icon = if (state.showTooltips) "rail-tooltips-on" else "rail-tooltips-off",
+                onCheckedChange = viewModel::setShowTooltips,
+            )
         }
         val isEn = LocalUiLanguage.current.isEnglish
         SettingsCard(S.settingsTextSizeTitle, S.settingsTextSizeSubtitle, "${(state.uiTextScale * 100).toInt()}%") {
@@ -5492,81 +5920,10 @@ private fun MiscSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modi
                 onCheckedChange = viewModel::setDisplaySafeMarginsEnabled,
             )
         }
-        SettingsCard(
-            S.bundledPluginsTitle,
-            S.bundledPluginsSubtitle,
-            if (state.bundledPluginsEnabled) "ON" else "OFF",
-        ) {
-            val words = if (LocalUiLanguage.current.isEnglish) state.bundledPluginWordsEn else state.bundledPluginWordsJa
-            SettingCheckRow(
-                checked = state.bundledPluginsEnabled,
-                text = S.bundledPluginsToggle(words.joinToString(S.listSeparator)),
-                onCheckedChange = viewModel::setBundledPluginsEnabled,
-            )
-            BundledPluginDetails(LocalUiLanguage.current.isEnglish)
-        }
         SettingsCard(S.mascotTitle, S.mascotSubtitle, state.mascotKind) {
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
                 ChipButton(S.mascotIncu, selected = state.mascotKind == "incu", onClick = { viewModel.setMascotKind("incu") })
                 ChipButton(S.mascotYuragi, selected = state.mascotKind == "yuragi", onClick = { viewModel.setMascotKind("yuragi") })
-            }
-        }
-    }
-}
-
-/** One bundled plugin word, read once off the main thread. */
-private class BundledPluginWordView(
-    val mainJa: String,
-    val mainEn: String,
-    val aliases: List<String>,
-    val kind: String,
-    val noteJa: String,
-    val noteEn: String,
-    val picture: ImageBitmap?,
-)
-
-@Composable
-private fun BundledPluginDetails(english: Boolean) {
-    // Parsed in the IO block: a word without names or aliases is left out
-    // rather than throwing during composition.
-    val words by produceState<List<BundledPluginWordView>>(emptyList()) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val request = org.json.JSONObject().put("action", "bundled_nature")
-                val result = org.json.JSONObject(app.inku.mobile.pipeline.NativePipelineBridge.pluginPackage(request.toString().toByteArray()).decodeToString())
-                val packageWords = org.json.JSONObject(result.getString("text")).getJSONArray("words")
-                val pictures = result.optJSONObject("pictures") ?: org.json.JSONObject()
-                (0 until packageWords.length()).mapNotNull { i ->
-                    runCatching {
-                        val word = packageWords.getJSONObject(i)
-                        val definition = word.getJSONObject("definition")
-                        val names = definition.getJSONObject("names")
-                        val ja = names.getJSONArray("ja"); val en = names.getJSONArray("en")
-                        val picture = pictures.optString(word.optString("preview")).takeIf(String::isNotEmpty)?.let { encoded ->
-                            val bytes = java.util.Base64.getDecoder().decode(encoded)
-                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                        }
-                        BundledPluginWordView(
-                            mainJa = ja.getString(0), mainEn = en.getString(0),
-                            aliases = (1 until ja.length()).map { ja.getString(it) } + (1 until en.length()).map { en.getString(it) },
-                            kind = definition.optString("kind"),
-                            noteJa = word.optString("note_ja"), noteEn = word.optString("note_en"),
-                            picture = picture,
-                        )
-                    }.getOrNull()
-                }
-            }.getOrDefault(emptyList())
-        }
-    }
-    words.forEach { word ->
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
-            word.picture?.let { Image(it, contentDescription = null, modifier = Modifier.size(Dimens.ddlEditorPreviewSize)) }
-            Column {
-                Text("｛${word.mainJa}｝ / {${word.mainEn}}", fontWeight = FontWeight.SemiBold)
-                if (word.aliases.isNotEmpty()) Text(word.aliases.joinToString(" / "), style = MaterialTheme.typography.bodySmall)
-                Text(pluginKindLabel(word.kind, S), style = MaterialTheme.typography.bodySmall)
-                Text(if (english) word.noteEn else word.noteJa, style = MaterialTheme.typography.bodySmall)
-                Text(S.bundledPluginExample(if (english) word.mainEn else word.mainJa), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -6637,8 +6994,10 @@ internal fun settingsPaneIcon(pane: SettingsPane): String? = when (pane) {
     SettingsPane.Models -> "drawing-model"
     SettingsPane.ChatGpt -> "set-chatgpt"
     SettingsPane.Demo -> "set-demo"
+    SettingsPane.Image -> "tab-image"
     SettingsPane.Export -> "set-file-save"
     SettingsPane.Limits -> "set-limits"
+    SettingsPane.Plugins -> "set-plugins"
     SettingsPane.Saijiki -> "set-unread"
     SettingsPane.DataManagement -> "set-db"
     SettingsPane.DrawingLog -> "set-logs"
@@ -6668,8 +7027,10 @@ private fun settingsPaneTitle(pane: SettingsPane): String = when (pane) {
     SettingsPane.Models -> S.modelSettings
     SettingsPane.ChatGpt -> S.chatGptPlan
     SettingsPane.Demo -> S.demo
+    SettingsPane.Image -> S.imageTab
     SettingsPane.Export -> S.export
     SettingsPane.Limits -> S.settingsLimitsTitle
+    SettingsPane.Plugins -> S.settingsPluginsTitle
     SettingsPane.Saijiki -> S.saijikiPaneTitle
     SettingsPane.DataManagement -> S.dataPaneTitle
     SettingsPane.Misc -> S.settingsMisc
@@ -6684,8 +7045,10 @@ private fun settingsPaneSubtitle(pane: SettingsPane): String = when (pane) {
     SettingsPane.Models -> "OpenAI / Claude / Gemini / NVIDIA"
     SettingsPane.ChatGpt -> S.chatGptConnectionSubtitle
     SettingsPane.Demo -> S.demoSubtitle
+    SettingsPane.Image -> S.settingsImageHint
     SettingsPane.Export -> "PNG / SVG templates"
     SettingsPane.Limits -> S.settingsLimitsSubtitle
+    SettingsPane.Plugins -> S.settingsPluginsDescription
     SettingsPane.Saijiki -> S.saijikiPaneSubtitle
     SettingsPane.DataManagement -> S.dataPaneSubtitle
     SettingsPane.Misc -> S.miscSubtitle
@@ -6693,13 +7056,21 @@ private fun settingsPaneSubtitle(pane: SettingsPane): String = when (pane) {
 }
 
 @Composable
-private fun SettingCheckRow(checked: Boolean, text: String, onCheckedChange: (Boolean) -> Unit) {
+private fun SettingCheckRow(
+    checked: Boolean,
+    text: String,
+    /** A decorative Inku icon before [text] (Web's icon beside a setting's words). */
+    icon: String? = null,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit,
+) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable { onCheckedChange(!checked) },
+        modifier = Modifier.fillMaxWidth().clickable(enabled = enabled) { onCheckedChange(!checked) },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
     ) {
-        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        icon?.let { InkuIcon(it) }
         Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
     }
 }
@@ -8059,6 +8430,16 @@ internal fun kotlinx.coroutines.CoroutineScope.launchImeBringIntoViewGuard(reque
     }
 }
 
+/** Swift `newDDLHeading`, Web `newDdlAction`: beside the instructions' heading, on the description tab. */
+@Composable
+private fun DdlNewEntry(state: InkuUiState, viewModel: InkuViewModel) {
+    InkuTooltip(S.tooltipDdlNew) {
+        TextButton(onClick = viewModel::openDdlNew, enabled = !state.ddlNewBlocked()) {
+            IconBeside("btn-ddl-new") { Text(S.ddlNewButton) }
+        }
+    }
+}
+
 @Composable
 private fun DdlActionRow(state: InkuUiState, viewModel: InkuViewModel) {
     WrapRow(horizontal = Dimens.spaceM, vertical = Dimens.spaceM) {
@@ -9382,6 +9763,27 @@ private fun svgIntrinsicWidth(svgText: String): Float? {
 }
 
 /**
+ * The tooltips setting ([SETTING_KEY_SHOW_TOOLTIPS]), provided beside the theme
+ * at the top of the screen. Every TooltipBox reads it as `enableUserInput`: off,
+ * a long press opens nothing, and the box itself stays, so what it wraps keeps
+ * its state (Swift `showTooltips`, Web `tooltipsEnabled`).
+ */
+internal val LocalShowTooltips = compositionLocalOf { true }
+
+/** A plain tooltip on a long press, opened only while the tooltips setting is on. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun InkuTooltip(text: String, content: @Composable () -> Unit) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(text) } },
+        state = rememberTooltipState(),
+        enableUserInput = LocalShowTooltips.current,
+        content = content,
+    )
+}
+
+/**
  * The instructions' heading, named by the language they are read in, as the
  * web's `ddlLabelIn`: plain label text, not a pill that looks pressable (the
  * author's ruling), with the web's explanation on a long press.
@@ -9393,6 +9795,7 @@ private fun DdlHeading(lang: String) {
         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
         tooltip = { PlainTooltip { Text(S.tooltipDdlLang) } },
         state = rememberTooltipState(),
+        enableUserInput = LocalShowTooltips.current,
     ) {
         CompactLabel(S.ddlLabelIn(lang), icon = "label-ddl")
     }
@@ -9405,6 +9808,7 @@ internal fun LineageEntryTooltip(text: String, content: @Composable () -> Unit) 
         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
         tooltip = { PlainTooltip { Text(text) } },
         state = rememberTooltipState(),
+        enableUserInput = LocalShowTooltips.current,
         content = content,
     )
 }
@@ -9441,6 +9845,7 @@ internal fun ProvenanceTooltipTarget(
             }
         },
         state = state,
+        enableUserInput = LocalShowTooltips.current,
     ) {
         MiniPill(text = contentLabel, onClick = onContentClick)
     }

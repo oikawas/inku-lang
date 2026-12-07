@@ -61,7 +61,7 @@ class DescriptionForkPluginsTest {
                 executions[executionId] = nextState.copyOf(); return true
             }
             override suspend fun load(ownerId: String, executionId: String) = executions[executionId]?.copyOf()
-        }, { saved }, bundledPluginsEnabled = { enabled })
+        }, { saved }, plugins = { PluginInstallation.bundled(enabled) })
 
         suspend fun parent(): PaintResult {
             val result = pipeline.paint(request())

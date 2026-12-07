@@ -226,6 +226,7 @@ val SaijikiGroupMist = Color(0xFF9FD3D8)
 val SaijikiGroupLemon = Color(0xFFE6E08F)
 val SaijikiGroupPeach = Color(0xFFF4C7A8)
 val SaijikiGroupSage = Color(0xFF82BAA7)
+val SaijikiGroupLagoon = Color(0xFF5ECAD7)
 
 // --- Status -----------------------------------------------------------------
 

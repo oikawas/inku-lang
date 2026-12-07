@@ -52,7 +52,7 @@ class CanvasFitPipelineTest {
                 executions[executionId] = nextState.copyOf(); return true
             }
             override suspend fun load(ownerId: String, executionId: String) = executions[executionId]?.copyOf()
-        }, { parent }, bundledPluginsEnabled = { false })
+        }, { parent }, plugins = { PluginInstallation.bundled(false) })
 
         suspend fun saveParent(): PaintResult {
             val result = pipeline.composeFromDdl(DDL, request())

@@ -205,7 +205,9 @@ internal fun ImageDrawPanel(
             enabled = !state.isRunning,
             label = { Text(if (isEn) "Source note (optional)" else "来歴メモ（任意）") },
             placeholder = { Text(if (isEn) "e.g., Morning window light" else "例：朝の窓辺") },
-            singleLine = true,
+            // Two lines when a picture's name and Exif fill it (Swift and the Web wrap the note).
+            minLines = 2,
+            maxLines = 5,
             modifier = Modifier.fillMaxWidth(),
         )
 

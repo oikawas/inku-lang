@@ -27,9 +27,10 @@ struct LineageDetailsView: View {
                 }
                 Spacer()
                 Button(action: onClose) {
-                    Label(model.display.localized("閉じる"), systemImage: "xmark")
+                    Label { Text(model.display.localized("閉じる")) } icon: { InkuIcon(name: .btnClose) }
                         .labelStyle(.iconOnly).inkuPhoneTarget()
                 }.keyboardShortcut(.cancelAction)
+                .accessibilityLabel(model.display.localized("閉じる"))
             }.padding(20)
             Divider()
             ScrollView {

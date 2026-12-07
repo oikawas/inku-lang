@@ -60,7 +60,10 @@ struct ThirdPartyNoticesView: View {
             HStack {
                 Text(display.webCopy("noticesTitle", "第三者ライセンス")).inkuFont(14, weight: .medium)
                 Spacer()
-                Button(display.localized("閉じる")) { dismiss() }.keyboardShortcut(.cancelAction)
+                // Web ThirdPartyNoticesDialog.svelte:45 (`has-icon`): btn-close before the word.
+                Button { dismiss() } label: {
+                    HStack(spacing: 5) { InkuIcon(name: .btnClose); Text(display.localized("閉じる")) }
+                }.keyboardShortcut(.cancelAction)
             }
             .padding(.horizontal, 16).padding(.vertical, 10)
             Divider()

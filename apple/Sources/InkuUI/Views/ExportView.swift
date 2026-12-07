@@ -215,7 +215,10 @@ struct ExportView: View {
                     ShareLink(items: exportedURLs) { Text(model.display.localized("共有")) }
                 }
                 Spacer()
-                Button(model.display.localized("閉じる")) { dismiss() }.disabled(isBusy).keyboardShortcut(.cancelAction)
+                // Web AnimationExportModal.svelte:93 (`has-icon`): btn-close before the word.
+                Button { dismiss() } label: {
+                    HStack(spacing: 5) { InkuIcon(name: .btnClose); Text(model.display.localized("閉じる")) }
+                }.disabled(isBusy).keyboardShortcut(.cancelAction)
                 if !directFormat {
                     Button(model.display.localized("書き出す")) { begin() }.disabled(isBusy || model.isBusy || selection.isEmpty || (options.format == .shareCard && selection.count != 1)).keyboardShortcut(.defaultAction)
                 }

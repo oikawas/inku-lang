@@ -122,8 +122,9 @@ import SwiftUI
     private var headActions: some View {
         HStack(spacing: 8) {
             if !collapsed { pageNavigation }
-            Button(collapsed ? "⌄" : "⌃") { collapsed.toggle() }
-                .buttonStyle(LibraryGhostButtonStyle(minWidth: 28))
+            // Web Build 1593 `.history-collapse-btn`: the icon alone in a 28 x 24 face with no side padding.
+            Button { collapsed.toggle() } label: { InkuIcon(name: collapsed ? .historyExpand : .historyCollapse) }
+                .buttonStyle(LibraryGhostButtonStyle(minWidth: 28, minHeight: 24, horizontalPadding: 0))
                 .accessibilityLabel(display.webCopy(collapsed ? "historyExpand" : "historyCollapse", fallback: collapsed ? "履歴エリアを表示" : "履歴エリアを仕舞う"))
                 .inkuTooltip(display.tooltipValue(display.webCopy(collapsed ? "historyExpand" : "historyCollapse", fallback: collapsed ? "履歴エリアを表示" : "履歴エリアを仕舞う")))
         }
@@ -161,7 +162,10 @@ import SwiftUI
                 .disabled(locked || library.page == 0)
                 .accessibilityLabel(display.localized("最新の履歴"))
                 .inkuTooltip(display.tooltip("先頭ページ", serverKey: "tooltipHistoryLatestPage"))
-            Button(display.label("← 新しい\(library.pageSize)件", "← newer \(library.pageSize)")) { Task { await library.setPage(library.page - 1) } }
+            // Web Build 1590 `.has-icon.history-nav-btn`: the arrow before (newer) or after (older) the word, 5pt apart.
+            Button { Task { await library.setPage(library.page - 1) } } label: {
+                HStack(spacing: 5) { InkuIcon(name: .navArrowLeft); Text(display.label("新しい\(library.pageSize)件", "newer \(library.pageSize)")) }
+            }
                 .buttonStyle(LibraryGhostButtonStyle(minWidth: 92))
                 .disabled(locked || library.page == 0)
                 .inkuTooltip(display.tooltip("前のページ", serverKey: "tooltipHistoryNewerPage"))
@@ -171,7 +175,9 @@ import SwiftUI
                 Task { await library.goToTypedPage(typed) }
             }
             .disabled(locked || library.loading || library.total == 0)
-            Button(display.label("古い\(library.pageSize)件 →", "older \(library.pageSize) →")) { Task { await library.setPage(library.page + 1) } }
+            Button { Task { await library.setPage(library.page + 1) } } label: {
+                HStack(spacing: 5) { Text(display.label("古い\(library.pageSize)件", "older \(library.pageSize)")); InkuIcon(name: .navArrowRight) }
+            }
                 .buttonStyle(LibraryGhostButtonStyle(minWidth: 92))
                 .disabled(locked || library.page + 1 >= library.pageCount)
                 .inkuTooltip(display.tooltip("次のページ", serverKey: "tooltipHistoryOlderPage"))

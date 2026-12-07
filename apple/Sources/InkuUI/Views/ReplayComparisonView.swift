@@ -133,7 +133,10 @@ public struct ReplayComparisonView: View {
                     }.disabled(model.isBusy || closing || comparison.closed)
                 }
                 Spacer()
-                Button(model.display.localized("閉じる")) { Task { await close() } }
+                // Web ReplayComparisonModal.svelte:64 (`has-icon`): btn-close before the word.
+                Button { Task { await close() } } label: {
+                    HStack(spacing: 5) { InkuIcon(name: .btnClose); Text(model.display.localized("閉じる")) }
+                }
                     .buttonStyle(.borderedProminent).keyboardShortcut(.cancelAction)
                     .disabled(closing || comparison.stopping)
             }

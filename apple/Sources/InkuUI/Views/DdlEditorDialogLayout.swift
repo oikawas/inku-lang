@@ -27,7 +27,7 @@ struct DdlEditorDialogLayout<Footer: View>: View {
                     Text(subtitle).inkuFont(12).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
-                Button(action: onClose) { Image(systemName: "xmark").frame(width: 26, height: 26).inkuPhoneTarget() }
+                Button(action: onClose) { InkuIcon(name: .btnClose).frame(minWidth: 26, minHeight: 26).inkuPhoneTarget() }
                     .buttonStyle(InkuGhostButtonStyle())
                     .accessibilityLabel(model.display.localized("閉じる")).disabled(disabled)
             }.padding(.horizontal, 18).padding(.vertical, 14)

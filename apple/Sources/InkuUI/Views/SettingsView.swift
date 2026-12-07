@@ -247,7 +247,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             }
             .toggleStyle(.switch).controlSize(.mini)
             .accessibilityLabel(model.display.webCopy("settingsDetailLabel", "表示モード"))
-            Button(action: onClose) { Image(systemName: "xmark").inkuFont(15).frame(width: 32, height: 32).contentShape(Rectangle()) }
+            Button(action: onClose) { InkuIcon(name: .btnClose).frame(minWidth: 32, minHeight: 32).contentShape(Rectangle()) }
                 .buttonStyle(.plain).foregroundStyle(.secondary)
                 .focusable().focused($closeFocused)
                 .keyboardShortcut(.cancelAction)

@@ -1640,7 +1640,10 @@ struct LibraryView: View {
                     HStack {
                         Text(display.webCopy("historyPreviewTitle", fallback: "作品プレビュー")).inkuFont(13, weight: .semibold)
                         Spacer()
-                        Button(display.webCopy("closeLabel", fallback: "閉じる")) { preview.close() }
+                        // Web HistoryManager.svelte:1160 (`has-icon`): btn-close before the word.
+                        Button { preview.close() } label: {
+                            HStack(spacing: 5) { InkuIcon(name: .btnClose); Text(display.webCopy("closeLabel", fallback: "閉じる")) }
+                        }
                             .buttonStyle(LibraryGhostButtonStyle())
                             .accessibilityLabel(display.localized("プレビューを閉じる"))
                             .inkuTooltip(tip("プレビューを閉じる"))
@@ -1796,7 +1799,10 @@ private struct LibraryPager: View {
                 .buttonStyle(LibraryGhostButtonStyle(minWidth: 54))
                 .disabled(!library.hasNewer || library.loading)
                 .inkuTooltip(display.tooltip("先頭ページ", serverKey: "tooltipHistoryLatestPage"), placement: .bottom)
-            Button(display.webCopy("historyNewer", fallback: "← 新しい")) { Task { await library.setPage(library.page - 1) } }
+            // Web Build 1594 `.has-icon.history-nav-btn`: the arrow before the word, 5pt apart, in the word's colour.
+            Button { Task { await library.setPage(library.page - 1) } } label: {
+                HStack(spacing: 5) { InkuIcon(name: .navArrowLeft); Text(display.webCopy("historyNewer", fallback: "新しい")) }
+            }
                 .buttonStyle(LibraryGhostButtonStyle(minWidth: 74))
                 .disabled(!library.hasNewer || library.loading)
                 .inkuTooltip(display.tooltip("前のページ", serverKey: "tooltipHistoryNewerPage"), placement: .bottom)
@@ -1810,7 +1816,9 @@ private struct LibraryPager: View {
                     Task { await library.goToTypedPage(typed) }
                 }
             }
-            Button(display.webCopy("historyOlder", fallback: "古い →")) { Task { await library.setPage(library.page + 1) } }
+            Button { Task { await library.setPage(library.page + 1) } } label: {
+                HStack(spacing: 5) { Text(display.webCopy("historyOlder", fallback: "古い")); InkuIcon(name: .navArrowRight) }
+            }
                 .buttonStyle(LibraryGhostButtonStyle(minWidth: 74))
                 .disabled(library.page + 1 >= library.pageCount || library.loading)
                 .inkuTooltip(display.tooltip("次のページ", serverKey: "tooltipHistoryOlderPage"), placement: .bottom)

@@ -30,7 +30,7 @@ struct ColorCatalogView: View {
             HStack {
                 Text(model.display.localized("色カタログ")).inkuFont(14, weight: .semibold)
                 Spacer()
-                Button { confirm() } label: { Image(systemName: "xmark").inkuPhoneTarget() }
+                Button { confirm() } label: { InkuIcon(name: .btnClose).inkuPhoneTarget() }
                     .buttonStyle(.plain)
                     .disabled(!canConfirm)
                     .accessibilityLabel(model.display.localized("閉じる"))

@@ -111,7 +111,7 @@ struct ChatGPTModelsSheet: View {
                 Text(display.localizedFormat("サービスID: %@", "chatgpt")).inkuFont(12).foregroundStyle(.secondary)
             }
             Spacer()
-            Button { dismiss() } label: { Image(systemName: "xmark") }
+            Button { dismiss() } label: { InkuIcon(name: .btnClose) }
                 .buttonStyle(.plain).accessibilityLabel(display.localized("閉じる"))
                 .disabled(working)
         }.padding(20)

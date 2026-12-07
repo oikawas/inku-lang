@@ -1,5 +1,7 @@
 package app.inku.mobile.ui
 
+import app.inku.mobile.ui.icons.InkuIcon
+import app.inku.mobile.ui.icons.IconBeside
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -143,7 +146,7 @@ internal fun ReplayComparisonDialog(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
                     Text(s.replayTitle, modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = onDismiss, enabled = !saving) { Text(s.close) }
+                    TextButton(onClick = onDismiss, enabled = !saving) { IconBeside("btn-close") { Text(s.close) } }
                 }
                 if (provisionalSeed != null) Text(
                     s.provisionalSeed(provisionalSeed),
@@ -178,6 +181,8 @@ internal fun ReplayComparisonDialog(
                     color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
                 Button(onClick = onSave, enabled = !saving && !saved, modifier = Modifier.fillMaxWidth().testTag("ReplaySaveChild")) {
                     if (saving) CircularProgressIndicator(strokeWidth = Dimens.hairline)
+                    else InkuIcon("btn-save-child")
+                    Spacer(Modifier.width(Dimens.spaceXs))
                     Text(if (saving) s.saving else s.saveReplayChild)
                 }
             }

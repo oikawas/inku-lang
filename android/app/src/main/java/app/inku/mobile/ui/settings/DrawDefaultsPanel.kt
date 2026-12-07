@@ -1,5 +1,6 @@
 package app.inku.mobile.ui.settings
 
+import app.inku.mobile.ui.SettingsHeadingTitle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -94,11 +95,7 @@ internal fun DrawDefaultsSettingsPanel(
                 )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
-                Text(
-                    if (isEn) "Drawing defaults" else "描くときのデフォルト",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Medium,
-                )
+                SettingsHeadingTitle(SettingsPane.DrawDefaults, if (isEn) "Drawing defaults" else "描くときのデフォルト")
                 Text(
                     if (isEn) "Saved immediately and applied to new works and camera shots" else "即時保存され、新規作成やカメラ撮影に反映されます",
                     style = MaterialTheme.typography.labelSmall,

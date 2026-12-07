@@ -1,5 +1,6 @@
 package app.inku.mobile.ui.settings
 
+import app.inku.mobile.ui.SettingsHeadingTitle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -95,11 +96,7 @@ internal fun DrawingLogSettingsPanel(
                 )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
-                Text(
-                    if (isEn) "Drawing log" else "描画ログ",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Medium,
-                )
+                SettingsHeadingTitle(SettingsPane.DrawingLog, if (isEn) "Drawing log" else "描画ログ")
                 Text(
                     if (isEn) "Latest ${entries.size} of up to $DRAWING_LOG_MAX_ITEMS runs" else "直近 ${entries.size} 件（最大 ${DRAWING_LOG_MAX_ITEMS} 件）",
                     style = MaterialTheme.typography.labelSmall,

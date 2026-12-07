@@ -251,6 +251,14 @@ object Dimens {
     /** 112dp. A work's square card in a column: Swift's 110×110, on the 4dp grid. */
     val descriptionCardSize: Dp = 112.dp
 
+    // --- Inku icons ---------------------------------------------------------
+
+    /** 16dp. An Inku icon (Web `InkuIcon` 16px), times the text size setting. */
+    val inkuIcon: Dp = 16.dp
+
+    /** 22dp. A settings page heading's icon and the inku logo (Web `InkuIcon heading` 22px); off the grid to match it. */
+    val inkuHeadingIcon: Dp = 22.dp
+
     // --- Lineage, presentation, original photo ----------------------------
 
     /** 112dp. A lineage card's thumbnail. */
@@ -265,9 +273,6 @@ object Dimens {
 
     /** 34dp. The round × that closes the lineage map, Web's `.overview-close-btn` (Build 1592); off the grid to match it. */
     val lineageOverviewCloseSize: Dp = 34.dp
-
-    /** 2dp. The width of that ×'s two lines, Web's `stroke-width: 2`. */
-    val lineageOverviewCloseStroke: Dp = 2.dp
 
     /** 180dp. The presentation caption's scrolling maximum height. */
     val presentationCaptionMaxHeight: Dp = 180.dp

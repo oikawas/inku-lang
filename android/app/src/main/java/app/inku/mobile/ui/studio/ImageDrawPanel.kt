@@ -1,5 +1,6 @@
 package app.inku.mobile.ui.studio
 
+import app.inku.mobile.ui.icons.IconBeside
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -101,7 +102,7 @@ internal fun ImageDrawPanel(
                 shape = RoundedCornerShape(Dimens.radiusCard),
                 modifier = Modifier.weight(1f).heightIn(min = Dimens.buttonHeightSmall),
             ) {
-                Text(if (isEn) "Choose photo" else "写真を選ぶ", maxLines = 1)
+                IconBeside("btn-choose-image") { Text(if (isEn) "Choose photo" else "写真を選ぶ", maxLines = 1) }
             }
             OutlinedButton(
                 onClick = { filePickerLauncher.launch(arrayOf("image/*")) },
@@ -109,7 +110,7 @@ internal fun ImageDrawPanel(
                 shape = RoundedCornerShape(Dimens.radiusCard),
                 modifier = Modifier.weight(1f).heightIn(min = Dimens.buttonHeightSmall),
             ) {
-                Text(if (isEn) "Choose file" else "ファイルを選ぶ", maxLines = 1)
+                IconBeside("btn-choose-image") { Text(if (isEn) "Choose file" else "ファイルを選ぶ", maxLines = 1) }
             }
         }
 
@@ -229,6 +230,7 @@ internal fun ImageDrawPanel(
                         app.inku.mobile.ui.drawDefaultModelName(state, app.inku.mobile.ui.settings.DrawDefaultPurpose.Image)
                     }
                     ImageConditionRow(
+                        icon = "drawing-model",
                         label = if (isEn) "Vision model" else "Visionモデル",
                         value = effectiveModel,
                         action = strings.conditionChange,
@@ -264,6 +266,7 @@ internal fun ImageDrawPanel(
                         ColorCatalogs.all.firstOrNull { it.id == state.imageTabCatalogId }?.name ?: state.imageTabCatalogId
                     }
                     ImageConditionRow(
+                        icon = "color-catalog",
                         label = strings.conditionCatalog,
                         value = catalogLabel,
                         action = strings.conditionChange,
@@ -293,6 +296,7 @@ internal fun ImageDrawPanel(
                 // Canvas picker ("Match image" + aspects)
                 Box {
                     ImageConditionRow(
+                        icon = "canvas",
                         label = strings.conditionCanvas,
                         value = canvasDisplayName(state.imageTabCanvasAspect, isEn),
                         action = strings.conditionChange,
@@ -338,6 +342,7 @@ internal fun ImageDrawPanel(
 
 @Composable
 private fun ImageConditionRow(
+    icon: String,
     label: String,
     value: String,
     action: String,
@@ -346,9 +351,10 @@ private fun ImageConditionRow(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+            IconBeside(icon, tint = labelColor) { Text(label, style = MaterialTheme.typography.labelMedium, color = labelColor) }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onClick, enabled = enabled) { Text(action) }
+            TextButton(onClick = onClick, enabled = enabled) { IconBeside("btn-change") { Text(action) } }
         }
         Text(value, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

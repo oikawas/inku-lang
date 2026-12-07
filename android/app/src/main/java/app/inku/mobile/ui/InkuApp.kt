@@ -5700,8 +5700,8 @@ private fun PluginPicture(png: ByteArray?, file: java.io.File?) {
         }
     }
     Box(
-        modifier = Modifier.size(width = 96.dp, height = 44.dp)
-            .border(Dimens.hairline, LocalInkuColors.current.cardHairline, RoundedCornerShape(4.dp)),
+        modifier = Modifier.size(width = Dimens.pluginPictureWidth, height = Dimens.pluginPictureHeight)
+            .border(Dimens.hairline, LocalInkuColors.current.cardHairline, RoundedCornerShape(Dimens.pluginPictureCorner)),
         contentAlignment = Alignment.Center,
     ) {
         image?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize()) }

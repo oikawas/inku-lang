@@ -220,6 +220,11 @@ OFF_GRID_EXEMPT = {
     "cameraPlotterStroke",
     "rangeFrameStroke",
     "selectedFrame",
+    # Sizes matched to the Web, as the Kotlin ThemeTokensPreserveTheDrawingTest
+    # exempts them: a settings heading's 22px icon, and the lineage map's 34px
+    # close button (Build 1592).
+    "inkuHeadingIcon",
+    "lineageOverviewCloseSize",
 }
 GRID_STEP = 4.0
 

@@ -291,6 +291,17 @@ object Dimens {
     /** 40dp. From the navigation bar to the shutter. */
     val cameraShutterBottomInset: Dp = 40.dp
 
+    // --- Plugins ------------------------------------------------------------
+
+    /** 96dp. The width of a plugin word's picture frame (Swift's 96 x 44). */
+    val pluginPictureWidth: Dp = 96.dp
+
+    /** 44dp. The height of a plugin word's picture frame (Swift's 96 x 44). */
+    val pluginPictureHeight: Dp = 44.dp
+
+    /** 4dp. The rounding of a plugin word's picture frame. */
+    val pluginPictureCorner: Dp = 4.dp
+
     // --- Database startup refusal -----------------------------------------
 
     /** 32dp. Page inset on the startup refusal screen. */

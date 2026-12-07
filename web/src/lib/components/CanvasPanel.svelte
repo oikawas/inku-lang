@@ -24,6 +24,7 @@
 	import { normalizeSketchState, sketchStateNote, sketchStateShort, type SketchMode } from '$lib/sketch';
 	import { drawOptionRows, INPUT_PANEL_ORDER } from '$lib/features/draw-options';
 	import type { LineageBrowsingState } from '$lib/features/history/lineage-state.svelte';
+	import type LineagePanelComponent from './LineagePanel.svelte';
 	import { measureSvgWeight, svgByteLength } from '$lib/svgWeight';
 	import { formatCanvasCapacity, groupDigits } from '$lib/formatNumber';
 	import { normalizeCaptionWritingMode, supportsVerticalCaption, type CaptionPosition, type CaptionWritingMode } from '$lib/captionWritingMode';
@@ -444,6 +445,8 @@
 	}
 	let generationInfoToggleEl = $state<HTMLButtonElement | null>(null);
 	let lineageGenerationInfoToggleEl = $state<HTMLButtonElement | null>(null);
+	// The lineage map closes on Esc after everything here that sits over it.
+	let lineagePanel = $state<ReturnType<typeof LineagePanelComponent> | null>(null);
 	let refineView = $state<RefinementView>('layout');
 	let refineModalOpen = $state(false);
 	let refineReturnTab = $state<OutputTab>('lineage');
@@ -725,6 +728,7 @@
 		if (refineModalOpen) requestCloseRefineModal();
 		else if (generationInfoOpen) closeGenerationInfo();
 		else if (presentationMode) closePresentationMode();
+		else if (outputTab === 'lineage') lineagePanel?.closeOverviewOnEscape(event);
 	}}
 	onpointerdowncapture={(event) => {
 		// Clicking outside closes the generation drawer; its button toggles itself.
@@ -973,7 +977,7 @@
 				/>
 			{:else if outputTab === 'lineage'}
 				{#await import('./LineagePanel.svelte') then { default: LineagePanel }}
-					<LineagePanel browsingState={lineageBrowsingState} graph={lineageGraph} loading={lineageLoading} error={lineageError} focusRequest={libraryFocusRequest}
+					<LineagePanel bind:this={lineagePanel} browsingState={lineageBrowsingState} graph={lineageGraph} loading={lineageLoading} error={lineageError} focusRequest={libraryFocusRequest}
 						{isJapanese} onOpenNode={onOpenLineageNode}
 						onOpenNodeInCanvas={onOpenLineageNodeInCanvas} onToggleStar={onToggleLineageStar}
 						onToggleForRevision={onToggleLineageForRevision} onOpenRefinement={openLineageRefinement}

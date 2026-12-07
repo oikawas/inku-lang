@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { aiMoveOf, chunkMoveText, sharePercent, type AiMoveRecord } from '$lib/features/history/ai-move';
 	import InkuIcon from '$lib/components/InkuIcon.svelte';
+	import Tooltip from '$lib/components/Tooltip.svelte';
 	import { hashDigest, hashSchemeLabel } from '$lib/hashIdentity';
 	import { copyText } from '$lib/clipboardText';
 	import { randomId } from '$lib/randomId';
@@ -508,6 +509,27 @@ async function saveNodeNote(node: LineageNode): Promise<void> {
 		browsingState.overviewOpen = false;
 		void tick().then(() => { restoreScroll(); scheduleArrowUpdate(); });
 	}
+	/**
+	 * Esc closes the map last (the author, 2026-12-07). CanvasPanel calls this
+	 * after its own layers -- the refinement window, the provenance drawer --
+	 * have had their turn; here the panel's own layers over the map take theirs:
+	 * a card's details, the colophon, the edit shelf, a work menu. One press
+	 * closes one thing, so the map stays while any of them is open. A menu that
+	 * already took the press marks it with preventDefault.
+	 */
+	export function closeOverviewOnEscape(event: KeyboardEvent): boolean {
+		if (!browsingState.overviewOpen || event.defaultPrevented) return false;
+		if (detailsNodeId || okugakiOpen || activeEditNode || activeSketchNode || activeMenuNodeId || headerWorkMenuOpen) return false;
+		closeOverview();
+		return true;
+	}
+	// Opening a work on the canvas leaves the lineage tab, so the map closes
+	// with it, remembering its scroll the way its close button does.
+	function openNodeInCanvas(node: LineageNode): void {
+		if (!node.history) return;
+		if (browsingState.overviewOpen) closeOverview();
+		void onOpenNodeInCanvas(node);
+	}
 	function rememberScroll(): void {
 		if (!lineageScrollEl) return;
 		browsingState.setScroll(browsingState.overviewOpen, {
@@ -681,6 +703,19 @@ $effect(() => {
 </script>
 
 <section class="lineage-panel" class:overview={browsingState.overviewOpen}>
+	{#if browsingState.overviewOpen}
+		<!-- The one way out of the map besides Esc, in its top-right corner; shaped
+		     like the presentation view's close button. -->
+		<div class="overview-close">
+			<Tooltip placement="bottom-left" text={isJapanese ? '全体図を閉じる' : 'Close map'}>
+				<button type="button" class="overview-close-btn" onclick={closeOverview} aria-label={isJapanese ? '全体図を閉じる' : 'Close map'}>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M6 6l12 12M18 6 6 18" />
+					</svg>
+				</button>
+			</Tooltip>
+		</div>
+	{/if}
 	<header>
 		<div>
 			<h2 id="lineage-title">{isJapanese ? '作品の系譜' : 'Lineage of the work'}</h2>
@@ -695,7 +730,6 @@ $effect(() => {
 				</div>
 				{#if browsingState.overviewOpen}
 					<div class="overview-zoom"><button type="button" onclick={() => (browsingState.overviewScale = Math.max(.4, browsingState.overviewScale - .1))}>−</button><span>{Math.round(browsingState.overviewScale * 100)}%</span><button type="button" onclick={() => (browsingState.overviewScale = Math.min(1.4, browsingState.overviewScale + .1))}>＋</button></div>
-					<button type="button" class="has-icon" onclick={closeOverview}><InkuIcon name="btn-lineage-map" />{isJapanese ? '全体図を閉じる' : 'Close map'}</button>
 				{:else}
 					<button type="button" class="has-icon" onclick={openOverview}><InkuIcon name="btn-lineage-map" />{isJapanese ? '全体図' : 'Map'}</button>
 				{/if}
@@ -858,7 +892,7 @@ $effect(() => {
 {/if}
 </div>
 
-								<button type="button" class="card-main" data-selects-work={node.history ? '' : undefined} disabled={!node.history} aria-current={node.id === graph.focus_node_id ? 'true' : undefined} aria-label={node.history ? `${operationDetailLabel(edge)}: ${workText(node)}` : withheldWorkLabel(node)} onclick={() => openNode(node)} ondblclick={() => { if (node.history) void onOpenNodeInCanvas(node); }}>
+								<button type="button" class="card-main" data-selects-work={node.history ? '' : undefined} disabled={!node.history} aria-current={node.id === graph.focus_node_id ? 'true' : undefined} aria-label={node.history ? `${operationDetailLabel(edge)}: ${workText(node)}` : withheldWorkLabel(node)} onclick={() => openNode(node)} ondblclick={() => openNodeInCanvas(node)}>
 									<div class="operation">
 										<span>{operationLabel(edge?.derivation_kind)}</span>
 										<!-- Both stages only when they differ: naming the same model twice
@@ -985,6 +1019,13 @@ $effect(() => {
 <style>
 	.lineage-panel { box-sizing: border-box; width: 100%; height: 100%; min-width: 0; padding: 22px 22px 64px; overflow: hidden; display: flex; flex-direction: column; color: var(--fg); background: var(--bg); }
 	.lineage-panel.overview { position: fixed; inset: 14px; z-index: 1300; width: auto; height: auto; border: 1px solid var(--border2); border-radius: 12px; box-shadow: 0 18px 70px #000a; }
+	/* The close button sits 12px from the map's top-right corner (12..46px);
+	   the header gives up 36px on its right so its last buttons end 58px in. */
+	.lineage-panel.overview > header { padding-right: 36px; }
+	.overview-close { position: absolute; top: 12px; right: 12px; z-index: 1; display: flex; }
+	.overview-close-btn { width: 34px; height: 34px; border: 1px solid var(--border2); border-radius: 50%; padding: 0; background: var(--floating-control-bg); color: var(--floating-control-fg); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-family: inherit; }
+	.overview-close-btn:hover { background: var(--floating-control-hover); }
+	.overview-close-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 	header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 	.lineage-panel > header > div:first-child { flex-shrink: 0; }
 	h2 { margin: 0 0 4px; font-size: 1.05rem; }

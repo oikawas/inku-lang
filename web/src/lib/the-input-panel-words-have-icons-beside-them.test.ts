@@ -94,7 +94,8 @@ const PLACES: [string, RegExp][] = [
 	['./components/HistoryManager.svelte', /<InkuIcon name="btn-share" \/>\{t\(\)\.historyForShareOnly\}/],
 	['./components/LineagePanel.svelte', /<InkuIcon name="btn-lineage-vertical" \/>\{isJapanese \? '縦' : 'Vertical'\}/],
 	['./components/LineagePanel.svelte', /<InkuIcon name="btn-lineage-horizontal" \/>\{isJapanese \? '横' : 'Horizontal'\}/],
-	['./components/LineagePanel.svelte', /<InkuIcon name="btn-lineage-map" \/>\{isJapanese \? '全体図を閉じる' : 'Close map'\}/],
+	// 'Close map' left the header for the map's corner × (2026-12-07):
+	// the-lineage-map-closes-from-its-corner.test.ts reads it there.
 	['./components/LineagePanel.svelte', /<InkuIcon name="btn-lineage-map" \/>\{isJapanese \? '全体図' : 'Map'\}/],
 	['./components/LineagePanel.svelte', /<InkuIcon name="btn-okugaki" \/>\{t\(\)\.okugakiRead\}/],
 	['./components/LineagePanel.svelte', /<InkuIcon name="btn-new-root" \/>\{isJapanese \? '新しい起点にする' : 'Start a new root'\}/],

@@ -1,4 +1,5 @@
 import Foundation
+import InkuCore
 import InkuHost
 import InkuPersistence
 import InkuUI
@@ -83,16 +84,38 @@ func runLibraryPaginationChecks() async throws {
         ("summary-other", "stage1_generated", "description_authoritative", 2, .unavailable),
         ("summary-incomplete", "stage1_generated", "description_authoritative", 3, .unavailable),
     ]
+    // The record is the core's own complete context (the shared saved-context fixture SavedWorkCoreFixtureTests reads),
+    // and each work has its history row, so the lock comes from the recorded authority, not from a missing row.
+    let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("persistence/fixtures/saved-context")
+    let fixture = try ExactJSON(data: Data(contentsOf: fixtures.appendingPathComponent("upgrade-swift-performance-v1.request.json")))
+    let upgraded = try ExactJSON(data: InkuCore.savedWork(fixture.data))
+    guard upgraded["outcome"].string == "ok", let bytes = upgraded["bytes"].string else {
+        throw CheckFailure.message("Core no longer upgrades the shared saved-context fixture")
+    }
+    let context = try ExactJSON(data: Data(bytes.utf8))
+    let recorded = fixture["facts"]["history"]
     for (execution, origin, authority, variant, _) in cases {
         _ = try await database.compareAndSwapExecution(id: execution, expectedRevision: nil, snapshot: Data("{}".utf8))
-        var performance: [String: Any] = ["configuration": ["large": String(repeating: "x", count: 65_536)],
-            "options": [String: String](), "clip": [String: String](),
-            "authority": ["origin": origin, "authority": authority, "revision": "1"]]
-        if variant == 3 { performance["options"] = nil }
-        let ack = variant == 1 ? Data("{broken".utf8) : try JSONSerialization.data(withJSONObject: [
-            "work_id": variant == 2 ? "another_0" : execution + "_0", "performance": performance])
+        var performance = context
+        // The summary must not read this body (64 KiB inside the configuration).
+        performance["config"]["macro_summaries"] = .array((context["config"]["macro_summaries"].array ?? [])
+            + [.string(String(repeating: "x", count: 65_536))])
+        performance["authority"] = .object(["origin": .string(origin), "authority": .string(authority),
+            "protocol_version": .string("inku.variation-authority.v1"), "revision": .string("1")])
+        if variant == 3, case .object(var fields) = performance { fields.removeValue(forKey: "render"); performance = .object(fields) }
+        let ack = variant == 1 ? Data("{broken".utf8) : ExactJSON.object([
+            "work_id": .string(variant == 2 ? "another_0" : execution + "_0"), "performance": performance]).data
         _ = try await database.commitEffect(id: execution, expectedRevision: 0, effectID: "save-render:0",
             snapshot: Data("{}".utf8), acknowledgement: ack)
+        let work = SavedWork(id: execution + "_0", at: 0, input: "", score: "{}", svg: "<svg/>",
+            ddl: recorded["ddl"].string, catalogID: recorded["catalog_id"].string,
+            renderColorCatalogID: recorded["render_color_catalog_id"].string,
+            renderColorMap: recorded["render_color_map"].string,
+            renderCanvasAspectID: recorded["render_canvas_aspect_id"].string,
+            renderSeed: recorded["render_seed"].string, renderWild: recorded["render_wild"].number == "1",
+            compositionSeed: recorded["composition_seed"].string, lineageNodeID: execution + "-node")
+        try await database.save(work, node: LineageNode(id: execution + "-node", historyID: work.id, at: work.at))
     }
     let host = PipelineHost(database: database)
     let ids = cases.map { $0.0 + "_0" } + ["missing_0", "legacy"]
@@ -103,6 +126,12 @@ func runLibraryPaginationChecks() async throws {
                 throw CheckFailure.message("Menu authority projection differs from full context for \(id)")
             }
         } else if summaries[id] != nil { throw CheckFailure.message("Incomplete context became menu-eligible: \(id)") }
+    }
+    // Both readings refusing the complete records would pass the comparison above unseen.
+    for (execution, _, _, _, _) in cases.prefix(3) {
+        guard summaries[execution + "_0"] != nil, (try? await host.savedAuthoringContext(workID: execution + "_0")) != nil else {
+            throw CheckFailure.message("A complete authoring record was refused for \(execution)")
+        }
     }
     let app = AppModel(databaseURL: folder.appendingPathComponent("works.sqlite"))
     await app.initialize()

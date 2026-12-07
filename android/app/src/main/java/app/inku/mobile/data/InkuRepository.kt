@@ -285,6 +285,10 @@ class InkuRepository(
     internal suspend fun historyRootMap(): Map<String, String> =
         database.lineageDao().getHistoryRootPairs().associate { it.historyId to it.rootNodeId }
 
+    /** The description grouping's facts for these works, read in chunks under SQLite's variable limit. */
+    internal suspend fun descriptionGroupFacts(ids: Collection<String>): Map<String, app.inku.mobile.data.db.DescriptionGroupFacts> =
+        ids.chunked(500).flatMap { database.historyDao().descriptionGroupFacts(it) }.associateBy { it.id }
+
     fun pipelineExecutionStore(): PipelineExecutionStore = sharedPipelineStore
 
     suspend fun pipelineViewFor(item: HistoryItemEntity): PipelineView? {

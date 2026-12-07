@@ -1781,6 +1781,17 @@ class InkuViewModel @JvmOverloads constructor(
         }
     }
 
+    // Fixed once a work is saved (see DescriptionGroupFacts), so each work is read once.
+    private val descriptionGroupFactsById = java.util.concurrent.ConcurrentHashMap<String, app.inku.mobile.data.db.DescriptionGroupFacts>()
+
+    /** The library's "group by description", from the core; called only when the shown works change. */
+    internal suspend fun descriptionGroups(items: List<HistoryListItem>): List<app.inku.mobile.ui.home.LibraryItemGroup> =
+        withContext(Dispatchers.IO) {
+            val missing = items.map { it.id }.filterNot(descriptionGroupFactsById::containsKey)
+            if (missing.isNotEmpty()) descriptionGroupFactsById.putAll(repository.descriptionGroupFacts(missing))
+            app.inku.mobile.ui.home.groupLibraryItemsByDescription(items, descriptionGroupFactsById)
+        }
+
     fun recordBackupTimestamp(timestamp: Long) {
         localState.value = localState.value.copy(lastBackupAt = timestamp)
         persistSetting(SETTING_KEY_LAST_BACKUP_AT, JSONObject().put("value", timestamp).toString())

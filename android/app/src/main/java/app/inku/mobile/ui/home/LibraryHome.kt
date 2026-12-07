@@ -47,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +64,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.inku.mobile.data.db.DescriptionGroupFacts
 import app.inku.mobile.data.db.HistoryIdSearch
 import app.inku.mobile.data.db.HistoryListItem
 import app.inku.mobile.ui.AppTab
@@ -90,6 +92,7 @@ import app.inku.mobile.ui.theme.PresentationStarInk
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 
 internal const val HOME_DRAW_BAR_TAG = "home_draw_bar"
 internal const val HOME_CAMERA_BUTTON_TAG = "home_camera_button"
@@ -109,27 +112,20 @@ internal fun groupLibraryItems(
     items: List<HistoryListItem>,
     mode: HistoryGroupMode,
     historyRootById: Map<String, String>,
+    descriptionFacts: Map<String, DescriptionGroupFacts> = emptyMap(),
 ): List<LibraryItemGroup> {
-    if (mode == HistoryGroupMode.None) {
-        return listOf(LibraryItemGroup("all", "", items))
+    when (mode) {
+        HistoryGroupMode.None -> return listOf(LibraryItemGroup("all", "", items))
+        HistoryGroupMode.ByDescription -> return groupLibraryItemsByDescription(items, descriptionFacts)
+        HistoryGroupMode.ByLineage -> Unit
     }
     val grouped = LinkedHashMap<String, MutableList<HistoryListItem>>()
     items.forEach { item ->
-        val key = when (mode) {
-            HistoryGroupMode.ByDescription -> item.originalInput.trim().lineSequence().firstOrNull()?.take(48).orEmpty()
-                .ifBlank { item.renderHashShort.ifBlank { item.id.take(8) } }
-            HistoryGroupMode.ByLineage -> historyRootById[item.id] ?: item.id
-            HistoryGroupMode.None -> "all"
-        }
-        grouped.getOrPut(key) { mutableListOf() }.add(item)
+        grouped.getOrPut(historyRootById[item.id] ?: item.id) { mutableListOf() }.add(item)
     }
     return grouped.entries.map { (key, list) ->
-        val title = when (mode) {
-            HistoryGroupMode.ByDescription -> key
-            HistoryGroupMode.ByLineage -> list.first().originalInput.trim().lineSequence().firstOrNull()?.take(36).orEmpty()
-                .ifBlank { key.take(8) }
-            HistoryGroupMode.None -> ""
-        }
+        val title = list.first().originalInput.trim().lineSequence().firstOrNull()?.take(36).orEmpty()
+            .ifBlank { key.take(8) }
         LibraryItemGroup(key = key, title = title, items = list)
     }
 }
@@ -594,6 +590,26 @@ private fun LibraryPhotoGrid(
     onRequestSingleRestore: (String) -> Unit,
     onRequestSingleDelete: (String) -> Unit,
 ) {
+    val describing = !state.historyTrashView && state.historyGroupMode == HistoryGroupMode.ByDescription
+    // The core groups off the main thread, again only when the shown works change.
+    val descriptionGroups by produceState<List<LibraryItemGroup>?>(null, items, describing) {
+        value = if (!describing) null else try {
+            viewModel.descriptionGroups(items)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            android.util.Log.w("LibraryHome", "description groups failed", error)
+            null
+        }
+    }
+    val groups = remember(items, state.historyTrashView, state.historyGroupMode, state.historyRootById, descriptionGroups) {
+        when {
+            state.historyTrashView || state.historyGroupMode == HistoryGroupMode.None -> listOf(LibraryItemGroup("all", "", items))
+            // Until the core answers, or if it refused, the works show ungrouped.
+            state.historyGroupMode == HistoryGroupMode.ByDescription -> descriptionGroups ?: listOf(LibraryItemGroup("all", "", items))
+            else -> groupLibraryItems(items, state.historyGroupMode, state.historyRootById)
+        }
+    }
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
         state = gridState,
@@ -606,11 +622,6 @@ private fun LibraryPhotoGrid(
             item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                 LibraryEmptyMessage(isTrash = state.historyTrashView, isEmptySource = isEmptySource)
             }
-        }
-        val groups = if (state.historyTrashView || state.historyGroupMode == HistoryGroupMode.None) {
-            listOf(LibraryItemGroup("all", "", items))
-        } else {
-            groupLibraryItems(items, state.historyGroupMode, state.historyRootById)
         }
         groups.forEach { group ->
             if (group.title.isNotEmpty()) {

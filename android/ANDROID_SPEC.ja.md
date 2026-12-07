@@ -88,7 +88,7 @@ Step 8e として、設定とライブラリの管理・拡張機能を拡充し
 - ユーザープラグイン・歳時記・未読語台帳（`SettingsPane.Plugins`, `ui/settings/ManagementPanels.kt`）：`.json` / `.zip` 形式のユーザープラグイン取り込み・検査・有効切替・削除、設定内からの歳時記語彙検索・閲覧、保存作品から歳時記・有効プラグインに未登録の語を抽出する未読語台帳（コピー対応）を追加した。
 - DB バックアップと復元（`SettingsPane.DataManagement`）：SAF（`CreateDocument` / `OpenDocument`）で `inku.sqlite` を手動バックアップ・SQLite ヘッダ検証付き復元でき、自動バックアップ設定と最終バックアップ日時を保持する。
 - 描画処理制限値詳細とモデル設定の拡張（`DrawingLimitDetailsCard`, `ProviderMetaDialog`）：制限設定画面に描画処理制限値詳細（SVG 上限・バッチ上限・コンタクトシート上限・系譜ノード上限）を追加し、各プロバイダカードでレート制限（RPM）・出力上限既定値・サービスメモを保存できるようにした。
-- ライブラリのグループ表示（`LibraryHome.kt`, `HistoryGroupMode`, `LineageDao.getHistoryRootPairs`）：ライブラリメニューから「グループなし / 記述ごとにまとめる / 系譜ごとにまとめる」を切り替え、グリッド上に見出し付きでグループ表示できるようにした。
+- ライブラリのグループ表示（`LibraryHome.kt`, `HistoryGroupMode`, `LineageDao.getHistoryRootPairs`）：ライブラリメニューから「グループなし / 記述ごとにまとめる / 系譜ごとにまとめる」を切り替え、グリッド上に見出し付きでグループ表示できるようにした。2026-12-07（I-755）から「記述ごとにまとめる」は Server・Web・Swift と同じ core の `description_groups` に従う：群の鍵は記述の全体（`source_text`、無ければ入力）から作り、画像から描いた作品と記述の無い作品は群に入らず、群もその中の作品も保存の時刻（`created_at`）の新しい順に並び、作品が 1 つの群も出し、見出しは群で一番新しい作品の記述の 1 行目の 48 字までとする。
 
 ## 2026-11-27 系譜の強化：全体図・子ブランチ開閉・複数選択・詳細シート・奥書・長押しメニュー（Step 8d）
 

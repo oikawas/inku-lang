@@ -30,23 +30,23 @@ class ManagementPanelsTest {
     @Test
     fun groupsLibraryItemsByDescriptionAndByLineage() {
         val items = listOf(
-            sampleItem("h1", "春の海"),
-            sampleItem("h2", "春の海"),
-            sampleItem("h3", "秋の月"),
+            sampleItem("h1", "春の海", createdAt = 1L),
+            sampleItem("h2", "春の海", createdAt = 2L),
+            sampleItem("h3", "秋の月", createdAt = 3L),
         )
+        // The core's order: the group with the newest work first, its works newest first.
         val byDesc = groupLibraryItems(items, HistoryGroupMode.ByDescription, emptyMap())
-        assertEquals(2, byDesc.size)
-        assertEquals("春の海", byDesc[0].title)
-        assertEquals(2, byDesc[0].items.size)
+        assertEquals(listOf("秋の月", "春の海"), byDesc.map { it.title })
+        assertEquals(listOf(listOf("h3"), listOf("h2", "h1")), byDesc.map { group -> group.items.map { it.id } })
 
         val byLineage = groupLibraryItems(items, HistoryGroupMode.ByLineage, mapOf("h1" to "rootA", "h2" to "rootA", "h3" to "rootB"))
         assertEquals(2, byLineage.size)
         assertEquals(2, byLineage[0].items.size)
     }
 
-    private fun sampleItem(id: String, input: String) = HistoryListItem(
+    private fun sampleItem(id: String, input: String, createdAt: Long = 1L) = HistoryListItem(
         id = id,
-        createdAt = 1L,
+        createdAt = createdAt,
         updatedAt = 1L,
         originalInput = input,
         normalizedDdl = null,

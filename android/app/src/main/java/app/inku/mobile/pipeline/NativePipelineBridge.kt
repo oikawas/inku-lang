@@ -23,6 +23,8 @@ object NativePipelineBridge : SharedPipelineBinding {
     external fun chunkMoves(inputBytes: ByteArray): ByteArray
     /** The core's composition rules (`composition_rules_json`): the metadata a refinement edge records. */
     external fun compositionRules(inputBytes: ByteArray): ByteArray
+    /** The core's saved-work grouping by description (`description_groups`), shared with Server, Web and Swift. */
+    external fun descriptionGroups(inputBytes: ByteArray): ByteArray
     external override fun savedVariants(inputBytes: ByteArray): ByteArray
     external override fun providerWire(inputBytes: ByteArray): ByteArray
     external override fun imageInputPolicy(): String

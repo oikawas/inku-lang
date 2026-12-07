@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { pageApiFetch } from '$lib/transport/page-api-fetch';
 
@@ -168,7 +169,7 @@
 				</div>
 				<div class="share-sub">{itemLabel}</div>
 			</div>
-			<button class="action-btn" type="button" onclick={onClose}>{t().closeLabel}</button>
+			<button class="action-btn has-icon" type="button" onclick={onClose}><InkuIcon name="btn-close" />{t().closeLabel}</button>
 		</div>
 
 		<div class="share-body">
@@ -337,6 +338,7 @@
 		border: 1px solid var(--border);
 		cursor: pointer;
 	}
+	.action-btn.has-icon { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 	.action-btn:hover:not(:disabled) { background: var(--action-hover); }
 	.accent-btn {
 		padding: var(--btn-sm-padding);

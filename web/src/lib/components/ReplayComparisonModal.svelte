@@ -2,6 +2,7 @@
 	import { t } from '$lib/i18n/index.svelte';
 	import { formatByteSize } from '$lib/formatNumber';
 	import { svgImage } from '$lib/svgImage';
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 
 	type Props = {
 		originalSvg: string;
@@ -57,10 +58,10 @@
 		<header class="replay-header">
 			<h2 id="replay-comparison-title">{t().replayComparisonTitle}</h2>
 			<div class="header-actions">
-				<button type="button" class="save-child-btn" onclick={onSaveChild} disabled={!canSave || saving || saved}>
-					{saving ? t().replayComparisonSaving : t().replayComparisonSaveChild}
+				<button type="button" class="save-child-btn has-icon" onclick={onSaveChild} disabled={!canSave || saving || saved}>
+					<InkuIcon name="btn-save-child" />{saving ? t().replayComparisonSaving : t().replayComparisonSaveChild}
 				</button>
-				<button type="button" class="ghost-btn" onclick={close} disabled={saving}>{t().closeLabel}</button>
+				<button type="button" class="ghost-btn has-icon" onclick={close} disabled={saving}><InkuIcon name="btn-close" />{t().closeLabel}</button>
 			</div>
 		</header>
 
@@ -148,6 +149,7 @@
 	.replay-status { flex-shrink: 0; margin-top: 14px; text-align: right; }
 	.save-message { margin: 0; color: var(--fg); font-size: var(--ui-font-size-13); }
 	.save-child-btn { flex-shrink: 0; border: 1px solid var(--border2); border-radius: var(--btn-sm-radius); padding: var(--btn-sm-padding); background: var(--action-bg); color: var(--action-fg); font-size: var(--btn-sm-font-size); cursor: pointer; }
+	.save-child-btn.has-icon { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 	.save-child-btn:hover:not(:disabled) { background: var(--action-hover); }
 	.save-child-btn:disabled { opacity: 0.55; cursor: default; }
 	@media (max-width: 760px) {

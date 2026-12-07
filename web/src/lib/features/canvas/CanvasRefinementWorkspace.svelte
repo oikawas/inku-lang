@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import RefinementAdjustView from './RefinementAdjustView.svelte';
 	import RefinementPlaceView from './RefinementPlaceView.svelte';
 	import { offersPlaces } from './place';
@@ -128,7 +129,7 @@
 			<h2 id="lineage-refine-dialog-title">{dialogTitle}</h2>
 			<!-- Running work and unsaved options keep the dialog open. -->
 			{#if !refinementSession.closeBlocked}
-				<button type="button" aria-label={isJapanese ? '閉じる' : 'Close'} onclick={onClose}>×</button>
+				<button type="button" aria-label={isJapanese ? '閉じる' : 'Close'} onclick={onClose}><InkuIcon name="btn-close" /></button>
 			{/if}
 		</div>
 	{/if}

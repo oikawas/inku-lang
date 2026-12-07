@@ -271,9 +271,9 @@
 				{#if !historyCollapsed}
 					<div class="history-page-nav">
 						<button class="ghost-btn history-latest-btn" onclick={onLatestPage} disabled={interactionLocked || navLatestDisabled}>{t().historyLatest}</button>
-						<button class="ghost-btn history-nav-btn" onclick={onNewerPage} disabled={interactionLocked || navNewerPageDisabled}>{t().historyNewerPage(historyNavSpan)}</button>
+						<button class="ghost-btn has-icon history-nav-btn" onclick={onNewerPage} disabled={interactionLocked || navNewerPageDisabled}><InkuIcon name="nav-arrow-left" />{t().historyNewerPage(historyNavSpan)}</button>
 						<span class="history-page-indicator"><LibraryPageInput current={historyPage + 1} total={historyTotalPages} disabled={interactionLocked || searchBusy || historyTotal === 0} onJump={onJumpPage} /></span>
-						<button class="ghost-btn history-nav-btn" onclick={onOlderPage} disabled={interactionLocked || navOlderPageDisabled}>{t().historyOlderPage(historyNavSpan)}</button>
+						<button class="ghost-btn has-icon history-nav-btn" onclick={onOlderPage} disabled={interactionLocked || navOlderPageDisabled}>{t().historyOlderPage(historyNavSpan)}<InkuIcon name="nav-arrow-right" /></button>
 						<button class="ghost-btn history-oldest-btn" onclick={onOldestPage} disabled={interactionLocked || navOldestDisabled}>{t().historyOldest}</button>
 					</div>
 				{/if}

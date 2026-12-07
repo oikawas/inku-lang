@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { onMount } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import { NOTICE_GROUPS, type NoticeGroup, type NoticeState } from '$lib/third-party-notices';
@@ -41,7 +42,7 @@
 	bind:this={dialog} tabindex="-1" onkeydown={keydown}>
 	<header>
 		<h2 id="notices-title">{t().noticesTitle}</h2>
-		<button type="button" class="ghost-btn" bind:this={closeButton} onclick={onClose}>{t().appInfoClose}</button>
+		<button type="button" class="ghost-btn has-icon" bind:this={closeButton} onclick={onClose}><InkuIcon name="btn-close" />{t().appInfoClose}</button>
 	</header>
 	{#if state.failedGroups.length}
 		<div class="catalog-error" role="status">

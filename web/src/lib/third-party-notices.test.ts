@@ -89,7 +89,10 @@ test('the real information entry and Swift-style notice dialog render selectable
 		.replaceAll("'./ja'", JSON.stringify(new URL('./i18n/ja.ts', import.meta.url).href))
 		.replaceAll("'./en'", JSON.stringify(new URL('./i18n/en.ts', import.meta.url).href)));
 	const body = compile(read('./components/ThirdPartyNoticesDialog.svelte'), { filename: 'ThirdPartyNoticesDialog.svelte', generate: 'server' }).js.code;
+	// The close button's decorative icon is not what this reads; it renders as an empty hidden svg.
+	const icon = dataModule(imports(compile('<svg aria-hidden="true"></svg>', { filename: 'InkuIcon.svelte', generate: 'server' }).js.code));
 	const Dialog = (await import(dataModule(imports(body)
+		.replaceAll("'$lib/components/InkuIcon.svelte'", JSON.stringify(icon))
 		.replaceAll("'$lib/i18n/index.svelte'", JSON.stringify(pack))
 		.replaceAll("'$lib/third-party-notices'", JSON.stringify(new URL('./third-party-notices.ts', import.meta.url).href))))).default;
 	const page = read('../routes/+page.svelte');

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { onMount } from 'svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import AnimationExportFields from '$lib/features/export/AnimationExportFields.svelte';
@@ -89,7 +90,7 @@
 	<form onsubmit={save} aria-busy={busy}>
 		<header>
 			<h2 id="animation-export-title">{title}</h2>
-			<button type="button" onclick={close} disabled={busy}>{t().closeLabel}</button>
+			<button type="button" class="has-icon" onclick={close} disabled={busy}><InkuIcon name="btn-close" />{t().closeLabel}</button>
 		</header>
 		<p id="animation-export-description">{description}</p>
 		<AnimationExportFields bind:settings {mode} disabled={busy} />
@@ -162,6 +163,7 @@
 		color: var(--action-fg);
 		cursor: pointer;
 	}
+	button.has-icon { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 	button:hover:not(:disabled) { background: var(--action-hover); }
 	button.save { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 	button:disabled { opacity: 0.55; cursor: default; }

@@ -105,7 +105,8 @@ test('I-528: language comparison has no Canvas or Lineage entry point', () => {
 test('drawing or unsaved options hide × and all close routes share the guard', () => {
 	const shell = read('./CanvasRefinementWorkspace.svelte');
 	const header = shell.slice(shell.indexOf('<div class="refine-modal-header">'), shell.indexOf('</div>', shell.indexOf('<div class="refine-modal-header">')));
-	assert.match(header, /\{#if !refinementSession\.closeBlocked\}\s*<button[^>]*onclick=\{onClose\}>×<\/button>\s*\{\/if\}/);
+	// the × is drawn by the btn-close icon (2026-12-07-extra-v4)
+	assert.match(header, /\{#if !refinementSession\.closeBlocked\}\s*<button[^>]*onclick=\{onClose\}><InkuIcon name="btn-close" \/><\/button>\s*\{\/if\}/);
 	assert.match(shell, /class="refine-modal-backdrop"[^>]*onclick=\{onClose\}/);
 	const panel = read('../../components/CanvasPanel.svelte');
 	assert.match(panel, /onClose=\{requestCloseRefineModal\}/);

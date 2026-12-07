@@ -3,6 +3,7 @@
 	import { t } from '$lib/i18n/index.svelte';
 	import WorkThesisLine from '$lib/features/composition-record/WorkThesisLine.svelte';
 	import StatusLineIcon from '$lib/components/StatusLineIcon.svelte';
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import WorkTitleLine from '$lib/features/work-title/WorkTitleLine.svelte';
 	import { compositionOf, compositionSummary } from '$lib/features/composition-record/record';
 	import type { ExportTemplate } from '$lib/exportTemplates';
@@ -757,10 +758,10 @@
 	<div class="right-tabs">
 		<div class="rtab-group" role="tablist">
 			<Tooltip placement="bottom-right" text={t().tooltipCanvasTabCanvas}>
-				<button class="rtab" role="tab" aria-selected={outputTab === 'canvas'} data-generation-info-tab class:active={outputTab === 'canvas'} onclick={() => (outputTab = 'canvas')}>{t().tabCanvas}</button>
+				<button class="rtab" role="tab" aria-selected={outputTab === 'canvas'} data-generation-info-tab class:active={outputTab === 'canvas'} onclick={() => (outputTab = 'canvas')}><InkuIcon name="tab-work" />{t().tabCanvas}</button>
 			</Tooltip>
 			<Tooltip placement="bottom-right" text={lineageTab.tooltip}>
-				<button class="rtab lineage-tab" role="tab" aria-selected={outputTab === 'lineage'} data-generation-info-tab class:active={outputTab === 'lineage'} onclick={() => (outputTab = 'lineage')} disabled={!result}>{lineageTab.label}</button>
+				<button class="rtab lineage-tab" role="tab" aria-selected={outputTab === 'lineage'} data-generation-info-tab class:active={outputTab === 'lineage'} onclick={() => (outputTab = 'lineage')} disabled={!result}><InkuIcon name="btn-lineage-vertical" />{lineageTab.label}</button>
 			</Tooltip>
 		</div>
 		{#if result}
@@ -859,7 +860,7 @@
 				<button class="nav-latest" onclick={onGotoLatest} disabled={interactionLocked || navLatestDisabled}>{t().historyLatest}</button>
 			</Tooltip>
 			<Tooltip placement="right" text={t().tooltipCanvasNavNewer}>
-				<button class="nav-circle" onclick={onGotoNext} disabled={interactionLocked || navNewerDisabled}>‹</button>
+				<button class="nav-circle" onclick={onGotoNext} disabled={interactionLocked || navNewerDisabled} aria-label={t().tooltipCanvasNavNewer}><InkuIcon name="nav-chevron-left" /></button>
 			</Tooltip>
 		</div>
 
@@ -1019,7 +1020,7 @@
 				<button class="nav-latest" onclick={() => onGotoOldest()} disabled={interactionLocked || navOldestDisabled}>{t().historyOldest}</button>
 			</Tooltip>
 			<Tooltip placement="left" text={t().tooltipCanvasNavOlder}>
-				<button class="nav-circle" onclick={onGotoPrev} disabled={interactionLocked || navOlderDisabled}>›</button>
+				<button class="nav-circle" onclick={onGotoPrev} disabled={interactionLocked || navOlderDisabled} aria-label={t().tooltipCanvasNavOlder}><InkuIcon name="nav-chevron-right" /></button>
 			</Tooltip>
 			{#if historyTotal > 0}
 				<span class="nav-counter">{groupDigits(navPos)} / {groupDigits(historyTotal)}</span>
@@ -1141,6 +1142,7 @@
 	.rtab {
 		display: flex;
 		align-items: center;
+		gap: 6px;
 		padding: 9px 16px;
 		border: none;
 		border-bottom: 2px solid transparent;

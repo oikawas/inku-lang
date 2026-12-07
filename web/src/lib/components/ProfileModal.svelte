@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
@@ -43,7 +44,7 @@
 				<div id="profile-title" class="profile-title">{t().profileTitle}</div>
 				<div class="profile-sub">{username} / {email}</div>
 			</div>
-			<button class="ghost-btn" type="button" onclick={onClose}>{t().closeLabel}</button>
+			<button class="ghost-btn has-icon" type="button" onclick={onClose}><InkuIcon name="btn-close" />{t().closeLabel}</button>
 		</div>
 
 		<div class="profile-body">

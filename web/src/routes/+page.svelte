@@ -3501,7 +3501,7 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 				<img class="app-info-icon" src="/favicon-192.png" alt="" aria-hidden="true" />
 				<div id="app-info-title" class="app-info-title">{t().appInfoTitle}</div>
 			</div>
-			<button class="app-info-close" onclick={() => (appInfoOpen = false)} aria-label={t().appInfoClose}>×</button>
+			<button class="app-info-close" onclick={() => (appInfoOpen = false)} aria-label={t().appInfoClose}><InkuIcon name="btn-close" /></button>
 		</div>
 		<div class="app-info-body">
 			<dl class="app-info-meta">
@@ -4234,6 +4234,9 @@ async function ensureVisibleLineageParentId(): Promise<string | null> {
 		line-height: 1;
 		cursor: pointer;
 		font-family: inherit;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 	}
 	.app-info-body {
 		display: flex;

@@ -572,7 +572,7 @@
 		<div class="add-service-dialog" role="dialog" aria-modal="true" aria-labelledby="add-service-title" tabindex="-1" data-settings-nested-dialog use:trapDialogFocus={() => (showAddServiceDialog = false)}>
 			<div class="modal-head">
 				<div id="add-service-title" class="catalog-modal-title">{t().settingsModelAddServiceTitle}</div>
-				<button class="catalog-close" aria-label={t().closeLabel} onclick={() => (showAddServiceDialog = false)}>×</button>
+				<button class="catalog-close" aria-label={t().closeLabel} onclick={() => (showAddServiceDialog = false)}><InkuIcon name="btn-close" /></button>
 		</div>
 		<div class="add-service-body">
 			<div class="model-add-grid">
@@ -616,7 +616,7 @@
 		<div class="service-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="edit-service-title" tabindex="-1" data-settings-nested-dialog use:trapDialogFocus={() => (editProviderId = null)}>
 			<div class="modal-head">
 				<div id="edit-service-title" class="catalog-modal-title">{t().settingsModelEditServiceTitle}</div>
-				<button class="catalog-close" aria-label={t().closeLabel} onclick={() => (editProviderId = null)}>×</button>
+				<button class="catalog-close" aria-label={t().closeLabel} onclick={() => (editProviderId = null)}><InkuIcon name="btn-close" /></button>
 		</div>
 		<div class="add-service-body">
 			<div class="model-add-grid">
@@ -643,7 +643,7 @@
 		<div class="service-memo-dialog" role="dialog" aria-modal="true" aria-labelledby="service-memo-title" tabindex="-1" data-settings-nested-dialog use:trapDialogFocus={() => (memoProviderId = null)}>
 			<div class="modal-head">
 				<div id="service-memo-title" class="catalog-modal-title">{t().settingsModelServiceMemoTitle(memoProviderLabel)}</div>
-				<button class="catalog-close" aria-label={t().closeLabel} onclick={() => (memoProviderId = null)}>×</button>
+				<button class="catalog-close" aria-label={t().closeLabel} onclick={() => (memoProviderId = null)}><InkuIcon name="btn-close" /></button>
 		</div>
 		<div class="add-service-body">
 			<label class="model-service-memo-field">
@@ -709,7 +709,7 @@
 		<div class="model-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="model-picker-title" tabindex="-1" data-settings-nested-dialog use:trapDialogFocus={closeModelPicker}>
 			<div class="modal-head">
 				<div id="model-picker-title" class="catalog-modal-title">{t().settingsModelSelectModelsTitle(modelPickerProvider.label)}</div>
-				<button class="catalog-close" aria-label={t().closeLabel} onclick={closeModelPicker}>×</button>
+				<button class="catalog-close" aria-label={t().closeLabel} onclick={closeModelPicker}><InkuIcon name="btn-close" /></button>
 			</div>
 			<div class="model-picker-toolbar">
 				<input

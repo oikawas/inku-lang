@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InkuIcon from '$lib/components/InkuIcon.svelte';
 	import { SAIJIKI, saijikiWordsFor, saijikiGroups, bundleLabel, saijikiDescription } from '$lib/saijiki';
 	import { getLang, t } from '$lib/i18n/index.svelte';
 	import { pluginDisplayName } from '$lib/plugin-names';
@@ -87,7 +88,7 @@
 				<div class="saijiki-title">{t().saijikiTitle}</div>
 				<div class="saijiki-hint">{t().saijikiHint}</div>
 			</div>
-			<button class="saijiki-close" onclick={onClose} aria-label={t().closeLabel}>×</button>
+			<button class="saijiki-close" onclick={onClose} aria-label={t().closeLabel}><InkuIcon name="btn-close" /></button>
 		</div>
 		<div class="saijiki-body">
 			<div class="saijiki-preview" class:empty={!activePreview}>
@@ -193,6 +194,7 @@
 	.saijiki-close {
 		width: 24px; height: 24px; border: none; background: none;
 		color: var(--fg3); font-size: var(--ui-font-size-16); cursor: pointer; flex-shrink: 0; margin-top: 2px;
+		display: inline-flex; align-items: center; justify-content: center;
 	}
 	.saijiki-body { flex: 1; overflow-y: auto; padding: 8px 0; }
 

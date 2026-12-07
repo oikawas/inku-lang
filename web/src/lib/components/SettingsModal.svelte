@@ -284,7 +284,7 @@
 			{/if}
 			<!-- onClose, not a bare `settingsOpen = false`: in model mode the close has to
 			     roll back the pending picker selection, the way the backdrop and Esc do. -->
-			<button class="catalog-close" onclick={onClose} aria-label={t().closeLabel}>×</button>
+			<button class="catalog-close" onclick={onClose} aria-label={t().closeLabel}><InkuIcon name="btn-close" /></button>
 		</div>
 	</div>
 

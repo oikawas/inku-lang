@@ -95,11 +95,11 @@ or our [SVG 2 changelog](https://github.com/linebender/resvg/blob/main/docs/svg2
 
 Results of the [resvg test suite](https://github.com/linebender/resvg-test-suite):
 
-![](https://raw.githubusercontent.com/linebender/resvg/68b14c4c3bccdb60344c777406486b54c36ec1a4/.github/chart.svg)
+![](https://raw.githubusercontent.com/linebender/resvg/5bdbae64eefadc4bf0caa56dcf91702037929086/.github/chart.svg)
 
 SVG 2 only results:
 
-![](https://raw.githubusercontent.com/linebender/resvg/68b14c4c3bccdb60344c777406486b54c36ec1a4/.github/chart-svg2.svg)
+![](https://raw.githubusercontent.com/linebender/resvg/5bdbae64eefadc4bf0caa56dcf91702037929086/.github/chart-svg2.svg)
 
 You can find a complete table of supported features
 [here](https://linebender.org/resvg-test-suite/svg-support-table.html).

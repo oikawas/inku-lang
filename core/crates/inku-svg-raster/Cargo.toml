@@ -15,5 +15,5 @@ resvg = { workspace = true, features = ["text"] }
 serde.workspace = true
 
 [dev-dependencies]
-resvg-upstream = { package = "resvg", version = "=0.48.1", default-features = false }
+resvg-upstream = { package = "resvg", version = "=0.50.0", default-features = false }
 sha2.workspace = true

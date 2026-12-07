@@ -13,7 +13,7 @@
 edition = "2024"
 rust-version = "1.85"
 name = "svgtypes"
-version = "0.16.1"
+version = "0.16.2"
 build = false
 exclude = [
     ".github",
@@ -44,8 +44,8 @@ repository = "https://github.com/linebender/svgtypes"
 # inku (I-733): svgtypes always computes with kurbo's libm functions;
 # `inku-host-std` names the upstream std paths and is never enabled. See
 # INKU_PATCHES.md.
-default = ["std"]
 inku-host-std = []
+default = ["std"]
 libm = ["kurbo/libm"]
 std = ["kurbo/std"]
 

@@ -1,30 +1,27 @@
-# inku changes to resvg 0.48.1
+# inku changes to resvg 0.50.0
 
-This directory vendors the published `resvg 0.48.1` crate from
-<https://crates.io/crates/resvg/0.48.1>, corresponding to upstream commit
-`68b14c4c3bccdb60344c777406486b54c36ec1a4` in
+This directory vendors the published `resvg 0.50.0` crate from
+<https://crates.io/crates/resvg/0.50.0>, corresponding to upstream commit
+`5bdbae64eefadc4bf0caa56dcf91702037929086` in
 <https://github.com/linebender/resvg>. The upstream MIT and Apache-2.0 licenses
 are included unchanged. Cargo registry metadata and the upstream crate's
 standalone lockfile are omitted; `core/Cargo.lock` pins dependencies.
 The README's chart links point to the upstream commit because the published
 crate does not include those images.
 
-There are two local patches. The displacement patch (2026-10-31) is confined
-to `src/filter/displacement_map.rs` and `apply_displacement_map` in
-`src/filter/mod.rs`, and backports upstream's fix (resvg CHANGELOG, Unreleased
-after 0.49.0, #1157: "`feDisplacementMap` no longer applies `scale` twice", and
-the map is read with non-premultiplied colors). resvg 0.48.1 multiplied the
-`scale` attribute in twice and read the map premultiplied, so with scale `s`
-it moved a pixel by `s * s` times the premultiplied channel where Chrome and
-Skia move it by `s` times the plain channel: a scale of 8 moved a square 32 px
-in resvg 0.48.1 and 4 px in Chrome. The patch takes upstream's two changes as
-they are. Every `feDisplacementMap` drawn by `inku-svg-raster` (Android's
-thumbnails, exports and pictures for a model, and works outside the display
-table) now moves pixels as the screens do; today's tools, whose displacement
-scales are about 1.0 to 2.4, move theirs about that many times less than
-before. The media of Saijiki v3 write the look resvg 0.48.1 gave them as a
-specification displacement (`inku-render/src/media.rs`, `Displacement`), so
-they must not be drawn by an unpatched resvg 0.48.1 (the Server's `resvg_py`).
+There is one local patch. It is the turbulence patch below; the displacement
+patch that the vendored 0.48.1 carried (2026-10-31) is gone: it backported upstream's
+fix #1157 ("`feDisplacementMap` no longer applies `scale` twice", and the map
+is read with non-premultiplied colors), which resvg 0.50.0 contains. Upstream
+0.50.0's `src/filter/displacement_map.rs` and `apply_displacement_map` are the
+patched 0.48.1's byte for byte, so its pixels are unchanged. resvg 0.48.1
+multiplied the `scale` attribute in twice and read the map premultiplied, so
+with scale `s` it moved a pixel by `s * s` times the premultiplied channel
+where Chrome and Skia move it by `s` times the plain channel: a scale of 8
+moved a square 32 px in resvg 0.48.1 and 4 px in Chrome. The media of Saijiki
+v3 write the look resvg 0.48.1 gave them as a specification displacement
+(`inku-render/src/media.rs`, `Displacement`), so they must not be drawn by a
+resvg older than 0.50.0 without that fix (the Server's former `resvg_py`).
 
 The turbulence patch is confined to `src/filter/turbulence.rs` and its Rayon
 dependency in `Cargo.toml`. It computes lattice coordinates and interpolation
@@ -45,6 +42,13 @@ stitching (including coordinate-dependent wraps), octave accumulation,
 clamping, and byte rounding retain upstream behavior. The patch adds no
 unsafe code and does not lower raster resolution.
 
+The patch was written on 0.48.1 and carried to 0.50.0 unchanged (2026-12-08):
+upstream's `src/filter/turbulence.rs` is the same file in 0.48.1 and 0.50.0,
+`apply_turbulence` in `src/filter/mod.rs` calls it with the same arguments,
+and since #1155 (0.49.0) a filter inside a rotated or skewed group is drawn in
+the group's own axes, so the transform the patch receives still has no
+rotation or skew.
+
 On macOS, the public pencil fixture at 4320 by 4320 pixels with nine
 2048-side tiles had a warm mean region-render time of 3750.519 ms with two
 workers and 3035.656 ms with four, about 19% shorter. Each policy was measured
@@ -54,15 +58,23 @@ row-major tile order matched in all three iterations of both policies:
 `500af047a9007eda3ac11690185c6ea242085a9ff6fdb42c01c71ad236acdb2e`.
 This is a limited result for one public fixture and one fixed workload, not
 evidence of optimal performance for all Macs or works, or lower app memory.
+That digest predates the displacement patch (2026-10-31), which moved this
+fixture's two `feDisplacementMap`. On 2026-12-08 the same command, run once
+with each build one after the other on a busy Mac (load average about 9), gave
+warm means of 4589.636 ms with 0.48.1+inku.2 and 4594.368 ms with
+0.50.0+inku.1, and both builds gave the tiles' SHA-256
+`a13c79447bf7dba5a4341d848d41ad34980dffe2994ec40849ce0f580598e0cc` in all three
+iterations: the update neither slowed nor changed this fixture. Those times
+are not comparable with the ones above.
 
-`inku-svg-raster` keeps the published resvg 0.48.1 as a test-only dependency.
+`inku-svg-raster` keeps the published resvg 0.50.0 as a test-only dependency.
 Its `raster_equivalence` integration test compares every pixel with that
 independent upstream renderer at preview resolution, including a full region
 above the parallel threshold, stitched turbulence below that threshold, and
-the zero-octave boundary. Its fixtures set every `feDisplacementMap` scale to
-0 before both renders, since the displacement patch departs from 0.48.1 on
-purpose; a separate test pins the displacement patch to the specification's
-amount. When updating resvg, compare the
+the zero-octave boundary. The fixtures are drawn as they are, displacement
+included, since upstream's displacement is the vendored one; a separate test
+pins the displacement to the specification's amount, which the media of
+Saijiki v3 rely on. When updating resvg, compare the
 upstream algorithm and re-evaluate this patch instead of silently carrying it
 onto a different implementation.
 
@@ -87,6 +99,6 @@ at preview resolution through the safe instrumentation runner.
 The Server and the CLI draw their PNGs with this crate through the Python
 wheel (`inku_render.svg_to_png`) and record `inku_render.raster_identity_json()`
 beside them: this crate's version and `inku.N`, N being the count of local
-patches above (`0.48.1+inku.2`). A new version or a new patch changes
+patches above (`0.50.0+inku.1`). A new version or a new patch changes
 `RASTER_IDENTITY` in `inku-render-python/src/lib.rs` in the same commit; its
 test reads this file and the vendored `Cargo.toml`.

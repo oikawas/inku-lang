@@ -575,10 +575,10 @@ impl Region {
 /// wash's edge wobbled eight times as much in the PNG as on the screen. The
 /// filter now writes that look as the specification reads it: a scale of
 /// `k = s * s` on a map made opaque (its colour is then its premultiplied
-/// colour). Chrome, Skia and a resvg that follows the specification (the core's
-/// vendored resvg with upstream's fix, and the Server's PNG drawn by it) move a
-/// pixel by `k` times that channel. A resvg 0.48.1 would move it `k * k`: no
-/// PNG may be drawn by one.
+/// colour). Chrome, Skia and a resvg that follows the specification (resvg
+/// 0.50.0 and later, upstream's fix #1157, which the core vendors and the
+/// Server's PNG is drawn by) move a pixel by `k` times that channel. A resvg
+/// 0.48.1 would move it `k * k`: no PNG may be drawn by one.
 #[derive(Clone, Copy, Debug)]
 struct Displacement {
     /// How far the filter moves a pixel per unit of the map's channel, in

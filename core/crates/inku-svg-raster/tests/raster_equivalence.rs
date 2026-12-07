@@ -61,36 +61,12 @@ fn optimized_turbulence_preserves_upstream_images() {
     });
 }
 
-/// `svg` with every `feDisplacementMap` scale set to 0: the vendored resvg's
-/// displacement follows the specification on purpose (INKU_PATCHES.md), so the
-/// comparison with resvg 0.48.1 keeps to the turbulence.
-fn without_displacement(svg: &str) -> String {
-    let mut out = String::with_capacity(svg.len());
-    let mut rest = svg;
-    while let Some(start) = rest.find("<feDisplacementMap") {
-        let end = start + rest[start..].find('>').expect("a closed tag");
-        out.push_str(&rest[..start]);
-        let tag = &rest[start..end];
-        match tag.find(" scale=\"") {
-            Some(at) => {
-                let value_end = at + 8 + tag[at + 8..].find('"').expect("a closed value");
-                out.push_str(&tag[..at]);
-                out.push_str(" scale=\"0\"");
-                out.push_str(&tag[value_end + 1..]);
-            }
-            None => out.push_str(tag),
-        }
-        rest = &rest[end..];
-    }
-    out.push_str(rest);
-    out
-}
-
-/// The displacement patch (upstream #1157): the scale moves a pixel once, and
-/// the map is read with non-premultiplied colours, as Chrome and Skia read it.
-/// A map of red 255 and scale 8 moves the square 4 px to the left (resvg 0.48.1
-/// moved it 32 px), also when the map is half transparent (0.48.1 read its
-/// premultiplied red, about 128, and hardly moved it).
+/// Displacement as the specification reads it (upstream #1157, in resvg 0.50.0):
+/// the scale moves a pixel once, and the map is read with non-premultiplied
+/// colours, as Chrome and Skia read it. A map of red 255 and scale 8 moves the
+/// square 4 px to the left (resvg 0.48.1 moved it 32 px), also when the map is
+/// half transparent (0.48.1 read its premultiplied red, about 128, and hardly
+/// moved it). The media of Saijiki v3 rely on this amount.
 #[test]
 fn displacement_moves_as_the_specification_reads_it() {
     for opacity in ["1", "0.5"] {
@@ -118,7 +94,6 @@ fn displacement_moves_as_the_specification_reads_it() {
 }
 
 fn compare(name: &str, svg: &str, side: u32) {
-    let svg = &without_displacement(svg);
     let started = Instant::now();
     let tree = usvg::Tree::from_str(svg, &usvg::Options::default()).expect("upstream parse");
     let intrinsic = tree.size();
@@ -164,6 +139,6 @@ fn compare(name: &str, svg: &str, side: u32) {
     );
     assert_eq!(
         changed_pixels, 0,
-        "{name}: output changed from resvg 0.48.1"
+        "{name}: output changed from resvg 0.50.0"
     );
 }

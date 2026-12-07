@@ -1132,7 +1132,7 @@ Rust authoring pipelineとraster presentationを導入済みである。以下�
   - 最初の作品保存（途中の安全な演奏の保存も含む）の成功で親の保持を終了する。保存作品の採用、新規制作、系譜の明示的な切断、ほかの描画操作でも古い保持を残さない。
 - `AndroidRenderHost`が、coerce済みScore、解決済みcanvas／色map、catalog、profile、seed、`wild`を
   1個のcanonical JSON requestへまとめ、`NativeRenderBridge`から共有Rust描画engine（Serverと同じ`inku-render`。版はbindingが名乗る）を呼ぶ。
-- `inku-svg-raster`は`core/Cargo.toml`で固定した`resvg`（0.48.1、`core/vendor/resvg/`に同梱）を使い、保存済み／現行SVGを明示的な
+- `inku-svg-raster`は`core/Cargo.toml`で固定した`resvg`（0.50.0、`core/vendor/resvg/`に同梱）を使い、保存済み／現行SVGを明示的な
   premultiplied RGBA8、width、height、strideへ変換する。Android側はNDKのRGBA_8888 Bitmapへstrideに従って直接コピーする。
   同梱版の`feTurbulence`はRGBAに共通する座標・補間の計算をまとめ、4色の勾配を連続した領域に置く。
   乱数・色ごとの演算順・丸め・出力解像度は維持する。差分と更新手順は`core/vendor/resvg/INKU_PATCHES.md`に記す。

@@ -964,7 +964,7 @@ fn svg_to_png<'py>(
 /// count of inku patches on it (`core/vendor/resvg/INKU_PATCHES.md`). Another
 /// resvg draws other pixels from the same SVG, so a host records this beside
 /// the PNGs it makes (the Server's and the CLI's `rasterizer_info`).
-const RASTER_IDENTITY: (&str, &str) = ("resvg", "0.48.1+inku.2");
+const RASTER_IDENTITY: (&str, &str) = ("resvg", "0.50.0+inku.1");
 
 /// `{"backend": "resvg", "version": "<vendored version>+inku.<patches>"}`.
 #[pyfunction]
@@ -1104,14 +1104,14 @@ mod tests {
             .find_map(|line| line.strip_prefix("version = \""))
             .and_then(|rest| rest.strip_suffix('"'))
             .expect("the vendored resvg names its version");
-        assert_eq!(super::RASTER_IDENTITY.1, format!("{version}+inku.2"));
+        assert_eq!(super::RASTER_IDENTITY.1, format!("{version}+inku.1"));
         let patches = include_str!("../../../vendor/resvg/INKU_PATCHES.md");
-        assert!(patches.contains("There are two local patches."));
+        assert!(patches.contains("There is one local patch."));
         let identity: serde_json::Value =
             serde_json::from_str(&super::raster_identity_json().unwrap()).unwrap();
         assert_eq!(
             identity,
-            serde_json::json!({"backend": "resvg", "version": "0.48.1+inku.2"})
+            serde_json::json!({"backend": "resvg", "version": "0.50.0+inku.1"})
         );
     }
 }

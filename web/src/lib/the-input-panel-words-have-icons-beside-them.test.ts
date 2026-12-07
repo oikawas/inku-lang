@@ -32,11 +32,14 @@ const NAMES = [
 	'lib-thumbs', 'lib-list', 'lib-chronological', 'lib-import-pack',
 	// the settings dialog's tabs and buttons (settings-v1)
 	'set-display', 'set-batch-retry', 'set-demo', 'set-chatgpt', 'set-file-save', 'set-clipboard', 'set-users', 'set-db', 'set-server', 'set-logs', 'set-limits', 'set-plugins', 'set-unread',
-	'btn-refresh', 'btn-save', 'btn-unlink'
+	'btn-refresh', 'btn-save', 'btn-unlink',
+	// the app rail (2026-12-07-rail-v1)
+	'rail-expand', 'rail-collapse', 'rail-user', 'rail-ui-mode-simple', 'rail-ui-mode-custom', 'rail-ui-mode-full',
+	'rail-tooltips-on', 'rail-tooltips-off', 'rail-settings', 'rail-theme-light', 'rail-theme-dark'
 ];
 
 test('the shape table has every name, once, with a shape inside', () => {
-	assert.equal(NAMES.length, 65);
+	assert.equal(NAMES.length, 76);
 	assert.deepEqual(Object.keys(INKU_ICON_SHAPES).sort(), [...NAMES].sort());
 	for (const [name, inner] of Object.entries(INKU_ICON_SHAPES)) assert.match(inner, /^<(?:path|rect|circle|line|polyline|ellipse|polygon) /, `${name} has no shape`);
 });

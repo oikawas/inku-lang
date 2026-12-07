@@ -12,17 +12,18 @@
 	// `heading` is for the settings page title beside its 20px word: it draws the
 	// designer's own heading shape (settings-v2 heading_icons), a 22 x 22 grid with
 	// stroke-width 2, at 22 CSS px (calc(22px * --ui-text-scale)) on every screen
-	// width, so that a 1x screen maps it one to one. Only a name that has both a
-	// 16 and a heading shape can be a heading. Every other icon stays 16px.
+	// width, so that a 1x screen maps it one to one. The app rail's inku button draws
+	// rail-logo-inku the same way: a heading shape with no 16 shape, every part of it
+	// filled with its own colour and stroke="none". Every other icon stays 16px.
 	import { snapToDevicePixel } from '$lib/actions/snapToDevicePixel';
 	import { INKU_HEADING_ICON_SHAPES, INKU_ICON_SHAPES, type InkuHeadingIconName, type InkuIconName } from '$lib/icons/inkuIconShapes';
 	type Props =
 		| { name: InkuIconName; dim?: boolean; heading?: false }
-		| { name: InkuIconName & InkuHeadingIconName; dim?: boolean; heading: true };
+		| { name: InkuHeadingIconName; dim?: boolean; heading: true };
 	let { name, dim = false, heading = false }: Props = $props();
 </script>
 
-<svg class="inku-icon" class:dim class:heading use:snapToDevicePixel viewBox={heading ? '0 0 22 22' : '0 0 16 16'} fill="none" stroke="currentColor" stroke-width={heading ? '2' : '1.4'} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">{@html heading ? INKU_HEADING_ICON_SHAPES[name as InkuHeadingIconName] : INKU_ICON_SHAPES[name]}</svg>
+<svg class="inku-icon" class:dim class:heading use:snapToDevicePixel viewBox={heading ? '0 0 22 22' : '0 0 16 16'} fill="none" stroke="currentColor" stroke-width={heading ? '2' : '1.4'} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">{@html heading ? INKU_HEADING_ICON_SHAPES[name as InkuHeadingIconName] : INKU_ICON_SHAPES[name as InkuIconName]}</svg>
 
 <style>
 	.inku-icon { display: block; flex: none; width: calc(16px * var(--ui-text-scale)); height: calc(16px * var(--ui-text-scale)); }

@@ -61,18 +61,20 @@ test('all sixteen tabs and the page heading carry the tab\'s icon before the wor
 });
 
 test('the page heading draws the 22 x 22 heading shape, one to one at 22px, and the 16px icons stay as they were', () => {
-	// The heading table holds the sixteen names of settings-v2 heading_icons: the sixteen tabs' icons.
-	assert.deepEqual(Object.keys(INKU_HEADING_ICON_SHAPES).sort(), TABS.map(([, , icon]) => icon).sort());
+	// The heading table holds the sixteen names of settings-v2 heading_icons (the sixteen tabs' icons)
+	// and the app rail's inku logo (2026-12-07-rail-v1), which is drawn at 22px only.
+	assert.deepEqual(Object.keys(INKU_HEADING_ICON_SHAPES).sort(), [...TABS.map(([, , icon]) => icon), 'rail-logo-inku'].sort());
 	for (const [name, inner] of Object.entries(INKU_HEADING_ICON_SHAPES)) {
 		assert.match(inner, /^<(?:path|rect|circle|line|polyline|ellipse|polygon) /, `${name} has no shape`);
-		assert.ok(name in INKU_ICON_SHAPES, `${name} also has a 16 shape`);
+		if (name !== 'rail-logo-inku') assert.ok(name in INKU_ICON_SHAPES, `${name} also has a 16 shape`);
 	}
+	assert.ok(!('rail-logo-inku' in INKU_ICON_SHAPES));
 	// One svg serves both, so the 16px icons render exactly as before: viewBox 0 0 16 16, stroke-width 1.4,
 	// the 16 table. A heading takes viewBox 0 0 22 22, stroke-width 2 and the heading table.
-	assert.match(ICON, /<svg class="inku-icon" class:dim class:heading use:snapToDevicePixel viewBox=\{heading \? '0 0 22 22' : '0 0 16 16'\} fill="none" stroke="currentColor" stroke-width=\{heading \? '2' : '1\.4'\} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">\{@html heading \? INKU_HEADING_ICON_SHAPES\[name as InkuHeadingIconName\] : INKU_ICON_SHAPES\[name\]\}<\/svg>/);
+	assert.match(ICON, /<svg class="inku-icon" class:dim class:heading use:snapToDevicePixel viewBox=\{heading \? '0 0 22 22' : '0 0 16 16'\} fill="none" stroke="currentColor" stroke-width=\{heading \? '2' : '1\.4'\} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">\{@html heading \? INKU_HEADING_ICON_SHAPES\[name as InkuHeadingIconName\] : INKU_ICON_SHAPES\[name as InkuIconName\]\}<\/svg>/);
 	assert.equal((ICON.match(/<svg /g) ?? []).length, 1);
-	// Only a name in both tables can be a heading.
-	assert.match(ICON, /\| \{ name: InkuIconName & InkuHeadingIconName; dim\?: boolean; heading: true \}/);
+	// A heading takes any name of the heading table; the settings page still takes only a name in both tables.
+	assert.match(ICON, /\| \{ name: InkuHeadingIconName; dim\?: boolean; heading: true \}/);
 	assert.match(MODAL, /\{ icon: InkuIconName & InkuHeadingIconName; title: string; hint: string \}/);
 });
 

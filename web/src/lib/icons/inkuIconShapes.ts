@@ -1,5 +1,5 @@
 // The shapes of every Inku icon, keyed by name (generated from the icon design data,
-// 2026-12-06-r4, describe-tab-v4, extra-v3 and settings-v2; copied by a script, not typed). Each value is the inside
+// 2026-12-06-r4, describe-tab-v4, extra-v3, settings-v2 and 2026-12-07-rail-v1; copied by a script, not typed). Each value is the inside
 // of an <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
 // stroke-linecap="round" stroke-linejoin="round">. Static, trusted strings only.
 
@@ -69,6 +69,17 @@ export const INKU_ICON_SHAPES = {
 	"svg-size": "<path d=\"M5.2 3.5h4l2.4 2.4v5.8a.8.8 0 0 1-.8.8H5.2a.8.8 0 0 1-.8-.8V4.3a.8.8 0 0 1 .8-.8Z\" /><path d=\"M9.2 3.5v2.4h2.4\" /><path d=\"M6.3 8.4h3.5M6.3 10.4h2.2\" />",
 	"created": "<circle cx=\"8\" cy=\"8\" r=\"4.5\" /><path d=\"M8 5.5V8l2 1.2\" />",
 	"route-with-plan": "<rect x=\"3\" y=\"3\" width=\"4\" height=\"4\" rx=\"0.9\" /><rect x=\"9\" y=\"3\" width=\"4\" height=\"4\" rx=\"0.9\" /><rect x=\"3\" y=\"9\" width=\"4\" height=\"4\" rx=\"0.9\" /><rect x=\"9\" y=\"9\" width=\"4\" height=\"4\" rx=\"0.9\" />",
+	"rail-expand": "<rect x=\"2.5\" y=\"3\" width=\"11\" height=\"10\" rx=\"1.4\" /><path d=\"M6 3v10M8.5 6.5L10.3 8l-1.8 1.5\" />",
+	"rail-collapse": "<rect x=\"2.5\" y=\"3\" width=\"11\" height=\"10\" rx=\"1.4\" /><path d=\"M6 3v10M10.3 6.5L8.5 8l1.8 1.5\" />",
+	"rail-user": "<circle cx=\"8\" cy=\"5.5\" r=\"2.4\" /><path d=\"M3.2 12.8a4.8 4.8 0 0 1 9.6 0\" />",
+	"rail-ui-mode-simple": "<path d=\"M3 4.5h10\" /><path d=\"M3 8h7M3 11.5h4.5\" opacity=\"0.35\" stroke-dasharray=\"1.2 1.8\" />",
+	"rail-ui-mode-custom": "<path d=\"M3 4.5h10M3 8h7\" /><path d=\"M3 11.5h4.5\" opacity=\"0.35\" stroke-dasharray=\"1.2 1.8\" />",
+	"rail-ui-mode-full": "<path d=\"M3 4.5h10M3 8h7M3 11.5h4.5\" />",
+	"rail-tooltips-on": "<path d=\"M2.8 4.4A1.6 1.6 0 0 1 4.4 2.8h7.2a1.6 1.6 0 0 1 1.6 1.6v5a1.6 1.6 0 0 1-1.6 1.6H6.8L3.8 13.2V11h.6a1.6 1.6 0 0 1-1.6-1.6Z\" /><path d=\"M6.9 5.6a1.15 1.15 0 0 1 2.2.4c0 .7-.9 1-1.1 1.5M8 9.2v.1\" />",
+	"rail-tooltips-off": "<path d=\"M2.8 4.4A1.6 1.6 0 0 1 4.4 2.8h7.2a1.6 1.6 0 0 1 1.6 1.6v5a1.6 1.6 0 0 1-1.6 1.6H6.8L3.8 13.2V11h.6a1.6 1.6 0 0 1-1.6-1.6Z\" opacity=\"0.55\" /><path d=\"M2.6 13.4L13.4 2.6\" />",
+	"rail-settings": "<path d=\"M6.8 3h2.4l.4 1.3a3.8 3.8 0 0 1 1.1.6l1.3-.5 1.2 2.1-1 .9a3.8 3.8 0 0 1 0 1.2l1 .9-1.2 2.1-1.3-.5a3.8 3.8 0 0 1-1.1.6l-.4 1.3H6.8l-.4-1.3a3.8 3.8 0 0 1-1.1-.6l-1.3.5-1.2-2.1 1-.9a3.8 3.8 0 0 1 0-1.2l-1-.9 1.2-2.1 1.3.5a3.8 3.8 0 0 1 1.1-.6Z\" /><circle cx=\"8\" cy=\"8\" r=\"1.8\" />",
+	"rail-theme-light": "<circle cx=\"8\" cy=\"8\" r=\"2.6\" fill=\"currentColor\" stroke=\"none\" /><path d=\"M8 2.6v1.4M8 12v1.4M2.6 8H4M12 8h1.4M4.2 4.2l1 1M10.8 10.8l1 1M11.8 4.2l-1 1M5.2 10.8l-1 1\" />",
+	"rail-theme-dark": "<path d=\"M12.7 9.3A4.8 4.8 0 0 1 6.7 3.3a4.8 4.8 0 1 0 6 6Z\" />",
 } as const;
 
 export type InkuIconName = keyof typeof INKU_ICON_SHAPES;
@@ -76,6 +87,9 @@ export type InkuIconName = keyof typeof INKU_ICON_SHAPES;
 // The settings dialog's page heading draws these instead (settings-v2 heading_icons): the same
 // meanings drawn on a 22 x 22 grid with stroke-width 2, shown at 22px so that a 1x screen maps them
 // one to one. Inside of an <svg viewBox="0 0 22 22" ... stroke-width="2">.
+// rail-logo-inku (2026-12-07-rail-v1, the app rail's inku button) has no 16 shape: it is drawn at 22px
+// only. Every one of its rects carries its own fill and stroke="none", so the heading svg's stroke and
+// fill draw nothing of it and the designer's svg is rendered as drawn.
 export const INKU_HEADING_ICON_SHAPES = {
 	"set-display": "<rect x=\"3\" y=\"4\" width=\"16\" height=\"11\" rx=\"2\" /><path d=\"M11 15v3M7 18h8\" />",
 	"btn-change": "<path d=\"M3 6h3M10 6h9M3 16h9M16 16h3\" /><circle cx=\"8\" cy=\"6\" r=\"2\" /><circle cx=\"14\" cy=\"16\" r=\"2\" />",
@@ -93,6 +107,7 @@ export const INKU_HEADING_ICON_SHAPES = {
 	"set-limits": "<path d=\"M5 17.6a8 8 0 1 1 12 0\" /><path d=\"M11 13l4-4\" /><circle cx=\"11\" cy=\"13\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\" />",
 	"set-plugins": "<path d=\"M8 6h6v2a2 2 0 1 1 0 4v6H6v-6a2 2 0 1 0 0-4V6Z\" /><path d=\"M9 6a2 2 0 1 1 4 0\" />",
 	"set-unread": "<path d=\"M4 4h5a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4Z\" /><path d=\"M18 4h-5a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h5Z\" />",
+	"rail-logo-inku": "<rect x=\"9.5\" y=\"2.5\" width=\"3\" height=\"3\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\" opacity=\"0.55\" /><rect x=\"6\" y=\"6\" width=\"3\" height=\"3\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\" opacity=\"0.55\" /><rect x=\"9.5\" y=\"6\" width=\"3\" height=\"3\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\" opacity=\"0.75\" /><rect x=\"13\" y=\"6\" width=\"3\" height=\"3\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\" opacity=\"0.55\" /><rect x=\"2.5\" y=\"9.5\" width=\"3\" height=\"3\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\" /><rect x=\"6\" y=\"9.5\" width=\"3\" height=\"3\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\" /><rect x=\"9.5\" y=\"9.5\" width=\"3\" height=\"3\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\" opacity=\"0.55\" /><rect x=\"13\" y=\"9.5\" width=\"3\" height=\"3\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\" opacity=\"0.85\" /><rect x=\"16.5\" y=\"9.5\" width=\"3\" height=\"3\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\" opacity=\"0.85\" /><rect x=\"6\" y=\"13\" width=\"3\" height=\"3\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\" /><rect x=\"9.5\" y=\"13\" width=\"3\" height=\"3\" rx=\"0.6\" fill=\"#c44536\" stroke=\"none\" /><rect x=\"13\" y=\"13\" width=\"3\" height=\"3\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\" opacity=\"0.75\" /><rect x=\"16.5\" y=\"13\" width=\"3\" height=\"3\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\" opacity=\"0.85\" /><rect x=\"9.5\" y=\"16.5\" width=\"3\" height=\"3\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\" /><rect x=\"13\" y=\"16.5\" width=\"3\" height=\"3\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\" opacity=\"0.85\" />",
 } as const;
 
 export type InkuHeadingIconName = keyof typeof INKU_HEADING_ICON_SHAPES;

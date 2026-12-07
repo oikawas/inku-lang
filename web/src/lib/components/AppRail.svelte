@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { t, setLang, getLang, PACK_LIST } from '$lib/i18n/index.svelte';
 	import Tooltip from './Tooltip.svelte';
+	import InkuIcon from './InkuIcon.svelte';
 	import type { UiMode } from '$lib/uiMode';
+	import type { InkuIconName } from '$lib/icons/inkuIconShapes';
 
 	type UserItem = {
 		username: string;
@@ -59,6 +61,8 @@
 	let expanded = $state(false);
 	let uiModeOpen = $state(false);
 	let uiModeWrapEl: HTMLDivElement | null = null;
+	// How many of the three bars are solid says which mode is on: simple one, custom two, full three.
+	const UI_MODE_ICON = { simple: 'rail-ui-mode-simple', custom: 'rail-ui-mode-custom', full: 'rail-ui-mode-full' } as const satisfies Record<UiMode, InkuIconName>;
 	const uiModeLabel = $derived(uiMode === 'full' ? t().uiModeFull : uiMode === 'custom' ? t().uiModeCustom : t().uiModeSimple);
 
 	function selectUiMode(mode: UiMode) {
@@ -90,14 +94,14 @@
 					aria-pressed={expanded}
 					aria-label={expanded ? t().railCollapseLabel : t().railExpandLabel}
 				>
-					<span aria-hidden="true">{expanded ? "‹" : "›"}</span>
+					<InkuIcon name={expanded ? 'rail-collapse' : 'rail-expand'} />
 				</button>
 			</Tooltip>
 		</div>
 		<div class="rail-logo-row">
 			<Tooltip placement="right" text={t().tooltipAppRailLogo}>
 				<button class="rail-logo" type="button" onclick={onOpenAppInfo} aria-label={t().appInfoOpenLabel}>
-					<span class="rail-logo-core">inku</span>{#if expanded}<span class="rail-logo-suffix">-lang</span>{/if}
+					<span class="rail-logo-mark"><InkuIcon name="rail-logo-inku" heading /></span>{#if expanded}<span class="rail-logo-word">inku-lang</span>{/if}
 				</button>
 			</Tooltip>
 		</div>
@@ -119,7 +123,7 @@
 					aria-label={`${singleUserMode ? t().profileButton : t().tooltipAppRailUser} (${currentUser.email || currentUser.username})`}
 					onclick={onToggleUserMenu}
 				>
-					<span class="rail-icon user-icon" aria-hidden="true"></span>
+					<span class="rail-icon"><InkuIcon name="rail-user" /></span>
 					{#if expanded}<span class="rail-label">{currentUser.username}</span>{/if}
 				</button>
 			</Tooltip>
@@ -136,13 +140,7 @@
 		<div class="rail-menu-wrap" bind:this={uiModeWrapEl}>
 			<Tooltip placement="right" text={t().uiModeLabel} disabled={uiModeOpen}>
 				<button class="rail-action" class:active={uiModeOpen} type="button" aria-haspopup="menu" aria-expanded={uiModeOpen} aria-label={t().uiModeLabel} onclick={() => (uiModeOpen = !uiModeOpen)}>
-					<!-- Three bars, not ::before/::after: the icon needs three of them,
-					     and which are solid is what says which mode is on. -->
-					<span class="rail-icon ui-mode-icon ui-mode-{uiMode}" aria-hidden="true">
-						<span class="ui-mode-bar"></span>
-						<span class="ui-mode-bar"></span>
-						<span class="ui-mode-bar"></span>
-					</span>
+					<span class="rail-icon"><InkuIcon name={UI_MODE_ICON[uiMode]} /></span>
 					{#if expanded}<span class="rail-label">{uiModeLabel}</span>{/if}
 				</button>
 			</Tooltip>
@@ -161,21 +159,20 @@
 		<Tooltip placement="right" text={tooltipsEnabled ? t().tooltipsHide : t().tooltipsShow}>
 			<button
 				class="rail-action"
-				class:on={tooltipsEnabled}
 				type="button"
 				aria-pressed={tooltipsEnabled}
 				aria-label={tooltipsEnabled ? t().tooltipsHide : t().tooltipsShow}
 				disabled={tooltipsSaving}
 				onclick={onToggleTooltips}
 			>
-				<span class="rail-icon tooltip-icon" aria-hidden="true">?</span>
+				<span class="rail-icon"><InkuIcon name={tooltipsEnabled ? 'rail-tooltips-on' : 'rail-tooltips-off'} /></span>
 				{#if expanded}<span class="rail-label">{tooltipsEnabled ? t().tooltipsHide : t().tooltipsShow}</span>{/if}
 			</button>
 		</Tooltip>
 
 		<Tooltip placement="right" text={t().tooltipAppRailSettings}>
 			<button class="rail-action" class:active={settingsOpen} aria-label={t().tooltipAppRailSettings} onclick={onOpenSettings}>
-				<span class="rail-icon gear-icon" aria-hidden="true"></span>
+				<span class="rail-icon"><InkuIcon name="rail-settings" /></span>
 				{#if expanded}<span class="rail-label">{t().settingsButton}</span>{/if}
 			</button>
 		</Tooltip>
@@ -183,7 +180,7 @@
 		{#if showAuxiliary}
 		<Tooltip placement="right" text={t().tooltipAppRailTheme}>
 			<button class="rail-action" aria-label={t().tooltipAppRailTheme} onclick={onToggleTheme} disabled={themeSaving}>
-				<span class="rail-icon theme-icon" class:dark={darkMode} aria-hidden="true"></span>
+				<span class="rail-icon"><InkuIcon name={darkMode ? 'rail-theme-light' : 'rail-theme-dark'} /></span>
 				{#if expanded}<span class="rail-label">{darkMode ? t().themeLight : t().themeDark}</span>{/if}
 			</button>
 		</Tooltip>
@@ -256,9 +253,6 @@
 		border-radius: var(--r);
 		background: var(--panel);
 		color: var(--fg2);
-		font-family: inherit;
-		font-size: var(--ui-font-size-18);
-		line-height: 1;
 		cursor: pointer;
 	}
 	.rail-toggle:hover {
@@ -292,17 +286,20 @@
 	.app-rail.expanded .rail-logo {
 		padding-right: 9px;
 	}
-	.rail-logo-core {
-		width: 30px;
-		flex: 0 0 30px;
-		text-align: center;
+	/* 28px inside the 1px border: the collapsed button is 30 x 30 with the 22px logo at its centre. */
+	.rail-logo-mark {
+		width: 28px;
+		flex: 0 0 28px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
 	}
-	.rail-logo-suffix {
+	.rail-logo-word {
 		flex: 0 0 auto;
 		opacity: 0;
 		transition: opacity 0.12s ease;
 	}
-	.app-rail.expanded .rail-logo-suffix {
+	.app-rail.expanded .rail-logo-word {
 		opacity: 1;
 		transition-delay: 0.08s;
 	}
@@ -349,26 +346,6 @@
 		border-color: var(--border2);
 		color: var(--fg);
 	}
-	/* How much of the interface is on show, drawn as how much of the mark is
-	   drawn. The frame this replaced was the same picture in all three modes,
-	   and the 4x2 dot it carried was not visible at the rail's own 22px.
-	   A faint bar is a row the mode is holding back, so the icon says which
-	   mode is on without the label the collapsed rail does not draw. */
-	.ui-mode-bar {
-		position: absolute;
-		left: 5px;
-		height: 2px;
-		border-radius: 1px;
-		background: currentColor;
-	}
-	.ui-mode-bar:nth-child(1) { top: 6px;  width: 12px; }
-	.ui-mode-bar:nth-child(2) { top: 10px; width: 8px; }
-	.ui-mode-bar:nth-child(3) { top: 14px; width: 5px; }
-	/* simple: one row out of three. full: all of them. custom: in between --
-	   it starts from simple and adds, so it is never the whole set. */
-	.ui-mode-simple .ui-mode-bar:nth-child(2),
-	.ui-mode-simple .ui-mode-bar:nth-child(3),
-	.ui-mode-custom .ui-mode-bar:nth-child(3) { opacity: 0.3; }
 	.ui-mode-menu button.selected { color: var(--fg); font-weight: 600; }
 	.ui-mode-menu button.selected::before { content: '✓'; margin-right: 6px; }
 
@@ -383,91 +360,6 @@
 		border-radius: 50%;
 		background: var(--panel);
 		color: var(--fg2);
-		position: relative;
-	}
-	.user-icon::before {
-		content: "";
-		position: absolute;
-		top: 4px;
-		left: 7px;
-		width: 6px;
-		height: 6px;
-		border: 1.6px solid currentColor;
-		border-radius: 50%;
-	}
-	.user-icon::after {
-		content: "";
-		position: absolute;
-		left: 5px;
-		bottom: 4px;
-		width: 10px;
-		height: 6px;
-		border: 1.6px solid currentColor;
-		border-radius: 8px 8px 3px 3px;
-		border-bottom: none;
-	}
-	.gear-icon::before {
-		content: "";
-		position: absolute;
-		top: 5px;
-		left: 5px;
-		width: 10px;
-		height: 10px;
-		border: 2px solid currentColor;
-		border-radius: 50%;
-		box-shadow:
-			0 -5px 0 -3px currentColor,
-			0 5px 0 -3px currentColor,
-			5px 0 0 -3px currentColor,
-			-5px 0 0 -3px currentColor,
-			3.6px 3.6px 0 -3px currentColor,
-			-3.6px 3.6px 0 -3px currentColor,
-			3.6px -3.6px 0 -3px currentColor,
-			-3.6px -3.6px 0 -3px currentColor;
-	}
-	.gear-icon::after {
-		content: "";
-		position: absolute;
-		top: 8.5px;
-		left: 8.5px;
-		width: 4px;
-		height: 4px;
-		border-radius: 50%;
-		background: currentColor;
-	}
-	.theme-icon::before {
-		content: "";
-		position: absolute;
-		inset: 5px;
-		border-radius: 50%;
-		background: currentColor;
-		box-shadow: 4px -3px 0 0 var(--panel);
-	}
-	.tooltip-icon {
-		font-size: var(--ui-font-size-13);
-		font-weight: 600;
-	}
-	.tooltip-icon::after {
-		content: "";
-		position: absolute;
-		width: 16px;
-		height: 1.5px;
-		border-radius: 1px;
-		background: currentColor;
-		transform: rotate(-45deg);
-		opacity: 0.9;
-	}
-	.rail-action.on .tooltip-icon::after {
-		display: none;
-	}
-	.theme-icon.dark::before {
-		inset: 4px;
-		box-shadow: none;
-		background: #d9c46a;
-	}
-	.rail-action:not(:hover):not(.active) .gear-icon {
-		color: var(--fg3);
-		opacity: 0.86;
 	}
 	.rail-label {
 		min-width: 0;

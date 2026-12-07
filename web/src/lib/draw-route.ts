@@ -158,9 +158,11 @@ const COLORS_CHANGE_LABELS: Record<string, [string, string]> = {
 export const compositionColorsChangeLabel = (how: unknown, isJapanese: boolean) => labelOf(COLORS_CHANGE_LABELS, how, isJapanese);
 
 /** A fallback's reason in words where it has some: the core names an answer
- * cut at the output limit (2026-11-27). */
+ * cut at the output limit (2026-11-27), and colors with nothing to choose
+ * because the description states every layer's color (2026-12-07). */
 function fallbackReason(reason: string | null | undefined, isJapanese: boolean): string {
 	if (reason === 'output_limit_reached') return isJapanese ? 'モデルの出力が上限の長さに達した' : "the model's output reached its length limit";
+	if (reason === 'nothing_to_choose') return isJapanese ? '記述が全ての色を言うので、塗り替えない' : 'the description names every color, so nothing is recolored';
 	return reason ?? '';
 }
 

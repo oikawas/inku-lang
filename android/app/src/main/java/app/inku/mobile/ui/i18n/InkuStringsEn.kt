@@ -60,6 +60,7 @@ object InkuStringsEn : InkuStrings {
     override val compositionThings = "Things"
     override val compositionMeasure = "Last measure"
     override val compositionChangedLines = "Changed lines"
+    override val colorsNothingToChoose = "the description names every color, so nothing is recolored"
     override val colorArrangementEditAction = "Change the color arrangement"
     override val modelFailed = "Drawing failed"
     override val refinementNoneToGenerate = "Check the refinement elements, instructions, and Vision model."

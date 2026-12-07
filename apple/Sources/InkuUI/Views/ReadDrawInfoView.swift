@@ -57,6 +57,13 @@ struct ReadDrawInfoView: View {
         }
         return l("構図と法則を決めている途中", "Deciding the composition and laws")
     }
+    /// The colors' state as Web's `compositionColorsStateNote` words it; colors with
+    /// nothing to choose name why (2026-12-07).
+    func colorsState(_ colors: ExactJSON) -> String {
+        if colors["state"].string == "used" { return l("配色を選び、当てて確定した", "Colors were chosen and applied before the commit") }
+        let reason = colors["fallback"].string == "nothing_to_choose" ? l("記述が全ての色を言うので、塗り替えない", "the description names every color, so nothing is recolored") : (colors["fallback"].string ?? "")
+        return l("配色を当てられず、配色の前の指示書で確定した（\(reason)）", "No colors could be applied, so the DDL before them was committed (\(reason))")
+    }
     func counts(_ values: [String], table: [String: (String, String)]) -> String {
         var order: [String] = []; var tally: [String: Int] = [:]
         for value in values { if tally[value] == nil { order.append(value) }; tally[value, default: 0] += 1 }
@@ -141,8 +148,7 @@ struct ReadDrawInfoView: View {
             })
             if colors.object != nil {
                 Text(l("配色", "Colors")).inkuFont(12).foregroundStyle(.secondary)
-                let reason = colors["fallback"].string ?? ""
-                row(l("状態", "State"), colors["state"].string == "used" ? l("配色を選び、当てて確定した", "Colors were chosen and applied before the commit") : l("配色を当てられず、配色の前の指示書で確定した（\(reason)）", "No colors could be applied, so the DDL before them was committed (\(reason))"), "provenanceHintCompositionColors")
+                row(l("状態", "State"), colorsState(colors), "provenanceHintCompositionColors")
                 if let law = colors["main_law"].string, !law.isEmpty { row(l("主の法則", "Main law"), namedColorLaw(law), "provenanceHintCompositionColors") }
                 if let laws = colors["laws"].array, !laws.isEmpty { row(l("法則", "Laws"), laws.compactMap(\.string).map(namedColorLaw).joined(separator: sep), "provenanceHintCompositionColors") }
                 if let ground = colors["ground"].string, !ground.isEmpty { row(l("地", "Ground"), label(ground, ["white": ("白", "white"), "black": ("黒", "black"), "blue": ("青", "blue"), "red": ("赤", "red"), "green": ("緑", "green"), "gray": ("灰", "gray"), "yellow": ("黄", "yellow"), "orange": ("橙", "orange"), "purple": ("紫", "purple")]), "provenanceHintCompositionColors") }

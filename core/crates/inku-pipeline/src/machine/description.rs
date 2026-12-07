@@ -656,15 +656,14 @@ impl PipelineSnapshot {
             );
         };
         let prompt = colors::build_colors_prompt(&description, &context, language, limits)
+            .map_err(|error| super::colors_prompt_failure(&error))
             .and_then(|prompt| {
                 with_layer_things(prompt, &self.layer_things(&document.source, &plan), limits)
+                    .map_err(|_| json!({"failure": "prompt", "cause": "layer_things"}))
             });
-        let Ok(prompt) = prompt else {
-            return self.description_colors_fallback(
-                document,
-                json!({"failure": "prompt"}),
-                events,
-            );
+        let prompt = match prompt {
+            Ok(prompt) => prompt,
+            Err(payload) => return self.description_colors_fallback(document, payload, events),
         };
         self.colors = Some(PendingColors {
             printed: plan.printed,
@@ -3427,6 +3426,70 @@ mod tests {
         assert_eq!(record.state, CompositionState::Fallback);
         assert_eq!(record.fallback.as_deref(), Some("transport_timeout"));
         assert_eq!(composition_record(&state).things, [0, 1, 2]);
+    }
+
+    /// 2026-12-07: when the description states every layer's color, no law
+    /// can be the main one, and the work is committed with that reason
+    /// rather than as a request that could not be made.
+    #[test]
+    fn colors_with_every_layer_stated_have_nothing_to_choose() {
+        let shade = "画面の横0.6、縦0.6の位置に、幅0.2、高さ0.15の紫の薄い塗りの三角を1個置く。";
+        let state = composed_with(colored_config());
+        let state = answer_text(&state, &composition(golden()).to_string()).snapshot;
+        let state =
+            sentences(&state, &[(0, "背景を白で埋める。"), (1, WOMAN), (2, shade)]).snapshot;
+        let state = reply(&state, drawn(&state)).snapshot;
+        let step = sentences(
+            &state,
+            &[(0, "背景を白で埋める。"), (1, FITTED), (2, shade)],
+        );
+        assert_eq!(
+            event(&step, "colors_fallback"),
+            Some(&json!({"failure": "nothing_to_choose"}))
+        );
+        let state = step.snapshot;
+        assert_eq!(
+            committed_source(&state),
+            declared(&format!(
+                "背景を白で埋める。\n\n「妹」\n{FITTED}\n\n「紫」\n{shade}"
+            ))
+        );
+        let record = colors_record(&state);
+        assert_eq!(record.state, CompositionState::Fallback);
+        assert_eq!(record.fallback.as_deref(), Some("nothing_to_choose"));
+    }
+
+    /// 2026-12-07: a color request that cannot be made for any other reason
+    /// stays `prompt`, and the event names the kind of the failure as
+    /// `cause`. Every stage before the colors holds the description and its
+    /// messages to the same limits, so a run does not reach these; the
+    /// payload is read as the two routes write it.
+    #[test]
+    fn a_colors_request_that_cannot_be_made_stays_prompt_with_its_cause() {
+        use crate::prompts::PromptError;
+        let failure = crate::machine::colors_prompt_failure;
+        assert_eq!(
+            failure(&PromptError::EmptyField { field: "colors" }),
+            json!({"failure": "nothing_to_choose"})
+        );
+        assert_eq!(
+            failure(&PromptError::EmptyField {
+                field: "description"
+            }),
+            json!({"failure": "prompt", "cause": "empty_field"})
+        );
+        assert_eq!(
+            failure(&PromptError::LimitExceeded {
+                field: "description",
+                actual: 2,
+                maximum: 1
+            }),
+            json!({"failure": "prompt", "cause": "limit_exceeded"})
+        );
+        assert_eq!(
+            failure(&PromptError::Serialization),
+            json!({"failure": "prompt", "cause": "serialization"})
+        );
     }
 
     /// 2026-11-27: colors whose first answer was cut and whose attempts then

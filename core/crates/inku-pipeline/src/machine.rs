@@ -62,6 +62,20 @@ fn read_is_cut(read: Option<&serde_json::Value>) -> bool {
     })
 }
 
+/// Why a color request could not be built, as its `colors_fallback` says it:
+/// `nothing_to_choose` when no law can be the main one (the description
+/// states every layer's color, so nothing is recolored), otherwise `prompt`
+/// with the kind of the failure as `cause` (2026-12-07). `detail` is not
+/// used: a composed work saves it as its fallback, which stays `prompt`.
+fn colors_prompt_failure(error: &crate::prompts::PromptError) -> serde_json::Value {
+    match error {
+        crate::prompts::PromptError::EmptyField { field: "colors" } => {
+            json!({"failure": "nothing_to_choose"})
+        }
+        error => json!({"failure": "prompt", "cause": error.variant_name()}),
+    }
+}
+
 fn stage1_compiler_failure_detail(compiled: &TypedDdlCompilation) -> &str {
     let kind = compiled
         .holes
@@ -2891,19 +2905,27 @@ impl PipelineSnapshot {
         if self.config.colors.is_none() {
             return self.commit_stage1(document, reason, events);
         }
-        let prompt = description.as_deref().and_then(|description| {
-            let (context, _) = self.colors_context(&document, &printed, &handoff, description)?;
-            colors::build_colors_prompt(
-                description,
-                &context,
-                self.config.language,
-                self.config.prompt_limits,
-            )
-            .ok()
-        });
-        let Some(prompt) = prompt else {
-            self.event(events, "colors_fallback", json!({"failure": "prompt"}))?;
-            return self.commit_stage1(document, reason, events);
+        let prompt = match description.as_deref() {
+            None => Err(json!({"failure": "prompt", "cause": "no_description"})),
+            Some(description) => {
+                match self.colors_context(&document, &printed, &handoff, description) {
+                    None => Err(json!({"failure": "prompt", "cause": "context"})),
+                    Some((context, _)) => colors::build_colors_prompt(
+                        description,
+                        &context,
+                        self.config.language,
+                        self.config.prompt_limits,
+                    )
+                    .map_err(|error| colors_prompt_failure(&error)),
+                }
+            }
+        };
+        let prompt = match prompt {
+            Ok(prompt) => prompt,
+            Err(payload) => {
+                self.event(events, "colors_fallback", payload)?;
+                return self.commit_stage1(document, reason, events);
+            }
         };
         self.colors = Some(PendingColors {
             printed,

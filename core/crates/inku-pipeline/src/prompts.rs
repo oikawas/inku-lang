@@ -548,6 +548,33 @@ impl PromptError {
             Self::InvalidImage { .. } => "invalid_prompt_image",
         }
     }
+
+    /// The variant's name in snake case, as an event names the kind of a
+    /// request that could not be made (2026-12-07).
+    pub(crate) const fn variant_name(&self) -> &'static str {
+        match self {
+            Self::EmptyField { .. } => "empty_field",
+            Self::LimitExceeded { .. } => "limit_exceeded",
+            Self::DuplicateCatalogId { .. } => "duplicate_catalog_id",
+            Self::CatalogContextMismatch => "catalog_context_mismatch",
+            Self::InvalidMacroDefinition { .. } => "invalid_macro_definition",
+            Self::DuplicateMacroIdentity { .. } => "duplicate_macro_identity",
+            Self::UnknownCanvasFormat { .. } => "unknown_canvas_format",
+            Self::CanvasRegistryIdentityMismatch => "canvas_registry_identity_mismatch",
+            Self::SaijikiProjection => "saijiki_projection",
+            Self::Serialization => "serialization",
+            Self::InvalidJson => "invalid_json",
+            Self::ResponseIdentityMismatch { .. } => "response_identity_mismatch",
+            Self::SourceDigestMismatch => "source_digest_mismatch",
+            Self::CompilerLockUnavailable => "compiler_lock_unavailable",
+            Self::EmptyHoleSelection => "empty_hole_selection",
+            Self::UnknownHole { .. } => "unknown_hole",
+            Self::DuplicateHole { .. } => "duplicate_hole",
+            Self::InvalidHoleRange { .. } => "invalid_hole_range",
+            Self::HoleRangeDigestMismatch { .. } => "hole_range_digest_mismatch",
+            Self::InvalidImage { .. } => "invalid_image",
+        }
+    }
 }
 
 impl fmt::Display for PromptError {

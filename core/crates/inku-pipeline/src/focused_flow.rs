@@ -3801,6 +3801,27 @@ fn a_failed_colors_request_commits_the_document_the_laws_left() {
     assert_eq!(committed_source(&state), declared(&left));
 }
 
+/// 2026-12-07: a description that states every layer's color leaves no law
+/// to be the main one; the document is committed with that reason.
+#[test]
+fn colors_with_every_layer_stated_have_nothing_to_choose() {
+    let output = plan_answer(&colors_start(
+        "A gray field, a red circle above black dots scattered at the bottom",
+        None,
+    ));
+    assert_eq!(
+        event(&output, "colors_fallback"),
+        Some(&json!({"failure": "nothing_to_choose"})),
+        "{:?}",
+        tags(&output)
+    );
+    assert_eq!(
+        output.snapshot.action.as_ref().unwrap().tag,
+        "commit_visible_normalized_ddl"
+    );
+    assert!(output.snapshot.colors.is_none());
+}
+
 #[test]
 fn printed_colors_the_run_cannot_take_commit_the_document_the_laws_left() {
     let asked = plan_answer(&colors_start(UNCOLORED_DESCRIPTION, None)).snapshot;

@@ -76,7 +76,9 @@ internal fun descriptionDetails(record: JSONObject, strings: InkuStrings): List<
             if (results.isNotEmpty()) rows += strings.compositionMeasure to results.joinToString("\n")
         }
         composition.optJSONObject("colors")?.let { colors ->
-            rows += strings.flowColors to listOf(colors.string("state"), colors.string("fallback"), colors.string("main_law")).filter(String::isNotEmpty).joinToString(" · ")
+            // 2026-12-07: the reason colors with nothing to choose are left as they are, in words.
+            val fallback = colors.string("fallback").let { if (it == "nothing_to_choose") strings.colorsNothingToChoose else it }
+            rows += strings.flowColors to listOf(colors.string("state"), fallback, colors.string("main_law")).filter(String::isNotEmpty).joinToString(" · ")
             val changes = arrayItems(colors.optJSONArray("changes")).map { listOf(it.string("line"), it.string("how"), it.string("before"), it.optJSONArray("after")?.toString().orEmpty()).filter(String::isNotEmpty).joinToString(" · ") }
             if (changes.isNotEmpty()) rows += strings.compositionChangedLines to changes.joinToString("\n")
         }

@@ -25,10 +25,10 @@ struct BatchConditionsView: View {
                 .popover(isPresented: $showDetails) { details.inkuPopoverContent() }
                 .padding(.bottom, 2)
             DrawingConditionRow(display: model.display, label: model.display.webCopy("modelButton", "モデル"), value: modelSummary,
-                                help: tip("次のバッチで使う描画モデルを選びます。")) { showModelPicker = true }
+                                help: tip("次のバッチで使う描画モデルを選びます。"), icon: .drawingModel) { showModelPicker = true }
             Rectangle().fill(InkuColor.border).frame(height: 1)
             DrawingConditionRow(display: model.display, label: model.display.webCopy("colorCatalogButton", "色カタログ"), value: catalogSummary,
-                                help: tip("次のバッチで使う配色を選びます。")) { showColorCatalogs = true }
+                                help: tip("次のバッチで使う配色を選びます。"), icon: .colorCatalog) { showColorCatalogs = true }
             .disabled(model.catalogs.isEmpty)
             Rectangle().fill(InkuColor.border).frame(height: 1)
             DrawConditionsView(model: model, sketch: shownSketchMode, onSketch: { model.sketchMode = $0 }, wild: shownWild,

@@ -563,7 +563,8 @@ struct CreationDisplayedProcess: View {
     private var ddlHeader: some View {
         let layout = phone ? AnyLayout(WrappingHStack(spacing: 8)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
         return layout {
-            Text(work.ddl == nil ? model.display.localized("指示書") : model.display.localized(ddlHeading)).inkuFont(12, weight: .semibold)
+            InkuIconLabel(icon: .labelDdl, title: work.ddl == nil ? model.display.localized("指示書") : model.display.localized(ddlHeading))
+                .inkuFont(12, weight: .semibold)
                 .inkuTooltip(model.display.tooltip("指示書はこの言語の文法で読みます。", serverKey: "tooltipDdlLang"))
             if !phone { Spacer(minLength: 4) }
             if let onNewDDL {

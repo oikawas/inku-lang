@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Shared by the next-work and batch condition panels.
+/// Shared by the next-work and batch condition panels. `icon` is Web `.condition-inline-label`'s dim icon (モデル,
+/// 色カタログ); the work edit window, whose Web dialog has none, passes nothing.
 @MainActor
 struct DrawingConditionRow: View {
     let display: DisplaySettings
@@ -9,11 +10,12 @@ struct DrawingConditionRow: View {
     let help: String
     var showsPlan = false
     var unavailable = false
+    var icon: InkuIconName? = nil
     let action: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(label).inkuFont(12, weight: .medium).foregroundStyle(.secondary)
+            InkuIconLabel(icon: icon, title: label, dim: true).inkuFont(12, weight: .medium).foregroundStyle(.secondary)
             Text(value).inkuFont(14).lineLimit(1).truncationMode(.middle).foregroundStyle(unavailable ? Color.red : Color.primary)
                 .inkuTooltip(display.tooltipValue(value))
             Spacer(minLength: 0)
@@ -49,7 +51,9 @@ struct DrawingConditionsHeading: View {
             Text(batch ? display.webCopy("batchNextConditionsLabel", "次のバッチの描画条件") : display.webCopy("nextWorkConditions", "次に描く条件"))
                 .inkuFont(12).foregroundStyle(.secondary)
             Spacer(minLength: 0)
-            Text(display.webCopy("canvasAspectButton", "キャンバス")).inkuFont(11).foregroundStyle(.secondary)
+            // CanvasAspectPlugin.svelte:43 `.aspect-label`: the dim `canvas` icon before the word.
+            InkuIconLabel(icon: .canvas, title: display.webCopy("canvasAspectButton", "キャンバス"), dim: true)
+                .inkuFont(11).foregroundStyle(.secondary)
             Text(canvas).inkuFont(12).lineLimit(1).truncationMode(.middle)
             Button(display.webCopy("editButton", "変更")) { showPaperPicker = true }
             .buttonStyle(InkuGhostButtonStyle())

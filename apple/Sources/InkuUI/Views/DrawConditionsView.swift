@@ -14,15 +14,15 @@ import SwiftUI
     var body: some View {
         Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
             GridRow {
-                drawLabel(display.label("描き方", "Drawing"))
+                drawLabel(.drawRoute, display.label("描き方", "Drawing"))
                 InkuSegmentTrack {
-                    routeButton("read_and_draw", display.label("言葉で描く", "In words"))
-                    routeButton("stages", display.label("型で描く", "With a plan"))
+                    routeButton("read_and_draw", display.label("言葉で描く", "In words"), icon: .routeInWords)
+                    routeButton("stages", display.label("型で描く", "With a plan"), icon: .routeWithPlan)
                 }
                 .inkuTooltip(display.preferences.showTooltips ? display.webCopy("tooltipInputRoute", "") : "")
             }
             GridRow {
-                drawLabel(display.label("通す段", "Steps"))
+                drawLabel(.labelSteps, display.label("通す段", "Steps"))
                 WrappingHStack(spacing: 6) {
                     DrawSwitchChip(title: display.label("写生", "Sketch from life"), on: sketch == "on") { onSketch(sketch == "on" ? "off" : "on") }
                         .inkuTooltip(display.preferences.showTooltips ? display.webCopy("tooltipInputSketch", "") : "")
@@ -31,7 +31,7 @@ import SwiftUI
                 }
             }
             GridRow {
-                drawLabel(display.label("流れ", "Flow"))
+                drawLabel(.labelFlow, display.label("流れ", "Flow"))
                 HStack {
                     drawingFlow
                     Spacer(minLength: 0)
@@ -41,11 +41,12 @@ import SwiftUI
         }
     }
 
-    private func drawLabel(_ text: String) -> some View {
-        Text(text).inkuFont(11).foregroundStyle(.tertiary)
+    /// DrawConditions.svelte `.draw-label`: the dim icon 5pt before the 11px word.
+    private func drawLabel(_ icon: InkuIconName, _ text: String) -> some View {
+        InkuIconLabel(icon: icon, title: text, dim: true).inkuFont(11).foregroundStyle(.tertiary)
     }
-    private func routeButton(_ route: String, _ title: String) -> some View {
-        InkuSegmentButton(title: title, selected: self.route == route) { model.selectDrawRoute(route) }
+    private func routeButton(_ route: String, _ title: String, icon: InkuIconName) -> some View {
+        InkuSegmentButton(title: title, selected: self.route == route, icon: icon) { model.selectDrawRoute(route) }
     }
     private var drawingFlow: some View {
         let steps = DrawPresentation.flow(route: route, sketch: sketch == "on", composition: composition, japanese: display.preferences.language != "en")

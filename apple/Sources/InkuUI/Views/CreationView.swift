@@ -815,7 +815,7 @@ struct CreationView: View {
 
     private var newDDLHeading: some View {
         HStack {
-            Text(display.localized("指示書")).inkuFont(12, weight: .semibold)
+            InkuIconLabel(icon: .labelDdl, title: display.localized("指示書")).inkuFont(12, weight: .semibold)
             Spacer()
             Button(display.webCopy("ddlNewButton", "指示書を新規作成")) { showNewDDL = true }
                 .buttonStyle(InkuGhostButtonStyle()).disabled(controlsDisabled)
@@ -827,16 +827,16 @@ struct CreationView: View {
     private var inputTabs: some View {
         HStack(spacing: 0) {
             InkuPanelTab(title: display.webCopy("modeSingle", "記述"), selected: !isBatch && !isImage,
-                         running: automation.inputTabRunning("description", app: model)) {
+                         running: automation.inputTabRunning("description", app: model), icon: .tabDescribe) {
                 automation.selectInputTab("description", app: model)
             }
             .inkuTooltip(display.tooltip("自由な自然言語で記述を入力して1枚ずつ描画します", serverKey: "tooltipInputTabSingle"))
             InkuPanelTab(title: display.webCopy("imageTab", "画像"), selected: isImage,
-                         running: automation.inputTabRunning("image", app: model)) {
+                         running: automation.inputTabRunning("image", app: model), icon: .tabImage) {
                 automation.selectInputTab("image", app: model)
             }
             InkuPanelTab(title: display.webCopy("modeBatch", "バッチ"), selected: isBatch,
-                         running: automation.inputTabRunning("batch", app: model), progress: batchProgress) {
+                         running: automation.inputTabRunning("batch", app: model), progress: batchProgress, icon: .tabBatch) {
                 automation.selectInputTab("batch", app: model)
             }
             .inkuTooltip(display.tooltip("改行区切りで複数の記述を入力し、順次連続して描画します", serverKey: "tooltipInputTabBatch"))
@@ -919,7 +919,7 @@ struct CreationView: View {
             DrawingConditionsHeading(model: model, batch: true, canvasID: model.canvasID, imageSelection: true,
                                      showPaperPicker: $showPaperPicker, showDetails: $showConditionDetails, hasDetails: false)
             imageVisionRow
-            conditionRow(display.webCopy("colorCatalogButton", "色カタログ"), value: catalogSummary, help: "") {
+            conditionRow(display.webCopy("colorCatalogButton", "色カタログ"), icon: .colorCatalog, value: catalogSummary, help: "") {
                 showColorCatalogs = true
             }.disabled(controlsDisabled || model.catalogs.isEmpty)
             if imageBatch.hasJournal {
@@ -1000,7 +1000,7 @@ struct CreationView: View {
             DrawingConditionsHeading(model: model, batch: false, canvasID: model.canvasID, imageSelection: true,
                                      showPaperPicker: $showPaperPicker, showDetails: $showConditionDetails, hasDetails: false)
             imageVisionRow
-            conditionRow(display.webCopy("colorCatalogButton", "色カタログ"), value: catalogSummary, help: "") {
+            conditionRow(display.webCopy("colorCatalogButton", "色カタログ"), icon: .colorCatalog, value: catalogSummary, help: "") {
                 showColorCatalogs = true
             }.disabled(controlsDisabled || model.catalogs.isEmpty)
             if phoneLayout { imageActions }
@@ -1035,7 +1035,7 @@ struct CreationView: View {
         let unavailable = Self.imageVisionUnavailable(reference: reference, settings: visionSettings, facts: model.routingFacts)
         return DrawingConditionRow(display: display, label: display.webCopy("modelButton", "モデル"),
                                    value: model.modelDisplayName(reference, empty: display.localized("選択してください")),
-                                   help: "Vision", unavailable: unavailable) { showImageModelPicker = true }
+                                   help: "Vision", unavailable: unavailable, icon: .drawingModel) { showImageModelPicker = true }
             .disabled(controlsDisabled)
     }
 
@@ -1083,7 +1083,7 @@ struct CreationView: View {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 8) {
-                        Text(display.webCopy("inputSectionLabel", "記述")).inkuFont(14, weight: .semibold)
+                        InkuIconLabel(icon: .tabDescribe, title: display.webCopy("inputSectionLabel", "記述")).inkuFont(14, weight: .semibold)
                         if descriptionLocked {
                             Label(display.webCopy("descriptionLockedMark", "ロック"), systemImage: "lock").inkuFont(11, weight: .medium).foregroundStyle(.secondary)
                         }
@@ -1122,13 +1122,13 @@ struct CreationView: View {
                                      showPaperPicker: $showPaperPicker, showDetails: $showConditionDetails)
                 .popover(isPresented: $showConditionDetails) { conditionDetails.inkuPopoverContent() }
                 .padding(.top, 8).padding(.bottom, 2)
-            conditionRow(display.webCopy("modelButton", "モデル"),
+            conditionRow(display.webCopy("modelButton", "モデル"), icon: .drawingModel,
                          value: model.modelDisplayName(model.nextBatchDrawingModelReference, empty: display.localized("選択してください")),
                          help: display.tooltip("次の作品の描画モデルを選びます。", serverKey: "tooltipInputModel"),
                          showsPlan: model.nextBatchDrawingModelReference.hasPrefix("chatgpt:")) { showModelPicker = true }
                 .disabled(controlsDisabled)
             Rectangle().fill(InkuColor.border).frame(height: 1)
-            conditionRow(display.webCopy("colorCatalogButton", "色カタログ"), value: catalogSummary,
+            conditionRow(display.webCopy("colorCatalogButton", "色カタログ"), icon: .colorCatalog, value: catalogSummary,
                          help: tip("次の作品の配色を選びます。")) { showColorCatalogs = true }
                 .disabled(controlsDisabled || model.catalogs.isEmpty)
                 .accessibilityLabel(display.localized("色カタログを開く"))
@@ -1149,8 +1149,8 @@ struct CreationView: View {
             random: display.localized("ランダム"), missing: display.localized("未記録"))
     }
 
-    private func conditionRow(_ label: String, value: String, help: String, showsPlan: Bool = false, action: @escaping () -> Void) -> some View {
-        DrawingConditionRow(display: display, label: label, value: value, help: help, showsPlan: showsPlan, action: action)
+    private func conditionRow(_ label: String, icon: InkuIconName, value: String, help: String, showsPlan: Bool = false, action: @escaping () -> Void) -> some View {
+        DrawingConditionRow(display: display, label: label, value: value, help: help, showsPlan: showsPlan, icon: icon, action: action)
     }
 
     private var conditionDetails: some View {

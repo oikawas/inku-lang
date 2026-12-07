@@ -1,5 +1,21 @@
 # inku Swift Implementation Specification
 
+## 2026-12-07 Icons stage 3a: input panel tabs and labels
+
+Brought in line with the tabs and labels of the Web's `InputPanel.svelte`, `DrawConditions.svelte`, `CanvasAspectPlugin.svelte`, `DdlViewer.svelte`, `routes/+page.svelte` and `CompositionSection.svelte` (Build 1595). A view shared by the Mac, iPad and iPhone changes alike (the input panel is the same view of our own on the iPhone).
+
+- Part: a small view `InkuIconLabel` (`InkuControls.swift`) puts an icon before its word, 5 apart (the Web's `has-icon` and the labels' `gap: 5px`), or shows the word alone without an icon, so callers do not nest deeper.
+- The three input tabs (`InkuPanelTab` gains `icon`): `tab-describe`, `tab-image` and `tab-batch` before the word, 6 apart (the Web's `.panel-tab` gap). Dim only on a tab that is neither selected nor running, as on the Web. The batch progress `(n/N ↻r)` and the running dot stay after the word.
+- `tab-describe` before the description heading (not dim; the Web's `.input-heading-word`). The image tab's "Source note" has no icon on the Web either and stays a word.
+- Condition rows (`DrawingConditionRow` gains `icon`): `drawing-model` before Model and `color-catalog` before Color catalog, both dim, in the description, image, image folder and batch conditions. The work edit window's (`WorkEditView`) Model row has none, as the Web's dialog has none.
+- `canvas` (dim, the Web's `.aspect-label`) before Canvas (`DrawingConditionsHeading`).
+- Drawing (`DrawConditionsView`): `draw-route` before Drawing, `label-steps` before Steps and `label-flow` before Flow (all dim, the Web's `.draw-label`). The route switch puts `route-in-words` before In words and `route-with-plan` before With a plan (not dim, in the word's colour; `InkuSegmentButton`'s `icon`). The "›" between steps stays a character, as on the Web.
+- DDL headings: `label-ddl` (not dim) before the work's DDL heading (`CreationControls`' `ddlHeader`) and before "DDL" when there is no work (`CreationView`'s `newDDLHeading`). The DDL editor's heading (`DdlEditorPane`) has none on the Web and stays a word.
+- Composition record (`CompositionSection`): `label-comp-form`, `label-main-law`, `label-laws`, `label-color-scheme`, `label-reason` and `label-things` (all dim). The term column, 70 wide, grows by the icon and its gap (16 + 5) to at least 91 and never wraps the term (the Web's `max-content`).
+- Unchanged (no icon on the Web): the work edit window's labels, the composition window's (`CompositionFormView`) terms, the drawing defaults' (`DrawDefaultsSettingsView`) picker and the image's Source note.
+- The tooltip table does not move (the Web's count is the same and the markers remain).
+- Checks: InkuUITests, AppCheck's default set and `--tooltips-leftovers-only`.
+
 ## 2026-12-07 Icons stage 2b: stars and filters
 
 Brought in line with the stars and filters of the Web's `HistoryStrip.svelte`, `HistoryManager.svelte` and `LineagePanel.svelte` (Build 1595).

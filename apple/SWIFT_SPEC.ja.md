@@ -1,5 +1,21 @@
 # inku Swift 実装仕様
 
+## 2026-12-07 アイコン 段 3a：入力パネルのタブとラベル
+
+Web の `InputPanel.svelte`・`DrawConditions.svelte`・`CanvasAspectPlugin.svelte`・`DdlViewer.svelte`・`routes/+page.svelte`・`CompositionSection.svelte`（Build 1595）のタブとラベルに揃えた。Mac・iPad・iPhone で同じ view は同じに変わる（入力パネルは iPhone も同じ自前の view）。
+
+- 部品：アイコンを文字の前に置く小さい view `InkuIconLabel`（`InkuControls.swift`。間 5、Web の `has-icon` と各ラベルの `gap: 5px`。アイコンが無ければ文字だけ）を足し、呼び出し側の型を深くしない。
+- 入力のタブ 3（`InkuPanelTab` に `icon` の引数）：記述 `tab-describe`、画像 `tab-image`、バッチ `tab-batch` を文字の前に（間 6、Web の `.panel-tab` の gap）。選択中でも実行中でもないタブだけ dim（Web と同じ条件）。バッチの進み `(n/N ↻r)` と実行中の点は文字の後ろのまま。
+- 記述の見出し「記述」の前に `tab-describe`（dim でない。Web の `.input-heading-word`）。画像タブの「来歴」は Web も付けないので文字のまま。
+- 条件の行（`DrawingConditionRow` に `icon` の引数）：「モデル」に `drawing-model`、「色カタログ」に `color-catalog`、どちらも dim。記述・画像・画像フォルダ・バッチの 4 つの条件の欄に付けた。作品編集の窓（`WorkEditView`）の「モデル」は Web の窓に無いので付けない。
+- 「キャンバス」（`DrawingConditionsHeading`）の前に `canvas`（dim、Web の `.aspect-label`）。
+- 描き方（`DrawConditionsView`）：ラベルの「描き方」に `draw-route`、「通す段」に `label-steps`、「流れ」に `label-flow`（どれも dim、Web の `.draw-label`）。描き方の切り替えの「言葉で描く」に `route-in-words`、「型で描く」に `route-with-plan`（dim でない、文字の色を継ぐ。`InkuSegmentButton` の `icon`）。流れの中の区切り「›」は Web も文字のまま。
+- 指示書の見出し：作品の指示書の見出し（`CreationControls` の `ddlHeader`）と、作品の無い時の「指示書」（`CreationView` の `newDDLHeading`）の前に `label-ddl`（dim でない）。指示書エディタ（`DdlEditorPane`）の見出しは Web に無いので付けない。
+- 構図の記録（`CompositionSection`）：画の型 `label-comp-form`、主の法則 `label-main-law`、法則 `label-laws`、配色 `label-color-scheme`、理由 `label-reason`、物 `label-things`（どれも dim）。題の欄は幅 70 だったのを、アイコンと間（16 + 5）の分だけ広げて最小 91 にし、題が折れないようにした（Web の `max-content`）。
+- 変えない物（Web にアイコンが無い）：作品編集の窓のラベル、構図の窓（`CompositionFormView`）の題、描くときのデフォルト（`DrawDefaultsSettingsView`）の Picker、画像の「来歴」。
+- 吹き出しの表は動かない（Web の数は同じで、印の文字列も残る）。
+- 確かめ：InkuUITests、AppCheck の既定の組と `--tooltips-leftovers-only`。
+
 ## 2026-12-07 アイコン 段 2b：星と絞り込み
 
 Web の `HistoryStrip.svelte`・`HistoryManager.svelte`・`LineagePanel.svelte`（Build 1595）の星と絞り込みに揃えた。

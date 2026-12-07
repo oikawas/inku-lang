@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- 文書：Swift の仕様書（`apple/SWIFT_SPEC.ja.md`・`apple/SWIFT_SPEC.md`）のライブラリの頁送りの説明を今の画面に合わせ、ボタンの名を「新しい」「古い」と書くようにしました（矢印は文字ではなくアイコンです）。Web Build 1595 の書き出し直しの記録の行は、その時の値の記録なので残しました。
+
 - macOS・iPhone：作品に描いた端末と build 番号を残すようにしました（段 3。Server・Web・CLI は v2.15.521、Android は同じ版の段 2）。DB v19 が `history` に null 可の列 `render_platform`・`render_build_number` を足します。描いた作品は端末の名（Mac は `apple-macos`、iPhone・iPad は `apple-ios`）と、その時のアプリの build（`CFBundleVersion`、文字列）を書きます。推敲・描き直し・replay・色替え・紙合わせ・地・タッチなど親の行を写して作る子も、保存の時に今の端末と build で書き直すので親の値を継ぎません。保存済みの文脈（bytes・digest）には入れません。
   - 既存の作品：v19 の移行の中で 1 回だけ、この DB で描いた作品のうち保存済みの文脈に描いた時の build（`performance.host.presentation.provenance.build`）がある物に、その build とこの端末の名を入れます。replay・catalog_change・color_arrangement_change・ground_change・tool_change・canvas_fit の子は、文脈の build が親の物なので空のままです。文脈の無い作品と取り込んだ作品も空のままです。バックアップからの復元の中の移行も同じに埋めます。
   - 生成情報：「Score (JSON)」タブを Web と同じ「作品の欄＋`score`」の包みにし、`render_platform`・`render_build_number` を入れました（値の無い欄は出しません）。詳細タブと系譜の詳細の Build は、保存済みの文脈の build でなく作品の値を「608 (apple-macos)」の形で出します（build が無ければ端末の名だけ、どちらも無ければ「記録なし」）。

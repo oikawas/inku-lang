@@ -1,5 +1,16 @@
 # inku Swift Implementation Specification
 
+## 2026-12-07 The lineage map closes from its top-right × and with Esc (Web Build 1592)
+
+The lineage map now closes as in the Web's Build 1592 (product `09b3ea29c`, `LineagePanel.svelte`), the same on macOS, iPad and iPhone.
+
+- A round × sits in the top-right corner of the map sheet's content, 12 from the edges (`LineageView.overviewCloseButton`: `xmark` in `InkuFloatingCircleButtonStyle`, 34 across). Its tooltip (below it) and accessibility label use the existing key "全体図を閉じる" (en: Close map). Only in the map, the header leaves 36 on its right. In the map the loading indicator moves below the ×.
+- Esc: the × carries `.keyboardShortcut(.cancelAction)`. It is the same close as the macOS sheet's own Esc (`closeLineageOverview` only sets the value to false), and either way the one presentation ends once, so `onDismiss` (`leaveNoFocus`) runs once. It also works from an iPad's hardware keyboard. An open menu or confirmation takes the Esc first and the map stays.
+- The header's "Close map" button is gone, with its tooltip key "枝の開閉とスクロール位置を保った通常表示に戻ります。" in ja and en. The Map button, and closing the map before a double-click opens a work, are unchanged.
+- The first focus is not put on the × (the sheet's `.task` still runs `leaveNoFocus`).
+- Tooltip table (`TooltipParityTable.swift`): the ×'s row (`LineagePanel.svelte:710`) was added and LineagePanel's `web:` lines are now `09b3ea29c`'s. The table has 205 rows (194 equal, 11 excluded). The Web has 206 sites; the remaining difference is `StatusLineIcon.svelte` (separate work).
+- Left as a structural difference from the Web: the generation info drawer is hidden under the map sheet, so Esc closes the map first (the Web closes generation info first). A card's details, the colophon and the edit windows never sit over the map.
+
 ## 2026-12-06 Icons on the library switches, and model names without the provider on cards (Web Build 1584)
 
 The library on Mac and iPad follows the Web's Build 1584 (product `0ad559b5c`; the icons are `inkuIconShapes.ts` and `InkuIcon.svelte`, the model names `847fdc31f`). The iPhone views (switches as Pickers in the header menu, model names with the provider in `PhoneLibraryRow`) are unchanged.
@@ -440,7 +451,7 @@ The Web tooltip parity table is rebuilt against the 189 sites in today's `web/sr
 
 19 sites are excluded. The newly excluded ones are parts macOS does not have (the batch progress tiles, the work menu's composition form, the Score ver. row in About Inku, the "Selected" field below the model choice, and the search fields' clear buttons).
 
-After a copy, the lineage and library status line no longer says "Hash copied" (as on the Web, only the button's name or its tooltip says "Copied"). While the page number field is being edited, a press outside it leaves the field and goes to the typed page, even when the press falls on a place that takes no focus (the Web's `onblur`); the press still reaches what was pressed. Opening or closing the lineage overview, or closing a work's details sheet, leaves the focus nowhere. In the page number field, a character typed while the number is still untouched replaces it even when the caret was placed after it (typing 2 over 1 gives 2, not 21).
+After a copy, the lineage and library status line no longer says "Hash copied" (as on the Web, only the button's name or its tooltip says "Copied"). While the page number field is being edited, a press outside it leaves the field and goes to the typed page, even when the press falls on a place that takes no focus (the Web's `onblur`); the press still reaches what was pressed. Opening or closing the lineage overview, or closing a work's details sheet, leaves the focus nowhere (not on the overview's close button either). In the page number field, a character typed while the number is still untouched replaces it even when the caret was placed after it (typing 2 over 1 gives 2, not 21).
 
 AppCheck `--display-only`'s work switch check (C5) first checks that the given work takes at least 0.5 s for the 4096 px whole and for the zoomed window, and with a lighter work stops, saying it cannot judge.
 
@@ -752,11 +763,11 @@ Autonomous refinement offers Vision for held descriptions and direct-DDL works t
 
 ## 2026-10-15 Match lineage browsing and controls to Web
 
-Lineage uses the Web LineagePanel groups for display, the displayed work, the origin-to-work path, selection, colophons, and starting a new root. Groups wrap in a narrow work area. Refinement and Open large use the captured saved work. Exports separately capture the displayed work, ordered path, or lineage checks. Checks do not borrow Library selection; works read only in the map remain selectable after returning to the same tree. Export IDs and path order are fixed when opening export.
+Lineage uses the Web LineagePanel groups for display, the displayed work, the origin-to-work path, selection, colophons, and starting a new root. The display group shows zoom out, the zoom level and zoom in in the map, and Map in the normal view; it has no button that closes the map. Groups wrap in a narrow work area. Refinement and Open large use the captured saved work. Exports separately capture the displayed work, ordered path, or lineage checks. Checks do not borrow Library selection; works read only in the map remain selectable after returning to the same tree. Export IDs and path order are fixed when opening export.
 
 Cards are 210 points wide with 118-point previews and two text lines, centered within each generation. Checks, stars, revision marks, and displayed/same-text/same-edition/intermediate badges sit above the operation and model row. Badges use recorded hashes and states; missing hashes never imply equality. Dates, node IDs, and parent navigation stay in details or node menus. One click browses within lineage; a double-click or Open large opens the work tab. Clicking the displayed work again does not reload it.
 
-The map opens in a large separate modal with vertical/horizontal layout and 40–140% zoom, returning to normal branches and scroll position on close. Dragging its background pans without capturing card controls. Branch and detail buttons are hidden in the map. Details show text, hash suffixes and complete digest copying, recorded engine/build/models/seeds, derivation, and comments. Current settings never fill missing historical facts. Unsaved comments survive closing and reopening each node, and the previously requested refinement menu remains. Starting a new root retains description, instructions, and sketch drafts while clearing the next drawing's saved parent.
+The map opens in a large separate modal with vertical/horizontal layout and 40–140% zoom. It closes from the round × in its top-right corner (34 pt, `InkuFloatingCircleButtonStyle`, tooltip and accessibility label "Close map") or with Esc (the ×'s `.keyboardShortcut(.cancelAction)`), the same on macOS, iPad and iPhone. The header leaves 36 pt on its right for the × and has no close button (Web Build 1592). While a menu or a confirmation is open, Esc closes only that and the map stays. Closing returns to normal branches and scroll position. Dragging its background pans without capturing card controls. Branch and detail buttons are hidden in the map. Details show text, hash suffixes and complete digest copying, recorded engine/build/models/seeds, derivation, and comments. Current settings never fill missing historical facts. Unsaved comments survive closing and reopening each node, and the previously requested refinement menu remains. Starting a new root retains description, instructions, and sketch drafts while clearing the next drawing's saved parent.
 
 ## 2026-10-14 Open the refinement menu from lineage details
 
@@ -1214,7 +1225,7 @@ Ordinary creation groups description/DDL, compact summaries of the next model, c
 
 Library selection opens an independent preview, retaining the work and inputs in Paint. Only Open in Paint changes the creation selection. Closing the preview restores the list width. Export targets checked works or the previewed work. List columns align saved dates, descriptions, role-specific models, marks, and actions. A missing interpretation model is not inferred to mean DDL input. Comment load state, target ID, and draft remain separate, preventing saves before loading and late reads from overwriting edits.
 
-Lineage shows parent-child arrows, paths to starred works, and dashed connections to deleted nodes. Vertical is the default direction. Branch expansion preserves focus and reads only unknown children. The map zooms from 40–140%; closing it restores normal expansion, focus, direction, and scroll position. Normal and map snapshots remain separate, with a maximum of 200 nodes per read.
+Lineage shows parent-child arrows, paths to starred works, and dashed connections to deleted nodes. Vertical is the default direction. Branch expansion preserves focus and reads only unknown children. The map zooms from 40–140%; closing it with its top-right × or Esc restores normal expansion, focus, direction, and scroll position. Normal and map snapshots remain separate, with a maximum of 200 nodes per read.
 
 Vertical mouse-wheel events on the macOS canvas change scale by 0.15, bounded to 25–1000%. Wheel, pinch, drag, and scale buttons share state. Scaling to 100% or less recenters the canvas. Events are handled inside the native view hosting the canvas. Saved SVG and raster budgets remain unchanged.
 

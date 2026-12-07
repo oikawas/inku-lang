@@ -92,7 +92,8 @@ struct LineageView: View {
 
     private func panel(overview: Bool) -> some View {
         VStack(spacing: 0) {
-            toolbar.padding(.horizontal, 16).padding(.vertical, 12)
+            // Web LineagePanel.svelte:1024: the map's header gives up 36 on its right to the close button.
+            toolbar.padding(.horizontal, 16).padding(.trailing, overview ? 36 : 0).padding(.vertical, 12)
             Divider()
             if let graph = library.lineageDisplayGraph, !graph.nodes.isEmpty {
                 GeometryReader { viewport in
@@ -137,8 +138,27 @@ struct LineageView: View {
             if library.lineageLoading, library.graph != nil {
                 ProgressView(model.display.localized("系譜を読み込み中")).controlSize(.small)
                     .padding(10).background(.regularMaterial, in: Capsule()).padding(16)
+                    .padding(.top, overview ? 34 : 0)  // below the map's close button
             }
         }
+        .overlay(alignment: .topTrailing) {
+            if overview { overviewCloseButton.padding(12) }
+        }
+    }
+
+    /// Web LineagePanel.svelte:707-719 and 1025-1028 (Build 1592): the one way out of the map besides Esc, a round × 12
+    /// from its top-right corner, shaped like the canvas's round buttons. Esc is the cancel action: the sheet's own Esc
+    /// is the same close, and either one ends the one presentation, so `onDismiss` runs once. An open menu or alert
+    /// takes the Esc first and the map stays. The sheet's `.task` still takes the first focus away (SWIFT_SPEC: the map
+    /// puts the focus nowhere).
+    private var overviewCloseButton: some View {
+        Button { library.closeLineageOverview() } label: {
+            Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).frame(width: 18, height: 18)
+        }
+        .buttonStyle(InkuFloatingCircleButtonStyle())
+        .keyboardShortcut(.cancelAction)
+        .accessibilityLabel(model.display.localized("全体図を閉じる"))
+        .inkuTooltip(tip("全体図を閉じる"), placement: .bottom)
     }
 
     var body: some View {
@@ -326,8 +346,6 @@ struct LineageView: View {
                     Image(systemName: "plus").inkuPhoneTarget()
                 }.accessibilityLabel(model.display.localized("拡大"))
                     .disabled(library.lineageBrowsing.overviewScale >= 1.4).inkuTooltip(tip("全体図を拡大します。最大140%。"))
-                Button(model.display.localized("全体図を閉じる")) { library.closeLineageOverview() }
-                    .inkuTooltip(tip("枝の開閉とスクロール位置を保った通常表示に戻ります。"))
             } else {
                 Button(model.display.localized("全体図"), systemImage: "point.3.connected.trianglepath.dotted") { Task { await library.loadLineageOverview() } }
                     .inkuTooltip(tip("起点から分岐を含む系譜全体を表示します。最大200節点。"))

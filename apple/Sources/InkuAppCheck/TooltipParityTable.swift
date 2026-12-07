@@ -25,6 +25,9 @@
 // (HistoryDescription.svelte), the card's top-left number is the batch number (`.manager-batch-line`, in place of
 // `.manager-generation`), and "G" with the generation follows "#" on the card and in the list (`.hash-generation`):
 // 204 sites. The HistoryDescription and HistoryManager `web:` lines are that commit's lines.
+// 2026-12-07 (Web Build 1592, 09b3ea29c): the lineage map's round close button in its top-right corner
+// (LineagePanel.svelte:710); the header's "close map" button it replaces had no tooltip: 205 sites. The LineagePanel
+// `web:` lines are that commit's lines.
 
 /// One Web tooltip site and the Swift source that carries it, or why the single-user app has none.
 struct TooltipParityEntry {
@@ -157,16 +160,17 @@ let tooltipParityTable: [TooltipParityEntry] = [
     .init(web: "InputPanel.svelte:384", swift: "Views/CreationView.swift", marker: "serverKey: \"tooltipForkDescription\""),
     .init(web: "InputPanel.svelte:388", swift: "Views/CreationView.swift", marker: "tip(\"入力と次の生成条件から作品を描きます。\")"),
     .init(web: "LibraryPageInput.svelte:72", swift: "Views/LibraryView.swift", marker: "inkuTooltip(display.tooltipValue(label), placement: .bottom)"),
-    .init(web: "LineagePanel.svelte:778", swift: "Views/LineageView.swift", marker: "tip(\"チェックした作品をゴミ箱へ移動\")"),
-    .init(web: "LineagePanel.svelte:784", swift: "Views/LineageView.swift", marker: "serverKey: \"okugakiTooltip\""),
-    .init(web: "LineagePanel.svelte:844", swift: "Views/LibraryPresentation.swift", marker: "work.starred ? \"starOn\" : \"starOff\""),
-    .init(web: "LineagePanel.svelte:854", swift: "Views/LibraryPresentation.swift", marker: "marked ? \"forRevisionOn\" : \"forRevisionOff\""),
-    .init(web: "LineagePanel.svelte:863", swift: "Views/LineageView.swift", marker: "serverKey: \"descriptionLockedReason\""),
-    .init(web: "LineagePanel.svelte:888", swift: "Views/LineageView.swift", marker: "tooltipValue(modelTitle)"),
-    .init(web: "LineagePanel.svelte:896", swift: "Views/LineageView.swift", marker: "work.descriptionHash ?? \"\""),
-    .init(web: "LineagePanel.svelte:937", swift: "Views/LineageDetailsView.swift", marker: "tooltip(\"描画ハッシュ全体をコピー\", serverKey: \"historyHashCopyTitle\")"),
-    .init(web: "LineagePanel.svelte:946", swift: "Views/LineageDetailsView.swift", marker: "tooltip(\"描画ハッシュ全体をコピー\", serverKey: \"historyHashCopyTitle\")"),
-    .init(web: "LineagePanel.svelte:996", swift: "Views/AuxiliaryView.swift", marker: "serverKey: \"okugakiDelete\""),
+    .init(web: "LineagePanel.svelte:710", swift: "Views/LineageView.swift", marker: "tip(\"全体図を閉じる\")"),
+    .init(web: "LineagePanel.svelte:792", swift: "Views/LineageView.swift", marker: "tip(\"チェックした作品をゴミ箱へ移動\")"),
+    .init(web: "LineagePanel.svelte:798", swift: "Views/LineageView.swift", marker: "serverKey: \"okugakiTooltip\""),
+    .init(web: "LineagePanel.svelte:858", swift: "Views/LibraryPresentation.swift", marker: "work.starred ? \"starOn\" : \"starOff\""),
+    .init(web: "LineagePanel.svelte:870", swift: "Views/LibraryPresentation.swift", marker: "marked ? \"forRevisionOn\" : \"forRevisionOff\""),
+    .init(web: "LineagePanel.svelte:879", swift: "Views/LineageView.swift", marker: "serverKey: \"descriptionLockedReason\""),
+    .init(web: "LineagePanel.svelte:904", swift: "Views/LineageView.swift", marker: "tooltipValue(modelTitle)"),
+    .init(web: "LineagePanel.svelte:912", swift: "Views/LineageView.swift", marker: "work.descriptionHash ?? \"\""),
+    .init(web: "LineagePanel.svelte:953", swift: "Views/LineageDetailsView.swift", marker: "tooltip(\"描画ハッシュ全体をコピー\", serverKey: \"historyHashCopyTitle\")"),
+    .init(web: "LineagePanel.svelte:962", swift: "Views/LineageDetailsView.swift", marker: "tooltip(\"描画ハッシュ全体をコピー\", serverKey: \"historyHashCopyTitle\")"),
+    .init(web: "LineagePanel.svelte:1012", swift: "Views/AuxiliaryView.swift", marker: "serverKey: \"okugakiDelete\""),
     .init(web: "OutputTabsContent.svelte:100", swift: "Views/CreationWorkInfoView.swift", marker: "serverKey: \"promptDigestHint\""),
     .init(web: "OutputTabsContent.svelte:120", swift: "Views/CreationWorkInfoView.swift", marker: "serverKey: \"promptCopy\""),
     .init(web: "OutputTabsContent.svelte:177", swift: "Views/CreationWorkInfoView.swift", marker: "serverKey: \"promptCopied\""),

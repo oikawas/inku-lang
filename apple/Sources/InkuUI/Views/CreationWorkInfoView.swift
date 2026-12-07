@@ -113,15 +113,22 @@ struct CreationWorkInfoView: View {
         .task(id: work?.id) {
             copied = nil; copyToken = UUID()
             svgWeight = work.map { SavedSVGWeight($0.svg) }
-            scoreText = work.map { prettyScore($0.score) } ?? ""
-            scoreDisplay = ScoreDisplay(text: scoreText)
-            ensureScoreHighlight()
+            showScore(information: nil)
             colorMapParsed = nil
             pluginOffersJA = []; pluginOffersEN = []
             await load()
+            // The wrapper's ui_lang, tokens and derivation come with the saved information.
+            if !Task.isCancelled { showScore(information: information) }
             compositionSnapshot = nil
             if let work { compositionSnapshot = try? await model.compositionRecord(work: work) }
         }
+    }
+
+    /// Web `scoreJsonPayload`: the work's facts, then the score (2026-12-07).
+    private func showScore(information: SavedGenerationInformation?) {
+        scoreText = work.map { ScoreJSONPayload.text($0, facts: ScoreJSONPayload.facts(information)) } ?? ""
+        scoreDisplay = ScoreDisplay(text: scoreText)
+        ensureScoreHighlight()
     }
 
     private func ensureScoreHighlight() {
@@ -234,7 +241,9 @@ struct CreationWorkInfoView: View {
                     row("Score version", ScoreVersionDisplay.text(scoreJSON: work.score,
                         notRecorded: copy("historyVersionNotRecorded", "記録なし")), hint: "provenanceHintScoreVersion")
                     row("Render engine version", work.renderEngineVersion, hint: "provenanceHintRenderEngine")
-                    row("Build", provenance?.build, hint: "provenanceHintBuild")
+                    // The work's own device and build (2026-12-07), not the saved provenance: a replay child's
+                    // provenance is its parent's.
+                    row("Build", RenderBuild.text(platform: work.renderPlatform, build: work.renderBuildNumber), hint: "provenanceHintBuild")
                 }
                 group(copy("provenanceSectionOrigin", "由来")) {
                     row(copy("provenanceLabelGeneration", "世代"), information?.generation.map(String.init), hint: "provenanceHintGeneration")
@@ -525,10 +534,6 @@ struct CreationWorkInfoView: View {
         let hex = code.hasPrefix("#") ? String(code.dropFirst()) : code
         guard hex.count == 6, let value = UInt32(hex, radix: 16) else { return .clear }
         return Color(red: Double((value >> 16) & 255) / 255, green: Double((value >> 8) & 255) / 255, blue: Double(value & 255) / 255)
-    }
-    private func prettyScore(_ raw: String) -> String {
-        guard let data = raw.data(using: .utf8), let json = try? ExactJSON(data: data) else { return raw }
-        return json.prettyText
     }
     private func load() async {
         guard let work else { loading = false; return }

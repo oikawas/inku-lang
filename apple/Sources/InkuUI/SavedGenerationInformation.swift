@@ -123,6 +123,17 @@ struct SavedGenerationInformation: Sendable {
         guard values.count == metrics.filter({ $0.sent }).count else { return nil }
         return values.reduce(UInt64(0)) { $0 &+ $1 }.formatted()
     }
+
+    /// `tokenTotal` as a number, for the Score (JSON) tab's `tokens_in` and `tokens_out`.
+    func tokenTotalValue(input: Bool) -> UInt64? {
+        if let providerUsage {
+            guard let totals = try? ProviderUsageRecord.totals(providerUsage) else { return nil }
+            return input ? totals.input : totals.output
+        }
+        let values = metrics.compactMap { input ? $0.usage?.inputTokens : $0.usage?.outputTokens }
+        guard !values.isEmpty, values.count == metrics.filter({ $0.sent }).count else { return nil }
+        return values.reduce(UInt64(0)) { $0 &+ $1 }
+    }
 }
 
 extension SavedGenerationInformation {

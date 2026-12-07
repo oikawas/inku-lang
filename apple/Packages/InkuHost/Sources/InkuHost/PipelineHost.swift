@@ -586,6 +586,8 @@ public actor PipelineHost {
         work.id = id; work.at = now; work.svg = svg; work.lineageNodeID = nodeID
         work.elapsedMS = max(0, Int64(Date().timeIntervalSince(began) * 1000))
         work.starred = false; work.trashed = false; work.historyVisibility = "normal"
+        // This device and build drew the child; the parent's are not carried (the saved provenance stays the parent's).
+        work.recordRenderHost()
         let options = request["request"]["options"]
         work.renderSeed = options["render_seed"].number ?? options["render_seed"].string
         work.compositionSeed = options["composition_seed"].number ?? options["composition_seed"].string
@@ -736,6 +738,8 @@ public actor PipelineHost {
         work.id = id; work.at = now; work.svg = try rendered.requiredString("svg"); work.score = score.text
         work.elapsedMS = max(0, Int64(Date().timeIntervalSince(began) * 1000)); work.lineageNodeID = nodeID
         work.starred = false; work.trashed = false; work.historyVisibility = request.historyVisibility
+        // This device and build drew the child, not the parent's.
+        work.recordRenderHost()
         work.renderSeed = options["render_seed"].string ?? options["render_seed"].number
         work.compositionSeed = score["composition_seed"].string ?? score["composition_seed"].number ?? compiler["composition_seed"].string
         work.renderWild = options["wild"].bool
@@ -1617,6 +1621,8 @@ private actor ExecutionDriver {
             visibility: state.historyVisibility ?? "normal", lineageNodeID: nodeID)
         let catalogs = try PipelineDefaults.call(.object(["action": .string("color_catalogs")]))
         SavedRowFacts.setCatalogLabels(&work, catalogs: catalogs["catalogs"].array ?? [])
+        // Not in host_options: the saved context (and its digest) does not hold the device or build.
+        work.recordRenderHost()
         guard let renderHash = work.renderHash, let descriptionHash = work.descriptionHash else { throw HostError("saved_row_facts_invalid") }
         var edge: LineageEdge?
         var rootNodeID = nodeID

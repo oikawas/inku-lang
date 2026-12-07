@@ -2,6 +2,7 @@ import XCTest
 import Foundation
 import InkuCore
 import InkuPersistence
+import SQLite3
 @testable import InkuHost
 
 final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
@@ -643,6 +644,36 @@ final class HostBoundaryTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(edge?.parentNodeID, original.lineageNodeID)
         let rows = try await db.list()
         XCTAssertEqual(rows.count, 2)
+    }
+
+    // Failure: a replay child keeps its parent's device and build (the copied row) instead of this drawing's
+    // (2026-12-07). The saved provenance is left as the parent's; only the columns are the child's.
+    func testDrawnWorkAndReplayChildRecordThisDeviceAndBuild() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-host-platform-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("works.sqlite")
+        let db = try InkuDatabase(url: url)
+        let host = PipelineHost(database: db, transport: ImmediateProvider(), credentials: EmptyCredentials())
+        let generated = try await host.generate(fixture(.directDDL("place one red circle at center.")))
+        let id = try XCTUnwrap(generated.savedWorkID)
+        let drawn = try await host.restoreSavedWork(workID: id)
+        XCTAssertEqual(drawn.renderPlatform, RenderPlatform.current)
+        XCTAssertEqual(drawn.renderBuildNumber, RenderPlatform.currentBuildNumber)
+        // The parent as another device drew it, so a copied value would show.
+        var handle: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(url.path, &handle), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(handle, "UPDATE history SET render_platform = 'android', render_build_number = '148584' WHERE id = '\(id)'", nil, nil, nil), SQLITE_OK)
+        sqlite3_close(handle)
+        let parent = try await host.restoreSavedWork(workID: id)
+        XCTAssertEqual(parent.renderPlatform, "android")
+        let replayed = try await host.replay(workID: id)
+        XCTAssertEqual(replayed.renderPlatform, RenderPlatform.current)
+        XCTAssertEqual(replayed.renderBuildNumber, RenderPlatform.currentBuildNumber)
+        let stored = try await host.restoreSavedWork(workID: replayed.id)
+        XCTAssertEqual(stored.renderPlatform, RenderPlatform.current)
+        XCTAssertEqual(stored.renderBuildNumber, RenderPlatform.currentBuildNumber)
+        let unchanged = try await host.restoreSavedWork(workID: id)
+        XCTAssertEqual(unchanged, parent)
     }
 
     func testUnmarkedRestoredRequestCanSend() async throws {

@@ -208,6 +208,11 @@ extension InkuDatabase {
 }
 
 extension InkuDatabase {
+    /// History fields a pack leaves out rather than writing null (optional common fields added after the format).
+    static let omittedWhenAbsent: Set<String> = Set(["title", "kotei_requested"]).union(renderHostColumns)
+    /// The device and the build that drew a work (Swift v19, 2026-12-07).
+    static let renderHostColumns: Set<String> = ["render_platform", "render_build_number"]
+
     public func exportWorkPack(ids: [String], to destination: URL, host: String, appVersion: String, build: Int) throws {
         try queue.read { db in
             var works: [String] = [], nodes: [String] = [], edges: [String] = [], annotations: [String] = [], colophons: [String] = []
@@ -274,12 +279,16 @@ extension InkuDatabase {
                     let value: DatabaseValue = row[column]
                     switch value.storage {
                     case .null:
-                        // Server omits an absent title and process-words record from the pack (optional common
-                        // fields added after the format), not a null: a pack of works without them keeps its bytes.
-                        if column != "title" && column != "kotei_requested" { object[column] = NSNull() }
+                        // Server omits an absent title, process-words record, device and build from the pack
+                        // (optional common fields added after the format), not a null: a pack of works without them
+                        // keeps its bytes.
+                        if !Self.omittedWhenAbsent.contains(column) { object[column] = NSNull() }
                     case .int64(let n): object[column] = n
                     case .double(let n): object[column] = n
-                    case .string(let s): object[column] = s
+                    case .string(let s):
+                        // The device and build are never written as an empty string (left out as when absent).
+                        if s.isEmpty && Self.renderHostColumns.contains(column) { continue }
+                        object[column] = s
                     case .blob: throw WorkPackError.invalid("unexpected binary field")
                     }
                 }

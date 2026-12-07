@@ -215,12 +215,12 @@
       }
     },
     "swift": {
-      "source": "persistence/reference/swift-schema-v18.json",
+      "source": "persistence/reference/swift-schema-v19.json",
       "schema_sql": "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql",
-      "schema_migration_sql": ["apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v2.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v3.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v4.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v5.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v6.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v7.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v8.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v9-prepare.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v9.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v10.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v11.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v12.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v13.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v14.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v15.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v16.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v17.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v18.sql"],
+      "schema_migration_sql": ["apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v2.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v3.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v4.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v5.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v6.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v7.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v8.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v9-prepare.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v9.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v10.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v11.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v12.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v13.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v14.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v15.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v16.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v17.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v18.sql", "apple/Packages/InkuPersistence/Sources/InkuPersistence/Resources/migration-v19.sql"],
       "adapter_source": "apple/Packages/InkuPersistence/Sources/InkuPersistence/InkuDatabase.swift",
       "records_source": "apple/Packages/InkuPersistence/Sources/InkuPersistence/Records.swift",
-      "schema_version": 18,
+      "schema_version": 19,
       "records": {
         "history": {
           "model": "SavedWork",
@@ -246,7 +246,8 @@
             "draw_route": {"column": "draw_route"}, "sketch_requested": {"column": "sketch_requested", "adapter_encoding": "text_boolean_1_0"},
             "composition_requested": {"column": "composition_requested", "adapter_encoding": "text_boolean_1_0"}, "catalog_mode": {"column": "catalog_mode"},
             "kotei_requested": {"column": "kotei_requested", "adapter_encoding": "text_boolean_1_0"},
-            "lineage_node_id": {"column": "lineage_node_id"}, "title": {"column": "title"}
+            "lineage_node_id": {"column": "lineage_node_id"}, "title": {"column": "title"},
+            "render_platform": {"column": "render_platform"}, "render_build_number": {"column": "render_build_number"}
           }
         },
         "lineage_nodes": {"model": "LineageNode", "table": "lineage_nodes", "fields": {"id": {"column": "id"}, "history_id": {"column": "history_id"}, "state": {"column": "state"}, "description_hash": {"column": "description_hash"}, "render_hash": {"column": "render_hash"}, "at": {"column": "at"}, "deleted_at": {"column": "deleted_at"}, "root_node_id": {"column": "root_node_id"}}},

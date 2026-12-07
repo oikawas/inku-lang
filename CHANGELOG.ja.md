@@ -8,6 +8,11 @@
 
 ## 未リリース
 
+- macOS・iPhone：作品に描いた端末と build 番号を残すようにしました（段 3。Server・Web・CLI は v2.15.521、Android は同じ版の段 2）。DB v19 が `history` に null 可の列 `render_platform`・`render_build_number` を足します。描いた作品は端末の名（Mac は `apple-macos`、iPhone・iPad は `apple-ios`）と、その時のアプリの build（`CFBundleVersion`、文字列）を書きます。推敲・描き直し・replay・色替え・紙合わせ・地・タッチなど親の行を写して作る子も、保存の時に今の端末と build で書き直すので親の値を継ぎません。保存済みの文脈（bytes・digest）には入れません。
+  - 既存の作品：v19 の移行の中で 1 回だけ、この DB で描いた作品のうち保存済みの文脈に描いた時の build（`performance.host.presentation.provenance.build`）がある物に、その build とこの端末の名を入れます。replay・catalog_change・color_arrangement_change・ground_change・tool_change・canvas_fit の子は、文脈の build が親の物なので空のままです。文脈の無い作品と取り込んだ作品も空のままです。バックアップからの復元の中の移行も同じに埋めます。
+  - 生成情報：「Score (JSON)」タブを Web と同じ「作品の欄＋`score`」の包みにし、`render_platform`・`render_build_number` を入れました（値の無い欄は出しません）。詳細タブと系譜の詳細の Build は、保存済みの文脈の build でなく作品の値を「608 (apple-macos)」の形で出します（build が無ければ端末の名だけ、どちらも無ければ「記録なし」）。
+  - 作品パック：書き出しは値のある時だけ 2 欄を書きます（null も空文字も書かないので、値の無い作品のパックは変わりません）。取り込みはパックの値をそのまま残し、取り込んだ端末の値で埋めません。約束（`persistence/contract.json`）の swift は版 19・`swift-schema-v19.json` と 2 列の対応を持ちます。新しい build が開いた DB を古い build は開けません。
+
 - iPhone・iPad：ライブラリの下の欄のカメラのボタンと、iPad の画像の欄の「撮影」のボタンを Web と同じカメラのアイコンにしました（塗りの無い線のカメラ）。iPhone の下のタブなど iOS の標準の部品は SF Symbols のままです。
 
 - Android：ライブラリのカメラのボタンを、文字の「◎」から、デザイナーが携帯の端末用に作ったカメラのアイコン `btn-camera`（2026-12-07-extra-v5）にしました。アイコンだけのボタンのままで、読み上げの名は「カメラ」です。下のナビの 4 つの印も、手描きから同じ大きさ・同じ色の Inku のアイコンにしました。カメラは `btn-camera`、制作は `tab-describe`、作品は `lib-thumbs`、設定は `rail-settings` です（このナビは定義だけで、今はどの画面にも置かれていません）。読み上げの名は今までどおりで、手描きの印とその線の太さ `navigationMarkStroke` は消しました。Android がアイコンを読む Web の表（`inkuIconShapes.ts`）の末尾に `btn-camera` を足しました（16 の格子で 89 種）。Web の画面には出ません。

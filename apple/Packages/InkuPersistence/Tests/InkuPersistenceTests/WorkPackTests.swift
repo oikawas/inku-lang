@@ -110,6 +110,9 @@ final class WorkPackTests: XCTestCase {
         let raw = try DatabaseQueue(path: url.path)
         try await raw.write { db in
             try db.execute(sql: """
+                DELETE FROM schema_migrations WHERE identifier = 'swift-v19-render-platform-build';
+                ALTER TABLE history DROP COLUMN render_build_number;
+                ALTER TABLE history DROP COLUMN render_platform;
                 DELETE FROM schema_migrations WHERE identifier = 'swift-v18-kotei-requested';
                 ALTER TABLE history DROP COLUMN kotei_requested;
                 DELETE FROM schema_migrations WHERE identifier = 'swift-v17-work-title';

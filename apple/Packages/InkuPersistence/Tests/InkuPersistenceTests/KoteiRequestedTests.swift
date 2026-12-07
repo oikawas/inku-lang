@@ -36,7 +36,7 @@ final class KoteiRequestedTests: XCTestCase {
              try Int.fetchOne(db, sql: "SELECT count(*) FROM history WHERE kotei_requested IS NULL"),
              try String.fetchAll(db, sql: "SELECT identifier FROM schema_migrations WHERE identifier = 'swift-v18-kotei-requested'"))
         }
-        XCTAssertEqual(after.0, 18)
+        XCTAssertEqual(after.0, InkuDatabase.currentSchemaVersion)
         XCTAssertEqual(after.1, 1)
         XCTAssertEqual(after.2, 1, "no backfill: an existing work stays unrecorded")
         XCTAssertEqual(after.3.count, 1)

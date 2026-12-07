@@ -34,7 +34,7 @@ public actor InkuDatabase {
         let version = try queue.read { try Int.fetchOne($0, sql: "PRAGMA data_version") ?? 0 }
         return (libraryWriteGeneration, version)
     }
-    public static let currentSchemaVersion = 18
+    public static let currentSchemaVersion = 19
     private static let vacuumMarker = "swift-v9-vacuum-complete"
     public nonisolated let url: URL
     private let migrationLimit: Int
@@ -129,10 +129,10 @@ public actor InkuDatabase {
         let id = UUID().uuidString
         func backup(version: Int) -> URL { directory.appendingPathComponent(".inku-before-migration-v\(version)-\(id).sqlite") }
         func report(_ version: Int) -> URL { directory.appendingPathComponent(".inku-migration-report-\(id)-v\(version).json") }
-        func removeReports() { for version in [10, 13, 14, 15] { try? FileManager.default.removeItem(at: report(version)) } }
+        func removeReports() { for version in [10, 13, 14, 15, 19] { try? FileManager.default.removeItem(at: report(version)) } }
         func removeOlder(keepingBackup: URL? = nil) throws {
             let backupPattern = try NSRegularExpression(pattern: #"^\.inku-before-migration-v[0-9]+-([0-9A-Fa-f-]{36})\.sqlite$"#)
-            let reportPattern = try NSRegularExpression(pattern: #"^\.inku-migration-report-([0-9A-Fa-f-]{36})-v(10|13|14|15)\.json$"#)
+            let reportPattern = try NSRegularExpression(pattern: #"^\.inku-migration-report-([0-9A-Fa-f-]{36})-v(10|13|14|15|19)\.json$"#)
             for file in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]) {
                 let name = file.lastPathComponent
                 let range = NSRange(name.startIndex..., in: name)
@@ -205,6 +205,16 @@ public actor InkuDatabase {
         if migrationLimit >= 18, try Int.fetchOne(db, sql: "PRAGMA user_version") == 17 {
             try Self.validateSchema(db)
             try db.execute(sql: Self.resourceSQL("migration-v18"))
+        }
+        if migrationLimit >= 19, try Int.fetchOne(db, sql: "PRAGMA user_version") == 18 {
+            try Self.validateSchema(db)
+            try db.execute(sql: Self.resourceSQL("migration-v19"))
+            // Once, inside the step (as v15): a later import that brings no device is never filled in.
+            let report = try RenderPlatformBackfill.migrate(db, platform: RenderPlatform.current)
+            let url = artifacts.report(19)
+            let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            try encoder.encode(report).write(to: url, options: .atomic)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         }
     }
 
@@ -1523,7 +1533,9 @@ public actor InkuDatabase {
         if version == 16 { return sixteenth }
         let seventeenth = sixteenth + "\n" + (try resourceSQL("migration-v17"))
         if version == 17 { return seventeenth }
-        return seventeenth + "\n" + (try resourceSQL("migration-v18"))
+        let eighteenth = seventeenth + "\n" + (try resourceSQL("migration-v18"))
+        if version == 18 { return eighteenth }
+        return eighteenth + "\n" + (try resourceSQL("migration-v19"))
     }
 
     private struct SchemaObject: Equatable {
@@ -1563,6 +1575,7 @@ public actor InkuDatabase {
         if version >= 16 { identifiers.append("swift-v16-execution-checked-revision") }
         if version >= 17 { identifiers.append("swift-v17-work-title") }
         if version >= 18 { identifiers.append("swift-v18-kotei-requested") }
+        if version >= 19 { identifiers.append("swift-v19-render-platform-build") }
         guard try schemaObjects(in: db) == expectedObjects else { throw PersistenceError.unknownSchema }
         let actualIdentifiers = try String.fetchAll(db, sql: "SELECT identifier FROM schema_migrations ORDER BY identifier")
         let completedIdentifiers = (identifiers + [vacuumMarker]).sorted()

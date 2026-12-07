@@ -1,3 +1,15 @@
+## 2026-12-07 描いた端末と build 番号・DB v19（段 3）
+
+Server の段 1（v2.15.521 / Build 1597）・Android の段 2 に揃え、作品に描いた端末と build 番号を残す。正本の決まりは internal の Server の計画（draw-platform-build-20261207）。
+
+- DB v19（`migration-v19.sql`）は null 可の TEXT 列 `history.render_platform`・`history.render_build_number` を足す。identifier は `swift-v19-render-platform-build`。新しい build が開いた DB を古い build は開けない。契約の `hosts.swift` は版 19・`swift-schema-v19.json`・2 列の対応を持つ。
+- 値：端末の名は `RenderPlatform.current`（macOS は `apple-macos`、iPhone・iPad は `apple-ios`。作品パックの header の `producer.host` と同じ綴り）、build は今のアプリの `CFBundleVersion`（文字列。無ければ NULL、空文字は書かない）。対で読む。
+- 書く所：描く道（`SavedRowFacts` で作った行）、replay 系の道（`previewSavedScoreReplay`。replay・色替え・紙合わせ・地・タッチ・catalog_change）と `generateRetained` の 3 か所で `SavedWork.recordRenderHost()` を呼ぶ。後の 2 つは親の行を写して子を作るので、書かないと子が親の値を継ぐ。`host_options` には入れず、保存済みの文脈の bytes・digest は変わらない（replay の子の文脈の provenance は親のまま）。
+- 埋め戻し（`RenderPlatformBackfill`、v19 の段の中で 1 回だけ、報告は `-v19.json`）：この DB の `effect_acknowledgements` の文脈に `performance.host.presentation.provenance.build` がある作品に、その build とこの端末の名を書く。`lineage_edges.derivation_kind` が replay・catalog_change・color_arrangement_change・ground_change・tool_change・canvas_fit の子は、文脈の build が親の物なので空のまま。文脈の無い作品・取り込んだ作品・文脈どうしで build が食い違う作品も空のまま。バックアップの復元の中の移行も同じに扱う（作者の答え：バックアップは同じ端末へ戻す物）。
+- 生成情報：「Score (JSON)」タブを Web の `scoreJsonPayload` と同じ包みにした（`ScoreJSONPayload`）。Swift に値のある欄を Web と同じ名・同じ順で出し、最後に `score`。値の無い欄は出さない（`render_hash_short` は Swift に無い）。`ui_lang`・`tokens_in/out`・`derivation_kind/metadata` は保存済みの情報を読んだ後に入る。詳細タブ（`CreationWorkInfoView`）と系譜の詳細（`LineageDetailsView`）の Build は作品の列から `RenderBuild.text`（Web の `buildWithPlatform`）で「608 (apple-macos)」と出す。ヒント文 `provenanceHintBuild` は Web の文に揃えた（`ui-reference.json` はこの鍵だけ）。
+- 作品パック：書き出しは値のある時だけ 2 欄を書く（`WorkPackDatabase.omittedWhenAbsent`、空文字も書かない）。取り込みはパックの値をそのまま入れ、取り込んだ端末の値で埋めない。
+- 確かめ：`RenderPlatformBuildTests`（v18 から v19 と埋め戻しの件数、replay 系の子が空、パックの往復と省き）、`HostBoundaryTests.testDrawnWorkAndReplayChildRecordThisDeviceAndBuild`（描いた作品と replay の子が親の値を継がない）、`ScoreJSONPayloadTests`（包みの並びと Build の表示）。
+
 ## 2026-12-07 アイコン 段 6：カメラ
 
 Web の表の `btn-camera` を、Inku が自分で描くカメラのボタンに当てた。
@@ -1617,7 +1629,7 @@ provider requestの開始前にpending claimを保存し、旧responseが取消�
 
 ### 保存、読出し、保存Scoreの再演奏
 
-保存の意味は[共通保存契約](../persistence/README.ja.md)、[contract.json](../persistence/contract.json)、[論理projection v2](../persistence/reference/logical-projection-v2.sql)に従う。Swiftの物理schemaは独立しており、現行は v18 である。[bundled SQL の v1 土台](Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql)と順次 migration、[schema export](../persistence/reference/swift-schema-v18.json)、[record mapping](Packages/InkuPersistence/Sources/InkuPersistence/Records.swift)を参照する。物理schemaの版をportable契約や他hostのschema版と同一視しない。
+保存の意味は[共通保存契約](../persistence/README.ja.md)、[contract.json](../persistence/contract.json)、[論理projection v2](../persistence/reference/logical-projection-v2.sql)に従う。Swiftの物理schemaは独立しており、現行は v19 である。[bundled SQL の v1 土台](Packages/InkuPersistence/Sources/InkuPersistence/Resources/schema-v1.sql)と順次 migration、[schema export](../persistence/reference/swift-schema-v19.json)、[record mapping](Packages/InkuPersistence/Sources/InkuPersistence/Records.swift)を参照する。物理schemaの版をportable契約や他hostのschema版と同一視しない。
 
 保存・表示・編集・再演奏の指示書本文は`ddl`だけとする。optionalな`ddl_source_origin`は旧本文を採用した由来であり、第二の本文やauthorityではない。NULLと空文字、未知のstate／fallbackやJSON項目、元の改行と空白を保持する。`source_text`がNULLの作品は表示時に`input`へfallbackできるが、保存値を変更しない。seedは十進TEXT、`at`はUnix epoch millisecondsで保持する。
 

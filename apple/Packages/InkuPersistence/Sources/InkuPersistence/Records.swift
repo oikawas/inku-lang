@@ -55,6 +55,11 @@ public struct SavedWork: Codable, Sendable, Equatable {
     public var lineageNodeID: String?
     /// The author's or the automatic work title (core `work_title` rule); NULL means no title.
     public var title: String?
+    /// The device that drew the work (`RenderPlatform`: `apple-macos`, `apple-ios`, or a pack's `server`, `android`)
+    /// and that app's build number as text (CFBundleVersion here), read as a pair (Swift v19, 2026-12-07). Written
+    /// for each drawn work and each child, never taken from a parent; a pack's values are kept as they are.
+    public var renderPlatform: String?
+    public var renderBuildNumber: String?
 
     /// The fallback is presentation-only and never changes the stored NULL.
     public var effectiveSourceText: String { sourceText ?? input }
@@ -119,6 +124,7 @@ public struct SavedWork: Codable, Sendable, Equatable {
         case sketchText = "sketch_text", sketchGrain = "sketch_grain", sketchState = "sketch_state"
         case renderLimits = "render_limits", renderHash = "render_hash", descriptionHash = "description_hash"
         case historyVisibility = "history_visibility", lineageNodeID = "lineage_node_id", title
+        case renderPlatform = "render_platform", renderBuildNumber = "render_build_number"
     }
 }
 

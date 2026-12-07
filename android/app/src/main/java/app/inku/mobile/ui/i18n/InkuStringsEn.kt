@@ -1024,4 +1024,9 @@ object InkuStringsEn : InkuStrings {
     override val workConditionCatalogAutoFailed = "auto failed, default"
     override val workConditionCatalogAutoFailedDescription = "automatic selection from the description failed, so the default was used"
     override val workConditionCatalogAutoFailedImage = "automatic selection from the image failed, so the default was used"
+    override val workConditionStage1Short = "Interpretation"
+    override val workConditionStage2Short = "Performance"
+    override val workConditionCatalogRetired = "retired"
+    override val workConditionCatalogNoRecord = "no record of its colors"
+    override fun workConditionCatalogNote(name: String, notes: List<String>) = "$name (${notes.joinToString(", ")})"
 }

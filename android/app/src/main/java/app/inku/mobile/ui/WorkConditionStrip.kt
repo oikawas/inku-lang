@@ -19,6 +19,7 @@ import app.inku.mobile.data.model.CanvasAspects
 import app.inku.mobile.data.model.ColorCatalogs
 import app.inku.mobile.ui.i18n.InkuStrings
 import app.inku.mobile.ui.i18n.LocalStrings
+import app.inku.mobile.ui.i18n.LocalUiLanguage
 import app.inku.mobile.ui.theme.Dimens
 import org.json.JSONObject
 
@@ -29,7 +30,8 @@ import org.json.JSONObject
  * stroke limit, in the order of Web's `INPUT_PANEL_ORDER`, then size and
  * creation. A picture shows no route, sketch or composition. The values are
  * the core's `options_of_work`, read from the work's columns the way the
- * iPhone's `DrawOptionsCore.recorded` reads them.
+ * iPhone's `DrawOptionsCore.recorded` reads them, and written as Web writes
+ * them (`workConditionRows`).
  */
 
 /** Web `INPUT_PANEL_ORDER`. */
@@ -88,18 +90,27 @@ internal fun catalogFallbackNote(options: JSONObject?, image: Boolean, strings: 
 
 internal data class WorkConditionRow(val key: String, val label: String, val text: String)
 
-/** Web `drawOptionRows` with `INPUT_PANEL_ORDER`: one label and value per recorded choice. */
+/**
+ * Web `CanvasPanel`'s strip, item by item over `drawOptionRows` with
+ * `INPUT_PANEL_ORDER`: the canvas by its name, the model by its short name
+ * (two lines, Interpretation and Performance, when the two stages differ),
+ * the catalog as "name (mode)", the sketch as its state and "(On/Off)", and the
+ * rest as On, Off or the route's name. An unrecorded item reads N/A.
+ */
 internal fun workConditionRows(
     options: JSONObject?,
     image: Boolean,
     strings: InkuStrings,
+    isJapanese: Boolean = true,
+    sketchState: String? = null,
     catalogName: (String) -> String = { it },
     canvasName: (String) -> String = { it },
     modelName: (String) -> String = { it },
 ): List<WorkConditionRow> {
     val unavailable = strings.workConditionUnavailable
     fun text(value: Any?): String? = (value as? String)?.takeIf { it.isNotEmpty() }
-    fun model(ref: Any?): String = text(ref)?.let(modelName) ?: unavailable
+    // Web `statusStage1ModelOnly`: the short name, or "-" for a stage the work did not record.
+    fun model(ref: Any?): String = text(ref)?.let(modelName) ?: "-"
     return WORK_CONDITION_ORDER.filter { !image || it !in TEXT_ONLY_CONDITIONS }.map { key ->
         val label = when (key) {
             "canvas_aspect" -> strings.workConditionCanvas
@@ -111,6 +122,14 @@ internal fun workConditionRows(
             else -> strings.workConditionWild
         }
         val raw = options?.opt(key)?.takeIf { it != JSONObject.NULL }
+        val plain = when (text(raw)) {
+            "on" -> strings.workConditionOn
+            "off" -> strings.workConditionOff
+            "read_and_draw" -> strings.workConditionRead
+            "stages" -> strings.workConditionStages
+            null -> unavailable
+            else -> text(raw)!!
+        }
         val value = when {
             key == "canvas_aspect" -> text(raw)?.let(canvasName) ?: unavailable
             key == "catalog" && raw is JSONObject -> {
@@ -122,23 +141,41 @@ internal fun workConditionRows(
                 }
                 "$name ($mode)"
             }
-            key == "models" && raw is JSONObject -> when {
+            key == "models" && raw is JSONObject &&
+                (text(raw.opt("vision")) != null || text(raw.opt("stage1")) != null || text(raw.opt("stage2")) != null) -> when {
                 text(raw.opt("vision")) != null -> model(raw.opt("vision"))
-                model(raw.opt("stage1")) == model(raw.opt("stage2")) -> model(raw.opt("stage1"))
-                else -> "${model(raw.opt("stage1"))} / ${model(raw.opt("stage2"))}"
+                text(raw.opt("stage1")) == text(raw.opt("stage2")) -> model(raw.opt("stage1"))
+                else -> "${strings.workConditionStage1Short} ${model(raw.opt("stage1"))}\n${strings.workConditionStage2Short} ${model(raw.opt("stage2"))}"
             }
-            else -> when (text(raw)) {
-                "on" -> strings.workConditionOn
-                "off" -> strings.workConditionOff
-                "read_and_draw" -> strings.workConditionRead
-                "stages" -> strings.workConditionStages
-                null -> unavailable
-                else -> text(raw)!!
-            }
+            key == "models" -> unavailable
+            key == "sketch" && text(raw) != null ->
+                "${app.inku.mobile.pipeline.Sketches.stateShort(sketchState, isJapanese)} ($plain)"
+            else -> plain
         }
         WorkConditionRow(key, label, value)
     }
 }
+
+/**
+ * Web `statusCatalogName`: the catalog's current name for the id or its new id,
+ * else the name recorded with the work (marked retired), with a note when the
+ * work recorded no colors of its own.
+ */
+internal fun workConditionCatalogName(id: String, renderMetadataJson: String, strings: InkuStrings): String {
+    val snapshot = app.inku.mobile.data.model.workColorSnapshot(renderMetadataJson)
+    val current = ColorCatalogs.currentDisplayCatalog(id)
+    val name = current?.name ?: snapshot?.catalogName?.trim()?.takeIf { it.isNotEmpty() } ?: id
+    val notes = listOfNotNull(
+        strings.workConditionCatalogRetired.takeIf { current == null },
+        strings.workConditionCatalogNoRecord.takeIf { snapshot == null },
+    )
+    return if (notes.isEmpty()) name else strings.workConditionCatalogNote(name, notes)
+}
+
+/** Web `currentRenderedAt`: `toLocaleString` with numeric date and 2-digit time, ja-JP or en-US. */
+internal fun workConditionCreated(at: Long, isJapanese: Boolean): String =
+    java.text.SimpleDateFormat(if (isJapanese) "yyyy/M/d HH:mm" else "M/d/yyyy, hh:mm a", java.util.Locale.US)
+        .format(java.util.Date(at))
 
 /** Web `formatCanvasCapacity`: whole kilobytes, at least 1. */
 internal fun workConditionSize(svg: String): String {
@@ -155,20 +192,21 @@ internal fun WorkConditionStrip(
     modifier: Modifier = Modifier.fillMaxWidth(),
 ) {
     val strings = LocalStrings.current
+    val isJapanese = !LocalUiLanguage.current.isEnglish
     val image = savedWorkIsImage(savedContext)
     val options = remember(item.id, item.updatedAt, savedContext) { workConditionOptions(item, savedContext) }
-    val rows = remember(options, image, strings) {
+    val rows = remember(options, image, strings, isJapanese, item.sketchState, item.renderMetadataJson) {
         workConditionRows(
-            options, image, strings,
-            catalogName = { id -> ColorCatalogs.currentDisplayCatalog(id)?.name ?: id },
+            options, image, strings, isJapanese, item.sketchState,
+            catalogName = { id -> workConditionCatalogName(id, item.renderMetadataJson, strings) },
             canvasName = { id -> CanvasAspects.labelFor(id) },
             modelName = modelName,
         )
     }
     val size = remember(item.id, item.displaySvg.length) { workConditionSize(item.displaySvg) }
-    val created = remember(item.createdAt) {
-        java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale.ROOT).format(java.util.Date(item.createdAt))
-    }
+    val created = remember(item.createdAt, isJapanese) { workConditionCreated(item.createdAt, isJapanese) }
+    // Web shows a glyph in place of each label; Android has no copy of those
+    // glyphs, so the written label stays (I-730, 2026-12-07).
     FlowRow(
         modifier = modifier.semantics { contentDescription = strings.workConditionsLabel },
         horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
@@ -184,6 +222,7 @@ internal fun WorkConditionStrip(
 private fun WorkConditionField(label: String, value: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // The model's two stages are two lines, as on Web.
+        Text(value, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

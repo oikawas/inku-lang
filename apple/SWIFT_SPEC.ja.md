@@ -7,7 +7,7 @@ Web と同じく、色カタログの自動選択に失敗し既定にした作�
 - 印：`DrawOptionsCore.recorded` に省略できる `resolvedCatalogMode` を足し、core の `options_of_work` に `resolved_catalog_mode` として渡す。要求が `auto` で、保存文脈の `config.compiler.host.catalog_mode`（`DrawOptionsCore.resolvedCatalogMode(configuration:)`）が `auto_fallback_default` の作品だけ、core が `catalog.fallback` を付ける。
 - キャッシュの作り直し（レビューの H1）：帯（`metaStrip`）の `.task` は、保存文脈が届く前に `prepareRecordedOptions` で印の無い値をキャッシュに作る。そこで `AppModel` の作品を開く道（`savedAuthoringContext` の後）では、resolved mode を渡す `prepareRecordedOptions(_:isImage:resolvedCatalogMode:)` でキャッシュを上書きする。上書きした鍵は `recordedOptionsResolved` に覚え、復元と作品パックの取り込みでキャッシュと一緒に消す。
 - バッチの作品の帯：選んでいない作品なので上の道を通らない。帯の `.task` で、要求が `auto` の作品だけ保存文脈を 1 回読み（`resolveRecordedCatalog`）、印を付けて作り直す。
-- 文言：帯の色カタログは「inku Default (自動に失敗し、既定)」。生成情報（`CreationWorkInfoView`）の色カタログの行は、印がある時だけ「名 (自動に失敗し、既定) — 記述からの自動選択に失敗し、既定にした」（画像の作品は「画像からの…」）にする。印の無い作品は今までどおり名だけ。`ui-reference.json` は作り直さず、3 つの鍵（`colorCatalogAutoFailed`・`colorCatalogAutoFailedDescription`・`colorCatalogAutoFailedImage`）だけを日英に足した。
+- 文言：帯の色カタログは「inku Default (自動に失敗し、既定)」。生成情報（`CreationWorkInfoView`）の色カタログの行は、印がある時だけ、作者が選んだ見本の形で「inku Default — 記述からの自動選択に失敗し、既定にした」（画像の作品は「inku Default — 画像からの…」）にする。「(自動に失敗し、既定)」は帯にだけ出す。印の無い作品は今までどおり名だけ。`ui-reference.json` は作り直さず、3 つの鍵（`colorCatalogAutoFailed`・`colorCatalogAutoFailedDescription`・`colorCatalogAutoFailedImage`）だけを日英に足した。
 - 送りの直し（Sonnet の色カタログの段だけ `strict`）は core の `provider_wire` にあるので、macOS・iPhone は core を作り直して出すまで届かない。
 - 確かめ：`DrawOptionsTests.testAnAutomaticCatalogChoiceThatFellBackIsMarked`、`LibraryClickWeightTests.testResolvedCatalogModeReplacesTheStripsCachedOptions`。画面の確かめは作品パックで f50a44a7 を取り込んで見る。
 

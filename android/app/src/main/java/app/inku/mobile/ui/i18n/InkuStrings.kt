@@ -870,6 +870,13 @@ interface InkuStrings {
     /** Web `colorCatalogAutoFailedDescription` / `colorCatalogAutoFailedImage`: the record's note after the catalog. */
     val workConditionCatalogAutoFailedDescription: String
     val workConditionCatalogAutoFailedImage: String
+    /** Web `drawOptionsStage1Short` / `drawOptionsStage2Short`: the strip's two model lines. */
+    val workConditionStage1Short: String
+    val workConditionStage2Short: String
+    /** Web `colorCatalogRetired`, `colorCatalogNoRecord` and `colorCatalogNote`: the strip's catalog name. */
+    val workConditionCatalogRetired: String
+    val workConditionCatalogNoRecord: String
+    fun workConditionCatalogNote(name: String, notes: List<String>): String
 }
 
 /**

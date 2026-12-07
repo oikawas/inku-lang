@@ -47,7 +47,7 @@ test('T-41  and the catalog name it stood under is still there', () => {
 	// about this work, and it stays.
 	assert.match(INFO, /t\(\)\.provenanceHintCatalog\)/);
 	// A fallen-back automatic choice adds why after it (I-730, 2026-12-07).
-	assert.match(INFO, /<dd>\{optionText\('catalog'\)\}\{#if catalogFallback\} — \{catalogFallback\}\{\/if\}<\/dd>/);
+	assert.match(INFO, /<dd>\{catalogFallback \?\? optionText\('catalog'\)\}<\/dd>/);
 });
 
 // ------------------------------------------------------------------- T-42

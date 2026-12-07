@@ -60,6 +60,17 @@ class WorkConditionStripTest {
         assertEquals("inku Default (自動に失敗し、既定)", rows.first { it.key == "catalog" }.text)
         assertEquals("言葉で描く", rows.first { it.key == "route" }.text)
         assertEquals("anthropic:claude-sonnet-5-5", rows.first { it.key == "models" }.text)
+        assertEquals("構図・法則・配色", rows.first { it.key == "composition" }.label)
+        assertEquals("オフ", rows.first { it.key == "composition" }.text)
+        // Web: the sketch is its state, then (On/Off); a missing state is "Not recorded", not Off.
+        assertEquals("記録なし (オン)", rows.first { it.key == "sketch" }.text)
+        assertEquals("通した (オン)", workConditionRows(options, false, InkuStringsJa, true, "supplemented").first { it.key == "sketch" }.text)
+        assertEquals("No answer (On)", workConditionRows(options, false, InkuStringsEn, false, "fallback").first { it.key == "sketch" }.text)
+        // Two stages with different models are two lines, as on Web.
+        val split = JSONObject(options.toString()).put("models", JSONObject().put("stage1", "openai:a").put("stage2", "openai:b"))
+        assertEquals("解釈 openai:a\n描画 openai:b", workConditionRows(split, false, InkuStringsJa).first { it.key == "models" }.text)
+        val half = JSONObject(options.toString()).put("models", JSONObject().put("stage1", "openai:a").put("stage2", JSONObject.NULL))
+        assertEquals("解釈 openai:a\n描画 -", workConditionRows(half, false, InkuStringsJa).first { it.key == "models" }.text)
         assertEquals(
             "inku Default (auto failed, default)",
             workConditionRows(options, false, InkuStringsEn, catalogName = { "inku Default" }).first { it.key == "catalog" }.text,
@@ -71,6 +82,16 @@ class WorkConditionStripTest {
         assertEquals("画像を読むモデル", image.first { it.key == "models" }.label)
         assertTrue(workConditionRows(null, false, InkuStringsJa).all { it.text == "N/A" })
         assertEquals("1 KB", workConditionSize("<svg/>"))
+        assertEquals("2026/12/7 13:05", workConditionCreated(java.util.GregorianCalendar(2026, 11, 7, 13, 5).timeInMillis, true))
+        assertEquals("12/7/2026, 01:05 PM", workConditionCreated(java.util.GregorianCalendar(2026, 11, 7, 13, 5).timeInMillis, false))
+    }
+
+    @Test
+    fun theCatalogIsNamedAsWebsStripNamesIt() {
+        val colors = """{"render_color_map":{"red":"#ff0000"},"render_color_catalog_id":"default"}"""
+        assertEquals("inku Default", workConditionCatalogName("default", colors, InkuStringsJa))
+        assertEquals("inku Default（当時の色は記録がない）", workConditionCatalogName("default", "{}", InkuStringsJa))
+        assertEquals("gone (retired, no record of its colors)", workConditionCatalogName("gone", "{}", InkuStringsEn))
     }
 
     @Test
@@ -83,9 +104,13 @@ class WorkConditionStripTest {
         assertNull(catalogFallbackNote(JSONObject("""{"catalog":{"id":"default","mode":"auto"}}"""), false, InkuStringsJa))
         assertNull(catalogFallbackNote(JSONObject("""{"catalog":{"id":"default","mode":"fixed","fallback":true}}"""), false, InkuStringsJa))
         assertNull(catalogFallbackNote(null, false, InkuStringsJa))
-        val suffix = " (自動に失敗し、既定) — 記述からの自動選択に失敗し、既定にした"
-        val row = generationInfoSections(item(), null, suffix).flatMap { it.rows }.first { it.field == GenerationInfoField.ColorCatalog }
-        assertTrue(row.value, row.value.endsWith(suffix))
+        // The author's sample: the name, then why; no id in brackets and no "(auto failed, default)".
+        fun catalogRow(note: String?) = generationInfoSections(item(), null, note).flatMap { it.rows }
+            .first { it.field == GenerationInfoField.ColorCatalog }.value
+        assertEquals("inku Default — 記述からの自動選択に失敗し、既定にした", catalogRow("記述からの自動選択に失敗し、既定にした"))
+        assertEquals("inku Default — automatic selection from the image failed, so the default was used",
+            catalogRow("automatic selection from the image failed, so the default was used"))
+        assertEquals(generationInfoColorCatalogValue("{}", "default"), catalogRow(null))
     }
 
     @Test

@@ -486,12 +486,14 @@ struct CreationWorkInfoView: View {
                          : model.display.tooltip("内容をコピーします。", serverKey: "promptCopy"))
     }
 
-    /// The catalog's name; when the automatic choice fell back, Web's "name (auto failed, default) — why".
+    /// The catalog's name; when the automatic choice fell back, the author's sample form "name — why"
+    /// (Web `catalogFallbackRecord`). "(auto failed, default)" is the strip's alone.
     private func catalogText(_ work: SavedWork) -> String? {
         let name = ColorCatalogDisplay.name(id: work.renderColorCatalogID ?? work.catalogID, recorded: work.renderColorCatalogName)
         guard let note = catalogFallbackNote else { return name }
-        return (name ?? copy("drawOptionsUnavailable", "N/A")) + " (" + copy("colorCatalogAutoFailed", "自動に失敗し、既定") + ") — " + note
+        return Self.catalogFallbackRecord(name: name ?? copy("drawOptionsUnavailable", "N/A"), note: note)
     }
+    static func catalogFallbackRecord(name: String, note: String) -> String { name + " — " + note }
     private func copy(_ key: String, _ fallback: String) -> String {
         model.productReference?.localized(language: model.display.preferences.language)?.texts[key] ?? model.display.localized(fallback)
     }

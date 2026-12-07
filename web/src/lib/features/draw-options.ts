@@ -77,12 +77,25 @@ export function catalogModeText(catalog: NonNullable<RecordedDrawOptions['catalo
 }
 
 /** The record's note after the catalog when its automatic choice fell back:
- *  the description's or the image's (author, 2026-12-07). Null otherwise. */
+ *  the description's or the image's (author, 2026-12-07). Null otherwise.
+ *  The work information writes it as "name — note" (`catalogFallbackRecord`);
+ *  "(auto failed, default)" is the strip's alone. */
 export function catalogFallbackNote(options: RecordedDrawOptions | null | undefined, image: boolean,
 	labels: import('../i18n/types.ts').LangPack): string | null {
 	const catalog = options?.catalog;
 	if (!catalog || catalog.mode !== 'auto' || catalog.fallback !== true) return null;
 	return image ? labels.colorCatalogAutoFailedImage : labels.colorCatalogAutoFailedDescription;
+}
+
+/** The work information's color catalog row for a work whose automatic choice
+ *  fell back, in the author's sample form "inku Default — automatic selection
+ *  from the description failed, so the default was used" (2026-12-07, I-730).
+ *  Null when the work is not marked; the row is then the strip's text. */
+export function catalogFallbackRecord(options: RecordedDrawOptions | null | undefined, image: boolean,
+	labels: import('../i18n/types.ts').LangPack, catalogName: (id: string) => string): string | null {
+	const note = catalogFallbackNote(options, image, labels);
+	const id = options?.catalog?.id;
+	return note ? `${id ? catalogName(id) : labels.drawOptionsUnavailable} — ${note}` : null;
 }
 
 export function drawOptionRows<K extends typeof DRAW_OPTIONS[number] = typeof DRAW_OPTIONS[number]>(

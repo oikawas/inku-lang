@@ -126,6 +126,9 @@ import XCTest
         work.catalogMode = "fixed"
         XCTAssertFalse(DrawOptionsCore.catalogFellBack(try DrawOptionsCore.recorded(work, isImage: false, resolvedCatalogMode: mode)))
         XCTAssertNil(DrawOptionsCore.resolvedCatalogMode(configuration: Data("{}".utf8)))
+        // The work information's row is the author's sample: the name, then why, without the strip's mode.
+        XCTAssertEqual(CreationWorkInfoView.catalogFallbackRecord(name: "inku Default", note: "記述からの自動選択に失敗し、既定にした"),
+                       "inku Default — 記述からの自動選択に失敗し、既定にした")
     }
     /// P9 (2026-12-06): a work's process-words record is shown with the work, and opening it keeps the tab's default.
     func testRecordedProcessWordsAreShownAndOpeningKeepsTheDefault() throws {

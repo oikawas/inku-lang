@@ -25,7 +25,7 @@
 	import { offerName, offerReason, offerStage, type PluginOfferRecord } from './plugin-offers';
 	import { catalogReadingDetails, catalogReadingForWork, type CatalogReading } from './catalog-reading';
 	import { scoreVersionDisplay } from './score-version';
-	import { drawOptionRows, type RecordedDrawOptions } from '$lib/features/draw-options';
+	import { catalogFallbackRecord, drawOptionRows, type RecordedDrawOptions } from '$lib/features/draw-options';
 
 	export type GenerationInfoWork = {
 		draw_options?: RecordedDrawOptions | null;
@@ -214,6 +214,10 @@
 	const detailScoreVersion = $derived(scoreVersionDisplay(statusHistoryItem ? statusHistoryItem.score : result?.score, t().historyVersionNotRecorded));
 	const detailBuild = $derived(statusHistoryItem?.render_build_number ?? result?.render_build_number ?? '');
 	const detailImageRecord = $derived(statusHistoryItem?.image_ddl ?? result?.image_ddl ?? null);
+	// An automatic choice that fell back says why after the catalog's name, in
+	// place of the strip's mode (the author's sample, 2026-12-07, I-730).
+	const catalogFallback = $derived(catalogFallbackRecord(statusHistoryItem?.draw_options ?? result?.draw_options, !!detailImageRecord, t(),
+		() => statusCatalogName));
 	const detailImageProvenance = $derived(statusHistoryItem?.image_provenance ?? result?.image_provenance ?? '');
 	// Read and draw (SPEC 12.6.7): the reading, what its anchor check dropped,
 	// each answer the run read, and whether the drawing was seen.
@@ -575,7 +579,7 @@
 						{#if developerMode && statusTenkei}
 							<dt><span>{isJapanese ? '添景' : 'Staffage'}</span></dt><dd>{statusTenkei}</dd>
 						{/if}
-						{@render term(isJapanese ? '色カタログ' : 'Color catalog', t().provenanceHintCatalog)}<dd>{optionText('catalog')}</dd>
+						{@render term(isJapanese ? '色カタログ' : 'Color catalog', t().provenanceHintCatalog)}<dd>{catalogFallback ?? optionText('catalog')}</dd>
 						{#if catalogReadingInfo}
 							<dt><span>{isJapanese ? '選び方' : 'Selection'}</span></dt><dd>{catalogReadingInfo.method}</dd>
 							{#if catalogReadingInfo.text}<dt><span>{isJapanese ? '色の読み' : 'Color reading'}</span></dt><dd><pre class="detail-read-text">{catalogReadingInfo.text}</pre></dd>{/if}

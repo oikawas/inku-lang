@@ -11,6 +11,17 @@
 - 吹き出しの表（`TooltipParityTable.swift`）：× の行（`LineagePanel.svelte:710`）を足し、LineagePanel の `web:` の行番号を `09b3ea29c` の行に作り直した。表は 205 行（一致 194、除外 11）。Web は 206 か所で、残る 1 か所の差は `StatusLineIcon.svelte`（別の仕事）。
 - Web と構造が違うまま残す所：生成情報のドロワーは全体図の sheet の下に隠れるので、Esc は全体図を先に閉じる（Web は生成情報が先）。カードの詳細・奥書・編集の窓は全体図の上に重ならない。
 
+## 2026-12-07 色カタログの自動選択の失敗の印・帯のキャッシュの作り直し（I-730）
+
+Web と同じく、色カタログの自動選択に失敗し既定にした作品を帯と生成情報で示す。
+
+- 印：`DrawOptionsCore.recorded` に省略できる `resolvedCatalogMode` を足し、core の `options_of_work` に `resolved_catalog_mode` として渡す。要求が `auto` で、保存文脈の `config.compiler.host.catalog_mode`（`DrawOptionsCore.resolvedCatalogMode(configuration:)`）が `auto_fallback_default` の作品だけ、core が `catalog.fallback` を付ける。
+- キャッシュの作り直し（レビューの H1）：帯（`metaStrip`）の `.task` は、保存文脈が届く前に `prepareRecordedOptions` で印の無い値をキャッシュに作る。そこで `AppModel` の作品を開く道（`savedAuthoringContext` の後）では、resolved mode を渡す `prepareRecordedOptions(_:isImage:resolvedCatalogMode:)` でキャッシュを上書きする。上書きした鍵は `recordedOptionsResolved` に覚え、復元と作品パックの取り込みでキャッシュと一緒に消す。
+- バッチの作品の帯：選んでいない作品なので上の道を通らない。帯の `.task` で、要求が `auto` の作品だけ保存文脈を 1 回読み（`resolveRecordedCatalog`）、印を付けて作り直す。
+- 文言：帯の色カタログは「inku Default (自動に失敗し、既定)」。生成情報（`CreationWorkInfoView`）の色カタログの行は、印がある時だけ、作者が選んだ見本の形で「inku Default — 記述からの自動選択に失敗し、既定にした」（画像の作品は「inku Default — 画像からの…」）にする。「(自動に失敗し、既定)」は帯にだけ出す。印の無い作品は今までどおり名だけ。`ui-reference.json` は作り直さず、3 つの鍵（`colorCatalogAutoFailed`・`colorCatalogAutoFailedDescription`・`colorCatalogAutoFailedImage`）だけを日英に足した。
+- 送りの直し（Sonnet の色カタログの段だけ `strict`）は core の `provider_wire` にあるので、macOS・iPhone は core を作り直して出すまで届かない。
+- 確かめ：`DrawOptionsTests.testAnAutomaticCatalogChoiceThatFellBackIsMarked`、`LibraryClickWeightTests.testResolvedCatalogModeReplacesTheStripsCachedOptions`。画面の確かめは作品パックで f50a44a7 を取り込んで見る。
+
 ## 2026-12-06 ライブラリの切り替えのアイコンと、カードのプロバイダーを省いたモデル名（Web Build 1584）
 
 Mac・iPad のライブラリを Web の Build 1584（product `0ad559b5c`、アイコンは `inkuIconShapes.ts`・`InkuIcon.svelte`、モデル名は `847fdc31f`）に揃えた。iPhone の view（切り替えはヘッダーのメニューの Picker、行 `PhoneLibraryRow` のモデル名はプロバイダー付き）は変えない。

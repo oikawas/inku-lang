@@ -11,6 +11,9 @@
 //! records must not change, so a body is written as Python's
 //! `json.dumps(body, ensure_ascii=False, separators=(",", ":"))` wrote it, with
 //! its keys in the order Server inserted them.
+//! A schema's `propertyOrdering` is kept in every body but one: the
+//! description color catalog's strict Anthropic tool for a Claude Sonnet
+//! model, which refuses the key (I-730, 2026-12-07; see `anthropic_tool`).
 //!
 //! The host keeps everything that touches the outside: the key, which it adds
 //! under the header this module names; the HTTP exchange and its deadline; the
@@ -447,7 +450,8 @@ fn apply_property_ordering(members: &mut [(String, Value)]) {
 }
 
 /// `schema_order.ordered_schema`: each object's properties in its
-/// `propertyOrdering`, nested ones too. Nothing is dropped.
+/// `propertyOrdering`, nested ones too. Nothing is dropped here; only
+/// `without_property_ordering` takes the key out, for the one strict tool.
 fn ordered_schema(value: &Value, named: bool) -> Value {
     match value {
         Value::Array(items) => Value::Array(
@@ -477,6 +481,74 @@ fn ordered_schema(value: &Value, named: bool) -> Value {
         }
         other => other.clone(),
     }
+}
+
+/// The schema without any `propertyOrdering` key, nested ones too. A property
+/// named so (a member of `properties` and the other name maps) is a field, not
+/// the key, and stays. Every other member keeps its place.
+fn without_property_ordering(value: &Value, named: bool) -> Value {
+    match value {
+        Value::Array(items) => Value::Array(
+            items
+                .iter()
+                .map(|item| without_property_ordering(item, false))
+                .collect(),
+        ),
+        Value::Object(members) if named => Value::Object(
+            members
+                .iter()
+                .map(|(name, item)| (name.clone(), without_property_ordering(item, false)))
+                .collect(),
+        ),
+        Value::Object(members) => Value::Object(
+            members
+                .iter()
+                .filter(|(key, _)| key != "propertyOrdering")
+                .map(|(key, item)| {
+                    (
+                        key.clone(),
+                        without_property_ordering(item, NAMED_SCHEMA_MAPS.contains(&key.as_str())),
+                    )
+                })
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// `^claude-sonnet`: the Claude models whose description color reading came
+/// back as nested fields written into strings (Sonnet 5.5, 7 of 9 runs on
+/// 5173; I-730). A prefix has no end, so a line end after the name changes
+/// nothing. Opus, Haiku and Fable answered in shape and are sent as before
+/// (the author's choice, 2026-12-07).
+fn anthropic_needs_strict_catalog(model: &str) -> bool {
+    model.starts_with("claude-sonnet")
+}
+
+/// Anthropic's one tool. The description color catalog's stage
+/// (`select_description_catalog`: the reading and the choice) sent to a
+/// Claude Sonnet model is strict, so the answer keeps the schema's nested
+/// objects and lists (I-730): `"strict": true` after `input_schema`, and the
+/// schema without `propertyOrdering`, which a strict tool refuses (400,
+/// 2026-12-07). The properties are already in that order. Every other stage
+/// and model is written as before (the author's choice, 2026-12-07).
+fn anthropic_tool(model: &str, action_name: &str, schema: &Value) -> Value {
+    let ordered = ordered_schema(schema, false);
+    let strict =
+        action_name == "select_description_catalog" && anthropic_needs_strict_catalog(model);
+    object(vec![
+        ("name", string(RESPONSE_NAME)),
+        ("description", string(TOOL_DESCRIPTION)),
+        (
+            "input_schema",
+            if strict {
+                without_property_ordering(&ordered, false)
+            } else {
+                ordered
+            },
+        ),
+    ])
+    .then_member(strict.then_some(("strict", Value::Bool(true))))
 }
 
 /// The stages whose system text and schema are the same for every work
@@ -1310,11 +1382,7 @@ fn pipeline_request<T: AsRef<str>>(
                     ),
                     (
                         "tools",
-                        Value::Array(vec![object(vec![
-                            ("name", string(RESPONSE_NAME)),
-                            ("description", string(TOOL_DESCRIPTION)),
-                            ("input_schema", ordered_schema(schema, false)),
-                        ])]),
+                        Value::Array(vec![anthropic_tool(model, action_name, schema)]),
                     ),
                     // Left to the model: claude-opus-5-5 refuses a forced tool
                     // (observed 2026-09-28). An answer given as text is read too.
@@ -3282,6 +3350,123 @@ mod tests {
                     properties(super::get(item(expected, "colors"), "items").unwrap()),
                     "{language:?} {provider} color"
                 );
+            }
+        }
+    }
+
+    /// I-730: only Anthropic, a `claude-sonnet` model and the description
+    /// color catalog's stage together make the tool strict and take
+    /// `propertyOrdering` out; every other body is written as before.
+    #[test]
+    fn only_a_sonnet_description_catalog_tool_is_strict() {
+        fn body_text(
+            kind: &str,
+            base_url: &str,
+            model: &str,
+            prompt: &serde_json::Value,
+        ) -> String {
+            let answer = ask(&serde_json::json!({
+                "action": "pipeline_request", "model": model, "max_tokens": 2048,
+                "connection": {"id": "x", "kind": kind, "base_url": base_url},
+                "prompt": prompt,
+            }));
+            assert_eq!(answer["outcome"], "ok", "{answer}");
+            answer["body"].as_str().unwrap().to_owned()
+        }
+        let anthropic = |model: &str, prompt: &serde_json::Value| {
+            body_text("anthropic", "https://api.anthropic.com", model, prompt)
+        };
+        // A property called `propertyOrdering` is a field and stays.
+        let named = serde_json::json!({
+            "type": "object", "additionalProperties": false,
+            "required": ["propertyOrdering", "inner"],
+            "properties": {
+                "propertyOrdering": {"type": "string"},
+                "inner": {"type": "object", "additionalProperties": false,
+                    "required": ["b", "a"],
+                    "properties": {"a": {"type": "string"}, "b": {"type": "string"}},
+                    "propertyOrdering": ["b", "a"]},
+            },
+            "propertyOrdering": ["inner", "propertyOrdering"],
+        });
+        let reading =
+            crate::catalog_reading::reading_schema(inku_ddl::ResolvedInstructionLanguage::Ja);
+        for schema in [reading, named] {
+            let prompt = |action: &str| {
+                serde_json::json!({
+                    "system": "s", "message": "m", "action_name": action, "response_schema": schema,
+                })
+            };
+            let catalog = prompt("select_description_catalog");
+            let sonnet = anthropic("claude-sonnet-5-5", &catalog);
+            let opus = anthropic("claude-opus-5-5", &catalog);
+            // Sonnet's body is Opus's but for the model, `strict` after the
+            // schema, and the schema without the key, in the same order.
+            let plain_tool = |text: &str| {
+                let tools = text.find(r#""tools":[{"#).unwrap() + r#""tools":["#.len();
+                let end = text.find(r#"}],"tool_choice""#).unwrap() + 1;
+                text[tools..end].to_owned()
+            };
+            let sonnet_tool = plain_tool(&sonnet);
+            assert!(
+                sonnet_tool.ends_with(r#"},"strict":true}"#),
+                "{sonnet_tool}"
+            );
+            assert!(
+                !sonnet_tool.contains(r#""propertyOrdering":["#),
+                "{sonnet_tool}"
+            );
+            let opus_tool = plain_tool(&opus);
+            assert!(!opus_tool.contains("strict"), "{opus_tool}");
+            assert!(opus_tool.contains(r#""propertyOrdering":["#), "{opus_tool}");
+            let opus_schema = python_loads(&opus_tool).unwrap();
+            let expected =
+                without_property_ordering(get(&opus_schema, "input_schema").unwrap(), false);
+            let sonnet_schema = python_loads(&sonnet_tool).unwrap();
+            assert_eq!(
+                dumps(get(&sonnet_schema, "input_schema").unwrap()),
+                dumps(&expected)
+            );
+            assert_eq!(
+                sonnet.replace(&sonnet_tool, &opus_tool),
+                opus.replace("claude-opus-5-5", "claude-sonnet-5-5"),
+            );
+            // A model name with a line end after it is still Sonnet's.
+            assert_eq!(
+                anthropic("claude-sonnet-5-5\n", &catalog)
+                    .replace("claude-sonnet-5-5\\n", "claude-sonnet-5-5"),
+                sonnet,
+            );
+            // Haiku, Fable and a model outside Claude are written as Opus is.
+            for model in ["claude-haiku-5-5", "claude-fable-5-2", "m"] {
+                let other = anthropic(model, &catalog);
+                assert!(!other.contains(r#""strict""#), "{model}");
+                assert_eq!(plain_tool(&other), opus_tool, "{model}");
+            }
+            // Another stage to Sonnet is written as it is to Opus.
+            for action in [
+                "choose_colors",
+                "generate_normalized_ddl",
+                "select_image_catalog",
+            ] {
+                assert_eq!(
+                    anthropic("claude-sonnet-5-5", &prompt(action)),
+                    anthropic("claude-opus-5-5", &prompt(action))
+                        .replace("claude-opus-5-5", "claude-sonnet-5-5"),
+                    "{action}",
+                );
+            }
+            // Another provider with a Sonnet name keeps the key and is not strict.
+            for (kind, base_url) in [
+                ("openai_compatible", "https://api.openai.com/v1"),
+                ("openai_compatible", "http://127.0.0.1:8080/v1"),
+            ] {
+                let other = body_text(kind, base_url, "claude-sonnet-5-5", &catalog);
+                assert!(
+                    other.contains(r#""propertyOrdering":["#),
+                    "{kind} {base_url}"
+                );
+                assert!(!other.contains(r#""strict":true"#), "{kind} {base_url}");
             }
         }
     }

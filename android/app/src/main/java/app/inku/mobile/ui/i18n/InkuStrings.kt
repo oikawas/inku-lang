@@ -845,6 +845,39 @@ interface InkuStrings {
     val modelUnset: String
     /** A drawing from an image stopped because no usable model reads it. */
     val drawDefaultsChooseVisionModel: String
+
+    // The strip above the canvas (Web `CanvasPanel` `render-meta-strip`, the same words; I-730, 2026-12-07).
+    /** Web `displayedWorkConditions`: the strip above the canvas (I-730, 2026-12-07). */
+    val workConditionsLabel: String
+    val workConditionCanvas: String
+    val workConditionModel: String
+    val workConditionVisionModel: String
+    val workConditionCatalog: String
+    val workConditionRoute: String
+    val workConditionSketch: String
+    val workConditionComposition: String
+    val workConditionWild: String
+    val workConditionSize: String
+    val workConditionCreated: String
+    val workConditionOn: String
+    val workConditionOff: String
+    val workConditionRead: String
+    val workConditionStages: String
+    val workConditionFixed: String
+    val workConditionUnavailable: String
+    val workConditionCatalogAuto: String
+    /** Web `colorCatalogAutoFailed`: an automatic catalog choice that fell back to the default. */
+    val workConditionCatalogAutoFailed: String
+    /** Web `colorCatalogAutoFailedDescription` / `colorCatalogAutoFailedImage`: the record's note after the catalog. */
+    val workConditionCatalogAutoFailedDescription: String
+    val workConditionCatalogAutoFailedImage: String
+    /** Web `drawOptionsStage1Short` / `drawOptionsStage2Short`: the strip's two model lines. */
+    val workConditionStage1Short: String
+    val workConditionStage2Short: String
+    /** Web `colorCatalogRetired`, `colorCatalogNoRecord` and `colorCatalogNote`: the strip's catalog name. */
+    val workConditionCatalogRetired: String
+    val workConditionCatalogNoRecord: String
+    fun workConditionCatalogNote(name: String, notes: List<String>): String
 }
 
 /**

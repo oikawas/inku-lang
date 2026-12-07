@@ -1,5 +1,16 @@
 # inku Android 実装メモ
 
+## 2026-12-07 作品の帯・色カタログの自動選択の失敗の印（I-730）
+
+Web の作品の帯（`CanvasPanel` の `render-meta-strip`）を Android にも作り、色カタログの自動選択に失敗し既定にした作品を、帯と生成情報で示す（作者の選択「Android にも帯を作る」）。
+
+- 帯（`WorkConditionStrip`、`ui/WorkConditionStrip.kt`）：`CanvasHeroCard` の 1 行目（★・ハッシュ・2D/3D・全画面）の下、キャンバスの上に置く。項目は Web の `INPUT_PANEL_ORDER` の順（キャンバス・描画モデル・色カタログ・描き方・写生・構図・法則・配色・筆致制限を外す）に、サイズ（Web の `formatCanvasCapacity` と同じ KB）と作成を続ける。画像の作品は描き方・写生・構図を出さず、モデルの名は「画像を読むモデル」にする。記録の無い項目は `N/A`。値は Web の帯（`CanvasPanel` と `drawOptionRows`）と一項ずつ同じにする：キャンバスは名、モデルは core の `model_label`（Web の `modelShortName`。2 つの段のモデルが違えば「解釈 …」「描画 …」の 2 行、記録の無い段は「-」）、色カタログは「名 (記述から自動選択／固定)」（名は Web の `statusCatalogName` と同じく、引退した id と色の記録の無い作品に注を添える）、写生は状態の略（Web の `sketchStateShort`、`Sketches.stateShort`）と「(オン／オフ)」、構図・法則・配色は 1 項目、作成は Web の `toLocaleString` と同じ形。文言は Web と同じ語（`workCondition*`）。Web は項目の名の代わりにアイコンを出すが、Android には同じ絵のアイコンが無いので、文字の名を出す。
+- 値は core の `options_of_work` で作る（`catalogRequest`）。入力の record は Swift の `DrawOptionsCore.recorded` と同じ形で、列の名を core の名に写し（`color_catalog_id` → `render_color_catalog_id`、`canvas_aspect` → `render_canvas_aspect_id`）、写生・構図・工程の語・筆致制限の Boolean は `"1"`・`"0"` にし、画像の作品（保存文脈に `image_ddl` がある）は `image_ddl: {}` を入れ、保存文脈の `config.compiler.host.catalog_mode` を `resolved_catalog_mode` として渡す。
+- 1 行目の描き方（「言葉で描く」「型で描く」「写真から」）は外した。Web は帯にだけ描き方を出すので、それに揃えた（作者の選択）。
+- 失敗の印：要求が `auto` で、保存文脈の mode が `auto_fallback_default` の作品は、core が `catalog.fallback` を付ける。帯の色カタログは「inku Default (自動に失敗し、既定)」、生成情報の色カタログの行は、作者が選んだ見本の形で「inku Default — 記述からの自動選択に失敗し、既定にした」（画像の作品は「inku Default — 画像からの…」）にする。「(自動に失敗し、既定)」は帯にだけ出し、印のある作品の行には今の「名 (id)」の id の括弧も付けない（`generationInfoColorCatalogName`）。印の無い作品の行は今のまま。前からある「選び方：選びに失敗し既定のカタログ」の行は変えない。前に保存した作品も、保存文脈に mode があれば出る。DB と作品パックの形は変えない。
+- 送りの直し（Sonnet の色カタログの段だけ `strict`）は core の `provider_wire` にあるので、Android は core を作り直して出すまで届かない。
+- 確かめ：`WorkConditionStripTest`（record の写し、本物の core で印が付く・付かない、Web の順と文言、記述・画像の文、1 行目に描き方が無いこと）。画面の確かめは作品パックで f50a44a7 を取り込んで見る。
+
 ## 2026-12-06 工程の語・Room 20（相の筆 P9b）
 
 Web・Server の P9a（Build 1585）に揃え、言葉で描くの書き手に工程の 3 語（削り跡・塗り残し・重ね描き）を使わせる切り替え `kotei` を出した。

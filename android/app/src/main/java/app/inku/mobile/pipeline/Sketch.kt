@@ -54,6 +54,16 @@ object Sketches {
         SketchMode.On -> if (isJapanese) "記述の横に、場所の広がりや季節・時刻の光を補って描く" else "Supplement the extent of place and the seasonal or time-of-day light beside the description"
     }
 
+    /** Web `sketchStateShort`: the work strip's word or two; a missing record is not Off. */
+    fun stateShort(state: String?, isJapanese: Boolean): String = when (normalizeState(state)) {
+        SketchState.Fine, SketchState.Coarse, SketchState.Supplemented -> if (isJapanese) "通した" else "On"
+        SketchState.NotNeeded -> if (isJapanese) "通した（補いなし）" else "On, nothing added"
+        SketchState.Fallback -> if (isJapanese) "届かず" else "No answer"
+        SketchState.Off -> if (isJapanese) "通さない" else "Off"
+        SketchState.NotApplicable -> if (isJapanese) "対象外" else "Not applicable"
+        null -> if (isJapanese) "記録なし" else "Not recorded"
+    }
+
     fun stateNote(state: String?, isJapanese: Boolean): String = when (normalizeState(state)) {
         SketchState.Supplemented -> if (isJapanese) "記述に足りない場所の広がりや季節・時刻の光を補って描いた" else "The layer supplemented place or light beside the description"
         SketchState.NotNeeded -> if (isJapanese) "写生を通したが、補うものがなかった" else "The layer ran and found nothing to add"

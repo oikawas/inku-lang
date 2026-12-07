@@ -273,6 +273,12 @@ export interface LangPack {
 	demoOpenSettings: string;
 	colorCatalogAuto: string;
 	colorCatalogAutoSub: string;
+	/** The strip's catalog mode when the automatic choice fell back to the default (I-730). */
+	colorCatalogAutoFailed: string;
+	/** The record's note after the catalog when the choice from the description fell back. */
+	colorCatalogAutoFailedDescription: string;
+	/** The same, when the choice from the image fell back. */
+	colorCatalogAutoFailedImage: string;
 	colorCatalogRetired: string;
 	colorCatalogNoRecord: string;
 	colorCatalogNote: (name: string, notes: string[]) => string;

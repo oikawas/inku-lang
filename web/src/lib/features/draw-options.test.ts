@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ja } from '../i18n/ja.ts';
-import { DRAW_OPTIONS, TEXT_ONLY_OPTIONS, copyDrawOptions, drawOptionRows, type DrawOptions, type RecordedDrawOptions } from './draw-options.ts';
+import { en } from '../i18n/en.ts';
+import { DRAW_OPTIONS, TEXT_ONLY_OPTIONS, catalogFallbackNote, catalogFallbackRecord, copyDrawOptions, drawOptionRows, type DrawOptions, type RecordedDrawOptions } from './draw-options.ts';
 
 // The one list of options lives in the core's release file; the Web wiring is
 // checked against it, so a key added there and not wired here fails.
@@ -50,6 +51,34 @@ test('rows name catalogs, canvases and models when told how', () => {
 	assert.equal(rows.find((row) => row.key === 'catalog')?.text, `Sumi (${ja.colorCatalogAuto})`);
 	assert.equal(rows.find((row) => row.key === 'canvas_aspect')?.text, 'A4');
 	assert.equal(rows.find((row) => row.key === 'models')?.text, 'Model B');
+});
+
+test('an automatic choice that fell back says so on the strip and, by its source, in the record (I-730)', () => {
+	const fell = { ...record, catalog: { id: 'default', mode: 'auto', fallback: true } };
+	const catalogText = (options: RecordedDrawOptions, pack = ja) =>
+		drawOptionRows(options, pack, { names: { catalog: () => 'inku Default' } }).find((row) => row.key === 'catalog')?.text;
+	assert.equal(catalogText(fell), 'inku Default (自動に失敗し、既定)');
+	assert.equal(catalogText(fell, en), 'inku Default (auto failed, default)');
+	assert.equal(catalogText(record), `inku Default (${ja.colorCatalogAuto})`);
+	assert.equal(catalogFallbackNote(fell, false, ja), '記述からの自動選択に失敗し、既定にした');
+	assert.equal(catalogFallbackNote(fell, true, ja), '画像からの自動選択に失敗し、既定にした');
+	assert.equal(catalogFallbackNote(fell, false, en), 'automatic selection from the description failed, so the default was used');
+	assert.equal(catalogFallbackNote(fell, true, en), 'automatic selection from the image failed, so the default was used');
+	assert.equal(catalogFallbackNote(record, false, ja), null);
+	assert.equal(catalogFallbackNote({ ...record, catalog: { id: 'default', mode: 'fixed', fallback: true } }, false, ja), null);
+	assert.equal(catalogFallbackNote(null, false, ja), null);
+	// The record is the author's sample: the name, then why; the strip's mode is not in it.
+	const name = () => 'inku Default';
+	assert.equal(catalogFallbackRecord(fell, false, ja, name), 'inku Default — 記述からの自動選択に失敗し、既定にした');
+	assert.equal(catalogFallbackRecord(fell, true, ja, name), 'inku Default — 画像からの自動選択に失敗し、既定にした');
+	assert.equal(catalogFallbackRecord(fell, false, en, name), 'inku Default — automatic selection from the description failed, so the default was used');
+	assert.equal(catalogFallbackRecord(fell, true, en, name), 'inku Default — automatic selection from the image failed, so the default was used');
+	assert.equal(catalogFallbackRecord(record, false, ja, name), null);
+	const panel = readFileSync(new URL('../components/CanvasPanel.svelte', import.meta.url), 'utf8');
+	const info = readFileSync(new URL('./canvas/CanvasGenerationInfo.svelte', import.meta.url), 'utf8');
+	assert.match(panel, /\(\{catalogModeText\(catalog, t\(\)\)\}\)/);
+	assert.match(info, /catalogFallbackRecord\(statusHistoryItem\?\.draw_options \?\? result\?\.draw_options, !!detailImageRecord, t\(\),\s*\(\) => statusCatalogName\)/);
+	assert.match(info, /<dd>\{catalogFallback \?\? optionText\('catalog'\)\}<\/dd>/);
 });
 
 test('the old browser stroke-limit default is only removed, never saved', () => {

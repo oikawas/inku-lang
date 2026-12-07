@@ -1404,7 +1404,9 @@ struct CreationView: View {
                 let id = object["id"] as? String
                 let name = ColorCatalogDisplay.name(id: id) ?? unavailable
                 let mode = object["mode"] as? String
-                let modeName = mode == "auto" ? display.webCopy("colorCatalogAuto", "記述から自動選択")
+                let modeName = mode == "auto" ? (DrawOptionsCore.catalogFellBack(options)
+                        ? display.webCopy("colorCatalogAutoFailed", "自動に失敗し、既定")
+                        : display.webCopy("colorCatalogAuto", "記述から自動選択"))
                     : mode == "fixed" ? display.webCopy("drawDefaultsFixed", "固定") : unavailable
                 return name + " (" + modeName + ")"
             }
@@ -1456,6 +1458,9 @@ struct CreationView: View {
         .accessibilityElement(children: .combine)
         .task(id: AppModel.RecordedOptionsKey(workID: work.id, isImage: isImage)) {
             _ = try? model.prepareRecordedOptions(work, isImage: isImage)
+            // The selected work's options are made again when its saved context arrives; a batch's work is
+            // read here, so its strip also says an automatic catalog choice fell back (I-730).
+            if usesBatchWork { await model.resolveRecordedCatalog(work, isImage: isImage) }
         }
     }
 

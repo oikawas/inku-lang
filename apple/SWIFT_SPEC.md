@@ -11,6 +11,17 @@ The lineage map now closes as in the Web's Build 1592 (product `09b3ea29c`, `Lin
 - Tooltip table (`TooltipParityTable.swift`): the ×'s row (`LineagePanel.svelte:710`) was added and LineagePanel's `web:` lines are now `09b3ea29c`'s. The table has 205 rows (194 equal, 11 excluded). The Web has 206 sites; the remaining difference is `StatusLineIcon.svelte` (separate work).
 - Left as a structural difference from the Web: the generation info drawer is hidden under the map sheet, so Esc closes the map first (the Web closes generation info first). A card's details, the colophon and the edit windows never sit over the map.
 
+## 2026-12-07 The mark of a failed automatic color catalog choice, and the strip's cache made again (I-730)
+
+As on the Web, the strip and the work information say when a work's automatic color catalog choice failed and the default was used.
+
+- The mark: `DrawOptionsCore.recorded` takes an optional `resolvedCatalogMode`, passed to the core's `options_of_work` as `resolved_catalog_mode`. Only when the request was `auto` and the saved context's `config.compiler.host.catalog_mode` (`DrawOptionsCore.resolvedCatalogMode(configuration:)`) is `auto_fallback_default` does the core set `catalog.fallback`.
+- The cache made again (review H1): the strip's (`metaStrip`) `.task` caches unmarked options through `prepareRecordedOptions` before the saved context arrives. The way `AppModel` opens a work (after `savedAuthoringContext`) therefore replaces the cache through `prepareRecordedOptions(_:isImage:resolvedCatalogMode:)`. The replaced keys are kept in `recordedOptionsResolved` and cleared with the cache on restore and work-pack import.
+- A batch's work on the strip is not selected, so it does not take that way. The strip's `.task` reads its saved context once, only for a work that asked for `auto` (`resolveRecordedCatalog`), and makes its options again with the mark.
+- Words: the strip's catalog reads "inku Default (auto failed, default)". The work information's (`CreationWorkInfoView`) color catalog row, only for a marked work, takes the author's sample form, "inku Default — automatic selection from the description failed, so the default was used" ("inku Default — … from the image …" for an image work); "(auto failed, default)" is the strip's alone; an unmarked work shows the name as before. `ui-reference.json` is not rebuilt: three keys (`colorCatalogAutoFailed`, `colorCatalogAutoFailedDescription`, `colorCatalogAutoFailedImage`) were added in both languages.
+- The send fix (`strict` only for Sonnet in the color catalog stage) is in the core's `provider_wire`, so macOS and iPhone send that way only once they ship a rebuilt core.
+- Checks: `DrawOptionsTests.testAnAutomaticCatalogChoiceThatFellBackIsMarked`, `LibraryClickWeightTests.testResolvedCatalogModeReplacesTheStripsCachedOptions`. On screen, import f50a44a7 through a work pack.
+
 ## 2026-12-06 Icons on the library switches, and model names without the provider on cards (Web Build 1584)
 
 The library on Mac and iPad follows the Web's Build 1584 (product `0ad559b5c`; the icons are `inkuIconShapes.ts` and `InkuIcon.svelte`, the model names `847fdc31f`). The iPhone views (switches as Pickers in the header menu, model names with the provider in `PhoneLibraryRow`) are unchanged.

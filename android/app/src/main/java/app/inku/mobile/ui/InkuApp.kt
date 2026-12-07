@@ -2841,9 +2841,7 @@ private fun CanvasHeroCard(
                                     },
                                 )
                             }
-                            val routeLabel = if (savedWorkContext?.optJSONObject("image_ddl") != null) S.drawRouteImage
-                            else if (it.drawRoute == "read_and_draw") S.drawRouteWords else S.drawRoutePlan
-                            Text(routeLabel, style = MaterialTheme.typography.labelSmall)
+                            // The route moved to the strip below, as on Web (author, 2026-12-07).
                             // Next to the hash, as on web; it names where it goes.
                             if (ddl3dOffered) {
                                 MiniPill(
@@ -2857,6 +2855,9 @@ private fun CanvasHeroCard(
                             TextButton(onClick = viewModel::enterCanvasPresentationMode) { Text(S.fullScreen) }
                         }
                     }
+                    // How the work on screen was drawn, between the first row and
+                    // the canvas, where Web puts it (I-730, 2026-12-07).
+                    WorkConditionStrip(item, savedWorkContext, modelName = { ref -> modelShortLabelFor(state, ref) })
                 }
             }
             Surface(
@@ -6960,6 +6961,14 @@ private fun SwatchStrip(colors: List<String>) {
 
 private fun selectedModelLabel(state: InkuUiState): String = modelLabelFor(state, state.selectedModelId)
 
+/** Web `modelShortName`: the core's `model_label`, the name the provider's API takes (the work strip, I-730). */
+internal fun modelShortLabelFor(state: InkuUiState, modelId: String): String = runCatching {
+    app.inku.mobile.data.catalogRequest("resolve_display", JSONObject()
+        .put("providers", providerReferenceRows(state)).put("ref", modelId)
+        .put("default_provider", "local-litert-lm").put("language", state.uiLanguage.code))
+        .optString("model_label").takeIf { it.isNotBlank() }
+}.getOrNull() ?: modelId
+
 internal fun modelLabelFor(state: InkuUiState, modelId: String): String {
     val answer = app.inku.mobile.data.catalogRequest("resolve_display", JSONObject()
         .put("providers", providerReferenceRows(state)).put("ref", modelId)
@@ -7159,6 +7168,19 @@ internal fun generationInfoColorMapEntries(renderMetadataJson: String): List<Gen
         ?.map { GenerationInfoColorMapEntry(word = it.key, code = it.value) }
         .orEmpty()
 
+/**
+ * The catalog's name alone, as the strip names it (Web `catalogNameplate`): the
+ * current name for the id or its new id, else the name recorded with the work,
+ * else the id. For the row of a work whose automatic choice fell back (I-730).
+ */
+internal fun generationInfoColorCatalogName(renderMetadataJson: String, fallbackCatalogId: String): String {
+    val snapshot = workColorSnapshot(renderMetadataJson)
+    val id = snapshot?.catalogId ?: fallbackCatalogId
+    return ColorCatalogs.currentDisplayCatalog(id)?.name
+        ?: snapshot?.catalogName?.trim()?.takeIf { it.isNotEmpty() }
+        ?: id
+}
+
 internal fun generationInfoColorCatalogValue(
     renderMetadataJson: String,
     fallbackCatalogId: String,
@@ -7181,7 +7203,17 @@ internal fun generationInfoColorCatalogValue(
     }
 }
 
-internal fun generationInfoSections(item: HistoryItemEntity, savedContext: JSONObject? = null): List<GenerationInfoSection> {
+/**
+ * `catalogFallbackNote`: why the work's automatic catalog choice fell back to the
+ * default (I-730), or null. With it the color catalog row is the author's sample
+ * form, "inku Default — why" (2026-12-07): the name alone, without the id in
+ * brackets and without the strip's "(auto failed, default)".
+ */
+internal fun generationInfoSections(
+    item: HistoryItemEntity,
+    savedContext: JSONObject? = null,
+    catalogFallbackNote: String? = null,
+): List<GenerationInfoSection> {
     val metadata = runCatching { JSONObject(item.renderMetadataJson) }.getOrElse { JSONObject() }
     fun value(value: Any?): String = value?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: "—"
     fun metadataValue(key: String): String = if (metadata.has(key) && !metadata.isNull(key)) {
@@ -7262,7 +7294,9 @@ internal fun generationInfoSections(item: HistoryItemEntity, savedContext: JSONO
                 GenerationInfoRow(GenerationInfoField.RenderWild, renderWild),
                 GenerationInfoRow(
                     GenerationInfoField.ColorCatalog,
-                    generationInfoColorCatalogValue(
+                    catalogFallbackNote?.let { note ->
+                        "${generationInfoColorCatalogName(item.renderMetadataJson, columnOrMetadata(item.colorCatalogId, "render_color_catalog_id"))} — $note"
+                    } ?: generationInfoColorCatalogValue(
                         item.renderMetadataJson,
                         columnOrMetadata(item.colorCatalogId, "render_color_catalog_id"),
                     ),
@@ -7418,7 +7452,12 @@ internal fun GenerationInfoSheet(item: HistoryItemEntity, viewModel: InkuViewMod
                         }
                     }
                     // Four parses of the metadata; built once per work, not per recomposition.
-                    val sections = remember(item.id, item.renderMetadataJson, savedContext) { generationInfoSections(item, savedContext) }
+                    val catalogFallback = remember(item.id, savedContext, strings) {
+                        catalogFallbackNote(workConditionOptions(item, savedContext), savedWorkIsImage(savedContext), strings)
+                    }
+                    val sections = remember(item.id, item.renderMetadataJson, savedContext, catalogFallback) {
+                        generationInfoSections(item, savedContext, catalogFallback)
+                    }
                     sections.forEach { section ->
                         Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
                             CompactLabel(generationInfoSectionLabel(section.id))

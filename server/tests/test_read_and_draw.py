@@ -203,6 +203,7 @@ def test_real_core_catalog_reading_is_saved_and_not_inherited(host, method):
     assert response.status_code == 200, response.text
     item = next(item for item in response.json()["items"] if item["id"] == done["result"]["history_id"])
     assert item["catalog_reading"] == record
+    assert item["draw_options"]["catalog"] == {"id": record["catalog_id"], "mode": "auto"}
     child = client.post(f"/api/pipeline/variations/{view['variation_id']}/fork-description", headers={"x-owner": "owner"},
         json={"expected_revision": done["authority"]["revision"], "description": POEM,
               "options": {"catalog_mode": "fixed", "save_artifacts": False}})
@@ -210,6 +211,44 @@ def test_real_core_catalog_reading_is_saved_and_not_inherited(host, method):
     child_view = _wait(service, child.json()["execution_id"])
     child_done = service.command("owner", child_view["execution_id"], {"tag": "perform"})
     assert "catalog_reading" not in child_done["result"]
+
+
+def test_an_automatic_choice_that_fell_back_is_marked_in_the_listing_and_the_save(host):
+    """I-730: a reading that never comes back in shape falls back to the default;
+    the save's and the listing's catalog say so, and the mode itself stays out."""
+    from inku_server.api_core.deps import _current_user
+    from inku_server.api_core.routers.history import router as history_router
+    client, service, _, _ = host
+    client.app.include_router(history_router)
+    client.app.dependency_overrides[_current_user] = lambda: {"id": "owner", "role": "user"}
+
+    def provider(_owner, context, images=()):
+        def perform(action):
+            tag = action["tag"]
+            if tag == "select_description_catalog":
+                result_tag, response = "description_catalog_selected", {"note": ""}
+            else:
+                result_tag, response = ANSWERS[tag]
+            return {"tag": result_tag, "identity": action["identity"],
+                    "response": json.dumps(response, ensure_ascii=False), "elapsed_ms": "1"}
+        return perform
+
+    service.provider_with_context = provider
+    started = _start(client, model="openai:fixture-text", catalog_mode="auto", render_seed=71)
+    view = _wait(service, started["execution_id"])
+    assert view["phase"]["tag"] == "score_ready", view
+    done = service.command("owner", view["execution_id"], {"tag": "perform"})
+    marked = {"id": "default", "mode": "auto", "fallback": True}
+    assert done["result"]["draw_options"]["catalog"] == marked
+    response = client.get("/api/history")
+    assert response.status_code == 200, response.text
+    item = next(item for item in response.json()["items"] if item["id"] == done["result"]["history_id"])
+    assert item["catalog_mode"] == "auto"
+    assert item["draw_options"]["catalog"] == marked
+    assert "resolved_catalog_mode" not in item and "catalog_reading" not in item
+    from inku_server import db
+    (one,) = db.get_items("owner", [item["id"]])
+    assert one["draw_options"]["catalog"] == marked
 
 
 def test_a_description_is_read_written_seen_and_saved_with_its_reading(host):

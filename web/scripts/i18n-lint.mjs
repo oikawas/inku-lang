@@ -89,7 +89,7 @@ const RESTRICTED = [
 		word: 'image', re: /\bimages?\b/i, instead: 'use "work" or "picture"',
 		keys: ['appInfoConceptBody', 'modelSelectionVisionHint', 'imageTab', 'imageTabHint',
 			'imageUploading', 'imageFolderHint', 'imageThumbnailAlt', 'imageVisionRequired',
-			'imageCanvasAspect', 'imageCatalogAuto', 'imageCatalogAutoHint', 'imageWritingDdl',
+			'imageCanvasAspect', 'imageCatalogAuto', 'imageCatalogAutoHint', 'colorCatalogAutoFailedImage', 'imageWritingDdl',
 			'imageReviewingDdl', 'imageSelectingCatalog', 'imageMissing', 'imageInvalid', 'imageTooLarge', 'imageDdlFailed'],
 		texts: [],
 	},

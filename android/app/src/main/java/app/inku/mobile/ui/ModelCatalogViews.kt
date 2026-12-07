@@ -83,12 +83,19 @@ private val costCache = ConcurrentHashMap<String, JSONObject>()
  * for its cost fields: a free or local provider's absent cost comes back 0 (the
  * author, 2026-12-08). The device never decides by the provider itself. For
  * display only, never saved. Without a provider, or a row there, the record's own.
+ * The core gives 0 only for the purposes the row serves, so the author's saved
+ * [ticked] purposes go in as [modelPurposes] puts them, matching the settings
+ * the Server passes.
  */
-internal fun modelCostRecord(model: CatalogModel, providerId: String?): JSONObject {
+internal fun modelCostRecord(model: CatalogModel, providerId: String?, ticked: List<String>? = null): JSONObject {
     val record = model.record
     if (providerId.isNullOrBlank()) return record
-    return costCache.computeIfAbsent("$providerId\u0000$record") {
-        val normalized = catalogRequest("normalize_models", JSONObject().put("models", JSONArray().put(JSONObject(record.toString())))).getJSONArray("models")
+    return costCache.computeIfAbsent("$providerId\u0000$ticked\u0000$record") {
+        val input = JSONObject(record.toString())
+        if (ticked != null) input.put("purposes", JSONArray(ticked))
+        val normalized = catalogRequest("normalize_models", JSONObject().put("models", JSONArray().put(input))).getJSONArray("models")
+        // An explicit empty selection is a host preference, not missing catalog metadata.
+        if (ticked != null && ticked.isEmpty()) normalized.getJSONObject(0).put("purposes", JSONArray())
         val provider = JSONObject().put("id", providerId).put("active", true).put("models", normalized)
         val settings = JSONObject().put("providers", JSONObject().put(providerId, provider))
         val groups = catalogRequest("provider_catalog", JSONObject().put("settings", settings)
@@ -213,10 +220,10 @@ private fun ModelLabelText(label: app.inku.mobile.data.ModelCatalogLabel, string
 
 /** Web's `model-metadata-editor` figures: recommendation, seconds, cost and comment. */
 @Composable
-private fun ModelCatalogFigures(model: CatalogModel, strings: InkuStrings, providerId: String?) {
+private fun ModelCatalogFigures(model: CatalogModel, strings: InkuStrings, providerId: String?, ticked: List<String>?) {
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
         val record = model.record
-        val costs = remember(model, providerId) { modelCostRecord(model, providerId) }
+        val costs = remember(model, providerId, ticked) { modelCostRecord(model, providerId, ticked) }
         listOf("llm" to "LLM", "stage1" to strings.modelInstructionsStage, "stage2" to strings.modelCompletionStage, "vision" to "Vision").forEach { (key, name) ->
             if (record.has("recommendation_$key")) Text("${strings.modelRecommendation} $name: ${"★".repeat(record.optInt("recommendation_$key").coerceIn(0, 5))}", style = MaterialTheme.typography.labelSmall)
         }
@@ -288,6 +295,7 @@ private fun ModelCatalogEntry(
     onToggleDetails: () -> Unit,
     toggles: (@Composable (Modifier) -> Unit)?,
     providerId: String?,
+    savedPurposes: List<String>?,
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
@@ -320,7 +328,7 @@ private fun ModelCatalogEntry(
                     }
                 }
                 if (detailsOpen) {
-                    ModelCatalogFigures(model, strings, providerId)
+                    ModelCatalogFigures(model, strings, providerId, savedPurposes)
                 }
             }
         }
@@ -344,6 +352,8 @@ internal fun ModelCatalogRows(
     onTogglePurpose: ((String, String) -> Unit)? = null,
     /** The provider whose costs the core gives in the details (display only). */
     providerId: String? = null,
+    /** The author's saved purposes per model, as the Server's stored settings carry them (costs only). */
+    savedPurposes: Map<String, List<String>> = emptyMap(),
 ) {
     var expanded by remember(catalog) { mutableStateOf(emptySet<String>()) }
     // Web folds each model's details away; they open one model at a time here too.
@@ -368,6 +378,7 @@ internal fun ModelCatalogRows(
                             modifier = rowModifier) { purpose -> onTogglePurpose!!(model.id, purpose) }
                     } else null,
                     providerId = providerId,
+                    savedPurposes = savedPurposes[model.id],
                 )
             }
         }

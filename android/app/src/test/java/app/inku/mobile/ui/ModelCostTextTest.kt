@@ -65,6 +65,22 @@ class ModelCostTextTest {
     }
 
     @Test
+    fun theAuthorsSavedPurposesDecideWhichCostsTheCoreGives() {
+        val catalog = ModelCatalog(app.inku.mobile.data.catalogRequest("catalog").getJSONObject("catalog"))
+        val gemma = catalog.resolve("nvidia", "google/gemma-4-31b-it")
+        fun cost(key: String, ticked: List<String>?) = modelCostText(modelCostRecord(gemma, "nvidia", ticked), key, "N/A", "Free")
+        // Ticked for both in the picker, as the Server's stored settings carry it.
+        assertEquals("Free", cost("cost_usd_llm", listOf("llm", "vision")))
+        assertEquals("Free", cost("cost_usd_vision", listOf("llm", "vision")))
+        // Nothing saved: the catalog row serves Vision only.
+        assertEquals("N/A", cost("cost_usd_llm", null))
+        assertEquals("Free", cost("cost_usd_vision", null))
+        // An explicit empty selection serves nothing.
+        assertEquals("N/A", cost("cost_usd_llm", emptyList()))
+        assertEquals("N/A", cost("cost_usd_vision", emptyList()))
+    }
+
+    @Test
     fun theGivenZeroDoesNotReachTheRecord() {
         val source = model("free-model", """{"purposes":["llm"]}""")
         modelCostRecord(source, "nvidia")

@@ -6675,7 +6675,7 @@ private fun ProviderModelPickerDialog(
                         purposeEdits = purposeEdits + (id to next)
                         selected = if (next.isNotEmpty()) selected + id else selected - id
                     },
-                    providerId = provider.providerId)
+                    providerId = provider.providerId, savedPurposes = savedPurposes)
                 fetchState?.let {
                     Text(
                         it.message,

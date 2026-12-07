@@ -6674,7 +6674,8 @@ private fun ProviderModelPickerDialog(
                         val next = if (purpose in current) current - purpose else listOf("llm", "vision").filter { it in current || it == purpose }
                         purposeEdits = purposeEdits + (id to next)
                         selected = if (next.isNotEmpty()) selected + id else selected - id
-                    })
+                    },
+                    providerId = provider.providerId)
                 fetchState?.let {
                     Text(
                         it.message,

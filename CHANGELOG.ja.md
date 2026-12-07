@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- Android：モデルの詳細の概算コストを Server・Web と揃えました（段 2。Server・Web・共通 core は v2.15.522）。費用の欄が無いモデルは行を省かず「N/A」と出し、LLM と Vision の 2 行はどのモデルにも出します（Web の管理者の`モデル詳細`の欄と同じ）。費用の数は core の `provider_catalog` がその provider・モデルに返す行から読むので、無償（NVIDIA NIM）と手元で動くプロバイダーのモデルは 0 を `USD 0.000000` と、ほかの費用と同じ書き方で出します。端末は provider を自分で判定しません。この 0 は表示だけに使い、保存しません。`計測済`・`未計測`の札は変わりません。
+
 - 文書：Swift の仕様書（`apple/SWIFT_SPEC.ja.md`・`apple/SWIFT_SPEC.md`）のライブラリの頁送りの説明を今の画面に合わせ、ボタンの名を「新しい」「古い」と書くようにしました（矢印は文字ではなくアイコンです）。Web Build 1595 の書き出し直しの記録の行は、その時の値の記録なので残しました。
 
 - macOS・iPhone：作品に描いた端末と build 番号を残すようにしました（段 3。Server・Web・CLI は v2.15.521、Android は同じ版の段 2）。DB v19 が `history` に null 可の列 `render_platform`・`render_build_number` を足します。描いた作品は端末の名（Mac は `apple-macos`、iPhone・iPad は `apple-ios`）と、その時のアプリの build（`CFBundleVersion`、文字列）を書きます。推敲・描き直し・replay・色替え・紙合わせ・地・タッチなど親の行を写して作る子も、保存の時に今の端末と build で書き直すので親の値を継ぎません。保存済みの文脈（bytes・digest）には入れません。

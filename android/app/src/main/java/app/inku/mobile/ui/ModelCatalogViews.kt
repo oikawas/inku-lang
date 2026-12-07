@@ -76,6 +76,36 @@ internal fun modelRecommendationLevel(model: CatalogModel, purpose: String? = nu
 }
 
 private val purposeCache = ConcurrentHashMap<String, List<String>>()
+private val costCache = ConcurrentHashMap<String, JSONObject>()
+
+/**
+ * The row the core's `provider_catalog` gives this model under [providerId], read
+ * for its cost fields: a free or local provider's absent cost comes back 0 (the
+ * author, 2026-12-08). The device never decides by the provider itself. For
+ * display only, never saved. Without a provider, or a row there, the record's own.
+ */
+internal fun modelCostRecord(model: CatalogModel, providerId: String?): JSONObject {
+    val record = model.record
+    if (providerId.isNullOrBlank()) return record
+    return costCache.computeIfAbsent("$providerId\u0000$record") {
+        val normalized = catalogRequest("normalize_models", JSONObject().put("models", JSONArray().put(JSONObject(record.toString())))).getJSONArray("models")
+        val provider = JSONObject().put("id", providerId).put("active", true).put("models", normalized)
+        val settings = JSONObject().put("providers", JSONObject().put(providerId, provider))
+        val groups = catalogRequest("provider_catalog", JSONObject().put("settings", settings)
+            .put("order", JSONArray().put(providerId))).getJSONArray("providers")
+        val rows = groups.optJSONObject(0)?.optJSONArray("models")
+        rows?.let { (0 until it.length()).map(it::getJSONObject).firstOrNull { row -> row.optString("id") == model.id } } ?: record
+    }
+}
+
+/**
+ * One estimated cost as shown in model details: an absent cost is N/A (Web's
+ * placeholder), and 0 is the number 0 in the same USD form as any other cost.
+ */
+internal fun modelCostText(record: JSONObject, key: String, notAvailable: String): String {
+    val value = if (record.has(key) && !record.isNull(key)) record.optDouble(key) else Double.NaN
+    return if (value.isFinite()) "USD ${String.format(Locale.ROOT, "%.6f", value)}" else notAvailable
+}
 
 /**
  * The purposes a published model serves, as Server normalises them: the ones
@@ -177,16 +207,18 @@ private fun ModelLabelText(label: app.inku.mobile.data.ModelCatalogLabel, string
 
 /** Web's `model-metadata-editor` figures: recommendation, seconds, cost and comment. */
 @Composable
-private fun ModelCatalogFigures(model: CatalogModel, strings: InkuStrings) {
+private fun ModelCatalogFigures(model: CatalogModel, strings: InkuStrings, providerId: String?) {
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
         val record = model.record
+        val costs = remember(model, providerId) { modelCostRecord(model, providerId) }
         listOf("llm" to "LLM", "stage1" to strings.modelInstructionsStage, "stage2" to strings.modelCompletionStage, "vision" to "Vision").forEach { (key, name) ->
             if (record.has("recommendation_$key")) Text("${strings.modelRecommendation} $name: ${"★".repeat(record.optInt("recommendation_$key").coerceIn(0, 5))}", style = MaterialTheme.typography.labelSmall)
         }
         if (record.has("recommendation_level")) Text("${strings.modelRecommendation}: ${record.get("recommendation_level")}", style = MaterialTheme.typography.labelSmall)
         listOf("llm" to "LLM", "vision" to "Vision").forEach { (key, name) ->
             if (record.has("speed_${key}_seconds")) Text("${strings.modelAverageSeconds} $name: ${record.get("speed_${key}_seconds")} s", style = MaterialTheme.typography.labelSmall)
-            if (record.has("cost_usd_$key")) Text("${strings.modelEstimatedCost} $name: USD ${String.format(Locale.ROOT, "%.6f", record.optDouble("cost_usd_$key"))}", style = MaterialTheme.typography.labelSmall)
+            // Web shows both cost fields for every model, N/A when one is absent.
+            Text("${strings.modelEstimatedCost} $name: ${modelCostText(costs, "cost_usd_$key", strings.modelCostNotAvailable)}", style = MaterialTheme.typography.labelSmall)
         }
         val speed = record.optString("speed_label")
         if (speed.isNotBlank()) Text(speed, style = MaterialTheme.typography.labelSmall)
@@ -249,6 +281,7 @@ private fun ModelCatalogEntry(
     detailsOpen: Boolean,
     onToggleDetails: () -> Unit,
     toggles: (@Composable (Modifier) -> Unit)?,
+    providerId: String?,
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
@@ -281,7 +314,7 @@ private fun ModelCatalogEntry(
                     }
                 }
                 if (detailsOpen) {
-                    ModelCatalogFigures(model, strings)
+                    ModelCatalogFigures(model, strings, providerId)
                 }
             }
         }
@@ -303,6 +336,8 @@ internal fun ModelCatalogRows(
     /** The purposes ticked per model (Server's model picker); null leaves the toggles out. */
     purposes: Map<String, List<String>>? = null,
     onTogglePurpose: ((String, String) -> Unit)? = null,
+    /** The provider whose costs the core gives in the details (display only). */
+    providerId: String? = null,
 ) {
     var expanded by remember(catalog) { mutableStateOf(emptySet<String>()) }
     // Web folds each model's details away; they open one model at a time here too.
@@ -326,6 +361,7 @@ internal fun ModelCatalogRows(
                         ModelPurposeToggles(model, purposes!![model.id].orEmpty(), enabled = offered, strings = strings,
                             modifier = rowModifier) { purpose -> onTogglePurpose!!(model.id, purpose) }
                     } else null,
+                    providerId = providerId,
                 )
             }
         }

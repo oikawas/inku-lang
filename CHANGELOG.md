@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Android: model details show the approximate cost as the Server and Web do (step 2; the Server, Web and shared core in v2.15.522). A model without a cost no longer loses the row: it reads "N/A", and both the LLM and the Vision rows appear for every model, as in Web's model administration `Model details`. The figures come from the row the core's `provider_catalog` gives for that provider and model, so a model of a free provider (NVIDIA NIM) or a provider on the user's machine shows 0 as `USD 0.000000`, in the same form as any other cost. The device never decides by the provider itself, and the 0 is only shown, never saved. The Measured and Unmeasured labels do not change.
+
 - Docs: the Swift specification (`apple/SWIFT_SPEC.md`, `apple/SWIFT_SPEC.ja.md`) now names the Library pager buttons Newer and Older, as the screen shows them (the arrows are icons, not text). The record of the Web Build 1595 export keeps the values of that time.
 
 - macOS and iPhone: works record the device and build that drew them (step 3; the Server, Web and CLI in v2.15.521, Android in step 2 of the same version). DB v19 adds the nullable `history` columns `render_platform` and `render_build_number`. A drawn work writes the device (`apple-macos` on a Mac, `apple-ios` on an iPhone or iPad) and the app's build of the time (`CFBundleVersion`, as text). A child made by copying its parent's row (a refinement, a redraw, a replay, a colour change, a paper fit, a ground or a touch change and the like) is written over with this device and build when saved, so it never keeps its parent's. Neither goes into the saved context, whose bytes and digest are unchanged.

@@ -89,6 +89,8 @@ interface InkuStrings {
     val modelCompletionStage: String
     val modelAverageSeconds: String
     val modelEstimatedCost: String
+    /** A cost the catalog does not give, as Web shows it (2026-12-08). */
+    val modelCostNotAvailable: String
 
     // Personal ChatGPT-plan connection; never provider API-key settings.
     val chatGptPlan: String

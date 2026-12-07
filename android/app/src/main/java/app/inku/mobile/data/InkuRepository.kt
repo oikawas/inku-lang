@@ -169,7 +169,7 @@ class InkuRepository(
             commitStore = sharedPipelineStore,
             executionStore = sharedPipelineStore,
             readHistory = { id -> sharedPipelineStore.readHistory(AndroidWorkPipeline.OWNER_ID, id) },
-            bundledPluginsEnabled = { isBundledPluginPackageEnabled() },
+            plugins = { pluginInstallation() },
             readSvgLimitBytes = { SvgOutputLimit.storedMiB(getSetting(SvgOutputLimit.SETTING_KEY)) * SvgOutputLimit.BYTES_PER_MIB },
             pinModelSession = { models ->
                 if (modelProviderOverride == null) {
@@ -538,7 +538,7 @@ class InkuRepository(
         val fallbackLanguage = item.instructionLangResolved ?: "ja"
         val context = contextBytes?.let { bytes ->
             app.inku.mobile.pipeline.SharedPipelineConfigBuilder(app.inku.mobile.pipeline.NativePipelineBridge)
-                .workPluginContext("saved", fallbackLanguage, isBundledPluginPackageEnabled(), contextBytes = bytes)
+                .workPluginContext("saved", fallbackLanguage, pluginInstallation(), contextBytes = bytes)
         }
         val language = context?.getString("language") ?: fallbackLanguage
         val engineVersion = runCatching { JSONObject(item.renderMetadataJson).opt("render_engine_version") }.getOrNull()
@@ -769,6 +769,36 @@ class InkuRepository(
     }.getOrNull() ?: true
 
     fun bundledPluginWords(japanese: Boolean): List<String> = pipeline.bundledPluginWords(japanese)
+
+    /** The author's plugin packages under `filesDir/plugin-packages` (Swift keeps them beside its database). */
+    val pluginPackages: PluginPackageRepository by lazy {
+        PluginPackageRepository(java.io.File(context.filesDir, PLUGIN_PACKAGES_DIRECTORY))
+    }
+
+    /** The installed packages and every switched-off id, as each new work and context read receives them. */
+    suspend fun pluginInstallation(): app.inku.mobile.pipeline.PluginInstallation = withContext(Dispatchers.IO) {
+        val installed = pluginPackages.installed()
+        val switches = pluginPackageSwitches()
+        pluginInstallation(installed, isBundledPluginPackageEnabled()) { id -> switches[id] ?: true }
+    }
+
+    /** `package:<id>:enabled` by package id; a package without a record is on. */
+    suspend fun pluginPackageSwitches(): Map<String, Boolean> = runCatching {
+        database.pluginSettingDao().listPackageSwitches().associate { setting ->
+            setting.pluginId to (runCatching { JSONObject(setting.valueJson).optBoolean("enabled", true) }.getOrNull() ?: true)
+        }
+    }.getOrNull() ?: emptyMap()
+
+    suspend fun setPluginPackageEnabled(id: String, enabled: Boolean) {
+        database.pluginSettingDao().upsert(
+            PluginSettingEntity(
+                key = pluginPackageSettingKey(id),
+                pluginId = id,
+                valueJson = JSONObject().put("enabled", enabled).toString(),
+                updatedAt = System.currentTimeMillis(),
+            ),
+        )
+    }
 
     suspend fun pluginEditorAnalysis(source: String, language: String, executionId: String?, historyId: String?, imported: List<app.inku.mobile.pipeline.ImportedPluginDefinition>): JSONObject =
         pipeline.pluginEditorAnalysis(source, language, executionId, historyId, imported)
@@ -1894,6 +1924,9 @@ internal fun refinementColorSnapshot(parent: RefinementParent, plan: RefinementP
     } else {
         null
     }
+
+/** The plugin packages' directory under `filesDir`, named as Swift names it beside its database. */
+internal const val PLUGIN_PACKAGES_DIRECTORY = "plugin-packages"
 
 /** `plugin_settings` key of the bundled plugin package switch. */
 private const val BUNDLED_PLUGIN_SETTING_KEY = "bundled:$BUNDLED_PLUGIN_PACKAGE:enabled"

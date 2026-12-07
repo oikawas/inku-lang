@@ -55,8 +55,8 @@ class AndroidWorkPipeline(
     executionStore: PipelineExecutionStore,
     private val readHistory: suspend (String) -> ManagedHistoryRead?,
     private val legacyRenderer: SvgRenderer = AndroidRenderHost(),
-    /** Whether the author left the bundled plugin package enabled. */
-    private val bundledPluginsEnabled: suspend () -> Boolean = { true },
+    /** The installed plugin packages and the ids the author switched off, read for each run. */
+    private val plugins: suspend () -> PluginInstallation = { PluginInstallation.DEFAULT },
     /** Told which model call a run waits on (see [SharedPipelineHost]). */
     onProviderAttempt: (executionId: String, attempt: ProviderAttempt?) -> Unit = { _, _ -> },
     onRunProgress: (executionId: String, progress: RunProgress?) -> Unit = { _, _ -> },
@@ -139,7 +139,7 @@ class AndroidWorkPipeline(
         val execution = executionId?.let { host.pluginSnapshotBytes(OWNER_ID, it) }
         val history = if (execution == null) historyId?.let { readHistory(it) } else null
         val kind = when { execution != null -> "execution"; history?.forkContextJson != null -> "saved"; else -> "new" }
-        val context = configBuilder.workPluginContext(kind, language, bundledPluginsEnabled(), imported,
+        val context = configBuilder.workPluginContext(kind, language, plugins(), imported,
             contextBytes = history?.forkContextJson, snapshotBytes = execution)
         val input = JSONObject().put("source", source).put("language", language)
         listOf("definitions", "summaries", "locks", "compiler", "enabled", "disabled", "plugin_names")
@@ -724,7 +724,7 @@ class AndroidWorkPipeline(
         val metadata = rendered.requiredObject("metadata")
         val rawMetadata = JSONObject(CoreIdentityJson.encode(metadata))
         val pluginContext = configBuilder.workPluginContext("execution", resultOptions.optString("instruction_lang_resolved", "ja"),
-            bundledPluginsEnabled(), snapshotBytes = execution.opaqueSnapshotBytes?.decodeToString() ?: execution.snapshotJson)
+            plugins(), snapshotBytes = execution.opaqueSnapshotBytes?.decodeToString() ?: execution.snapshotJson)
         val rowHostOptions = JSONObject(CoreIdentityJson.encode(hostOptions))
             .put("stage1_model", execution.models.stage1ModelId).put("stage2_model", execution.models.stage2ModelId)
             .put("instruction_lang", resultOptions.opt("instruction_lang_requested") ?: JSONObject.NULL)
@@ -1018,7 +1018,7 @@ class AndroidWorkPipeline(
                     catalogSelectionId = request.colorCatalogId,
                     renderSeed = renderSeed,
                     compositionSeed = request.compositionSeed,
-                    bundledPluginsEnabled = bundledPluginsEnabled(),
+                    plugins = plugins(),
                     importedPlugins = request.importedPlugins,
                     drawingModelId = request.drawingModel,
                     canvasFit = request.canvasFit,
@@ -1160,7 +1160,7 @@ class AndroidWorkPipeline(
             catalogSelectionId = request.colorCatalogId,
             renderSeed = renderSeed,
             compositionSeed = request.compositionSeed,
-            bundledPluginsEnabled = bundledPluginsEnabled(),
+            plugins = plugins(),
             importedPlugins = request.importedPlugins,
             drawingModelId = request.drawingModel,
             canvasFit = request.canvasFit,
@@ -1402,7 +1402,7 @@ class AndroidWorkPipeline(
                 catalogSelectionId = item.renderingCatalogId,
                 renderSeed = newRenderSeed(),
                 compositionSeed = item.compositionSeed?.let { runCatching { java.lang.Long.parseUnsignedLong(it) }.getOrNull() },
-                bundledPluginsEnabled = bundledPluginsEnabled(),
+                plugins = plugins(),
                 kind = "ddl",
                 limits = runCatching { JSONObject(item.renderMetadataJson).optJSONObject("render_limits") }.getOrNull(),
                 parentColorRecord = parentColorRecord(item),

@@ -229,7 +229,7 @@ class SharedPipelineHostTest {
             starred = false, trashed = false, elapsedMs = null, tokenMetadataJson = null, lineageNodeId = "saved-parent-node",
         )
         val config = SharedPipelineConfigBuilder(binding).build(
-            SharedPipelineConfigRequest("en", "square", "default", renderSeed = 7L, bundledPluginsEnabled = false),
+            SharedPipelineConfigRequest("en", "square", "default", renderSeed = 7L, plugins = PluginInstallation.bundled(false)),
         )
         val forkContext = JSONObject()
             .put("config", JSONObject(config.configJson))
@@ -248,7 +248,7 @@ class SharedPipelineHostTest {
             legacyRenderer = object : SvgRenderer {
                 override fun render(request: RenderRequest): RenderResult = error("legacy renderer must not run")
             },
-            bundledPluginsEnabled = { false },
+            plugins = { PluginInstallation.bundled(false) },
             saveSafePerformance = { safeResults += it },
         )
         fun request(parentId: String?) = PaintRequest(
@@ -740,7 +740,7 @@ class SharedPipelineHostTest {
             commitStore = RecordingCommitStore(), executionStore = store, readHistory = { null },
             legacyRenderer = object : SvgRenderer {
                 override fun render(request: RenderRequest): RenderResult = error("shared renderer expected")
-            }, bundledPluginsEnabled = { false },
+            }, plugins = { PluginInstallation.bundled(false) },
         )
         val result = pipeline.composeFromDdl(
             "place one red circle.",
@@ -811,7 +811,7 @@ class SharedPipelineHostTest {
         val binding = ScriptedBinding()
         val builder = SharedPipelineConfigBuilder(binding)
         val parentConfig = builder.build(
-            SharedPipelineConfigRequest("en", "square", "default", renderSeed = 7L, bundledPluginsEnabled = false),
+            SharedPipelineConfigRequest("en", "square", "default", renderSeed = 7L, plugins = PluginInstallation.bundled(false)),
         )
         val forkContext = JSONObject()
             .put("config", JSONObject(parentConfig.configJson))
@@ -841,7 +841,7 @@ class SharedPipelineHostTest {
             legacyRenderer = object : SvgRenderer {
                 override fun render(request: RenderRequest): RenderResult = error("the shared pipeline renders this run")
             },
-            bundledPluginsEnabled = { false },
+            plugins = { PluginInstallation.bundled(false) },
         )
         val result = pipeline.composeFromDdl(
             "place one red circle.",
@@ -972,7 +972,7 @@ class SharedPipelineHostTest {
         legacyRenderer = object : SvgRenderer {
             override fun render(request: RenderRequest): RenderResult = error("the shared pipeline renders this run")
         },
-        bundledPluginsEnabled = { false },
+        plugins = { PluginInstallation.bundled(false) },
         saveSafePerformance = saveSafe,
     )
 
@@ -999,7 +999,7 @@ class SharedPipelineHostTest {
         legacyRenderer = object : SvgRenderer {
             override fun render(request: RenderRequest): RenderResult = error("the shared pipeline renders this run")
         },
-        bundledPluginsEnabled = { false },
+        plugins = { PluginInstallation.bundled(false) },
         readSvgLimitBytes = readSvgLimitBytes,
     )
 
@@ -1013,7 +1013,7 @@ class SharedPipelineHostTest {
         }
         val builder = SharedPipelineConfigBuilder(binding)
         val prepared = builder.build(
-            SharedPipelineConfigRequest("ja", "square", "default", renderSeed = 7L, bundledPluginsEnabled = false),
+            SharedPipelineConfigRequest("ja", "square", "default", renderSeed = 7L, plugins = PluginInstallation.bundled(false)),
         )
         assertFalse(JSONObject(prepared.configJson).getJSONObject("compiler").has("stage15_variation"))
 
@@ -1171,7 +1171,7 @@ class SharedPipelineHostTest {
             legacyRenderer = object : SvgRenderer {
                 override fun render(request: RenderRequest): RenderResult = error("shared pipeline must render")
             },
-            bundledPluginsEnabled = { false },
+            plugins = { PluginInstallation.bundled(false) },
             saveSafePerformance = { safeResults += it },
         )
         val pending = runCatching {

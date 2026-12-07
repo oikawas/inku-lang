@@ -25,7 +25,7 @@ class PluginNamesV2Test {
         assertEquals("若葉", oldWord.ja.first())
         val normalized = pluginNameEntries(listOf(PluginWord("x.y", listOf(" ＹＯＵＮＧ　 𝐋𝐞𝐚𝐯𝐞𝐬 "), emptyList())), true)
         assertEquals("young leaves", normalized.single().getString("name"))
-        val catalog = builder.workPluginContext("new", "ja", true)
+        val catalog = builder.workPluginContext("new", "ja", PluginInstallation.DEFAULT)
         val definitions = catalog.getJSONArray("definitions")
         val input = JSONObject().put("source", "😀｛若葉｝。｛未登録の語｝。").put("language", "ja")
             .put("definitions", definitions).put("locks", SaijikiMigration.documentLocks(catalog.getJSONArray("locks")))

@@ -138,6 +138,11 @@ internal fun workPackHistory(item: app.inku.mobile.data.db.HistoryItemEntity, no
     // Written only when recorded, as the Server writes it (P9): a pack of works
     // without the record keeps its bytes.
     item.koteiRequested?.let { put("kotei_requested", it) }
+    // The device and build that drew the work (2026-12-07): written only when
+    // recorded, never as null or "", so a pack of older works keeps its bytes.
+    for (key in listOf("render_platform", "render_build_number")) {
+        (metadata.opt(key) as? String)?.takeIf { it.isNotEmpty() }?.let { put(key, it) }
+    }
     put("description_hash", node?.descriptionHash)
     return history
 }

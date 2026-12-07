@@ -8181,6 +8181,7 @@ private fun renderJsonText(item: HistoryItemEntity): String {
     val payload = JSONObject()
     payload.putIfNotBlank("stage1_model", item.stage1Model)
     payload.putIfNotBlank("stage2_model", item.stage2Model)
+    payload.putFrom(metadata, "render_platform")
     payload.putFrom(metadata, "render_build_number")
     payload.putFrom(metadata, "render_color_profile")
     payload.putFrom(metadata, "render_engine_id")

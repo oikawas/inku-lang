@@ -34,7 +34,6 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import app.inku.mobile.BuildConfig
 import app.inku.mobile.data.db.HistoryItemEntity
 import app.inku.mobile.data.db.renderingCanvasAspect
 import app.inku.mobile.data.db.renderingCatalogId
@@ -216,6 +215,21 @@ fun formatByteSize(bytes: Int): String = when {
     else -> String.format(java.util.Locale.US, "%.2f MB", bytes / (1024.0 * 1024.0))
 }
 
+/**
+ * The build that drew a work, with the device it ran on, as Web's
+ * `buildWithPlatform` (`web/src/lib/renderBuild.ts`) shows it: `148533 (android)`.
+ * Each device numbers its builds separately, so the number is read with the
+ * device. A work with only the device shows the device; one with neither
+ * shows nothing.
+ */
+internal fun buildWithPlatform(platform: String?, build: String?): String {
+    if (build.isNullOrEmpty()) return platform.orEmpty()
+    return if (platform.isNullOrEmpty()) build else "$build ($platform)"
+}
+
+private fun JSONObject.recordedText(key: String): String? =
+    if (has(key) && !isNull(key)) opt(key)?.toString() else null
+
 fun extractWorkExtraMetrics(item: HistoryItemEntity): WorkExtraMetrics {
     val svgBytes = item.displaySvg.toByteArray(Charsets.UTF_8).size
     val meta = runCatching { JSONObject(item.renderMetadataJson) }.getOrNull()
@@ -235,7 +249,8 @@ fun extractWorkExtraMetrics(item: HistoryItemEntity): WorkExtraMetrics {
     }
     val origin = meta?.optJSONObject("input_provenance")?.optString("origin")?.takeIf { it.isNotBlank() }
         ?: if (item.originalInput.isNotBlank()) "description" else "ddl"
-    val build = "${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_NUMBER})"
+    // The work's own record (2026-12-07), not the running app's build.
+    val build = buildWithPlatform(meta?.recordedText("render_platform"), meta?.recordedText("render_build_number"))
     // A work saved since I-762 keeps the server's totals and `provider_usage`;
     // one saved before keeps only `output_limits`, read here for that row alone.
     val tokensRecorded = meta != null && meta.has("tokens_in") && meta.has("tokens_out")

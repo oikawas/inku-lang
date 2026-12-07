@@ -195,6 +195,8 @@
             "catalog_mode": {"column": "catalog_mode"}, "draw_route": {"column": "draw_route"},
             "sketch_requested": {"column": "sketch_requested"}, "composition_requested": {"column": "composition_requested"},
             "kotei_requested": {"column": "kotei_requested"},
+            "render_platform": {"column": "render_metadata_json", "related_table": "history_payloads", "join": "id=id", "json_path": "$.render_platform", "adapter_encoding": "json_text"},
+            "render_build_number": {"column": "render_metadata_json", "related_table": "history_payloads", "join": "id=id", "json_path": "$.render_build_number", "adapter_encoding": "json_text"},
             "lineage_node_id": {"column": "lineage_node_id"}
           }
         },

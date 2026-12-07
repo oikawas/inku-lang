@@ -24,6 +24,16 @@ class WorkInfoAndRefinementTest {
         assertEquals("1.50 MB", formatByteSize((1.5 * 1024 * 1024).toInt()))
     }
 
+    // 2026-12-07: the Build row shows the work's record in Web's form, not the running app.
+    @Test
+    fun buildRowShowsTheWorksDeviceAndBuild() {
+        assertEquals("148533 (android)", buildWithPlatform("android", "148533"))
+        assertEquals("android", buildWithPlatform("android", null))
+        assertEquals("1597", buildWithPlatform(null, "1597"))
+        assertEquals("", buildWithPlatform(null, null))
+        assertEquals("", buildWithPlatform("", ""))
+    }
+
     @Test
     fun extractWorkExtraMetricsReadsSvgSizeScoreVersionAndTokens() {
         val item = HistoryItemEntity(
@@ -51,6 +61,9 @@ class WorkInfoAndRefinementTest {
         assertEquals("inku.score.v12", metrics.scoreVersion)
         assertEquals(200, metrics.totalTokens)
         assertEquals("camera", metrics.originSummary)
+        assertEquals("", metrics.appBuild)
+        assertEquals("148533 (android)", extractWorkExtraMetrics(item.copy(renderMetadataJson =
+            """{"render_platform":"android","render_build_number":"148533"}""")).appBuild)
         assertEquals(emptyList<OutputLimitRow>(), metrics.outputLimits)
         assertFalse(metrics.tokensRecorded)
 

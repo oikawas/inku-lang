@@ -1662,6 +1662,11 @@ class InkuRepository(
         historyVisibility = historyVisibility,
     )
 
+    /**
+     * Every new work row from a drawing passes [saveResult], so each one, a
+     * child included, records this device and the build that saved it -- never
+     * its parent's (2026-12-07). The pack import keeps the pack's values instead.
+     */
     private suspend fun saveResult(result: PaintResult, catalogId: String, canvasAspect: String, stage1ModelId: String, stage2ModelId: String, elapsedMs: Long, historyInput: String? = null, lineage: LineageDeclaration = LineageDeclaration(), historyVisibility: String? = null, sourceText: String? = null, inputProvenance: CameraInputProvenance? = null, originalPhoto: File? = null, historyIdOverride: String? = null): HistoryItemEntity {
         val now = System.currentTimeMillis()
         val rowFacts = result.rowFactsJson?.let(::JSONObject)
@@ -1672,7 +1677,7 @@ class InkuRepository(
             JSONObject(result.renderMetadataJson),
             inputProvenance ?: result.inputProvenance,
         )
-        val renderMetadataJson = renderMetadata
+        val renderMetadataJson = withRenderDevice(renderMetadata)
             .put("render_hash", result.renderHash)
             .put("render_hash_short", result.renderHashShort)
             .toString()
@@ -2070,3 +2075,11 @@ private val SETTLED_EXECUTION_PHASES = setOf("completed", "failed", "cancelled")
 
 internal fun HistoryItemEntity.withRenderedWild(result: PaintResult): HistoryItemEntity =
     copy(renderWild = JSONObject(result.renderMetadataJson).opt("render_wild") as? Boolean)
+
+/**
+ * The device and build that drew a work (2026-12-07), written over whatever
+ * [metadata] carries. The Server writes `server` and its build the same way;
+ * the number is text, as the work pack carries it.
+ */
+internal fun withRenderDevice(metadata: JSONObject, buildNumber: Int = BuildConfig.BUILD_NUMBER): JSONObject =
+    metadata.put("render_platform", "android").put("render_build_number", buildNumber.toString())

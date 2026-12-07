@@ -2,6 +2,7 @@ package app.inku.mobile.data.workpack
 
 import java.io.File
 import app.inku.mobile.data.db.*
+import app.inku.mobile.data.withRenderDevice
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -27,7 +28,7 @@ class WorkPackTest {
 
     @Test fun fixtureImportsUseTheProductionMapping() = runBlocking {
         val directory = File(requireNotNull(System.getProperty("inku.workPackFixtures")))
-        for (name in listOf("workpack-minimal.inkupack", "workpack-refinement.inkupack", "variation")) {
+        for (name in listOf("workpack-minimal.inkupack", "workpack-refinement.inkupack", "variation", "device")) {
             val cache = java.nio.file.Files.createTempDirectory("inku-workpack-import").toFile()
             val works = mutableListOf<HistoryItemEntity>()
             val nodes = mutableListOf<LineageNodeEntity>()
@@ -44,6 +45,9 @@ class WorkPackTest {
             try {
                 val input = if (name == "variation") directory.resolve("workpack-minimal.inkupack").readText()
                     .replace("\"derivation_kind\":\"replay\"", "\"derivation_kind\":\"variation\"").byteInputStream()
+                // 2026-12-07: a work drawn on another device keeps that device and build.
+                else if (name == "device") directory.resolve("workpack-minimal.inkupack").readText()
+                    .replace("\"id\":\"work-0\",", "\"id\":\"work-0\",\"render_platform\":\"apple-ios\",\"render_build_number\":\"321\",").byteInputStream()
                 else directory.resolve(name).inputStream()
                 input.use { WorkPackReader.read(it, cache).use { pack ->
                     val plan = pack.plan(JSONArray(), JSONObject(), JSONObject())
@@ -69,6 +73,31 @@ class WorkPackTest {
                     val recordedChecked = JSONObject(app.inku.mobile.pipeline.NativePipelineBridge.workpackReadLine(recordedLine, 2).decodeToString())
                     assertEquals("record", recordedChecked.getString("outcome"))
                     assertEquals(true, JSONObject(recordedLine.decodeToString()).boolean("kotei_requested"))
+                    // 2026-12-07: the device and build are kept from the pack, never filled with
+                    // this device's own; a work without them exports without the keys, never "".
+                    val work0 = works.single { it.id == "work-0" }
+                    val work0Metadata = JSONObject(work0.renderMetadataJson)
+                    val work0Line = JSONObject(requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "history")
+                        .put("record", workPackHistory(work0, nodes.single { it.id == work0.lineageNodeId })))).decodeToString())
+                    if (name == "device") {
+                        assertEquals("apple-ios", work0Metadata.getString("render_platform"))
+                        assertEquals("321", work0Metadata.getString("render_build_number"))
+                        assertEquals("apple-ios", work0Line.getString("render_platform"))
+                        assertEquals("321", work0Line.getString("render_build_number"))
+                    } else {
+                        assertFalse(work0Metadata.has("render_platform")); assertFalse(work0Metadata.has("render_build_number"))
+                        assertFalse(work0Line.has("render_platform")); assertFalse(work0Line.has("render_build_number"))
+                    }
+                    val blank = workPackHistory(work0.copy(renderMetadataJson = work0Metadata.put("render_platform", "")
+                        .put("render_build_number", JSONObject.NULL).toString()), nodes.single { it.id == work0.lineageNodeId })
+                    assertFalse(blank.has("render_platform")); assertFalse(blank.has("render_build_number"))
+                    val drawn = workPackHistory(work0.copy(renderMetadataJson = withRenderDevice(work0Metadata, 148533).toString()),
+                        nodes.single { it.id == work0.lineageNodeId })
+                    val drawnLine = requireNotNull(WorkPackEncoder.encode(JSONObject().put("kind", "history").put("record", drawn)))
+                    assertEquals("record", JSONObject(app.inku.mobile.pipeline.NativePipelineBridge.workpackReadLine(drawnLine, 2).decodeToString()).getString("outcome"))
+                    JSONObject(drawnLine.decodeToString()).let {
+                        assertEquals("android", it.getString("render_platform")); assertEquals("148533", it.getString("render_build_number"))
+                    }
                     assertEquals(authorities.size, links.size)
                     if (name.contains("refinement")) {
                         assertTrue(links.isNotEmpty())

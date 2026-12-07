@@ -58,7 +58,10 @@ internal suspend fun applyWorkPack(pack: WorkPack, plan: JSONObject, sink: WorkP
             val fields = imported.getJSONObject("history")
             val metadata = JSONObject()
             for (key in listOf("render_engine_id", "render_engine_version", "render_color_catalog_id", "render_color_catalog_name",
-                "render_color_catalog_sub", "render_color_profile", "render_color_map", "render_canvas_aspect_id", "render_canvas_aspect_ratio")) {
+                "render_color_catalog_sub", "render_color_profile", "render_color_map", "render_canvas_aspect_id", "render_canvas_aspect_ratio",
+                // The device and build that drew the work, kept as the pack has them;
+                // never this device's own (2026-12-07).
+                "render_platform", "render_build_number")) {
                 if (row.has(key) && !row.isNull(key)) {
                     val value = row.get(key)
                     metadata.put(key, if (key in setOf("render_color_profile", "render_color_map") && value is String) JSONObject(value) else value)

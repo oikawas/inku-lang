@@ -1032,7 +1032,8 @@ Anthropicの対象Claudeモデルは通常描画とVisionでも思考用8,192 to
   - 作品パック：history の `optional_common` の欄に `render_platform` と `render_build_number`（どちらも文字列）を足し、`render_build_number` を Server だけの欄から外しました。パックの版は上げません。書き出しは値のある作品の時だけ欄を書くので、値の無い作品のパックは変わりません。端末の名の 4 つの縛りは書き出しの時だけで、読みは文字列かだけを見ます（後で端末が増えても古いアプリがパックを断らないため）。取り込みはパックの値をそのまま保存し、取り込んだ Server の名や build で埋めません。
   - API：描画・構成・`/api/render-score` の応答と、作品の応答（`HistoryItem`、読むだけ）に `render_platform` を足し、`render_build_number` の説明を「端末の名と対で読む build 番号」にしました。保存（`POST /api/history`）は `render_platform` を受け取っても読まず、`server` を書きます。
   - Web：生成情報の JSON タブの包みに `render_platform` を出し、詳細タブの Build・系譜の詳細の Build・コンタクトシートの注の build は「1490 (server)」のように端末の名と並べます。CLI は応答の写しに `render_platform` を足し、集計に端末と build の組の一覧 `render_builds` を足しました。
-  - Android と macOS・iPhone は各端末の段で続けます。
+  - Android：作品を保存する時、`render_metadata_json` に `render_platform = android` と、その時のアプリの build（`BuildConfig.BUILD_NUMBER`、文字列）を書きます。推敲・描き直し・replay・紙替えなどの子も、保存の口（`saveResult`）で同じく上書きするので親の値を継ぎません。Room の列は足さず、約束（`persistence/contract.json`）の android の history は 2 欄を `render_metadata_json` の `json_path` で対応づけます。作品パックの取り込みはパックの値をそのまま残し、書き出しは値のある時だけ欄を書きます（null も空文字も書きません）。生成情報の JSON タブに `render_platform` を出し、詳細の Build の行は今動いているアプリの版でなく作品の値を「148533 (android)」の形で出します（build が無ければ端末の名だけ、どちらも無ければ空）。既存の作品は埋めません（描いた時の build がどこにも無いため）。
+  - macOS・iPhone は端末の段で続けます。
 
 ## v2.15.520 (2026-12-07 / Build 1596)
 

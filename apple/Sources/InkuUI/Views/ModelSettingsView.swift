@@ -266,7 +266,7 @@ struct ModelSettingsView: View {
             }
             HStack {
                 Spacer()
-                Button(model.display.localized("保存")) { saveRates(provider) }
+                Button { saveRates(provider) } label: { InkuIconLabel(icon: .btnSave, title: model.display.localized("保存")) }
                     .disabled(draft.limits == nil || !draft.ratesChanged(from: provider))
             }
         }
@@ -292,7 +292,7 @@ struct ModelSettingsView: View {
                 HStack(spacing: 8) {
                     TextField(model.display.localized("接続先URL"), text: draftBinding(provider, \.url))
                         .textFieldStyle(.roundedBorder).autocorrectionDisabled()
-                    Button(model.display.localized("保存")) { saveURL(provider) }
+                    Button { saveURL(provider) } label: { InkuIconLabel(icon: .btnSave, title: model.display.localized("保存")) }
                         .disabled(draft.url == provider.baseURL.absoluteString)
                 }
             }
@@ -308,7 +308,7 @@ struct ModelSettingsView: View {
                             confirmation = .clearCredential(provider.id)
                         }.disabled(credentialActionsDisabled)
                     } else if configured == false {
-                        Button(model.display.localized("保存")) { saveCredential(provider) }
+                        Button { saveCredential(provider) } label: { InkuIconLabel(icon: .btnSave, title: model.display.localized("保存")) }
                             .disabled(credentialActionsDisabled || draft.credential.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     } else {
                         Button(model.display.localized("状態を確認")) {

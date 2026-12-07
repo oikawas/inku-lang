@@ -427,7 +427,7 @@ struct LibraryView: View {
                 Menu {
                     Section(countText) {
                         Button(display.localized("選択")) { phoneSelecting = true }
-                        Toggle(display.webCopy("historyForRevisionOnly", "推敲マークのみ"), isOn: $library.revisionOnly)
+                        Toggle(isOn: $library.revisionOnly) { InkuMenuIcon.label(display.webCopy("historyForRevisionOnly", "推敲マークのみ"), .btnRefine) }
                     }
                     Picker(display.localized("順序"), selection: $library.order) {
                         Text(display.localized("新しい順")).tag(LibraryOrder.newest)
@@ -450,7 +450,7 @@ struct LibraryView: View {
                         Text(display.webCopy("historyListTab", "リスト")).tag(LibraryLayout.list)
                     }
                     Button(display.label("ごみ箱 (\(library.trashTotal))", "Trash (\(library.trashTotal))")) { library.isTrash = true; phoneSelecting = false }
-                    Button(display.label("作品パックを取り込む", "Import work pack"), action: onImportWorkPack)
+                    Button(display.label("作品パックを取り込む", "Import work pack"), inkuIcon: .libImportPack, action: onImportWorkPack)
                     Button(display.localized("更新")) { Task { await library.refresh() } }
                 } label: { Image(systemName: "ellipsis.circle").font(.title3).frame(width: 44, height: 44) }
                     .accessibilityLabel(display.localized("ライブラリの操作"))
@@ -465,7 +465,7 @@ struct LibraryView: View {
             if model.phoneProgressIsActive { phoneRunRow }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    Button(display.webCopy("historySelectAll", "すべて選択")) { library.selectVisible() }
+                    Button { library.selectVisible() } label: { InkuIconLabel(icon: .btnSelectAll, title: display.webCopy("historySelectAll", "すべて選択")) }
                         .disabled(visibleIDs.isEmpty)
                     Button(display.webCopy("historyClearSelection", "すべて解除")) { library.selectedIDs.removeAll() }
                         .disabled(library.selectedIDs.isEmpty)
@@ -668,8 +668,8 @@ struct LibraryView: View {
                 .buttonStyle(LibraryGhostButtonStyle())
             }
             LibraryDisabledWhileLoading(library: library, disabled: visibleIDs.isEmpty) {
-                Button(LibrarySelectionPresentation(display: display, selectedIDs: library.selectedIDs).selectTitle) {
-                    library.selectVisible()
+                Button { library.selectVisible() } label: {
+                    InkuIconLabel(icon: .btnSelectAll, title: LibrarySelectionPresentation(display: display, selectedIDs: library.selectedIDs).selectTitle)
                 }
                 .buttonStyle(LibraryGhostButtonStyle())
             }
@@ -680,9 +680,11 @@ struct LibraryView: View {
                 .inkuTooltip(display.tooltip("すべてのページで作品の選択を解除します", serverKey: "tooltipHistoryClearSelection"), placement: .bottom)
             HStack(spacing: 4) {
                 Text(display.webCopy("historyFilterLabel", fallback: "絞り込み")).inkuFont(12).foregroundStyle(.tertiary).fixedSize()
-                filterButton(display.webCopy("historyStarredOnly", fallback: "スターのみ"), isOn: $library.starredOnly,
+                filterButton(display.webCopy("historyStarredOnly", fallback: "スターのみ"), icon: library.starredOnly ? .btnStarFilled : .btnStar,
+                             isOn: $library.starredOnly,
                              tooltip: display.tooltip("スターを付けた作品だけに絞ります", serverKey: "tooltipHistoryStarredOnly"))
-                filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"), isOn: $library.revisionOnly,
+                filterButton(display.webCopy("historyForRevisionOnly", fallback: "推敲マークのみ"), icon: .btnRefine,
+                             isOn: $library.revisionOnly,
                              tooltip: display.tooltip("推敲の印を付けた作品に絞り込みます。", serverKey: "tooltipHistoryForRevisionOnly"))
             }
             .padding(.leading, 10)
@@ -690,7 +692,7 @@ struct LibraryView: View {
             Button(display.label("ごみ箱 (\(library.trashTotal))", "trash (\(library.trashTotal))")) { library.isTrash.toggle() }
                 .buttonStyle(LibraryGhostButtonStyle(active: library.isTrash))
                 .inkuTooltip(display.tooltip("ごみ箱の作品を表示・復元できます。", serverKey: "tooltipHistoryTrashView"), placement: .bottom)
-            Button(display.label("作品パックを取り込む", "Import work pack"), action: onImportWorkPack)
+            Button(action: onImportWorkPack) { InkuIconLabel(icon: .libImportPack, title: display.label("作品パックを取り込む", "Import work pack")) }
                 .buttonStyle(LibraryGhostButtonStyle())
             selectionActions
             Picker(display.localized("順序"), selection: $library.order) {
@@ -708,16 +710,9 @@ struct LibraryView: View {
         }
     }
 
-    private func filterButton(_ title: String, isOn: Binding<Bool>, tooltip: String) -> some View {
-        Button { isOn.wrappedValue.toggle() } label: {
-            HStack(spacing: 2) {
-                Text("✓").fontWeight(.bold).opacity(isOn.wrappedValue ? 1 : 0)
-                Text(title)
-            }
-        }
-        .buttonStyle(LibraryGhostButtonStyle(active: isOn.wrappedValue))
-        .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
-        .inkuTooltip(tooltip, placement: .bottom)
+    private func filterButton(_ title: String, icon: InkuIconName, isOn: Binding<Bool>, tooltip: String) -> some View {
+        LibraryFilterButton(title: title, icon: icon, isOn: isOn)
+            .inkuTooltip(tooltip, placement: .bottom)
     }
 
     @ViewBuilder private var selectionActions: some View {
@@ -726,7 +721,9 @@ struct LibraryView: View {
                 .buttonStyle(LibraryGhostButtonStyle())
                 .disabled(library.selectedIDs.isEmpty || writingDisabled)
                 .inkuTooltip(display.tooltip("選択した作品をごみ箱から戻します", serverKey: "tooltipHistoryRestoreSelected"), placement: .bottom)
-            Button(display.webCopy("historyPermanentDelete", fallback: "完全削除")) { deletion = LibraryDeletion(ids: library.selectedIDs.sorted()) }
+            Button { deletion = LibraryDeletion(ids: library.selectedIDs.sorted()) } label: {
+                InkuIconLabel(icon: .btnDeleteAll, title: display.webCopy("historyPermanentDelete", fallback: "完全削除"))
+            }
                 .buttonStyle(LibraryGhostButtonStyle(danger: true))
                 .disabled(library.selectedIDs.isEmpty || writingDisabled)
                 .inkuTooltip(display.tooltip("選択した作品を完全に削除します。元に戻せません", serverKey: "tooltipHistoryPermanentDelete"), placement: .bottom)
@@ -745,8 +742,9 @@ struct LibraryView: View {
                 onSelectionExport(exportIDs, action)
             }.disabled(exportIDs.isEmpty || writingDisabled)
             Button { deletion = LibraryDeletion(ids: library.selectedIDs.sorted(), movesToTrash: true) } label: {
+                // HistoryManager.svelte:1106 `.bulk-trash`: `btn-delete-all` and the count, 4 apart.
                 HStack(spacing: 4) {
-                    Image(systemName: "trash")
+                    InkuIcon(name: .btnDeleteAll)
                     if !library.selectedIDs.isEmpty { Text("\(library.selectedIDs.count)").monospacedDigit() }
                 }
             }
@@ -2056,7 +2054,7 @@ struct LibraryWorkMenu: View {
         Divider()
         Button(display.localized(library.selectedIDs.contains(work.id) ? "チェックを外す" : "複数選択に追加"), systemImage: "checkmark.square") { library.toggleSelection(work.id) }
             .disabled(library.mutating || model.isBrowsingLocked)
-        Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), systemImage: "star") { Task { await library.toggleStar(work) } }
+        Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), inkuIcon: work.starred ? .btnStarFilled : .btnStar) { Task { await library.toggleStar(work) } }
             .disabled(library.mutating || writingDisabled)
         Button(display.localized("推敲の印"), systemImage: library.annotation(for: work.id).forRevision ? "pencil.circle.fill" : "pencil.circle") { Task { await library.toggleRevision(work) } }
             .disabled(library.mutating || writingDisabled)
@@ -2066,10 +2064,10 @@ struct LibraryWorkMenu: View {
             // HistoryManager.svelte:1069-1070,1215-1226: the per-work buttons' titles, on the menu items that replace them.
             Button(display.localized("戻す"), systemImage: "arrow.uturn.backward") { Task { await library.restore(ids: [work.id]) } }.disabled(library.mutating || writingDisabled)
                 .help(display.tooltip("ごみ箱から元に戻します", serverKey: "historyRestoreTitle"))
-            Button(display.localized("完全に削除"), role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id])) }.disabled(library.mutating || writingDisabled)
+            Button(display.localized("完全に削除"), inkuIcon: .btnDeleteAll, role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id])) }.disabled(library.mutating || writingDisabled)
                 .help(display.tooltip("完全に削除します。元に戻せません", serverKey: "historyPermanentDeleteTitle"))
         } else {
-            Button(display.localized("ごみ箱へ"), systemImage: "trash") {
+            Button(display.localized("ごみ箱へ"), inkuIcon: .btnDeleteAll) {
                 actions.delete(LibraryDeletion(ids: [work.id], movesToTrash: true))
             }.disabled(library.mutating || writingDisabled)
                 .help(display.tooltip("この作品をごみ箱へ移します", serverKey: "historyTrashItemTitle"))
@@ -2336,10 +2334,10 @@ private struct PhoneWorkMenu: View {
                 .disabled(locked || state.writingDisabled)
             Button(display.label("共有", "Share"), systemImage: "square.and.arrow.up") { actions.share(work) }
                 .disabled(state.sharing)
-            Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), systemImage: "star") {
+            Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), inkuIcon: work.starred ? .btnStarFilled : .btnStar) {
                 Task { await library.toggleStar(work) }
             }.disabled(state.mutating)
-            Button(display.webCopy("historyPreviewRefine", "推敲する"), systemImage: "pencil") { actions.refine(work) }
+            Button(display.webCopy("historyPreviewRefine", "推敲する"), inkuIcon: .btnRefine) { actions.refine(work) }
                 .disabled(state.writingDisabled || locked)
             if work.lineageNodeID != nil {
                 Button(display.localized("系譜"), systemImage: "point.3.connected.trianglepath.dotted") { actions.openLineage(work) }
@@ -2363,10 +2361,10 @@ private struct PhoneWorkMenu: View {
         if work.trashed {
             Button(display.localized("戻す"), systemImage: "arrow.uturn.backward") { Task { await library.restore(ids: [work.id]) } }
                 .disabled(state.mutating || state.writingDisabled)
-            Button(display.localized("完全に削除"), role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id])) }
+            Button(display.localized("完全に削除"), inkuIcon: .btnDeleteAll, role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id])) }
                 .disabled(state.mutating || state.writingDisabled)
         } else {
-            Button(display.localized("ごみ箱へ"), role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id], movesToTrash: true)) }
+            Button(display.localized("ごみ箱へ"), inkuIcon: .btnDeleteAll, role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id], movesToTrash: true)) }
                 .disabled(state.mutating || state.writingDisabled)
         }
     }
@@ -2436,7 +2434,8 @@ private struct PhoneLibraryRow: View, Equatable {
         return layout {
             Text(date)
             HStack(spacing: 6) {
-                if work.starred { Image(systemName: "star.fill").foregroundStyle(Color.yellow) }
+                // The Web's btn-star-filled (HistoryManager.svelte:1489) in place of the SF star; the revision mark stays.
+                if work.starred { InkuIcon(name: .btnStarFilled).foregroundStyle(Color.yellow) }
                 if forRevision { Image(systemName: "pencil.circle.fill") }
             }
         }
@@ -2472,7 +2471,7 @@ private struct PhoneLibraryTile: View, Equatable {
                 .clipped()
                 .overlay(alignment: .bottomLeading) {
                     HStack(spacing: 3) {
-                        if work.starred { Image(systemName: "star.fill").foregroundStyle(Color.yellow) }
+                        if work.starred { InkuIcon(name: .btnStarFilled).foregroundStyle(Color.yellow) }
                         if forRevision { Image(systemName: "pencil.circle.fill") }
                     }
                     .inkuFont(11).foregroundStyle(.white).shadow(radius: 1.5).padding(4)

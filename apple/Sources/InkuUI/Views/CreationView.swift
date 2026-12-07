@@ -80,7 +80,9 @@ struct BatchWorkspaceSelection {
     mutating func invalidateReads() { revision = UUID() }
 }
 
+/// Web `.rtab`: the tab's icon before its word, 6pt apart, in the tab's colour (CanvasPanel.svelte:761・764).
 private struct CanvasHeaderTab: View {
+    let icon: InkuIconName
     let title: String
     let selected: Bool
     let compact: Bool
@@ -89,7 +91,7 @@ private struct CanvasHeaderTab: View {
     @Environment(\.isEnabled) private var isEnabled
     var body: some View {
         Button(action: action) {
-            Text(title).inkuFont(13, weight: selected ? .medium : .regular)
+            HStack(spacing: 6) { InkuIcon(name: icon); Text(title) }.inkuFont(13, weight: selected ? .medium : .regular)
                 .foregroundStyle(selected ? Color.primary : Color.secondary)
                 .padding(.horizontal, compact ? 12 : 16).frame(minHeight: 38, maxHeight: .infinity).inkuPhoneTarget()
                 .background(hovered && !selected && isEnabled ? InkuColor.bg2 : Color.clear)
@@ -159,7 +161,8 @@ private struct CreationRefinementMenu: View {
                 Button {
                     ui.refinementMenuWorkID = ui.refinementMenuWorkID == work.id ? nil : work.id
                 } label: {
-                    Text(display.webCopy("workActionRefine", "推敲する")).inkuFont(12)
+                    // WorkActionMenu.svelte:132: btn-refine before the word (Web `has-icon`, 5pt apart).
+                    HStack(spacing: 5) { InkuIcon(name: .btnRefine); Text(display.webCopy("workActionRefine", "推敲する")) }.inkuFont(12)
                 }
                 .buttonStyle(InkuGhostButtonStyle())
                 .shadow(color: .black.opacity(0.12), radius: 5, y: 2)
@@ -579,7 +582,7 @@ struct CreationView: View {
             }
             if let work = workspaceWork {
                 DisclosureGroup(isExpanded: $phoneConditionsOpen) {
-                    metaStrip(work).frame(maxWidth: .infinity, alignment: .leading)
+                    metaStrip(work, named: false).frame(maxWidth: .infinity, alignment: .leading)
                 } label: {
                     Text(display.webCopy("displayedWorkConditions", "表示中作品の条件")).inkuFont(11).foregroundStyle(.secondary)
                 }
@@ -812,9 +815,9 @@ struct CreationView: View {
 
     private var newDDLHeading: some View {
         HStack {
-            Text(display.localized("指示書")).inkuFont(12, weight: .semibold)
+            InkuIconLabel(icon: .labelDdl, title: display.localized("指示書")).inkuFont(12, weight: .semibold)
             Spacer()
-            Button(display.webCopy("ddlNewButton", "指示書を新規作成")) { showNewDDL = true }
+            Button { showNewDDL = true } label: { InkuIconLabel(icon: .btnDdlNew, title: display.webCopy("ddlNewButton", "指示書を新規作成")) }
                 .buttonStyle(InkuGhostButtonStyle()).disabled(controlsDisabled)
                 .inkuTooltip(display.tooltip("記述を介さず、指示書を直接書いて独立した作品として描画します", serverKey: "tooltipDdlNew"))
         }
@@ -824,16 +827,16 @@ struct CreationView: View {
     private var inputTabs: some View {
         HStack(spacing: 0) {
             InkuPanelTab(title: display.webCopy("modeSingle", "記述"), selected: !isBatch && !isImage,
-                         running: automation.inputTabRunning("description", app: model)) {
+                         running: automation.inputTabRunning("description", app: model), icon: .tabDescribe) {
                 automation.selectInputTab("description", app: model)
             }
             .inkuTooltip(display.tooltip("自由な自然言語で記述を入力して1枚ずつ描画します", serverKey: "tooltipInputTabSingle"))
             InkuPanelTab(title: display.webCopy("imageTab", "画像"), selected: isImage,
-                         running: automation.inputTabRunning("image", app: model)) {
+                         running: automation.inputTabRunning("image", app: model), icon: .tabImage) {
                 automation.selectInputTab("image", app: model)
             }
             InkuPanelTab(title: display.webCopy("modeBatch", "バッチ"), selected: isBatch,
-                         running: automation.inputTabRunning("batch", app: model), progress: batchProgress) {
+                         running: automation.inputTabRunning("batch", app: model), progress: batchProgress, icon: .tabBatch) {
                 automation.selectInputTab("batch", app: model)
             }
             .inkuTooltip(display.tooltip("改行区切りで複数の記述を入力し、順次連続して描画します", serverKey: "tooltipInputTabBatch"))
@@ -916,7 +919,7 @@ struct CreationView: View {
             DrawingConditionsHeading(model: model, batch: true, canvasID: model.canvasID, imageSelection: true,
                                      showPaperPicker: $showPaperPicker, showDetails: $showConditionDetails, hasDetails: false)
             imageVisionRow
-            conditionRow(display.webCopy("colorCatalogButton", "色カタログ"), value: catalogSummary, help: "") {
+            conditionRow(display.webCopy("colorCatalogButton", "色カタログ"), icon: .colorCatalog, value: catalogSummary, help: "") {
                 showColorCatalogs = true
             }.disabled(controlsDisabled || model.catalogs.isEmpty)
             if imageBatch.hasJournal {
@@ -942,7 +945,7 @@ struct CreationView: View {
                                   journalActive: imageBatch.drawing) { EmptyView() }
                 } else {
                     HStack {
-                        Button(display.localized("続きから描く")) { startImageBatch(restart: false) }
+                        Button { startImageBatch(restart: false) } label: { InkuPaintLabel(title: display.localized("続きから描く")) }
                             .buttonStyle(InkuPaintButtonStyle())
                         Button(display.localized("最初から描く")) { startImageBatch(restart: true) }
                             .buttonStyle(InkuGhostButtonStyle())
@@ -982,7 +985,7 @@ struct CreationView: View {
                 InkuPhotoPickerButton(title: display.localized("写真から選ぶ"), disabled: controlsDisabled) { data in
                     loadImage(data: data, fileName: nil)
                 }
-                Button(display.webCopy("imageChooseButton", "画像を選ぶ")) { chooseImage() }
+                Button { chooseImage() } label: { InkuIconLabel(icon: .btnChooseImage, title: display.webCopy("imageChooseButton", "画像を選ぶ")) }
                     .buttonStyle(InkuGhostButtonStyle()).disabled(controlsDisabled)
             }
             .frame(minHeight: 40)
@@ -997,7 +1000,7 @@ struct CreationView: View {
             DrawingConditionsHeading(model: model, batch: false, canvasID: model.canvasID, imageSelection: true,
                                      showPaperPicker: $showPaperPicker, showDetails: $showConditionDetails, hasDetails: false)
             imageVisionRow
-            conditionRow(display.webCopy("colorCatalogButton", "色カタログ"), value: catalogSummary, help: "") {
+            conditionRow(display.webCopy("colorCatalogButton", "色カタログ"), icon: .colorCatalog, value: catalogSummary, help: "") {
                 showColorCatalogs = true
             }.disabled(controlsDisabled || model.catalogs.isEmpty)
             if phoneLayout { imageActions }
@@ -1017,11 +1020,11 @@ struct CreationView: View {
                 runStatus(label: label, onStop: { Task { await model.cancel() } }, stopping: false)
                     .id(Self.imageRunStatusID)
             } else {
-                Button(display.webCopy("generateButton", "描画する")) {
+                Button {
                     InkuEditorComposition.commitAll()
                     if model.imageWarningAcknowledged { Task { await model.generate() } }
                     else { showImageNotice = true }
-                }.buttonStyle(InkuPaintButtonStyle()).disabled(!model.canGenerate || controlsDisabled)
+                } label: { InkuPaintLabel(title: display.webCopy("generateButton", "描画する")) }.buttonStyle(InkuPaintButtonStyle()).disabled(!model.canGenerate || controlsDisabled)
             }
     }
 
@@ -1032,7 +1035,7 @@ struct CreationView: View {
         let unavailable = Self.imageVisionUnavailable(reference: reference, settings: visionSettings, facts: model.routingFacts)
         return DrawingConditionRow(display: display, label: display.webCopy("modelButton", "モデル"),
                                    value: model.modelDisplayName(reference, empty: display.localized("選択してください")),
-                                   help: "Vision", unavailable: unavailable) { showImageModelPicker = true }
+                                   help: "Vision", unavailable: unavailable, icon: .drawingModel) { showImageModelPicker = true }
             .disabled(controlsDisabled)
     }
 
@@ -1080,7 +1083,7 @@ struct CreationView: View {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 8) {
-                        Text(display.webCopy("inputSectionLabel", "記述")).inkuFont(14, weight: .semibold)
+                        InkuIconLabel(icon: .tabDescribe, title: display.webCopy("inputSectionLabel", "記述")).inkuFont(14, weight: .semibold)
                         if descriptionLocked {
                             Label(display.webCopy("descriptionLockedMark", "ロック"), systemImage: "lock").inkuFont(11, weight: .medium).foregroundStyle(.secondary)
                         }
@@ -1088,11 +1091,11 @@ struct CreationView: View {
                     Text(display.webCopy("inputSectionHint", "短い文で、表現したいものを入力。")).inkuFont(12).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
-                Button(display.webCopy("clearInputBtn", "新規")) {
+                Button {
                     batchWorkspace.showHistory()
                     importer.clearMessage()
                     model.newWork()
-                }
+                } label: { InkuIconLabel(icon: .btnNew, title: display.webCopy("clearInputBtn", "新規")) }
                 .buttonStyle(InkuGhostButtonStyle())
                 .disabled(controlsDisabled)
                 .inkuTooltip(display.tooltip("入力をクリアする", serverKey: "tooltipInputClear"))
@@ -1119,13 +1122,13 @@ struct CreationView: View {
                                      showPaperPicker: $showPaperPicker, showDetails: $showConditionDetails)
                 .popover(isPresented: $showConditionDetails) { conditionDetails.inkuPopoverContent() }
                 .padding(.top, 8).padding(.bottom, 2)
-            conditionRow(display.webCopy("modelButton", "モデル"),
+            conditionRow(display.webCopy("modelButton", "モデル"), icon: .drawingModel,
                          value: model.modelDisplayName(model.nextBatchDrawingModelReference, empty: display.localized("選択してください")),
                          help: display.tooltip("次の作品の描画モデルを選びます。", serverKey: "tooltipInputModel"),
                          showsPlan: model.nextBatchDrawingModelReference.hasPrefix("chatgpt:")) { showModelPicker = true }
                 .disabled(controlsDisabled)
             Rectangle().fill(InkuColor.border).frame(height: 1)
-            conditionRow(display.webCopy("colorCatalogButton", "色カタログ"), value: catalogSummary,
+            conditionRow(display.webCopy("colorCatalogButton", "色カタログ"), icon: .colorCatalog, value: catalogSummary,
                          help: tip("次の作品の配色を選びます。")) { showColorCatalogs = true }
                 .disabled(controlsDisabled || model.catalogs.isEmpty)
                 .accessibilityLabel(display.localized("色カタログを開く"))
@@ -1146,8 +1149,8 @@ struct CreationView: View {
             random: display.localized("ランダム"), missing: display.localized("未記録"))
     }
 
-    private func conditionRow(_ label: String, value: String, help: String, showsPlan: Bool = false, action: @escaping () -> Void) -> some View {
-        DrawingConditionRow(display: display, label: label, value: value, help: help, showsPlan: showsPlan, action: action)
+    private func conditionRow(_ label: String, icon: InkuIconName, value: String, help: String, showsPlan: Bool = false, action: @escaping () -> Void) -> some View {
+        DrawingConditionRow(display: display, label: label, value: value, help: help, showsPlan: showsPlan, icon: icon, action: action)
     }
 
     private var conditionDetails: some View {
@@ -1204,10 +1207,7 @@ struct CreationView: View {
             } else if descriptionLocked {
                 // InputPanel.svelte:326-334: a held work is drawn from its description only as a new work, named as such.
                 Button { InkuEditorComposition.commitAll(); batchWorkspace.showHistory(); Task { await model.forkDescription() } } label: {
-                    HStack(spacing: 8) {
-                        Text("▶").inkuFont(12).accessibilityHidden(true)
-                        Text(display.webCopy("pipelineForkDescription", "この記述から新しい作品を作る"))
-                    }
+                    InkuPaintLabel(title: display.webCopy("pipelineForkDescription", "この記述から新しい作品を作る"))
                 }
                 .buttonStyle(InkuPaintButtonStyle())
                 .keyboardShortcut(.return, modifiers: .command)
@@ -1215,7 +1215,7 @@ struct CreationView: View {
                 .inkuTooltip(display.tooltip("この記述をそのまま使って、新しい作品として描き直します。", serverKey: "tooltipForkDescription"))
             } else {
                 Button { InkuEditorComposition.commitAll(); batchWorkspace.showHistory(); Task { await model.generateDescription() } } label: {
-                    Text(display.webCopy("submitBtn", "生成"))
+                    InkuPaintLabel(title: display.webCopy("submitBtn", "生成"))
                 }
                 .buttonStyle(InkuPaintButtonStyle())
                 .keyboardShortcut(.return, modifiers: .command)
@@ -1324,11 +1324,11 @@ struct CreationView: View {
         let showsMeta = workspaceWork != nil
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
-                CanvasHeaderTab(title: display.webCopy("tabCanvas", "作品"), selected: ui.workspaceTab != "lineage", compact: compact) {
+                CanvasHeaderTab(icon: .tabWork, title: display.webCopy("tabCanvas", "作品"), selected: ui.workspaceTab != "lineage", compact: compact) {
                     ui.workspaceTab = "artwork"
                 }
                 .inkuTooltip(display.tooltip("描画された作品のキャンバスを表示します", serverKey: "tooltipCanvasTabCanvas"), placement: .bottom)
-                CanvasHeaderTab(title: lineageTab.label, selected: ui.workspaceTab == "lineage", compact: compact) {
+                CanvasHeaderTab(icon: .btnLineageVertical, title: lineageTab.label, selected: ui.workspaceTab == "lineage", compact: compact) {
                     ui.workspaceTab = "lineage"
                 }
                 .disabled(workspaceWork == nil || browsingDisabled)
@@ -1342,7 +1342,7 @@ struct CreationView: View {
                 Group {
                     if compactCanvas {
                         DisclosureGroup(isExpanded: $compactConditionsOpen) {
-                            ScrollView { metaStrip(work, includesHeading: false) }
+                            ScrollView { metaStrip(work, named: false) }
                                 .frame(height: 96)
                         } label: {
                             Text(display.webCopy("displayedWorkConditions", "表示中作品の条件"))
@@ -1367,7 +1367,9 @@ struct CreationView: View {
         .overlay(alignment: .bottom) { Rectangle().fill(InkuColor.border).frame(height: 1) }
     }
 
-    private func metaStrip(_ work: SavedWork, includesHeading: Bool = true) -> some View {
+    /// `named`: the strip names itself for VoiceOver (Web `role="group" aria-label`), except inside a disclosure
+    /// whose label already says the same words.
+    private func metaStrip(_ work: SavedWork, named: Bool = true) -> some View {
         let recordedState = model.workActionState(for: work)
         let isImage = recordedState == .image || (!usesBatchWork && model.selectedWorkID == work.id && model.savedImageDDL != nil)
         let options = model.cachedRecordedOptions(workID: work.id, isImage: isImage) ?? [:]
@@ -1375,7 +1377,6 @@ struct CreationView: View {
         let unavailable = display.webCopy("drawOptionsUnavailable", "N/A")
         let size = ByteCountFormatter.string(fromByteCount: Int64(work.svg.utf8.count), countStyle: .file)
         let created = Date(timeIntervalSince1970: Double(work.at) / 1000).formatted(.dateTime.year().month(.twoDigits).day(.twoDigits).hour().minute())
-        let generation = workspaceGeneration?.nodeID == work.lineageNodeID ? workspaceGeneration?.depth.current : nil
         func label(_ key: String) -> String {
             switch key {
             case "models": return isImage ? display.webCopy("drawDefaultsVision", "画像を読むモデル") : display.webCopy("drawDefaultsModel", "描画モデル")
@@ -1383,7 +1384,6 @@ struct CreationView: View {
             case "route": return display.webCopy("drawDefaultsRoute", "描き方")
             case "sketch": return display.webCopy("sketchLabel", "写生")
             case "composition": return display.webCopy("drawDefaultsComposition", "構図・法則・配色")
-            case "kotei": return display.webCopy("drawDefaultsKotei", "工程の語")
             case "wild": return display.webCopy("wildButton", "筆致制限を外す")
             default: return display.webCopy("drawDefaultsCanvas", "キャンバス")
             }
@@ -1418,44 +1418,31 @@ struct CreationView: View {
             }
             return unavailable
         }
-        let compact = rightPanelWidth <= 32 * 13 * display.preferences.textScale
-        let outer = compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
-        let contextLayout = compact ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 1))
-        return outer {
-            contextLayout {
-                if includesHeading {
-                    Text(display.webCopy("displayedWorkConditions", "表示中作品の条件"))
-                        .inkuFont(11).foregroundStyle(.tertiary)
-                }
-                HStack(spacing: 5) {
-                    if generation != nil || work.lineageNodeID != nil {
-                        Text(display.label("系譜", "Lineage")).inkuFont(11).foregroundStyle(.tertiary)
-                    }
-                    Text(generation.map { display.label("第\($0)世代", "Gen. \($0)") }
-                         ?? (work.lineageNodeID == nil ? display.label("独立作品", "Standalone") : "…"))
-                        .inkuFont(12).foregroundStyle(.secondary)
-                }
-            }.fixedSize()
-            WrappingHStack(spacing: 14) {
-                ForEach(DrawOptionPresentation.keys(isImage: isImage).filter {
-                    recordedState != nil || !["route", "sketch", "composition", "models"].contains($0)
-                }, id: \.self) { key in
-                    if key == "models", let models = options[key] as? [String: Any],
-                       let first = models["stage1"] as? String, let second = models["stage2"] as? String, first != second {
-                        modelMetaField(label(key), first: naming.displayName(first), second: naming.displayName(second))
-                    } else if key == "sketch", let onOff = options[key] as? String {
-                        let short = DrawPresentation.sketchShort(work.sketchState, japanese: display.preferences.language != "en")
-                        let note = DrawPresentation.sketchNote(work.sketchState, japanese: display.preferences.language != "en")
-                        metaField(label(key), short + " (" + value(key) + ")", tooltip: (note.isEmpty ? short : note) + " — " + (onOff == "on" ? display.webCopy("drawDefaultsOn", "オン") : display.webCopy("drawDefaultsOff", "オフ")))
-                    } else { metaField(label(key), value(key)) }
-                }
-                metaField(display.label("サイズ", "Size"), size)
-                metaField(display.label("作成", "Created"), created)
+        // Web CanvasPanel.svelte:768-805: no heading and no lineage words on the strip; each item is its icon and
+        // its value, and the group's name is the heading for VoiceOver alone.
+        return WrappingHStack(spacing: 14) {
+            ForEach(DrawOptionPresentation.keys(isImage: isImage).filter {
+                recordedState != nil || !["route", "sketch", "composition", "models"].contains($0)
+            }, id: \.self) { key in
+                if key == "models", let models = options[key] as? [String: Any],
+                   let first = models["stage1"] as? String, let second = models["stage2"] as? String, first != second {
+                    modelMetaField(label(key), first: naming.displayName(first), second: naming.displayName(second))
+                } else if key == "sketch", let onOff = options[key] as? String {
+                    let short = DrawPresentation.sketchShort(work.sketchState, japanese: display.preferences.language != "en")
+                    let note = DrawPresentation.sketchNote(work.sketchState, japanese: display.preferences.language != "en")
+                    metaField(.icon(Self.statusLineIcon(key), label(key)), short + " (" + value(key) + ")", tooltip: (note.isEmpty ? short : note) + " — " + (onOff == "on" ? display.webCopy("drawDefaultsOn", "オン") : display.webCopy("drawDefaultsOff", "オフ")))
+                } else { metaField(.icon(Self.statusLineIcon(key), label(key)), value(key)) }
             }
+            metaField(.icon(.svgSize, display.label("サイズ", "Size")), size)
+            metaField(.icon(.created, display.label("作成", "Created")), created)
         }
         .padding(.leading, !compactCanvas && rightPanelWidth > 45 * 13 * display.preferences.textScale ? 16 : 0)
         .padding(.vertical, 5)
         .accessibilityElement(children: .combine)
+        .accessibilityLabel { label in
+            if named { Text(display.webCopy("displayedWorkConditions", "表示中作品の条件")) }
+            label
+        }
         .task(id: AppModel.RecordedOptionsKey(workID: work.id, isImage: isImage)) {
             _ = try? model.prepareRecordedOptions(work, isImage: isImage)
             // The selected work's options are made again when its saved context arrives; a batch's work is
@@ -1464,20 +1451,60 @@ struct CreationView: View {
         }
     }
 
-    private func metaField(_ label: String, _ value: String, tooltip: String? = nil) -> some View {
-        HStack(spacing: 4) {
-            Text(label).inkuFont(11).foregroundStyle(.tertiary)
-            Text(value).inkuFont(12).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+    /// Web `drawOptionRows` key → `StatusLineIcon`'s shape (`StatusLineIcon.svelte` `SHAPE_OF`).
+    private static func statusLineIcon(_ key: String) -> InkuIconName {
+        switch key {
+        case "models": .drawingModel
+        case "catalog": .colorCatalog
+        case "route": .drawRoute
+        case "sketch": .sketch
+        case "composition": .composition
+        case "wild": .liftStrokeLimit
+        default: .canvas
+        }
+    }
+
+    private enum MetaLabel {
+        /// Web `StatusLineIcon`: the icon in place of the item's word, which becomes its VoiceOver name and bubble.
+        case icon(InkuIconName, String)
+        /// The two-model line's 解釈 and 描画, words on the Web too (`.render-meta-model-stage`).
+        case text(String)
+    }
+
+    /// The size of the strip's values (`inkuFont`); the Web sets them in 11 (`.render-meta-item strong`).
+    private static let metaValueSize = 12.0
+
+    /// Web `StatusLineIcon.svelte`, measured against the values (2026-12-07): the Web's icon is 16 beside an 11
+    /// value, so here 16 × 12 / 11 beside the 12 value. The Web's shared lift of 0.09em makes up for its CSS line
+    /// box (line-height 1.5, the icon centred on the box), whose centre falls below the letters'; the stack here
+    /// centres the icon on the text's own frame, already on the letters (0.25 pt off at 4x), so that lift is not
+    /// copied. The clock's extra 0.06em (it looked low beside the flat-bottomed digits) is, against the value's size.
+    private func metaIcon(_ icon: InkuIconName, _ label: String) -> some View {
+        InkuIcon(name: icon, dim: true).scaled(Self.metaValueSize / 11).named(label, tooltip: display.tooltipValue(label))
+            .offset(y: icon == .created ? -0.06 * Self.metaValueSize * display.preferences.textScale : 0)
+    }
+
+    private func metaField(_ label: MetaLabel, _ value: String, tooltip: String? = nil) -> some View {
+        HStack(spacing: 5) {
+            switch label {
+            case let .icon(icon, label):
+                metaIcon(icon, label)
+            case let .text(label):
+                Text(label).inkuFont(11).foregroundStyle(.tertiary)
+            }
+            Text(value).inkuFont(Self.metaValueSize).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
                 .inkuTooltip(display.tooltipValue(tooltip ?? value))
         }.frame(maxWidth: 280 * display.preferences.textScale, alignment: .leading)
     }
 
     private func modelMetaField(_ label: String, first: String, second: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text(label).inkuFont(11).foregroundStyle(.tertiary)
+        // The icon stands centred on the first line, as the one-line items' icons do.
+        HStack(alignment: .inkuFirstRowCenter, spacing: 5) {
+            metaIcon(.drawingModel, label)
             VStack(alignment: .leading, spacing: 1) {
-                metaField(display.webCopy("drawOptionsStage1Short", "解釈"), first)
-                metaField(display.webCopy("drawOptionsStage2Short", "描画"), second)
+                metaField(.text(display.webCopy("drawOptionsStage1Short", "解釈")), first)
+                    .alignmentGuide(.inkuFirstRowCenter) { $0[VerticalAlignment.center] }
+                metaField(.text(display.webCopy("drawOptionsStage2Short", "描画")), second)
             }
         }.frame(maxWidth: 280 * display.preferences.textScale, alignment: .leading)
     }
@@ -1641,7 +1668,8 @@ struct CreationView: View {
                 .buttonStyle(InkuFloatingPillButtonStyle())
                 .disabled(!history.canMoveNewer)
                 .inkuTooltip(display.tooltip("最新の履歴", serverKey: "tooltipCanvasNavLatest"), placement: .right)
-            Button { navigateHistory(delta: -1) } label: { Text("‹") }
+            // CanvasPanel.svelte:863: nav-chevron-left alone in the circle.
+            Button { navigateHistory(delta: -1) } label: { InkuIcon(name: .navChevronLeft) }
                 .buttonStyle(InkuFloatingCircleButtonStyle(diameter: 38))
                 .disabled(!history.canMoveNewer)
                 .accessibilityLabel(display.localized("新しい作品"))
@@ -1657,7 +1685,7 @@ struct CreationView: View {
                 .buttonStyle(InkuFloatingPillButtonStyle())
                 .disabled(!history.canMoveOlder)
                 .inkuTooltip(display.tooltip("最古の履歴", serverKey: "tooltipCanvasNavOldest"), placement: .left)
-            Button { navigateHistory(delta: 1) } label: { Text("›") }
+            Button { navigateHistory(delta: 1) } label: { InkuIcon(name: .navChevronRight) }
                 .buttonStyle(InkuFloatingCircleButtonStyle(diameter: 38))
                 .disabled(!history.canMoveOlder)
                 .accessibilityLabel(display.localized("古い作品"))
@@ -1767,4 +1795,12 @@ struct WrappingHStack: Layout {
         if !current.indices.isEmpty { rows.append(current) }
         return rows
     }
+}
+
+private extension VerticalAlignment {
+    /// The centre of a stack's first row, for an icon beside two lines (the status line's two-model item).
+    enum InkuFirstRowCenter: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[VerticalAlignment.center] }
+    }
+    static let inkuFirstRowCenter = VerticalAlignment(InkuFirstRowCenter.self)
 }

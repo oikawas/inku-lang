@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Shared by the next-work and batch condition panels.
+/// Shared by the next-work and batch condition panels. `icon` is Web `.condition-inline-label`'s dim icon (モデル,
+/// 色カタログ); the work edit window, whose Web dialog has none, passes nothing.
 @MainActor
 struct DrawingConditionRow: View {
     let display: DisplaySettings
@@ -9,11 +10,12 @@ struct DrawingConditionRow: View {
     let help: String
     var showsPlan = false
     var unavailable = false
+    var icon: InkuIconName? = nil
     let action: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(label).inkuFont(12, weight: .medium).foregroundStyle(.secondary)
+            InkuIconLabel(icon: icon, title: label, dim: true).inkuFont(12, weight: .medium).foregroundStyle(.secondary)
             Text(value).inkuFont(14).lineLimit(1).truncationMode(.middle).foregroundStyle(unavailable ? Color.red : Color.primary)
                 .inkuTooltip(display.tooltipValue(value))
             Spacer(minLength: 0)
@@ -22,7 +24,9 @@ struct DrawingConditionRow: View {
                 Link(display.webCopy("chatgptManageUsage", "利用枠を管理"), destination: display.signInUsageURL() ?? URL(string: "https://chatgpt.com/settings/usage")!)
                     .inkuFont(11).inkuTooltip(display.tooltip("ChatGPTプランの使用状況を開きます。", serverKey: "chatgptManageUsage"))
             }
-            Button(display.webCopy("editButton", "変更"), action: action)
+            // InputPanel.svelte:316・323: `btn-change` before the word where the label has its icon; the work edit
+            // window's row, which has neither on the Web, keeps the word alone.
+            Button(action: action) { InkuIconLabel(icon: icon == nil ? nil : .btnChange, title: display.webCopy("editButton", "変更")) }
                 .buttonStyle(InkuGhostButtonStyle()).inkuTooltip(help)
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 7)
     }
@@ -49,9 +53,12 @@ struct DrawingConditionsHeading: View {
             Text(batch ? display.webCopy("batchNextConditionsLabel", "次のバッチの描画条件") : display.webCopy("nextWorkConditions", "次に描く条件"))
                 .inkuFont(12).foregroundStyle(.secondary)
             Spacer(minLength: 0)
-            Text(display.webCopy("canvasAspectButton", "キャンバス")).inkuFont(11).foregroundStyle(.secondary)
+            // CanvasAspectPlugin.svelte:43 `.aspect-label`: the dim `canvas` icon before the word.
+            InkuIconLabel(icon: .canvas, title: display.webCopy("canvasAspectButton", "キャンバス"), dim: true)
+                .inkuFont(11).foregroundStyle(.secondary)
             Text(canvas).inkuFont(12).lineLimit(1).truncationMode(.middle)
-            Button(display.webCopy("editButton", "変更")) { showPaperPicker = true }
+            // CanvasAspectPlugin.svelte:55 (`row`): `btn-change` before the word.
+            Button { showPaperPicker = true } label: { InkuIconLabel(icon: .btnChange, title: display.webCopy("editButton", "変更")) }
             .buttonStyle(InkuGhostButtonStyle())
             .inkuTooltip(display.tooltip("用紙の形と意図を見て、次の作品の用紙を選びます。", serverKey: "tooltipInputCanvas"))
             .popover(isPresented: $showPaperPicker) {

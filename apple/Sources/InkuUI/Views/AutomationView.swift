@@ -106,7 +106,7 @@ private enum DemoModelPicker: String, Identifiable {
                 }
                 .padding(6)
             }.disabled(automation.isOccupied || model.isBusy)
-            Button(model.display.localized("デモを開始"), systemImage: "play.fill") { Task { await automation.startDemo(app: model) } }
+            Button { Task { await automation.startDemo(app: model) } } label: { InkuPaintLabel(title: model.display.localized("デモを開始")) }
                 .disabled(!automation.canStartDemo(app: model))
             if automation.demoModel.isEmpty || automation.demoStage1Model.isEmpty || automation.demoStage2Model.isEmpty {
                 if let section = SettingsSection.demoGuidance(hasConnection: model.hasDrawingConnection) {

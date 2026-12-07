@@ -347,7 +347,7 @@ struct BatchPanelView: View {
             if automation.canResume { replaceBatch = true }
             else { startNewBatch() }
         } label: {
-            Label(model.display.webCopy("batchNewRunBtn", "バッチを描く"), systemImage: "play.fill")
+            InkuPaintLabel(title: model.display.webCopy("batchNewRunBtn", "バッチを描く"))
                 .frame(maxWidth: .infinity, minHeight: 28)
         }
         .buttonStyle(InkuPaintButtonStyle())

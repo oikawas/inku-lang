@@ -29,13 +29,17 @@ struct CompositionSection: View {
                     if model.workActionState(for: work) != .userDDL {
                       HStack {
                         if model.workActionState(for: work)?.showsDescriptionActions == true {
-                            Button(display.webCopy("workActionComposition", "構図と法則を変える")) { onAction(work, "composition-form") }
+                            Button { onAction(work, "composition-form") } label: {
+                                InkuIconLabel(icon: .btnChangeComp, title: display.webCopy("workActionComposition", "構図と法則を変える"))
+                            }
                                 .disabled(disabled || model.workActionState(for: work)?.canReadDescription != true)
                                 // CompositionSection.svelte:89: the reason shows only for a work whose DDL was edited.
                                 .inkuTooltip(model.workActionState(for: work) == .lockedDescription
                                              ? display.tooltip("編集した指示書で確定した作品です。記述を読み直す操作は使えません。", serverKey: "descriptionLockedReason") : "")
                         }
-                        Button(display.webCopy("canvasVaryComposition", "配置を変える")) { onAction(work, "layout") }
+                        Button { onAction(work, "layout") } label: {
+                            InkuIconLabel(icon: .btnChangeLayout, title: display.webCopy("canvasVaryComposition", "配置を変える"))
+                        }
                             .disabled(disabled || model.workActionState(for: work)?.canVaryLayout == false)
                       }.buttonStyle(InkuGhostButtonStyle())
                     }
@@ -84,16 +88,17 @@ struct CompositionSection: View {
                 Text(display.webCopyFormat("compositionInheritedNote", "この作品は『%@』の子です。下は、親の作品（%@）の構図と法則です。", kind, date))
                     .inkuFont(11).foregroundStyle(.secondary)
             }
-            if let form = answer["form"].string { row(display.webCopy("compositionFormTerm", "画の型"), CompositionNames.formName(form, language: language), figure: form) }
-            if let law = answer["main_law"].string { row(display.webCopy("compositionMainLawTerm", "主の法則"), CompositionNames.lawName(law, language: language), figure: law) }
+            if let form = answer["form"].string { row(.labelCompForm, display.webCopy("compositionFormTerm", "画の型"), CompositionNames.formName(form, language: language), figure: form) }
+            if let law = answer["main_law"].string { row(.labelMainLaw, display.webCopy("compositionMainLawTerm", "主の法則"), CompositionNames.lawName(law, language: language), figure: law) }
             let laws = (answer["laws"].object ?? [:]).keys.sorted().filter { $0 != answer["main_law"].string }
-            if !laws.isEmpty { row(display.webCopy("compositionLawsTerm", "法則"), laws.map { CompositionNames.lawName($0, language: language) }.joined(separator: "・")) }
+            if !laws.isEmpty { row(.labelLaws, display.webCopy("compositionLawsTerm", "法則"), laws.map { CompositionNames.lawName($0, language: language) }.joined(separator: "・")) }
             let colors = record?["colors"]["laws"].array?.compactMap(\.string) ?? []
-            if !colors.isEmpty { row(display.webCopy("compositionColorsTerm", "配色"), colors.map { CompositionNames.colorLawName($0, language: language) }.joined(separator: "・")) }
-            if let reason = answer["reason"].string, !reason.isEmpty { row(display.webCopy("compositionReasonTerm", "理由"), reason) }
+            if !colors.isEmpty { row(.labelColorScheme, display.webCopy("compositionColorsTerm", "配色"), colors.map { CompositionNames.colorLawName($0, language: language) }.joined(separator: "・")) }
+            if let reason = answer["reason"].string, !reason.isEmpty { row(.labelReason, display.webCopy("compositionReasonTerm", "理由"), reason) }
             let things = answer["things"].array ?? []
             if !things.isEmpty {
-                Text(display.webCopy("compositionThingsHead", "物")).inkuFont(11).foregroundStyle(.secondary)
+                InkuIconLabel(icon: .labelThings, title: display.webCopy("compositionThingsHead", "物"), dim: true)
+                    .inkuFont(11).foregroundStyle(.secondary)
                 ForEach(Array(things.enumerated()), id: \.offset) { _, thing in
                     let unit = unitFor(thing)
                     let number = thing["thing"].number
@@ -136,9 +141,12 @@ struct CompositionSection: View {
         }
     }
 
-    private func row(_ title: String, _ value: String, figure: String? = nil) -> some View {
+    /// CompositionSection.svelte `.comp-grid dt`: the dim icon 5pt before the term. The term's column was 70 wide;
+    /// it grows by the icon and its gap (16 + 5), like Web `max-content`, and the term never wraps.
+    private func row(_ icon: InkuIconName, _ title: String, _ value: String, figure: String? = nil) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title).inkuFont(11).foregroundStyle(.secondary).frame(width: 70, alignment: .leading)
+            InkuIconLabel(icon: icon, title: title, dim: true).inkuFont(11).foregroundStyle(.secondary)
+                .fixedSize().frame(minWidth: 91, alignment: .leading)
             if let figure { CompositionFigure(id: figure).frame(width: 22, height: 22) }
             Text(value).inkuFont(12).frame(maxWidth: .infinity, alignment: .leading)
         }

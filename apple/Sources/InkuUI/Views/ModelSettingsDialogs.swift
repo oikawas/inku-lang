@@ -93,7 +93,9 @@ struct ProviderServiceEditorSheet: View {
                 Button(model.display.localized("取消")) { cancel() }
                     .keyboardShortcut(.cancelAction)
                     .disabled(isSaving)
-                Button(model.display.localized(isAdding ? "追加" : "保存")) { Task { await save() } }
+                Button { Task { await save() } } label: {
+                    InkuIconLabel(icon: isAdding ? nil : .btnSave, title: model.display.localized(isAdding ? "追加" : "保存"))
+                }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
                     .disabled(!canSave)
@@ -500,7 +502,7 @@ struct ProviderModelsSheet: View {
                 if isWorking { ProgressView().controlSize(.small) }
                 Button(model.display.localized("キャンセル")) { cancel() }
                     .keyboardShortcut(.cancelAction).disabled(isWorking)
-                Button(model.display.localized("保存")) { Task { await save() } }
+                Button { Task { await save() } } label: { InkuIconLabel(icon: .btnSave, title: model.display.localized("保存")) }
                     .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
                     .disabled(isWorking || model.isSettingsInteractionLocked || settings.isLoadingModels || provider == nil)
             }

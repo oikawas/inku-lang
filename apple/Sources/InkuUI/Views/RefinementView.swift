@@ -80,12 +80,14 @@ public struct RefinementView: View {
     }
 
     private func generateButton(count: Int) -> some View {
-        Button(model.display.webCopy(count == 1 ? "refineSingleButton" : "variationGridDefault", count == 1 ? "1案を作る" : "4案を作る"), systemImage: "play.fill") {
+        Button {
             Task {
                 let before = refinement.committedWorks.count
                 await refinement.generate(app: model, count: count)
                 if refinement.committedWorks.count > before, let latest = refinement.committedWorks.last { onCommitted(latest) }
             }
+        } label: {
+            InkuPaintLabel(title: model.display.webCopy(count == 1 ? "refineSingleButton" : "variationGridDefault", count == 1 ? "1案を作る" : "4案を作る"))
         }.buttonStyle(.borderedProminent).disabled(!refinement.canGenerate(count: count) || controlsDisabled || model.isPreview)
             .inkuTooltip(count == 1 ? model.display.tooltip("選択した1種類の要素だけを変更した1案を作ります。選んだ候補は履歴に保存できます", serverKey: "tooltipRefineSingle")
                 : model.display.tooltip("選択した1種類の要素だけを変えて4案を作ります。", serverKey: "tooltipVariationGridDefault"))

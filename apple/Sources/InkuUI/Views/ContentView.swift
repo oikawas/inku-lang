@@ -1047,16 +1047,22 @@ public struct ContentView: View {
         VStack(spacing: 8) {
             ArtworkCanvas(svg: presentationWork?.svg ?? "", renderer: model.displayRenderer, caption: presentationWork?.effectiveSourceText ?? "",
                           style: .workspace, aspectRatio: presentationWork?.renderCanvasAspectRatio)
-            // CanvasPresentationOverlay.svelte:76-133: navigation, the star and the caption switch, each with its bubble.
+            // CanvasPresentationOverlay.svelte:102-157: navigation, the star and the caption switch, each with its bubble.
+            // The Web's `.presentation-icon-btn` (a 34pt circle with the icon alone, the words in the VoiceOver name)
+            // for ‹ ›, the star, the caption switch and the close; 最新 and 最古 stay words.
             HStack {
                 let display = model.display
                 Button(display.localized("最新")) { navigatePresentation(boundary: "latest") }
                     .disabled(!presentationHistory.canMoveNewer || model.isBrowsingLocked)
                     .inkuTooltip(display.tooltip("最新の履歴", serverKey: "tooltipCanvasNavLatest"))
-                Button(display.localized("新しい作品"), systemImage: "chevron.left") { navigatePresentation(delta: -1) }
+                Button { navigatePresentation(delta: -1) } label: { InkuIcon(name: .navChevronLeft) }
+                    .buttonStyle(InkuFloatingCircleButtonStyle())
+                    .accessibilityLabel(display.localized("新しい作品"))
                     .disabled(!presentationHistory.canMoveNewer || model.isBrowsingLocked)
                     .inkuTooltip(display.tooltip("新しい作品", serverKey: "tooltipCanvasNavNewer"))
-                Button(display.localized("古い作品"), systemImage: "chevron.right") { navigatePresentation(delta: 1) }
+                Button { navigatePresentation(delta: 1) } label: { InkuIcon(name: .navChevronRight) }
+                    .buttonStyle(InkuFloatingCircleButtonStyle())
+                    .accessibilityLabel(display.localized("古い作品"))
                     .disabled(!presentationHistory.canMoveOlder || model.isBrowsingLocked)
                     .inkuTooltip(display.tooltip("古い作品", serverKey: "tooltipCanvasNavOlder"))
                 Button(display.localized("最古")) { navigatePresentation(boundary: "oldest") }
@@ -1065,18 +1071,21 @@ public struct ContentView: View {
                 if let work = presentationWork { Text(work.renderHash.map { String($0.suffix(4)) } ?? "").inkuFont(12, design: .monospaced) }
                 Spacer()
                 let starred = presentationWork.map { work in model.library.works.first { $0.id == work.id }?.starred ?? work.starred } ?? false
-                Button { presentationToggleStar() } label: { Text("★").foregroundStyle(starred ? Color(red: 0.84, green: 0.61, blue: 0.13) : .secondary) }
+                Button { presentationToggleStar() } label: {
+                    InkuIcon(name: starred ? .btnStarFilled : .btnStar).foregroundStyle(starred ? Color(red: 0.84, green: 0.61, blue: 0.13) : .secondary)
+                }
+                    .buttonStyle(InkuFloatingCircleButtonStyle(active: starred))
                     .disabled(presentationWork == nil || model.library.mutating || !canUseWork)
                     .accessibilityLabel(display.webCopy(starred ? "starOn" : "starOff", starred ? "スターを外す" : "スターを付ける"))
                     .inkuTooltip(display.tooltip(starred ? "スターを外す" : "スターを付ける", serverKey: starred ? "starOn" : "starOff"))
                 Button { display.preferences.captionVisible.toggle() } label: { Image(systemName: "text.bubble") }
-                    .buttonStyle(InkuGhostButtonStyle(active: display.preferences.captionVisible))
+                    .buttonStyle(InkuFloatingCircleButtonStyle(active: display.preferences.captionVisible))
                     .disabled(presentationWork?.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace).isEmpty != false)
                     .accessibilityLabel(display.webCopy("canvasCaptionToggle", "詞書の表示"))
                     .inkuTooltip(display.tooltip("詞書の表示", serverKey: "canvasCaptionToggle"))
-                // Web CanvasPresentationOverlay.svelte:155: btn-close alone; the word moves to the VoiceOver name. The
-                // bar's buttons take the Web's round icon shape in a later stage.
+                // Web CanvasPresentationOverlay.svelte:155: btn-close alone; the word moves to the VoiceOver name.
                 Button { exitPresentation() } label: { InkuIcon(name: .btnClose) }.keyboardShortcut(.escape, modifiers: [])
+                    .buttonStyle(InkuFloatingCircleButtonStyle())
                     .accessibilityLabel(display.localized("表示を終了"))
                     .inkuTooltip(display.tooltip("プレゼンテーションモードを閉じる", serverKey: "canvasPresentationClose"))
             }

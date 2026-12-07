@@ -33,6 +33,20 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         }
     }
 
+    /// SettingsModal.svelte:302-353, the 16 shape before the tab's word. The sections the Web has no tab for
+    /// (other, this device, About inku) have none and keep the icon's width blank, so every word starts in line.
+    var navIcon: InkuIconName? {
+        switch self {
+        case .display: .setDisplay; case .drawDefaults: .btnChange; case .making: .setBatchRetry; case .demo: .setDemo
+        case .image: .tabImage; case .personalPlan: .setChatgpt; case .export: .setFileSave; case .clipboard: .setClipboard
+        case .models: .drawingModel; case .database: .setDb; case .limits: .setLimits; case .plugins: .setPlugins
+        case .unread: .setUnread
+        default: nil
+        }
+    }
+
+    /// SettingsModal.svelte:183-203 `settingsPage.icon`: the same name's 22 × 22 heading shape before the page title.
+    var headingIcon: InkuHeadingIconName? { navIcon.flatMap { InkuHeadingIconName(rawValue: $0.rawValue) } }
 }
 
 @MainActor struct SettingsView: View {
@@ -309,7 +323,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             // Save the author's last choice without invalidating the canvas and history.
             model.display.rememberSettingsTab(item.rawValue)
         } label: {
-            Text(title(item))
+            SettingsNavigationLabel(icon: item.navIcon, title: navigationTitle(item))
                 .inkuFont(14, weight: active ? .semibold : .regular)
                 .foregroundStyle(active ? Color.primary : Color.secondary)
                 .lineLimit(2)
@@ -340,6 +354,18 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The list's short name (Web `settingsNav*`, used only in SettingsModal.svelte's navigation); the page title,
+    /// the iPhone's rows and the category labels keep `title(_:)`, so `navigation`'s heading test is unchanged.
+    private func navigationTitle(_ item: SettingsSection) -> String {
+        switch item {
+        case .display: model.display.webCopy("settingsNavDisplayOperation", title(item))
+        case .drawDefaults: model.display.webCopy("settingsNavDrawDefaults", title(item))
+        case .personalPlan: model.display.webCopy("settingsNavChatgpt", title(item))
+        case .unread: model.display.webCopy("settingsNavUnreadWords", title(item))
+        default: title(item)
+        }
+    }
+
     private var pageHint: String {
         switch section {
         case .display: model.display.webCopy("settingsDisplayHint", "")
@@ -363,10 +389,15 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         }
     }
 
-    /// settings-modal.css `.settings-page-heading`: 20px title over a 13px hint, padding 22/24/18.
+    /// settings-modal.css `.settings-page-heading`: 20px title over a 13px hint, padding 22/24/18. The title carries
+    /// its tab's 22 × 22 heading shape 8pt before the word (`h2`'s `gap: 8px`).
     private var pageHeading: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title(section)).inkuFont(20, weight: .semibold)
+            HStack(spacing: 8) {
+                if let icon = section.headingIcon { InkuIcon(heading: icon) }
+                Text(title(section))
+            }
+            .inkuFont(20, weight: .semibold)
             if !pageHint.isEmpty {
                 Text(pageHint).inkuFont(13).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 620, alignment: .leading)
@@ -792,7 +823,9 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             if !maintenance.backupStatus.isEmpty { Text(model.display.message(maintenance.backupStatus)).inkuFont(12).textSelection(.enabled) }
             if let error = maintenance.backupInfoError { Text(model.display.message(error)).foregroundStyle(.red).textSelection(.enabled) }
             if let error = maintenance.backupError { Text(model.display.message(error)).foregroundStyle(.red).textSelection(.enabled) }
-            Button(model.display.localized("状態を再読込")) { Task { await maintenance.refreshBackupInfo(app: model) } }
+            Button { Task { await maintenance.refreshBackupInfo(app: model) } } label: {
+                InkuIconLabel(icon: .btnRefresh, title: model.display.localized("状態を再読込"))
+            }
                 .inkuTooltip(model.display.tooltip("自動バックアップの状態と保存済みファイルの情報を読み直します。バックアップは作成しません。"))
         }.inkuFont(13).task { await maintenance.refreshBackupInfo(app: model) }
     }
@@ -835,5 +868,20 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             if enabled && next.count < maximum { next.insert(item) } else if !enabled { next.remove(item) }
             selection.wrappedValue = next
         })
+    }
+}
+
+/// settings-modal.css `button.has-icon`: the tab's 16 shape 5pt before its word, in the word's colour. A section
+/// with no Web shape keeps the same blank width, so its word starts where the others do.
+private struct SettingsNavigationLabel: View {
+    let icon: InkuIconName?
+    let title: String
+    @Environment(\.inkuTextScale) private var scale
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if let icon { InkuIcon(name: icon) } else { Color.clear.frame(width: 16 * scale, height: 1) }
+            Text(title)
+        }
     }
 }

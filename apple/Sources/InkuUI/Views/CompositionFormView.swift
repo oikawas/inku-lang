@@ -196,11 +196,11 @@ public struct CompositionFormView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Button {
                     generate(count: 1)
-                } label: { Label(model.display.webCopy("refineSingleButton", "1案を作る"), systemImage: "play.fill").frame(maxWidth: .infinity) }
+                } label: { InkuPaintLabel(title: model.display.webCopy("refineSingleButton", "1案を作る")).frame(maxWidth: .infinity) }
                     .buttonStyle(CompositionPaintButtonStyle()).disabled(unavailable || !oneAllowed)
                 Button {
                     generate(count: 4)
-                } label: { Label(model.display.webCopy("variationGridDefault", "4案を作る"), systemImage: "play.fill").frame(maxWidth: .infinity) }
+                } label: { InkuPaintLabel(title: model.display.webCopy("variationGridDefault", "4案を作る")).frame(maxWidth: .infinity) }
                     .buttonStyle(CompositionPaintButtonStyle()).disabled(unavailable || !fourAllowed)
             }
             if form.running {

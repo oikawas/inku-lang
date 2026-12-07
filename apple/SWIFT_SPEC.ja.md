@@ -1,5 +1,115 @@
 # inku Swift 実装仕様
 
+## 2026-12-07 アイコン 段 5b：左端の操作列と iPad のロゴ
+
+Web の `AppRail.svelte`（Build 1595）に揃えた。枠（30 の開閉ボタン、22 の丸の中のアイコン、間 8）は今のまま、中身だけを替えた。
+
+- 開閉：文字「›」「‹」を `rail-expand`／`rail-collapse` に。名と吹き出しは今のまま。
+- UI モード：自前の図形 `UIModeBars`（3 本の角丸の棒）を消し、`rail-ui-mode-simple`／`custom`／`full`（Web の `UI_MODE_ICON`。薄い所は点線と濃さ 0.35）に。メニューの選択の「✓」は Web も文字なので今のまま。
+- ツールチップ：SF `questionmark`／`questionmark.circle.dashed` を `rail-tooltips-on`／`rail-tooltips-off` に。設定：SF `gearshape` を `rail-settings` に。テーマ：SF `sun.max.fill`／`moon.fill` を `rail-theme-light`（ダークの時）／`rail-theme-dark`（ライトの時）に。太陽の金色の指定は外した（Web の `.rail-icon` は `--fg2` で、太陽にも色の指定が無い）。
+- 丸の中のアイコンの色：Web の `.rail-icon` と同じく、ボタンが選ばれている時（設定を開いている、UI モードのメニューを開いている）も secondary のまま。文字は今までどおり選ばれている時に primary。
+- iPad のロゴ（iOS だけ）：文字「inku」を `rail-logo-inku`（22 × 22 の形、22 × 文字の倍率、朱の点は固定の色）に替え、30 の欄の中央に置く。広げた時の文字は Web と同じ「inku-lang」の 1 つの文字（今までは「inku」の後ろに「-lang」を足していた）。macOS にはロゴを足さない（10-05 に外したまま）。
+- 変えない物：描画ログ（SF）・言語のボタン・Build の表示（Swift だけ、または Web に形が無い）。`rail-user` は Swift に当たる物が無い。iPhone は下のタブ（標準の部品）で、操作列は無い。
+- 確かめ：InkuUITests、AppCheck の既定の組と `--tooltips-leftovers-only`。
+
+## 2026-12-07 アイコン 段 5a：設定の左ナビ・大題・共通ボタン
+
+Web の `SettingsModal.svelte`・`settings-modal.css`（Build 1595）と設定の各頁のボタンに揃えた。決め方は段 4b と同じ（Web に同じ働きの所があり Web がアイコンを付けていれば付ける。Swift にだけある所は今のまま）。
+
+- 左ナビ（Mac・iPad の `navigation`）：Web に当たる 13 のタブに 16 の形を文字の前に置く（間 5、文字の色で dim にしない。`SettingsSection.navIcon`）。表示と操作 `set-display`、描画デフォルト `btn-change`、バッチの再試行 `set-batch-retry`、デモ `set-demo`、画像 `tab-image`、ChatGPT `set-chatgpt`、ファイル保存 `set-file-save`、クリップボード `set-clipboard`、モデル設定 `drawing-model`、DB設定 `set-db`、制限値 `set-limits`、プラグイン `set-plugins`、未読語 `set-unread`。Web に形の無い「その他」「この端末」「inkuについて」（iOS）はアイコンの幅（16 × 文字の倍率）だけ空けて文字の左端を揃える（`SettingsNavigationLabel`）。Web の 0.09em の持ち上げは CSS の行の箱の補いで、SwiftUI の中央揃えには要らないので付けない（段 2 の直しと同じ）。
+- 左ナビの短い題：Web が左ナビにだけ使う `settingsNavDisplayOperation`・`settingsNavDrawDefaults`・`settingsNavChatgpt`・`settingsNavUnreadWords` を左ナビの文字に使う（`navigationTitle(_:)`。ja は「描画デフォルト」「ChatGPT」が変わり、en は Display・Drawing defaults・ChatGPT・Unread words）。大題・iPhone の一覧の行・区分の見出しは今までの題（`title(_:)`）のままで、見出しの線だけを出す判定（区分の題と 1 つだけのタブの題が同じ時）は変わらない。`settingsNavUsers` は Swift にユーザー管理が無いので使わない。
+- 大題：頁の題（Mac・iPad と iPhone の頁）の前に同じ名の 22 × 22 の形（`INKU_HEADING_ICON_SHAPES`、`InkuIcon(heading:)`、22 × 文字の倍率）を間 8 で置く（Web の `h2` の `gap: 8px`）。Web に形の無い 3 つの頁には付けない。
+- 共通ボタン（文字の前に、間 5、`InkuIconLabel`）：保存 `btn-save`（描くときのデフォルトの「もう一度保存」、PNG 保存テンプレートの「保存」、制限値の「変更を保存」、モデル設定のレート制限・接続先URL・APIキーの「保存」、サービスの編集とメモの「保存」（追加の時の「追加」には付けない）、モデルの選択の「保存」）、制限値の「既定値へ戻す」`btn-discard`、ChatGPT の「接続を解除」2 か所 `btn-unlink`、「モデル設定を開く」`drawing-model`、再読込 `btn-refresh`（プラグイン・未読語台帳・制限値の「再読込」と DB 設定の「状態を再読込」。文言は変えない）。
+- 変えない物：Web に当たりの無い Swift だけの保存（同時処理数・バックアップの時刻・設定の「もう一度保存」、エクスポートの「もう一度保存」、モデル設定の描画の既定値の「既定値を保存」）、エクスポートの「変更を戻す」「解除」、iPhone の設定の一覧の行（`List` の行で標準の部品）。
+- 確かめ：InkuUITests、AppCheck の既定の組と `--tooltips-leftovers-only`。
+
+## 2026-12-07 アイコン 段 4b：推敲メニューと作品のメニュー
+
+Web の `WorkActionMenu.svelte`（`ACTION_ICON`、Build 1595）と、同じ働きの所で Web が付けるアイコンに揃えた。決め方：Web に同じ働きの所があり、そこに Web がアイコンを付けていれば付ける。Web が文字だけ・直書きの記号の所と、Swift にだけある項目は今のまま。
+
+- メニューの画像の口（`InkuMenuIcon`）：`Menu`・`contextMenu`・メニュー形の `Section` の項目は `Label` の icon を画像（`NSMenuItem.image`・`UIAction.image`）として描き、`Canvas` は描かない。そこで同じ形を 16 の格子で黒く描いた template の画像（macOS は `NSImage` の `isTemplate`、描く時の画面の倍率で描く。iOS は `UIImage` の `.alwaysTemplate`）にし、色は OS が項目の色（普通・選択中・無効）で付ける（SF Symbol と同じ）。要素の濃さは透明度として残り、固定色（ロゴの赤だけ）は消える。大きさはメニューの 16 で、文字の倍率には付いて行かない（メニューの文字も付いて行かない）。`Button(_:inkuIcon:role:action:)` と `InkuMenuIcon.label(_:_:)` で使う。確かめ（2026-12-07）：macOS は `contextMenu` が作る `NSMenuItem` に 16×16 の template の画像が入り、SF の項目（18×15、template）と同じ扱い。iOS は iPad Pro 11 の Simulator で `Menu` を開き、10 項目の形と無効の項目の薄さが描かれた。
+- 推敲メニュー 10：Mac・iPad の popover（`SavedWorkRefinementPopover`、自前の行）は `InkuIcon` を言葉の左に置く（間 6、行の文字の色で dim にしない。LLM の札は言葉から 12 のまま。Web の `button[role='menuitem']` の gap 6 と札の margin 6）。メニュー形（`SavedWorkRefinementActions`）は SF を外し同じ形の画像に。色カタログを変える `color-catalog`、配色を変える `label-color-scheme`、支持体を変える `menu-ground`、てざわりを変える `menu-tool`、配置を変える `btn-change-layout`、指示書エディタ `btn-ddl-editor`、記述を変える `tab-describe`、構図と法則を変える `btn-change-comp`、写生なし／ありで描き直す `sketch`、モデルを変える `drawing-model`。
+- 作品のメニュー（ライブラリの右クリックと「…」、iPhone の長押し、系譜のカード）：スターを付ける／外すは `btn-star`／`btn-star-filled`（今の状態。Web の星のボタンと同じ）、ごみ箱へ・完全に削除は `btn-delete-all`（完全に削除は今まで画像が無かった）、iPhone の推敲するは `btn-refine`。
+- 推敲するのメニューの見出し：系譜の「表示中の作品」（Web の `LineagePanel` の `WorkActionMenu` header）と系譜の作品の詳細に `btn-refine`（詳細は SF `slider.horizontal.3` を外した）。
+- iPhone：系譜の「表示中の作品」のメニューの奥書を読む `btn-okugaki`・新しい起点にする `btn-new-root`・ごみ箱 `btn-delete-all`、ライブラリの「…」の作品パックを取り込む `lib-import-pack` と推敲マークのみ `btn-refine`（Web の絞り込みと同じ）。Mac・iPad の同じボタンは段 4a の `InkuIconLabel` のまま。
+- 変えない物（SF のまま）：系譜を開く「系譜」（Web の同じ働きの「系譜を開く」は文字だけ）、この系譜をすべて選択（Web は文字だけ）、推敲の印（Web は直書きの ⚑）、iPhone の「共有」（Web の `btn-share` は共有対象の絞り込みで、別の働き）、戻す・複数選択に追加・作品 UUID をコピー・生成情報・作品プレビュー・制作で開く・書き出す・節点の移動など（Web に当たる形が無い）。iPhone の「…」の中の `Picker`（まとめ方・表示形式）は標準の部品なので今のまま。
+- 吹き出し・読み上げの名・`.help` の数（`TooltipLeftoverChecks`：SavedWorkActionState 5・LineageView 3・LibraryView 3）は今のまま。
+- 確かめ：InkuUITests、AppCheck の既定の組と `--tooltips-leftovers-only`。
+
+## 2026-12-07 アイコン 段 4a：系譜とライブラリのボタン、ごみ箱
+
+Web の `LineagePanel.svelte`・`HistoryManager.svelte`・`WorkPackImport.svelte`（Build 1595。ごみ箱の `btn-delete-all` は Build 1594）に揃えた。アイコンは文字の前、間 5、文字の色（`InkuIconLabel`）。
+
+- 系譜：向きの切り替えの「縦」「横」（`btn-lineage-vertical`・`btn-lineage-horizontal`。`InkuSegmentedButtons` に省略できる `icons` を足し、系譜だけが渡す。ほかの 5 か所の呼び出しは今のまま）、「全体図」（`btn-lineage-map`。SF `point.3.connected.trianglepath.dotted` を外した）、「奥書を読む」（`btn-okugaki`）、「新しい起点にする」（`btn-new-root`）、カードの「詳細」（`btn-card-detail`）、選択の「チェックした作品をゴミ箱へ移動」（`btn-delete-all`、アイコンだけ。SF `trash` を外した）。
+- ライブラリ：「作品パックを取り込む」（`lib-import-pack`）、「すべて選択」（`btn-select-all`。Mac・iPad の道具の行と iPhone の選択の帯）、選択をごみ箱へ（`btn-delete-all` と件数、間 4。Web の `.bulk-trash`）、ごみ箱の「完全削除」（`btn-delete-all`。Web の `danger-btn has-icon`）。
+- iPhone：系譜の「表示中の作品」の項目（奥書を読む・新しい起点にする・ごみ箱）と、ライブラリの「…」の「作品パックを取り込む」は iOS の標準のメニューの項目なので、今の文字と SF のまま。メニューの画像は段 4b で入れる。
+- 変えない物：Mac・iPad のライブラリのリストの行のごみ箱（SF `trash`）。Web の行のごみ箱は `btn-delete-all` でなく直書きの記号（`⌫` と SVG）なので、計画の「Web に直書きで残る記号に当たる Swift の記号は変えない」に従う。作品のメニューの「完全に削除」「ごみ箱へ」は段 4b。
+- 吹き出し・読み上げの名・`.help` の数（`TooltipLeftoverChecks`）は今のまま。
+- 確かめ：InkuUITests、AppCheck の既定の組と `--tooltips-leftovers-only`。
+
+## 2026-12-07 アイコン 段 3b-2：推敲の窓の「描画する」と記述タブのほかのボタン
+
+段 3b の残り。Web の `Refinement*View.svelte` の `PaintButton`、`InputPanel.svelte`・`CanvasAspectPlugin.svelte`・`DdlViewer.svelte`・`routes/+page.svelte`・`CompositionSection.svelte` の `has-icon` のボタン（Build 1595）に揃えた。Mac・iPad・iPhone で同じ view は同じに変わる。
+
+- 推敲の窓の描くボタン：SF `play.fill` を外し `InkuPaintLabel`（`btn-paint`、間 8）にした。配置を変えるの「1案を作る」「4案を作る」（`RefinementView`、1 つのボタンが数で題を替える）、構図と法則の 2 つ（`CompositionFormView`）、「ほかの色カタログで描く」と「選んだモデルで描く」（`ComparisonView`）、配色と支持体の「8案を作る」「次の8案」「候補を作る」（`SavedScoreVariantView`、1 つのボタン）、てざわりの「4案を作る」（`ToolChangeView`）。ボタンの地（`.borderedProminent`・`CompositionPaintButtonStyle`）は今のまま。
+- 記述タブのボタン：アイコンを文字の前に置いた（`InkuIconLabel`、間 5、文字の色）。「新規作成」（`clearInputBtn`、`btn-new`）、「画像を選ぶ」（`btn-choose-image`）、条件の行とキャンバスの「変更」（`btn-change`、`DrawingConditionRows` の 2 か所）、「指示書を新規作成」（`btn-ddl-new`、`CreationView` と `CreationControls` の 2 か所）、「指示書エディタ」（`btn-ddl-editor`）、「編集を破棄」（`btn-discard`）、「指示書から描画」（`btn-replay-ddl`。SF `arrow.clockwise` を外した）、構図の記録の「構図と法則を変える」（`btn-change-comp`）と「配置を変える」（`btn-change-layout`）。
+- 条件の行の「変更」は、ラベルにアイコンがある行（入力パネルとバッチ）だけに付ける。作品編集の窓の行（`WorkEditView`）は Web の窓にアイコンが無いので文字のまま。
+- 変えない物：Web の比べの窓の「子として保存」（`btn-save-child`）は Swift に当たる物が無い。描き方の既定の設定と構図の窓の「変更」、指示書エディタの「編集を破棄」は Web に当たるアイコンが無い。
+- 吹き出し・読み上げの名（ボタンの文字）・キーの割り当ては今のまま。吹き出しの表は動かない。
+- 確かめ：InkuUITests、AppCheck の既定の組と `--tooltips-leftovers-only`。
+
+## 2026-12-07 アイコン 段 3b-1：「描画する」（Web の `PaintButton`）
+
+Web の `PaintButton.svelte`（Build 1595）の `btn-paint` を、Swift で同じ働きの「描画する」系のボタンに置いた。段 3b の残り（推敲の窓の「描画する」6 か所とほかの記述タブのボタン）は段 3b-2。
+
+- 部品：`InkuPaintLabel`（`InkuControls.swift`）。`btn-paint` を文字の前に置き、間 8（Web の `.paint-btn` の gap）。アイコンはボタンの文字（14）の 0.05em 上げる（Web の `top: -0.05em`。`offset` なので並びは動かない）。色はボタンの文字の色を継ぎ（白、無効の時は薄い白）、読み上げには出さない（名はボタンの文字のまま）。
+- 置いた所：記述の「描画する」（`submitBtn`）と、DDL を編集した作品の「この記述から新しい作品を作る」（文字の「▶」を外した）、画像の「描画する」、画像フォルダの「続きから描く」（`CreationView`）、バッチの「バッチを描く」（`BatchPanelView`。SF `play.fill` を外した）、デモの「デモを開始」（`AutomationView`。SF `play.fill` を外し、ボタンの地は今のまま）、iPhone の描く窓の「描画する」（`PhoneDrawSheet`。Web に当たる窓は無いが、記述の「描画する」と同じ働きの自前の view なので付けた。作者の留守の間に既定で決めた事）。
+- 変えない物：画像フォルダの「最初から描く」（Web も ghost でアイコン無し）、停止（`stop.fill`）、作品編集の窓（`WorkEditView`）と指示書エディタ（`DdlAuthoringEditorSheet`）の「描画する」（Web の窓は文字だけ）。Web の画像フォルダの「描く（n 枚）」「最初から描く」（全部済み）「描く（0 枚）」の 3 つは Swift に当たる物が無い。
+- ボタンの地・大きさ・吹き出し・キーの割り当ては今のまま。吹き出しの表は動かない。
+- 確かめ：InkuUITests、AppCheck の既定の組と `--tooltips-leftovers-only`。
+
+## 2026-12-07 アイコン 段 3a：入力パネルのタブとラベル
+
+Web の `InputPanel.svelte`・`DrawConditions.svelte`・`CanvasAspectPlugin.svelte`・`DdlViewer.svelte`・`routes/+page.svelte`・`CompositionSection.svelte`（Build 1595）のタブとラベルに揃えた。Mac・iPad・iPhone で同じ view は同じに変わる（入力パネルは iPhone も同じ自前の view）。
+
+- 部品：アイコンを文字の前に置く小さい view `InkuIconLabel`（`InkuControls.swift`。間 5、Web の `has-icon` と各ラベルの `gap: 5px`。アイコンが無ければ文字だけ）を足し、呼び出し側の型を深くしない。
+- 入力のタブ 3（`InkuPanelTab` に `icon` の引数）：記述 `tab-describe`、画像 `tab-image`、バッチ `tab-batch` を文字の前に（間 6、Web の `.panel-tab` の gap）。選択中でも実行中でもないタブだけ dim（Web と同じ条件）。バッチの進み `(n/N ↻r)` と実行中の点は文字の後ろのまま。
+- 記述の見出し「記述」の前に `tab-describe`（dim でない。Web の `.input-heading-word`）。画像タブの「来歴」は Web も付けないので文字のまま。
+- 条件の行（`DrawingConditionRow` に `icon` の引数）：「モデル」に `drawing-model`、「色カタログ」に `color-catalog`、どちらも dim。記述・画像・画像フォルダ・バッチの 4 つの条件の欄に付けた。作品編集の窓（`WorkEditView`）の「モデル」は Web の窓に無いので付けない。
+- 「キャンバス」（`DrawingConditionsHeading`）の前に `canvas`（dim、Web の `.aspect-label`）。
+- 描き方（`DrawConditionsView`）：ラベルの「描き方」に `draw-route`、「通す段」に `label-steps`、「流れ」に `label-flow`（どれも dim、Web の `.draw-label`）。描き方の切り替えの「言葉で描く」に `route-in-words`、「型で描く」に `route-with-plan`（dim でない、文字の色を継ぐ。`InkuSegmentButton` の `icon`）。流れの中の区切り「›」は Web も文字のまま。
+- 指示書の見出し：作品の指示書の見出し（`CreationControls` の `ddlHeader`）と、作品の無い時の「指示書」（`CreationView` の `newDDLHeading`）の前に `label-ddl`（dim でない）。指示書エディタ（`DdlEditorPane`）の見出しは Web に無いので付けない。
+- 構図の記録（`CompositionSection`）：画の型 `label-comp-form`、主の法則 `label-main-law`、法則 `label-laws`、配色 `label-color-scheme`、理由 `label-reason`、物 `label-things`（どれも dim）。題の欄は幅 70 だったのを、アイコンと間（16 + 5）の分だけ広げて最小 91 にし、題が折れないようにした（Web の `max-content`）。
+- 変えない物（Web にアイコンが無い）：作品編集の窓のラベル、構図の窓（`CompositionFormView`）の題、描くときのデフォルト（`DrawDefaultsSettingsView`）の Picker、画像の「来歴」。
+- 吹き出しの表は動かない（Web の数は同じで、印の文字列も残る）。
+- 確かめ：InkuUITests、AppCheck の既定の組と `--tooltips-leftovers-only`。
+
+## 2026-12-07 アイコン 段 2b：星と絞り込み
+
+Web の `HistoryStrip.svelte`・`HistoryManager.svelte`・`LineagePanel.svelte`（Build 1595）の星と絞り込みに揃えた。
+
+- 履歴帯の題（`HistoryStripView`）：「履歴 (N) ▸」の前に `btn-history`（間 5）。文字の連結は `HStack` の中に移した。「▸」は Web も文字のまま。
+- 絞り込みのボタン（履歴帯とライブラリ）：2 つの `filterButton` を 1 つの部品 `LibraryFilterButton`（`LibraryPresentation.swift`）にまとめ、オンの時に出していた「✓」を外して、文字の前に Web のアイコンを置いた（間 5）。スターのみは `btn-star`（オンの時は `btn-star-filled`）、推敲マークのみは `btn-refine`（オン・オフで形は変えない。Web も同じ）。オンは今までどおりボタンの面（active）と読み上げの「選択」で示す。吹き出しと最小の大きさ（履歴帯 76 × 28）は今のまま。iPhone のライブラリの「…」メニューの「推敲マークのみ」（`Toggle`）は標準の部品なので変えない。Web の共有の絞り込みは Swift に無く、足さない。
+- 星：履歴帯のサムネイルの ★（18 の板）、系譜のカードの ★（22 の丸）、ライブラリのカード・行の星のボタン（`LibraryWorkMarks`。SF の `star`・`star.fill`）を `btn-star`／`btn-star-filled` にした。ライブラリの日付の行と iPhone のタイルの左下の見るだけの星（SF の `star.fill`）は `btn-star-filled` に。色（黄・橙・accent・secondary）、板と丸、読み上げの名、吹き出しは今のまま。
+- 変えない物：推敲の印（`flag.fill`・`pencil.circle`。Web は文字の「⚑」）、作品のメニューの星の項目（SF。メニューは段 4b）、iPhone の作品の見る画面（`PhoneWorkViewer`）の星のボタン（Web に当たる画面が無い）。
+- 吹き出しの表は動かない（Web の数は同じで、印の文字列も残る）。
+- 確かめ：InkuUITests、AppCheck の既定の組と `--tooltips-leftovers-only`。
+
+## 2026-12-07 アイコン 段 2：ステータスライン・タブ・キャンバスのボタン・プレゼン表示
+
+Web の `CanvasPanel.svelte`・`StatusLineIcon.svelte`・`CanvasArtworkWorkspace.svelte`・`CanvasPresentationOverlay.svelte`（Build 1595）に揃えた。macOS・iPad・iPhone で同じ view は同じに変わる。
+
+- ステータスライン（`CreationView` の `metaStrip`・`metaField`・`modelMetaField`）：Web と同じく、9 項目の項目名の文字をアイコンに置き換えた（キャンバス `canvas`、描画モデル〔画像の時は画像を読むモデル〕`drawing-model`、色カタログ `color-catalog`、描き方 `draw-route`、写生 `sketch`、構図・法則・配色 `composition`、筆致制限を外す `lift-stroke-limit`、サイズ `svg-size`、作成 `created`）。項目名はアイコンの読み上げの名（画像）と吹き出し（`display.tooltipValue`。吹き出しを切ると出ない）になる。行の `.accessibilityElement(children: .combine)` は残り、項目名は値の前に読まれる。アイコンは薄い色（`dim`）、値との間 5（Web の `.render-meta-item` の gap）。大きさは Web の比（値の文字 11 の横に 16）を Swift の値の文字 12 に写した 16 × 12 / 11 × 文字の倍率（`InkuIcon.scaled`）。縦の位置：Web の共通の持ち上げ 0.09em は、CSS の行の箱（行の高さ 1.5、アイコンはその箱の中央）の中央が文字の中央より下に来るのを補う量で、SwiftUI の `HStack` はアイコンを文字の枠の中央に置き、そこが既に字の中央（4 倍の描画で 0.25pt の差）なので写さない。作成の時計だけの追い分（0.06em、平らな底の数字の横で低く見えるため）は、値の文字（12）に対して `offset` で付ける（並びは動かない。Web の `translate`）。段 2 では 0.09em・0.15em をそのまま付けていて、アイコンが Web より小さく、字の中央より 1〜2pt 上に出ていた（Mac の固定アプリの確かめで見つけ、2026-12-07 に直した）。2 つのモデルの項目のアイコンは 1 行目の中央に揃える。2 つのモデルの行の「解釈」「描画」は Web も文字なので文字のまま。値の吹き出しは今のまま。
+- 外した物（作者の決め 2「Web に合わせて外す」）：世代の行（「系譜」「第N世代」と「独立作品」）。世代は系譜タブの題と吹き出し、生成情報の「世代」、ライブラリの世代番号で見られる。独立作品かどうかを言う所は、ほかに無い（生成情報の由来から読む）。工程の語は `DrawOptionPresentation.inputOrder` が Web の `INPUT_PANEL_ORDER` と同じ 7 つで前から出ておらず、`label` の `case "kotei"` は呼ばれない分岐だったので消した（見える変化は無い）。
+- 見出し「表示中作品の条件」：Web は文字を出さず `aria-label` だけなので、行の中の文字を消し、行の読み上げの名の頭に置いた（`accessibilityLabel { label in … }`）。iPhone と狭いキャンバスの開閉（`DisclosureGroup`）の見出しは開閉の手掛かりなので文字のまま残し、その中の行には名を重ねない。
+- 薄い色（`InkuColor.iconDim`）の決め：Web の `StatusLineIcon.svelte` の注記は「fg3 だけでは明るいテーマで 2.65:1、図形には 3:1 が要るので fg2 と fg3 の半々」。Swift の半々は明るい時にその 3:1 に届かないので、明るい時だけ 3:1 に届く所まで濃くした：macOS は黒の 0.378 → 0.44（白地で 2.66:1 → 3.24:1）、iOS は (60, 60, 67) の 0.45 → 0.58（(242, 242, 247) の地で 2.33:1 → 3.14:1、白地で 3.27:1）。暗い時は半々のまま（macOS 白の 0.398 で 3.75:1、iOS 0.45 で 3.89:1）。値の文字（secondary。macOS の明るい時 3.95:1）よりは静かなまま。この段で使うのはステータスラインのアイコンだけ（Web もこの範囲では `StatusLineIcon` だけが dim）。
+- タブ（`CanvasHeaderTab`）：「作品」の前に `tab-work`、系譜の前に `btn-lineage-vertical`（間 6、Web の `.rtab`）。色は選択・非選択の文字の色を継ぐ（Web もタブは dim でない）。iPhone の toolbar の segmented の Picker は標準の部品なので変えない。
+- 推敲する（Mac・iPad のキャンバスの右上、`CreationRefinementMenu`）：`btn-refine` を文字の前に（間 5、Web の `WorkActionMenu.svelte` の header）。Web の「▾」は Swift に無く、足さない。iPhone の toolbar の「推敲する」は標準の置き場なので変えない。
+- キャンバスの ★（`CreationControls`）：`btn-star`／星を付けた時は `btn-star-filled` のアイコンだけ。金の色・丸・読み上げの名と値・吹き出しは今のまま。左右送り（`navigationLeft`・`navigationRight`）の「‹」「›」を `nav-chevron-left`・`nav-chevron-right` に（38 の丸、名と吹き出しは今のまま。iPhone は出ない）。
+- プレゼン表示（`ContentView` の `presentationView`）：左右送りを文字つきの SF（`chevron.left`・`chevron.right`）から `nav-chevron-left`・`nav-chevron-right` のアイコンだけにし、「新しい作品」「古い作品」は読み上げの名に回した。★ を `btn-star`／`btn-star-filled` に（色は今の金と secondary）。‹ ›・★・詞書・終了を、Web の `.presentation-icon-btn` と同じ 34 の丸（`InkuFloatingCircleButtonStyle`）にした（詞書はアイコンが Web でも共通の形の外なので SF のまま、形だけ揃えた）。「最新」「最古」は文字のまま（Web も文字）。並びと帯の地は今のまま。Web の `.presentation-icon-btn svg`（18 × 18、線 2）は Svelte の scope で `InkuIcon` の svg に掛からないので、アイコンは 16 × 文字の倍率のまま。
+- 吹き出しの表（`TooltipParityTable.swift`）：`StatusLineIcon.svelte:38` の行を 1 つ足した（marker は `metaField` のアイコンの `named(label, tooltip: display.tooltipValue(label))`）。表は 206 行（一致 195、除外 11）で、Web の 206 か所と部品ごとに一致した（I-767）。`metaField` の値の吹き出しの marker（`CanvasPanel.svelte` の 5 行）は残る。
+- 確かめ：InkuUITests、AppCheck の既定の組と `--tooltips-leftovers-only`、`list-web-tooltips.py --compare`（206 と 206）。
+
 ## 2026-12-07 アイコン 段 1b：閉じるボタン（Web の `btn-close`）
 
 Web が閉じるボタンに `btn-close`（16 × 文字の倍率、文字と同じ色）を置いた 24 か所のうち、Swift に当たりのある所を同じアイコンにした。macOS・iPad・iPhone で同じ view は同じに変わる。
@@ -39,7 +149,7 @@ Web のアイコンを Swift に揃える仕事の段 0。正本は Web の `web
 - Esc：× に `.keyboardShortcut(.cancelAction)` を付けた。macOS の sheet の標準の Esc と同じ閉じ（`closeLineageOverview` は値を false にするだけ）で、どちらで閉じても sheet の表示は 1 回で終わるので、`onDismiss`（`leaveNoFocus`）は 1 回だけ走る。iPad の外付けキーボードでも効く。開いたメニュー・確認の窓は Esc を先に受け、全体図は残る。
 - ヘッダーの「全体図を閉じる」ボタンを消し、その吹き出しの鍵「枝の開閉とスクロール位置を保った通常表示に戻ります。」を ja・en から消した。「全体図」ボタンとダブルクリックで開く時に閉じてから開く振る舞いは変えない。
 - 初期のフォーカスは × に置かない（sheet の `.task` の `leaveNoFocus` のまま）。
-- 吹き出しの表（`TooltipParityTable.swift`）：× の行（`LineagePanel.svelte:710`）を足し、LineagePanel の `web:` の行番号を `09b3ea29c` の行に作り直した。表は 205 行（一致 194、除外 11）。Web は 206 か所で、残る 1 か所の差は `StatusLineIcon.svelte`（別の仕事）。
+- 吹き出しの表（`TooltipParityTable.swift`）：× の行（`LineagePanel.svelte:710`）を足し、LineagePanel の `web:` の行番号を `09b3ea29c` の行に作り直した。表は 205 行（一致 194、除外 11）。Web は 206 か所で、残る 1 か所の差は `StatusLineIcon.svelte`（別の仕事）。この差は段 2 で行を足して無くなった（206 行、上の段 2 の節）。
 - Web と構造が違うまま残す所：生成情報のドロワーは全体図の sheet の下に隠れるので、Esc は全体図を先に閉じる（Web は生成情報が先）。カードの詳細・奥書・編集の窓は全体図の上に重ならない。
 
 ## 2026-12-07 色カタログの自動選択の失敗の印・帯のキャッシュの作り直し（I-730）

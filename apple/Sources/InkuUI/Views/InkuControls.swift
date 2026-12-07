@@ -230,6 +230,38 @@ struct InkuPaintButtonStyle: ButtonStyle {
     }
 }
 
+/// Web `PaintButton.svelte`: the `btn-paint` icon 8pt before the word, lifted 0.05em of the button's 14px because
+/// the letters' centre sits above the line's middle; `offset` leaves the row's layout alone, like Web `top`. The icon
+/// takes the button's word colour (white, or the paler white when disabled) and is hidden from VoiceOver.
+struct InkuPaintLabel: View {
+    let title: String
+    @Environment(\.inkuTextScale) private var scale
+
+    var body: some View {
+        HStack(spacing: 8) {
+            InkuIcon(name: .btnPaint).offset(y: -0.05 * 14 * scale)
+            Text(title)
+        }
+    }
+}
+
+/// Web `has-icon` and the inline labels (`.condition-inline-label`, `.draw-label`, `.comp-grid dt`): the icon 5pt
+/// before its word in the word's colour, or `dim` (Web `.dim`). Without an icon it is the word alone, so a shared row
+/// keeps its look where the Web has no icon. The word stays the name; the icon is hidden from VoiceOver.
+struct InkuIconLabel: View {
+    let icon: InkuIconName?
+    let title: String
+    var dim = false
+
+    var body: some View {
+        if let icon {
+            HStack(spacing: 5) { InkuIcon(name: icon, dim: dim); Text(title) }
+        } else {
+            Text(title)
+        }
+    }
+}
+
 /// Web `.canvas-icon-btn` (34px circle) and `.nav-circle` (38px): floating controls on the canvas.
 struct InkuFloatingCircleButtonStyle: ButtonStyle {
     var diameter: CGFloat = 34
@@ -281,12 +313,14 @@ struct InkuFloatingPillButtonStyle: ButtonStyle {
 
 // MARK: - Tabs
 
-/// Web InputPanel `.panel-tab`: equal halves, 12px, min height 38, selected with a 2px accent underline.
+/// Web InputPanel `.panel-tab`: equal halves, 12px, min height 38, selected with a 2px accent underline. The tab's
+/// icon (Web `TAB_ICON`) stands 6pt before its word, `dim` unless the tab is selected or running.
 struct InkuPanelTab: View {
     let title: String
     let selected: Bool
     var running = false
     var progress = ""
+    var icon: InkuIconName? = nil
     let action: () -> Void
     @Environment(\.inkuTooltipsCovered) private var covered
     @State private var start = Date()
@@ -294,6 +328,7 @@ struct InkuPanelTab: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
+                if let icon { InkuIcon(name: icon, dim: !selected && !running) }
                 Text(title).lineLimit(1)
                 if !progress.isEmpty {
                     Text(progress).inkuFont(11).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
@@ -380,7 +415,8 @@ struct InkuSegmentTrack<Content: View>: View {
 /// (the accent with white text on iPhone) and semibold. `fillsWidth` shares the track's width out evenly, as the
 /// 描き方 switch does in its grid cell; otherwise the button fits its word with 8pt either side (Web `padding: 0 8px`).
 /// With an `icon` (the library's switches, Web Build 1584 `<InkuIcon>` in `.library-segments button`), the icon
-/// sits 5pt before the word in the word's colour; only the word turns semibold. The 描き方 switch passes none.
+/// sits 5pt before the word in the word's colour; only the word turns semibold. The 描き方 switch passes its route's
+/// icon (Web DrawConditions `ROUTE_ICON`).
 struct InkuSegmentButton: View {
     let title: String
     let selected: Bool
@@ -401,7 +437,7 @@ struct InkuSegmentButton: View {
         }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    /// The word alone without an icon, so the 描き方 switch keeps the view it had.
+    /// The word alone where no icon is given.
     @ViewBuilder private var label: some View {
         let word = Text(title).inkuFont(12, weight: selected ? .semibold : .regular)
         if let icon {
@@ -439,12 +475,14 @@ struct InkuSegmentedButtons<Value: Hashable>: View {
     @Binding var selection: Value
     /// One bubble per choice, as Web SketchSelect's `title` on each segment.
     var tooltips: [String] = []
+    /// Web `has-icon` segments (the lineage's 縦・横): an icon 5pt before each word, in the word's colour. None by default.
+    var icons: [InkuIconName] = []
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(Array(options.enumerated()), id: \.offset) { index, option in
                 Button { selection = option.0 } label: {
-                    Text(option.1)
+                    InkuIconLabel(icon: icons.indices.contains(index) ? icons[index] : nil, title: option.1)
                         .inkuFont(12, weight: selection == option.0 ? .medium : .regular)
                         .lineLimit(1)
                         .foregroundStyle(selection == option.0 ? Color.primary : Color.secondary)

@@ -61,13 +61,15 @@ import InkuHost
                 Section {
                     Text(copy.text("settingsRenderLimitsRounding")).inkuFont(13).foregroundStyle(.secondary)
                     HStack {
-                        Button(model.display.localized("再読込")) { load() }.disabled(changed)
-                        Button(copy.text("settingsRenderLimitsReset")) { draft = definition.defaults.mapValues(String.init); svgDraft = String(SVGGenerationLimit.recommendedMiB); message = "" }
+                        Button { load() } label: { InkuIconLabel(icon: .btnRefresh, title: model.display.localized("再読込")) }.disabled(changed)
+                        Button { draft = definition.defaults.mapValues(String.init); svgDraft = String(SVGGenerationLimit.recommendedMiB); message = "" } label: {
+                            InkuIconLabel(icon: .btnDiscard, title: copy.text("settingsRenderLimitsReset"))
+                        }
                             .inkuTooltip(model.display.preferences.showTooltips ? model.display.localized("既定値を入力欄に戻します。変更を保存するまで適用しません。") : "")
                         Spacer()
                         if changed {
                             Button(model.display.localized("取消")) { draft = saved.mapValues(String.init); svgDraft = String(savedSVG); message = "" }
-                            Button(model.display.localized("変更を保存")) { Task { await save(definition: definition) } }
+                            Button { Task { await save(definition: definition) } } label: { InkuIconLabel(icon: .btnSave, title: model.display.localized("変更を保存")) }
                                 .buttonStyle(.borderedProminent)
                                 .disabled((try? definition.parsedDraft(draft)) == nil || !validSVG)
                         }

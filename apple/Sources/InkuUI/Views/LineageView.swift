@@ -274,11 +274,12 @@ struct LineageView: View {
     @ViewBuilder private var workActions: some View {
         if let graph = library.lineageDisplayGraph {
             toolbarGroup(model.display.webCopy("lineageFocusedWork", "表示中の作品")) {
-                Menu(model.display.localized("推敲する")) {
+                // LineagePanel.svelte:738 WorkActionMenu (header): btn-refine before the word.
+                Menu {
                     if let work = focusWork {
                         SavedWorkRefinementActions(model: model, work: work, onAction: dispatchWorkAction, writingLocked: writingDisabled)
                     }
-                }.disabled(focusWork == nil || writingDisabled)
+                } label: { InkuMenuIcon.label(model.display.localized("推敲する"), .btnRefine) }.disabled(focusWork == nil || writingDisabled)
                 Button(model.display.localized("作品を大きく見る")) { if let work = focusWork { openInCanvas(work) } }
                     .disabled(focusWork == nil || model.isBrowsingLocked)
                 exportButton(LineageWorkScope.focused(graph))
@@ -288,21 +289,34 @@ struct LineageView: View {
             }
             toolbarGroup(model.display.localizedFormat("選択 %ld 件", checkedScope.workIDs.count)) {
                 exportButton(checkedScope)
-                Button { trashConfirmation = LineageTrashConfirmation(ids: checkedScope.workIDs) } label: { Image(systemName: "trash").inkuPhoneTarget() }
+                // LineagePanel.svelte:791 `btn-delete-all`. The iPhone's item sits in a system menu, which draws an image
+                // and not a `Canvas`: the same icon as a template image (`InkuMenuIcon`).
+                Button { trashConfirmation = LineageTrashConfirmation(ids: checkedScope.workIDs) } label: {
+                    Group { if phone { InkuMenuIcon.image(.btnDeleteAll) } else { InkuIcon(name: .btnDeleteAll) } }.inkuPhoneTarget()
+                }
                     .disabled(checkedIDs.isEmpty || writingDisabled || library.mutating)
                     .accessibilityLabel(model.display.localized("チェックした作品をゴミ箱へ移動"))
                     .inkuTooltip(tip("チェックした作品をゴミ箱へ移動"))
             }
         }
         let otherActions = Group {
-            Button(model.display.webCopy("okugakiRead", "奥書を読む")) { if let work = focusWork { dispatchWorkAction(work, "colophon") } }
+            // LineagePanel.svelte:796・797 `has-icon`; on the iPhone these are system menu items, with the icon as an image.
+            Button { if let work = focusWork { dispatchWorkAction(work, "colophon") } } label: {
+                menuOrIconLabel(.btnOkugaki, model.display.webCopy("okugakiRead", "奥書を読む"))
+            }
                 .disabled(focusWork == nil || writingDisabled)
                 .inkuTooltip(model.display.tooltip("表示中の作品までの枝を、一人称の読み手として朗読します", serverKey: "okugakiTooltip"))
-            Button(model.display.localized("新しい起点にする")) {
+            Button {
                 performAfterOverview(onDetach)
-            }.disabled(writingDisabled)
+            } label: { menuOrIconLabel(.btnNewRoot, model.display.localized("新しい起点にする")) }
+            .disabled(writingDisabled)
         }
         if phone { otherActions } else { HStack(spacing: 8) { otherActions } }
+    }
+
+    /// The iPhone's toolbar actions sit in a system menu (an image, no `Canvas`); the Mac's and iPad's are buttons.
+    @ViewBuilder private func menuOrIconLabel(_ icon: InkuIconName, _ title: String) -> some View {
+        if phone { InkuMenuIcon.label(title, icon) } else { InkuIconLabel(icon: icon, title: title) }
     }
 
     private var checkedScope: LineageExportRequest {
@@ -332,7 +346,7 @@ struct LineageView: View {
         let layout = phone ? AnyLayout(WrappingHStack(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         return layout {
             InkuSegmentedButtons(options: [(true, model.display.localized("縦")), (false, model.display.localized("横"))],
-                                 selection: $library.lineageVertical)
+                                 selection: $library.lineageVertical, icons: [.btnLineageVertical, .btnLineageHorizontal])
                 .accessibilityLabel(model.display.localized("系譜の方向"))
                 .inkuTooltip(tip("親子のつながりを縦または横に並べます。"))
             if library.lineageBrowsing.overviewOpen {
@@ -347,7 +361,9 @@ struct LineageView: View {
                 }.accessibilityLabel(model.display.localized("拡大"))
                     .disabled(library.lineageBrowsing.overviewScale >= 1.4).inkuTooltip(tip("全体図を拡大します。最大140%。"))
             } else {
-                Button(model.display.localized("全体図"), systemImage: "point.3.connected.trianglepath.dotted") { Task { await library.loadLineageOverview() } }
+                Button { Task { await library.loadLineageOverview() } } label: {
+                    InkuIconLabel(icon: .btnLineageMap, title: model.display.localized("全体図"))
+                }
                     .inkuTooltip(tip("起点から分岐を含む系譜全体を表示します。最大200節点。"))
             }
         }.buttonStyle(InkuGhostButtonStyle()).disabled(library.graph == nil || library.lineageLoading)
@@ -665,8 +681,9 @@ private struct LineageNodeCard: View, Equatable {
                         .accessibilityLabel(label)
                         .disabled(state.mutating || state.browsingLocked)
                     }
+                    // LineagePanel.svelte:862: btn-star, or btn-star-filled when starred, in the 22pt circle.
                     Button { Task { await library.toggleStar(work) } } label: {
-                        Text("★").inkuFont(19).frame(width: 22, height: 22)
+                        InkuIcon(name: work.starred ? .btnStarFilled : .btnStar).frame(width: 22, height: 22)
                             .background(Color.secondary.opacity(0.08), in: Circle()).overlay(Circle().stroke(InkuColor.border))
                             .inkuPhoneTarget()
                     }
@@ -722,7 +739,7 @@ private struct LineageNodeCard: View, Equatable {
                 }
                 if item.work != nil {
                     Button { actions.openDetails(item) } label: {
-                        Text(display.localized("詳細")).frame(maxWidth: .infinity, alignment: .leading)
+                        InkuIconLabel(icon: .btnCardDetail, title: display.localized("詳細")).frame(maxWidth: .infinity, alignment: .leading)
                     }.buttonStyle(InkuGhostButtonStyle())
                         .inkuFont(12).accessibilityLabel(display.localized("作品の詳細"))
                 }
@@ -809,7 +826,7 @@ private struct LineageNodeCard: View, Equatable {
             Button(display.localized(state.checked ? "チェックを外す" : "複数選択に追加"), systemImage: "checkmark.square") {
                 actions.setChecked(work.id, !state.checked)
             }.disabled(state.mutating || state.browsingLocked || work.trashed)
-            Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), systemImage: "star") { Task { await library.toggleStar(work) } }
+            Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), inkuIcon: work.starred ? .btnStarFilled : .btnStar) { Task { await library.toggleStar(work) } }
                 .disabled(state.mutating || state.writingDisabled)
             Button(display.localized("推敲の印"), systemImage: state.forRevision ? "pencil.circle.fill" : "pencil.circle") { Task { await library.toggleRevision(work) } }
                 .disabled(state.mutating || state.writingDisabled)
@@ -818,7 +835,7 @@ private struct LineageNodeCard: View, Equatable {
             if work.trashed {
                 Button(display.localized("戻す"), systemImage: "arrow.uturn.backward") { Task { await library.restore(ids: [work.id]) } }.disabled(state.mutating || state.writingDisabled)
             } else {
-                Button(display.localized("ごみ箱へ"), systemImage: "trash") { actions.trash([work.id]) }
+                Button(display.localized("ごみ箱へ"), inkuIcon: .btnDeleteAll) { actions.trash([work.id]) }
                     .disabled(state.mutating || state.writingDisabled)
             }
         }

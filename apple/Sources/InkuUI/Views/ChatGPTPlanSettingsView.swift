@@ -52,7 +52,7 @@ public struct ChatGPTPlanSettingsView: View {
                     // The present state, not a past event (Web chatgptModelSettingsGuide, changed with it on 2026-11-14).
                     Text(app.display.localized("接続済みです。モデル設定で用途と公開するモデルを選んで保存すると、描画やVisionに使えます。"))
                         .foregroundStyle(.secondary)
-                    Button(app.display.webCopy("chatgptOpenModelSettings", "モデル設定を開く"), action: onOpenModelSettings)
+                    Button(action: onOpenModelSettings) { InkuIconLabel(icon: .drawingModel, title: app.display.webCopy("chatgptOpenModelSettings", "モデル設定を開く")) }
                 }
             }
             // Signing out ends the connection; it stands apart from the state's action and asks first.
@@ -62,13 +62,15 @@ public struct ChatGPTPlanSettingsView: View {
                         if confirmingSignOut {
                             Text(app.display.localized("この接続を解除します。もう一度使うにはサインインが必要です。"))
                                 .inkuFont(12).foregroundStyle(.secondary)
-                            Button(app.display.webCopy("chatgptSignOut", "接続を解除"), role: .destructive) {
+                            Button(role: .destructive) {
                                 confirmingSignOut = false
                                 Task { await controller.signOut(app: app) }
-                            }.disabled(!signOut.enabled)
+                            } label: { InkuIconLabel(icon: .btnUnlink, title: app.display.webCopy("chatgptSignOut", "接続を解除")) }.disabled(!signOut.enabled)
                             Button(app.display.webCopy("chatgptDeleteCancel", "やめる")) { confirmingSignOut = false }
                         } else {
-                            Button(app.display.webCopy("chatgptSignOut", "接続を解除"), role: .destructive) { confirmingSignOut = true }
+                            Button(role: .destructive) { confirmingSignOut = true } label: {
+                                InkuIconLabel(icon: .btnUnlink, title: app.display.webCopy("chatgptSignOut", "接続を解除"))
+                            }
                                 .disabled(!signOut.enabled)
                         }
                     }

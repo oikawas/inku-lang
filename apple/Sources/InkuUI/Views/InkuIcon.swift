@@ -416,6 +416,7 @@ struct InkuIcon: View {
     private let dim: Bool
     private var label: String?
     private var tooltip = ""
+    private var factor = 1.0
     @Environment(\.inkuTextScale) private var scale
 
     init(name: InkuIconName, dim: Bool = false) {
@@ -438,12 +439,20 @@ struct InkuIcon: View {
         return named
     }
 
+    /// The side times `factor`, for a place whose words are set in another size than the Web's beside the same
+    /// icon (the status line: the Web's 16 beside 11, Swift's values are 12, so 16 × 12 / 11).
+    func scaled(_ factor: Double) -> InkuIcon {
+        var scaled = self
+        scaled.factor = factor
+        return scaled
+    }
+
     var body: some View {
         let glyph: InkuIconGlyph = switch shape {
         case .icon(let name): InkuIconGlyph.named(name)
         case .heading(let name): InkuIconGlyph.named(name)
         }
-        let side = glyph.grid.side * scale
+        let side = glyph.grid.side * scale * factor
         // The foreground is left to the place unless dim: setting `.foreground` again would pin it to the
         // primary colour and lose `.secondary`, an accent or a disabled button around it.
         let canvas = InkuIconCanvas(glyph: glyph, dim: dim)

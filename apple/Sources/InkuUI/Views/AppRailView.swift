@@ -34,11 +34,11 @@ struct AppRailView: View {
                            active: false) {
                     display.preferences.showTooltips.toggle()
                 } icon: {
-                    Image(systemName: display.preferences.showTooltips ? "questionmark" : "questionmark.circle.dashed")
+                    InkuIcon(name: display.preferences.showTooltips ? .railTooltipsOn : .railTooltipsOff)
                 }
                 railButton(display.webCopy("settingsTitle", "設定"),
                            help: display.tooltip("設定を開く", serverKey: "tooltipAppRailSettings"),
-                           active: settingsOpen, action: onOpenSettings) { Image(systemName: "gearshape") }
+                           active: settingsOpen, action: onOpenSettings) { InkuIcon(name: .railSettings) }
                 // Native: the drawing log keeps every success, failure and stop, which the Web has no page for.
                 railButton(display.localized("描画ログ"),
                            help: display.tooltip("成功・失敗・停止した描画の記録を確認します。"),
@@ -50,8 +50,8 @@ struct AppRailView: View {
                                active: false) {
                         display.preferences.theme = darkMode ? "light" : "dark"
                     } icon: {
-                        Image(systemName: darkMode ? "sun.max.fill" : "moon.fill")
-                            .foregroundStyle(darkMode ? Color(red: 0.85, green: 0.77, blue: 0.42) : Color.primary)
+                        // AppRail.svelte: the sun takes the rail icon's colour (`.rail-icon`, --fg2) like the moon.
+                        InkuIcon(name: darkMode ? .railThemeLight : .railThemeDark)
                     }
                     languageButtons
                 }
@@ -71,7 +71,7 @@ struct AppRailView: View {
         VStack(alignment: .leading, spacing: 0) {
             if canExpand {
             Button { expanded.toggle() } label: {
-                Text(expanded ? "‹" : "›").inkuFont(18)
+                InkuIcon(name: expanded ? .railCollapse : .railExpand)
                     .frame(width: 30, height: 30)
                     .foregroundStyle(.secondary)
                     .background(RoundedRectangle(cornerRadius: 4).fill(InkuColor.panel))
@@ -83,12 +83,13 @@ struct AppRailView: View {
                                                 expanded ? "サイドバーを格納する" : "サイドバーを伸ばす"))
             .inkuTooltip(display.tooltip("サイドバーを展開 / 折りたたむ", serverKey: "tooltipAppRailToggle"), placement: .right)
             }
-            // macOS opens About inku only from the app menu; the rail logo stays on iOS.
+            // macOS opens About inku only from the app menu; the rail logo stays on iOS. AppRail.svelte
+            // `.rail-logo`: the 22 × 22 `rail-logo-inku` at the centre of the 30pt button, the word beside it.
             #if !os(macOS)
             Button(action: onOpenAbout) {
                 HStack(spacing: 0) {
-                    Text("inku").lineLimit(1).minimumScaleFactor(0.6).frame(width: 30)
-                    if expanded { Text("-lang").padding(.trailing, 9) }
+                    InkuIcon(heading: .railLogoInku).frame(width: 30)
+                    if expanded { Text("inku-lang").padding(.trailing, 9) }
                 }
                 .inkuFont(15, weight: .light)
                 .lineLimit(1)
@@ -137,10 +138,19 @@ struct AppRailView: View {
         }
     }
 
+    /// AppRail.svelte `UI_MODE_ICON`: how much of the interface is on show, as how much of the mark is drawn.
+    private var uiModeIcon: InkuIconName {
+        switch display.preferences.uiMode {
+        case "full": .railUiModeFull
+        case "custom": .railUiModeCustom
+        default: .railUiModeSimple
+        }
+    }
+
     /// AppRail.svelte:121-150: the rail button opens a three-item menu to its right.
     private var uiModeMenu: some View {
         Button { uiModeOpen.toggle() } label: {
-            railLabel(uiModeLabel, active: uiModeOpen) { UIModeBars(mode: display.preferences.uiMode) }
+            railLabel(uiModeLabel, active: uiModeOpen) { InkuIcon(name: uiModeIcon) }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(display.webCopy("uiModeLabel", "UIモード"))
@@ -211,8 +221,10 @@ struct AppRailView: View {
 
     private func railLabel<Icon: View>(_ title: String, active: Bool, @ViewBuilder icon: () -> Icon) -> some View {
         HStack(spacing: 8) {
+            // `.rail-icon`: the 22pt circle keeps --fg2 for its icon, also while the button is active.
             icon()
                 .inkuFont(11)
+                .foregroundStyle(Color.secondary)
                 .frame(width: 22, height: 22)
                 .background(Circle().fill(InkuColor.panel))
                 .overlay(Circle().stroke(InkuColor.border2))
@@ -228,20 +240,5 @@ struct AppRailView: View {
         .background(RoundedRectangle(cornerRadius: 4).fill(active ? InkuColor.panel : Color.clear))
         .overlay(RoundedRectangle(cornerRadius: 4).stroke(active ? InkuColor.border2 : Color.clear))
         .contentShape(Rectangle())
-    }
-}
-
-/// How much of the interface is on show, drawn as how much of the mark is drawn (AppRail.svelte:290-305).
-private struct UIModeBars: View {
-    let mode: String
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            bar(width: 12, faint: false)
-            bar(width: 8, faint: mode == "simple")
-            bar(width: 5, faint: mode != "full")
-        }.frame(width: 12, alignment: .leading)
-    }
-    private func bar(width: CGFloat, faint: Bool) -> some View {
-        RoundedRectangle(cornerRadius: 1).frame(width: width, height: 2).opacity(faint ? 0.3 : 1)
     }
 }

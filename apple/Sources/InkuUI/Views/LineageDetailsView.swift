@@ -70,9 +70,10 @@ struct LineageDetailsView: View {
                             .disabled(note.state.annotation == nil || note.saving || writingLocked || work.trashed)
                             .accessibilityLabel(model.display.localized("作品へのコメント"))
                         HStack {
-                            Menu(model.display.localized("推敲する"), systemImage: "slider.horizontal.3") {
+                            // LineagePanel.svelte WorkActionMenu: btn-refine.
+                            Menu {
                                 SavedWorkRefinementActions(model: model, work: work, onAction: onAction, writingLocked: writingLocked)
-                            }.disabled(writingLocked || work.trashed)
+                            } label: { InkuMenuIcon.label(model.display.localized("推敲する"), .btnRefine) }.disabled(writingLocked || work.trashed)
                             Spacer()
                             Button(model.display.localized(note.saving ? "保存中…" : "保存")) { Task { await save(work) } }
                                 .disabled(!note.canSave || note.text.trimmingCharacters(in: .whitespacesAndNewlines) == note.savedText.trimmingCharacters(in: .whitespacesAndNewlines) || writingLocked || work.trashed)

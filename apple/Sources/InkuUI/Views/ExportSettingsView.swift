@@ -93,7 +93,7 @@ struct ExportSettingsView: View {
                         TextField(model.display.webCopy("settingsExportTemplateHeight", "Y軸の高さ"), value: $template.pixelHeight, format: .number)
                         HStack {
                             if templateIsDirty(template) {
-                                Button(model.display.localized("保存")) { saveTemplate(template) }.disabled(templateValidation(template) != nil)
+                                Button { saveTemplate(template) } label: { InkuIconLabel(icon: .btnSave, title: model.display.localized("保存")) }.disabled(templateValidation(template) != nil)
                                 Button(model.display.webCopy("settingsExportTemplateReset", "変更を戻す")) { resetTemplate(template.id) }
                             } else {
                                 Button(model.display.localized("削除"), role: .destructive) { removeTemplate(template.id) }

@@ -23,7 +23,7 @@ public struct UnreadWordsView: View {
                     .inkuTooltip(model.display.tooltip("固有名詞・専門語・造語など、記述からDDLへの直接の対応を確認できなかった語を集めます。頻度と文脈を人間が確認し、語彙追加を判断します。辞書への自動追加は行いません。",
                                                        serverKey: "settingsUnreadWordsPurposeTooltip"), wide: true)
                 Spacer()
-                Button(model.display.localized("再読込")) { Task { await reload() } }.disabled(loading)
+                Button { Task { await reload() } } label: { InkuIconLabel(icon: .btnRefresh, title: model.display.localized("再読込")) }.disabled(loading)
             }
             Text(model.display.webCopy("settingsUnreadWordsDescription", "記述からDDLへの解釈で直接対応を確認できなかった語の集計です。この台帳から辞書へ自動昇格することはありません。"))
                 .inkuFont(12).foregroundStyle(.secondary)

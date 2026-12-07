@@ -1,5 +1,16 @@
 # inku Swift 実装仕様
 
+## 2026-12-07 アイコン 段 3b-2：推敲の窓の「描画する」と記述タブのほかのボタン
+
+段 3b の残り。Web の `Refinement*View.svelte` の `PaintButton`、`InputPanel.svelte`・`CanvasAspectPlugin.svelte`・`DdlViewer.svelte`・`routes/+page.svelte`・`CompositionSection.svelte` の `has-icon` のボタン（Build 1595）に揃えた。Mac・iPad・iPhone で同じ view は同じに変わる。
+
+- 推敲の窓の描くボタン：SF `play.fill` を外し `InkuPaintLabel`（`btn-paint`、間 8）にした。配置を変えるの「1案を作る」「4案を作る」（`RefinementView`、1 つのボタンが数で題を替える）、構図と法則の 2 つ（`CompositionFormView`）、「ほかの色カタログで描く」と「選んだモデルで描く」（`ComparisonView`）、配色と支持体の「8案を作る」「次の8案」「候補を作る」（`SavedScoreVariantView`、1 つのボタン）、てざわりの「4案を作る」（`ToolChangeView`）。ボタンの地（`.borderedProminent`・`CompositionPaintButtonStyle`）は今のまま。
+- 記述タブのボタン：アイコンを文字の前に置いた（`InkuIconLabel`、間 5、文字の色）。「新規作成」（`clearInputBtn`、`btn-new`）、「画像を選ぶ」（`btn-choose-image`）、条件の行とキャンバスの「変更」（`btn-change`、`DrawingConditionRows` の 2 か所）、「指示書を新規作成」（`btn-ddl-new`、`CreationView` と `CreationControls` の 2 か所）、「指示書エディタ」（`btn-ddl-editor`）、「編集を破棄」（`btn-discard`）、「指示書から描画」（`btn-replay-ddl`。SF `arrow.clockwise` を外した）、構図の記録の「構図と法則を変える」（`btn-change-comp`）と「配置を変える」（`btn-change-layout`）。
+- 条件の行の「変更」は、ラベルにアイコンがある行（入力パネルとバッチ）だけに付ける。作品編集の窓の行（`WorkEditView`）は Web の窓にアイコンが無いので文字のまま。
+- 変えない物：Web の比べの窓の「子として保存」（`btn-save-child`）は Swift に当たる物が無い。描き方の既定の設定と構図の窓の「変更」、指示書エディタの「編集を破棄」は Web に当たるアイコンが無い。
+- 吹き出し・読み上げの名（ボタンの文字）・キーの割り当ては今のまま。吹き出しの表は動かない。
+- 確かめ：InkuUITests、AppCheck の既定の組と `--tooltips-leftovers-only`。
+
 ## 2026-12-07 アイコン 段 3b-1：「描画する」（Web の `PaintButton`）
 
 Web の `PaintButton.svelte`（Build 1595）の `btn-paint` を、Swift で同じ働きの「描画する」系のボタンに置いた。段 3b の残り（推敲の窓の「描画する」6 か所とほかの記述タブのボタン）は段 3b-2。

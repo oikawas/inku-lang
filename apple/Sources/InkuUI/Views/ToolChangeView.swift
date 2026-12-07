@@ -33,11 +33,11 @@ public struct ToolChangeView: View {
                 }
                 .inkuChoicePickerStyle(segmentedOnIOS: true)
                 .disabled(change.running || model.isBusy)
-                Button(model.display.localized("4案を作る"), systemImage: "play.fill") { Task {
+                Button { Task {
                     let before = change.committedWorks.count
                     await change.generate(app: model)
                     if change.committedWorks.count > before, let latest = change.committedWorks.last { onCommitted(latest) }
-                } }
+                } } label: { InkuPaintLabel(title: model.display.localized("4案を作る")) }
                     .buttonStyle(.borderedProminent).disabled(change.running || model.isBusy)
                 Label(model.display.localized("超高速（LLM不要）"), systemImage: "clock").inkuFont(11).foregroundStyle(.secondary)
                 if change.running {

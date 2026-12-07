@@ -29,13 +29,17 @@ struct CompositionSection: View {
                     if model.workActionState(for: work) != .userDDL {
                       HStack {
                         if model.workActionState(for: work)?.showsDescriptionActions == true {
-                            Button(display.webCopy("workActionComposition", "構図と法則を変える")) { onAction(work, "composition-form") }
+                            Button { onAction(work, "composition-form") } label: {
+                                InkuIconLabel(icon: .btnChangeComp, title: display.webCopy("workActionComposition", "構図と法則を変える"))
+                            }
                                 .disabled(disabled || model.workActionState(for: work)?.canReadDescription != true)
                                 // CompositionSection.svelte:89: the reason shows only for a work whose DDL was edited.
                                 .inkuTooltip(model.workActionState(for: work) == .lockedDescription
                                              ? display.tooltip("編集した指示書で確定した作品です。記述を読み直す操作は使えません。", serverKey: "descriptionLockedReason") : "")
                         }
-                        Button(display.webCopy("canvasVaryComposition", "配置を変える")) { onAction(work, "layout") }
+                        Button { onAction(work, "layout") } label: {
+                            InkuIconLabel(icon: .btnChangeLayout, title: display.webCopy("canvasVaryComposition", "配置を変える"))
+                        }
                             .disabled(disabled || model.workActionState(for: work)?.canVaryLayout == false)
                       }.buttonStyle(InkuGhostButtonStyle())
                     }

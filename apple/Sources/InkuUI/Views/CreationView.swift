@@ -817,7 +817,7 @@ struct CreationView: View {
         HStack {
             InkuIconLabel(icon: .labelDdl, title: display.localized("指示書")).inkuFont(12, weight: .semibold)
             Spacer()
-            Button(display.webCopy("ddlNewButton", "指示書を新規作成")) { showNewDDL = true }
+            Button { showNewDDL = true } label: { InkuIconLabel(icon: .btnDdlNew, title: display.webCopy("ddlNewButton", "指示書を新規作成")) }
                 .buttonStyle(InkuGhostButtonStyle()).disabled(controlsDisabled)
                 .inkuTooltip(display.tooltip("記述を介さず、指示書を直接書いて独立した作品として描画します", serverKey: "tooltipDdlNew"))
         }
@@ -985,7 +985,7 @@ struct CreationView: View {
                 InkuPhotoPickerButton(title: display.localized("写真から選ぶ"), disabled: controlsDisabled) { data in
                     loadImage(data: data, fileName: nil)
                 }
-                Button(display.webCopy("imageChooseButton", "画像を選ぶ")) { chooseImage() }
+                Button { chooseImage() } label: { InkuIconLabel(icon: .btnChooseImage, title: display.webCopy("imageChooseButton", "画像を選ぶ")) }
                     .buttonStyle(InkuGhostButtonStyle()).disabled(controlsDisabled)
             }
             .frame(minHeight: 40)
@@ -1091,11 +1091,11 @@ struct CreationView: View {
                     Text(display.webCopy("inputSectionHint", "短い文で、表現したいものを入力。")).inkuFont(12).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
-                Button(display.webCopy("clearInputBtn", "新規")) {
+                Button {
                     batchWorkspace.showHistory()
                     importer.clearMessage()
                     model.newWork()
-                }
+                } label: { InkuIconLabel(icon: .btnNew, title: display.webCopy("clearInputBtn", "新規")) }
                 .buttonStyle(InkuGhostButtonStyle())
                 .disabled(controlsDisabled)
                 .inkuTooltip(display.tooltip("入力をクリアする", serverKey: "tooltipInputClear"))

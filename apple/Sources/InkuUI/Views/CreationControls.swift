@@ -568,12 +568,12 @@ struct CreationDisplayedProcess: View {
                 .inkuTooltip(model.display.tooltip("指示書はこの言語の文法で読みます。", serverKey: "tooltipDdlLang"))
             if !phone { Spacer(minLength: 4) }
             if let onNewDDL {
-                Button(model.display.webCopy("ddlNewButton", "指示書を新規作成"), action: onNewDDL)
+                Button(action: onNewDDL) { InkuIconLabel(icon: .btnDdlNew, title: model.display.webCopy("ddlNewButton", "指示書を新規作成")) }
                     .buttonStyle(InkuGhostButtonStyle()).disabled(disabled)
                     .inkuTooltip(model.display.tooltip("記述を介さず、指示書を直接書いて独立した作品として描画します", serverKey: "tooltipDdlNew"))
             }
             if work.ddl != nil {
-            Button(model.display.localized("指示書エディタ")) { onWorkAction(work, "ddl") }
+            Button { onWorkAction(work, "ddl") } label: { InkuIconLabel(icon: .btnDdlEditor, title: model.display.localized("指示書エディタ")) }
                 .buttonStyle(InkuGhostButtonStyle())
                 .disabled(!saved || !hasDDL || disabled)
                 .inkuTooltip(model.display.tooltip("表示中の作品の指示書を編集して、その子として描き直します", serverKey: "tooltipDdlEdit"))
@@ -597,7 +597,7 @@ struct CreationDisplayedProcess: View {
                     Spacer(minLength: 0)
                     if saved {
                         // DdlViewer `requestDiscardEdits`: back to the work's saved instructions, as one undoable step.
-                        Button(model.display.localized("編集を破棄")) { confirmingDiscard = true }
+                        Button { confirmingDiscard = true } label: { InkuIconLabel(icon: .btnDiscard, title: model.display.localized("編集を破棄")) }
                             .buttonStyle(InkuGhostButtonStyle())
                             .disabled(!boxEditable || boxText == ddl)
                             .confirmationDialog(model.display.localized("この作品を描いたときの指示書に戻します。編集した内容は失われます。"),
@@ -609,7 +609,7 @@ struct CreationDisplayedProcess: View {
                                 Button(model.display.localized("キャンセル"), role: .cancel) {}
                             }
                     }
-                    Button(model.display.localized("指示書から描画"), systemImage: "arrow.clockwise") { onWorkAction(work, "draw-ddl") }
+                    Button { onWorkAction(work, "draw-ddl") } label: { InkuIconLabel(icon: .btnReplayDdl, title: model.display.localized("指示書から描画")) }
                         .buttonStyle(InkuGhostButtonStyle())
                         .disabled(!saved || !DDLSource.hasBody(boxText) || disabled || model.ddlBoxRangeBlocked)
                         .inkuTooltip(model.display.tooltip(model.display.label("表示中の指示書（正規化DDL）を必要に応じて補完して描き直します。記述から指示書を書き直さないので、読みは変わりません。", "Completes the shown instructions (normalized DDL) if needed and redraws them. It does not rewrite them from the description, so the reading stays unchanged."), serverKey: "tooltipDdlPaint"))

@@ -1,5 +1,16 @@
 # inku Swift Implementation Specification
 
+## 2026-12-07 Icons stage 3b-2: the refinement windows' paint buttons and the description tab's other buttons
+
+The rest of stage 3b, in line with the `PaintButton` of the Web's `Refinement*View.svelte` and the `has-icon` buttons of `InputPanel.svelte`, `CanvasAspectPlugin.svelte`, `DdlViewer.svelte`, `routes/+page.svelte` and `CompositionSection.svelte` (Build 1595). A view shared by the Mac, iPad and iPhone changes alike.
+
+- The refinement windows' paint buttons drop SF `play.fill` for `InkuPaintLabel` (`btn-paint`, 8 apart): Make one option / Make four options for the layout (`RefinementView`, one button whose title follows the count), the two of the composition form (`CompositionFormView`), Draw in the other catalogs and Draw with the chosen models (`ComparisonView`), Make 8 / Next 8 / Make candidates for colours and the ground (`SavedScoreVariantView`, one button) and Make four options for the touch (`ToolChangeView`). The buttons' ground (`.borderedProminent`, `CompositionPaintButtonStyle`) is unchanged.
+- The description tab's buttons take an icon before the word (`InkuIconLabel`, 5 apart, the word's colour): New (`clearInputBtn`, `btn-new`), Choose picture (`btn-choose-image`), Change on the condition rows and the canvas (`btn-change`, the two places in `DrawingConditionRows`), New instructions (`btn-ddl-new`, in `CreationView` and `CreationControls`), Instruction editor (`btn-ddl-editor`), Discard edits (`btn-discard`), Draw from instructions (`btn-replay-ddl`, SF `arrow.clockwise` removed), and the composition record's Change the composition and laws (`btn-change-comp`) and Another composition (`btn-change-layout`).
+- A condition row's Change takes the icon only where its label has one (the input panel and the batch). The work edit window's row (`WorkEditView`) stays a word, as the Web's dialog has no icon.
+- Unchanged: the Web comparison dialog's Save as child (`btn-save-child`) has no Swift counterpart. The draw defaults setting's and the composition form's Change and the DDL editor's Discard edits have no Web icon.
+- Tooltips, VoiceOver names (the button's word) and key bindings are unchanged. The tooltip table does not move.
+- Checks: InkuUITests, AppCheck's default set and `--tooltips-leftovers-only`.
+
 ## 2026-12-07 Icons stage 3b-1: paint buttons (the Web's `PaintButton`)
 
 Put the Web's `PaintButton.svelte` `btn-paint` (Build 1595) on the Swift buttons that do the same work. The rest of stage 3b (the six paint buttons of the refinement windows and the description tab's other buttons) is stage 3b-2.

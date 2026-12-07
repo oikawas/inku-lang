@@ -24,7 +24,9 @@ struct DrawingConditionRow: View {
                 Link(display.webCopy("chatgptManageUsage", "利用枠を管理"), destination: display.signInUsageURL() ?? URL(string: "https://chatgpt.com/settings/usage")!)
                     .inkuFont(11).inkuTooltip(display.tooltip("ChatGPTプランの使用状況を開きます。", serverKey: "chatgptManageUsage"))
             }
-            Button(display.webCopy("editButton", "変更"), action: action)
+            // InputPanel.svelte:316・323: `btn-change` before the word where the label has its icon; the work edit
+            // window's row, which has neither on the Web, keeps the word alone.
+            Button(action: action) { InkuIconLabel(icon: icon == nil ? nil : .btnChange, title: display.webCopy("editButton", "変更")) }
                 .buttonStyle(InkuGhostButtonStyle()).inkuTooltip(help)
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 7)
     }
@@ -55,7 +57,8 @@ struct DrawingConditionsHeading: View {
             InkuIconLabel(icon: .canvas, title: display.webCopy("canvasAspectButton", "キャンバス"), dim: true)
                 .inkuFont(11).foregroundStyle(.secondary)
             Text(canvas).inkuFont(12).lineLimit(1).truncationMode(.middle)
-            Button(display.webCopy("editButton", "変更")) { showPaperPicker = true }
+            // CanvasAspectPlugin.svelte:55 (`row`): `btn-change` before the word.
+            Button { showPaperPicker = true } label: { InkuIconLabel(icon: .btnChange, title: display.webCopy("editButton", "変更")) }
             .buttonStyle(InkuGhostButtonStyle())
             .inkuTooltip(display.tooltip("用紙の形と意図を見て、次の作品の用紙を選びます。", serverKey: "tooltipInputCanvas"))
             .popover(isPresented: $showPaperPicker) {

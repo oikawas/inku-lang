@@ -34,8 +34,8 @@ public struct ComparisonView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         if comparison.kind == .catalog { catalogControls }
                         if !comparison.running && comparison.kind == .catalog && comparison.candidates.isEmpty {
-                            Button(model.display.webCopy("colorCatalogChangeDraw", "ほかの色カタログで描く"), systemImage: "play.fill") {
-                                Task { await comparison.generate(app: model) }
+                            Button { Task { await comparison.generate(app: model) } } label: {
+                                InkuPaintLabel(title: model.display.webCopy("colorCatalogChangeDraw", "ほかの色カタログで描く"))
                             }.buttonStyle(.borderedProminent).disabled(!comparison.canGenerate || model.isBusy)
                         }
                         Label(model.display.localized(comparison.kind == .catalog ? "超高速（LLM不要）" : "低速（LLM・API使用）"), systemImage: "clock")
@@ -118,7 +118,7 @@ public struct ComparisonView: View {
                     .buttonStyle(.bordered).tint(effectiveWild ? Color.accentColor : Color.secondary)
                     .accessibilityValue(model.display.localized(effectiveWild ? "入" : "切"))
                 Spacer()
-                Button(model.display.webCopy("modelCompareButton", "選んだモデルで描く"), systemImage: "play.fill") {
+                Button {
                     revealOptions += 1
                     Task {
                         let previousID = comparison.candidates.first?.id
@@ -127,6 +127,8 @@ public struct ComparisonView: View {
                             revealOptions += 1
                         }
                     }
+                } label: {
+                    InkuPaintLabel(title: model.display.webCopy("modelCompareButton", "選んだモデルで描く"))
                 }.buttonStyle(.borderedProminent).disabled(!comparison.canGenerate || model.isBusy)
                     .inkuTooltip(model.display.tooltip("選んだモデルで記述から描き直し、候補を並べます。記述、色カタログ、キャンバスは保ちます。", serverKey: "tooltipModelCompare"))
             }

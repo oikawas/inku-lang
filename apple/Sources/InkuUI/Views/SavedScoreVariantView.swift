@@ -32,8 +32,8 @@ struct SavedScoreVariantView: View {
                     Text(model.display.localized("色カタログを保ち、色の割当だけを入れ替えます。配置とタッチは保ちます。"))
                 }
                 if !change.running && (change.kind == .colorArrangement || change.candidates.isEmpty) {
-                    Button(model.display.localized(change.kind == .ground ? "候補を作る" : change.candidates.isEmpty ? "8案を作る" : "次の8案"), systemImage: "play.fill") {
-                        Task { await change.generate(app: model) }
+                    Button { Task { await change.generate(app: model) } } label: {
+                        InkuPaintLabel(title: model.display.localized(change.kind == .ground ? "候補を作る" : change.candidates.isEmpty ? "8案を作る" : "次の8案"))
                     }.buttonStyle(.borderedProminent).disabled(model.isBusy || change.exhausted)
                 }
                 if change.exhausted { Text(model.display.localized("ほかに試せる配色はありません。")) }

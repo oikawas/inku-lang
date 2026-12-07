@@ -63,6 +63,8 @@ object InkuStringsJa : InkuStrings {
     override val modelCompletionStage = "補完"
     override val modelAverageSeconds = "平均秒数"
     override val modelEstimatedCost = "概算コスト"
+    override val modelCostNotAvailable = "N/A"
+    override val modelCostFree = "無償"
     override val chatGptPlan: String get() = app.inku.mobile.data.SignInServices.label("chatgpt", "ja")
     override val chatGptConnectionSubtitle = "ChatGPTのアカウントをこの端末へ接続"
     override val chatGptPlanDescription = "対応する描画には、ChatGPTプランの利用枠または設定されたクレジットが使われます。利用枠と上限はChatGPTの設定で管理できます。"

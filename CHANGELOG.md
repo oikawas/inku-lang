@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Web: in Model settings (administrator), the LLM and Vision approximate cost boxes of a free model (a row the core's list marks `cost_free`) no longer show 0; the box is empty and says "Free" (Japanese 無償). A model without a cost still shows "N/A". The box stays editable, and the core keeps a nonzero cost written on a free model. Saving the empty box sends no value, and the core's `normalize_models` drops a 0 on a marked row, so the label never turns Measured. This box is the only place the Web shows a cost; the user's screens show none.
-
 - macOS and iPhone: a model without an approximate cost shows "N/A" instead of "—" (step 3; the Server, Web and shared core in step 1, v2.15.522). A model of a free provider (NVIDIA NIM) or one on the user's machine (Ollama, MLX) shows the 0 the core's list gives as "$0". That 0 is no measurement, so the label stays Unmeasured when the app works the labels out again, and saving the model list does not store it (the model row keeps the list's `cost_free` mark, and the 0 is left out of the record sent for labels and for saving).
 
 - Docs: the Swift specification (`apple/SWIFT_SPEC.md`, `apple/SWIFT_SPEC.ja.md`) now names the Library pager buttons Newer and Older, as the screen shows them (the arrows are icons, not text). The record of the Web Build 1595 export keeps the values of that time.
@@ -1035,6 +1033,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.523 (2026-12-08 / Build 1599)
+
+- Web: in Model settings (administrator), the LLM and Vision approximate cost boxes of a free model (a row the core's list marks `cost_free`) no longer show 0; the box is empty and says "Free" (Japanese 無償). A model without a cost still shows "N/A". The box stays editable, and the core keeps a nonzero cost written on a free model. Saving the empty box sends no value, and the core's `normalize_models` drops a 0 on a marked row, so the label never turns Measured. This box is the only place the Web shows a cost; the user's screens show none.
 
 ## v2.15.522 (2026-12-08 / Build 1598)
 

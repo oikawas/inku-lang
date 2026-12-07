@@ -147,13 +147,6 @@ class AndroidWorkPipeline(
         return JSONObject(NativePipelineBridge.pluginCalls(input.toString().toByteArray()).decodeToString())
     }
 
-    /** The bundled words' primary v2 spellings for the settings summary. */
-    fun bundledPluginWords(japanese: Boolean): List<String> {
-        return configBuilder.bundledPluginWords(if (japanese) "ja" else "en").mapNotNull { word ->
-            if (japanese) word.ja.firstOrNull()?.let { "｛$it｝" } else word.en.firstOrNull()?.let { "{$it}" }
-        }
-    }
-
     suspend fun paint(request: PaintRequest): PaintResult {
         val run = prepare(request, descriptionFlow = true)
         val outcome = authoring.startDescription(run.request)

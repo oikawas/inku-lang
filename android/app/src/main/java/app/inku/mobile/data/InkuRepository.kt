@@ -768,7 +768,6 @@ class InkuRepository(
             ?.let { JSONObject(it).optBoolean("enabled", true) }
     }.getOrNull() ?: true
 
-    fun bundledPluginWords(japanese: Boolean): List<String> = pipeline.bundledPluginWords(japanese)
 
     /** The author's plugin packages under `filesDir/plugin-packages` (Swift keeps them beside its database). */
     val pluginPackages: PluginPackageRepository by lazy {

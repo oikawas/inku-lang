@@ -643,7 +643,6 @@ interface InkuStrings {
     val camera: String
     val cameraShutter: String
     val cameraCapturing: String
-    val bundledPluginsTitle: String
     val ddlImportFile: String
     val ddlImportInvalid: String
     val ddlImportRequiresV2: String
@@ -653,17 +652,14 @@ interface InkuStrings {
     fun ddlImportApproximated(words: Int, references: Int): String
     val ddlExportWithPlugins: String
     val ddlExportWithPluginsNote: String
-    val bundledPluginsSubtitle: String
     val bundledPluginScene: String
     val bundledPluginObject: String
-    fun bundledPluginExample(word: String): String
     fun pluginEditorReason(reason: String, suggestion: String?, candidates: List<String>): String
     val pluginOffersTitle: String
     val pluginOffersNone: String
     val pluginOffersOmitted: String
     fun pluginOfferStage(stage: String): String
     fun pluginOfferReason(reason: String): String
-    fun bundledPluginsToggle(words: String): String
     val cameraReadyToEdit: String
     val cameraModelNotReady: String
     val cameraCaptureUnavailable: String
@@ -898,6 +894,52 @@ interface InkuStrings {
     val settingsImageProvenanceExifNote: String
     /** Web `imageProvenanceFileName` (Swift ImageProvenance.swift: `File name` / `ファイル名`): the label before a chosen file's name in the source note. */
     val imageProvenanceFileName: String
+    /** Web `settingsTabPlugins`: the plugin page's name in the settings list and its heading. */
+    val settingsPluginsTitle: String
+    /** Swift PluginSettingsView.swift:16-18: the section's name and what it says. */
+    val settingsPluginsSection: String
+    val settingsPluginsDescription: String
+    /** Web `settingsUserPluginsAddTitle`, `settingsUserPluginsAddDescription` (Swift :19-21). */
+    val settingsPluginsAdd: String
+    val settingsPluginsAddDescription: String
+    /** Web `settingsPluginDrawn`; Swift's fallback for a package none of whose words is drawn. */
+    val settingsPluginDrawn: String
+    val settingsPluginNotDrawn: String
+    /** Web `settingsPluginEnabled`, `settingsPluginDisabled`. */
+    val settingsPluginEnabled: String
+    val settingsPluginDisabled: String
+    /** Swift :48: a package that cannot be read. */
+    val settingsPluginUnreadable: String
+    /** Web `settingsPluginDelete`, `settingsPluginDeleteConfirm`, `settingsPluginPackageDeleteHint`. */
+    val settingsPluginDelete: String
+    val settingsPluginDeleteConfirm: String
+    val settingsPluginDeleteHint: String
+    /** Web `settingsPluginDrawnHint` (the bundled package), `settingsPluginPackageHint` (one the author added), Swift's fallback when nothing is drawn. */
+    val settingsPluginDrawnHint: String
+    val settingsPluginPackageHint: String
+    val settingsPluginNotDrawnHint: String
+    /** Web `settingsPluginWords`: the words list's toggle, with the count. */
+    fun settingsPluginWords(count: Int): String
+    /** Web `settingsPluginPackageReplaceHint`, `settingsPluginPackageCheckPassed`, `settingsPluginPackageCheckFailed`. */
+    val settingsPluginReplaceHint: String
+    val settingsPluginCheckPassed: String
+    val settingsPluginCheckFailed: String
+    /** Web `settingsPluginPictureFromFile`, `settingsPluginPictureDrawn`: where a checked word's picture came from. */
+    val settingsPluginPictureFromFile: String
+    val settingsPluginPictureDrawn: String
+    /** Web `settingsPluginPackageInstall`, `settingsPluginPackageReplace`, `settingsPluginPackageChooseAgain`. */
+    val settingsPluginInstall: String
+    val settingsPluginReplace: String
+    val settingsPluginChooseAgain: String
+    /** Status lines (Swift PluginSettingsModel.swift:72, 84, 103; Web `settingsPluginPackageInstalled`). */
+    fun settingsPluginInstalled(id: String): String
+    fun settingsPluginDeleted(id: String): String
+    val settingsPluginSwitchedOn: String
+    val settingsPluginSwitchedOff: String
+    /** Swift PluginSettingsView.swift:94: no package at all. */
+    val settingsPluginsEmpty: String
+    /** Swift :97 (Web `settingsReload`): read the packages again. */
+    val settingsPluginsReload: String
 }
 
 /**

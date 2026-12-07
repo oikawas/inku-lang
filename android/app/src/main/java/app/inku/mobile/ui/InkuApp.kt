@@ -5083,6 +5083,7 @@ private fun SettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier
                 SettingsPane.Image -> ImageSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Export -> ExportSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Limits -> LimitsSettingsPanel(state, viewModel, Modifier.fillMaxSize())
+                SettingsPane.Plugins -> PluginSettingsPanel(state, viewModel, Modifier.fillMaxSize())
                 SettingsPane.Saijiki -> app.inku.mobile.ui.settings.SaijikiAndUnreadPanel(
                     viewModel = viewModel,
                     header = { SettingsHeader(state.settingsPane, viewModel) },
@@ -5192,8 +5193,12 @@ private fun SettingsHomePanel(state: InkuUiState, viewModel: InkuViewModel, modi
         SettingsListItem(pane = SettingsPane.Export, title = S.export, sub = "PNG 1080 / 2160", onClick = { viewModel.setSettingsPane(SettingsPane.Export) })
         SettingsListItem(pane = SettingsPane.Limits, title = S.settingsLimitsTitle, sub = S.settingsLimitsSubtitle, onClick = { viewModel.setSettingsPane(SettingsPane.Limits) })
 
-        // Category: Vocabulary & Device Data
+        // Category: Vocabulary & Device Data. The plugin page is Swift's and the
+        // Web's "Extensions and details" group, where the unread words (here in
+        // the Saijiki page) sit beside it.
         CompactLabel(S.settingsVocabularyAndData)
+        SettingsListItem(pane = SettingsPane.Plugins, title = S.settingsPluginsTitle, sub = S.settingsPluginsDescription,
+            onClick = { viewModel.setSettingsPane(SettingsPane.Plugins) })
         SettingsListItem(
             pane = SettingsPane.Saijiki,
             title = S.saijikiPaneTitle,
@@ -5391,6 +5396,254 @@ private fun LimitsSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, mo
  */
 internal fun svgLimitDraftAfterRestore(): String = app.inku.mobile.render.SvgOutputLimit.DEFAULT_MIB.toString()
 
+/** The files the plugin page offers to check (Swift `[.json, .zip]`); some providers call a `.json` octet-stream or text. */
+private val PLUGIN_PACKAGE_TYPES = arrayOf("application/json", "application/zip", "application/x-zip-compressed", "application/octet-stream", "text/plain")
+
+/**
+ * The vocabulary plugin page (plan 2d-3; Swift PluginSettingsView.swift,
+ * Web PluginAdministrationSettings.svelte): add a package after core checks
+ * it and draws its examples, and switch, delete and list the packages. The
+ * bundled package's card from the display page lives here now. Nothing can
+ * be pressed while a drawing or another plugin operation runs.
+ */
+@Composable
+private fun PluginSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
+    val controller = viewModel.pluginSettings
+    val plugins by controller.state.collectAsState()
+    val english = LocalUiLanguage.current.isEnglish
+    LaunchedEffect(Unit) { controller.load() }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) controller.choose(uri) }
+    val choose = { picker.launch(PLUGIN_PACKAGE_TYPES) }
+    val locked = plugins.busy || state.isRunning
+    var confirmingDelete by remember { mutableStateOf<String?>(null) }
+    Column(modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = Dimens.spaceXs),
+        verticalArrangement = Arrangement.spacedBy(Dimens.spaceL)) {
+        SettingsHeader(state.settingsPane, viewModel)
+        SettingsCard(S.settingsPluginsSection, S.settingsPluginsAddDescription, "") {
+            SecondarySmallButton(text = S.settingsPluginsAdd, onClick = choose, enabled = !locked)
+            plugins.check?.let { check ->
+                PluginCheckBox(check, plugins.fileName, english, locked,
+                    onInstall = controller::install, onChooseAgain = choose, onCancel = controller::clearCheck)
+            }
+        }
+        plugins.packages.forEach { pkg ->
+            PluginPackageCard(pkg, english, locked, confirming = confirmingDelete == pkg.id,
+                onEnabled = { controller.setEnabled(pkg.id, it) },
+                onDelete = { confirmingDelete = pkg.id },
+                onConfirmDelete = { confirmingDelete = null; controller.delete(pkg.id) },
+                onCancelDelete = { confirmingDelete = null })
+        }
+        if (plugins.packages.isEmpty() && !plugins.busy) {
+            Text(S.settingsPluginsEmpty, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (plugins.busy) CircularProgressIndicator(modifier = Modifier.size(Dimens.spaceXl))
+        plugins.status?.let { status ->
+            Text(pluginStatusText(status, S), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        plugins.errorCode?.let { code ->
+            Text(app.inku.mobile.ui.settings.PluginPackageProblems.failure(code, english),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        SecondarySmallButton(text = S.settingsPluginsReload, icon = "btn-refresh", onClick = controller::load, enabled = !locked)
+    }
+}
+
+/** Swift PluginSettingsModel.swift:72, 84, 103. */
+internal fun pluginStatusText(status: app.inku.mobile.ui.settings.PluginSettingsStatus, strings: app.inku.mobile.ui.i18n.InkuStrings): String = when (status) {
+    is app.inku.mobile.ui.settings.PluginSettingsStatus.Installed -> strings.settingsPluginInstalled(status.id)
+    is app.inku.mobile.ui.settings.PluginSettingsStatus.Deleted -> strings.settingsPluginDeleted(status.id)
+    is app.inku.mobile.ui.settings.PluginSettingsStatus.Switched -> if (status.enabled) strings.settingsPluginSwitchedOn else strings.settingsPluginSwitchedOff
+}
+
+/** One package row (Swift PluginSettingsView.swift:23-92). */
+@Composable
+private fun PluginPackageCard(
+    pkg: app.inku.mobile.data.PluginPackageInfo,
+    english: Boolean,
+    locked: Boolean,
+    confirming: Boolean,
+    onEnabled: (Boolean) -> Unit,
+    onDelete: () -> Unit,
+    onConfirmDelete: () -> Unit,
+    onCancelDelete: () -> Unit,
+) {
+    val readable = pkg.rejectedProblems.isEmpty()
+    val drawn = pkg.versions.isNotEmpty()
+    var wordsOpen by remember(pkg.id) { mutableStateOf(false) }
+    Card(
+        shape = RoundedCornerShape(Dimens.radiusCard),
+        colors = CardDefaults.cardColors(containerColor = LocalInkuColors.current.settingsCardSurface),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.border(Dimens.hairline, LocalInkuColors.current.cardHairline, RoundedCornerShape(Dimens.radiusCard))
+                .padding(Dimens.spaceL),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+        ) {
+            WrapRow(horizontal = Dimens.spaceXs, vertical = Dimens.spaceXs) {
+                Text(pkg.id, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                pkg.versions.forEach { version ->
+                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline)) {
+                        Text("v$version", style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = Dimens.spaceXs))
+                    }
+                }
+                if (readable) {
+                    Text(if (drawn) S.settingsPluginDrawn else S.settingsPluginNotDrawn,
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (readable) {
+                // A package none of whose words is drawn cannot be switched (Swift :44).
+                SettingCheckRow(checked = pkg.enabled, text = if (pkg.enabled) S.settingsPluginEnabled else S.settingsPluginDisabled,
+                    enabled = drawn && !locked, onCheckedChange = onEnabled)
+            } else {
+                Text(S.settingsPluginUnreadable, color = MaterialTheme.colorScheme.error)
+                pkg.rejectedProblems.forEach { problem ->
+                    Text(app.inku.mobile.ui.settings.PluginPackageProblems.text(problem, english),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+            if (pkg.installed) {
+                if (confirming) {
+                    Text(S.settingsPluginDeleteHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    WrapRow {
+                        TextButton(onClick = onConfirmDelete, enabled = !locked) {
+                            Text(S.settingsPluginDeleteConfirm, color = MaterialTheme.colorScheme.error)
+                        }
+                        TextButton(onClick = onCancelDelete) { Text(S.cancel) }
+                    }
+                } else {
+                    TextButton(onClick = onDelete, enabled = !locked) {
+                        Text(S.settingsPluginDelete, color = if (locked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+            pkg.sourceFiles.forEach { source ->
+                Text(source, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(
+                when {
+                    !drawn -> S.settingsPluginNotDrawnHint
+                    pkg.installed -> S.settingsPluginPackageHint
+                    else -> S.settingsPluginDrawnHint
+                },
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = { wordsOpen = !wordsOpen }) {
+                Text((if (wordsOpen) "▾ " else "▸ ") + S.settingsPluginWords(pkg.words.size))
+            }
+            if (wordsOpen) pkg.words.forEach { word -> PluginWordRow(word, english) }
+        }
+    }
+}
+
+/** One word of a package's list (Swift PluginSettingsView.swift:70-88). */
+@Composable
+private fun PluginWordRow(word: app.inku.mobile.data.PluginPackageWordInfo, english: Boolean) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM), verticalAlignment = Alignment.Top) {
+        PluginPicture(word.previewPng, word.previewFile)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
+            Text("｛${word.japanese.first()}｝ / {${word.english.first()}}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+            val names = word.japanese.drop(1) + word.english.drop(1)
+            if (names.isNotEmpty()) Text(names.joinToString(" / "), style = MaterialTheme.typography.bodySmall)
+            Text(pluginKindLabel(word.kind, S), style = MaterialTheme.typography.bodySmall)
+            if (word.kind == "object") {
+                val shape = listOfNotNull(word.aspect, word.counter)
+                if (shape.isNotEmpty()) Text(shape.joinToString(" / "), style = MaterialTheme.typography.bodySmall)
+            }
+            val note = if (english) word.englishNote else word.note
+            if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** A word's picture, read off the main thread, in Swift's 96 x 44 frame. */
+@Composable
+private fun PluginPicture(png: ByteArray?, file: java.io.File?) {
+    val image by produceState<ImageBitmap?>(null, png, file) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val bytes = png ?: file?.readBytes()
+                bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+            }.getOrNull()
+        }
+    }
+    Box(
+        modifier = Modifier.size(width = 96.dp, height = 44.dp)
+            .border(Dimens.hairline, LocalInkuColors.current.cardHairline, RoundedCornerShape(4.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        image?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize()) }
+    }
+}
+
+/** The report on a chosen file (Swift PluginSettingsView.swift:113-165). */
+@Composable
+private fun PluginCheckBox(
+    check: app.inku.mobile.data.PluginPackageCheck,
+    fileName: String,
+    english: Boolean,
+    locked: Boolean,
+    onInstall: () -> Unit,
+    onChooseAgain: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Surface(shape = RoundedCornerShape(Dimens.radiusCard), color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(Dimens.hairline, LocalInkuColors.current.cardHairline), modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+            Text(check.id ?: fileName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            if (check.exists) {
+                Text(S.settingsPluginReplaceHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(if (check.ok) S.settingsPluginCheckPassed else S.settingsPluginCheckFailed,
+                color = if (check.ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+            check.problems.forEach { problem ->
+                Text(app.inku.mobile.ui.settings.PluginPackageProblems.text(problem, english),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+            check.words.forEachIndexed { index, word ->
+                val picture = remember(check, index) { check.preview(index) }
+                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM), verticalAlignment = Alignment.Top) {
+                    if (picture != null) PluginPicture(picture, null)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
+                        val names = word.optJSONObject("names")
+                        fun list(language: String) = names?.optJSONArray(language)?.let { a -> (0 until a.length()).mapNotNull { a.opt(it) as? String } }.orEmpty()
+                        val ja = list("ja"); val en = list("en")
+                        Text("｛${ja.firstOrNull().orEmpty()}｝ / {${en.firstOrNull().orEmpty()}}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        val aliases = ja.drop(1) + en.drop(1)
+                        if (aliases.isNotEmpty()) Text(aliases.joinToString(", "), style = MaterialTheme.typography.bodySmall)
+                        Text(pluginKindLabel(word.optString("kind"), S), style = MaterialTheme.typography.bodySmall)
+                        val note = word.opt(if (english) "note_en" else "note_ja") as? String ?: ""
+                        if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall)
+                        Text(word.opt(if (english) "example_en" else "example_ja") as? String ?: "", style = MaterialTheme.typography.bodySmall)
+                        if (picture != null) {
+                            Text(if (word.optString("preview_source") == "file") S.settingsPluginPictureFromFile else S.settingsPluginPictureDrawn,
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        val problems = word.optJSONArray("problems")
+                        if (problems != null) for (i in 0 until problems.length()) {
+                            problems.optJSONObject(i)?.let { problem ->
+                                Text(app.inku.mobile.ui.settings.PluginPackageProblems.text(problem, english),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                }
+            }
+            WrapRow {
+                if (check.ok) {
+                    PrimarySmallButton(text = if (check.exists) S.settingsPluginReplace else S.settingsPluginInstall,
+                        onClick = onInstall, enabled = !locked)
+                }
+                SecondarySmallButton(text = S.settingsPluginChooseAgain, onClick = onChooseAgain, enabled = !locked)
+                SecondarySmallButton(text = S.cancel, onClick = onCancel, enabled = !locked)
+            }
+        }
+    }
+}
+
 @Composable
 private fun MiscSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {
     Column(
@@ -5549,81 +5802,10 @@ private fun MiscSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modi
                 onCheckedChange = viewModel::setDisplaySafeMarginsEnabled,
             )
         }
-        SettingsCard(
-            S.bundledPluginsTitle,
-            S.bundledPluginsSubtitle,
-            if (state.bundledPluginsEnabled) "ON" else "OFF",
-        ) {
-            val words = if (LocalUiLanguage.current.isEnglish) state.bundledPluginWordsEn else state.bundledPluginWordsJa
-            SettingCheckRow(
-                checked = state.bundledPluginsEnabled,
-                text = S.bundledPluginsToggle(words.joinToString(S.listSeparator)),
-                onCheckedChange = viewModel::setBundledPluginsEnabled,
-            )
-            BundledPluginDetails(LocalUiLanguage.current.isEnglish)
-        }
         SettingsCard(S.mascotTitle, S.mascotSubtitle, state.mascotKind) {
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
                 ChipButton(S.mascotIncu, selected = state.mascotKind == "incu", onClick = { viewModel.setMascotKind("incu") })
                 ChipButton(S.mascotYuragi, selected = state.mascotKind == "yuragi", onClick = { viewModel.setMascotKind("yuragi") })
-            }
-        }
-    }
-}
-
-/** One bundled plugin word, read once off the main thread. */
-private class BundledPluginWordView(
-    val mainJa: String,
-    val mainEn: String,
-    val aliases: List<String>,
-    val kind: String,
-    val noteJa: String,
-    val noteEn: String,
-    val picture: ImageBitmap?,
-)
-
-@Composable
-private fun BundledPluginDetails(english: Boolean) {
-    // Parsed in the IO block: a word without names or aliases is left out
-    // rather than throwing during composition.
-    val words by produceState<List<BundledPluginWordView>>(emptyList()) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val request = org.json.JSONObject().put("action", "bundled_nature")
-                val result = org.json.JSONObject(app.inku.mobile.pipeline.NativePipelineBridge.pluginPackage(request.toString().toByteArray()).decodeToString())
-                val packageWords = org.json.JSONObject(result.getString("text")).getJSONArray("words")
-                val pictures = result.optJSONObject("pictures") ?: org.json.JSONObject()
-                (0 until packageWords.length()).mapNotNull { i ->
-                    runCatching {
-                        val word = packageWords.getJSONObject(i)
-                        val definition = word.getJSONObject("definition")
-                        val names = definition.getJSONObject("names")
-                        val ja = names.getJSONArray("ja"); val en = names.getJSONArray("en")
-                        val picture = pictures.optString(word.optString("preview")).takeIf(String::isNotEmpty)?.let { encoded ->
-                            val bytes = java.util.Base64.getDecoder().decode(encoded)
-                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                        }
-                        BundledPluginWordView(
-                            mainJa = ja.getString(0), mainEn = en.getString(0),
-                            aliases = (1 until ja.length()).map { ja.getString(it) } + (1 until en.length()).map { en.getString(it) },
-                            kind = definition.optString("kind"),
-                            noteJa = word.optString("note_ja"), noteEn = word.optString("note_en"),
-                            picture = picture,
-                        )
-                    }.getOrNull()
-                }
-            }.getOrDefault(emptyList())
-        }
-    }
-    words.forEach { word ->
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
-            word.picture?.let { Image(it, contentDescription = null, modifier = Modifier.size(Dimens.ddlEditorPreviewSize)) }
-            Column {
-                Text("｛${word.mainJa}｝ / {${word.mainEn}}", fontWeight = FontWeight.SemiBold)
-                if (word.aliases.isNotEmpty()) Text(word.aliases.joinToString(" / "), style = MaterialTheme.typography.bodySmall)
-                Text(pluginKindLabel(word.kind, S), style = MaterialTheme.typography.bodySmall)
-                Text(if (english) word.noteEn else word.noteJa, style = MaterialTheme.typography.bodySmall)
-                Text(S.bundledPluginExample(if (english) word.mainEn else word.mainJa), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -6697,6 +6879,7 @@ internal fun settingsPaneIcon(pane: SettingsPane): String? = when (pane) {
     SettingsPane.Image -> "tab-image"
     SettingsPane.Export -> "set-file-save"
     SettingsPane.Limits -> "set-limits"
+    SettingsPane.Plugins -> "set-plugins"
     SettingsPane.Saijiki -> "set-unread"
     SettingsPane.DataManagement -> "set-db"
     SettingsPane.DrawingLog -> "set-logs"
@@ -6729,6 +6912,7 @@ private fun settingsPaneTitle(pane: SettingsPane): String = when (pane) {
     SettingsPane.Image -> S.imageTab
     SettingsPane.Export -> S.export
     SettingsPane.Limits -> S.settingsLimitsTitle
+    SettingsPane.Plugins -> S.settingsPluginsTitle
     SettingsPane.Saijiki -> S.saijikiPaneTitle
     SettingsPane.DataManagement -> S.dataPaneTitle
     SettingsPane.Misc -> S.settingsMisc
@@ -6746,6 +6930,7 @@ private fun settingsPaneSubtitle(pane: SettingsPane): String = when (pane) {
     SettingsPane.Image -> S.settingsImageHint
     SettingsPane.Export -> "PNG / SVG templates"
     SettingsPane.Limits -> S.settingsLimitsSubtitle
+    SettingsPane.Plugins -> S.settingsPluginsDescription
     SettingsPane.Saijiki -> S.saijikiPaneSubtitle
     SettingsPane.DataManagement -> S.dataPaneSubtitle
     SettingsPane.Misc -> S.miscSubtitle
@@ -6758,14 +6943,15 @@ private fun SettingCheckRow(
     text: String,
     /** A decorative Inku icon before [text] (Web's icon beside a setting's words). */
     icon: String? = null,
+    enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable { onCheckedChange(!checked) },
+        modifier = Modifier.fillMaxWidth().clickable(enabled = enabled) { onCheckedChange(!checked) },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
     ) {
-        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
         icon?.let { InkuIcon(it) }
         Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
     }

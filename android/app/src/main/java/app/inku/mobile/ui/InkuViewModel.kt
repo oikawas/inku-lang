@@ -348,8 +348,6 @@ data class InkuUiState(
     val importedPluginNames: List<String> = emptyList(),
     /** The notice after a DDL import (or its failure), shown only in the DDL editor; [message] is shared with other screens. */
     val ddlImportNotice: String? = null,
-    val bundledPluginWordsJa: List<String> = emptyList(),
-    val bundledPluginWordsEn: List<String> = emptyList(),
     val isDrawing: Boolean = false,
     val message: String? = null,
     val tab: AppTab = AppTab.History,
@@ -621,6 +619,8 @@ enum class SettingsPane {
     Image,
     Export,
     Limits,
+    /** Swift `.plugins`, Web `plugins`: the vocabulary plugin packages (plan 2d-3). */
+    Plugins,
     Saijiki,
     DataManagement,
     Misc,
@@ -2630,12 +2630,6 @@ class InkuViewModel @JvmOverloads constructor(
         val normalized = if (mode == "simple") "simple" else "full"
         localState.value = localState.value.copy(uiMode = normalized, message = null)
         persistSetting("ui_mode", JSONObject().put("value", normalized).toString())
-    }
-
-    /** Enables or disables the bundled plugin package for new works. */
-    fun setBundledPluginsEnabled(enabled: Boolean) {
-        localState.value = localState.value.copy(bundledPluginsEnabled = enabled, message = null)
-        guardedScope.launch { repository.setBundledPluginPackageEnabled(enabled) }
     }
 
     /**
@@ -5089,10 +5083,6 @@ class InkuViewModel @JvmOverloads constructor(
         // `autonomous_refinement_settings` (AI refinement and 取り合わせ, removed
         // 2026-11-13) stays in the table unread.
         val bundledPluginsEnabled = repository.isBundledPluginPackageEnabled()
-        val bundledPluginWords = withContext(Dispatchers.IO) {
-            runCatching { repository.bundledPluginWords(japanese = true) to repository.bundledPluginWords(japanese = false) }
-                .getOrDefault(emptyList<String>() to emptyList())
-        }
         val modelSelection = settings["model_selection"]?.let { raw ->
             val old = JSONObject(raw)
             val migrated = app.inku.mobile.llm.migratePlanOnlySelection(old, repository.providerSettings().first(),
@@ -5187,8 +5177,6 @@ class InkuViewModel @JvmOverloads constructor(
             maxSvgMiB = maxSvgMiB,
             renderWild = renderWild,
             bundledPluginsEnabled = bundledPluginsEnabled,
-            bundledPluginWordsJa = bundledPluginWords.first,
-            bundledPluginWordsEn = bundledPluginWords.second,
             uiMode = uiMode,
             uiLanguage = uiLanguage,
             uiTextScale = uiTextScale,

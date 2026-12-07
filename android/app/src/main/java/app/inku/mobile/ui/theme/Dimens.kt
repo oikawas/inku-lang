@@ -217,9 +217,6 @@ object Dimens {
     /** 8dp. The dot before a studio header title. */
     val studioHeaderDot: Dp = 8.dp
 
-    /** 1.5dp. The stroke of the drawn bottom-navigation marks. */
-    val navigationMarkStroke: Dp = 1.5.dp
-
     // --- Works grid and its scroll handle ---------------------------------
 
     /** 152dp. The narrowest works-grid column; keeps two columns on a Pixel 9. */

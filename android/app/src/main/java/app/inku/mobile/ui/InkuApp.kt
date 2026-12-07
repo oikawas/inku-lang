@@ -2126,6 +2126,17 @@ private enum class BottomNavigationDestination {
     Settings,
 }
 
+/**
+ * The Inku icon of each bottom-navigation destination: all four are icons, none
+ * drawn by hand. The camera is extra-v5 `btn-camera`, the phone apps' own icon.
+ */
+private fun bottomNavigationIcon(destination: BottomNavigationDestination): String = when (destination) {
+    BottomNavigationDestination.Write -> "tab-describe"
+    BottomNavigationDestination.Camera -> "btn-camera"
+    BottomNavigationDestination.History -> "lib-thumbs"
+    BottomNavigationDestination.Settings -> "rail-settings"
+}
+
 @Composable
 private fun StudioHeader(
     title: String,
@@ -9220,7 +9231,11 @@ private fun NavButton(destination: BottomNavigationDestination, label: String, s
                     .height(Dimens.controlSizeSmall),
                 contentAlignment = Alignment.Center,
             ) {
-                NavigationMark(destination, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                InkuIcon(
+                    bottomNavigationIcon(destination),
+                    modifier = Modifier.size(Dimens.badgeSize),
+                    tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Text(
                 label,
@@ -9229,54 +9244,6 @@ private fun NavButton(destination: BottomNavigationDestination, label: String, s
                 color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
-        }
-    }
-}
-
-/** A small shared stroke language keeps navigation independent of font glyphs. */
-@Composable
-private fun NavigationMark(destination: BottomNavigationDestination, color: Color) {
-    Canvas(Modifier.size(Dimens.badgeSize)) {
-        val stroke = Stroke(width = Dimens.navigationMarkStroke.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val w = size.width
-        val h = size.height
-        when (destination) {
-            BottomNavigationDestination.Write -> {
-                drawLine(color, Offset(w * .25f, h * .73f), Offset(w * .76f, h * .22f), strokeWidth = stroke.width, cap = StrokeCap.Round)
-                drawLine(color, Offset(w * .2f, h * .8f), Offset(w * .4f, h * .75f), strokeWidth = stroke.width, cap = StrokeCap.Round)
-                drawLine(color, Offset(w * .2f, h * .9f), Offset(w * .8f, h * .9f), strokeWidth = stroke.width, cap = StrokeCap.Round)
-            }
-            BottomNavigationDestination.Camera -> {
-                drawRoundRect(
-                    color = color,
-                    topLeft = Offset(w * .12f, h * .3f),
-                    size = Size(w * .76f, h * .52f),
-                    cornerRadius = CornerRadius(w * .08f),
-                    style = stroke,
-                )
-                drawLine(color, Offset(w * .31f, h * .3f), Offset(w * .38f, h * .2f), strokeWidth = stroke.width)
-                drawLine(color, Offset(w * .38f, h * .2f), Offset(w * .62f, h * .2f), strokeWidth = stroke.width)
-                drawLine(color, Offset(w * .62f, h * .2f), Offset(w * .69f, h * .3f), strokeWidth = stroke.width)
-                drawCircle(color, radius = w * .14f, center = Offset(w * .5f, h * .56f), style = stroke)
-            }
-            BottomNavigationDestination.History -> {
-                drawRect(color, topLeft = Offset(w * .16f, h * .16f), size = Size(w * .68f, h * .68f), style = stroke)
-                drawLine(color, Offset(w * .16f, h * .65f), Offset(w * .43f, h * .4f), strokeWidth = stroke.width)
-                drawLine(color, Offset(w * .43f, h * .4f), Offset(w * .84f, h * .75f), strokeWidth = stroke.width)
-            }
-            BottomNavigationDestination.Settings -> {
-                val gear = Path()
-                repeat(48) { step ->
-                    val angle = step * kotlin.math.PI / 24.0
-                    val radius = w * if (step % 6 in 2..3) .42f else .31f
-                    val x = w * .5f + radius * kotlin.math.cos(angle).toFloat()
-                    val y = h * .5f + radius * kotlin.math.sin(angle).toFloat()
-                    if (step == 0) gear.moveTo(x, y) else gear.lineTo(x, y)
-                }
-                gear.close()
-                drawPath(gear, color, style = stroke)
-                drawCircle(color, radius = w * .12f, center = Offset(w * .5f, h * .5f), style = stroke)
-            }
         }
     }
 }

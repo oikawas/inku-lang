@@ -38,11 +38,10 @@ class ThemeTokensPreserveTheDrawingTest {
 
     /**
      * A line's width is not a distance: the 1dp border, and the strokes the
-     * navigation marks and the camera's drawing figures are drawn with.
+     * camera's drawing figures are drawn with.
      */
     private val offGridExemptions = setOf(
         "Hairline",
-        "NavigationMarkStroke",
         "CameraSavingOutlineWidth",
         "CameraSignalLine",
         "CameraPlotterStroke",

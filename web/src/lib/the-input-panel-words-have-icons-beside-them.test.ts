@@ -40,11 +40,13 @@ const NAMES = [
 	'history-expand', 'history-collapse',
 	// the screens' buttons and the canvas tabs (2026-12-07-extra-v4)
 	'btn-choose-image', 'btn-close', 'btn-save-child', 'nav-chevron-left', 'nav-chevron-right',
-	'btn-select-all', 'btn-delete-all', 'nav-arrow-left', 'nav-arrow-right', 'tab-work'
+	'btn-select-all', 'btn-delete-all', 'nav-arrow-left', 'nav-arrow-right', 'tab-work',
+	// the phone apps' camera (2026-12-07-extra-v5): Android and iOS only, not drawn on any Web screen
+	'btn-camera'
 ];
 
 test('the shape table has every name, once, with a shape inside', () => {
-	assert.equal(NAMES.length, 88);
+	assert.equal(NAMES.length, 89);
 	assert.deepEqual(Object.keys(INKU_ICON_SHAPES).sort(), [...NAMES].sort());
 	for (const [name, inner] of Object.entries(INKU_ICON_SHAPES)) assert.match(inner, /^<(?:path|rect|circle|line|polyline|ellipse|polygon) /, `${name} has no shape`);
 });

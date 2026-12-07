@@ -87,6 +87,30 @@ class InkuIconWiringTest {
         assertTrue(source("WorkConditionStrip.kt").contains("InkuIcon(icon, contentDescription = label"))
     }
 
+    /**
+     * The bottom navigation draws all four destinations as Inku icons (extra-v5
+     * btn-camera for the camera), none by hand, and the library's camera button
+     * is btn-camera instead of a ◎, its name kept on the button.
+     */
+    @Test fun theBottomNavigationAndTheCameraButtonAreIcons() {
+        val nav = body(app, "private fun NavButton(", "\n}\n")
+        assertTrue(nav.contains("InkuIcon("))
+        assertTrue(nav.contains("bottomNavigationIcon(destination)"))
+        assertFalse(app.contains("NavigationMark"))
+        val icons = body(app, "private fun bottomNavigationIcon(", "\n}\n")
+        assertTrue(icons.contains("BottomNavigationDestination.Write -> \"tab-describe\""))
+        assertTrue(icons.contains("BottomNavigationDestination.Camera -> \"btn-camera\""))
+        assertTrue(icons.contains("BottomNavigationDestination.History -> \"lib-thumbs\""))
+        assertTrue(icons.contains("BottomNavigationDestination.Settings -> \"rail-settings\""))
+        assertTrue("btn-camera" in names)
+
+        val home = source("home/LibraryHome.kt")
+        val camera = body(home, ".testTag(HOME_CAMERA_BUTTON_TAG)", "\n                }\n")
+        assertTrue(camera.contains("contentDescription = cameraLabel"))
+        assertTrue(camera.contains("InkuIcon(\"btn-camera\""))
+        assertFalse(home.contains("Text(\"◎\""))
+    }
+
     /** Every icon name the screens pass is one the table has. */
     @Test fun everyNameUsedIsInTheTable() {
         val root = productFile("android/app/src/main/java/app/inku/mobile/ui")

@@ -1,5 +1,5 @@
 // The shapes of every Inku icon, keyed by name (generated from the icon design data,
-// 2026-12-06-r4, describe-tab-v4, extra-v3, settings-v2, 2026-12-07-rail-v1, 2026-12-07-rail-v2 and 2026-12-07-extra-v4; copied by a script, not typed). Each value is the inside
+// 2026-12-06-r4, describe-tab-v4, extra-v3, settings-v2, 2026-12-07-rail-v1, 2026-12-07-rail-v2, 2026-12-07-extra-v4 and 2026-12-07-extra-v5; copied by a script, not typed). Each value is the inside
 // of an <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
 // stroke-linecap="round" stroke-linejoin="round">. Static, trusted strings only.
 
@@ -92,6 +92,7 @@ export const INKU_ICON_SHAPES = {
 	"nav-arrow-left": "<path d=\"M12.5 8h-9M7.2 4.3L3.5 8l3.7 3.7\" />",
 	"nav-arrow-right": "<path d=\"M3.5 8h9M8.8 4.3L12.5 8l-3.7 3.7\" />",
 	"tab-work": "<rect x=\"2.5\" y=\"2.8\" width=\"11\" height=\"10.4\" rx=\"1.4\" /><rect x=\"4.8\" y=\"5\" width=\"6.4\" height=\"6\" rx=\"0.6\" opacity=\"0.65\" />",
+	"btn-camera": "<path d=\"M2 6.2A1.2 1.2 0 0 1 3.2 5h2l.9-1.5A1 1 0 0 1 7 3h2a1 1 0 0 1 .9.5L10.8 5h2A1.2 1.2 0 0 1 14 6.2v5.6a1.2 1.2 0 0 1-1.2 1.2H3.2A1.2 1.2 0 0 1 2 11.8Z\" /><circle cx=\"8\" cy=\"8.9\" r=\"2.1\" />",
 } as const;
 
 export type InkuIconName = keyof typeof INKU_ICON_SHAPES;

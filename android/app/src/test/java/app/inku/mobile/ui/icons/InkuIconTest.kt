@@ -31,11 +31,11 @@ class InkuIconTest {
         mapOf("icons16" to table("INKU_ICON_SHAPES"), "icons22" to table("INKU_HEADING_ICON_SHAPES"))
     }
 
-    @Test fun all105IconsAreReadFromTheCopy() {
+    @Test fun all106IconsAreReadFromTheCopy() {
         val table = InkuIcons.parseAll(copy)
-        assertEquals(88, table.icons16.size)
+        assertEquals(89, table.icons16.size)
         assertEquals(17, table.icons22.size)
-        assertEquals(105, table.icons16.size + table.icons22.size)
+        assertEquals(106, table.icons16.size + table.icons22.size)
         table.icons16.values.forEach { assertEquals(INKU_ICON_VIEW, it.viewBox) }
         table.icons22.values.forEach { assertEquals(INKU_HEADING_ICON_VIEW, it.viewBox) }
     }

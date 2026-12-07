@@ -1352,7 +1352,8 @@ private fun LibraryBottomFooter(
                         color = MaterialTheme.colorScheme.secondary,
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("◎", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondary)
+                            // Decorative: the button keeps its name, cameraLabel, above.
+                            InkuIcon("btn-camera", tint = MaterialTheme.colorScheme.onSecondary)
                         }
                     }
                 }

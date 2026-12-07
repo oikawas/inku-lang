@@ -792,6 +792,10 @@ class ProductPipelineEffects:
                                built_context=built, connection=session.connection())
             if not item.get("_idempotent_replay") and settings.get("count_generation") is not False:
                 result["user_generation_count"] = db.increment_user_generation_count(owner, session=session)
+        # A new work's catalog is marked as the listing marks it (I-730): the
+        # run's resolved mode is in the snapshot this work was saved from.
+        from .persistence.history import mark_catalog_fallback
+        mark_catalog_fallback(item, snapshot["config"]["compiler"]["host"].get("catalog_mode"))
         result.update({"history_id": item["id"], "history_at": item["at"], "draw_options": item["draw_options"],
                        **{key: item.get(key) for key in ("lineage_node_id", "lineage_parent_node_id", "derivation_kind", "description_hash")}})
         if not item.get("_idempotent_replay"):

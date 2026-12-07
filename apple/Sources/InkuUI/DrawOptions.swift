@@ -120,7 +120,9 @@ enum DrawOptionsCore {
         return try decode([String: DrawOptions].self, (response["settings"] as? [String: Any])?["draw_defaults"])
     }
 
-    static func recorded(_ work: InkuPersistence.SavedWork, isImage: Bool) throws -> [String: Any] {
+    /// `resolvedCatalogMode`: the mode the run resolved, from the saved context (`resolvedCatalogMode(configuration:)`).
+    /// With `auto_fallback_default` and a requested `auto`, the core marks the catalog `fallback` (I-730).
+    static func recorded(_ work: InkuPersistence.SavedWork, isImage: Bool, resolvedCatalogMode: String? = nil) throws -> [String: Any] {
         var record: [String: Any] = [:]
         record["draw_route"] = work.drawRoute
         record["sketch_requested"] = work.sketchRequested
@@ -135,9 +137,21 @@ enum DrawOptionsCore {
         record["stage2_model"] = work.stage2Model
         if let wild = work.renderWild { record["render_wild"] = wild ? "1" : "0" }
         if isImage { record["image_ddl"] = [:] }
+        if let resolvedCatalogMode { record["resolved_catalog_mode"] = resolvedCatalogMode }
         let result = try call("options_of_work", ["record": record])
         guard let options = result["options"] as? [String: Any] else { throw HostError("draw_options_invalid") }
         return options
+    }
+
+    /// The catalog mode a saved run resolved (`config.compiler.host.catalog_mode`), such as
+    /// `auto_fallback_default` when its automatic choice fell back to the default (I-730).
+    static func resolvedCatalogMode(configuration: Data) -> String? {
+        (try? ExactJSON(data: configuration))?["compiler"]["host"]["catalog_mode"].string
+    }
+
+    /// Whether recorded options say the automatic catalog choice fell back to the default.
+    static func catalogFellBack(_ options: [String: Any]?) -> Bool {
+        ((options?["catalog"] as? [String: Any])?["fallback"] as? Bool) == true
     }
 
     static func forRecorded(_ options: [String: Any], tab: String, defaults: [String: DrawOptions]) throws -> DrawOptions {

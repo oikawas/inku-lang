@@ -1,0 +1,189 @@
+package app.inku.mobile.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import app.inku.mobile.data.db.HistoryItemEntity
+import app.inku.mobile.data.model.CanvasAspects
+import app.inku.mobile.data.model.ColorCatalogs
+import app.inku.mobile.ui.i18n.InkuStrings
+import app.inku.mobile.ui.i18n.LocalStrings
+import app.inku.mobile.ui.theme.Dimens
+import org.json.JSONObject
+
+/*
+ * The strip above the canvas that names how the work on screen was drawn
+ * (Web `CanvasPanel`'s `render-meta-strip`, made for Android on 2026-12-07,
+ * I-730): canvas, model, color catalog, route, sketch, composition and the
+ * stroke limit, in the order of Web's `INPUT_PANEL_ORDER`, then size and
+ * creation. A picture shows no route, sketch or composition. The values are
+ * the core's `options_of_work`, read from the work's columns the way the
+ * iPhone's `DrawOptionsCore.recorded` reads them.
+ */
+
+/** Web `INPUT_PANEL_ORDER`. */
+internal val WORK_CONDITION_ORDER = listOf("canvas_aspect", "models", "catalog", "route", "sketch", "composition", "wild")
+
+/** Web `TEXT_ONLY_OPTIONS` that the strip shows: a picture has no route, sketch or composition. */
+private val TEXT_ONLY_CONDITIONS = setOf("route", "sketch", "composition")
+
+/** The catalog mode the work's run resolved (`config.compiler.host.catalog_mode` in its saved context). */
+internal fun savedResolvedCatalogMode(savedContext: JSONObject?): String? =
+    savedContext?.optJSONObject("config")?.optJSONObject("compiler")?.optJSONObject("host")
+        ?.optString("catalog_mode")?.takeIf { it.isNotEmpty() }
+
+/** A work made from a picture, as the hero card's route label read it. */
+internal fun savedWorkIsImage(savedContext: JSONObject?): Boolean = savedContext?.optJSONObject("image_ddl") != null
+
+/**
+ * The record `options_of_work` reads (Swift `DrawOptionsCore.recorded`): the
+ * columns under the core's names, a boolean as "1" or "0", `image_ddl` for a
+ * picture, and the run's resolved catalog mode.
+ */
+internal fun workConditionRecord(item: HistoryItemEntity, savedContext: JSONObject?): JSONObject {
+    fun flag(value: Boolean?): String? = value?.let { if (it) "1" else "0" }
+    val record = JSONObject()
+    record.putOpt("draw_route", item.drawRoute)
+    record.putOpt("sketch_requested", flag(item.sketchRequested))
+    record.putOpt("composition_requested", flag(item.compositionRequested))
+    record.putOpt("kotei_requested", flag(item.koteiRequested))
+    record.putOpt("render_wild", flag(item.renderWild))
+    record.putOpt("catalog_mode", item.catalogMode)
+    record.putOpt("render_color_catalog_id", item.colorCatalogId)
+    record.putOpt("render_canvas_aspect_id", item.canvasAspect)
+    record.putOpt("stage1_model", item.stage1Model)
+    record.putOpt("stage2_model", item.stage2Model)
+    if (savedWorkIsImage(savedContext)) record.put("image_ddl", JSONObject())
+    record.putOpt("resolved_catalog_mode", savedResolvedCatalogMode(savedContext))
+    return record
+}
+
+/** The core's reading of the work's recorded choices; null when the core cannot be asked. */
+internal fun workConditionOptions(item: HistoryItemEntity, savedContext: JSONObject?): JSONObject? = runCatching {
+    app.inku.mobile.data.catalogRequest("options_of_work", JSONObject().put("record", workConditionRecord(item, savedContext)))
+        .getJSONObject("options")
+}.getOrNull()
+
+/** Whether the work asked for an automatic catalog choice and its run fell back to the default. */
+internal fun catalogFellBack(options: JSONObject?): Boolean =
+    options?.optJSONObject("catalog")?.optBoolean("fallback", false) == true
+
+/** Web `catalogFallbackNote`: the record's note after the catalog, the description's or the picture's. */
+internal fun catalogFallbackNote(options: JSONObject?, image: Boolean, strings: InkuStrings): String? {
+    val catalog = options?.optJSONObject("catalog") ?: return null
+    if (catalog.optString("mode") != "auto" || !catalogFellBack(options)) return null
+    return if (image) strings.workConditionCatalogAutoFailedImage else strings.workConditionCatalogAutoFailedDescription
+}
+
+internal data class WorkConditionRow(val key: String, val label: String, val text: String)
+
+/** Web `drawOptionRows` with `INPUT_PANEL_ORDER`: one label and value per recorded choice. */
+internal fun workConditionRows(
+    options: JSONObject?,
+    image: Boolean,
+    strings: InkuStrings,
+    catalogName: (String) -> String = { it },
+    canvasName: (String) -> String = { it },
+    modelName: (String) -> String = { it },
+): List<WorkConditionRow> {
+    val unavailable = strings.workConditionUnavailable
+    fun text(value: Any?): String? = (value as? String)?.takeIf { it.isNotEmpty() }
+    fun model(ref: Any?): String = text(ref)?.let(modelName) ?: unavailable
+    return WORK_CONDITION_ORDER.filter { !image || it !in TEXT_ONLY_CONDITIONS }.map { key ->
+        val label = when (key) {
+            "canvas_aspect" -> strings.workConditionCanvas
+            "models" -> if (image) strings.workConditionVisionModel else strings.workConditionModel
+            "catalog" -> strings.workConditionCatalog
+            "route" -> strings.workConditionRoute
+            "sketch" -> strings.workConditionSketch
+            "composition" -> strings.workConditionComposition
+            else -> strings.workConditionWild
+        }
+        val raw = options?.opt(key)?.takeIf { it != JSONObject.NULL }
+        val value = when {
+            key == "canvas_aspect" -> text(raw)?.let(canvasName) ?: unavailable
+            key == "catalog" && raw is JSONObject -> {
+                val name = text(raw.opt("id"))?.let(catalogName) ?: unavailable
+                val mode = when (text(raw.opt("mode"))) {
+                    "auto" -> if (raw.optBoolean("fallback", false)) strings.workConditionCatalogAutoFailed else strings.workConditionCatalogAuto
+                    "fixed" -> strings.workConditionFixed
+                    else -> unavailable
+                }
+                "$name ($mode)"
+            }
+            key == "models" && raw is JSONObject -> when {
+                text(raw.opt("vision")) != null -> model(raw.opt("vision"))
+                model(raw.opt("stage1")) == model(raw.opt("stage2")) -> model(raw.opt("stage1"))
+                else -> "${model(raw.opt("stage1"))} / ${model(raw.opt("stage2"))}"
+            }
+            else -> when (text(raw)) {
+                "on" -> strings.workConditionOn
+                "off" -> strings.workConditionOff
+                "read_and_draw" -> strings.workConditionRead
+                "stages" -> strings.workConditionStages
+                null -> unavailable
+                else -> text(raw)!!
+            }
+        }
+        WorkConditionRow(key, label, value)
+    }
+}
+
+/** Web `formatCanvasCapacity`: whole kilobytes, at least 1. */
+internal fun workConditionSize(svg: String): String {
+    val kilobytes = maxOf(1L, Math.round(svg.toByteArray(Charsets.UTF_8).size / 1024.0))
+    return "%,d KB".format(java.util.Locale.US, kilobytes)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun WorkConditionStrip(
+    item: HistoryItemEntity,
+    savedContext: JSONObject?,
+    modelName: (String) -> String,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+) {
+    val strings = LocalStrings.current
+    val image = savedWorkIsImage(savedContext)
+    val options = remember(item.id, item.updatedAt, savedContext) { workConditionOptions(item, savedContext) }
+    val rows = remember(options, image, strings) {
+        workConditionRows(
+            options, image, strings,
+            catalogName = { id -> ColorCatalogs.currentDisplayCatalog(id)?.name ?: id },
+            canvasName = { id -> CanvasAspects.labelFor(id) },
+            modelName = modelName,
+        )
+    }
+    val size = remember(item.id, item.displaySvg.length) { workConditionSize(item.displaySvg) }
+    val created = remember(item.createdAt) {
+        java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale.ROOT).format(java.util.Date(item.createdAt))
+    }
+    FlowRow(
+        modifier = modifier.semantics { contentDescription = strings.workConditionsLabel },
+        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+        verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+    ) {
+        rows.forEach { WorkConditionField(it.label, it.text) }
+        WorkConditionField(strings.workConditionSize, size)
+        WorkConditionField(strings.workConditionCreated, created)
+    }
+}
+
+@Composable
+private fun WorkConditionField(label: String, value: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}

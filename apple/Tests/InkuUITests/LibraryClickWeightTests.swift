@@ -115,6 +115,19 @@ import XCTest
         XCTAssertNotNil(app.cachedRecordedOptions(workID: first.id, isImage: true))
     }
 
+    /// I-730 (review H1): the strip's task may cache a work's options before its saved context arrives; the
+    /// options made with the resolved catalog mode replace them, and the strip's next read keeps them.
+    func testResolvedCatalogModeReplacesTheStripsCachedOptions() throws {
+        let app = AppModel()
+        var work = SavedWork(id: "fell-back", at: 1, input: "one", score: "{}", svg: "<svg/>")
+        work.catalogMode = "auto"; work.catalogID = "default"
+        let early = try app.prepareRecordedOptions(work, isImage: false)
+        XCTAssertFalse(DrawOptionsCore.catalogFellBack(early))
+        try app.prepareRecordedOptions(work, isImage: false, resolvedCatalogMode: "auto_fallback_default")
+        XCTAssertTrue(DrawOptionsCore.catalogFellBack(app.cachedRecordedOptions(workID: work.id, isImage: false)))
+        XCTAssertTrue(DrawOptionsCore.catalogFellBack(try app.prepareRecordedOptions(work, isImage: false)))
+    }
+
     func testRecordedOptionsAreClearedAfterRestoreAndWorkPackImport() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("inku-cache-reset-\(UUID())")
         defer { try? FileManager.default.removeItem(at: folder) }

@@ -41,6 +41,7 @@ from .ddl_source import LEGACY_EXPANDED_ORIGIN
 from .work_title import stored_title
 from .variation_authority import (
     VariationAuthorityAdapterError,
+    history_link_facts,
     history_link_records,
 )
 
@@ -1285,7 +1286,7 @@ class HistoryListProjector:
                     item["pipeline_variation_id"] = link.variation_id
                     item["pipeline_revision"] = link.revision
                     try:
-                        stored_diagnostics, records = history_link_records(
+                        stored_diagnostics, records, resolved_catalog_mode = history_link_facts(
                             {
                                 "variation_id": link.variation_id,
                                 "revision": link.revision,
@@ -1302,10 +1303,11 @@ class HistoryListProjector:
                         item.setdefault("data_warnings", []).append(
                             "pipeline_diagnostics_invalid"
                         )
-                        stored_diagnostics, records = None, {}
+                        stored_diagnostics, records, resolved_catalog_mode = None, {}, None
                     if stored_diagnostics is not None:
                         item["pipeline_diagnostics"] = stored_diagnostics
                     item.update(records)
+                    mark_catalog_fallback(item, resolved_catalog_mode)
         if actor is not None:
             owned_ids = {row.id for row in rows if row.user_id == actor["id"]}
             acl_shared_ids = (
@@ -1680,6 +1682,25 @@ class HistoryWriter:
 
 def render_hash_short(render_hash: str | None) -> str | None:
     return render_hash[-4:].upper() if render_hash else None
+
+
+def mark_catalog_fallback(item: dict, resolved_catalog_mode: object) -> None:
+    """Mark the catalog of `draw_options` when the work asked for an automatic
+    choice and its run fell back to the default (I-730, 2026-12-07).
+
+    Only such a row asks the core again, with the catalog it already shows and
+    the resolved mode, so the listing's shared `options_of_work` cache stays as
+    it is. The resolved mode itself is never written into the response."""
+    if resolved_catalog_mode != "auto_fallback_default":
+        return
+    options = item.get("draw_options")
+    catalog = options.get("catalog") if isinstance(options, dict) else None
+    if not isinstance(catalog, dict) or catalog.get("mode") != "auto":
+        return
+    from ..verified_model_catalog import core_catalog
+    record = {"catalog_id": catalog.get("id"), "catalog_mode": catalog["mode"],
+              "resolved_catalog_mode": resolved_catalog_mode}
+    options["catalog"] = core_catalog("options_of_work", record=record)["options"]["catalog"]
 
 
 def row_to_dict(

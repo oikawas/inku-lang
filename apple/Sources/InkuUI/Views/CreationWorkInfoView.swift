@@ -35,6 +35,8 @@ struct CreationWorkInfoView: View {
     /// Parsed once when the work's information arrives, not on each keystroke in the comment box.
     @State private var descriptionRecord: ExactJSON?
     @State private var catalogReadingRecord: ExactJSON?
+    /// Web `catalogFallbackNote`: set when the automatic catalog choice fell back to the default (I-730).
+    @State private var catalogFallbackNote: String?
     @State private var colorMapParsed: ColorMapParse?
     @State private var pluginOffersJA: [String] = []
     @State private var pluginOffersEN: [String] = []
@@ -189,7 +191,7 @@ struct CreationWorkInfoView: View {
                     row("render seed", work.renderSeed, hint: "provenanceHintRenderSeed")
                     row(copy("provenanceLabelSeedText", "種テキスト"), work.seedText, hint: "provenanceHintSeedText")
                     row(copy("provenanceLabelWild", "筆致制限を外す"), work.renderWild.map { copy($0 ? "provenanceWildOn" : "provenanceWildOff", $0 ? "外した" : "外さない") }, hint: "provenanceHintWild")
-                    row(model.display.localized("色カタログ"), ColorCatalogDisplay.name(id: work.renderColorCatalogID ?? work.catalogID, recorded: work.renderColorCatalogName), hint: "provenanceHintCatalog")
+                    row(model.display.localized("色カタログ"), catalogText(work), hint: "provenanceHintCatalog")
                     if let record = catalogReadingRecord {
                         let detail = CatalogReadingDetails(record, japanese: model.display.preferences.language != "en")
                         (inkuLabelValueLayout(phone: phone)) {
@@ -484,6 +486,12 @@ struct CreationWorkInfoView: View {
                          : model.display.tooltip("内容をコピーします。", serverKey: "promptCopy"))
     }
 
+    /// The catalog's name; when the automatic choice fell back, Web's "name (auto failed, default) — why".
+    private func catalogText(_ work: SavedWork) -> String? {
+        let name = ColorCatalogDisplay.name(id: work.renderColorCatalogID ?? work.catalogID, recorded: work.renderColorCatalogName)
+        guard let note = catalogFallbackNote else { return name }
+        return (name ?? copy("drawOptionsUnavailable", "N/A")) + " (" + copy("colorCatalogAutoFailed", "自動に失敗し、既定") + ") — " + note
+    }
     private func copy(_ key: String, _ fallback: String) -> String {
         model.productReference?.localized(language: model.display.preferences.language)?.texts[key] ?? model.display.localized(fallback)
     }
@@ -521,7 +529,7 @@ struct CreationWorkInfoView: View {
         guard let work else { loading = false; return }
         let token = UUID(); loadToken = token
         loading = true; loadError = nil; information = nil
-        descriptionRecord = nil; catalogReadingRecord = nil
+        descriptionRecord = nil; catalogReadingRecord = nil; catalogFallbackNote = nil
         pluginOffersJA = []; pluginOffersEN = []
         defer { if loadToken == token { loading = false } }
         do {
@@ -530,6 +538,16 @@ struct CreationWorkInfoView: View {
             information = result
             descriptionRecord = result.context?.descriptionDDL.flatMap { try? ExactJSON(data: $0) }
             catalogReadingRecord = result.context?.catalogReading.flatMap { try? ExactJSON(data: $0) }.flatMap { $0.object != nil ? $0 : nil }
+            if let context = result.context, work.catalogMode == "auto" {
+                let image = context.imageDDL != nil
+                let options = try? DrawOptionsCore.recorded(work, isImage: image,
+                                                            resolvedCatalogMode: DrawOptionsCore.resolvedCatalogMode(configuration: context.configuration))
+                if DrawOptionsCore.catalogFellBack(options) {
+                    catalogFallbackNote = image
+                        ? copy("colorCatalogAutoFailedImage", "画像からの自動選択に失敗し、既定にした")
+                        : copy("colorCatalogAutoFailedDescription", "記述からの自動選択に失敗し、既定にした")
+                }
+            }
             if let raw = work.renderColorMap {
                 colorMapParsed = ColorMapParse(workID: work.id, raw: raw, fields: try? ExactJSON(data: Data(raw.utf8)).object)
             }

@@ -106,6 +106,27 @@ import XCTest
         let object = try XCTUnwrap(DrawOptionsCore.object(options) as? [String: Any])
         XCTAssertEqual(object["kotei"] as? String, "off")
     }
+    /// I-730: a requested automatic choice whose run fell back to the default is marked from the saved context's
+    /// resolved mode; nothing else is, and opening the work does not carry the mark.
+    func testAnAutomaticCatalogChoiceThatFellBackIsMarked() throws {
+        var work = SavedWork(id: "work", at: 1, input: "test", score: "{}", svg: "<svg/>")
+        work.catalogMode = "auto"; work.catalogID = "default"
+        let configuration = Data(#"{"compiler":{"host":{"catalog_mode":"auto_fallback_default","resolved_catalog_id":"default"}}}"#.utf8)
+        let mode = DrawOptionsCore.resolvedCatalogMode(configuration: configuration)
+        XCTAssertEqual(mode, "auto_fallback_default")
+        for isImage in [false, true] {
+            let marked = try DrawOptionsCore.recorded(work, isImage: isImage, resolvedCatalogMode: mode)
+            XCTAssertTrue(DrawOptionsCore.catalogFellBack(marked))
+            let tab = isImage ? "image" : "describe"
+            let selected = try DrawOptionsCore.forRecorded(marked, tab: tab, defaults: DrawOptionsCore.release)
+            XCTAssertEqual(selected.catalog.mode, "auto")
+        }
+        XCTAssertFalse(DrawOptionsCore.catalogFellBack(try DrawOptionsCore.recorded(work, isImage: false)))
+        XCTAssertFalse(DrawOptionsCore.catalogFellBack(try DrawOptionsCore.recorded(work, isImage: false, resolvedCatalogMode: "auto_selected")))
+        work.catalogMode = "fixed"
+        XCTAssertFalse(DrawOptionsCore.catalogFellBack(try DrawOptionsCore.recorded(work, isImage: false, resolvedCatalogMode: mode)))
+        XCTAssertNil(DrawOptionsCore.resolvedCatalogMode(configuration: Data("{}".utf8)))
+    }
     /// P9 (2026-12-06): a work's process-words record is shown with the work, and opening it keeps the tab's default.
     func testRecordedProcessWordsAreShownAndOpeningKeepsTheDefault() throws {
         var work = SavedWork(id: "work", at: 1, input: "test", score: "{}", svg: "<svg/>")

@@ -2834,9 +2834,7 @@ private fun CanvasHeroCard(
                                     },
                                 )
                             }
-                            val routeLabel = if (savedWorkContext?.optJSONObject("image_ddl") != null) S.drawRouteImage
-                            else if (it.drawRoute == "read_and_draw") S.drawRouteWords else S.drawRoutePlan
-                            Text(routeLabel, style = MaterialTheme.typography.labelSmall)
+                            // The route moved to the strip below, as on Web (author, 2026-12-07).
                             // Next to the hash, as on web; it names where it goes.
                             if (ddl3dOffered) {
                                 MiniPill(
@@ -2850,6 +2848,9 @@ private fun CanvasHeroCard(
                             TextButton(onClick = viewModel::enterCanvasPresentationMode) { Text(S.fullScreen) }
                         }
                     }
+                    // How the work on screen was drawn, between the first row and
+                    // the canvas, where Web puts it (I-730, 2026-12-07).
+                    WorkConditionStrip(item, savedWorkContext, modelName = { ref -> modelLabelFor(state, ref) })
                 }
             }
             Surface(
@@ -7134,7 +7135,16 @@ internal fun generationInfoColorCatalogValue(
     }
 }
 
-internal fun generationInfoSections(item: HistoryItemEntity, savedContext: JSONObject? = null): List<GenerationInfoSection> {
+/**
+ * `catalogFallback`: the text after the catalog's name when the work's automatic
+ * choice fell back to the default, as Web writes it (I-730): " (auto failed,
+ * default) — why". Null otherwise.
+ */
+internal fun generationInfoSections(
+    item: HistoryItemEntity,
+    savedContext: JSONObject? = null,
+    catalogFallback: String? = null,
+): List<GenerationInfoSection> {
     val metadata = runCatching { JSONObject(item.renderMetadataJson) }.getOrElse { JSONObject() }
     fun value(value: Any?): String = value?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: "—"
     fun metadataValue(key: String): String = if (metadata.has(key) && !metadata.isNull(key)) {
@@ -7218,7 +7228,7 @@ internal fun generationInfoSections(item: HistoryItemEntity, savedContext: JSONO
                     generationInfoColorCatalogValue(
                         item.renderMetadataJson,
                         columnOrMetadata(item.colorCatalogId, "render_color_catalog_id"),
-                    ),
+                    ) + catalogFallback.orEmpty(),
                 ),
                 *catalogReadingRows(savedContext ?: JSONObject()).toTypedArray(),
                 GenerationInfoRow(GenerationInfoField.CanvasAspect, columnOrMetadata(item.canvasAspect, "render_canvas_aspect_id")),
@@ -7371,7 +7381,13 @@ internal fun GenerationInfoSheet(item: HistoryItemEntity, viewModel: InkuViewMod
                         }
                     }
                     // Four parses of the metadata; built once per work, not per recomposition.
-                    val sections = remember(item.id, item.renderMetadataJson, savedContext) { generationInfoSections(item, savedContext) }
+                    val catalogFallback = remember(item.id, savedContext, strings) {
+                        catalogFallbackNote(workConditionOptions(item, savedContext), savedWorkIsImage(savedContext), strings)
+                            ?.let { " (${strings.workConditionCatalogAutoFailed}) — $it" }
+                    }
+                    val sections = remember(item.id, item.renderMetadataJson, savedContext, catalogFallback) {
+                        generationInfoSections(item, savedContext, catalogFallback)
+                    }
                     sections.forEach { section ->
                         Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
                             CompactLabel(generationInfoSectionLabel(section.id))

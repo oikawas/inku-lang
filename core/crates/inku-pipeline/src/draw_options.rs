@@ -56,6 +56,14 @@ fn toggle(value: &Value) -> Value {
 }
 
 /// Read only recorded facts; do not infer missing options from the DDL.
+///
+/// `resolved_catalog_mode` (optional) is the mode the run resolved, as the
+/// saved context's `config.compiler.host.catalog_mode` keeps it. When an
+/// automatic choice fell back to the default (`auto_fallback_default`) and the
+/// work asked for `auto`, the catalog carries `"fallback": true`, so a host
+/// shows that the automatic choice failed (I-730, 2026-12-07). The requested
+/// mode stays as it was; [`options_for_recorded`] copies only `id` and `mode`,
+/// so a work drawn again never takes the mark.
 #[must_use]
 pub fn options_of_work(record: &Value) -> Value {
     let mut out: Map<String, Value> = DRAW_OPTIONS
@@ -82,7 +90,11 @@ pub fn options_of_work(record: &Value) -> Value {
         .as_str()
         .filter(|s| ["fixed", "auto", "random"].contains(s));
     if id.is_some() || mode.is_some() {
-        out.insert("catalog".into(), json!({"id":id,"mode":mode}));
+        let mut catalog = json!({"id":id,"mode":mode});
+        if mode == Some("auto") && record["resolved_catalog_mode"] == "auto_fallback_default" {
+            catalog["fallback"] = json!(true);
+        }
+        out.insert("catalog".into(), catalog);
     }
     if let Some(aspect) = text(field(
         record,
@@ -455,6 +467,53 @@ mod tests {
             call(json!({"action":"options_for_tab","tab":"unknown"}))["reason"],
             "invalid_tab"
         );
+    }
+
+    /// I-730: a requested automatic choice that fell back to the default is
+    /// marked; nothing else is, and drawing the work again does not take it.
+    #[test]
+    fn an_automatic_choice_that_fell_back_is_marked() {
+        let defaults = release_draw_defaults();
+        let row = |mode: &str, resolved: Option<&str>| {
+            let mut row = json!({"catalog_id":"default", "catalog_mode":mode});
+            if let Some(resolved) = resolved {
+                row["resolved_catalog_mode"] = json!(resolved);
+            }
+            row
+        };
+        let fell_back = options_of_work(&row("auto", Some("auto_fallback_default")));
+        assert_eq!(
+            fell_back["catalog"],
+            json!({"id":"default","mode":"auto","fallback":true})
+        );
+        let mut image = row("auto", Some("auto_fallback_default"));
+        image["image_ddl"] = json!("image");
+        assert_eq!(options_of_work(&image)["catalog"]["fallback"], true);
+        for (mode, resolved) in [
+            ("auto", None),
+            ("auto", Some("auto_selected")),
+            ("auto", Some("default")),
+            ("fixed", Some("auto_fallback_default")),
+            ("random", Some("auto_fallback_default")),
+        ] {
+            let options = options_of_work(&row(mode, resolved));
+            assert!(
+                options["catalog"].get("fallback").is_none(),
+                "{mode} {resolved:?}"
+            );
+        }
+        assert!(
+            options_of_work(&json!({"resolved_catalog_mode":"auto_fallback_default"}))["catalog"]
+                .is_null()
+        );
+        for tab in ["describe", "image"] {
+            let next = options_for_recorded(&fell_back, tab, &defaults).unwrap();
+            assert_eq!(
+                next["catalog"],
+                json!({"id":"default","mode":"auto"}),
+                "{tab}"
+            );
+        }
     }
 
     /// P9 (2026-12-06): opening a work never changes the next work's process

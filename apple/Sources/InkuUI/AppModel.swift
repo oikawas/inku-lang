@@ -74,6 +74,8 @@ public final class AppModel {
     private var drawingAvailability: [String: DrawingAvailability] = [:]
     struct RecordedOptionsKey: Hashable { let workID: String; let isImage: Bool }
     private var recordedOptionsByWork: [RecordedOptionsKey: [String: Any]] = [:]
+    /// The keys whose cached options were made with the saved context's resolved catalog mode (I-730).
+    private var recordedOptionsResolved: Set<RecordedOptionsKey> = []
 
     func cachedRecordedOptions(workID: String, isImage: Bool) -> [String: Any]? {
         recordedOptionsByWork[RecordedOptionsKey(workID: workID, isImage: isImage)]
@@ -84,6 +86,24 @@ public final class AppModel {
         let value = try DrawOptionsCore.recorded(work, isImage: isImage)
         recordedOptionsByWork[key] = value
         return value
+    }
+    /// The options made again with the run's resolved catalog mode, replacing the cached ones: the strip's
+    /// task may have cached them before the saved context arrived (I-730).
+    @discardableResult func prepareRecordedOptions(_ work: SavedWork, isImage: Bool, resolvedCatalogMode: String?) throws -> [String: Any] {
+        let key = RecordedOptionsKey(workID: work.id, isImage: isImage)
+        let value = try DrawOptionsCore.recorded(work, isImage: isImage, resolvedCatalogMode: resolvedCatalogMode)
+        recordedOptionsByWork[key] = value
+        recordedOptionsResolved.insert(key)
+        return value
+    }
+    /// For a work the selection has not opened (a batch's work on the strip): read its saved context once and
+    /// mark the catalog when the automatic choice fell back. Only a work that asked for `auto` is read.
+    func resolveRecordedCatalog(_ work: SavedWork, isImage: Bool) async {
+        let key = RecordedOptionsKey(workID: work.id, isImage: isImage)
+        guard work.catalogMode == "auto", !recordedOptionsResolved.contains(key), let host,
+              let context = try? await host.savedAuthoringContext(workID: work.id),
+              !recordedOptionsResolved.contains(key) else { return }
+        _ = try? prepareRecordedOptions(work, isImage: isImage, resolvedCatalogMode: DrawOptionsCore.resolvedCatalogMode(configuration: context.configuration))
     }
     private func refreshDrawingAvailability() {
         let references = Set(drawSelections.values.compactMap { $0.models.stage1 })
@@ -680,7 +700,8 @@ public final class AppModel {
             savedDescriptionDDL = context.descriptionDDL
             imageProvenanceTyped = false
             let recordedTab = context.imageDDL == nil ? "describe" : "image"
-            let recordedOptions = try prepareRecordedOptions(work, isImage: context.imageDDL != nil)
+            let recordedOptions = try prepareRecordedOptions(work, isImage: context.imageDDL != nil,
+                                                             resolvedCatalogMode: DrawOptionsCore.resolvedCatalogMode(configuration: context.configuration))
             if adoptDrawOptions { drawSelections[recordedTab] = try DrawOptionsCore.forRecorded(recordedOptions, tab: recordedTab, defaults: drawDefaults) }
             if context.imageDDL != nil {
                 imageInput = nil; imageFileName = ""; imageProvenance = context.imageProvenance ?? ""
@@ -2479,6 +2500,7 @@ public final class AppModel {
             workActionReadToken = UUID()
             pluginWorkContexts.removeAll()
             recordedOptionsByWork.removeAll()
+            recordedOptionsResolved.removeAll()
             compositionBoxCache.removeAll()
             compositionBoxToken = UUID()
             colorArrangementCursors.removeAll()
@@ -2506,6 +2528,7 @@ public final class AppModel {
         let result = try await auxiliaryDatabase().importWorkPack(reader, renderDefaults: bootstrap.workPackRenderDefaults(),
                                                                    colorMaps: bootstrap.workPackColorMaps())
         recordedOptionsByWork.removeAll()
+        recordedOptionsResolved.removeAll()
         compositionBoxCache.removeAll()
         compositionBoxToken = UUID()
         colorArrangementCursors.removeAll()

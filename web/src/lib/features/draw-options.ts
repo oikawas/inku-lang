@@ -5,7 +5,9 @@ export type RecordedDrawOptions = {
 	composition: 'on' | 'off' | null;
 	kotei: 'on' | 'off' | null;
 	wild: 'on' | 'off' | null;
-	catalog: { id: string | null; mode: string | null } | null;
+	/** `fallback`: the work asked for an automatic choice and its run fell
+	 *  back to the default catalog (I-730, 2026-12-07). Absent otherwise. */
+	catalog: { id: string | null; mode: string | null; fallback?: boolean } | null;
 	canvas_aspect: string | null;
 	models: { stage1?: string | null; stage2?: string | null; vision?: string | null } | null;
 };
@@ -66,6 +68,23 @@ export type DrawOptionNames = {
  *  work's record (P9, 2026-12-06). */
 export const INPUT_PANEL_ORDER = ['canvas_aspect', 'models', 'catalog', 'route', 'sketch', 'composition', 'wild'] as const satisfies readonly (typeof DRAW_OPTIONS[number])[];
 
+/** How the strip and the record name a recorded catalog's mode: an automatic
+ *  choice that fell back to the default says so, for a description and an
+ *  image alike (I-730, 2026-12-07). */
+export function catalogModeText(catalog: NonNullable<RecordedDrawOptions['catalog']>, labels: import('../i18n/types.ts').LangPack): string {
+	if (catalog.mode === 'auto') return catalog.fallback ? labels.colorCatalogAutoFailed : labels.colorCatalogAuto;
+	return catalog.mode === 'fixed' ? labels.drawDefaultsFixed : labels.drawOptionsUnavailable;
+}
+
+/** The record's note after the catalog when its automatic choice fell back:
+ *  the description's or the image's (author, 2026-12-07). Null otherwise. */
+export function catalogFallbackNote(options: RecordedDrawOptions | null | undefined, image: boolean,
+	labels: import('../i18n/types.ts').LangPack): string | null {
+	const catalog = options?.catalog;
+	if (!catalog || catalog.mode !== 'auto' || catalog.fallback !== true) return null;
+	return image ? labels.colorCatalogAutoFailedImage : labels.colorCatalogAutoFailedDescription;
+}
+
 export function drawOptionRows<K extends typeof DRAW_OPTIONS[number] = typeof DRAW_OPTIONS[number]>(
 	options: RecordedDrawOptions | null | undefined, labels: import('../i18n/types.ts').LangPack,
 	view: { image?: boolean; names?: DrawOptionNames; order?: readonly K[] } = {}) {
@@ -85,7 +104,7 @@ export function drawOptionRows<K extends typeof DRAW_OPTIONS[number] = typeof DR
 		} else if (key === 'catalog' && options?.catalog) {
 			const catalog = options.catalog;
 			const name = catalog.id ? (view.names?.catalog?.(catalog.id) ?? catalog.id) : labels.drawOptionsUnavailable;
-			text = `${name} (${catalog.mode === 'auto' ? labels.colorCatalogAuto : catalog.mode === 'fixed' ? labels.drawDefaultsFixed : labels.drawOptionsUnavailable})`;
+			text = `${name} (${catalogModeText(catalog, labels)})`;
 		} else if (key === 'models' && options?.models) {
 			const models = options.models;
 			text = models.vision ? model(models.vision)

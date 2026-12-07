@@ -672,17 +672,30 @@ def _read_saved_context(row: Mapping[str, Any]) -> tuple[dict[str, Any], dict[st
     return projected, answer.get("diagnostics"), answer.get("bytes", encoded).encode("utf-8")
 
 
-def history_link_records(
+def history_link_facts(
     row: Mapping[str, Any],
-) -> tuple[dict[str, object] | None, dict[str, object]]:
+) -> tuple[dict[str, object] | None, dict[str, object], str | None]:
     """The diagnostics and the optional records (read and draw's, the tokens by
-    stage) frozen on one history link, each record only when it was kept."""
+    stage) frozen on one history link, each record only when it was kept, and
+    the catalog mode the run resolved (`config.compiler.host.catalog_mode`,
+    such as `auto_fallback_default` when an automatic choice fell back to the
+    default; I-730). The mode is not a record: it only marks `draw_options`."""
     payload, pipeline_diagnostics, _ = _read_saved_context(row)
     records = {key: payload[key] for key in ("description_ddl", "catalog_reading", "provider_usage") if payload.get(key) is not None}
     from ..macro_catalog import plugin_offer_records
     offers = plugin_offer_records(payload["config"], payload.get("chunk_plugin_offers", []))
     if offers:
         records["plugin_offers"] = offers
+    host = ((payload.get("config") or {}).get("compiler") or {}).get("host") or {}
+    mode = host.get("catalog_mode")
+    return pipeline_diagnostics, records, mode if isinstance(mode, str) else None
+
+
+def history_link_records(
+    row: Mapping[str, Any],
+) -> tuple[dict[str, object] | None, dict[str, object]]:
+    """The diagnostics and the optional records of `history_link_facts`."""
+    pipeline_diagnostics, records, _ = history_link_facts(row)
     return pipeline_diagnostics, records
 
 

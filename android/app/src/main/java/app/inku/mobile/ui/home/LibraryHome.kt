@@ -93,6 +93,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import app.inku.mobile.pipeline.NativePipelineBridge
+import app.inku.mobile.ui.composition.CompositionFigure
 import app.inku.mobile.ui.refinement.compositionFormChoices
 import kotlinx.coroutines.CancellationException
 
@@ -790,10 +791,24 @@ private fun DescriptionColumnsRow(
                     // Web's title (`historyModelFull`, the same display name) on a long press.
                     if (full != null) app.inku.mobile.ui.LineageEntryTooltip(full, head) else head()
                 } else {
-                    val name = column.key?.let { form ->
-                        formNames[form]?.let { if (state.uiLanguage.isEnglish) it.labelEn else it.labelJa } ?: form
+                    val form = column.key
+                    val name = form?.let {
+                        formNames[it]?.let { choice -> if (state.uiLanguage.isEnglish) choice.labelEn else choice.labelJa } ?: it
                     } ?: strings.libraryDescriptionNoRecord
-                    DescriptionColumnHead(name)
+                    // Web `description-column-head`: the form's figure (16) before its name; "no record" is words only.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+                    ) {
+                        if (form != null) {
+                            CompositionFigure(
+                                form,
+                                MaterialTheme.colorScheme.onSurfaceVariant,
+                                Modifier.size(Dimens.compositionFigureSize),
+                            )
+                        }
+                        DescriptionColumnHead(name)
+                    }
                 }
                 column.ids.forEach { id ->
                     val item = byId[id] ?: return@forEach

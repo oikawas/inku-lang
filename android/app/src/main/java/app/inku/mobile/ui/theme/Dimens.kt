@@ -245,6 +245,9 @@ object Dimens {
     /** 160dp. A composition or model column (Web `.description-column`, Swift `DescriptionLibraryGroup`). */
     val descriptionColumnWidth: Dp = 160.dp
 
+    /** 16dp. A form's figure before its name in a column head (Web and Swift `CompositionFigure` 16). */
+    val compositionFigureSize: Dp = 16.dp
+
     /** 112dp. A work's square card in a column: Swift's 110×110, on the 4dp grid. */
     val descriptionCardSize: Dp = 112.dp
 

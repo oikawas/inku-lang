@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- macOS and iPhone: the ten items of the refinement menu show the Web's icons (the Mac and iPad refinement menu, and the refinement items inside the right-click and "…" menus). The work menus' Add star, Remove star, Move to trash and Delete permanently, the iPhone's long-press Refine, the lineage's Refine menu, the iPhone lineage's "Shown work" Colophon, Start a new root and trash, and the iPhone library's "…" Import work pack and Marked for revision only also show the Web's icons. Inside a menu the system colours the icon. Items with no matching Web icon (Lineage, the revision mark, Share and others) are unchanged.
+
 - macOS and iPhone: the lineage's Vertical, Horizontal, Map, Colophon and Start a new root, a card's Details, and the library's Import work pack, Select all and Permanently delete put the Web's icon before the word, and the buttons that move the lineage or library selection to the trash show the Web's trash icon. Items inside the iPhone's menus are unchanged.
 
 - macOS and iPhone: the refinement windows' Make one option, Make four options, Make 8, Make candidates, Draw in the other catalogs and Draw with the chosen models show the Web's brush icon in place of the play symbol. The description tab's New, Choose picture, Change, New instructions, Instruction editor, Discard edits and Draw from instructions, and the composition record's Change the composition and laws and Another composition, also put the Web's icon before the word.

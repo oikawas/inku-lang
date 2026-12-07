@@ -1,5 +1,18 @@
 # inku Swift 実装仕様
 
+## 2026-12-07 アイコン 段 4b：推敲メニューと作品のメニュー
+
+Web の `WorkActionMenu.svelte`（`ACTION_ICON`、Build 1595）と、同じ働きの所で Web が付けるアイコンに揃えた。決め方：Web に同じ働きの所があり、そこに Web がアイコンを付けていれば付ける。Web が文字だけ・直書きの記号の所と、Swift にだけある項目は今のまま。
+
+- メニューの画像の口（`InkuMenuIcon`）：`Menu`・`contextMenu`・メニュー形の `Section` の項目は `Label` の icon を画像（`NSMenuItem.image`・`UIAction.image`）として描き、`Canvas` は描かない。そこで同じ形を 16 の格子で黒く描いた template の画像（macOS は `NSImage` の `isTemplate`、描く時の画面の倍率で描く。iOS は `UIImage` の `.alwaysTemplate`）にし、色は OS が項目の色（普通・選択中・無効）で付ける（SF Symbol と同じ）。要素の濃さは透明度として残り、固定色（ロゴの赤だけ）は消える。大きさはメニューの 16 で、文字の倍率には付いて行かない（メニューの文字も付いて行かない）。`Button(_:inkuIcon:role:action:)` と `InkuMenuIcon.label(_:_:)` で使う。確かめ（2026-12-07）：macOS は `contextMenu` が作る `NSMenuItem` に 16×16 の template の画像が入り、SF の項目（18×15、template）と同じ扱い。iOS は iPad Pro 11 の Simulator で `Menu` を開き、10 項目の形と無効の項目の薄さが描かれた。
+- 推敲メニュー 10：Mac・iPad の popover（`SavedWorkRefinementPopover`、自前の行）は `InkuIcon` を言葉の左に置く（間 6、行の文字の色で dim にしない。LLM の札は言葉から 12 のまま。Web の `button[role='menuitem']` の gap 6 と札の margin 6）。メニュー形（`SavedWorkRefinementActions`）は SF を外し同じ形の画像に。色カタログを変える `color-catalog`、配色を変える `label-color-scheme`、支持体を変える `menu-ground`、てざわりを変える `menu-tool`、配置を変える `btn-change-layout`、指示書エディタ `btn-ddl-editor`、記述を変える `tab-describe`、構図と法則を変える `btn-change-comp`、写生なし／ありで描き直す `sketch`、モデルを変える `drawing-model`。
+- 作品のメニュー（ライブラリの右クリックと「…」、iPhone の長押し、系譜のカード）：スターを付ける／外すは `btn-star`／`btn-star-filled`（今の状態。Web の星のボタンと同じ）、ごみ箱へ・完全に削除は `btn-delete-all`（完全に削除は今まで画像が無かった）、iPhone の推敲するは `btn-refine`。
+- 推敲するのメニューの見出し：系譜の「表示中の作品」（Web の `LineagePanel` の `WorkActionMenu` header）と系譜の作品の詳細に `btn-refine`（詳細は SF `slider.horizontal.3` を外した）。
+- iPhone：系譜の「表示中の作品」のメニューの奥書を読む `btn-okugaki`・新しい起点にする `btn-new-root`・ごみ箱 `btn-delete-all`、ライブラリの「…」の作品パックを取り込む `lib-import-pack` と推敲マークのみ `btn-refine`（Web の絞り込みと同じ）。Mac・iPad の同じボタンは段 4a の `InkuIconLabel` のまま。
+- 変えない物（SF のまま）：系譜を開く「系譜」（Web の同じ働きの「系譜を開く」は文字だけ）、この系譜をすべて選択（Web は文字だけ）、推敲の印（Web は直書きの ⚑）、iPhone の「共有」（Web の `btn-share` は共有対象の絞り込みで、別の働き）、戻す・複数選択に追加・作品 UUID をコピー・生成情報・作品プレビュー・制作で開く・書き出す・節点の移動など（Web に当たる形が無い）。iPhone の「…」の中の `Picker`（まとめ方・表示形式）は標準の部品なので今のまま。
+- 吹き出し・読み上げの名・`.help` の数（`TooltipLeftoverChecks`：SavedWorkActionState 5・LineageView 3・LibraryView 3）は今のまま。
+- 確かめ：InkuUITests、AppCheck の既定の組と `--tooltips-leftovers-only`。
+
 ## 2026-12-07 アイコン 段 4a：系譜とライブラリのボタン、ごみ箱
 
 Web の `LineagePanel.svelte`・`HistoryManager.svelte`・`WorkPackImport.svelte`（Build 1595。ごみ箱の `btn-delete-all` は Build 1594）に揃えた。アイコンは文字の前、間 5、文字の色（`InkuIconLabel`）。

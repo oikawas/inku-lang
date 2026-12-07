@@ -427,7 +427,7 @@ struct LibraryView: View {
                 Menu {
                     Section(countText) {
                         Button(display.localized("選択")) { phoneSelecting = true }
-                        Toggle(display.webCopy("historyForRevisionOnly", "推敲マークのみ"), isOn: $library.revisionOnly)
+                        Toggle(isOn: $library.revisionOnly) { InkuMenuIcon.label(display.webCopy("historyForRevisionOnly", "推敲マークのみ"), .btnRefine) }
                     }
                     Picker(display.localized("順序"), selection: $library.order) {
                         Text(display.localized("新しい順")).tag(LibraryOrder.newest)
@@ -450,7 +450,7 @@ struct LibraryView: View {
                         Text(display.webCopy("historyListTab", "リスト")).tag(LibraryLayout.list)
                     }
                     Button(display.label("ごみ箱 (\(library.trashTotal))", "Trash (\(library.trashTotal))")) { library.isTrash = true; phoneSelecting = false }
-                    Button(display.label("作品パックを取り込む", "Import work pack"), action: onImportWorkPack)
+                    Button(display.label("作品パックを取り込む", "Import work pack"), inkuIcon: .libImportPack, action: onImportWorkPack)
                     Button(display.localized("更新")) { Task { await library.refresh() } }
                 } label: { Image(systemName: "ellipsis.circle").font(.title3).frame(width: 44, height: 44) }
                     .accessibilityLabel(display.localized("ライブラリの操作"))
@@ -2054,7 +2054,7 @@ struct LibraryWorkMenu: View {
         Divider()
         Button(display.localized(library.selectedIDs.contains(work.id) ? "チェックを外す" : "複数選択に追加"), systemImage: "checkmark.square") { library.toggleSelection(work.id) }
             .disabled(library.mutating || model.isBrowsingLocked)
-        Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), systemImage: "star") { Task { await library.toggleStar(work) } }
+        Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), inkuIcon: work.starred ? .btnStarFilled : .btnStar) { Task { await library.toggleStar(work) } }
             .disabled(library.mutating || writingDisabled)
         Button(display.localized("推敲の印"), systemImage: library.annotation(for: work.id).forRevision ? "pencil.circle.fill" : "pencil.circle") { Task { await library.toggleRevision(work) } }
             .disabled(library.mutating || writingDisabled)
@@ -2064,10 +2064,10 @@ struct LibraryWorkMenu: View {
             // HistoryManager.svelte:1069-1070,1215-1226: the per-work buttons' titles, on the menu items that replace them.
             Button(display.localized("戻す"), systemImage: "arrow.uturn.backward") { Task { await library.restore(ids: [work.id]) } }.disabled(library.mutating || writingDisabled)
                 .help(display.tooltip("ごみ箱から元に戻します", serverKey: "historyRestoreTitle"))
-            Button(display.localized("完全に削除"), role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id])) }.disabled(library.mutating || writingDisabled)
+            Button(display.localized("完全に削除"), inkuIcon: .btnDeleteAll, role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id])) }.disabled(library.mutating || writingDisabled)
                 .help(display.tooltip("完全に削除します。元に戻せません", serverKey: "historyPermanentDeleteTitle"))
         } else {
-            Button(display.localized("ごみ箱へ"), systemImage: "trash") {
+            Button(display.localized("ごみ箱へ"), inkuIcon: .btnDeleteAll) {
                 actions.delete(LibraryDeletion(ids: [work.id], movesToTrash: true))
             }.disabled(library.mutating || writingDisabled)
                 .help(display.tooltip("この作品をごみ箱へ移します", serverKey: "historyTrashItemTitle"))
@@ -2334,10 +2334,10 @@ private struct PhoneWorkMenu: View {
                 .disabled(locked || state.writingDisabled)
             Button(display.label("共有", "Share"), systemImage: "square.and.arrow.up") { actions.share(work) }
                 .disabled(state.sharing)
-            Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), systemImage: "star") {
+            Button(display.localized(work.starred ? "スターを外す" : "スターを付ける"), inkuIcon: work.starred ? .btnStarFilled : .btnStar) {
                 Task { await library.toggleStar(work) }
             }.disabled(state.mutating)
-            Button(display.webCopy("historyPreviewRefine", "推敲する"), systemImage: "pencil") { actions.refine(work) }
+            Button(display.webCopy("historyPreviewRefine", "推敲する"), inkuIcon: .btnRefine) { actions.refine(work) }
                 .disabled(state.writingDisabled || locked)
             if work.lineageNodeID != nil {
                 Button(display.localized("系譜"), systemImage: "point.3.connected.trianglepath.dotted") { actions.openLineage(work) }
@@ -2361,10 +2361,10 @@ private struct PhoneWorkMenu: View {
         if work.trashed {
             Button(display.localized("戻す"), systemImage: "arrow.uturn.backward") { Task { await library.restore(ids: [work.id]) } }
                 .disabled(state.mutating || state.writingDisabled)
-            Button(display.localized("完全に削除"), role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id])) }
+            Button(display.localized("完全に削除"), inkuIcon: .btnDeleteAll, role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id])) }
                 .disabled(state.mutating || state.writingDisabled)
         } else {
-            Button(display.localized("ごみ箱へ"), role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id], movesToTrash: true)) }
+            Button(display.localized("ごみ箱へ"), inkuIcon: .btnDeleteAll, role: .destructive) { actions.delete(LibraryDeletion(ids: [work.id], movesToTrash: true)) }
                 .disabled(state.mutating || state.writingDisabled)
         }
     }

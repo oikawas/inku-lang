@@ -49,23 +49,23 @@ struct SavedWorkRefinementPopover: View {
                 .padding(.horizontal, 13).padding(.vertical, 8).background(Color.accentColor.opacity(0.14))
                 .overlay(alignment: .bottom) { Rectangle().fill(Color.accentColor).frame(height: 1) }
             group("workActionGroupLook", "色と質感") {
-                item("canvasVaryColor", "色カタログを変える", "color")
-                item("workActionColorArrangement", "配色を変える", "color-arrangement")
-                item("workActionGround", "支持体を変える", "ground")
-                item("workActionTool", "てざわりを変える", "tool")
+                item("canvasVaryColor", "色カタログを変える", "color", .colorCatalog)
+                item("workActionColorArrangement", "配色を変える", "color-arrangement", .labelColorScheme)
+                item("workActionGround", "支持体を変える", "ground", .menuGround)
+                item("workActionTool", "てざわりを変える", "tool", .menuTool)
             }
             Divider()
             group("workActionGroupForm", "形と指示書") {
-                item("canvasVaryComposition", "配置を変える", "layout", held: state?.canVaryLayout == false)
-                item("workActionInstructions", "指示書エディタ", "ddl", held: work.ddl?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false)
+                item("canvasVaryComposition", "配置を変える", "layout", .btnChangeLayout, held: state?.canVaryLayout == false)
+                item("workActionInstructions", "指示書エディタ", "ddl", .btnDdlEditor, held: work.ddl?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false)
             }
             if state?.showsDescriptionActions != false {
                 Divider()
                 group("workActionGroupDescription", "記述から描き直す") {
-                    item("workActionDescription", "記述を変える", "description", llm: true, held: state?.canReadDescription != true)
-                    item("workActionComposition", "構図と法則を変える", "composition-form", llm: true, held: state?.canReadDescription != true)
-                    item("workActionSketchGrain", "写生なし／ありで描き直す", "sketch", llm: true, held: state?.canReadDescription != true)
-                    item("workActionModels", "モデルを変える", "model", llm: true, held: state?.canReadDescription != true)
+                    item("workActionDescription", "記述を変える", "description", .tabDescribe, llm: true, held: state?.canReadDescription != true)
+                    item("workActionComposition", "構図と法則を変える", "composition-form", .btnChangeComp, llm: true, held: state?.canReadDescription != true)
+                    item("workActionSketchGrain", "写生なし／ありで描き直す", "sketch", .sketch, llm: true, held: state?.canReadDescription != true)
+                    item("workActionModels", "モデルを変える", "model", .drawingModel, llm: true, held: state?.canReadDescription != true)
                     if state?.canReadDescription != true { Text(reason).inkuFont(10).foregroundStyle(.tertiary).padding(.horizontal, 13).padding(.vertical, 4) }
                 }
             }
@@ -77,12 +77,17 @@ struct SavedWorkRefinementPopover: View {
             content()
         }.padding(.bottom, 4)
     }
-    private func item(_ key: String, _ fallback: String, _ action: String, llm: Bool = false, held: Bool = false) -> some View {
+    /// WorkActionMenu.svelte `ACTION_ICON`: the icon by the action, at the left in the row's own colour (not dim),
+    /// 6 from the word (`button[role='menuitem']` gap); the LLM mark stays 12 from the word (gap 6 + margin 6).
+    private func item(_ key: String, _ fallback: String, _ action: String, _ icon: InkuIconName, llm: Bool = false, held: Bool = false) -> some View {
         Button { onAction(work, action) } label: {
-            HStack(spacing: 12) {
-                Text(model.display.webCopy(key, fallback)).inkuFont(12).lineLimit(1)
-                Spacer(minLength: 0)
-                if llm { Text("LLM").inkuFont(9, weight: .semibold).foregroundStyle(.secondary).padding(.horizontal, 4).overlay(RoundedRectangle(cornerRadius: 3).stroke(InkuColor.border2)) }
+            HStack(spacing: 6) {
+                InkuIcon(name: icon)
+                HStack(spacing: 12) {
+                    Text(model.display.webCopy(key, fallback)).inkuFont(12).lineLimit(1)
+                    Spacer(minLength: 0)
+                    if llm { Text("LLM").inkuFont(9, weight: .semibold).foregroundStyle(.secondary).padding(.horizontal, 4).overlay(RoundedRectangle(cornerRadius: 3).stroke(InkuColor.border2)) }
+                }
             }.padding(.horizontal, 13).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }.buttonStyle(RefinementMenuRowStyle()).disabled(disabled || held).inkuTooltip(held ? reason : "")
     }
@@ -118,46 +123,47 @@ struct SavedWorkRefinementActions: View {
     /// editor call it only to fill a hole, so they do not.
     /// The mark is part of the item's title text: `.badge` drew nothing in the popover's sections (web-parts step 2
     /// screen check, 2026-11-09), and a menu keeps the title's text.
-    private func llm(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+    private func llm(_ title: String, icon: InkuIconName, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label {
                 Text(title) + Text("  LLM").font(.system(size: 9 * model.display.preferences.textScale, weight: .semibold))
                     .foregroundStyle(.secondary)
-            } icon: { Image(systemName: systemImage) }
+            } icon: { InkuMenuIcon.image(icon) }
         }
         .accessibilityLabel(title)
         .accessibilityHint(model.display.webCopy("workActionLlmMarkLabel", "LLMを呼びます"))
     }
 
     /// WorkActionMenu.svelte (2026-11-13, product a3a2ef002): three groups and ten items, lightest first, each under a
-    /// small heading; a menu draws a separator between sections. A work drawn straight from DDL shows no "redraw from
+    /// small heading; a menu draws a separator between sections. Each item carries the Web's `ACTION_ICON` as a
+    /// template image (`InkuMenuIcon`), which the menu paints like the SF Symbols it replaced. A work drawn straight from DDL shows no "redraw from
     /// the description" group. The AI refinement process and the juxtaposition are gone (author 2026-11-13).
     var body: some View {
         Group {
             Group {
                 Section(model.display.webCopy("workActionGroupLook", "色と質感")) {
-                    Button(model.display.webCopy("canvasVaryColor", "色カタログを変える"), systemImage: "paintpalette") { onAction(work, "color") }
-                    Button(model.display.webCopy("workActionColorArrangement", "配色を変える"), systemImage: "arrow.triangle.swap") { onAction(work, "color-arrangement") }
-                    Button(model.display.webCopy("workActionGround", "支持体を変える"), systemImage: "square.on.square") { onAction(work, "ground") }
-                    Button(model.display.webCopy("workActionTool", "てざわりを変える"), systemImage: "pencil.tip") { onAction(work, "tool") }
+                    Button(model.display.webCopy("canvasVaryColor", "色カタログを変える"), inkuIcon: .colorCatalog) { onAction(work, "color") }
+                    Button(model.display.webCopy("workActionColorArrangement", "配色を変える"), inkuIcon: .labelColorScheme) { onAction(work, "color-arrangement") }
+                    Button(model.display.webCopy("workActionGround", "支持体を変える"), inkuIcon: .menuGround) { onAction(work, "ground") }
+                    Button(model.display.webCopy("workActionTool", "てざわりを変える"), inkuIcon: .menuTool) { onAction(work, "tool") }
                 }
                 Section(model.display.webCopy("workActionGroupForm", "形と指示書")) {
                     // Layout keeps its own dialog after the reading and touch parameters are retired.
-                    Button(model.display.webCopy("canvasVaryComposition", "配置を変える"), systemImage: "square.grid.2x2") { onAction(work, "layout") }
+                    Button(model.display.webCopy("canvasVaryComposition", "配置を変える"), inkuIcon: .btnChangeLayout) { onAction(work, "layout") }
                         .disabled(state?.canVaryLayout == false).help(state?.canVaryLayout == false ? reason : "")
-                    Button(model.display.webCopy("workActionInstructions", "指示書エディタ"), systemImage: "doc.text") { onAction(work, "ddl") }
+                    Button(model.display.webCopy("workActionInstructions", "指示書エディタ"), inkuIcon: .btnDdlEditor) { onAction(work, "ddl") }
                         .disabled(work.ddl?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false)
                 }
                 if state?.showsDescriptionActions != false {
                     Section(model.display.webCopy("workActionGroupDescription", "記述から描き直す")) {
-                        llm(model.display.webCopy("workActionDescription", "記述を変える"), systemImage: "text.cursor") { onAction(work, "description") }
+                        llm(model.display.webCopy("workActionDescription", "記述を変える"), icon: .tabDescribe) { onAction(work, "description") }
                             .disabled(state?.canReadDescription != true).help(state?.canReadDescription == true ? model.display.tooltip("記述を変える") : reason)
                         // WorkActionMenu.svelte:145: next to the description edit, with no tooltip of its own.
-                        llm(model.display.webCopy("workActionComposition", "構図と法則を変える"), systemImage: "rectangle.3.group") { onAction(work, "composition-form") }
+                        llm(model.display.webCopy("workActionComposition", "構図と法則を変える"), icon: .btnChangeComp) { onAction(work, "composition-form") }
                             .disabled(state?.canReadDescription != true).help(state?.canReadDescription != true ? reason : "")
-                        llm(model.display.webCopy("workActionSketchGrain", "写生なし／ありで描き直す"), systemImage: "pencil.and.outline") { onAction(work, "sketch") }
+                        llm(model.display.webCopy("workActionSketchGrain", "写生なし／ありで描き直す"), icon: .sketch) { onAction(work, "sketch") }
                             .disabled(state?.canReadDescription != true).help(state?.canReadDescription == true ? model.display.tooltip("写生なし／ありで描き直す") : reason)
-                        llm(model.display.webCopy("workActionModels", "モデルを変える"), systemImage: "cpu") { onAction(work, "model") }
+                        llm(model.display.webCopy("workActionModels", "モデルを変える"), icon: .drawingModel) { onAction(work, "model") }
                             .disabled(state?.canReadDescription != true).help(state?.canReadDescription == true ? model.display.tooltip("モデルを変える") : reason)
                         if state?.canReadDescription != true { Text(reason) }
                     }

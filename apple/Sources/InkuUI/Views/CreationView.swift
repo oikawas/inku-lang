@@ -1471,29 +1471,39 @@ struct CreationView: View {
         case text(String)
     }
 
+    /// The size of the strip's values (`inkuFont`); the Web sets them in 11 (`.render-meta-item strong`).
+    private static let metaValueSize = 12.0
+
+    /// Web `StatusLineIcon.svelte`, measured against the values (2026-12-07): the Web's icon is 16 beside an 11
+    /// value, so here 16 × 12 / 11 beside the 12 value. The Web's shared lift of 0.09em makes up for its CSS line
+    /// box (line-height 1.5, the icon centred on the box), whose centre falls below the letters'; the stack here
+    /// centres the icon on the text's own frame, already on the letters (0.25 pt off at 4x), so that lift is not
+    /// copied. The clock's extra 0.06em (it looked low beside the flat-bottomed digits) is, against the value's size.
+    private func metaIcon(_ icon: InkuIconName, _ label: String) -> some View {
+        InkuIcon(name: icon, dim: true).scaled(Self.metaValueSize / 11).named(label, tooltip: display.tooltipValue(label))
+            .offset(y: icon == .created ? -0.06 * Self.metaValueSize * display.preferences.textScale : 0)
+    }
+
     private func metaField(_ label: MetaLabel, _ value: String, tooltip: String? = nil) -> some View {
         HStack(spacing: 5) {
             switch label {
             case let .icon(icon, label):
-                // StatusLineIcon.svelte: dim, lifted 0.09em of the value's size (the clock 0.15em) because the line's
-                // centre sits below the letters' centre; `offset` leaves the row's layout alone, like `translate`.
-                InkuIcon(name: icon, dim: true).named(label, tooltip: display.tooltipValue(label))
-                    .offset(y: -(icon == .created ? 0.15 : 0.09) * 12 * display.preferences.textScale)
+                metaIcon(icon, label)
             case let .text(label):
                 Text(label).inkuFont(11).foregroundStyle(.tertiary)
             }
-            Text(value).inkuFont(12).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+            Text(value).inkuFont(Self.metaValueSize).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
                 .inkuTooltip(display.tooltipValue(tooltip ?? value))
         }.frame(maxWidth: 280 * display.preferences.textScale, alignment: .leading)
     }
 
     private func modelMetaField(_ label: String, first: String, second: String) -> some View {
-        // The icon has no text baseline; at the top it stands beside the first line as the one-line items do.
-        HStack(alignment: .top, spacing: 5) {
-            InkuIcon(name: .drawingModel, dim: true).named(label, tooltip: display.tooltipValue(label))
-                .offset(y: -0.09 * 12 * display.preferences.textScale)
+        // The icon stands centred on the first line, as the one-line items' icons do.
+        HStack(alignment: .inkuFirstRowCenter, spacing: 5) {
+            metaIcon(.drawingModel, label)
             VStack(alignment: .leading, spacing: 1) {
                 metaField(.text(display.webCopy("drawOptionsStage1Short", "解釈")), first)
+                    .alignmentGuide(.inkuFirstRowCenter) { $0[VerticalAlignment.center] }
                 metaField(.text(display.webCopy("drawOptionsStage2Short", "描画")), second)
             }
         }.frame(maxWidth: 280 * display.preferences.textScale, alignment: .leading)
@@ -1785,4 +1795,12 @@ struct WrappingHStack: Layout {
         if !current.indices.isEmpty { rows.append(current) }
         return rows
     }
+}
+
+private extension VerticalAlignment {
+    /// The centre of a stack's first row, for an icon beside two lines (the status line's two-model item).
+    enum InkuFirstRowCenter: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[VerticalAlignment.center] }
+    }
+    static let inkuFirstRowCenter = VerticalAlignment(InkuFirstRowCenter.self)
 }

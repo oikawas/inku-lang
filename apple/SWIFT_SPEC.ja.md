@@ -1,5 +1,16 @@
 # inku Swift 実装仕様
 
+## 2026-12-07 アイコンの土台：Web の 105 形を全て読む（Web Build 1595、画面は変わらない）
+
+Web のアイコンを Swift に揃える仕事の段 0。正本は Web の `web/src/lib/icons/inkuIconShapes.ts`（16×16 の `INKU_ICON_SHAPES` 88 形と、22×22 の `INKU_HEADING_ICON_SHAPES` 17 形）と `InkuIcon.svelte`・`StatusLineIcon.svelte`。この段では今の 5 か所（ライブラリの切り替え）のほかにアイコンを置かない。
+
+- 表：`Views/InkuIconShapes.swift` は `apple/scripts/sync-inku-icons.py` が Web の ts から作る（手で書き換えない）。名の enum `InkuIconName`（88）と `InkuHeadingIconName`（17）の case と、各名の `source`（Web の文字列を一字も変えない raw string）を Web の並びで書く。2 つの表に同じ名が 16 組ある（`btn-change`・`tab-image`・`drawing-model`・`set-*`）が、22 の形は描き直された別の形なので、別の型で引く。`rail-logo-inku` は 22 にだけある。Web の表が変わったら道具を回す。`--check` は書かずに差の有無だけを返す（差があれば終了コード 1）。
+- 読み手 `InkuIconGlyph`：文字列を、要素ごとに 1 つのレイヤー（path・塗り・線・線の太さ・点線・濃さ）に起こす。読めるのは rect（x・y・width・height・rx）、circle（cx・cy・r）、ellipse（cx・cy・rx・ry）、path の d（M・L・H・V・C・S・A・Z、絶対と相対、暗黙の繰り返し、`1.1.6` のような数の続き）と、要素ごとの `fill`・`stroke`（`currentColor`・`none`・`#rrggbb`）、`opacity`、`stroke-width`、`stroke-dasharray`。S の 1 つ目の制御点は直前の C・S の 2 つ目を今の点で折り返した点（直前が曲線でなければ今の点）。ほかの部品・属性・命令（`line`、Q・T、rect の ry、名前の色 など）は失敗にする（黙って捨てない）。rect・circle・ellipse は一般の path に写してから持つ（`Path(roundedRect:)` のままだと SwiftUI が専用の描き方で線を引き、1 倍で Chrome より線が重くなった）。
+- 描き方 `InkuIcon`：`Canvas` 1 つでレイヤーを順に描く（SVG と同じく要素ごとに塗り、次に線。塗りと線を両方持ち濃さもある要素だけは 1 つの層にまとめて濃さを掛ける。今の 105 形には無い）。大きさは 16 × 文字の倍率（`inkuTextScale`）、22 の形（`InkuIcon(heading:)`、Web の `heading`）は 22 × 同じ倍率。線の既定は 16 が 1.4、22 が 2（Web の各 svg の値）で、倍率と同じ比で太る。端と継ぎ目は round、点線は奇数の並びを 2 回繋ぐ（SVG と同じ）。`currentColor` は `Canvas` の `.foreground` で、置かれた所の前景の色（`.secondary`・`.tertiary`・accent・無効のボタン）を `Shape` の重ねと同じに継ぐ（2026-12-07 に明暗で画素を比べて一致。差は 1/255 以下）。`InkuIcon` の側で `.foregroundStyle` を付け直さない（付けると primary に固まる）。固定色（ロゴの `#c44536`）はそのまま。
+- 薄い色：`InkuIcon(name:dim: true)` は Web の `.dim`（`color-mix(in srgb, var(--fg2) 50%, var(--fg3))`）。Swift の fg2・fg3 に当たる secondary と tertiary の文字の色の半々を、見た目（明暗）ごとに作る `InkuColor.iconDim`。macOS は明るい時に黒の 0.378（白地で #9f9f9f、2.66:1）、暗い時に白の 0.398（#1e1e1e の地で #787878、3.75:1）。iOS は (60, 60, 67) と (235, 235, 245) の 0.45。Web の dim は明るいテーマで 4.49:1 あり、明るい時の Swift の半々は Web が理由に書く 3:1 に届かない。どこで使うかは後の段で決める。
+- 名を付ける口：`InkuIcon(...).named(label, tooltip:)` は、言葉の代わりに立つアイコン（Web の `StatusLineIcon`：`role="img"`・`aria-label`・`title`）のためのもの。読み上げは `label` を画像として読み、吹き出しは `tooltip`（呼び出しが `DisplaySettings.tooltip` で作る。空なら出さない）。付けない時は今までどおり `accessibilityHidden(true)`。
+- 確かめ：`InkuIconShapesTests`（105 形の名・並び・文字列が Web の ts と一致、全て読めてレイヤーが空でない、同じ名が 2 つの型で別の形、5 形の外形の枠、要素の塗り・固定色・点線・濃さ・太さがレイヤーに届く、弧の向き、S の折り返し、知らない物の拒否）。一度だけの確かめとして、105 形を並べた画を Swift と headless Chrome で描いて区画ごとに比べ（線の量の比 0.983〜1.050）、今の 5 形は作り替えの前後で 1・2・4 倍・明暗の画を比べた（rect と circle だけの形は差 0〜1/255。線と円が触れる `btn-lineage-vertical` などは重なりの数画素だけ濃くなり、Chrome に近づいた）。
+
 ## 2026-12-07 系譜の全体図を右上の × と Esc で閉じる（Web Build 1592）
 
 系譜の全体図の閉じ方を Web の Build 1592（product `09b3ea29c`、`LineagePanel.svelte`）に揃えた。macOS・iPad・iPhone で同じ。
@@ -26,10 +37,10 @@ Web と同じく、色カタログの自動選択に失敗し既定にした作�
 
 Mac・iPad のライブラリを Web の Build 1584（product `0ad559b5c`、アイコンは `inkuIconShapes.ts`・`InkuIcon.svelte`、モデル名は `847fdc31f`）に揃えた。iPhone の view（切り替えはヘッダーのメニューの Picker、行 `PhoneLibraryRow` のモデル名はプロバイダー付き）は変えない。
 
-- アイコン（Web の `<InkuIcon>`）：「表示形式」「まとめ方」のボタンの文字の前にアイコンを置く（サムネイル `lib-thumbs`、リスト `lib-list`、時系列 `lib-chronological`、系譜ごと `btn-lineage-vertical`、記述ごと `tab-describe`）。「並べ方」には付けない。形は Web の `INKU_ICON_SHAPES` の SVG の部品の文字列を一字も変えずに写した表（`InkuIconShapes`、`Views/InkuIcon.swift`）で、手で描き直さない。読み手 `InkuIconGlyph` が文字列を読んで 16 の枠の線と塗りに起こす。読めるのは rect（x・y・width・height・rx）、circle（cx・cy・r）、path の d（M・L・H・V・A・Z、絶対と相対）と、要素ごとの `fill`・`stroke` の `currentColor`・`none` だけで、ほかの部品・属性・命令は失敗にする（黙って捨てない）。既定は線（1.4、端と継ぎ目は round、塗りなし）。`InkuIcon` は 16 × 文字の倍率（`inkuTextScale`。Web の `calc(16px * var(--ui-text-scale))`）の大きさに拡げ、線の太さも同じ比で拡げる。色は文字と同じ前景の色。読み上げには出さない（`.accessibilityHidden(true)`）。
+- アイコン（Web の `<InkuIcon>`）：「表示形式」「まとめ方」のボタンの文字の前にアイコンを置く（サムネイル `lib-thumbs`、リスト `lib-list`、時系列 `lib-chronological`、系譜ごと `btn-lineage-vertical`、記述ごと `tab-describe`）。「並べ方」には付けない。形は Web の `INKU_ICON_SHAPES` の SVG の部品の文字列を一字も変えずに写した表で、手で描き直さない。表と読み手・描き方は 2026-12-07 の段 0 で 105 形の全てを読む作りにした（上の「アイコンの土台」の節。表は `Views/InkuIconShapes.swift`、道具で作る）。既定は線（1.4、端と継ぎ目は round、塗りなし）。`InkuIcon` は 16 × 文字の倍率（`inkuTextScale`。Web の `calc(16px * var(--ui-text-scale))`）の大きさに拡げ、線の太さも同じ比で拡げる。色は文字と同じ前景の色。読み上げには出さない（`.accessibilityHidden(true)`）。
 - ボタン：`InkuSegmentButton` に既定 nil の `icon` を足した。ある時は「アイコン・間 5・文字」（Web の `gap: 5px`）で、選んだ時に semibold になるのは文字だけ。無い時は前と同じ文字だけの view で、「描き方」（`DrawConditionsView.routeButton`）は渡さないので見た目は変わらない。`LibrarySegments` の options は `(value, icon, title, tooltip)` にした。吹き出しの表の行（`serverKey:` と `tooltip(` が同じ行）はそのまま。
 - モデル名（Web の `modelLines(it, modelShortName)`）：`ModelNaming.cardLines` に、いつも見える `compact` の作り方を選ぶ `compactName`（`.shortModel` が既定でプロバイダー付き、`.modelShortName` は core の `resolve` の model id）を足した。Mac・iPad のサムネイルのカード（`LibraryView.gridCard` → `LibraryModelLineMemo.lines` → `LibraryModelLinesView`）だけが `.modelShortName` を渡し、「Gemini API / gemini-2.5-flash-lite」を「gemini-2.5-flash-lite」、「SIWC / gpt-5.1」を「gpt-5.1」と出す。ベンダー接頭辞は API の id の一部なので残る（`google/gemma-4-31b-it`）。行の吹き出しの全文（`full`）はプロバイダー付きのまま。「指示書のモデル:」「描画:」の札と、2 つのモデルが同じかの判定（記録された参照の比べ）は変えない。メモは iPhone の行と同じなので、キーに作り方を入れた。リスト（`Table`）・プレビュー・系譜・iPhone の行は今のまま。
-- 確かめ：`InkuIconShapesTests`（InkuUITests。5 つの文字列が `web/src/lib/icons/inkuIconShapes.ts` の同じ名前の値と一致すること、5 つとも読めて外形の枠が合うこと、弧の向き、知らない部品・属性・命令で失敗すること）。`InkuAppCheck --library-release-only` にカード用の compact がプロバイダー無しで、全文はプロバイダー付きのままの照合を足した（既定の照合は残した）。
+- 確かめ：`InkuIconShapesTests`（InkuUITests。今は 105 形の全てを照らす。上の「アイコンの土台」の節）。`InkuAppCheck --library-release-only` にカード用の compact がプロバイダー無しで、全文はプロバイダー付きのままの照合を足した（既定の照合は残した）。
 
 ## 2026-12-06 工程の語・DB v18（相の筆 P9b）
 

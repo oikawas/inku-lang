@@ -203,6 +203,33 @@ enum InkuColor {
     static let border = Color.primary.opacity(0.12)
     static let border2 = Color.primary.opacity(0.2)
     static let floating = panel.opacity(0.92)
+
+    /// Web `InkuIcon` `.dim` and `StatusLineIcon`: `color-mix(in srgb, var(--fg2) 50%, var(--fg3))`, halfway between
+    /// the secondary and the tertiary label colours (Swift's fg2 and fg3), worked out again for each appearance.
+    /// macOS: black at 0.378 (light), white at 0.398 (dark). iOS: (60, 60, 67) and (235, 235, 245) at 0.45.
+    #if os(macOS)
+    static let iconDim = Color(nsColor: NSColor(name: nil) { appearance in
+        var mixed = NSColor.secondaryLabelColor
+        appearance.performAsCurrentDrawingAppearance {
+            mixed = halfway(NSColor.secondaryLabelColor, NSColor.tertiaryLabelColor)
+        }
+        return mixed
+    })
+
+    private static func halfway(_ a: NSColor, _ b: NSColor) -> NSColor {
+        guard let a = a.usingColorSpace(.sRGB), let b = b.usingColorSpace(.sRGB) else { return a }
+        return NSColor(srgbRed: (a.redComponent + b.redComponent) / 2, green: (a.greenComponent + b.greenComponent) / 2,
+                       blue: (a.blueComponent + b.blueComponent) / 2, alpha: (a.alphaComponent + b.alphaComponent) / 2)
+    }
+    #else
+    static let iconDim = Color(uiColor: UIColor { traits in
+        let a = UIColor.secondaryLabel.resolvedColor(with: traits), b = UIColor.tertiaryLabel.resolvedColor(with: traits)
+        var (ar, ag, ab, aa): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+        var (br, bg, bb, ba): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+        guard a.getRed(&ar, green: &ag, blue: &ab, alpha: &aa), b.getRed(&br, green: &bg, blue: &bb, alpha: &ba) else { return a }
+        return UIColor(red: (ar + br) / 2, green: (ag + bg) / 2, blue: (ab + bb) / 2, alpha: (aa + ba) / 2)
+    })
+    #endif
 }
 
 /// A weak reference keeps full-screen ownership tied to the same window as before.

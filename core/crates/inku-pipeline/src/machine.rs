@@ -1851,6 +1851,37 @@ fn message_names(payload: &serde_json::Value, field: &str) -> bool {
         .is_some_and(|message| message.get(field).is_some())
 }
 
+/// Keep the model's proposal for each hole beside its check result, as data
+/// only (2026-12-07). On a second request the first proposal and reason that
+/// were refused stay too, read from the request's `completion_feedback`, whose
+/// entry `h{n}` is the n-th result. A hole without a proposal gets no field.
+/// The core keeps the full text; each host bounds what it persists.
+fn record_hole_proposals(
+    results: &mut [serde_json::Value],
+    proposals: &[Option<String>],
+    previous: Option<&serde_json::Value>,
+) {
+    for (index, result) in results.iter_mut().enumerate() {
+        if let Some(Some(proposal)) = proposals.get(index) {
+            result["replacement"] = json!(proposal);
+        }
+        let id = format!("h{}", index + 1);
+        let Some(earlier) = previous
+            .and_then(serde_json::Value::as_array)
+            .and_then(|feedback| feedback.iter().find(|entry| entry["id"] == id.as_str()))
+            .filter(|entry| entry["status"] != "validated")
+        else {
+            continue;
+        };
+        if let Some(replacement) = earlier["replacement"].as_str() {
+            result["earlier_replacement"] = json!(replacement);
+        }
+        if let Some(reason) = earlier["reason"].as_str() {
+            result["earlier_reason"] = json!(reason);
+        }
+    }
+}
+
 impl PipelineSnapshot {
     /// The provider attempt in flight, or `None` while no provider effect runs.
     ///
@@ -3891,6 +3922,7 @@ impl PipelineSnapshot {
             return Err(ProtocolError::SchemaViolation);
         };
         if parsed.is_err() {
+            record_hole_proposals(&mut results, &proposals, previous.as_ref());
             let report = json!({"results":results,"base_source_digest":lock.visible_source_digest,"base_compiler_lock_digest":lock.full_digest});
             self.hole_completion_check = Some(report.clone());
             self.event(events, "hole_completion_checked", report)?;
@@ -4047,6 +4079,7 @@ impl PipelineSnapshot {
                 }
             }
         }
+        record_hole_proposals(&mut results, &proposals, previous.as_ref());
         let report = json!({"results":results,"base_source_digest":lock.visible_source_digest,"base_compiler_lock_digest":lock.full_digest});
         self.hole_completion_check = Some(report.clone());
         self.event(events, "hole_completion_checked", report)?;

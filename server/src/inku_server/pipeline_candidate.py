@@ -116,7 +116,14 @@ def _safe_hole_id(value: object) -> str | None:
     return value if all(character in "0123456789abcdef" for character in suffix) else None
 
 
+_HOLE_TEXT_LIMIT = 8192
+
+
 def _safe_hole_completion_check(value: object) -> dict | None:
+    """Keep each hole's safe reason codes, the author's source and the model's
+    proposals (bounded text, kept as data for the work's owner and never sent
+    again). Every other field, such as a raw provider response, is dropped; the
+    whole exchange stays only in developer-mode provider observations."""
     if not isinstance(value, dict) or not isinstance(value.get("results"), list):
         return None
     results = []
@@ -129,15 +136,19 @@ def _safe_hole_completion_check(value: object) -> dict | None:
         if hole_id is None or status not in _HOLE_COMPLETION_STATUSES:
             continue
         shown = {"hole_id": hole_id, "status": status, "reason": reason}
-        source = row.get("source")
-        if isinstance(source, str):
-            shown["source"] = source[:8192]
+        for field in ("source", "replacement", "earlier_replacement"):
+            text = row.get(field)
+            if isinstance(text, str):
+                shown[field] = text[:_HOLE_TEXT_LIMIT]
+        earlier_reason = _safe_compiler_failure_detail(row.get("earlier_reason"))
+        if earlier_reason is not None:
+            shown["earlier_reason"] = earlier_reason
         results.append(shown)
     return {"results": results} if results else None
 
 
 def _hole_completion_checks(result: dict) -> list[dict]:
-    """Project the core's safe per-hole event without retaining provider text."""
+    """Project the core's per-hole event: reason codes, source and proposals."""
     projected = []
     for event in result.get("events") or []:
         if not isinstance(event, dict) or event.get("tag") != "hole_completion_checked":
@@ -723,7 +734,11 @@ class CandidateExecution:
                     {
                         "execution_id": next_snapshot["execution_id"],
                         "variation_id": next_snapshot["variation_id"],
-                        **check,
+                        # The model's proposals are for the owner's API, not the server log.
+                        "results": [
+                            {key: value for key, value in row.items() if key not in {"replacement", "earlier_replacement"}}
+                            for row in check["results"]
+                        ],
                     },
                     sort_keys=True,
                     separators=(",", ":"),

@@ -107,7 +107,7 @@ def test_core_compiler_failure_detail_is_allowlisted():
     assert "detail" not in _pipeline_failures(state, envelope, result)[0][1]
 
 
-def test_hole_completion_event_projects_only_safe_per_hole_diagnostics():
+def test_hole_completion_event_projects_safe_codes_and_bounded_proposals():
     first_hole = "hole:" + "a" * 64
     second_hole = "hole:" + "b" * 64
     third_hole = "hole:" + "c" * 64
@@ -118,8 +118,11 @@ def test_hole_completion_event_projects_only_safe_per_hole_diagnostics():
                 "tag": "hole_completion_checked",
                 "payload": {
                     "results": [
-                        {"hole_id": first_hole, "status": "rejected", "reason": "owner_changed", "source": author_source, "proposal": "model text must not be retained"},
-                        {"hole_id": second_hole, "status": "unresolved", "reason": "ambiguous", "source": "空" * 8193},
+                        {"hole_id": first_hole, "status": "rejected", "reason": "owner_changed", "source": author_source,
+                         "replacement": "案" * 8193, "earlier_replacement": "最初の案。", "earlier_reason": "target_unresolved",
+                         "proposal": "unknown fields are not retained"},
+                        {"hole_id": second_hole, "status": "unresolved", "reason": "ambiguous", "source": "空" * 8193,
+                         "replacement": {"model": "not text"}, "earlier_reason": "Not A Code!"},
                         {"hole_id": third_hole, "status": "unresolved", "reason": "unsupported", "source": {"model": "not author text"}},
                         {"hole_id": "hole:not-hex", "status": "rejected", "reason": "owner_changed"},
                     ],
@@ -132,7 +135,8 @@ def test_hole_completion_event_projects_only_safe_per_hole_diagnostics():
 
     expected = {
         "results": [
-            {"hole_id": first_hole, "status": "rejected", "reason": "owner_changed", "source": author_source},
+            {"hole_id": first_hole, "status": "rejected", "reason": "owner_changed", "source": author_source,
+             "replacement": "案" * 8192, "earlier_replacement": "最初の案。", "earlier_reason": "target_unresolved"},
             {"hole_id": second_hole, "status": "unresolved", "reason": "ambiguous", "source": "空" * 8192},
             {"hole_id": third_hole, "status": "unresolved", "reason": "unsupported"},
         ]

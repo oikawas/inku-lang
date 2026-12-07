@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Web: in Model settings (administrator), a free model's approximate cost box reads "Free" only where the core's list gives the 0, that is for a use the model has (LLM, or Vision for a model that reads images). A box without a value reads "N/A" even on a free model, so NVIDIA's `laguna-xs-2.1`, which cannot read images, shows N/A for Vision instead of Free (the author, 2026-12-08).
-
 - macOS and iPhone: a model without an approximate cost shows "N/A" instead of "—" (step 3; the Server, Web and shared core in step 1, v2.15.522). A model of a free provider (NVIDIA NIM) or one on the user's machine (Ollama, MLX) shows the 0 the core's list gives as "$0". That 0 is no measurement, so the label stays Unmeasured when the app works the labels out again, and saving the model list does not store it (the model row keeps the list's `cost_free` mark, and the 0 is left out of the record sent for labels and for saving).
 
 - Android: model details show the approximate cost as the Server and Web do (step 2; the Server, Web and shared core in v2.15.522). A model without a cost no longer loses the row: it reads "N/A", and both the LLM and the Vision rows appear for every model, as in Web's model administration `Model details`. The figures come from the row the core's `provider_catalog` gives for that provider and model, so a model of a free provider (NVIDIA NIM) or a provider on the user's machine shows the 0 the core gives with its `cost_free` mark as "Free". Any other cost is the money a person pays, shown down to cents and rounded half-up to two decimals, such as `$0.01` or `$1.12` (under half a cent reads `$0.00`; the author, 2026-12-08). The device never decides by the provider itself, and the 0 is only shown, never saved. The Measured and Unmeasured labels do not change.
@@ -1037,6 +1035,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.524 (2026-12-08 / Build 1600)
+
+- Web: in Model settings (administrator), a free model's approximate cost box reads "Free" only where the core's list gives the 0, that is for a use the model has (LLM, or Vision for a model that reads images). A box without a value reads "N/A" even on a free model, so NVIDIA's `laguna-xs-2.1`, which cannot read images, shows N/A for Vision instead of Free (the author, 2026-12-08).
 
 ## v2.15.523 (2026-12-08 / Build 1599)
 

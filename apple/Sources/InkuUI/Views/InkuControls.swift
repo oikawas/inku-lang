@@ -230,6 +230,21 @@ struct InkuPaintButtonStyle: ButtonStyle {
     }
 }
 
+/// Web `PaintButton.svelte`: the `btn-paint` icon 8pt before the word, lifted 0.05em of the button's 14px because
+/// the letters' centre sits above the line's middle; `offset` leaves the row's layout alone, like Web `top`. The icon
+/// takes the button's word colour (white, or the paler white when disabled) and is hidden from VoiceOver.
+struct InkuPaintLabel: View {
+    let title: String
+    @Environment(\.inkuTextScale) private var scale
+
+    var body: some View {
+        HStack(spacing: 8) {
+            InkuIcon(name: .btnPaint).offset(y: -0.05 * 14 * scale)
+            Text(title)
+        }
+    }
+}
+
 /// Web `has-icon` and the inline labels (`.condition-inline-label`, `.draw-label`, `.comp-grid dt`): the icon 5pt
 /// before its word in the word's colour, or `dim` (Web `.dim`). Without an icon it is the word alone, so a shared row
 /// keeps its look where the Web has no icon. The word stays the name; the icon is hidden from VoiceOver.

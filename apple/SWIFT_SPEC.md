@@ -1,5 +1,15 @@
 # inku Swift Implementation Specification
 
+## 2026-12-07 Icons stage 3b-1: paint buttons (the Web's `PaintButton`)
+
+Put the Web's `PaintButton.svelte` `btn-paint` (Build 1595) on the Swift buttons that do the same work. The rest of stage 3b (the six paint buttons of the refinement windows and the description tab's other buttons) is stage 3b-2.
+
+- Part: `InkuPaintLabel` (`InkuControls.swift`) puts `btn-paint` before the word, 8 apart (the Web's `.paint-btn` gap), lifted 0.05em of the button's 14 (the Web's `top: -0.05em`; an `offset`, so the row does not move). It takes the button's word colour (white, paler when disabled) and is hidden from VoiceOver (the word stays the name).
+- Where: the description's Paint (`submitBtn`) and, for a work whose DDL was edited, "Start a new work from this description" (the "▶" character is gone), the image's Paint and the image folder's Continue painting (`CreationView`); the batch's Paint batch (`BatchPanelView`, SF `play.fill` removed); the demo's Start demo (`AutomationView`, SF `play.fill` removed, the button's ground unchanged); and the iPhone's draw sheet Paint (`PhoneDrawSheet`; the Web has no such sheet, but it is our own view doing the description's Paint, so it takes the icon, a default chosen while the author was away).
+- Unchanged: the image folder's Start over (a ghost button without an icon on the Web too), Stop (`stop.fill`), and Paint in the work edit window (`WorkEditView`) and the DDL editor (`DdlAuthoringEditorSheet`), which are words alone in the Web's dialogs. The Web image folder's "Paint (n)", "Start over" (all done) and "Paint (0)" have no Swift counterpart.
+- The buttons' ground, size, tooltips and key bindings are unchanged. The tooltip table does not move.
+- Checks: InkuUITests, AppCheck's default set and `--tooltips-leftovers-only`.
+
 ## 2026-12-07 Icons stage 3a: input panel tabs and labels
 
 Brought in line with the tabs and labels of the Web's `InputPanel.svelte`, `DrawConditions.svelte`, `CanvasAspectPlugin.svelte`, `DdlViewer.svelte`, `routes/+page.svelte` and `CompositionSection.svelte` (Build 1595). A view shared by the Mac, iPad and iPhone changes alike (the input panel is the same view of our own on the iPhone).

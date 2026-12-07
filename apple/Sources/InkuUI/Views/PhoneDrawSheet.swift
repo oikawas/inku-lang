@@ -20,7 +20,7 @@ import InkuHost
             .padding()
             .safeAreaInset(edge: .bottom) {
                 Button(action: onDraw) {
-                    Text(model.display.label("描画する", "Draw")).frame(maxWidth: .infinity).padding(12)
+                    InkuPaintLabel(title: model.display.label("描画する", "Draw")).frame(maxWidth: .infinity).padding(12)
                         .contentShape(Rectangle())
                 }
                     .buttonStyle(.borderedProminent)

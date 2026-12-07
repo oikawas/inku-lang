@@ -1,5 +1,15 @@
 # inku Swift 実装仕様
 
+## 2026-12-07 アイコン 段 3b-1：「描画する」（Web の `PaintButton`）
+
+Web の `PaintButton.svelte`（Build 1595）の `btn-paint` を、Swift で同じ働きの「描画する」系のボタンに置いた。段 3b の残り（推敲の窓の「描画する」6 か所とほかの記述タブのボタン）は段 3b-2。
+
+- 部品：`InkuPaintLabel`（`InkuControls.swift`）。`btn-paint` を文字の前に置き、間 8（Web の `.paint-btn` の gap）。アイコンはボタンの文字（14）の 0.05em 上げる（Web の `top: -0.05em`。`offset` なので並びは動かない）。色はボタンの文字の色を継ぎ（白、無効の時は薄い白）、読み上げには出さない（名はボタンの文字のまま）。
+- 置いた所：記述の「描画する」（`submitBtn`）と、DDL を編集した作品の「この記述から新しい作品を作る」（文字の「▶」を外した）、画像の「描画する」、画像フォルダの「続きから描く」（`CreationView`）、バッチの「バッチを描く」（`BatchPanelView`。SF `play.fill` を外した）、デモの「デモを開始」（`AutomationView`。SF `play.fill` を外し、ボタンの地は今のまま）、iPhone の描く窓の「描画する」（`PhoneDrawSheet`。Web に当たる窓は無いが、記述の「描画する」と同じ働きの自前の view なので付けた。作者の留守の間に既定で決めた事）。
+- 変えない物：画像フォルダの「最初から描く」（Web も ghost でアイコン無し）、停止（`stop.fill`）、作品編集の窓（`WorkEditView`）と指示書エディタ（`DdlAuthoringEditorSheet`）の「描画する」（Web の窓は文字だけ）。Web の画像フォルダの「描く（n 枚）」「最初から描く」（全部済み）「描く（0 枚）」の 3 つは Swift に当たる物が無い。
+- ボタンの地・大きさ・吹き出し・キーの割り当ては今のまま。吹き出しの表は動かない。
+- 確かめ：InkuUITests、AppCheck の既定の組と `--tooltips-leftovers-only`。
+
 ## 2026-12-07 アイコン 段 3a：入力パネルのタブとラベル
 
 Web の `InputPanel.svelte`・`DrawConditions.svelte`・`CanvasAspectPlugin.svelte`・`DdlViewer.svelte`・`routes/+page.svelte`・`CompositionSection.svelte`（Build 1595）のタブとラベルに揃えた。Mac・iPad・iPhone で同じ view は同じに変わる（入力パネルは iPhone も同じ自前の view）。

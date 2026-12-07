@@ -945,7 +945,7 @@ struct CreationView: View {
                                   journalActive: imageBatch.drawing) { EmptyView() }
                 } else {
                     HStack {
-                        Button(display.localized("続きから描く")) { startImageBatch(restart: false) }
+                        Button { startImageBatch(restart: false) } label: { InkuPaintLabel(title: display.localized("続きから描く")) }
                             .buttonStyle(InkuPaintButtonStyle())
                         Button(display.localized("最初から描く")) { startImageBatch(restart: true) }
                             .buttonStyle(InkuGhostButtonStyle())
@@ -1020,11 +1020,11 @@ struct CreationView: View {
                 runStatus(label: label, onStop: { Task { await model.cancel() } }, stopping: false)
                     .id(Self.imageRunStatusID)
             } else {
-                Button(display.webCopy("generateButton", "描画する")) {
+                Button {
                     InkuEditorComposition.commitAll()
                     if model.imageWarningAcknowledged { Task { await model.generate() } }
                     else { showImageNotice = true }
-                }.buttonStyle(InkuPaintButtonStyle()).disabled(!model.canGenerate || controlsDisabled)
+                } label: { InkuPaintLabel(title: display.webCopy("generateButton", "描画する")) }.buttonStyle(InkuPaintButtonStyle()).disabled(!model.canGenerate || controlsDisabled)
             }
     }
 
@@ -1207,10 +1207,7 @@ struct CreationView: View {
             } else if descriptionLocked {
                 // InputPanel.svelte:326-334: a held work is drawn from its description only as a new work, named as such.
                 Button { InkuEditorComposition.commitAll(); batchWorkspace.showHistory(); Task { await model.forkDescription() } } label: {
-                    HStack(spacing: 8) {
-                        Text("▶").inkuFont(12).accessibilityHidden(true)
-                        Text(display.webCopy("pipelineForkDescription", "この記述から新しい作品を作る"))
-                    }
+                    InkuPaintLabel(title: display.webCopy("pipelineForkDescription", "この記述から新しい作品を作る"))
                 }
                 .buttonStyle(InkuPaintButtonStyle())
                 .keyboardShortcut(.return, modifiers: .command)
@@ -1218,7 +1215,7 @@ struct CreationView: View {
                 .inkuTooltip(display.tooltip("この記述をそのまま使って、新しい作品として描き直します。", serverKey: "tooltipForkDescription"))
             } else {
                 Button { InkuEditorComposition.commitAll(); batchWorkspace.showHistory(); Task { await model.generateDescription() } } label: {
-                    Text(display.webCopy("submitBtn", "生成"))
+                    InkuPaintLabel(title: display.webCopy("submitBtn", "生成"))
                 }
                 .buttonStyle(InkuPaintButtonStyle())
                 .keyboardShortcut(.return, modifiers: .command)

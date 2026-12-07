@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- macOS and iPhone: paint buttons show the Web's brush icon: Paint for a description and an image, "Start a new work from this description" (in place of "▶"), the image folder's Continue painting, Paint batch and Start demo (in place of the play symbol), and Paint on the iPhone's draw sheet. Paint in the work edit window and the DDL editor stays a word alone, as on the Web.
+
 - macOS and iPhone: the input panel's tabs and labels show the Web's icons. The Describe, Image and Batch tabs, the Description heading, the conditions Model, Color catalog and Canvas, the drawing labels Drawing, Steps and Flow and the route switch's In words and With a plan, the instructions heading, and the composition record's Form, Main law, Laws, Colors, Reason and Things have an icon before the word. As on the Web, label icons are a little paler, and so is the icon of a tab that is not selected.
 
 - macOS and iPhone: stars and filters show the Web's icons. The history strip's "History" has an icon before it, and the filters on the strip and in the library put a star (filled while on) and the revision icon before their words instead of "✓". The ★ on history strip thumbnails, lineage cards and library cards and rows, and the star marks in the library's date line and on iPhone tiles, take the Web's star shape (colours unchanged).

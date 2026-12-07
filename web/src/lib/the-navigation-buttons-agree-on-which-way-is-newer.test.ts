@@ -102,8 +102,9 @@ const strip = (over: Partial<HistoryNavState> = {}): HistoryNavState =>
 // ── T-1 ─────────────────────────────────────────────────────────────────────
 test('T-1  the six direction keys are named and worded for newer and older, and the old names are gone', () => {
 	const expected: Record<string, [string, string]> = {
-		historyNewer: ['← 新しい', '← newer'],
-		historyOlder: ['古い →', 'older →'],
+		// the arrows are icons beside the words (2026-12-07-extra-v4)
+		historyNewer: ['新しい', 'newer'],
+		historyOlder: ['古い', 'older'],
 		tooltipCanvasNavNewer: ['新しい作品へ', 'To the newer work'],
 		tooltipCanvasNavOlder: ['古い作品へ', 'To the older work'],
 		tooltipHistoryNewerPage: ['1ページ新しい方へ', 'One page newer'],

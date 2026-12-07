@@ -1020,11 +1020,11 @@
 						<button class="ghost-btn history-latest-btn" onclick={latestLineagePage} disabled={(lineageGroupPage <= 0 && lineageStartOffset === 0) || lineageGroupLoading}>{t().historyLatest}</button>
 					</Tooltip>
 					<Tooltip placement="bottom-left" text={t().tooltipHistoryNewerPage}>
-						<button class="ghost-btn history-nav-btn" onclick={() => setLineageGroupPage(lineageGroupPage - 1)} disabled={(lineageGroupPage <= 0 && lineageStartOffset === 0) || lineageGroupLoading}>{t().historyNewer}</button>
+						<button class="ghost-btn has-icon history-nav-btn" onclick={() => setLineageGroupPage(lineageGroupPage - 1)} disabled={(lineageGroupPage <= 0 && lineageStartOffset === 0) || lineageGroupLoading}><InkuIcon name="nav-arrow-left" />{t().historyNewer}</button>
 					</Tooltip>
 					{#if lineageGroupLoading}<span>{t().historyLoading}</span>{:else}<LibraryPageInput current={lineagePosition.current} total={lineagePosition.total} onJump={(page) => setLineageGroupPage(libraryRelativePage(page, lineageStartOffset, lineageGroupPageSize, lineageGroupTotal))} />{/if}
 					<Tooltip placement="bottom-left" text={t().tooltipHistoryOlderPage}>
-						<button class="ghost-btn history-nav-btn" onclick={() => setLineageGroupPage(lineageGroupPage + 1)} disabled={lineageGroupPage >= lineageGroupTotalPages - 1 || lineageGroupLoading}>{t().historyOlder}</button>
+						<button class="ghost-btn has-icon history-nav-btn" onclick={() => setLineageGroupPage(lineageGroupPage + 1)} disabled={lineageGroupPage >= lineageGroupTotalPages - 1 || lineageGroupLoading}>{t().historyOlder}<InkuIcon name="nav-arrow-right" /></button>
 					</Tooltip>
 					<Tooltip placement="bottom-left" text={t().tooltipHistoryOldestPage}>
 						<button class="ghost-btn history-latest-btn" onclick={() => setLineageGroupPage(lineageGroupTotalPages - 1)} disabled={lineageGroupPage >= lineageGroupTotalPages - 1 || lineageGroupLoading}>{t().historyOldest}</button>
@@ -1034,11 +1034,11 @@
 						<button class="ghost-btn history-latest-btn" onclick={onSetLatestPage} disabled={(historyManagerPage <= 0 && !historyManagerAnchored) || historyManagerLoading}>{t().historyLatest}</button>
 					</Tooltip>
 					<Tooltip placement="bottom-left" text={t().tooltipHistoryNewerPage}>
-						<button class="ghost-btn history-nav-btn" onclick={() => onSetPage(historyManagerPage - 1)} disabled={historyManagerOffset === 0 || historyManagerLoading}>{t().historyNewer}</button>
+						<button class="ghost-btn has-icon history-nav-btn" onclick={() => onSetPage(historyManagerPage - 1)} disabled={historyManagerOffset === 0 || historyManagerLoading}><InkuIcon name="nav-arrow-left" />{t().historyNewer}</button>
 					</Tooltip>
 					{#if historyManagerLoading}<span>{t().historyLoading}</span>{:else}<LibraryPageInput current={managerPosition.current} total={managerPosition.total} onJump={(page) => onSetPage(libraryRelativePage(page, historyManagerStartOffset, historyManagerPageSize, managedHistoryTotal))} />{/if}
 					<Tooltip placement="bottom-left" text={t().tooltipHistoryOlderPage}>
-						<button class="ghost-btn history-nav-btn" onclick={() => onSetPage(historyManagerPage + 1)} disabled={historyManagerPage >= historyManagerTotalPages - 1 || historyManagerLoading}>{t().historyOlder}</button>
+						<button class="ghost-btn has-icon history-nav-btn" onclick={() => onSetPage(historyManagerPage + 1)} disabled={historyManagerPage >= historyManagerTotalPages - 1 || historyManagerLoading}>{t().historyOlder}<InkuIcon name="nav-arrow-right" /></button>
 					</Tooltip>
 					<Tooltip placement="bottom-left" text={t().tooltipHistoryOldestPage}>
 						<button class="ghost-btn history-latest-btn" onclick={onSetFirstPage} disabled={historyManagerPage >= historyManagerTotalPages - 1 || historyManagerLoading}>{t().historyOldest}</button>
@@ -1112,7 +1112,7 @@
 					<button class="ghost-btn" onclick={() => onAskRestore(selectedHistoryIds)} disabled={selectedHistoryIds.length === 0}>{t().historyRestoreSelected}</button>
 				</Tooltip>
 				<Tooltip placement="bottom-right" text={t().tooltipHistoryPermanentDelete}>
-					<button class="danger-btn" onclick={() => onAskPermanentDelete(selectedHistoryIds)} disabled={selectedHistoryIds.length === 0}>{t().historyPermanentDelete}</button>
+					<button class="danger-btn has-icon" onclick={() => onAskPermanentDelete(selectedHistoryIds)} disabled={selectedHistoryIds.length === 0}><InkuIcon name="btn-delete-all" />{t().historyPermanentDelete}</button>
 				</Tooltip>
 			{/if}
 			{#if historyManagerView === 'active'}
@@ -1361,7 +1361,7 @@
 													<button class="ghost-btn icon-trash-btn" title={t().historyTrashItemTitle} onclick={() => it.id && onAskTrash([it.id])} aria-label={t().deleteButton}>⌫</button>
 												{:else}
 													<button class="ghost-btn" title={t().historyRestoreTitle} onclick={() => it.id && onAskRestore([it.id])}>{t().historyRestore}</button>
-													<button class="danger-btn" title={t().historyPermanentDeleteTitle} onclick={() => it.id && onAskPermanentDelete([it.id])}>{t().historyPermanentDelete}</button>
+													<button class="danger-btn has-icon" title={t().historyPermanentDeleteTitle} onclick={() => it.id && onAskPermanentDelete([it.id])}><InkuIcon name="btn-delete-all" />{t().historyPermanentDelete}</button>
 												{/if}
 											</div>
 										</div>
@@ -1532,7 +1532,7 @@
 									</button>
 								{:else}
 									<button class="ghost-btn" title={t().historyRestoreTitle} onclick={() => it.id && onAskRestore([it.id])}>{t().historyRestore}</button>
-									<button class="danger-btn" title={t().historyPermanentDeleteTitle} onclick={() => it.id && onAskPermanentDelete([it.id])}>{t().historyPermanentDelete}</button>
+									<button class="danger-btn has-icon" title={t().historyPermanentDeleteTitle} onclick={() => it.id && onAskPermanentDelete([it.id])}><InkuIcon name="btn-delete-all" />{t().historyPermanentDelete}</button>
 								{/if}
 							</td>
 						</tr>
@@ -2227,6 +2227,7 @@
 		cursor: pointer;
 		font-family: inherit;
 	}
+	.danger-btn.has-icon { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 	.danger-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 	.history-display-label { margin-right: 5px; color: var(--fg3); font-weight: 600; }
 </style>

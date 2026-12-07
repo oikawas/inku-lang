@@ -357,3 +357,30 @@ test('every close button draws btn-close, and keeps its name', () => {
 	// the okugaki dialog's × had no name; it takes the shared one
 	assert.match(read('./components/LineagePanel.svelte'), /disabled=\{okugakiGenerating\} aria-label=\{t\(\)\.closeLabel\} onclick=\{\(\) => \(okugakiOpen = false\)\}><InkuIcon name="btn-close" \/><\/button>/);
 });
+
+// extra-v4, second part (the author, 2026-12-07): the permanent delete, the presentation arrows
+// and the library's page buttons.
+test('every permanent delete button shows btn-delete-all before its word, and the bulk trash stays', () => {
+	const manager = read('./components/HistoryManager.svelte');
+	const buttons = manager.match(/<button class="danger-btn[^"]*"[^\n]*?<\/button>/g) ?? [];
+	assert.equal(buttons.length, 3);
+	for (const button of buttons) assert.match(button, /^<button class="danger-btn has-icon"[^\n]*><InkuIcon name="btn-delete-all" \/>\{t\(\)\.historyPermanentDelete\}<\/button>$/, button);
+	assert.match(manager, /\.danger-btn\.has-icon \{ display: inline-flex; align-items: center; justify-content: center; gap: 5px; \}/);
+	assert.doesNotMatch(read('./components/LineagePanel.svelte'), /historyPermanentDelete/);
+	assert.match(manager, /class="ghost-btn bulk-trash"/);
+});
+
+test('the presentation arrows draw the chevron icons and keep their names', () => {
+	const overlay = read('./features/canvas/CanvasPresentationOverlay.svelte');
+	assert.match(overlay, /onclick=\{onGotoNext\}[^\n]*aria-label=\{t\(\)\.tooltipCanvasNavNewer\}>\s*<InkuIcon name="nav-chevron-left" \/>\s*<\/button>/);
+	assert.match(overlay, /onclick=\{onGotoPrev\}[^\n]*aria-label=\{t\(\)\.tooltipCanvasNavOlder\}>\s*<InkuIcon name="nav-chevron-right" \/>\s*<\/button>/);
+	assert.doesNotMatch(overlay, /[‹›]/);
+});
+
+test('the library page buttons take the history strip\'s arrows, and their words lose the arrow characters', () => {
+	const manager = read('./components/HistoryManager.svelte');
+	assert.equal((manager.match(/<button class="ghost-btn has-icon history-nav-btn"[^\n]*><InkuIcon name="nav-arrow-left" \/>\{t\(\)\.historyNewer\}<\/button>/g) ?? []).length, 2);
+	assert.equal((manager.match(/<button class="ghost-btn has-icon history-nav-btn"[^\n]*>\{t\(\)\.historyOlder\}<InkuIcon name="nav-arrow-right" \/><\/button>/g) ?? []).length, 2);
+	assert.doesNotMatch(manager, /class="ghost-btn history-nav-btn"/);
+	for (const pack of [ja, en]) for (const word of [pack.historyNewer, pack.historyOlder]) assert.doesNotMatch(word, /[←→]/);
+});

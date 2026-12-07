@@ -102,7 +102,7 @@
 	<div class="presentation-controls" aria-label={t().canvasPresentationControls}>
 		<Tooltip text={t().tooltipCanvasNavNewer}>
 			<button type="button" class="presentation-icon-btn" onclick={onGotoNext} disabled={interactionLocked || navNewerDisabled} aria-label={t().tooltipCanvasNavNewer}>
-				‹
+				<InkuIcon name="nav-chevron-left" />
 			</button>
 		</Tooltip>
 		<Tooltip text={t().tooltipCanvasNavLatest}>
@@ -110,7 +110,7 @@
 		</Tooltip>
 		<Tooltip text={t().tooltipCanvasNavOlder}>
 			<button type="button" class="presentation-icon-btn" onclick={onGotoPrev} disabled={interactionLocked || navOlderDisabled} aria-label={t().tooltipCanvasNavOlder}>
-				›
+				<InkuIcon name="nav-chevron-right" />
 			</button>
 		</Tooltip>
 		<span class="presentation-counter">{historyTotal > 0 ? `${groupDigits(navPos)} / ${groupDigits(historyTotal)}` : ''}</span>

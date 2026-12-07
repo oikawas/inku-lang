@@ -1,5 +1,8 @@
 package app.inku.mobile.ui.refinement
 
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import app.inku.mobile.ui.icons.InkuIconSlot
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -128,47 +131,55 @@ internal fun WorkActionsBottomSheet(
             ActionGroupHeader(if (isEn) "Refine artwork" else "絵を練り直す")
             ActionSheetRow(
                 title = strings.layoutEditAction,
+                icon = "btn-change-layout",
                 subtitle = if (isEn) "Recompose layout without changing instructions" else "配置を組み立て直す",
                 testTag = LAYOUT_REFINE_ENTRY_TAG,
                 onClick = { viewModel.refineWork(item, RefinementElement.Layout) },
             )
             ActionSheetRow(
                 title = if (isEn) "Move thing to place" else "物の置き場を変える",
+                icon = null,
                 subtitle = if (isEn) "Move one thing on the golden/thirds pad without LLM" else "黄金分割・三分割パッドで物の置き場を動かす",
                 onClick = { viewModel.openWorkPlaceSheet(item) },
             )
             ActionSheetRow(
                 title = strings.colorCatalogEditAction,
+                icon = "color-catalog",
                 subtitle = if (isEn) "Try other color catalogs" else "別の色カタログを試す",
                 testTag = COLOR_REFINE_ENTRY_TAG,
                 onClick = { viewModel.refineWork(item, RefinementElement.Color) },
             )
             ActionSheetRow(
                 title = parity.colorArrangementAction,
+                icon = "label-color-scheme",
                 subtitle = if (isEn) "Shuffle color assignments within the catalog" else "カタログ内で色の割り当てを変える",
                 testTag = "color-arrangement-entry",
                 onClick = { viewModel.refineWork(item, RefinementSubview.ColorArrangement) },
             )
             ActionSheetRow(
                 title = parity.groundAction,
+                icon = "menu-ground",
                 subtitle = if (isEn) "Change the ground color" else "地の色を変える",
                 testTag = "ground-entry",
                 onClick = { viewModel.refineWork(item, RefinementSubview.Ground) },
             )
             ActionSheetRow(
                 title = strings.workActionTool,
+                icon = "menu-tool",
                 subtitle = if (isEn) "Change painting tools uniformly or per sentence" else "画材を一括または文ごとに変える",
                 testTag = TOOL_CHANGE_ENTRY_TAG,
                 onClick = { viewModel.openToolChange(item) },
             )
             ActionSheetRow(
                 title = strings.instructionEditAction,
+                icon = "btn-ddl-editor",
                 subtitle = if (isEn) "Edit normalized DDL directly" else "正規化DDLを直接編集する",
                 testTag = DDL_ENTRY_TAG,
                 onClick = { viewModel.editWorkInstructions(item) },
             )
             ActionSheetRow(
                 title = parity.replayAction,
+                icon = null,
                 subtitle = if (isEn) "Re-render with the current engine and compare" else "今のエンジンで再現して比べる",
                 testTag = "replay-entry",
                 onClick = { viewModel.openReplayComparison(item) },
@@ -180,6 +191,7 @@ internal fun WorkActionsBottomSheet(
             ActionGroupHeader(if (isEn) "Re-interpret with LLM" else "記述・モデルから描き直す")
             ActionSheetRow(
                 title = strings.descriptionEditAction,
+                icon = "tab-describe",
                 subtitle = descriptionLockReason ?: (if (isEn) "Revise the text description and redraw" else "記述を書き直して描く"),
                 usesLlm = true,
                 locked = noDescription,
@@ -187,6 +199,7 @@ internal fun WorkActionsBottomSheet(
             )
             ActionSheetRow(
                 title = strings.workActionSketchRedraw,
+                icon = "sketch",
                 subtitle = if (noDescription) {
                     if (isEn) "Requires a text description." else "記述のない作品では利用できません。"
                 } else {
@@ -198,6 +211,7 @@ internal fun WorkActionsBottomSheet(
             )
             ActionSheetRow(
                 title = if (isEn) "Change composition & laws" else "構図と法則を変える",
+                icon = "btn-change-comp",
                 subtitle = if (compositionLocked) descriptionLockReason!! else if (noDescription) {
                     if (isEn) "Requires a text description." else "記述のない作品では利用できません。"
                 } else {
@@ -209,6 +223,7 @@ internal fun WorkActionsBottomSheet(
             )
             ActionSheetRow(
                 title = strings.modelEditAction,
+                icon = "drawing-model",
                 subtitle = if (modelLocked) descriptionLockReason!! else if (noDescription) {
                     if (isEn) "Requires a text description." else "記述のない作品では利用できません。"
                 } else {
@@ -226,11 +241,13 @@ internal fun WorkActionsBottomSheet(
             ActionGroupHeader(if (isEn) "Manage work" else "作品管理")
             ActionSheetRow(
                 title = strings.workLineage,
+                icon = "btn-lineage-vertical",
                 subtitle = if (isEn) "Inspect parent and derived generations" else "親作品や派生世代の系譜を見る",
                 onClick = { viewModel.openWorkLineage(item) },
             )
             ActionSheetRow(
                 title = strings.moveToTrash,
+                icon = null,
                 destructive = true,
                 testTag = TRASH_ENTRY_TAG,
                 onClick = onRequestTrash,
@@ -252,6 +269,8 @@ private fun ActionGroupHeader(title: String) {
 @Composable
 private fun ActionSheetRow(
     title: String,
+    /** Web `WorkActionMenu`'s ACTION_ICON for the same action; null leaves the room empty. */
+    icon: String?,
     subtitle: String? = null,
     usesLlm: Boolean = false,
     locked: Boolean = false,
@@ -273,16 +292,18 @@ private fun ActionSheetRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
         ) {
+            val titleColor = when {
+                locked -> MaterialTheme.colorScheme.onSurfaceVariant
+                destructive -> MaterialTheme.colorScheme.error
+                else -> MaterialTheme.colorScheme.onSurface
+            }
+            CompositionLocalProvider(LocalContentColor provides titleColor) { InkuIconSlot(icon) }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
                 Text(
                     title,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
-                    color = when {
-                        locked -> MaterialTheme.colorScheme.onSurfaceVariant
-                        destructive -> MaterialTheme.colorScheme.error
-                        else -> MaterialTheme.colorScheme.onSurface
-                    },
+                    color = titleColor,
                 )
                 subtitle?.let {
                     Text(

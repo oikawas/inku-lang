@@ -1,5 +1,6 @@
 package app.inku.mobile.ui.home
 
+import app.inku.mobile.ui.icons.InkuIcon
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -104,7 +105,7 @@ internal fun QuickDrawSheet(
                     modifier = Modifier.size(Dimens.touchTarget),
                     contentPadding = PaddingValues(0.dp),
                 ) {
-                    Text("×", style = MaterialTheme.typography.titleLarge)
+                    InkuIcon("btn-close", contentDescription = S.close)
                 }
                 Spacer(Modifier.weight(1f))
                 TextButton(
@@ -444,7 +445,7 @@ internal fun HomeNoticeBar(
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onDismiss) {
-                Text("✕", color = MaterialTheme.colorScheme.onErrorContainer)
+                InkuIcon("btn-close", contentDescription = S.close, tint = MaterialTheme.colorScheme.onErrorContainer)
             }
         }
     }

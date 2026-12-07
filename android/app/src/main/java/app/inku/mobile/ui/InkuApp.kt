@@ -19,6 +19,9 @@ import app.inku.mobile.ui.viewer.WorkViewerScreen
 import androidx.compose.foundation.combinedClickable
 import app.inku.mobile.ui.mascot.MascotArt
 import app.inku.mobile.ui.theme.*
+import app.inku.mobile.ui.icons.IconBeside
+import app.inku.mobile.ui.icons.InkuIcon
+import app.inku.mobile.ui.icons.InkuIconSlot
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -1011,7 +1014,7 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
                             },
                             enabled = canDiscardEdits,
                         ) {
-                            Text(S.discardEdits)
+                            IconBeside("btn-discard") { Text(S.discardEdits) }
                         }
                     }
                     TextButton(
@@ -1033,7 +1036,7 @@ private fun DdlEditorDialog(state: InkuUiState, viewModel: InkuViewModel) {
                     ) {
                         // The name the note above uses for it, rather than the
                         // tab's (「描画」, and "Work" in English).
-                        Text(S.drawFromDdl)
+                        IconBeside("btn-replay-ddl") { Text(S.drawFromDdl) }
                     }
                 }
                 state.ddlImportNotice?.let {
@@ -1800,7 +1803,7 @@ internal fun DrawDefaultModelPickerSheet(
                 Text(S.modelSelection, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f))
                 TextButton(onClick = onDismiss, modifier = Modifier.semantics { contentDescription = strings.close }) {
-                    Text("✕")
+                    InkuIcon("btn-close")
                 }
             }
             HorizontalDivider()
@@ -2059,30 +2062,30 @@ private fun StudioHeader(
                         Text(if (toolsOpen) "⌃" else "⌄", style = MaterialTheme.typography.titleSmall)
                     }
                     DropdownMenu(expanded = toolsOpen, onDismissRequest = { toolsOpen = false }) {
-                        DropdownMenuItem(text = { Text(S.description) }, onClick = {
+                        DropdownMenuItem(text = { Text(S.description) }, leadingIcon = { InkuIcon("tab-describe") }, onClick = {
                             toolsOpen = false
                             viewModel.setComposeMode(ComposeMode.Write)
                             viewModel.finishDescriptionEditing()
                         })
-                        DropdownMenuItem(text = { Text(S.imageTab) }, onClick = {
+                        DropdownMenuItem(text = { Text(S.imageTab) }, leadingIcon = { InkuIcon("tab-image") }, onClick = {
                             toolsOpen = false
                             viewModel.setComposeMode(ComposeMode.Image)
                             viewModel.finishDescriptionEditing()
                         })
-                        DropdownMenuItem(text = { Text(S.instructionEditAction) }, onClick = {
+                        DropdownMenuItem(text = { Text(S.instructionEditAction) }, leadingIcon = { InkuIcon("btn-ddl-editor") }, onClick = {
                             toolsOpen = false
                             viewModel.openDdlEditor()
                         })
-                        DropdownMenuItem(text = { Text(S.batch) }, onClick = {
+                        DropdownMenuItem(text = { Text(S.batch) }, leadingIcon = { InkuIcon("tab-batch") }, onClick = {
                             toolsOpen = false
                             viewModel.setComposeMode(ComposeMode.Batch)
                         })
-                        DropdownMenuItem(text = { Text(S.newWork) }, onClick = {
+                        DropdownMenuItem(text = { Text(S.newWork) }, leadingIcon = { InkuIcon("btn-new") }, onClick = {
                             toolsOpen = false
                             viewModel.clearPrompt()
                             viewModel.setComposeMode(ComposeMode.Write)
                         })
-                        DropdownMenuItem(text = { Text(S.demo) }, onClick = {
+                        DropdownMenuItem(text = { Text(S.demo) }, leadingIcon = { InkuIcon("set-demo") }, onClick = {
                             toolsOpen = false
                             viewModel.setTab(AppTab.Settings)
                             viewModel.setSettingsPane(SettingsPane.Demo)
@@ -2111,6 +2114,11 @@ private fun StudioInputTabs(
             ComposeMode.Image to S.imageTab,
             ComposeMode.Batch to S.batch,
         ).forEach { (mode, label) ->
+            val icon = when (mode) {
+                ComposeMode.Write -> "tab-describe"
+                ComposeMode.Image -> "tab-image"
+                ComposeMode.Batch -> "tab-batch"
+            }
             val isSelected = selectedMode == mode
             Box(
                 modifier = Modifier
@@ -2124,12 +2132,15 @@ private fun StudioInputTabs(
                     .padding(vertical = Dimens.spaceM),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
+                val color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                IconBeside(icon, tint = color) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = color,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
@@ -2267,8 +2278,8 @@ private fun ComposeScreen(state: InkuUiState, viewModel: InkuViewModel) {
                     val inTrash = item.trashed
                     if (inTrash) Text(S.trashedWorkNote, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
                     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM), modifier = Modifier.fillMaxWidth()) {
-                        PrimarySmallButton(S.reviseWork, onClick = { viewModel.openWorkActions(item) }, enabled = !inTrash && !state.isRunning, modifier = Modifier.weight(1f))
-                        SecondarySmallButton(S.newWork, onClick = viewModel::clearPrompt, enabled = !state.isDrawing)
+                        PrimarySmallButton(S.reviseWork, onClick = { viewModel.openWorkActions(item) }, enabled = !inTrash && !state.isRunning, modifier = Modifier.weight(1f), icon = "btn-refine")
+                        SecondarySmallButton(S.newWork, onClick = viewModel::clearPrompt, enabled = !state.isDrawing, icon = "btn-new")
                     }
                 }
                 if (showEditor && !editingWork) {
@@ -2299,7 +2310,8 @@ private fun ComposeScreen(state: InkuUiState, viewModel: InkuViewModel) {
             val barModifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { imeBarHeightPx = it.height }
             if (writeImeBar) {
                 ImeActionBar(
-                    idleText = "▶  ${drawActionLabel(S)}",
+                    idleText = drawActionLabel(S),
+                    icon = "btn-paint",
                     state = state,
                     onClick = viewModel::draw,
                     modifier = barModifier,
@@ -2307,6 +2319,7 @@ private fun ComposeScreen(state: InkuUiState, viewModel: InkuViewModel) {
             } else if (batchImeBar) {
                 ImeActionBar(
                     idleText = S.batchDrawButton,
+                    icon = "btn-paint",
                     state = state,
                     onClick = viewModel::runBatch,
                     modifier = barModifier,
@@ -2410,6 +2423,7 @@ private fun ImeActionBar(
     state: InkuUiState,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    icon: String? = null,
 ) {
     if (state.isDrawing) return
     Surface(
@@ -2423,6 +2437,7 @@ private fun ImeActionBar(
                 idleText = idleText,
                 state = state,
                 onClick = onClick,
+                icon = icon,
             )
         }
     }
@@ -2596,29 +2611,32 @@ private fun DrawSettingsRow(state: InkuUiState, viewModel: InkuViewModel) {
     val strings = S
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
         Text(strings.nextDrawConditions, style = MaterialTheme.typography.titleSmall)
-        DrawConditionChoice(strings.conditionModel, shortModelLabel(state), strings.conditionChange, viewModel::openModelSelection)
-        DrawConditionChoice(strings.conditionCatalog, shortCatalogLabel(state), strings.conditionChange, viewModel::openCatalogSelection)
-        CompactLabel(strings.drawRouteHeading)
+        DrawConditionChoice(strings.conditionModel, shortModelLabel(state), strings.conditionChange, viewModel::openModelSelection, icon = "drawing-model")
+        DrawConditionChoice(strings.conditionCatalog, shortCatalogLabel(state), strings.conditionChange, viewModel::openCatalogSelection, icon = "color-catalog")
+        CompactLabel(strings.drawRouteHeading, icon = "draw-route")
         Row(Modifier.fillMaxWidth().border(Dimens.hairline, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(Dimens.radiusCard)).padding(Dimens.spaceXs)) {
             listOf(DrawRoute.ReadAndDraw to strings.drawRouteWords, DrawRoute.Stages to strings.drawRoutePlan).forEach { (option, name) ->
                 val enabled = !state.isDrawing && (option != DrawRoute.ReadAndDraw || !local)
                 Box(Modifier.weight(1f).background(if (route == option) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent, RoundedCornerShape(Dimens.radiusCard))
                     .semantics { selected = route == option }.clickable(enabled = enabled, role = Role.RadioButton) { viewModel.setDrawRoute(option) }
                     .padding(Dimens.spaceM), contentAlignment = Alignment.Center) {
-                    Text(name, style = MaterialTheme.typography.labelMedium, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                    val color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                    IconBeside(if (option == DrawRoute.ReadAndDraw) "route-in-words" else "route-with-plan", tint = color) {
+                        Text(name, style = MaterialTheme.typography.labelMedium, color = color)
+                    }
                 }
             }
         }
         if (local) Text(strings.drawRouteLocalUnavailable, style = MaterialTheme.typography.bodySmall)
-        CompactLabel(strings.drawSteps)
+        CompactLabel(strings.drawSteps, icon = "label-steps")
         WrapRow(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs) {
-            DrawSwitchChip(strings.drawSketch, on = state.sketchMode == SketchMode.On, enabled = !state.isDrawing,
+            DrawSwitchChip(strings.drawSketch, icon = "sketch", on = state.sketchMode == SketchMode.On, enabled = !state.isDrawing,
                 onClick = { viewModel.setSketchMode(if (state.sketchMode == SketchMode.On) SketchMode.Off else SketchMode.On) })
             val composed = route == DrawRoute.Stages || state.descriptionComposition
-            DrawSwitchChip(strings.drawCompositionSwitch, on = composed, locked = route == DrawRoute.Stages, enabled = !state.isDrawing,
+            DrawSwitchChip(strings.drawCompositionSwitch, icon = "composition", on = composed, locked = route == DrawRoute.Stages, enabled = !state.isDrawing,
                 onClick = { viewModel.setDescriptionComposition(!state.descriptionComposition) })
         }
-        CompactLabel(strings.drawFlowLabel)
+        CompactLabel(strings.drawFlowLabel, icon = "label-flow")
         WrapRow(horizontal = Dimens.spaceXs, vertical = Dimens.spaceXs) {
             drawFlow(route, state.sketchMode == SketchMode.On, state.descriptionComposition, strings).forEachIndexed { index, step ->
                 if (index > 0) Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
@@ -2630,26 +2648,26 @@ private fun DrawSettingsRow(state: InkuUiState, viewModel: InkuViewModel) {
             }
         }
         CompactLabel(strings.drawOptions)
-        DrawSwitchChip(strings.wildToggle, on = state.renderWild,
+        DrawSwitchChip(strings.wildToggle, icon = "lift-stroke-limit", on = state.renderWild,
             enabled = !state.isDrawing, onClick = { viewModel.setRenderWild(!state.renderWild) })
-        DrawConditionChoice(strings.conditionCanvas, shortCanvasLabel(state), strings.conditionChange, viewModel::openCanvasSelection)
+        DrawConditionChoice(strings.conditionCanvas, shortCanvasLabel(state), strings.conditionChange, viewModel::openCanvasSelection, icon = "canvas")
     }
 }
 
 @Composable
-private fun DrawConditionChoice(heading: String, value: String, change: String, onChange: () -> Unit) {
+private fun DrawConditionChoice(heading: String, value: String, change: String, onChange: () -> Unit, icon: String? = null) {
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            CompactLabel(heading)
+            CompactLabel(heading, icon = icon)
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onChange) { Text(change) }
+            TextButton(onClick = onChange) { IconBeside("btn-change") { Text(change) } }
         }
         Text(value, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun DrawSwitchChip(label: String, on: Boolean, enabled: Boolean, locked: Boolean = false, onClick: () -> Unit) {
+private fun DrawSwitchChip(label: String, on: Boolean, enabled: Boolean, locked: Boolean = false, icon: String? = null, onClick: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     val mark = if (on) accent else MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.border(Dimens.hairline, if (on) accent else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(100))
@@ -2669,6 +2687,8 @@ private fun DrawSwitchChip(label: String, on: Boolean, enabled: Boolean, locked:
                 drawPath(path, mark, style = Stroke(stroke))
             } else drawCircle(mark, radius = w * .32f, style = Stroke(stroke))
         }
+        // The ○ / ✓ / lock before it is the switch's state; the icon names what it switches.
+        if (icon != null) InkuIcon(icon)
         Text(label, style = MaterialTheme.typography.labelMedium)
     }
 }
@@ -2830,7 +2850,14 @@ private fun CanvasHeroCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         item?.let {
-                            MiniPill(text = if (it.starred) "★" else "☆", selected = it.starred, onClick = { viewModel.toggleStar(it) })
+                            MiniPill(
+                                text = S.libraryStarred,
+                                icon = if (it.starred) "btn-star-filled" else "btn-star",
+                                iconOnly = true,
+                                selected = it.starred,
+                                modifier = Modifier.semantics { selected = it.starred },
+                                onClick = { viewModel.toggleStar(it) },
+                            )
                             if (it.renderHash != null) {
                                 ProvenanceTooltipTarget(
                                     tooltipText = S.provenanceHash,
@@ -3077,11 +3104,13 @@ private fun CanvasHeroCard(
                                 RenderTab.Prompt -> "Prompt"
                                 RenderTab.Json -> "JSON"
                             },
+                            // Web's canvas tabs: only the work has an icon; Prompt and JSON stay words.
+                            icon = if (tab == RenderTab.Artwork) "tab-work" else null,
                             selected = state.renderTab == tab,
                             onClick = { viewModel.setRenderTab(tab) },
                         )
                     }
-                    MiniPill(text = S.seriesTitle, onClick = { item?.let(viewModel::openWorkLineage) })
+                    MiniPill(text = S.seriesTitle, icon = "btn-lineage-vertical", onClick = { item?.let(viewModel::openWorkLineage) })
                     if (state.refinementPreviewId == null) {
                         MiniPill(
                             text = S.workInfo,
@@ -3370,6 +3399,7 @@ private fun DrawPanel(
                 idleText = drawActionLabel(S),
                 state = state,
                 onClick = viewModel::draw,
+                icon = "btn-paint",
             )
         }
         // 解釈 is the half of this screen one reaches for after the drawing, so
@@ -3411,6 +3441,7 @@ private fun DrawPanel(
                     )
                     DrawingActionButton(
                         idleText = S.drawFromDdlButton,
+                        icon = "btn-replay-ddl",
                         state = state,
                         onClick = viewModel::drawFromDdl,
                         tonal = true,
@@ -3491,6 +3522,7 @@ private fun BatchPanel(
         } else {
             DrawingActionButton(
                 idleText = S.batchDrawButton,
+                icon = "btn-paint",
                 state = state,
                 onClick = viewModel::runBatch,
             )
@@ -3679,6 +3711,7 @@ private fun DemoPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Mo
 
         DrawingActionButton(
             idleText = S.demoStartButton,
+            icon = "btn-paint",
             state = state,
             onClick = viewModel::startDemo,
         )
@@ -3698,7 +3731,7 @@ private fun DemoPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Mo
     }
 }
 
-internal fun historyGridStarSymbol(starred: Boolean): String = if (starred) "★" else "☆"
+internal fun historyGridStarIcon(starred: Boolean): String = if (starred) "btn-star-filled" else "btn-star"
 
 @Composable
 private fun HistoryScreen(
@@ -3971,7 +4004,7 @@ private fun HistoryHeader(
             }
             return@Column
         }
-        TextButton(onClick = onImportWorkPack, enabled = !workPackBusy) { Text(S.historyWorkPackImport) }
+        TextButton(onClick = onImportWorkPack, enabled = !workPackBusy) { IconBeside("lib-import-pack") { Text(S.historyWorkPackImport) } }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM), modifier = Modifier.fillMaxWidth()) {
             Text(S.filteredOfTotal(filteredCount, sourceCount), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             TextButton(
@@ -3981,7 +4014,7 @@ private fun HistoryHeader(
                 },
                 modifier = Modifier.size(Dimens.touchTarget).semantics { contentDescription = searchLabel },
             ) { Text("⌕", style = MaterialTheme.typography.titleLarge) }
-            ChipButton(S.starredOnly, selected = state.historyStarredOnly, onClick = viewModel::toggleHistoryStarredFilter)
+            ChipButton(S.starredOnly, selected = state.historyStarredOnly, icon = if (state.historyStarredOnly) "btn-star-filled" else "btn-star", onClick = viewModel::toggleHistoryStarredFilter)
         }
         Row(modifier = Modifier.fillMaxWidth()) {
             Spacer(Modifier.weight(1f))
@@ -4067,7 +4100,7 @@ internal fun LineageScreen(state: InkuUiState, viewModel: InkuViewModel) {
             Spacer(Modifier.weight(1f))
             // web puts the same button in the same place, at the right of the
             // panel header (LineagePanel.svelte:788). The wording is web's.
-            ChipButton(S.makeNewOrigin, onClick = viewModel::detachLineage)
+            ChipButton(S.makeNewOrigin, icon = "btn-new-root", onClick = viewModel::detachLineage)
         }
         WorkNotice(state.workNotice, viewModel)
         // A redraw with or without 写生 and a drawing from the DDL editor run
@@ -4622,16 +4655,18 @@ private fun LineageColumns(graph: LineageGraphResult, viewModel: InkuViewModel, 
         // Web's header does (LineagePanel.svelte, Build 1592).
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs), verticalAlignment = Alignment.Top) {
             WrapRow(modifier = Modifier.weight(1f), horizontal = Dimens.spaceXs, vertical = Dimens.spaceXs) {
-                ChipButton(S.lineageVertical, selected = !horizontal, onClick = { horizontal = false })
-                ChipButton(S.lineageHorizontal, selected = horizontal, onClick = { horizontal = true })
+                ChipButton(S.lineageVertical, selected = !horizontal, icon = "btn-lineage-vertical", onClick = { horizontal = false })
+                ChipButton(S.lineageHorizontal, selected = horizontal, icon = "btn-lineage-horizontal", onClick = { horizontal = true })
                 if (!overviewOpen) {
                     ChipButton(
                         text = S.lineageOverview,
+                        icon = "btn-lineage-map",
                         onClick = viewModel::openLineageOverview,
                     )
                 }
                 ChipButton(
                     text = S.lineageColophonButton,
+                    icon = "btn-okugaki",
                     onClick = { colophonNodeId = graph.focusNodeId },
                 )
                 ChipButton(
@@ -4869,14 +4904,9 @@ private fun LineageOverviewCloseButton(onClick: () -> Unit) {
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(Modifier.matchParentSize()) {
-                // Web draws M6 6l12 12 in an 18px icon of a 24 box on the 34px
-                // button: each arm reaches 4.5 of the 34 from the centre.
-                val arm = size.minDimension * 4.5f / 34f
-                val stroke = Dimens.lineageOverviewCloseStroke.toPx()
-                drawLine(lineColor, Offset(center.x - arm, center.y - arm), Offset(center.x + arm, center.y + arm), stroke, StrokeCap.Round)
-                drawLine(lineColor, Offset(center.x + arm, center.y - arm), Offset(center.x - arm, center.y + arm), stroke, StrokeCap.Round)
-            }
+            // Web's 16px btn-close icon in the 34px round button (LineagePanel.svelte);
+            // the button carries the name.
+            InkuIcon("btn-close", tint = lineColor)
         }
     }
 }
@@ -4943,9 +4973,11 @@ private fun LineageNodeCard(
                         )
                     } else if (item != null) {
                         HistoryBadge(
-                            text = if (item.starred) "★" else "☆", selected = item.starred,
+                            text = S.libraryStarred,
+                            icon = if (item.starred) "btn-star-filled" else "btn-star",
+                            selected = item.starred,
                             onClick = { onToggleStar(item) },
-                            modifier = Modifier.testTag(LINEAGE_STAR_TAG),
+                            modifier = Modifier.testTag(LINEAGE_STAR_TAG).semantics { this.selected = item.starred },
                         )
                     }
                     if (focused) {
@@ -5002,27 +5034,32 @@ private fun LineageNodeCard(
         DropdownMenu(expanded = longPressMenuOpen, onDismissRequest = { longPressMenuOpen = false }) {
             DropdownMenuItem(
                 text = { Text(S.lineageDetails) },
+                leadingIcon = { InkuIcon("btn-card-detail") },
                 onClick = { longPressMenuOpen = false; onOpenDetail() },
             )
             DropdownMenuItem(
                 text = { Text(S.lineageReadColophon) },
+                leadingIcon = { InkuIcon("btn-okugaki") },
                 onClick = { longPressMenuOpen = false; onOpenColophon() },
             )
             if (item != null && !trashed) {
                 DropdownMenuItem(
                     text = { Text(S.reviseWork) },
+                    leadingIcon = { InkuIcon("btn-refine") },
                     onClick = { longPressMenuOpen = false; onWorkActions(item) },
                 )
             }
             if (item != null) {
                 DropdownMenuItem(
                     text = { Text(S.startMultiSelect) },
+                    leadingIcon = { InkuIconSlot(null) },
                     onClick = { longPressMenuOpen = false; onStartMultiSelect() },
                 )
             }
             if (item != null && !trashed) {
                 DropdownMenuItem(
                     text = { Text(S.moveToTrash, color = MaterialTheme.colorScheme.error) },
+                    leadingIcon = { InkuIconSlot(null) },
                     onClick = { longPressMenuOpen = false; onTrashWork(item) },
                 )
             }
@@ -5111,54 +5148,54 @@ private fun SettingsHomePanel(state: InkuUiState, viewModel: InkuViewModel, modi
                 CompactLabel(S.settingsQuickSwitches)
                 WrapRow(horizontal = Dimens.spaceXs, vertical = Dimens.spaceXs) {
                     ChipButton(S.settingsThemeSystem, selected = state.uiTheme == ThemePreference.System, onClick = { viewModel.setUiTheme(ThemePreference.System) })
-                    ChipButton(S.settingsThemeLight, selected = state.uiTheme == ThemePreference.Light, onClick = { viewModel.setUiTheme(ThemePreference.Light) })
-                    ChipButton(S.settingsThemeDark, selected = state.uiTheme == ThemePreference.Dark, onClick = { viewModel.setUiTheme(ThemePreference.Dark) })
+                    ChipButton(S.settingsThemeLight, selected = state.uiTheme == ThemePreference.Light, icon = "rail-theme-light", onClick = { viewModel.setUiTheme(ThemePreference.Light) })
+                    ChipButton(S.settingsThemeDark, selected = state.uiTheme == ThemePreference.Dark, icon = "rail-theme-dark", onClick = { viewModel.setUiTheme(ThemePreference.Dark) })
                 }
                 WrapRow(horizontal = Dimens.spaceXs, vertical = Dimens.spaceXs) {
                     UiLanguage.entries.forEach { language ->
                         ChipButton(language.label, selected = state.uiLanguage == language, onClick = { viewModel.setUiLanguage(language) })
                     }
-                    ChipButton(S.uiModeFull, selected = state.uiMode == "full", onClick = { viewModel.setUiMode("full") })
-                    ChipButton(S.uiModeSimple, selected = state.uiMode == "simple", onClick = { viewModel.setUiMode("simple") })
-                    ChipButton(S.uiModeCustom, selected = state.uiMode == "custom", onClick = { viewModel.setUiMode("custom") })
+                    ChipButton(S.uiModeFull, selected = state.uiMode == "full", icon = "rail-ui-mode-full", onClick = { viewModel.setUiMode("full") })
+                    ChipButton(S.uiModeSimple, selected = state.uiMode == "simple", icon = "rail-ui-mode-simple", onClick = { viewModel.setUiMode("simple") })
+                    ChipButton(S.uiModeCustom, selected = state.uiMode == "custom", icon = "rail-ui-mode-custom", onClick = { viewModel.setUiMode("custom") })
                 }
             }
         }
 
         // Category: Display & Controls
         CompactLabel(S.settingsDisplayAndControls)
-        SettingsListItem(mark = "◐", title = S.settingsDisplayAndControls, sub = S.miscSubtitle, onClick = { viewModel.setSettingsPane(SettingsPane.Misc) })
+        SettingsListItem(pane = SettingsPane.Misc, title = S.settingsDisplayAndControls, sub = S.miscSubtitle, onClick = { viewModel.setSettingsPane(SettingsPane.Misc) })
 
         // Category: Studio & Drawing
         CompactLabel(S.settingsStudioAndDrawing)
         SettingsListItem(
-            mark = "✎",
+            pane = SettingsPane.DrawDefaults,
             title = S.drawDefaultsTitle,
             sub = S.drawDefaultsSubtitle,
             onClick = { viewModel.setSettingsPane(SettingsPane.DrawDefaults) },
         )
-        SettingsListItem(mark = "◉", title = S.demo, sub = S.demoRunAndSeed, onClick = { viewModel.setSettingsPane(SettingsPane.Demo) })
+        SettingsListItem(pane = SettingsPane.Demo, title = S.demo, sub = S.demoRunAndSeed, onClick = { viewModel.setSettingsPane(SettingsPane.Demo) })
 
         // Category: Connections & Models
         CompactLabel(S.settingsConnectionsAndModels)
-        SettingsListItem(mark = "◇", title = S.modelSettings, sub = "OpenAI / Claude / Gemini / NVIDIA", onClick = { viewModel.setSettingsPane(SettingsPane.Models) })
-        SettingsListItem(mark = "◎", title = S.chatGptPlan, sub = S.chatGptConnectionSubtitle, onClick = { viewModel.setSettingsPane(SettingsPane.ChatGpt) })
+        SettingsListItem(pane = SettingsPane.Models, title = S.modelSettings, sub = "OpenAI / Claude / Gemini / NVIDIA", onClick = { viewModel.setSettingsPane(SettingsPane.Models) })
+        SettingsListItem(pane = SettingsPane.ChatGpt, title = S.chatGptPlan, sub = S.chatGptConnectionSubtitle, onClick = { viewModel.setSettingsPane(SettingsPane.ChatGpt) })
 
         // Category: Export & Limits
         CompactLabel(S.settingsExportAndLimits)
-        SettingsListItem(mark = "⬚", title = S.export, sub = "PNG 1080 / 2160", onClick = { viewModel.setSettingsPane(SettingsPane.Export) })
-        SettingsListItem(mark = "◇", title = S.settingsLimitsTitle, sub = S.settingsLimitsSubtitle, onClick = { viewModel.setSettingsPane(SettingsPane.Limits) })
+        SettingsListItem(pane = SettingsPane.Export, title = S.export, sub = "PNG 1080 / 2160", onClick = { viewModel.setSettingsPane(SettingsPane.Export) })
+        SettingsListItem(pane = SettingsPane.Limits, title = S.settingsLimitsTitle, sub = S.settingsLimitsSubtitle, onClick = { viewModel.setSettingsPane(SettingsPane.Limits) })
 
         // Category: Vocabulary & Device Data
         CompactLabel(S.settingsVocabularyAndData)
         SettingsListItem(
-            mark = "❖",
+            pane = SettingsPane.Saijiki,
             title = S.saijikiPaneTitle,
             sub = S.saijikiPaneSubtitle,
             onClick = { viewModel.setSettingsPane(SettingsPane.Saijiki) },
         )
         SettingsListItem(
-            mark = "▤",
+            pane = SettingsPane.DataManagement,
             title = S.dataPaneTitle,
             sub = S.dataPaneSubtitle,
             onClick = { viewModel.setSettingsPane(SettingsPane.DataManagement) },
@@ -5167,13 +5204,13 @@ private fun SettingsHomePanel(state: InkuUiState, viewModel: InkuViewModel, modi
         // Category: About & Logs
         CompactLabel(S.settingsAboutAndLogs)
         SettingsListItem(
-            mark = "#",
+            pane = SettingsPane.Version,
             title = S.aboutInku,
             sub = "Android ${BuildConfig.VERSION_NAME} · build ${BuildConfig.BUILD_NUMBER}",
             onClick = { viewModel.setSettingsPane(SettingsPane.Version) },
         )
         SettingsListItem(
-            mark = "≡",
+            pane = SettingsPane.DrawingLog,
             title = S.drawingLogTitle,
             sub = S.drawingLogSubtitle,
             onClick = { viewModel.setSettingsPane(SettingsPane.DrawingLog) },
@@ -5200,7 +5237,7 @@ private fun SettingsHeader(selectedPane: SettingsPane, viewModel: InkuViewModel)
     ) {
         MiniPill("‹", onClick = { viewModel.setSettingsPane(SettingsPane.Home) })
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
-            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium)
+            SettingsHeadingTitle(selectedPane, title)
             Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -5270,6 +5307,7 @@ private fun ExportSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, mo
             title = S.clipboardImageSize,
             sub = S.clipboardImageSizeSubtitle,
             status = "${state.clipboardImageHeight}px",
+            titleIcon = "set-clipboard",
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
                 ChipButton(
@@ -5299,7 +5337,7 @@ private fun LimitsSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, mo
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, autoCorrectEnabled = false))
             if (!valid) Text(S.svgOutputLimitInvalid, color = MaterialTheme.colorScheme.error)
-            SecondarySmallButton(text = S.save, enabled = valid && value.trim() != state.maxSvgMiB.toString(),
+            SecondarySmallButton(text = S.save, icon = "btn-save", enabled = valid && value.trim() != state.maxSvgMiB.toString(),
                 onClick = { viewModel.setMaxSvgMiB(value) })
         }
     }
@@ -5318,10 +5356,11 @@ private fun MiscSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modi
             ThemePreference.Dark -> S.settingsThemeDark
         }
         SettingsCard(S.settingsThemeTitle, S.settingsThemeSubtitle, themeLabel) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+            // Wraps, as the quick switches do: with their icons the three chips are wider than a phone's card.
+            WrapRow {
                 ChipButton(S.settingsThemeSystem, selected = state.uiTheme == ThemePreference.System, onClick = { viewModel.setUiTheme(ThemePreference.System) })
-                ChipButton(S.settingsThemeLight, selected = state.uiTheme == ThemePreference.Light, onClick = { viewModel.setUiTheme(ThemePreference.Light) })
-                ChipButton(S.settingsThemeDark, selected = state.uiTheme == ThemePreference.Dark, onClick = { viewModel.setUiTheme(ThemePreference.Dark) })
+                ChipButton(S.settingsThemeLight, selected = state.uiTheme == ThemePreference.Light, icon = "rail-theme-light", onClick = { viewModel.setUiTheme(ThemePreference.Light) })
+                ChipButton(S.settingsThemeDark, selected = state.uiTheme == ThemePreference.Dark, icon = "rail-theme-dark", onClick = { viewModel.setUiTheme(ThemePreference.Dark) })
             }
         }
         val isEn = LocalUiLanguage.current.isEnglish
@@ -5365,9 +5404,9 @@ private fun MiscSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modi
         }
         SettingsCard(S.uiModeTitle, S.uiModeSubtitle, state.uiMode) {
             WrapRow {
-                ChipButton(S.uiModeFull, selected = state.uiMode == "full", onClick = { viewModel.setUiMode("full") })
-                ChipButton(S.uiModeSimple, selected = state.uiMode == "simple", onClick = { viewModel.setUiMode("simple") })
-                ChipButton(S.uiModeCustom, selected = state.uiMode == "custom", onClick = { viewModel.setUiMode("custom") })
+                ChipButton(S.uiModeFull, selected = state.uiMode == "full", icon = "rail-ui-mode-full", onClick = { viewModel.setUiMode("full") })
+                ChipButton(S.uiModeSimple, selected = state.uiMode == "simple", icon = "rail-ui-mode-simple", onClick = { viewModel.setUiMode("simple") })
+                ChipButton(S.uiModeCustom, selected = state.uiMode == "custom", icon = "rail-ui-mode-custom", onClick = { viewModel.setUiMode("custom") })
             }
             if (state.uiMode == "custom") {
                 SettingCheckRow(
@@ -5618,7 +5657,7 @@ internal fun ChatGptSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, 
             }
             if (view?.optBoolean("guide") == true) {
                 Text(S.chatGptModelSettingsGuide, style = MaterialTheme.typography.bodyMedium)
-                SecondarySmallButton(S.chatGptOpenModels, onClick = { viewModel.setSettingsPane(SettingsPane.Models) })
+                SecondarySmallButton(S.chatGptOpenModels, icon = "drawing-model", onClick = { viewModel.setSettingsPane(SettingsPane.Models) })
             }
             view?.optJSONObject("manage_usage")?.let { usage ->
                 TextButton(onClick = { if (!openChatGptBrowser(context, usage.getString("url"))) viewModel.chatGptBrowserUnavailable() },
@@ -5635,7 +5674,9 @@ internal fun ChatGptSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, 
                 signOut?.let { action ->
                     TextButton(onClick = { if (action.optBoolean("confirm")) confirmingSignOut = true else viewModel.signOutChatGpt() },
                         enabled = action.optBoolean("enabled"), contentPadding = PaddingValues(0.dp)) {
-                        Text(S.chatGptSignOut, color = MaterialTheme.colorScheme.error)
+                        IconBeside("btn-unlink", tint = MaterialTheme.colorScheme.error) {
+                            Text(S.chatGptSignOut, color = MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
             }
@@ -6114,7 +6155,7 @@ private fun TextEditDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = { onSave(value.trim()) }) { Text(S.save) }
+            TextButton(onClick = { onSave(value.trim()) }) { IconBeside("btn-save") { Text(S.save) } }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(S.cancel) }
@@ -6286,7 +6327,7 @@ private fun ProviderModelPickerDialog(
                             fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
                     TextButton(onClick = onDismiss) { Text(S.cancel) }
-                    PrimarySmallButton(text = S.save, onClick = {
+                    PrimarySmallButton(text = S.save, icon = "btn-save", onClick = {
                         val body = shownDraft?.getJSONObject("save")
                         if (body != null) {
                             // The core's body: the published models in the list's order and every model's purposes.
@@ -6377,7 +6418,7 @@ private fun LocalModelManagementDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TextButton(onClick = onDismiss) { Text(S.cancel) }
-                    TextButton(onClick = { onSave(selected.filter { it in assetIds }) }) { Text(S.save) }
+                    TextButton(onClick = { onSave(selected.filter { it in assetIds }) }) { IconBeside("btn-save") { Text(S.save) } }
                 }
             }
         }
@@ -6562,7 +6603,7 @@ private fun AddProviderCard(
 }
 
 @Composable
-private fun SettingsListItem(mark: String, title: String, sub: String, onClick: () -> Unit, active: Boolean = false) {
+private fun SettingsListItem(pane: SettingsPane, title: String, sub: String, onClick: () -> Unit, active: Boolean = false) {
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(Dimens.radiusCard),
@@ -6573,11 +6614,48 @@ private fun SettingsListItem(mark: String, title: String, sub: String, onClick: 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Dimens.spaceL),
         ) {
+            // Web's settings tab: the page's 16 icon before its name (decorative; the name is the title).
+            settingsPaneIcon(pane)?.let { InkuIcon(it) }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
                 Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/**
+ * Web's settings pages' icons (SettingsModal.svelte, settings-v2): a page's 16
+ * icon in the settings list, and its 22 heading icon beside its title. Version is
+ * the inku logo, which has only a 22 shape (drawn at 16 in the list). Home has none.
+ */
+internal fun settingsPaneIcon(pane: SettingsPane): String? = when (pane) {
+    SettingsPane.Home -> null
+    SettingsPane.Misc -> "set-display"
+    SettingsPane.DrawDefaults -> "btn-change"
+    SettingsPane.Models -> "drawing-model"
+    SettingsPane.ChatGpt -> "set-chatgpt"
+    SettingsPane.Demo -> "set-demo"
+    SettingsPane.Export -> "set-file-save"
+    SettingsPane.Limits -> "set-limits"
+    SettingsPane.Saijiki -> "set-unread"
+    SettingsPane.DataManagement -> "set-db"
+    SettingsPane.DrawingLog -> "set-logs"
+    SettingsPane.Version -> "rail-logo-inku"
+}
+
+/** A settings page's title with its 22 heading icon on the left (Web `InkuIcon heading`). */
+@Composable
+internal fun SettingsHeadingTitle(pane: SettingsPane, title: String) {
+    val words = @Composable { Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium) }
+    val icon = settingsPaneIcon(pane)
+    if (icon == null) {
+        words()
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+            InkuIcon(icon, heading = true)
+            words()
         }
     }
 }
@@ -6648,6 +6726,7 @@ private fun ExportTemplateRow(template: app.inku.mobile.data.db.ExportTemplateEn
                 )
                 PrimarySmallButton(
                     text = S.save,
+                    icon = "btn-save",
                     onClick = { viewModel.updateExportTemplate(template, name, description, height.toIntOrNull() ?: template.heightPx) },
                     modifier = Modifier.weight(1f),
                 )
@@ -6864,7 +6943,15 @@ internal fun formatDuration(ms: Long): String {
 }
 
 @Composable
-private fun SettingsCard(title: String, sub: String, status: String, titleAction: (@Composable () -> Unit)? = null, actions: @Composable () -> Unit) {
+private fun SettingsCard(
+    title: String,
+    sub: String,
+    status: String,
+    titleAction: (@Composable () -> Unit)? = null,
+    /** An Inku icon on the left of [title] (Web's settings section heading icon). */
+    titleIcon: String? = null,
+    actions: @Composable () -> Unit,
+) {
     Card(
         shape = RoundedCornerShape(Dimens.radiusCard),
         colors = CardDefaults.cardColors(containerColor = LocalInkuColors.current.settingsCardSurface),
@@ -6881,7 +6968,13 @@ private fun SettingsCard(title: String, sub: String, status: String, titleAction
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (titleIcon == null) {
+                    Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else {
+                    IconBeside(titleIcon, Modifier.weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
                 titleAction?.invoke()
             }
             Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -7445,7 +7538,15 @@ internal fun GenerationInfoSheet(item: HistoryItemEntity, viewModel: InkuViewMod
                             CompactLabel(S.drawRouteWords)
                             descriptionDetails(record, S).forEach { (name, value) ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
-                                    Text(name, Modifier.weight(0.42f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    val nameColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    val icon = descriptionDetailIcon(name, S)
+                                    if (icon == null) {
+                                        Text(name, Modifier.weight(0.42f), style = MaterialTheme.typography.labelSmall, color = nameColor)
+                                    } else {
+                                        IconBeside(icon, Modifier.weight(0.42f), tint = nameColor) {
+                                            Text(name, style = MaterialTheme.typography.labelSmall, color = nameColor)
+                                        }
+                                    }
                                     Text(value, Modifier.weight(0.58f), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
@@ -7871,10 +7972,11 @@ private fun HistoryGridTile(
                     )
                 }
                 HistoryBadge(
-                    text = historyGridStarSymbol(item.starred),
+                    text = S.libraryStarred,
+                    icon = historyGridStarIcon(item.starred),
                     selected = item.starred,
                     onClick = onToggleStar,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(Dimens.spaceXs),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(Dimens.spaceXs).semantics { this.selected = item.starred },
                 )
             }
             Row(modifier = Modifier.padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceM), verticalAlignment = Alignment.CenterVertically) {
@@ -7891,7 +7993,14 @@ private fun HistoryGridTile(
 }
 
 @Composable
-private fun HistoryBadge(text: String, selected: Boolean = false, onClick: (() -> Unit)? = null, modifier: Modifier = Modifier) {
+private fun HistoryBadge(
+    text: String,
+    selected: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    /** Drawn in place of [text], which stays its name for a screen reader. */
+    icon: String? = null,
+) {
     val base = modifier
         .size(Dimens.badgeSize)
         .minimumInteractiveComponentSize()
@@ -7903,12 +8012,17 @@ private fun HistoryBadge(text: String, selected: Boolean = false, onClick: (() -
         modifier = onClick?.let { base.clickable(onClick = it) } ?: base,
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-        )
+        val color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+        if (icon != null) {
+            InkuIcon(icon, contentDescription = text, tint = color)
+        } else {
+            Text(
+                text,
+                style = MaterialTheme.typography.labelSmall,
+                color = color,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -7926,8 +8040,13 @@ internal fun historyTitle(item: HistoryListItem): String {
 }
 
 @Composable
-private fun CompactLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun CompactLabel(text: String, icon: String? = null) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    if (icon == null) {
+        Text(text, style = MaterialTheme.typography.labelMedium, color = color)
+    } else {
+        IconBeside(icon, tint = color) { Text(text, style = MaterialTheme.typography.labelMedium, color = color) }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -8333,7 +8452,15 @@ private fun MetaPanel(
 }
 
 @Composable
-private fun MiniPill(text: String, selected: Boolean = false, onClick: (() -> Unit)? = null, modifier: Modifier = Modifier) {
+private fun MiniPill(
+    text: String,
+    selected: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    /** An Inku icon on the left of [text]; with [iconOnly] it is drawn alone and [text] is its name. */
+    icon: String? = null,
+    iconOnly: Boolean = false,
+) {
     // The pill is the app's densest control and it draws at about 26dp tall.
     // `minimumInteractiveComponentSize` keeps that drawing and gives the touch
     // the 48dp Android asks for; a pill with no `onClick` is a label and gets
@@ -8345,14 +8472,23 @@ private fun MiniPill(text: String, selected: Boolean = false, onClick: (() -> Un
             if (selected) MaterialTheme.colorScheme.primary else LocalInkuColors.current.miniPillSurface,
             RoundedCornerShape(100),
         )
-    Text(
-        text,
-        modifier = (onClick?.let { base.clickable(onClick = it) } ?: base).padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs),
-        style = MaterialTheme.typography.labelSmall,
-        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
+    val pill = (onClick?.let { base.clickable(onClick = it) } ?: base).padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs)
+    val color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val words: @Composable (Modifier) -> Unit = { wordsModifier ->
+        Text(
+            text,
+            modifier = wordsModifier,
+            style = MaterialTheme.typography.labelSmall,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    when {
+        icon == null -> words(pill)
+        iconOnly -> Box(pill, contentAlignment = Alignment.Center) { InkuIcon(icon, contentDescription = text, tint = color) }
+        else -> IconBeside(icon, modifier = pill, tint = color) { words(Modifier) }
+    }
 }
 
 private fun BoxScope.presentationCaptionPlacement(screenWidth: Dp): Modifier =
@@ -8427,10 +8563,10 @@ private fun PresentationControls(
             horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PresentationControlButton("×", onClick = onClose)
+            PresentationControlButton(S.close, icon = "btn-close", onClick = onClose)
             // ‹ is the newer work, as the swipe to the right is and as web's
             // left-hand button is (CanvasPanel.svelte `nav-left`).
-            PresentationControlButton("‹", enabled = canGoNewer, onClick = onGoNewer)
+            PresentationControlButton(S.canvasNavNewer, icon = "nav-chevron-left", enabled = canGoNewer, onClick = onGoNewer)
             // The counter's share is what the six buttons leave (about 41 dp:
             // each 32 dp button takes a 48 dp touch target), and "39 / 371" at a
             // 1.15 font scale is wider. It broke after the slash, a thin space
@@ -8448,7 +8584,7 @@ private fun PresentationControls(
                 }
                 Text(text, color = PresentationControlLabelMuted, style = style, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
             }
-            PresentationControlButton("›", enabled = canGoOlder, onClick = onGoOlder)
+            PresentationControlButton(S.canvasNavOlder, icon = "nav-chevron-right", enabled = canGoOlder, onClick = onGoOlder)
             PresentationControlButton(S.description, selected = captionVisible, enabled = captionEnabled, wide = true, onClick = onToggleCaption)
             ddl3dLabel?.let { PresentationControlButton(it, selected = it == "2D", onClick = onToggle3d) }
             Box {
@@ -8467,7 +8603,12 @@ private fun PresentationControls(
                     if (canEdit) DropdownMenuItem(text = { Text(S.reviseWork) }, onClick = { menuOpen = false; onEdit() })
                     onExport?.let { open -> DropdownMenuItem(text = { Text(S.exportButton) }, onClick = { menuOpen = false; open() }) }
                     onGenerationInfo?.let { open -> DropdownMenuItem(text = { Text(S.generationInfoTitle) }, onClick = { menuOpen = false; open() }) }
-                    DropdownMenuItem(text = { Text(if (starred) "★" else "☆") }, enabled = canToggleStar, onClick = { menuOpen = false; onToggleStar() })
+                    DropdownMenuItem(
+                        text = { InkuIcon(if (starred) "btn-star-filled" else "btn-star", contentDescription = S.libraryStarred) },
+                        modifier = Modifier.semantics { selected = starred },
+                        enabled = canToggleStar,
+                        onClick = { menuOpen = false; onToggleStar() },
+                    )
                     DropdownMenuItem(text = { Text(S.latest) }, enabled = canGoLatest, onClick = { menuOpen = false; onGoLatest() })
                     DropdownMenuItem(text = { Text("${zoomPercent}%") }, enabled = zoomPercent != (CANVAS_FIT_ZOOM * 100).toInt(), onClick = { menuOpen = false; onResetZoom() })
                 }
@@ -8482,6 +8623,8 @@ private fun PresentationControlButton(
     enabled: Boolean = true,
     selected: Boolean = false,
     wide: Boolean = false,
+    /** Drawn in place of [text], which stays the button's name for a screen reader. */
+    icon: String? = null,
     onClick: () -> Unit,
 ) {
     val shape = if (wide) RoundedCornerShape(100) else RoundedCornerShape(100)
@@ -8504,22 +8647,27 @@ private fun PresentationControlButton(
             .padding(horizontal = if (wide) Dimens.spaceL else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text,
-            color = when {
-                !enabled -> PresentationControlLabelDisabled
-                selected && text == "★" -> PresentationStarInk
-                else -> PresentationControlLabel
-            },
-            style = if (wide) MaterialTheme.typography.labelSmall else MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-        )
+        val color = when {
+            !enabled -> PresentationControlLabelDisabled
+            selected && text == "★" -> PresentationStarInk
+            else -> PresentationControlLabel
+        }
+        if (icon != null) {
+            InkuIcon(icon, contentDescription = text, tint = color)
+        } else {
+            Text(
+                text,
+                color = color,
+                style = if (wide) MaterialTheme.typography.labelSmall else MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
+        }
     }
 }
 
 @Composable
-private fun ChipButton(text: String, selected: Boolean = false, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+private fun ChipButton(text: String, selected: Boolean = false, modifier: Modifier = Modifier, enabled: Boolean = true, icon: String? = null, onClick: () -> Unit) {
     // The modifier goes on the button itself. A `testTag` on a Box around one of
     // these is not in the merged semantics tree at all -- the button merges its
     // descendants and the bare wrapper is dropped, so the tag can never be found.
@@ -8530,7 +8678,7 @@ private fun ChipButton(text: String, selected: Boolean = false, modifier: Modifi
             modifier = modifier,
             shape = RoundedCornerShape(100),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary, contentColor = MaterialTheme.colorScheme.onSecondary),
-        ) { Text(text, maxLines = 1) }
+        ) { ButtonLabel(text, icon) }
     } else {
         OutlinedButton(
             onClick = onClick,
@@ -8538,7 +8686,7 @@ private fun ChipButton(text: String, selected: Boolean = false, modifier: Modifi
             modifier = modifier,
             shape = RoundedCornerShape(100),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
-        ) { Text(text, maxLines = 1) }
+        ) { ButtonLabel(text, icon) }
     }
 }
 
@@ -8551,7 +8699,7 @@ private fun DangerChipButton(text: String, modifier: Modifier = Modifier, onClic
         shape = RoundedCornerShape(100),
         border = BorderStroke(Dimens.hairline, MaterialTheme.colorScheme.error),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-    ) { Text(text, maxLines = 1) }
+    ) { IconBeside("btn-delete-all") { Text(text, maxLines = 1) } }
 }
 
 /** web's confirm dialog: the question, キャンセル and 実行. */
@@ -8760,10 +8908,11 @@ private fun DrawingActionButton(
     tonal: Boolean = false,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
+    icon: String? = null,
 ) {
     if (state.isDrawing) return
     if (tonal) {
-        SecondaryActionButton(text = idleText, onClick = onClick, enabled = enabled, modifier = modifier)
+        SecondaryActionButton(text = idleText, onClick = onClick, enabled = enabled, modifier = modifier, icon = icon)
     } else {
         Button(
             onClick = onClick,
@@ -8771,39 +8920,45 @@ private fun DrawingActionButton(
             enabled = enabled,
             shape = RoundedCornerShape(Dimens.radiusCard),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary, contentColor = MaterialTheme.colorScheme.onSecondary),
-        ) { Text(idleText, maxLines = 1) }
+        ) { ButtonLabel(idleText, icon) }
     }
 }
 
+/** A button's words, with an Inku icon on their left when it has one (Web `.has-icon`). */
 @Composable
-private fun SecondaryActionButton(text: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {
+private fun ButtonLabel(text: String, icon: String?) {
+    if (icon == null) Text(text, maxLines = 1) else IconBeside(icon) { Text(text, maxLines = 1) }
+}
+
+@Composable
+private fun SecondaryActionButton(text: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier, icon: String? = null) {
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.fillMaxWidth().heightIn(min = Dimens.buttonHeightLarge),
         shape = RoundedCornerShape(Dimens.radiusCard),
-    ) { Text(text, maxLines = 1) }
+    ) { ButtonLabel(text, icon) }
 }
 
 @Composable
-private fun PrimarySmallButton(text: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {
+private fun PrimarySmallButton(text: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier, icon: String? = null) {
     Button(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.heightIn(min = Dimens.buttonHeightSmall),
         shape = RoundedCornerShape(Dimens.radiusCard),
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
-    ) { Text(text, maxLines = 1) }
+    ) { ButtonLabel(text, icon) }
 }
 
 @Composable
-private fun SecondarySmallButton(text: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {
+private fun SecondarySmallButton(text: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier, icon: String? = null) {
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.heightIn(min = Dimens.buttonHeightSmall),
         shape = RoundedCornerShape(Dimens.radiusCard),
-    ) { Text(text, maxLines = 1) }
+    ) { ButtonLabel(text, icon) }
 }
 
 /**
@@ -9239,7 +9394,7 @@ private fun DdlHeading(lang: String) {
         tooltip = { PlainTooltip { Text(S.tooltipDdlLang) } },
         state = rememberTooltipState(),
     ) {
-        CompactLabel(S.ddlLabelIn(lang))
+        CompactLabel(S.ddlLabelIn(lang), icon = "label-ddl")
     }
 }
 

@@ -1,5 +1,7 @@
 package app.inku.mobile.ui.viewer
 
+import app.inku.mobile.ui.icons.IconBeside
+import app.inku.mobile.ui.icons.InkuIcon
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -576,7 +578,8 @@ internal fun WorkViewerScreen(
                                 .semantics { contentDescription = strings.close },
                             contentPadding = PaddingValues(0.dp),
                         ) {
-                            Text("‹", style = MaterialTheme.typography.headlineSmall, color = PresentationControlLabel)
+                            // Web's full screen closes with btn-close (CanvasPresentationOverlay.svelte).
+                            InkuIcon("btn-close", tint = PresentationControlLabel)
                         }
                         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             if (show3d) {
@@ -690,7 +693,7 @@ internal fun WorkViewerScreen(
                                     contentColor = MaterialTheme.colorScheme.onError,
                                 ),
                             ) {
-                                Text(strings.deleteForGood, maxLines = 1)
+                                IconBeside("btn-delete-all") { Text(strings.deleteForGood, maxLines = 1) }
                             }
                         } else {
                             val starLabel = strings.libraryStarred
@@ -702,10 +705,9 @@ internal fun WorkViewerScreen(
                                     .semantics { contentDescription = starLabel },
                                 contentPadding = PaddingValues(0.dp),
                             ) {
-                                Text(
-                                    if (item.starred) "★" else "☆",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = if (item.starred) PresentationStarInk else PresentationControlLabel,
+                                InkuIcon(
+                                    if (item.starred) "btn-star-filled" else "btn-star",
+                                    tint = if (item.starred) PresentationStarInk else PresentationControlLabel,
                                 )
                             }
                             Spacer(Modifier.weight(1f))

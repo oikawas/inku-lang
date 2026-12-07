@@ -1,5 +1,8 @@
 package app.inku.mobile.ui.home
 
+import app.inku.mobile.ui.icons.IconBeside
+import app.inku.mobile.ui.icons.InkuIcon
+import app.inku.mobile.ui.icons.InkuIconSlot
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -380,6 +383,7 @@ private fun LibraryTopHeader(
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
+                        leadingIcon = { InkuIconSlot(null) },
                         text = {
                             Text(
                                 strings.filteredOfTotal(filteredCount, sourceCount),
@@ -392,6 +396,7 @@ private fun LibraryTopHeader(
                     )
                     HorizontalDivider(color = LocalInkuColors.current.cardHairline)
                     DropdownMenuItem(
+                        leadingIcon = { InkuIconSlot(null) },
                         text = { Text(strings.librarySelect) },
                         onClick = {
                             menuOpen = false
@@ -400,6 +405,7 @@ private fun LibraryTopHeader(
                     )
                     HorizontalDivider(color = LocalInkuColors.current.cardHairline)
                     DropdownMenuItem(
+                        leadingIcon = { InkuIconSlot("btn-refine") },
                         text = {
                             val label = if (state.uiLanguage.isEnglish) "Marked for revision only" else "推敲マークのみ"
                             Text("${if (state.historyRevisionOnly) "✓ " else "   "}$label")
@@ -411,6 +417,7 @@ private fun LibraryTopHeader(
                     )
                     HorizontalDivider(color = LocalInkuColors.current.cardHairline)
                     DropdownMenuItem(
+                        leadingIcon = { InkuIconSlot(null) },
                         text = { Text("${if (state.historySortOrder == HistorySortOrder.NewestFirst) "✓ " else "   "}${strings.libraryOrderNewest}") },
                         onClick = {
                             menuOpen = false
@@ -418,6 +425,7 @@ private fun LibraryTopHeader(
                         },
                     )
                     DropdownMenuItem(
+                        leadingIcon = { InkuIconSlot(null) },
                         text = { Text("${if (state.historySortOrder == HistorySortOrder.OldestFirst) "✓ " else "   "}${strings.libraryOrderOldest}") },
                         onClick = {
                             menuOpen = false
@@ -426,6 +434,7 @@ private fun LibraryTopHeader(
                     )
                     HorizontalDivider(color = LocalInkuColors.current.cardHairline)
                     DropdownMenuItem(
+                        leadingIcon = { InkuIconSlot("lib-thumbs") },
                         text = { Text("${if (state.historyDisplayMode == HistoryDisplayMode.Grid) "✓ " else "   "}${strings.libraryLayoutGrid}") },
                         onClick = {
                             menuOpen = false
@@ -433,6 +442,7 @@ private fun LibraryTopHeader(
                         },
                     )
                     DropdownMenuItem(
+                        leadingIcon = { InkuIconSlot("lib-list") },
                         text = { Text("${if (state.historyDisplayMode == HistoryDisplayMode.List) "✓ " else "   "}${strings.libraryLayoutList}") },
                         onClick = {
                             menuOpen = false
@@ -447,6 +457,15 @@ private fun LibraryTopHeader(
                         HistoryGroupMode.ByLineage to (if (isEn) "Group by lineage" else "系譜ごとにまとめる"),
                     ).forEach { (mode, label) ->
                         DropdownMenuItem(
+                            leadingIcon = {
+                                InkuIconSlot(
+                                    when (mode) {
+                                        HistoryGroupMode.None -> "lib-chronological"
+                                        HistoryGroupMode.ByDescription -> "tab-describe"
+                                        HistoryGroupMode.ByLineage -> "btn-lineage-vertical"
+                                    },
+                                )
+                            },
                             text = { Text("${if (state.historyGroupMode == mode) "✓ " else "   "}$label") },
                             onClick = {
                                 menuOpen = false
@@ -458,6 +477,7 @@ private fun LibraryTopHeader(
                     if (state.historyGroupMode == HistoryGroupMode.ByDescription) {
                         HorizontalDivider(color = LocalInkuColors.current.cardHairline)
                         DropdownMenuItem(
+                            leadingIcon = { InkuIconSlot(null) },
                             text = {
                                 Text(
                                     strings.libraryDescriptionOrder,
@@ -474,6 +494,7 @@ private fun LibraryTopHeader(
                             DescriptionOrder.Chronological to strings.libraryOrderChronological,
                         ).forEach { (order, label) ->
                             DropdownMenuItem(
+                                leadingIcon = { InkuIconSlot(null) },
                                 text = { Text("${if (state.historyDescriptionOrder == order) "✓ " else "   "}$label") },
                                 modifier = Modifier.testTag("$DESCRIPTION_ORDER_TAG_PREFIX${order.storageValue}"),
                                 onClick = {
@@ -485,6 +506,7 @@ private fun LibraryTopHeader(
                     }
                     HorizontalDivider(color = LocalInkuColors.current.cardHairline)
                     DropdownMenuItem(
+                        leadingIcon = { InkuIconSlot(null) },
                         text = { Text(strings.trashView(trashedCount)) },
                         modifier = Modifier.testTag(TRASH_VIEW_TAG),
                         onClick = {
@@ -493,6 +515,7 @@ private fun LibraryTopHeader(
                         },
                     )
                     DropdownMenuItem(
+                        leadingIcon = { InkuIconSlot("lib-import-pack") },
                         text = { Text(strings.historyWorkPackImport) },
                         enabled = !workPackBusy && !state.isRunning,
                         onClick = {
@@ -501,6 +524,7 @@ private fun LibraryTopHeader(
                         },
                     )
                     DropdownMenuItem(
+                        leadingIcon = { InkuIconSlot(null) },
                         text = { Text(strings.libraryRefresh) },
                         onClick = {
                             menuOpen = false
@@ -548,6 +572,7 @@ private fun LibraryAllStarSegment(
             SegmentChoice(
                 label = S.libraryStarred,
                 selected = starredOnly,
+                icon = if (starredOnly) "btn-star-filled" else "btn-star",
                 onClick = { onSelect(true) },
                 modifier = Modifier.weight(1f),
             )
@@ -561,6 +586,7 @@ private fun SegmentChoice(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    icon: String? = null,
 ) {
     Surface(
         modifier = modifier
@@ -570,14 +596,18 @@ private fun SegmentChoice(
         color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface.copy(alpha = 0f),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = Dimens.spaceM)) {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            val color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+            val words = @Composable {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = color,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (icon == null) words() else IconBeside(icon, tint = color) { words() }
         }
     }
 }
@@ -608,7 +638,7 @@ private fun LibrarySearchBar(
             modifier = Modifier.size(Dimens.touchTarget),
             contentPadding = PaddingValues(0.dp),
         ) {
-            Text("×", style = MaterialTheme.typography.titleLarge)
+            InkuIcon("btn-close", contentDescription = S.close)
         }
     }
 }
@@ -893,7 +923,7 @@ private fun LibraryPhotoTile(
                     .background(PresentationCaptionScrim, RoundedCornerShape(100))
                     .padding(horizontal = Dimens.spaceXs),
             ) {
-                Text("★", style = MaterialTheme.typography.labelSmall, color = PresentationStarInk)
+                InkuIcon("btn-star-filled", contentDescription = S.libraryStarred, tint = PresentationStarInk)
             }
         }
         if (item.forRevision) {
@@ -1060,7 +1090,7 @@ private fun LibraryListRow(
                 ) {
                     Text(dateText, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (item.starred) {
-                        Text("★", style = MaterialTheme.typography.labelSmall, color = PresentationStarInk)
+                        InkuIcon("btn-star-filled", contentDescription = S.libraryStarred, tint = PresentationStarInk)
                     }
                     if (modelText.isNotBlank()) {
                         Text(
@@ -1108,32 +1138,38 @@ private fun LibraryItemContextMenu(
         if (isTrash) {
             DropdownMenuItem(
                 text = { Text(S.restoreWork) },
+                leadingIcon = { InkuIconSlot(null) },
                 enabled = !isRunning,
                 modifier = Modifier.testTag(TRASH_RESTORE_TAG),
                 onClick = { onDismiss(); onRestore() },
             )
             DropdownMenuItem(
                 text = { Text(S.deleteForGood, color = MaterialTheme.colorScheme.error) },
+                leadingIcon = { InkuIcon("btn-delete-all", tint = MaterialTheme.colorScheme.error) },
                 enabled = !isRunning,
                 modifier = Modifier.testTag(TRASH_DELETE_TAG),
                 onClick = { onDismiss(); onDelete() },
             )
         } else {
             DropdownMenuItem(
-                text = { Text(if (starred) "★ ${S.libraryStarred}" else "☆ ${S.libraryStarred}") },
+                text = { Text(S.libraryStarred) },
+                leadingIcon = { InkuIcon(if (starred) "btn-star-filled" else "btn-star") },
                 onClick = { onDismiss(); onToggleStar() },
             )
             DropdownMenuItem(
                 text = { Text(S.workLineage) },
+                leadingIcon = { InkuIcon("btn-lineage-vertical") },
                 onClick = { onDismiss(); onOpenLineage() },
             )
             DropdownMenuItem(
                 text = { Text(S.libraryOpenWorkActions) },
+                leadingIcon = { InkuIcon("btn-refine") },
                 enabled = !isRunning,
                 onClick = { onDismiss(); onOpenActions() },
             )
             DropdownMenuItem(
                 text = { Text(S.moveToTrash, color = MaterialTheme.colorScheme.error) },
+                leadingIcon = { InkuIconSlot(null) },
                 enabled = !isRunning,
                 onClick = { onDismiss(); onTrash() },
             )
@@ -1190,7 +1226,7 @@ private fun LibraryBottomFooter(
                     TextButton(
                         enabled = visibleIds.isNotEmpty(),
                         onClick = { viewModel.selectAllHistory(visibleIds) },
-                    ) { Text(S.librarySelectAll) }
+                    ) { IconBeside("btn-select-all") { Text(S.librarySelectAll) } }
                     TextButton(
                         enabled = state.historySelectedIds.isNotEmpty(),
                         onClick = viewModel::clearHistorySelection,
@@ -1205,7 +1241,11 @@ private fun LibraryBottomFooter(
                             enabled = state.historySelectedIds.isNotEmpty() && !state.isRunning,
                             modifier = Modifier.testTag(TRASH_DELETE_TAG),
                             onClick = { onRequestBulkDelete(state.historySelectedIds) },
-                        ) { Text("${S.deleteForGood} (${state.historySelectedIds.size})", color = MaterialTheme.colorScheme.error) }
+                        ) {
+                            IconBeside("btn-delete-all", tint = MaterialTheme.colorScheme.error) {
+                                Text("${S.deleteForGood} (${state.historySelectedIds.size})", color = MaterialTheme.colorScheme.error)
+                            }
+                        }
                         if (trashedCount > 0) {
                             TextButton(
                                 enabled = !state.isRunning,

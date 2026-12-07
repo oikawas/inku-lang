@@ -106,6 +106,45 @@ val syncCompositionFigures = tasks.register<Sync>("syncCompositionFigures") {
     into(compositionFigureAssets.map { it.dir("composition-figures") })
     from(compositionFiguresSource)
 }
+// The Inku icons: Web `icons/inkuIconShapes.ts` (the 16 x 16 INKU_ICON_SHAPES and
+// the 22 x 22 INKU_HEADING_ICON_SHAPES), turned into JSON at build time and never
+// committed or copied by hand. Each entry line is `"name": "<a JSON string>",`; a
+// line of any other shape inside either table stops the build, never skipped.
+val inkuIconShapesSource = rootProject.file("../web/src/lib/icons/inkuIconShapes.ts")
+val inkuIconAssets = layout.buildDirectory.dir("generated/inkuIconAssets")
+val inkuIconsJson = inkuIconAssets.map { it.dir("inku-icons").file("inku-icons.json") }
+val syncInkuIcons = tasks.register("syncInkuIcons") {
+    inputs.file(inkuIconShapesSource)
+    outputs.dir(inkuIconAssets)
+    doLast {
+        val lines = inkuIconShapesSource.readLines()
+        val entry = Regex("""^\t"([a-z0-9-]+)": (".*"),$""")
+        fun table(name: String): List<Pair<String, String>> {
+            val start = lines.indexOfFirst { it == "export const $name = {" }
+            check(start >= 0) { "inkuIconShapes.ts has no `export const $name = {`" }
+            val end = (start + 1 until lines.size).firstOrNull { lines[it] == "} as const;" }
+                ?: error("inkuIconShapes.ts: $name is not closed by `} as const;`")
+            return (start + 1 until end).map { index ->
+                val match = entry.matchEntire(lines[index])
+                    ?: error("inkuIconShapes.ts:${index + 1} is not `\"name\": \"...\",`: ${lines[index].take(80)}")
+                val (key, literal) = match.destructured
+                // The value must be one JSON string, written as it stands.
+                check(groovy.json.JsonSlurper().parseText("[$literal]").let { it is List<*> && it.size == 1 && it[0] is String }) {
+                    "inkuIconShapes.ts:${index + 1}: the value of $key is not one JSON string"
+                }
+                key to literal
+            }.also { rows ->
+                check(rows.isNotEmpty()) { "inkuIconShapes.ts: $name is empty" }
+                check(rows.map { it.first }.toSet().size == rows.size) { "inkuIconShapes.ts: $name repeats a name" }
+            }
+        }
+        fun json(rows: List<Pair<String, String>>) =
+            rows.joinToString(",\n", "{\n", "\n  }") { (key, literal) -> "    \"$key\": $literal" }
+        val out = inkuIconsJson.get().asFile
+        out.parentFile.mkdirs()
+        out.writeText("{\n  \"icons16\": ${json(table("INKU_ICON_SHAPES"))},\n  \"icons22\": ${json(table("INKU_HEADING_ICON_SHAPES"))}\n}\n")
+    }
+}
 // The saijiki's drawn previews are generated in core; the app and its tests read this copy.
 val saijikiPreviewsSource = rootProject.file("../core/crates/inku-app-logic/data/saijiki-previews.generated.json")
 val saijikiPreviewAssets = layout.buildDirectory.dir("generated/saijikiPreviewAssets")
@@ -120,6 +159,10 @@ tasks.withType<Test>().configureEach {
     dependsOn(syncCompositionFigures)
     systemProperty("inku.compositionFigures", compositionFigureAssets.get().dir("composition-figures").file("composition-figures.json").asFile.absolutePath)
     inputs.file(compositionFiguresSource)
+    dependsOn(syncInkuIcons)
+    systemProperty("inku.icons", inkuIconsJson.get().asFile.absolutePath)
+    systemProperty("inku.iconShapesTs", inkuIconShapesSource.absolutePath)
+    inputs.file(inkuIconShapesSource)
     dependsOn(syncShareCardFont)
     systemProperty("inku.shareCardFontDir", shareCardFontAssets.get().dir("sharecard-font").asFile.absolutePath)
     systemProperty("inku.shareCardFontSourceDir", shareCardFontSource.absolutePath)
@@ -252,6 +295,7 @@ android {
         assets.srcDir(shareCardFontAssets)
         assets.srcDir(saijikiPreviewAssets)
         assets.srcDir(compositionFigureAssets)
+        assets.srcDir(inkuIconAssets)
         jniLibs.srcDir(rustGeneratedJniLibsDirectory)
     }
 
@@ -264,7 +308,7 @@ android {
     }
 }
 
-tasks.named("preBuild") { dependsOn(syncDdl3dViewer, syncShareCardFont, syncSaijikiPreviews, syncCompositionFigures) }
+tasks.named("preBuild") { dependsOn(syncDdl3dViewer, syncShareCardFont, syncSaijikiPreviews, syncCompositionFigures, syncInkuIcons) }
 
 val rustNdkDirectory = androidComponents.sdkComponents.ndkDirectory
 val rustLibrary = rustTargetDirectory.map {

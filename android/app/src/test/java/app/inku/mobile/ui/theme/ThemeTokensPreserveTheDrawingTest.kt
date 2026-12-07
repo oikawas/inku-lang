@@ -47,10 +47,12 @@ class ThemeTokensPreserveTheDrawingTest {
         "CameraSignalLine",
         "CameraPlotterStroke",
         "LineageArrowWidth",
-        // The lineage map's close button keeps the Web's 34px circle and its
-        // 2px lines (Build 1592).
+        // The lineage map's close button keeps the Web's 34px circle (Build 1592);
+        // its × is the 16 btn-close icon now.
         "LineageOverviewCloseSize",
-        "LineageOverviewCloseStroke",
+        // A settings heading's icon is the Web's 22px heading icon (settings-v2),
+        // drawn on a 22 grid so that a 1x screen maps it one to one.
+        "InkuHeadingIcon",
         "RangeFrameStroke",
         "SelectedFrame",
     )

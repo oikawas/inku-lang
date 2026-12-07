@@ -586,6 +586,9 @@ interface InkuStrings {
     val newWork: String
     val wildToggle: String
     val latest: String
+    /** Web `tooltipCanvasNavNewer` / `tooltipCanvasNavOlder`: the full screen's ‹ › buttons, now icons. */
+    val canvasNavNewer: String
+    val canvasNavOlder: String
     val tapSaijikiWord: String
     val tapWordToSelect: String
     val search: String

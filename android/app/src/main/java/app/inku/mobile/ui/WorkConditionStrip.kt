@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import app.inku.mobile.data.db.HistoryItemEntity
 import app.inku.mobile.data.model.CanvasAspects
 import app.inku.mobile.data.model.ColorCatalogs
+import app.inku.mobile.ui.icons.InkuIcon
 import app.inku.mobile.ui.i18n.InkuStrings
 import app.inku.mobile.ui.i18n.LocalStrings
 import app.inku.mobile.ui.i18n.LocalUiLanguage
@@ -89,6 +90,22 @@ internal fun catalogFallbackNote(options: JSONObject?, image: Boolean, strings: 
 }
 
 internal data class WorkConditionRow(val key: String, val label: String, val text: String)
+
+/**
+ * Web `StatusLineIcon`'s SHAPE_OF: the Inku icon drawn in place of each item's
+ * written label (the author, 2026-12-06), plus the size and created items.
+ */
+internal val WORK_CONDITION_ICON: Map<String, String> = mapOf(
+    "canvas_aspect" to "canvas",
+    "models" to "drawing-model",
+    "catalog" to "color-catalog",
+    "route" to "draw-route",
+    "sketch" to "sketch",
+    "composition" to "composition",
+    "wild" to "lift-stroke-limit",
+    "svg_size" to "svg-size",
+    "created" to "created",
+)
 
 /**
  * Web `CanvasPanel`'s strip, item by item over `drawOptionRows` with
@@ -205,23 +222,27 @@ internal fun WorkConditionStrip(
     }
     val size = remember(item.id, item.displaySvg.length) { workConditionSize(item.displaySvg) }
     val created = remember(item.createdAt, isJapanese) { workConditionCreated(item.createdAt, isJapanese) }
-    // Web shows a glyph in place of each label; Android has no copy of those
-    // glyphs, so the written label stays (I-730, 2026-12-07).
+    // As on Web, a glyph stands in place of each label, and the written label
+    // stays as the glyph's name for a screen reader (Web's aria-label).
     FlowRow(
         modifier = modifier.semantics { contentDescription = strings.workConditionsLabel },
         horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
         verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
     ) {
-        rows.forEach { WorkConditionField(it.label, it.text) }
-        WorkConditionField(strings.workConditionSize, size)
-        WorkConditionField(strings.workConditionCreated, created)
+        rows.forEach { WorkConditionField(WORK_CONDITION_ICON.getValue(it.key), it.label, it.text) }
+        WorkConditionField(WORK_CONDITION_ICON.getValue("svg_size"), strings.workConditionSize, size)
+        WorkConditionField(WORK_CONDITION_ICON.getValue("created"), strings.workConditionCreated, created)
     }
 }
 
 @Composable
-private fun WorkConditionField(label: String, value: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun WorkConditionField(icon: String, label: String, value: String) {
+    Row(
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        InkuIcon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         // The model's two stages are two lines, as on Web.
         Text(value, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }

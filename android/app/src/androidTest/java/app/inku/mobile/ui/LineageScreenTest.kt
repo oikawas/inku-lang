@@ -8,6 +8,8 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isNotSelected
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -270,15 +272,19 @@ class LineageScreenTest {
         }
     }
 
+    // The star is the btn-star / btn-star-filled icon now; its state is the
+    // badge's `selected`, read through the tag rather than a ★ / ☆ character.
     private fun awaitStarSymbols(starred: Int, unstarred: Int) {
+        val starredNodes = hasTestTag(LINEAGE_STAR_TAG) and isSelected()
+        val unstarredNodes = hasTestTag(LINEAGE_STAR_TAG) and isNotSelected()
         try {
             composeTestRule.waitUntil(TIMEOUT_MS) {
-                composeTestRule.onAllNodesWithText("★").fetchSemanticsNodes().size == starred &&
-                    composeTestRule.onAllNodesWithText("☆").fetchSemanticsNodes().size == unstarred
+                composeTestRule.onAllNodes(starredNodes).fetchSemanticsNodes().size == starred &&
+                    composeTestRule.onAllNodes(unstarredNodes).fetchSemanticsNodes().size == unstarred
             }
         } catch (timeout: Throwable) {
-            val shownStarred = composeTestRule.onAllNodesWithText("★").fetchSemanticsNodes().size
-            val shownUnstarred = composeTestRule.onAllNodesWithText("☆").fetchSemanticsNodes().size
+            val shownStarred = composeTestRule.onAllNodes(starredNodes).fetchSemanticsNodes().size
+            val shownUnstarred = composeTestRule.onAllNodes(unstarredNodes).fetchSemanticsNodes().size
             throw AssertionError(
                 "timed out waiting for Star symbols $starred/$unstarred; showing $shownStarred/$shownUnstarred",
                 timeout,

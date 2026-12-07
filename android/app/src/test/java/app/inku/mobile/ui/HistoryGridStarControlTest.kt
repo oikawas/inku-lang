@@ -6,11 +6,11 @@ import org.junit.Test
 class HistoryGridStarControlTest {
     @Test
     fun starredWorkShowsFilledStar() {
-        assertEquals("★", historyGridStarSymbol(starred = true))
+        assertEquals("btn-star-filled", historyGridStarIcon(starred = true))
     }
 
     @Test
     fun unstarredWorkShowsEmptyStar() {
-        assertEquals("☆", historyGridStarSymbol(starred = false))
+        assertEquals("btn-star", historyGridStarIcon(starred = false))
     }
 }

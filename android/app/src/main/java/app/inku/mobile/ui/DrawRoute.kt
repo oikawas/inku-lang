@@ -41,6 +41,21 @@ internal fun drawFlow(route: DrawRoute, sketch: Boolean, composition: Boolean, s
     }
 }
 
+/**
+ * The Inku icon before a row of [descriptionDetails], by the row's name: the
+ * composition record's terms, as Web `CompositionSection.svelte` draws them
+ * (form, main law, laws, colours, reason, things). The other rows have none.
+ */
+internal fun descriptionDetailIcon(name: String, strings: InkuStrings): String? = when (name) {
+    strings.compositionForm -> "label-comp-form"
+    strings.compositionMainLaw -> "label-main-law"
+    strings.compositionMeasure -> "label-laws"
+    strings.flowColors -> "label-color-scheme"
+    strings.compositionReason -> "label-reason"
+    strings.compositionThings -> "label-things"
+    else -> null
+}
+
 internal fun descriptionDetails(record: JSONObject, strings: InkuStrings): List<Pair<String, String>> {
     fun JSONObject.string(key: String) = optString(key).takeUnless { it.isBlank() || it == "null" }.orEmpty()
     fun arrayItems(array: org.json.JSONArray?): List<JSONObject> =

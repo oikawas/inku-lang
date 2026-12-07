@@ -1,5 +1,15 @@
 # inku Swift 実装仕様
 
+## 2026-12-07 アイコン 段 1b：閉じるボタン（Web の `btn-close`）
+
+Web が閉じるボタンに `btn-close`（16 × 文字の倍率、文字と同じ色）を置いた 24 か所のうち、Swift に当たりのある所を同じアイコンにした。macOS・iPad・iPhone で同じ view は同じに変わる。
+
+- アイコンだけの所（SF の `xmark` を替えた）：色カタログ（`ColorCatalogView`）、DDL の編集の窓（`DdlEditorDialogLayout`）、系譜の全体図の右上の丸（`LineageView`）、系譜の作品の詳細（`LineageDetailsView`）、モデルを選ぶ窓（`BatchModelPickerView`）、歳時記（`SaijikiView`）、設定（`SettingsView`）、記述を変える窓（`WorkEditView`）、推敲の窓（`RefinementDialog`）、サービスの追加・名前・メモの窓（`ModelSettingsDialogs` の 1 か所。Web は 3 か所）、公開モデルの選択（`ModelSettingsDialogs`・`ChatGPTModelsSheet`）。読み上げの名・吹き出し・Esc・押す面の大きさは今のまま（大きさは最小にした。文字を大きくした時にアイコンが枠をはみ出さない）。
+- 文字の前に置いた所（Web の `has-icon`。間 5）：書き出しの窓（`ExportView`）、ライブラリのプレビューの「閉じる」（`LibraryView`）、再現の比較（`ReplayComparisonView`）、第三者ライセンス（`ThirdPartyNoticesView`）、作品パックの取り込み（`ContentView`。Mac・iPad だけ）。
+- 文字のボタンだった所で、Web がアイコンだけの所（作者の留守の間に既定で決めた事）：系譜の奥書の窓（`AuxiliaryView`）、生成情報（`CreationWorkInfoView`）、プレゼン表示の終了（`ContentView` の `presentationView`）をアイコンだけにし、今の文字を読み上げの名にした。吹き出しは、生成情報とプレゼン表示は今のもの（「閉じる」・`canvasPresentationClose`）、奥書は無かったので「閉じる」を足した。プレゼン表示の帯の形（Web の丸いボタン）は後の段で揃える。
+- 変えない物：iOS の標準の置き場（iPhone の作品パックの取り込みの navigation bar の「閉じる」、`PhoneDrawSheet`・`PhoneDrawGuideView` の toolbar の `xmark`、`PhoneWorkViewer`・ライブラリ・制作の画面の toolbar の「閉じる」）、alert のボタン、「キャンセル」、閉じる以外の動作を持つ文言（推敲の「すべて破棄して閉じる」など）、Swift だけの窓（紙の選択・描画ログ・比較・構図の予備の閉じる）、検索欄の「×」と終わったモデルの印の「×」（Web も文字）。Web の当たりが Swift に無い 3 か所（プロフィール・共有・アプリ情報。Swift のアプリ情報は OS のパネルと sheet の標準の閉じ方）。
+- 吹き出しの表（`TooltipParityTable`）は動かない（Web の数は同じで、印の文字列も残る）。
+
 ## 2026-12-07 アイコン 段 1：頁送りと履歴帯の開閉（Web Build 1590・1593・1594）
 
 Web のアイコンを Swift に揃える仕事の段 1。この仕事から、iPhone でも Inku が自分で描く view には Web のアイコンを入れる（作者の決め、2026-12-07）。iOS の標準の部品（Picker・segmented・下タブ・toolbar の置き場）は今のまま。Build 1584 の節の「iPhone の view は変えない」は、その build の範囲の記録。

@@ -67,7 +67,7 @@ struct ProviderServiceEditorSheet: View {
             HStack {
                 Text(title).inkuFont(16, weight: .semibold)
                 Spacer()
-                Button { cancel() } label: { Image(systemName: "xmark") }
+                Button { cancel() } label: { InkuIcon(name: .btnClose) }
                     .buttonStyle(.plain)
                     .accessibilityLabel(model.display.localized("閉じる"))
                     .disabled(isSaving)
@@ -316,7 +316,7 @@ struct ProviderModelsSheet: View {
                 Text(model.display.localizedFormat("サービスID: %@", providerID)).inkuFont(12).foregroundStyle(.secondary)
             }
             Spacer()
-            Button { cancel() } label: { Image(systemName: "xmark") }
+            Button { cancel() } label: { InkuIcon(name: .btnClose) }
                 .buttonStyle(.plain).accessibilityLabel(model.display.localized("閉じる"))
                 .disabled(isWorking)
         }.padding(20)

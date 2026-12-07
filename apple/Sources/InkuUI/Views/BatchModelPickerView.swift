@@ -51,7 +51,7 @@ struct BatchModelPickerView: View {
                 Text(model.display.localized(title)).inkuFont(14, weight: .semibold)
                 Spacer()
                 Button { dismiss() } label: {
-                    Image(systemName: "xmark").inkuFont(16)
+                    InkuIcon(name: .btnClose)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(model.display.localized("閉じる"))

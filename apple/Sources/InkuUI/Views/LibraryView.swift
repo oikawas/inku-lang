@@ -1640,7 +1640,10 @@ struct LibraryView: View {
                     HStack {
                         Text(display.webCopy("historyPreviewTitle", fallback: "作品プレビュー")).inkuFont(13, weight: .semibold)
                         Spacer()
-                        Button(display.webCopy("closeLabel", fallback: "閉じる")) { preview.close() }
+                        // Web HistoryManager.svelte:1160 (`has-icon`): btn-close before the word.
+                        Button { preview.close() } label: {
+                            HStack(spacing: 5) { InkuIcon(name: .btnClose); Text(display.webCopy("closeLabel", fallback: "閉じる")) }
+                        }
                             .buttonStyle(LibraryGhostButtonStyle())
                             .accessibilityLabel(display.localized("プレビューを閉じる"))
                             .inkuTooltip(tip("プレビューを閉じる"))

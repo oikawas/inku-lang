@@ -913,7 +913,19 @@ public struct ContentView: View {
                 else { workPackContents(session) }
             }
             .navigationTitle(model.display.label("作品パックを取り込む", "Import work pack"))
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(model.display.localized("閉じる")) { workPack = nil } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    // Web WorkPackImport.svelte:82 (`has-icon`): btn-close before the word on the Mac and iPad. The
+                    // iPhone keeps the word alone in its standard navigation bar slot.
+                    if phoneLayout {
+                        Button(model.display.localized("閉じる")) { workPack = nil }
+                    } else {
+                        Button { workPack = nil } label: {
+                            HStack(spacing: 5) { InkuIcon(name: .btnClose); Text(model.display.localized("閉じる")) }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -1062,7 +1074,10 @@ public struct ContentView: View {
                     .disabled(presentationWork?.effectiveSourceText.trimmingCharacters(in: DescriptionLabels.descriptionWhitespace).isEmpty != false)
                     .accessibilityLabel(display.webCopy("canvasCaptionToggle", "詞書の表示"))
                     .inkuTooltip(display.tooltip("詞書の表示", serverKey: "canvasCaptionToggle"))
-                Button(display.localized("表示を終了")) { exitPresentation() }.keyboardShortcut(.escape, modifiers: [])
+                // Web CanvasPresentationOverlay.svelte:155: btn-close alone; the word moves to the VoiceOver name. The
+                // bar's buttons take the Web's round icon shape in a later stage.
+                Button { exitPresentation() } label: { InkuIcon(name: .btnClose) }.keyboardShortcut(.escape, modifiers: [])
+                    .accessibilityLabel(display.localized("表示を終了"))
                     .inkuTooltip(display.tooltip("プレゼンテーションモードを閉じる", serverKey: "canvasPresentationClose"))
             }
             .buttonStyle(InkuGhostButtonStyle())

@@ -153,7 +153,7 @@ struct LineageView: View {
     /// puts the focus nowhere).
     private var overviewCloseButton: some View {
         Button { library.closeLineageOverview() } label: {
-            Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).frame(width: 18, height: 18)
+            InkuIcon(name: .btnClose).frame(minWidth: 18, minHeight: 18)
         }
         .buttonStyle(InkuFloatingCircleButtonStyle())
         .keyboardShortcut(.cancelAction)

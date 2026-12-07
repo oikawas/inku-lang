@@ -27,7 +27,7 @@ struct RefinementDialog<Controls: View, Options: View>: View {
             HStack {
                 Text(model.display.localized(title)).inkuFont(16, weight: .semibold)
                 Spacer()
-                Button(action: onClose) { Image(systemName: "xmark").frame(width: 26, height: 26).inkuPhoneTarget() }
+                Button(action: onClose) { InkuIcon(name: .btnClose).frame(minWidth: 26, minHeight: 26).inkuPhoneTarget() }
                     .buttonStyle(.bordered).accessibilityLabel(model.display.localized("閉じる"))
                     .disabled(closeDisabled).keyboardShortcut(.cancelAction)
             }.padding(.horizontal, 16).inkuPhoneMinimumHeight(48)

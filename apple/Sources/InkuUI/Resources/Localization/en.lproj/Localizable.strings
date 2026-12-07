@@ -677,7 +677,6 @@
 "親子のつながりを縦または横に並べます。" = "Arrange parent-child connections vertically or horizontally.";
 "全体図を縮小します。最小40%。" = "Zoom out the map, down to 40%.";
 "全体図を拡大します。最大140%。" = "Zoom in the map, up to 140%.";
-"枝の開閉とスクロール位置を保った通常表示に戻ります。" = "Return to normal browsing with branch expansion and scroll position preserved.";
 "中心の作品を変えずに子作品の枝を開閉します。" = "Expand or collapse child branches without changing the focused work.";
 "この節点を中心に系譜を表示します。" = "Center the lineage on this node.";
 "作品の保存情報とコメントを開きます。" = "Open the work's saved information and comment.";

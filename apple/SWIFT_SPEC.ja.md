@@ -1,5 +1,17 @@
 # inku Swift 実装仕様
 
+## 2026-12-07 アイコン 段 5b：左端の操作列と iPad のロゴ
+
+Web の `AppRail.svelte`（Build 1595）に揃えた。枠（30 の開閉ボタン、22 の丸の中のアイコン、間 8）は今のまま、中身だけを替えた。
+
+- 開閉：文字「›」「‹」を `rail-expand`／`rail-collapse` に。名と吹き出しは今のまま。
+- UI モード：自前の図形 `UIModeBars`（3 本の角丸の棒）を消し、`rail-ui-mode-simple`／`custom`／`full`（Web の `UI_MODE_ICON`。薄い所は点線と濃さ 0.35）に。メニューの選択の「✓」は Web も文字なので今のまま。
+- ツールチップ：SF `questionmark`／`questionmark.circle.dashed` を `rail-tooltips-on`／`rail-tooltips-off` に。設定：SF `gearshape` を `rail-settings` に。テーマ：SF `sun.max.fill`／`moon.fill` を `rail-theme-light`（ダークの時）／`rail-theme-dark`（ライトの時）に。太陽の金色の指定は外した（Web の `.rail-icon` は `--fg2` で、太陽にも色の指定が無い）。
+- 丸の中のアイコンの色：Web の `.rail-icon` と同じく、ボタンが選ばれている時（設定を開いている、UI モードのメニューを開いている）も secondary のまま。文字は今までどおり選ばれている時に primary。
+- iPad のロゴ（iOS だけ）：文字「inku」を `rail-logo-inku`（22 × 22 の形、22 × 文字の倍率、朱の点は固定の色）に替え、30 の欄の中央に置く。広げた時の文字は Web と同じ「inku-lang」の 1 つの文字（今までは「inku」の後ろに「-lang」を足していた）。macOS にはロゴを足さない（10-05 に外したまま）。
+- 変えない物：描画ログ（SF）・言語のボタン・Build の表示（Swift だけ、または Web に形が無い）。`rail-user` は Swift に当たる物が無い。iPhone は下のタブ（標準の部品）で、操作列は無い。
+- 確かめ：InkuUITests、AppCheck の既定の組と `--tooltips-leftovers-only`。
+
 ## 2026-12-07 アイコン 段 5a：設定の左ナビ・大題・共通ボタン
 
 Web の `SettingsModal.svelte`・`settings-modal.css`（Build 1595）と設定の各頁のボタンに揃えた。決め方は段 4b と同じ（Web に同じ働きの所があり Web がアイコンを付けていれば付ける。Swift にだけある所は今のまま）。

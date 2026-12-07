@@ -1,5 +1,17 @@
 # inku Swift Implementation Specification
 
+## 2026-12-07 Icons stage 5b: the left rail and the iPad's logo
+
+In line with the Web's `AppRail.svelte` (Build 1595). The frames (the 30pt toggle, the icon in a 22pt circle, 8 apart) are unchanged; only what they hold changes.
+
+- Toggle: the characters › and ‹ become `rail-expand` / `rail-collapse`. Name and tooltip unchanged.
+- UI mode: the self-drawn `UIModeBars` (three rounded bars) is removed for `rail-ui-mode-simple` / `custom` / `full` (the Web's `UI_MODE_ICON`; the faint parts are dashed at opacity 0.35). The menu's ✓ for the chosen mode is a character on the Web too and stays.
+- Tooltips: SF `questionmark` / `questionmark.circle.dashed` become `rail-tooltips-on` / `rail-tooltips-off`. Settings: SF `gearshape` becomes `rail-settings`. Theme: SF `sun.max.fill` / `moon.fill` become `rail-theme-light` (while dark) / `rail-theme-dark` (while light). The sun's gold is removed (the Web's `.rail-icon` is `--fg2` and gives the sun no colour of its own).
+- The circle's icon colour: as the Web's `.rail-icon`, it stays secondary also while its button is chosen (settings open, the UI-mode menu open). The word still turns primary then.
+- The iPad's logo (iOS only): the word "inku" becomes `rail-logo-inku` (the 22 × 22 shape at 22 × the text size; its vermilion square keeps its fixed colour), centred in the 30pt cell. When expanded the word beside it is the Web's single "inku-lang" (it used to append "-lang" to "inku"). macOS gets no logo (removed on 10-05 and still so).
+- Unchanged: the drawing log (SF), the language buttons and the build number (Swift only, or no Web shape). `rail-user` has no counterpart in Swift. The iPhone has bottom tabs (a system control) and no rail.
+- Checks: InkuUITests, AppCheck's default set and `--tooltips-leftovers-only`.
+
 ## 2026-12-07 Icons stage 5a: the settings navigation, page titles and shared buttons
 
 In line with the Web's `SettingsModal.svelte` and `settings-modal.css` (Build 1595) and the buttons of the settings pages. The rule is stage 4b's (where the Web has the same action with an icon, the icon goes in; places only Swift has stay as they are).

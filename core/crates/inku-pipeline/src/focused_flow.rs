@@ -1230,7 +1230,18 @@ fn committed_ddl_and_approved_hole_patch_share_one_replayable_path() {
     .snapshot;
     assert_eq!(asked.action.as_ref().unwrap().identity.attempt, 2);
     assert_eq!(asked.delivery.as_ref(), Some(&current_safe_delivery));
+    // The refused proposal stays beside its reason as data (2026-12-07).
+    let first = &asked.hole_completion_check.as_ref().unwrap()["results"][0];
+    assert_eq!(first["status"], "rejected");
+    assert_eq!(first["replacement"], "many square.");
+    assert!(first.get("earlier_replacement").is_none() && first.get("earlier_reason").is_none());
     let unresolved = run(Some(&asked), &hole_response(&asked, unresolved_patch));
+    // The second check keeps its own proposal and the first refused one.
+    let second = &unresolved.snapshot.hole_completion_check.as_ref().unwrap()["results"][0];
+    assert_eq!(second["reason"], "target_unresolved");
+    assert_eq!(second["replacement"], "many square.");
+    assert_eq!(second["earlier_replacement"], "many square.");
+    assert_eq!(second["earlier_reason"], "target_unresolved");
     assert!(matches!(
         unresolved.snapshot.phase,
         PipelinePhase::NeedsUserEdit { .. }
@@ -1266,6 +1277,10 @@ fn committed_ddl_and_approved_hole_patch_share_one_replayable_path() {
     outputs.push(run(Some(&state), &proposed));
     transcript.push(proposed);
     state = outputs.last().unwrap().snapshot.clone();
+    let passed = &state.hole_completion_check.as_ref().unwrap()["results"][0];
+    assert_eq!(passed["status"], "validated");
+    assert_eq!(passed["replacement"], "8");
+    assert!(passed.get("earlier_replacement").is_none() && passed.get("earlier_reason").is_none());
     let PipelinePhase::AwaitingPatchApproval {
         proposal_digest, ..
     } = &state.phase

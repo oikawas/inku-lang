@@ -213,7 +213,8 @@ fn message_key(reason: &str) -> Option<&'static str> {
     matches!(reason, "image_ddl_failed" | "image_ddl_undrawable").then_some("imageDdlFailed")
 }
 
-/// Issues retain the core's complete source text; each host decides how to persist it.
+/// Issues retain the core's complete source text and the model's proposal
+/// texts; each host decides how to persist them.
 fn completion_issues(phase: &Value, check: Option<&Value>) -> Vec<Value> {
     let tag = phase["tag"].as_str().unwrap_or("");
     let reason = phase["reason"].as_str().unwrap_or("");
@@ -235,11 +236,18 @@ fn completion_issues(phase: &Value, check: Option<&Value>) -> Vec<Value> {
                 return None;
             }
             let hole_id = entry["hole_id"].as_str()?;
-            Some(serde_json::json!({
+            let mut issue = serde_json::json!({
                 "hole_id":hole_id,
                 "source":entry["source"].as_str().unwrap_or(""),
                 "reason":entry["reason"].as_str().unwrap_or("unknown")
-            }))
+            });
+            // The model's refused proposal is data for the owner, never shown or sent again.
+            for field in ["replacement", "earlier_replacement", "earlier_reason"] {
+                if let Some(text) = entry[field].as_str() {
+                    issue[field] = Value::from(text);
+                }
+            }
+            Some(issue)
         })
         .collect()
 }
@@ -365,6 +373,25 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn completion_issues_keep_the_refused_proposals() {
+        let phase = json!({"tag":"needs_user_edit","reason":"hole_completion_failed"});
+        let check = json!({"results":[
+            {"hole_id":"hole:a","status":"rejected","reason":"target_unresolved","source":"many square.",
+             "replacement":"second","earlier_replacement":"first","earlier_reason":"target_unresolved"},
+            {"hole_id":"hole:b","status":"unresolved","reason":"unsupported","source":"x"},
+            {"hole_id":"hole:c","status":"validated","reason":null,"source":"y","replacement":"8"}
+        ]});
+        assert_eq!(
+            json!(completion_issues(&phase, Some(&check))),
+            json!([
+                {"hole_id":"hole:a","source":"many square.","reason":"target_unresolved",
+                 "replacement":"second","earlier_replacement":"first","earlier_reason":"target_unresolved"},
+                {"hole_id":"hole:b","source":"x","reason":"unsupported"}
+            ])
+        );
     }
 
     #[test]

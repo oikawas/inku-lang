@@ -8,8 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Web: three more places take the icons of the icon design data 2026-12-07-extra-v4. The library trash view's red "Permanently delete" buttons, on the toolbar and on each work (thumbnails and list), show the trash icon (btn-delete-all) before the word; the icon button that moves checked works to the trash is unchanged. The presentation mode's left / right buttons draw the canvas's chevron icons instead of "‹" and "›", centred in their 34px round buttons. The library's page buttons take the history strip's form: an arrow icon before "newer" and after "older", and the words lose their "←" and "→" in both languages. Screen-reader names and tooltips are unchanged, and screen readers do not read the icons. macOS reads the same words from its copy of the Web's word table, so when that copy is exported again, the arrows leave the macOS library's page buttons too.
-
 - Android: the lineage tab's map closes as on the Web's Build 1592. While it is open, a round × sits in its top-right corner (a long press and the screen reader name it "Close map"), and the "Overview" chip in the header shows only while the map is closed. Back closes the map before it leaves the lineage: a card's details, the colophon or a menu open over the map closes first, and the refinement before the map, one per press. Before, back with the map open left the lineage altogether.
 
 - macOS, iPhone: the lineage map closes as in the Web's Build 1592. A round × sits in its top-right corner (tooltip and accessibility label "Close map"), and Esc closes it too (from a Mac's or iPad's keyboard). While a menu or a confirmation is open, Esc closes only that. The header's "Close map" button is gone. Opening the map with the Map button, and closing it when a double-click opens a work, are unchanged.
@@ -984,6 +982,10 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.518 (2026-12-07 / Build 1594)
+
+- Web: three more places take the icons of the icon design data 2026-12-07-extra-v4. The library trash view's red "Permanently delete" buttons, on the toolbar and on each work (thumbnails and list), show the trash icon (btn-delete-all) before the word; the icon button that moves checked works to the trash is unchanged. The presentation mode's left / right buttons draw the canvas's chevron icons instead of "‹" and "›", centred in their 34px round buttons. The library's page buttons take the history strip's form: an arrow icon before "newer" and after "older", and the words lose their "←" and "→" in both languages. Screen-reader names and tooltips are unchanged, and screen readers do not read the icons. macOS reads the same words from its copy of the Web's word table, so when that copy is exported again, the arrows leave the macOS library's page buttons too.
 
 ## v2.15.517 (2026-12-07 / Build 1593)
 

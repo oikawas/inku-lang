@@ -1,5 +1,5 @@
 // The shapes of every Inku icon, keyed by name (generated from the icon design data,
-// 2026-12-06-r4, describe-tab-v4, extra-v3, settings-v2 and 2026-12-07-rail-v1; copied by a script, not typed). Each value is the inside
+// 2026-12-06-r4, describe-tab-v4, extra-v3, settings-v2, 2026-12-07-rail-v1 and 2026-12-07-rail-v2; copied by a script, not typed). Each value is the inside
 // of an <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
 // stroke-linecap="round" stroke-linejoin="round">. Static, trusted strings only.
 
@@ -69,8 +69,8 @@ export const INKU_ICON_SHAPES = {
 	"svg-size": "<path d=\"M5.2 3.5h4l2.4 2.4v5.8a.8.8 0 0 1-.8.8H5.2a.8.8 0 0 1-.8-.8V4.3a.8.8 0 0 1 .8-.8Z\" /><path d=\"M9.2 3.5v2.4h2.4\" /><path d=\"M6.3 8.4h3.5M6.3 10.4h2.2\" />",
 	"created": "<circle cx=\"8\" cy=\"8\" r=\"4.5\" /><path d=\"M8 5.5V8l2 1.2\" />",
 	"route-with-plan": "<rect x=\"3\" y=\"3\" width=\"4\" height=\"4\" rx=\"0.9\" /><rect x=\"9\" y=\"3\" width=\"4\" height=\"4\" rx=\"0.9\" /><rect x=\"3\" y=\"9\" width=\"4\" height=\"4\" rx=\"0.9\" /><rect x=\"9\" y=\"9\" width=\"4\" height=\"4\" rx=\"0.9\" />",
-	"rail-expand": "<rect x=\"2.5\" y=\"3\" width=\"11\" height=\"10\" rx=\"1.4\" /><path d=\"M6 3v10M8.5 6.5L10.3 8l-1.8 1.5\" />",
-	"rail-collapse": "<rect x=\"2.5\" y=\"3\" width=\"11\" height=\"10\" rx=\"1.4\" /><path d=\"M6 3v10M10.3 6.5L8.5 8l1.8 1.5\" />",
+	"rail-expand": "<rect x=\"2.5\" y=\"3\" width=\"11\" height=\"10\" rx=\"1.4\" /><path d=\"M5.5 3v10\" /><path d=\"M8.5 6.3L10.4 8l-1.9 1.7\" />",
+	"rail-collapse": "<rect x=\"2.5\" y=\"3\" width=\"11\" height=\"10\" rx=\"1.4\" /><path d=\"M7 3v10\" /><path d=\"M10.8 6.3L9.1 8l1.7 1.7\" />",
 	"rail-user": "<circle cx=\"8\" cy=\"5.5\" r=\"2.4\" /><path d=\"M3.2 12.8a4.8 4.8 0 0 1 9.6 0\" />",
 	"rail-ui-mode-simple": "<path d=\"M3 4.5h10\" /><path d=\"M3 8h7M3 11.5h4.5\" opacity=\"0.35\" stroke-dasharray=\"1.2 1.8\" />",
 	"rail-ui-mode-custom": "<path d=\"M3 4.5h10M3 8h7\" /><path d=\"M3 11.5h4.5\" opacity=\"0.35\" stroke-dasharray=\"1.2 1.8\" />",
@@ -80,6 +80,8 @@ export const INKU_ICON_SHAPES = {
 	"rail-settings": "<path d=\"M6.8 3h2.4l.4 1.3a3.8 3.8 0 0 1 1.1.6l1.3-.5 1.2 2.1-1 .9a3.8 3.8 0 0 1 0 1.2l1 .9-1.2 2.1-1.3-.5a3.8 3.8 0 0 1-1.1.6l-.4 1.3H6.8l-.4-1.3a3.8 3.8 0 0 1-1.1-.6l-1.3.5-1.2-2.1 1-.9a3.8 3.8 0 0 1 0-1.2l-1-.9 1.2-2.1 1.3.5a3.8 3.8 0 0 1 1.1-.6Z\" /><circle cx=\"8\" cy=\"8\" r=\"1.8\" />",
 	"rail-theme-light": "<circle cx=\"8\" cy=\"8\" r=\"2.6\" fill=\"currentColor\" stroke=\"none\" /><path d=\"M8 2.6v1.4M8 12v1.4M2.6 8H4M12 8h1.4M4.2 4.2l1 1M10.8 10.8l1 1M11.8 4.2l-1 1M5.2 10.8l-1 1\" />",
 	"rail-theme-dark": "<path d=\"M12.7 9.3A4.8 4.8 0 0 1 6.7 3.3a4.8 4.8 0 1 0 6 6Z\" />",
+	"history-expand": "<rect x=\"2.5\" y=\"3\" width=\"11\" height=\"10\" rx=\"1.4\" /><path d=\"M2.5 10.5h11\" /><path d=\"M6.3 7.6L8 5.8l1.7 1.8\" />",
+	"history-collapse": "<rect x=\"2.5\" y=\"3\" width=\"11\" height=\"10\" rx=\"1.4\" /><path d=\"M2.5 9.2h11\" /><path d=\"M6.3 5.5L8 7.2l1.7-1.7\" />",
 } as const;
 
 export type InkuIconName = keyof typeof INKU_ICON_SHAPES;

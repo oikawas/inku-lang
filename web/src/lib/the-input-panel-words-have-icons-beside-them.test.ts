@@ -35,11 +35,13 @@ const NAMES = [
 	'btn-refresh', 'btn-save', 'btn-unlink',
 	// the app rail (2026-12-07-rail-v1)
 	'rail-expand', 'rail-collapse', 'rail-user', 'rail-ui-mode-simple', 'rail-ui-mode-custom', 'rail-ui-mode-full',
-	'rail-tooltips-on', 'rail-tooltips-off', 'rail-settings', 'rail-theme-light', 'rail-theme-dark'
+	'rail-tooltips-on', 'rail-tooltips-off', 'rail-settings', 'rail-theme-light', 'rail-theme-dark',
+	// the history strip's open / close button (2026-12-07-rail-v2)
+	'history-expand', 'history-collapse'
 ];
 
 test('the shape table has every name, once, with a shape inside', () => {
-	assert.equal(NAMES.length, 76);
+	assert.equal(NAMES.length, 78);
 	assert.deepEqual(Object.keys(INKU_ICON_SHAPES).sort(), [...NAMES].sort());
 	for (const [name, inner] of Object.entries(INKU_ICON_SHAPES)) assert.match(inner, /^<(?:path|rect|circle|line|polyline|ellipse|polygon) /, `${name} has no shape`);
 });
@@ -259,4 +261,10 @@ test('the library toolbar\'s six buttons carry their icon before the word, with 
 	assert.ok('lib-import-pack' in INKU_ICON_SHAPES);
 	assert.match(pack, /<button class="ghost-btn has-icon" type="button" disabled=\{disabled \|\| busy\} onclick=\{\(\) => input\.click\(\)\}><InkuIcon name="lib-import-pack" \/>\{t\(\)\.historyWorkPackImport\}<\/button>/);
 	assert.match(pack, /<button type="button" class="ghost-btn" disabled=\{busy\} onclick=\{[^\n]*\}>\{t\(\)\.historyWorkPackClose\}<\/button>/);
+});
+
+test('the history strip opens and closes by an icon, its aria-label and title kept', () => {
+	const strip = read('./components/HistoryStrip.svelte');
+	assert.match(strip, /aria-label=\{historyCollapsed \? t\(\)\.historyExpand : t\(\)\.historyCollapse\}\s*title=\{historyCollapsed \? t\(\)\.historyExpand : t\(\)\.historyCollapse\}\s*>\s*<InkuIcon name=\{historyCollapsed \? 'history-expand' : 'history-collapse'\} \/>\s*<\/button>/);
+	assert.doesNotMatch(strip, /[⌄⌃]/);
 });

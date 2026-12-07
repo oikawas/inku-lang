@@ -283,7 +283,7 @@
 					aria-label={historyCollapsed ? t().historyExpand : t().historyCollapse}
 					title={historyCollapsed ? t().historyExpand : t().historyCollapse}
 				>
-					{historyCollapsed ? '⌄' : '⌃'}
+					<InkuIcon name={historyCollapsed ? 'history-expand' : 'history-collapse'} />
 				</button>
 			</div>
 		</div>
@@ -493,8 +493,9 @@
 		min-width: 28px;
 		height: 24px;
 		padding: 0;
-		font-size: var(--ui-font-size-14);
-		line-height: 1;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 	}
 	.thumb-strip {
 		display: flex;

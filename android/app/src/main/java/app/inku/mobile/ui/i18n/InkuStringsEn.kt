@@ -1034,4 +1034,6 @@ object InkuStringsEn : InkuStrings {
     override fun workConditionCatalogNote(name: String, notes: List<String>) = "$name (${notes.joinToString(", ")})"
     override val tooltipsSetting = "Tooltips"
     override val tooltipsShow = "Show tooltips"
+    override val settingsRenderLimitsReset = "Restore defaults"
+    override val tooltipRenderLimitsReset = "Restore the defaults in these fields. Apply them with Save."
 }

@@ -884,6 +884,10 @@ interface InkuStrings {
     /** Swift `ツールチップ` (SettingsView.swift:656) and Web `tooltipsShow`: the setting that turns every tooltip on or off. */
     val tooltipsSetting: String
     val tooltipsShow: String
+    /** Web `settingsRenderLimitsReset` (Swift OperationalLimitsView.swift:65): put the defaults back in the fields. */
+    val settingsRenderLimitsReset: String
+    /** Swift OperationalLimitsView.swift:66: the reset's tooltip. */
+    val tooltipRenderLimitsReset: String
 }
 
 /**

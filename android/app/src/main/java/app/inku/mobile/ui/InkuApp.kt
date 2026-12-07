@@ -5339,11 +5339,26 @@ private fun LimitsSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, mo
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, autoCorrectEnabled = false))
             if (!valid) Text(S.svgOutputLimitInvalid, color = MaterialTheme.colorScheme.error)
-            SecondarySmallButton(text = S.save, icon = "btn-save", enabled = valid && value.trim() != state.maxSvgMiB.toString(),
-                onClick = { viewModel.setMaxSvgMiB(value) })
+            WrapRow {
+                // Swift OperationalLimitsView.swift:65-66 and Web RenderLimitsSettings.svelte:86-90: only the
+                // field goes back to the default; nothing is checked or saved until Save is pressed.
+                InkuTooltip(S.tooltipRenderLimitsReset) {
+                    SecondarySmallButton(text = S.settingsRenderLimitsReset, icon = "btn-discard",
+                        onClick = { value = svgLimitDraftAfterRestore() })
+                }
+                SecondarySmallButton(text = S.save, icon = "btn-save", enabled = valid && value.trim() != state.maxSvgMiB.toString(),
+                    onClick = { viewModel.setMaxSvgMiB(value) })
+            }
         }
     }
 }
+
+/**
+ * What the SVG limit's field holds after "Restore defaults": the core's
+ * `pipeline_defaults` `svg.default_mib`, the value Swift's
+ * `SVGGenerationLimit.recommendedMiB` reads.
+ */
+internal fun svgLimitDraftAfterRestore(): String = app.inku.mobile.render.SvgOutputLimit.DEFAULT_MIB.toString()
 
 @Composable
 private fun MiscSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modifier: Modifier = Modifier) {

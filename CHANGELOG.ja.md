@@ -8,6 +8,8 @@
 
 ## 未リリース
 
+- Android：制限値の頁の「保存」の隣に、Web・Swift と同じ「既定値へ戻す」を足しました（Web と同じ `btn-discard` のアイコン）。押すと SVG の上限の入力欄だけを既定（core の `svg.default_mib`。Swift の `SVGGenerationLimit.recommendedMiB` と同じ値）に戻し、確かめも保存もしません。上限が変わるのは「保存」を押した時だけです。長押しで Swift と同じ吹き出しが出て、「ツールチップ」の入切に従います。Swift の頁にある core の描画の制限値は Android に無く、今回も作りません。
+
 - Android：表示の設定に、Swift と同じ「ツールチップ」の入切を足しました（既定は入。端末に `show_tooltips` として残し、Swift の `showTooltips`・Web の `tooltips_enabled` に当たります）。切ると、指示書の見出し・系譜のチップとカード・来歴のチップのどこでも、長押しで吹き出しが出ません。入切の飾りは Web の左端の帯と同じアイコンで、今の状態を示します（`rail-tooltips-on`／`rail-tooltips-off`）。切っている間も吹き出しの枠は外さず（Material3 の `enableUserInput`）、中の部品の状態は消えません。
 
 - macOS・iPhone：Web のアイコン 105 形（16×16 の 88 と、設定の大題・左端バーのロゴの 22×22 の 17）を全て読んで描ける土台を作りました。画面は変わりません（アイコンは今までどおりライブラリの切り替えの 5 か所だけです）。形は Web の表から道具（`apple/scripts/sync-inku-icons.py`）で写し、曲線・楕円・要素ごとの濃さ・線の太さ・点線・ロゴの朱を Web と同じに描きます。名の代わりに立つアイコンに読み上げの名と吹き出しを付ける口と、Web の薄い色（`dim`）に当たる色を足しました。

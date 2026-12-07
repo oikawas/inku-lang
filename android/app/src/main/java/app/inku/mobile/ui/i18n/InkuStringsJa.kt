@@ -1005,4 +1005,6 @@ object InkuStringsJa : InkuStrings {
     override fun workConditionCatalogNote(name: String, notes: List<String>) = "$name（${notes.joinToString("・")}）"
     override val tooltipsSetting = "ツールチップ"
     override val tooltipsShow = "ツールチップを表示"
+    override val settingsRenderLimitsReset = "既定値へ戻す"
+    override val tooltipRenderLimitsReset = "既定値を入力欄に戻します。変更を保存するまで適用しません。"
 }

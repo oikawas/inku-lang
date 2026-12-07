@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- Android: the limits page gains the Web's and Swift's "Restore defaults" beside Save (with the Web's `btn-discard` icon). It puts the default SVG limit back in the field (the core's `svg.default_mib`, the value Swift's `SVGGenerationLimit.recommendedMiB` reads) and checks and saves nothing: the limit changes only when Save is pressed. A long press shows Swift's tooltip, which follows the Tooltips switch. Swift's page also holds the core's drawing limits; Android has none of those and they are not added.
+
 - Android: the display settings gain Swift's "Tooltips" switch (on by default; kept on the device as `show_tooltips`, as Swift's `showTooltips` and the Web's `tooltips_enabled`). Off, a long press opens no tooltip anywhere: the instructions heading, the lineage chips and cards, and the provenance chip. The switch's icon is the Web rail's, showing its state (`rail-tooltips-on` / `rail-tooltips-off`). The tooltips stay in place while off (Material3's `enableUserInput`), so what they wrap keeps its state.
 
 - macOS and iPhone: groundwork for drawing all 105 of the Web's icon shapes (88 on the 16 × 16 grid, and 17 on the 22 × 22 grid for the settings headings and the rail's logo). Nothing on screen changes: icons still appear only on the five library switches. The shapes are copied from the Web's table by a script (`apple/scripts/sync-inku-icons.py`) and drawn as the Web draws them, with curves, ellipses, and each part's opacity, line width, dashes and the logo's red. An icon that stands in for a word can now carry a spoken name and a bubble, and the Web's dim icon colour has a Swift counterpart.

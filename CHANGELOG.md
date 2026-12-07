@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- macOS and iPhone: library and history strip paging now look as on the Web. An arrow icon sits before "Newer" and after "Older", and the arrow characters are gone from the words; on the iPhone, the library's paging when grouped by lineage or description takes the same form. The history strip's collapse and expand button shows the Web's icons instead of the "⌄" and "⌃" characters (its tooltip and VoiceOver name are unchanged). The copy of the Web's wording (`ui-reference.json`) is updated to Build 1595.
+
 - macOS and iPhone: groundwork for drawing all 105 of the Web's icon shapes (88 on the 16 × 16 grid, and 17 on the 22 × 22 grid for the settings headings and the rail's logo). Nothing on screen changes: icons still appear only on the five library switches. The shapes are copied from the Web's table by a script (`apple/scripts/sync-inku-icons.py`) and drawn as the Web draws them, with curves, ellipses, and each part's opacity, line width, dashes and the logo's red. An icon that stands in for a word can now carry a spoken name and a bubble, and the Web's dim icon colour has a Swift counterpart.
 
 - Android: the lineage tab's map closes as on the Web's Build 1592. While it is open, a round × sits in its top-right corner (a long press and the screen reader name it "Close map"), and the "Overview" chip in the header shows only while the map is closed. Back closes the map before it leaves the lineage: a card's details, the colophon or a menu open over the map closes first, and the refinement before the map, one per press. Before, back with the map open left the lineage altogether.

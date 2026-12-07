@@ -1,5 +1,15 @@
 # inku Swift Implementation Specification
 
+## 2026-12-07 Icons stage 1: paging and the history strip's open and close (Web Builds 1590, 1593, 1594)
+
+Stage 1 of bringing the Web's icons to Swift. From this work on, the iPhone's own views (those Inku draws itself) also take the Web's icons (the author's decision, 2026-12-07); iOS's standard parts (Pickers, segmented controls, the bottom tabs and toolbar slots) stay as they are. The Build 1584 section's "the iPhone views are unchanged" records that build's scope.
+
+- Copy: `ui-reference.json` was exported again from Web Build 1595 with `export-web-reference.mjs`. Two keys changed value: `historyNewer` ("← 新しい" to "新しい", en "← newer" to "newer") and `historyOlder` ("古い →" to "古い", en "older →" to "older"). Five keys were added, the short titles of the settings' left navigation (`settingsNavDisplayOperation`, `settingsNavDrawDefaults`, `settingsNavChatgpt`, `settingsNavUsers`, `settingsNavUnreadWords`; a later stage decides whether to use them). No key was removed; the rest is the version, build, date and source fields. The Localizable entries "古い →" and "← 新しい" (four lines in ja and en), no longer used, are gone.
+- Library paging (`LibraryPager`, on the Mac and iPad and the same view on the iPhone when grouped by lineage or description): as the Web's `.has-icon.history-nav-btn` in `HistoryManager.svelte`, `nav-arrow-left` before "Newer" and `nav-arrow-right` after "Older", 5 apart; the icon is 16 × the text scale in the word's colour and hidden from VoiceOver (the button keeps its word as its name). Minimum width 74 (Web `min-width: 74px`); the tooltips are unchanged. The fallback words used without a ui-reference key carry no arrow either.
+- History strip paging (`HistoryStripView`): as in `HistoryStrip.svelte`, `nav-arrow-left` before "newer N" and `nav-arrow-right` after "older N" (the arrow characters are gone from the words; 5 apart, minimum width 92).
+- History strip open and close: the "⌄" and "⌃" characters became the Web's `history-expand` (while collapsed) and `history-collapse` (while open) icons alone, in a 28 × 24 face as the Web's `.history-collapse-btn` (`LibraryGhostButtonStyle` gained a side padding argument, 0 for this one button). The VoiceOver name and tooltip (`historyExpand`, `historyCollapse`) are unchanged.
+- Checks: InkuUITests (with `LocalizationKeyTests` and `ReadDrawPresentationTests`), AppCheck's default set and `--tooltips-leftovers-only` (the tooltip table does not move).
+
 ## 2026-12-07 Icon groundwork: every one of the Web's 105 shapes reads (Web Build 1595, no visible change)
 
 Stage 0 of bringing the Web's icons to Swift. The source is the Web's `web/src/lib/icons/inkuIconShapes.ts` (88 shapes on the 16 × 16 grid in `INKU_ICON_SHAPES` and 17 on the 22 × 22 grid in `INKU_HEADING_ICON_SHAPES`) with `InkuIcon.svelte` and `StatusLineIcon.svelte`. This stage puts no icon anywhere beyond the five library switches that already have one.

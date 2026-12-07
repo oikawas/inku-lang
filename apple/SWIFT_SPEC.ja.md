@@ -1,5 +1,15 @@
 # inku Swift 実装仕様
 
+## 2026-12-07 アイコン 段 1：頁送りと履歴帯の開閉（Web Build 1590・1593・1594）
+
+Web のアイコンを Swift に揃える仕事の段 1。この仕事から、iPhone でも Inku が自分で描く view には Web のアイコンを入れる（作者の決め、2026-12-07）。iOS の標準の部品（Picker・segmented・下タブ・toolbar の置き場）は今のまま。Build 1584 の節の「iPhone の view は変えない」は、その build の範囲の記録。
+
+- 文言：`ui-reference.json` を `export-web-reference.mjs` で Web Build 1595 から書き出し直した。値が変わったのは `historyNewer`（「← 新しい」→「新しい」、en「← newer」→「newer」）と `historyOlder`（「古い →」→「古い」、en「older →」→「older」）の 2 鍵。増えたのは設定の左ナビの短い題 `settingsNavDisplayOperation`・`settingsNavDrawDefaults`・`settingsNavChatgpt`・`settingsNavUsers`・`settingsNavUnreadWords` の 5 鍵（使うかは後の段で決める）。減った鍵は無い。ほかは版・build・日時・source の欄だけ。使う所の無くなった Localizable の「古い →」「← 新しい」（ja・en の 4 行）は消した。
+- ライブラリの頁送り（`LibraryPager`。Mac・iPad と、iPhone の系譜ごと・記述ごとの時に出る同じ view）：Web の `HistoryManager.svelte` の `.has-icon.history-nav-btn` と同じく、「新しい」の前に `nav-arrow-left`、「古い」の後ろに `nav-arrow-right`。間は 5、アイコンは 16 × 文字の倍率で文字と同じ色、読み上げには出さない（名はボタンの文字のまま）。最小幅 74（Web の `min-width: 74px`）、吹き出しは今のまま。ui-reference に鍵が無い時の予備の文字も矢印なし。
+- 履歴帯の頁送り（`HistoryStripView`）：Web の `HistoryStrip.svelte` と同じく「新しいN件」の前に `nav-arrow-left`、「古いN件」の後ろに `nav-arrow-right`（文字から矢印の字を外した。間 5、最小幅 92）。
+- 履歴帯の開閉：文字の「⌄」「⌃」を Web の `history-expand`（仕舞っている時）・`history-collapse`（開いている時）のアイコンだけにした。押す面は Web の `.history-collapse-btn` と同じ 28 × 24（`LibraryGhostButtonStyle` に横の余白の引数を足し、この 1 か所だけ 0 にした）。読み上げの名と吹き出し（`historyExpand`・`historyCollapse`）は今のまま。
+- 確かめ：InkuUITests（`LocalizationKeyTests`・`ReadDrawPresentationTests` を含む）、AppCheck の既定の組と `--tooltips-leftovers-only`（吹き出しの表は動かない）。
+
 ## 2026-12-07 アイコンの土台：Web の 105 形を全て読む（Web Build 1595、画面は変わらない）
 
 Web のアイコンを Swift に揃える仕事の段 0。正本は Web の `web/src/lib/icons/inkuIconShapes.ts`（16×16 の `INKU_ICON_SHAPES` 88 形と、22×22 の `INKU_HEADING_ICON_SHAPES` 17 形）と `InkuIcon.svelte`・`StatusLineIcon.svelte`。この段では今の 5 か所（ライブラリの切り替え）のほかにアイコンを置かない。

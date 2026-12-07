@@ -372,9 +372,12 @@ struct LibraryGhostButtonStyle: ButtonStyle {
     var minHeight: CGFloat? = nil
     /// Web `.danger-btn`.
     var danger = false
+    /// 10, Web `.ghost-btn`; an icon alone sets its own (the history strip's open and close, Web `padding: 0`).
+    var horizontalPadding: CGFloat = 10
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.modifier(LibraryGhostSurface(active: active, minWidth: minWidth, minHeight: minHeight,
-                                                          danger: danger, pressed: configuration.isPressed))
+                                                          danger: danger, pressed: configuration.isPressed,
+                                                          horizontalPadding: horizontalPadding))
     }
 }
 
@@ -385,6 +388,7 @@ struct LibraryGhostSurface: ViewModifier {
     var minHeight: CGFloat? = nil
     var danger = false
     var pressed = false
+    var horizontalPadding: CGFloat = 10
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.inkuMinimumFontSize) private var minimumFontSize
     func body(content: Content) -> some View {
@@ -392,7 +396,7 @@ struct LibraryGhostSurface: ViewModifier {
             .inkuFont(12)
             .lineLimit(minimumFontSize > 0 ? nil : 1)
             .fixedSize(horizontal: minimumFontSize == 0, vertical: true)
-            .padding(.vertical, 4).padding(.horizontal, 10)
+            .padding(.vertical, 4).padding(.horizontal, horizontalPadding)
             .frame(minWidth: minimumFontSize > 0 ? max(minWidth ?? 0, 44) : minWidth,
                    minHeight: minimumFontSize > 0 ? max(minHeight ?? 0, 44) : minHeight)
             .foregroundStyle(active || danger ? Color.white : Color.primary)

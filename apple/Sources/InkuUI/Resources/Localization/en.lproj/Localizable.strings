@@ -1039,8 +1039,6 @@
 "2作品以上の系譜を、起点から世代順に並べます。単独作品は時系列で表示できます。" = "Lists lineages with two or more works from the origin in generation order. Single works appear in the timeline.";
 "デモ実行中は履歴操作をロックしています" = "History controls are locked during demo";
 "選択した作品を完全に削除します。元に戻せません" = "Delete the chosen works for good. This cannot be undone";
-"古い →" = "older →";
-"← 新しい" = "← newer";
 "SVGサイズ" = "SVG size";
 "描画モデル（%@）の接続先にAPIキーがありません。設定の「モデル設定」でAPIキーを入力すると描けます。" = "The service for the drawing model (%@) has no API key. Enter one in Settings → Models to draw.";
 "接続設定を開く" = "Open connection settings";

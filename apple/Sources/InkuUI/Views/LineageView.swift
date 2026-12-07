@@ -288,19 +288,27 @@ struct LineageView: View {
             }
             toolbarGroup(model.display.localizedFormat("選択 %ld 件", checkedScope.workIDs.count)) {
                 exportButton(checkedScope)
-                Button { trashConfirmation = LineageTrashConfirmation(ids: checkedScope.workIDs) } label: { Image(systemName: "trash").inkuPhoneTarget() }
+                // LineagePanel.svelte:791 `btn-delete-all`. The iPhone's item sits in a system menu, which cannot draw the
+                // icon; it keeps its SF symbol until the menu images (stage 4b).
+                Button { trashConfirmation = LineageTrashConfirmation(ids: checkedScope.workIDs) } label: {
+                    Group { if phone { Image(systemName: "trash") } else { InkuIcon(name: .btnDeleteAll) } }.inkuPhoneTarget()
+                }
                     .disabled(checkedIDs.isEmpty || writingDisabled || library.mutating)
                     .accessibilityLabel(model.display.localized("チェックした作品をゴミ箱へ移動"))
                     .inkuTooltip(tip("チェックした作品をゴミ箱へ移動"))
             }
         }
         let otherActions = Group {
-            Button(model.display.webCopy("okugakiRead", "奥書を読む")) { if let work = focusWork { dispatchWorkAction(work, "colophon") } }
+            // LineagePanel.svelte:796・797 `has-icon`; on the iPhone these are system menu items, words alone (stage 4b).
+            Button { if let work = focusWork { dispatchWorkAction(work, "colophon") } } label: {
+                InkuIconLabel(icon: phone ? nil : .btnOkugaki, title: model.display.webCopy("okugakiRead", "奥書を読む"))
+            }
                 .disabled(focusWork == nil || writingDisabled)
                 .inkuTooltip(model.display.tooltip("表示中の作品までの枝を、一人称の読み手として朗読します", serverKey: "okugakiTooltip"))
-            Button(model.display.localized("新しい起点にする")) {
+            Button {
                 performAfterOverview(onDetach)
-            }.disabled(writingDisabled)
+            } label: { InkuIconLabel(icon: phone ? nil : .btnNewRoot, title: model.display.localized("新しい起点にする")) }
+            .disabled(writingDisabled)
         }
         if phone { otherActions } else { HStack(spacing: 8) { otherActions } }
     }
@@ -332,7 +340,7 @@ struct LineageView: View {
         let layout = phone ? AnyLayout(WrappingHStack(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         return layout {
             InkuSegmentedButtons(options: [(true, model.display.localized("縦")), (false, model.display.localized("横"))],
-                                 selection: $library.lineageVertical)
+                                 selection: $library.lineageVertical, icons: [.btnLineageVertical, .btnLineageHorizontal])
                 .accessibilityLabel(model.display.localized("系譜の方向"))
                 .inkuTooltip(tip("親子のつながりを縦または横に並べます。"))
             if library.lineageBrowsing.overviewOpen {
@@ -347,7 +355,9 @@ struct LineageView: View {
                 }.accessibilityLabel(model.display.localized("拡大"))
                     .disabled(library.lineageBrowsing.overviewScale >= 1.4).inkuTooltip(tip("全体図を拡大します。最大140%。"))
             } else {
-                Button(model.display.localized("全体図"), systemImage: "point.3.connected.trianglepath.dotted") { Task { await library.loadLineageOverview() } }
+                Button { Task { await library.loadLineageOverview() } } label: {
+                    InkuIconLabel(icon: .btnLineageMap, title: model.display.localized("全体図"))
+                }
                     .inkuTooltip(tip("起点から分岐を含む系譜全体を表示します。最大200節点。"))
             }
         }.buttonStyle(InkuGhostButtonStyle()).disabled(library.graph == nil || library.lineageLoading)
@@ -723,7 +733,7 @@ private struct LineageNodeCard: View, Equatable {
                 }
                 if item.work != nil {
                     Button { actions.openDetails(item) } label: {
-                        Text(display.localized("詳細")).frame(maxWidth: .infinity, alignment: .leading)
+                        InkuIconLabel(icon: .btnCardDetail, title: display.localized("詳細")).frame(maxWidth: .infinity, alignment: .leading)
                     }.buttonStyle(InkuGhostButtonStyle())
                         .inkuFont(12).accessibilityLabel(display.localized("作品の詳細"))
                 }

@@ -465,7 +465,7 @@ struct LibraryView: View {
             if model.phoneProgressIsActive { phoneRunRow }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    Button(display.webCopy("historySelectAll", "すべて選択")) { library.selectVisible() }
+                    Button { library.selectVisible() } label: { InkuIconLabel(icon: .btnSelectAll, title: display.webCopy("historySelectAll", "すべて選択")) }
                         .disabled(visibleIDs.isEmpty)
                     Button(display.webCopy("historyClearSelection", "すべて解除")) { library.selectedIDs.removeAll() }
                         .disabled(library.selectedIDs.isEmpty)
@@ -668,8 +668,8 @@ struct LibraryView: View {
                 .buttonStyle(LibraryGhostButtonStyle())
             }
             LibraryDisabledWhileLoading(library: library, disabled: visibleIDs.isEmpty) {
-                Button(LibrarySelectionPresentation(display: display, selectedIDs: library.selectedIDs).selectTitle) {
-                    library.selectVisible()
+                Button { library.selectVisible() } label: {
+                    InkuIconLabel(icon: .btnSelectAll, title: LibrarySelectionPresentation(display: display, selectedIDs: library.selectedIDs).selectTitle)
                 }
                 .buttonStyle(LibraryGhostButtonStyle())
             }
@@ -692,7 +692,7 @@ struct LibraryView: View {
             Button(display.label("ごみ箱 (\(library.trashTotal))", "trash (\(library.trashTotal))")) { library.isTrash.toggle() }
                 .buttonStyle(LibraryGhostButtonStyle(active: library.isTrash))
                 .inkuTooltip(display.tooltip("ごみ箱の作品を表示・復元できます。", serverKey: "tooltipHistoryTrashView"), placement: .bottom)
-            Button(display.label("作品パックを取り込む", "Import work pack"), action: onImportWorkPack)
+            Button(action: onImportWorkPack) { InkuIconLabel(icon: .libImportPack, title: display.label("作品パックを取り込む", "Import work pack")) }
                 .buttonStyle(LibraryGhostButtonStyle())
             selectionActions
             Picker(display.localized("順序"), selection: $library.order) {
@@ -721,7 +721,9 @@ struct LibraryView: View {
                 .buttonStyle(LibraryGhostButtonStyle())
                 .disabled(library.selectedIDs.isEmpty || writingDisabled)
                 .inkuTooltip(display.tooltip("選択した作品をごみ箱から戻します", serverKey: "tooltipHistoryRestoreSelected"), placement: .bottom)
-            Button(display.webCopy("historyPermanentDelete", fallback: "完全削除")) { deletion = LibraryDeletion(ids: library.selectedIDs.sorted()) }
+            Button { deletion = LibraryDeletion(ids: library.selectedIDs.sorted()) } label: {
+                InkuIconLabel(icon: .btnDeleteAll, title: display.webCopy("historyPermanentDelete", fallback: "完全削除"))
+            }
                 .buttonStyle(LibraryGhostButtonStyle(danger: true))
                 .disabled(library.selectedIDs.isEmpty || writingDisabled)
                 .inkuTooltip(display.tooltip("選択した作品を完全に削除します。元に戻せません", serverKey: "tooltipHistoryPermanentDelete"), placement: .bottom)
@@ -740,8 +742,9 @@ struct LibraryView: View {
                 onSelectionExport(exportIDs, action)
             }.disabled(exportIDs.isEmpty || writingDisabled)
             Button { deletion = LibraryDeletion(ids: library.selectedIDs.sorted(), movesToTrash: true) } label: {
+                // HistoryManager.svelte:1106 `.bulk-trash`: `btn-delete-all` and the count, 4 apart.
                 HStack(spacing: 4) {
-                    Image(systemName: "trash")
+                    InkuIcon(name: .btnDeleteAll)
                     if !library.selectedIDs.isEmpty { Text("\(library.selectedIDs.count)").monospacedDigit() }
                 }
             }

@@ -475,12 +475,14 @@ struct InkuSegmentedButtons<Value: Hashable>: View {
     @Binding var selection: Value
     /// One bubble per choice, as Web SketchSelect's `title` on each segment.
     var tooltips: [String] = []
+    /// Web `has-icon` segments (the lineage's 縦・横): an icon 5pt before each word, in the word's colour. None by default.
+    var icons: [InkuIconName] = []
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(Array(options.enumerated()), id: \.offset) { index, option in
                 Button { selection = option.0 } label: {
-                    Text(option.1)
+                    InkuIconLabel(icon: icons.indices.contains(index) ? icons[index] : nil, title: option.1)
                         .inkuFont(12, weight: selection == option.0 ? .medium : .regular)
                         .lineLimit(1)
                         .foregroundStyle(selection == option.0 ? Color.primary : Color.secondary)

@@ -1,5 +1,16 @@
 # inku Swift Implementation Specification
 
+## 2026-12-07 Icons stage 4a: lineage and library buttons, the trash
+
+In line with the Web's `LineagePanel.svelte`, `HistoryManager.svelte` and `WorkPackImport.svelte` (Build 1595; the trash's `btn-delete-all` came in Build 1594). The icon sits before the word, 5 apart, in the word's colour (`InkuIconLabel`).
+
+- Lineage: the orientation switch's Vertical and Horizontal (`btn-lineage-vertical`, `btn-lineage-horizontal`; `InkuSegmentedButtons` takes an optional `icons`, which only the lineage passes, and its five other callers are unchanged), Map (`btn-lineage-map`, SF `point.3.connected.trianglepath.dotted` removed), Colophon (`btn-okugaki`), Start a new root (`btn-new-root`), a card's Details (`btn-card-detail`), and the selection's "Move checked works to trash" (`btn-delete-all`, icon only, SF `trash` removed).
+- Library: Import work pack (`lib-import-pack`), Select all (`btn-select-all`, on the Mac and iPad tool row and the iPhone's selection bar), move the selection to the trash (`btn-delete-all` and the count, 4 apart, the Web's `.bulk-trash`), and the trash's Permanently delete (`btn-delete-all`, the Web's `danger-btn has-icon`).
+- iPhone: the lineage's "Shown work" items (Colophon, Start a new root, the trash) and the library's "…" Import work pack are items of the system menu, so they keep their words and SF symbols. Menu images come in stage 4b.
+- Unchanged: the trash on a row of the Mac and iPad library list (SF `trash`). The Web's row trash is not `btn-delete-all` but a hand-written mark (`⌫` and an SVG), so the plan's rule that Swift's counterparts of the Web's hand-written marks stay applies. The work menu's Delete permanently and Move to trash are stage 4b.
+- Tooltips, VoiceOver names and the `.help` counts (`TooltipLeftoverChecks`) are unchanged.
+- Checks: InkuUITests, AppCheck's default set and `--tooltips-leftovers-only`.
+
 ## 2026-12-07 Icons stage 3b-2: the refinement windows' paint buttons and the description tab's other buttons
 
 The rest of stage 3b, in line with the `PaintButton` of the Web's `Refinement*View.svelte` and the `has-icon` buttons of `InputPanel.svelte`, `CanvasAspectPlugin.svelte`, `DdlViewer.svelte`, `routes/+page.svelte` and `CompositionSection.svelte` (Build 1595). A view shared by the Mac, iPad and iPhone changes alike.

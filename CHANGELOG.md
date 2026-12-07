@@ -8,6 +8,8 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
+- macOS and iPhone: the lineage's Vertical, Horizontal, Map, Colophon and Start a new root, a card's Details, and the library's Import work pack, Select all and Permanently delete put the Web's icon before the word, and the buttons that move the lineage or library selection to the trash show the Web's trash icon. Items inside the iPhone's menus are unchanged.
+
 - macOS and iPhone: the refinement windows' Make one option, Make four options, Make 8, Make candidates, Draw in the other catalogs and Draw with the chosen models show the Web's brush icon in place of the play symbol. The description tab's New, Choose picture, Change, New instructions, Instruction editor, Discard edits and Draw from instructions, and the composition record's Change the composition and laws and Another composition, also put the Web's icon before the word.
 
 - macOS and iPhone: paint buttons show the Web's brush icon: Paint for a description and an image, "Start a new work from this description" (in place of "▶"), the image folder's Continue painting, Paint batch and Start demo (in place of the play symbol), and Paint on the iPhone's draw sheet. Paint in the work edit window and the DDL editor stays a word alone, as on the Web.

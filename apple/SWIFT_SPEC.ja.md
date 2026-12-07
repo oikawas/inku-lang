@@ -1,5 +1,16 @@
 # inku Swift 実装仕様
 
+## 2026-12-07 アイコン 段 4a：系譜とライブラリのボタン、ごみ箱
+
+Web の `LineagePanel.svelte`・`HistoryManager.svelte`・`WorkPackImport.svelte`（Build 1595。ごみ箱の `btn-delete-all` は Build 1594）に揃えた。アイコンは文字の前、間 5、文字の色（`InkuIconLabel`）。
+
+- 系譜：向きの切り替えの「縦」「横」（`btn-lineage-vertical`・`btn-lineage-horizontal`。`InkuSegmentedButtons` に省略できる `icons` を足し、系譜だけが渡す。ほかの 5 か所の呼び出しは今のまま）、「全体図」（`btn-lineage-map`。SF `point.3.connected.trianglepath.dotted` を外した）、「奥書を読む」（`btn-okugaki`）、「新しい起点にする」（`btn-new-root`）、カードの「詳細」（`btn-card-detail`）、選択の「チェックした作品をゴミ箱へ移動」（`btn-delete-all`、アイコンだけ。SF `trash` を外した）。
+- ライブラリ：「作品パックを取り込む」（`lib-import-pack`）、「すべて選択」（`btn-select-all`。Mac・iPad の道具の行と iPhone の選択の帯）、選択をごみ箱へ（`btn-delete-all` と件数、間 4。Web の `.bulk-trash`）、ごみ箱の「完全削除」（`btn-delete-all`。Web の `danger-btn has-icon`）。
+- iPhone：系譜の「表示中の作品」の項目（奥書を読む・新しい起点にする・ごみ箱）と、ライブラリの「…」の「作品パックを取り込む」は iOS の標準のメニューの項目なので、今の文字と SF のまま。メニューの画像は段 4b で入れる。
+- 変えない物：Mac・iPad のライブラリのリストの行のごみ箱（SF `trash`）。Web の行のごみ箱は `btn-delete-all` でなく直書きの記号（`⌫` と SVG）なので、計画の「Web に直書きで残る記号に当たる Swift の記号は変えない」に従う。作品のメニューの「完全に削除」「ごみ箱へ」は段 4b。
+- 吹き出し・読み上げの名・`.help` の数（`TooltipLeftoverChecks`）は今のまま。
+- 確かめ：InkuUITests、AppCheck の既定の組と `--tooltips-leftovers-only`。
+
 ## 2026-12-07 アイコン 段 3b-2：推敲の窓の「描画する」と記述タブのほかのボタン
 
 段 3b の残り。Web の `Refinement*View.svelte` の `PaintButton`、`InputPanel.svelte`・`CanvasAspectPlugin.svelte`・`DdlViewer.svelte`・`routes/+page.svelte`・`CompositionSection.svelte` の `has-icon` のボタン（Build 1595）に揃えた。Mac・iPad・iPhone で同じ view は同じに変わる。

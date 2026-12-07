@@ -5356,7 +5356,8 @@ private fun MiscSettingsPanel(state: InkuUiState, viewModel: InkuViewModel, modi
             ThemePreference.Dark -> S.settingsThemeDark
         }
         SettingsCard(S.settingsThemeTitle, S.settingsThemeSubtitle, themeLabel) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+            // Wraps, as the quick switches do: with their icons the three chips are wider than a phone's card.
+            WrapRow {
                 ChipButton(S.settingsThemeSystem, selected = state.uiTheme == ThemePreference.System, onClick = { viewModel.setUiTheme(ThemePreference.System) })
                 ChipButton(S.settingsThemeLight, selected = state.uiTheme == ThemePreference.Light, icon = "rail-theme-light", onClick = { viewModel.setUiTheme(ThemePreference.Light) })
                 ChipButton(S.settingsThemeDark, selected = state.uiTheme == ThemePreference.Dark, icon = "rail-theme-dark", onClick = { viewModel.setUiTheme(ThemePreference.Dark) })

@@ -8,10 +8,6 @@ This file records changes chronologically. If a historical note conflicts with t
 
 ## Unreleased
 
-- Web: the generation information drawer opened over the lineage map no longer covers the lower half of the map's close button in its top-right corner. Over the map only, the drawer's top is lowered to 72px from the top of the window (12px below the button, which ends at 14px inset + 12px + 34px); opened anywhere else, the drawer stays where it was.
-
-- Docs: the specification (`SPEC.md`, `SPEC.ja.md`) and the manual (`image-creation.md` in `manual/en` and `manual/ja`) describe the Library's pager as it now stands: the buttons read "newer" and "older", and the arrows are icons, not characters (a left-pointing one before "newer", a right-pointing one after "older"), in the order Latest, newer, the page number field, older, Oldest.
-
 - Android: the library's camera button shows the designer's camera icon, `btn-camera` (2026-12-07-extra-v5, made for the phone apps), instead of the "◎" character; it stays an icon-only button named "Camera". The bottom navigation bar's four marks, which were drawn by hand, are now Inku icons at the same size and in the same colours: Camera `btn-camera`, Studio `tab-describe`, Works `lib-thumbs`, Settings `rail-settings` (the bar is defined but not placed on any screen at present). Its spoken names are unchanged; the hand-drawn marks and their stroke width `navigationMarkStroke` are removed. `btn-camera` is added at the end of the Web's icon table (`inkuIconShapes.ts`, 89 shapes on the 16 grid), from which Android reads its icons; no Web screen draws it.
 
 - macOS and iPhone: close buttons show the Web's "×" icon (settings, the colour catalog, the DDL editor, the refinement, the Saijiki, the lineage map and a work's details, the model picker and others). Export, the preview, the replay comparison, the third-party notices and the work pack import (Mac and iPad) put the icon before the word "Close". The lineage colophon, the generation information and the presentation view's exit show the icon alone as on the Web, and "Close" and "Exit display" became their VoiceOver names (the colophon's tooltip too). The iPhone's standard Close at the top of a screen is unchanged.
@@ -1008,6 +1004,12 @@ Added UUID search in Works, search from the canvas, UUID display and copy in gen
 Supported Anthropic Claude models receive 8,192 extra thinking tokens in normal drawing and Vision requests. A pipeline response cut off at `max_tokens` is rejected and diagnosed even when its content appears readable.
 
 Saved works also offer random or Vision autonomous refinement. The author sets the generation count, allowed color and layout changes, and Wild; each generation is saved from the preceding work. Intermediate generations appear only in lineage, while the last appears in the normal Works list too. Vision uses bounded advice about the work image and displays its observation and next direction. Images are attached only to this dedicated advice request, retaining existing connections and the ChatGPT-plan session pin.
+
+## v2.15.520 (2026-12-07 / Build 1596)
+
+- Web: the generation information drawer opened over the lineage map no longer covers the lower half of the map's close button in its top-right corner. Over the map only, the drawer's top is lowered to 72px from the top of the window (12px below the button, which ends at 14px inset + 12px + 34px); opened anywhere else, the drawer stays where it was.
+
+- Docs: the specification (`SPEC.md`, `SPEC.ja.md`) and the manual (`image-creation.md` in `manual/en` and `manual/ja`) describe the Library's pager as it now stands: the buttons read "newer" and "older", and the arrows are icons, not characters (a left-pointing one before "newer", a right-pointing one after "older"), in the order Latest, newer, the page number field, older, Oldest.
 
 ## v2.15.519 (2026-12-07 / Build 1595)
 
